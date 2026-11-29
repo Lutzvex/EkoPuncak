@@ -1,0 +1,57 @@
+{
+  "expo": {
+    "name": "EkoPuncak",
+    "slug": "ekopuncak-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0B1120"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "id.ekopuncak.mobile",
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "EkoPuncak memerlukan akses galeri untuk memilih foto profil Pendaki.",
+        "NSCameraUsageDescription": "EkoPuncak memerlukan akses kamera untuk mengambil foto avatar Pendaki."
+      }
+    },
+    "android": {
+      "package": "id.ekopuncak.mobile",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#10B981"
+      },
+      "permissions": [
+        "READ_MEDIA_IMAGES",
+        "CAMERA",
+        "POST_NOTIFICATIONS"
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Pilih foto profil pendaki dari galeri HP Anda.",
+          "cameraPermission": "Ambil foto selfie untuk avatar pendaki EkoPuncak."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#10B981"
+        }
+      ],
+      "expo-asset",
+      "expo-font",
+      "expo-audio",
+      "expo-web-browser"
+    ]
+  }
+}

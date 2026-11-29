@@ -1,0 +1,1413 @@
+/* ==========================================================================
+   Module 3 — Ekspedisi "Naik Gunung" (Tahap 1 + Tahap 2 Gamifikasi Lengkap)
+   File: src/views/mountain-view.js
+   --------------------------------------------------------------------------
+   Tahap 1: Peta 10 Level + 26 Gunung + Olympus Mons Mars + 36 PNG + Bank Soal
+            Hibrida Anti-Berulang + Baris Sumber Soal WAJIB.
+   Tahap 2:
+     1. Cerita Progresif Maskot Raka + Avatar PNG Pengguna (modal hanya saat
+        pertama buka Level baru & saat taklukkan Puncak, tombol Lewati/Skip,
+        plus gelembung tips 1 baris non-blokir antar-Pos).
+     2. Mesin Audio Bebas Hak Cipta (6 SFX Web Audio API + 3 Zona BGM 22% +
+        toggle SFX & BGM terpisah di header Gunung & Pengaturan).
+     3. Bar Oksigen Pendakian (4/3/2 tabung sesuai level) & Combo ×N + Bonus XP.
+     4. Tombol "Bedah Soal Salah bareng EkoTutor AI" di layar Ringkasan Pos.
+     5. Kartu Selebrasi "Paspor Puncak" & Buku Koleksi Stempel (X/27).
+   ========================================================================== */
+window.EkoPuncak = window.EkoPuncak || {};
+window.EK = window.EkoPuncak;
+EK.views = EK.views || {};
+
+(function () {
+  const EK = window.EK;
+  const u = EK.u;
+  const store = EK.store;
+  const KEYS = ['A', 'B', 'C', 'D', 'E'];
+
+  function renderStarIndicator(stars, iconStarsUrl) {
+    const n = Math.max(0, Math.min(3, Number(stars) || 0));
+    if (n === 3 && iconStarsUrl) {
+      return `<span class="mtn-stars-row" title="3/3 Bintang Sempurna"><img src="${u.esc(iconStarsUrl)}" alt="3 Bintang" class="mtn-stars-img" /><span style="color:#FDE68A;font-size:11px;font-weight:900">3★</span></span>`;
+    }
+    return `<span class="mtn-stars-row" title="${n}/3 Bintang">${[1, 2, 3]
+      .map((i) => `<span class="mtn-star-dot ${i <= n ? 'earned' : 'empty'}">★</span>`)
+      .join('')}</span>`;
+  }
+
+  function formatConquestDate(isoStr) {
+    if (!isoStr) return 'Baru Ditaklukkan';
+    try {
+      const dt = new Date(isoStr);
+      if (Number.isNaN(dt.getTime())) return 'Baru Ditaklukkan';
+      return dt.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+    } catch (e) {
+      return 'Baru Ditaklukkan';
+    }
+  }
+
+  function renderSourceLineHtml(q) {
+    if (!q) return '';
+    const st = q.source_type || 'ai_generated';
+    const diff = Number(q.difficulty_level) || 1;
+    if (st === 'official_archive') {
+      const label = q.source_label || 'Arsip Resmi Ekonomi SMA';
+      const linkHtml = q.source_url
+        ? `<a href="${u.esc(q.source_url)}" target="_blank" rel="noopener noreferrer" class="mtn-source-link"><i data-lucide="external-link" class="ic-xs"></i><span>Referensi</span></a>`
+        : '';
+      return `
+        <div class="mtn-source-line official" data-question-source="official_archive">
+          <span class="flex items-center gap-2"><i data-lucide="file-text" class="ic-sm"></i><span>Sumber: ${u.esc(label)}</span></span>
+          ${linkHtml}
+        </div>`;
+    }
+    if (st === 'parametric_dynamic') {
+      return `
+        <div class="mtn-source-line parametric" data-question-source="parametric_dynamic">
+          <span class="flex items-center gap-2"><i data-lucide="calculator" class="ic-sm"></i><span>Latihan Hitungan Dinamis • Lv.${diff}</span></span>
+        </div>`;
+    }
+    return `
+      <div class="mtn-source-line ai" data-question-source="ai_generated">
+        <span class="flex items-center gap-2"><i data-lucide="sparkles" class="ic-sm"></i><span>Soal Adaptif EkoTutor AI • Lv.${diff}</span></span>
+      </div>`;
+  }
+
+  function buildVerticalCurvePath(pts) {
+    if (!pts || pts.length < 2) return '';
+    let d = `M ${pts[0].x} ${pts[0].y}`;
+    for (let i = 1; i < pts.length; i += 1) {
+      const p0 = pts[i - 1];
+      const p1 = pts[i];
+      const cy = (p0.y + p1.y) / 2;
+      d += ` C ${p0.x} ${cy}, ${p1.x} ${cy}, ${p1.x} ${p1.y}`;
+    }
+    return d;
+  }
+
+  function renderAvatarHtml(userObj, size = 56, opts = {}) {
+    if (EK.avatarStudio && typeof EK.avatarStudio.renderUserAvatar === 'function') {
+      return EK.avatarStudio.renderUserAvatar(userObj, size, opts);
+    }
+    return u.renderUserAvatar(userObj, size);
+  }
+
+  EK.views.mountain = function (root) {
+    const exp = EK.mountainsExpedition;
+    const manifest = EK.mountainManifest;
+    const hybrid = EK.hybridQuestions;
+    const stories = EK.expeditionStories;
+    const audio = EK.expeditionAudio;
+
+    if (!exp || !manifest || !hybrid) {
+      root.innerHTML = `<div class="card card-pad"><p class="fw-7 c-muted">Memuat modul Ekspedisi Naik Gunung…</p></div>`;
+      return;
+    }
+
+    const getMyGrade = () =>
+      typeof store.userGrade === 'function' ? store.userGrade() : (Number(store.get().user.kelas || store.get().grade) || 11);
+
+    let activeMountainId = null;
+    let activeFilter = 'all';
+    let celebrateVictory = false;
+    let destroyed = false;
+
+    /* Singleton Stopwatch Speedrun — mulai STOPPED di 00:00.00 */
+    let swRunning = false;
+    let swElapsedMs = 0;
+    let swLastTick = 0;
+
+    const stopStopwatch = () => {
+      if (typeof window !== 'undefined' && window.__ekoMountainTimerId) {
+        clearInterval(window.__ekoMountainTimerId);
+        window.__ekoMountainTimerId = null;
+      }
+      swRunning = false;
+    };
+
+    const updateStopwatchDom = () => {
+      const el = u.$('[data-stopwatch]', root);
+      if (el) el.textContent = u.fmtStopwatch(swElapsedMs);
+      const btn = u.$('[data-toggle-timer]', root);
+      if (btn) {
+        btn.setAttribute('data-timer-running', swRunning ? '1' : '0');
+        btn.innerHTML = `<i data-lucide="${swRunning ? 'pause' : 'play'}"></i>`;
+        u.icons(btn);
+      }
+    };
+
+    const startStopwatch = () => {
+      stopStopwatch();
+      if (destroyed) return;
+      swRunning = true;
+      swLastTick = Date.now();
+      window.__ekoMountainTimerId = setInterval(() => {
+        if (destroyed || !swRunning) {
+          stopStopwatch();
+          return;
+        }
+        const now = Date.now();
+        swElapsedMs += Math.max(0, now - swLastTick);
+        swLastTick = now;
+        const el = u.$('[data-stopwatch]', root);
+        if (el) el.textContent = u.fmtStopwatch(swElapsedMs);
+      }, 60);
+      updateStopwatchDom();
+    };
+
+    const resetStopwatch = () => {
+      stopStopwatch();
+      swElapsedMs = 0;
+      updateStopwatchDom();
+    };
+
+    stopStopwatch();
+
+    const getPrefs = () => (store.get && store.get().prefs) || {};
+    const isStoriesEnabled = () => getPrefs().showExpeditionStories !== false;
+    const isSfxOn = () => getPrefs().expeditionSfx !== false;
+    const isBgmOn = () => getPrefs().expeditionBgm !== false;
+
+    const renderAudioButtonsHtml = (isLightSurface = false) => {
+      const sfxOn = isSfxOn();
+      const bgmOn = isBgmOn();
+      const clsExtra = isLightSurface ? 'light-surface' : '';
+      return `
+        <div class="mtn-audio-bar">
+          <button type="button" class="mtn-audio-pill ${clsExtra} ${sfxOn ? 'on' : ''}" data-toggle-exp-sfx aria-pressed="${sfxOn}" title="Toggle Efek Suara (SFX)">
+            <i data-lucide="${sfxOn ? 'volume-2' : 'volume-x'}" class="ic-xs"></i>
+            <span>SFX ${sfxOn ? 'Aktif' : 'Mati'}</span>
+          </button>
+          <button type="button" class="mtn-audio-pill ${clsExtra} ${bgmOn ? 'on' : ''}" data-toggle-exp-bgm aria-pressed="${bgmOn}" title="Toggle Musik Latar (BGM 22%)">
+            <i data-lucide="${bgmOn ? 'music' : 'music-2'}" class="ic-xs"></i>
+            <span>BGM ${bgmOn ? '22%' : 'Mati'}</span>
+          </button>
+        </div>`;
+    };
+
+    const bindAudioToggleButtons = (zoneLevel = 1) => {
+      const sfxBtn = u.$('[data-toggle-exp-sfx]', root);
+      if (sfxBtn) {
+        sfxBtn.addEventListener('click', () => {
+          const next = !isSfxOn();
+          store.updatePrefs({ expeditionSfx: next });
+          if (next && audio) audio.playSfx('step_pos');
+          render();
+        });
+      }
+      const bgmBtn = u.$('[data-toggle-exp-bgm]', root);
+      if (bgmBtn) {
+        bgmBtn.addEventListener('click', () => {
+          const next = !isBgmOn();
+          store.updatePrefs({ expeditionBgm: next });
+          if (audio) {
+            if (next) audio.startBgm(zoneLevel);
+            else audio.stopBgm();
+          }
+          render();
+        });
+      }
+    };
+
+    const renderOfficialRakaHtml = (size = 54, mood = 'wave') => {
+      if (EK.rakaMascot && typeof EK.rakaMascot.render === 'function') {
+        return EK.rakaMascot.render(size, mood);
+      }
+      if (typeof window.renderRakaMascot === 'function') {
+        return window.renderRakaMascot(size, mood);
+      }
+      return '';
+    };
+
+    /* ============ MODAL 1: DIALOG CERITA PROGRESIF MASKOT RAKA + AVATAR USER ============ */
+    const openStoryDialogModal = ({ badge, title, lines = [], fact = '', econLink = '', tone = 'casual', ctaLabel = 'Lanjut Mendaki!', onComplete }) => {
+      if (!stories || !lines.length) {
+        if (typeof onComplete === 'function') onComplete();
+        return;
+      }
+      const userObj = store.get().user;
+      let finishedCalled = false;
+      const doneOnce = () => {
+        if (finishedCalled) return;
+        finishedCalled = true;
+        if (typeof onComplete === 'function') onComplete();
+      };
+
+      const m = u.modal({
+        id: 'mountain-story-modal',
+        size: 'md',
+        dismissible: true,
+        onClose: doneOnce,
+        html: `
+          <div class="mtn-story-box" data-story-modal-body>
+            <div class="mtn-story-head">
+              <div>
+                <span class="badge t-green">${u.esc(badge || 'Cerita Ekspedisi')}</span>
+                <h3 class="h-card c-ink mt-1" style="margin-bottom:0">${u.esc(title || 'Catatan Raka')}</h3>
+              </div>
+              <button type="button" class="btn btn-white btn-sm" data-story-skip data-close-modal>
+                <span>Lewati (Skip)</span>
+                <i data-lucide="skip-forward" class="ic-xs"></i>
+              </button>
+            </div>
+
+            <div class="mtn-story-stage">
+              ${lines.map((ln) => {
+                const isUser = ln.speaker === 'user';
+                const rakaMood = ln.pose === 'pose_celebrate'
+                  ? 'happy'
+                  : ln.pose === 'pose_think'
+                  ? 'think'
+                  : ln.pose === 'pose_ready' || tone === 'epic'
+                  ? 'epic'
+                  : 'wave';
+                const av = isUser
+                  ? renderAvatarHtml(userObj, 56, { pose: ln.pose || 'pose_ready' })
+                  : renderOfficialRakaHtml(56, rakaMood);
+                const speakerName = isUser ? (userObj.name || 'Kamu').split(' ')[0] : 'Raka • Pemandu';
+                return `
+                  <div class="mtn-story-line ${isUser ? 'is-user' : 'is-raka'}">
+                    <div style="flex-shrink:0">${av}</div>
+                    <div class="mtn-story-bubble">
+                      <div class="t-xs fw-9 mb-1" style="color:${isUser ? '#4F46E5' : '#059669'}">${u.esc(speakerName)}</div>
+                      <div>${u.esc(ln.text)}</div>
+                    </div>
+                  </div>`;
+              }).join('')}
+            </div>
+
+            ${fact ? `
+              <div class="card card-pad-sm" style="border-color:rgba(16,185,129,0.4);background:rgba(16,185,129,0.06)">
+                <div class="t-xs fw-9" style="color:#059669">FAKTA UNIK &amp; KAITAN EKONOMI</div>
+                <p class="t-xs fw-7 c-ink mt-1" style="margin-bottom:4px;line-height:1.5">${u.esc(fact)}</p>
+                ${econLink ? `<p class="t-xs fw-6 c-muted" style="margin:0;line-height:1.45">${u.esc(econLink)}</p>` : ''}
+              </div>` : ''}
+
+            <div class="flex justify-end">
+              <button type="button" class="btn btn-primary" data-story-continue>
+                <span>${u.esc(ctaLabel)}</span>
+                <i data-lucide="arrow-right"></i>
+              </button>
+            </div>
+          </div>`,
+      });
+      u.icons(m.el);
+      const contBtn = u.$('[data-story-continue]', m.el);
+      if (contBtn) {
+        contBtn.addEventListener('click', () => {
+          if (audio) audio.playSfx('step_pos');
+          m.close();
+          doneOnce();
+        });
+      }
+      const skipBtn = u.$('[data-story-skip]', m.el);
+      if (skipBtn) {
+        skipBtn.addEventListener('click', () => {
+          m.close();
+          doneOnce();
+        });
+      }
+    };
+
+    /* ============ MODAL 2: SELEBRASI KARTU "PASPOR PUNCAK" (SUMMIT PASSPORT) ============ */
+    const openSummitPassportCelebrationModal = (mountain, resultInfo) => {
+      if (!mountain) return;
+      const userObj = store.get().user;
+      const mStory = stories ? stories.getMountainStory(mountain.id) : null;
+      const iconStars = manifest.iconUrl('icon_stars3');
+      const iconChest = manifest.iconUrl('icon_chest');
+      const rewardImg =
+        mountain.unlockAvatarRewardId && EK.avatarManifest && typeof EK.avatarManifest.assetUrl === 'function'
+          ? EK.avatarManifest.assetUrl(mountain.unlockAvatarRewardId)
+          : '';
+      const starsEarned = Number(resultInfo && resultInfo.mountainStars) || Number(resultInfo && resultInfo.posStars) || 1;
+      const dateStr = formatConquestDate(resultInfo && resultInfo.conqueredAt);
+
+      if (audio) {
+        audio.playSfx('summit_fanfare');
+        if (resultInfo && resultInfo.conqueredNow) {
+          setTimeout(() => audio.playSfx('chest_unlock'), 420);
+        }
+      }
+
+      const m = u.modal({
+        id: 'mountain-passport-celebration-modal',
+        size: 'lg',
+        dismissible: true,
+        html: `
+          <div class="stack-4" data-passport-celebration>
+            <div class="flex items-center justify-between gap-2">
+              <span class="badge t-gold"><i data-lucide="award" class="ic-xs"></i><span>PASPOR PUNCAK RESMI EKOPUNCAK</span></span>
+              <button type="button" class="icon-btn" data-close-modal aria-label="Tutup Paspor Puncak"><i data-lucide="x"></i></button>
+            </div>
+
+            <div class="mtn-passport-hero">
+              <img src="${u.esc(manifest.cardUrl(mountain.cardImageKey))}" alt="${u.esc(mountain.name)}" class="mtn-passport-bg" />
+              <div style="position:relative;z-index:2;display:grid;grid-template-columns:minmax(0,180px) 1fr;gap:18px;align-items:center">
+                <img src="${u.esc(manifest.cardUrl(mountain.cardImageKey))}" alt="${u.esc(mountain.name)}" style="width:100%;aspect-ratio:420/660;object-fit:cover;border-radius:16px;border:2px solid rgba(251,191,36,0.7);box-shadow:0 12px 26px rgba(0,0,0,0.45)" />
+
+                <div class="stack-3">
+                  <div class="flex items-center gap-3 flex-wrap">
+                    <div style="flex-shrink:0">${renderAvatarHtml(userObj, 82, { pose: 'pose_celebrate' })}</div>
+                    <div class="mtn-passport-stamp">
+                      <div class="t-xs fw-9" style="letter-spacing:0.08em;color:#FDE68A">STEMPEL PUNCAK</div>
+                      <div class="h-card" style="color:#FFFFFF;margin:2px 0">${u.esc(mountain.name)}</div>
+                      <div class="t-xs fw-8" style="color:#A7F3D0">${u.esc(mountain.country)} • ${u.esc(exp.formatElevation(mountain))}</div>
+                      <div class="mt-1">${renderStarIndicator(starsEarned, iconStars)}</div>
+                      <div class="t-xs fw-7 mt-1" style="color:#CBD5E1">Takluk: ${u.esc(dateStr)}</div>
+                    </div>
+                  </div>
+
+                  ${mStory && mStory.fact ? `
+                    <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:rgba(15,23,42,0.72);border:1px solid rgba(255,255,255,0.18);font-size:12.5px;line-height:1.5;color:#E2E8F0">
+                      ${renderOfficialRakaHtml(44, 'happy')}
+                      <div><b style="color:#6EE7B7">Raka • Fakta Puncak:</b> ${u.esc(mStory.fact)}</div>
+                    </div>` : ''}
+
+                  <div style="display:flex;align-items:center;gap:12px;padding:12px;border-radius:14px;background:rgba(245,158,11,0.18);border:1.5px solid rgba(251,191,36,0.65)">
+                    <img src="${u.esc(iconChest)}" alt="Peti Hadiah" style="width:46px;height:46px;object-fit:contain;flex-shrink:0" />
+                    ${rewardImg ? `<img src="${u.esc(rewardImg)}" alt="${u.esc(mountain.unlockAvatarRewardName)}" style="width:50px;height:50px;object-fit:contain;border-radius:12px;background:rgba(255,255,255,0.92);padding:3px;flex-shrink:0" />` : ''}
+                    <div>
+                      <div class="t-xs fw-9" style="color:#FDE68A">${resultInfo && resultInfo.conqueredNow ? 'HADIAH STUDIO AVATAR TERBUKA!' : 'KOLEKSI HADIAH GUNUNG INI'}</div>
+                      <div class="fw-9" style="color:#FFFFFF;font-size:15px">${u.esc(mountain.unlockAvatarRewardName)}</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <button type="button" class="btn btn-white" data-open-passport-book>
+                <i data-lucide="book-open"></i><span>Buka Buku Paspor Puncak</span>
+              </button>
+              <button type="button" class="btn btn-primary" data-close-modal>
+                <i data-lucide="compass"></i><span>Lanjut ke Peta Ekspedisi</span>
+              </button>
+            </div>
+          </div>`,
+      });
+      u.icons(m.el);
+      const bookBtn = u.$('[data-open-passport-book]', m.el);
+      if (bookBtn) {
+        bookBtn.addEventListener('click', () => {
+          m.close();
+          openPassportBookModal();
+        });
+      }
+    };
+
+    /* ============ MODAL 3: BUKU KOLEKSI PASPOR PUNCAK (X/27) ============ */
+    const openPassportBookModal = () => {
+      const prog = store.getExpeditionProgress();
+      const summary = exp.summarizeExpedition(prog);
+      const userObj = store.get().user;
+      const iconStars = manifest.iconUrl('icon_stars3');
+      const iconChest = manifest.iconUrl('icon_chest');
+
+      const m = u.modal({
+        id: 'mountain-passport-book-modal',
+        size: 'lg',
+        dismissible: true,
+        html: `
+          <div class="stack-4" data-passport-book>
+            <div class="flex items-center justify-between gap-3 flex-wrap">
+              <div class="flex items-center gap-3">
+                ${renderAvatarHtml(userObj, 52, { pose: 'pose_celebrate' })}
+                <div>
+                  <div class="t-xs fw-9 c-green">BUKU KOLEKSI STEMPEL PENDAKIAN</div>
+                  <h3 class="h-card c-ink" style="margin:0">Paspor Puncak (${summary.conqueredCount}/${summary.totalMountains}) • ${summary.totalStars}/${summary.maxStars} ★</h3>
+                </div>
+              </div>
+              <button type="button" class="icon-btn" data-close-modal aria-label="Tutup Buku Paspor"><i data-lucide="x"></i></button>
+            </div>
+
+            <div class="mtn-passport-grid">
+              ${exp.MOUNTAINS.map((mtn) => {
+                const entry = exp.getMountainEntry(prog, mtn.id);
+                const stamped = entry.stars >= 1;
+                return `
+                  <div class="mtn-stamp-slot ${stamped ? 'stamped' : ''}" data-passport-slot="${u.esc(mtn.id)}">
+                    <img src="${u.esc(manifest.cardUrl(mtn.cardImageKey))}" alt="${u.esc(mtn.name)}" class="mtn-stamp-thumb ${stamped ? '' : 'locked-img'}" loading="lazy" />
+                    <div class="flex items-center justify-between gap-1">
+                      <span class="t-xs fw-9" style="color:${stamped ? '#6EE7B7' : 'var(--muted)'}">${mtn.isSecret ? 'Lv.★' : `Lv.${mtn.level}`} • #${mtn.order}</span>
+                      <span class="t-xs fw-8" style="color:${stamped ? '#FDE68A' : 'var(--muted)'}">${u.esc(exp.formatElevation(mtn))}</span>
+                    </div>
+                    <div class="fw-9" style="font-size:13px;line-height:1.25;color:${stamped ? '#FFFFFF' : 'var(--ink)'}">${u.esc(mtn.name)}</div>
+                    <div class="t-xs fw-6" style="color:${stamped ? '#CBD5E1' : 'var(--muted)'}">${u.esc(mtn.country)}</div>
+                    ${stamped
+                      ? `<div class="flex items-center justify-between gap-1 mt-1">
+                           ${renderStarIndicator(entry.stars, iconStars)}
+                           <span class="t-xs fw-7" style="color:#A7F3D0">${u.esc(formatConquestDate(entry.conqueredAt))}</span>
+                         </div>
+                         <div class="flex items-center gap-1 mt-1" style="font-size:11px;font-weight:800;color:#FDE68A">
+                           <img src="${u.esc(iconChest)}" alt="Hadiah" style="width:15px;height:15px;object-fit:contain" />
+                           <span>${u.esc(mtn.unlockAvatarRewardName)}</span>
+                         </div>`
+                      : `<div class="t-xs fw-8 mt-1" style="color:var(--muted)">Belum Ditaklukkan</div>`}
+                  </div>`;
+              }).join('')}
+            </div>
+          </div>`,
+      });
+      u.icons(m.el);
+    };
+
+    /* ============ MODAL 4: KUIS POS HIBRIDA (OKSIGEN + COMBO + SUMBER SOAL + BEDAH EKOTUTOR) ============ */
+    const openPosQuizModal = async (mountain, posNode) => {
+      if (!mountain || !posNode || posNode.type === 'basecamp') return;
+      if (!swRunning) startStopwatch();
+      if (audio) {
+        audio.playSfx('step_pos');
+        if (isBgmOn()) {
+          if (typeof audio.unlockBgm === 'function') audio.unlockBgm(mountain.level);
+          else audio.startBgm(mountain.level);
+        }
+      }
+
+      const grade = getMyGrade();
+      const qCount = exp.getQuestionsCountForMountain(mountain);
+      const seenIds = typeof store.getSeenQuestionIds === 'function' ? store.getSeenQuestionIds() : [];
+      const maxOxygen = stories ? stories.maxOxygenForLevel(mountain.level) : (mountain.level <= 4 ? 4 : mountain.level <= 7 ? 3 : 2);
+      const iconStarsUrl = manifest.iconUrl('icon_stars3');
+      const iconChestUrl = manifest.iconUrl('icon_chest');
+      const iconFlagUrl = manifest.iconUrl('icon_flag');
+
+      let questions = [];
+      let qIdx = 0;
+      let score = 0;
+      let oxygen = maxOxygen;
+      let combo = 0;
+      let maxCombo = 0;
+      let comboBonusXp = 0;
+      let wrongItems = [];
+      let selectedOpt = null;
+      let oxygenDepleted = false;
+      let finished = false;
+      let finalResult = null;
+      let answeredIds = [];
+      let loading = true;
+
+      const m = u.modal({
+        id: 'mountain-expedition-quiz-modal',
+        size: 'lg',
+        dismissible: true,
+        onClose: () => {
+          stopStopwatch();
+          updateStopwatchDom();
+        },
+        html: `<div data-exp-quiz-root></div>`,
+      });
+      const mRoot = u.$('[data-exp-quiz-root]', m.el);
+
+      const renderWrongReviewBlock = () => {
+        if (!wrongItems.length) return '';
+        return `
+          <div class="mtn-wrong-review" data-wrong-review-box>
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <div class="fw-9" style="color:#6D28D9;font-size:13.5px">Daftar Soal yang Perlu Dibedah (${wrongItems.length} Soal)</div>
+              <span class="badge t-indigo">Pembahasan Interaktif</span>
+            </div>
+            ${wrongItems.slice(0, 4).map((wi, idx) => {
+              const qObj = wi.question;
+              const opts = qObj.options || [];
+              return `
+                <div class="mtn-wrong-item">
+                  <div class="fw-8 c-ink">${idx + 1}. ${u.esc(qObj.question_text.slice(0, 140))}${qObj.question_text.length > 140 ? '…' : ''}</div>
+                  <div class="t-xs fw-7 mt-1" style="color:#BE123C">Jawabanmu: ${KEYS[wi.pickedIndex] || '?'}. ${u.esc(opts[wi.pickedIndex] || '-')}</div>
+                  <div class="t-xs fw-8" style="color:#047857">Kunci Benar: ${KEYS[qObj.correct_index] || '?'}. ${u.esc(opts[qObj.correct_index] || '-')}</div>
+                </div>`;
+            }).join('')}
+            <button type="button" class="btn btn-indigo" data-bedah-ekotutor style="width:100%;justify-content:center">
+              <i data-lucide="bot"></i>
+              <span>Bedah Soal Salah bareng EkoTutor AI</span>
+            </button>
+          </div>`;
+      };
+
+      const bindBedahTutorBtn = () => {
+        const bedahBtn = u.$('[data-bedah-ekotutor]', mRoot);
+        if (!bedahBtn || !wrongItems.length) return;
+        bedahBtn.addEventListener('click', () => {
+          const prompt = stories
+            ? stories.buildWrongQuestionsTutorPrompt({
+                mountainName: mountain.name,
+                posLabel: posNode.label,
+                grade,
+                wrongItems,
+              })
+            : `Tolong bedah ${wrongItems.length} soal salah dari ${mountain.name} (${posNode.label}).`;
+          EK.pendingPrompt = prompt;
+          m.close();
+          if (audio) audio.stopBgm();
+          if (typeof EK.navigateTo === 'function') {
+            EK.navigateTo('tutor');
+          } else if (typeof window !== 'undefined' && window.location) {
+            window.location.hash = '#tutor';
+          }
+        });
+      };
+
+      const renderQuiz = () => {
+        if (!mRoot) return;
+        if (loading) {
+          mRoot.innerHTML = `
+            <div class="stack-4 p-4 text-center" style="min-height:260px;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative">
+              <button type="button" class="icon-btn" data-close-modal aria-label="Tutup kuis" style="position:absolute;top:0;right:0"><i data-lucide="x"></i></button>
+              <img src="${u.esc(manifest.iconUrl('icon_compass'))}" alt="Kompas" style="width:62px;height:62px;object-fit:contain" />
+              <h3 class="h-card c-ink">Menyiapkan ${qCount} Soal Hibrida ${u.esc(posNode.label)}…</h3>
+              <p class="t-sm c-muted">Memilih campuran soal anti-berulang sesuai Kelas ${grade} • Lv.${mountain.difficultyTier} (${u.esc(mountain.bloomRange)}).</p>
+            </div>`;
+          u.icons(mRoot);
+          return;
+        }
+
+        /* Layar Khusus: Oksigen Habis (0 Tabung — tanpa timer hukuman!) */
+        if (oxygenDepleted) {
+          const userObj = store.get().user;
+          mRoot.innerHTML = `
+            <div class="stack-4 text-center" style="padding:10px 6px" data-oxygen-depleted-screen>
+              <div style="display:flex;justify-content:flex-end">
+                <button type="button" class="icon-btn" data-close-modal aria-label="Tutup"><i data-lucide="x"></i></button>
+              </div>
+              <div style="display:flex;justify-content:center">${renderAvatarHtml(userObj, 88, { pose: 'pose_think' })}</div>
+              <div>
+                <span class="badge t-rose mb-2">OKSIGEN HABIS (0/${maxOxygen} TABUNG)</span>
+                <h3 class="h-section c-ink">Oksigen Habis — Turun ke Pos Sebelumnya untuk Isi Ulang</h3>
+                <p class="t-sm c-muted mt-1">Tenang, tidak ada hukuman waktu tunggu! Tarik napas sejenak, pelajari kekeliruanmu, lalu coba lagi Pos ini dengan soal anti-berulang.</p>
+              </div>
+              ${renderWrongReviewBlock()}
+              <div class="flex items-center justify-center gap-2 flex-wrap mt-2">
+                <button type="button" class="btn btn-primary" data-retry-pos>
+                  <i data-lucide="rotate-ccw"></i><span>Coba Lagi Pos Ini</span>
+                </button>
+                <button type="button" class="btn btn-white" data-close-modal>
+                  <span>Kembali ke Peta Pos</span>
+                </button>
+              </div>
+            </div>`;
+          u.icons(mRoot);
+          bindBedahTutorBtn();
+          const retryBtn = u.$('[data-retry-pos]', mRoot);
+          if (retryBtn) {
+            retryBtn.addEventListener('click', () => {
+              m.close();
+              openPosQuizModal(mountain, posNode);
+            });
+          }
+          return;
+        }
+
+        /* Layar Ringkasan Hasil Pos */
+        if (finished && finalResult) {
+          const passed = finalResult.passed;
+          const userObj = store.get().user;
+          const rewardImgUrl =
+            finalResult.rewardId && EK.avatarManifest && typeof EK.avatarManifest.assetUrl === 'function'
+              ? EK.avatarManifest.assetUrl(finalResult.rewardId)
+              : '';
+
+          mRoot.innerHTML = `
+            <div class="stack-4 text-center" style="padding:10px 6px" data-pos-summary-screen>
+              <div style="display:flex;justify-content:flex-end">
+                <button type="button" class="icon-btn" data-close-modal aria-label="Tutup"><i data-lucide="x"></i></button>
+              </div>
+              <div style="display:flex;justify-content:center">${renderAvatarHtml(userObj, 92, { pose: passed ? 'pose_celebrate' : 'pose_think' })}</div>
+              <div>
+                <div class="badge ${passed ? 't-green' : 't-rose'} mb-2">${passed ? (finalResult.isSummitPass ? 'PUNCAK DITAKLUKKAN!' : 'POS BERHASIL DITAKLUKKAN!') : 'BELUM LULUS POS (MIN. 60%)'}</div>
+                <h3 class="h-section c-ink">${u.esc(posNode.title)}</h3>
+                <p class="t-sm c-muted mt-1">Skor: <b>${score}/${questions.length}</b> (${finalResult.accuracyPct}%) • Sisa Oksigen: <b>${oxygen}/${maxOxygen}</b>${maxCombo >= 2 ? ` • Combo Terbaik: <b>×${maxCombo}</b> (+${comboBonusXp} XP)` : ''}</p>
+              </div>
+
+              <div class="flex items-center justify-center gap-3 flex-wrap">
+                <div class="card card-pad-sm" style="min-width:124px">
+                  <div class="t-xs fw-7 c-muted">Bintang Pos</div>
+                  <div class="mt-1">${renderStarIndicator(finalResult.posStars, iconStarsUrl)}</div>
+                </div>
+                <div class="card card-pad-sm" style="min-width:124px">
+                  <div class="t-xs fw-7 c-muted">Total XP</div>
+                  <div class="h-card c-green mt-1">+${finalResult.xpGain} XP</div>
+                </div>
+                <div class="card card-pad-sm" style="min-width:124px">
+                  <div class="t-xs fw-7 c-muted">Waktu Speedrun</div>
+                  <div class="h-card c-ink mt-1">${u.esc(u.fmtStopwatch(swElapsedMs))}</div>
+                </div>
+              </div>
+
+              ${finalResult.conqueredNow && finalResult.rewardName ? `
+                <div class="card card-pad-sm" style="background:linear-gradient(135deg,#FEF3C7,#FFFBEB);border-color:#F59E0B">
+                  <div class="flex items-center justify-center gap-3 flex-wrap">
+                    <img src="${u.esc(iconChestUrl)}" alt="Hadiah" style="width:46px;height:46px;object-fit:contain" />
+                    ${rewardImgUrl ? `<img src="${u.esc(rewardImgUrl)}" alt="${u.esc(finalResult.rewardName)}" style="width:52px;height:52px;object-fit:contain;border-radius:12px;background:rgba(255,255,255,0.92);padding:3px" />` : ''}
+                    <div style="text-align:left">
+                      <div class="t-xs fw-8" style="color:#B45309">HADIAH AVATAR BARU TERBUKA!</div>
+                      <div class="h-card" style="color:#78350F">${u.esc(finalResult.rewardName)}</div>
+                    </div>
+                  </div>
+                </div>` : ''}
+
+              ${renderWrongReviewBlock()}
+
+              <div class="flex items-center justify-center gap-2 flex-wrap mt-2">
+                <button type="button" class="btn btn-white" data-retry-pos>
+                  <i data-lucide="rotate-ccw"></i><span>Ulangi Pos (Soal Baru)</span>
+                </button>
+                <button type="button" class="btn btn-primary" data-done-pos>
+                  <i data-lucide="flag"></i><span>${finalResult.isSummitPass ? 'Buka Paspor Puncak!' : (passed ? 'Lanjutkan Ekspedisi' : 'Kembali ke Jalur')}</span>
+                </button>
+              </div>
+            </div>`;
+          u.icons(mRoot);
+          bindBedahTutorBtn();
+
+          const retryBtn = u.$('[data-retry-pos]', mRoot);
+          if (retryBtn) {
+            retryBtn.addEventListener('click', () => {
+              m.close();
+              openPosQuizModal(mountain, posNode);
+            });
+          }
+          const doneBtn = u.$('[data-done-pos]', mRoot);
+          if (doneBtn) {
+            doneBtn.addEventListener('click', () => {
+              m.close();
+              render();
+              if (finalResult.isSummitPass && finalResult.passed) {
+                const prog = store.getExpeditionProgress();
+                const seenSummits = (prog.seenStories && prog.seenStories.summits) || [];
+                const mStory = stories ? stories.getMountainStory(mountain.id) : null;
+                if (isStoriesEnabled() && mStory && !seenSummits.includes(mountain.id)) {
+                  store.markExpeditionStorySeen('summits', mountain.id);
+                  openStoryDialogModal({
+                    badge: `Puncak ${mountain.name} Ditaklukkan!`,
+                    title: `Selebrasi Raka di ${exp.formatElevation(mountain)}`,
+                    lines: mStory.summitLines,
+                    fact: mStory.fact,
+                    econLink: mStory.econLink,
+                    ctaLabel: 'Buka Stempel Paspor Puncak!',
+                    onComplete: () => openSummitPassportCelebrationModal(mountain, finalResult),
+                  });
+                } else {
+                  openSummitPassportCelebrationModal(mountain, finalResult);
+                }
+              }
+            });
+          }
+          return;
+        }
+
+        const q = questions[qIdx];
+        if (!q) return;
+        const pctProg = Math.round(((qIdx + 1) / Math.max(1, questions.length)) * 100);
+        const answered = selectedOpt !== null;
+        const isCorrect = answered && selectedOpt === q.correct_index;
+
+        mRoot.innerHTML = `
+          <div class="stack-4">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <div class="flex items-center gap-2">
+                <img src="${u.esc(posNode.type === 'summit' ? iconFlagUrl : manifest.iconUrl('icon_checkpoint'))}" alt="Pos" style="width:30px;height:30px;object-fit:contain" />
+                <div>
+                  <div class="t-xs fw-8 c-muted">${u.esc(mountain.name)} • Kelas ${grade} • Lv.${mountain.difficultyTier}</div>
+                  <h3 class="h-card c-ink" style="margin:0">${u.esc(posNode.label)} — Soal ${qIdx + 1}/${questions.length}</h3>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <button type="button" class="mtn-audio-btn ${isSfxOn() ? 'is-on' : ''}" data-quiz-toggle-sfx aria-label="Toggle SFX Kuis">
+                  <i data-lucide="${isSfxOn() ? 'volume-2' : 'volume-x'}" class="ic-xs"></i>
+                  <span>SFX</span>
+                </button>
+                <button type="button" class="mtn-audio-btn ${isBgmOn() ? 'is-on' : ''}" data-quiz-toggle-bgm aria-label="Toggle BGM Kuis">
+                  <i data-lucide="music" class="ic-xs"></i>
+                  <span>BGM</span>
+                </button>
+                <span class="badge t-indigo">${u.esc(q.bloom_level || 'C3')}</span>
+                <span class="badge t-green">Skor: ${score}/${qIdx + (answered ? 1 : 0)}</span>
+                <button type="button" class="icon-btn" data-close-modal aria-label="Tutup kuis"><i data-lucide="x"></i></button>
+              </div>
+            </div>
+
+            <!-- HUD Oksigen & Combo XP -->
+            <div class="mtn-quiz-hud" data-oxygen-hud>
+              <div class="mtn-oxygen-bar" aria-label="Oksigen tersisa ${oxygen} dari ${maxOxygen}">
+                <span class="t-xs fw-9 c-muted" style="margin-right:4px">OKSIGEN:</span>
+                ${Array.from({ length: maxOxygen }).map((_, i) => {
+                  const filled = i < oxygen;
+                  const crit = filled && oxygen === 1;
+                  return `<span class="mtn-o2-tank ${filled ? (crit ? 'critical' : '') : 'empty'}" title="Tabung Oksigen ${i + 1}">O₂</span>`;
+                }).join('')}
+                <span class="t-xs fw-9 c-ink" style="margin-left:4px">${oxygen}/${maxOxygen}</span>
+              </div>
+              <div class="flex items-center gap-2">
+                ${combo >= 2
+                  ? `<span class="mtn-combo-badge" data-combo-badge>🔥 Combo ×${combo} (+${comboBonusXp} XP)</span>`
+                  : `<span class="t-xs fw-8 c-muted">Jawab benar beruntun untuk Combo XP</span>`}
+              </div>
+            </div>
+
+            <div style="width:100%;height:8px;border-radius:99px;background:var(--line);overflow:hidden">
+              <div style="width:${pctProg}%;height:100%;background:linear-gradient(90deg,#10B981,#34D399);transition:width .25s ease"></div>
+            </div>
+
+            <!-- Kotak Teks Soal + WAJIB Baris Sumber Soal tepat di bawah teks soal -->
+            <div class="card card-pad" style="border-width:2px">
+              <p class="fw-7 c-ink" style="font-size:15.5px;line-height:1.65;margin:0">${u.esc(q.question_text)}</p>
+              ${renderSourceLineHtml(q)}
+            </div>
+
+            <!-- Pilihan Jawaban A–E -->
+            <div class="stack-2">
+              ${q.options.map((optText, idx) => {
+                let cls = 'btn btn-white';
+                let extraStyle = 'justify-content:flex-start;text-align:left;padding:12px 14px;height:auto;white-space:normal;line-height:1.45';
+                if (answered) {
+                  if (idx === q.correct_index) {
+                    cls = 'btn';
+                    extraStyle += ';background:#ECFDF5;border:2px solid #10B981;color:#065F46';
+                  } else if (idx === selectedOpt && idx !== q.correct_index) {
+                    cls = 'btn';
+                    extraStyle += ';background:#FFF1F2;border:2px solid #F43F5E;color:#9F1239';
+                  }
+                }
+                return `
+                  <button type="button" class="${cls}" style="${extraStyle}" data-pick-opt="${idx}" ${answered ? 'disabled' : ''}>
+                    <span class="badge ${answered && idx === q.correct_index ? 't-green' : 't-indigo'}" style="min-width:28px;justify-content:center;flex-shrink:0">${KEYS[idx]}</span>
+                    <span style="flex:1;font-weight:700">${u.esc(optText)}</span>
+                  </button>`;
+              }).join('')}
+            </div>
+
+            ${answered ? `
+              <div class="card card-pad-sm" style="border-width:2px;border-color:${isCorrect ? '#10B981' : '#F43F5E'};background:${isCorrect ? 'rgba(16,185,129,0.08)' : 'rgba(244,63,94,0.08)'}">
+                <div class="fw-9" style="color:${isCorrect ? '#047857' : '#BE123C'}">
+                  ${isCorrect
+                    ? (combo >= 2 ? `✓ Jawaban Benar! 🔥 Combo ×${combo} (+${(combo - 1) * 10} Bonus XP)` : '✓ Jawaban Benar!')
+                    : `✕ Kurang Tepat (-1 Oksigen) — Kunci: ${KEYS[q.correct_index]}`}
+                </div>
+                <p class="t-sm fw-6 c-ink mt-1" style="line-height:1.55;margin-bottom:0">${u.esc(q.explanation)}</p>
+              </div>
+              <div class="flex justify-end">
+                <button type="button" class="btn btn-primary" data-next-q>
+                  <span>${oxygen <= 0 ? 'Lihat Status Oksigen' : (qIdx + 1 >= questions.length ? 'Lihat Hasil & Bintang Pos' : 'Soal Berikutnya')}</span>
+                  <i data-lucide="arrow-right"></i>
+                </button>
+              </div>` : ''}
+          </div>`;
+        u.icons(mRoot);
+
+        const qSfxBtn = u.$('[data-quiz-toggle-sfx]', mRoot);
+        if (qSfxBtn) {
+          qSfxBtn.addEventListener('click', () => {
+            const next = !isSfxOn();
+            store.updatePrefs({ expeditionSfx: next });
+            if (next && audio) audio.playSfx('step_pos');
+            renderQuiz();
+            render();
+          });
+        }
+        const qBgmBtn = u.$('[data-quiz-toggle-bgm]', mRoot);
+        if (qBgmBtn) {
+          qBgmBtn.addEventListener('click', () => {
+            const next = !isBgmOn();
+            store.updatePrefs({ expeditionBgm: next });
+            if (audio) {
+              if (next) {
+                if (typeof audio.unlockBgm === 'function') audio.unlockBgm(mountain.level);
+                else audio.startBgm(mountain.level);
+              } else {
+                audio.stopBgm();
+              }
+            }
+            renderQuiz();
+            render();
+          });
+        }
+
+        if (!answered) {
+          u.$$('[data-pick-opt]', mRoot).forEach((btn) => {
+            btn.addEventListener('click', () => {
+              selectedOpt = Number(btn.dataset.pickOpt);
+              if (q.id && !answeredIds.includes(q.id)) answeredIds.push(q.id);
+              if (selectedOpt === q.correct_index) {
+                score += 1;
+                combo += 1;
+                if (combo > maxCombo) maxCombo = combo;
+                if (combo >= 2) {
+                  comboBonusXp += (combo - 1) * 10;
+                  if (audio) audio.playSfx('combo', { combo });
+                } else if (audio) {
+                  audio.playSfx('correct');
+                }
+              } else {
+                combo = 0;
+                oxygen = Math.max(0, oxygen - 1);
+                wrongItems.push({ question: q, pickedIndex: selectedOpt });
+                if (audio) audio.playSfx('wrong');
+                if (getPrefs().haptics !== false && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+                  try { navigator.vibrate(45); } catch (e) {}
+                }
+              }
+              renderQuiz();
+            });
+          });
+        } else {
+          const nextBtn = u.$('[data-next-q]', mRoot);
+          if (nextBtn) {
+            nextBtn.addEventListener('click', () => {
+              if (oxygen <= 0) {
+                stopStopwatch();
+                if (answeredIds.length && typeof store.markQuestionsSeen === 'function') {
+                  store.markQuestionsSeen(answeredIds, { pushCloud: true });
+                }
+                oxygenDepleted = true;
+                renderQuiz();
+                return;
+              }
+              if (qIdx + 1 >= questions.length) {
+                stopStopwatch();
+                finalResult = store.recordExpeditionPosResult({
+                  mountainId: mountain.id,
+                  posIndex: posNode.index,
+                  score,
+                  total: questions.length,
+                  elapsedMs: swElapsedMs,
+                  answeredIds,
+                  comboBonusXp,
+                  anchor: nextBtn,
+                });
+                finished = true;
+                if (finalResult.passed) {
+                  celebrateVictory = true;
+                  if (typeof u.confetti === 'function') u.confetti(finalResult.conqueredNow ? 180 : 100);
+                  if (audio) {
+                    audio.playSfx(finalResult.isSummitPass ? 'summit_fanfare' : 'step_pos');
+                    if (finalResult.conqueredNow) setTimeout(() => audio.playSfx('chest_unlock'), 420);
+                  }
+                  setTimeout(() => { celebrateVictory = false; }, 3500);
+                }
+                renderQuiz();
+                render();
+              } else {
+                qIdx += 1;
+                selectedOpt = null;
+                renderQuiz();
+              }
+            });
+          }
+        }
+      };
+
+      renderQuiz();
+
+      try {
+        questions = await hybrid.getExpeditionPosQuestions({
+          grade,
+          difficultyLevel: mountain.difficultyTier,
+          count: qCount,
+          seenIds,
+          allowAi: true,
+        });
+      } catch (e) {
+        questions = [];
+        for (let i = 0; i < qCount; i += 1) {
+          questions.push(hybrid.generateParametricQuestion(grade, mountain.difficultyTier, i));
+        }
+      }
+      loading = false;
+      renderQuiz();
+    };
+
+    /* ============ RENDER 1: HALAMAN UTAMA PETA 10 LEVEL EKSPEDISI ============ */
+    const renderWorldMap = () => {
+      const grade = getMyGrade();
+      const prog = store.getExpeditionProgress();
+      const summary = exp.summarizeExpedition(prog);
+      const iconStars = manifest.iconUrl('icon_stars3');
+      const iconLock = manifest.iconUrl('icon_lock');
+      const iconCompass = manifest.iconUrl('icon_compass');
+      const iconChest = manifest.iconUrl('icon_chest');
+      const iconRocket = manifest.iconUrl('icon_rocket');
+      const iconIceaxe = manifest.iconUrl('icon_iceaxe');
+      const iconFlag = manifest.iconUrl('icon_flag');
+
+      const filteredLevels = exp.EXPEDITION_LEVELS.map((lv) => {
+        const list = exp.MOUNTAINS.filter((m) => m.level === lv.level).filter((m) => {
+          const unlocked = exp.isMountainUnlocked(m.id, prog);
+          const entry = exp.getMountainEntry(prog, m.id);
+          if (activeFilter === 'unlocked') return unlocked;
+          if (activeFilter === 'conquered') return entry.stars >= 1;
+          if (activeFilter === 'secret') return Boolean(m.isSecret);
+          return true;
+        });
+        return { lv, list };
+      }).filter((sec) => sec.list.length > 0);
+
+      root.innerHTML = `
+        <div class="stack-4" data-mountain-world-map>
+          <!-- Hero Ekspedisi 10 Level + Tombol Paspor Puncak + Toggle Audio SFX/BGM -->
+          <section class="mtn-exp-hero">
+            <div class="flex items-start justify-between flex-wrap gap-3">
+              <div style="flex:1;min-width:240px">
+                <div class="flex items-center gap-2 flex-wrap mb-2">
+                  <span class="badge" style="background:rgba(16,185,129,0.22);color:#A7F3D0;border:1px solid rgba(52,211,153,0.45)">EKSPEDISI 10 LEVEL • 26 GUNUNG + MARS</span>
+                  <span class="badge" style="background:rgba(255,255,255,0.12);color:#E0F2FE;border:1px solid rgba(255,255,255,0.2)">Bank Soal Aktif: Kelas ${grade} SMA</span>
+                </div>
+                <h2 class="h-section" style="color:#FFFFFF;margin:0">Peta Ekspedisi Naik Gunung Dunia</h2>
+                <p class="t-sm mt-1" style="color:#CBD5E1;max-width:680px">
+                  Mendaki bertahap dari <b>Mount Wycheproof (148 mdpl)</b> hingga <b>Mount Everest (8.848 mdpl)</b> dan buka puncak rahasia <b>Olympus Mons di Mars</b>. Bank soal hibrida anti-berulang otomatis mengikuti kelasmu!
+                </p>
+              </div>
+              <div class="flex flex-col items-end gap-2">
+                ${renderAudioButtonsHtml(false)}
+                <button type="button" class="mtn-passport-btn" data-open-passport-gallery>
+                  <i data-lucide="book-open" class="ic-sm"></i>
+                  <span>Lihat Paspor Puncak (${summary.conqueredCount}/${summary.totalMountains})</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="mtn-exp-hero-stats">
+              <div class="mtn-exp-stat">
+                <img src="${u.esc(iconFlag)}" alt="Puncak" />
+                <div>
+                  <div class="mtn-exp-stat-val">${summary.conqueredCount}/${summary.earthTotal}</div>
+                  <div class="mtn-exp-stat-lbl">Gunung Ditaklukkan</div>
+                </div>
+              </div>
+              <div class="mtn-exp-stat">
+                <img src="${u.esc(iconStars)}" alt="Bintang" />
+                <div>
+                  <div class="mtn-exp-stat-val">${summary.totalStars}/${summary.maxStars} ★</div>
+                  <div class="mtn-exp-stat-lbl">Total Bintang</div>
+                </div>
+              </div>
+              <div class="mtn-exp-stat">
+                <img src="${u.esc(iconIceaxe)}" alt="Ketinggian" />
+                <div>
+                  <div class="mtn-exp-stat-val">${summary.maxElevation > 0 ? `${summary.maxElevation.toLocaleString('id-ID')} mdpl` : '0 mdpl'}</div>
+                  <div class="mtn-exp-stat-lbl">Rekor Ketinggian</div>
+                </div>
+              </div>
+              <div class="mtn-exp-stat">
+                <img src="${u.esc(iconChest)}" alt="Hadiah Avatar" />
+                <div>
+                  <div class="mtn-exp-stat-val">${summary.unlockedRewards.length} Item</div>
+                  <div class="mtn-exp-stat-lbl">Hadiah Avatar Terbuka</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="mtn-exp-filters">
+              <button type="button" class="mtn-exp-filter-btn ${activeFilter === 'all' ? 'active' : ''}" data-exp-filter="all">Semua 10 Level + ★</button>
+              <button type="button" class="mtn-exp-filter-btn ${activeFilter === 'unlocked' ? 'active' : ''}" data-exp-filter="unlocked">Terbuka</button>
+              <button type="button" class="mtn-exp-filter-btn ${activeFilter === 'conquered' ? 'active' : ''}" data-exp-filter="conquered">Sudah Tuntas (${summary.conqueredCount})</button>
+              <button type="button" class="mtn-exp-filter-btn ${activeFilter === 'secret' ? 'active' : ''}" data-exp-filter="secret">Lv. ★ Mars</button>
+            </div>
+          </section>
+
+          <!-- 10 Seksi Level Berurutan + Lv.★ Puncak Rahasia -->
+          ${filteredLevels.length ? filteredLevels.map(({ lv, list }) => `
+            <section class="mtn-level-sec" data-expedition-level="${lv.level}">
+              <div class="mtn-level-head ${lv.isSecret ? 'is-secret' : ''}">
+                <div class="flex items-center gap-3 flex-wrap">
+                  <span class="mtn-level-badge" style="background:${lv.accent}">
+                    ${lv.isSecret ? `<img src="${u.esc(iconRocket)}" alt="Mars" style="width:18px;height:18px;object-fit:contain" />` : `<img src="${u.esc(iconIceaxe)}" alt="Lv" style="width:16px;height:16px;object-fit:contain" />`}
+                    <span>${u.esc(lv.code)}</span>
+                  </span>
+                  <div>
+                    <h3 class="h-card mtn-level-title" style="margin:0;color:${lv.isSecret ? '#FFF1F2' : 'var(--ink)'}">${u.esc(lv.title)}</h3>
+                    <div class="t-xs fw-6 mtn-level-sub" style="color:${lv.isSecret ? '#FECDD3' : 'var(--muted)'}">${u.esc(lv.subtitle)}</div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="badge mtn-level-bloom-badge" style="--lv-bg:${lv.badgeBg};--lv-accent:${lv.accent};background:var(--lv-bg);color:var(--lv-accent)">${u.esc(lv.bloomLabel)}</span>
+                  <span class="badge t-indigo mtn-level-meta-badge">${lv.questionsPerPos} Soal • ${stories ? stories.maxOxygenForLevel(lv.level) : 4} O₂</span>
+                </div>
+              </div>
+
+              <div class="mtn-card-grid ${list.length === 1 ? 'single-col' : ''}">
+                ${list.map((mtn) => {
+                  const unlocked = exp.isMountainUnlocked(mtn.id, prog);
+                  const entry = exp.getMountainEntry(prog, mtn.id);
+                  const donePos = Math.min(mtn.postCount, entry.completedPos);
+                  const pctPos = Math.round((donePos / Math.max(1, mtn.postCount)) * 100);
+                  const prevMtn = mtn.isSecret
+                    ? exp.MOUNTAIN_BY_ID.everest
+                    : exp.MOUNTAINS.find((x) => x.order === mtn.order - 1);
+                  const lockHint = mtn.isSecret
+                    ? 'Taklukkan Mount Everest (≥1★) untuk meluncur ke Mars!'
+                    : `Taklukkan ${prevMtn ? prevMtn.name : 'gunung sebelumnya'} (≥1★) untuk membuka`;
+
+                  return `
+                    <button
+                      type="button"
+                      class="mtn-card ${unlocked ? '' : 'locked'} ${entry.stars >= 1 ? 'conquered' : ''}"
+                      data-open-mountain="${u.esc(mtn.id)}"
+                      ${unlocked ? '' : 'aria-disabled="true"'}
+                    >
+                      <img src="${u.esc(manifest.cardUrl(mtn.cardImageKey))}" alt="${u.esc(mtn.name)}" class="mtn-card-bg" loading="lazy" />
+                      <div class="mtn-card-scrim"></div>
+
+                      <div class="mtn-card-top">
+                        <span class="mtn-elev-pill">
+                          ${mtn.isSecret ? `<img src="${u.esc(iconRocket)}" alt="Mars" style="width:16px;height:16px;object-fit:contain" />` : '⛰'}
+                          <span>${u.esc(exp.formatElevation(mtn))}</span>
+                        </span>
+                        <span class="mtn-diff-pill" style="background:${lv.accent}">${u.esc(mtn.bloomRange)}</span>
+                      </div>
+
+                      <div class="mtn-card-bot">
+                        <div>
+                          <h4 class="mtn-card-name">${u.esc(mtn.name)}</h4>
+                          <div class="mtn-card-country">${u.esc(mtn.country)} • #${mtn.order}</div>
+                        </div>
+
+                        <div class="mtn-card-meta-row">
+                          <span>${donePos}/${mtn.postCount} Pos</span>
+                          ${renderStarIndicator(entry.stars, iconStars)}
+                        </div>
+                        <div class="mtn-card-prog-track">
+                          <div class="mtn-card-prog-fill" style="width:${pctPos}%"></div>
+                        </div>
+
+                        <div class="flex items-center justify-between gap-2 flex-wrap mt-1">
+                          <span class="mtn-card-reward-chip">
+                            <img src="${u.esc(iconChest)}" alt="Hadiah" />
+                            <span>${u.esc(mtn.unlockAvatarRewardName)}</span>
+                          </span>
+                          <span class="badge ${entry.stars >= 1 ? 't-green' : 't-gold'}" style="font-size:11px">
+                            ${entry.stars >= 1 ? (mtn.isEndless ? `Gelombang ${entry.endlessWave || 1}` : 'Tuntas ✓') : (donePos > 0 ? `Lanjut Pos ${Math.min(mtn.postCount, donePos + 1)}` : 'Daki →')}
+                          </span>
+                        </div>
+                      </div>
+
+                      ${unlocked ? '' : `
+                        <div class="mtn-card-lock-overlay">
+                          <img src="${u.esc(iconLock)}" alt="Terkunci" />
+                          <div class="mtn-card-lock-txt">${u.esc(lockHint)}</div>
+                        </div>`}
+                    </button>`;
+                }).join('')}
+              </div>
+            </section>
+          `).join('') : `
+            <div class="card card-pad text-center">
+              <p class="fw-7 c-muted">Belum ada gunung pada filter ini. Pilih <b>Semua 10 Level + ★</b> untuk melihat peta ekspedisi lengkap.</p>
+            </div>`}
+        </div>`;
+
+      u.icons(root);
+      bindAudioToggleButtons(1);
+
+      const passportBtn = u.$('[data-open-passport-gallery]', root);
+      if (passportBtn) {
+        passportBtn.addEventListener('click', () => {
+          if (audio) audio.playSfx('step_pos');
+          openPassportBookModal();
+        });
+      }
+
+      u.$$('[data-exp-filter]', root).forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeFilter = btn.dataset.expFilter || 'all';
+          render();
+        });
+      });
+
+      u.$$('[data-open-mountain]', root).forEach((card) => {
+        card.addEventListener('click', () => {
+          const mid = card.dataset.openMountain;
+          const mtnObj = exp.MOUNTAIN_BY_ID[mid];
+          const curProg = store.getExpeditionProgress();
+          if (!exp.isMountainUnlocked(mid, curProg)) {
+            u.toast('Gunung masih terkunci!', { type: 'info', sub: 'Taklukkan gunung sebelumnya dengan minimal 1★ (≥60%) terlebih dahulu.' });
+            return;
+          }
+          activeMountainId = mid;
+          resetStopwatch();
+          if (audio) {
+            audio.playSfx('step_pos');
+            if (isBgmOn()) {
+              if (typeof audio.unlockBgm === 'function') audio.unlockBgm(mtnObj ? mtnObj.level : 1);
+              else audio.startBgm(mtnObj ? mtnObj.level : 1);
+            }
+          }
+          render();
+
+          /* Tampilkan Dialog Cerita Pembuka Level HANYA saat pertama kali masuk Level baru */
+          if (mtnObj && stories && isStoriesEnabled()) {
+            const seenLevels = (curProg.seenStories && curProg.seenStories.levels) || [];
+            const lvKey = String(mtnObj.level);
+            if (!seenLevels.includes(lvKey)) {
+              store.markExpeditionStorySeen('levels', lvKey);
+              const lvStory = stories.getLevelIntroStory(mtnObj.level);
+              const mStory = stories.getMountainStory(mtnObj.id);
+              openStoryDialogModal({
+                badge: lvStory.badge,
+                title: lvStory.title,
+                lines: lvStory.lines,
+                fact: mStory.fact,
+                econLink: mStory.econLink,
+                tone: lvStory.tone || (mtnObj.level >= 8 ? 'epic' : 'casual'),
+                ctaLabel: 'Siap Mendaki!',
+              });
+            }
+          }
+        });
+      });
+    };
+
+    /* ============ RENDER 2: HALAMAN DALAM GUNUNG (PETA POS + BUBBLE RAKA NON-BLOKIR) ============ */
+    const renderInsideMountain = () => {
+      const mtn = exp.MOUNTAIN_BY_ID[activeMountainId];
+      if (!mtn) {
+        activeMountainId = null;
+        renderWorldMap();
+        return;
+      }
+      const grade = getMyGrade();
+      const prog = store.getExpeditionProgress();
+      const entry = exp.getMountainEntry(prog, mtn.id);
+      const lv = exp.LEVEL_BY_NUM[mtn.level] || exp.EXPEDITION_LEVELS[0];
+      const nodes = exp.buildPosNodes(mtn);
+      const completedPos = Math.min(mtn.postCount, entry.completedPos);
+      const nextFrontierIdx = Math.min(mtn.postCount, completedPos + 1);
+      const userObj = store.get().user;
+      const posTip = stories ? stories.getPosBubbleTip(mtn.id, nextFrontierIdx) : 'Tetap fokus dan raih Combo XP!';
+
+      const iconBasecamp = manifest.iconUrl('icon_basecamp');
+      const iconCheckpoint = manifest.iconUrl('icon_checkpoint');
+      const iconFlag = manifest.iconUrl('icon_flag');
+      const iconLock = manifest.iconUrl('icon_lock');
+      const iconStars = manifest.iconUrl('icon_stars3');
+      const iconChest = manifest.iconUrl('icon_chest');
+      const rewardImgUrl =
+        mtn.unlockAvatarRewardId && EK.avatarManifest && typeof EK.avatarManifest.assetUrl === 'function'
+          ? EK.avatarManifest.assetUrl(mtn.unlockAvatarRewardId)
+          : '';
+
+      const STEP_Y = 122;
+      const TOP_PAD = 72;
+      const BOT_PAD = 72;
+      const canvasW = 640;
+      const canvasH = TOP_PAD + (nodes.length - 1) * STEP_Y + BOT_PAD;
+
+      const pts = nodes.map((nd, idx) => {
+        const rev = nodes.length - 1 - idx;
+        const y = TOP_PAD + rev * STEP_Y;
+        const isEdge = idx === 0 || idx === nodes.length - 1;
+        const x = isEdge ? canvasW / 2 : (idx % 2 === 1 ? canvasW * 0.25 : canvasW * 0.75);
+        return { idx, nd, x, y, side: isEdge ? 'center' : (idx % 2 === 1 ? 'left' : 'right') };
+      });
+
+      const fullPathD = buildVerticalCurvePath(pts);
+      const conqueredPts = pts.slice(0, Math.min(pts.length, completedPos + 1));
+      const conqueredPathD = conqueredPts.length >= 2 ? buildVerticalCurvePath(conqueredPts) : '';
+
+      root.innerHTML = `
+        <div class="stack-4" data-mountain-inside="${u.esc(mtn.id)}">
+          <!-- Header Navigasi + Audio Toggle SFX/BGM + Stopwatch Speedrun -->
+          <div class="mtn-inside-topbar">
+            <div class="flex items-center gap-3 flex-wrap">
+              <button type="button" class="btn btn-white btn-sm" data-back-world>
+                <i data-lucide="arrow-left"></i><span>Peta 10 Level</span>
+              </button>
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="badge" style="background:${lv.accent};color:#fff">${u.esc(lv.code)}</span>
+                  <span class="badge t-indigo">${u.esc(exp.formatElevation(mtn))}</span>
+                  <span class="badge t-green">Kelas ${grade} • ${stories ? stories.maxOxygenForLevel(mtn.level) : 4} O₂</span>
+                </div>
+                <h2 class="h-card c-ink mt-1" style="margin-bottom:0">${u.esc(mtn.name)} <span class="t-xs fw-6 c-muted">(${u.esc(mtn.country)})</span></h2>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2 flex-wrap">
+              ${renderAudioButtonsHtml(true)}
+              <div class="badge t-gold" style="padding:7px 12px;font-size:13px">
+                <i data-lucide="timer" class="ic-xs"></i>
+                <span>STOPWATCH SPEEDRUN: <b data-stopwatch data-no-translate="true">${u.esc(u.fmtStopwatch(swElapsedMs))}</b></span>
+              </div>
+              <button type="button" class="icon-btn" data-toggle-timer data-timer-running="${swRunning ? '1' : '0'}" title="Mulai/Jeda Stopwatch" aria-label="Mulai atau Jeda Stopwatch">
+                <i data-lucide="${swRunning ? 'pause' : 'play'}"></i>
+              </button>
+              <button type="button" class="icon-btn" data-reset-timer title="Reset Stopwatch" aria-label="Reset Stopwatch">
+                <i data-lucide="rotate-ccw"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Panggung Atmosferik Gunung + Gelembung Tips Raka Non-Blokir + Jalur Pos Zig-Zag -->
+          <section class="mtn-inside-stage">
+            <img src="${u.esc(manifest.cardUrl(mtn.cardImageKey))}" alt="${u.esc(mtn.name)}" class="mtn-inside-bg-img" />
+            <div class="mtn-inside-scrim"></div>
+
+            <div class="mtn-inside-content">
+              <!-- Speech Bubble 1 Baris Non-Blokir Maskot Resmi Raka (antar-Pos biasa!) -->
+              <div class="mtn-raka-bubble" data-raka-pos-tip>
+                <div style="flex-shrink:0">${renderOfficialRakaHtml(44, mtn.level >= 8 ? 'epic' : mtn.level >= 5 ? 'think' : 'wave')}</div>
+                <div class="mtn-raka-bubble-text">
+                  <span style="color:#6EE7B7;font-weight:900">Raka:</span> ${u.esc(posTip)}
+                </div>
+              </div>
+
+              <!-- Banner Peti Hadiah Puncak -->
+              <div class="mtn-chest-banner">
+                <div class="flex items-center gap-3">
+                  <img src="${u.esc(iconChest)}" alt="Peti Hadiah" style="width:48px;height:48px;object-fit:contain;flex-shrink:0" />
+                  ${rewardImgUrl ? `<img src="${u.esc(rewardImgUrl)}" alt="${u.esc(mtn.unlockAvatarRewardName)}" style="width:48px;height:48px;object-fit:contain;border-radius:12px;background:rgba(255,255,255,0.92);padding:3px;flex-shrink:0" />` : ''}
+                  <div>
+                    <div class="t-xs fw-8" style="color:#FDE68A">${entry.stars >= 1 ? 'HADIAH PUNCAK TERBUKA ✓' : 'HADIAH PUNCAK EKSPEDISI'}</div>
+                    <div class="fw-9" style="font-size:15px;color:#FFFFFF">${u.esc(mtn.unlockAvatarRewardName)}</div>
+                    <div class="t-xs fw-6" style="color:#E2E8F0">${u.esc(mtn.tagline)}</div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-3">
+                  <div style="text-align:right">
+                    <div class="t-xs fw-7" style="color:#CBD5E1">Progres Gunung</div>
+                    <div class="fw-9" style="color:#FFFFFF">${completedPos}/${mtn.postCount} Pos</div>
+                  </div>
+                  ${renderStarIndicator(entry.stars, iconStars)}
+                </div>
+              </div>
+
+              <!-- Kanvas Jalur Zig-Zag -->
+              <div class="mtn-trail-canvas" style="height:${canvasH}px">
+                <svg class="mtn-trail-svg" viewBox="0 0 ${canvasW} ${canvasH}" preserveAspectRatio="none" aria-hidden="true">
+                  <path d="${fullPathD}" fill="none" stroke="rgba(255,255,255,0.34)" stroke-width="6" stroke-dasharray="10 10" stroke-linecap="round" />
+                  ${conqueredPathD ? `<path d="${conqueredPathD}" fill="none" stroke="#34D399" stroke-width="7" stroke-linecap="round" />` : ''}
+                </svg>
+
+                ${pts.map(({ idx, nd, y, side }) => {
+                  const isBase = nd.type === 'basecamp';
+                  const isSummit = nd.type === 'summit';
+                  const posStars = Number(entry.posStars && entry.posStars[String(idx)]) || 0;
+                  const isDone = !isBase && posStars >= 1;
+                  const isCurrent = !isBase && idx === nextFrontierIdx;
+                  const isLocked = !isBase && idx > nextFrontierIdx && !mtn.isEndless;
+
+                  const iconUrl = isBase
+                    ? iconBasecamp
+                    : isLocked
+                    ? iconLock
+                    : isSummit
+                    ? iconFlag
+                    : iconCheckpoint;
+
+                  const climberAvHtml = isCurrent
+                    ? renderAvatarHtml(userObj, 56, { pose: celebrateVictory ? 'pose_celebrate' : 'pose_ready' })
+                    : '';
+
+                  const iconBtnHtml = `
+                    <button
+                      type="button"
+                      class="mtn-pos-icon-btn ${isDone ? 'done' : ''} ${isCurrent ? 'current' : ''} ${isLocked ? 'locked' : ''}"
+                      data-start-pos="${idx}"
+                      ${isBase || isLocked ? 'disabled' : ''}
+                      title="${u.esc(nd.title)}"
+                    >
+                      ${isCurrent && climberAvHtml
+                        ? climberAvHtml
+                        : `<img src="${u.esc(iconUrl)}" alt="${u.esc(nd.label)}" class="pos-ic" />`}
+                    </button>`;
+
+                  const infoCardHtml = `
+                    <div class="mtn-pos-info-card ${isCurrent ? 'current' : ''} ${isDone ? 'done' : ''}">
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="fw-9" style="font-size:13.5px;color:#FFFFFF">${u.esc(nd.label)}</span>
+                        <span class="t-xs fw-8" style="color:#93C5FD">${nd.elevation.toLocaleString('id-ID')} ${u.esc(mtn.elevationUnit || 'mdpl')}</span>
+                      </div>
+                      <div class="flex items-center justify-between gap-2 mt-1">
+                        ${isBase
+                          ? `<span class="t-xs fw-7" style="color:#A7F3D0">Titik Awal Ekspedisi</span>`
+                          : isLocked
+                          ? `<span class="t-xs fw-7" style="color:#94A3B8">Selesaikan Pos ${idx - 1} dulu</span>`
+                          : `${renderStarIndicator(posStars, iconStars)}
+                             <button type="button" class="btn ${isCurrent ? 'btn-primary' : 'btn-white'} btn-sm" style="padding:4px 10px;min-height:28px;font-size:11.5px" data-start-pos="${idx}">
+                               ${isDone ? 'Ulangi' : (isSummit ? 'Taklukkan!' : 'Mulai')}
+                             </button>`}
+                      </div>
+                    </div>`;
+
+                  let rowJustify = 'center';
+                  let rowContent = '';
+                  if (side === 'left') {
+                    rowJustify = 'flex-start';
+                    rowContent = `<div style="display:flex;align-items:center;gap:16px;margin-left:14%">${iconBtnHtml}${infoCardHtml}</div>`;
+                  } else if (side === 'right') {
+                    rowJustify = 'flex-end';
+                    rowContent = `<div style="display:flex;align-items:center;gap:16px;margin-right:14%">${infoCardHtml}${iconBtnHtml}</div>`;
+                  } else {
+                    rowJustify = 'center';
+                    rowContent = `<div style="display:flex;align-items:center;gap:16px">${iconBtnHtml}${infoCardHtml}</div>`;
+                  }
+
+                  return `<div class="mtn-pos-row" style="top:${y}px;justify-content:${rowJustify}">${rowContent}</div>`;
+                }).join('')}
+              </div>
+            </div>
+          </section>
+        </div>`;
+
+      u.icons(root);
+      bindAudioToggleButtons(mtn.level);
+
+      const backBtn = u.$('[data-back-world]', root);
+      if (backBtn) {
+        backBtn.addEventListener('click', () => {
+          stopStopwatch();
+          activeMountainId = null;
+          if (audio && isBgmOn()) audio.startBgm(1);
+          render();
+        });
+      }
+
+      const toggleSw = u.$('[data-toggle-timer]', root);
+      if (toggleSw) {
+        toggleSw.addEventListener('click', () => {
+          if (swRunning) {
+            stopStopwatch();
+            updateStopwatchDom();
+          } else {
+            startStopwatch();
+          }
+        });
+      }
+
+      const resetSw = u.$('[data-reset-timer]', root);
+      if (resetSw) {
+        resetSw.addEventListener('click', resetStopwatch);
+      }
+
+      u.$$('[data-start-pos]', root).forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const pIdx = Number(btn.dataset.startPos);
+          const nd = nodes[pIdx];
+          if (!nd || nd.type === 'basecamp') return;
+          if (pIdx > nextFrontierIdx && !mtn.isEndless) {
+            u.toast(`Selesaikan Pos ${pIdx - 1} terlebih dahulu!`, { type: 'info' });
+            return;
+          }
+          openPosQuizModal(mtn, nd);
+        });
+      });
+    };
+
+    const render = () => {
+      if (destroyed) return;
+      if (activeMountainId) renderInsideMountain();
+      else renderWorldMap();
+    };
+
+    render();
+    if (audio && isBgmOn()) {
+      audio.startBgm(activeMountainId && exp.MOUNTAIN_BY_ID[activeMountainId] ? exp.MOUNTAIN_BY_ID[activeMountainId].level : 1);
+    }
+
+    const unsub = store.on ? store.on('mountain', () => { if (!destroyed) render(); }) : null;
+    return () => {
+      destroyed = true;
+      stopStopwatch();
+      if (audio) audio.stopBgm();
+      if (typeof unsub === 'function') unsub();
+    };
+  };
+})();

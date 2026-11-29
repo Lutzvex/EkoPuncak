@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="id" data-page-scope="app">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="google" content="notranslate" />
+  <title>EkoPuncak App — Dashboard &amp; Petualangan Ekonomi SMA</title>
+  <meta name="description" content="Aplikasi Utama EkoPuncak: Dashboard Analitik Belajar, Buku Paket Resmi Kemendikbudristek, Peta Naik Gunung, EkoTutor AI, Study Room, Liga Zamrud, dan Pengaturan Akun." />
+  <meta name="theme-color" content="#0B1120" />
+  <link rel="icon" type="image/x-icon" href="/favicon.ico?v=2" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/brand/favicon-32x32.png?v=2" />
+  <link rel="icon" type="image/png" sizes="16x16" href="/assets/brand/favicon-16x16.png?v=2" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/brand/apple-touch-icon.png?v=2" />
+  <link rel="manifest" href="/site.webmanifest?v=2" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="EkoPuncak" />
+  <meta property="og:title" content="EkoPuncak App — Dashboard &amp; Portal Guru Ekonomi SMA" />
+  <meta property="og:description" content="Dashboard Analitik Belajar, Peta Naik Gunung, Buku Paket Resmi, EkoTutor AI, Liga Zamrud &amp; Portal Guru EkoPuncak." />
+  <meta property="og:image" content="/assets/brand/og-ekopuncak.png?v=2" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="EkoPuncak App — Dashboard &amp; Portal Guru Ekonomi SMA" />
+  <meta name="twitter:description" content="Belajar Ekonomi SMA Kelas 10–12 lewat Peta Naik Gunung, EkoTutor AI, dan Portal Guru." />
+  <meta name="twitter:image" content="/assets/brand/og-ekopuncak.png?v=2" />
+
+  <!-- Font: Plus Jakarta Sans (UI) + Nunito (angka, judul & aksara Kiril/Cyrillic) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Modular Stylesheets -->
+  <link rel="stylesheet" href="assets/css/core-theme.css?v=9.2" />
+  <link rel="stylesheet" href="assets/css/components-3d.css?v=9.1" />
+  <link rel="stylesheet" href="assets/css/app-views.css?v=9.1" />
+  <link rel="stylesheet" href="assets/css/theme-system.css?v=9.9" />
+  <script>
+    (function () {
+      try {
+        var uid = '';
+        try {
+          var rawSess = localStorage.getItem('ekopuncak-session-v1') || localStorage.getItem('ekopuncak_session');
+          if (rawSess) {
+            var parsedSess = JSON.parse(rawSess);
+            uid = (parsedSess && parsedSess.user && parsedSess.user.id) ? String(parsedSess.user.id) : '';
+          }
+        } catch (e) {}
+        var mode = (uid && localStorage.getItem('ekopuncak_theme_' + uid)) || localStorage.getItem('ekopuncak_theme') || 'light';
+        var dark = mode === 'dark' || (mode === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+        document.documentElement.classList.toggle('dark', dark);
+        var sbCollapsed = localStorage.getItem('ekopuncak_sidebar_collapsed');
+        if (sbCollapsed === '1' || sbCollapsed === 'true') {
+          document.documentElement.setAttribute('data-sidebar-collapsed', 'true');
+        }
+        var a11y = JSON.parse(localStorage.getItem('ekopuncak_accessibility') || '{}');
+        var sz = a11y.textSize || 'normal';
+        var scaleVal = sz === 'xlarge' ? '125' : sz === 'large' ? '112' : '100';
+        document.documentElement.setAttribute('data-text-size', sz);
+        document.documentElement.dataset.fontScale = scaleVal;
+        if (a11y.highContrast) {
+          document.documentElement.setAttribute('data-high-contrast', '1');
+          document.documentElement.dataset.contrast = 'high';
+        }
+        if (a11y.reduceMotion) {
+          document.documentElement.setAttribute('data-reduce-motion', 'true');
+        }
+        var lang = (uid && localStorage.getItem('ekopuncak_lang_' + uid)) || 'id';
+        document.documentElement.lang = lang;
+        if (lang === 'ar') document.documentElement.dir = 'rtl';
+      } catch (e) {}
+    })();
+  </script>
+
+  <!-- Ikon Lokal + Cadangan CDN -->
+  <script src="assets/vendor/lucide.min.js"></script>
+  <script>
+    if (!window.lucide) {
+      document.write('<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"><\/script>');
+    }
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" async></script>
+</head>
+<body>
+  <div class="app" id="app">
+    <!-- ============ Sidebar ============ -->
+    <aside class="sidebar" id="sidebar" aria-label="Navigasi utama">
+      <div class="sidebar-head">
+        <a href="#dashboard" id="sidebarBrandLink" class="brand" style="text-decoration:none" aria-label="Dashboard EkoPuncak">
+          <div class="brand-mark"><img src="assets/brand/logo-192.png?v=2" alt="Logo EkoPuncak" class="eko-brand-logo-img" width="42" height="42" decoding="async" /></div>
+          <div class="brand-text">
+            <div class="brand-name" data-no-translate="true">EkoPuncak</div>
+            <div class="brand-sub">Ekonomi SMA · Kelas 10–12</div>
+          </div>
+        </a>
+        <button type="button" class="icon-btn sb-toggle-btn" id="sidebarToggleBtn" data-sidebar-toggle aria-label="Tutup atau buka sidebar" title="Tutup Sidebar">
+          <i data-lucide="panel-left-close" class="ic-collapse"></i>
+          <i data-lucide="panel-left-open" class="ic-expand"></i>
+        </button>
+        <button type="button" class="icon-btn only-mobile ml-auto" id="sidebarClose" aria-label="Tutup menu"><i data-lucide="x"></i></button>
+      </div>
+
+      <nav class="nav" id="nav">
+        <div class="nav-label" data-i18n="nav.section.learn">Belajar</div>
+        <a href="#dashboard" data-route="dashboard" data-tooltip="Beranda" class="nav-link t-green"><span class="nav-ic"><i data-lucide="house"></i></span><span class="nav-text" data-i18n="nav.dashboard">Dashboard</span></a>
+        <a href="#learning" data-route="learning" data-tooltip="Belajar &amp; Materi" class="nav-link t-sky"><span class="nav-ic"><i data-lucide="book-open"></i></span><span class="nav-text" data-i18n="nav.learning">Belajar &amp; Materi</span></a>
+        <a href="#mountain" data-route="mountain" data-tooltip="Naik Gunung" class="nav-link t-indigo"><span class="nav-ic"><i data-lucide="mountain"></i></span><span class="nav-text" data-i18n="nav.mountain">Naik Gunung</span><span class="nav-tag" data-i18n="nav.tagFun">Seru</span></a>
+        <a href="#question-bank" data-route="question-bank" data-tooltip="Bank Soal HOTS" class="nav-link t-green"><span class="nav-ic"><i data-lucide="book-open-check"></i></span><span class="nav-text" data-i18n="nav.questionBank">Bank Soal HOTS</span></a>
+        <a href="#tutor" data-route="tutor" data-tooltip="EkoTutor AI" class="nav-link t-violet"><span class="nav-ic"><i data-lucide="bot"></i></span><span class="nav-text" data-i18n="nav.tutor">AI Tutor</span></a>
+        <div class="nav-label" data-i18n="nav.section.community">Komunitas</div>
+        <a href="#room" data-route="room" data-tooltip="Ruang Belajar" class="nav-link t-pink"><span class="nav-ic"><i data-lucide="users"></i></span><span class="nav-text" data-i18n="nav.room">Study Room</span></a>
+        <a href="#leaderboard" data-route="leaderboard" data-tooltip="Tantangan &amp; Peringkat" class="nav-link t-gold"><span class="nav-ic"><i data-lucide="trophy"></i></span><span class="nav-text" data-i18n="nav.leaderboard">Tantangan &amp; Peringkat</span></a>
+        <div class="nav-label" data-i18n="nav.section.system">Sistem &amp; Akun</div>
+        <a href="#settings" data-route="settings" data-tooltip="Pengaturan" class="nav-link t-green"><span class="nav-ic"><i data-lucide="settings"></i></span><span class="nav-text" data-i18n="nav.settings">Pengaturan</span></a>
+      </nav>
+
+      <div class="sidebar-foot" id="sidebarUser"></div>
+    </aside>
+    <div class="backdrop hidden" id="sidebarBackdrop"></div>
+
+    <!-- ============ Main column ============ -->
+    <div class="main" id="main-content">
+      <header class="topbar">
+        <div class="topbar-in">
+          <button type="button" class="icon-btn topbar-sb-toggle only-mobile only-tablet-nav" id="sidebarOpen" data-topbar-sidebar-toggle aria-label="Buka sidebar" title="Buka Sidebar"><i data-lucide="panel-left"></i></button>
+          <div class="mobile-top-left" id="mobileTopLeft">
+            <a href="#dashboard" class="mobile-top-brand" aria-label="Beranda EkoPuncak">
+              <span class="mobile-top-logo"><img src="assets/brand/logo-192.png?v=2" alt="Logo EkoPuncak" class="eko-brand-logo-img" width="32" height="32" decoding="async" /></span>
+              <span class="mobile-top-name" data-no-translate="true">EkoPuncak</span>
+            </a>
+            <div id="mobileGradeWrap"></div>
+          </div>
+          <div class="topbar-title flex-1">
+            <div class="crumb" id="pageCrumb">EkoPuncak</div>
+            <h1 id="pageTitle">Dashboard</h1>
+          </div>
+          <div class="grade-lock-wrap hide-mobile" id="gradeSwitch" aria-label="Identitas kelas aktif"></div>
+          <div class="flex items-center gap-2" id="topStats"></div>
+        </div>
+      </header>
+
+      <main class="view" id="view">
+        <div class="boot">
+          <img src="assets/brand/logo-192.png?v=2" alt="Logo EkoPuncak" class="boot-logo" width="64" height="64" decoding="async" />
+          <div>Memuat EkoPuncak…</div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Bottom navigation (mobile — 5 menu inti proporsional) -->
+  <nav class="bottom-nav" id="bottomNav" aria-label="Navigasi bawah">
+    <a href="#dashboard" data-route="dashboard" class="t-green"><i data-lucide="house"></i><span data-i18n="nav.home">Beranda</span></a>
+    <a href="#learning" data-route="learning" class="t-sky"><i data-lucide="book-open"></i><span data-i18n="nav.learnShort">Belajar</span></a>
+    <a href="#mountain" data-route="mountain" class="t-indigo"><i data-lucide="mountain"></i><span data-i18n="nav.mountainShort">Gunung</span></a>
+    <a href="#question-bank" data-route="question-bank" class="t-green"><i data-lucide="book-open-check"></i><span data-i18n="nav.questionBankShort">Bank Soal</span></a>
+    <a href="#tutor" data-route="tutor" class="t-violet"><i data-lucide="bot"></i><span data-i18n="nav.tutorShort">EkoTutor</span></a>
+  </nav>
+
+  <div id="modalRoot"></div>
+  <div class="toast-root" id="toastRoot"></div>
+  <div class="toast-stack" id="toastStack"></div>
+  <canvas id="confetti"></canvas>
+
+  <!-- Modul Utama EkoPuncak -->
+  <script src="src/config/supabase-config.js?v=8.6"></script>
+  <script src="src/config/app-config.js?v=5.8"></script>
+  <script src="src/config/ai-config.js?v=5.8"></script>
+  <script src="src/config/audio-fx.js?v=5.8"></script>
+
+  <script src="src/core/utils.js?v=8.3"></script>
+  <script src="src/core/i18n.js?v=8.3"></script>
+  <script src="src/core/live-translator.js?v=6.1"></script>
+  <script src="src/core/db-client.js?v=9.9"></script>
+
+  <script src="src/data/textbook-library.js?v=8.1"></script>
+  <script src="src/data/economics-curriculum-videos.js?v=8.1"></script>
+  <script src="src/data/curriculum-kelas10.js?v=5.8"></script>
+  <script src="src/data/curriculum-kelas11.js?v=5.8"></script>
+  <script src="src/data/curriculum-kelas12.js?v=8.1"></script>
+  <script src="src/data/curriculum-data.js?v=8.1"></script>
+  <script src="src/data/mountain-questions.js?v=5.8"></script>
+  <script src="src/data/mountain-manifest.js?v=7.1"></script>
+  <script src="src/data/mountains-expedition.js?v=7.1"></script>
+  <script src="src/data/expedition-stories.js?v=7.2"></script>
+  <script src="src/core/expedition-audio.js?v=7.3"></script>
+  <script src="src/core/hybrid-question-engine.js?v=7.1"></script>
+  <script src="src/data/hots-parametric-engine.js?v=8.2"></script>
+  <script src="src/data/hots-question-bank.js?v=8.2"></script>
+  <script src="src/data/hots-textbook-questions.js?v=8.2"></script>
+  <script src="src/data/hots-internet-questions.js?v=8.2"></script>
+  <script src="src/core/hots-bank-merger.js?v=8.2"></script>
+  <script src="src/components/question-media-renderer.js?v=8.2"></script>
+  <script src="src/components/question-interaction-panel.js?v=8.2"></script>
+  <script src="src/data/challenges-data.js?v=5.8"></script>
+  <script src="src/data/community-data.js?v=5.8"></script>
+  <script src="src/data/indonesia-schools.js?v=5.8"></script>
+
+  <script src="src/core/progress-engine.js?v=8.1"></script>
+  <script src="src/core/state.js?v=9.9"></script>
+  <script src="src/core/notifications.js?v=5.8"></script>
+  <script src="src/core/pdf-engine.js?v=8.3"></script>
+  <script src="src/core/cross-platform-sync.js?v=8.7"></script>
+  <script src="src/core/rag-engine.js?v=5.8"></script>
+  <script src="src/core/auth-guard.js?v=9.8"></script>
+
+  <script src="src/components/illustrations.js?v=8.5"></script>
+  <script src="src/components/league-rank-emblem.js?v=8.5"></script>
+  <script src="src/components/toast.js?v=5.8"></script>
+  <script src="src/components/avatar-manifest.js?v=8.0"></script>
+  <script src="src/components/avatar-vector-engine.js?v=8.0"></script>
+  <script src="src/data/avatarCosmetics.js?v=9.9"></script>
+  <script src="src/components/avatar-with-frame.js?v=9.9"></script>
+  <script src="src/components/avatar-studio.js?v=9.9"></script>
+  <script src="src/components/teacher-avatar.js?v=9.9"></script>
+  <script src="src/core/teacher-identity-validator.js?v=9.3"></script>
+  <script src="src/core/teacher-service.js?v=9.8"></script>
+  <script src="src/components/student-class-hub.js?v=9.3"></script>
+  <script src="src/components/raka-mascot.js?v=7.3"></script>
+  <script src="src/components/quiz-modal.js?v=5.8"></script>
+  <script src="src/components/sidebar.js?v=9.0"></script>
+  <script src="src/components/topbar.js?v=9.0"></script>
+
+  <script src="src/views/dashboard-view.js?v=9.0"></script>
+  <script src="src/views/learning-view.js?v=8.3"></script>
+  <script src="src/views/mountain-view.js?v=7.3"></script>
+  <script src="src/views/question-bank-view.js?v=8.3"></script>
+  <script src="src/views/tutor-view.js?v=5.8"></script>
+  <script src="src/views/room-view.js?v=6.3"></script>
+  <script src="src/views/leaderboard-view.js?v=8.5"></script>
+  <script src="src/views/settings-view.js?v=9.0"></script>
+
+  <!-- Portal Guru EkoPuncak (5 Modul + Profil Guru) -->
+  <script src="src/views/teacher/teacher-dashboard-view.js?v=9.7"></script>
+  <script src="src/views/teacher/teacher-classes-view.js?v=9.7"></script>
+  <script src="src/views/teacher/teacher-assignments-view.js?v=9.0"></script>
+  <script src="src/views/teacher/teacher-grades-view.js?v=9.0"></script>
+  <script src="src/views/teacher/teacher-announcements-view.js?v=9.0"></script>
+  <script src="src/views/teacher/teacher-profile-view.js?v=9.8"></script>
+
+  <script src="src/core/router.js?v=9.0"></script>
+</body>
+</html>

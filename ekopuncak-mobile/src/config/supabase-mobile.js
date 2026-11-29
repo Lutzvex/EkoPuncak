@@ -1,0 +1,468 @@
+import './expo-runtime-shim';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { createClient } from '@supabase/supabase-js';
+import { getLeagueForXP, getLevelInfo } from '../theme/colors';
+
+if (
+  typeof globalThis.URL === 'undefined' ||
+  typeof globalThis.URLSearchParams === 'undefined'
+) {
+  try {
+    require('react-native-url-polyfill/auto');
+  } catch (e) {}
+}
+
+export const SUPABASE_CONFIG = Object.freeze({
+  SUPABASE_URL: 'https://tpmlnvzildurclxxdqkj.supabase.co',
+  SUPABASE_REST_URL: 'https://tpmlnvzildurclxxdqkj.supabase.co/rest/v1/',
+  SUPABASE_ANON_KEY:
+    'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRwbWxudnppbGR1cmNseHhkcWtqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQzMzc1MDksImV4cCI6MjEwOTkxMzUwOX0.QLuGtYDpnz0SIRZyfn0rXPKB9m5xfbZaxejVH4CHvKg',
+  PROJECT_REF: 'tpmlnvzildurclxxdqkj',
+  PDF_STORAGE_BUCKET: 'course_pdfs',
+  AVATAR_STORAGE_BUCKET: 'avatars',
+  CLASS_MATERIALS_BUCKET: 'class-materials',
+  TEACHER_VERIFY_REQUIRED: false,
+  TABLES: Object.freeze({
+    profiles: 'profiles',
+    userSyncState: 'user_sync_state',
+    mountain: 'mountain_progress',
+    rooms: 'study_rooms',
+    roomMessages: 'room_messages',
+    aiChatSessions: 'ai_chat_sessions',
+    chatSessions: 'chat_sessions',
+    schoolsRegistry: 'schools_registry',
+    knowledgeChunks: 'knowledge_chunks',
+    questionBankItems: 'question_bank_items',
+    hybridQuestions: 'hybrid_questions',
+    userQuestionAttempts: 'user_question_attempts',
+    subchapterResults: 'subchapter_results',
+    userLearningLibrary: 'user_learning_library',
+    userProgress: 'user_progress',
+    challengeScores: 'challenge_scores',
+    feedback: 'feedback',
+    classes: 'classes',
+    classMembers: 'class_members',
+    teacherAssignments: 'teacher_assignments',
+    assignmentSubmissions: 'assignment_submissions',
+    classAnnouncements: 'class_announcements',
+  }),
+});
+
+export const supabase = createClient(
+  SUPABASE_CONFIG.SUPABASE_URL,
+  SUPABASE_CONFIG.SUPABASE_ANON_KEY,
+  {
+    auth: {
+      storage: AsyncStorage,
+      autoRefreshToken: true,
+      persistSession: true,
+      detectSessionInUrl: false,
+    },
+    global: {
+      fetch: (...args) => globalThis.fetch(...args),
+    },
+    realtime: {
+      params: { eventsPerSecond: 10 },
+    },
+  }
+);
+
+export const TABLES = SUPABASE_CONFIG.TABLES;
+
+export function isEmailUnconfirmedError(msg) {
+  return /Email not confirmed|email_not_confirmed|not confirmed/i.test(String(msg || ''));
+}
+
+export function translateAuthError(msg) {
+  const m = String(msg || '');
+  if (/expired|otp_expired|invalid.*otp|token.*invalid|invalid.*token|otp_disabled|verify/i.test(m)) {
+    return 'Kode OTP tidak cocok atau sudah kedaluwarsa. Periksa kembali atau klik Kirim Ulang Kode.';
+  }
+  if (/already registered|already been registered|User already|user_already_exists/i.test(m)) {
+    return "Email ini sudah terdaftar. Silakan kembali dan masuk melalui halaman Masuk Akun.";
+  }
+  if (/rate limit|too many|over_email_send_rate_limit|only request this after/i.test(m)) {
+    return 'Terlalu banyak permintaan kode. Tunggu sebentar lalu coba lagi.';
+  }
+  if (isEmailUnconfirmedError(m)) {
+    return 'Email kamu belum diverifikasi. Silakan verifikasi 6 digit kode OTP terlebih dahulu.';
+  }
+  if (/Invalid login credentials|invalid_credentials/i.test(m)) {
+    return 'Email atau kata sandi salah. Periksa kembali isianmu.';
+  }
+  if (/Password should be at least|weak_password/i.test(m)) {
+    return 'Password minimal 6 karakter agar akunmu tetap aman.';
+  }
+  if (/valid email|invalid email|Unable to validate email/i.test(m)) {
+    return 'Format email tidak valid. Pastikan menggunakan alamat email aktif.';
+  }
+  return 'Terjadi kendala saat memproses permintaan. Silakan coba lagi sebentar.';
+}
+
+export const compactAvatarCfg = (cfg) => {
+  if (!cfg || typeof cfg !== 'object') return null;
+  const { history, ...rest } = cfg;
+  return rest;
+};
+
+function deriveInitialsFromName(name, email) {
+  const clean = String(name || '').trim();
+  if (clean && !/^pendaki(\s+baru)?$/i.test(clean)) {
+    const parts = clean.split(/\s+/).filter(Boolean);
+    return parts.length === 1
+      ? parts[0].slice(0, 2).toUpperCase()
+      : (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  }
+  const em = String(email || '').split('@')[0].replace(/[._-]+/g, ' ').trim();
+  return em ? em.slice(0, 2).toUpperCase() : 'EP';
+}
+
+const B64_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+function decodeBase64ToBytes(b64Str) {
+  const clean = String(b64Str || '').replace(/[^A-Za-z0-9+/=]/g, '');
+  const len = clean.length;
+  const pad = clean.endsWith('==') ? 2 : clean.endsWith('=') ? 1 : 0;
+  const bytesLen = Math.max(0, Math.floor((len * 3) / 4) - pad);
+  const out = new Uint8Array(bytesLen);
+  let p = 0;
+  for (let i = 0; i < len; i += 4) {
+    const c1 = B64_CHARS.indexOf(clean[i]);
+    const c2 = B64_CHARS.indexOf(clean[i + 1]);
+    const c3 = clean[i + 2] === '=' ? 0 : B64_CHARS.indexOf(clean[i + 2]);
+    const c4 = clean[i + 3] === '=' ? 0 : B64_CHARS.indexOf(clean[i + 3]);
+    const n = (c1 << 18) | (c2 << 12) | (c3 << 6) | c4;
+    if (p < bytesLen) out[p++] = (n >> 16) & 255;
+    if (p < bytesLen) out[p++] = (n >> 8) & 255;
+    if (p < bytesLen) out[p++] = n & 255;
+  }
+  return out;
+}
+
+/**
+ * Unggah foto avatar terkompresi (JPEG max 256x256) dari React Native ke
+ * Supabase Storage bucket `avatars` (`${userId}/avatar.jpg`).
+ * Jika bucket belum dibuat / offline, otomatis fallback ke Data URI terkompresi
+ * agar foto tetap tersinkron 100% Web <-> Mobile.
+ */
+export async function uploadAvatarPhotoMobile(userId, base64OrDataUrl) {
+  const cleanUid = String(userId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '_');
+  const raw = String(base64OrDataUrl || '').trim();
+  if (!cleanUid || !raw) return raw;
+  if (/^https?:\/\//i.test(raw)) return raw;
+
+  const isDataUri = raw.startsWith('data:image/');
+  const dataUri = isDataUri ? raw : `data:image/jpeg;base64,${raw}`;
+  const b64Payload = isDataUri ? (raw.split(',')[1] || '') : raw;
+  if (!b64Payload) return dataUri;
+
+  try {
+    const bytes = decodeBase64ToBytes(b64Payload);
+    const bucket = SUPABASE_CONFIG.AVATAR_STORAGE_BUCKET || 'avatars';
+    const filePath = `${cleanUid}/avatar.jpg`;
+    const { error } = await supabase.storage.from(bucket).upload(filePath, bytes, {
+      upsert: true,
+      contentType: 'image/jpeg',
+      cacheControl: '3600',
+    });
+    if (!error) {
+      const pub = supabase.storage.from(bucket).getPublicUrl(filePath);
+      const pubUrl = pub?.data?.publicUrl;
+      if (pubUrl) return `${pubUrl}?t=${Date.now()}`;
+    }
+  } catch (e) {
+    /* Fallback mulus ke Data URI terkompresi */
+  }
+  return dataUri;
+}
+
+function extractCompletedPostsList(expProg) {
+  const posts = [];
+  const mtns = expProg && expProg.mountains && typeof expProg.mountains === 'object' ? expProg.mountains : {};
+  Object.entries(mtns).forEach(([mid, entry]) => {
+    if (!entry || typeof entry !== 'object') return;
+    const maxPos = Math.max(Number(entry.completedPos) || 0, 0);
+    for (let p = 1; p <= maxPos; p += 1) {
+      posts.push(`${mid}:${p}`);
+    }
+    if (entry.posStars && typeof entry.posStars === 'object') {
+      Object.entries(entry.posStars).forEach(([pk, st]) => {
+        if (Number(st) >= 1) {
+          const tok = `${mid}:${pk}`;
+          if (!posts.includes(tok)) posts.push(tok);
+        }
+      });
+    }
+  });
+  return Array.from(new Set(posts));
+}
+
+export function buildCanonicalSyncPayload(stateObj, unifiedSnapshot = null) {
+  const usr = stateObj?.user || {};
+  const xpVal = Math.max(0, Number(usr.xp) || 0, Number(usr.xp_total) || 0);
+  const dailyXpVal = Math.max(0, Number(stateObj?.counters?.xpToday) || 0);
+  const activeDates = Array.isArray(unifiedSnapshot?.activeDates)
+    ? unifiedSnapshot.activeDates
+    : (Array.isArray(usr.active_dates) ? usr.active_dates : []);
+  const streakVal = Math.max(0, Number(unifiedSnapshot?.streak) || 0, Number(usr.streak) || 0, Number(usr.streak_days) || 0);
+  const lastActiveDate = activeDates.length
+    ? activeDates[activeDates.length - 1]
+    : (usr.last_active_date || usr.lastActive || null);
+  const expProg =
+    stateObj?.mountainExpeditionProgress && typeof stateObj.mountainExpeditionProgress === 'object'
+      ? stateObj.mountainExpeditionProgress
+      : { mountains: {}, unlockedRewards: [], seenStories: { levels: [], summits: [] } };
+  const seenIds = Array.isArray(stateObj?.seenQuestionIds) ? stateObj.seenQuestionIds.slice(-800) : [];
+  const readPdfs = Array.isArray(stateObj?.pdfsRead) ? Array.from(new Set(stateObj.pdfsRead)) : [];
+  const doneVideos = Array.isArray(stateObj?.videosWatched) ? Array.from(new Set(stateObj.videosWatched)) : [];
+  const unlockedBadges = unifiedSnapshot?.unlockedBadges
+    ? Array.from(new Set([...(stateObj?.badges || []), ...unifiedSnapshot.unlockedBadges]))
+    : (Array.isArray(stateObj?.badges) ? Array.from(new Set(stateObj.badges)) : []);
+  return {
+    xp: xpVal,
+    daily_xp: dailyXpVal,
+    streak: streakVal,
+    last_active_date: lastActiveDate,
+    active_dates: activeDates,
+    league: getLeagueForXP(xpVal).id,
+    mountain_expedition_progress: expProg,
+    completed_posts: extractCompletedPostsList(expProg),
+    seen_question_ids: seenIds,
+    read_pdf_ids: readPdfs,
+    completed_videos: doneVideos,
+    badges: unlockedBadges,
+    updated_at: new Date().toISOString(),
+  };
+}
+
+export function buildProfileRow(stateObj, includeExtended = true, unifiedSnapshot = null, includeSyncExtCols = true) {
+  const usr = stateObj?.user || {};
+  const xpVal = Math.max(0, Number(usr.xp) || 0, Number(usr.xp_total) || 0);
+  const xpTodayVal = Math.max(0, Number(stateObj?.counters?.xpToday) || 0);
+  const league = getLeagueForXP(xpVal);
+  const lv = getLevelInfo(xpVal);
+  const avCfg = usr.avatarConfig || null;
+  const avImg =
+    (usr.avatarType === 'upload' || avCfg?.type === 'upload')
+      ? (usr.avatarUrl || usr.avatar_url || usr.avatarImage || usr.avatar_image || avCfg?.uploadDataUrl || '')
+      : '';
+  const rawIni = String(usr.avatarInitials || '').trim().toUpperCase().slice(0, 2);
+  const safeInitials = rawIni && !['PB', 'NP', '??'].includes(rawIni)
+    ? rawIni
+    : deriveInitialsFromName(usr.name, usr.email);
+  const compactCfg = compactAvatarCfg(avCfg) || {};
+  const avatarMeta = {
+    avatarType: (avCfg && avCfg.type) || usr.avatarType || (avImg ? 'upload' : 'initial'),
+    avatarUrl: avImg,
+    avatarImage: avImg,
+    avatarEmoji: usr.avatarEmoji || '',
+    avatarColor: usr.avatarColor || 'linear-gradient(135deg, #10B981, #047857)',
+    avatarInitials: safeInitials,
+    avatarConfig: compactCfg,
+  };
+  const syncedStreak = Math.max(0, Number(unifiedSnapshot?.streak) || 0, Number(usr.streak) || 0);
+  const canonicalSync = buildCanonicalSyncPayload(stateObj, unifiedSnapshot);
+  const activeDates = Array.isArray(unifiedSnapshot?.activeDates)
+    ? unifiedSnapshot.activeDates
+    : (Array.isArray(usr.active_dates) ? usr.active_dates : []);
+  const resolvedLang = stateObj.prefs?.language || stateObj.prefs?.language_code || 'id';
+  const dailyXpTargetVal =
+    Number(usr.dailyTarget) ||
+    Number(stateObj.prefs?.daily_xp_target) ||
+    Number(stateObj.prefs?.onboarding?.dailyXpTarget) ||
+    200;
+  const mergedPrefs = {
+    theme_mode: stateObj.prefs?.theme_mode || 'light',
+    language: resolvedLang,
+    language_code: resolvedLang,
+    defaultQbMode: stateObj.prefs?.defaultQbMode || 'latihan',
+    sound: stateObj.prefs?.sound !== false,
+    haptics: stateObj.prefs?.haptics !== false,
+    expeditionSfx: stateObj.prefs?.expeditionSfx !== false,
+    expeditionBgm: stateObj.prefs?.expeditionBgm !== false,
+    showExpeditionStories: stateObj.prefs?.showExpeditionStories !== false,
+    notifications: stateObj.prefs?.notifications || {},
+    accessibility: stateObj.prefs?.accessibility || {},
+    privacy: stateObj.prefs?.privacy || {},
+    tutorStyle: stateObj.prefs?.tutorStyle || 'santai',
+    videoQuality: stateObj.prefs?.videoQuality || 'hd',
+    evalFocus: stateObj.prefs?.evalFocus || 'utbk',
+    daily_xp_target: dailyXpTargetVal,
+    onboarding: stateObj.prefs?.onboarding || null,
+  };
+
+  const resolvedSchool = String(usr.school || usr.schoolName || 'SMA Indonesia').trim();
+  const row = {
+    id: usr.id,
+    email: String(usr.email || '').trim().toLowerCase(),
+    full_name: String(usr.name || 'Pendaki Baru').trim(),
+    school: resolvedSchool,
+    grade: Number(usr.kelas || stateObj.grade) || 11,
+    xp_total: xpVal,
+    updated_at: new Date().toISOString(),
+  };
+
+  if (includeExtended) {
+    row.avatar_url = avImg || '';
+    row.avatar_config = {
+      ...compactCfg,
+      type: compactCfg.type || usr.avatarType || (avImg ? 'upload' : 'initial'),
+      initials: compactCfg.initials || safeInitials,
+      initialColor: compactCfg.initialColor || usr.avatarColor || 'linear-gradient(135deg, #10B981, #047857)',
+      equipped_border: compactCfg.equipped_border || null,
+      equipped_badge: compactCfg.equipped_badge || null,
+      unlocked_cosmetics: Array.isArray(compactCfg.unlocked_cosmetics) ? compactCfg.unlocked_cosmetics : [],
+    };
+    row.xp_today = xpTodayVal;
+    row.streak_days = syncedStreak;
+    row.active_dates = activeDates;
+    row.preferences = {
+      ...mergedPrefs,
+      leagueTier: league.id,
+      lastActiveDate: canonicalSync.last_active_date,
+    };
+    if (includeSyncExtCols) {
+      row.role = usr.role === 'teacher' ? 'teacher' : 'student';
+      if (usr.role === 'teacher') {
+        const cNuptk = String(usr.nuptk || '').replace(/\D/g, '');
+        const cNip = String(usr.nip || '').replace(/\D/g, '');
+        row.nuptk = cNuptk.length === 16 ? cNuptk : null;
+        row.nip = cNip.length === 18 ? cNip : null;
+        row.subject_focus = String(usr.subjectFocus || 'Ekonomi SMA').trim();
+        row.teacher_avatar_bg = (usr.teacherAvatarBg || usr.teacher_avatar_bg) === 'red' ? 'red' : 'blue';
+        row.verification_status = (usr.verificationStatus || usr.verification_status) === 'verified' ? 'verified' : 'pending';
+        row.verification_method = usr.verificationMethod || usr.verification_method || null;
+        row.teacher_asn_type = usr.teacherAsnType || usr.teacher_asn_type || null;
+      }
+    }
+  }
+  return row;
+}
+
+export function buildUserSyncStateRow(stateObj, unifiedProgress = null, includeExpeditionCols = true) {
+  const usr = stateObj?.user || {};
+  const uid = usr.id || '';
+  if (!uid) return null;
+  const avCfg = compactAvatarCfg(usr.avatarConfig) || {};
+  const avImg =
+    (usr.avatarType === 'upload' || avCfg?.type === 'upload')
+      ? (usr.avatarUrl || usr.avatar_url || usr.avatarImage || usr.avatar_image || avCfg?.uploadDataUrl || '')
+      : '';
+  const completedPos = {};
+  Object.entries(stateObj?.mountain || {}).forEach(([tid, m]) => {
+    if (m && typeof m === 'object') {
+      completedPos[tid] = {
+        pos: Number(m.pos) || 0,
+        best: m.best || null,
+        attempts: Number(m.attempts) || 0,
+        summits: Number(m.summits) || 0,
+        correct: Number(m.correct) || 0,
+        wrong: Number(m.wrong) || 0,
+      };
+    }
+  });
+  const unlockedBadges = unifiedProgress?.unlockedBadges
+    ? Array.from(new Set([...(stateObj?.badges || []), ...unifiedProgress.unlockedBadges]))
+    : (Array.isArray(stateObj?.badges) ? stateObj.badges : []);
+  const expProg =
+    stateObj?.mountainExpeditionProgress && typeof stateObj.mountainExpeditionProgress === 'object'
+      ? stateObj.mountainExpeditionProgress
+      : { mountains: {}, unlockedRewards: [], seenStories: { levels: [], summits: [] } };
+  const seenIds = Array.isArray(stateObj?.seenQuestionIds) ? stateObj.seenQuestionIds.slice(-800) : [];
+  const canonicalSync = buildCanonicalSyncPayload(stateObj, unifiedProgress);
+  const row = {
+    user_id: uid,
+    email: String(usr.email || '').trim().toLowerCase(),
+    full_name: usr.name || 'Pendaki Baru',
+    school: usr.school || 'SMA Indonesia',
+    grade: Number(unifiedProgress?.grade || usr.kelas || stateObj?.grade) || 11,
+    xp_total: canonicalSync.xp,
+    xp_today: canonicalSync.daily_xp,
+    streak_days: canonicalSync.streak,
+    active_dates: Array.isArray(unifiedProgress?.activeDates)
+      ? unifiedProgress.activeDates
+      : (Array.isArray(usr.active_dates) ? usr.active_dates : []),
+    completed_videos: canonicalSync.completed_videos,
+    completed_pdfs: canonicalSync.read_pdf_ids,
+    completed_pos: completedPos,
+    chapter_quiz_scores: stateObj?.chapters && typeof stateObj.chapters === 'object' ? stateObj.chapters : {},
+    question_attempts: stateObj?.questionAttempts && typeof stateObj.questionAttempts === 'object' ? stateObj.questionAttempts : {},
+    subchapter_results: stateObj?.subchapterResults && typeof stateObj.subchapterResults === 'object' ? stateObj.subchapterResults : {},
+    unlocked_badges: unlockedBadges,
+    daily_missions: {
+      claimedQuests: stateObj?.claimedQuests && typeof stateObj.claimedQuests === 'object' ? stateObj.claimedQuests : {},
+      counters: stateObj?.counters && typeof stateObj.counters === 'object' ? stateObj.counters : {},
+      challenges: stateObj?.challenges && typeof stateObj.challenges === 'object' ? stateObj.challenges : {},
+    },
+    preferences: {
+      theme_mode: stateObj?.prefs?.theme_mode || 'light',
+      language: stateObj?.prefs?.language || stateObj?.prefs?.language_code || 'id',
+      language_code: stateObj?.prefs?.language || stateObj?.prefs?.language_code || 'id',
+      defaultQbMode: stateObj?.prefs?.defaultQbMode || 'latihan',
+      sound: stateObj?.prefs?.sound !== false,
+      haptics: stateObj?.prefs?.haptics !== false,
+      expeditionSfx: stateObj?.prefs?.expeditionSfx !== false,
+      expeditionBgm: stateObj?.prefs?.expeditionBgm !== false,
+      showExpeditionStories: stateObj?.prefs?.showExpeditionStories !== false,
+      notifications: stateObj?.prefs?.notifications || {},
+      accessibility: stateObj?.prefs?.accessibility || {},
+      privacy: stateObj?.prefs?.privacy || {},
+      tutorStyle: stateObj?.prefs?.tutorStyle || 'santai',
+      daily_xp_target:
+        Number(usr.dailyTarget) ||
+        Number(stateObj?.prefs?.daily_xp_target) ||
+        Number(stateObj?.prefs?.onboarding?.dailyXpTarget) ||
+        200,
+      onboarding: stateObj?.prefs?.onboarding || null,
+    },
+    avatar_url: avImg || '',
+    avatar_config: {
+      ...avCfg,
+      avatarType: usr.avatarType || avCfg.type || (avImg ? 'upload' : 'initial'),
+      avatarInitials: usr.avatarInitials || avCfg.initials || deriveInitialsFromName(usr.name, usr.email),
+      avatarColor: usr.avatarColor || avCfg.initialColor || 'linear-gradient(135deg, #10B981, #047857)',
+      uploadDataUrl: avImg || avCfg.uploadDataUrl || '',
+      equipped_border: avCfg.equipped_border || null,
+      equipped_badge: avCfg.equipped_badge || null,
+      unlocked_cosmetics: Array.isArray(avCfg.unlocked_cosmetics) ? avCfg.unlocked_cosmetics : [],
+    },
+    mountain_state: completedPos,
+    study_state: {
+      videoBookmarks: Array.isArray(stateObj?.videoBookmarks) ? stateObj.videoBookmarks : [],
+      videoNotes: stateObj?.videoNotes && typeof stateObj.videoNotes === 'object' ? stateObj.videoNotes : {},
+      read_pdf_ids: canonicalSync.read_pdf_ids,
+      completed_posts: canonicalSync.completed_posts,
+      mountainExpeditionProgress: expProg,
+      seenQuestionIds: seenIds,
+      canonicalSync,
+    },
+    updated_at: new Date().toISOString(),
+  };
+  if (includeExpeditionCols) {
+    row.mountain_expedition_progress = expProg;
+    row.seen_question_ids = seenIds;
+  }
+  return row;
+}
+
+export function buildUserProgressRow(stateObj, unifiedProgress = null) {
+  const usr = stateObj?.user || {};
+  const gradeLevel = Number(unifiedProgress?.grade || usr.kelas || stateObj?.grade) || 11;
+  return {
+    user_id: usr.id,
+    grade_level: gradeLevel,
+    active_dates: Array.isArray(unifiedProgress?.activeDates)
+      ? unifiedProgress.activeDates
+      : (Array.isArray(usr.active_dates) ? usr.active_dates : []),
+    class_mastery_pct: Number(unifiedProgress?.classMasteryPct) || 0,
+    mastered_chapters_count: Number(unifiedProgress?.masteredChaptersCount) || 0,
+    completed_pos_count: Number(unifiedProgress?.completedPosCount) || 0,
+    unlocked_badges_count: Number(unifiedProgress?.unlockedBadgeCount) || 0,
+    chapters_json: stateObj?.chapters && typeof stateObj.chapters === 'object' ? stateObj.chapters : {},
+    counters_json: stateObj?.counters && typeof stateObj.counters === 'object' ? stateObj.counters : {},
+    videos_watched: Array.isArray(stateObj?.videosWatched) ? stateObj.videosWatched : [],
+    pdfs_read: Array.isArray(stateObj?.pdfsRead) ? stateObj.pdfsRead : [],
+    claimed_quests: stateObj?.claimedQuests && typeof stateObj.claimedQuests === 'object' ? stateObj.claimedQuests : {},
+    updated_at: new Date().toISOString(),
+  };
+}

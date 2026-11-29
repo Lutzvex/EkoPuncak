@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="id" data-page-scope="public" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="google" content="notranslate" />
+  <title>Masuk &amp; Daftar Pendaki — EkoPuncak</title>
+  <meta name="description" content="Platform Belajar &amp; Gamifikasi Ekonomi SMA Kelas 10, 11, dan 12. Masuk atau daftar untuk mulai mendaki puncak ekonomi!" />
+  <meta name="theme-color" content="#0B1120" />
+  <link rel="icon" type="image/x-icon" href="/favicon.ico?v=2" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/brand/favicon-32x32.png?v=2" />
+  <link rel="icon" type="image/png" sizes="16x16" href="/assets/brand/favicon-16x16.png?v=2" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/brand/apple-touch-icon.png?v=2" />
+  <link rel="manifest" href="/site.webmanifest?v=2" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="EkoPuncak" />
+  <meta property="og:title" content="Masuk &amp; Daftar — EkoPuncak Ekonomi SMA" />
+  <meta property="og:description" content="Masuk atau daftar akun Pendaki &amp; Portal Guru EkoPuncak untuk belajar Ekonomi SMA Kelas 10–12." />
+  <meta property="og:image" content="/assets/brand/og-ekopuncak.png?v=2" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Masuk &amp; Daftar — EkoPuncak Ekonomi SMA" />
+  <meta name="twitter:description" content="Masuk atau daftar akun Pendaki &amp; Portal Guru EkoPuncak." />
+  <meta name="twitter:image" content="/assets/brand/og-ekopuncak.png?v=2" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="assets/css/core-theme.css?v=9.2" />
+  <link rel="stylesheet" href="assets/css/components-3d.css?v=9.1" />
+  <link rel="stylesheet" href="assets/css/app-views.css?v=9.1" />
+  <link rel="stylesheet" href="assets/css/landing-auth.css?v=9.6" />
+  <link rel="stylesheet" href="assets/css/theme-system.css?v=9.1" />
+  <script>
+    (function () {
+      try {
+        /* Halaman Login Publik: SELALU kunci Light Mode (anti-bocor Dark Mode setelah Logout) */
+        document.documentElement.setAttribute('data-theme', 'light');
+        document.documentElement.setAttribute('data-theme-mode', 'light');
+        document.documentElement.classList.remove('dark');
+        var a11y = JSON.parse(localStorage.getItem('ekopuncak_accessibility') || '{}');
+        var sz = a11y.textSize || 'normal';
+        var scaleVal = sz === 'xlarge' ? '125' : sz === 'large' ? '112' : '100';
+        document.documentElement.setAttribute('data-text-size', sz);
+        document.documentElement.dataset.fontScale = scaleVal;
+        if (a11y.highContrast) {
+          document.documentElement.setAttribute('data-high-contrast', '1');
+          document.documentElement.dataset.contrast = 'high';
+        }
+        if (a11y.reduceMotion) document.documentElement.setAttribute('data-reduce-motion', 'true');
+        /* Auto-Detect bahasa publik dari Timezone Wilayah & Bahasa Browser (isolasi penuh dari akun) */
+        var tz = (Intl && Intl.DateTimeFormat ? Intl.DateTimeFormat().resolvedOptions().timeZone : '') || '';
+        var nav = (navigator.language || '').toLowerCase();
+        var pubLang = 'id';
+        if (/^Asia\/(Jakarta|Makassar|Jayapura|Pontianak)$/.test(tz) || nav === 'id' || nav.indexOf('id-') === 0) {
+          pubLang = 'id';
+        } else if (tz === 'Asia/Tokyo' || nav.indexOf('ja') === 0) {
+          pubLang = 'ja';
+        } else if (tz === 'Asia/Seoul' || nav.indexOf('ko') === 0) {
+          pubLang = 'ko';
+        } else if (/^Asia\/(Shanghai|Hong_Kong|Taipei|Macau)$/.test(tz) || nav.indexOf('zh') === 0) {
+          pubLang = 'zh';
+        } else if (/^(Europe\/Moscow|Europe\/Kaliningrad|Asia\/(Yekaterinburg|Novosibirsk|Vladivostok))$/.test(tz) || nav.indexOf('ru') === 0) {
+          pubLang = 'ru';
+        } else if (/^Europe\/(Berlin|Vienna|Zurich)$/.test(tz) || nav.indexOf('de') === 0) {
+          pubLang = 'de';
+        } else if (tz === 'Europe/Paris' || nav.indexOf('fr') === 0) {
+          pubLang = 'fr';
+        } else if (tz === 'Europe/Madrid' || nav.indexOf('es') === 0) {
+          pubLang = 'es-ES';
+        } else if (/^Asia\/(Riyadh|Dubai|Qatar|Kuwait)$/.test(tz) || nav.indexOf('ar') === 0) {
+          pubLang = 'ar';
+        } else if (nav.indexOf('en') === 0) {
+          pubLang = 'en-US';
+        }
+        document.documentElement.lang = pubLang;
+        if (pubLang === 'ar') document.documentElement.dir = 'rtl';
+      } catch (e) {}
+    })();
+  </script>
+
+  <script src="assets/vendor/lucide.min.js"></script>
+  <script>
+    if (!window.lucide) {
+      document.write('<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"><\/script>');
+    }
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" async></script>
+</head>
+<body>
+  <!-- ============ Public Topbar (Clean Branding) ============ -->
+  <header class="lp-nav">
+    <div class="lp-nav-inner">
+      <a href="index.html" class="lp-brand">
+        <div class="lp-brand-logo"><img src="assets/brand/logo-192.png?v=2" alt="Logo EkoPuncak" class="eko-brand-logo-img" width="44" height="44" decoding="async" /></div>
+        <div>
+          <div class="lp-brand-name" data-no-translate="true">EkoPuncak</div>
+          <div class="lp-brand-sub" style="text-transform:none;letter-spacing:0">Platform Belajar &amp; Gamifikasi Ekonomi SMA</div>
+        </div>
+      </a>
+
+      <div class="lp-actions">
+        <a href="index.html" class="btn btn-secondary btn-sm">
+          ← Kembali ke Beranda
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- ============ Split Auth Layout ============ -->
+  <main class="auth-shell">
+    <!-- Mobile-Only Compact Header Banner (terlihat langsung di atas Form pada layar < 960px) -->
+    <section class="auth-mobile-hero" aria-label="Ringkasan EkoPuncak">
+      <div class="auth-mobile-hero-top">
+        <div class="lp-brand-logo" style="width:40px;height:40px"><img src="assets/brand/logo-192.png?v=2" alt="Logo EkoPuncak" class="eko-brand-logo-img" width="40" height="40" decoding="async" /></div>
+        <div class="min-w-0 flex-1">
+          <div class="fw-9 t-md c-ink lh-tight">EkoPuncak</div>
+          <div class="t-xs fw-7 c-muted">Ekonomi SMA Kelas 10–12 · Siap Mendaki</div>
+        </div>
+        <span class="badge t-orange" style="flex-shrink:0">🔥 Streak</span>
+      </div>
+    </section>
+
+    <!-- Left Column: Branding, Feature Showcase & Mini Mountain SVG -->
+    <section class="auth-showcase">
+      <div class="auth-showcase-intro">
+        <span class="badge badge-emerald mb-3">
+          <i data-lucide="compass" class="ic-xs"></i> Ekspedisi Ekonomi SMA · Kelas 10–12
+        </span>
+        <h1 class="h-page c-ink auth-showcase-title">
+          Belajar Ekonomi Lebih Seru, Terukur, dan Kompetitif.
+        </h1>
+        <p class="t-sm fw-6 c-sub mt-3 leading-relaxed">
+          Taklukkan materi Ekonomi Kelas 10, 11, dan 12 melalui petualangan mendaki gunung, visualisasi konsep 3D interaktif, dan bimbingan EkoTutor AI kapan saja.
+        </p>
+      </div>
+
+      <div class="stack-3 mt-5 auth-feature-list">
+        <div class="card p-4 flex items-center gap-3 auth-feature-card">
+          <span class="ico-box emerald"><i data-lucide="mountain" class="ic-md"></i></span>
+          <div>
+            <div class="fw-8 t-sm c-ink">3 Gunung · 15 Pos Tryout (A–E)</div>
+            <div class="t-xs fw-6 c-muted">Rekor speedrun stopwatch &amp; acak soal otomatis tersimpan per pos</div>
+          </div>
+        </div>
+
+        <div class="card p-4 flex items-center gap-3 auth-feature-card">
+          <span class="ico-box sky"><i data-lucide="book-open" class="ic-md"></i></span>
+          <div>
+            <div class="fw-8 t-sm c-ink">Buku Paket Resmi per Bab &amp; Cheat Sheet</div>
+            <div class="t-xs fw-6 c-muted">Potongan PDF Kemendikbudristek Kelas 10–12, Video Materi &amp; Rumus Cepat</div>
+          </div>
+        </div>
+
+        <div class="card p-4 flex items-center gap-3 auth-feature-card">
+          <span class="ico-box gold"><i data-lucide="trophy" class="ic-md"></i></span>
+          <div>
+            <div class="fw-8 t-sm c-ink">Liga Zamrud &amp; Study Room Kolaboratif</div>
+            <div class="t-xs fw-6 c-muted">Bersaing sehat dengan siswa SMA se-Indonesia &amp; Quiz Battle Live</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mini Mountain Summit Illustration with Floating Badges -->
+      <div class="auth-mountain-scene mt-5" aria-label="Ilustrasi Jalur Pendakian EkoPuncak">
+        <div class="auth-float-badge badge-streak">
+          <span>🔥 Streak 12 Hari</span>
+        </div>
+        <div class="auth-float-badge badge-league">
+          <span>🏆 Liga Zamrud Nasional</span>
+        </div>
+
+        <svg class="auth-mountain-svg" viewBox="0 0 520 185" fill="none" xmlns="http://www.w3.org/2000/svg" role="img">
+          <defs>
+            <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#ECFDF5" />
+              <stop offset="100%" stop-color="#D1FAE5" />
+            </linearGradient>
+            <linearGradient id="mtnBack" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#6EE7B7" />
+              <stop offset="100%" stop-color="#34D399" />
+            </linearGradient>
+            <linearGradient id="mtnMain" x1="260" y1="18" x2="260" y2="180" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#10B981" />
+              <stop offset="60%" stop-color="#059669" />
+              <stop offset="100%" stop-color="#047857" />
+            </linearGradient>
+            <linearGradient id="mtnRight" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#34D399" />
+              <stop offset="100%" stop-color="#059669" />
+            </linearGradient>
+          </defs>
+
+          <!-- Soft Sky Background & Sun Glow -->
+          <rect width="520" height="185" rx="16" fill="url(#skyGrad)" />
+          <circle cx="430" cy="44" r="24" fill="#FEF08A" opacity="0.75" />
+          <circle cx="430" cy="44" r="15" fill="#FDE047" />
+
+          <!-- Drifting Cloud 1 (High Sky) -->
+          <g class="auth-cloud auth-cloud-1" aria-hidden="true">
+            <g transform="translate(0, 18)" fill="#FFFFFF" opacity="0.88">
+              <rect x="6" y="10" width="48" height="14" rx="7" />
+              <circle cx="18" cy="12" r="9" />
+              <circle cx="31" cy="8" r="11" />
+              <circle cx="44" cy="13" r="8" />
+            </g>
+          </g>
+
+          <!-- Distant Ridges -->
+          <path d="M-10 185 L88 78 L185 155 L250 185 Z" fill="url(#mtnBack)" opacity="0.65" />
+          <path d="M290 185 L398 70 L530 185 Z" fill="url(#mtnRight)" opacity="0.7" />
+
+          <!-- Drifting Cloud 2 (Upper Slope) -->
+          <g class="auth-cloud auth-cloud-2" aria-hidden="true">
+            <g transform="translate(0, 44) scale(0.82)" fill="#FFFFFF" opacity="0.74">
+              <rect x="6" y="10" width="46" height="14" rx="7" />
+              <circle cx="18" cy="12" r="9" />
+              <circle cx="31" cy="8" r="11" />
+              <circle cx="43" cy="13" r="8" />
+            </g>
+          </g>
+
+          <!-- Main Emerald Peak -->
+          <path d="M95 185 L255 24 L415 185 Z" fill="url(#mtnMain)" />
+          <!-- Snow Cap -->
+          <path d="M255 24 L222 58 L238 54 L255 64 L272 53 L288 58 Z" fill="#FFFFFF" opacity="0.95" />
+
+          <!-- Drifting Cloud 3 (Mid-Slope Mist) -->
+          <g class="auth-cloud auth-cloud-3" aria-hidden="true">
+            <g transform="translate(0, 80) scale(0.68)" fill="#FFFFFF" opacity="0.45">
+              <rect x="6" y="10" width="50" height="14" rx="7" />
+              <circle cx="19" cy="12" r="9" />
+              <circle cx="33" cy="8" r="11" />
+              <circle cx="46" cy="13" r="8" />
+            </g>
+          </g>
+
+          <!-- Foreground Foothills -->
+          <path d="M-10 185 Q120 142 260 166 T530 156 L530 185 Z" fill="#065F46" opacity="0.28" />
+
+          <!-- Climbing Trail Base & Flowing Dashed Route: Pos 1 -> Pos 2 -> Puncak -->
+          <path
+            d="M126 154 C 165 148, 178 112, 208 104 C 238 96, 240 60, 255 34"
+            stroke="rgba(255,255,255,0.28)"
+            stroke-width="3.5"
+            stroke-linecap="round"
+          />
+          <path
+            class="auth-trail-flow"
+            d="M126 154 C 165 148, 178 112, 208 104 C 238 96, 240 60, 255 34"
+            stroke="#FFFFFF"
+            stroke-width="3.5"
+            stroke-linecap="round"
+            stroke-dasharray="7 6"
+          />
+
+          <!-- Checkpoint Node: Pos 1 -->
+          <g transform="translate(126, 154)">
+            <circle class="auth-pos-pulse pulse-1" cx="0" cy="0" r="11" fill="none" stroke="#A7F3D0" stroke-width="2.5" />
+            <circle r="11" fill="#10B981" stroke="#FFFFFF" stroke-width="3" />
+            <circle r="4" fill="#FFFFFF" />
+            <rect x="-24" y="-31" width="48" height="17" rx="8" fill="#064E3B" opacity="0.92" />
+            <text x="0" y="-19" text-anchor="middle" fill="#ECFDF5" font-size="9.5" font-weight="800" font-family="Plus Jakarta Sans, sans-serif">Pos 1</text>
+          </g>
+
+          <!-- Checkpoint Node: Pos 2 -->
+          <g transform="translate(208, 104)">
+            <circle class="auth-pos-pulse pulse-2" cx="0" cy="0" r="11" fill="none" stroke="#BAE6FD" stroke-width="2.5" />
+            <circle r="11" fill="#0EA5E9" stroke="#FFFFFF" stroke-width="3" />
+            <circle r="4" fill="#FFFFFF" />
+            <rect x="-24" y="-31" width="48" height="17" rx="8" fill="#0C4A6E" opacity="0.92" />
+            <text x="0" y="-19" text-anchor="middle" fill="#E0F2FE" font-size="9.5" font-weight="800" font-family="Plus Jakarta Sans, sans-serif">Pos 2</text>
+          </g>
+
+          <!-- Summit Flag & Puncak Node -->
+          <g transform="translate(255, 24)">
+            <circle class="auth-pos-pulse pulse-summit" cx="0" cy="6" r="10" fill="none" stroke="#FDE68A" stroke-width="2.5" />
+            <line x1="0" y1="2" x2="0" y2="-18" stroke="#FEF08A" stroke-width="2.8" stroke-linecap="round" />
+            <path class="auth-summit-flag" d="M0 -18 L18 -12 L0 -6 Z" fill="#F59E0B" />
+            <circle cy="6" r="10" fill="#F59E0B" stroke="#FFFFFF" stroke-width="3" />
+            <rect x="16" y="-8" width="54" height="18" rx="9" fill="#FFFBEB" stroke="#F59E0B" stroke-width="1.5" />
+            <text x="43" y="4" text-anchor="middle" fill="#B45309" font-size="9.5" font-weight="900" font-family="Plus Jakarta Sans, sans-serif">Puncak</text>
+          </g>
+        </svg>
+      </div>
+    </section>
+
+    <!-- Right Column: Switchable Login / Register Card -->
+    <section class="auth-card" id="authCard">
+      <!-- Switchable Tabs with Sliding Pill Indicator -->
+      <div class="auth-tabs" id="authTabs" role="tablist">
+        <span class="auth-tab-indicator" aria-hidden="true"></span>
+        <button type="button" id="tabLoginBtn" class="auth-tab active" role="tab" aria-selected="true">
+          Masuk Akun
+        </button>
+        <button type="button" id="tabRegBtn" class="auth-tab" role="tab" aria-selected="false">
+          Daftar Pendaki Baru
+        </button>
+      </div>
+
+      <!-- TAB 1: LOGIN FORM (Default Siswa, Switchable ke Portal Guru di Bawah Tombol) -->
+      <form id="loginForm" class="auth-form-panel" autocomplete="on">
+        <div class="auth-welcome-head">
+          <div id="teacherLoginBadge" class="auth-teacher-badge" hidden style="display:none">
+            <i data-lucide="graduation-cap" class="ic-xs"></i> PORTAL GURU EKOPUNCAK
+          </div>
+          <h2 class="auth-welcome-title" id="loginWelcomeTitle">Selamat Datang Kembali! <span class="auth-wave-hand" id="authWaveHand" aria-hidden="true">👋</span></h2>
+          <p class="auth-welcome-sub" id="loginWelcomeSub">Masuk untuk melanjutkan progres pendakian dan streak belajarmu.</p>
+        </div>
+
+        <div class="auth-field">
+          <label class="auth-label" for="loginEmail" id="loginIdentifierLabel">Email Pendaki</label>
+          <div class="auth-input-wrap">
+            <span class="auth-input-ico"><i data-lucide="mail" class="ic-sm"></i></span>
+            <input
+              id="loginEmail"
+              class="input auth-input-with-ico"
+              type="email"
+              placeholder="nama@sekolah.sch.id"
+              required
+            />
+          </div>
+        </div>
+
+        <div class="auth-field">
+          <label class="auth-label" for="loginPassword">Kata Sandi</label>
+          <div class="auth-input-wrap">
+            <span class="auth-input-ico"><i data-lucide="lock" class="ic-sm"></i></span>
+            <input
+              id="loginPassword"
+              class="input auth-input-with-ico auth-input-with-eye"
+              type="password"
+              placeholder="Masukkan kata sandi..."
+              required
+            />
+            <button
+              type="button"
+              class="auth-eye-btn"
+              data-toggle-pw="loginPassword"
+              aria-label="Lihat atau sembunyikan password"
+              title="Lihat / Sembunyikan Password"
+            >
+              👁️
+            </button>
+          </div>
+        </div>
+
+        <div id="loginUnverifiedBox" class="auth-unverified-box" hidden>
+          <div class="auth-unverified-head">
+            <span class="auth-unverified-ico" aria-hidden="true">✉️</span>
+            <div class="min-w-0 flex-1">
+              <div class="auth-unverified-title">Email Belum Diverifikasi</div>
+              <div class="auth-unverified-desc" id="loginUnverifiedDesc">
+                Akun ini belum diverifikasi. Masukkan kode OTP 6 digit dari emailmu untuk mulai mendaki.
+              </div>
+            </div>
+          </div>
+          <button type="button" id="btnVerifyNowFromLogin" class="btn btn-indigo btn-sm w-full" style="justify-content:center">
+            ✉️ Kirim Ulang Kode OTP &amp; Verifikasi
+          </button>
+        </div>
+
+        <button type="submit" id="loginSubmitBtn" class="btn btn-primary btn-lg w-full mt-2 auth-btn-shimmer" style="justify-content:center">
+          <i data-lucide="log-in" class="ic-sm"></i> Masuk &amp; Lanjut Mendaki
+        </button>
+
+        <!-- Pemisah Halus & Tautan Portal Guru (Tepat di Bawah Tombol Masuk — HANYA 1 Tampil sesuai authRole) -->
+        <div id="loginTeacherSwitchWrap" class="auth-teacher-switch-bar">
+          <button type="button" id="btnSwitchTeacherLogin" class="auth-teacher-switch-btn">
+            <i data-lucide="graduation-cap" class="ic-xs"></i>
+            <span>Anda Guru Ekonomi? <strong>Masuk Portal Guru →</strong></span>
+          </button>
+          <button type="button" id="btnSwitchStudentLogin" class="auth-teacher-switch-btn is-back" hidden style="display:none">
+            <i data-lucide="arrow-left" class="ic-xs"></i>
+            <span>Bukan Guru? <strong>Masuk sebagai Siswa</strong></span>
+          </button>
+        </div>
+
+        <div class="auth-divider mt-4" style="margin-bottom:0">
+          <span id="loginFooterStudentLink">Belum punya akun? <button type="button" id="switchToRegLink" class="c-emerald fw-9" style="text-decoration:underline;cursor:pointer">Daftar Gratis di Sini</button></span>
+          <span id="loginFooterTeacherLink" hidden style="display:none">Belum punya akun guru? <button type="button" id="switchToTeacherRegLink" class="c-emerald fw-9" style="text-decoration:underline;cursor:pointer">Daftar Guru dengan NUPTK →</button></span>
+        </div>
+      </form>
+
+      <!-- TAB 2: REGISTER FORM -->
+      <form id="regForm" class="auth-form-panel" style="display:none" autocomplete="on" novalidate>
+        <!-- Baris 1 (Full Width): Nama Lengkap Siswa -->
+        <div class="auth-field">
+          <label class="auth-label" for="regName">Nama Lengkap Siswa</label>
+          <div class="auth-input-wrap">
+            <span class="auth-input-ico"><i data-lucide="user" class="ic-sm"></i></span>
+            <input
+              id="regName"
+              class="input auth-input-with-ico"
+              type="text"
+              placeholder="Contoh: Nadia Putri"
+              required
+            />
+          </div>
+        </div>
+
+        <!-- Baris 2 (Full Width): Asal Sekolah SMA / MA -->
+        <div class="auth-field">
+          <label class="auth-label" for="regSchool">Asal Sekolah SMA / MA</label>
+          <input
+            id="regSchool"
+            class="input"
+            type="text"
+            placeholder="Ketik nama sekolah, misal: SMAN 3 Bandung..."
+            required
+          />
+        </div>
+
+        <!-- Baris 2 (Full Width / 1 Kolom): Email Aktif -->
+        <div class="auth-field">
+          <label class="auth-label" for="regEmail">Email Aktif</label>
+          <div class="auth-input-wrap">
+            <span class="auth-input-ico"><i data-lucide="mail" class="ic-sm"></i></span>
+            <input
+              id="regEmail"
+              class="input auth-input-with-ico"
+              type="email"
+              placeholder="nadia@sekolah.sch.id"
+              autocomplete="email"
+              required
+            />
+          </div>
+          <div id="regEmailFeedback" class="auth-field-feedback" aria-live="polite"></div>
+        </div>
+
+        <!-- Baris 3 (2 Kolom Desktop / 1 Kolom Mobile): Password (Min. 6 Karakter) | Konfirmasi Password -->
+        <div class="auth-form-grid">
+          <div class="auth-field">
+            <label class="auth-label" for="regPassword">Password (Min. 6 Karakter)</label>
+            <div class="auth-input-wrap">
+              <span class="auth-input-ico"><i data-lucide="lock" class="ic-sm"></i></span>
+              <input
+                id="regPassword"
+                class="input auth-input-with-ico auth-input-with-eye"
+                type="password"
+                minlength="6"
+                placeholder="Minimal 6 karakter..."
+                autocomplete="new-password"
+                required
+              />
+              <button
+                type="button"
+                class="auth-eye-btn"
+                data-toggle-pw="regPassword"
+                aria-label="Lihat atau sembunyikan password"
+                title="Lihat / Sembunyikan Password"
+              >
+                👁️
+              </button>
+            </div>
+            <div id="regPwStrengthWrap" class="pw-strength-wrap" hidden>
+              <div class="pw-strength-track">
+                <div id="regPwStrengthFill" class="pw-strength-fill"></div>
+              </div>
+              <span id="regPwStrengthLabel" class="pw-strength-label">Lemah</span>
+            </div>
+            <div id="regPasswordFeedback" class="auth-field-feedback" aria-live="polite"></div>
+          </div>
+
+          <div class="auth-field">
+            <label class="auth-label" for="regConfirmPassword">Konfirmasi Password</label>
+            <div class="auth-input-wrap">
+              <span class="auth-input-ico"><i data-lucide="shield-check" class="ic-sm"></i></span>
+              <input
+                id="regConfirmPassword"
+                class="input auth-input-with-ico auth-input-with-eye"
+                type="password"
+                minlength="6"
+                placeholder="Ketik ulang password..."
+                autocomplete="new-password"
+                required
+              />
+              <button
+                type="button"
+                class="auth-eye-btn"
+                data-toggle-pw="regConfirmPassword"
+                aria-label="Lihat atau sembunyikan konfirmasi password"
+                title="Lihat / Sembunyikan Konfirmasi Password"
+              >
+                👁️
+              </button>
+            </div>
+            <div id="regConfirmFeedback" class="auth-field-feedback" aria-live="polite"></div>
+          </div>
+        </div>
+
+        <!-- Pilihan Kelas Ekonomi (3 Kartu Visual Berjejer yang Bisa Diklik) -->
+        <div class="auth-field">
+          <label class="auth-label">Pilihan Kelas Ekonomi</label>
+          <input type="hidden" id="regGrade" value="11" />
+          <div class="auth-grade-cards" role="radiogroup" aria-label="Pilihan Kelas Ekonomi">
+            <button type="button" class="auth-grade-card grade-10" data-grade-card="10" aria-pressed="false">
+              <span class="auth-grade-check"><i data-lucide="check" class="ic-xs"></i></span>
+              <span class="auth-grade-ico sky"><i data-lucide="chart-line" class="ic-md"></i></span>
+              <span class="auth-grade-title">Kelas 10</span>
+              <span class="auth-grade-sub">Mikro &amp; Pasar</span>
+            </button>
+
+            <button type="button" class="auth-grade-card grade-11 active" data-grade-card="11" aria-pressed="true">
+              <span class="auth-grade-check"><i data-lucide="check" class="ic-xs"></i></span>
+              <span class="auth-grade-ico violet"><i data-lucide="landmark" class="ic-md"></i></span>
+              <span class="auth-grade-title">Kelas 11</span>
+              <span class="auth-grade-sub">Makro &amp; APBN</span>
+            </button>
+
+            <button type="button" class="auth-grade-card grade-12" data-grade-card="12" aria-pressed="false">
+              <span class="auth-grade-check"><i data-lucide="check" class="ic-xs"></i></span>
+              <span class="auth-grade-ico emerald"><i data-lucide="scale" class="ic-md"></i></span>
+              <span class="auth-grade-title">Kelas 12</span>
+              <span class="auth-grade-sub">Akuntansi &amp; Global</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Target Belajar Harian (4 Tombol Pill Termasuk 500 XP) -->
+        <div class="auth-field">
+          <label class="auth-label">Target Belajar Harian</label>
+          <input type="hidden" id="regTarget" value="200" />
+          <div class="auth-target-pills" role="radiogroup" aria-label="Target Belajar Harian">
+            <button type="button" class="auth-target-pill" data-target-pill="100" aria-pressed="false">
+              🌱 Santai (100 XP)
+            </button>
+            <button type="button" class="auth-target-pill active" data-target-pill="200" aria-pressed="true">
+              🔥 Rutin (200 XP)
+            </button>
+            <button type="button" class="auth-target-pill" data-target-pill="300" aria-pressed="false">
+              ⚡ Serius (300 XP)
+            </button>
+            <button type="button" class="auth-target-pill" data-target-pill="500" aria-pressed="false">
+              🚀 Ambis (500 XP)
+            </button>
+          </div>
+        </div>
+
+        <!-- Avatar Pendaki (Studio 3 Mode: Inisial Otomatis, Karakter & Galeri Ikon, & Upload Foto) -->
+        <div class="auth-field">
+          <div class="flex items-center justify-between gap-2 mb-2 flex-wrap">
+            <label class="auth-label" style="margin-bottom:0">Studio Avatar Pendaki</label>
+            <button type="button" id="btnOpenSignupAvatarStudio" class="btn btn-xs btn-indigo">
+              ✨ Buka Studio Avatar (3 Mode)
+            </button>
+          </div>
+
+          <input type="hidden" id="regInitials" value="NP" />
+          <input type="hidden" id="regAvatarType" value="initial" />
+          <input type="hidden" id="regAvatarEmoji" value="🧗" />
+          <input type="hidden" id="regAvatarColor" value="linear-gradient(135deg, #10B981, #047857)" />
+          <input id="regPhotoUploadInp" type="file" accept="image/*" style="display:none" />
+
+          <div class="flex items-center gap-3 p-3 rounded-xl mb-2 auth-avatar-box">
+            <div id="regAvatarLivePreview">
+              <div class="avatar avatar-initial" style="width:52px;height:52px;background:linear-gradient(135deg, #10B981, #047857);font-size:20px">NP</div>
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="t-xs fw-8 c-ink" id="regAvatarModeSummary">Mode 1: Inisial Otomatis (NP)</div>
+              <div class="flex items-center gap-1 flex-wrap mt-2">
+                <button type="button" class="btn btn-xs btn-primary" data-reg-av-mode="initial">🔤 Inisial</button>
+                <button type="button" class="btn btn-xs btn-secondary" data-reg-av-mode="studio">🎨 Karakter/Ikon</button>
+                <button type="button" class="btn btn-xs btn-secondary" data-reg-av-mode="upload">📸 Upload Foto</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="regAvatarInitialsPane">
+            <div class="avatar-circle-row" role="radiogroup" aria-label="Pilih Tema Warna Inisial">
+              <button type="button" id="firstAvatarCircle" class="avatar-circle-btn grad-emerald active" data-auth-ini="NP" data-avatar-color="linear-gradient(135deg, #10B981, #047857)" aria-pressed="true" title="Inisial Otomatis dari Nama Lengkap">NP</button>
+              <button type="button" class="avatar-circle-btn grad-sky" data-auth-ini="MK" data-avatar-color="linear-gradient(135deg, #0EA5E9, #0369A1)" aria-pressed="false">MK</button>
+              <button type="button" class="avatar-circle-btn grad-indigo" data-auth-ini="EP" data-avatar-color="linear-gradient(135deg, #6366F1, #4338CA)" aria-pressed="false">EP</button>
+              <button type="button" class="avatar-circle-btn grad-amber" data-auth-ini="DK" data-avatar-color="linear-gradient(135deg, #F59E0B, #B45309)" aria-pressed="false">DK</button>
+              <button type="button" class="avatar-circle-btn grad-rose" data-auth-ini="SF" data-avatar-color="linear-gradient(135deg, #EC4899, #BE185D)" aria-pressed="false">SF</button>
+            </div>
+            <div class="t-xs fw-7 c-muted mt-1" id="regAvatarHint">Inisial mengikuti nama lengkapmu, atau buka Studio Avatar untuk merakit karakter &amp; upload foto!</div>
+          </div>
+        </div>
+
+        <!-- Tombol Utama 3D Tactile Ungu/Indigo -->
+        <button type="submit" id="regSubmitBtn" class="btn btn-indigo btn-lg w-full mt-2 auth-btn-shimmer" style="justify-content:center">
+          🚀 Daftar &amp; Kirim Kode Verifikasi
+        </button>
+
+        <!-- Pemisah Halus & Tautan Daftar Khusus Guru (Menggunakan NUPTK) -->
+        <div class="auth-teacher-switch-bar">
+          <button type="button" id="btnSwitchTeacherReg" class="auth-teacher-switch-btn">
+            <i data-lucide="graduation-cap" class="ic-xs"></i>
+            <span><strong>Daftar sebagai Guru (Pakai NUPTK) →</strong></span>
+          </button>
+        </div>
+      </form>
+
+      <!-- TAB 2B: FORM DAFTAR PORTAL GURU (RINGKAS: NUPTK 16 DIGIT + AVATAR INISIAL OTOMATIS) -->
+      <form id="teacherRegForm" class="auth-form-panel" style="display:none" autocomplete="on" novalidate>
+        <div class="auth-welcome-head" style="margin-bottom:14px">
+          <div class="auth-teacher-badge">
+            <i data-lucide="graduation-cap" class="ic-xs"></i> PENDAFTARAN PORTAL GURU
+          </div>
+          <h2 class="auth-welcome-title">Daftar Akun Guru Ekonomi</h2>
+          <p class="auth-welcome-sub">Kelola rombel, buat tugas Bank Soal HOTS, pantau peta kelemahan bab, dan ekspor nilai kelas.</p>
+        </div>
+
+        <!-- Baris 1 (Full Width): Nama Lengkap & Gelar -->
+        <div class="auth-field">
+          <label class="auth-label" for="tRegName">Nama Lengkap &amp; Gelar</label>
+          <div class="auth-input-wrap">
+            <span class="auth-input-ico"><i data-lucide="user-check" class="ic-sm"></i></span>
+            <input
+              id="tRegName"
+              class="input auth-input-with-ico"
+              type="text"
+              placeholder="Contoh: Dra. Sari Wulandari, M.Pd."
+              required
+            />
+          </div>
+        </div>
+
+        <!-- Baris 2 (Full Width): Nama Sekolah SMA / MA -->
+        <div class="auth-field">
+          <label class="auth-label" for="tRegSchool">Nama Sekolah SMA / MA</label>
+          <input
+            id="tRegSchool"
+            class="input"
+            type="text"
+            placeholder="Contoh: SMAN 24 Bandung"
+            required
+          />
+        </div>
+
+        <div class="auth-form-grid">
+          <div class="auth-field">
+            <label class="auth-label" for="tRegNip">NIP / NI PPPK (18 Digit)</label>
+            <div class="auth-input-wrap">
+              <span class="auth-input-ico"><i data-lucide="badge-check" class="ic-sm"></i></span>
+              <input
+                id="tRegNip"
+                class="input auth-input-with-ico"
+                type="text"
+                inputmode="numeric"
+                maxlength="21"
+                placeholder="19850412 201001 2 004"
+              />
+            </div>
+            <div id="tRegNipFeedback" class="auth-field-feedback" aria-live="polite"></div>
+          </div>
+
+          <div class="auth-field">
+            <label class="auth-label" for="tRegNuptk">NUPTK (16 Digit)</label>
+            <div class="auth-input-wrap">
+              <span class="auth-input-ico"><i data-lucide="id-card" class="ic-sm"></i></span>
+              <input
+                id="tRegNuptk"
+                class="input auth-input-with-ico"
+                type="text"
+                inputmode="numeric"
+                maxlength="19"
+                placeholder="1234-5678-9012-3456"
+              />
+            </div>
+            <div id="tRegNuptkFeedback" class="auth-field-feedback" aria-live="polite"></div>
+          </div>
+        </div>
+        <div class="t-xs fw-6 c-muted" style="margin-top:-6px;margin-bottom:12px;line-height:1.45">
+          Wajib isi minimal salah satu: Guru PNS/PPPK dapat mengisi NIP (atau keduanya), Guru Swasta/Non-ASN cukup mengisi NUPTK.
+        </div>
+
+        <div class="auth-field">
+          <label class="auth-label" for="tRegEmail">Email Aktif Guru</label>
+          <div class="auth-input-wrap">
+            <span class="auth-input-ico"><i data-lucide="mail" class="ic-sm"></i></span>
+            <input
+              id="tRegEmail"
+              class="input auth-input-with-ico"
+              type="email"
+              placeholder="nama@guru.sma.belajar.id atau email aktif guru"
+              autocomplete="email"
+              required
+            />
+          </div>
+          <div id="tRegEmailBadge" hidden style="display:none;margin-top:6px"></div>
+          <div id="tRegEmailFeedback" class="auth-field-feedback" aria-live="polite"></div>
+          <div id="tRegEmailHint" class="t-xs fw-6 c-muted mt-1">
+            Gunakan email <code>@guru.*.belajar.id</code> untuk verifikasi otomatis, atau daftar dengan email aktif Anda.
+          </div>
+        </div>
+
+        <div class="auth-form-grid">
+          <div class="auth-field">
+            <label class="auth-label" for="tRegPassword">Kata Sandi (Min. 6 Karakter)</label>
+            <div class="auth-input-wrap">
+              <span class="auth-input-ico"><i data-lucide="lock" class="ic-sm"></i></span>
+              <input
+                id="tRegPassword"
+                class="input auth-input-with-ico auth-input-with-eye"
+                type="password"
+                minlength="6"
+                placeholder="Minimal 6 karakter..."
+                autocomplete="new-password"
+                required
+              />
+              <button type="button" class="auth-eye-btn" data-toggle-pw="tRegPassword" aria-label="Lihat kata sandi">👁️</button>
+            </div>
+          </div>
+
+          <div class="auth-field">
+            <label class="auth-label" for="tRegConfirmPassword">Konfirmasi Kata Sandi</label>
+            <div class="auth-input-wrap">
+              <span class="auth-input-ico"><i data-lucide="shield-check" class="ic-sm"></i></span>
+              <input
+                id="tRegConfirmPassword"
+                class="input auth-input-with-ico auth-input-with-eye"
+                type="password"
+                minlength="6"
+                placeholder="Ketik ulang kata sandi..."
+                autocomplete="new-password"
+                required
+              />
+              <button type="button" class="auth-eye-btn" data-toggle-pw="tRegConfirmPassword" aria-label="Lihat konfirmasi">👁️</button>
+            </div>
+          </div>
+        </div>
+
+        <button type="submit" id="tRegSubmitBtn" class="btn btn-primary btn-lg w-full mt-2 auth-btn-shimmer" style="justify-content:center">
+          <i data-lucide="graduation-cap" class="ic-sm"></i> Daftar Akun Guru
+        </button>
+
+        <div class="auth-divider mt-4" style="margin-bottom:0">
+          <span>Sudah punya akun guru? <button type="button" id="btnTeacherRegToLogin" class="c-emerald fw-9" style="text-decoration:underline;cursor:pointer">Masuk di sini</button></span>
+        </div>
+
+        <div class="auth-teacher-switch-bar">
+          <button type="button" id="btnSwitchStudentReg" class="auth-teacher-switch-btn is-back">
+            <i data-lucide="arrow-left" class="ic-xs"></i>
+            <span>Daftar sebagai <strong>Siswa</strong></span>
+          </button>
+        </div>
+      </form>
+
+      <!-- LAYAR VERIFIKASI KODE OTP EMAIL (6 DIGIT) — TRANSISI IN-PLACE -->
+      <div id="otpVerifyPanel" class="otp-panel auth-form-panel" hidden style="display:none">
+        <div class="otp-icon-badge" aria-hidden="true">
+          <i data-lucide="mail-check"></i>
+        </div>
+        <h2 class="otp-title">Verifikasi Email (OTP 6 Digit)</h2>
+        <p class="otp-subtitle">
+          Kami telah mengirim kode verifikasi 6 digit ke <strong id="otpTargetEmail">email@pengguna.com</strong>. Cek kotak masuk atau folder Spam Anda.
+        </p>
+        <button type="button" id="btnOtpEditEmail" class="otp-edit-link">
+          Salah alamat email? Ubah data
+        </button>
+
+        <div id="otpInputsRow" class="otp-inputs-row" role="group" aria-label="6 Digit Kode Verifikasi OTP">
+          <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="one-time-code" class="otp-box" data-otp-idx="0" aria-label="Digit 1 dari 6" />
+          <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" class="otp-box" data-otp-idx="1" aria-label="Digit 2 dari 6" />
+          <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" class="otp-box" data-otp-idx="2" aria-label="Digit 3 dari 6" />
+          <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" class="otp-box" data-otp-idx="3" aria-label="Digit 4 dari 6" />
+          <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" class="otp-box" data-otp-idx="4" aria-label="Digit 5 dari 6" />
+          <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" class="otp-box" data-otp-idx="5" aria-label="Digit 6 dari 6" />
+        </div>
+
+        <div id="otpErrorBox" class="otp-error-box" role="alert" hidden></div>
+        <div id="otpSuccessBox" class="otp-success-box" role="status" hidden>
+          🎉 Email Terverifikasi! Menyiapkan akun Anda...
+        </div>
+
+        <button type="button" id="btnVerifyOtpSubmit" class="btn btn-primary btn-lg w-full auth-btn-shimmer" style="justify-content:center" disabled>
+          ✓ Verifikasi &amp; Masuk
+        </button>
+
+        <div class="otp-resend-row">
+          <div id="otpTimerText" class="otp-timer-text">
+            Kirim ulang dalam <strong id="otpCountdownClock">60 dtk</strong>
+          </div>
+          <button type="button" id="btnResendOtp" class="otp-resend-btn" hidden>
+            Kirim Ulang Kode
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="modalRoot"></div>
+  <div class="toast-root" id="toastRoot"></div>
+  <div class="toast-stack" id="toastStack"></div>
+  <canvas id="confetti"></canvas>
+
+  <!-- Scripts for Auth Page -->
+  <script src="src/config/supabase-config.js?v=5.8"></script>
+  <script src="src/config/app-config.js?v=5.8"></script>
+  <script src="src/config/ai-config.js?v=5.8"></script>
+  <script src="src/config/audio-fx.js?v=5.8"></script>
+  <script src="src/core/utils.js?v=5.8"></script>
+  <script src="src/core/i18n.js?v=6.1"></script>
+  <script src="src/core/live-translator.js?v=6.1"></script>
+  <script src="src/components/avatar-manifest.js?v=8.0"></script>
+  <script src="src/components/avatar-vector-engine.js?v=8.0"></script>
+  <script src="src/components/avatar-studio.js?v=9.8"></script>
+  <script src="src/components/teacher-avatar.js?v=9.8"></script>
+  <script src="src/core/teacher-identity-validator.js?v=9.4"></script>
+  <script src="src/core/db-client.js?v=9.8"></script>
+  <script src="src/core/teacher-service.js?v=9.8"></script>
+  <script src="src/data/curriculum-kelas10.js?v=5.8"></script>
+  <script src="src/data/curriculum-kelas11.js?v=5.8"></script>
+  <script src="src/data/curriculum-kelas12.js?v=5.8"></script>
+  <script src="src/data/community-data.js?v=5.8"></script>
+  <script src="src/data/indonesia-schools.js?v=9.4"></script>
+  <script src="src/core/state.js?v=9.4"></script>
+  <script src="src/pages/auth-page.js?v=9.8"></script>
+</body>
+</html>

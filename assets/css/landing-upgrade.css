@@ -1,0 +1,1742 @@
+/* ==========================================================================
+   EkoPuncak — Public Landing Page Upgrade (assets/css/landing-upgrade.css)
+   --------------------------------------------------------------------------
+   1. Deep Navy Slate Dark Mode & Light Mode CSS Custom Properties (WCAG AA)
+   2. 4 Raka Mascot Poses, Dynamic Speech Bubbles & Live Quiz State Machine
+   3. 4 Pillars of Modern Web Animation (Native CSS + rAF Parallax + IO)
+   4. Infinite Marquee, Curriculum Collapse/Expand & Liga Zamrud Fallback
+   * Website Public Landing Page ONLY — does not alter login.html or mobile *
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Theme Tokens (:root Light & [data-theme="dark"] Deep Navy Slate)
+   -------------------------------------------------------------------------- */
+:root,
+html[data-public-theme-enabled="1"] {
+  --bg-page: #F8FAFC;
+  --bg-surface: #FFFFFF;
+  --bg-surface-elevated: #FFFFFF;
+  --bg-surface-soft: #F1F5F9;
+  --text-primary: #0F172A;
+  --text-secondary: #475569;
+  --border-subtle: rgba(15, 23, 42, 0.08);
+  --border-card: #E2E8F0;
+  --border-card-strong: #CBD5E1;
+  --accent-emerald: #10B981;
+  --accent-emerald-dark: #059669;
+  --accent-emerald-glow: rgba(16, 185, 129, 0.22);
+  --accent-indigo: #4F46E5;
+
+  --lp-nav-bg: rgba(255, 255, 255, 0.88);
+  --lp-nav-bg-scrolled: rgba(255, 255, 255, 0.96);
+  --lp-nav-shadow: 0 10px 30px -12px rgba(15, 23, 42, 0.12);
+  --lp-hero-bg:
+    radial-gradient(circle at 12% 18%, rgba(16, 185, 129, 0.10), transparent 38%),
+    radial-gradient(circle at 88% 22%, rgba(14, 165, 233, 0.10), transparent 40%),
+    radial-gradient(circle at 60% 85%, rgba(245, 158, 11, 0.07), transparent 36%),
+    linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%);
+  --lp-topo-stroke: rgba(16, 185, 129, 0.14);
+  --lp-orb-opacity: 0.32;
+
+  --lp-bubble-bg: #FFFFFF;
+  --lp-bubble-border: #A7F3D0;
+  --lp-bubble-shadow: 0 10px 26px -10px rgba(15, 23, 42, 0.14);
+  --lp-raka-shadow: drop-shadow(0 12px 18px rgba(15, 23, 42, 0.16));
+
+  --lp-card-shadow: 0 16px 36px -16px rgba(15, 23, 42, 0.12);
+  --lp-card-hover-shadow: 0 22px 42px -16px rgba(16, 185, 129, 0.18), 0 8px 20px -10px rgba(15, 23, 42, 0.10);
+
+  --lp-trail-bg: linear-gradient(180deg, #E0F2FE 0%, #ECFDF5 55%, #FEF3C7 100%);
+  --lp-trail-border: #BAE6FD;
+  --lp-track-bg: rgba(148, 163, 184, 0.34);
+
+  --lp-marquee-bg: #FFFFFF;
+  --lp-marquee-pill-bg: #F8FAFC;
+  --lp-marquee-pill-border: #E2E8F0;
+
+  --scroll-y: 0px;
+}
+
+html[data-public-theme-enabled="1"][data-theme="dark"],
+html[data-public-theme-enabled="1"].dark {
+  color-scheme: dark;
+
+  --bg-page: #0B1120;
+  --bg-surface: #111827;
+  --bg-surface-elevated: #162033;
+  --bg-surface-soft: #1E293B;
+  --text-primary: #F8FAFC;
+  --text-secondary: #94A3B8;
+  --border-subtle: rgba(148, 163, 184, 0.16);
+  --border-card: rgba(148, 163, 184, 0.20);
+  --border-card-strong: rgba(148, 163, 184, 0.30);
+  --accent-emerald: #10B981;
+  --accent-emerald-dark: #059669;
+  --accent-emerald-glow: rgba(16, 185, 129, 0.22);
+  --accent-indigo: #6366F1;
+
+  --bg: #0B1120;
+  --bg-main: #0B1120;
+  --bg-soft: #162033;
+  --bg-card: #111827;
+  --bg-elevated: #1E293B;
+  --surface: #111827;
+  --border: rgba(148, 163, 184, 0.18);
+  --border-strong: rgba(148, 163, 184, 0.28);
+  --line: rgba(148, 163, 184, 0.18);
+  --line-strong: rgba(148, 163, 184, 0.30);
+  --text-1: #F8FAFC;
+  --text-2: #CBD5E1;
+  --text-3: #94A3B8;
+  --ink: #F8FAFC;
+  --ink-2: #CBD5E1;
+  --muted: #94A3B8;
+
+  --lp-nav-bg: rgba(11, 17, 32, 0.82);
+  --lp-nav-bg-scrolled: rgba(11, 17, 32, 0.94);
+  --lp-nav-shadow: 0 14px 36px -12px rgba(0, 0, 0, 0.65);
+  --lp-hero-bg:
+    radial-gradient(circle at 14% 20%, rgba(16, 185, 129, 0.16), transparent 42%),
+    radial-gradient(circle at 86% 24%, rgba(56, 189, 248, 0.13), transparent 44%),
+    radial-gradient(circle at 55% 88%, rgba(99, 102, 241, 0.14), transparent 42%),
+    linear-gradient(180deg, #0B1120 0%, #0F172A 100%);
+  --lp-topo-stroke: rgba(52, 211, 153, 0.14);
+  --lp-orb-opacity: 0.26;
+
+  --lp-bubble-bg: #162033;
+  --lp-bubble-border: rgba(16, 185, 129, 0.44);
+  --lp-bubble-shadow: 0 14px 30px -10px rgba(0, 0, 0, 0.55);
+  --lp-raka-shadow: drop-shadow(0 16px 24px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 18px rgba(16, 185, 129, 0.16));
+
+  --lp-card-shadow: 0 22px 46px -18px rgba(0, 0, 0, 0.62);
+  --lp-card-hover-shadow: 0 24px 48px -16px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(16, 185, 129, 0.28);
+
+  --lp-trail-bg: linear-gradient(180deg, rgba(14, 165, 233, 0.16) 0%, rgba(16, 185, 129, 0.14) 55%, rgba(245, 158, 11, 0.12) 100%);
+  --lp-trail-border: rgba(56, 189, 248, 0.28);
+  --lp-track-bg: rgba(148, 163, 184, 0.26);
+
+  --lp-marquee-bg: #0E1629;
+  --lp-marquee-pill-bg: #162033;
+  --lp-marquee-pill-border: rgba(148, 163, 184, 0.22);
+}
+
+html[data-public-theme-enabled="1"] {
+  scroll-behavior: smooth;
+  background-color: var(--bg-page);
+}
+
+html[data-public-theme-enabled="1"] body {
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  overflow-x: clip;
+}
+
+/* --------------------------------------------------------------------------
+   2. Navbar Glassmorphism, Scroll Elevation, Scroll-Spy & Theme Toggle
+   -------------------------------------------------------------------------- */
+html[data-public-theme-enabled="1"] .lp-nav {
+  background: var(--lp-nav-bg) !important;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1.5px solid var(--border-subtle) !important;
+  transition: background-color 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease, backdrop-filter 0.25s ease;
+}
+
+html[data-public-theme-enabled="1"] .lp-nav.is-scrolled {
+  background: var(--lp-nav-bg-scrolled) !important;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: var(--lp-nav-shadow);
+  border-bottom-color: var(--border-card) !important;
+}
+
+html[data-public-theme-enabled="1"] .lp-brand-name {
+  color: var(--text-primary);
+}
+
+html[data-public-theme-enabled="1"][data-theme="dark"] .lp-brand-sub {
+  color: #34D399;
+}
+
+html[data-public-theme-enabled="1"] .lp-link {
+  position: relative;
+  color: var(--text-secondary);
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+html[data-public-theme-enabled="1"] .lp-link:hover {
+  background: var(--bg-surface-soft);
+  color: var(--text-primary);
+}
+
+html[data-public-theme-enabled="1"] .lp-link.is-active {
+  color: var(--accent-emerald-dark);
+  background: rgba(16, 185, 129, 0.11);
+}
+
+html[data-public-theme-enabled="1"][data-theme="dark"] .lp-link.is-active {
+  color: #34D399;
+  background: rgba(16, 185, 129, 0.16);
+}
+
+html[data-public-theme-enabled="1"] .lp-link.is-active::after {
+  content: "";
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 2px;
+  height: 2.5px;
+  border-radius: 99px;
+  background: var(--accent-emerald);
+}
+
+/* Sun/Moon Theme Toggle Button */
+.lp-theme-toggle {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-surface);
+  border: 2px solid var(--border-card);
+  border-bottom: 4px solid var(--border-card-strong);
+  color: var(--text-primary);
+  cursor: pointer;
+  flex-shrink: 0;
+  overflow: hidden;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.lp-theme-toggle:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent-emerald);
+  box-shadow: 0 8px 18px -6px var(--accent-emerald-glow);
+}
+
+.lp-theme-toggle:active {
+  transform: translateY(1px);
+  border-bottom-width: 2px;
+}
+
+.lp-theme-toggle svg {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.26s ease;
+}
+
+/* Light mode shows Moon icon (to switch to Dark); Dark mode shows Sun icon (to switch to Light) */
+.lp-theme-toggle .ic-sun {
+  color: #FBBF24;
+  opacity: 0;
+  transform: rotate(-90deg) scale(0.45);
+}
+
+.lp-theme-toggle .ic-moon {
+  color: #4F46E5;
+  opacity: 1;
+  transform: rotate(0deg) scale(1);
+}
+
+html[data-theme="dark"] .lp-theme-toggle {
+  background: var(--bg-surface-elevated);
+  border-color: var(--border-card);
+  border-bottom-color: #0F172A;
+}
+
+html[data-theme="dark"] .lp-theme-toggle .ic-sun {
+  opacity: 1;
+  transform: rotate(0deg) scale(1);
+}
+
+html[data-theme="dark"] .lp-theme-toggle .ic-moon {
+  opacity: 0;
+  transform: rotate(90deg) scale(0.45);
+}
+
+/* --------------------------------------------------------------------------
+   3. Hero Section, Ambient Orbs, Topo Contours & Staggered Entrance
+   -------------------------------------------------------------------------- */
+html[data-public-theme-enabled="1"] .lp-hero {
+  position: relative;
+  overflow: hidden;
+  background: var(--lp-hero-bg);
+  border-bottom: 1.5px solid var(--border-subtle);
+}
+
+.lp-hero-ambient {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+
+.lp-orb {
+  position: absolute;
+  border-radius: 999px;
+  filter: blur(56px);
+  opacity: var(--lp-orb-opacity);
+  will-change: transform;
+}
+
+.lp-orb-1 {
+  width: 380px;
+  height: 380px;
+  top: -110px;
+  left: -80px;
+  background: radial-gradient(circle, rgba(16, 185, 129, 0.72), transparent 70%);
+  animation: lpOrbDrift1 14s ease-in-out infinite alternate;
+}
+
+.lp-orb-2 {
+  width: 340px;
+  height: 340px;
+  top: 8%;
+  right: -70px;
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.65), transparent 70%);
+  animation: lpOrbDrift2 17s ease-in-out infinite alternate;
+}
+
+.lp-orb-3 {
+  width: 300px;
+  height: 300px;
+  bottom: -100px;
+  left: 42%;
+  background: radial-gradient(circle, rgba(99, 102, 241, 0.55), transparent 70%);
+  animation: lpOrbDrift3 15s ease-in-out infinite alternate;
+}
+
+.lp-topo-wrap {
+  position: absolute;
+  inset: 0;
+  transform: translate3d(0, var(--scroll-y, 0px), 0);
+  will-change: transform;
+}
+
+.lp-topo-svg {
+  position: absolute;
+  width: 560px;
+  height: 360px;
+  stroke: var(--lp-topo-stroke);
+  fill: none;
+  stroke-width: 1.5;
+}
+
+.lp-topo-tr {
+  top: -28px;
+  right: -60px;
+}
+
+.lp-topo-bl {
+  bottom: -48px;
+  left: -70px;
+  transform: rotate(180deg);
+}
+
+html[data-public-theme-enabled="1"] .lp-hero-inner {
+  position: relative;
+  z-index: 2;
+  align-items: start;
+}
+
+/* Staggered Hero Entrance */
+.lp-hero-stagger {
+  animation: lpHeroFadeUp 550ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.lp-stagger-0 { animation-delay: 0ms; }
+.lp-stagger-1 { animation-delay: 80ms; }
+.lp-stagger-2 { animation-delay: 160ms; }
+.lp-stagger-3 { animation-delay: 240ms; }
+.lp-stagger-4 { animation-delay: 320ms; }
+.lp-stagger-card { animation-delay: 200ms; }
+
+@keyframes lpHeroFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes lpOrbDrift1 {
+  0%   { transform: translate3d(0, calc(var(--scroll-y, 0px) * -0.7), 0) scale(1); }
+  100% { transform: translate3d(34px, calc(26px + var(--scroll-y, 0px) * -0.7), 0) scale(1.08); }
+}
+
+@keyframes lpOrbDrift2 {
+  0%   { transform: translate3d(0, calc(var(--scroll-y, 0px) * 0.8), 0) scale(1); }
+  100% { transform: translate3d(-30px, calc(28px + var(--scroll-y, 0px) * 0.8), 0) scale(1.06); }
+}
+
+@keyframes lpOrbDrift3 {
+  0%   { transform: translate3d(0, calc(var(--scroll-y, 0px) * -0.5), 0) scale(0.96); }
+  100% { transform: translate3d(24px, calc(-22px + var(--scroll-y, 0px) * -0.5), 0) scale(1.07); }
+}
+
+/* Hero Eyebrow, Animated Gradient Shimmer Title & Trust Strip */
+html[data-public-theme-enabled="1"][data-theme="dark"] .lp-eyebrow {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(52, 211, 153, 0.36);
+  color: #6EE7B7;
+}
+
+html[data-public-theme-enabled="1"] .lp-hero-title {
+  color: var(--text-primary);
+  position: relative;
+  isolation: isolate;
+}
+
+html[data-public-theme-enabled="1"] .lp-hero-title .hl-emerald {
+  display: inline-block;
+  color: transparent;
+  background-image: linear-gradient(110deg, #059669 0%, #10B981 35%, #34D399 50%, #059669 68%, #047857 100%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  padding: 0 2px;
+  animation: lpTitleShimmer 5.6s ease-in-out infinite;
+  position: relative;
+}
+
+html[data-public-theme-enabled="1"] .lp-hero-title .hl-emerald::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 4px;
+  height: 10px;
+  border-radius: 6px;
+  background: rgba(16, 185, 129, 0.18);
+  z-index: -1;
+}
+
+html[data-public-theme-enabled="1"][data-theme="dark"] .lp-hero-title .hl-emerald {
+  background-image: linear-gradient(110deg, #10B981 0%, #34D399 35%, #A7F3D0 50%, #34D399 68%, #10B981 100%);
+}
+
+html[data-public-theme-enabled="1"][data-theme="dark"] .lp-hero-title .hl-emerald::after {
+  background: rgba(16, 185, 129, 0.22);
+}
+
+html[data-public-theme-enabled="1"][data-theme="dark"] .lp-hero-title .hl-sky {
+  color: #38BDF8;
+  background: linear-gradient(180deg, transparent 62%, rgba(56, 189, 248, 0.22) 62%);
+}
+
+@keyframes lpTitleShimmer {
+  0%, 100% { background-position: 0% 50%; }
+  50%      { background-position: 100% 50%; }
+}
+
+html[data-public-theme-enabled="1"] .lp-hero-desc {
+  color: var(--text-secondary);
+}
+
+html[data-public-theme-enabled="1"] .lp-hero-desc b {
+  color: var(--text-primary);
+}
+
+html[data-public-theme-enabled="1"] .lp-trust-strip {
+  border-top-color: var(--border-card);
+}
+
+html[data-public-theme-enabled="1"] .lp-trust-item {
+  background: var(--bg-surface);
+  border-color: var(--border-card);
+  border-bottom-color: var(--border-card-strong);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+html[data-public-theme-enabled="1"] .lp-trust-item:hover {
+  transform: translateY(-3px);
+  border-color: rgba(16, 185, 129, 0.45);
+  box-shadow: var(--lp-card-hover-shadow);
+}
+
+html[data-public-theme-enabled="1"] .lp-trust-lbl {
+  color: var(--text-secondary);
+}
+
+html[data-public-theme-enabled="1"][data-theme="dark"] .lp-trust-val.c-emerald { color: #34D399; }
+html[data-public-theme-enabled="1"][data-theme="dark"] .lp-trust-val.c-sky     { color: #38BDF8; }
+html[data-public-theme-enabled="1"][data-theme="dark"] .lp-trust-val.c-indigo  { color: #818CF8; }
+
+/* --------------------------------------------------------------------------
+   4. Hero Right Column: Raka Companion Stage & Interactive Quiz Card
+   -------------------------------------------------------------------------- */
+.lp-hero-visual {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  position: relative;
+  min-width: 0;
+}
+
+/* Raka Companion Dock sitting seamlessly atop Simulasi Interaktif */
+.lp-raka-hero-stage {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  padding: 0 8px;
+  margin-bottom: -14px;
+  position: relative;
+  z-index: 4;
+}
+
+.lp-raka-hero-avatar {
+  position: relative;
+  width: 112px;
+  height: 112px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.lp-raka-hero-glow {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 88px;
+  height: 22px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, var(--accent-emerald-glow), transparent 72%);
+  pointer-events: none;
+}
+
+.lp-raka-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: var(--lp-raka-shadow);
+  will-change: transform;
+  user-select: none;
+  pointer-events: none;
+}
+
+.lp-raka-float {
+  animation: rakaFloat 3.6s ease-in-out infinite;
+}
+
+.lp-raka-img.is-celebrate {
+  animation: rakaBouncePop 0.62s cubic-bezier(0.34, 1.56, 0.64, 1), rakaFloat 3.6s ease-in-out 0.65s infinite;
+}
+
+.lp-raka-img.is-shake {
+  animation: rakaGentleShake 0.44s ease-in-out, rakaFloat 3.6s ease-in-out 0.46s infinite;
+}
+
+@keyframes rakaFloat {
+  0%, 100% { transform: translateY(0px); }
+  50%      { transform: translateY(-8px); }
+}
+
+@keyframes rakaBouncePop {
+  0%   { transform: scale(0.86) translateY(8px); }
+  40%  { transform: scale(1.12) translateY(-14px) rotate(-3deg); }
+  70%  { transform: scale(0.97) translateY(-3px) rotate(2deg); }
+  100% { transform: scale(1) translateY(0) rotate(0deg); }
+}
+
+@keyframes rakaGentleShake {
+  0%, 100% { transform: translateX(0) rotate(0deg); }
+  20%      { transform: translateX(-6px) rotate(-3deg); }
+  40%      { transform: translateX(6px) rotate(3deg); }
+  60%      { transform: translateX(-4px) rotate(-2deg); }
+  80%      { transform: translateX(4px) rotate(2deg); }
+}
+
+/* Dynamic Speech Bubble */
+.lp-speech-bubble {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  margin-bottom: 22px;
+  padding: 11px 15px;
+  border-radius: 16px;
+  background: var(--lp-bubble-bg);
+  border: 2px solid var(--lp-bubble-border);
+  box-shadow: var(--lp-bubble-shadow);
+  color: var(--text-primary);
+  font-size: 0.84rem;
+  font-weight: 800;
+  line-height: 1.42;
+  transition: border-color 0.22s ease, background-color 0.22s ease, transform 0.22s ease;
+}
+
+.lp-speech-bubble::before {
+  content: "";
+  position: absolute;
+  left: -9px;
+  bottom: 14px;
+  width: 14px;
+  height: 14px;
+  background: var(--lp-bubble-bg);
+  border-left: 2px solid var(--lp-bubble-border);
+  border-bottom: 2px solid var(--lp-bubble-border);
+  transform: rotate(45deg);
+  transition: border-color 0.22s ease, background-color 0.22s ease;
+}
+
+.lp-speech-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.68rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--accent-emerald-dark);
+  margin-bottom: 2px;
+}
+
+html[data-theme="dark"] .lp-speech-tag {
+  color: #34D399;
+}
+
+.lp-speech-bubble.is-ok {
+  border-color: #10B981;
+  background: #ECFDF5;
+}
+
+.lp-speech-bubble.is-ok::before {
+  border-color: #10B981;
+  background: #ECFDF5;
+}
+
+html[data-theme="dark"] .lp-speech-bubble.is-ok,
+html[data-theme="dark"] .lp-speech-bubble.is-ok::before {
+  background: #102B27;
+  border-color: #34D399;
+}
+
+.lp-speech-bubble.is-hint {
+  border-color: #F59E0B;
+  background: #FFFBEB;
+}
+
+.lp-speech-bubble.is-hint::before {
+  border-color: #F59E0B;
+  background: #FFFBEB;
+}
+
+html[data-theme="dark"] .lp-speech-bubble.is-hint,
+html[data-theme="dark"] .lp-speech-bubble.is-hint::before {
+  background: #292014;
+  border-color: #FBBF24;
+}
+
+/* Floating +10 XP Particle */
+.lp-xp-float-pill {
+  position: absolute;
+  z-index: 30;
+  pointer-events: none;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #10B981 0%, #F59E0B 100%);
+  color: #FFFFFF;
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  box-shadow: 0 10px 24px -6px rgba(16, 185, 129, 0.55);
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  animation: lpXpFloat 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes lpXpFloat {
+  0%   { opacity: 0; transform: translate(-50%, 6px) scale(0.72); }
+  20%  { opacity: 1; transform: translate(-50%, -12px) scale(1.12); }
+  100% { opacity: 0; transform: translate(-50%, -68px) scale(0.96); }
+}
+
+/* Preview Card & Animated Mountain Trail */
+html[data-public-theme-enabled="1"] .lp-preview-card {
+  background: var(--bg-surface);
+  border-color: var(--border-card-strong);
+  border-bottom-color: var(--border-card-strong);
+  box-shadow: var(--lp-card-shadow);
+  padding-top: 24px;
+}
+
+html[data-public-theme-enabled="1"][data-theme="dark"] .lp-preview-card {
+  background: var(--bg-surface);
+  border-color: var(--border-card);
+  border-bottom: 6px solid #090E1B;
+}
+
+html[data-public-theme-enabled="1"] .lp-preview-head {
+  border-bottom-color: var(--border-subtle);
+}
+
+html[data-public-theme-enabled="1"] .lp-mini-trail {
+  background: var(--lp-trail-bg);
+  border-color: var(--lp-trail-border);
+}
+
+.lp-mini-nodes-wrap {
+  position: relative;
+  padding: 4px 0;
+}
+
+.lp-mini-track {
+  position: absolute;
+  left: 26px;
+  right: 26px;
+  top: 50%;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--lp-track-bg);
+  transform: translateY(-50%);
+  z-index: 1;
+  overflow: hidden;
+}
+
+.lp-mini-track-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #10B981, #34D399, #F59E0B);
+  transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-public-theme-enabled="1"] .lp-mini-node {
+  position: relative;
+  z-index: 2;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+html[data-public-theme-enabled="1"] .lp-mini-node.current::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 3px solid rgba(245, 158, 11, 0.72);
+  animation: lpNodePulse 2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  pointer-events: none;
+}
+
+html[data-public-theme-enabled="1"] .lp-mini-node.done.current::after {
+  border-color: rgba(16, 185, 129, 0.78);
+}
+
+@keyframes lpNodePulse {
+  0%   { transform: scale(0.92); opacity: 0.9; }
+  75%, 100% { transform: scale(1.36); opacity: 0; }
+}
+
+html[data-public-theme-enabled="1"][data-theme="dark"] .lp-mini-node.locked {
+  background: #1E293B;
+  color: #CBD5E1;
+  border-color: #334155;
+  border-bottom-color: #0F172A;
+}
+
+html[data-public-theme-enabled="1"][data-theme="dark"] .lp-mini-node.done,
+html[data-public-theme-enabled="1"][data-theme="dark"] .lp-mini-node.current {
+  border-color: #0F172A;
+}
+
+html[data-public-theme-enabled="1"] .lp-mini-quiz {
+  background: var(--bg-surface-soft);
+  border-color: var(--border-subtle);
+}
+
+html[data-public-theme-enabled="1"][data-theme="dark"] .lp-mini-quiz {
+  background: var(--bg-surface-elevated);
+  border-color: var(--border-card);
+}
+
+html[data-public-theme-enabled="1"] .lp-mini-opt {
+  background: var(--bg-surface);
+  border-color: var(--border-card);
+  border-bottom-color: var(--border-card-strong);
+  color: var(--text-primary);
+  transition: transform 0.14s ease, border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+html[data-public-theme-enabled="1"] .lp-mini-opt:hover:not(:disabled) {
+  border-color: #38BDF8;
+  background: #F0F9FF;
+  transform: translateY(-1px);
+}
+
+html[data-public-theme-enabled="1"][data-theme="dark"] .lp-mini-opt {
+  background: #111827;
+  border-color: rgba(148, 163, 184, 0.22);
+  border-bottom-color: #090E1B;
+  color: #F8FAFC;
+}
+
+html[data-public-theme-enabled="1"][data-theme="dark"] .lp-mini-opt:hover:not(:disabled) {
+  border-color: #38BDF8;
+  background: #1B2942;
+}
+
+html[data-public-theme-enabled="1"] .lp-mini-opt.correct {
+  background: #ECFDF5;
+  border-color: #10B981;
+  border-bottom-color: #059669;
+  color: #065F46;
+}
+
+html[data-public-theme-enabled="1"][data-theme="dark"] .lp-mini-opt.correct {
+  background: rgba(16, 185, 129, 0.20);
+  border-color: #34D399;
+  border-bottom-color: #059669;
+  color: #A7F3D0;
+}
+
+html[data-public-theme-enabled="1"] .lp-mini-opt.wrong {
+  background: #FEF2F2;
+  border-color: #EF4444;
+  border-bottom-color: #B91C1C;
+  color: #991B1B;
+  animation: lpOptShake 320ms ease-in-out;
+}
+
+html[data-public-theme-enabled="1"][data-theme="dark"] .lp-mini-opt.wrong {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: #F87171;
+  border-bottom-color: #B91C1C;
+  color: #FECACA;
+}
+
+@keyframes lpOptShake {
+  0%, 100% { transform: translateX(0); }
+  20%      { transform: translateX(-6px); }
+  45%      { transform: translateX(6px); }
+  70%      { transform: translateX(-4px); }
+  90%      { transform: translateX(3px); }
+}
+
+html[data-public-theme-enabled="1"] .lp-mini-key {
+  background: var(--bg-surface-soft);
+  border-color: var(--border-card-strong);
+  color: var(--text-primary);
+}
+
+html[data-public-theme-enabled="1"] .lp-mini-opt.correct .lp-mini-key {
+  background: #10B981;
+  border-color: #059669;
+  color: #FFFFFF;
+}
+
+html[data-public-theme-enabled="1"] .lp-mini-opt.wrong .lp-mini-key {
+  background: #EF4444;
+  border-color: #B91C1C;
+  color: #FFFFFF;
+}
+
+.lp-opt-check {
+  margin-left: auto;
+  flex-shrink: 0;
+  color: #10B981;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Explanation & Hint Box inside Hero Quiz */
+.lp-mini-feedback {
+  border-radius: 12px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--border-card);
+  animation: lpCurrFadeUp 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.lp-mini-feedback.is-ok {
+  background: #ECFDF5;
+  border-color: #6EE7B7;
+  color: #065F46;
+}
+
+html[data-theme="dark"] .lp-mini-feedback.is-ok {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(52, 211, 153, 0.45);
+  color: #D1FAE5;
+}
+
+.lp-mini-feedback.is-hint {
+  background: #FEF2F2;
+  border-color: #FCA5A5;
+  color: #991B1B;
+}
+
+html[data-theme="dark"] .lp-mini-feedback.is-hint {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(248, 113, 113, 0.42);
+  color: #FECACA;
+}
+
+/* --------------------------------------------------------------------------
+   5. Infinite Marquee Strip (Between Hero & 4 Pillars)
+   -------------------------------------------------------------------------- */
+.lp-marquee-section {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  padding: 18px 0;
+  background: var(--lp-marquee-bg);
+  border-bottom: 1.5px solid var(--border-subtle);
+}
+
+.lp-marquee-viewport {
+  width: 100%;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to right, transparent, black 10%, black 90%, transparent);
+  mask-image: linear-gradient(to right, transparent, black 10%, black 90%, transparent);
+}
+
+.lp-marquee-mover {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: lpMarqueeScroll 32s linear infinite;
+}
+
+.lp-marquee-section:hover .lp-marquee-mover,
+.lp-marquee-section:focus-within .lp-marquee-mover,
+.lp-marquee-section.is-paused .lp-marquee-mover {
+  animation-play-state: paused;
+}
+
+.lp-marquee-track {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-right: 12px;
+  flex-shrink: 0;
+}
+
+.lp-marquee-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: var(--lp-marquee-pill-bg);
+  border: 1.5px solid var(--lp-marquee-pill-border);
+  color: var(--text-primary);
+  font-size: 0.82rem;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px -6px rgba(15, 23, 42, 0.10);
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.lp-marquee-pill:hover {
+  border-color: var(--accent-emerald);
+  transform: translateY(-2px);
+}
+
+.lp-marquee-pill svg {
+  width: 15px;
+  height: 15px;
+  color: var(--accent-emerald);
+  flex-shrink: 0;
+}
+
+@keyframes lpMarqueeScroll {
+  0%   { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(-50%, 0, 0); }
+}
+
+/* --------------------------------------------------------------------------
+   6. Tactile Buttons, 4 Pillar Bento Cards & Micro-interactions
+   -------------------------------------------------------------------------- */
+html[data-public-theme-enabled="1"] .btn {
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, filter 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
+}
+
+html[data-public-theme-enabled="1"] .btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+
+html[data-public-theme-enabled="1"] .btn-primary:hover:not(:disabled) {
+  box-shadow: 0 12px 26px -8px rgba(16, 185, 129, 0.50);
+}
+
+html[data-public-theme-enabled="1"] .btn-indigo:hover:not(:disabled) {
+  box-shadow: 0 12px 26px -8px rgba(99, 102, 241, 0.48);
+}
+
+html[data-public-theme-enabled="1"] .btn-sky:hover:not(:disabled) {
+  box-shadow: 0 12px 26px -8px rgba(14, 165, 233, 0.45);
+}
+
+html[data-public-theme-enabled="1"] .btn-amber:hover:not(:disabled) {
+  box-shadow: 0 12px 26px -8px rgba(245, 158, 11, 0.45);
+}
+
+html[data-public-theme-enabled="1"] .btn-secondary:hover:not(:disabled),
+html[data-public-theme-enabled="1"] .btn-white:hover:not(:disabled) {
+  box-shadow: 0 10px 22px -10px rgba(15, 23, 42, 0.22);
+}
+
+html[data-public-theme-enabled="1"] .btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+/* Section Headers */
+html[data-public-theme-enabled="1"] .lp-sec-title {
+  color: var(--text-primary);
+}
+
+html[data-public-theme-enabled="1"] .lp-sec-sub {
+  color: var(--text-secondary);
+}
+
+/* 4-Pillar Bento Cards (Theme-Aware Gradients — No Hardcoded Inline Light Styles!) */
+html[data-public-theme-enabled="1"] .lp-bento-card {
+  background: var(--bg-surface);
+  border-color: var(--border-card);
+  border-bottom-color: var(--border-card-strong);
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.24s ease, box-shadow 0.24s ease;
+}
+
+html[data-public-theme-enabled="1"] .lp-bento-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--lp-card-hover-shadow);
+}
+
+html[data-public-theme-enabled="1"] .lp-bento-card .badge svg {
+  transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+html[data-public-theme-enabled="1"] .lp-bento-card:hover .badge svg {
+  transform: scale(1.08);
+}
+
+/* Light Mode Subtle Bento Tints (Matching Original Design Faithfully) */
+.lp-bento-emerald {
+  background: linear-gradient(135deg, #ECFDF5 0%, #FFFFFF 65%);
+  border-color: #A7F3D0;
+}
+
+.lp-bento-sky {
+  background: linear-gradient(135deg, #E0F2FE 0%, #FFFFFF 65%);
+  border-color: #BAE6FD;
+}
+
+.lp-bento-indigo {
+  background: linear-gradient(135deg, #EEF2FF 0%, #FFFFFF 65%);
+  border-color: #C7D2FE;
+}
+
+.lp-bento-gold {
+  background: linear-gradient(135deg, #FEF3C7 0%, #FFFFFF 65%);
+  border-color: #FDE68A;
+}
+
+/* Dark Mode Bento Tints (Deep Navy Slate + Soft Glowing Edge) */
+html[data-theme="dark"] .lp-bento-emerald {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.16) 0%, #111827 62%) !important;
+  border-color: rgba(52, 211, 153, 0.30) !important;
+  border-bottom-color: #090E1B !important;
+}
+
+html[data-theme="dark"] .lp-bento-sky {
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.16) 0%, #111827 62%) !important;
+  border-color: rgba(56, 189, 248, 0.30) !important;
+  border-bottom-color: #090E1B !important;
+}
+
+html[data-theme="dark"] .lp-bento-indigo {
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.18) 0%, #111827 62%) !important;
+  border-color: rgba(129, 140, 248, 0.32) !important;
+  border-bottom-color: #090E1B !important;
+}
+
+html[data-theme="dark"] .lp-bento-gold {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.16) 0%, #111827 62%) !important;
+  border-color: rgba(251, 191, 36, 0.30) !important;
+  border-bottom-color: #090E1B !important;
+}
+
+html[data-public-theme-enabled="1"] .lp-bento-card:hover {
+  border-color: rgba(16, 185, 129, 0.55) !important;
+}
+
+/* --------------------------------------------------------------------------
+   7. Curriculum Section: Raka Reading Book, Grade Tabs & Collapse/Expand
+   -------------------------------------------------------------------------- */
+.lp-curr-head-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
+  max-width: 1120px;
+  margin: 0 auto 30px;
+}
+
+.lp-curr-head-copy {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+
+.lp-curr-head-copy .lp-sec-sub {
+  max-width: 640px;
+}
+
+.lp-raka-curr-guide {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: 400px;
+  padding: 12px 16px;
+  border-radius: 20px;
+  background: var(--bg-surface);
+  border: 2px solid var(--border-card);
+  border-bottom: 4px solid var(--border-card-strong);
+  box-shadow: var(--lp-card-shadow);
+  flex-shrink: 0;
+}
+
+html[data-theme="dark"] .lp-raka-curr-guide {
+  background: var(--bg-surface-elevated);
+  border-color: rgba(56, 189, 248, 0.28);
+  border-bottom-color: #090E1B;
+}
+
+.lp-raka-curr-img-wrap {
+  width: 88px;
+  height: 88px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lp-raka-curr-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: var(--lp-raka-shadow);
+}
+
+.lp-raka-curr-quote {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  line-height: 1.45;
+}
+
+/* Grade Tabs & Chapter Cards in Dark Mode */
+html[data-public-theme-enabled="1"] .lp-grade-tab {
+  background: var(--bg-surface);
+  border-color: var(--border-card);
+  border-bottom-color: var(--border-card-strong);
+  color: var(--text-secondary);
+}
+
+html[data-public-theme-enabled="1"] .lp-grade-tab:hover {
+  transform: translateY(-2px);
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] .lp-grade-tab.active-10 {
+  background: rgba(14, 165, 233, 0.20);
+  border-color: #38BDF8;
+  border-bottom-color: #0284C7;
+  color: #BAE6FD;
+}
+
+html[data-theme="dark"] .lp-grade-tab.active-11 {
+  background: rgba(99, 102, 241, 0.22);
+  border-color: #818CF8;
+  border-bottom-color: #4F46E5;
+  color: #E0E7FF;
+}
+
+html[data-theme="dark"] .lp-grade-tab.active-12 {
+  background: rgba(16, 185, 129, 0.20);
+  border-color: #34D399;
+  border-bottom-color: #059669;
+  color: #D1FAE5;
+}
+
+html[data-public-theme-enabled="1"] .lp-curr-card {
+  background: var(--bg-surface);
+  border-color: var(--border-card);
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.24s ease, box-shadow 0.24s ease;
+}
+
+html[data-public-theme-enabled="1"] .lp-curr-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(16, 185, 129, 0.55) !important;
+  box-shadow: var(--lp-card-hover-shadow);
+}
+
+html[data-public-theme-enabled="1"] .lp-curr-card .badge svg,
+html[data-public-theme-enabled="1"] .lp-curr-card .lp-curr-meta-left svg {
+  transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+html[data-public-theme-enabled="1"] .lp-curr-card:hover .badge svg,
+html[data-public-theme-enabled="1"] .lp-curr-card:hover .lp-curr-meta-left svg {
+  transform: scale(1.08);
+}
+
+/* Override orphan-10 centering cleanly so 6 collapsed cards stay symmetric */
+@media (min-width: 1024px) {
+  .lp-curr-grid[data-count="10"] > .lp-curr-card:last-child {
+    grid-column: auto;
+  }
+  .lp-curr-grid[data-visible-count="10"] > .lp-curr-card:last-child {
+    grid-column: 2;
+  }
+}
+
+/* Tab Switch & Expand Fade-Up Animation (220ms) */
+.lp-curr-grid.is-tab-entering .lp-curr-card,
+.lp-curr-card.is-newly-expanded {
+  animation: lpCurrFadeUp 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes lpCurrFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Collapse / Expand Toggle Button */
+.lp-curr-expand-wrap {
+  display: flex;
+  justify-content: center;
+  margin-top: 26px;
+}
+
+.lp-curr-expand-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 24px;
+  border-radius: 999px;
+  background: var(--bg-surface);
+  border: 2px solid var(--border-card-strong);
+  border-bottom: 4px solid var(--border-card-strong);
+  color: var(--text-primary);
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 8px 20px -10px rgba(15, 23, 42, 0.16);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.lp-curr-expand-btn:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent-emerald);
+  color: var(--accent-emerald-dark);
+  box-shadow: 0 12px 26px -10px var(--accent-emerald-glow);
+}
+
+html[data-theme="dark"] .lp-curr-expand-btn {
+  background: var(--bg-surface-elevated);
+  border-color: rgba(148, 163, 184, 0.28);
+  border-bottom-color: #090E1B;
+  color: #F8FAFC;
+}
+
+html[data-theme="dark"] .lp-curr-expand-btn:hover {
+  border-color: #34D399;
+  color: #6EE7B7;
+}
+
+.lp-curr-expand-btn:active {
+  transform: translateY(1px);
+}
+
+/* --------------------------------------------------------------------------
+   8. Liga Zamrud Smart Fallback & EkoTutor AI CTA Banner with Raka Summit
+   -------------------------------------------------------------------------- */
+.lp-lb-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 13px;
+  border-radius: 14px;
+  background: var(--bg-surface-soft);
+  border: 1.5px solid var(--border-card);
+  transition: transform 0.18s ease, border-color 0.18s ease;
+}
+
+.lp-lb-row:hover {
+  transform: translateY(-2px);
+  border-color: rgba(16, 185, 129, 0.45);
+}
+
+.lp-lb-row.is-top1 {
+  background: #ECFDF5;
+  border-color: #10B981;
+}
+
+html[data-theme="dark"] .lp-lb-row {
+  background: var(--bg-surface-elevated);
+  border-color: rgba(148, 163, 184, 0.18);
+}
+
+html[data-theme="dark"] .lp-lb-row.is-top1 {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(52, 211, 153, 0.52);
+}
+
+.lp-lb-preview-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #ECFDF5 0%, #FEF3C7 100%);
+  border: 1.5px solid #A7F3D0;
+  margin-bottom: 10px;
+}
+
+html[data-theme="dark"] .lp-lb-preview-banner {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.18) 0%, rgba(245, 158, 11, 0.14) 100%);
+  border-color: rgba(52, 211, 153, 0.34);
+}
+
+.lp-lb-raka-mini {
+  width: 68px;
+  height: 68px;
+  flex-shrink: 0;
+  object-fit: contain;
+  filter: var(--lp-raka-shadow);
+}
+
+.lp-league-tiers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.lp-league-tier-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  background: var(--bg-surface-soft);
+  border: 1px solid var(--border-card);
+  color: var(--text-secondary);
+}
+
+.lp-league-tier-pill.is-zamrud {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(16, 185, 129, 0.42);
+  color: var(--accent-emerald-dark);
+}
+
+html[data-theme="dark"] .lp-league-tier-pill.is-zamrud {
+  color: #6EE7B7;
+}
+
+.lp-lb-sample-tag {
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(100, 116, 139, 0.14);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.badge-amber {
+  background: #FEF3C7;
+  color: #B45309;
+}
+
+html[data-theme="dark"] .badge-amber {
+  background: rgba(245, 158, 11, 0.20) !important;
+  color: #FDE68A !important;
+}
+
+html[data-theme="dark"] .rank-medal:not(.r1):not(.r2):not(.r3) {
+  background: #1E293B;
+  color: #CBD5E1;
+  border-color: rgba(148, 163, 184, 0.28);
+}
+
+/* Right CTA Card with Raka Summit + Ambient Emerald Glow */
+.lp-cta-ai-card {
+  background: linear-gradient(160deg, #F8FAFC 0%, #ECFDF5 100%);
+  border-color: #A7F3D0;
+}
+
+html[data-theme="dark"] .lp-cta-ai-card {
+  background: linear-gradient(160deg, #111827 0%, #102624 100%) !important;
+  border-color: rgba(52, 211, 153, 0.30) !important;
+}
+
+.lp-cta-raka-showcase {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.76);
+  border: 1.5px solid rgba(16, 185, 129, 0.25);
+}
+
+html[data-theme="dark"] .lp-cta-raka-showcase {
+  background: rgba(15, 23, 42, 0.62);
+  border-color: rgba(52, 211, 153, 0.28);
+}
+
+.lp-raka-summit-stage {
+  position: relative;
+  width: 118px;
+  height: 118px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lp-raka-summit-glow {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 110px;
+  height: 36px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(16, 185, 129, 0.42) 0%, rgba(16, 185, 129, 0.14) 50%, transparent 75%);
+  filter: blur(6px);
+  pointer-events: none;
+}
+
+html[data-theme="dark"] .lp-raka-summit-glow {
+  background: radial-gradient(ellipse at center, rgba(52, 211, 153, 0.50) 0%, rgba(16, 185, 129, 0.22) 52%, transparent 76%);
+}
+
+.lp-raka-summit-img {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: var(--lp-raka-shadow);
+}
+
+/* --------------------------------------------------------------------------
+   9. Smooth FAQ Accordion (grid-template-rows: 0fr -> 1fr + chevron 180deg)
+   -------------------------------------------------------------------------- */
+html[data-public-theme-enabled="1"] .lp-faq-item {
+  background: var(--bg-surface);
+  border-color: var(--border-card);
+  border-bottom-color: var(--border-card-strong);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+html[data-public-theme-enabled="1"][data-theme="dark"] .lp-faq-item {
+  border-bottom-color: #090E1B;
+}
+
+html[data-public-theme-enabled="1"] .lp-faq-item.open {
+  border-color: rgba(16, 185, 129, 0.45);
+}
+
+html[data-public-theme-enabled="1"] .lp-faq-q {
+  color: var(--text-primary);
+  transition: background-color 0.16s ease;
+}
+
+html[data-public-theme-enabled="1"] .lp-faq-q:hover {
+  background: var(--bg-surface-soft);
+}
+
+html[data-public-theme-enabled="1"] .lp-faq-q svg {
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  color: var(--text-secondary);
+}
+
+html[data-public-theme-enabled="1"] .lp-faq-item.open .lp-faq-q svg {
+  transform: rotate(180deg);
+  color: var(--accent-emerald);
+}
+
+html[data-public-theme-enabled="1"] .lp-faq-a {
+  display: grid !important;
+  grid-template-rows: 0fr;
+  padding: 0 22px !important;
+  color: var(--text-secondary);
+  transition: grid-template-rows 0.3s cubic-bezier(0.22, 1, 0.36, 1), padding-bottom 0.3s ease;
+}
+
+html[data-public-theme-enabled="1"] .lp-faq-item.open .lp-faq-a {
+  grid-template-rows: 1fr;
+  padding-bottom: 18px !important;
+}
+
+.lp-faq-a-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.lp-faq-a-inner b {
+  color: var(--text-primary);
+}
+
+/* --------------------------------------------------------------------------
+   10. Footer Theme Harmonization
+   -------------------------------------------------------------------------- */
+html[data-public-theme-enabled="1"] .lp-footer {
+  background: var(--bg-surface);
+  border-top: 1.5px solid var(--border-subtle);
+}
+
+/* --------------------------------------------------------------------------
+   11. Scroll-Triggered Reveal (IntersectionObserver)
+   -------------------------------------------------------------------------- */
+.lp-reveal {
+  opacity: 0;
+  transform: translateY(22px);
+  transition:
+    opacity 540ms cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms),
+    transform 540ms cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms);
+  will-change: opacity, transform;
+}
+
+.lp-reveal-raka {
+  opacity: 0;
+  transform: translateY(22px) rotate(-4deg);
+  transition:
+    opacity 580ms cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 80ms),
+    transform 580ms cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 80ms);
+}
+
+.lp-reveal.is-revealed,
+.lp-reveal-raka.is-revealed {
+  opacity: 1;
+  transform: translateY(0) rotate(0deg);
+}
+
+/* --------------------------------------------------------------------------
+   12. Responsive Layouts (Tablet 960px / 768px & Mobile 375px)
+   -------------------------------------------------------------------------- */
+@media (max-width: 960px) {
+  .lp-curr-head-wrap {
+    flex-direction: column;
+    text-align: center;
+    gap: 18px;
+  }
+  .lp-curr-head-copy {
+    text-align: center;
+  }
+  .lp-curr-head-copy .lp-sec-sub {
+    margin: 0 auto;
+  }
+  .lp-raka-curr-guide {
+    max-width: 100%;
+    width: 100%;
+    text-align: left;
+  }
+}
+
+@media (max-width: 768px) {
+  .lp-raka-hero-stage {
+    align-items: center;
+    gap: 10px;
+    padding: 0 2px;
+    margin-bottom: 10px;
+  }
+  .lp-raka-hero-avatar {
+    width: 74px;
+    height: 74px;
+  }
+  .lp-speech-bubble {
+    margin-bottom: 0;
+    padding: 10px 12px;
+    font-size: 0.78rem;
+  }
+  .lp-speech-bubble::before {
+    left: -7px;
+    bottom: auto;
+    top: 50%;
+    width: 12px;
+    height: 12px;
+    transform: translateY(-50%) rotate(45deg);
+  }
+  html[data-public-theme-enabled="1"] .lp-preview-card {
+    padding: 16px;
+  }
+  .lp-preview-head {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .lp-mini-track {
+    left: 20px;
+    right: 20px;
+  }
+  .lp-theme-toggle {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+  }
+  .lp-actions .lp-hide-xs-lbl {
+    display: none;
+  }
+  .lp-actions .lp-nav-teacher-btn {
+    width: 34px;
+    min-width: 34px;
+    min-height: 34px;
+    padding: 0 !important;
+    border-radius: 10px;
+  }
+  .lp-actions .lp-nav-login-btn,
+  .lp-actions .lp-nav-reg-btn {
+    min-height: 34px;
+    padding: 6px 10px !important;
+    font-size: 12px !important;
+    white-space: nowrap;
+  }
+  .lp-mini-quiz .badge-gold {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .lp-cta-raka-showcase {
+    flex-direction: column;
+    text-align: center;
+    gap: 10px;
+  }
+  .lp-raka-summit-stage {
+    width: 104px;
+    height: 104px;
+  }
+  .lp-lb-preview-banner {
+    gap: 10px;
+    padding: 12px;
+  }
+  .lp-lb-raka-mini {
+    width: 56px;
+    height: 56px;
+  }
+  .lp-lb-row {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 480px) {
+  .lp-nav-inner {
+    padding: 10px 10px !important;
+    gap: 6px !important;
+  }
+  .lp-brand {
+    gap: 8px !important;
+    min-width: 0;
+  }
+  .lp-brand-logo {
+    width: 32px !important;
+    height: 32px !important;
+    border-radius: 10px !important;
+  }
+  .lp-brand-name {
+    font-size: 0.96rem !important;
+  }
+  .lp-actions {
+    gap: 5px !important;
+  }
+  .lp-actions .lp-hide-xxs-ic {
+    display: none !important;
+  }
+  .lp-actions .lp-nav-login-btn,
+  .lp-actions .lp-nav-reg-btn {
+    padding: 5px 10px !important;
+    font-size: 11.5px !important;
+    min-height: 34px !important;
+    border-radius: 10px !important;
+  }
+  .lp-raka-curr-img-wrap {
+    width: 68px;
+    height: 68px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   13. Accessibility: Prefers Reduced Motion & App Reduce Motion Setting
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  html[data-public-theme-enabled="1"] {
+    scroll-behavior: auto;
+  }
+  .lp-hero-stagger,
+  .lp-orb,
+  .lp-raka-float,
+  .lp-raka-img.is-celebrate,
+  .lp-raka-img.is-shake,
+  .lp-hero-title .hl-emerald,
+  .lp-mini-node.current::after,
+  .lp-marquee-mover,
+  .lp-xp-float-pill,
+  .lp-curr-grid.is-tab-entering .lp-curr-card,
+  .lp-curr-card.is-newly-expanded {
+    animation: none !important;
+  }
+  .lp-topo-wrap,
+  .lp-orb {
+    transform: none !important;
+  }
+  .lp-reveal,
+  .lp-reveal-raka {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+  .lp-marquee-viewport {
+    -webkit-mask-image: none;
+    mask-image: none;
+    overflow-x: auto;
+  }
+  .lp-marquee-mover {
+    width: 100%;
+    justify-content: center;
+  }
+  .lp-marquee-track[aria-hidden="true"] {
+    display: none;
+  }
+  .lp-marquee-track {
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: 0 16px;
+  }
+}
+
+html[data-reduce-motion="1"] .lp-orb,
+html[data-reduce-motion="true"] .lp-orb,
+html[data-reduce-motion="1"] .lp-raka-float,
+html[data-reduce-motion="true"] .lp-raka-float,
+html[data-reduce-motion="1"] .lp-marquee-mover,
+html[data-reduce-motion="true"] .lp-marquee-mover,
+html[data-reduce-motion="1"] .lp-hero-title .hl-emerald,
+html[data-reduce-motion="true"] .lp-hero-title .hl-emerald {
+  animation: none !important;
+}
+
+html[data-reduce-motion="1"] .lp-reveal,
+html[data-reduce-motion="true"] .lp-reveal,
+html[data-reduce-motion="1"] .lp-reveal-raka,
+html[data-reduce-motion="true"] .lp-reveal-raka {
+  opacity: 1 !important;
+  transform: none !important;
+}

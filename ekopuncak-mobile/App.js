@@ -1,0 +1,323 @@
+import './src/config/expo-runtime-shim';
+import 'react-native-gesture-handler';
+import React, { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { NavigationContainer } from '@react-navigation/native';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { StatusBar } from 'expo-status-bar';
+import * as Haptics from 'expo-haptics';
+import { Ionicons } from '@expo/vector-icons';
+
+import { SyncStateProvider, useSyncState } from './src/context/SyncStateContext';
+import { ThemeProvider, useTheme } from './src/context/ThemeContext';
+import AvatarStudioModal from './src/components/AvatarStudioModal';
+import BrandLogo from './src/components/BrandLogo';
+import { RankUpCelebrationModal } from './src/components/LeagueRankEmblem';
+import AuthScreen from './src/screens/AuthScreen';
+import WelcomeOnboardingScreen from './src/screens/WelcomeOnboardingScreen';
+import DashboardScreen from './src/screens/DashboardScreen';
+import LearningScreen from './src/screens/LearningScreen';
+import MountainScreen from './src/screens/MountainScreen';
+import QuestionBankScreen from './src/screens/QuestionBankScreen';
+import TutorScreen from './src/screens/TutorScreen';
+import StudyRoomScreen from './src/screens/StudyRoomScreen';
+import LeaderboardScreen from './src/screens/LeaderboardScreen';
+import SettingsScreen from './src/screens/SettingsScreen';
+import TeacherOverviewScreen from './src/screens/teacher/TeacherOverviewScreen';
+import TeacherSchoolStudentsScreen from './src/screens/teacher/TeacherSchoolStudentsScreen';
+import TeacherClassesScreen from './src/screens/teacher/TeacherClassesScreen';
+import TeacherAssignmentsScreen from './src/screens/teacher/TeacherAssignmentsScreen';
+import TeacherProfileScreen from './src/screens/teacher/TeacherProfileScreen';
+
+const Tab = createBottomTabNavigator();
+const TeacherTab = createBottomTabNavigator();
+const Stack = createNativeStackNavigator();
+
+function TeacherTabs() {
+  const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <TeacherTab.Navigator
+      screenOptions={({ route }) => ({
+        headerShown: false,
+        tabBarActiveTintColor: theme.isDark ? '#34D399' : '#059669',
+        tabBarInactiveTintColor: theme.muted,
+        tabBarStyle: [
+          styles.tabBar,
+          {
+            backgroundColor: theme.tabBg,
+            borderTopColor: theme.border,
+            height: 64 + insets.bottom,
+            paddingBottom: Math.max(insets.bottom, 8),
+          },
+        ],
+        tabBarItemStyle: styles.tabItem,
+        tabBarLabel: ({ focused, color }) => (
+          <Text style={[styles.tabLabel, { color, fontWeight: focused ? '700' : '600' }]} numberOfLines={1}>
+            {route.name}
+          </Text>
+        ),
+        tabBarIcon: ({ color, focused }) => {
+          const iconMap = {
+            Ringkasan: focused ? 'grid' : 'grid-outline',
+            Siswa: focused ? 'people' : 'people-outline',
+            Kelas: focused ? 'school' : 'school-outline',
+            Tugas: focused ? 'clipboard' : 'clipboard-outline',
+            Profil: focused ? 'person-circle' : 'person-circle-outline',
+          };
+          return (
+            <View
+              style={[
+                styles.tabIconPill,
+                focused && {
+                  backgroundColor: theme.isDark ? 'rgba(16, 185, 129, 0.22)' : '#ECFDF5',
+                },
+              ]}
+            >
+              <Ionicons name={iconMap[route.name] || 'ellipse'} size={21} color={color} />
+            </View>
+          );
+        },
+      })}
+      screenListeners={{
+        tabPress: () => {
+          Haptics.selectionAsync().catch(() => {});
+        },
+      }}
+    >
+      <TeacherTab.Screen name="Ringkasan" component={TeacherOverviewScreen} />
+      <TeacherTab.Screen name="Siswa" component={TeacherSchoolStudentsScreen} />
+      <TeacherTab.Screen name="Kelas" component={TeacherClassesScreen} />
+      <TeacherTab.Screen name="Tugas" component={TeacherAssignmentsScreen} />
+      <TeacherTab.Screen name="Profil" component={TeacherProfileScreen} />
+    </TeacherTab.Navigator>
+  );
+}
+
+function MainTabs() {
+  const { theme, t } = useTheme();
+  const insets = useSafeAreaInsets();
+  const tabLabels = {
+    Beranda: t('nav.home'),
+    Gunung: t('nav.mountainShort'),
+    BankSoal: t('nav.questionBankShort'),
+    EkoTutor: t('nav.tutor'),
+    Room: t('nav.roomShort'),
+    Liga: t('nav.leagueShort'),
+  };
+  return (
+    <Tab.Navigator
+      screenOptions={({ route }) => ({
+        headerShown: false,
+        tabBarActiveTintColor: theme.isDark ? '#34D399' : '#059669',
+        tabBarInactiveTintColor: theme.muted,
+        tabBarStyle: [
+          styles.tabBar,
+          {
+            backgroundColor: theme.tabBg,
+            borderTopColor: theme.border,
+            height: 64 + insets.bottom,
+            paddingBottom: Math.max(insets.bottom, 8),
+          },
+        ],
+        tabBarItemStyle: styles.tabItem,
+        tabBarLabel: ({ focused, color }) => (
+          <Text
+            style={[
+              styles.tabLabel,
+              { color, fontWeight: focused ? '700' : '600' },
+            ]}
+            numberOfLines={1}
+          >
+            {tabLabels[route.name] || route.name}
+          </Text>
+        ),
+        tabBarIcon: ({ color, focused }) => {
+          const iconMap = {
+            Beranda: focused ? 'home' : 'home-outline',
+            Gunung: focused ? 'trail-sign' : 'trail-sign-outline',
+            BankSoal: focused ? 'library' : 'library-outline',
+            EkoTutor: focused ? 'sparkles' : 'sparkles-outline',
+            Room: focused ? 'people' : 'people-outline',
+            Liga: focused ? 'trophy' : 'trophy-outline',
+          };
+          return (
+            <View
+              style={[
+                styles.tabIconPill,
+                focused && {
+                  backgroundColor: theme.isDark ? 'rgba(16, 185, 129, 0.22)' : '#ECFDF5',
+                },
+              ]}
+            >
+              <Ionicons name={iconMap[route.name] || 'ellipse'} size={21} color={color} />
+            </View>
+          );
+        },
+      })}
+      screenListeners={{
+        tabPress: () => {
+          Haptics.selectionAsync().catch(() => {});
+        },
+      }}
+    >
+      <Tab.Screen name="Beranda" component={DashboardScreen} options={{ tabBarLabel: t('nav.home') }} />
+      <Tab.Screen name="Gunung" component={MountainScreen} options={{ tabBarLabel: t('nav.mountainShort') }} />
+      <Tab.Screen name="BankSoal" component={QuestionBankScreen} options={{ tabBarLabel: t('nav.questionBankShort') }} />
+      <Tab.Screen name="EkoTutor" component={TutorScreen} options={{ tabBarLabel: t('nav.tutor') }} />
+      <Tab.Screen name="Room" component={StudyRoomScreen} options={{ tabBarLabel: t('nav.roomShort') }} />
+      <Tab.Screen name="Liga" component={LeaderboardScreen} options={{ tabBarLabel: t('nav.leagueShort') }} />
+    </Tab.Navigator>
+  );
+}
+
+function RootNavigator() {
+  const {
+    booting,
+    state,
+    leagueInfo,
+    avatarStudioOpen,
+    setAvatarStudioOpen,
+    updateProfile,
+  } = useSyncState();
+  const { theme, setThemeMode, setLanguageCode, updateAccessibility, setProtectedStrings, tr } = useTheme();
+  const [rankUpInfo, setRankUpInfo] = useState(null);
+  const prevLeagueRef = useRef(null);
+
+  /* Selebrasi Naik Liga otomatis saat XP menembus kasta baru */
+  useEffect(() => {
+    const uid = state?.user?.id;
+    if (booting || !uid || !leagueInfo) return;
+    if (!prevLeagueRef.current || prevLeagueRef.current.userId !== uid) {
+      prevLeagueRef.current = { userId: uid, order: leagueInfo.order || 1, name: leagueInfo.name };
+      return;
+    }
+    if ((leagueInfo.order || 1) > prevLeagueRef.current.order) {
+      setRankUpInfo({ newTier: leagueInfo, prevTierName: prevLeagueRef.current.name });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    }
+    prevLeagueRef.current = { userId: uid, order: leagueInfo.order || 1, name: leagueInfo.name };
+  }, [booting, state?.user?.id, leagueInfo]);
+
+  /* Lindungi nama, sekolah, & email pengguna agar tidak pernah ikut diterjemahkan */
+  useEffect(() => {
+    const u = state?.user;
+    setProtectedStrings([u?.name, u?.school, u?.email].filter(Boolean));
+  }, [state?.user?.name, state?.user?.school, state?.user?.email, setProtectedStrings]);
+
+  /* Sinkronkan preferensi cloud (theme_mode, language / language_code, accessibility) ke ThemeContext */
+  useEffect(() => {
+    const p = state?.prefs;
+    if (!p) return;
+    if (p.theme_mode) setThemeMode(p.theme_mode);
+    const cloudLang = p.language || p.language_code;
+    if (cloudLang) setLanguageCode(cloudLang);
+    if (p.accessibility && typeof p.accessibility === 'object') {
+      updateAccessibility(p.accessibility);
+    }
+  }, [state?.prefs?.theme_mode, state?.prefs?.language, state?.prefs?.language_code, state?.prefs?.accessibility?.textSize, state?.prefs?.accessibility?.highContrast, state?.prefs?.accessibility?.reduceMotion]);
+
+  if (booting) {
+    return (
+      <View style={[styles.bootWrap, { backgroundColor: theme.bg }]}>
+        <StatusBar style={theme.statusBarStyle} />
+        <BrandLogo size="xl" onDark={theme.isDark} style={{ marginBottom: 6 }} />
+        <ActivityIndicator size="large" color={theme.accent} />
+        <Text style={[styles.bootTxt, { color: theme.muted }]}>{tr('Menyiapkan EkoPuncak...')}</Text>
+      </View>
+    );
+  }
+
+  return (
+    <>
+      <StatusBar style={theme.statusBarStyle} />
+      <NavigationContainer>
+        <Stack.Navigator screenOptions={{ headerShown: false }}>
+          {!state?.user?.id ? (
+            <>
+              <Stack.Screen name="WelcomeOnboarding" component={WelcomeOnboardingScreen} />
+              <Stack.Screen name="Auth" component={AuthScreen} />
+            </>
+          ) : state?.user?.role === 'teacher' ? (
+            <Stack.Screen name="TeacherTabs" component={TeacherTabs} />
+          ) : (
+            <>
+              <Stack.Screen name="MainTabs" component={MainTabs} />
+              <Stack.Screen name="Learning" component={LearningScreen} />
+              <Stack.Screen name="Settings" component={SettingsScreen} />
+            </>
+          )}
+        </Stack.Navigator>
+      </NavigationContainer>
+
+      {state?.user?.id && state?.user?.role !== 'teacher' ? (
+        <>
+          <AvatarStudioModal
+            visible={avatarStudioOpen}
+            user={state.user}
+            onSave={(payload) => updateProfile(payload)}
+            onClose={() => setAvatarStudioOpen(false)}
+          />
+          <RankUpCelebrationModal
+            visible={Boolean(rankUpInfo)}
+            newTier={rankUpInfo?.newTier}
+            prevTierName={rankUpInfo?.prevTierName}
+            onClose={() => setRankUpInfo(null)}
+          />
+        </>
+      ) : null}
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <ThemeProvider>
+          <SyncStateProvider>
+            <RootNavigator />
+          </SyncStateProvider>
+        </ThemeProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
+  );
+}
+
+const styles = StyleSheet.create({
+  bootWrap: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+  },
+  bootTxt: { fontSize: 14, fontWeight: '800' },
+  tabBar: {
+    height: 64,
+    paddingTop: 6,
+    paddingBottom: 8,
+    borderTopWidth: 1,
+    elevation: 10,
+    shadowColor: '#0F172A',
+    shadowOpacity: 0.06,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: -2 },
+  },
+  tabItem: {
+    paddingTop: 2,
+  },
+  tabIconPill: {
+    width: 44,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tabLabel: {
+    fontSize: 10.5,
+    marginTop: 2,
+  },
+});

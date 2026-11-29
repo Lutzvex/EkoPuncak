@@ -1,0 +1,1260 @@
+/* ==========================================================================
+   EkoPuncak Mobile — Modern Grouped Settings Screen (14 Items · 3 Groups)
+   File: ekopuncak-mobile/src/screens/SettingsScreen.js
+   --------------------------------------------------------------------------
+   - Header bersih: < | Pengaturan | SELESAI
+   - 3 Grup Rounded Cards dengan panah > & sub-halaman detail rapi
+   - Dark / Light / System Mode + 26 Bahasa (4 Kawasan + Pencarian) + Aksesibilitas
+   - Tersinkron 2 arah ke AsyncStorage & profiles.preferences / feedback
+   ========================================================================== */
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Alert,
+  Modal,
+  Platform,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as Haptics from 'expo-haptics';
+import { Ionicons } from '@expo/vector-icons';
+import { COLORS, GRADE_THEME } from '../theme/colors';
+import { useSyncState } from '../context/SyncStateContext';
+import { useTheme } from '../context/ThemeContext';
+import { LANGUAGES, REGIONS } from '../i18n/translations';
+import { T, useLiveTranslator } from '../i18n/LiveTranslatorContext';
+import { CHAPTERS } from '../data/curriculum-data';
+import LeagueRankEmblem from '../components/LeagueRankEmblem';
+import BrandLogo from '../components/BrandLogo';
+import { StudentClassSettingsSection } from '../components/StudentClassHub';
+import { downloadAndSharePdf } from '../utils/pdf-generator';
+import {
+  requestNotificationPermissions,
+  scheduleDailyReminders,
+  sendTestNotification,
+} from '../utils/notifications';
+import AvatarRenderer from '../components/AvatarRenderer';
+import TactileButton from '../components/TactileButton';
+import SchoolPickerModal from '../components/SchoolPickerModal';
+
+const GRADE_OPTIONS = [
+  { grade: 10, badge: 'Kelas 10 · Fase E', desc: '12 Bab · 40 Video · 36 PDF · Gunung Mikro (12 Pos) · EKO-X01 (420 Soal)' },
+  { grade: 11, badge: 'Kelas 11 · Fase F1', desc: '10 Bab · 37 Video · 30 PDF · Gunung Makro (10 Pos) · EKO-XI02 (440 Soal)' },
+  { grade: 12, badge: 'Kelas 12 · Fase F2', desc: '9 Bab · 36 Video · 27 PDF · Gunung Akuntansi (9 Pos) · EKO-XII03 + UTBK (660 Soal)' },
+];
+
+const FAQ_ITEMS = [
+  {
+    id: 'faq-mountain',
+    q: 'Bagaimana cara menaklukkan Pos di Peta Naik Gunung?',
+    a: 'Setiap Pos mewakili satu bab Ekonomi sesuai kelasmu. Selesaikan kuis 5 opsi (A–E) dengan skor minimal 60% untuk membuka Pos selanjutnya dan meraih XP.',
+  },
+  {
+    id: 'faq-league',
+    q: 'Bagaimana cara naik Liga di Papan Peringkat Nasional?',
+    a: 'Akun baru dimulai dari Liga Perunggu (0 XP). Kumpulkan XP dari Video, PDF, Bank Soal HOTS, Ruang Belajar, dan Misi Harian untuk naik ke Liga Perak, Emas, Safir, hingga Zamrud.',
+  },
+  {
+    id: 'faq-hots',
+    q: 'Apa beda Mode Latihan dan Tryout di Bank Soal HOTS?',
+    a: 'Mode Latihan memberi pembahasan langkah demi langkah langsung per nomor, sedangkan Mode Tryout dilengkapi timer hitung mundur & analisis skor IRT.',
+  },
+  {
+    id: 'faq-tutor',
+    q: 'Apakah EkoTutor AI mengikuti bahasa yang kupilih?',
+    a: 'Ya! Saat kamu mengganti bahasa di Pengaturan → Bahasa, EkoTutor AI otomatis merespons menggunakan bahasa pilihanmu.',
+  },
+];
+
+export default function SettingsScreen({ navigation }) {
+  const {
+    state,
+    userGrade,
+    leagueInfo,
+    updateProfile,
+    changeUserGrade,
+    setAvatarStudioOpen,
+    resetProgressToZero,
+    resetMountainProgress,
+    clearOfflineCache,
+    updatePreferences,
+    submitFeedback,
+    signOut,
+    deleteAccount,
+  } = useSyncState();
+
+  const {
+    themeMode,
+    setThemeMode,
+    theme,
+    languageCode,
+    setLanguageCode,
+    langMeta,
+    accessibility,
+    updateAccessibility,
+    textScale,
+    t,
+    showToast,
+  } = useTheme();
+  const { tr } = useLiveTranslator();
+  const insets = useSafeAreaInsets();
+
+  const user = state?.user || {};
+  const prefs = state?.prefs || {};
+  const notifs = prefs.notifications || {};
+  const privacy = prefs.privacy || { showOnLeaderboard: true };
+
+  /* Sub-page navigation: null = Grouped Menu List, or panel id */
+  const [activePanel, setActivePanel] = useState(null);
+
+  /* Profile state */
+  const [name, setName] = useState(user.name || '');
+  const [school, setSchool] = useState(user.school || '');
+  const [email, setEmail] = useState(user.email || '');
+  const [dailyTarget, setDailyTarget] = useState(user.dailyTarget || 200);
+  const [motto, setMotto] = useState(user.motto || '');
+  const [schoolPickerOpen, setSchoolPickerOpen] = useState(false);
+
+  useEffect(() => {
+    setName(user.name || '');
+    setSchool(user.school || '');
+    setEmail(user.email || '');
+    setDailyTarget(user.dailyTarget || 200);
+    setMotto(user.motto || '');
+  }, [user.id, user.name, user.school, user.email, user.dailyTarget, user.motto]);
+
+  /* Language Search */
+  const [langSearch, setLangSearch] = useState('');
+
+  /* FAQ Accordion */
+  const [openFaq, setOpenFaq] = useState({ 'faq-mountain': true });
+
+  /* Feedback Form */
+  const [fbCategory, setFbCategory] = useState('saran');
+  const [fbRating, setFbRating] = useState(5);
+  const [fbMessage, setFbMessage] = useState('');
+  const [fbSending, setFbSending] = useState(false);
+
+  /* Delete Confirmation Modal */
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+
+  const themeShortLabel =
+    themeMode === 'dark'
+      ? t('theme.darkShort')
+      : themeMode === 'system'
+        ? t('theme.systemShort')
+        : t('theme.lightShort');
+
+  const pdfCount = Array.isArray(state?.pdfsRead) ? state.pdfsRead.length : 0;
+
+  const menuGroups = useMemo(
+    () => [
+      {
+        id: 'account',
+        title: t('settings.group.account'),
+        items: [
+          { id: 'profile', icon: 'person-outline', label: t('settings.item.profile'), value: (user.name || '').split(' ')[0] || '' },
+          { id: 'grade', icon: 'school-outline', label: t('settings.item.grade'), value: t('common.gradeLabel', { grade: userGrade }) },
+          { id: 'learning', icon: 'locate-outline', label: t('settings.item.learning'), value: `${user.dailyTarget || 200} XP` },
+          { id: 'notifications', icon: 'notifications-outline', label: t('settings.item.notifications'), value: '' },
+          { id: 'privacy', icon: 'lock-closed-outline', label: t('settings.item.privacy'), value: '' },
+          { id: 'myclass', icon: 'school-outline', label: 'Kelas & Guru Saya', value: 'Kode 6 Digit' },
+        ],
+      },
+      {
+        id: 'display',
+        title: t('settings.group.display'),
+        items: [
+          { id: 'appearance', icon: 'contrast-outline', label: t('settings.item.appearance'), value: themeShortLabel },
+          { id: 'language', icon: 'globe-outline', label: t('settings.item.language'), value: `${langMeta.flag} ${langMeta.nativeName}` },
+          { id: 'accessibility', icon: 'accessibility-outline', label: t('settings.item.accessibility'), value: t(`a11y.${accessibility.textSize || 'normal'}`) },
+          { id: 'offline', icon: 'download-outline', label: t('settings.item.offline'), value: `${pdfCount} PDF` },
+        ],
+      },
+      {
+        id: 'support',
+        title: t('settings.group.support'),
+        items: [
+          { id: 'help', icon: 'help-circle-outline', label: t('settings.item.help'), value: '' },
+          { id: 'feedback', icon: 'chatbox-ellipses-outline', label: t('settings.item.feedback'), value: '' },
+          { id: 'terms', icon: 'document-text-outline', label: t('settings.item.terms'), value: '' },
+          { id: 'privacyPolicy', icon: 'shield-checkmark-outline', label: t('settings.item.privacyPolicy'), value: '' },
+          { id: 'about', icon: 'information-circle-outline', label: t('settings.item.about'), value: 'v2.0' },
+        ],
+      },
+    ],
+    [t, user.name, user.dailyTarget, userGrade, themeShortLabel, langMeta.flag, langMeta.nativeName, accessibility.textSize, pdfCount]
+  );
+
+  const activeItemTitle = useMemo(() => {
+    if (!activePanel) return t('settings.title');
+    for (const g of menuGroups) {
+      const hit = g.items.find((i) => i.id === activePanel);
+      if (hit) return hit.label;
+    }
+    return t('settings.title');
+  }, [activePanel, menuGroups, t]);
+
+  const navigateBackOrHome = () => {
+    if (navigation?.canGoBack?.()) {
+      navigation.goBack();
+    } else {
+      navigation?.navigate?.('MainTabs', { screen: 'Beranda' });
+    }
+  };
+
+  const handleHeaderBack = () => {
+    Haptics.selectionAsync().catch(() => {});
+    if (activePanel) setActivePanel(null);
+    else navigateBackOrHome();
+  };
+
+  const handleHeaderDone = () => {
+    Haptics.selectionAsync().catch(() => {});
+    if (activePanel) setActivePanel(null);
+    else navigateBackOrHome();
+  };
+
+  const handleSaveProfile = () => {
+    if (!name.trim()) {
+      Alert.alert('Nama Kosong', 'Isi nama lengkap terlebih dahulu.');
+      return;
+    }
+    updateProfile({
+      name: name.trim(),
+      school: school.trim() || 'SMA Indonesia',
+      email: email.trim() || user.email,
+      dailyTarget: Number(dailyTarget) || 200,
+      motto: motto.trim(),
+    });
+    showToast(t('common.saved'));
+  };
+
+  const handleRequestGradeChange = (targetGrade) => {
+    if (targetGrade === userGrade) {
+      showToast(`${tr('Kelas')} ${userGrade} ${tr('aktif')}`);
+      return;
+    }
+    const targetMeta = GRADE_OPTIONS.find((g) => g.grade === targetGrade) || GRADE_OPTIONS[1];
+    Alert.alert(
+      tr('Konfirmasi Ubah Tingkat Kelas'),
+      `${tr('Pindahkan seluruh ekosistem belajar ke')} ${targetMeta.badge}?\n\n${tr('Total XP dan lencanamu tetap aman.')}`,
+      [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: `${tr('Ya, Pindah ke Kelas')} ${targetGrade}`,
+          onPress: async () => {
+            const res = await changeUserGrade(targetGrade);
+            if (res?.ok) showToast(`${tr('Berhasil pindah ke Kelas')} ${targetGrade} SMA!`);
+          },
+        },
+      ]
+    );
+  };
+
+  const handleSelectTheme = async (mode) => {
+    Haptics.selectionAsync().catch(() => {});
+    await setThemeMode(mode);
+    await updatePreferences({ theme_mode: mode });
+    const lbl = mode === 'dark' ? t('theme.dark') : mode === 'system' ? t('theme.system') : t('theme.light');
+    showToast(t('theme.toastChanged', { theme: lbl }));
+  };
+
+  const handleSelectLanguage = async (code) => {
+    Haptics.selectionAsync().catch(() => {});
+    setLangSearch('');
+    await setLanguageCode(code);
+    await updatePreferences({ language: code, language_code: code });
+    const chosen = LANGUAGES.find((l) => l.code === code);
+    showToast(t('lang.toastChanged', { lang: chosen ? `${chosen.flag} ${chosen.nativeName}` : code }));
+  };
+
+  const handleToggleNotif = async (key, val) => {
+    Haptics.selectionAsync().catch(() => {});
+    const nextNotifs = { ...notifs, [key]: val };
+    await updatePreferences({ notifications: { [key]: val } });
+    if (val) {
+      await requestNotificationPermissions();
+    }
+    await scheduleDailyReminders(nextNotifs, t);
+    showToast(t('pref.savedToast'));
+  };
+
+  const handleSendTestNotif = async () => {
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    const res = await sendTestNotification(t);
+    showToast(res.granted ? res.title : res.body);
+  };
+
+  const handleA11yChange = async (patch) => {
+    Haptics.selectionAsync().catch(() => {});
+    await updateAccessibility(patch);
+    await updatePreferences({ accessibility: { ...accessibility, ...patch } });
+    showToast(t('pref.savedToast'));
+  };
+
+  const handleSubmitFeedback = async () => {
+    if (!fbMessage.trim()) {
+      Alert.alert('Pesan Kosong', 'Tuliskan saran atau laporan terlebih dahulu.');
+      return;
+    }
+    setFbSending(true);
+    const res = await submitFeedback({ category: fbCategory, rating: fbRating, message: fbMessage.trim() });
+    setFbSending(false);
+    if (res?.ok) {
+      setFbMessage('');
+      showToast(t('feedback.sent'));
+    }
+  };
+
+  const handleResetMountain = () => {
+    Alert.alert(
+      tr('Reset Pos Gunung?'),
+      tr('Posisi pendakian akan dikembalikan ke Basecamp (Pos 0). XP dan lencanamu tetap aman.'),
+      [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: tr('Ya, Reset'),
+          onPress: async () => {
+            await resetMountainProgress();
+            showToast(tr('Jalur Gunung direset ke Pos 0'));
+          },
+        },
+      ]
+    );
+  };
+
+  const handleResetZero = () => {
+    Alert.alert(
+      tr('Reset Progres ke Nol?'),
+      tr('Seluruh XP, Level (Lv. 1), Streak (0), Bank Soal, dan Pos Gunung kembali ke 0.'),
+      [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: tr('Ya, Reset ke 0'),
+          style: 'destructive',
+          onPress: async () => {
+            await resetProgressToZero();
+            showToast(tr('Progres direset ke 0'));
+          },
+        },
+      ]
+    );
+  };
+
+  const handleDeletePermanent = async () => {
+    if (deleteConfirmText.trim().toUpperCase() !== 'HAPUS') {
+      Alert.alert(tr('Konfirmasi Salah'), tr('Ketik tepat kata HAPUS untuk menghapus akun.'));
+      return;
+    }
+    setDeleteModalOpen(false);
+    await deleteAccount();
+  };
+
+  const handleLogoutConfirm = () => {
+    Alert.alert(tr('Keluar Akun?'), tr('Progres terakhirmu sudah tersimpan aman.'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: tr('Ya, Keluar'), style: 'destructive', onPress: signOut },
+    ]);
+  };
+
+  const sFont = (base) => Math.round(base * textScale);
+  const androidTop = Platform.OS === 'android' ? (StatusBar.currentHeight || 28) : 0;
+  const topHeaderPad = Math.max(insets.top, androidTop, 20) + 8;
+  const bottomScrollPad = Math.max(insets.bottom, 16) + 28;
+
+  /* ---------------- Sub-Page Detail Renderer ---------------- */
+  const renderDetailContent = () => {
+    switch (activePanel) {
+      case 'profile':
+        return (
+          <View style={{ gap: 12 }}>
+            <TouchableOpacity
+              onPress={() => setAvatarStudioOpen(true)}
+              style={[styles.card, { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: theme.indigoSoft, borderColor: theme.indigo }]}
+            >
+              <AvatarRenderer user={user} size={60} />
+              <View style={{ flex: 1 }}>
+                <T style={{ fontWeight: '900', fontSize: 14.5, color: theme.text }}>
+                  Studio Avatar Pendaki (3 Mode)
+                </T>
+                <T style={{ fontWeight: '600', fontSize: 11.5, color: theme.muted, marginTop: 2 }}>
+                  {`${leagueInfo?.name || 'Liga Perunggu'} · ${user.xp || 0} XP · Inisial, Karakter, atau Foto`}
+                </T>
+              </View>
+              <LeagueRankEmblem tier={leagueInfo?.id || 'bronze'} size={40} showGlow={true} animate={false} />
+            </TouchableOpacity>
+
+            <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+              <T style={[styles.label, { color: theme.muted }]}>Nama Lengkap</T>
+              <TextInput value={name} onChangeText={setName} style={[styles.input, { backgroundColor: theme.inputBg, borderColor: theme.border, color: theme.text }]} />
+
+              <T style={[styles.label, { color: theme.muted }]}>Asal Sekolah SMA / MA</T>
+              <TouchableOpacity
+                onPress={() => setSchoolPickerOpen(true)}
+                style={[styles.schoolBtn, { backgroundColor: theme.inputBg, borderColor: theme.border }]}
+              >
+                <Ionicons name="school" size={18} color={theme.indigo} />
+                <Text style={{ flex: 1, fontWeight: '700', color: theme.text }} numberOfLines={1}>
+                  {school || tr('Pilih Sekolah...')}
+                </Text>
+                <Ionicons name="chevron-down" size={18} color={theme.muted} />
+              </TouchableOpacity>
+
+              <T style={[styles.label, { color: theme.muted }]}>Email Akun</T>
+              <TextInput value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" style={[styles.input, { backgroundColor: theme.inputBg, borderColor: theme.border, color: theme.text }]} />
+
+              <T style={[styles.label, { color: theme.muted }]}>Motto Belajar</T>
+              <TextInput value={motto} onChangeText={setMotto} style={[styles.input, { backgroundColor: theme.inputBg, borderColor: theme.border, color: theme.text }]} />
+
+              <TactileButton title={t('common.save')} onPress={handleSaveProfile} style={{ marginTop: 16 }} />
+            </View>
+          </View>
+        );
+
+      case 'myclass':
+        return <StudentClassSettingsSection studentId={user.id} />;
+
+      case 'grade':
+        return (
+          <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, gap: 10 }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Ionicons name="school-outline" size={20} color={theme.accentDark} />
+              <T style={{ fontSize: 15, fontWeight: '900', color: theme.text, flex: 1 }}>
+                Ubah Tingkat Kelas / Naik Kelas
+              </T>
+            </View>
+            <Text style={{ fontSize: sFont(12), fontWeight: '600', color: theme.muted, lineHeight: 18 }}>
+              {tr('Ekosistem materi, video, gunung, Bank Soal HOTS, Ruang Belajar, dan Liga saat ini terkunci ke')}{' '}
+              {t('common.gradeLabel', { grade: userGrade })} SMA.
+            </Text>
+            {GRADE_OPTIONS.map((gOpt) => {
+              const active = gOpt.grade === userGrade;
+              return (
+                <TouchableOpacity
+                  key={gOpt.grade}
+                  onPress={() => handleRequestGradeChange(gOpt.grade)}
+                  style={[
+                    styles.choiceRow,
+                    { backgroundColor: active ? theme.accentSoft : theme.elevated, borderColor: active ? theme.accent : theme.border },
+                  ]}
+                >
+                  <View style={{ flex: 1 }}>
+                    <T style={{ fontWeight: '900', fontSize: 13.5, color: theme.text }}>{gOpt.badge}</T>
+                    <T style={{ fontSize: 11, fontWeight: '600', color: theme.muted, marginTop: 2 }}>{gOpt.desc}</T>
+                  </View>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                    <Ionicons
+                      name={active ? 'checkmark-circle' : 'arrow-forward-outline'}
+                      size={15}
+                      color={active ? theme.accentDark : theme.indigo}
+                    />
+                    <T style={{ fontSize: 11, fontWeight: '900', color: active ? theme.accentDark : theme.indigo }}>
+                      {active ? 'Aktif' : 'Pindah'}
+                    </T>
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        );
+
+      case 'learning':
+        return (
+          <View style={{ gap: 12 }}>
+            <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+              <T style={[styles.sectionTitle, { color: theme.text }]}>Target Harian XP (100–500 XP)</T>
+              <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+                {[100, 200, 300, 500].map((xp) => {
+                  const active = Number(dailyTarget) === xp;
+                  return (
+                    <TouchableOpacity
+                      key={xp}
+                      onPress={() => {
+                        setDailyTarget(xp);
+                        updateProfile({ dailyTarget: xp });
+                        showToast(`${tr('Target Harian')}: ${xp} XP`);
+                      }}
+                      style={[
+                        styles.pillBtn,
+                        { backgroundColor: active ? theme.accentSoft : theme.elevated, borderColor: active ? theme.accent : theme.border },
+                      ]}
+                    >
+                      <Text style={{ fontWeight: '900', color: active ? theme.accentDark : theme.text }}>{xp}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <T style={[styles.sectionTitle, { color: theme.text, marginTop: 16 }]}>Mode Default Bank Soal HOTS</T>
+              <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                {[
+                  { id: 'latihan', icon: 'book-outline', label: 'Mode Latihan' },
+                  { id: 'tryout', icon: 'timer-outline', label: 'Mode Tryout' },
+                ].map((m) => {
+                  const active = (prefs.defaultQbMode || 'latihan') === m.id;
+                  return (
+                    <TouchableOpacity
+                      key={m.id}
+                      onPress={async () => {
+                        await updatePreferences({ defaultQbMode: m.id });
+                        showToast(t('pref.savedToast'));
+                      }}
+                      style={[
+                        styles.pillBtn,
+                        {
+                          flexDirection: 'row',
+                          gap: 6,
+                          backgroundColor: active ? theme.indigoSoft : theme.elevated,
+                          borderColor: active ? theme.indigo : theme.border,
+                        },
+                      ]}
+                    >
+                      <Ionicons name={m.icon} size={15} color={active ? theme.indigo : theme.muted} />
+                      <T style={{ fontWeight: '800', fontSize: 12.5, color: active ? theme.indigo : theme.text }}>{m.label}</T>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+
+            <View style={[styles.groupCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+              {[
+                { key: 'sound', title: 'Efek Suara Interaktif', sub: 'Bunyi tombol 3D dan fanfare jawaban benar' },
+                { key: 'haptics', title: 'Getar Tactile (Haptics)', sub: 'Umpan balik getar halus saat berinteraksi' },
+                { key: 'showExpeditionStories', title: 'Tampilkan Cerita Ekspedisi', sub: 'Dialog singkat Maskot Raka saat buka Level baru & taklukkan Puncak' },
+                { key: 'expeditionSfx', title: 'Efek Suara (SFX) Naik Gunung', sub: 'Nada jawaban benar/salah, Combo beruntun, langkah Pos & fanfare' },
+                { key: 'expeditionBgm', title: 'Musik Latar (BGM) 3 Zona', sub: 'Musik ambient halus (22%) mengikuti zona gunung — hormati mode senyap HP' },
+                { key: 'streakFreeze', title: 'Proteksi Streak Freeze', sub: 'Jaga rentetan belajar harianmu tetap aman' },
+              ].map((row, idx, arr) => (
+                <View key={row.key} style={[styles.switchRowItem, { borderBottomColor: theme.border }, idx === arr.length - 1 && { borderBottomWidth: 0 }]}>
+                  <View style={{ flex: 1 }}>
+                    <T style={{ fontWeight: '800', fontSize: 13.5, color: theme.text }}>{row.title}</T>
+                    <T style={{ fontWeight: '600', fontSize: 11, color: theme.muted, marginTop: 2 }}>{row.sub}</T>
+                  </View>
+                  <Switch
+                    value={prefs[row.key] !== false}
+                    onValueChange={async (v) => {
+                      await updatePreferences({ [row.key]: v });
+                      showToast(t('pref.savedToast'));
+                    }}
+                    trackColor={{ false: theme.borderStrong, true: theme.accentDark }}
+                  />
+                </View>
+              ))}
+            </View>
+          </View>
+        );
+
+      case 'notifications':
+        return (
+          <View style={{ gap: 12 }}>
+            <View style={[styles.groupCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+              {[
+                { key: 'dailyStreak', title: t('notif.dailyStreak'), sub: t('notif.dailyStreakSub') },
+                { key: 'dailyQuests', title: t('notif.dailyQuests'), sub: t('notif.dailyQuestsSub') },
+                { key: 'studyRoomInvites', title: t('notif.studyRoom'), sub: t('notif.studyRoomSub') },
+                { key: 'weeklyLeagueReport', title: t('notif.weeklyLeague'), sub: t('notif.weeklyLeagueSub') },
+              ].map((row, idx, arr) => (
+                <View key={row.key} style={[styles.switchRowItem, { borderBottomColor: theme.border }, idx === arr.length - 1 && { borderBottomWidth: 0 }]}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontWeight: '800', fontSize: sFont(13.5), color: theme.text }}>{row.title}</Text>
+                    <Text style={{ fontWeight: '600', fontSize: sFont(11), color: theme.muted, marginTop: 2 }}>{row.sub}</Text>
+                  </View>
+                  <Switch
+                    value={notifs[row.key] !== false}
+                    onValueChange={(v) => handleToggleNotif(row.key, v)}
+                    trackColor={{ false: theme.borderStrong, true: theme.accentDark }}
+                  />
+                </View>
+              ))}
+            </View>
+            <TactileButton title={t('notif.sendTestBtn')} onPress={handleSendTestNotif} />
+          </View>
+        );
+
+      case 'privacy':
+        return (
+          <View style={{ gap: 12 }}>
+            <View style={[styles.groupCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+              <View style={[styles.switchRowItem, { borderBottomWidth: 0 }]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontWeight: '800', fontSize: sFont(13.5), color: theme.text }}>{t('privacy.showLeaderboard')}</Text>
+                  <Text style={{ fontWeight: '600', fontSize: sFont(11), color: theme.muted, marginTop: 2 }}>{t('privacy.showLeaderboardSub')}</Text>
+                </View>
+                <Switch
+                  value={privacy.showOnLeaderboard !== false}
+                  onValueChange={async (v) => {
+                    await updatePreferences({ privacy: { showOnLeaderboard: v } });
+                    showToast(t('pref.savedToast'));
+                  }}
+                  trackColor={{ false: theme.borderStrong, true: theme.accentDark }}
+                />
+              </View>
+            </View>
+
+            <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, gap: 10 }]}>
+              <T style={[styles.sectionTitle, { color: theme.text }]}>Ekspor Laporan Belajar</T>
+              <TactileButton
+                title={t('privacy.downloadPdf')}
+                color={COLORS.indigo}
+                borderBottomColor={COLORS.indigoDark}
+                onPress={async () => {
+                  const firstCh = CHAPTERS.find((c) => c.grade_level === userGrade) || CHAPTERS[0];
+                  if (firstCh) await downloadAndSharePdf(firstCh.id, 'modul').catch(() => {});
+                  showToast(tr('Laporan Belajar (.pdf) disiapkan!'));
+                }}
+              />
+            </View>
+
+            <View style={[styles.card, { backgroundColor: theme.dangerSoft, borderColor: theme.danger, gap: 10 }]}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Ionicons name="warning-outline" size={18} color={theme.danger} />
+                <Text style={[styles.sectionTitle, { color: theme.danger }]}>{t('privacy.dangerZone')}</Text>
+              </View>
+              <TactileButton title={tr('Reset Pos Gunung')} color={COLORS.amber} borderBottomColor={COLORS.amberDark} onPress={handleResetMountain} />
+              <TactileButton title={tr('Reset Progres ke Nol')} color="#64748B" borderBottomColor="#475569" onPress={handleResetZero} />
+              <TactileButton
+                title={tr('Hapus Akun Permanen')}
+                color={COLORS.red}
+                borderBottomColor={COLORS.redDark}
+                onPress={() => {
+                  setDeleteConfirmText('');
+                  setDeleteModalOpen(true);
+                }}
+              />
+            </View>
+          </View>
+        );
+
+      case 'appearance':
+        return (
+          <View style={{ gap: 12 }}>
+            {[
+              { id: 'light', icon: 'sunny-outline', title: t('theme.light'), desc: t('theme.lightDesc'), previewBg: '#F8FAFC', previewCard: '#FFFFFF', previewBar: '#10B981' },
+              { id: 'dark', icon: 'moon-outline', title: t('theme.dark'), desc: t('theme.darkDesc'), previewBg: '#0B1120', previewCard: '#1E293B', previewBar: '#34D399' },
+              { id: 'system', icon: 'phone-portrait-outline', title: t('theme.system'), desc: t('theme.systemDesc'), previewBg: '#1E293B', previewCard: '#F8FAFC', previewBar: '#6366F1' },
+            ].map((card) => {
+              const active = themeMode === card.id;
+              return (
+                <TouchableOpacity
+                  key={card.id}
+                  onPress={() => handleSelectTheme(card.id)}
+                  style={[
+                    styles.themeCard,
+                    { backgroundColor: theme.card, borderColor: active ? theme.accent : theme.border },
+                    active && { borderWidth: 2.5 },
+                  ]}
+                >
+                  <View style={[styles.themeMock, { backgroundColor: card.previewBg, borderColor: theme.border }]}>
+                    <View style={{ height: 8, width: 54, borderRadius: 99, backgroundColor: card.previewBar }} />
+                    <View style={{ flexDirection: 'row', gap: 6 }}>
+                      <View style={{ flex: 1, height: 22, borderRadius: 6, backgroundColor: card.previewCard }} />
+                      <View style={{ flex: 1, height: 22, borderRadius: 6, backgroundColor: card.previewCard, opacity: 0.7 }} />
+                    </View>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <View style={styles.rowBetween}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
+                        <Ionicons name={card.icon} size={17} color={active ? theme.accent : theme.text} />
+                        <Text style={{ fontWeight: '900', fontSize: sFont(14.5), color: theme.text }}>
+                          {card.title}
+                        </Text>
+                      </View>
+                      {active && <Ionicons name="checkmark-circle" size={20} color={theme.accent} />}
+                    </View>
+                    <Text style={{ fontSize: sFont(11.5), fontWeight: '600', color: theme.muted, marginTop: 3 }}>
+                      {card.desc}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        );
+
+      case 'language': {
+        const q = langSearch.trim().toLowerCase();
+        return (
+          <View style={{ gap: 12 }}>
+            <View style={[styles.searchBox, { backgroundColor: theme.card, borderColor: theme.border }]}>
+              <Ionicons name="search" size={18} color={theme.muted} />
+              <TextInput
+                value={langSearch}
+                onChangeText={setLangSearch}
+                placeholder={t('lang.searchPlaceholder')}
+                placeholderTextColor={theme.muted}
+                style={{ flex: 1, color: theme.text, fontWeight: '700', fontSize: sFont(13) }}
+              />
+            </View>
+            <Text style={{ fontSize: sFont(11.5), fontWeight: '600', color: theme.muted, paddingHorizontal: 4 }}>
+              {t('lang.aiNote')}
+            </Text>
+
+            {REGIONS.map((reg) => {
+              const list = LANGUAGES.filter(
+                (l) =>
+                  l.region === reg.id &&
+                  (!q ||
+                    l.name.toLowerCase().includes(q) ||
+                    l.nativeName.toLowerCase().includes(q) ||
+                    l.code.toLowerCase().includes(q) ||
+                    reg.fallback.toLowerCase().includes(q))
+              );
+              if (!list.length) return null;
+              return (
+                <View key={reg.id} style={{ gap: 6 }}>
+                  <Text style={[styles.groupHeaderTxt, { color: theme.muted }]}>
+                    {t(reg.labelKey).toUpperCase()} ({list.length})
+                  </Text>
+                  <View style={[styles.groupCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                    {list.map((lang, idx) => {
+                      const active = lang.code === languageCode;
+                      return (
+                        <TouchableOpacity
+                          key={lang.code}
+                          onPress={() => handleSelectLanguage(lang.code)}
+                          style={[
+                            styles.menuRow,
+                            { borderBottomColor: theme.border },
+                            active && { backgroundColor: theme.accentSoft },
+                            idx === list.length - 1 && { borderBottomWidth: 0 },
+                          ]}
+                        >
+                          <Text style={{ fontSize: 20 }}>{lang.flag}</Text>
+                          <T noTranslate style={{ flex: 1, fontWeight: '800', fontSize: 13.5, color: theme.text }}>
+                            {lang.name}
+                          </T>
+                          {active && <Ionicons name="checkmark-circle" size={20} color={theme.accent} />}
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        );
+      }
+
+      case 'accessibility':
+        return (
+          <View style={{ gap: 12 }}>
+            <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('a11y.textSize')}</Text>
+              <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+                {[
+                  { id: 'normal', label: t('a11y.normal'), pct: '100%', fs: 14 },
+                  { id: 'large', label: t('a11y.large'), pct: '112%', fs: 17 },
+                  { id: 'xlarge', label: t('a11y.xlarge'), pct: '124%', fs: 20 },
+                ].map((sz) => {
+                  const active = (accessibility.textSize || 'normal') === sz.id;
+                  return (
+                    <TouchableOpacity
+                      key={sz.id}
+                      onPress={() => handleA11yChange({ textSize: sz.id })}
+                      style={[
+                        styles.pillBtn,
+                        { backgroundColor: active ? theme.accentSoft : theme.elevated, borderColor: active ? theme.accent : theme.border, paddingVertical: 12 },
+                      ]}
+                    >
+                      <Text style={{ fontWeight: '900', fontSize: sz.fs, color: active ? theme.accentDark : theme.text }}>Aa</Text>
+                      <Text style={{ fontWeight: '800', fontSize: 11, color: active ? theme.accentDark : theme.text, marginTop: 2 }}>{sz.label}</Text>
+                      <Text style={{ fontWeight: '700', fontSize: 10, color: theme.muted }}>{sz.pct}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+
+            <View style={[styles.groupCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+              <View style={[styles.switchRowItem, { borderBottomColor: theme.border }]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontWeight: '800', fontSize: sFont(13.5), color: theme.text }}>{t('a11y.highContrast')}</Text>
+                  <Text style={{ fontWeight: '600', fontSize: sFont(11), color: theme.muted, marginTop: 2 }}>{t('a11y.highContrastSub')}</Text>
+                </View>
+                <Switch
+                  value={Boolean(accessibility.highContrast)}
+                  onValueChange={(v) => handleA11yChange({ highContrast: v })}
+                  trackColor={{ false: theme.borderStrong, true: theme.accentDark }}
+                />
+              </View>
+              <View style={[styles.switchRowItem, { borderBottomWidth: 0 }]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontWeight: '800', fontSize: sFont(13.5), color: theme.text }}>{t('a11y.reduceMotion')}</Text>
+                  <Text style={{ fontWeight: '600', fontSize: sFont(11), color: theme.muted, marginTop: 2 }}>{t('a11y.reduceMotionSub')}</Text>
+                </View>
+                <Switch
+                  value={Boolean(accessibility.reduceMotion)}
+                  onValueChange={(v) => handleA11yChange({ reduceMotion: v })}
+                  trackColor={{ false: theme.borderStrong, true: theme.accentDark }}
+                />
+              </View>
+            </View>
+          </View>
+        );
+
+      case 'offline': {
+        const readIds = Array.isArray(state?.pdfsRead) ? state.pdfsRead : [];
+        return (
+          <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, gap: 12 }]}>
+            <View style={styles.rowBetween}>
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>
+                {tr('Modul PDF Offline')} ({readIds.length})
+              </Text>
+              <TouchableOpacity
+                onPress={async () => {
+                  await clearOfflineCache();
+                  showToast(t('offline.cacheCleared'));
+                }}
+                style={[styles.miniOutlineBtn, { borderColor: theme.borderStrong, flexDirection: 'row', alignItems: 'center', gap: 4 }]}
+              >
+                <Ionicons name="trash-outline" size={14} color={theme.text} />
+                <Text style={{ fontSize: 11.5, fontWeight: '800', color: theme.text }}>{t('offline.clearCache')}</Text>
+              </TouchableOpacity>
+            </View>
+            {readIds.length === 0 ? (
+              <T style={{ fontSize: 12.5, fontWeight: '600', color: theme.muted, lineHeight: 19 }}>
+                Belum ada modul PDF yang tersimpan offline. Baca atau unduh modul PDF dari Beranda untuk menyimpannya.
+              </T>
+            ) : (
+              readIds.map((pid) => (
+                <View key={pid} style={[styles.choiceRow, { backgroundColor: theme.elevated, borderColor: theme.border }]}>
+                  <Ionicons name="document-text-outline" size={17} color={theme.indigo} />
+                  <Text style={{ flex: 1, fontWeight: '800', fontSize: sFont(12.5), color: theme.text }}>{pid}</Text>
+                  <Text style={{ fontSize: 11, fontWeight: '800', color: theme.accentDark }}>Offline</Text>
+                </View>
+              ))
+            )}
+          </View>
+        );
+      }
+
+      case 'help':
+        return (
+          <View style={{ gap: 10 }}>
+            {FAQ_ITEMS.map((item) => {
+              const open = Boolean(openFaq[item.id]);
+              return (
+                <View key={item.id} style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, padding: 0, overflow: 'hidden' }]}>
+                  <TouchableOpacity
+                    onPress={() => setOpenFaq((prev) => ({ ...prev, [item.id]: !prev[item.id] }))}
+                    style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 14, gap: 10 }}
+                  >
+                    <T style={{ flex: 1, fontWeight: '800', fontSize: 13.5, color: theme.text }}>{item.q}</T>
+                    <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={theme.muted} />
+                  </TouchableOpacity>
+                  {open && (
+                    <T style={{ paddingHorizontal: 14, paddingBottom: 14, fontSize: 12.5, fontWeight: '600', color: theme.muted, lineHeight: 19 }}>
+                      {item.a}
+                    </T>
+                  )}
+                </View>
+              );
+            })}
+          </View>
+        );
+
+      case 'feedback':
+        return (
+          <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, gap: 12 }]}>
+            <T style={[styles.sectionTitle, { color: theme.text }]}>Kategori Masukan</T>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {[
+                { id: 'saran', icon: 'bulb-outline', label: 'Saran Fitur' },
+                { id: 'bug', icon: 'bug-outline', label: 'Laporan Bug' },
+                { id: 'konten', icon: 'library-outline', label: 'Materi & Soal' },
+                { id: 'lainnya', icon: 'sparkles-outline', label: 'Lainnya' },
+              ].map((c) => {
+                const active = fbCategory === c.id;
+                return (
+                  <TouchableOpacity
+                    key={c.id}
+                    onPress={() => setFbCategory(c.id)}
+                    style={[
+                      styles.miniOutlineBtn,
+                      {
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 5,
+                        backgroundColor: active ? theme.accentSoft : theme.elevated,
+                        borderColor: active ? theme.accent : theme.border,
+                      },
+                    ]}
+                  >
+                    <Ionicons name={c.icon} size={14} color={active ? theme.accentDark : theme.muted} />
+                    <T style={{ fontWeight: '800', fontSize: 12, color: active ? theme.accentDark : theme.text }}>{c.label}</T>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <T style={[styles.sectionTitle, { color: theme.text }]}>Penilaian</T>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {[1, 2, 3, 4, 5].map((st) => (
+                <TouchableOpacity
+                  key={st}
+                  onPress={() => setFbRating(st)}
+                  style={[
+                    styles.pillBtn,
+                    {
+                      flexDirection: 'row',
+                      gap: 3,
+                      backgroundColor: fbRating >= st ? theme.amberSoft : theme.elevated,
+                      borderColor: fbRating >= st ? theme.amber : theme.border,
+                    },
+                  ]}
+                >
+                  <Ionicons name={fbRating >= st ? 'star' : 'star-outline'} size={13} color={fbRating >= st ? theme.amberDark : theme.muted} />
+                  <Text style={{ fontWeight: '900', color: fbRating >= st ? theme.amberDark : theme.muted }}>{st}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <TextInput
+              value={fbMessage}
+              onChangeText={setFbMessage}
+              multiline
+              numberOfLines={4}
+              placeholder={tr('Tuliskan saran fitur atau kendala yang kamu temui...')}
+              placeholderTextColor={theme.muted}
+              style={[styles.textArea, { backgroundColor: theme.inputBg, borderColor: theme.border, color: theme.text }]}
+            />
+            <TactileButton
+              title={fbSending ? tr('Mengirim...') : t('feedback.submit')}
+              disabled={fbSending}
+              onPress={handleSubmitFeedback}
+            />
+          </View>
+        );
+
+      case 'terms':
+        return (
+          <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, gap: 10 }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Ionicons name="document-text-outline" size={19} color={theme.indigo} />
+              <T style={[styles.sectionTitle, { color: theme.text }]}>Ketentuan Layanan EkoPuncak</T>
+            </View>
+            <T style={{ fontSize: 12.5, fontWeight: '600', color: theme.muted, lineHeight: 20 }}>
+              1. Ruang Lingkup: EkoPuncak menyediakan materi Ekonomi SMA Kelas 10–12, Bank Soal HOTS, Peta Pendakian, Ruang Belajar, dan EkoTutor AI untuk tujuan belajar pribadi siswa.
+            </T>
+            <T style={{ fontSize: 12.5, fontWeight: '600', color: theme.muted, lineHeight: 20 }}>
+              2. Etika Akun: Pengguna wajib menjaga kerahasiaan akun serta menjaga sopan santun di ruang belajar bersama.
+            </T>
+            <T style={{ fontSize: 12.5, fontWeight: '600', color: theme.muted, lineHeight: 20 }}>
+              3. Kekayaan Intelektual: Seluruh soal HOTS, ringkasan, dan modul PDF EkoPuncak disediakan untuk pembelajaran non-komersial.
+            </T>
+          </View>
+        );
+
+      case 'privacyPolicy':
+        return (
+          <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, gap: 10 }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Ionicons name="shield-checkmark-outline" size={19} color={theme.accent} />
+              <T style={[styles.sectionTitle, { color: theme.text }]}>Kebijakan Privasi EkoPuncak</T>
+            </View>
+            <T style={{ fontSize: 12.5, fontWeight: '600', color: theme.muted, lineHeight: 20 }}>
+              1. Data yang Disimpan: Nama tampilan, asal sekolah, kelas aktif, avatar, progres belajar, serta preferensi tema dan bahasa.
+            </T>
+            <T style={{ fontSize: 12.5, fontWeight: '600', color: theme.muted, lineHeight: 20 }}>
+              2. Penggunaan Data: Semata-mata untuk menyinkronkan pengalaman belajarmu lintas perangkat dan menyusun analitik penguasaan materi.
+            </T>
+            <T style={{ fontSize: 12.5, fontWeight: '600', color: theme.muted, lineHeight: 20 }}>
+              3. Kendali Penuh: Kamu dapat menyembunyikan profil dari Liga, mereset progres, atau menghapus akun secara permanen kapan saja.
+            </T>
+          </View>
+        );
+
+      case 'about':
+      default:
+        return (
+          <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, gap: 10 }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <BrandLogo size="md" onDark={theme.isDark} />
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.sectionTitle, { color: theme.text }]}>EkoPuncak v2.0</Text>
+                <T style={{ fontSize: 11.5, fontWeight: '700', color: theme.muted }}>
+                  Platform Gamifikasi &amp; Ekspedisi Ekonomi SMA
+                </T>
+              </View>
+            </View>
+            <T style={{ fontSize: 12.5, fontWeight: '600', color: theme.muted, lineHeight: 20 }}>
+              Platform Gamifikasi & Ekspedisi Ekonomi SMA Indonesia (Kelas 10 Mikroekonomi, Kelas 11 Makroekonomi & Moneter, Kelas 12 Akuntansi & TKA/UTBK-SNBT).
+            </T>
+            <T style={{ fontSize: 12.5, fontWeight: '600', color: theme.muted, lineHeight: 20 }}>
+              Terima kasih kepada seluruh guru Ekonomi SMA, pelajar Indonesia, dan kontributor konten yang membantu menyusun 31 Bab, 113 Video, 93 Modul PDF, dan 1.520 Soal HOTS.
+            </T>
+          </View>
+        );
+    }
+  };
+
+  return (
+    <View style={[styles.root, { backgroundColor: theme.bg }]}>
+      {/* Header Atas Bersih dengan Android Edge-to-Edge Safe Area */}
+      <View
+        style={[
+          styles.header,
+          {
+            backgroundColor: theme.card,
+            borderBottomColor: theme.border,
+            paddingTop: topHeaderPad,
+          },
+        ]}
+      >
+        <TouchableOpacity onPress={handleHeaderBack} style={styles.headerSideBtn}>
+          <Ionicons name="chevron-back" size={22} color={theme.text} />
+        </TouchableOpacity>
+        <Text style={[styles.headerTitle, { color: theme.text, fontSize: sFont(16.5) }]} numberOfLines={1}>
+          {activeItemTitle}
+        </Text>
+        <TouchableOpacity onPress={handleHeaderDone} style={styles.headerDoneBtn}>
+          <Text style={[styles.headerDoneTxt, { color: theme.accentDark }]}>{t('common.done')}</Text>
+        </TouchableOpacity>
+      </View>
+
+      <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: bottomScrollPad }]}>
+        {activePanel ? (
+          renderDetailContent()
+        ) : (
+          <>
+            {/* 3 Grouped Rounded Cards */}
+            {menuGroups.map((group) => (
+              <View key={group.id} style={{ gap: 6 }}>
+                <Text style={[styles.groupHeaderTxt, { color: theme.muted }]}>{group.title}</Text>
+                <View style={[styles.groupCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                  {group.items.map((item, idx) => {
+                    const isLangItem = item.id === 'language';
+                    return (
+                      <TouchableOpacity
+                        key={item.id}
+                        activeOpacity={0.72}
+                        onPress={() => {
+                          Haptics.selectionAsync().catch(() => {});
+                          setActivePanel(item.id);
+                        }}
+                        style={[
+                          styles.menuRow,
+                          { borderBottomColor: theme.border },
+                          idx === group.items.length - 1 && { borderBottomWidth: 0 },
+                        ]}
+                      >
+                        <View
+                          style={[
+                            styles.menuIcoBox,
+                            { backgroundColor: isLangItem ? theme.accentSoft : theme.elevated },
+                          ]}
+                        >
+                          <Ionicons
+                            name={item.icon}
+                            size={17}
+                            color={isLangItem ? theme.accentDark : theme.accent}
+                          />
+                        </View>
+                        <Text style={[styles.menuLabel, { color: theme.text, fontSize: sFont(13.5) }]} numberOfLines={1}>
+                          {item.label}
+                        </Text>
+                        {Boolean(item.value) &&
+                          (isLangItem ? (
+                            <View
+                              style={[
+                                styles.langActivePill,
+                                { backgroundColor: theme.accentSoft, borderColor: theme.accent },
+                              ]}
+                            >
+                              <T
+                                noTranslate
+                                style={[styles.langActiveTxt, { color: theme.accentDark }]}
+                                numberOfLines={1}
+                              >
+                                {item.value}
+                              </T>
+                            </View>
+                          ) : (
+                            <Text style={[styles.menuVal, { color: theme.textSecondary }]} numberOfLines={1}>
+                              {item.value}
+                            </Text>
+                          ))}
+                        <Ionicons name="chevron-forward" size={18} color={theme.muted} />
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+            ))}
+
+            {/* Footer: Tombol Outline Logout + Masuk sebagai [email] + Quick Legal Links */}
+            <View style={styles.footerBlock}>
+              <TouchableOpacity
+                onPress={handleLogoutConfirm}
+                style={[styles.logoutOutlineBtn, { borderColor: theme.danger, flexDirection: 'row', gap: 8 }]}
+              >
+                <Ionicons name="log-out-outline" size={18} color={theme.danger} />
+                <Text style={[styles.logoutOutlineTxt, { color: theme.danger }]}>{t('settings.logout')}</Text>
+              </TouchableOpacity>
+
+              <Text style={[styles.signedEmailTxt, { color: theme.muted }]}>
+                {t('settings.signedInAs', { email: user.email || `${user.username || 'pendaki'}@ekopuncak.id` })}
+              </Text>
+
+              <View style={styles.legalLinksRow}>
+                <TouchableOpacity onPress={() => setActivePanel('terms')}>
+                  <Text style={[styles.legalLinkTxt, { color: theme.muted }]}>{t('settings.footerTerms')}</Text>
+                </TouchableOpacity>
+                <Text style={{ color: theme.faint }}>·</Text>
+                <TouchableOpacity onPress={() => setActivePanel('privacyPolicy')}>
+                  <Text style={[styles.legalLinkTxt, { color: theme.muted }]}>{t('settings.footerPrivacy')}</Text>
+                </TouchableOpacity>
+                <Text style={{ color: theme.faint }}>·</Text>
+                <TouchableOpacity onPress={() => setActivePanel('about')}>
+                  <Text style={[styles.legalLinkTxt, { color: theme.muted }]}>{t('settings.footerThanks')}</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </>
+        )}
+      </ScrollView>
+
+      <SchoolPickerModal
+        visible={schoolPickerOpen}
+        selectedSchool={school}
+        onSelect={(sName) => setSchool(sName)}
+        onClose={() => setSchoolPickerOpen(false)}
+        userEmail={user.email}
+      />
+
+      {/* Modal Konfirmasi Hapus Akun */}
+      <Modal visible={deleteModalOpen} transparent animationType="fade" onRequestClose={() => setDeleteModalOpen(false)}>
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalBox, { backgroundColor: theme.card, borderColor: theme.border }]}>
+            <T style={{ fontSize: 17, fontWeight: '900', color: theme.danger }}>Hapus Akun Permanen?</T>
+            <Text style={{ fontSize: 13, fontWeight: '600', color: theme.muted, marginTop: 6 }}>
+              {tr('Ketik tepat kata')} <Text style={{ fontWeight: '900', color: theme.text }}>HAPUS</Text>{' '}
+              {tr('untuk konfirmasi penghapusan permanen:')}
+            </Text>
+            <TextInput
+              value={deleteConfirmText}
+              onChangeText={setDeleteConfirmText}
+              placeholder={tr('Ketik HAPUS')}
+              placeholderTextColor={theme.muted}
+              autoCapitalize="characters"
+              style={[styles.input, { marginTop: 12, backgroundColor: theme.inputBg, borderColor: theme.border, color: theme.text }]}
+            />
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
+              <TouchableOpacity onPress={() => setDeleteModalOpen(false)} style={[styles.pillBtn, { borderColor: theme.border }]}>
+                <Text style={{ fontWeight: '800', color: theme.muted }}>{t('common.cancel')}</Text>
+              </TouchableOpacity>
+              <TactileButton title={tr('Hapus Selamanya')} color={COLORS.red} borderBottomColor={COLORS.redDark} onPress={handleDeletePermanent} style={{ flex: 1 }} size="sm" />
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    borderBottomWidth: 1.5,
+  },
+  headerSideBtn: { width: 64, height: 36, justifyContent: 'center', alignItems: 'flex-start' },
+  headerTitle: { flex: 1, textAlign: 'center', fontWeight: '900' },
+  headerDoneBtn: { width: 64, height: 36, justifyContent: 'center', alignItems: 'flex-end' },
+  headerDoneTxt: { fontSize: 12.5, fontWeight: '900', letterSpacing: 0.4 },
+
+  scroll: { padding: 15, gap: 16, paddingBottom: 42 },
+  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  groupHeaderTxt: { fontSize: 11, fontWeight: '900', letterSpacing: 0.7, paddingHorizontal: 6 },
+  groupCard: {
+    borderRadius: 18,
+    borderWidth: 1.5,
+    overflow: 'hidden',
+  },
+  menuRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    borderBottomWidth: 1,
+  },
+  menuIcoBox: { width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  menuLabel: { flex: 1, fontWeight: '800' },
+  menuVal: { fontSize: 12, fontWeight: '700', maxWidth: 138 },
+  langActivePill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1.5,
+    maxWidth: 148,
+  },
+  langActiveTxt: { fontSize: 11.5, fontWeight: '900' },
+
+  card: { borderRadius: 18, borderWidth: 1.5, padding: 15 },
+  sectionTitle: { fontSize: 14.5, fontWeight: '900' },
+  label: { fontSize: 11.5, fontWeight: '800', marginTop: 10, marginBottom: 5 },
+  input: { height: 44, borderWidth: 1.5, borderRadius: 12, paddingHorizontal: 12, fontWeight: '700' },
+  textArea: { minHeight: 96, borderWidth: 1.5, borderRadius: 12, padding: 12, fontWeight: '600', textAlignVertical: 'top' },
+  schoolBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 46, borderWidth: 1.5, borderRadius: 12, paddingHorizontal: 12 },
+  pillBtn: { flex: 1, paddingVertical: 10, borderRadius: 12, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  choiceRow: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, borderWidth: 1.5 },
+  switchRowItem: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 13, borderBottomWidth: 1 },
+  miniOutlineBtn: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1.5 },
+
+  themeCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 13,
+    borderRadius: 18,
+    borderWidth: 1.5,
+  },
+  themeMock: {
+    width: 84,
+    height: 62,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    padding: 8,
+    justifyContent: 'space-between',
+  },
+  searchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    height: 44,
+    borderRadius: 13,
+    borderWidth: 1.5,
+  },
+
+  footerBlock: { alignItems: 'center', gap: 12, paddingTop: 6, paddingBottom: 16 },
+  logoutOutlineBtn: {
+    width: '100%',
+    paddingVertical: 13,
+    borderRadius: 16,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  logoutOutlineTxt: { fontSize: 13.5, fontWeight: '900', letterSpacing: 0.4 },
+  signedEmailTxt: { fontSize: 12, fontWeight: '700', textAlign: 'center' },
+  legalLinksRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap', justifyContent: 'center' },
+  legalLinkTxt: { fontSize: 10.5, fontWeight: '900', letterSpacing: 0.4 },
+
+  modalBackdrop: { flex: 1, backgroundColor: 'rgba(15,23,42,0.55)', justifyContent: 'center', padding: 20 },
+  modalBox: { borderRadius: 20, borderWidth: 1.5, padding: 18 },
+});

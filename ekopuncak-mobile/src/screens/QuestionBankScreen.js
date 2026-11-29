@@ -1,0 +1,2838 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Animated,
+  Modal,
+  Platform,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as Haptics from 'expo-haptics';
+import { Ionicons } from '@expo/vector-icons';
+import Svg, { Circle } from 'react-native-svg';
+import { COLORS, toSmartTitleCase, UI } from '../theme/colors';
+import { useSyncState } from '../context/SyncStateContext';
+import { useTheme } from '../context/ThemeContext';
+import { localizeQuestionAsync, prefetchUpcomingQuestions } from '../i18n/translations';
+import { T, useTranslatedObject, useTranslatedText } from '../i18n/LiveTranslatorContext';
+import TactileButton from '../components/TactileButton';
+import AvatarRenderer from '../components/AvatarRenderer';
+import QuestionMediaRenderer from '../components/QuestionMediaRenderer';
+import QuestionInteractionPanel, { QuestionMediaBadges, QuestionSourceBar } from '../components/QuestionInteractionPanel';
+import {
+  DIFFICULTY_LEVELS,
+  HOTS_PACKAGES,
+  PACKAGE_MAP,
+  QUESTION_TYPES,
+  SUBCHAPTER_MAP,
+} from '../data/hots-question-bank';
+import {
+  SOURCE_FILTERS,
+  buildMergedTryoutPool,
+  ensureMergedBatch,
+  evaluateQuestionAnswer,
+  getFilteredSubchapterStats,
+  getGradeSourceBreakdown,
+  getMergedInstantQuestion,
+  getSubchapterQuestionIndices,
+} from '../core/hots-bank-merger';
+
+const LETTERS = ['A', 'B', 'C', 'D', 'E'];
+const GRADE_PACKAGE_CODES = {
+  10: ['EKO-X01'],
+  11: ['EKO-XI02'],
+  12: ['EKO-XII03', 'UTBK-HOTS'],
+};
+
+function isAnswerReady(qItem, ans) {
+  if (!qItem) return false;
+  const qType = qItem.question_type || 'mcq';
+  if (qType === 'true_false_table') {
+    const stmts = Array.isArray(qItem.statements) ? qItem.statements : [];
+    return Array.isArray(ans) && ans.length === stmts.length && ans.every((v) => typeof v === 'boolean');
+  }
+  if (qType === 'multi_select') {
+    return Array.isArray(ans) && ans.length > 0;
+  }
+  return ans !== null && ans !== undefined && !Number.isNaN(Number(ans));
+}
+
+function getGradeFilterOptions(g) {
+  const br = getGradeSourceBreakdown(g);
+  if (g === 10) {
+    return [
+      { id: 'all', label: `Semua Paket Kelas 10 (EKO-X01 · ${br.all} Soal)` },
+      { id: 'accounting_quant', label: 'Kasus Hitungan & Kurva Mikro' },
+    ];
+  }
+  if (g === 11) {
+    return [
+      { id: 'all', label: `Semua Paket Kelas 11 (EKO-XI02 · ${br.all} Soal)` },
+      { id: 'accounting_quant', label: 'Kasus Hitungan Makro & Fiskal' },
+    ];
+  }
+  const xiiTotal = PACKAGE_MAP.get('EKO-XII03')?.totalQuestions || 529;
+  const utbkTotal = PACKAGE_MAP.get('UTBK-HOTS')?.totalQuestions || 183;
+  return [
+    { id: 'all', label: `Semua Paket Kelas 12 & UTBK (${br.all} Soal)` },
+    { id: 'curriculum', label: `Kurikulum Kls 12 + Ekonomi Internasional (EKO-XII03 · ${xiiTotal} Soal)` },
+    { id: 'utbk', label: `Intensif TKA & UTBK-SNBT (UTBK-HOTS · ${utbkTotal} Soal)` },
+    { id: 'accounting_quant', label: 'Kasus Akuntansi & Hitungan' },
+  ];
+}
+
+function formatTimer(sec) {
+  const s = Math.max(0, Math.floor(sec));
+  const mm = String(Math.floor(s / 60)).padStart(2, '0');
+  const ss = String(s % 60).padStart(2, '0');
+  return `${mm}:${ss}`;
+}
+
+function getScorePredicate(scorePct, t = (k) => k) {
+  const s = Number(scorePct) || 0;
+  if (s >= 80) {
+    return {
+      label: t('qb.predMaster'),
+      ringColor: '#10B981',
+      bg: '#ECFDF5',
+      border: '#6EE7B7',
+      badgeBg: '#D1FAE5',
+      badgeTxt: '#065F46',
+      sub: 'Luar biasa! Pemahaman analitis HOTS-mu di sub-bab ini sudah sangat matang.',
+    };
+  }
+  if (s >= 60) {
+    return {
+      label: t('qb.predGood'),
+      ringColor: '#F59E0B',
+      bg: '#FFFBEB',
+      border: '#FCD34D',
+      badgeBg: '#FEF3C7',
+      badgeTxt: '#92400E',
+      sub: 'Sudah di jalur yang tepat! Bedah ulang soal yang keliru untuk tembus >=80%.',
+    };
+  }
+  return {
+    label: t('qb.predRetry'),
+    ringColor: '#EF4444',
+    bg: '#FFF1F2',
+    border: '#FDA4AF',
+    badgeBg: '#FFE4E6',
+    badgeTxt: '#BE123C',
+    sub: 'Jangan menyerah! Pelajari pembahasan langkah demi langkah lalu latih ulang soal yang salah.',
+  };
+}
+
+export default function QuestionBankScreen({ navigation }) {
+  const {
+    state,
+    userGrade,
+    recordQuestionAttempt,
+    commitExamBatch,
+    toggleQuestionFlag,
+    completeSubchapterSession,
+  } = useSyncState();
+  const { theme, isDark, languageCode, t, tr, fs, getLocalizedQuestion, localizeContent } = useTheme();
+  const insets = useSafeAreaInsets();
+  const androidTop = Platform.OS === 'android' ? (StatusBar.currentHeight || 30) : 0;
+  const safeTopInset = Math.max(insets.top, androidTop, 22);
+  const topHeaderPad = safeTopInset + 10;
+  const bottomDockPad = Math.max(insets.bottom, 16);
+  const bottomScrollPad = Math.max(insets.bottom, 16) + 26;
+
+  const attemptsBag = useMemo(() => state?.questionAttempts || {}, [state?.questionAttempts]);
+  const subchapterResultsBag = useMemo(() => state?.subchapterResults || {}, [state?.subchapterResults]);
+
+  const allowedCodes = useMemo(
+    () => GRADE_PACKAGE_CODES[userGrade] || GRADE_PACKAGE_CODES[11],
+    [userGrade]
+  );
+  const allowedPackages = useMemo(
+    () => HOTS_PACKAGES.filter((pkg) => allowedCodes.includes(pkg.code)),
+    [allowedCodes]
+  );
+  const orderedSubchapters = useMemo(
+    () => allowedPackages.flatMap((p) => p.chapters.flatMap((c) => c.subchapters)),
+    [allowedPackages]
+  );
+  const getNextSubchapter = useCallback(
+    (subCode) => {
+      const idx = orderedSubchapters.findIndex((s) => s.code === subCode);
+      if (idx < 0 || idx >= orderedSubchapters.length - 1) return null;
+      return orderedSubchapters[idx + 1];
+    },
+    [orderedSubchapters]
+  );
+  const gradeFilterOptions = useMemo(() => getGradeFilterOptions(userGrade), [userGrade]);
+
+  const [filterId, setFilterId] = useState('all');
+  const [difficultyFilter, setDifficultyFilter] = useState('all'); // 'all' | 'standar' | 'menengah' | 'ekstrem'
+  const [sourceFilter, setSourceFilter] = useState('all'); // 'all' | 'textbook' | 'internet_archive' | 'ai_generated'
+  const [filterModalOpen, setFilterModalOpen] = useState(false);
+  const [tryoutPickerOpen, setTryoutPickerOpen] = useState(false);
+  const [screenMode, setScreenMode] = useState('list'); // 'list' | 'recap' | 'workspace'
+  const [recapPkgCode, setRecapPkgCode] = useState(null);
+
+  const defaultOpenPkg = allowedCodes[0];
+  const [openPackages, setOpenPackages] = useState(() => ({ [defaultOpenPkg]: true }));
+  const [openChapters, setOpenChapters] = useState({});
+
+  useEffect(() => {
+    setFilterId('all');
+    setSourceFilter('all');
+    setRecapPkgCode(null);
+    setScreenMode('list');
+    setOpenPackages({ [defaultOpenPkg]: true });
+    setOpenChapters({});
+  }, [userGrade, defaultOpenPkg]);
+
+  /* Active Workspace State */
+  const [wsSub, setWsSub] = useState(null);
+  const [wsMode, setWsMode] = useState('latihan'); // 'latihan' | 'tryout'
+  const [isMixedTryout, setIsMixedTryout] = useState(false);
+  const [wsIndices, setWsIndices] = useState([]);
+  const [qIndex, setQIndex] = useState(1);
+  const [loadedItems, setLoadedItems] = useState({});
+  const [pendingOption, setPendingOption] = useState(null);
+  const [checkedMap, setCheckedMap] = useState({});
+  const [evalMap, setEvalMap] = useState({});
+  const [examAnswers, setExamAnswers] = useState({});
+  const [sessionFinished, setSessionFinished] = useState(false);
+  const [resultSummary, setResultSummary] = useState(null);
+  const [irtScore, setIrtScore] = useState(null);
+  const [timedOut, setTimedOut] = useState(false);
+  const [reviewFilter, setReviewFilter] = useState('all'); // 'all' | 'wrong' | 'correct'
+  const [expandedExps, setExpandedExps] = useState({});
+  const [retryWrongQueue, setRetryWrongQueue] = useState(null);
+  const [confirmFinishModal, setConfirmFinishModal] = useState({ open: false, unanswered: 0, flagged: 0, extraItem: null });
+  const [secondsLeft, setSecondsLeft] = useState(0);
+  const [secondsTotal, setSecondsTotal] = useState(0);
+  const [gridModalOpen, setGridModalOpen] = useState(false);
+
+  const timerRef = useRef(null);
+  const startedAtRef = useRef(Date.now());
+  const sessionXpRef = useRef(0);
+  const ringScale = useRef(new Animated.Value(0.65)).current;
+
+  useEffect(() => {
+    if (sessionFinished) {
+      ringScale.setValue(0.65);
+      Animated.spring(ringScale, {
+        toValue: 1,
+        friction: 6,
+        tension: 78,
+        useNativeDriver: true,
+      }).start();
+    }
+  }, [sessionFinished, ringScale]);
+
+  const subStats = useCallback(
+    (subCode, srcFilter = sourceFilter) => {
+      if (srcFilter && srcFilter !== 'all') {
+        const st = getFilteredSubchapterStats(subCode, attemptsBag, srcFilter);
+        return {
+          attempted: st.attempted,
+          correct: st.correct,
+          wrong: Math.max(0, st.attempted - st.correct),
+          flagged: st.flagged,
+          total: st.total,
+        };
+      }
+      const m = attemptsBag[subCode] || {};
+      let attempted = 0;
+      let correct = 0;
+      let wrong = 0;
+      let flagged = 0;
+      Object.values(m).forEach((e) => {
+        if (!e || typeof e !== 'object') return;
+        if (e.flagged) flagged += 1;
+        if (e.selected !== null && e.selected !== undefined && Number(e.selected) >= 0) {
+          attempted += 1;
+          if (e.isCorrect) correct += 1;
+          else wrong += 1;
+        }
+      });
+      return { attempted, correct, wrong, flagged, total: SUBCHAPTER_MAP.get(subCode)?.questionCount || 0 };
+    },
+    [attemptsBag, sourceFilter]
+  );
+
+  const filteredPackages = useMemo(() => {
+    return allowedPackages
+      .filter((pkg) => {
+        if (filterId === 'curriculum') return pkg.category === 'curriculum';
+        if (filterId === 'utbk') return pkg.category === 'utbk';
+        return true;
+      })
+      .map((pkg) => {
+        const needSubFilter = filterId === 'accounting_quant' || difficultyFilter !== 'all' || sourceFilter !== 'all';
+        if (!needSubFilter) return pkg;
+        const chapters = pkg.chapters
+          .map((ch) => {
+            const subchapters = ch.subchapters.filter((sc) => {
+              if (filterId === 'accounting_quant' && !(sc.accounting || sc.quant)) return false;
+              if (difficultyFilter !== 'all' && (sc.difficulty || 'menengah') !== difficultyFilter) return false;
+              if (sourceFilter !== 'all' && getSubchapterQuestionIndices(sc.code, sourceFilter).length === 0) return false;
+              return true;
+            });
+            return subchapters.length ? { ...ch, subchapters } : null;
+          })
+          .filter(Boolean);
+        return { ...pkg, chapters };
+      })
+      .filter((pkg) => pkg.chapters.length > 0);
+  }, [allowedPackages, filterId, difficultyFilter, sourceFilter]);
+
+  const gradeSourceCounts = useMemo(() => getGradeSourceBreakdown(userGrade), [userGrade]);
+
+  const globalStats = useMemo(() => {
+    let attempted = 0;
+    let correct = 0;
+    let wrong = 0;
+    let total = 0;
+    const wrongList = [];
+    const subBreakdown = [];
+
+    allowedPackages.forEach((p) => {
+      if (sourceFilter === 'all') total += p.totalQuestions || 0;
+      p.chapters.forEach((c) =>
+        c.subchapters.forEach((sc) => {
+          const st = subStats(sc.code, sourceFilter);
+          if (sourceFilter !== 'all') total += st.total;
+          attempted += st.attempted;
+          correct += st.correct;
+          wrong += st.wrong;
+          if (st.attempted > 0) {
+            subBreakdown.push({
+              sc,
+              ...st,
+              acc: Math.round((st.correct / st.attempted) * 100),
+            });
+          }
+          const qMap = attemptsBag[sc.code] || {};
+          Object.entries(qMap).forEach(([qk, entry]) => {
+            if (entry && entry.selected !== null && entry.selected !== undefined && Number(entry.selected) >= 0 && !entry.isCorrect) {
+              wrongList.push({
+                subchapterCode: sc.code,
+                title: sc.title,
+                packageCode: p.code,
+                questionIndex: Number(qk),
+                selected: Number(entry.selected),
+                ts: Number(entry.ts) || 0,
+              });
+            }
+          });
+        })
+      );
+    });
+    wrongList.sort((a, b) => b.ts - a.ts);
+    subBreakdown.sort((a, b) => a.acc - b.acc || b.wrong - a.wrong);
+    const acc = attempted > 0 ? Math.round((correct / attempted) * 100) : 0;
+    return {
+      attempted,
+      correct,
+      wrong,
+      total,
+      acc,
+      xpEarned: correct * 15,
+      wrongList,
+      subBreakdown,
+    };
+  }, [allowedPackages, attemptsBag, subStats, sourceFilter]);
+
+  /* Dual-Layer 0ms instant question loader + LiveTranslator AsyncStorage Cache + 5-Question Prefetch */
+  useEffect(() => {
+    /* Bersihkan cache soal terjemahan lama setiap kali bahasa aplikasi diganti agar 100% soal + opsi A-E langsung diterjemahkan ulang */
+    if (!isMixedTryout) setLoadedItems({});
+  }, [languageCode, isMixedTryout]);
+
+  const loadQuestionAt = useCallback(
+    (subCode, idx, forcedItem = null) => {
+      const origItem = forcedItem || getMergedInstantQuestion(subCode, idx);
+      if (!origItem) return;
+      const targetLang = languageCode;
+      const syncLoc = targetLang && targetLang !== 'id' ? getLocalizedQuestion(origItem) : origItem;
+      setLoadedItems((prev) => ({ ...prev, [idx]: syncLoc }));
+      if (targetLang && targetLang !== 'id') {
+        if (syncLoc?._translatedLang !== targetLang && origItem.question_type !== 'true_false_table') {
+          localizeQuestionAsync(origItem, targetLang)
+            .then((trItem) => {
+              if (trItem && trItem.stem) {
+                setLoadedItems((prev) => ({ ...prev, [idx]: { ...origItem, ...trItem } }));
+              }
+            })
+            .catch(() => {});
+        }
+        if (!forcedItem) {
+          const totalQuestions = SUBCHAPTER_MAP.get(subCode)?.questionCount || 24;
+          prefetchUpcomingQuestions(subCode, idx, targetLang, {
+            getInstantQuestion: getMergedInstantQuestion,
+            totalQuestions,
+            count: 5,
+          }).catch(() => {});
+        }
+      }
+    },
+    [getLocalizedQuestion, languageCode]
+  );
+
+  const rawActiveQ = useMemo(() => {
+    if (screenMode !== 'workspace' || !wsSub) return null;
+    const cached = loadedItems[qIndex];
+    if (cached && (isMixedTryout || !languageCode || languageCode === 'id' || cached._translatedLang === languageCode || cached.question_type === 'true_false_table')) {
+      return cached;
+    }
+    return getMergedInstantQuestion(wsSub.code, qIndex);
+  }, [screenMode, wsSub, loadedItems, qIndex, languageCode, isMixedTryout]);
+
+  useEffect(() => {
+    if (screenMode === 'workspace' && wsSub && languageCode && languageCode !== 'id') {
+      const cached = loadedItems[qIndex];
+      if (!cached || cached._translatedLang !== languageCode) {
+        loadQuestionAt(wsSub.code, qIndex, {});
+      }
+    }
+  }, [screenMode, wsSub, qIndex, languageCode, loadQuestionAt]);
+
+  const liveActiveQ = useTranslatedObject(rawActiveQ, ['stem', 'opts', 'formulaHint', 'explanation']);
+  const translatedSubTitle = useTranslatedText(wsSub?.title || '');
+
+  const openMixedTryout = useCallback(
+    (count = 15) => {
+      const pool = buildMergedTryoutPool(userGrade, {
+        count,
+        sourceFilter,
+        difficultyFilter,
+      });
+      if (!pool.length) return;
+      if (timerRef.current) clearInterval(timerRef.current);
+      const map = {};
+      const indices = [];
+      pool.forEach((item, idx) => {
+        const slot = idx + 1;
+        map[slot] = { ...item, _origSubCode: item.subchapterCode || item.subchapter_code, _origQIdx: item.questionIndex };
+        indices.push(slot);
+      });
+      const pseudoSub = {
+        code: `TRYOUT-K${userGrade}`,
+        packageCode: allowedCodes[0],
+        grade: userGrade,
+        title: `Simulasi Ujian Campuran 3 Sumber · Kelas ${userGrade}`,
+        questionCount: pool.length,
+        difficulty: difficultyFilter === 'all' ? 'menengah' : difficultyFilter,
+      };
+      startedAtRef.current = Date.now();
+      sessionXpRef.current = 0;
+      setIsMixedTryout(true);
+      setWsSub(pseudoSub);
+      setWsMode('tryout');
+      setWsIndices(indices);
+      setQIndex(1);
+      setLoadedItems(map);
+      setCheckedMap({});
+      setEvalMap({});
+      setExamAnswers({});
+      setPendingOption(null);
+      setSessionFinished(false);
+      setResultSummary(null);
+      setIrtScore(null);
+      setTimedOut(false);
+      setReviewFilter('all');
+      setExpandedExps({});
+      setRetryWrongQueue(null);
+      setConfirmFinishModal({ open: false, unanswered: 0, flagged: 0, extraItem: null });
+      setSecondsLeft(pool.length * 90);
+      setSecondsTotal(pool.length * 90);
+      setScreenMode('workspace');
+      Haptics.selectionAsync().catch(() => {});
+    },
+    [allowedCodes, difficultyFilter, sourceFilter, userGrade]
+  );
+
+  const openWorkspace = useCallback(
+    (subCode, mode = 'latihan', startIdx = 1, opts = {}) => {
+      const sc = SUBCHAPTER_MAP.get(subCode);
+      if (!sc) return;
+      if (timerRef.current) clearInterval(timerRef.current);
+      const total = sc.questionCount;
+      const filteredIdx = getSubchapterQuestionIndices(sc.code, opts.sourceFilter !== undefined ? opts.sourceFilter : sourceFilter);
+      const retryQueue = Array.isArray(opts.retryWrongQueue) && opts.retryWrongQueue.length
+        ? opts.retryWrongQueue
+        : null;
+      const activeIndices = retryQueue || (filteredIdx.length ? filteredIdx : Array.from({ length: total }, (_, i) => i + 1));
+      const clampedIdx = retryQueue
+        ? retryQueue[0]
+        : (activeIndices.includes(startIdx) ? startIdx : activeIndices[0]);
+      const totalSec = activeIndices.length * 90;
+
+      const firstItem = getMergedInstantQuestion(sc.code, clampedIdx);
+      startedAtRef.current = Date.now();
+      sessionXpRef.current = 0;
+
+      let savedResult = opts.savedResult || null;
+      if (opts.openResult && !savedResult) {
+        const stored = subchapterResultsBag[sc.code] || null;
+        const st = subStats(sc.code, 'all');
+        const scorePct = Math.round((st.correct / Math.max(1, total)) * 100);
+        savedResult = stored
+          ? { ...stored, totalQuestions: total }
+          : {
+              subchapterCode: sc.code,
+              packageCode: sc.packageCode,
+              grade: sc.grade,
+              mode,
+              totalQuestions: total,
+              answeredCount: st.attempted,
+              correctCount: st.correct,
+              wrongCount: st.wrong,
+              unansweredCount: Math.max(0, total - st.attempted),
+              flaggedCount: st.flagged,
+              scorePercent: scorePct,
+              bestScorePercent: scorePct,
+              xpEarned: st.correct * 15,
+              newXpAwardedNow: 0,
+              totalUniqueXpFromSub: st.correct * 15,
+              durationSec: 0,
+              completedAt: new Date().toISOString(),
+            };
+      }
+
+      setIsMixedTryout(false);
+      setWsSub(sc);
+      setWsMode(opts.openResult && savedResult?.mode ? savedResult.mode : mode);
+      setWsIndices(activeIndices);
+      setQIndex(clampedIdx);
+      setLoadedItems({ [clampedIdx]: firstItem });
+      setCheckedMap({});
+      setEvalMap({});
+      setExamAnswers({});
+      setSessionFinished(Boolean(opts.openResult));
+      setResultSummary(savedResult);
+      setIrtScore(savedResult?.irtScore ?? null);
+      setTimedOut(false);
+      setReviewFilter('all');
+      setExpandedExps({});
+      setRetryWrongQueue(retryQueue);
+      setConfirmFinishModal({ open: false, unanswered: 0, flagged: 0, extraItem: null });
+      setSecondsLeft(totalSec);
+      setSecondsTotal(totalSec);
+
+      const att = attemptsBag[sc.code]?.[String(clampedIdx)];
+      if (
+        !opts.openResult &&
+        !retryQueue &&
+        mode === 'latihan' &&
+        att &&
+        att.selected !== null &&
+        att.selected !== undefined &&
+        Number(att.selected) >= 0
+      ) {
+        const restored = att.answerPayload !== undefined && att.answerPayload !== null ? att.answerPayload : Number(att.selected);
+        setPendingOption(restored);
+        setCheckedMap({ [clampedIdx]: true });
+        if (firstItem) {
+          const ev = evaluateQuestionAnswer(firstItem, restored);
+          if (ev?.isValid) setEvalMap({ [clampedIdx]: ev });
+        }
+      } else {
+        setPendingOption(null);
+      }
+
+      setScreenMode('workspace');
+      Haptics.selectionAsync().catch(() => {});
+      if (!opts.openResult) {
+        loadQuestionAt(sc.code, clampedIdx, firstItem);
+        ensureMergedBatch(sc.code, 1, 10).catch(() => {});
+      }
+    },
+    [attemptsBag, loadQuestionAt, sourceFilter, subStats, subchapterResultsBag]
+  );
+
+  const autoGradePendingLatihan = useCallback(() => {
+    if (!wsSub || wsMode !== 'latihan' || isMixedTryout) return null;
+    if (checkedMap[qIndex]) return null;
+    const qItem = loadedItems[qIndex] || getMergedInstantQuestion(wsSub.code, qIndex);
+    if (!qItem || !isAnswerReady(qItem, pendingOption)) return null;
+    const ev = evaluateQuestionAnswer(qItem, pendingOption);
+    if (!ev.isValid) return null;
+    const prevEntry = attemptsBag[wsSub.code]?.[String(qIndex)];
+    const firstCorrect = ev.isCorrect && !prevEntry?.xpAwarded;
+
+    setCheckedMap((prev) => ({ ...prev, [qIndex]: true }));
+    setEvalMap((prev) => ({ ...prev, [qIndex]: ev }));
+    recordQuestionAttempt({
+      subchapterCode: wsSub.code,
+      questionIndex: qIndex,
+      selectedOption: ev.selectedOption,
+      answerPayload: ev.answerPayload,
+      isCorrect: ev.isCorrect,
+      mode: 'latihan',
+    });
+    if (firstCorrect) {
+      sessionXpRef.current += 15;
+    }
+    return {
+      questionIndex: qIndex,
+      selectedOption: ev.selectedOption,
+      answerPayload: ev.answerPayload,
+      isCorrect: ev.isCorrect,
+      flagged: Boolean(prevEntry?.flagged),
+    };
+  }, [attemptsBag, checkedMap, isMixedTryout, loadedItems, pendingOption, qIndex, recordQuestionAttempt, wsMode, wsSub]);
+
+  const finalizeSubchapterSession = useCallback(
+    async (isTimedOut = false, extraItem = null) => {
+      if (!wsSub || sessionFinished) return;
+      if (timerRef.current) clearInterval(timerRef.current);
+      setConfirmFinishModal({ open: false, unanswered: 0, flagged: 0, extraItem: null });
+      setGridModalOpen(false);
+
+      const autoGraded = extraItem || autoGradePendingLatihan();
+      const activeList = wsIndices.length ? wsIndices : Array.from({ length: wsSub.questionCount }, (_, i) => i + 1);
+      const total = isMixedTryout ? activeList.length : wsSub.questionCount;
+      const itemsMap = { ...loadedItems };
+      const commitList = [];
+      const mixedBatch = [];
+      let mixedCorrect = 0;
+      let mixedAnswered = 0;
+
+      if (wsMode === 'tryout') {
+        activeList.forEach((i) => {
+          const chosen = examAnswers[i];
+          let qItem = itemsMap[i];
+          if (!qItem) {
+            qItem = getMergedInstantQuestion(wsSub.code, i);
+            if (qItem) itemsMap[i] = qItem;
+          }
+          if (!qItem || !isAnswerReady(qItem, chosen)) return;
+          const ev = evaluateQuestionAnswer(qItem, chosen);
+          if (!ev.isValid) return;
+          mixedAnswered += 1;
+          if (ev.isCorrect) mixedCorrect += 1;
+          if (isMixedTryout) {
+            if (qItem._origSubCode && qItem._origQIdx) {
+              mixedBatch.push({
+                subchapterCode: qItem._origSubCode,
+                questionIndex: qItem._origQIdx,
+                selectedOption: ev.selectedOption,
+                answerPayload: ev.answerPayload,
+                isCorrect: ev.isCorrect,
+                flagged: false,
+              });
+            }
+          } else {
+            commitList.push({
+              questionIndex: i,
+              selectedOption: ev.selectedOption,
+              answerPayload: ev.answerPayload,
+              isCorrect: ev.isCorrect,
+              flagged: Boolean(attemptsBag[wsSub.code]?.[String(i)]?.flagged),
+            });
+          }
+        });
+      } else if (autoGraded) {
+        commitList.push(autoGraded);
+      }
+
+      setLoadedItems(itemsMap);
+
+      const elapsedSec =
+        wsMode === 'tryout'
+          ? Math.max(1, secondsTotal - secondsLeft)
+          : Math.max(1, Math.round((Date.now() - (startedAtRef.current || Date.now())) / 1000));
+
+      let finalSummary = null;
+      if (isMixedTryout) {
+        const batchRes = mixedBatch.length && typeof commitExamBatch === 'function'
+          ? await commitExamBatch(mixedBatch)
+          : { xpGain: 0 };
+        const scorePct = Math.round((mixedCorrect / Math.max(1, activeList.length)) * 100);
+        finalSummary = {
+          subchapterCode: wsSub.code,
+          packageCode: wsSub.packageCode,
+          mode: 'tryout',
+          totalQuestions: activeList.length,
+          answeredCount: mixedAnswered,
+          correctCount: mixedCorrect,
+          wrongCount: Math.max(0, mixedAnswered - mixedCorrect),
+          unansweredCount: Math.max(0, activeList.length - mixedAnswered),
+          scorePercent: scorePct,
+          bestScorePercent: scorePct,
+          xpEarned: batchRes?.xpGain || 0,
+          newXpAwardedNow: batchRes?.xpGain || 0,
+          totalUniqueXpFromSub: mixedCorrect * 15,
+          durationSec: elapsedSec,
+          completedAt: new Date().toISOString(),
+        };
+      } else {
+        const summary = await completeSubchapterSession({
+          subchapterCode: wsSub.code,
+          packageCode: wsSub.packageCode,
+          grade: wsSub.grade || userGrade,
+          mode: wsMode,
+          totalQuestions: total,
+          items: commitList,
+          durationSec: elapsedSec,
+          sessionXpAlreadyAwarded: sessionXpRef.current || 0,
+        });
+        finalSummary = summary || {
+          subchapterCode: wsSub.code,
+          packageCode: wsSub.packageCode,
+          mode: wsMode,
+          totalQuestions: total,
+          answeredCount: 0,
+          correctCount: 0,
+          wrongCount: 0,
+          unansweredCount: total,
+          scorePercent: 0,
+          bestScorePercent: 0,
+          xpEarned: sessionXpRef.current || 0,
+          newXpAwardedNow: 0,
+          totalUniqueXpFromSub: 0,
+          durationSec: elapsedSec,
+          completedAt: new Date().toISOString(),
+        };
+      }
+
+      let computedIrt = null;
+      if (wsMode === 'tryout') {
+        const denom = Math.max(1, finalSummary.totalQuestions || total);
+        const speedBonus =
+          finalSummary.answeredCount > 0
+            ? Math.round((secondsLeft / Math.max(1, secondsTotal)) * 120)
+            : 0;
+        computedIrt =
+          finalSummary.answeredCount === 0
+            ? 0
+            : Math.min(
+                1000,
+                Math.round(
+                  250 + (finalSummary.correctCount / denom) * 630 + (finalSummary.correctCount > 0 ? speedBonus : 0)
+                )
+              );
+      }
+
+      setTimedOut(Boolean(isTimedOut));
+      setResultSummary(finalSummary);
+      setIrtScore(computedIrt);
+      setReviewFilter('all');
+      setExpandedExps({});
+      setSessionFinished(true);
+
+      Haptics.notificationAsync(
+        finalSummary.scorePercent >= 60
+          ? Haptics.NotificationFeedbackType.Success
+          : Haptics.NotificationFeedbackType.Warning
+      ).catch(() => {});
+    },
+    [
+      attemptsBag,
+      autoGradePendingLatihan,
+      commitExamBatch,
+      completeSubchapterSession,
+      examAnswers,
+      isMixedTryout,
+      loadedItems,
+      secondsLeft,
+      secondsTotal,
+      sessionFinished,
+      userGrade,
+      wsIndices,
+      wsMode,
+      wsSub,
+    ]
+  );
+
+  const requestFinishSession = useCallback(() => {
+    if (!wsSub || sessionFinished) return;
+    setGridModalOpen(false);
+    const autoGraded = autoGradePendingLatihan();
+    const activeList = wsIndices.length ? wsIndices : Array.from({ length: wsSub.questionCount }, (_, i) => i + 1);
+    const subMap = isMixedTryout ? {} : (attemptsBag[wsSub.code] || {});
+    let unanswered = 0;
+    let flagged = 0;
+
+    activeList.forEach((i) => {
+      const att = subMap[String(i)];
+      if (att?.flagged) flagged += 1;
+      if (wsMode === 'tryout') {
+        const qIt = loadedItems[i] || getMergedInstantQuestion(wsSub.code, i);
+        if (!isAnswerReady(qIt, examAnswers[i])) unanswered += 1;
+      } else {
+        const justAnswered = autoGraded && autoGraded.questionIndex === i;
+        const hasAns =
+          justAnswered || (att && att.selected !== null && att.selected !== undefined && Number(att.selected) >= 0);
+        if (!hasAns) unanswered += 1;
+      }
+    });
+
+    if (unanswered > 0 || flagged > 0) {
+      setConfirmFinishModal({ open: true, unanswered, flagged, extraItem: autoGraded });
+      return;
+    }
+    finalizeSubchapterSession(false, autoGraded);
+  }, [attemptsBag, autoGradePendingLatihan, examAnswers, finalizeSubchapterSession, isMixedTryout, loadedItems, sessionFinished, wsIndices, wsMode, wsSub]);
+
+  /* Countdown effect in Tryout mode */
+  useEffect(() => {
+    if (screenMode !== 'workspace' || wsMode !== 'tryout' || sessionFinished) {
+      if (timerRef.current) clearInterval(timerRef.current);
+      return undefined;
+    }
+    timerRef.current = setInterval(() => {
+      setSecondsLeft((prev) => {
+        if (prev <= 1) {
+          clearInterval(timerRef.current);
+          finalizeSubchapterSession(true);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, [finalizeSubchapterSession, screenMode, sessionFinished, wsMode]);
+
+  const jumpToQuestion = (nextIdx) => {
+    if (!wsSub) return;
+    const clamped = Math.max(1, Math.min(wsSub.questionCount, nextIdx));
+    setQIndex(clamped);
+    setGridModalOpen(false);
+    if (wsMode === 'latihan' && !isMixedTryout) {
+      if (retryWrongQueue && !checkedMap[clamped]) {
+        setPendingOption(null);
+      } else {
+        const att = attemptsBag[wsSub.code]?.[String(clamped)];
+        if (att && att.selected !== null && att.selected !== undefined && Number(att.selected) >= 0) {
+          const restored = att.answerPayload !== undefined && att.answerPayload !== null ? att.answerPayload : Number(att.selected);
+          setPendingOption(restored);
+          setCheckedMap((prev) => ({ ...prev, [clamped]: true }));
+          const qIt = loadedItems[clamped] || getMergedInstantQuestion(wsSub.code, clamped);
+          if (qIt) {
+            const ev = evaluateQuestionAnswer(qIt, restored);
+            if (ev?.isValid) setEvalMap((prev) => ({ ...prev, [clamped]: ev }));
+          }
+        } else {
+          setPendingOption(null);
+        }
+      }
+    } else {
+      setPendingOption(examAnswers[clamped] !== undefined ? examAnswers[clamped] : null);
+    }
+    if (!isMixedTryout) loadQuestionAt(wsSub.code, clamped);
+  };
+
+  const askTutorAboutQuestion = (item, chosenOpt) => {
+    if (!item) return;
+    const sc = SUBCHAPTER_MAP.get(item.subchapterCode) || wsSub;
+    const qType = item.question_type || 'mcq';
+    let detailLines = '';
+    if (qType === 'true_false_table') {
+      detailLines = (item.statements || []).map((st, i) => `${i + 1}. ${st.text} (Kunci: ${st.isTrue ? 'Benar' : 'Salah'})`).join('\n');
+    } else if (qType === 'multi_select') {
+      const keys = (item.correctIndices || []).map((k) => Number(k) + 1).join(', ');
+      detailLines = (item.opts || []).map((o, i) => `${i + 1}. ${o}`).join('\n') + `\nKunci benar: ${keys}.`;
+    } else {
+      const optsLines = (item.opts || []).map((o, i) => `${LETTERS[i]}. ${o}`).join('\n');
+      const chosenNote =
+        chosenOpt !== null && chosenOpt !== undefined && !Array.isArray(chosenOpt)
+          ? `\nJawaban yang kupilih: ${LETTERS[chosenOpt]}. Kunci jawaban: ${LETTERS[item.correctIndex]}.`
+          : '';
+      detailLines = `${optsLines}${chosenNote}`;
+    }
+    const prompt = `Tolong bantu bedah soal HOTS Ekonomi (${sc ? `${sc.code} - ${sc.title}` : item.subchapterCode}) nomor #${item.questionIndex} langkah demi langkah:\n\n${item.stem}\n\n${detailLines}\n\nJelaskan cara berpikir/hitungannya dan kenapa opsi/pernyataan lain keliru.`;
+    navigation.navigate('EkoTutor', { prefillPrompt: prompt, nonce: Date.now() });
+  };
+
+  /* =====================================================================
+     WORKSPACE VIEW (Latihan / Tryout / Halaman Hasil & Review Lengkap)
+     ===================================================================== */
+  if (screenMode === 'workspace' && wsSub) {
+    const qItem = liveActiveQ || loadedItems[qIndex] || getMergedInstantQuestion(wsSub.code, qIndex);
+    const subAttempts = isMixedTryout ? {} : (attemptsBag[wsSub.code] || {});
+    const curAtt = subAttempts[String(qIndex)];
+    const isFlagged = Boolean(curAtt?.flagged);
+    const revealed = wsMode === 'latihan' && Boolean(checkedMap[qIndex]) && Boolean(qItem);
+    const typeMeta = QUESTION_TYPES[qItem?.type || 'kasus'] || QUESTION_TYPES.kasus;
+
+    const activeIndices = wsIndices.length ? wsIndices : Array.from({ length: wsSub.questionCount }, (_, i) => i + 1);
+    const activePos = Math.max(0, activeIndices.indexOf(qIndex));
+    const displayPos = activePos + 1;
+    const totalVisible = activeIndices.length;
+
+    const retryPos = Array.isArray(retryWrongQueue) ? retryWrongQueue.indexOf(qIndex) : -1;
+    const isLastInRetry = Boolean(retryWrongQueue && retryPos >= 0 && retryPos >= retryWrongQueue.length - 1);
+    const isLastQuestion = activePos >= totalVisible - 1 || isLastInRetry;
+    const nextSub = isMixedTryout ? null : getNextSubchapter(wsSub.code);
+    const canSubmitNow = isAnswerReady(qItem, pendingOption);
+    const curEval = evalMap[qIndex] || (revealed && qItem ? evaluateQuestionAnswer(qItem, pendingOption) : null);
+    const isCorrectNow = Boolean(curEval ? curEval.isCorrect : Number(pendingOption) === Number(qItem?.correctIndex));
+
+    const handleNextStep = () => {
+      if (retryWrongQueue && retryPos >= 0 && retryPos < retryWrongQueue.length - 1) {
+        jumpToQuestion(retryWrongQueue[retryPos + 1]);
+        return;
+      }
+      if (activePos < totalVisible - 1) jumpToQuestion(activeIndices[activePos + 1]);
+    };
+
+    const handlePrevStep = () => {
+      if (retryWrongQueue && retryPos > 0) {
+        jumpToQuestion(retryWrongQueue[retryPos - 1]);
+        return;
+      }
+      if (activePos > 0) jumpToQuestion(activeIndices[activePos - 1]);
+    };
+
+    /* Siapkan data untuk Result & Review Screen ketika sesi selesai */
+    let resultView = null;
+    if (sessionFinished && resultSummary) {
+      const total = Number(resultSummary.totalQuestions) || totalVisible;
+      const scorePct = Math.max(0, Math.min(100, Number(resultSummary.scorePercent) || 0));
+      const bestPct = Math.max(scorePct, Number(resultSummary.bestScorePercent) || 0);
+      const pred = getScorePredicate(scorePct, t);
+      const radius = 48;
+      const circumference = 2 * Math.PI * radius;
+      const strokeDashoffset = circumference * (1 - scorePct / 100);
+
+      const allItems = [];
+      const wrongNums = [];
+      const reviewList = isMixedTryout ? activeIndices : Array.from({ length: total }, (_, i) => i + 1);
+      for (const num of reviewList) {
+        const it = loadedItems[num] || getMergedInstantQuestion(wsSub.code, num);
+        const att = isMixedTryout ? null : subAttempts[String(num)];
+        const mixedAns = isMixedTryout ? examAnswers[num] : null;
+        const hasChosen = isMixedTryout
+          ? isAnswerReady(it, mixedAns)
+          : Boolean(att && att.selected !== null && att.selected !== undefined && Number(att.selected) >= 0);
+        const payload = isMixedTryout
+          ? mixedAns
+          : (att?.answerPayload !== undefined && att?.answerPayload !== null ? att.answerPayload : (hasChosen ? Number(att.selected) : null));
+        const isBlank = !hasChosen;
+        const ev = !isBlank && it ? evaluateQuestionAnswer(it, payload) : null;
+        const isOk = !isBlank && Boolean(ev?.isValid ? ev.isCorrect : att?.isCorrect);
+        if (!isBlank && !isOk) wrongNums.push(num);
+        allItems.push({ num, it, chosen: payload, isBlank, isOk, flagged: Boolean(att?.flagged) });
+      }
+
+      const correctCount = Number(resultSummary.correctCount ?? 0);
+      const wrongCount = Number(resultSummary.wrongCount ?? 0);
+      const blankCount = Number(resultSummary.unansweredCount ?? 0);
+      const xpShown = Number(resultSummary.xpEarned ?? 0);
+      const totalSubXp = Number(resultSummary.totalUniqueXpFromSub ?? correctCount * 15);
+
+      const visibleRows = allItems.filter((row) => {
+        if (reviewFilter === 'wrong') return !row.isBlank && !row.isOk;
+        if (reviewFilter === 'correct') return !row.isBlank && row.isOk;
+        return true;
+      });
+
+      resultView = (
+        <View style={{ gap: 12 }}>
+          {/* Header Skor & Predikat dengan Spring Ring */}
+          <View style={[styles.resultHeroCard, { backgroundColor: pred.bg, borderColor: pred.border }]}>
+            <Animated.View style={[styles.scoreRingWrap, { transform: [{ scale: ringScale }] }]}>
+              <Svg width={118} height={118} viewBox="0 0 118 118" style={{ transform: [{ rotate: '-90deg' }] }}>
+                <Circle cx="59" cy="59" r={radius} stroke="#E2E8F0" strokeWidth={10} fill="none" />
+                <Circle
+                  cx="59"
+                  cy="59"
+                  r={radius}
+                  stroke={pred.ringColor}
+                  strokeWidth={10}
+                  strokeLinecap="round"
+                  strokeDasharray={`${circumference}`}
+                  strokeDashoffset={strokeDashoffset}
+                  fill="none"
+                />
+              </Svg>
+              <View style={styles.ringCenterOverlay}>
+                <Text style={styles.ringPctTxt}>{scorePct}%</Text>
+                <T style={styles.ringLblTxt}>SKOR AKHIR</T>
+              </View>
+            </Animated.View>
+
+            {scorePct >= 80 && (
+              <View style={{ marginBottom: 10 }}>
+                <AvatarRenderer user={state?.user} size={68} animated celebrate />
+              </View>
+            )}
+
+            <View style={[styles.predPill, { backgroundColor: pred.badgeBg }]}>
+              <Text style={[styles.predPillTxt, { color: pred.badgeTxt }]}>{pred.label}</Text>
+            </View>
+
+            <Text style={styles.resultTitleTxt}>
+              {timedOut ? tr('Waktu Ujian Habis — Hasil Tersimpan!') : `${tr('Hasil Pengerjaan')} (${wsSub.code})`}
+            </Text>
+            <Text style={styles.resultSubTitleTxt}>{translatedSubTitle || wsSub.title}</Text>
+            <T style={styles.resultPredSub}>{pred.sub}</T>
+
+            <View style={styles.resultMetaRow}>
+              <View style={styles.metaChip}>
+                <T style={styles.metaChipTxt}>{wsMode === 'tryout' ? 'Mode Tryout' : 'Mode Latihan'}</T>
+              </View>
+              {Boolean(resultSummary.durationSec) && (
+                <View style={styles.metaChip}>
+                  <Text style={styles.metaChipTxt}>{formatTimer(resultSummary.durationSec)}</Text>
+                </View>
+              )}
+              {bestPct > scorePct && (
+                <View style={styles.metaChip}>
+                  <Text style={styles.metaChipTxt}>{tr('Rekor')}: {bestPct}%</Text>
+                </View>
+              )}
+            </View>
+
+            {irtScore !== null && irtScore !== undefined && (
+              <View style={[styles.irtCard, { marginTop: 10, width: '100%' }]}>
+                <T style={{ color: '#E0E7FF', fontWeight: '800', fontSize: 10.5 }}>SKOR IRT ESTIMASI</T>
+                <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 28 }}>{irtScore}</Text>
+              </View>
+            )}
+          </View>
+
+          {/* 4 Kartu Statistik Hasil (2x2) */}
+          <View style={styles.statGrid4}>
+            <View style={[styles.statBox, styles.statBoxGreen]}>
+              <T style={styles.statBoxK}>Jawaban Benar</T>
+              <Text style={[styles.statBoxV, { color: '#047857' }]}>{correctCount} {tr('Soal')}</Text>
+              <Text style={styles.statBoxSub}>{tr('dari')} {total} {tr('soal HOTS')}</Text>
+            </View>
+            <View style={[styles.statBox, styles.statBoxRed]}>
+              <T style={styles.statBoxK}>Jawaban Salah</T>
+              <Text style={[styles.statBoxV, { color: '#BE123C' }]}>{wrongCount} {tr('Soal')}</Text>
+              <T style={styles.statBoxSub}>{wrongCount > 0 ? 'Siap dilatih ulang' : 'Nihil kesalahan'}</T>
+            </View>
+            <View style={[styles.statBox, styles.statBoxGray]}>
+              <T style={styles.statBoxK}>Belum Dijawab</T>
+              <Text style={styles.statBoxV}>{blankCount} {tr('Soal')}</Text>
+              <T style={styles.statBoxSub}>{blankCount > 0 ? 'Bisa dilanjutkan lagi' : 'Semua terjawab'}</T>
+            </View>
+            <View style={[styles.statBox, styles.statBoxAmber]}>
+              <T style={styles.statBoxK}>XP Diperoleh</T>
+              <Text style={[styles.statBoxV, { color: '#B45309' }]}>+{xpShown} XP</Text>
+              <Text style={styles.statBoxSub}>{tr('Total unik')}: +{totalSubXp} XP</Text>
+            </View>
+          </View>
+
+          {/* Tinjauan Soal Lengkap (1-N) + Filter Tabs */}
+          <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+            <Text style={[styles.sectionH, { color: theme.text }]}>{tr('Tinjauan Soal')} (1–{total})</Text>
+            <T style={{ fontSize: 11.5, color: theme.muted, fontWeight: '600', marginTop: 2 }}>
+              Buka pembahasan langkah demi langkah di setiap nomor untuk memahami analisisnya.
+            </T>
+
+            <View style={[styles.revTabBar, { backgroundColor: theme.elevated }]}>
+              {[
+                { id: 'all', label: `${tr('Semua')} (${total})` },
+                { id: 'wrong', label: `${tr('Salah Saja')} (${wrongCount})` },
+                { id: 'correct', label: `${tr('Benar Saja')} (${correctCount})` },
+              ].map((tabItem) => {
+                const active = reviewFilter === tabItem.id;
+                return (
+                  <TouchableOpacity
+                    key={tabItem.id}
+                    onPress={() => {
+                      Haptics.selectionAsync().catch(() => {});
+                      setReviewFilter(tabItem.id);
+                    }}
+                    style={[styles.revTabBtn, active && [styles.revTabBtnActive, { backgroundColor: theme.card }]]}
+                  >
+                    <Text style={[styles.revTabTxt, { color: theme.muted }, active && { color: theme.indigo }]}>
+                      {tabItem.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            {visibleRows.length === 0 ? (
+              <View style={[styles.emptyRevBox, { backgroundColor: theme.elevated }]}>
+                <T style={{ fontSize: 12.5, fontWeight: '700', color: theme.muted, textAlign: 'center' }}>
+                  {reviewFilter === 'wrong'
+                    ? 'Tidak ada jawaban salah pada sub-bab ini!'
+                    : 'Belum ada soal yang masuk kategori filter ini.'}
+                </T>
+              </View>
+            ) : (
+              visibleRows.map((row) => {
+                const { num, it, chosen, isBlank, isOk } = row;
+                const isExp = Boolean(expandedExps[num]);
+                const qType = it?.question_type || 'mcq';
+                const chosenLabel = isBlank
+                  ? '-'
+                  : qType === 'true_false_table'
+                    ? (Array.isArray(chosen) ? chosen.map((b) => (b ? 'B' : 'S')).join('-') : 'Dijawab')
+                    : qType === 'multi_select'
+                      ? (Array.isArray(chosen) ? chosen.map((i) => Number(i) + 1).join(', ') : 'Dijawab')
+                      : LETTERS[Number(chosen)] || '-';
+                const keyLabel = !it
+                  ? '-'
+                  : qType === 'true_false_table'
+                    ? (it.statements || []).map((st) => (st.isTrue ? 'B' : 'S')).join('-')
+                    : qType === 'multi_select'
+                      ? (it.correctIndices || []).map((i) => Number(i) + 1).join(', ')
+                      : LETTERS[Number(it.correctIndex)] || '-';
+                return (
+                  <View
+                    key={num}
+                    style={[
+                      styles.reportRow,
+                      { backgroundColor: theme.elevated, borderColor: theme.border },
+                      isOk && { backgroundColor: isDark ? theme.accentSoft : '#F0FDF4', borderColor: '#A7F3D0' },
+                      !isBlank && !isOk && { backgroundColor: isDark ? theme.dangerSoft : '#FFF1F2', borderColor: '#FECDD3' },
+                    ]}
+                  >
+                    <View style={styles.rowBetween}>
+                      <Text style={{ fontWeight: '900', color: theme.text, fontSize: 13.5 }}>{tr('Nomor')} #{num}</Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                        <Ionicons
+                          name={isBlank ? 'ellipse-outline' : isOk ? 'checkmark-circle' : 'close-circle'}
+                          size={14}
+                          color={isBlank ? theme.muted : isOk ? '#047857' : '#BE123C'}
+                        />
+                        <Text
+                          style={{
+                            fontWeight: '900',
+                            fontSize: 11.5,
+                            color: isBlank ? theme.muted : isOk ? '#047857' : '#BE123C',
+                          }}
+                        >
+                          {isBlank ? tr('Belum Dijawab') : isOk ? tr('Benar') : tr('Salah')}
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View style={styles.revAnsPair}>
+                      <View
+                        style={[
+                          styles.ansChip,
+                          { backgroundColor: theme.card, borderColor: theme.border },
+                          isOk && { backgroundColor: '#ECFDF5', borderColor: '#6EE7B7' },
+                          !isBlank && !isOk && { backgroundColor: '#FFE4E6', borderColor: '#FDA4AF' },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.ansChipTxt,
+                            { color: isBlank ? theme.muted : isOk ? '#065F46' : '#BE123C' },
+                          ]}
+                        >
+                          {tr('Jawaban Kamu')}: {chosenLabel}
+                        </Text>
+                      </View>
+                      <View style={[styles.ansChip, { backgroundColor: '#D1FAE5', borderColor: '#6EE7B7' }]}>
+                        <Text style={[styles.ansChipTxt, { color: '#065F46' }]}>{tr('Kunci Jawaban')}: {keyLabel}</Text>
+                      </View>
+                    </View>
+
+                    {it && (
+                      <>
+                        <Text style={[styles.revSnippet, { color: theme.textSecondary }]} numberOfLines={isExp ? undefined : 3}>
+                          {it.stem}
+                        </Text>
+                        <QuestionSourceBar item={it} />
+
+                        <View style={styles.revActionRow}>
+                          <TouchableOpacity
+                            onPress={() => {
+                              Haptics.selectionAsync().catch(() => {});
+                              setExpandedExps((prev) => ({ ...prev, [num]: !prev[num] }));
+                            }}
+                            style={[styles.expToggleBtn, { backgroundColor: theme.card, borderColor: theme.border, flexDirection: 'row', alignItems: 'center', gap: 5 }]}
+                          >
+                            <Ionicons name="book-outline" size={13} color={theme.text} />
+                            <T style={[styles.expToggleTxt, { color: theme.text }]}>
+                              {isExp ? 'Sembunyikan Pembahasan' : 'Lihat Pembahasan Langkah-demi-Langkah'}
+                            </T>
+                          </TouchableOpacity>
+
+                          <TouchableOpacity
+                            onPress={() => askTutorAboutQuestion(it, chosen)}
+                            style={[styles.askTutorMini, { flexDirection: 'row', alignItems: 'center', gap: 5 }]}
+                          >
+                            <Ionicons name="chatbubble-ellipses-outline" size={13} color={COLORS.indigoDark} />
+                            <T style={styles.askTutorMiniTxt}>Tanya Soal Ini ke EkoTutor AI</T>
+                          </TouchableOpacity>
+                        </View>
+
+                        {isExp && (
+                          <View style={[styles.revExpPanel, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                            {Boolean(it.formulaHint) && (
+                              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                                <Ionicons name="calculator-outline" size={13} color={theme.indigo} />
+                                <Text style={[styles.formulaBox, { marginTop: 0, flex: 1, backgroundColor: theme.elevated, color: theme.indigo }]}>
+                                  {tr('Prinsip Kunci')}: {it.formulaHint}
+                                </Text>
+                              </View>
+                            )}
+                            <Text style={{ fontSize: 12, color: theme.textSecondary, marginTop: 6, lineHeight: 19, fontWeight: '600' }}>
+                              {it.explanation}
+                            </Text>
+                            {it.opts?.[Number(it.correctIndex)] && (
+                              <View style={styles.revKeyFullBox}>
+                                <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#065F46' }}>
+                                  {tr('Kunci')} ({keyLabel}): {it.opts[Number(it.correctIndex)]}
+                                </Text>
+                              </View>
+                            )}
+                          </View>
+                        )}
+                      </>
+                    )}
+                  </View>
+                );
+              })
+            )}
+          </View>
+
+          {/* 3 Tombol Aksi Utama Bawah */}
+          <View style={[styles.card, { gap: 10, backgroundColor: theme.card, borderColor: theme.border }]}>
+            {wrongNums.length > 0 ? (
+              <TactileButton
+                title={`${tr('Latih Ulang Soal yang Salah')} (${wrongNums.length})`}
+                color={COLORS.amber}
+                borderBottomColor={COLORS.amberDark}
+                onPress={() =>
+                  openWorkspace(wsSub.code, 'latihan', wrongNums[0], { retryWrongQueue: wrongNums })
+                }
+              />
+            ) : (
+              <TactileButton
+                title={tr('Kerjakan Ulang Sub-Bab Ini')}
+                color={COLORS.indigo}
+                borderBottomColor={COLORS.indigoDark}
+                onPress={() => openWorkspace(wsSub.code, wsMode, 1)}
+              />
+            )}
+
+            <TactileButton
+              title={tr('Kembali ke Daftar Paket')}
+              color="#64748B"
+              borderBottomColor="#475569"
+              onPress={() => {
+                if (timerRef.current) clearInterval(timerRef.current);
+                setScreenMode('list');
+                setWsSub(null);
+              }}
+            />
+
+            {nextSub && (
+              <TactileButton
+                title={`${tr('Lanjut ke Sub-Bab Berikutnya')} (${nextSub.code})`}
+                color={COLORS.green}
+                borderBottomColor={COLORS.greenDark}
+                onPress={() => openWorkspace(nextSub.code, 'latihan', 1)}
+              />
+            )}
+          </View>
+        </View>
+      );
+    }
+
+    return (
+      <View style={[styles.root, { backgroundColor: theme.bg }]}>
+        {/* Workspace Header */}
+        <View
+          style={[
+            styles.wsHeader,
+            {
+              backgroundColor: theme.card,
+              borderBottomColor: theme.border,
+              paddingTop: topHeaderPad,
+            },
+          ]}
+        >
+          <TouchableOpacity
+            onPress={() => {
+              if (timerRef.current) clearInterval(timerRef.current);
+              setScreenMode('list');
+              setWsSub(null);
+            }}
+            style={[styles.iconCircle, { backgroundColor: theme.elevated }]}
+          >
+            <Ionicons name="arrow-back" size={20} color={theme.text} />
+          </TouchableOpacity>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={[styles.wsCode, { color: theme.indigo }]}>({wsSub.code}) · {wsSub.packageCode}</Text>
+            <Text style={[styles.wsTitle, { color: theme.text }]} numberOfLines={1}>
+              {translatedSubTitle || wsSub.title}
+            </Text>
+          </View>
+          {wsMode === 'tryout' && !sessionFinished && (
+            <View style={[styles.timerBadge, { flexDirection: 'row', alignItems: 'center', gap: 4 }]}>
+              <Ionicons name="timer-outline" size={14} color="#B45309" />
+              <Text style={styles.timerBadgeTxt}>{formatTimer(secondsLeft)}</Text>
+            </View>
+          )}
+        </View>
+
+        {/* Mode Bar + Number Grid Trigger + Quick Finish */}
+        <View style={[styles.wsSubBar, { backgroundColor: theme.elevated, borderBottomColor: theme.border }]}>
+          <View style={[styles.modeSwitchRow, { backgroundColor: theme.border }]}>
+            <TouchableOpacity
+              onPress={() => {
+                if (wsMode !== 'latihan' || sessionFinished) openWorkspace(wsSub.code, 'latihan', sessionFinished ? 1 : qIndex);
+              }}
+              style={[
+                styles.modePill,
+                { flexDirection: 'row', alignItems: 'center', gap: 4 },
+                wsMode === 'latihan' && [styles.modePillActive, { backgroundColor: theme.card }],
+              ]}
+            >
+              <Ionicons name="book-outline" size={12} color={wsMode === 'latihan' ? theme.indigo : theme.muted} />
+              <T style={[styles.modePillTxt, { color: theme.muted }, wsMode === 'latihan' && { color: theme.indigo }]}>
+                Latihan
+              </T>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => {
+                if (wsMode !== 'tryout' || sessionFinished) openWorkspace(wsSub.code, 'tryout', 1);
+              }}
+              style={[
+                styles.modePill,
+                { flexDirection: 'row', alignItems: 'center', gap: 4 },
+                wsMode === 'tryout' && [styles.modePillActive, { backgroundColor: theme.card }],
+              ]}
+            >
+              <Ionicons name="timer-outline" size={12} color={wsMode === 'tryout' ? theme.indigo : theme.muted} />
+              <T style={[styles.modePillTxt, { color: theme.muted }, wsMode === 'tryout' && { color: theme.indigo }]}>
+                Tryout
+              </T>
+            </TouchableOpacity>
+          </View>
+
+          {!sessionFinished && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <TouchableOpacity onPress={() => setGridModalOpen(true)} style={[styles.gridOpenBtn, { backgroundColor: theme.indigoSoft }]}>
+                <Ionicons name="grid-outline" size={15} color={theme.indigo} />
+                <Text style={[styles.gridOpenTxt, { color: theme.indigo }]}>
+                  No. {qIndex}/{wsSub.questionCount}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={requestFinishSession} style={styles.quickFinishPill}>
+                <T style={styles.quickFinishTxt}>Selesai</T>
+              </TouchableOpacity>
+            </View>
+          )}
+        </View>
+
+        <ScrollView contentContainerStyle={styles.wsScroll}>
+          {sessionFinished && resultView ? (
+            resultView
+          ) : (
+            <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+              {Array.isArray(retryWrongQueue) && retryWrongQueue.length > 0 && (
+                <View style={[styles.retryBanner, { flexDirection: 'row', alignItems: 'center', gap: 6 }]}>
+                  <Ionicons name="repeat-outline" size={14} color="#92400E" />
+                  <Text style={[styles.retryBannerTxt, { flex: 1 }]}>
+                    {tr('Mode Latih Ulang Soal Salah')} · {Math.max(1, retryPos + 1)}/{retryWrongQueue.length}
+                  </Text>
+                </View>
+              )}
+
+              <View style={styles.rowBetween}>
+                <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', flex: 1 }}>
+                  <View style={[styles.typeBadge, { backgroundColor: typeMeta.bg }]}>
+                    <T style={[styles.typeBadgeTxt, { color: typeMeta.color }]}>
+                      {qItem.question_type === 'true_false_table'
+                        ? 'Tabel Benar/Salah'
+                        : qItem.question_type === 'multi_select'
+                          ? 'Pilihan Ganda Kompleks'
+                          : typeMeta.label}
+                    </T>
+                  </View>
+                  {(() => {
+                    const dm = DIFFICULTY_LEVELS[qItem.difficulty || wsSub?.difficulty] || DIFFICULTY_LEVELS.menengah;
+                    return (
+                      <View style={[styles.typeBadge, { backgroundColor: dm.bg }]}>
+                        <T style={[styles.typeBadgeTxt, { color: dm.color }]}>{dm.short}</T>
+                      </View>
+                    );
+                  })()}
+                  <View style={[styles.cogBadge, { backgroundColor: theme.elevated }]}>
+                    <Text style={[styles.cogBadgeTxt, { color: theme.textSecondary }]}>
+                      {tr('Soal')} #{displayPos}/{totalVisible}
+                    </Text>
+                  </View>
+                </View>
+
+                <TouchableOpacity
+                  onPress={() => {
+                    Haptics.selectionAsync().catch(() => {});
+                    toggleQuestionFlag(wsSub.code, qIndex);
+                  }}
+                  style={[
+                    styles.flagBtn,
+                    { backgroundColor: theme.elevated, flexDirection: 'row', alignItems: 'center', gap: 4 },
+                    isFlagged && styles.flagBtnActive,
+                  ]}
+                >
+                  <Ionicons
+                    name={isFlagged ? 'flag' : 'flag-outline'}
+                    size={13}
+                    color={isFlagged ? '#B45309' : theme.text}
+                  />
+                  <T style={[styles.flagBtnTxt, { color: isFlagged ? '#92400E' : theme.text }]}>
+                    {isFlagged ? 'Ragu-ragu' : 'Tandai'}
+                  </T>
+                </TouchableOpacity>
+              </View>
+
+              <View style={{ marginTop: 6, marginBottom: 4 }}>
+                <QuestionMediaBadges item={qItem} maxCount={4} />
+              </View>
+
+              {/* Stimulus Visual: Gambar (+Zoom), Tabel, Grafik/Kurva SVG, Diagram */}
+              <QuestionMediaRenderer media={qItem.stimulus_media} />
+
+              <Text style={[styles.stemTxt, { color: theme.text, fontSize: fs(14.5), lineHeight: fs(22) }]}>{qItem.stem}</Text>
+
+              {/* Baris Atribusi Sumber WAJIB tepat di bawah soal */}
+              <QuestionSourceBar item={qItem} />
+
+              {/* Panel Interaksi 4 Tipe Soal (MCQ, Sebab-Akibat, Tabel Benar/Salah, Kompleks) */}
+              <QuestionInteractionPanel
+                item={qItem}
+                answer={pendingOption}
+                onChangeAnswer={(nextVal) => {
+                  Haptics.selectionAsync().catch(() => {});
+                  setPendingOption(nextVal);
+                  if (wsMode === 'tryout') {
+                    setExamAnswers((prev) => ({ ...prev, [qIndex]: nextVal }));
+                  }
+                }}
+                checked={revealed}
+                evaluation={curEval}
+                mode={wsMode}
+              />
+
+              {revealed && (
+                <View
+                  style={[
+                    styles.solBox,
+                    { backgroundColor: isDark ? theme.accentSoft : '#F0FDF4' },
+                    !isCorrectNow && [
+                      styles.solBoxErr,
+                      { backgroundColor: isDark ? theme.amberSoft : '#FFF7ED' },
+                    ],
+                  ]}
+                >
+                  <Text style={[styles.solTitle, { color: theme.text }]}>
+                    {isCorrectNow
+                      ? tr('Jawabanmu Tepat! (+15 XP)')
+                      : qItem.question_type === 'true_false_table'
+                        ? (curEval?.summary || tr('Cek koreksi tiap baris tabel di atas'))
+                        : qItem.question_type === 'multi_select'
+                          ? `${tr('Pernyataan Benar')}: ${(qItem.correctIndices || []).map((k) => Number(k) + 1).join(', ')}`
+                          : `${tr('Kunci Jawaban')}: ${LETTERS[qItem.correctIndex]}`}
+                  </Text>
+                  {Boolean(qItem.formulaHint) && (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 7, backgroundColor: theme.card, borderRadius: 9, padding: 8 }}>
+                      <Ionicons name="calculator-outline" size={14} color={theme.indigo} />
+                      <Text style={{ flex: 1, fontSize: 11.5, fontWeight: '700', color: theme.indigo }}>
+                        {tr('Prinsip Kunci')}: {qItem.formulaHint}
+                      </Text>
+                    </View>
+                  )}
+                  <Text style={[styles.solBody, { color: theme.textSecondary, fontSize: fs(13), lineHeight: fs(20) }]}>{qItem.explanation}</Text>
+                  <TactileButton
+                    title={tr('Diskusikan Soal Ini dengan EkoTutor AI')}
+                    color={COLORS.indigo}
+                    borderBottomColor={COLORS.indigoDark}
+                    size="sm"
+                    style={{ marginTop: 12 }}
+                    onPress={() => askTutorAboutQuestion(qItem, pendingOption)}
+                  />
+                </View>
+              )}
+            </View>
+          )}
+        </ScrollView>
+
+        {/* Bottom Dock Navigation */}
+        {!sessionFinished && (
+          <View
+            style={[
+              styles.wsDock,
+              {
+                backgroundColor: theme.card,
+                borderTopColor: theme.border,
+                paddingBottom: bottomDockPad,
+              },
+            ]}
+          >
+            <TouchableOpacity
+              disabled={activePos <= 0 && (!retryWrongQueue || retryPos <= 0)}
+              onPress={handlePrevStep}
+              style={[
+                styles.dockSideBtn,
+                { backgroundColor: theme.elevated },
+                activePos <= 0 && (!retryWrongQueue || retryPos <= 0) && { opacity: 0.4 },
+              ]}
+            >
+              <Ionicons name="chevron-back" size={20} color={theme.text} />
+            </TouchableOpacity>
+
+            <View style={{ flex: 1, flexDirection: 'row', gap: 8 }}>
+              {wsMode === 'latihan' ? (
+                isLastQuestion ? (
+                  <>
+                    {!revealed && canSubmitNow && (
+                      <TactileButton
+                        title={tr('Periksa')}
+                        color={COLORS.indigo}
+                        borderBottomColor={COLORS.indigoDark}
+                        style={{ minWidth: 96 }}
+                        onPress={() => {
+                          const graded = autoGradePendingLatihan();
+                          if (graded) {
+                            Haptics.notificationAsync(
+                              graded.isCorrect
+                                ? Haptics.NotificationFeedbackType.Success
+                                : Haptics.NotificationFeedbackType.Error
+                            ).catch(() => {});
+                          }
+                        }}
+                      />
+                    )}
+                    <TactileButton
+                      title={tr('Selesai & Lihat Hasil')}
+                      color={COLORS.green}
+                      borderBottomColor={COLORS.greenDark}
+                      style={{ flex: 1 }}
+                      onPress={requestFinishSession}
+                    />
+                  </>
+                ) : (
+                  <TactileButton
+                    title={revealed ? tr('Soal Berikutnya') : tr('Periksa Jawaban')}
+                    color={revealed ? COLORS.indigo : COLORS.green}
+                    borderBottomColor={revealed ? COLORS.indigoDark : COLORS.greenDark}
+                    disabled={!revealed && !canSubmitNow}
+                    style={{ flex: 1 }}
+                    onPress={() => {
+                      if (revealed) {
+                        handleNextStep();
+                        return;
+                      }
+                      const graded = autoGradePendingLatihan();
+                      if (graded) {
+                        Haptics.notificationAsync(
+                          graded.isCorrect
+                            ? Haptics.NotificationFeedbackType.Success
+                            : Haptics.NotificationFeedbackType.Error
+                        ).catch(() => {});
+                      }
+                    }}
+                  />
+                )
+              ) : (
+                <TactileButton
+                  title={isLastQuestion ? tr('Selesai & Lihat Hasil') : tr('Kumpulkan & Analisis Skor')}
+                  color={isLastQuestion ? COLORS.green : COLORS.indigo}
+                  borderBottomColor={isLastQuestion ? COLORS.greenDark : COLORS.indigoDark}
+                  style={{ flex: 1 }}
+                  onPress={requestFinishSession}
+                />
+              )}
+            </View>
+
+            {!isLastQuestion && (
+              <TouchableOpacity onPress={handleNextStep} style={[styles.dockSideBtn, { backgroundColor: theme.elevated }]}>
+                <Ionicons name="chevron-forward" size={20} color={theme.text} />
+              </TouchableOpacity>
+            )}
+          </View>
+        )}
+
+        {/* Number Grid Modal */}
+        <Modal visible={gridModalOpen} transparent animationType="slide" onRequestClose={() => setGridModalOpen(false)}>
+          <View style={styles.modalBackdrop}>
+            <View style={[styles.modalCard, { maxHeight: '84%', backgroundColor: theme.card }]}>
+              <View style={styles.rowBetween}>
+                <Text style={{ fontWeight: '900', fontSize: 16, color: theme.text }}>
+                  {tr('Navigasi Nomor')} (1–{totalVisible})
+                </Text>
+                <TouchableOpacity onPress={() => setGridModalOpen(false)}>
+                  <Ionicons name="close" size={24} color={theme.muted} />
+                </TouchableOpacity>
+              </View>
+              <ScrollView style={{ marginTop: 4 }}>
+                <View style={styles.numGridWrap}>
+                  {activeIndices.map((n, slotIdx) => {
+                    const att = subAttempts[String(n)];
+                    let bg = theme.elevated;
+                    let bd = theme.border;
+                    let txtColor = theme.text;
+                    if (wsMode === 'tryout') {
+                      if (isAnswerReady(loadedItems[n] || getMergedInstantQuestion(wsSub.code, n), examAnswers[n])) {
+                        bg = '#E0E7FF';
+                        bd = COLORS.indigo;
+                        txtColor = COLORS.indigoDark;
+                      }
+                    } else if (att && att.selected !== null && att.selected !== undefined && Number(att.selected) >= 0) {
+                      bg = att.isCorrect ? '#D1FAE5' : '#FEE2E2';
+                      bd = att.isCorrect ? COLORS.green : '#EF4444';
+                      txtColor = att.isCorrect ? COLORS.greenDark : '#991B1B';
+                    }
+                    if (att?.flagged) {
+                      bg = '#FEF3C7';
+                      bd = COLORS.amber;
+                      txtColor = '#92400E';
+                    }
+                    return (
+                      <TouchableOpacity
+                        key={n}
+                        onPress={() => jumpToQuestion(n)}
+                        style={[
+                          styles.numGridCell,
+                          { backgroundColor: bg, borderColor: n === qIndex ? COLORS.indigoDark : bd, flexDirection: 'row', gap: 2 },
+                          n === qIndex && { borderWidth: 3 },
+                        ]}
+                      >
+                        {att?.flagged && <Ionicons name="flag" size={10} color="#B45309" />}
+                        <Text style={{ fontWeight: '900', fontSize: 13, color: txtColor }}>{slotIdx + 1}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                {/* Legend */}
+                <View style={[styles.gridLegendRow, { borderTopColor: theme.border }]}>
+                  <View style={styles.gridLegendItem}>
+                    <View style={[styles.legendDot, { backgroundColor: COLORS.green }]} />
+                    <T style={[styles.gridLegendTxt, { color: theme.muted }]}>Benar</T>
+                  </View>
+                  <View style={styles.gridLegendItem}>
+                    <View style={[styles.legendDot, { backgroundColor: '#EF4444' }]} />
+                    <T style={[styles.gridLegendTxt, { color: theme.muted }]}>Salah</T>
+                  </View>
+                  <View style={styles.gridLegendItem}>
+                    <View style={[styles.legendDot, { backgroundColor: COLORS.amber }]} />
+                    <T style={[styles.gridLegendTxt, { color: theme.muted }]}>Ragu</T>
+                  </View>
+                  <View style={styles.gridLegendItem}>
+                    <View style={[styles.legendDot, { backgroundColor: '#CBD5E1' }]} />
+                    <T style={[styles.gridLegendTxt, { color: theme.muted }]}>Belum</T>
+                  </View>
+                </View>
+
+                <TactileButton
+                  title={tr('Akhiri & Lihat Hasil')}
+                  color={COLORS.green}
+                  borderBottomColor={COLORS.greenDark}
+                  style={{ marginTop: 14 }}
+                  onPress={requestFinishSession}
+                />
+              </ScrollView>
+            </View>
+          </View>
+        </Modal>
+
+        {/* Confirmation Modal jika masih ada soal kosong atau ragu-ragu */}
+        <Modal
+          visible={confirmFinishModal.open}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setConfirmFinishModal({ open: false, unanswered: 0, flagged: 0, extraItem: null })}
+        >
+          <View style={styles.modalBackdrop}>
+            <View style={[styles.modalCard, { backgroundColor: theme.card }]}>
+              <Text style={{ fontWeight: '900', fontSize: 16.5, color: theme.text }}>
+                {tr('Selesaikan')} ({wsSub.code})?
+              </Text>
+              <Text style={{ fontSize: 13, fontWeight: '600', color: theme.textSecondary, marginTop: 8, lineHeight: 20 }}>
+                {tr('Masih ada')}{' '}
+                {confirmFinishModal.unanswered > 0 ? `${confirmFinishModal.unanswered} ${tr('soal yang belum dijawab')}` : ''}
+                {confirmFinishModal.unanswered > 0 && confirmFinishModal.flagged > 0 ? ` ${tr('dan')} ` : ''}
+                {confirmFinishModal.flagged > 0 ? `${confirmFinishModal.flagged} ${tr('soal yang ditandai ragu-ragu')}` : ''}.{' '}
+                {tr('Yakin ingin mengakhiri sesi dan melihat hasil akhirmu?')}
+              </Text>
+              <View style={{ backgroundColor: theme.elevated, borderRadius: 12, padding: 10, marginTop: 10, flexDirection: 'row', gap: 6, alignItems: 'flex-start' }}>
+                <Ionicons name="information-circle-outline" size={16} color={theme.indigo} style={{ marginTop: 1 }} />
+                <T style={{ fontSize: 11.5, fontWeight: '700', color: theme.muted, lineHeight: 17, flex: 1 }}>
+                  Seluruh jawaban yang sudah dipilih tetap tersimpan permanen ke akunmu dan dapat dibuka kembali kapan saja.
+                </T>
+              </View>
+              <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
+                <TouchableOpacity
+                  onPress={() => setConfirmFinishModal({ open: false, unanswered: 0, flagged: 0, extraItem: null })}
+                  style={[styles.cancelModalBtn, { backgroundColor: theme.elevated }]}
+                >
+                  <T style={{ fontWeight: '900', fontSize: 12.5, color: theme.text }}>Kembali Mengerjakan</T>
+                </TouchableOpacity>
+                <TactileButton
+                  title={tr('Ya, Selesaikan & Simpan')}
+                  color={COLORS.green}
+                  borderBottomColor={COLORS.greenDark}
+                  size="sm"
+                  style={{ flex: 1 }}
+                  onPress={() => finalizeSubchapterSession(false, confirmFinishModal.extraItem)}
+                />
+              </View>
+            </View>
+          </View>
+        </Modal>
+      </View>
+    );
+  }
+
+  /* =====================================================================
+     MAIN LIST / RECAP VIEW (Grade-Locked Khusus Kelas Aktif)
+     ===================================================================== */
+  const activeFilterObj = gradeFilterOptions.find((f) => f.id === filterId) || gradeFilterOptions[0];
+  const gradePillTxt = userGrade === 12
+    ? 'Kelas 12 · Akuntansi, Ekonomi Internasional & UTBK'
+    : userGrade === 11
+      ? 'Kelas 11 · Makroekonomi & Moneter'
+      : 'Kelas 10 · Mikroekonomi & Pasar';
+  const shortPkgLabel = filterId === 'all' ? 'Semua Paket' : tr(activeFilterObj.label).split('(')[0].trim();
+
+  return (
+    <View style={[styles.root, { backgroundColor: theme.bg }]}>
+      {/* Dedicated Android Edge-to-Edge Safe Area Bar (mencegah header bertabrakan dengan jam status bar) */}
+      <View style={{ height: safeTopInset + 4, backgroundColor: theme.bg }} />
+      <ScrollView
+        contentContainerStyle={[
+          styles.scroll,
+          { paddingTop: 10, paddingBottom: bottomScrollPad + 12 },
+        ]}
+      >
+        {/* Header & Area Filter Kompak (Anti Bertumpuk 3 Lapis) */}
+        <View style={[styles.topCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+          <View style={styles.rowBetween}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
+              <View style={[styles.titleIconBadge, { backgroundColor: theme.isDark ? 'rgba(16,185,129,0.18)' : '#ECFDF5' }]}>
+                <Ionicons name="library-outline" size={18} color="#059669" />
+              </View>
+              <Text style={[styles.pageTitle, { color: theme.text, marginTop: 0, fontSize: fs(18.5), flexShrink: 1 }]} numberOfLines={1}>
+                {tr('Bank Soal HOTS')} · {tr('Kelas')} {userGrade}
+              </Text>
+            </View>
+            <View style={[styles.globalProgressPill, { backgroundColor: theme.accentSoft, borderColor: theme.isDark ? 'rgba(52,211,153,0.35)' : '#A7F3D0' }]}>
+              <Text style={[styles.globalProgressTxt, { color: theme.accentDark, fontSize: fs(11.5) }]} numberOfLines={1}>
+                {globalStats.attempted}/{globalStats.total} {tr('Selesai')}
+              </Text>
+            </View>
+          </View>
+
+          <T style={[styles.pageSub, { color: theme.muted }]} numberOfLines={2}>
+            {gradePillTxt}
+          </T>
+
+          {/* Baris Filter Kompak 1 Baris: Pemilih Paket + Chip Tingkat Kesulitan */}
+          <View style={styles.compactFilterRow}>
+            <TouchableOpacity
+              onPress={() => setFilterModalOpen(true)}
+              style={[styles.pkgTriggerChip, { backgroundColor: theme.elevated, borderColor: theme.border }]}
+            >
+              <Ionicons name="funnel-outline" size={14} color={theme.accentDark} />
+              <Text style={[styles.pkgTriggerTxt, { color: theme.text }]} numberOfLines={1}>
+                {shortPkgLabel}
+              </Text>
+              <Ionicons name="chevron-down" size={14} color={theme.muted} />
+            </TouchableOpacity>
+
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={{ flex: 1 }}
+              contentContainerStyle={{ paddingRight: 18, gap: 6, alignItems: 'center' }}
+            >
+              {[
+                { id: 'all', label: tr('Semua Level') },
+                { id: 'standar', label: t('qb.diffStandard') },
+                { id: 'menengah', label: t('qb.diffMedium') },
+                { id: 'ekstrem', label: t('qb.diffExtreme') },
+              ].map((d) => {
+                const active = difficultyFilter === d.id;
+                return (
+                  <TouchableOpacity
+                    key={d.id}
+                    onPress={() => {
+                      Haptics.selectionAsync().catch(() => {});
+                      setDifficultyFilter(d.id);
+                      if (screenMode === 'recap') setScreenMode('list');
+                    }}
+                    style={[
+                      styles.diffChip,
+                      {
+                        backgroundColor: active ? COLORS.greenDark : theme.elevated,
+                        borderColor: active ? COLORS.greenDark : theme.border,
+                      },
+                    ]}
+                  >
+                    <Text style={{ fontSize: 11.5, fontWeight: '700', color: active ? '#FFFFFF' : theme.textSecondary }}>
+                      {d.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
+
+          {/* Baris Sumber Soal Minimalis (Underline / Soft Pill) */}
+          <View style={[styles.sourceBarWrap, { borderTopColor: theme.border }]}>
+            <Text style={[styles.sourceLabelTxt, { color: theme.muted }]}>Sumber Soal</Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ paddingRight: 16, gap: 6 }}
+            >
+              {SOURCE_FILTERS.map((sf) => {
+                const active = sourceFilter === sf.id;
+                const cnt = gradeSourceCounts[sf.id] ?? 0;
+                const shortSrcLabel = sf.id === 'all'
+                  ? 'Semua'
+                  : sf.id === 'textbook'
+                    ? 'Buku Paket'
+                    : sf.id === 'internet_archive'
+                      ? 'Internet'
+                      : 'AI';
+                return (
+                  <TouchableOpacity
+                    key={sf.id}
+                    onPress={() => {
+                      Haptics.selectionAsync().catch(() => {});
+                      setSourceFilter(sf.id);
+                      if (screenMode === 'recap') setScreenMode('list');
+                    }}
+                    style={[
+                      styles.sourceTabPill,
+                      active && [
+                        styles.sourceTabPillActive,
+                        { backgroundColor: theme.accentSoft, borderBottomColor: COLORS.greenDark },
+                      ],
+                    ]}
+                  >
+                    <Ionicons
+                      name={sf.icon}
+                      size={13}
+                      color={active ? theme.accentDark : theme.muted}
+                    />
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: active ? '800' : '600',
+                        color: active ? theme.accentDark : theme.textSecondary,
+                      }}
+                    >
+                      {shortSrcLabel}
+                    </Text>
+                    <Text
+                      style={{
+                        fontSize: 11,
+                        fontWeight: '700',
+                        color: active ? theme.accentDark : theme.faint,
+                      }}
+                    >
+                      {cnt}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
+        </View>
+
+        {/* 3 Quick Hub Mode Latihan (Sudut Membulat Serasi + Ikon Soft-Tint Lebih Besar) */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={[styles.hubScroll, { paddingRight: 16 }]}
+        >
+          <TouchableOpacity
+            onPress={() => {
+              setScreenMode('list');
+              const pk = PACKAGE_MAP.get(defaultOpenPkg);
+              setOpenPackages((prev) => ({ ...prev, [defaultOpenPkg]: true }));
+              if (pk?.chapters?.[0]) setOpenChapters((prev) => ({ ...prev, [pk.chapters[0].code]: true }));
+              Haptics.selectionAsync().catch(() => {});
+            }}
+            style={[styles.hubCard, { backgroundColor: theme.card, borderColor: theme.border }]}
+          >
+            <View style={[styles.hubIconCircle, { backgroundColor: theme.isDark ? 'rgba(16,185,129,0.18)' : '#ECFDF5' }]}>
+              <Ionicons name="book-outline" size={19} color="#059669" />
+            </View>
+            <T style={[styles.hubTitle, { color: theme.text }]}>Latihan Sub-Bab</T>
+            <T style={[styles.hubSub, { color: theme.muted }]}>Latihan per kode materi & pembahasan instan</T>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => {
+              setTryoutPickerOpen(true);
+              Haptics.selectionAsync().catch(() => {});
+            }}
+            style={[styles.hubCard, { backgroundColor: theme.card, borderColor: theme.border }]}
+          >
+            <View style={[styles.hubIconCircle, { backgroundColor: theme.isDark ? 'rgba(245,158,11,0.18)' : '#FEF3C7' }]}>
+              <Ionicons name="timer-outline" size={19} color="#D97706" />
+            </View>
+            <T style={[styles.hubTitle, { color: theme.text }]}>Simulasi Ujian</T>
+            <T style={[styles.hubSub, { color: theme.muted }]}>Timer hitung mundur ketat & skor IRT</T>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => {
+              setRecapPkgCode(null);
+              setScreenMode(screenMode === 'recap' ? 'list' : 'recap');
+              Haptics.selectionAsync().catch(() => {});
+            }}
+            style={[
+              styles.hubCard,
+              { backgroundColor: theme.card, borderColor: theme.border },
+              screenMode === 'recap' && { borderColor: COLORS.greenDark, backgroundColor: theme.accentSoft },
+            ]}
+          >
+            <View style={[styles.hubIconCircle, { backgroundColor: theme.isDark ? 'rgba(37,99,235,0.18)' : '#EFF6FF' }]}>
+              <Ionicons name="bar-chart-outline" size={19} color="#2563EB" />
+            </View>
+            <T style={[styles.hubTitle, { color: theme.text }]}>Rekap & Kelemahan</T>
+            <Text style={[styles.hubSub, { color: theme.muted }]}>
+              {globalStats.wrong > 0
+                ? `${globalStats.wrong} ${tr('soal salah siap diulang')}`
+                : `${tr('Akurasi')} ${globalStats.acc}% · +${globalStats.xpEarned} XP`}
+            </Text>
+          </TouchableOpacity>
+        </ScrollView>
+
+        {screenMode === 'recap' ? (
+          <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+            <View style={styles.rowBetween}>
+              <Text style={[styles.sectionH, { color: theme.text }]}>
+                {recapPkgCode ? `${tr('Rekap Hasil')} · ${recapPkgCode}` : tr('Rekap & Evaluasi Kelemahan')}
+              </Text>
+              <TouchableOpacity onPress={() => setScreenMode('list')} style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                <Ionicons name="arrow-back-outline" size={14} color={theme.indigo} />
+                <T style={{ fontWeight: '900', color: theme.indigo, fontSize: 13 }}>Kembali</T>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.statsRow2}>
+              <View style={[styles.miniMetric, { backgroundColor: theme.elevated, borderColor: theme.border }]}>
+                <T style={[styles.miniK, { color: theme.muted }]}>Dikerjakan</T>
+                <Text style={[styles.miniV, { color: theme.text }]}>{globalStats.attempted}/{globalStats.total}</Text>
+              </View>
+              <View style={[styles.miniMetric, { backgroundColor: theme.elevated, borderColor: theme.border }]}>
+                <T style={[styles.miniK, { color: theme.muted }]}>Akurasi & XP</T>
+                <Text style={[styles.miniV, { color: theme.text }]}>{globalStats.acc}% (+{globalStats.xpEarned} XP)</Text>
+              </View>
+            </View>
+
+            <Text style={[styles.sectionH, { color: theme.text, marginTop: 14, marginBottom: 8 }]}>
+              {tr('Daftar Soal Salah')} ({globalStats.wrongList.length})
+            </Text>
+            {globalStats.wrongList.length === 0 ? (
+              <T style={{ fontSize: 13, color: theme.muted, fontWeight: '600' }}>
+                Belum ada soal yang dijawab salah. Semua akun baru mulai bersih dari 0.
+              </T>
+            ) : (
+              globalStats.wrongList
+                .filter((w) => !recapPkgCode || w.packageCode === recapPkgCode)
+                .slice(0, 15)
+                .map((w) => (
+                  <View key={`${w.subchapterCode}-${w.questionIndex}`} style={[styles.wrongRow, { borderBottomColor: theme.border }]}>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={{ fontWeight: '900', fontSize: 13, color: theme.text }}>
+                        ({w.subchapterCode}) {tr('Soal')} #{w.questionIndex}
+                      </Text>
+                      <Text style={{ fontSize: 11.5, color: theme.muted }} numberOfLines={1}>
+                        {w.title} · {tr('Pilihanmu')}: {LETTERS[w.selected] || '-'}
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      onPress={() => openWorkspace(w.subchapterCode, 'latihan', w.questionIndex)}
+                      style={styles.retryPill}
+                    >
+                      <T style={{ color: '#fff', fontWeight: '900', fontSize: 11.5 }}>Ulangi</T>
+                    </TouchableOpacity>
+                  </View>
+                ))
+            )}
+          </View>
+        ) : (
+          /* 3-Level Accordion: Paket -> Bab -> Sub-Bab */
+          <View style={{ gap: 12 }}>
+            {filteredPackages.map((pkg) => {
+              let pkgAtt = 0;
+              let pkgTot = 0;
+              pkg.chapters.forEach((c) =>
+                c.subchapters.forEach((sc) => {
+                  const s = subStats(sc.code, sourceFilter);
+                  pkgAtt += s.attempted;
+                  pkgTot += s.total;
+                })
+              );
+              const totalDisplay = (filterId === 'accounting_quant' || difficultyFilter !== 'all' || sourceFilter !== 'all') ? pkgTot : pkg.totalQuestions;
+              const pct = totalDisplay > 0 ? Math.min(100, Math.round((pkgAtt / totalDisplay) * 100)) : 0;
+              const isOpen = Boolean(openPackages[pkg.code]);
+
+              return (
+                <View
+                  key={pkg.code}
+                  style={[
+                    styles.pkgCard,
+                    { backgroundColor: theme.card, borderColor: theme.border },
+                    isOpen && { borderColor: pkg.tone },
+                  ]}
+                >
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    onPress={() => {
+                      Haptics.selectionAsync().catch(() => {});
+                      setOpenPackages((prev) => ({ ...prev, [pkg.code]: !prev[pkg.code] }));
+                    }}
+                    style={styles.pkgHead}
+                  >
+                    <View style={styles.pkgBadgeRow}>
+                      <View style={[styles.codePill, { backgroundColor: pkg.softBg }]}>
+                        <Text style={[styles.codePillTxt, { color: pkg.tone }]}>{pkg.code}</Text>
+                      </View>
+                      <View style={[styles.totalPill, { backgroundColor: theme.elevated }]}>
+                        <Text style={[styles.totalPillTxt, { color: theme.textSecondary }]}>
+                          {totalDisplay} {tr('Soal HOTS')}
+                        </Text>
+                      </View>
+                      <View style={styles.progPill}>
+                        <Text style={styles.progPillTxt}>
+                          {tr('Pengerjaan Soal')}: {pkgAtt}/{totalDisplay}
+                        </Text>
+                      </View>
+                    </View>
+
+                    <T style={[styles.pkgTitle, { color: theme.text }]}>{toSmartTitleCase(pkg.title)}</T>
+                    <T style={[styles.pkgSub, { color: theme.muted }]}>{pkg.subtitle}</T>
+
+                    {Array.isArray(pkg.mediaBadges) && pkg.mediaBadges.length > 0 ? (
+                      <View style={{ marginTop: 8 }}>
+                        <QuestionMediaBadges badges={pkg.mediaBadges} maxCount={5} />
+                      </View>
+                    ) : null}
+
+                    <View style={styles.pkgBarRow}>
+                      <View style={[styles.progTrack, { backgroundColor: theme.elevated }]}>
+                        <View style={[styles.progFill, { width: `${pct}%`, backgroundColor: pkg.tone }]} />
+                      </View>
+                      <TouchableOpacity
+                        onPress={(e) => {
+                          e.stopPropagation?.();
+                          setRecapPkgCode(pkg.code);
+                          setScreenMode('recap');
+                        }}
+                        style={[styles.recapMiniBtn, { backgroundColor: theme.elevated }]}
+                      >
+                        <T style={[styles.recapMiniBtnTxt, { color: theme.text }]}>Lihat Hasil / Rekap</T>
+                      </TouchableOpacity>
+                    </View>
+                  </TouchableOpacity>
+
+                  {isOpen && (
+                    <View style={[styles.pkgBody, { backgroundColor: theme.elevated, borderTopColor: theme.border }]}>
+                      {pkg.chapters.map((ch) => {
+                        let chAtt = 0;
+                        let chTot = 0;
+                        ch.subchapters.forEach((sc) => {
+                          const st = subStats(sc.code, sourceFilter);
+                          chAtt += st.attempted;
+                          chTot += st.total;
+                        });
+                        const chOpen = Boolean(openChapters[ch.code]);
+                        return (
+                          <View
+                            key={ch.code}
+                            style={[styles.chapCard, { backgroundColor: theme.card, borderColor: theme.border }]}
+                          >
+                            <TouchableOpacity
+                              onPress={() => {
+                                Haptics.selectionAsync().catch(() => {});
+                                setOpenChapters((prev) => ({ ...prev, [ch.code]: !prev[ch.code] }));
+                              }}
+                              style={styles.chapHead}
+                            >
+                              <View style={{ flex: 1, minWidth: 0 }}>
+                                <Text style={[styles.chapCode, { color: theme.indigo }]}>{t('common.chapterWord')} {ch.code}</Text>
+                                <T style={[styles.chapTitle, { color: theme.text }]}>{ch.title}</T>
+                                <Text style={[styles.chapMeta, { color: theme.muted }]}>
+                                  {tr('Jumlah Sub-Bab')}: {ch.subchapters.length} | {tr('Pengerjaan Soal')}: {chAtt}/{chTot}
+                                </Text>
+                              </View>
+                              <Ionicons
+                                name={chOpen ? 'chevron-up' : 'chevron-down'}
+                                size={18}
+                                color={theme.muted}
+                              />
+                            </TouchableOpacity>
+
+                            {chOpen && (
+                              <View style={[styles.subList, { borderTopColor: theme.border }]}>
+                                {ch.subchapters.map((sc) => {
+                                  const st = subStats(sc.code, sourceFilter);
+                                  const visibleTot = st.total;
+                                  const done = st.attempted >= visibleTot && visibleTot > 0;
+                                  const subRes = subchapterResultsBag[sc.code] || null;
+                                  const hasSaved = Boolean(subRes) || st.attempted > 0;
+                                  const scoreVal = subRes
+                                    ? Number(subRes.scorePercent) || 0
+                                    : st.attempted > 0
+                                      ? Math.round((st.correct / Math.max(1, visibleTot)) * 100)
+                                      : 0;
+                                  return (
+                                    <TouchableOpacity
+                                      key={sc.code}
+                                      onPress={() => openWorkspace(sc.code, 'latihan', 1)}
+                                      style={[styles.subRow, { borderBottomColor: theme.border }]}
+                                    >
+                                      <View style={{ flex: 1, minWidth: 0 }}>
+                                        <Text style={[styles.subTitle, { color: theme.text }]}>
+                                          <Text style={{ color: theme.indigo }}>({sc.code})</Text> - {tr(sc.title)}
+                                        </Text>
+                                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
+                                          {(() => {
+                                            const dm = DIFFICULTY_LEVELS[sc.difficulty] || DIFFICULTY_LEVELS.menengah;
+                                            return (
+                                              <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, backgroundColor: dm.bg }}>
+                                                <T style={{ fontSize: 10, fontWeight: '800', color: dm.color }}>{dm.short}</T>
+                                              </View>
+                                            );
+                                          })()}
+                                          {Array.isArray(sc.mediaBadges) && sc.mediaBadges.length > 0 ? (
+                                            <QuestionMediaBadges badges={sc.mediaBadges} maxCount={3} />
+                                          ) : null}
+                                          <Text style={[styles.subProgTxt, { color: theme.muted }]}>
+                                            {tr('Pengerjaan Soal')}:{' '}
+                                            <Text style={{ fontWeight: '900', color: done ? theme.accentDark : '#EA580C' }}>
+                                              {st.attempted}
+                                            </Text>
+                                            /{visibleTot}
+                                          </Text>
+                                          {hasSaved && (
+                                            <View
+                                              style={[
+                                                styles.scoreMiniPill,
+                                                scoreVal >= 80
+                                                  ? { backgroundColor: '#D1FAE5' }
+                                                  : scoreVal >= 60
+                                                    ? { backgroundColor: '#FEF3C7' }
+                                                    : { backgroundColor: '#FFE4E6' },
+                                              ]}
+                                            >
+                                              <Text
+                                                style={{
+                                                  fontSize: 10,
+                                                  fontWeight: '900',
+                                                  color: scoreVal >= 80 ? '#065F46' : scoreVal >= 60 ? '#92400E' : '#BE123C',
+                                                }}
+                                              >
+                                                {tr('Skor')} {scoreVal}%
+                                              </Text>
+                                            </View>
+                                          )}
+                                        </View>
+                                      </View>
+                                      <View style={{ alignItems: 'flex-end', gap: 6 }}>
+                                        {hasSaved && (
+                                          <TouchableOpacity
+                                            onPress={(e) => {
+                                              e.stopPropagation?.();
+                                              openWorkspace(sc.code, 'latihan', 1, { openResult: true });
+                                            }}
+                                            style={[styles.subResultBtn, { backgroundColor: theme.elevated, borderColor: theme.border, flexDirection: 'row', alignItems: 'center', gap: 4 }]}
+                                          >
+                                            <Ionicons name="bar-chart-outline" size={11} color={theme.text} />
+                                            <T style={[styles.subResultBtnTxt, { color: theme.text }]}>Lihat Hasil</T>
+                                          </TouchableOpacity>
+                                        )}
+                                        <View style={[styles.countBox, { backgroundColor: theme.elevated }]}>
+                                          <Text style={[styles.countBig, { color: theme.text }]}>{visibleTot}</Text>
+                                          <T style={[styles.countLbl, { color: theme.muted }]}>SOAL</T>
+                                        </View>
+                                      </View>
+                                    </TouchableOpacity>
+                                  );
+                                })}
+                              </View>
+                            )}
+                          </View>
+                        );
+                      })}
+                    </View>
+                  )}
+                </View>
+              );
+            })}
+          </View>
+        )}
+      </ScrollView>
+
+      {/* Filter Paket Modal */}
+      <Modal visible={filterModalOpen} transparent animationType="fade" onRequestClose={() => setFilterModalOpen(false)}>
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { backgroundColor: theme.card }]}>
+            <Text style={{ fontWeight: '900', fontSize: 16, color: theme.text, marginBottom: 10 }}>
+              {tr('Pilih Filter Paket')} · {tr('Kelas')} {userGrade}
+            </Text>
+            {gradeFilterOptions.map((opt) => (
+              <TouchableOpacity
+                key={opt.id}
+                onPress={() => {
+                  setFilterId(opt.id);
+                  setFilterModalOpen(false);
+                }}
+                style={[
+                  styles.filterOptRow,
+                  { borderColor: theme.border },
+                  filterId === opt.id && { backgroundColor: theme.accentSoft, borderColor: theme.accent },
+                ]}
+              >
+                <T style={{ fontWeight: '800', flex: 1, color: filterId === opt.id ? theme.accentDark : theme.text }}>
+                  {opt.label}
+                </T>
+                {filterId === opt.id && <Ionicons name="checkmark-circle" size={18} color={COLORS.green} />}
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+      </Modal>
+
+      {/* Tryout Sub-Bab Picker Modal */}
+      <Modal visible={tryoutPickerOpen} transparent animationType="slide" onRequestClose={() => setTryoutPickerOpen(false)}>
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { maxHeight: '78%', backgroundColor: theme.card }]}>
+            <View style={styles.rowBetween}>
+              <Text style={{ fontWeight: '900', fontSize: 16, color: theme.text }}>
+                {tr('Pilih Sub-Bab Tryout')} · {tr('Kelas')} {userGrade}
+              </Text>
+              <TouchableOpacity onPress={() => setTryoutPickerOpen(false)}>
+                <Ionicons name="close" size={22} color={theme.muted} />
+              </TouchableOpacity>
+            </View>
+            <TactileButton
+              title={tr('Simulasi Campuran 3 Sumber (15 Soal)')}
+              color={COLORS.green}
+              borderBottomColor={COLORS.greenDark}
+              size="sm"
+              style={{ marginTop: 10 }}
+              onPress={() => {
+                setTryoutPickerOpen(false);
+                openMixedTryout(15);
+              }}
+            />
+            <ScrollView style={{ marginTop: 10 }}>
+              {allowedPackages.flatMap((p) => p.chapters.flatMap((c) => c.subchapters)).slice(0, 14).map((sc) => (
+                <TouchableOpacity
+                  key={sc.code}
+                  onPress={() => {
+                    setTryoutPickerOpen(false);
+                    openWorkspace(sc.code, 'tryout', 1);
+                  }}
+                  style={[styles.tryItem, { backgroundColor: theme.elevated, borderColor: theme.border }]}
+                >
+                  <Text style={{ fontWeight: '900', fontSize: 12.5, color: theme.indigo }}>
+                    ({sc.code}) · {sc.questionCount} {tr('SOAL')} · {formatTimer(sc.questionCount * 90)}
+                  </Text>
+                  <T style={{ fontWeight: '700', fontSize: 12.5, color: theme.text, marginTop: 2 }}>
+                    {sc.title}
+                  </T>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: COLORS.bg },
+  scroll: { paddingHorizontal: 16, paddingBottom: 34, gap: 14 },
+  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  topCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: 15,
+    gap: 10,
+    ...UI.cardShadow,
+  },
+  titleIconBadge: {
+    width: 34,
+    height: 34,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  topPill: {
+    flex: 1,
+    flexShrink: 1,
+    minWidth: 0,
+    backgroundColor: '#ECFDF5',
+    borderRadius: 99,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  topPillTxt: { fontSize: 10.5, fontWeight: '800', color: COLORS.greenDark },
+  globalProgressPill: {
+    flexShrink: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 99,
+    borderWidth: 1,
+  },
+  globalProgressTxt: { fontSize: 11.5, fontWeight: '800', color: COLORS.greenDark },
+  pageTitle: { fontSize: 18.5, fontWeight: '800', color: COLORS.ink },
+  pageSub: { fontSize: 12, fontWeight: '600', color: COLORS.muted, lineHeight: 17 },
+  compactFilterRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  pkgTriggerChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    maxWidth: 148,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 11,
+    borderWidth: 1,
+  },
+  pkgTriggerTxt: { fontSize: 11.5, fontWeight: '700', flexShrink: 1 },
+  diffChip: {
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 99,
+    borderWidth: 1,
+  },
+  sourceBarWrap: {
+    paddingTop: 10,
+    borderTopWidth: 1,
+    gap: 6,
+  },
+  sourceLabelTxt: { fontSize: 11.5, fontWeight: '700' },
+  sourceTabPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderBottomWidth: 2,
+    borderBottomColor: 'transparent',
+  },
+  sourceTabPillActive: {
+    borderBottomWidth: 2,
+  },
+  filterDropdown: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 10,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 13,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  filterDropdownTxt: { flex: 1, fontSize: 12.5, fontWeight: '700', color: COLORS.ink },
+
+  hubScroll: { gap: 10, paddingVertical: 2 },
+  hubCard: {
+    width: 176,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: 14,
+    gap: 6,
+    ...UI.cardShadow,
+  },
+  hubIconCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  hubTitle: { fontSize: 13.5, fontWeight: '800', color: COLORS.ink },
+  hubSub: { fontSize: 11.5, fontWeight: '600', color: COLORS.muted, lineHeight: 16 },
+
+  pkgCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    overflow: 'hidden',
+    ...UI.cardShadow,
+  },
+  pkgHead: { padding: 15 },
+  pkgBadgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 7 },
+  codePill: { borderRadius: 99, paddingHorizontal: 9, paddingVertical: 3 },
+  codePillTxt: { fontSize: 11, fontWeight: '900' },
+  totalPill: { backgroundColor: '#F1F5F9', borderRadius: 99, paddingHorizontal: 9, paddingVertical: 3 },
+  totalPillTxt: { fontSize: 10.5, fontWeight: '900', color: COLORS.ink2 },
+  progPill: { backgroundColor: '#FFF7ED', borderRadius: 99, paddingHorizontal: 9, paddingVertical: 3, borderWidth: 1, borderColor: '#FED7AA' },
+  progPillTxt: { fontSize: 10.5, fontWeight: '800', color: '#C2410C' },
+  pkgTitle: { fontSize: 14.5, fontWeight: '900', color: COLORS.ink, lineHeight: 20 },
+  pkgSub: { fontSize: 11.5, fontWeight: '600', color: COLORS.muted, marginTop: 3 },
+  pkgBarRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 },
+  progTrack: { flex: 1, height: 8, borderRadius: 99, backgroundColor: '#E2E8F0', overflow: 'hidden' },
+  progFill: { height: '100%', borderRadius: 99 },
+  recapMiniBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+    backgroundColor: '#F1F5F9',
+  },
+  recapMiniBtnTxt: { fontSize: 11, fontWeight: '800', color: COLORS.ink },
+
+  pkgBody: { backgroundColor: '#F8FAFC', padding: 11, gap: 9, borderTopWidth: 1.5, borderTopColor: COLORS.border },
+  chapCard: { backgroundColor: '#FFFFFF', borderRadius: 15, borderWidth: 1.5, borderColor: COLORS.border, overflow: 'hidden' },
+  chapHead: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 },
+  chapCode: { fontSize: 10.5, fontWeight: '900', color: COLORS.indigo },
+  chapTitle: { fontSize: 13.5, fontWeight: '900', color: COLORS.ink, marginTop: 2 },
+  chapMeta: { fontSize: 11, fontWeight: '700', color: COLORS.muted, marginTop: 3 },
+
+  subList: { borderTopWidth: 1, borderTopColor: COLORS.border },
+  subRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+  },
+  subTitle: { fontSize: 12.5, fontWeight: '800', color: COLORS.ink, lineHeight: 18 },
+  subProgTxt: { fontSize: 11, fontWeight: '700', color: COLORS.muted, marginTop: 3 },
+  countBox: {
+    minWidth: 52,
+    paddingVertical: 6,
+    paddingHorizontal: 8,
+    borderRadius: 11,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+  },
+  countBig: { fontSize: 15, fontWeight: '900', color: COLORS.ink },
+  countLbl: { fontSize: 9, fontWeight: '900', color: COLORS.muted },
+
+  /* Workspace */
+  wsHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  iconCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 11,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  wsCode: { fontSize: 10.5, fontWeight: '900', color: COLORS.indigoDark },
+  wsTitle: { fontSize: 13.5, fontWeight: '900', color: COLORS.ink },
+  timerBadge: { backgroundColor: '#FEF3C7', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10, borderWidth: 1, borderColor: '#FCD34D' },
+  timerBadgeTxt: { fontSize: 12.5, fontWeight: '900', color: '#B45309' },
+
+  wsSubBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    backgroundColor: '#F8FAFC',
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  modeSwitchRow: { flexDirection: 'row', backgroundColor: '#E2E8F0', borderRadius: 10, padding: 3, gap: 3 },
+  modePill: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 },
+  modePillActive: { backgroundColor: '#FFFFFF' },
+  modePillTxt: { fontSize: 11.5, fontWeight: '800', color: COLORS.muted },
+  modePillTxtActive: { color: COLORS.indigoDark },
+  gridOpenBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#EEF2FF',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+  },
+  gridOpenTxt: { fontSize: 12, fontWeight: '900', color: COLORS.indigoDark },
+
+  wsScroll: { padding: 14, paddingBottom: 30 },
+  card: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    borderWidth: 2,
+    borderColor: COLORS.border,
+    padding: 15,
+  },
+  loadingCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    borderWidth: 2,
+    borderColor: '#C7D2FE',
+    padding: 24,
+    alignItems: 'center',
+    gap: 10,
+  },
+  loadingTitle: { fontSize: 14, fontWeight: '900', color: COLORS.ink, textAlign: 'center' },
+  loadingSub: { fontSize: 12, fontWeight: '600', color: COLORS.muted, textAlign: 'center', lineHeight: 17 },
+
+  typeBadge: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: 99 },
+  typeBadgeTxt: { fontSize: 10.5, fontWeight: '900' },
+  cogBadge: { backgroundColor: '#F1F5F9', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 99 },
+  cogBadgeTxt: { fontSize: 10.5, fontWeight: '900', color: COLORS.ink2 },
+  flagBtn: {
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 10,
+  },
+  flagBtnActive: { backgroundColor: '#FEF3C7', borderWidth: 1, borderColor: COLORS.amber },
+  flagBtnTxt: { fontSize: 11, fontWeight: '900', color: COLORS.ink },
+
+  stemTxt: { fontSize: 14, fontWeight: '600', color: COLORS.ink, lineHeight: 22, marginVertical: 14 },
+  optCard: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    borderWidth: 2,
+    borderBottomWidth: 4,
+    borderColor: COLORS.border,
+    padding: 11,
+  },
+  optCardSelected: { borderColor: COLORS.indigo, backgroundColor: '#EEF2FF' },
+  optCardRight: { borderColor: COLORS.green, backgroundColor: '#ECFDF5' },
+  optCardWrong: { borderColor: COLORS.amberDark, backgroundColor: '#FFF7ED' },
+  optLetterBox: {
+    width: 26,
+    height: 26,
+    borderRadius: 8,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  optLetterTxt: { fontSize: 12.5, fontWeight: '900', color: COLORS.ink },
+  optTxt: { flex: 1, fontSize: 13, fontWeight: '700', color: COLORS.ink, lineHeight: 19 },
+
+  solBox: {
+    marginTop: 14,
+    backgroundColor: '#F0FDF4',
+    borderRadius: 15,
+    borderWidth: 2,
+    borderColor: COLORS.green,
+    padding: 13,
+  },
+  solBoxErr: { backgroundColor: '#FFF7ED', borderColor: COLORS.amberDark },
+  solTitle: { fontSize: 13.5, fontWeight: '900', color: COLORS.ink },
+  formulaBox: {
+    marginTop: 7,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 9,
+    padding: 8,
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: COLORS.indigoDark,
+  },
+  solBody: { marginTop: 8, fontSize: 12.5, fontWeight: '600', color: COLORS.ink2, lineHeight: 19 },
+
+  wsDock: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    backgroundColor: '#FFFFFF',
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
+  dockSideBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 13,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  sectionH: { fontSize: 15.5, fontWeight: '900', color: COLORS.ink },
+  statsRow2: { flexDirection: 'row', gap: 10, marginTop: 10 },
+  miniMetric: {
+    flex: 1,
+    backgroundColor: '#F8FAFC',
+    borderRadius: 13,
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    padding: 10,
+  },
+  miniK: { fontSize: 10.5, fontWeight: '800', color: COLORS.muted },
+  miniV: { fontSize: 14.5, fontWeight: '900', color: COLORS.ink, marginTop: 2 },
+  wrongRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 9,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+  },
+  retryPill: { backgroundColor: COLORS.indigo, paddingHorizontal: 11, paddingVertical: 6, borderRadius: 9 },
+
+  irtCard: {
+    backgroundColor: COLORS.indigo,
+    borderRadius: 16,
+    padding: 16,
+    alignItems: 'center',
+  },
+  reportRow: {
+    marginTop: 10,
+    backgroundColor: '#F8FAFC',
+    borderRadius: 13,
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    padding: 11,
+  },
+  askTutorMini: {
+    marginTop: 8,
+    backgroundColor: '#EEF2FF',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 9,
+    alignSelf: 'flex-start',
+  },
+  askTutorMiniTxt: { fontSize: 11.5, fontWeight: '900', color: COLORS.indigoDark },
+
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.5)',
+    justifyContent: 'center',
+    padding: 18,
+  },
+  modalCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 16,
+  },
+  filterOptRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    marginBottom: 8,
+  },
+  filterOptActive: { backgroundColor: '#ECFDF5', borderColor: COLORS.green },
+  tryItem: {
+    padding: 11,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    marginBottom: 8,
+    backgroundColor: '#F8FAFC',
+  },
+  numGridWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 12,
+  },
+  numGridCell: {
+    width: '17%',
+    minWidth: 46,
+    height: 40,
+    borderRadius: 10,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  gridLegendRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+    marginTop: 14,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#E2E8F0',
+  },
+  gridLegendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  legendDot: { width: 10, height: 10, borderRadius: 3 },
+  gridLegendTxt: { fontSize: 11.5, fontWeight: '800', color: COLORS.muted },
+
+  quickFinishPill: {
+    backgroundColor: '#10B981',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+  },
+  quickFinishTxt: { fontSize: 11.5, fontWeight: '900', color: '#FFFFFF' },
+
+  retryBanner: {
+    backgroundColor: '#FEF3C7',
+    borderWidth: 1.5,
+    borderColor: '#FCD34D',
+    borderRadius: 12,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    marginBottom: 10,
+  },
+  retryBannerTxt: { fontSize: 11.5, fontWeight: '800', color: '#92400E' },
+
+  scoreMiniPill: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 99,
+  },
+  subResultBtn: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: '#CBD5E1',
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 9,
+  },
+  subResultBtnTxt: { fontSize: 10.5, fontWeight: '900', color: COLORS.ink },
+
+  /* Result & Review Screen */
+  resultHeroCard: {
+    borderRadius: 22,
+    borderWidth: 2,
+    padding: 18,
+    alignItems: 'center',
+  },
+  scoreRingWrap: {
+    width: 118,
+    height: 118,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ringCenterOverlay: {
+    position: 'absolute',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ringPctTxt: { fontSize: 27, fontWeight: '900', color: COLORS.ink, lineHeight: 30 },
+  ringLblTxt: { fontSize: 9, fontWeight: '900', color: COLORS.muted, letterSpacing: 0.5, marginTop: 2 },
+  predPill: {
+    marginTop: 10,
+    paddingHorizontal: 13,
+    paddingVertical: 5,
+    borderRadius: 99,
+  },
+  predPillTxt: { fontSize: 12.5, fontWeight: '900' },
+  resultTitleTxt: { fontSize: 17, fontWeight: '900', color: COLORS.ink, marginTop: 8, textAlign: 'center' },
+  resultSubTitleTxt: { fontSize: 13, fontWeight: '800', color: COLORS.ink2, marginTop: 2, textAlign: 'center' },
+  resultPredSub: { fontSize: 11.5, fontWeight: '600', color: COLORS.muted, marginTop: 5, textAlign: 'center', lineHeight: 17 },
+  resultMetaRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: 10 },
+  metaChip: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E2E8F0', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 99 },
+  metaChipTxt: { fontSize: 11, fontWeight: '800', color: COLORS.ink2 },
+
+  statGrid4: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  statBox: {
+    width: '48%',
+    flexGrow: 1,
+    borderRadius: 16,
+    borderWidth: 2,
+    padding: 12,
+  },
+  statBoxGreen: { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' },
+  statBoxRed: { backgroundColor: '#FFF1F2', borderColor: '#FECDD3' },
+  statBoxGray: { backgroundColor: '#F8FAFC', borderColor: '#CBD5E1' },
+  statBoxAmber: { backgroundColor: '#FFFBEB', borderColor: '#FDE68A' },
+  statBoxK: { fontSize: 11, fontWeight: '800', color: COLORS.ink2 },
+  statBoxV: { fontSize: 19, fontWeight: '900', color: COLORS.ink, marginTop: 3 },
+  statBoxSub: { fontSize: 10.5, fontWeight: '700', color: COLORS.muted, marginTop: 2 },
+
+  revTabBar: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    backgroundColor: '#F1F5F9',
+    borderRadius: 12,
+    padding: 4,
+    marginTop: 12,
+    marginBottom: 4,
+  },
+  revTabBtn: {
+    flexGrow: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 9,
+    alignItems: 'center',
+  },
+  revTabBtnActive: { backgroundColor: '#FFFFFF' },
+  revTabTxt: { fontSize: 11.5, fontWeight: '800', color: COLORS.muted },
+  revTabTxtActive: { color: COLORS.indigoDark },
+  emptyRevBox: {
+    padding: 18,
+    backgroundColor: '#F8FAFC',
+    borderRadius: 12,
+    marginTop: 10,
+  },
+  revAnsPair: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 7,
+  },
+  ansChip: {
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 99,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    backgroundColor: '#FFFFFF',
+  },
+  ansChipTxt: { fontSize: 11, fontWeight: '800' },
+  revSnippet: { fontSize: 12, fontWeight: '600', color: COLORS.ink2, marginTop: 7, lineHeight: 18 },
+  revActionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 9 },
+  expToggleBtn: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: '#CBD5E1',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 9,
+  },
+  expToggleTxt: { fontSize: 11, fontWeight: '900', color: COLORS.ink },
+  revExpPanel: {
+    marginTop: 9,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 11,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    padding: 10,
+  },
+  revKeyFullBox: {
+    marginTop: 8,
+    backgroundColor: '#ECFDF5',
+    borderRadius: 8,
+    padding: 8,
+  },
+  cancelModalBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    borderRadius: 13,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});

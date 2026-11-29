@@ -1,0 +1,284 @@
+/* =========================================================
+   EkoPuncak — SPA Hash Router, Shell Header & Sidebar Controller
+   Handles #dashboard, #learning, #mountain, #tutor, #room, #leaderboard, #settings
+   Anti-Blank: langsung merender Dashboard saat DOMContentLoaded
+   ========================================================= */
+window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
+(function () {
+  const EK = window.EK;
+  const u = EK.u;
+  const store = EK.store;
+
+  const ROUTES = {
+    dashboard: {
+      title: 'Dashboard Akademik & Misi Pendaki',
+      crumb: 'Beranda · Analitik Kemajuan & Target Harian',
+      render: (el) => EK.views.dashboard(el),
+    },
+    learning: {
+      title: 'Belajar & Materi',
+      crumb: 'Kurikulum Ekonomi SMA & Buku Paket Resmi Kemendikbudristek',
+      render: (el) => EK.views.learning(el),
+    },
+    mountain: {
+      title: 'Naik Gunung — Peta Checkpoint Ekonomi',
+      crumb: 'Jalur Level Pendakian · Kuis Tryout 5 Opsi (A–E)',
+      render: (el) => EK.views.mountain(el),
+    },
+    'question-bank': {
+      title: 'Bank Soal HOTS Ekonomi & UTBK-SNBT',
+      crumb: 'Drilling Sub-Bab Ber-Kode · Simulasi Tryout Timer · Rekap Kelemahan',
+      render: (el) => EK.views.questionBank(el),
+    },
+    tutor: {
+      title: 'EkoTutor AI — Pembimbing Pribadi',
+      crumb: 'Tanya Konsep, Rumus & Pengecek Hitungan Otomatis',
+      render: (el) => EK.views.tutor(el),
+    },
+    room: {
+      title: 'Study Room Kolaboratif',
+      crumb: 'Belajar Bareng, Quiz Battle & Fokus Pomodoro',
+      render: (el) => EK.views.studyroom(el),
+    },
+    leaderboard: {
+      title: 'Tantangan & Papan Peringkat Nasional',
+      crumb: 'Liga Ekonomi · Misi Harian · Rekor Waktu Puncak',
+      render: (el) => EK.views.leaderboard(el),
+    },
+    settings: {
+      title: 'Pengaturan, Kalibrasi Belajar & Manajemen Akun',
+      crumb: 'Profil Pendaki · Target Harian · Preferensi Belajar · Keamanan Data',
+      render: (el) => EK.views.settings(el),
+    },
+    'teacher-dashboard': {
+      title: 'Dasbor & Analitik Kelas — Portal Guru',
+      crumb: 'Portal Guru · KPI Kelas, Peta Kelemahan Bab & Aktivitas Siswa',
+      teacherOnly: true,
+      render: (el) => EK.views.teacherDashboard(el),
+    },
+    'teacher-classes': {
+      title: 'Kelola Kelas & Rombel — Portal Guru',
+      crumb: 'Portal Guru · Kode Gabung 6 Digit & Progres Siswa per Kelas',
+      teacherOnly: true,
+      render: (el) => EK.views.teacherClasses(el),
+    },
+    'teacher-assignments': {
+      title: 'Buat Tugas & Ujian Kuis — Portal Guru',
+      crumb: 'Portal Guru · Bank Soal HOTS & Soal Mandiri Guru (KKTP)',
+      teacherOnly: true,
+      render: (el) => EK.views.teacherAssignments(el),
+    },
+    'teacher-grades': {
+      title: 'Rekap & Ekspor Nilai — Portal Guru',
+      crumb: 'Portal Guru · Matriks Ketuntasan KKTP & Ekspor CSV Excel',
+      teacherOnly: true,
+      render: (el) => EK.views.teacherGrades(el),
+    },
+    'teacher-announcements': {
+      title: 'Materi & Pengumuman Kelas — Portal Guru',
+      crumb: 'Portal Guru · Informasi Kelas & Lampiran PDF / LKS',
+      teacherOnly: true,
+      render: (el) => EK.views.teacherAnnouncements(el),
+    },
+    'teacher-profile': {
+      title: 'Profil & Pengaturan Guru — Portal Guru',
+      crumb: 'Portal Guru · Pas Foto Resmi, NUPTK/NIP & Tema Aplikasi',
+      teacherOnly: true,
+      render: (el) => EK.views.teacherProfile(el),
+    },
+  };
+
+  function isTeacherAccount() {
+    const s = store && typeof store.get === 'function' ? store.get() : null;
+    return Boolean(s && s.user && s.user.role === 'teacher');
+  }
+
+  let cleanupView = null;
+
+  function renderChrome() {
+    if (EK.topbar && typeof EK.topbar.render === 'function') {
+      EK.topbar.render();
+    }
+    if (EK.sidebar && typeof EK.sidebar.render === 'function') {
+      EK.sidebar.render();
+    }
+  }
+
+  function closeMobileSidebar() {
+    if (EK.sidebar && typeof EK.sidebar.closeMobile === 'function') {
+      EK.sidebar.closeMobile();
+    } else {
+      u.$('#sidebar')?.classList.remove('open');
+      u.$('#sidebarBackdrop')?.classList.add('hidden');
+    }
+  }
+
+  function route() {
+    const isTeacher = isTeacherAccount();
+    const raw = (location.hash || (isTeacher ? '#teacher-dashboard' : '#dashboard')).replace('#', '');
+    let key;
+    if (isTeacher) {
+      key = ROUTES[raw] && ROUTES[raw].teacherOnly ? raw : 'teacher-dashboard';
+    } else {
+      key = ROUTES[raw] && !ROUTES[raw].teacherOnly ? raw : 'dashboard';
+    }
+    const cfg = ROUTES[key];
+
+    if (cleanupView) {
+      try { cleanupView(); } catch (e) { console.error(e); }
+      cleanupView = null;
+    }
+    u.stopSpeak();
+
+    if (EK.sidebar && typeof EK.sidebar.setActive === 'function') {
+      EK.sidebar.setActive(key);
+    } else {
+      u.$$('#nav .nav-link, #bottomNav a').forEach((a) => {
+        a.classList.toggle('active', a.dataset.route === key);
+      });
+    }
+
+    const t = (k, p) => (EK.t ? EK.t(k, p) : k);
+    const routeI18nMap = {
+      dashboard: ['route.dashboard.title', 'route.dashboard.crumb'],
+      learning: ['route.learning.title', 'route.learning.crumb'],
+      mountain: ['route.mountain.title', 'route.mountain.crumb'],
+      'question-bank': ['route.questionBank.title', 'route.questionBank.crumb'],
+      tutor: ['route.tutor.title', 'route.tutor.crumb'],
+      room: ['route.room.title', 'route.room.crumb'],
+      leaderboard: ['route.leaderboard.title', 'route.leaderboard.crumb'],
+      settings: ['route.settings.title', 'route.settings.crumb'],
+    };
+    const myGrade = typeof store.userGrade === 'function' ? store.userGrade() : (Number(store.get().user.kelas || store.get().grade) || 11);
+    const titleEl = u.$('#pageTitle');
+    const crumbEl = u.$('#pageCrumb');
+    const i18nPair = routeI18nMap[key];
+    if (titleEl) titleEl.textContent = i18nPair && EK.t ? t(i18nPair[0], { grade: myGrade }) : cfg.title;
+    if (crumbEl) {
+      crumbEl.textContent = i18nPair && EK.t
+        ? t(i18nPair[1], { grade: myGrade })
+        : cfg.crumb;
+    }
+
+    closeMobileSidebar();
+    const viewEl = u.$('#view');
+    if (!viewEl) return;
+
+    try {
+      cleanupView = cfg.render(viewEl) || null;
+    } catch (err) {
+      console.error('Render error:', err);
+      viewEl.innerHTML = `
+        <div class="card error-card">
+          <h3 class="h-section c-ink">Terjadi Kendala Memuat Tampilan</h3>
+          <p class="c-muted fw-6 mt-2">${u.esc(err.message || String(err))}</p>
+          <button class="btn btn-primary mt-4" onclick="location.hash='#dashboard';location.reload()">Muat Ulang Beranda</button>
+        </div>`;
+    }
+    if (EK.liveTranslator && typeof EK.liveTranslator.translateSubtree === 'function') {
+      EK.liveTranslator.translateSubtree(document.body);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  async function initApp() {
+    if (initApp._done) return;
+    initApp._done = true;
+
+    /* Hanya jalankan router jika berada di halaman aplikasi utama (#view tersedia) */
+    if (!u.$('#view')) return;
+
+    if (EK.authGuard) {
+      const sess = typeof EK.authGuard.ensureSessionAsync === 'function'
+        ? await EK.authGuard.ensureSessionAsync()
+        : (typeof EK.authGuard.ensureSession === 'function' ? EK.authGuard.ensureSession() : null);
+      if (!sess) return;
+    }
+
+    if (EK.topbar && typeof EK.topbar.init === 'function') {
+      EK.topbar.init();
+    }
+    if (EK.sidebar && typeof EK.sidebar.bindEvents === 'function') {
+      EK.sidebar.bindEvents();
+    }
+
+    renderChrome();
+    store.on('change', renderChrome);
+    store.on('profile', renderChrome);
+    store.on('grade', renderChrome);
+    window.addEventListener('eko:progress-updated', renderChrome);
+    store.on('language', () => {
+      renderChrome();
+      if (EK.i18n && typeof EK.i18n.applyDom === 'function') EK.i18n.applyDom();
+      const raw = (location.hash || '#dashboard').replace('#', '');
+      const key = ROUTES[raw] ? raw : 'dashboard';
+      const myG = typeof store.userGrade === 'function' ? store.userGrade() : 11;
+      const t = (k, p) => (EK.t ? EK.t(k, p) : k);
+      const map = {
+        dashboard: ['route.dashboard.title', 'route.dashboard.crumb'],
+        learning: ['route.learning.title', 'route.learning.crumb'],
+        mountain: ['route.mountain.title', 'route.mountain.crumb'],
+        'question-bank': ['route.questionBank.title', 'route.questionBank.crumb'],
+        tutor: ['route.tutor.title', 'route.tutor.crumb'],
+        room: ['route.room.title', 'route.room.crumb'],
+        leaderboard: ['route.leaderboard.title', 'route.leaderboard.crumb'],
+        settings: ['route.settings.title', 'route.settings.crumb'],
+      };
+      if (map[key]) {
+        const te = u.$('#pageTitle');
+        const ce = u.$('#pageCrumb');
+        if (te) te.textContent = t(map[key][0], { grade: myG });
+        if (ce) ce.textContent = t(map[key][1], { grade: myG });
+      }
+      /* Render ulang view aktif saat bahasa berubah (settings me-render ulang panelnya sendiri secara presisi) */
+      if (key !== 'settings') {
+        route();
+      } else if (EK.liveTranslator && typeof EK.liveTranslator.translateSubtree === 'function') {
+        EK.liveTranslator.translateSubtree(document.body);
+      }
+    });
+
+    if (EK.liveTranslator && typeof EK.liveTranslator.startObserver === 'function') {
+      EK.liveTranslator.startObserver();
+    }
+    window.addEventListener('hashchange', route);
+    route();
+
+    /* Ping & sinkronisasi awal ke Supabase Cloud + WebSocket real-time lintas platform */
+    if (EK.crossSync && typeof EK.crossSync.start === 'function') {
+      EK.crossSync.start();
+    }
+    if (EK.authGuard && typeof EK.authGuard.syncWithCloud === 'function') {
+      EK.authGuard.syncWithCloud().then(() => {
+        renderChrome();
+        if (EK.crossSync && typeof EK.crossSync.start === 'function') {
+          EK.crossSync.start();
+        }
+      });
+    }
+  }
+
+  function navigateTo(routeKey) {
+    const clean = String(routeKey || 'dashboard').replace(/^#/, '');
+    const key = ROUTES[clean] ? clean : 'dashboard';
+    const nextHash = `#${key}`;
+    if (location.hash === nextHash) {
+      route();
+    } else {
+      location.hash = nextHash;
+    }
+    try {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (e) {}
+  }
+
+  EK.navigateTo = navigateTo;
+  window.navigateTo = navigateTo;
+  EK.router = { route, navigateTo, renderChrome, ROUTES };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initApp);
+  } else {
+    initApp();
+  }
+})();

@@ -1,0 +1,290 @@
+/* ==========================================================================
+   EkoPuncak — Session Validator & Cloud Hydrator (src/core/auth-guard.js)
+   Melindungi app.html: wajib login dengan akun terdaftar (tanpa akun demo palsu).
+   Juga mendeteksi tautan konfirmasi email (URL hash #access_token / ?code)
+   agar siswa yang mengklik link verifikasi inbox langsung melengkapi profil & masuk Dashboard.
+   ========================================================================== */
+window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
+(function () {
+  const EK = window.EK;
+
+  function resetPublicSurfaceOnLogout() {
+    try {
+      /* Bersihkan kunci global lama agar tema gelap / bahasa akun tidak pernah membocori login.html & index.html
+         (preferensi setiap akun tetap aman tersimpan di ekopuncak_theme_<uid>, ekopuncak_lang_<uid>, & Supabase) */
+      localStorage.removeItem('ekopuncak_theme_mode');
+      localStorage.removeItem('ekopuncak_language_code');
+    } catch (e) {}
+    try {
+      if (typeof document !== 'undefined' && document.documentElement) {
+        document.documentElement.setAttribute('data-theme', 'light');
+        document.documentElement.setAttribute('data-theme-mode', 'light');
+        if (document.documentElement.classList) document.documentElement.classList.remove('dark');
+      }
+    } catch (e) {}
+  }
+
+  const authGuard = {
+    initialized: false,
+
+    /**
+     * Memastikan pengguna memiliki sesi login asli yang valid (sinkron).
+     */
+    ensureSession() {
+      const params = new URLSearchParams(window.location.search || '');
+      if (params.get('logout') === '1') {
+        if (EK.db && EK.db.auth) EK.db.auth.signOut();
+        resetPublicSurfaceOnLogout();
+        window.location.replace('login.html');
+        return null;
+      }
+
+      const sess = EK.db ? EK.db.getSession() : null;
+      if (!sess || !sess.user || (EK.db && EK.db.isLegacyDemoIdentity && EK.db.isLegacyDemoIdentity(sess.user.id, sess.user.email))) {
+        if (EK.db) EK.db.clearSession();
+        resetPublicSurfaceOnLogout();
+        window.location.replace('login.html');
+        return null;
+      }
+
+      if (EK.store && sess.user) {
+        EK.store.hydrateFromSession(sess.user);
+      }
+
+      this.initialized = true;
+      return sess;
+    },
+
+    /**
+     * Versi asinkron: memeriksa dulu apakah URL membawa token verifikasi email dari inbox.
+     * Jika ya, aktifkan sesi, lengkapi/sinkronkan profil, dan langsung lanjut ke Dashboard.
+     */
+    async ensureSessionAsync() {
+      const params = new URLSearchParams(window.location.search || '');
+      if (params.get('logout') === '1') {
+        if (EK.db && EK.db.auth) await EK.db.auth.signOut();
+        resetPublicSurfaceOnLogout();
+        window.location.replace('login.html');
+        return null;
+      }
+
+      if (EK.db && EK.db.auth && typeof EK.db.auth.hasUrlAuthCallback === 'function' && EK.db.auth.hasUrlAuthCallback()) {
+        const cb = await EK.db.auth.consumeEmailConfirmCallback();
+        if (cb && cb.ok && cb.user) {
+          if (EK.store) {
+            if (typeof EK.store.initFreshAccount === 'function') {
+              EK.store.initFreshAccount(cb.user);
+            } else {
+              EK.store.hydrateFromSession(cb.user);
+            }
+          }
+          if (EK.db.sync && typeof EK.db.sync.pullUser === 'function') {
+            try {
+              const pulled = await EK.db.sync.pullUser(cb.user.id, cb.user.email);
+              if (pulled && (pulled.profile || pulled.userSyncState) && EK.store && typeof EK.store.hydrateFromCloud === 'function') {
+                EK.store.hydrateFromCloud(pulled);
+              } else if (typeof EK.db.sync.pushNow === 'function' && EK.store) {
+                await EK.db.sync.pushNow(EK.store.get());
+              }
+            } catch (e) {}
+          }
+          if (window.location.hash !== '#dashboard') {
+            window.location.hash = '#dashboard';
+          }
+          this.initialized = true;
+          return cb.session || EK.db.getSession();
+        }
+      }
+
+      return this.ensureSession();
+    },
+
+    /**
+     * Sinkronisasi latar belakang dua arah dengan Cloud (Web ⇄ Mobile):
+     * 1. Pull data terbaru dari Supabase (profiles + user_sync_state + user_progress + mountain + attempts).
+     * 2. Merge ke state lokal tanpa menghapus progres lebih tinggi atau foto avatar lokal.
+     * 3. Jika Cloud masih kosong / tertinggal dibanding state Web lokal (XP, video, PDF, pos, soal, foto),
+     *    langsung lakukan initial push ke Supabase agar perangkat Mobile langsung menerima data terbaru!
+     */
+    async syncWithCloud() {
+      if (!EK.db) return { ok: false, mode: 'local' };
+      const sumExpeditionScore = (expObj) => {
+        if (!expObj || typeof expObj !== 'object') return 0;
+        const bag = expObj.mountains && typeof expObj.mountains === 'object' ? expObj.mountains : expObj;
+        let total = 0;
+        Object.entries(bag).forEach(([k, m]) => {
+          if (k === 'unlockedRewards' || k === 'seenStories' || !m || typeof m !== 'object') return;
+          total += (Number(m.completedPos) || 0) * 10 + (Number(m.stars) || 0) * 25 + Object.keys(m.posStars || {}).length;
+        });
+        return total;
+      };
+      try {
+        const pingRes = await EK.db.ping();
+        const sess = EK.db.getSession();
+        const storeState = EK.store && typeof EK.store.get === 'function' ? EK.store.get() : null;
+        const uid = (sess && sess.user && sess.user.id) || (storeState && storeState.user && storeState.user.id) || '';
+        const email = (sess && sess.user && sess.user.email) || (storeState && storeState.user && storeState.user.email) || '';
+        if (uid && (pingRes.ok || (EK.db.canWriteCloud && EK.db.canWriteCloud()))) {
+          const pulled = await EK.db.sync.pullUser(uid, email);
+          if (pulled && (pulled.profile || pulled.userSyncState) && EK.store && typeof EK.store.hydrateFromCloud === 'function') {
+            EK.store.hydrateFromCloud(pulled);
+          }
+
+          /* Initial Local -> Cloud Push otomatis bila Cloud belum punya user_sync_state ATAU tertinggal di XP/Streak/Gunung/HOTS/Foto */
+          if (EK.store && typeof EK.store.get === 'function' && EK.db.sync && typeof EK.db.sync.pushNow === 'function') {
+            const S = EK.store.get();
+            const p = pulled && pulled.profile ? pulled.profile : null;
+            const uss = pulled && pulled.userSyncState ? pulled.userSyncState : null;
+            const csUss = uss && uss.study_state && uss.study_state.canonicalSync ? uss.study_state.canonicalSync : null;
+            const csProf = p && p.prefs_json && p.prefs_json.canonicalSync ? p.prefs_json.canonicalSync : null;
+
+            const localXp = Math.max(Number(S?.user?.xp) || 0, Number(S?.user?.xp_total) || 0);
+            const profXp = Math.max(Number(p?.xp_total) || 0, Number(p?.xp) || 0, Number(csProf?.xp) || 0);
+            const ussXp = Math.max(Number(uss?.xp_total) || 0, Number(uss?.xp) || 0, Number(csUss?.xp) || 0);
+            const localDailyXp = Number(S?.counters?.xpToday) || 0;
+            const ussDailyXp = Math.max(Number(uss?.xp_today) || 0, Number(csUss?.daily_xp) || 0);
+            const localStreak = Math.max(Number(S?.user?.streak) || 0, Number(S?.user?.streak_days) || 0);
+            const profStreak = Math.max(Number(p?.streak_days) || 0, Number(p?.streak) || 0, Number(csProf?.streak) || 0);
+            const ussStreak = Math.max(Number(uss?.streak_days) || 0, Number(uss?.streak) || 0, Number(csUss?.streak) || 0);
+            const localMtnScore = sumExpeditionScore(S?.mountainExpeditionProgress);
+            const profMtnScore = Math.max(
+              sumExpeditionScore(csProf?.mountain_expedition_progress),
+              sumExpeditionScore(p?.prefs_json?.learningLib?.mountainExpeditionProgress)
+            );
+            const ussMtnScore = Math.max(
+              sumExpeditionScore(uss?.mountain_expedition_progress),
+              sumExpeditionScore(uss?.study_state?.mountainExpeditionProgress),
+              sumExpeditionScore(csUss?.mountain_expedition_progress)
+            );
+            const localVidCount = Array.isArray(S?.videosWatched) ? S.videosWatched.length : 0;
+            const cloudVidCount = Math.min(
+              Array.isArray(p?.completed_modules) ? p.completed_modules.length : 0,
+              Array.isArray(uss?.completed_videos) ? uss.completed_videos.length : 0
+            );
+            const localPdfCount = Array.isArray(S?.pdfsRead) ? S.pdfsRead.length : 0;
+            const cloudPdfCount = Array.isArray(uss?.completed_pdfs) ? uss.completed_pdfs.length : 0;
+            const localPhoto = S?.user?.avatarUrl || S?.user?.avatarImage || S?.user?.avatar_image || S?.user?.avatarConfig?.uploadDataUrl || '';
+            const cloudPhoto = uss?.avatar_url || p?.avatar_url || p?.avatar_image || p?.avatar_meta?.avatarImage || '';
+            const localAttemptsCount = Object.values(S?.questionAttempts || {}).reduce((acc, m) => acc + Object.keys(m || {}).length, 0);
+            const cloudAttemptsCount = Object.values(uss?.question_attempts || {}).reduce((acc, m) => acc + Object.keys(m || {}).length, 0);
+            const localBadgesCount = Array.isArray(S?.badges) ? S.badges.length : 0;
+            const cloudBadgesCount = Array.isArray(uss?.unlocked_badges) ? uss.unlocked_badges.length : 0;
+            const localSeenCount = Array.isArray(S?.seenQuestionIds) ? S.seenQuestionIds.length : 0;
+            const cloudSeenCount = Array.isArray(uss?.study_state?.seenQuestionIds) ? uss.study_state.seenQuestionIds.length : 0;
+
+            const profileIncomplete =
+              !p ||
+              !String(p.school || '').trim() ||
+              !String(p.full_name || '').trim() ||
+              (S?.user?.role === 'teacher' && p.role !== 'teacher');
+
+            const needsPush =
+              profileIncomplete ||
+              !uss ||
+              !csUss ||
+              localXp > ussXp ||
+              localXp > profXp ||
+              localDailyXp > ussDailyXp ||
+              localStreak > ussStreak ||
+              localStreak > profStreak ||
+              localMtnScore > ussMtnScore ||
+              localMtnScore > profMtnScore ||
+              localVidCount > cloudVidCount ||
+              localPdfCount > cloudPdfCount ||
+              localAttemptsCount > cloudAttemptsCount ||
+              localBadgesCount > cloudBadgesCount ||
+              localSeenCount > cloudSeenCount ||
+              (Boolean(localPhoto) && !cloudPhoto);
+
+            if (needsPush) {
+              /* Jika foto avatar masih berupa data:image/, coba unggah dulu ke Storage bucket `avatars` */
+              if (localPhoto && String(localPhoto).startsWith('data:image/') && typeof EK.db.uploadAvatarPhoto === 'function') {
+                try {
+                  const uploadedUrl = await EK.db.uploadAvatarPhoto(S.user.id, localPhoto);
+                  if (uploadedUrl && uploadedUrl !== localPhoto) {
+                    S.user.avatarUrl = uploadedUrl;
+                    S.user.avatarImage = uploadedUrl;
+                    S.user.avatar_image = uploadedUrl;
+                    if (S.user.avatarConfig && typeof S.user.avatarConfig === 'object') {
+                      S.user.avatarConfig.uploadDataUrl = uploadedUrl;
+                    }
+                    EK.store.save(true);
+                  }
+                } catch (e) {}
+              }
+              if (S?.user?.role === 'teacher' && profileIncomplete && EK.teacherService && typeof EK.teacherService.updateTeacherProfile === 'function') {
+                const upRes = await EK.teacherService.updateTeacherProfile(S.user.id, {
+                  email: S.user.email || '',
+                  full_name: S.user.name || '',
+                  school: S.user.school || S.user.schoolName || '',
+                  nuptk: S.user.nuptk || null,
+                  nip: S.user.nip || null,
+                  verification_status: (S.user.verificationStatus || S.user.verification_status) === 'verified' ? 'verified' : 'pending',
+                  verification_method: S.user.verificationMethod || S.user.verification_method || null,
+                  teacher_asn_type: S.user.teacherAsnType || S.user.teacher_asn_type || null,
+                  avatar_url: S.user.avatarUrl || '',
+                  avatar_config: S.user.avatarConfig || null,
+                  subject_focus: S.user.subjectFocus || 'Ekonomi SMA',
+                });
+                if (upRes && !upRes.cloud) {
+                  console.error('[EkoPuncak AuthGuard] Auto-sync profil guru ke public.profiles gagal:', upRes.error || 'unknown');
+                }
+              }
+              const pushRes = await EK.db.sync.pushNow(EK.store.get());
+              if (pushRes && !pushRes.ok) {
+                console.error('[EkoPuncak AuthGuard] Auto-sync pushNow gagal:', pushRes);
+              } else if (pushRes && pushRes.ok && EK.crossSync && typeof EK.crossSync.broadcastPulse === 'function') {
+                EK.crossSync.broadcastPulse('user_progress', { reason: 'web_boot_sync', xp: localXp });
+              }
+            }
+          }
+
+          /* Migrasi otomatis SEMUA riwayat EkoTutor AI lokal ke ai_chat_sessions di Supabase */
+          if (EK.crossSync && typeof EK.crossSync.syncLocalChatsToCloud === 'function') {
+            EK.crossSync.syncLocalChatsToCloud().catch((err) => {
+              console.warn('[EkoPuncak AuthGuard] syncLocalChatsToCloud gagal:', err && (err.message || err));
+            });
+          } else if (EK.crossSync && typeof EK.crossSync.migrateLocalChatsToCloud === 'function') {
+            EK.crossSync.migrateLocalChatsToCloud().catch((err) => {
+              console.warn('[EkoPuncak AuthGuard] migrateLocalChatsToCloud gagal:', err && (err.message || err));
+            });
+          }
+        }
+        return pingRes;
+      } catch (e) {
+        console.warn('[EkoPuncak AuthGuard] syncWithCloud gagal:', e && (e.message || e));
+        return { ok: false, mode: 'offline' };
+      }
+    },
+
+    async logout() {
+      if (EK.db && EK.db.auth) {
+        await EK.db.auth.signOut();
+      }
+      resetPublicSurfaceOnLogout();
+      window.location.href = 'login.html';
+    },
+  };
+
+  /* Sinkronisasi ulang otomatis saat pengguna kembali ke tab Web atau kembali online */
+  try {
+    let lastAutoSyncAt = 0;
+    const triggerBgSync = () => {
+      if (!authGuard.initialized) return;
+      const now = Date.now();
+      if (now - lastAutoSyncAt < 8000) return;
+      lastAutoSyncAt = now;
+      authGuard.syncWithCloud().catch(() => {});
+    };
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') triggerBgSync();
+      });
+    }
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('online', triggerBgSync);
+    }
+  } catch (e) {}
+
+  EK.authGuard = authGuard;
+})();

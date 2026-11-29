@@ -1,0 +1,1301 @@
+/* ==========================================================================
+   EkoPuncak — View #7: Pengaturan Modern (Grouped List & Master-Detail)
+   File: src/views/settings-view.js
+   --------------------------------------------------------------------------
+   - 100% White-Label · 14 Menu dalam 3 Grup Rapi + Footer Logout
+   - Desktop (>= 768px): Tata letak Master-Detail 2 Kolom (320px + Detail)
+   - Mobile (< 768px): Header < | Pengaturan | SELESAI + Slide-in Detail Panel
+   - Dark / Light / System Mode + 27 Bahasa (4 Kawasan) + Aksesibilitas + Sync
+   ========================================================================== */
+window.EkoPuncak = window.EkoPuncak || {};
+window.EK = window.EkoPuncak;
+
+(function () {
+  const EK = window.EK;
+  const u = EK.u;
+
+  EK.views = EK.views || {};
+
+  const GRADE_OPTIONS = [
+    { grade: 10, icon: 'book-open', badge: 'Kelas 10 · Fase E', desc: '12 Bab · 40 Video · 36 PDF · Gunung Mikro (12 Pos) · Bank Soal EKO-X01 (420 Soal)' },
+    { grade: 11, icon: 'landmark', badge: 'Kelas 11 · Fase F1', desc: '10 Bab · 37 Video · 30 PDF · Gunung Makro (10 Pos) · Bank Soal EKO-XI02 (440 Soal)' },
+    { grade: 12, icon: 'scale', badge: 'Kelas 12 · Fase F2', desc: '9 Bab · 36 Video · 27 PDF · Gunung Akuntansi (9 Pos) · Bank Soal EKO-XII03 + UTBK (660 Soal)' },
+  ];
+
+  const FAQ_ITEMS = [
+    {
+      id: 'faq-mountain',
+      q: 'Bagaimana cara menaklukkan Pos di Peta Naik Gunung?',
+      a: 'Setiap Pos mewakili satu bab Ekonomi sesuai tingkat kelasmu. Buka Pos aktif, pelajari materi atau langsung ikuti kuis 5 opsi (A–E). Raih skor minimal 60% untuk membuka Pos berikutnya dan dapatkan bonus XP serta rekor waktu Puncak!',
+    },
+    {
+      id: 'faq-league',
+      q: 'Bagaimana sistem promosi di 5 Liga Ekonomi?',
+      a: 'Semua akun baru mulai dari Liga Perunggu (0 XP). Kumpulkan XP dari menonton video, membaca PDF, menyelesaikan Bank Soal HOTS, Quiz Battle, dan Misi Harian untuk naik ke Liga Perak (500 XP), Emas (1.500 XP), Safir (3.000 XP), hingga Liga Zamrud (5.000+ XP).',
+    },
+    {
+      id: 'faq-hots',
+      q: 'Apa bedanya Mode Latihan dan Mode Tryout di Bank Soal HOTS?',
+      a: 'Mode Latihan menampilkan kunci jawaban, rumus kunci, dan pembahasan langkah demi langkah langsung setelah kamu menekan Periksa Jawaban. Mode Tryout dilengkapi timer hitung mundur dan estimasi skor IRT, lalu menampilkan tinjauan penuh saat sesi diselesaikan.',
+    },
+    {
+      id: 'faq-tutor',
+      q: 'Apakah EkoTutor AI bisa menjawab dalam bahasa asing dan membaca soal HOTS?',
+      a: 'Ya! Klik tombol "Tanya Soal Ini ke EkoTutor AI" pada pembahasan soal mana pun untuk langsung membedah alur hitungannya. Saat kamu mengganti bahasa aplikasi di Pengaturan → Bahasa, EkoTutor AI juga otomatis merespons dalam bahasa pilihanmu.',
+    },
+    {
+      id: 'faq-sync',
+      q: 'Apakah progres dan tema tersimpan saat berpindah antara Web dan Aplikasi HP?',
+      a: 'Ya. Profil, XP, progres soal HOTS, tema gelap/terang, bahasa, notifikasi, dan pengaturan aksesibilitas tersinkron otomatis dua arah ke akunmu di semua perangkat.',
+    },
+  ];
+
+  EK.views.settings = function renderSettings(root) {
+    const store = EK.store;
+    const t = (k, p) => (EK.t ? EK.t(k, p) : k);
+    let destroyed = false;
+
+    const ui = {
+      activePanel: 'profile',
+      mobileView: 'list', // 'list' | 'detail'
+      langSearch: '',
+      openFaq: new Set(['faq-mountain']),
+      feedbackCategory: 'saran',
+      feedbackRating: 5,
+    };
+
+    function getThemeShortLabel(mode) {
+      if (mode === 'dark') return t('theme.darkShort');
+      if (mode === 'system') return t('theme.systemShort');
+      return t('theme.lightShort');
+    }
+
+    function getMenuGroups(S, myGrade) {
+      const prefs = S.prefs || {};
+      const langMeta = EK.i18n ? EK.i18n.getLangMeta(prefs.language_code || 'id') : { flag: '🇮🇩', nativeName: 'Bahasa Indonesia' };
+      const themeShort = getThemeShortLabel(prefs.theme_mode || 'light');
+      const pdfCount = Array.isArray(S.pdfsRead) ? S.pdfsRead.length : 0;
+
+      return [
+        {
+          id: 'account',
+          title: t('settings.group.account'),
+          items: [
+            { id: 'profile', icon: 'user', label: t('settings.item.profile'), value: (S.user.name || '').split(' ')[0] || '' },
+            { id: 'myclass', icon: 'school', label: 'Kelas & Guru Saya', value: 'Kode 6 Digit' },
+            { id: 'grade', icon: 'graduation-cap', label: t('settings.item.grade'), value: t('common.gradeLabel', { grade: myGrade }) },
+            { id: 'learning', icon: 'target', label: t('settings.item.learning'), value: `${S.user.dailyTarget || 200} XP` },
+            { id: 'notifications', icon: 'bell', label: t('settings.item.notifications'), value: '' },
+            { id: 'privacy', icon: 'lock', label: t('settings.item.privacy'), value: '' },
+          ],
+        },
+        {
+          id: 'display',
+          title: t('settings.group.display'),
+          items: [
+            { id: 'appearance', icon: 'contrast', label: t('settings.item.appearance'), value: themeShort },
+            { id: 'language', icon: 'globe', label: t('settings.item.language'), value: `${langMeta.flag} ${langMeta.nativeName}` },
+            { id: 'accessibility', icon: 'accessibility', label: t('settings.item.accessibility'), value: t(`a11y.${(prefs.accessibility && prefs.accessibility.textSize) || 'normal'}`) },
+            { id: 'offline', icon: 'download', label: t('settings.item.offline'), value: `${pdfCount} PDF` },
+          ],
+        },
+        {
+          id: 'support',
+          title: t('settings.group.support'),
+          items: [
+            { id: 'help', icon: 'circle-help', label: t('settings.item.help'), value: '' },
+            { id: 'feedback', icon: 'message-square-text', label: t('settings.item.feedback'), value: '' },
+            { id: 'terms', icon: 'file-text', label: t('settings.item.terms'), value: '' },
+            { id: 'privacyPolicy', icon: 'shield-check', label: t('settings.item.privacyPolicy'), value: '' },
+            { id: 'about', icon: 'info', label: t('settings.item.about'), value: 'v2.0' },
+          ],
+        },
+      ];
+    }
+
+    function getActiveItemMeta(groups) {
+      for (const g of groups) {
+        const hit = g.items.find((it) => it.id === ui.activePanel);
+        if (hit) return hit;
+      }
+      return groups[0].items[0];
+    }
+
+    /* ---------------- Renderers untuk 14 Panel Detail ---------------- */
+    function renderDetailPanel(S, myGrade) {
+      const prefs = S.prefs || {};
+      const notifs = prefs.notifications || {};
+      const a11y = prefs.accessibility || { textSize: 'normal', highContrast: false, reduceMotion: false };
+      const privacy = prefs.privacy || { showOnLeaderboard: true };
+      const appCfg = EK.appConfig || EK.config || {};
+      const dailyTargets = appCfg.DAILY_TARGETS || [
+        { xp: 100, label: '100 XP · Santai', desc: '±10 menit/hari · 1 kuis & 1 materi' },
+        { xp: 200, label: '200 XP · Reguler', desc: '±20 menit/hari · 2 pos gunung & latihan' },
+        { xp: 300, label: '300 XP · Intensif', desc: '±35 menit/hari · Persiapan UTBK-SNBT' },
+        { xp: 500, label: '500 XP · Olimpiade OSN', desc: '±60 menit/hari · Target Juara Nasional' },
+      ];
+
+      switch (ui.activePanel) {
+        case 'profile': {
+          const lv = store.level();
+          const curLg = store.league();
+          return `
+            <div class="set-detail-card" data-panel-id="profile">
+              <div class="set-detail-head">
+                <div id="setHeroAvatarWrap">${u.renderUserAvatar(S.user, 52)}</div>
+                <div class="min-w-0 flex-1">
+                  <div class="set-detail-title flex items-center gap-2 flex-wrap">
+                    <span>${u.esc(t('settings.item.profile'))}</span>
+                    <span class="badge badge-outline set-rank-pill" style="background:${curLg.bg};color:${curLg.color};border-color:${curLg.border}">
+                      ${EK.rankEmblem ? EK.rankEmblem.render({ tier: curLg, size: 22, showGlow: false, animate: false }) : ''}
+                      <span>${u.esc(curLg.name)}</span>
+                    </span>
+                  </div>
+                  <div class="set-detail-sub">${u.esc(S.user.name)} · Lv.${lv.level} (${u.esc(lv.title)}) · ${u.num(S.user.xp, 0)} XP</div>
+                </div>
+                ${EK.rankEmblem ? EK.rankEmblem.render({ tier: curLg, size: 42, showGlow: true, animate: false, className: 'set-hero-rank-emblem' }) : ''}
+                <button type="button" id="btnExpandAvatarStudio" class="btn btn-white btn-xs shrink-0"><i data-lucide="maximize-2" class="ic-xs"></i><span>${u.esc(t('avatar.fullScreenStudio'))}</span></button>
+              </div>
+
+              <div class="well p-4">
+                <div class="t-xs fw-9 c-muted uppercase mb-2">STUDIO AVATAR</div>
+                <div id="settingsAvatarStudioHost"></div>
+              </div>
+
+              <form id="profileForm" class="stack-4">
+                <div class="cols-2" style="gap:12px">
+                  <div>
+                    <label class="t-xs fw-8 c-muted block mb-1" for="inpFullName">Nama Lengkap</label>
+                    <input id="inpFullName" class="input" type="text" value="${u.esc(S.user.name)}" required />
+                  </div>
+                  <div>
+                    <label class="t-xs fw-8 c-muted block mb-1" for="inpSchool">Asal Sekolah SMA / MA</label>
+                    <input id="inpSchool" class="input" type="text" value="${u.esc(S.user.school)}" required />
+                  </div>
+                </div>
+                <div class="cols-2" style="gap:12px">
+                  <div>
+                    <label class="t-xs fw-8 c-muted block mb-1" for="inpEmail">Email Akun</label>
+                    <input id="inpEmail" class="input" type="email" value="${u.esc(S.user.email || '')}" />
+                  </div>
+                  <div>
+                    <label class="t-xs fw-8 c-muted block mb-1" for="inpMotto">Motto Belajar</label>
+                    <input id="inpMotto" class="input" type="text" value="${u.esc(S.user.motto || '')}" />
+                  </div>
+                </div>
+                <div class="flex justify-end">
+                  <button type="submit" class="btn btn-primary btn-sm">
+                    <i data-lucide="save" class="ic-sm"></i> ${u.esc(t('common.save'))}
+                  </button>
+                </div>
+              </form>
+            </div>
+          `;
+        }
+
+        case 'myclass': {
+          return `
+            <div class="set-detail-card" data-panel-id="myclass">
+              <div id="studentClassSettingsSlot"></div>
+            </div>
+          `;
+        }
+
+        case 'grade': {
+          return `
+            <div class="set-detail-card" data-panel-id="grade" id="gradeUpgradeCard">
+              <div class="set-detail-head">
+                <span class="set-detail-ico"><i data-lucide="graduation-cap" class="ic-md"></i></span>
+                <div class="min-w-0 flex-1">
+                  <div class="set-detail-title">${u.esc(t('settings.item.grade'))}</div>
+                  <div class="set-detail-sub">Ekosistem kurikulum, gunung, Bank Soal HOTS, Study Room &amp; Liga terkunci per tingkat kelas</div>
+                </div>
+                <span class="badge ${u.gradeBadge(myGrade)}">${u.esc(t('common.gradeLabel', { grade: myGrade }))}</span>
+              </div>
+
+              <div class="stack-3" id="gradeUpgradeOptions">
+                ${GRADE_OPTIONS.map((gOpt) => {
+                  const isCurrent = gOpt.grade === myGrade;
+                  return `
+                    <button type="button" class="choice ${isCurrent ? 'active' : ''}" data-change-grade="${gOpt.grade}" style="text-align:left;width:100%">
+                      <div class="flex items-center justify-between gap-2 w-full">
+                        <span class="choice-title inline-flex items-center gap-2"><i data-lucide="${gOpt.icon}" class="ic-sm"></i><span>${u.esc(gOpt.badge)}</span></span>
+                        <span class="badge ${isCurrent ? 'badge-emerald' : 'badge-outline'}">${isCurrent ? t('settings.activeGrade') : t('settings.switchGrade', { grade: gOpt.grade })}</span>
+                      </div>
+                      <div class="choice-sub">${u.esc(gOpt.desc)}</div>
+                    </button>`;
+                }).join('')}
+              </div>
+            </div>
+          `;
+        }
+
+        case 'learning': {
+          return `
+            <div class="set-detail-card" data-panel-id="learning">
+              <div class="set-detail-head">
+                <span class="set-detail-ico"><i data-lucide="target" class="ic-md"></i></span>
+                <div class="min-w-0 flex-1">
+                  <div class="set-detail-title">${u.esc(t('settings.item.learning'))}</div>
+                  <div class="set-detail-sub">Atur target harian XP, mode latihan default Bank Soal, dan efek audio/haptic</div>
+                </div>
+                <button id="testAudioBtn" type="button" class="btn btn-amber btn-xs shrink-0"><i data-lucide="volume-2" class="ic-xs"></i><span>${u.esc(t('settings.testAudio'))}</span></button>
+              </div>
+
+              <div>
+                <div class="t-xs fw-9 c-muted uppercase mb-2">Target Harian XP (100–500 XP)</div>
+                <div class="cols-2" style="gap:10px">
+                  ${dailyTargets.map((dt) => `
+                    <button type="button" class="choice ${(S.user.dailyTarget || 200) === dt.xp ? 'active' : ''}" data-daily-xp="${dt.xp}" style="text-align:left">
+                      <div class="choice-title">${u.esc(dt.label)}</div>
+                      <div class="choice-sub">${u.esc(dt.desc)}</div>
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+
+              <div>
+                <div class="t-xs fw-9 c-muted uppercase mb-2">Mode Default Bank Soal HOTS</div>
+                <div class="cols-2" style="gap:10px">
+                  <button type="button" class="choice ${(prefs.defaultQbMode || 'latihan') === 'latihan' ? 'active' : ''}" data-qb-default="latihan" style="text-align:left">
+                    <div class="choice-title inline-flex items-center gap-2"><i data-lucide="book-open" class="ic-sm"></i><span>${u.esc(t('qb.practiceMode'))}</span></div>
+                    <div class="choice-sub">Kunci jawaban &amp; pembahasan instan tiap nomor</div>
+                  </button>
+                  <button type="button" class="choice ${prefs.defaultQbMode === 'tryout' ? 'active' : ''}" data-qb-default="tryout" style="text-align:left">
+                    <div class="choice-title inline-flex items-center gap-2"><i data-lucide="timer" class="ic-sm"></i><span>${u.esc(t('qb.tryoutMode'))}</span></div>
+                    <div class="choice-sub">Simulasi ujian berwaktu &amp; estimasi skor IRT</div>
+                  </button>
+                </div>
+              </div>
+
+              <div class="well p-4">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="t-sm fw-8 c-ink">Target Lulus Penguasaan Bab</span>
+                  <span class="badge badge-emerald tabular" id="passingValBadge">${S.user.passingTarget || 80}%</span>
+                </div>
+                <input id="passingSlider" class="range" type="range" min="60" max="95" step="5" value="${S.user.passingTarget || 80}" />
+              </div>
+
+              <div class="set-toggle-list">
+                <div class="set-toggle-row">
+                  <div>
+                    <div class="set-toggle-title">Efek Suara Interaktif</div>
+                    <div class="set-toggle-sub">Bunyi klik tombol 3D, jawaban benar/salah, dan selebrasi puncak</div>
+                  </div>
+                  <button type="button" class="set-switch ${prefs.sound !== false ? 'on' : ''}" data-pref-toggle="sound" role="switch" aria-checked="${prefs.sound !== false}"></button>
+                </div>
+                <div class="set-toggle-row">
+                  <div>
+                    <div class="set-toggle-title">Umpan Balik Getar (Haptics)</div>
+                    <div class="set-toggle-sub">Getaran halus saat menjawab soal dan menuntaskan misi</div>
+                  </div>
+                  <button type="button" class="set-switch ${prefs.haptics !== false ? 'on' : ''}" data-pref-toggle="haptics" role="switch" aria-checked="${prefs.haptics !== false}"></button>
+                </div>
+                <div class="set-toggle-row">
+                  <div>
+                    <div class="set-toggle-title">Tampilkan Cerita Ekspedisi</div>
+                    <div class="set-toggle-sub">Dialog singkat Maskot Raka saat membuka Level baru &amp; menaklukkan Puncak</div>
+                  </div>
+                  <button type="button" class="set-switch ${prefs.showExpeditionStories !== false ? 'on' : ''}" data-pref-toggle="showExpeditionStories" role="switch" aria-checked="${prefs.showExpeditionStories !== false}"></button>
+                </div>
+                <div class="set-toggle-row">
+                  <div>
+                    <div class="set-toggle-title">Efek Suara (SFX) Naik Gunung</div>
+                    <div class="set-toggle-sub">Nada jawaban benar/salah, Combo beruntun, langkah Pos, dan fanfare puncak</div>
+                  </div>
+                  <button type="button" class="set-switch ${prefs.expeditionSfx !== false ? 'on' : ''}" data-pref-toggle="expeditionSfx" role="switch" aria-checked="${prefs.expeditionSfx !== false}"></button>
+                </div>
+                <div class="set-toggle-row">
+                  <div>
+                    <div class="set-toggle-title">Musik Latar (BGM) 3 Zona Ketinggian</div>
+                    <div class="set-toggle-sub">Musik ambient halus (22%) yang menyesuaikan zona gunung saat mendaki</div>
+                  </div>
+                  <button type="button" class="set-switch ${prefs.expeditionBgm !== false ? 'on' : ''}" data-pref-toggle="expeditionBgm" role="switch" aria-checked="${prefs.expeditionBgm !== false}"></button>
+                </div>
+                <div class="set-toggle-row">
+                  <div>
+                    <div class="set-toggle-title">Proteksi Streak Freeze Otomatis</div>
+                    <div class="set-toggle-sub">Lindungi rentetan belajar harianmu jika terlewat 1 hari</div>
+                  </div>
+                  <button type="button" class="set-switch ${prefs.streakFreeze !== false ? 'on' : ''}" data-pref-toggle="streakFreeze" role="switch" aria-checked="${prefs.streakFreeze !== false}"></button>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+
+        case 'notifications': {
+          const rows = [
+            { key: 'dailyStreak', title: t('notif.dailyStreak'), sub: t('notif.dailyStreakSub') },
+            { key: 'dailyQuests', title: t('notif.dailyQuests'), sub: t('notif.dailyQuestsSub') },
+            { key: 'studyRoomInvites', title: t('notif.studyRoom'), sub: t('notif.studyRoomSub') },
+            { key: 'weeklyLeagueReport', title: t('notif.weeklyLeague'), sub: t('notif.weeklyLeagueSub') },
+          ];
+          const perm = EK.notifications && EK.notifications.getPermission ? EK.notifications.getPermission() : 'default';
+          const permBadgeCls = perm === 'granted' ? 'badge-emerald' : perm === 'denied' ? 'badge-rose' : 'badge-outline';
+          return `
+            <div class="set-detail-card" data-panel-id="notifications">
+              <div class="set-detail-head">
+                <span class="set-detail-ico"><i data-lucide="bell" class="ic-md"></i></span>
+                <div class="min-w-0 flex-1">
+                  <div class="set-detail-title">${u.esc(t('settings.item.notifications'))}</div>
+                  <div class="set-detail-sub">${u.esc(t('notif.panelSub'))}</div>
+                </div>
+                <span class="badge ${permBadgeCls}" id="notifPermBadge">${u.esc(t(`notif.perm.${perm}`))}</span>
+              </div>
+              <div class="set-toggle-list">
+                ${rows.map((r) => {
+                  const on = notifs[r.key] !== false;
+                  return `
+                    <div class="set-toggle-row">
+                      <div>
+                        <div class="set-toggle-title">${u.esc(r.title)}</div>
+                        <div class="set-toggle-sub">${u.esc(r.sub)}</div>
+                      </div>
+                      <button type="button" class="set-switch ${on ? 'on' : ''}" data-notif-toggle="${r.key}" role="switch" aria-checked="${on}"></button>
+                    </div>`;
+                }).join('')}
+              </div>
+              <div class="well p-4 flex items-center justify-between flex-wrap gap-3">
+                <div class="min-w-0 flex-1">
+                  <div class="t-sm fw-8 c-ink">${u.esc(t('notif.testCardTitle'))}</div>
+                  <div class="t-xs fw-6 c-muted">${u.esc(t('notif.testCardSub'))}</div>
+                </div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <button type="button" id="btnTestNotif" class="btn btn-primary btn-sm">
+                    <i data-lucide="bell-ring" class="ic-sm"></i><span>${u.esc(t('notif.sendTestBtn'))}</span>
+                  </button>
+                  <button type="button" id="btnOpenNotifInbox" class="btn btn-white btn-sm">
+                    <i data-lucide="inbox" class="ic-sm"></i><span>${u.esc(t('notif.inboxTitle'))}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+
+        case 'privacy': {
+          const showLb = privacy.showOnLeaderboard !== false;
+          return `
+            <div class="set-detail-card" data-panel-id="privacy">
+              <div class="set-detail-head">
+                <span class="set-detail-ico"><i data-lucide="lock" class="ic-md"></i></span>
+                <div>
+                  <div class="set-detail-title">${u.esc(t('settings.item.privacy'))}</div>
+                  <div class="set-detail-sub">Kontrol visibilitas profil, ekspor laporan belajar, dan pengaturan data akun</div>
+                </div>
+              </div>
+
+              <div class="set-toggle-list">
+                <div class="set-toggle-row">
+                  <div>
+                    <div class="set-toggle-title">${u.esc(t('privacy.showLeaderboard'))}</div>
+                    <div class="set-toggle-sub">${u.esc(t('privacy.showLeaderboardSub'))}</div>
+                  </div>
+                  <button type="button" class="set-switch ${showLb ? 'on' : ''}" data-privacy-toggle="showOnLeaderboard" role="switch" aria-checked="${showLb}"></button>
+                </div>
+              </div>
+
+              <div class="well p-4 stack-3">
+                <div class="t-xs fw-9 c-muted uppercase">Ekspor Laporan Belajar</div>
+                <p class="t-xs fw-6 c-muted">Unduh ringkasan lengkap penguasaan bab, skor Bank Soal HOTS, pencapaian pos gunung, dan koleksi lencanamu.</p>
+                <div class="flex flex-wrap gap-2">
+                  <button id="btnExportReport" type="button" class="btn btn-indigo btn-sm"><i data-lucide="download" class="ic-sm"></i><span>${u.esc(t('privacy.downloadJson'))}</span></button>
+                  <button id="btnExportPdfReport" type="button" class="btn btn-primary btn-sm"><i data-lucide="file-text" class="ic-sm"></i><span>${u.esc(t('privacy.downloadPdf'))}</span></button>
+                </div>
+              </div>
+
+              <div class="danger-zone stack-3">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                  <span class="fw-9 t-sm c-red inline-flex items-center gap-1"><i data-lucide="triangle-alert" class="ic-sm"></i><span>${u.esc(t('privacy.dangerZone'))}</span></span>
+                  <span class="badge t-red">Tindakan Sensitif</span>
+                </div>
+                <p class="t-xs fw-6 c-muted">Tindakan di bawah memengaruhi progres pendakian atau menghapus akunmu secara permanen.</p>
+                <div class="flex flex-wrap gap-2">
+                  <button id="btnResetMountain" type="button" class="btn btn-amber btn-sm"><i data-lucide="mountain" class="ic-sm"></i><span>Reset Pos Gunung</span></button>
+                  <button id="btnResetProgressZero" type="button" class="btn btn-secondary btn-sm"><i data-lucide="rotate-ccw" class="ic-sm"></i><span>Reset Progres ke Nol</span></button>
+                  <button id="btnDeleteAccount" type="button" class="btn btn-danger btn-sm"><i data-lucide="trash-2" class="ic-sm"></i><span>Hapus Akun Permanen</span></button>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+
+        case 'appearance': {
+          const curTheme = prefs.theme_mode || 'light';
+          const cards = [
+            { id: 'light', ico: 'sun', cls: 'is-light', title: t('theme.light'), desc: t('theme.lightDesc') },
+            { id: 'dark', ico: 'moon', cls: 'is-dark', title: t('theme.dark'), desc: t('theme.darkDesc') },
+            { id: 'system', ico: 'monitor', cls: 'is-system', title: t('theme.system'), desc: t('theme.systemDesc') },
+          ];
+          return `
+            <div class="set-detail-card" data-panel-id="appearance">
+              <div class="set-detail-head">
+                <span class="set-detail-ico"><i data-lucide="contrast" class="ic-md"></i></span>
+                <div>
+                  <div class="set-detail-title">${u.esc(t('settings.item.appearance'))}</div>
+                  <div class="set-detail-sub">Terapkan tema ke seluruh halaman, Bank Soal HOTS, Study Room, dan EkoTutor AI</div>
+                </div>
+              </div>
+
+              <div class="theme-cards-grid">
+                ${cards.map((c) => {
+                  const active = curTheme === c.id;
+                  return `
+                    <button type="button" class="theme-preview-card ${active ? 'is-active' : ''}" data-set-theme="${c.id}">
+                      <div class="theme-mockup ${c.cls}">
+                        <div class="theme-mock-bar"></div>
+                        <div class="theme-mock-lines">
+                          <div class="theme-mock-box"></div>
+                          <div class="theme-mock-box"></div>
+                        </div>
+                      </div>
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="fw-9 t-sm c-ink inline-flex items-center gap-2"><i data-lucide="${c.ico}" class="ic-sm"></i><span>${u.esc(c.title)}</span></span>
+                        ${active ? '<span class="badge badge-emerald">✓</span>' : ''}
+                      </div>
+                      <div class="t-xs fw-6 c-muted">${u.esc(c.desc)}</div>
+                    </button>`;
+                }).join('')}
+              </div>
+            </div>
+          `;
+        }
+
+        case 'language': {
+          const curLang = prefs.language_code || (EK.i18n ? EK.i18n.getLanguage() : 'id');
+          const regions = (EK.i18n && EK.i18n.REGIONS) || [];
+          const allLangs = (EK.i18n && EK.i18n.LANGUAGES) || [];
+          const q = ui.langSearch.trim().toLowerCase();
+
+          const regionsHtml = regions.map((reg) => {
+            const list = allLangs.filter((l) => {
+              if (l.region !== reg.id) return false;
+              if (!q) return true;
+              return (
+                l.name.toLowerCase().includes(q) ||
+                l.nativeName.toLowerCase().includes(q) ||
+                l.code.toLowerCase().includes(q) ||
+                reg.fallback.toLowerCase().includes(q)
+              );
+            });
+            if (!list.length) return '';
+            return `
+              <div class="lang-region-section" data-lang-region="${reg.id}">
+                <div class="lang-region-head"><i data-lucide="globe" class="ic-xs"></i><span>${u.esc(t(reg.labelKey))} (${list.length})</span></div>
+                <div class="lang-grid">
+                  ${list.map((l) => {
+                    const active = l.code === curLang;
+                    return `
+                      <button type="button" class="lang-item ${active ? 'is-active' : ''}" data-set-lang="${l.code}" data-no-translate="true">
+                        <span class="lang-flag" data-no-translate="true">${l.flag}</span>
+                        <span class="lang-name" data-no-translate="true">${u.esc(l.name)}</span>
+                        ${active ? '<span class="lang-check" data-no-translate="true">✓</span>' : ''}
+                      </button>`;
+                  }).join('')}
+                </div>
+              </div>`;
+          }).filter(Boolean).join('');
+
+          return `
+            <div class="set-detail-card" data-panel-id="language">
+              <div class="set-detail-head">
+                <span class="set-detail-ico"><i data-lucide="globe" class="ic-md"></i></span>
+                <div>
+                  <div class="set-detail-title">${u.esc(t('settings.item.language'))}</div>
+                  <div class="set-detail-sub">${u.esc(t('lang.aiNote'))}</div>
+                </div>
+              </div>
+
+              <div class="lang-search-wrap">
+                <span class="lang-search-ico"><i data-lucide="search" class="ic-sm"></i></span>
+                <input id="langSearchInput" type="search" class="lang-search-input" value="${u.esc(ui.langSearch)}" placeholder="${u.esc(t('lang.searchPlaceholder'))}" />
+              </div>
+
+              <div class="stack-4" id="langRegionsHost">
+                ${regionsHtml || '<div class="well p-4 text-center t-sm fw-7 c-muted">Bahasa tidak ditemukan. Coba kata kunci lain.</div>'}
+              </div>
+            </div>
+          `;
+        }
+
+        case 'accessibility': {
+          const sizes = [
+            { id: 'normal', label: t('a11y.normal'), sample: 'Aa', sz: '16px', pct: '100%' },
+            { id: 'large', label: t('a11y.large'), sample: 'Aa', sz: '20px', pct: '112%' },
+            { id: 'xlarge', label: t('a11y.xlarge'), sample: 'Aa', sz: '24px', pct: '125%' },
+          ];
+          return `
+            <div class="set-detail-card" data-panel-id="accessibility">
+              <div class="set-detail-head">
+                <span class="set-detail-ico"><i data-lucide="accessibility" class="ic-md"></i></span>
+                <div>
+                  <div class="set-detail-title">${u.esc(t('settings.item.accessibility'))}</div>
+                  <div class="set-detail-sub">Sesuaikan kenyamanan baca, kontras warna, dan animasi antarmuka secara langsung</div>
+                </div>
+              </div>
+
+              <div>
+                <div class="t-xs fw-9 c-muted uppercase mb-2">${u.esc(t('a11y.textSize'))}</div>
+                <div class="a11y-size-grid">
+                  ${sizes.map((sz) => `
+                    <button type="button" class="a11y-size-btn ${(a11y.textSize || 'normal') === sz.id ? 'is-active' : ''}" data-a11y-size="${sz.id}">
+                      <strong style="font-size:${sz.sz};line-height:1.1">${sz.sample}</strong>
+                      <span class="t-xs fw-8">${u.esc(sz.label)} (${sz.pct})</span>
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+
+              <div class="set-toggle-list">
+                <div class="set-toggle-row">
+                  <div>
+                    <div class="set-toggle-title">${u.esc(t('a11y.highContrast'))}</div>
+                    <div class="set-toggle-sub">${u.esc(t('a11y.highContrastSub'))}</div>
+                  </div>
+                  <button type="button" class="set-switch ${a11y.highContrast ? 'on' : ''}" data-a11y-toggle="highContrast" role="switch" aria-checked="${Boolean(a11y.highContrast)}"></button>
+                </div>
+                <div class="set-toggle-row">
+                  <div>
+                    <div class="set-toggle-title">${u.esc(t('a11y.reduceMotion'))}</div>
+                    <div class="set-toggle-sub">${u.esc(t('a11y.reduceMotionSub'))}</div>
+                  </div>
+                  <button type="button" class="set-switch ${a11y.reduceMotion ? 'on' : ''}" data-a11y-toggle="reduceMotion" role="switch" aria-checked="${Boolean(a11y.reduceMotion)}"></button>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+
+        case 'offline': {
+          const pdfIds = Array.isArray(S.pdfsRead) ? S.pdfsRead : [];
+          const gradePdfs = (EK.data && EK.data.curriculum && typeof EK.data.curriculum.getPdfsByGrade === 'function')
+            ? EK.data.curriculum.getPdfsByGrade(myGrade)
+            : [];
+          const savedPdfs = gradePdfs.filter((p) => pdfIds.includes(p.id));
+          return `
+            <div class="set-detail-card" data-panel-id="offline">
+              <div class="set-detail-head">
+                <span class="set-detail-ico"><i data-lucide="download" class="ic-md"></i></span>
+                <div class="min-w-0 flex-1">
+                  <div class="set-detail-title">${u.esc(t('settings.item.offline'))}</div>
+                  <div class="set-detail-sub">Modul PDF Kelas ${myGrade} yang siap dibaca kapan saja tanpa koneksi</div>
+                </div>
+                <button id="btnClearOfflineCache" type="button" class="btn btn-secondary btn-xs shrink-0"><i data-lucide="eraser" class="ic-xs"></i><span>${u.esc(t('offline.clearCache'))}</span></button>
+              </div>
+
+              ${savedPdfs.length ? `
+                <div class="stack-2">
+                  ${savedPdfs.map((pdf) => `
+                    <div class="well p-3 flex items-center justify-between gap-3">
+                      <div class="min-w-0 flex-1">
+                        <div class="t-sm fw-8 c-ink truncate inline-flex items-center gap-2"><i data-lucide="file-text" class="ic-xs shrink-0"></i><span class="truncate">${u.esc(pdf.title)}</span></div>
+                        <div class="t-xs fw-7 c-muted">${u.esc(pdf.chapterTitle || `Kelas ${myGrade}`)} · Tersedia Offline</div>
+                      </div>
+                      <button type="button" class="btn btn-xs btn-indigo shrink-0" data-open-offline-pdf="${u.esc(pdf.chapterId)}" data-pdf-type="${u.esc(pdf.docType || 'modul')}">Buka PDF</button>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : `
+                <div class="well p-5 text-center stack-2">
+                  <div class="t-md fw-9 c-ink">Belum Ada Modul PDF Offline</div>
+                  <p class="t-xs fw-6 c-muted">Buka menu Belajar &amp; Video AI lalu baca atau unduh modul PDF Kelas ${myGrade} agar tersimpan untuk akses offline cepat.</p>
+                </div>
+              `}
+            </div>
+          `;
+        }
+
+        case 'help': {
+          return `
+            <div class="set-detail-card" data-panel-id="help">
+              <div class="set-detail-head">
+                <span class="set-detail-ico"><i data-lucide="circle-help" class="ic-md"></i></span>
+                <div>
+                  <div class="set-detail-title">${u.esc(t('settings.item.help'))}</div>
+                  <div class="set-detail-sub">Panduan cepat Naik Gunung, Liga Ekonomi, Bank Soal HOTS, dan EkoTutor AI</div>
+                </div>
+              </div>
+              <div class="stack-2">
+                ${FAQ_ITEMS.map((item) => {
+                  const open = ui.openFaq.has(item.id);
+                  return `
+                    <div class="faq-item">
+                      <button type="button" class="faq-q" data-faq-toggle="${item.id}" aria-expanded="${open}">
+                        <span>${u.esc(item.q)}</span>
+                        <span>${open ? '−' : '+'}</span>
+                      </button>
+                      ${open ? `<div class="faq-a">${u.esc(item.a)}</div>` : ''}
+                    </div>`;
+                }).join('')}
+              </div>
+            </div>
+          `;
+        }
+
+        case 'feedback': {
+          return `
+            <div class="set-detail-card" data-panel-id="feedback">
+              <div class="set-detail-head">
+                <span class="set-detail-ico"><i data-lucide="message-square-text" class="ic-md"></i></span>
+                <div>
+                  <div class="set-detail-title">${u.esc(t('settings.item.feedback'))}</div>
+                  <div class="set-detail-sub">Bantu kami meningkatkan kualitas materi Ekonomi, Bank Soal HOTS, dan kenyamanan aplikasi</div>
+                </div>
+              </div>
+              <form id="feedbackForm" class="stack-4">
+                <div>
+                  <label class="t-xs fw-9 c-muted uppercase block mb-2">Kategori Masukan</label>
+                  <div class="flex flex-wrap gap-2">
+                    ${[
+                      { id: 'saran', icon: 'lightbulb', label: 'Saran Fitur' },
+                      { id: 'bug', icon: 'bug', label: 'Laporan Bug' },
+                      { id: 'konten', icon: 'book-open', label: 'Materi & Soal' },
+                      { id: 'lainnya', icon: 'sparkles', label: 'Lainnya' },
+                    ].map((cat) => `
+                      <button type="button" class="btn btn-xs ${ui.feedbackCategory === cat.id ? 'btn-primary' : 'btn-white'}" data-fb-cat="${cat.id}">
+                        <i data-lucide="${cat.icon}" class="ic-xs"></i><span>${cat.label}</span>
+                      </button>
+                    `).join('')}
+                  </div>
+                </div>
+
+                <div>
+                  <label class="t-xs fw-9 c-muted uppercase block mb-2">Penilaian Pengalaman Belajar</label>
+                  <div class="flex gap-2">
+                    ${[1, 2, 3, 4, 5].map((star) => `
+                      <button type="button" class="btn btn-xs ${ui.feedbackRating >= star ? 'btn-amber' : 'btn-white'}" data-fb-star="${star}">
+                        ★ ${star}
+                      </button>
+                    `).join('')}
+                  </div>
+                </div>
+
+                <div>
+                  <label class="t-xs fw-9 c-muted uppercase block mb-1" for="fbMessageInput">Pesan Saran atau Laporan</label>
+                  <textarea id="fbMessageInput" class="input" rows="4" placeholder="Tuliskan masukan, ide fitur baru, atau kendala yang kamu temui..." required></textarea>
+                </div>
+
+                <div class="flex justify-end">
+                  <button type="submit" id="btnSubmitFeedback" class="btn btn-primary btn-sm"><i data-lucide="send" class="ic-sm"></i><span>${u.esc(t('feedback.submit'))}</span></button>
+                </div>
+              </form>
+            </div>
+          `;
+        }
+
+        case 'terms': {
+          return `
+            <div class="set-detail-card" data-panel-id="terms">
+              <div class="set-detail-head">
+                <span class="set-detail-ico"><i data-lucide="file-text" class="ic-md"></i></span>
+                <div>
+                  <div class="set-detail-title">${u.esc(t('settings.item.terms'))}</div>
+                  <div class="set-detail-sub">Ketentuan Penggunaan Platform Pendidikan EkoPuncak · Berlaku 2026</div>
+                </div>
+              </div>
+              <div class="legal-doc-box">
+                <div>
+                  <h4>1. Ruang Lingkup Layanan</h4>
+                  <p>EkoPuncak menyediakan modul pembelajaran Ekonomi SMA Kelas 10, 11, dan 12, Bank Soal HOTS, Peta Pendakian interaktif, Study Room kolaboratif, serta EkoTutor AI untuk tujuan pendidikan non-komersial pribadi siswa.</p>
+                </div>
+                <div>
+                  <h4>2. Akun &amp; Kejujuran Akademik</h4>
+                  <p>Pengguna wajib menggunakan informasi identitas yang sopan, menjaga kerahasiaan akun, dan tidak melakukan manipulasi skor XP maupun mengganggu kenyamanan sesi Study Room siswa lain.</p>
+                </div>
+                <div>
+                  <h4>3. Hak Kekayaan Intelektual</h4>
+                  <p>Seluruh materi ringkasan, soal HOTS, ilustrasi, dan modul PDF EkoPuncak dilindungi untuk penggunaan belajar pribadi dan tidak diperkenankan diperjualbelikan ulang tanpa izin tertulis.</p>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+
+        case 'privacyPolicy': {
+          return `
+            <div class="set-detail-card" data-panel-id="privacyPolicy">
+              <div class="set-detail-head">
+                <span class="set-detail-ico"><i data-lucide="shield-check" class="ic-md"></i></span>
+                <div>
+                  <div class="set-detail-title">${u.esc(t('settings.item.privacyPolicy'))}</div>
+                  <div class="set-detail-sub">Komitmen Perlindungan Data Pelajar EkoPuncak</div>
+                </div>
+              </div>
+              <div class="legal-doc-box">
+                <div>
+                  <h4>1. Data yang Kami Simpan</h4>
+                  <p>Kami hanya menyimpan informasi yang diperlukan untuk pengalaman belajar: nama tampilan, asal sekolah, tingkat kelas, avatar pilihan, progres materi/soal, serta preferensi tema dan bahasa.</p>
+                </div>
+                <div>
+                  <h4>2. Penggunaan Data</h4>
+                  <p>Data digunakan semata-mata untuk menyinkronkan progres antar perangkat, menyusun analitik penguasaan bab, dan menampilkan Liga Angkatan (yang dapat kamu sembunyikan kapan saja melalui menu Privasi &amp; Data Saya).</p>
+                </div>
+                <div>
+                  <h4>3. Hak Penghapusan &amp; Ekspor Data</h4>
+                  <p>Kamu memiliki kendali penuh untuk mengekspor laporan belajar (.json / .pdf), mereset progres ke nol, atau menghapus akun secara permanen langsung dari Pengaturan.</p>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+
+        case 'about':
+        default: {
+          return `
+            <div class="set-detail-card" data-panel-id="about">
+              <div class="set-detail-head">
+                <span class="set-detail-ico"><img src="assets/brand/logo-192.png?v=2" alt="Logo EkoPuncak" class="eko-brand-logo-img" width="44" height="44" loading="lazy" decoding="async" /></span>
+                <div>
+                  <div class="set-detail-title">${u.esc(t('settings.item.about'))}</div>
+                  <div class="set-detail-sub">EkoPuncak v2.0 · Platform Gamifikasi &amp; Ekspedisi Ekonomi SMA Indonesia</div>
+                </div>
+              </div>
+              <div class="legal-doc-box">
+                <div>
+                  <h4>Tentang EkoPuncak v2.0</h4>
+                  <p>EkoPuncak dirancang untuk membuat pembelajaran Ekonomi SMA (Mikroekonomi Kelas 10, Makroekonomi &amp; Moneter Kelas 11, serta Akuntansi &amp; TKA/UTBK-SNBT Kelas 12) menjadi visual, analitis, dan menyenangkan seperti ekspedisi pendakian gunung.</p>
+                </div>
+                <div>
+                  <h4>Ucapan Terima Kasih</h4>
+                  <p>Terima kasih kepada seluruh pendidik Ekonomi SMA Indonesia, komunitas pelajar, serta kontributor konten kurikulum yang telah membantu menyusun 31 Bab, 113 Video Pembelajaran, 93 Modul PDF, dan 1.520 Soal HOTS terstruktur.</p>
+                </div>
+                <div class="flex flex-wrap gap-2 pt-1">
+                  <span class="badge badge-emerald">EkoPuncak v2.0</span>
+                  <span class="badge badge-indigo">Kurikulum Fase E · F1 · F2</span>
+                  <span class="badge badge-slate">27 Bahasa · Dark &amp; Light Mode</span>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+      }
+    }
+
+    function render() {
+      if (destroyed) return;
+      const S = store.get();
+      const myGrade = typeof store.userGrade === 'function' ? store.userGrade() : (Number(S.user.kelas || S.grade) || 11);
+      const groups = getMenuGroups(S, myGrade);
+      const activeMeta = getActiveItemMeta(groups);
+      const userEmail = S.user.email || `${S.user.username || 'pendaki'}@ekopuncak.id`;
+
+      const groupsHtml = groups.map((g) => `
+        <div class="set-group-wrap">
+          <div class="set-group-label">${u.esc(g.title)}</div>
+          <div class="set-group-card">
+            ${g.items.map((it) => `
+              <button type="button" class="set-menu-item ${ui.activePanel === it.id ? 'is-active' : ''}" data-set-menu="${it.id}">
+                <span class="set-menu-ico" aria-hidden="true"><i data-lucide="${it.icon}" class="ic-sm"></i></span>
+                <span class="set-menu-label">${u.esc(it.label)}</span>
+                ${it.value ? `<span class="set-menu-val" ${it.id === 'language' ? 'data-no-translate="true"' : ''}>${u.esc(it.value)}</span>` : ''}
+                <span class="set-menu-chev" aria-hidden="true">›</span>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+      `).join('');
+
+      root.innerHTML = `
+        <div class="set-shell" data-mobile-view="${ui.mobileView}">
+          <!-- Header Bersih: < | Pengaturan | SELESAI -->
+          <div class="set-app-header">
+            <button type="button" class="set-head-back" data-set-back aria-label="${u.esc(t('common.back'))}">
+              <span>‹</span><span>${u.esc(t('common.back'))}</span>
+            </button>
+            <div class="set-head-title">${u.esc(ui.mobileView === 'detail' ? activeMeta.label : t('settings.title'))}</div>
+            <button type="button" class="set-head-done" data-set-done>${u.esc(t('common.done'))}</button>
+          </div>
+
+          <div class="set-master-detail">
+            <!-- Kolom Kiri (Master Grouped Menu + Footer) -->
+            <div class="set-master-col">
+              ${groupsHtml}
+
+              <div class="set-footer-block">
+                <button id="btnLogoutAccount" type="button" class="set-logout-btn">
+                  <i data-lucide="log-out" class="ic-sm"></i><span>${u.esc(t('settings.logout'))}</span>
+                </button>
+                <div class="set-signed-email"><span>Masuk sebagai</span> <span data-no-translate="true" dir="ltr">${u.esc(userEmail)}</span></div>
+                <div class="set-legal-links">
+                  <button type="button" data-open-panel="terms">${u.esc(t('settings.footerTerms'))}</button>
+                  <span>·</span>
+                  <button type="button" data-open-panel="privacyPolicy">${u.esc(t('settings.footerPrivacy'))}</button>
+                  <span>·</span>
+                  <button type="button" data-open-panel="about">${u.esc(t('settings.footerThanks'))}</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Kolom Kanan (Detail Panel Aktif) -->
+            <div class="set-detail-col" id="setDetailHost">
+              ${renderDetailPanel(S, myGrade)}
+            </div>
+          </div>
+        </div>
+      `;
+
+      u.icons(root);
+      bindEvents(S, myGrade);
+      if (EK.liveTranslator && typeof EK.liveTranslator.translateSubtree === 'function') {
+        EK.liveTranslator.translateSubtree(root);
+      }
+    }
+
+    function bindEvents(S, myGrade) {
+      /* Header Back & Done */
+      u.$('[data-set-back]', root)?.addEventListener('click', () => {
+        if (ui.mobileView === 'detail') {
+          ui.mobileView = 'list';
+          render();
+        } else {
+          location.hash = '#dashboard';
+        }
+      });
+      u.$('[data-set-done]', root)?.addEventListener('click', () => {
+        if (ui.mobileView === 'detail') {
+          ui.mobileView = 'list';
+          render();
+        } else {
+          location.hash = '#dashboard';
+        }
+      });
+
+      /* Menu Item Selection */
+      u.$$('[data-set-menu]', root).forEach((btn) => {
+        btn.addEventListener('click', () => {
+          ui.activePanel = btn.getAttribute('data-set-menu') || 'profile';
+          ui.mobileView = 'detail';
+          render();
+        });
+      });
+
+      /* Footer quick legal links */
+      u.$$('[data-open-panel]', root).forEach((btn) => {
+        btn.addEventListener('click', () => {
+          ui.activePanel = btn.getAttribute('data-open-panel') || 'terms';
+          ui.mobileView = 'detail';
+          render();
+        });
+      });
+
+      /* 1B. Kelas & Guru Saya (Gabung Kode 6 Digit) */
+      if (ui.activePanel === 'myclass') {
+        const slot = u.$('#studentClassSettingsSlot', root);
+        if (slot && EK.studentClassHub && typeof EK.studentClassHub.renderSettingsCard === 'function') {
+          EK.studentClassHub.renderSettingsCard(slot);
+        }
+      }
+
+      /* 1. Profile & Studio Avatar */
+      if (ui.activePanel === 'profile') {
+        const schoolInput = u.$('#inpSchool', root);
+        if (schoolInput && EK.schools && typeof EK.schools.attachCombobox === 'function') {
+          EK.schools.attachCombobox(schoolInput, { popularLimit: 50, limit: 60, debounceMs: 100 });
+        }
+        const studioHost = u.$('#settingsAvatarStudioHost', root);
+        if (studioHost && EK.avatarStudio && typeof EK.avatarStudio.mount === 'function') {
+          EK.avatarStudio.mount(studioHost, {
+            user: store.get().user,
+            getName: () => u.$('#inpFullName', root)?.value || store.get().user.name,
+            onSave: (payload) => {
+              store.updateProfile(payload);
+              if (EK.audio) EK.audio.correct();
+              u.toast(t('common.saved'), { type: 'success' });
+              render();
+            },
+          });
+        }
+        u.$('#btnExpandAvatarStudio', root)?.addEventListener('click', () => {
+          if (EK.avatarStudio && typeof EK.avatarStudio.openModal === 'function') {
+            EK.avatarStudio.openModal({
+              user: store.get().user,
+              onSave: (payload) => {
+                store.updateProfile(payload);
+                u.toast(t('common.saved'), { type: 'success' });
+                render();
+              },
+            });
+          }
+        });
+        u.$('#profileForm', root)?.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const name = u.$('#inpFullName', root)?.value.trim() || S.user.name;
+          const school = u.$('#inpSchool', root)?.value.trim() || S.user.school;
+          const email = u.$('#inpEmail', root)?.value.trim() || S.user.email;
+          const motto = u.$('#inpMotto', root)?.value.trim() || '';
+          const avatarInitials = (S.user.avatarInitials || u.initials(name)).slice(0, 2).toUpperCase();
+          if (school && EK.schools && !EK.schools.isKnown(school)) {
+            EK.schools.addCustom(school, { createdBy: email });
+          }
+          store.updateProfile({ name, school, email, kelas: myGrade, avatarInitials, motto });
+          if (EK.audio) EK.audio.correct();
+          u.toast(t('common.saved'), { type: 'success', sub: `${name} · ${school}` });
+          render();
+        });
+      }
+
+      /* 2. Grade & Curriculum */
+      u.$$('[data-change-grade]', root).forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const targetGrade = Number(btn.getAttribute('data-change-grade'));
+          if (![10, 11, 12].includes(targetGrade)) return;
+          if (targetGrade === myGrade) {
+            u.toast(`Kamu sudah aktif di Kelas ${myGrade} SMA`, { type: 'info' });
+            return;
+          }
+          const meta = GRADE_OPTIONS.find((g) => g.grade === targetGrade) || GRADE_OPTIONS[1];
+          const m = u.modal({
+            size: 'sm',
+            html: `
+              <div class="modal-head">
+                <div class="ic-box sm solid t-indigo"><i data-lucide="graduation-cap"></i></div>
+                <h3 class="h-card c-ink">Konfirmasi Ubah Tingkat Kelas</h3>
+                <button type="button" data-close class="icon-btn ml-auto"><i data-lucide="x"></i></button>
+              </div>
+              <div class="modal-body stack-3">
+                <div class="well p-3">
+                  <div class="fw-9 t-sm c-ink">Kelas ${myGrade} SMA → ${meta.badge}</div>
+                  <div class="t-xs fw-7 c-muted mt-1">${u.esc(meta.desc)}</div>
+                </div>
+                <p class="t-sm fw-6 c-muted">Seluruh kurikulum, gunung, Bank Soal HOTS, Study Room, dan Liga akan disesuaikan ke <b>Kelas ${targetGrade} SMA</b>. Total XP dan lencanamu tetap aman.</p>
+              </div>
+              <div class="modal-foot justify-end">
+                <button type="button" data-close class="btn btn-white">${u.esc(t('common.cancel'))}</button>
+                <button type="button" data-confirm-grade="${targetGrade}" class="btn btn-primary">Ya, Pindah ke Kelas ${targetGrade}</button>
+              </div>`,
+          });
+          u.$('[data-confirm-grade]', m.el)?.addEventListener('click', async (ev) => {
+            ev.currentTarget.disabled = true;
+            if (typeof store.changeUserGrade === 'function') await store.changeUserGrade(targetGrade);
+            else store.setGrade(targetGrade, { fromSettings: true });
+            m.close();
+            if (EK.audio) EK.audio.summit();
+            u.toast(`Berhasil beralih ke Kelas ${targetGrade} SMA!`, { type: 'success' });
+            render();
+          });
+        });
+      });
+
+      /* 3. Learning Preferences */
+      u.$$('[data-daily-xp]', root).forEach((btn) =>
+        btn.addEventListener('click', () => {
+          const xp = Number(btn.getAttribute('data-daily-xp')) || 200;
+          store.updateProfile({ dailyTarget: xp });
+          u.toast(t('pref.savedToast'), { type: 'success', sub: `${xp} XP / hari` });
+          render();
+        })
+      );
+      u.$$('[data-qb-default]', root).forEach((btn) =>
+        btn.addEventListener('click', () => {
+          const mode = btn.getAttribute('data-qb-default') || 'latihan';
+          store.updatePrefs({ defaultQbMode: mode });
+          u.toast(t('pref.savedToast'), { type: 'success' });
+          render();
+        })
+      );
+      const slider = u.$('#passingSlider', root);
+      const badge = u.$('#passingValBadge', root);
+      slider?.addEventListener('input', () => { if (badge) badge.textContent = `${slider.value}%`; });
+      slider?.addEventListener('change', () => {
+        store.updateProfile({ passingTarget: Number(slider.value) || 80 });
+        u.toast(t('pref.savedToast'), { type: 'success' });
+      });
+      u.$$('[data-pref-toggle]', root).forEach((btn) =>
+        btn.addEventListener('click', () => {
+          const key = btn.getAttribute('data-pref-toggle');
+          const nextVal = !(store.get().prefs[key] !== false);
+          store.updatePrefs({ [key]: nextVal });
+          if (key === 'sound' && nextVal && EK.audio) EK.audio.xp();
+          if (key === 'expeditionSfx' && nextVal && EK.expeditionAudio) EK.expeditionAudio.playSfx('correct');
+          if (key === 'expeditionBgm' && EK.expeditionAudio && !nextVal) EK.expeditionAudio.stopBgm();
+          u.toast(t('pref.savedToast'), { type: 'info' });
+          render();
+        })
+      );
+      u.$('#testAudioBtn', root)?.addEventListener('click', () => {
+        if (EK.audio) {
+          const prev = S.prefs.sound;
+          S.prefs.sound = true;
+          EK.audio.summit();
+          S.prefs.sound = prev;
+        }
+        u.toast('Fanfare Puncak Diputar!', { type: 'xp' });
+      });
+
+      /* 4. Notifications (Web Notification API + Tes Notifikasi Langsung) */
+      u.$$('[data-notif-toggle]', root).forEach((btn) =>
+        btn.addEventListener('click', async () => {
+          const key = btn.getAttribute('data-notif-toggle');
+          const cur = (store.get().prefs.notifications || {})[key] !== false;
+          const nextVal = !cur;
+          store.updateNotifications({ [key]: nextVal });
+          if (nextVal && EK.notifications && typeof EK.notifications.requestPermission === 'function') {
+            await EK.notifications.requestPermission();
+          }
+          u.toast(t('pref.savedToast'), { type: 'info' });
+          render();
+        })
+      );
+      u.$('#btnTestNotif', root)?.addEventListener('click', async () => {
+        if (EK.notifications && typeof EK.notifications.sendTest === 'function') {
+          await EK.notifications.sendTest();
+          render();
+        }
+      });
+      u.$('#btnOpenNotifInbox', root)?.addEventListener('click', () => {
+        if (EK.notifications && typeof EK.notifications.openInboxModal === 'function') {
+          EK.notifications.openInboxModal();
+        }
+      });
+
+      /* 5. Privacy, Reports & Danger Zone */
+      u.$$('[data-privacy-toggle]', root).forEach((btn) =>
+        btn.addEventListener('click', () => {
+          const key = btn.getAttribute('data-privacy-toggle');
+          const cur = (store.get().prefs.privacy || {})[key] !== false;
+          store.updatePrivacy({ [key]: !cur });
+          u.toast(t('pref.savedToast'), { type: 'info' });
+          render();
+        })
+      );
+      u.$('#btnExportReport', root)?.addEventListener('click', () => {
+        const curS = store.get();
+        const report = {
+          exportedAt: new Date().toISOString(),
+          platform: 'EkoPuncak v2.0',
+          profile: curS.user,
+          level: store.level(),
+          overallMasteryPct: store.overallMastery(),
+          mountainProgress: curS.mountain,
+          subchapterResults: curS.subchapterResults,
+          badges: curS.badges,
+          preferences: curS.prefs,
+        };
+        try {
+          const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `Laporan-EkoPuncak-${(curS.user.name || 'Pendaki').replace(/\s+/g, '-')}.json`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1200);
+        } catch (e) {}
+        u.toast('Laporan Belajar (.json) Diunduh!', { type: 'success' });
+      });
+      u.$('#btnExportPdfReport', root)?.addEventListener('click', () => {
+        const curS = store.get();
+        const chList = (EK.data && EK.data.curriculum && typeof EK.data.curriculum.getChaptersByGrade === 'function')
+          ? EK.data.curriculum.getChaptersByGrade(myGrade)
+          : [];
+        if (EK.pdf && typeof EK.pdf.downloadPdf === 'function' && chList[0]) {
+          EK.pdf.downloadPdf(chList[0].id, 'modul');
+        }
+        u.toast('Laporan Belajar (.pdf) Disiapkan!', { type: 'success', sub: `${curS.user.name} · Kelas ${myGrade}` });
+      });
+      u.$('#btnResetMountain', root)?.addEventListener('click', async () => {
+        const ok = EK.toast && EK.toast.confirm
+          ? await EK.toast.confirm({
+              title: 'Reset Pos Gunung ke Basecamp?',
+              message: 'Posisi pendakian akan dikembalikan ke Basecamp (Pos 0). Total XP dan lencanamu tetap aman.',
+              confirmText: 'Ya, Reset Jalur',
+            })
+          : true;
+        if (!ok) return;
+        store.resetMountain();
+        u.toast('Jalur Pendakian Direset!', { type: 'info' });
+        render();
+      });
+      u.$('#btnResetProgressZero', root)?.addEventListener('click', async () => {
+        const ok = EK.toast && EK.toast.confirm
+          ? await EK.toast.confirm({
+              title: 'Reset Progres Belajar ke Nol?',
+              message: 'Seluruh XP, Level (Lv. 1), Streak (0), Bank Soal, Lencana, dan Pos Gunung akan dikembalikan ke 0 tanpa menghapus akunmu.',
+              confirmText: 'Ya, Reset ke Nol',
+              cancelText: t('common.cancel'),
+              danger: true,
+            })
+          : true;
+        if (!ok) return;
+        await store.resetProgressToZero();
+        u.toast('Progres Belajar Direset ke 0!', { type: 'info' });
+        render();
+      });
+      u.$('#btnDeleteAccount', root)?.addEventListener('click', async () => {
+        const ok = EK.toast && EK.toast.confirm
+          ? await EK.toast.confirm({
+              title: 'Hapus Akun Permanen?',
+              message: `Yakin menghapus akun ${S.user.name || 'Pendaki'} secara permanen? Tindakan ini tidak dapat dibatalkan.`,
+              confirmText: 'Ya, Hapus Akun',
+              cancelText: t('common.cancel'),
+              danger: true,
+            })
+          : true;
+        if (!ok) return;
+        if (EK.db && EK.db.auth && typeof EK.db.auth.deleteAccount === 'function') {
+          await EK.db.auth.deleteAccount(S.user.id, S.user.email);
+        }
+        u.toast('Akun berhasil dihapus', { type: 'info', duration: 1200 });
+        setTimeout(() => { window.location.replace('login.html'); }, 450);
+      });
+
+      /* 6. Theme Mode (Light / Dark / System) */
+      u.$$('[data-set-theme]', root).forEach((btn) =>
+        btn.addEventListener('click', () => {
+          const mode = btn.getAttribute('data-set-theme') || 'light';
+          store.setThemeMode(mode);
+          const lbl = mode === 'dark' ? t('theme.dark') : mode === 'system' ? t('theme.system') : t('theme.light');
+          u.toast(t('theme.toastChanged', { theme: lbl }), { type: 'success' });
+          render();
+        })
+      );
+
+      /* 7. Language (26 Languages across 4 Regions + Live Search) */
+      const searchEl = u.$('#langSearchInput', root);
+      searchEl?.addEventListener('input', (e) => {
+        ui.langSearch = e.target.value || '';
+        const host = u.$('#langRegionsHost', root);
+        if (!host) return;
+        const curLang = store.get().prefs.language_code || 'id';
+        const q = ui.langSearch.trim().toLowerCase();
+        const regions = (EK.i18n && EK.i18n.REGIONS) || [];
+        const allLangs = (EK.i18n && EK.i18n.LANGUAGES) || [];
+        const nextHtml = regions.map((reg) => {
+          const list = allLangs.filter((l) => l.region === reg.id && (!q || l.name.toLowerCase().includes(q) || l.nativeName.toLowerCase().includes(q) || l.code.toLowerCase().includes(q) || reg.fallback.toLowerCase().includes(q)));
+          if (!list.length) return '';
+          return `
+            <div class="lang-region-section" data-lang-region="${reg.id}">
+              <div class="lang-region-head"><i data-lucide="globe" class="ic-xs"></i><span>${u.esc(t(reg.labelKey))} (${list.length})</span></div>
+              <div class="lang-grid">
+                ${list.map((l) => `
+                  <button type="button" class="lang-item ${l.code === curLang ? 'is-active' : ''}" data-set-lang="${l.code}" data-no-translate="true">
+                    <span class="lang-flag" data-no-translate="true">${l.flag}</span>
+                    <span class="lang-name" data-no-translate="true">${u.esc(l.name)}</span>
+                    ${l.code === curLang ? '<span class="lang-check" data-no-translate="true">✓</span>' : ''}
+                  </button>`).join('')}
+              </div>
+            </div>`;
+        }).filter(Boolean).join('');
+        host.innerHTML = nextHtml || '<div class="well p-4 text-center t-sm fw-7 c-muted">Bahasa tidak ditemukan.</div>';
+        bindLanguageClicks(host);
+      });
+
+      function bindLanguageClicks(scope) {
+        u.$$('[data-set-lang]', scope).forEach((btn) =>
+          btn.addEventListener('click', () => {
+            const code = btn.getAttribute('data-set-lang') || 'id';
+            ui.langSearch = '';
+            const meta = store.setLanguage(code);
+            u.toast(t('lang.toastChanged', { lang: `${meta.flag || ''} ${meta.name || code}`.trim() }), {
+              type: 'success',
+              sub: t('lang.aiNote'),
+            });
+            render();
+          })
+        );
+      }
+      bindLanguageClicks(root);
+
+      /* 8. Accessibility */
+      u.$$('[data-a11y-size]', root).forEach((btn) =>
+        btn.addEventListener('click', () => {
+          const sz = btn.getAttribute('data-a11y-size') || 'normal';
+          store.updateAccessibility({ textSize: sz });
+          u.toast(t('pref.savedToast'), { type: 'info', sub: `${t('a11y.textSize')}: ${t(`a11y.${sz}`)}` });
+          render();
+        })
+      );
+      u.$$('[data-a11y-toggle]', root).forEach((btn) =>
+        btn.addEventListener('click', () => {
+          const key = btn.getAttribute('data-a11y-toggle');
+          const cur = Boolean((store.get().prefs.accessibility || {})[key]);
+          store.updateAccessibility({ [key]: !cur });
+          u.toast(t('pref.savedToast'), { type: 'info' });
+          render();
+        })
+      );
+
+      /* 9. Offline Downloads & Cache */
+      u.$$('[data-open-offline-pdf]', root).forEach((btn) =>
+        btn.addEventListener('click', () => {
+          const chId = btn.getAttribute('data-open-offline-pdf');
+          const docType = btn.getAttribute('data-pdf-type') || 'modul';
+          if (EK.pdf && typeof EK.pdf.openReader === 'function' && chId) {
+            EK.pdf.openReader(chId, docType);
+          }
+        })
+      );
+      u.$('#btnClearOfflineCache', root)?.addEventListener('click', () => {
+        store.clearOfflineCache();
+        u.toast(t('offline.cacheCleared'), { type: 'success' });
+        render();
+      });
+
+      /* 10. Help Center FAQ */
+      u.$$('[data-faq-toggle]', root).forEach((btn) =>
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-faq-toggle');
+          if (ui.openFaq.has(id)) ui.openFaq.delete(id);
+          else ui.openFaq.add(id);
+          render();
+        })
+      );
+
+      /* 11. Feedback Form -> Supabase `feedback` */
+      u.$$('[data-fb-cat]', root).forEach((btn) =>
+        btn.addEventListener('click', () => {
+          ui.feedbackCategory = btn.getAttribute('data-fb-cat') || 'saran';
+          render();
+        })
+      );
+      u.$$('[data-fb-star]', root).forEach((btn) =>
+        btn.addEventListener('click', () => {
+          ui.feedbackRating = Number(btn.getAttribute('data-fb-star')) || 5;
+          render();
+        })
+      );
+      u.$('#feedbackForm', root)?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const msgEl = u.$('#fbMessageInput', root);
+        const message = msgEl ? msgEl.value.trim() : '';
+        if (!message) return;
+        const submitBtn = u.$('#btnSubmitFeedback', root);
+        if (submitBtn) submitBtn.disabled = true;
+        const res = await store.submitFeedback({
+          category: ui.feedbackCategory,
+          rating: ui.feedbackRating,
+          message,
+        });
+        if (submitBtn) submitBtn.disabled = false;
+        if (res && res.ok) {
+          if (msgEl) msgEl.value = '';
+          u.toast(t('feedback.sent'), { type: 'success' });
+        }
+      });
+
+      /* Footer Logout */
+      u.$('#btnLogoutAccount', root)?.addEventListener('click', async () => {
+        const ok = EK.toast && EK.toast.confirm
+          ? await EK.toast.confirm({
+              title: 'Keluar dari Akun EkoPuncak?',
+              message: 'Progres terakhirmu sudah tersimpan aman. Kamu akan diarahkan ke halaman masuk.',
+              confirmText: 'Ya, Keluar',
+              cancelText: t('common.cancel'),
+              danger: true,
+            })
+          : true;
+        if (!ok) return;
+        if (EK.authGuard) await EK.authGuard.logout();
+        else window.location.href = 'login.html';
+      });
+    }
+
+    render();
+
+    return function cleanup() {
+      destroyed = true;
+    };
+  };
+})();

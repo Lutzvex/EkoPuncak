@@ -1,0 +1,845 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Alert,
+  Modal,
+  Platform,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as Haptics from 'expo-haptics';
+import { Ionicons } from '@expo/vector-icons';
+import { COLORS, getLeagueForXP, LEAGUE_TIERS, UI } from '../theme/colors';
+import { useSyncState } from '../context/SyncStateContext';
+import { useTheme } from '../context/ThemeContext';
+import { T, useLiveTranslator } from '../i18n/LiveTranslatorContext';
+import { sendInstantNotification } from '../utils/notifications';
+import AvatarRenderer from '../components/AvatarRenderer';
+import LeagueRankEmblem from '../components/LeagueRankEmblem';
+import TactileButton from '../components/TactileButton';
+import {
+  buildGradeQuestionPool,
+  getAchievementsByGrade,
+  getBossBattles,
+  getDailyQuests,
+  getMetrics,
+  getWeeklyQuests,
+} from '../data/challenges-data';
+
+const KEYS = ['A', 'B', 'C', 'D', 'E'];
+
+const LEAGUE_ICONS = {
+  bronze: 'shield-outline',
+  silver: 'medal-outline',
+  gold: 'trophy-outline',
+  sapphire: 'diamond-outline',
+  emerald: 'ribbon-outline',
+};
+
+function formatXpDot(n) {
+  return String(Math.max(0, Math.round(Number(n) || 0))).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+function streakMultiplier(s) {
+  if (s >= 10) return 3;
+  if (s >= 6) return 2;
+  if (s >= 3) return 1.5;
+  return 1;
+}
+
+export default function LeaderboardScreen({ navigation }) {
+  const {
+    state,
+    userGrade,
+    leaderboard,
+    leagueInfo,
+    unifiedProgress,
+    refreshLeaderboard,
+    setAvatarStudioOpen,
+    addXP,
+    isQuestClaimed,
+    claimQuest,
+    recordChallengeRun,
+    chapterProgress,
+  } = useSyncState();
+
+  const { theme, isDark, t, fs, localizeLeague } = useTheme();
+  const { tr } = useLiveTranslator();
+  const insets = useSafeAreaInsets();
+  const androidTop = Platform.OS === 'android' ? (StatusBar.currentHeight || 28) : 0;
+  const topHeaderPad = Math.max(insets.top, androidTop, 20) + 8;
+  const bottomScrollPad = Math.max(insets.bottom, 16) + 24;
+  const [mainTab, setMainTab] = useState('challenge'); // 'challenge' | 'league'
+  const [chSubTab, setChSubTab] = useState('quests'); // 'quests' | 'modes' | 'boss' | 'badges'
+  const [badgeFilter, setBadgeFilter] = useState('all');
+  const [scope, setScope] = useState('league');
+  const [selectedTierId, setSelectedTierId] = useState(leagueInfo.id);
+
+  /* Active Mini-Mode Modal State */
+  const [arenaMode, setArenaMode] = useState(null); // null | { kind: 'speedrun'|'sudden'|'boss', pool, idx, correct, wrong, streak, scorePts, timeLeft, boss, finished, failedQ, failedPick }
+  const timerRef = useRef(null);
+
+  useEffect(() => {
+    refreshLeaderboard(userGrade);
+  }, [refreshLeaderboard, userGrade]);
+
+  useEffect(() => {
+    setSelectedTierId(leagueInfo.id);
+  }, [leagueInfo.id]);
+
+  useEffect(() => {
+    if (arenaMode?.kind === 'speedrun' && !arenaMode.finished) {
+      timerRef.current = setInterval(() => {
+        setArenaMode((prev) => {
+          if (!prev || prev.kind !== 'speedrun' || prev.finished) return prev;
+          if (prev.timeLeft <= 1) {
+            clearInterval(timerRef.current);
+            const xpGain = prev.correct * 12;
+            if (xpGain > 0) addXP(xpGain);
+            recordChallengeRun({ mode: 'speedrun', grade: userGrade, score: prev.correct, streak: prev.correct, durationSec: 180 });
+            sendInstantNotification({
+              title: 'Uji Cepat 3 Menit Selesai',
+              body: `Kamu menjawab ${prev.correct} soal benar (+${xpGain} XP)!`,
+            }).catch(() => {});
+            return { ...prev, timeLeft: 0, finished: true, xpGain };
+          }
+          return { ...prev, timeLeft: prev.timeLeft - 1 };
+        });
+      }, 1000);
+      return () => clearInterval(timerRef.current);
+    }
+    return undefined;
+  }, [arenaMode?.kind, arenaMode?.finished, addXP, recordChallengeRun, userGrade]);
+
+  const user = state?.user || {};
+  const metrics = useMemo(() => unifiedProgress?.metrics || getMetrics(state, userGrade), [unifiedProgress, state, userGrade]);
+  const dailyQuests = useMemo(
+    () => (unifiedProgress?.dailyQuests?.length ? unifiedProgress.dailyQuests : getDailyQuests(userGrade)),
+    [unifiedProgress, userGrade]
+  );
+  const weeklyQuests = useMemo(
+    () => (unifiedProgress?.weeklyQuests?.length ? unifiedProgress.weeklyQuests : getWeeklyQuests(userGrade)),
+    [unifiedProgress, userGrade]
+  );
+  const bosses = useMemo(() => getBossBattles(userGrade), [userGrade]);
+  const gradeAchs = useMemo(
+    () => (unifiedProgress?.achievements?.length ? unifiedProgress.achievements : getAchievementsByGrade(userGrade)),
+    [unifiedProgress, userGrade]
+  );
+  const ownedBadges = useMemo(() => new Set(state?.badges || []), [state?.badges]);
+  const unlockedAchsCount = unifiedProgress?.unlockedBadgeCount ?? gradeAchs.filter((a) => ownedBadges.has(a.id)).length;
+  const totalBadgesCount = unifiedProgress?.totalBadges ?? gradeAchs.length;
+  const filteredAchs = useMemo(() => {
+    return gradeAchs.filter((a) => {
+      const isOwned = typeof a.unlocked === 'boolean' ? a.unlocked : ownedBadges.has(a.id);
+      if (badgeFilter === 'unlocked') return isOwned;
+      if (['bronze', 'silver', 'gold'].includes(badgeFilter)) return a.tier === badgeFilter;
+      return true;
+    });
+  }, [gradeAchs, badgeFilter, ownedBadges]);
+
+  const fullList = useMemo(() => {
+    const myId = user?.id || 'me-local';
+    const myEntry = {
+      ...user,
+      id: myId,
+      name: user?.name || 'Pendaki',
+      school: user?.school || 'SMA Indonesia',
+      xp: Number(user?.xp_total ?? user?.xp) || 0,
+      grade: userGrade,
+    };
+    const gradePeers = (Array.isArray(leaderboard) ? leaderboard : []).filter(
+      (e) => e && (e.id === myId || (Number(e.grade || e.kelas) || userGrade) === userGrade)
+    );
+    const hasMe = gradePeers.some((e) => e.id === myId);
+    const merged = hasMe
+      ? gradePeers.map((e) => (e.id === myId ? { ...e, ...myEntry } : e))
+      : [myEntry, ...gradePeers];
+    return merged.sort((a, b) => (Number(b.xp) || 0) - (Number(a.xp) || 0));
+  }, [leaderboard, user, userGrade]);
+
+  const filtered = useMemo(() => {
+    const myId = user?.id || 'me-local';
+    if (scope === 'school') {
+      const sKey = String(user.school || '').trim().toLowerCase();
+      return fullList.filter(
+        (e) => e.id === myId || String(e.school || '').trim().toLowerCase() === sKey
+      );
+    }
+    if (scope === 'league') {
+      return fullList.filter((e) => getLeagueForXP(e.xp || 0).id === selectedTierId);
+    }
+    return fullList;
+  }, [fullList, scope, selectedTierId, user.id, user.school]);
+
+  const selectedTier = LEAGUE_TIERS.find((t) => t.id === selectedTierId) || leagueInfo;
+
+  const startSpeedrun = () => {
+    const pool = buildGradeQuestionPool(userGrade, 40);
+    if (!pool.length) return;
+    setArenaMode({ kind: 'speedrun', pool, idx: 0, correct: 0, wrong: 0, timeLeft: 180, finished: false, xpGain: 0 });
+  };
+
+  const startSuddenDeath = () => {
+    const pool = buildGradeQuestionPool(userGrade, 35);
+    if (!pool.length) return;
+    setArenaMode({ kind: 'sudden', pool, idx: 0, streak: 0, scorePts: 0, finished: false, xpGain: 0 });
+  };
+
+  const startBossBattle = (boss) => {
+    const pool = buildGradeQuestionPool(userGrade, boss.questionCount, boss.chapterId);
+    if (!pool.length) return;
+    setArenaMode({ kind: 'boss', boss, pool, idx: 0, correct: 0, finished: false, xpGain: 0 });
+  };
+
+  const answerArena = (optIdx) => {
+    if (!arenaMode || arenaMode.finished) return;
+    const curQ = arenaMode.pool[arenaMode.idx % arenaMode.pool.length];
+    const ok = optIdx === curQ.a;
+    Haptics.notificationAsync(ok ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Error).catch(() => {});
+
+    if (arenaMode.kind === 'speedrun') {
+      setArenaMode((prev) => ({
+        ...prev,
+        correct: prev.correct + (ok ? 1 : 0),
+        wrong: prev.wrong + (ok ? 0 : 1),
+        idx: prev.idx + 1,
+      }));
+    } else if (arenaMode.kind === 'sudden') {
+      if (ok) {
+        const nextStreak = arenaMode.streak + 1;
+        const pts = arenaMode.scorePts + Math.round(100 * streakMultiplier(nextStreak));
+        setArenaMode((prev) => ({ ...prev, streak: nextStreak, scorePts: pts, idx: prev.idx + 1 }));
+      } else {
+        const xpGain = Math.min(350, Math.round(arenaMode.scorePts / 10));
+        if (xpGain > 0) addXP(xpGain);
+        recordChallengeRun({ mode: 'sudden_death', grade: userGrade, score: arenaMode.streak, streak: arenaMode.streak });
+        setArenaMode((prev) => ({ ...prev, finished: true, xpGain, failedQ: curQ, failedPick: optIdx }));
+      }
+    } else if (arenaMode.kind === 'boss') {
+      const nextCorrect = arenaMode.correct + (ok ? 1 : 0);
+      const nextIdx = arenaMode.idx + 1;
+      if (nextIdx >= arenaMode.boss.questionCount) {
+        const won = nextCorrect >= arenaMode.boss.passScore;
+        const xpGain = won ? arenaMode.boss.xpReward : nextCorrect * 8;
+        if (xpGain > 0) addXP(xpGain);
+        if (won) {
+          recordChallengeRun({ mode: 'boss', grade: userGrade, chapterId: arenaMode.boss.chapterId, score: nextCorrect, streak: nextCorrect, passed: true });
+        }
+        setArenaMode((prev) => ({ ...prev, correct: nextCorrect, idx: nextIdx, finished: true, won, xpGain }));
+      } else {
+        setArenaMode((prev) => ({ ...prev, correct: nextCorrect, idx: nextIdx }));
+      }
+    }
+  };
+
+  const resolveQuestRoute = (q) => {
+    const m = String(q?.metric || '');
+    if (m.includes('hots')) return 'BankSoal';
+    if (m.includes('video') || m.includes('pdf')) return 'Beranda';
+    if (m.includes('pos') || m.includes('streak')) return 'Gunung';
+    if (m.includes('battle')) return 'Room';
+    return 'BankSoal';
+  };
+
+  const renderQuestCard = (q) => {
+    const val = typeof q.val === 'number' ? Math.min(q.target, q.val) : Math.min(q.target, Number(metrics[q.metric] || 0));
+    const pct = typeof q.pct === 'number' ? q.pct : Math.min(100, Math.round((val / q.target) * 100));
+    const done = typeof q.done === 'boolean' ? q.done : val >= q.target;
+    const claimed = typeof q.claimed === 'boolean' ? q.claimed : isQuestClaimed(q.id, q.period);
+    const targetRoute = resolveQuestRoute(q);
+    return (
+      <View
+        key={q.id}
+        style={[
+          styles.questCard,
+          { backgroundColor: theme.card, borderColor: done ? COLORS.green : theme.border },
+        ]}
+      >
+        <View style={styles.rowBetween}>
+          <T style={[styles.questTitle, { color: theme.text }]} numberOfLines={1}>{q.title}</T>
+          <View style={[styles.xpBadge, { backgroundColor: theme.amberSoft }]}>
+            <Text style={[styles.xpBadgeTxt, { color: theme.amberDark }]}>+{q.xp} XP</Text>
+          </View>
+        </View>
+        <T style={[styles.questDesc, { color: theme.muted }]}>{q.desc}</T>
+        <View style={[styles.progTrack, { backgroundColor: theme.elevated }]}>
+          <View style={[styles.progFill, { width: `${Math.max(val > 0 ? 6 : 0, pct)}%`, backgroundColor: COLORS.green }]} />
+        </View>
+        <View style={[styles.rowBetween, { marginTop: 10 }]}>
+          <Text style={{ fontSize: 12, fontWeight: '800', color: done ? theme.accentDark : theme.textSecondary }}>
+            {val}/{q.target}
+          </Text>
+          {claimed ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <Ionicons name="checkmark-circle" size={15} color={theme.accentDark} />
+              <T style={{ fontSize: 12, fontWeight: '800', color: theme.accentDark }}>Hadiah Diklaim</T>
+            </View>
+          ) : done ? (
+            <TouchableOpacity
+              onPress={() => {
+                if (claimQuest(q.id, q.period, q.xp)) {
+                  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+                  Alert.alert(tr('Hadiah Diklaim!'), `${tr('Kamu memperoleh')} +${q.xp} XP!`);
+                }
+              }}
+              style={[styles.claimBtn, { flexDirection: 'row', alignItems: 'center', gap: 5 }]}
+            >
+              <Ionicons name="gift-outline" size={13} color="#FFFFFF" />
+              <Text style={styles.claimBtnTxt}>{tr('Klaim')} +{q.xp} XP</Text>
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              activeOpacity={0.82}
+              onPress={() => {
+                Haptics.selectionAsync().catch(() => {});
+                navigation?.navigate?.(targetRoute);
+              }}
+              style={[styles.questActionBtn, { backgroundColor: theme.accentSoft, borderColor: isDark ? 'rgba(52,211,153,0.35)' : '#A7F3D0' }]}
+            >
+              <Text style={[styles.questActionTxt, { color: theme.accentDark }]}>{tr('Mulai →')}</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      </View>
+    );
+  };
+
+  const fmtMMSS = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+
+  return (
+    <View style={[styles.root, { backgroundColor: theme.bg }]}>
+      <View
+        style={[
+          styles.topHeader,
+          {
+            backgroundColor: theme.card,
+            borderBottomColor: theme.border,
+            paddingTop: topHeaderPad,
+          },
+        ]}
+      >
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+            <Ionicons name="trophy-outline" size={18} color={theme.accentDark} />
+            <Text style={[styles.title, { color: theme.text }]} numberOfLines={1}>
+              {tr('Tantangan & Liga')} · {tr('Kelas')} {userGrade}
+            </Text>
+          </View>
+          <Text style={[styles.sub, { color: theme.muted }]} numberOfLines={1}>
+            {localizeLeague(leagueInfo.id, leagueInfo.name)} · {formatXpDot(user.xp || 0)} XP · {unlockedAchsCount}/{totalBadgesCount} {tr('Lencana')}
+          </Text>
+        </View>
+        <TouchableOpacity onPress={() => setAvatarStudioOpen(true)} style={[styles.headBtn, { backgroundColor: theme.elevated }]}>
+          <AvatarRenderer user={user} size={32} />
+        </TouchableOpacity>
+        <TouchableOpacity onPress={() => navigation.navigate('Settings')} style={[styles.headBtn, { backgroundColor: theme.elevated }]}>
+          <Ionicons name="settings-outline" size={20} color={theme.text} />
+        </TouchableOpacity>
+      </View>
+
+      {/* Main Switcher: Misi & Tantangan vs Liga & Peringkat */}
+      <View style={styles.mainSwitchRow}>
+        <TouchableOpacity
+          onPress={() => setMainTab('challenge')}
+          style={[
+            styles.mainSwitchBtn,
+            { backgroundColor: theme.card, borderColor: theme.border, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6 },
+            mainTab === 'challenge' && styles.mainSwitchActive,
+          ]}
+        >
+          <Ionicons name="flash-outline" size={15} color={mainTab === 'challenge' ? '#FFFFFF' : theme.textSecondary} />
+          <T style={[styles.mainSwitchTxt, { color: theme.textSecondary }, mainTab === 'challenge' && { color: '#FFFFFF' }]}>
+            Misi & Tantangan
+          </T>
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={() => setMainTab('league')}
+          style={[
+            styles.mainSwitchBtn,
+            { backgroundColor: theme.card, borderColor: theme.border, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6 },
+            mainTab === 'league' && styles.mainSwitchActive,
+          ]}
+        >
+          <Ionicons name="trophy-outline" size={15} color={mainTab === 'league' ? '#FFFFFF' : theme.textSecondary} />
+          <Text style={[styles.mainSwitchTxt, { color: theme.textSecondary }, mainTab === 'league' && { color: '#FFFFFF' }]}>
+            {tr('Liga & Peringkat')}
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: bottomScrollPad + 28 }]}>
+        {mainTab === 'challenge' ? (
+          <View style={{ gap: 14 }}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ paddingRight: 20, gap: 8 }}
+            >
+              {[
+                { id: 'quests', label: `${tr('Misi')} (${dailyQuests.length + weeklyQuests.length})` },
+                { id: 'modes', label: tr('Uji Cepat & 1 Nyawa') },
+                { id: 'boss', label: `${tr('Ujian Bos Bab')} (${bosses.length})` },
+                { id: 'badges', label: `${tr('Lencana')} (${unlockedAchsCount}/${totalBadgesCount})` },
+              ].map((tabItem) => (
+                <TouchableOpacity
+                  key={tabItem.id}
+                  onPress={() => setChSubTab(tabItem.id)}
+                  style={[
+                    styles.subPill,
+                    { backgroundColor: theme.card, borderColor: theme.border },
+                    chSubTab === tabItem.id && styles.subPillActive,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.subPillTxt,
+                      { color: theme.textSecondary },
+                      chSubTab === tabItem.id && { color: '#FFFFFF' },
+                    ]}
+                  >
+                    {tabItem.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+
+            {chSubTab === 'quests' && (
+              <View style={{ gap: 12 }}>
+                <Text style={[styles.secHeading, { color: theme.text }]}>{t('lb.dailyQuestsTitle')} · Reset 00:00 WIB</Text>
+                {dailyQuests.map(renderQuestCard)}
+                <Text style={[styles.secHeading, { color: theme.text, marginTop: 8 }]}>
+                  {t('lb.weeklyExpTitle')} · {tr('Kelas')} {userGrade}
+                </Text>
+                {weeklyQuests.map(renderQuestCard)}
+              </View>
+            )}
+
+            {chSubTab === 'modes' && (
+              <View style={{ gap: 14 }}>
+                <View style={[styles.modeCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                  <View style={[styles.modeTagPill, { backgroundColor: theme.amberSoft }]}>
+                    <T style={[styles.modeTag, { color: theme.amberDark }]}>Mode 1 · 3 Menit (180 Detik)</T>
+                  </View>
+                  <Text style={[styles.modeTitle, { color: theme.text }]}>
+                    {t('lb.speedrunTitle')} · {tr('Kelas')} {userGrade}
+                  </Text>
+                  <T style={[styles.modeDesc, { color: theme.muted }]}>
+                    {`Jawab sebanyak mungkin soal cepat khusus Kelas ${userGrade} dalam 3 menit! (+12 XP/benar · Rekor Kamu: ${metrics.speedrunBest || 0} benar)`}
+                  </T>
+                  <TactileButton title={t('lb.speedrunTitle')} color={COLORS.amber} borderBottomColor={COLORS.amberDark} onPress={startSpeedrun} style={{ marginTop: 12 }} />
+                </View>
+
+                <View style={[styles.modeCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                  <View style={[styles.modeTagPill, { backgroundColor: theme.dangerSoft }]}>
+                    <T style={[styles.modeTag, { color: theme.danger }]}>Mode 2 · 1 Nyawa</T>
+                  </View>
+                  <Text style={[styles.modeTitle, { color: theme.text }]}>
+                    {t('lb.suddenDeathTitle')} · {tr('Kelas')} {userGrade}
+                  </Text>
+                  <T style={[styles.modeDesc, { color: theme.muted }]}>
+                    {`Salah 1 kali langsung selesai! Raih pengali skor ×1 → ×1.5 → ×2 → ×3! (Rentetan Terbaik: ${metrics.suddenDeathBest || 0})`}
+                  </T>
+                  <TactileButton title={t('lb.suddenDeathTitle')} color="#EF4444" borderBottomColor="#B91C1C" onPress={startSuddenDeath} style={{ marginTop: 12 }} />
+                </View>
+              </View>
+            )}
+
+            {chSubTab === 'boss' && (
+              <View style={{ gap: 12 }}>
+                <T style={[styles.secHeading, { color: theme.text }]}>Ujian Bos Bab (20 Soal · Syarat Progres ≥ 50%)</T>
+                {bosses.map((b) => {
+                  const pct = unifiedProgress?.chaptersById?.[b.chapterId]?.progress ?? chapterProgress(b.chapterId);
+                  const unlocked = pct >= b.unlockPct;
+                  const cleared = Boolean(state?.challenges?.bossCleared?.[b.chapterId]);
+                  return (
+                    <View
+                      key={b.id}
+                      style={[
+                        styles.questCard,
+                        { backgroundColor: theme.card, borderColor: cleared ? COLORS.green : theme.border },
+                      ]}
+                    >
+                      <View style={styles.rowBetween}>
+                        <T style={{ fontSize: 13.5, fontWeight: '800', color: theme.text, flex: 1 }}>{b.trophy}</T>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                          <Ionicons
+                            name={cleared ? 'checkmark-circle' : unlocked ? 'flash-outline' : 'lock-closed-outline'}
+                            size={13}
+                            color={cleared ? theme.accentDark : unlocked ? theme.amberDark : theme.muted}
+                          />
+                          <Text style={{ fontSize: 11, fontWeight: '700', color: cleared ? theme.accentDark : unlocked ? theme.amberDark : theme.muted }}>
+                            {cleared ? tr('Trofi Diraih') : unlocked ? tr('Siap') : `${tr('Terkunci')} ${pct}%/50%`}
+                          </Text>
+                        </View>
+                      </View>
+                      <Text style={[styles.questDesc, { color: theme.muted }]}>{b.title} · Bos: {b.bossName}</Text>
+                      <TouchableOpacity
+                        disabled={!unlocked}
+                        onPress={() => startBossBattle(b)}
+                        style={[
+                          styles.claimBtn,
+                          { marginTop: 8, backgroundColor: unlocked ? COLORS.greenDark : theme.elevated },
+                        ]}
+                      >
+                        <Text style={[styles.claimBtnTxt, !unlocked && { color: theme.muted }]}>
+                          {unlocked
+                            ? (cleared ? tr('Tantang Ulang Ujian Bos (20 Soal)') : tr('Mulai Ujian Bos (+250 XP)'))
+                            : tr('Capai Progres 50% Bab Ini')}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  );
+                })}
+              </View>
+            )}
+
+            {chSubTab === 'badges' && (
+              <View style={{ gap: 12 }}>
+                <Text style={[styles.secHeading, { color: theme.text }]}>
+                  {totalBadgesCount} {tr('Lencana Bertingkat')} · {tr('Kelas')} {userGrade} ({unlockedAchsCount}/{totalBadgesCount})
+                </Text>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{ paddingRight: 20, gap: 8 }}
+                >
+                  {[
+                    { id: 'all', label: `${tr('Semua')} (${totalBadgesCount})` },
+                    { id: 'bronze', label: tr('Perunggu') },
+                    { id: 'silver', label: tr('Perak') },
+                    { id: 'gold', label: tr('Emas') },
+                    { id: 'unlocked', label: `${tr('Terbuka')} (${unlockedAchsCount})` },
+                  ].map((f) => (
+                    <TouchableOpacity
+                      key={f.id}
+                      onPress={() => setBadgeFilter(f.id)}
+                      style={[
+                        styles.subPill,
+                        { backgroundColor: theme.card, borderColor: theme.border },
+                        badgeFilter === f.id && styles.subPillActive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.subPillTxt,
+                          { color: theme.textSecondary },
+                          badgeFilter === f.id && { color: '#FFFFFF' },
+                        ]}
+                      >
+                        {f.label}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+                <View style={styles.badgeGrid}>
+                  {filteredAchs.map((a) => {
+                    const owned = typeof a.unlocked === 'boolean' ? a.unlocked : ownedBadges.has(a.id);
+                    const curVal = typeof a.current === 'number' ? Math.min(a.target, a.current) : Math.min(a.target, Number(metrics[a.metric] || 0));
+                    return (
+                      <View
+                        key={a.id}
+                        style={[
+                          styles.badgeTile,
+                          { backgroundColor: theme.card, borderColor: theme.border },
+                          owned && { borderColor: COLORS.amber, backgroundColor: theme.amberSoft },
+                        ]}
+                      >
+                        <View style={styles.rowBetween}>
+                          <T style={{ fontSize: 10.5, fontWeight: '800', color: theme.textSecondary }}>{a.tierLabel}</T>
+                          <Text style={{ fontSize: 10.5, fontWeight: '900', color: owned ? theme.accentDark : theme.muted }}>{curVal}/{a.target}</Text>
+                        </View>
+                        <T style={{ fontSize: 12.5, fontWeight: '900', color: theme.text, marginTop: 4 }}>{a.name}</T>
+                        <T style={{ fontSize: 10.5, color: theme.muted, marginTop: 2 }}>{a.desc}</T>
+                      </View>
+                    );
+                  })}
+                </View>
+              </View>
+            )}
+          </View>
+        ) : (
+          /* TAB LIGA & PERINGKAT 5 KASTA */
+          <View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>
+              {LEAGUE_TIERS.map((tier) => {
+                const active = scope === 'league' && selectedTierId === tier.id;
+                const isMine = leagueInfo.id === tier.id;
+                const isLocked = (tier.order || 0) > (leagueInfo.order || 1);
+                return (
+                  <TouchableOpacity
+                    key={tier.id}
+                    onPress={() => { setScope('league'); setSelectedTierId(tier.id); }}
+                    style={[
+                      styles.tierPill,
+                      { backgroundColor: theme.card, borderColor: theme.border },
+                      active && { backgroundColor: isDark ? theme.elevated : tier.bg, borderColor: tier.border },
+                      isLocked && { opacity: 0.74 },
+                    ]}
+                  >
+                    <View style={{ marginBottom: 4 }}>
+                      <LeagueRankEmblem
+                        tier={tier.id}
+                        size={42}
+                        showGlow={isMine || active}
+                        animate={false}
+                        locked={isLocked}
+                      />
+                    </View>
+                    <Text style={[styles.tierName, { color: isDark ? theme.text : tier.color, fontSize: fs(12) }]} numberOfLines={1}>
+                      {localizeLeague(tier.id, tier.name)}
+                    </Text>
+                    <Text style={[styles.tierRange, { color: theme.muted, fontSize: fs(10.5) }]}>
+                      {tier.nextMinXP ? `${formatXpDot(tier.minXP)}–${formatXpDot(tier.maxXP)} XP` : `${formatXpDot(tier.minXP)}+ XP`}
+                    </Text>
+                    {isMine ? (
+                      <View style={styles.mineBadge}>
+                        <T style={{ fontSize: 9, fontWeight: '900', color: '#fff' }}>LIGA SAAT INI</T>
+                      </View>
+                    ) : isLocked ? (
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 4 }}>
+                        <Ionicons name="lock-closed" size={10} color={theme.muted} />
+                        <T style={{ fontSize: 9.5, fontWeight: '800', color: theme.muted }}>Terkunci</T>
+                      </View>
+                    ) : null}
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+
+            <View style={styles.scopeBar}>
+              {[
+                { id: 'league', icon: 'trophy-outline', label: tr('Liga Kelasku') },
+                { id: 'school', icon: 'school-outline', label: `${tr('Sekolah')} (Kls ${userGrade})` },
+                { id: 'global', icon: 'globe-outline', label: `${tr('Nasional')} Kls ${userGrade}` },
+              ].map((s) => (
+                <TouchableOpacity
+                  key={s.id}
+                  onPress={() => setScope(s.id)}
+                  style={[
+                    styles.scopeBtn,
+                    { backgroundColor: theme.card, borderColor: theme.border, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 4 },
+                    scope === s.id && { backgroundColor: theme.indigoSoft, borderColor: theme.indigo },
+                  ]}
+                >
+                  <Ionicons name={s.icon} size={13} color={scope === s.id ? theme.indigo : theme.muted} />
+                  <Text
+                    style={[
+                      styles.scopeTxt,
+                      { color: theme.muted },
+                      scope === s.id && { color: theme.indigo },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {s.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            {scope === 'league' && (
+              <View
+                style={[
+                  styles.infoBox,
+                  {
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 12,
+                    backgroundColor: isDark ? theme.card : selectedTier.bg,
+                    borderColor: selectedTier.border,
+                  },
+                ]}
+              >
+                <LeagueRankEmblem tier={selectedTier.id} size={68} showGlow={true} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={{ fontWeight: '900', fontSize: fs(14.5), color: isDark ? theme.text : selectedTier.color }} numberOfLines={2}>
+                    {localizeLeague(selectedTier.id, selectedTier.name)} — {tr('Angkatan Kelas')} {userGrade}
+                  </Text>
+                  <T style={{ fontWeight: '600', fontSize: 12, color: theme.textSecondary, marginTop: 4 }}>
+                    Posisi #1–#3 zona Promosi · Peringkat terbawah masuk zona Degradasi.
+                  </T>
+                </View>
+              </View>
+            )}
+
+            {filtered.length === 0 ? (
+              <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                <T style={{ fontWeight: '800', fontSize: 14, color: theme.muted }}>
+                  Belum ada pendaki lain di kasta/filter ini.
+                </T>
+              </View>
+            ) : (
+              filtered.map((p, idx) => {
+                const rank = idx + 1;
+                const isMe = p.id === user.id;
+                const tInfo = getLeagueForXP(p.xp || 0);
+                const zoneBadge = rank <= 3
+                  ? { icon: 'arrow-up', txt: tr('Promosi'), color: theme.accentDark, bg: theme.accentSoft }
+                  : idx >= filtered.length - 2 && filtered.length >= 6
+                    ? { icon: 'arrow-down', txt: tr('Degradasi'), color: theme.danger, bg: theme.dangerSoft }
+                    : { icon: 'shield-checkmark-outline', txt: tr('Aman'), color: theme.muted, bg: theme.elevated };
+                return (
+                  <View
+                    key={p.id || idx}
+                    style={[
+                      styles.rankRow,
+                      { backgroundColor: theme.card, borderColor: theme.border },
+                      isMe && { backgroundColor: theme.accentSoft, borderColor: theme.accent },
+                    ]}
+                  >
+                    <Text style={[styles.rankNum, { color: rank <= 3 ? theme.amberDark : theme.text }]}>#{rank}</Text>
+                    <AvatarRenderer user={p} size={40} celebrate={rank === 1 && isMe} />
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={[styles.rowName, { color: theme.text, fontSize: fs(13.5) }]} numberOfLines={1}>
+                        {p.name} {isMe ? `(${tr('Kamu')})` : ''}
+                      </Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
+                        <LeagueRankEmblem tier={tInfo.id} size={22} showGlow={false} animate={false} />
+                        <Text style={[styles.rowSchool, { color: theme.muted, fontSize: fs(11.5), flex: 1 }]} numberOfLines={1}>
+                          {p.school} · {localizeLeague(tInfo.id, tInfo.name)}
+                        </Text>
+                      </View>
+                    </View>
+                    <View style={{ alignItems: 'flex-end' }}>
+                      <Text style={[styles.rowXp, { color: theme.text }]}>{p.xp || 0} XP</Text>
+                      <View style={[styles.zonePill, { backgroundColor: zoneBadge.bg, flexDirection: 'row', alignItems: 'center', gap: 3 }]}>
+                        <Ionicons name={zoneBadge.icon} size={10} color={zoneBadge.color} />
+                        <Text style={{ fontSize: 10, fontWeight: '800', color: zoneBadge.color }}>{zoneBadge.txt}</Text>
+                      </View>
+                    </View>
+                  </View>
+                );
+              })
+            )}
+          </View>
+        )}
+      </ScrollView>
+
+      {/* ============ MODAL ARENA MINI-MODE (SPEEDRUN / SUDDEN DEATH / BOSS BATTLE) ============ */}
+      <Modal visible={Boolean(arenaMode)} animationType="slide" onRequestClose={() => { clearInterval(timerRef.current); setArenaMode(null); }}>
+        <View style={{ flex: 1, backgroundColor: theme.bg }}>
+          {arenaMode && (
+            <ScrollView contentContainerStyle={{ padding: 16, paddingTop: topHeaderPad, paddingBottom: bottomScrollPad, gap: 14 }}>
+              <View style={styles.rowBetween}>
+                <Text style={{ fontSize: 15, fontWeight: '900', color: theme.text, flex: 1 }}>
+                  {arenaMode.kind === 'speedrun' ? `${tr('Uji Cepat')} · ${fmtMMSS(arenaMode.timeLeft)}`
+                    : arenaMode.kind === 'sudden' ? `${tr('1 Nyawa')} · ${arenaMode.streak} (x${streakMultiplier(arenaMode.streak)})`
+                      : `${arenaMode.boss.bossName} (${Math.min(arenaMode.idx + 1, arenaMode.boss.questionCount)}/${arenaMode.boss.questionCount})`}
+                </Text>
+                <TouchableOpacity onPress={() => { clearInterval(timerRef.current); setArenaMode(null); }} style={[styles.headBtn, { backgroundColor: theme.elevated }]}>
+                  <Ionicons name="close" size={20} color={theme.text} />
+                </TouchableOpacity>
+              </View>
+
+              {arenaMode.finished ? (
+                <View style={[styles.modeCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                  <Text style={{ fontSize: 18, fontWeight: '900', color: theme.text, textAlign: 'center' }}>
+                    {arenaMode.kind === 'boss'
+                      ? (arenaMode.won ? `${arenaMode.boss.trophy} ${tr('TERBUKA!')}` : `${tr('Skor')} ${arenaMode.correct}/${arenaMode.boss.questionCount}`)
+                      : arenaMode.kind === 'sudden'
+                        ? `${tr('Gugur di Rentetan')} ${arenaMode.streak}!`
+                        : `${tr('Uji Cepat Selesai')}: ${arenaMode.correct} ${tr('Benar')}!`}
+                  </Text>
+                  <Text style={{ fontSize: 13, fontWeight: '700', color: theme.accentDark, textAlign: 'center', marginTop: 6 }}>
+                    {tr('Bonus Hadiah')}: +{arenaMode.xpGain || 0} XP
+                  </Text>
+                  {arenaMode.failedQ && (
+                    <View style={{ backgroundColor: theme.dangerSoft, padding: 12, borderRadius: 12, marginTop: 12 }}>
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: theme.danger }}>
+                        {tr('Kunci Benar')}: {KEYS[arenaMode.failedQ.a]}. {arenaMode.failedQ.opts[arenaMode.failedQ.a]}
+                      </Text>
+                      <Text style={{ fontSize: 11.5, color: theme.textSecondary, marginTop: 4 }}>{arenaMode.failedQ.exp}</Text>
+                    </View>
+                  )}
+                  <TactileButton title={tr('Tutup Arena')} onPress={() => setArenaMode(null)} style={{ marginTop: 14 }} />
+                </View>
+              ) : (() => {
+                const curQ = arenaMode.pool[arenaMode.idx % arenaMode.pool.length];
+                return (
+                  <View style={{ gap: 10 }}>
+                    <View style={[styles.modeCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                      <Text style={{ fontSize: 14.5, fontWeight: '800', color: theme.text, lineHeight: 22 }}>{curQ.q}</Text>
+                    </View>
+                    {(curQ.opts || []).map((opt, oi) => (
+                      <TouchableOpacity
+                        key={oi}
+                        onPress={() => answerArena(oi)}
+                        style={[styles.arenaOpt, { backgroundColor: theme.card, borderColor: theme.border }]}
+                      >
+                        <View style={[styles.arenaKey, { backgroundColor: theme.indigoSoft }]}>
+                          <Text style={{ fontWeight: '900', color: theme.indigo }}>{KEYS[oi]}</Text>
+                        </View>
+                        <Text style={{ flex: 1, fontSize: 13, fontWeight: '700', color: theme.text }}>{opt}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                );
+              })()}
+            </ScrollView>
+          )}
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: COLORS.bg },
+  topHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 12, backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: COLORS.border },
+  title: { fontSize: 17, fontWeight: '800', color: COLORS.ink },
+  sub: { fontSize: 11.5, fontWeight: '600', color: COLORS.muted, marginTop: 2 },
+  headBtn: { width: 38, height: 38, borderRadius: 12, backgroundColor: COLORS.bg, alignItems: 'center', justifyContent: 'center' },
+  mainSwitchRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 12 },
+  mainSwitchBtn: { flex: 1, paddingVertical: 10, borderRadius: 13, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: COLORS.border, alignItems: 'center', ...UI.subtleShadow },
+  mainSwitchActive: { backgroundColor: COLORS.greenDark, borderColor: COLORS.greenDark },
+  mainSwitchTxt: { fontSize: 12.5, fontWeight: '800', color: COLORS.ink2 },
+  scroll: { padding: 16, paddingBottom: 42 },
+  subPill: { paddingHorizontal: 13, paddingVertical: 8, borderRadius: 99, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: COLORS.border },
+  subPillActive: { backgroundColor: COLORS.greenDark, borderColor: COLORS.greenDark },
+  subPillTxt: { fontSize: 12, fontWeight: '700', color: COLORS.ink2 },
+  secHeading: { fontSize: 14.5, fontWeight: '800', color: COLORS.ink },
+  questCard: { backgroundColor: '#FFFFFF', borderRadius: 18, padding: 15, borderWidth: 1, borderColor: COLORS.border, ...UI.cardShadow },
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  questTitle: { flex: 1, fontSize: 14, fontWeight: '800', color: COLORS.ink },
+  questDesc: { fontSize: 12, fontWeight: '500', color: COLORS.muted, marginTop: 4, marginBottom: 10, lineHeight: 17 },
+  xpBadge: { backgroundColor: '#FEF3C7', paddingHorizontal: 9, paddingVertical: 3, borderRadius: 99 },
+  xpBadgeTxt: { fontSize: 11, fontWeight: '800', color: '#B45309' },
+  progTrack: { height: 8, backgroundColor: '#F1F5F9', borderRadius: 99, overflow: 'hidden' },
+  progFill: { height: '100%', borderRadius: 99 },
+  claimBtn: { backgroundColor: COLORS.greenDark, paddingHorizontal: 13, paddingVertical: 8, borderRadius: 11, alignItems: 'center' },
+  claimBtnTxt: { fontSize: 12, fontWeight: '800', color: '#FFFFFF' },
+  questActionBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10, borderWidth: 1 },
+  questActionTxt: { fontSize: 12, fontWeight: '800' },
+  modeCard: { backgroundColor: '#FFFFFF', borderRadius: 18, padding: 16, borderWidth: 1, borderColor: COLORS.border, ...UI.cardShadow },
+  modeTagPill: { alignSelf: 'flex-start', paddingHorizontal: 9, paddingVertical: 3, borderRadius: 99, marginBottom: 4 },
+  modeTag: { fontSize: 11, fontWeight: '800', color: '#B45309' },
+  modeTitle: { fontSize: 15.5, fontWeight: '800', color: COLORS.ink, marginTop: 2 },
+  modeDesc: { fontSize: 12.5, fontWeight: '500', color: COLORS.muted, marginTop: 4, lineHeight: 18 },
+  badgeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  badgeTile: { width: '48.2%', backgroundColor: '#FFFFFF', borderRadius: 16, padding: 12, borderWidth: 1, borderColor: COLORS.border, ...UI.subtleShadow },
+  tierPill: { width: 124, padding: 11, borderRadius: 18, backgroundColor: '#FFFFFF', borderWidth: 1.5, borderColor: COLORS.border, alignItems: 'center', marginRight: 10, ...UI.subtleShadow },
+  tierIconBadge: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  tierName: { fontSize: 12.5, fontWeight: '800', marginTop: 4 },
+  tierRange: { fontSize: 10.5, fontWeight: '600', color: COLORS.muted },
+  mineBadge: { marginTop: 4, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 99, backgroundColor: COLORS.greenDark },
+  scopeBar: { flexDirection: 'row', gap: 8, marginBottom: 12 },
+  scopeBtn: { flex: 1, paddingVertical: 9, borderRadius: 12, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: COLORS.border, alignItems: 'center' },
+  scopeBtnActive: { backgroundColor: COLORS.greenSoft, borderColor: COLORS.greenDark },
+  scopeTxt: { fontSize: 12, fontWeight: '700', color: COLORS.muted },
+  scopeTxtActive: { color: COLORS.greenDark },
+  infoBox: { borderRadius: 18, padding: 14, borderWidth: 1, marginBottom: 14, ...UI.cardShadow },
+  emptyCard: { backgroundColor: '#FFFFFF', borderRadius: 18, padding: 26, alignItems: 'center', borderWidth: 1, borderColor: COLORS.border, ...UI.cardShadow },
+  rankRow: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#FFFFFF', padding: 13, borderRadius: 18, borderWidth: 1, borderColor: COLORS.border, marginBottom: 10, ...UI.subtleShadow },
+  rankRowMe: { backgroundColor: COLORS.greenSoft, borderColor: COLORS.green },
+  rankNum: { width: 32, fontSize: 15, fontWeight: '900', color: COLORS.ink, textAlign: 'center' },
+  rowName: { fontSize: 13.5, fontWeight: '900', color: COLORS.ink },
+  rowSchool: { fontSize: 11, fontWeight: '600', color: COLORS.muted },
+  rowXp: { fontSize: 13.5, fontWeight: '900', color: COLORS.ink },
+  zonePill: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 7, marginTop: 3 },
+  arenaOpt: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#FFFFFF', padding: 13, borderRadius: 14, borderWidth: 1.5, borderColor: COLORS.border },
+  arenaKey: { width: 28, height: 28, borderRadius: 9, backgroundColor: COLORS.indigoSoft, alignItems: 'center', justifyContent: 'center' },
+});

@@ -1,0 +1,2155 @@
+/* ==========================================================================
+   Module 8 — Bank Soal HOTS Ekonomi & Persiapan TKA / UTBK-SNBT (`#question-bank`)
+   - Hirarki Accordion 3 Tingkat (4 Paket: 240/260/250/300 -> 14 Bab -> 69 Sub-Bab)
+   - Filter Paket, 3 Quick Hub Cards, Rekap & Evaluasi Kelemahan per Paket/Sub-Bab
+   - Workspace Pengerjaan Soal: Grid Nomor 1..N, Flag Ragu-ragu, Mode Latihan
+     (Pembahasan Step-by-Step + +15 XP + EkoTutor AI) & Mode Tryout (Timer + IRT)
+   ========================================================================== */
+window.EkoPuncak = window.EkoPuncak || {};
+window.EK = window.EkoPuncak;
+EK.views = EK.views || {};
+
+(function () {
+  const EK = window.EK;
+  const u = EK.u;
+  const store = EK.store;
+
+  const LETTERS = ['A', 'B', 'C', 'D', 'E'];
+  const GRADE_PACKAGE_CODES = {
+    10: ['EKO-X01'],
+    11: ['EKO-XI02'],
+    12: ['EKO-XII03', 'UTBK-HOTS'],
+  };
+
+  function countPackagesQuestions(pkgs) {
+    return (pkgs || []).reduce((acc, pkg) => {
+      if (!pkg) return acc;
+      const explicit = Number(pkg.computedTotal || pkg.totalQuestions);
+      if (explicit > 0) return acc + explicit;
+      const fromChapters = (pkg.chapters || []).reduce((cs, ch) => {
+        return cs + (ch.subchapters || []).reduce((ss, sc) => ss + (Number(sc.questionCount) || 0), 0);
+      }, 0);
+      return acc + fromChapters;
+    }, 0);
+  }
+
+  function countQuantQuestions(pkgs) {
+    return (pkgs || []).reduce((acc, pkg) => {
+      return acc + ((pkg && pkg.chapters) || []).reduce((cs, ch) => {
+        return cs + (ch.subchapters || []).reduce((ss, sc) => {
+          return ss + ((sc && (sc.accounting || sc.quant)) ? (Number(sc.questionCount) || 0) : 0);
+        }, 0);
+      }, 0);
+    }, 0);
+  }
+
+  function getGradeFilterOptions(myGrade, allowedPkgs = [], merger = null) {
+    const t = (k, p) => (EK.t ? EK.t(k, p) : k);
+    const brAll = merger && typeof merger.getGradeSourceBreakdown === 'function'
+      ? Number(merger.getGradeSourceBreakdown(myGrade).all)
+      : 0;
+    const totalAll = brAll > 0 ? brAll : countPackagesQuestions(allowedPkgs);
+    const totalCur = countPackagesQuestions(allowedPkgs.filter((p) => p.category === 'curriculum'));
+    const totalUtbk = countPackagesQuestions(allowedPkgs.filter((p) => p.category === 'utbk'));
+    const totalQuant = countQuantQuestions(allowedPkgs);
+
+    const fmtCountOpt = (key, count, fallback) => {
+      const raw = t(key, { count });
+      if (!raw || raw === key) return fallback;
+      if (raw.includes('{count}')) return raw.replace(/\{count\}/g, String(count));
+      if (/\d+\s*(?:Soal|Questions|Soalan)/i.test(raw)) {
+        return raw.replace(/\d+(\s*(?:Soal|Questions|Soalan))/i, `${count}$1`);
+      }
+      return raw;
+    };
+
+    const qUnit = t('qb.questionsUnit') === 'qb.questionsUnit' ? 'Soal' : t('qb.questionsUnit');
+    const withQuantCount = (key, fallbackBase) => {
+      const base = t(key);
+      const lbl = (!base || base === key) ? fallbackBase : base;
+      return totalQuant > 0 ? `${lbl} (${totalQuant} ${qUnit})` : lbl;
+    };
+
+    if (myGrade === 10) {
+      return [
+        { id: 'all', label: fmtCountOpt('qb.filterAll10', totalAll, `Semua Paket Kelas 10 (EKO-X01 · ${totalAll} Soal)`) },
+        { id: 'accounting_quant', label: withQuantCount('qb.filterQuant10', 'Kasus Hitungan & Kurva Mikro') },
+      ];
+    }
+    if (myGrade === 11) {
+      return [
+        { id: 'all', label: fmtCountOpt('qb.filterAll11', totalAll, `Semua Paket Kelas 11 (EKO-XI02 · ${totalAll} Soal)`) },
+        { id: 'accounting_quant', label: withQuantCount('qb.filterQuant11', 'Kasus Hitungan Makro & Fiskal') },
+      ];
+    }
+    return [
+      { id: 'all', label: fmtCountOpt('qb.filterAll12', totalAll, `Semua Paket Kelas 12 & UTBK (${totalAll} Soal)`) },
+      { id: 'curriculum', label: fmtCountOpt('qb.filterCur12', totalCur, `Latihan Kurikulum Kelas 12 (EKO-XII03 · ${totalCur} Soal)`) },
+      { id: 'utbk', label: fmtCountOpt('qb.filterUtbk12', totalUtbk, `Intensif TKA & UTBK-SNBT (UTBK-HOTS · ${totalUtbk} Soal)`) },
+      { id: 'accounting_quant', label: withQuantCount('qb.filterQuant12', 'Kasus Akuntansi & Hitungan') },
+    ];
+  }
+
+  function formatTimer(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    const mm = String(Math.floor(s / 60)).padStart(2, '0');
+    const ss = String(s % 60).padStart(2, '0');
+    return `${mm}:${ss}`;
+  }
+
+  function formatRichText(text) {
+    return u.esc(String(text || '')).replace(/\n/g, '<br/>');
+  }
+
+  EK.views.questionBank = function (root) {
+    const bank = EK.data && EK.data.hotsBank;
+    const merger = EK.core && EK.core.hotsMerger;
+    const mediaRenderer = EK.components && EK.components.QuestionMediaRenderer;
+    const interactionPanel = EK.components && EK.components.QuestionInteractionPanel;
+    if (!bank) {
+      root.innerHTML = `<div class="card"><h3 class="h-section">Data Bank Soal HOTS Belum Siap</h3></div>`;
+      return;
+    }
+
+    if (mediaRenderer && typeof mediaRenderer.bindMediaEvents === 'function') {
+      mediaRenderer.bindMediaEvents(root);
+    }
+
+    const getMyGrade = () => (typeof store.userGrade === 'function' ? store.userGrade() : (Number(store.get().user.kelas || store.get().grade) || 11));
+    const getAllowedCodes = (g = getMyGrade()) => GRADE_PACKAGE_CODES[g] || GRADE_PACKAGE_CODES[11];
+    const getAllowedPackages = (g = getMyGrade()) => {
+      const codes = getAllowedCodes(g);
+      return bank.PACKAGES.filter((pkg) => codes.includes(pkg.code));
+    };
+
+    const uiState = {
+      screen: 'list', // 'list' | 'recap' | 'workspace'
+      filter: 'all', // 'all' | 'curriculum' | 'utbk' | 'accounting_quant'
+      difficultyFilter: 'all', // 'all' | 'standar' | 'menengah' | 'ekstrem'
+      sourceFilter: 'all', // 'all' | 'textbook' | 'internet_archive' | 'ai_generated'
+      recapPackageCode: null, // null = grade-scoped weakness & stats, or specific package code
+      openPackages: new Set([getAllowedCodes()[0]]),
+      openChapters: new Set(),
+      ws: null, // Active workspace session state
+      tryoutPickerOpen: false,
+    };
+
+    let timerHandle = null;
+    let destroyed = false;
+
+    function stopTimer() {
+      if (timerHandle) {
+        clearInterval(timerHandle);
+        timerHandle = null;
+      }
+    }
+
+    function getSubIndices(subCode, srcFilter = uiState.sourceFilter) {
+      if (merger && typeof merger.getSubchapterQuestionIndices === 'function') {
+        return merger.getSubchapterQuestionIndices(subCode, srcFilter);
+      }
+      const sm = bank.SUBCHAPTER_MAP.get(subCode);
+      const n = sm ? sm.questionCount : 12;
+      return Array.from({ length: n }, (_, i) => i + 1);
+    }
+
+    function getFilteredPackages() {
+      const allowed = getAllowedPackages();
+      return allowed.filter((pkg) => {
+        if (uiState.filter === 'curriculum') return pkg.category === 'curriculum';
+        if (uiState.filter === 'utbk') return pkg.category === 'utbk';
+        return true;
+      }).map((pkg) => {
+        const needSubFilter = uiState.filter === 'accounting_quant' || uiState.difficultyFilter !== 'all' || uiState.sourceFilter !== 'all';
+        if (!needSubFilter) return pkg;
+        const filteredChapters = pkg.chapters
+          .map((ch) => {
+            const subs = ch.subchapters.filter((sc) => {
+              if (uiState.filter === 'accounting_quant' && !(sc.accounting || sc.quant)) return false;
+              if (uiState.difficultyFilter !== 'all' && (sc.difficulty || 'menengah') !== uiState.difficultyFilter) return false;
+              if (uiState.sourceFilter !== 'all' && getSubIndices(sc.code, uiState.sourceFilter).length === 0) return false;
+              return true;
+            });
+            if (!subs.length) return null;
+            return { ...ch, subchapters: subs };
+          })
+          .filter(Boolean);
+        return { ...pkg, chapters: filteredChapters };
+      }).filter((pkg) => pkg.chapters.length > 0);
+    }
+
+    function computeSubProgress(subCode, totalCount, srcFilter = uiState.sourceFilter) {
+      if (merger && typeof merger.getFilteredSubchapterStats === 'function' && srcFilter !== 'all') {
+        const st = merger.getFilteredSubchapterStats(subCode, store.getQuestionAttempts(), srcFilter);
+        return { attempted: st.attempted, correct: st.correct, wrong: Math.max(0, st.attempted - st.correct), flagged: st.flagged, total: st.total };
+      }
+      const stats = store.getSubchapterStats(subCode);
+      return { ...stats, total: totalCount };
+    }
+
+    function computeChapterProgress(ch, srcFilter = uiState.sourceFilter) {
+      let attempted = 0;
+      let correct = 0;
+      let wrong = 0;
+      let total = 0;
+      ch.subchapters.forEach((sc) => {
+        const s = computeSubProgress(sc.code, sc.questionCount, srcFilter);
+        attempted += s.attempted;
+        correct += s.correct;
+        wrong += s.wrong;
+        total += s.total;
+      });
+      return { attempted, correct, wrong, total };
+    }
+
+    function computePackageProgress(pkg, srcFilter = uiState.sourceFilter) {
+      let attempted = 0;
+      let correct = 0;
+      let wrong = 0;
+      let total = 0;
+      pkg.chapters.forEach((ch) => {
+        const c = computeChapterProgress(ch, srcFilter);
+        attempted += c.attempted;
+        correct += c.correct;
+        wrong += c.wrong;
+        total += c.total;
+      });
+      return { attempted, correct, wrong, total };
+    }
+
+    function getPackageScopedList(g = getMyGrade()) {
+      const allowed = getAllowedPackages(g);
+      return allowed.filter((pkg) => {
+        if (uiState.filter === 'curriculum') return pkg.category === 'curriculum';
+        if (uiState.filter === 'utbk') return pkg.category === 'utbk';
+        return true;
+      }).map((pkg) => {
+        if (uiState.filter !== 'accounting_quant') return pkg;
+        const filteredChapters = pkg.chapters
+          .map((ch) => {
+            const subs = ch.subchapters.filter((sc) => Boolean(sc.accounting || sc.quant));
+            if (!subs.length) return null;
+            return { ...ch, subchapters: subs };
+          })
+          .filter(Boolean);
+        return { ...pkg, chapters: filteredChapters };
+      }).filter((pkg) => pkg.chapters.length > 0);
+    }
+
+    function computeScopedSourceBreakdown(g = getMyGrade()) {
+      if (uiState.filter === 'all' && merger && typeof merger.getGradeSourceBreakdown === 'function') {
+        return merger.getGradeSourceBreakdown(g);
+      }
+      const res = { all: 0, textbook: 0, internet_archive: 0, ai_generated: 0 };
+      getPackageScopedList(g).forEach((pkg) => {
+        (pkg.chapters || []).forEach((ch) => {
+          (ch.subchapters || []).forEach((sc) => {
+            if (merger && typeof merger.getSubchapterSourceCounts === 'function') {
+              const c = merger.getSubchapterSourceCounts(sc.code);
+              res.all += c.all;
+              res.textbook += c.textbook;
+              res.internet_archive += c.internet_archive;
+              res.ai_generated += c.ai_generated;
+            } else {
+              const n = Number(sc.questionCount) || 0;
+              res.all += n;
+              res.ai_generated += n;
+            }
+          });
+        });
+      });
+      return res;
+    }
+
+    function computeGlobalStats(srcFilter = uiState.sourceFilter) {
+      let attempted = 0;
+      let correct = 0;
+      let wrong = 0;
+      let total = 0;
+      const scopedPkgs = getPackageScopedList();
+      const isSubScoped = uiState.filter === 'accounting_quant';
+      scopedPkgs.forEach((p) => {
+        const st = computePackageProgress(p, srcFilter);
+        attempted += st.attempted;
+        correct += st.correct;
+        wrong += st.wrong;
+        total += (srcFilter === 'all' && !isSubScoped) ? (p.computedTotal || p.totalQuestions || st.total) : st.total;
+      });
+      const acc = attempted > 0 ? Math.round((correct / attempted) * 100) : 0;
+      return { attempted, correct, wrong, total, acc, xpEarned: correct * 15 };
+    }
+
+    function getOrderedGradeSubchapters() {
+      const out = [];
+      getAllowedPackages().forEach((pkg) => {
+        (pkg.chapters || []).forEach((ch) => {
+          (ch.subchapters || []).forEach((sc) => out.push(sc));
+        });
+      });
+      return out;
+    }
+
+    function getNextSubchapter(subCode) {
+      const list = getOrderedGradeSubchapters();
+      const idx = list.findIndex((s) => s.code === subCode);
+      if (idx < 0 || idx >= list.length - 1) return null;
+      return list[idx + 1];
+    }
+
+    function getScorePredicate(scorePct) {
+      const s = Number(scorePct) || 0;
+      const tr = (k, p) => (EK.t ? EK.t(k, p) : k);
+      if (s >= 80) {
+        return {
+          label: tr('qb.predMaster'),
+          tone: 'emerald',
+          ringColor: '#10B981',
+          sub: tr('qb.predMasterSub'),
+        };
+      }
+      if (s >= 60) {
+        return {
+          label: tr('qb.predGood'),
+          tone: 'amber',
+          ringColor: '#F59E0B',
+          sub: tr('qb.predGoodSub'),
+        };
+      }
+      return {
+        label: tr('qb.predRetry'),
+        tone: 'rose',
+        ringColor: '#EF4444',
+        sub: tr('qb.predRetrySub'),
+      };
+    }
+
+    function evaluateAns(qItem, ans) {
+      if (merger && typeof merger.evaluateQuestionAnswer === 'function') {
+        return merger.evaluateQuestionAnswer(qItem, ans);
+      }
+      if (ans === null || ans === undefined || Number.isNaN(Number(ans))) {
+        return { isValid: false, isCorrect: false, scoreRatio: 0, selectedOption: null, answerPayload: null };
+      }
+      const sel = Number(ans);
+      const ok = qItem ? sel === Number(qItem.correctIndex) : false;
+      return { isValid: true, isCorrect: ok, scoreRatio: ok ? 1 : 0, selectedOption: sel, answerPayload: sel, summary: '' };
+    }
+
+    function isAnswerReady(qItem, ans) {
+      if (!qItem) return false;
+      const qType = qItem.question_type || 'mcq';
+      if (qType === 'true_false_table') {
+        const stmts = Array.isArray(qItem.statements) ? qItem.statements : [];
+        return Array.isArray(ans) && ans.length === stmts.length && ans.every((v) => typeof v === 'boolean');
+      }
+      if (qType === 'multi_select') {
+        return Array.isArray(ans) && ans.length > 0;
+      }
+      return ans !== null && ans !== undefined && !Number.isNaN(Number(ans));
+    }
+
+    function openMixedTryoutWorkspace(opts = {}) {
+      const myGrade = getMyGrade();
+      const count = Number(opts.count) || 15;
+      const srcFilter = opts.sourceFilter || uiState.sourceFilter || 'all';
+      const diffFilter = opts.difficultyFilter || uiState.difficultyFilter || 'all';
+      const pool = merger && typeof merger.buildMergedTryoutPool === 'function'
+        ? merger.buildMergedTryoutPool(myGrade, { count, sourceFilter: srcFilter, difficultyFilter: diffFilter })
+        : [];
+      if (!pool.length) {
+        if (EK.toast) EK.toast('Belum ada soal tersedia pada kombinasi filter ini.', 'warn');
+        return;
+      }
+      stopTimer();
+      uiState.screen = 'workspace';
+      const loadedItems = {};
+      const indices = [];
+      pool.forEach((item, idx) => {
+        const slot = idx + 1;
+        loadedItems[slot] = { ...item, _origSubCode: item.subchapterCode || item.subchapter_code, _origQIdx: item.questionIndex };
+        indices.push(slot);
+      });
+      const pseudoSub = {
+        code: `TRYOUT-K${myGrade}`,
+        packageCode: getAllowedCodes(myGrade)[0],
+        grade: myGrade,
+        title: `Simulasi Ujian Campuran 3 Sumber · Kelas ${myGrade}`,
+        questionCount: pool.length,
+        difficulty: diffFilter === 'all' ? 'menengah' : diffFilter,
+      };
+      uiState.ws = {
+        isMixedTryout: true,
+        subMeta: pseudoSub,
+        mode: 'tryout',
+        sourceFilter: srcFilter,
+        questionIndices: indices,
+        qIndex: 1,
+        startedAt: Date.now(),
+        sessionXpEarned: 0,
+        loading: false,
+        errorMsg: '',
+        loadedItems,
+        pendingOption: null,
+        checked: {},
+        evaluations: {},
+        examAnswers: {},
+        examSubmitted: false,
+        sessionFinished: false,
+        resultSummary: null,
+        irtScore: null,
+        reviewFilter: 'all',
+        expandedExps: new Set(),
+        retryWrongQueue: null,
+        secondsLeft: pool.length * 90,
+        secondsTotal: pool.length * 90,
+      };
+      startTryoutCountdown();
+      render();
+      loadCurrentQuestion();
+    }
+
+    function openSubchapterWorkspace(subCode, opts = {}) {
+      const subMeta = bank.SUBCHAPTER_MAP.get(subCode);
+      if (!subMeta) return;
+      stopTimer();
+      uiState.screen = 'workspace';
+      const srcFilter = opts.sourceFilter !== undefined ? opts.sourceFilter : uiState.sourceFilter;
+      const filteredIndices = getSubIndices(subCode, srcFilter);
+      const total = subMeta.questionCount;
+      const mode = opts.mode === 'tryout' ? 'tryout' : 'latihan';
+      const retryWrongQueue = Array.isArray(opts.retryWrongQueue) && opts.retryWrongQueue.length
+        ? opts.retryWrongQueue
+        : null;
+      const activeIndices = retryWrongQueue || (filteredIndices.length ? filteredIndices : Array.from({ length: total }, (_, i) => i + 1));
+      const requestedStart = Number(opts.startIndex) || 0;
+      const startIdx = retryWrongQueue
+        ? retryWrongQueue[0]
+        : (requestedStart && activeIndices.includes(requestedStart) ? requestedStart : activeIndices[0]);
+
+      let savedResult = opts.savedResult || null;
+      if (opts.openResult && !savedResult) {
+        const stored = typeof store.getSubchapterResult === 'function' ? store.getSubchapterResult(subCode) : null;
+        const st = store.getSubchapterStats(subCode);
+        const scorePct = Math.round((st.correct / Math.max(1, total)) * 100);
+        savedResult = stored ? { ...stored, totalQuestions: total } : {
+          subchapterCode: subCode,
+          packageCode: subMeta.packageCode,
+          grade: subMeta.grade,
+          mode,
+          totalQuestions: total,
+          answeredCount: st.attempted,
+          correctCount: st.correct,
+          wrongCount: st.wrong,
+          unansweredCount: Math.max(0, total - st.attempted),
+          flaggedCount: st.flagged,
+          scorePercent: scorePct,
+          bestScorePercent: scorePct,
+          xpEarned: st.correct * 15,
+          newXpAwardedNow: 0,
+          totalUniqueXpFromSub: st.correct * 15,
+          durationSec: 0,
+          completedAt: new Date().toISOString(),
+        };
+      }
+
+      uiState.ws = {
+        isMixedTryout: false,
+        subMeta,
+        mode: savedResult && opts.openResult ? (savedResult.mode || mode) : mode,
+        sourceFilter: srcFilter,
+        questionIndices: activeIndices,
+        qIndex: startIdx,
+        startedAt: Date.now(),
+        sessionXpEarned: 0,
+        loading: false,
+        errorMsg: '',
+        loadedItems: {}, // [qIndex] -> question object
+        pendingOption: null, // scalar (mcq/ce) | boolean[] (true_false_table) | number[] (multi_select)
+        checked: {}, // [qIndex] -> boolean revealed in latihan
+        evaluations: {}, // [qIndex] -> evaluateQuestionAnswer result
+        examAnswers: {}, // [qIndex] -> answer payload in tryout
+        examSubmitted: Boolean(opts.openResult),
+        sessionFinished: Boolean(opts.openResult),
+        resultSummary: savedResult,
+        irtScore: savedResult && savedResult.irtScore ? savedResult.irtScore : null,
+        reviewFilter: 'all', // 'all' | 'wrong' | 'correct'
+        expandedExps: new Set(),
+        retryWrongQueue,
+        secondsLeft: activeIndices.length * 90,
+        secondsTotal: activeIndices.length * 90,
+      };
+      if (mode === 'tryout' && !opts.openResult) {
+        startTryoutCountdown();
+      }
+      render();
+      if (!opts.openResult) {
+        loadCurrentQuestion();
+        if (typeof bank.ensureSubchapterBatch === 'function') {
+          bank.ensureSubchapterBatch(subCode, 1, 10).catch(() => {});
+        }
+      }
+    }
+
+    function startTryoutCountdown() {
+      stopTimer();
+      timerHandle = setInterval(() => {
+        if (destroyed || !uiState.ws || uiState.ws.mode !== 'tryout' || uiState.ws.sessionFinished) {
+          stopTimer();
+          return;
+        }
+        uiState.ws.secondsLeft = Math.max(0, uiState.ws.secondsLeft - 1);
+        const timerEl = u.$('#qbTimerValue', root);
+        if (timerEl) timerEl.textContent = formatTimer(uiState.ws.secondsLeft);
+        if (uiState.ws.secondsLeft <= 0) {
+          stopTimer();
+          finalizeSubchapterSession(true);
+        }
+      }, 1000);
+    }
+
+    const lc = (txt) => (EK.i18n && EK.i18n.localizeContent ? EK.i18n.localizeContent(txt) : txt);
+    const getCurLang = () => (store.get().prefs && store.get().prefs.language_code) || (EK.i18n && EK.i18n.getLanguage ? EK.i18n.getLanguage() : 'id');
+
+    function getQuestionSync(subCode, idx) {
+      const ws = uiState.ws;
+      let rawItem = null;
+      if (ws && ws.subMeta.code === subCode && ws.loadedItems[idx]) {
+        rawItem = ws.loadedItems[idx];
+      } else {
+        rawItem = typeof bank.getInstantQuestion === 'function'
+          ? bank.getInstantQuestion(subCode, idx)
+          : bank.generateParametricHotsQuestion(subCode, idx);
+        if (ws && ws.subMeta.code === subCode && rawItem) ws.loadedItems[idx] = rawItem;
+      }
+      return rawItem || null;
+    }
+
+    function loadCurrentQuestion() {
+      const ws = uiState.ws;
+      if (!ws) return;
+      const targetIdx = ws.qIndex;
+      if (!ws.loadedItems[targetIdx]) {
+        const rawItem = typeof bank.getInstantQuestion === 'function'
+          ? bank.getInstantQuestion(ws.subMeta.code, targetIdx)
+          : bank.generateParametricHotsQuestion(ws.subMeta.code, targetIdx);
+        ws.loadedItems[targetIdx] = rawItem;
+      }
+      ws.loading = false;
+      ws.errorMsg = '';
+      syncPendingOptionFromAttempt();
+      renderWorkspaceBody();
+
+      /* Prefetch 5 soal berikutnya (#N+1 s.d. #N+5) di latar belakang agar klik "Soal Berikutnya" 0ms instan! */
+      const curLang = getCurLang();
+      if (curLang !== 'id' && EK.liveTranslator && typeof EK.liveTranslator.prefetchUpcomingQuestions === 'function') {
+        EK.liveTranslator.prefetchUpcomingQuestions(ws.subMeta.code, targetIdx, curLang, 5).catch(() => {});
+      }
+    }
+
+    function syncPendingOptionFromAttempt() {
+      const ws = uiState.ws;
+      if (!ws) return;
+      if (ws.isMixedTryout) {
+        ws.pendingOption = ws.examAnswers[ws.qIndex] !== undefined ? ws.examAnswers[ws.qIndex] : null;
+        return;
+      }
+      const attempts = store.getQuestionAttempts()[ws.subMeta.code] || {};
+      const prev = attempts[String(ws.qIndex)];
+      const qItem = getQuestionSync(ws.subMeta.code, ws.qIndex);
+      if (ws.mode === 'latihan') {
+        if (ws.retryWrongQueue && !ws.checked[ws.qIndex]) {
+          ws.pendingOption = null;
+          return;
+        }
+        if (prev && prev.selected !== null && prev.selected !== undefined && Number(prev.selected) >= 0) {
+          const restored = prev.answerPayload !== undefined && prev.answerPayload !== null
+            ? prev.answerPayload
+            : Number(prev.selected);
+          ws.pendingOption = restored;
+          ws.checked[ws.qIndex] = true;
+          if (qItem && !ws.evaluations[ws.qIndex]) {
+            const ev = evaluateAns(qItem, restored);
+            if (ev && ev.isValid) ws.evaluations[ws.qIndex] = ev;
+          }
+        } else {
+          ws.pendingOption = null;
+        }
+      } else {
+        ws.pendingOption = ws.examAnswers[ws.qIndex] !== undefined ? ws.examAnswers[ws.qIndex] : null;
+      }
+    }
+
+    function autoGradePendingLatihan(anchorBtn = null) {
+      const ws = uiState.ws;
+      if (!ws || ws.mode !== 'latihan' || ws.isMixedTryout) return null;
+      if (ws.checked[ws.qIndex]) return null;
+      const qItem = getQuestionSync(ws.subMeta.code, ws.qIndex);
+      if (!qItem || !isAnswerReady(qItem, ws.pendingOption)) return null;
+      const ev = evaluateAns(qItem, ws.pendingOption);
+      if (!ev.isValid) return null;
+      ws.checked[ws.qIndex] = true;
+      ws.evaluations[ws.qIndex] = ev;
+      const rec = store.recordQuestionAttempt({
+        subchapterCode: ws.subMeta.code,
+        questionIndex: ws.qIndex,
+        selectedOption: ev.selectedOption,
+        answerPayload: ev.answerPayload,
+        isCorrect: ev.isCorrect,
+        mode: 'latihan',
+        anchor: anchorBtn || false,
+        silentXp: true,
+      });
+      if (rec && rec.xpGain > 0) {
+        ws.sessionXpEarned = (Number(ws.sessionXpEarned) || 0) + rec.xpGain;
+      }
+      return { isCorrect: ev.isCorrect, xpGain: (rec && rec.xpGain) || 0 };
+    }
+
+    function countSessionPendingStatus() {
+      const ws = uiState.ws;
+      if (!ws) return { unanswered: 0, flagged: 0 };
+      const indices = Array.isArray(ws.questionIndices) && ws.questionIndices.length
+        ? ws.questionIndices
+        : Array.from({ length: ws.subMeta.questionCount }, (_, i) => i + 1);
+      const attempts = ws.isMixedTryout ? {} : (store.getQuestionAttempts()[ws.subMeta.code] || {});
+      let unanswered = 0;
+      let flagged = 0;
+      indices.forEach((i) => {
+        const att = attempts[String(i)];
+        if (att && att.flagged) flagged += 1;
+        if (ws.mode === 'tryout') {
+          const qItem = getQuestionSync(ws.subMeta.code, i);
+          if (!isAnswerReady(qItem, ws.examAnswers[i])) unanswered += 1;
+        } else {
+          const hasAns = att && att.selected !== null && att.selected !== undefined && Number(att.selected) >= 0;
+          if (!hasAns) unanswered += 1;
+        }
+      });
+      return { unanswered, flagged };
+    }
+
+    function requestFinishSession(anchorBtn = null) {
+      const ws = uiState.ws;
+      if (!ws || ws.sessionFinished) return;
+
+      /* Otomatis nilai soal aktif bila opsi A–E sudah dipilih tapi belum diklik "Periksa Jawaban" */
+      const autoGraded = autoGradePendingLatihan(anchorBtn);
+      if (autoGraded) renderWorkspaceBody();
+
+      const { unanswered, flagged } = countSessionPendingStatus();
+      if (unanswered > 0 || flagged > 0) {
+        const msgParts = [];
+        if (unanswered > 0) msgParts.push(`<b>${unanswered} soal</b> yang belum dijawab`);
+        if (flagged > 0) msgParts.push(`<b>${flagged} soal</b> yang ditandai ragu-ragu`);
+        const modalMsg = `Masih ada ${msgParts.join(' dan ')}. Yakin ingin mengakhiri sesi dan melihat hasil akhirmu?`;
+
+        if (u && typeof u.modal === 'function') {
+          const m = u.modal({
+            size: 'sm',
+            dismissible: true,
+            html: `
+              <div class="modal-head">
+                <div class="ic-box sm solid t-amber"><i data-lucide="flag"></i></div>
+                <div class="min-w-0 flex-1">
+                  <div class="eyebrow">Konfirmasi Akhiri Sesi</div>
+                  <h3 class="h-card c-ink">Selesaikan (${u.esc(ws.subMeta.code)})?</h3>
+                </div>
+                <button type="button" data-close class="icon-btn" aria-label="Tutup"><i data-lucide="x"></i></button>
+              </div>
+              <div class="modal-body stack-3">
+                <p class="t-sm fw-7 c-ink2" style="line-height:1.55">${modalMsg}</p>
+                <div class="well p-3 t-xs fw-7 c-muted inline-flex items-center gap-2">
+                  <i data-lucide="info" class="ic-xs shrink-0"></i>
+                  <span>Jawaban yang sudah kamu pilih tetap tersimpan permanen ke akunmu dan dapat ditinjau kembali kapan saja.</span>
+                </div>
+              </div>
+              <div class="modal-foot justify-end gap-2 flex-wrap">
+                <button type="button" class="btn btn-white btn-sm" data-qb-cancel-finish data-close>Kembali Mengerjakan</button>
+                <button type="button" class="btn btn-primary btn-sm" data-qb-confirm-finish><i data-lucide="flag" class="ic-xs"></i><span>Ya, Selesaikan &amp; Simpan</span></button>
+              </div>
+            `,
+          });
+          u.icons(m.el);
+          u.$('[data-qb-confirm-finish]', m.el)?.addEventListener('click', () => {
+            m.close();
+            finalizeSubchapterSession(false, anchorBtn);
+          });
+          return;
+        }
+      }
+      finalizeSubchapterSession(false, anchorBtn);
+    }
+
+    function finalizeSubchapterSession(timedOut = false, anchorBtn = null) {
+      const ws = uiState.ws;
+      if (!ws || ws.sessionFinished) return;
+      stopTimer();
+
+      autoGradePendingLatihan(anchorBtn);
+
+      const indices = Array.isArray(ws.questionIndices) && ws.questionIndices.length
+        ? ws.questionIndices
+        : Array.from({ length: ws.subMeta.questionCount }, (_, i) => i + 1);
+      const total = ws.isMixedTryout ? indices.length : ws.subMeta.questionCount;
+      const commitItems = [];
+      const mixedBatch = [];
+      const attempts = ws.isMixedTryout ? {} : (store.getQuestionAttempts()[ws.subMeta.code] || {});
+      let mixedCorrect = 0;
+      let mixedAnswered = 0;
+
+      if (ws.mode === 'tryout') {
+        indices.forEach((i) => {
+          const chosen = ws.examAnswers[i];
+          const qItem = getQuestionSync(ws.subMeta.code, i);
+          if (!qItem || !isAnswerReady(qItem, chosen)) return;
+          const ev = evaluateAns(qItem, chosen);
+          if (!ev.isValid) return;
+          ws.evaluations[i] = ev;
+          mixedAnswered += 1;
+          if (ev.isCorrect) mixedCorrect += 1;
+          const prevFlag = Boolean(attempts[String(i)] && attempts[String(i)].flagged);
+          if (ws.isMixedTryout) {
+            if (qItem._origSubCode && qItem._origQIdx) {
+              mixedBatch.push({
+                subchapterCode: qItem._origSubCode,
+                questionIndex: qItem._origQIdx,
+                selectedOption: ev.selectedOption,
+                answerPayload: ev.answerPayload,
+                isCorrect: ev.isCorrect,
+                flagged: prevFlag,
+              });
+            }
+          } else {
+            commitItems.push({
+              questionIndex: i,
+              selectedOption: ev.selectedOption,
+              answerPayload: ev.answerPayload,
+              isCorrect: ev.isCorrect,
+              flagged: prevFlag,
+            });
+          }
+        });
+      }
+
+      const elapsedSec = ws.mode === 'tryout'
+        ? Math.max(1, ws.secondsTotal - ws.secondsLeft)
+        : Math.max(1, Math.round((Date.now() - (ws.startedAt || Date.now())) / 1000));
+
+      let finalSummary = null;
+      if (ws.isMixedTryout) {
+        const batchRes = mixedBatch.length && typeof store.recordExamBatch === 'function'
+          ? store.recordExamBatch(mixedBatch, anchorBtn || false)
+          : { xpGain: 0 };
+        const scorePct = Math.round((mixedCorrect / Math.max(1, indices.length)) * 100);
+        finalSummary = {
+          subchapterCode: ws.subMeta.code,
+          packageCode: ws.subMeta.packageCode,
+          mode: 'tryout',
+          totalQuestions: indices.length,
+          answeredCount: mixedAnswered,
+          correctCount: mixedCorrect,
+          wrongCount: Math.max(0, mixedAnswered - mixedCorrect),
+          unansweredCount: Math.max(0, indices.length - mixedAnswered),
+          scorePercent: scorePct,
+          bestScorePercent: scorePct,
+          xpEarned: (batchRes && batchRes.xpGain) || 0,
+          newXpAwardedNow: (batchRes && batchRes.xpGain) || 0,
+          totalUniqueXpFromSub: mixedCorrect * 15,
+          durationSec: elapsedSec,
+          completedAt: new Date().toISOString(),
+        };
+      } else {
+        const summary = typeof store.completeSubchapterSession === 'function'
+          ? store.completeSubchapterSession({
+              subchapterCode: ws.subMeta.code,
+              packageCode: ws.subMeta.packageCode,
+              grade: ws.subMeta.grade,
+              mode: ws.mode,
+              totalQuestions: total,
+              items: commitItems,
+              durationSec: elapsedSec,
+              sessionXpAlreadyAwarded: ws.sessionXpEarned || 0,
+              anchor: anchorBtn || false,
+            })
+          : null;
+        finalSummary = summary || {
+          subchapterCode: ws.subMeta.code,
+          packageCode: ws.subMeta.packageCode,
+          mode: ws.mode,
+          totalQuestions: total,
+          answeredCount: 0,
+          correctCount: 0,
+          wrongCount: 0,
+          unansweredCount: total,
+          scorePercent: 0,
+          bestScorePercent: 0,
+          xpEarned: ws.sessionXpEarned || 0,
+          newXpAwardedNow: 0,
+          totalUniqueXpFromSub: 0,
+          durationSec: elapsedSec,
+          completedAt: new Date().toISOString(),
+        };
+      }
+
+      let irtScore = null;
+      if (ws.mode === 'tryout') {
+        const denom = Math.max(1, finalSummary.totalQuestions || total);
+        const speedBonus = finalSummary.answeredCount > 0
+          ? Math.round((ws.secondsLeft / Math.max(1, ws.secondsTotal)) * 120)
+          : 0;
+        irtScore = finalSummary.answeredCount === 0
+          ? 0
+          : Math.min(1000, Math.round(250 + (finalSummary.correctCount / denom) * 630 + (finalSummary.correctCount > 0 ? speedBonus : 0)));
+      }
+
+      ws.sessionFinished = true;
+      ws.examSubmitted = true;
+      ws.timedOut = timedOut;
+      ws.resultSummary = finalSummary;
+      ws.irtScore = irtScore;
+      ws.reviewFilter = 'all';
+      ws.expandedExps = new Set();
+
+      if (finalSummary.scorePercent >= 80 && typeof u.confetti === 'function') {
+        u.confetti(140);
+      }
+      if (EK.audio) {
+        if (finalSummary.scorePercent >= 60) EK.audio.summit();
+        else EK.audio.click();
+      }
+      render();
+    }
+
+    function sendQuestionToTutor(qItem, chosenOption) {
+      const ws = uiState.ws;
+      const sc = ws ? ws.subMeta : bank.SUBCHAPTER_MAP.get(qItem.subchapterCode);
+      const qType = qItem.question_type || 'mcq';
+      let bodyLines = '';
+      if (qType === 'true_false_table') {
+        bodyLines = (qItem.statements || []).map((st, i) => `${i + 1}. ${st.text} (Kunci: ${st.isTrue ? 'Benar' : 'Salah'})`).join('\n');
+      } else if (qType === 'multi_select') {
+        const keys = (qItem.correctIndices || []).map((k) => Number(k) + 1).join(', ');
+        bodyLines = (qItem.opts || []).map((o, i) => `${i + 1}. ${o}`).join('\n') + `\nKunci pernyataan benar: ${keys}.`;
+      } else {
+        const optsLines = (qItem.opts || []).map((o, i) => `${LETTERS[i]}. ${o}`).join('\n');
+        const userLine = chosenOption !== null && chosenOption !== undefined && !Array.isArray(chosenOption)
+          ? `\nJawaban yang kupilih: ${LETTERS[chosenOption]}. Kunci yang tertera: ${LETTERS[qItem.correctIndex]}.`
+          : '';
+        bodyLines = `${optsLines}${userLine}`;
+      }
+      EK.pendingPrompt = `Tolong bantu bedah soal HOTS Ekonomi (${sc ? `${sc.code} - ${sc.title}` : qItem.subchapterCode}) nomor #${qItem.questionIndex} ini langkah demi langkah:\n\n${qItem.stem}\n\n${bodyLines}\n\nJelaskan alur logika/hitungannya serta kenapa opsi/pernyataan lainnya salah.`;
+      location.hash = '#tutor';
+    }
+
+    const t = (k, p) => (EK.t ? EK.t(k, p) : k);
+    function renderQuickHub() {
+      const g = computeGlobalStats();
+      return `
+        <div class="qb-hub-grid">
+          <button type="button" class="qb-hub-card is-drill" data-qb-hub="drill">
+            <span class="qb-hub-ico t-emerald"><i data-lucide="book-open-check"></i></span>
+            <span class="qb-hub-copy">
+              <strong>${u.esc(t('qb.hubDrillTitle'))}</strong>
+              <small>${u.esc(t('qb.hubDrillDesc'))}</small>
+            </span>
+          </button>
+
+          <button type="button" class="qb-hub-card is-tryout" data-qb-hub="tryout">
+            <span class="qb-hub-ico t-indigo"><i data-lucide="timer"></i></span>
+            <span class="qb-hub-copy">
+              <strong>${u.esc(t('qb.hubTryoutTitle'))}</strong>
+              <small>${u.esc(t('qb.hubTryoutDesc'))}</small>
+            </span>
+          </button>
+
+          <button type="button" class="qb-hub-card is-recap ${uiState.screen === 'recap' ? 'is-active' : ''}" data-qb-hub="recap">
+            <span class="qb-hub-ico t-amber"><i data-lucide="bar-chart-3"></i></span>
+            <span class="qb-hub-copy">
+              <strong>${u.esc(t('qb.hubRecapTitle'))}</strong>
+              <small>${g.wrong > 0 ? `${g.wrong} · ${g.acc}%` : `${g.attempted}/${g.total} · ${u.esc(t('qb.viewRecap'))}`}</small>
+            </span>
+          </button>
+        </div>
+      `;
+    }
+
+    function renderPackageAccordion() {
+      const pkgs = getFilteredPackages();
+      if (!pkgs.length) {
+        return `
+          <div class="card p-5 text-center">
+            <h3 class="h-card c-ink">Tidak Ada Soal pada Kombinasi Filter Ini</h3>
+            <p class="t-sm fw-6 c-muted mt-1">Coba pilih <b>Semua Sumber</b> atau ubah tingkat kesulitan untuk melihat seluruh koleksi soal HOTS.</p>
+            <button type="button" class="btn btn-primary btn-sm mt-3" data-qb-reset-filters>Reset Filter</button>
+          </div>
+        `;
+      }
+      return `
+        <div class="qb-accordion-stack" id="qbAccordionRoot">
+          ${pkgs.map((pkg) => {
+            const pStat = computePackageProgress(pkg);
+            const isSubFiltered = uiState.filter === 'accounting_quant' || uiState.difficultyFilter !== 'all' || uiState.sourceFilter !== 'all';
+            const pTotal = isSubFiltered ? pStat.total : pkg.totalQuestions;
+            const pPct = pTotal > 0 ? Math.min(100, Math.round((pStat.attempted / pTotal) * 100)) : 0;
+            const isOpen = uiState.openPackages.has(pkg.code);
+            const pkgMediaHtml = interactionPanel && Array.isArray(pkg.mediaBadges) && pkg.mediaBadges.length
+              ? interactionPanel.renderMediaBadges(pkg.mediaBadges, 5)
+              : '';
+            return `
+              <section class="qb-pkg-card tone-${pkg.tone} ${isOpen ? 'is-open' : ''}">
+                <div class="qb-pkg-head" data-qb-toggle-pkg="${pkg.code}" role="button" tabindex="0" aria-expanded="${isOpen}">
+                  <div class="qb-pkg-main">
+                    <div class="qb-pkg-badges">
+                      <span class="qb-code-pill tone-${pkg.tone}" data-no-translate="true" dir="ltr">${u.esc(pkg.code)}</span>
+                      <span class="qb-total-pill">${pTotal} ${u.esc(t('qb.questionsUnit'))} HOTS</span>
+                      <span class="qb-prog-pill ${pStat.attempted >= pTotal && pTotal > 0 ? 'is-done' : ''}">
+                        ${u.esc(t('qb.progressWork'))} : <b class="tabular" data-no-translate="true" dir="ltr">${pStat.attempted}/${pTotal}</b>
+                      </span>
+                      ${pkgMediaHtml}
+                    </div>
+                    <h2 class="qb-pkg-title">${u.esc(lc(pkg.title))}</h2>
+                    <p class="qb-pkg-sub">${u.esc(lc(pkg.subtitle))}</p>
+                    <div class="qb-pkg-bar-wrap">
+                      <div class="prog xs ${pkg.tone}"><span style="width:${pPct}%"></span></div>
+                      <span class="t-xs fw-8 c-muted tabular">${u.esc(t('qb.completedPct', { pct: pPct }))}</span>
+                    </div>
+                  </div>
+                  <div class="qb-pkg-actions">
+                    <button type="button" class="btn btn-secondary btn-sm" data-qb-pkg-recap="${pkg.code}">
+                      <i data-lucide="pie-chart" class="ic-xs"></i> ${u.esc(t('qb.viewRecap'))}
+                    </button>
+                    <span class="qb-chevron"><i data-lucide="chevron-down" class="ic-md"></i></span>
+                  </div>
+                </div>
+
+                ${isOpen ? `
+                  <div class="qb-pkg-body">
+                    ${pkg.chapters.map((ch) => {
+                      const cStat = computeChapterProgress(ch);
+                      const chOpen = uiState.openChapters.has(ch.code);
+                      return `
+                        <div class="qb-chap-card ${chOpen ? 'is-open' : ''}">
+                          <button type="button" class="qb-chap-head" data-qb-toggle-ch="${ch.code}" aria-expanded="${chOpen}">
+                            <div class="qb-chap-info">
+                              <span class="qb-chap-code">${u.esc(t('common.chapterWord'))} ${u.esc(ch.code)}</span>
+                              <strong class="qb-chap-title">${u.esc(lc(ch.title))}</strong>
+                              <span class="qb-chap-meta">${u.esc(t('qb.subchaptersCount'))} ${ch.subchapters.length} &nbsp;|&nbsp; ${u.esc(t('qb.progressWork'))}: <b class="${cStat.attempted >= cStat.total ? 'c-green' : 'c-amber'}">${cStat.attempted}</b>/${cStat.total}</span>
+                            </div>
+                            <span class="qb-chap-chevron"><i data-lucide="chevron-down" class="ic-sm"></i></span>
+                          </button>
+
+                          ${chOpen ? `
+                            <div class="qb-sub-list">
+                              ${ch.subchapters.map((sc) => {
+                                const sStat = computeSubProgress(sc.code, sc.questionCount);
+                                const scVisibleTotal = sStat.total;
+                                const isDone = sStat.attempted >= scVisibleTotal && scVisibleTotal > 0;
+                                const subRes = typeof store.getSubchapterResult === 'function' ? store.getSubchapterResult(sc.code) : null;
+                                const hasSavedProgress = Boolean(subRes) || sStat.attempted > 0;
+                                const scoreLabel = subRes ? `${subRes.scorePercent}%` : (sStat.attempted > 0 ? `${Math.round((sStat.correct / Math.max(1, scVisibleTotal)) * 100)}%` : '');
+                                const diffMeta = (bank.DIFFICULTY_LEVELS && bank.DIFFICULTY_LEVELS[sc.difficulty]) || { label: 'HOTS Menengah', i18nKey: 'qb.diffMedium', dotCls: 'is-amber', badgeCls: 'badge-amber' };
+                                const diffLabel = diffMeta.i18nKey ? t(diffMeta.i18nKey) : (diffMeta.short || diffMeta.label);
+                                const subMediaHtml = interactionPanel && Array.isArray(sc.mediaBadges) && sc.mediaBadges.length
+                                  ? interactionPanel.renderMediaBadges(sc.mediaBadges, 4)
+                                  : '';
+                                return `
+                                  <div class="qb-sub-row" role="button" tabindex="0" data-qb-open-sub="${sc.code}">
+                                    <div class="qb-sub-left">
+                                      <div class="qb-sub-title">
+                                        <span class="qb-sub-code" data-no-translate="true" dir="ltr">(${u.esc(sc.code)})</span> - <span>${u.esc(lc(sc.title))}</span>
+                                      </div>
+                                      <div class="qb-sub-progress flex items-center gap-2 flex-wrap">
+                                        <span class="badge ${diffMeta.badgeCls}" style="font-size:10.5px;padding:2px 8px"><i class="diff-dot ${diffMeta.dotCls || 'is-amber'}"></i><span>${u.esc(diffLabel)}</span></span>
+                                        ${subMediaHtml}
+                                        <span>${u.esc(t('qb.progressWork'))} : <span class="qb-cnt-num ${isDone ? 'is-done' : 'is-pending'}">${sStat.attempted}</span>/${scVisibleTotal}</span>
+                                        ${hasSavedProgress ? `<span class="qb-score-mini ${Number(subRes?.scorePercent ?? 0) >= 80 ? 'is-high' : Number(subRes?.scorePercent ?? 0) >= 60 ? 'is-mid' : 'is-low'}">Skor ${scoreLabel}</span>` : ''}
+                                        ${sStat.flagged ? `<span class="qb-flag-mini inline-flex items-center gap-1"><i data-lucide="flag" class="ic-xs"></i>${sStat.flagged}</span>` : ''}
+                                      </div>
+                                    </div>
+                                    <div class="qb-sub-right-wrap">
+                                      ${hasSavedProgress ? `
+                                        <button type="button" class="btn btn-xs btn-white qb-sub-res-btn" data-qb-view-sub-result="${sc.code}" title="${u.esc(t('qb.viewResultBtn'))}">
+                                          <i data-lucide="bar-chart-3" class="ic-xs"></i><span>${u.esc(t('qb.viewResultBtn'))}</span>
+                                        </button>
+                                      ` : ''}
+                                      <div class="qb-sub-right">
+                                        <span class="qb-count-big">${scVisibleTotal}</span>
+                                        <span class="qb-count-lbl">${u.esc(t('qb.questionsUnit'))}</span>
+                                      </div>
+                                    </div>
+                                  </div>
+                                `;
+                              }).join('')}
+                            </div>
+                          ` : ''}
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                ` : ''}
+              </section>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function renderRecapView() {
+      const myGrade = getMyGrade();
+      const allowedPkgs = getAllowedPackages(myGrade);
+      const allowedCodeSet = new Set(allowedPkgs.map((p) => p.code));
+      const targetPkg = (uiState.recapPackageCode && allowedCodeSet.has(uiState.recapPackageCode))
+        ? bank.PACKAGE_MAP.get(uiState.recapPackageCode)
+        : null;
+      const g = computeGlobalStats();
+      const pkgsToShow = targetPkg ? [targetPkg] : allowedPkgs;
+      const wrongList = store.getWrongAttempts().filter((w) => {
+        const sc = bank.SUBCHAPTER_MAP.get(w.subchapterCode);
+        if (!sc || !allowedCodeSet.has(sc.packageCode)) return false;
+        if (!targetPkg) return true;
+        return sc.packageCode === targetPkg.code;
+      });
+
+      const weakSubchapters = [];
+      pkgsToShow.forEach((p) =>
+        p.chapters.forEach((c) =>
+          c.subchapters.forEach((sc) => {
+            const st = store.getSubchapterStats(sc.code);
+            if (st.attempted > 0) {
+              const acc = Math.round((st.correct / st.attempted) * 100);
+              weakSubchapters.push({ sc, ...st, acc });
+            }
+          })
+        )
+      );
+      weakSubchapters.sort((a, b) => a.acc - b.acc || b.wrong - a.wrong);
+
+      return `
+        <div class="qb-recap-panel">
+          <div class="flex items-center justify-between flex-wrap gap-3 mb-4">
+            <div>
+              <h2 class="h-section c-ink">${targetPkg ? `Rekap Hasil · ${u.esc(targetPkg.code)}` : `Rekap & Evaluasi Kelemahan Kelas ${myGrade}`}</h2>
+              <p class="t-sm fw-7 c-muted mt-1">${targetPkg ? u.esc(targetPkg.title) : `Statistik paket soal HOTS khusus Kelas ${myGrade} dan daftar soal yang perlu diulang`}</p>
+            </div>
+            <div class="flex gap-2">
+              ${targetPkg && allowedPkgs.length > 1 ? `<button type="button" class="btn btn-secondary btn-sm" data-qb-recap-all>Semua Paket Kelas ${myGrade}</button>` : ''}
+              <button type="button" class="btn btn-primary btn-sm" data-qb-back-list>← Kembali ke Paket</button>
+            </div>
+          </div>
+
+          <div class="grid-3 mb-5" style="gap:12px">
+            <div class="card card-sm">
+              <div class="t-xs fw-8 uppercase c-muted">Total Soal Dikerjakan</div>
+              <div class="h-title mt-1 c-ink tabular">${g.attempted} / ${g.total}</div>
+              <div class="t-xs fw-7 c-muted mt-1">Dimulai murni dari 0</div>
+            </div>
+            <div class="card card-sm">
+              <div class="t-xs fw-8 uppercase c-muted">Ketepatan Jawaban (Akurasi)</div>
+              <div class="h-title mt-1 ${g.acc >= 75 ? 'c-green' : 'c-amber'} tabular">${g.acc}%</div>
+              <div class="t-xs fw-7 c-muted mt-1">${g.correct} benar · ${g.wrong} salah</div>
+            </div>
+            <div class="card card-sm">
+              <div class="t-xs fw-8 uppercase c-muted">XP Dari Bank Soal</div>
+              <div class="h-title mt-1 c-indigo tabular">+${g.xpEarned} XP</div>
+              <div class="t-xs fw-7 c-muted mt-1">+15 XP per soal HOTS benar</div>
+            </div>
+          </div>
+
+          <div class="cols-2" style="gap:16px;align-items:start">
+            <div class="card">
+              <h3 class="h-card c-ink mb-3">Penguasaan per Sub-Bab yang Sudah Dicoba</h3>
+              ${weakSubchapters.length ? `
+                <div class="flex-col gap-3">
+                  ${weakSubchapters.slice(0, 12).map((w) => `
+                    <div class="qb-weak-item">
+                      <div class="flex justify-between gap-2 t-sm fw-8">
+                        <span class="truncate">(${u.esc(w.sc.code)}) ${u.esc(w.sc.title)}</span>
+                        <span class="${w.acc >= 75 ? 'c-green' : 'c-amber'} shrink-0 tabular">${w.acc}%</span>
+                      </div>
+                      <div class="prog xs ${w.acc >= 75 ? 'green' : 'amber'} mt-2"><span style="width:${w.acc}%"></span></div>
+                      <div class="flex justify-between items-center mt-2 t-xs fw-7 c-muted gap-2 flex-wrap">
+                        <span>${w.attempted}/${w.sc.questionCount} dikerjakan (${w.correct} benar, ${w.wrong} salah)</span>
+                        <div class="flex gap-2">
+                          <button type="button" class="btn btn-xs btn-white" data-qb-view-sub-result="${w.sc.code}"><i data-lucide="bar-chart-3" class="ic-xs"></i><span>${u.esc(t('qb.viewResultBtn'))}</span></button>
+                          <button type="button" class="btn btn-xs btn-secondary" data-qb-open-sub="${w.sc.code}">Latih Lagi</button>
+                        </div>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : `
+                <div class="p-4 text-center c-muted fw-7 t-sm">Belum ada soal yang dikerjakan. Pilih salah satu Sub-Bab untuk mulai berlatih!</div>
+              `}
+            </div>
+
+            <div class="card">
+              <h3 class="h-card c-ink mb-3">Daftar Soal Dijawab Salah (${wrongList.length})</h3>
+              ${wrongList.length ? `
+                <div class="flex-col gap-2">
+                  ${wrongList.slice(0, 15).map((item) => {
+                    const sm = bank.SUBCHAPTER_MAP.get(item.subchapterCode);
+                    return `
+                      <div class="qb-wrong-row">
+                        <div class="min-w-0 flex-1">
+                          <div class="t-sm fw-9 c-ink">(${u.esc(item.subchapterCode)}) Soal #${item.questionIndex}</div>
+                          <div class="t-xs fw-7 c-muted truncate">${u.esc(sm ? sm.title : '')} · Pilihanmu: ${LETTERS[item.selected] || '-'}</div>
+                        </div>
+                        <button type="button" class="btn btn-xs btn-indigo shrink-0" data-qb-retry-sub="${u.esc(item.subchapterCode)}" data-qb-retry-idx="${item.questionIndex}">
+                          Ulangi
+                        </button>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              ` : `
+                <div class="p-4 text-center c-muted fw-7 t-sm">
+                  Belum ada catatan kesalahan jawaban. Pertahankan ketelitianmu saat mengerjakan soal HOTS!
+                </div>
+              `}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderResultReviewScreen(ws) {
+      const r = ws.resultSummary || {};
+      const total = Number(r.totalQuestions) || ws.subMeta.questionCount;
+      const attempts = store.getQuestionAttempts()[ws.subMeta.code] || {};
+      const scorePct = Math.max(0, Math.min(100, Number(r.scorePercent) || 0));
+      const bestPct = Math.max(scorePct, Number(r.bestScorePercent) || 0);
+      const pred = getScorePredicate(scorePct);
+      const nextSub = getNextSubchapter(ws.subMeta.code);
+
+      const radius = 52;
+      const circumference = Math.round(2 * Math.PI * radius);
+      const dashOffset = Math.round(circumference * (1 - scorePct / 100));
+
+      const allItems = [];
+      const wrongNums = [];
+      let calcCorrect = 0;
+      let calcWrong = 0;
+      let calcBlank = 0;
+
+      const reviewNums = ws.isMixedTryout
+        ? (ws.questionIndices || Array.from({ length: total }, (_, i) => i + 1))
+        : Array.from({ length: total }, (_, i) => i + 1);
+
+      for (const num of reviewNums) {
+        const qItem = getQuestionSync(ws.subMeta.code, num);
+        const att = ws.isMixedTryout ? null : attempts[String(num)];
+        const mixedAns = ws.isMixedTryout ? ws.examAnswers[num] : null;
+        const hasChosen = ws.isMixedTryout
+          ? isAnswerReady(qItem, mixedAns)
+          : Boolean(att && att.selected !== null && att.selected !== undefined && Number(att.selected) >= 0);
+        const payload = ws.isMixedTryout
+          ? mixedAns
+          : (att && att.answerPayload !== undefined && att.answerPayload !== null ? att.answerPayload : (hasChosen ? Number(att.selected) : null));
+        const isBlank = !hasChosen;
+        const ev = !isBlank && qItem ? evaluateAns(qItem, payload) : null;
+        const isOk = !isBlank && Boolean(ev && ev.isValid ? ev.isCorrect : (att && att.isCorrect));
+        if (isBlank) calcBlank += 1;
+        else if (isOk) calcCorrect += 1;
+        else {
+          calcWrong += 1;
+          wrongNums.push(num);
+        }
+        allItems.push({ num, qItem, chosen: payload, isBlank, isOk, evalRes: ev, flagged: Boolean(att && att.flagged) });
+      }
+
+      const correctCount = r.correctCount !== undefined ? Number(r.correctCount) : calcCorrect;
+      const wrongCount = r.wrongCount !== undefined ? Number(r.wrongCount) : calcWrong;
+      const blankCount = r.unansweredCount !== undefined ? Number(r.unansweredCount) : calcBlank;
+      const xpShown = Number(r.xpEarned ?? 0);
+      const totalSubXp = Number(r.totalUniqueXpFromSub ?? (correctCount * 15));
+      const activeFilter = ws.reviewFilter || 'all';
+
+      const visibleItems = allItems.filter((it) => {
+        if (activeFilter === 'wrong') return !it.isBlank && !it.isOk;
+        if (activeFilter === 'correct') return !it.isBlank && it.isOk;
+        return true;
+      });
+
+      const formatAnsSummary = (qItem, payload, isBlank) => {
+        if (isBlank || !qItem) return 'Belum Dijawab';
+        const qType = qItem.question_type || 'mcq';
+        if (qType === 'true_false_table') {
+          return Array.isArray(payload) ? payload.map((b) => (b ? 'B' : 'S')).join('-') : 'Dijawab';
+        }
+        if (qType === 'multi_select') {
+          return Array.isArray(payload) ? payload.map((i) => Number(i) + 1).join(', ') : 'Dijawab';
+        }
+        return LETTERS[Number(payload)] || '-';
+      };
+
+      const formatKeySummary = (qItem) => {
+        if (!qItem) return '-';
+        const qType = qItem.question_type || 'mcq';
+        if (qType === 'true_false_table') {
+          return (qItem.statements || []).map((st) => (st.isTrue ? 'B' : 'S')).join('-');
+        }
+        if (qType === 'multi_select') {
+          return (qItem.correctIndices || []).map((i) => Number(i) + 1).join(', ');
+        }
+        return LETTERS[Number(qItem.correctIndex)] || '-';
+      };
+
+      const t = (k, p) => (EK.t ? EK.t(k, p) : k);
+      const rowsHtml = visibleItems.length
+        ? visibleItems.map((it) => {
+            const { num, qItem, chosen, isBlank, isOk } = it;
+            const isExpanded = ws.expandedExps && ws.expandedExps.has(num);
+            const chosenLetter = formatAnsSummary(qItem, chosen, isBlank);
+            const keyLetter = formatKeySummary(qItem);
+            const stemText = qItem ? qItem.stem : '';
+            const snippet = stemText.length > 175 ? `${stemText.slice(0, 175)}…` : stemText;
+            const sourceBarHtml = qItem && interactionPanel ? interactionPanel.renderSourceAttribution(qItem) : '';
+
+            return `
+              <div class="qb-rev-item ${isBlank ? 'is-blank' : isOk ? 'is-ok' : 'is-err'}" data-qb-rev-row="${num}">
+                <div class="qb-rev-head">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="qb-rev-num">Nomor #${num}</span>
+                    <span class="badge ${isBlank ? 'badge-slate' : isOk ? 'badge-emerald' : 'badge-rose'}">
+                      ${isBlank ? u.esc(t('qb.unanswered')) : isOk ? '✓ ' + u.esc(t('qb.correct')) : '✕ ' + u.esc(t('qb.wrong'))}
+                    </span>
+                    ${it.flagged ? '<span class="badge badge-amber"><i data-lucide="flag" class="ic-xs"></i><span>Ragu</span></span>' : ''}
+                  </div>
+                  <div class="qb-rev-ans-pair">
+                    <span class="qb-ans-chip ${isBlank ? 'is-blank' : isOk ? 'is-ok' : 'is-err'}">
+                      Jawaban Kamu: <b>${u.esc(chosenLetter)}</b>
+                    </span>
+                    <span class="qb-ans-chip is-key">
+                      Kunci Jawaban: <b>${u.esc(keyLetter)}</b>
+                    </span>
+                  </div>
+                </div>
+
+                ${qItem ? `
+                  <p class="qb-rev-snippet">${formatRichText(snippet)}</p>
+                  ${sourceBarHtml}
+                  <div class="qb-rev-actions">
+                    <button type="button" class="btn btn-xs btn-white" data-qb-toggle-exp="${num}" aria-expanded="${isExpanded}">
+                      ${u.esc(isExpanded ? t('qb.hideExplanation') : t('qb.viewExplanation'))}
+                    </button>
+                    <button type="button" class="btn btn-xs btn-indigo" data-qb-tutor-idx="${num}">
+                      ${u.esc(t('qb.askTutor'))}
+                    </button>
+                  </div>
+
+                  ${isExpanded ? `
+                    <div class="qb-rev-exp-panel" data-qb-exp-panel="${num}">
+                      ${qItem.formulaHint ? `<div class="qb-formula-hint mb-2"><b>Rumus / Prinsip Kunci:</b> ${u.esc(qItem.formulaHint)}</div>` : ''}
+                      <div class="t-xs fw-9 c-ink mb-1">Pembahasan Langkah-demi-Langkah:</div>
+                      <div class="t-xs fw-6 c-ink2" style="line-height:1.65">${formatRichText(qItem.explanation)}</div>
+                      ${qItem.opts && qItem.opts[Number(qItem.correctIndex)] ? `
+                        <div class="qb-rev-key-full mt-2">
+                          <b>Kunci (${keyLetter}):</b> ${formatRichText(qItem.opts[Number(qItem.correctIndex)])}
+                        </div>
+                      ` : ''}
+                    </div>
+                  ` : ''}
+                ` : ''}
+              </div>
+            `;
+          }).join('')
+        : `
+          <div class="p-5 text-center well fw-7 t-sm c-muted">
+            ${activeFilter === 'wrong'
+              ? '🎉 Tidak ada jawaban salah pada sub-bab ini! Pertahankan ketelitianmu.'
+              : activeFilter === 'correct'
+                ? 'Belum ada soal yang terjawab benar di sub-bab ini. Yuk pelajari pembahasannya dan coba lagi!'
+                : 'Belum ada data tinjauan soal untuk ditampilkan.'}
+          </div>
+        `;
+
+      const modeBadgeText = ws.mode === 'tryout' ? t('qb.tryoutMode') : t('qb.practiceMode');
+
+      return `
+        <div class="qb-result-shell" data-qb-result-screen>
+          <!-- Header Skor & Predikat -->
+          <div class="qb-result-hero card tone-${pred.tone}">
+            <div class="qb-result-hero-left">
+              <div class="qb-score-ring-wrap" aria-label="Skor akhir ${scorePct} persen">
+                <svg class="qb-score-ring-svg" viewBox="0 0 128 128" width="128" height="128">
+                  <circle class="qb-ring-track" cx="64" cy="64" r="${radius}" />
+                  <circle
+                    class="qb-ring-fill"
+                    cx="64"
+                    cy="64"
+                    r="${radius}"
+                    style="stroke:${pred.ringColor};stroke-dasharray:${circumference};stroke-dashoffset:${dashOffset}"
+                  />
+                </svg>
+                <div class="qb-ring-center">
+                  <strong class="qb-ring-pct tabular">${scorePct}%</strong>
+                  <span class="qb-ring-lbl">SKOR AKHIR</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="qb-result-hero-mid">
+              <div class="flex items-center gap-3 flex-wrap">
+                ${scorePct >= 80 && typeof u.renderUserAvatar === 'function' ? u.renderUserAvatar(store.get().user, 64, '', { animated: true, celebrate: true }) : ''}
+                <div class="flex items-center gap-2 flex-wrap flex-1">
+                  <span class="badge badge-${pred.tone === 'rose' ? 'rose' : pred.tone === 'amber' ? 'amber' : 'emerald'} qb-pred-badge">${pred.label}</span>
+                  <span class="badge badge-indigo">${modeBadgeText}</span>
+                  ${r.durationSec ? `<span class="badge badge-slate">⏱️ Durasi ${formatTimer(r.durationSec)}</span>` : ''}
+                  ${bestPct > scorePct ? `<span class="badge badge-slate">Rekor Terbaik: ${bestPct}%</span>` : ''}
+                </div>
+              </div>
+              <h2 class="h-section c-ink mt-2">
+                ${ws.timedOut ? 'Waktu Ujian Habis — Hasil Tersimpan!' : `Hasil Pengerjaan (${u.esc(ws.subMeta.code)})`}
+              </h2>
+              <div class="t-sm fw-8 c-ink2 mt-1">${u.esc(ws.subMeta.title)}</div>
+              <p class="t-xs fw-6 c-muted mt-1">${pred.sub}</p>
+            </div>
+
+            ${ws.irtScore !== null && ws.irtScore !== undefined ? `
+              <div class="qb-irt-badge shrink-0">
+                <span>SKOR IRT ESTIMASI</span>
+                <strong>${ws.irtScore}</strong>
+              </div>
+            ` : ''}
+          </div>
+
+          <!-- 4 Kartu Statistik Hasil -->
+          <div class="qb-stat-grid-4">
+            <div class="qb-stat-card is-green">
+              <span class="qb-stat-k">✅ ${u.esc(t('qb.correct'))}</span>
+              <strong class="qb-stat-v tabular">${correctCount} Soal</strong>
+              <small class="qb-stat-sub">dari ${total} soal HOTS</small>
+            </div>
+            <div class="qb-stat-card is-red">
+              <span class="qb-stat-k">❌ ${u.esc(t('qb.wrong'))}</span>
+              <strong class="qb-stat-v tabular">${wrongCount} Soal</strong>
+              <small class="qb-stat-sub">${wrongCount > 0 ? 'Siap dilatih ulang' : 'Nihil kesalahan'}</small>
+            </div>
+            <div class="qb-stat-card is-gray">
+              <span class="qb-stat-k">⚪ ${u.esc(t('qb.unanswered'))}</span>
+              <strong class="qb-stat-v tabular">${blankCount} Soal</strong>
+              <small class="qb-stat-sub">${blankCount > 0 ? 'Bisa dilanjutkan kapan saja' : 'Semua nomor terjawab'}</small>
+            </div>
+            <div class="qb-stat-card is-amber">
+              <span class="qb-stat-k">⚡ ${u.esc(t('qb.xpEarned'))}</span>
+              <strong class="qb-stat-v tabular">+${xpShown} XP</strong>
+              <small class="qb-stat-sub">Total unik sub-bab: +${totalSubXp} XP</small>
+            </div>
+          </div>
+
+          <!-- Daftar Tinjauan Soal Lengkap (1-N) -->
+          <div class="card qb-review-card">
+            <div class="flex items-center justify-between flex-wrap gap-3 mb-3">
+              <div>
+                <h3 class="h-card c-ink">Tinjauan Jawaban &amp; Pembahasan (Nomor 1–${total})</h3>
+                <p class="t-xs fw-7 c-muted mt-1">Klik tombol pembahasan pada setiap soal untuk membedah rumus &amp; alur analisisnya.</p>
+              </div>
+              <div class="qb-rev-tabs" role="tablist" aria-label="Filter Tinjauan Soal">
+                <button type="button" class="qb-rev-tab ${activeFilter === 'all' ? 'is-active' : ''}" data-qb-rev-filter="all">
+                  ${u.esc(t('qb.all'))} (${total})
+                </button>
+                <button type="button" class="qb-rev-tab is-err ${activeFilter === 'wrong' ? 'is-active' : ''}" data-qb-rev-filter="wrong">
+                  ❌ ${u.esc(t('qb.wrongOnly'))} (${wrongCount})
+                </button>
+                <button type="button" class="qb-rev-tab is-ok ${activeFilter === 'correct' ? 'is-active' : ''}" data-qb-rev-filter="correct">
+                  ✅ ${u.esc(t('qb.correctOnly'))} (${correctCount})
+                </button>
+              </div>
+            </div>
+
+            <div class="flex-col gap-3">${rowsHtml}</div>
+          </div>
+
+          <!-- 3 Tombol Aksi Utama Bagian Bawah -->
+          <div class="qb-result-footer card card-sm">
+            <div class="qb-result-footer-actions">
+              ${wrongNums.length > 0 ? `
+                <button type="button" class="btn btn-amber btn-md" data-qb-retry-wrong>
+                  ${u.esc(t('qb.retryWrong'))} (${wrongNums.length})
+                </button>
+              ` : `
+                <button type="button" class="btn btn-secondary btn-md" data-qb-restart-sub>
+                  <i data-lucide="rotate-ccw" class="ic-sm"></i><span>Kerjakan Ulang Sub-Bab Ini</span>
+                </button>
+              `}
+              <button type="button" class="btn btn-white btn-md" data-qb-back-list>
+                ${u.esc(t('qb.backPackages'))}
+              </button>
+              ${nextSub ? `
+                <button type="button" class="btn btn-primary btn-md qb-btn-finish-3d" data-qb-next-sub="${u.esc(nextSub.code)}">
+                  ${u.esc(t('qb.nextSub'))} (${u.esc(nextSub.code)})
+                </button>
+              ` : ''}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderWorkspaceBody() {
+      const ws = uiState.ws;
+      const bodyEl = u.$('#qbWorkspaceMount', root);
+      if (!ws || !bodyEl) return;
+
+      if (ws.sessionFinished && ws.resultSummary) {
+        bodyEl.innerHTML = renderResultReviewScreen(ws);
+        bindWorkspaceReportEvents(bodyEl);
+        u.icons(bodyEl);
+        const curLang = getCurLang();
+        if (curLang !== 'id' && EK.liveTranslator && typeof EK.liveTranslator.translateSubtree === 'function') {
+          EK.liveTranslator.translateSubtree(bodyEl, curLang);
+        }
+        return;
+      }
+
+      const attempts = ws.isMixedTryout ? {} : (store.getQuestionAttempts()[ws.subMeta.code] || {});
+      const curAttempt = attempts[String(ws.qIndex)] || null;
+      const activeIndices = Array.isArray(ws.questionIndices) && ws.questionIndices.length
+        ? ws.questionIndices
+        : Array.from({ length: ws.subMeta.questionCount }, (_, i) => i + 1);
+      const total = activeIndices.length;
+      const posInList = Math.max(0, activeIndices.indexOf(ws.qIndex));
+      const displayPos = posInList + 1;
+      const qItem = getQuestionSync(ws.subMeta.code, ws.qIndex);
+      const revealed = ws.mode === 'latihan' && Boolean(ws.checked[ws.qIndex]) && Boolean(qItem);
+      const isFlagged = Boolean(curAttempt && curAttempt.flagged);
+
+      const retryQueue = Array.isArray(ws.retryWrongQueue) && ws.retryWrongQueue.length ? ws.retryWrongQueue : null;
+      const retryPos = retryQueue ? retryQueue.indexOf(ws.qIndex) : -1;
+      const isLastInRetry = retryQueue && retryPos >= 0 && retryPos >= retryQueue.length - 1;
+      const isLastQuestion = posInList >= total - 1 || Boolean(isLastInRetry);
+
+      const gridHtml = activeIndices.map((n, slotIdx) => {
+        const att = attempts[String(n)];
+        let cls = 'is-unanswered';
+        if (ws.mode === 'tryout') {
+          const itemAtN = getQuestionSync(ws.subMeta.code, n);
+          if (isAnswerReady(itemAtN, ws.examAnswers[n])) cls = 'is-answered-exam';
+        } else if (att && att.selected !== null && att.selected !== undefined && Number(att.selected) >= 0) {
+          cls = att.isCorrect ? 'is-correct' : 'is-wrong';
+        }
+        const flaggedMark = att && att.flagged ? '•' : '';
+        return `
+          <button type="button" class="qb-num-btn ${cls} ${att && att.flagged ? 'is-flagged' : ''} ${n === ws.qIndex ? 'is-current' : ''}" data-qb-jump="${n}" title="Soal #${slotIdx + 1}">
+            <span>${slotIdx + 1}</span>${flaggedMark ? `<em class="qb-num-flag">${flaggedMark}</em>` : ''}
+          </button>
+        `;
+      }).join('');
+
+      const typeMeta = bank.QUESTION_TYPES[qItem.type] || bank.QUESTION_TYPES.kasus;
+      const diffMeta = (bank.DIFFICULTY_LEVELS && bank.DIFFICULTY_LEVELS[qItem.difficulty || ws.subMeta.difficulty]) || { label: 'HOTS Menengah', i18nKey: 'qb.diffMedium', dotCls: 'is-amber', badgeCls: 'badge-amber' };
+      const typeLabel = qItem.question_type === 'true_false_table'
+        ? 'Tabel Benar/Salah'
+        : qItem.question_type === 'multi_select'
+          ? 'Pilihan Ganda Kompleks'
+          : (typeMeta.i18nKey ? t(typeMeta.i18nKey) : typeMeta.label);
+      const diffLabel = diffMeta.i18nKey ? t(diffMeta.i18nKey) : diffMeta.label;
+      const pendingAns = ws.pendingOption;
+      const canCheck = isAnswerReady(qItem, pendingAns);
+      const evalObj = ws.evaluations[ws.qIndex] || (revealed ? evaluateAns(qItem, pendingAns) : null);
+      const isOkNow = Boolean(evalObj ? evalObj.isCorrect : (Number(pendingAns) === Number(qItem.correctIndex)));
+      const answeredCountNow = ws.mode === 'tryout'
+        ? activeIndices.filter((n) => isAnswerReady(getQuestionSync(ws.subMeta.code, n), ws.examAnswers[n])).length
+        : activeIndices.filter((n) => {
+            const a = attempts[String(n)];
+            return a && a.selected !== null && a.selected !== undefined && Number(a.selected) >= 0;
+          }).length;
+
+      const mediaHtml = mediaRenderer ? mediaRenderer.renderMediaList(qItem.stimulus_media) : '';
+      const mediaBadgesHtml = interactionPanel ? interactionPanel.renderMediaBadges(qItem, 4) : '';
+      const sourceBarHtml = interactionPanel ? interactionPanel.renderSourceAttribution(qItem) : '';
+      const interactionHtml = interactionPanel
+        ? interactionPanel.renderInteractionPanel({
+            qItem,
+            answer: pendingAns,
+            checked: revealed,
+            evaluation: evalObj,
+            mode: ws.mode,
+          })
+        : '';
+
+      let solHeadText = isOkNow ? '✓ Analisis Jawabanmu Tepat! (+15 XP)' : '✕ Belum Sepenuhnya Tepat';
+      if (!isOkNow) {
+        if (qItem.question_type === 'true_false_table') {
+          solHeadText = evalObj && evalObj.summary ? `✕ ${evalObj.summary}` : '✕ Periksa koreksi tiap baris Benar/Salah di atas';
+        } else if (qItem.question_type === 'multi_select') {
+          const keys = (qItem.correctIndices || []).map((k) => Number(k) + 1).join(', ');
+          solHeadText = `✕ Pernyataan Benar: Nomor ${keys}`;
+        } else {
+          solHeadText = `✕ Jawaban Tepat: ${LETTERS[qItem.correctIndex]}`;
+        }
+      }
+
+      const questionHtml = `
+          <div class="qb-question-card card">
+            ${retryQueue ? `
+              <div class="qb-retry-banner mb-3 inline-flex items-center gap-2">
+                <i data-lucide="repeat" class="ic-xs"></i>
+                <span><b>Mode Latih Ulang Soal Salah</b> · Soal ke-${Math.max(1, retryPos + 1)} dari ${retryQueue.length}</span>
+              </div>
+            ` : ''}
+
+            <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="badge ${typeMeta.badgeCls}"><i data-lucide="${typeMeta.icon || 'bar-chart-2'}" class="ic-xs"></i><span>${u.esc(typeLabel)}</span></span>
+                <span class="badge ${diffMeta.badgeCls}"><i class="diff-dot ${diffMeta.dotCls || 'is-amber'}"></i><span>${u.esc(diffLabel)}</span></span>
+                <span class="badge badge-slate">Level ${u.esc(qItem.cognitive || qItem.bloom_level || 'C4')}</span>
+                <span class="badge badge-emerald">${u.esc(t('qb.qOfTotal', { n: displayPos, total }))}</span>
+                ${mediaBadgesHtml}
+              </div>
+              <button type="button" class="btn btn-xs ${isFlagged ? 'btn-amber' : 'btn-secondary'}" data-qb-flag>
+                <i data-lucide="flag" class="ic-xs"></i><span>${isFlagged ? 'Ditandai Ragu-ragu' : 'Tandai Ragu-ragu'}</span>
+              </button>
+            </div>
+
+            ${mediaHtml}
+
+            <div class="qb-stem">${formatRichText(qItem.stem)}</div>
+
+            <!-- BARIS ATRIBUSI SUMBER WAJIB TEPAT DI BAWAH SOAL -->
+            ${sourceBarHtml}
+
+            ${interactionHtml}
+
+            ${revealed ? `
+              <div class="qb-solution-box ${isOkNow ? 'is-ok' : 'is-err'}">
+                <div class="qb-sol-head">
+                  <strong>${u.esc(solHeadText)}</strong>
+                </div>
+                ${qItem.formulaHint ? `<div class="qb-formula-hint"><b>Rumus / Prinsip Kunci:</b> ${u.esc(qItem.formulaHint)}</div>` : ''}
+                <div class="qb-sol-body">${formatRichText(qItem.explanation)}</div>
+                <div class="qb-sol-footer">
+                  <button type="button" class="btn btn-indigo btn-sm" data-qb-ask-tutor>
+                    <i data-lucide="bot" class="ic-sm"></i><span>${u.esc(t('qb.askTutor'))}</span>
+                  </button>
+                </div>
+              </div>
+            ` : ''}
+
+            <div class="qb-nav-footer">
+              <button type="button" class="btn btn-secondary btn-sm" data-qb-prev ${posInList <= 0 && (!retryQueue || retryPos <= 0) ? 'disabled' : ''}>${u.esc(t('qb.prevQuestion'))}</button>
+              <div class="flex gap-2 flex-wrap">
+                ${ws.mode === 'latihan' ? `
+                  <button type="button" class="btn btn-indigo btn-sm" data-qb-check ${!canCheck || revealed ? 'disabled' : ''}>
+                    <i data-lucide="check-circle-2" class="ic-xs"></i><span>${u.esc(t('qb.checkAnswer'))}</span>
+                  </button>
+                ` : !isLastQuestion ? `
+                  <button type="button" class="btn btn-indigo btn-sm" data-qb-submit-exam>
+                    <i data-lucide="flag" class="ic-xs"></i><span>Kumpulkan &amp; Analisis Skor</span>
+                  </button>
+                ` : ''}
+
+                ${isLastQuestion ? `
+                  <button type="button" class="btn btn-primary btn-sm qb-btn-finish-3d" data-qb-finish-session>
+                    <i data-lucide="flag" class="ic-xs"></i><span>${u.esc(t('qb.finishAndView'))}</span>
+                  </button>
+                ` : `
+                  <button type="button" class="btn btn-secondary btn-sm" data-qb-next>${u.esc(t('qb.nextQuestion'))}</button>
+                `}
+              </div>
+            </div>
+          </div>
+        `;
+
+      bodyEl.innerHTML = `
+        <div class="qb-ws-layout">
+          <div class="qb-ws-main">${questionHtml}</div>
+          <aside class="qb-ws-grid-card card">
+            <div class="flex items-center justify-between mb-2">
+              <strong class="t-sm c-ink">Navigasi Nomor (1–${total})</strong>
+              <span class="t-xs fw-8 c-muted tabular">${u.esc(t('qb.doneCount', { done: answeredCountNow, total }))}</span>
+            </div>
+            <div class="qb-num-grid">${gridHtml}</div>
+            <div class="qb-legend">
+              <span><i class="dot ok"></i>${u.esc(t('qb.correct'))}</span>
+              <span><i class="dot err"></i>${u.esc(t('qb.wrong'))}</span>
+              <span><i class="dot flag"></i>Ragu</span>
+              <span><i class="dot idle"></i>${u.esc(t('qb.unanswered'))}</span>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm qb-finish-sidebar-btn qb-btn-finish-3d" data-qb-finish-sidebar>
+              <i data-lucide="flag" class="ic-xs"></i><span>${u.esc(t('qb.endAndView'))}</span>
+            </button>
+          </aside>
+        </div>
+      `;
+
+      bindWorkspaceEvents(bodyEl);
+      u.icons(bodyEl);
+      const curLang = getCurLang();
+      if (EK.liveTranslator && typeof EK.liveTranslator.translateSubtree === 'function') {
+        const questionCardElement = u.$('.qb-question-card', bodyEl);
+        if (questionCardElement) {
+          EK.liveTranslator.translateSubtree(questionCardElement, curLang);
+        }
+        EK.liveTranslator.translateSubtree(bodyEl, curLang);
+      }
+    }
+
+    function renderWorkspaceShell() {
+      const ws = uiState.ws;
+      const isTryout = ws.mode === 'tryout';
+      return `
+        <div class="qb-workspace">
+          <div class="qb-ws-topbar card card-sm">
+            <button type="button" class="btn btn-secondary btn-sm" data-qb-back-list>← Daftar Paket</button>
+            <div class="min-w-0 flex-1">
+              <div class="t-xs fw-9 c-indigo" data-no-translate="true" dir="ltr">(${u.esc(ws.subMeta.code)}) · ${u.esc(ws.subMeta.packageCode)}</div>
+              <h2 class="t-md fw-9 c-ink truncate">${u.esc(lc(ws.subMeta.title))}</h2>
+            </div>
+            <div class="qb-mode-switch" role="group" aria-label="Mode Pengerjaan">
+              <button type="button" class="${!isTryout ? 'active' : ''}" data-qb-switch-mode="latihan">${u.esc(t('qb.practiceMode'))}</button>
+              <button type="button" class="${isTryout ? 'active' : ''}" data-qb-switch-mode="tryout">${u.esc(t('qb.tryoutMode'))}</button>
+            </div>
+            ${isTryout && !ws.sessionFinished ? `
+              <div class="qb-timer-pill inline-flex items-center gap-1" id="qbTimerPill" data-no-translate="true" dir="ltr"><i data-lucide="timer" class="ic-xs"></i><b id="qbTimerValue" data-no-translate="true">${formatTimer(ws.secondsLeft)}</b></div>
+            ` : ''}
+          </div>
+          <div id="qbWorkspaceMount" class="mt-3"></div>
+        </div>
+      `;
+    }
+
+    function bindWorkspaceEvents(mount) {
+      u.$$('[data-qb-jump]', mount).forEach((b) =>
+        b.addEventListener('click', () => {
+          uiState.ws.qIndex = Number(b.getAttribute('data-qb-jump')) || 1;
+          syncPendingOptionFromAttempt();
+          loadCurrentQuestion();
+        })
+      );
+      u.$('[data-qb-retry-load]', mount)?.addEventListener('click', loadCurrentQuestion);
+      u.$('[data-qb-flag]', mount)?.addEventListener('click', () => {
+        store.toggleQuestionFlag(uiState.ws.subMeta.code, uiState.ws.qIndex);
+        renderWorkspaceBody();
+      });
+      u.$$('[data-qb-zoom-src]', mount).forEach((b) =>
+        b.addEventListener('click', (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          if (mediaRenderer && typeof mediaRenderer.openImageLightbox === 'function') {
+            mediaRenderer.openImageLightbox(
+              b.getAttribute('data-qb-zoom-src') || '',
+              b.getAttribute('data-qb-zoom-caption') || ''
+            );
+          }
+        })
+      );
+      u.$$('[data-qb-pick]', mount).forEach((b) =>
+        b.addEventListener('click', () => {
+          const picked = Number(b.getAttribute('data-qb-pick'));
+          uiState.ws.pendingOption = picked;
+          if (uiState.ws.mode === 'tryout') {
+            uiState.ws.examAnswers[uiState.ws.qIndex] = picked;
+          }
+          renderWorkspaceBody();
+        })
+      );
+      u.$$('[data-qb-tf-row]', mount).forEach((b) =>
+        b.addEventListener('click', () => {
+          const ws = uiState.ws;
+          const qItem = getQuestionSync(ws.subMeta.code, ws.qIndex);
+          if (!qItem || !Array.isArray(qItem.statements)) return;
+          const rowIdx = Number(b.getAttribute('data-qb-tf-row'));
+          const val = b.getAttribute('data-qb-tf-val') === 'true';
+          const prevArr = Array.isArray(ws.pendingOption) ? ws.pendingOption.slice() : new Array(qItem.statements.length).fill(null);
+          while (prevArr.length < qItem.statements.length) prevArr.push(null);
+          prevArr[rowIdx] = val;
+          ws.pendingOption = prevArr;
+          if (ws.mode === 'tryout') {
+            ws.examAnswers[ws.qIndex] = prevArr.slice();
+          }
+          renderWorkspaceBody();
+        })
+      );
+      u.$$('[data-qb-multi]', mount).forEach((b) =>
+        b.addEventListener('click', () => {
+          const ws = uiState.ws;
+          const oi = Number(b.getAttribute('data-qb-multi'));
+          const set = new Set(Array.isArray(ws.pendingOption) ? ws.pendingOption.map(Number) : []);
+          if (set.has(oi)) set.delete(oi);
+          else set.add(oi);
+          const nextArr = Array.from(set).sort((a, b2) => a - b2);
+          ws.pendingOption = nextArr;
+          if (ws.mode === 'tryout') {
+            ws.examAnswers[ws.qIndex] = nextArr.slice();
+          }
+          renderWorkspaceBody();
+        })
+      );
+      u.$('[data-qb-check]', mount)?.addEventListener('click', () => {
+        const ws = uiState.ws;
+        const qItem = getQuestionSync(ws.subMeta.code, ws.qIndex);
+        if (!qItem || !isAnswerReady(qItem, ws.pendingOption)) return;
+        const ev = evaluateAns(qItem, ws.pendingOption);
+        if (!ev.isValid) return;
+        ws.checked[ws.qIndex] = true;
+        ws.evaluations[ws.qIndex] = ev;
+        const rec = store.recordQuestionAttempt({
+          subchapterCode: ws.subMeta.code,
+          questionIndex: ws.qIndex,
+          selectedOption: ev.selectedOption,
+          answerPayload: ev.answerPayload,
+          isCorrect: ev.isCorrect,
+          mode: 'latihan',
+          anchor: u.$('[data-qb-check]', mount),
+        });
+        if (rec && rec.xpGain > 0) {
+          ws.sessionXpEarned = (Number(ws.sessionXpEarned) || 0) + rec.xpGain;
+        }
+        if (EK.audio) {
+          if (ev.isCorrect) EK.audio.correct();
+          else EK.audio.wrong();
+        }
+        renderWorkspaceBody();
+      });
+      u.$('[data-qb-submit-exam]', mount)?.addEventListener('click', (e) => requestFinishSession(e.currentTarget));
+      u.$('[data-qb-finish-session]', mount)?.addEventListener('click', (e) => requestFinishSession(e.currentTarget));
+      u.$('[data-qb-finish-sidebar]', mount)?.addEventListener('click', (e) => requestFinishSession(e.currentTarget));
+      u.$('[data-qb-ask-tutor]', mount)?.addEventListener('click', () => {
+        const qItem = getQuestionSync(uiState.ws.subMeta.code, uiState.ws.qIndex);
+        if (qItem) sendQuestionToTutor(qItem, uiState.ws.pendingOption);
+      });
+      u.$('[data-qb-prev]', mount)?.addEventListener('click', () => {
+        const ws = uiState.ws;
+        const list = Array.isArray(ws.retryWrongQueue) && ws.retryWrongQueue.length
+          ? ws.retryWrongQueue
+          : (Array.isArray(ws.questionIndices) && ws.questionIndices.length ? ws.questionIndices : null);
+        if (list) {
+          const pos = list.indexOf(ws.qIndex);
+          if (pos > 0) {
+            ws.qIndex = list[pos - 1];
+            syncPendingOptionFromAttempt();
+            loadCurrentQuestion();
+            return;
+          }
+        }
+        if (ws.qIndex > 1) {
+          ws.qIndex -= 1;
+          syncPendingOptionFromAttempt();
+          loadCurrentQuestion();
+        }
+      });
+      u.$('[data-qb-next]', mount)?.addEventListener('click', () => {
+        const ws = uiState.ws;
+        const list = Array.isArray(ws.retryWrongQueue) && ws.retryWrongQueue.length
+          ? ws.retryWrongQueue
+          : (Array.isArray(ws.questionIndices) && ws.questionIndices.length ? ws.questionIndices : null);
+        if (list) {
+          const pos = list.indexOf(ws.qIndex);
+          if (pos >= 0 && pos < list.length - 1) {
+            ws.qIndex = list[pos + 1];
+            syncPendingOptionFromAttempt();
+            loadCurrentQuestion();
+            return;
+          }
+        }
+        if (ws.qIndex < ws.subMeta.questionCount) {
+          ws.qIndex += 1;
+          syncPendingOptionFromAttempt();
+          loadCurrentQuestion();
+        }
+      });
+    }
+
+    function bindWorkspaceReportEvents(mount) {
+      u.$$('[data-qb-rev-filter]', mount).forEach((btn) =>
+        btn.addEventListener('click', () => {
+          uiState.ws.reviewFilter = btn.getAttribute('data-qb-rev-filter') || 'all';
+          renderWorkspaceBody();
+        })
+      );
+      u.$$('[data-qb-toggle-exp]', mount).forEach((btn) =>
+        btn.addEventListener('click', () => {
+          const num = Number(btn.getAttribute('data-qb-toggle-exp'));
+          if (!uiState.ws.expandedExps) uiState.ws.expandedExps = new Set();
+          if (uiState.ws.expandedExps.has(num)) uiState.ws.expandedExps.delete(num);
+          else uiState.ws.expandedExps.add(num);
+          renderWorkspaceBody();
+        })
+      );
+      u.$('[data-qb-retry-wrong]', mount)?.addEventListener('click', () => {
+        const ws = uiState.ws;
+        if (!ws) return;
+        const attempts = store.getQuestionAttempts()[ws.subMeta.code] || {};
+        const total = ws.subMeta.questionCount;
+        const wrongNums = [];
+        for (let i = 1; i <= total; i += 1) {
+          const att = attempts[String(i)];
+          if (att && att.selected !== null && att.selected !== undefined && Number(att.selected) >= 0 && !att.isCorrect) {
+            wrongNums.push(i);
+          }
+        }
+        openSubchapterWorkspace(ws.subMeta.code, {
+          mode: 'latihan',
+          retryWrongQueue: wrongNums.length ? wrongNums : null,
+          startIndex: wrongNums[0] || 1,
+        });
+      });
+      u.$('[data-qb-restart-sub]', mount)?.addEventListener('click', () => {
+        if (!uiState.ws) return;
+        openSubchapterWorkspace(uiState.ws.subMeta.code, { mode: uiState.ws.mode || 'latihan', startIndex: 1 });
+      });
+      u.$('[data-qb-next-sub]', mount)?.addEventListener('click', (e) => {
+        const nextCode = e.currentTarget.getAttribute('data-qb-next-sub');
+        if (nextCode) openSubchapterWorkspace(nextCode, { mode: 'latihan', startIndex: 1 });
+      });
+      u.$('[data-qb-back-list]', mount)?.addEventListener('click', () => {
+        stopTimer();
+        uiState.screen = 'list';
+        uiState.ws = null;
+        render();
+      });
+      u.$$('[data-qb-tutor-idx]', mount).forEach((btn) =>
+        btn.addEventListener('click', () => {
+          const num = Number(btn.getAttribute('data-qb-tutor-idx'));
+          const qItem = getQuestionSync(uiState.ws.subMeta.code, num);
+          const attempts = store.getQuestionAttempts()[uiState.ws.subMeta.code] || {};
+          const att = attempts[String(num)];
+          const chosen = att && att.selected !== null && att.selected !== undefined ? Number(att.selected) : uiState.ws.examAnswers[num];
+          if (qItem) sendQuestionToTutor(qItem, chosen);
+        })
+      );
+    }
+
+    function renderTryoutModal() {
+      if (!uiState.tryoutPickerOpen) return '';
+      const myGrade = getMyGrade();
+      const allSubs = [];
+      getAllowedPackages(myGrade).forEach((p) => p.chapters.forEach((c) => c.subchapters.forEach((sc) => allSubs.push(sc))));
+      return `
+        <div class="qb-modal-inline card mb-4">
+          <div class="flex items-center justify-between gap-2 mb-3 flex-wrap">
+            <div>
+              <strong class="t-md c-ink">Simulasi Ujian Waktu Nyata · Kelas ${myGrade}</strong>
+              <p class="t-xs fw-7 c-muted">Memprioritaskan soal Buku Paket &amp; Arsip Internet bermedia visual (Grafik, Tabel, Gambar, Benar/Salah) lalu melengkapi dengan Soal AI.</p>
+            </div>
+            <div class="flex gap-2 flex-wrap">
+              <button type="button" class="btn btn-primary btn-sm" data-qb-start-mixed-tryout="15">
+                <i data-lucide="timer" class="ic-xs"></i><span>Simulasi Campuran 3 Sumber (15 Soal)</span>
+              </button>
+              <button type="button" class="btn btn-xs btn-secondary" data-qb-close-tryout>Tutup</button>
+            </div>
+          </div>
+          <div class="qb-tryout-grid">
+            ${allSubs.slice(0, 12).map((sc) => `
+              <button type="button" class="qb-try-pick" data-qb-start-tryout="${u.esc(sc.code)}">
+                <b>(${u.esc(sc.code)}) · ${sc.questionCount} Soal</b>
+                <span>${u.esc(sc.title)}</span>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function render() {
+      if (destroyed) return;
+      const myGrade = getMyGrade();
+      const allowedPkgs = getAllowedPackages(myGrade);
+      const filterOptions = getGradeFilterOptions(myGrade, allowedPkgs, merger);
+      if (!filterOptions.some((o) => o.id === uiState.filter)) {
+        uiState.filter = 'all';
+      }
+
+      if (uiState.screen === 'workspace' && uiState.ws) {
+        root.innerHTML = renderWorkspaceShell();
+        u.$('[data-qb-back-list]', root)?.addEventListener('click', () => {
+          stopTimer();
+          uiState.screen = 'list';
+          uiState.ws = null;
+          render();
+        });
+        u.$$('[data-qb-switch-mode]', root).forEach((b) =>
+          b.addEventListener('click', () => {
+            const nextMode = b.getAttribute('data-qb-switch-mode');
+            if (uiState.ws && (uiState.ws.mode !== nextMode || uiState.ws.sessionFinished)) {
+              openSubchapterWorkspace(uiState.ws.subMeta.code, {
+                mode: nextMode,
+                startIndex: uiState.ws.sessionFinished ? 1 : uiState.ws.qIndex,
+              });
+            }
+          })
+        );
+        u.icons(root);
+        renderWorkspaceBody();
+        return;
+      }
+
+      const g = computeGlobalStats();
+      const uni = typeof store.computeProgress === 'function' ? store.computeProgress() : null;
+      const gradeBadgeLabel = myGrade === 12
+        ? 'Kelas 12 · Akuntansi, Ekonomi Internasional & UTBK'
+        : myGrade === 11
+          ? 'Kelas 11 · Makroekonomi & Moneter'
+          : 'Kelas 10 · Mikroekonomi & Pasar';
+      root.innerHTML = `
+        <div class="qb-page">
+          <!-- Header & Dropdown Filter Paket Khusus Kelas Aktif -->
+          <div class="qb-topbar-card card card-sm">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="badge badge-emerald">${gradeBadgeLabel}</span>
+                <span class="badge badge-slate tabular" data-qb-attempted-pill>${g.attempted}/${g.total} Soal Dikerjakan</span>
+                ${uni ? `<span class="badge t-indigo tabular" data-qb-unified-mastery>${uni.classMasteryPct}% Penguasaan · ${uni.masteredChaptersCount}/${uni.totalChapters} Bab Tuntas</span>` : ''}
+              </div>
+              <h1 class="qb-page-title mt-2">Bank Soal HOTS Ekonomi Kelas ${myGrade}</h1>
+              <p class="t-sm fw-6 c-muted">Latihan bertingkat C4–C6 khusus Kelas ${myGrade} (Kasus, Kurva, Hitungan, Sebab–Akibat &amp; Kompleks)</p>
+            </div>
+            <div class="qb-filter-box">
+              <label for="qbFilterSelect" class="t-xs fw-9 c-muted uppercase">Filter Paket Kelas ${myGrade}</label>
+              <select id="qbFilterSelect" class="input qb-select">
+                ${filterOptions.map((opt) => `<option value="${opt.id}" ${uiState.filter === opt.id ? 'selected' : ''}>${u.esc(opt.label)}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+
+          <!-- Filter Tingkat Kesulitan HOTS (3 Level) -->
+          <div class="card card-pad-sm flex items-center justify-between flex-wrap gap-2">
+            <span class="t-xs fw-9 c-muted uppercase">${u.esc(t('qb.diffAll'))}:</span>
+            <div class="flex items-center flex-wrap gap-2">
+              <button type="button" data-qb-diff="all" class="btn ${uiState.difficultyFilter === 'all' ? 'btn-primary' : 'btn-white'} btn-sm">${u.esc(t('qb.diffAll'))}</button>
+              <button type="button" data-qb-diff="standar" class="btn ${uiState.difficultyFilter === 'standar' ? 'btn-primary' : 'btn-white'} btn-sm"><i class="diff-dot is-green"></i><span>${u.esc(t('qb.diffStandard'))}</span></button>
+              <button type="button" data-qb-diff="menengah" class="btn ${uiState.difficultyFilter === 'menengah' ? 'btn-primary' : 'btn-white'} btn-sm"><i class="diff-dot is-amber"></i><span>${u.esc(t('qb.diffMedium'))}</span></button>
+              <button type="button" data-qb-diff="ekstrem" class="btn ${uiState.difficultyFilter === 'ekstrem' ? 'btn-primary' : 'btn-white'} btn-sm"><i class="diff-dot is-rose"></i><span>${u.esc(t('qb.diffExtreme'))}</span></button>
+            </div>
+          </div>
+
+          <!-- Filter Sumber Soal (3 Sumber Terverifikasi) -->
+          ${(() => {
+            const br = computeScopedSourceBreakdown(myGrade);
+            return `
+              <div class="card card-pad-sm qb-source-filter-bar flex items-center justify-between flex-wrap gap-2">
+                <span class="t-xs fw-9 c-muted uppercase">SUMBER SOAL:</span>
+                <div class="flex items-center flex-wrap gap-2">
+                  <button type="button" data-qb-source="all" class="btn ${uiState.sourceFilter === 'all' ? 'btn-primary' : 'btn-white'} btn-sm">
+                    <i data-lucide="layers" class="ic-xs"></i><span>Semua Sumber</span><span class="qb-src-cnt tabular">${br.all}</span>
+                  </button>
+                  <button type="button" data-qb-source="textbook" class="btn ${uiState.sourceFilter === 'textbook' ? 'btn-primary' : 'btn-white'} btn-sm">
+                    <i data-lucide="book-open" class="ic-xs"></i><span>Buku Paket</span><span class="qb-src-cnt tabular">${br.textbook}</span>
+                  </button>
+                  <button type="button" data-qb-source="internet_archive" class="btn ${uiState.sourceFilter === 'internet_archive' ? 'btn-primary' : 'btn-white'} btn-sm">
+                    <i data-lucide="globe" class="ic-xs"></i><span>Arsip Internet</span><span class="qb-src-cnt tabular">${br.internet_archive}</span>
+                  </button>
+                  <button type="button" data-qb-source="ai_generated" class="btn ${uiState.sourceFilter === 'ai_generated' ? 'btn-primary' : 'btn-white'} btn-sm">
+                    <i data-lucide="sparkles" class="ic-xs"></i><span>Soal AI</span><span class="qb-src-cnt tabular">${br.ai_generated}</span>
+                  </button>
+                </div>
+              </div>
+            `;
+          })()}
+
+          ${renderQuickHub()}
+          ${renderTryoutModal()}
+          ${uiState.screen === 'recap' ? renderRecapView() : renderPackageAccordion()}
+        </div>
+      `;
+
+      u.$('#qbFilterSelect', root)?.addEventListener('change', (e) => {
+        uiState.filter = e.target.value || 'all';
+        if (uiState.screen === 'recap') uiState.screen = 'list';
+        render();
+      });
+
+      u.$$('[data-qb-diff]', root).forEach((b) =>
+        b.addEventListener('click', () => {
+          uiState.difficultyFilter = b.getAttribute('data-qb-diff') || 'all';
+          if (uiState.screen === 'recap') uiState.screen = 'list';
+          render();
+        })
+      );
+
+      u.$$('[data-qb-source]', root).forEach((b) =>
+        b.addEventListener('click', () => {
+          uiState.sourceFilter = b.getAttribute('data-qb-source') || 'all';
+          if (uiState.screen === 'recap') uiState.screen = 'list';
+          render();
+        })
+      );
+
+      u.$('[data-qb-reset-filters]', root)?.addEventListener('click', () => {
+        uiState.filter = 'all';
+        uiState.difficultyFilter = 'all';
+        uiState.sourceFilter = 'all';
+        render();
+      });
+
+      u.$$('[data-qb-start-mixed-tryout]', root).forEach((b) =>
+        b.addEventListener('click', () => {
+          uiState.tryoutPickerOpen = false;
+          openMixedTryoutWorkspace({ count: Number(b.getAttribute('data-qb-start-mixed-tryout')) || 15 });
+        })
+      );
+
+      u.$('[data-qb-hub="drill"]', root)?.addEventListener('click', () => {
+        uiState.screen = 'list';
+        const gradePkg = getAllowedCodes(myGrade)[0];
+        uiState.openPackages.add(gradePkg);
+        const pkg = bank.PACKAGE_MAP.get(gradePkg);
+        if (pkg && pkg.chapters[0]) uiState.openChapters.add(pkg.chapters[0].code);
+        render();
+      });
+
+      u.$('[data-qb-hub="tryout"]', root)?.addEventListener('click', () => {
+        uiState.screen = 'list';
+        uiState.tryoutPickerOpen = !uiState.tryoutPickerOpen;
+        render();
+      });
+
+      u.$('[data-qb-hub="recap"]', root)?.addEventListener('click', () => {
+        uiState.recapPackageCode = null;
+        uiState.screen = uiState.screen === 'recap' ? 'list' : 'recap';
+        render();
+      });
+
+      u.$('[data-qb-close-tryout]', root)?.addEventListener('click', () => {
+        uiState.tryoutPickerOpen = false;
+        render();
+      });
+
+      u.$$('[data-qb-start-tryout]', root).forEach((b) =>
+        b.addEventListener('click', () => {
+          uiState.tryoutPickerOpen = false;
+          openSubchapterWorkspace(b.getAttribute('data-qb-start-tryout'), { mode: 'tryout' });
+        })
+      );
+
+      u.$$('[data-qb-pkg-recap]', root).forEach((b) =>
+        b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          uiState.recapPackageCode = b.getAttribute('data-qb-pkg-recap');
+          uiState.screen = 'recap';
+          render();
+        })
+      );
+
+      u.$$('[data-qb-toggle-pkg]', root).forEach((head) => {
+        const toggle = () => {
+          const code = head.getAttribute('data-qb-toggle-pkg');
+          if (uiState.openPackages.has(code)) uiState.openPackages.delete(code);
+          else uiState.openPackages.add(code);
+          render();
+        };
+        head.addEventListener('click', toggle);
+        head.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            toggle();
+          }
+        });
+      });
+
+      u.$$('[data-qb-toggle-ch]', root).forEach((btn) =>
+        btn.addEventListener('click', () => {
+          const code = btn.getAttribute('data-qb-toggle-ch');
+          if (uiState.openChapters.has(code)) uiState.openChapters.delete(code);
+          else uiState.openChapters.add(code);
+          render();
+        })
+      );
+
+      u.$$('[data-qb-view-sub-result]', root).forEach((btn) =>
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const code = btn.getAttribute('data-qb-view-sub-result');
+          if (code) openSubchapterWorkspace(code, { openResult: true });
+        })
+      );
+
+      u.$$('[data-qb-open-sub]', root).forEach((row) => {
+        const openSub = () => {
+          openSubchapterWorkspace(row.getAttribute('data-qb-open-sub'), { mode: 'latihan' });
+        };
+        row.addEventListener('click', (e) => {
+          if (e.target && e.target.closest && e.target.closest('[data-qb-view-sub-result]')) return;
+          openSub();
+        });
+        row.addEventListener('keydown', (e) => {
+          if (e.target !== row) return;
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            openSub();
+          }
+        });
+      });
+
+      u.$$('[data-qb-retry-sub]', root).forEach((btn) =>
+        btn.addEventListener('click', () => {
+          openSubchapterWorkspace(btn.getAttribute('data-qb-retry-sub'), {
+            mode: 'latihan',
+            startIndex: Number(btn.getAttribute('data-qb-retry-idx')) || 1,
+          });
+        })
+      );
+
+      u.$('[data-qb-back-list]', root)?.addEventListener('click', () => {
+        uiState.screen = 'list';
+        render();
+      });
+
+      u.$('[data-qb-recap-all]', root)?.addEventListener('click', () => {
+        uiState.recapPackageCode = null;
+        render();
+      });
+
+      u.icons(root);
+      if (EK.liveTranslator && typeof EK.liveTranslator.translateSubtree === 'function') {
+        EK.liveTranslator.translateSubtree(root);
+      }
+    }
+
+    const unsubSync = EK.crossSync && EK.crossSync.onSyncEvent
+      ? EK.crossSync.onSyncEvent((ev) => {
+          if (destroyed) return;
+          if (ev && (ev.type === 'question_attempts_updated' || ev.type === 'subchapter_results_updated') && uiState.screen !== 'workspace') {
+            render();
+          }
+        })
+      : () => {};
+
+    const unsubRes = store.on('subchapterResults', () => {
+      if (destroyed) return;
+      if (uiState.screen !== 'workspace') render();
+    });
+
+    const unsubGrade = store.on('grade', () => {
+      if (destroyed) return;
+      stopTimer();
+      uiState.screen = 'list';
+      uiState.ws = null;
+      uiState.filter = 'all';
+      uiState.sourceFilter = 'all';
+      uiState.recapPackageCode = null;
+      uiState.openPackages = new Set([getAllowedCodes()[0]]);
+      uiState.openChapters = new Set();
+      render();
+    });
+
+    const unsubLang = store.on('language', () => {
+      if (!destroyed) render();
+    });
+
+    let _inProgressRender = false;
+    const onProgressUpdated = () => {
+      if (destroyed || _inProgressRender || uiState.screen === 'workspace') return;
+      _inProgressRender = true;
+      try {
+        render();
+      } finally {
+        _inProgressRender = false;
+      }
+    };
+    window.addEventListener('eko:progress-updated', onProgressUpdated);
+
+    render();
+
+    return function cleanup() {
+      destroyed = true;
+      stopTimer();
+      window.removeEventListener('eko:progress-updated', onProgressUpdated);
+      try { unsubSync(); } catch (e) {}
+      try { unsubRes(); } catch (e) {}
+      try { unsubGrade(); } catch (e) {}
+      try { unsubLang(); } catch (e) {}
+    };
+  };
+})();

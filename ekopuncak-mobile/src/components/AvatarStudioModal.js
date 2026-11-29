@@ -1,0 +1,1676 @@
+import React, { useEffect, useState } from 'react';
+import {
+  Alert,
+  Image,
+  Modal,
+  Platform,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as ImagePicker from 'expo-image-picker';
+import * as ImageManipulator from 'expo-image-manipulator';
+import * as Haptics from 'expo-haptics';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useTheme } from '../context/ThemeContext';
+import { useSyncState } from '../context/SyncStateContext';
+import { uploadAvatarPhotoMobile } from '../config/supabase-mobile';
+import AvatarRenderer, {
+  autoInitials,
+  INITIAL_FONTS,
+  INITIAL_THEMES,
+  normalizeAvatarConfig,
+} from './AvatarRenderer';
+import AvatarWithFrame from './AvatarWithFrame';
+import {
+  COSMETIC_ITEMS,
+  evaluateCosmetics,
+  getBadgeAsset,
+  getBorderAsset,
+  getCosmeticById,
+} from '../data/avatarCosmetics';
+import EkoAvatarCanvas, {
+  isValidHex,
+  normalizeCharacterConfig,
+  VectorItemPreviewSvg,
+} from './EkoAvatarCanvas';
+import { getAvatarAssetSource } from './avatar-manifest';
+import {
+  ACCENT_COLORS,
+  ACCESSORY_STYLES,
+  BG_SOLID_GRADIENTS,
+  BROW_STYLES,
+  COSTUME_HIDE_HAIR,
+  COSTUME_STYLES,
+  EYE_COLORS,
+  EYES_STYLES,
+  HAIR_COLORS,
+  HAIR_STYLES,
+  HEADWEAR_STYLES,
+  HIJAB_SET,
+  MOUTH_STYLES,
+  OUTFIT_STYLES,
+  PNG_BACKGROUNDS,
+  PNG_FRAMES,
+  PNG_PETS,
+  randomizeVectorConfig,
+  SKIN_TONES,
+} from './avatar-vector-engine';
+import TactileButton from './TactileButton';
+import { T, useLiveTranslator } from '../i18n/LiveTranslatorContext';
+
+const AVATAR_CATEGORIES = [
+  { id: 'body', label: 'Tubuh' },
+  { id: 'face', label: 'Wajah' },
+  { id: 'hair', label: 'Rambut' },
+  { id: 'headwear', label: 'Hijab & Topi' },
+  { id: 'outfit', label: 'Baju' },
+  { id: 'accessory', label: 'Aksesori' },
+  { id: 'bg', label: 'Latar & Pet' },
+];
+
+const EDUCATOR_PRESETS = [
+  {
+    id: 'edu_pak_blazer',
+    label: 'Pak Guru Blazer',
+    patch: {
+      gender: 'male',
+      hair: 'comma',
+      hairColor: '#1F242D',
+      headwear: '',
+      outfit: 'blazer',
+      outfitColor: '#1E40AF',
+      accessory: 'glasses_square',
+      costume: '',
+      bg: 'grad_sky',
+    },
+  },
+  {
+    id: 'edu_bu_hijab',
+    label: 'Bu Guru Hijab',
+    patch: {
+      gender: 'female',
+      headwear: 'hijab_modern',
+      headwearColor: '#059669',
+      outfit: 'blazer',
+      outfitColor: '#059669',
+      accessory: 'glasses_round',
+      costume: '',
+      bg: 'grad_mint',
+    },
+  },
+  {
+    id: 'edu_batik',
+    label: 'Guru Batik',
+    patch: {
+      gender: 'male',
+      hair: 'pompadour',
+      hairColor: '#1F242D',
+      headwear: '',
+      outfit: 'batik',
+      outfitColor: '#0D9488',
+      accessory: '',
+      costume: '',
+      bg: 'grad_mint',
+    },
+  },
+  {
+    id: 'edu_akademis',
+    label: 'Pendidik Akademis',
+    patch: {
+      gender: 'female',
+      hair: 'high_bun',
+      hairColor: '#3B241A',
+      headwear: '',
+      outfit: 'acad_vest',
+      outfitColor: '#334155',
+      accessory: 'glasses_cateye',
+      costume: '',
+      bg: 'grad_sky',
+    },
+  },
+];
+
+function VectorTile({ category, itemId, label, active, onPress, isNone = false, draftBuilder }) {
+  const isCostume = category === 'costume';
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      activeOpacity={0.8}
+      accessibilityLabel={label}
+      style={[styles.itemTile, isCostume && styles.itemTileCostume, active && styles.itemTileActive]}
+    >
+      <View style={[styles.thumbBox, isCostume && styles.thumbBoxCostume]}>
+        {isNone ? (
+          <View style={styles.noneCircle}>
+            <Text style={styles.noneSymbol}>∅</Text>
+          </View>
+        ) : (
+          <VectorItemPreviewSvg
+            category={category}
+            itemId={itemId}
+            draftBuilder={draftBuilder}
+            size={isCostume ? 68 : 56}
+          />
+        )}
+      </View>
+    </TouchableOpacity>
+  );
+}
+
+function PngTile({ assetId, label, active, onPress, isNone = false }) {
+  const src = isNone ? null : getAvatarAssetSource(assetId);
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      activeOpacity={0.8}
+      accessibilityLabel={label}
+      style={[styles.itemTile, active && styles.itemTileActive]}
+    >
+      <View style={styles.thumbBox}>
+        {isNone ? (
+          <View style={styles.noneCircle}>
+            <Text style={styles.noneSymbol}>∅</Text>
+          </View>
+        ) : src ? (
+          <Image source={src} style={styles.pngThumbImg} resizeMode="contain" fadeDuration={0} />
+        ) : null}
+      </View>
+    </TouchableOpacity>
+  );
+}
+
+function ColorSwatchRow({ colors, selected, onSelect }) {
+  return (
+    <View style={styles.colorSwatchRow}>
+      {colors.map((c) => {
+        const active = String(selected || '').toLowerCase() === String(c.id).toLowerCase();
+        return (
+          <TouchableOpacity
+            key={c.id}
+            onPress={() => onSelect(c.id)}
+            activeOpacity={0.8}
+            style={[
+              styles.colorDot,
+              { backgroundColor: c.id },
+              active && styles.colorDotActive,
+            ]}
+          />
+        );
+      })}
+    </View>
+  );
+}
+
+export default function AvatarStudioModal({
+  visible,
+  user,
+  title,
+  subtitle,
+  onSave,
+  onClose,
+}) {
+  const { theme } = useTheme();
+  const syncCtx = useSyncState();
+  const appState = syncCtx?.state || null;
+  const { tr } = useLiveTranslator();
+  const insets = useSafeAreaInsets();
+  const androidTop = Platform.OS === 'android' ? StatusBar.currentHeight || 28 : 0;
+  const topHeaderPad = Math.max(insets.top, androidTop, 20) + 8;
+  const bottomFooterPad = Math.max(insets.bottom, 16);
+  const isTeacherUser = user?.role === 'teacher';
+  const userName = user?.name || user?.fullName || (isTeacherUser ? 'Guru' : 'Siswa');
+
+  const [draft, setDraft] = useState(() => normalizeAvatarConfig(user || {}));
+  const [mainMode, setMainMode] = useState('initial'); // 'initial' | 'studio' | 'upload' | 'borders' | 'badges'
+  const [charTab, setCharTab] = useState('avatar'); // 'avatar' | 'costumes'
+  const [builderCat, setBuilderCat] = useState('body');
+  const [processingImg, setProcessingImg] = useState(false);
+  const [popTick, setPopTick] = useState(0);
+  const [shuffleTick, setShuffleTick] = useState(0);
+
+  useEffect(() => {
+    if (!visible) return;
+    const norm = normalizeAvatarConfig(user || {});
+    setDraft(norm);
+    setMainMode(
+      norm.type === 'upload'
+        ? 'upload'
+        : norm.type === 'builder'
+          ? 'studio'
+          : 'initial'
+    );
+    setCharTab('avatar');
+  }, [visible, user]);
+
+  const previewUser = {
+    name: userName,
+    avatarType: draft.type,
+    avatarInitials: draft.initials,
+    avatarColor: draft.initialColor,
+    avatarImage: draft.type === 'upload' ? draft.uploadDataUrl : '',
+    avatarConfig: draft,
+  };
+
+  const applyBuilderPatch = (patch, isShuffle = false) => {
+    Haptics.selectionAsync().catch(() => {});
+    setDraft((prev) => ({
+      ...prev,
+      version: 3,
+      type: 'builder',
+      builder: normalizeCharacterConfig({ ...(prev.builder || {}), ...patch }),
+    }));
+    if (isShuffle) setShuffleTick((n) => n + 1);
+    else setPopTick((n) => n + 1);
+  };
+
+  const randomizeCharacter = () => {
+    applyBuilderPatch(randomizeVectorConfig(draft.builder), true);
+  };
+
+  const pushToHistory = (cfg) => {
+    const label =
+      cfg.type === 'upload'
+        ? 'Foto Sendiri'
+        : cfg.type === 'builder'
+          ? 'Karakter Ekspedisi'
+          : `Inisial ${cfg.initials}`;
+    const snap = {
+      version: 3,
+      type: cfg.type,
+      initials: cfg.initials,
+      initialColor: cfg.initialColor,
+      initialFont: cfg.initialFont,
+      builder: normalizeCharacterConfig(cfg.builder),
+      uploadDataUrl: cfg.uploadDataUrl,
+    };
+    const id =
+      snap.type === 'upload'
+        ? `up:${snap.uploadDataUrl.slice(-18)}`
+        : snap.type === 'builder'
+          ? `v3:${snap.builder.gender}-${snap.builder.skinTone}-${snap.builder.hair}-${snap.builder.outfit}-${snap.builder.costume}`
+          : `ini:${snap.initials}-${snap.initialColor}`;
+    const prev = (cfg.history || []).filter((h) => h && h.id !== id);
+    return [{ id, kind: cfg.type, label, snapshot: snap }, ...prev].slice(0, 12);
+  };
+
+  const handleSave = async () => {
+    if (draft.type === 'upload' && !draft.uploadDataUrl) {
+      Alert.alert('Pilih Foto', 'Silakan pilih foto dari Galeri atau Kamera terlebih dahulu.');
+      return;
+    }
+
+    let finalPhotoUrl = draft.type === 'upload' ? (draft.uploadDataUrl || '') : '';
+    if (draft.type === 'upload' && finalPhotoUrl && finalPhotoUrl.startsWith('data:image/') && user?.id) {
+      setProcessingImg(true);
+      try {
+        finalPhotoUrl = await uploadAvatarPhotoMobile(user.id, finalPhotoUrl);
+      } catch (e) {
+        /* Fallback mulus ke compressed Data URI */
+      } finally {
+        setProcessingImg(false);
+      }
+    }
+
+    const evalSource = appState
+      ? { ...appState, user: { ...(appState.user || {}), ...(user || {}), avatarConfig: draft } }
+      : { user: { ...(user || {}), avatarConfig: draft } };
+    const cosEval = evaluateCosmetics(evalSource);
+    const mergedUnlocked = Array.from(new Set([...(draft.unlocked_cosmetics || []), ...(cosEval.unlockedIds || [])]));
+    const safeBorder = draft.equipped_border && mergedUnlocked.includes(draft.equipped_border) ? draft.equipped_border : null;
+    const safeBadge = draft.equipped_badge && mergedUnlocked.includes(draft.equipped_badge) ? draft.equipped_badge : null;
+
+    const preparedDraft = {
+      ...draft,
+      version: 3,
+      builder: normalizeCharacterConfig(draft.builder),
+      uploadDataUrl: draft.type === 'upload' ? finalPhotoUrl : '',
+      equipped_border: safeBorder,
+      equipped_badge: safeBadge,
+      unlocked_cosmetics: mergedUnlocked,
+    };
+    const nextCfg = { ...preparedDraft, history: pushToHistory(preparedDraft) };
+
+    const resolvedColor =
+      nextCfg.type === 'builder'
+        ? (isValidHex(nextCfg.builder.bg) ? nextCfg.builder.bg : '#10B981')
+        : nextCfg.initialColor;
+
+    const payload = {
+      avatarType: nextCfg.type,
+      avatarInitials: nextCfg.initials,
+      avatarColor: resolvedColor,
+      avatarUrl: nextCfg.type === 'upload' ? finalPhotoUrl : '',
+      avatar_url: nextCfg.type === 'upload' ? finalPhotoUrl : '',
+      avatarImage: nextCfg.type === 'upload' ? finalPhotoUrl : '',
+      avatar_image: nextCfg.type === 'upload' ? finalPhotoUrl : '',
+      avatarConfig: nextCfg,
+    };
+
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    onSave?.(payload);
+    onClose?.();
+  };
+
+  const pickPhotoFromDevice = async (useCamera = false) => {
+    try {
+      setProcessingImg(true);
+      if (useCamera) {
+        const perm = await ImagePicker.requestCameraPermissionsAsync();
+        if (!perm.granted) {
+          Alert.alert('Izin Kamera Diperlukan', 'Aktifkan izin kamera untuk memotret foto avatar.');
+          setProcessingImg(false);
+          return;
+        }
+      } else {
+        const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!perm.granted) {
+          Alert.alert('Izin Galeri Diperlukan', 'Aktifkan izin galeri untuk memilih foto.');
+          setProcessingImg(false);
+          return;
+        }
+      }
+
+      const pickerRes = useCamera
+        ? await ImagePicker.launchCameraAsync({ allowsEditing: true, aspect: [1, 1], quality: 0.7 })
+        : await ImagePicker.launchImageLibraryAsync({
+            mediaTypes: ImagePicker.MediaTypeOptions.Images,
+            allowsEditing: true,
+            aspect: [1, 1],
+            quality: 0.7,
+          });
+
+      if (pickerRes.canceled || !pickerRes.assets?.[0]?.uri) {
+        setProcessingImg(false);
+        return;
+      }
+
+      let compress = 0.75;
+      let manip = await ImageManipulator.manipulateAsync(
+        pickerRes.assets[0].uri,
+        [{ resize: { width: 256, height: 256 } }],
+        { compress, format: ImageManipulator.SaveFormat.JPEG, base64: true }
+      );
+
+      while (manip.base64 && manip.base64.length > 56000 && compress > 0.3) {
+        compress -= 0.12;
+        manip = await ImageManipulator.manipulateAsync(
+          pickerRes.assets[0].uri,
+          [{ resize: { width: 256, height: 256 } }],
+          { compress, format: ImageManipulator.SaveFormat.JPEG, base64: true }
+        );
+      }
+
+      const dataUrl = `data:image/jpeg;base64,${manip.base64}`;
+      setDraft((prev) => {
+        const next = { ...prev, type: 'upload', uploadDataUrl: dataUrl };
+        return { ...next, history: pushToHistory(next) };
+      });
+      setMainMode('upload');
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    } catch (e) {
+      Alert.alert('Gagal Memproses Foto', e.message || 'Coba pilih gambar lain.');
+    } finally {
+      setProcessingImg(false);
+    }
+  };
+
+  const cosEvalLive = evaluateCosmetics(
+    appState
+      ? { ...appState, user: { ...(appState.user || {}), ...(user || {}), avatarConfig: draft } }
+      : { user: { ...(user || {}), avatarConfig: draft } }
+  );
+  const unlockedCosCount = (cosEvalLive.unlockedIds || []).length;
+  const activeBorderMeta = draft.equipped_border ? getCosmeticById(draft.equipped_border) : null;
+  const activeBadgeMeta = draft.equipped_badge ? getCosmeticById(draft.equipped_badge) : null;
+
+  const renderCosmeticsTab = (kind) => {
+    const isBorder = kind === 'borders';
+    const equippedId = isBorder ? draft.equipped_border : draft.equipped_badge;
+    const noneLabel = isBorder ? 'Tanpa Border' : 'Tanpa Badge';
+
+    return (
+      <View style={{ padding: 16, gap: 14 }}>
+        {/* Live Preview menimpa avatar aktif */}
+        <View style={[styles.lightCard, styles.cosPreviewCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+          <AvatarWithFrame
+            user={previewUser}
+            size={112}
+            borderId={draft.equipped_border}
+            badgeId={draft.equipped_badge}
+            animated
+          />
+          <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+            <Text style={styles.cosEyebrow}>LIVE PREVIEW · {unlockedCosCount}/8 TERBUKA</Text>
+            <Text style={[styles.cosHeading, { color: theme.text }]}>
+              {isBorder ? 'Border Avatar' : 'Badge Pencapaian'}
+            </Text>
+            <Text style={[styles.cosMeta, { color: theme.muted }]} numberOfLines={2}>
+              Border: {activeBorderMeta ? activeBorderMeta.name : 'Tanpa Border'} · Badge:{' '}
+              {activeBadgeMeta ? activeBadgeMeta.name : 'Tanpa Badge'}
+            </Text>
+          </View>
+        </View>
+
+        {/* Grid 9 Kartu (Default + 8 Item) */}
+        <View style={styles.cosGrid}>
+          {/* Opsi Default */}
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => {
+              Haptics.selectionAsync().catch(() => {});
+              setDraft((d) => ({
+                ...d,
+                ...(isBorder ? { equipped_border: null } : { equipped_badge: null }),
+              }));
+            }}
+            style={[
+              styles.cosCard,
+              {
+                backgroundColor: !equippedId ? (theme.isDark ? 'rgba(16,185,129,0.18)' : '#ECFDF5') : theme.card,
+                borderColor: !equippedId ? '#059669' : theme.border,
+              },
+            ]}
+          >
+            <View style={[styles.cosNoneThumb, { borderColor: theme.border, backgroundColor: theme.bgSoft }]}>
+              <Text style={[styles.cosNoneTxt, { color: theme.muted }]}>∅</Text>
+            </View>
+            <Text style={[styles.cosCardTitle, { color: theme.text }]} numberOfLines={2}>
+              {noneLabel}
+            </Text>
+            <Text style={[styles.cosOpenLbl, { color: '#059669' }]}>
+              {!equippedId ? '✓ Terpasang' : 'Default'}
+            </Text>
+          </TouchableOpacity>
+
+          {COSMETIC_ITEMS.map((item) => {
+            const prog = cosEvalLive.progressById[item.id] || { unlocked: false, pct: 0, progressText: '' };
+            const unlocked = Boolean(prog.unlocked);
+            const active = equippedId === item.id;
+            const imgSrc = isBorder ? getBorderAsset(item.id) : getBadgeAsset(item.id);
+
+            return (
+              <TouchableOpacity
+                key={item.id}
+                activeOpacity={0.85}
+                onPress={() => {
+                  Haptics.selectionAsync().catch(() => {});
+                  if (!unlocked) {
+                    Alert.alert(`${item.name} Terkunci 🔒`, item.requirement);
+                    return;
+                  }
+                  setDraft((d) => ({
+                    ...d,
+                    ...(isBorder ? { equipped_border: item.id } : { equipped_badge: item.id }),
+                  }));
+                }}
+                style={[
+                  styles.cosCard,
+                  {
+                    backgroundColor: active
+                      ? theme.isDark
+                        ? 'rgba(16,185,129,0.2)'
+                        : '#ECFDF5'
+                      : theme.card,
+                    borderColor: active ? '#059669' : theme.border,
+                    opacity: unlocked ? 1 : 0.68,
+                  },
+                ]}
+              >
+                <View style={styles.cosThumbWrap}>
+                  <Image
+                    source={imgSrc}
+                    style={[styles.cosThumbImg, !unlocked && { opacity: 0.45 }]}
+                    resizeMode="contain"
+                    fadeDuration={0}
+                  />
+                  {!unlocked ? (
+                    <View style={styles.cosLockBadge}>
+                      <Ionicons name="lock-closed" size={12} color="#FFFFFF" />
+                    </View>
+                  ) : null}
+                  {active ? (
+                    <View style={styles.cosCheckBadge}>
+                      <Ionicons name="checkmark" size={12} color="#FFFFFF" />
+                    </View>
+                  ) : null}
+                </View>
+                <Text style={[styles.cosCardTitle, { color: theme.text }]} numberOfLines={2}>
+                  {item.name}
+                </Text>
+                {unlocked ? (
+                  <Text style={[styles.cosOpenLbl, { color: theme.isDark ? '#6EE7B7' : '#059669' }]}>
+                    {active ? '✓ Terpasang' : 'Terbuka · Pasang'}
+                  </Text>
+                ) : (
+                  <View style={{ width: '100%', gap: 4 }}>
+                    <Text style={[styles.cosReqTxt, { color: theme.muted }]} numberOfLines={2}>
+                      {prog.progressText || item.requirement}
+                    </Text>
+                    <View style={[styles.cosProgTrack, { backgroundColor: theme.elevated }]}>
+                      <View
+                        style={[
+                          styles.cosProgFill,
+                          { width: `${Math.max(5, Math.min(100, Number(prog.pct) || 0))}%` },
+                        ]}
+                      />
+                    </View>
+                  </View>
+                )}
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </View>
+    );
+  };
+
+  const b = draft.builder;
+
+  const renderCategoryContent = () => {
+    if (builderCat === 'body') {
+      return (
+        <View>
+          <T style={styles.ctrlHeading}>GENDER</T>
+          <View style={styles.genderRow}>
+            {[
+              { id: 'male', label: 'Laki-laki', icon: 'male' },
+              { id: 'female', label: 'Perempuan', icon: 'female' },
+            ].map((gOpt) => {
+              const active = b.gender === gOpt.id;
+              return (
+                <TouchableOpacity
+                  key={gOpt.id}
+                  onPress={() => applyBuilderPatch({ gender: gOpt.id })}
+                  activeOpacity={0.85}
+                  style={[styles.genderBtn, active && styles.genderBtnActive]}
+                >
+                  <Ionicons name={gOpt.icon} size={18} color={active ? '#FFFFFF' : '#94A3B8'} />
+                  <Text style={[styles.genderBtnTxt, active && { color: '#FFFFFF' }]}>{gOpt.label}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          <T style={[styles.ctrlHeading, { marginTop: 14 }]}>WARNA KULIT</T>
+          <View style={styles.skinGrid}>
+            {SKIN_TONES.map((s) => {
+              const active = b.skinTone === s.id;
+              return (
+                <TouchableOpacity
+                  key={s.id}
+                  onPress={() => applyBuilderPatch({ skinTone: s.id })}
+                  activeOpacity={0.85}
+                  accessibilityLabel={s.name}
+                  style={[styles.skinCard, active && styles.skinCardActive]}
+                >
+                  <View style={[styles.skinCircle, { backgroundColor: s.base, borderColor: active ? '#FFFFFF' : s.shadow }]} />
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+      );
+    }
+
+    if (builderCat === 'face') {
+      return (
+        <View>
+          <T style={styles.ctrlHeading}>WARNA MATA</T>
+          <ColorSwatchRow
+            colors={EYE_COLORS}
+            selected={b.eyeColor}
+            onSelect={(eyeColor) => applyBuilderPatch({ eyeColor })}
+          />
+
+          <T style={[styles.ctrlHeading, { marginTop: 8 }]}>MATA</T>
+          <View style={styles.itemGrid}>
+            {EYES_STYLES.map((item) => (
+              <VectorTile
+                key={item.id}
+                category="eyes"
+                itemId={item.id}
+                label={item.label}
+                draftBuilder={b}
+                active={b.eyes === item.id}
+                onPress={() => applyBuilderPatch({ eyes: item.id })}
+              />
+            ))}
+          </View>
+
+          <T style={[styles.ctrlHeading, { marginTop: 14 }]}>ALIS</T>
+          <View style={styles.itemGrid}>
+            {BROW_STYLES.map((item) => (
+              <VectorTile
+                key={item.id}
+                category="brows"
+                itemId={item.id}
+                label={item.label}
+                draftBuilder={b}
+                active={b.brows === item.id}
+                onPress={() => applyBuilderPatch({ brows: item.id })}
+              />
+            ))}
+          </View>
+
+          <T style={[styles.ctrlHeading, { marginTop: 14 }]}>MULUT</T>
+          <View style={styles.itemGrid}>
+            {MOUTH_STYLES.map((item) => (
+              <VectorTile
+                key={item.id}
+                category="mouth"
+                itemId={item.id}
+                label={item.label}
+                draftBuilder={b}
+                active={b.mouth === item.id}
+                onPress={() => applyBuilderPatch({ mouth: item.id })}
+              />
+            ))}
+          </View>
+        </View>
+      );
+    }
+
+    if (builderCat === 'hair') {
+      const hidden = (b.headwear && HIJAB_SET.has(b.headwear)) || (b.costume && COSTUME_HIDE_HAIR.has(b.costume));
+      return (
+        <View>
+          {hidden && (
+            <View style={styles.infoNote}>
+              <Ionicons name="information-circle" size={16} color="#93C5FD" />
+              <Text style={styles.infoNoteTxt}>
+                Rambut disembunyikan otomatis saat Hijab atau Kostum bertudung aktif.
+              </Text>
+            </View>
+          )}
+          <T style={styles.ctrlHeading}>WARNA RAMBUT</T>
+          <ColorSwatchRow
+            colors={HAIR_COLORS}
+            selected={b.hairColor}
+            onSelect={(hairColor) => applyBuilderPatch({ hairColor })}
+          />
+          <T style={[styles.ctrlHeading, { marginTop: 8 }]}>MODEL RAMBUT</T>
+          <View style={styles.itemGrid}>
+            <VectorTile
+              category="hair"
+              itemId=""
+              label="Tanpa Rambut"
+              isNone
+              draftBuilder={b}
+              active={!b.hair}
+              onPress={() => applyBuilderPatch({ hair: '' })}
+            />
+            {HAIR_STYLES.map((item) => (
+              <VectorTile
+                key={item.id}
+                category="hair"
+                itemId={item.id}
+                label={item.label}
+                draftBuilder={b}
+                active={b.hair === item.id}
+                onPress={() => applyBuilderPatch({ hair: item.id })}
+              />
+            ))}
+          </View>
+        </View>
+      );
+    }
+
+    if (builderCat === 'headwear') {
+      return (
+        <View>
+          <T style={styles.ctrlHeading}>WARNA HIJAB &amp; TOPI</T>
+          <ColorSwatchRow
+            colors={ACCENT_COLORS}
+            selected={b.headwearColor}
+            onSelect={(headwearColor) => applyBuilderPatch({ headwearColor })}
+          />
+          <T style={[styles.ctrlHeading, { marginTop: 8 }]}>HIJAB &amp; TOPI</T>
+          <View style={styles.itemGrid}>
+            <VectorTile
+              category="headwear"
+              itemId=""
+              label="Tanpa Topi"
+              isNone
+              draftBuilder={b}
+              active={!b.headwear}
+              onPress={() => applyBuilderPatch({ headwear: '' })}
+            />
+            {HEADWEAR_STYLES.map((item) => (
+              <VectorTile
+                key={item.id}
+                category="headwear"
+                itemId={item.id}
+                label={item.label}
+                draftBuilder={b}
+                active={b.headwear === item.id}
+                onPress={() => applyBuilderPatch({ headwear: item.id })}
+              />
+            ))}
+          </View>
+        </View>
+      );
+    }
+
+    if (builderCat === 'outfit') {
+      return (
+        <View>
+          {Boolean(b.costume) && (
+            <View style={styles.infoNote}>
+              <Ionicons name="sparkles" size={15} color="#FDE047" />
+              <Text style={styles.infoNoteTxt}>
+                Memilih pakaian harian akan melepas Kostum Spesial yang aktif.
+              </Text>
+            </View>
+          )}
+          <T style={styles.ctrlHeading}>WARNA BAJU</T>
+          <ColorSwatchRow
+            colors={ACCENT_COLORS}
+            selected={b.outfitColor}
+            onSelect={(outfitColor) => applyBuilderPatch({ outfitColor, costume: '' })}
+          />
+          <T style={[styles.ctrlHeading, { marginTop: 8 }]}>MODEL BAJU</T>
+          <View style={styles.itemGrid}>
+            {OUTFIT_STYLES.map((item) => (
+              <VectorTile
+                key={item.id}
+                category="outfit"
+                itemId={item.id}
+                label={item.label}
+                draftBuilder={b}
+                active={!b.costume && b.outfit === item.id}
+                onPress={() => applyBuilderPatch({ outfit: item.id, costume: '' })}
+              />
+            ))}
+          </View>
+        </View>
+      );
+    }
+
+    if (builderCat === 'accessory') {
+      return (
+        <View>
+          <T style={styles.ctrlHeading}>AKSESORI</T>
+          <View style={styles.itemGrid}>
+            <VectorTile
+              category="accessory"
+              itemId=""
+              label="Tanpa Aksesori"
+              isNone
+              draftBuilder={b}
+              active={!b.accessory}
+              onPress={() => applyBuilderPatch({ accessory: '' })}
+            />
+            {ACCESSORY_STYLES.map((item) => (
+              <VectorTile
+                key={item.id}
+                category="accessory"
+                itemId={item.id}
+                label={item.label}
+                draftBuilder={b}
+                active={b.accessory === item.id}
+                onPress={() => applyBuilderPatch({ accessory: item.id })}
+              />
+            ))}
+          </View>
+        </View>
+      );
+    }
+
+    // Latar & Pet
+    return (
+      <View>
+        <T style={styles.ctrlHeading}>LATAR GUNUNG</T>
+        <View style={styles.itemGrid}>
+          {PNG_BACKGROUNDS.map((item) => (
+            <PngTile
+              key={item.id}
+              assetId={item.id}
+              label={item.label}
+              active={b.bg === item.id}
+              onPress={() => applyBuilderPatch({ bg: item.id })}
+            />
+          ))}
+        </View>
+
+        <T style={[styles.ctrlHeading, { marginTop: 14 }]}>WARNA LATAR</T>
+        <View style={styles.colorSwatchRow}>
+          {BG_SOLID_GRADIENTS.map((g) => {
+            const active = b.bg === g.id;
+            return (
+              <TouchableOpacity
+                key={g.id}
+                onPress={() => applyBuilderPatch({ bg: g.id })}
+                activeOpacity={0.85}
+                accessibilityLabel={g.label}
+                style={[styles.gradSwatchBtn, active && styles.colorDotActive]}
+              >
+                <LinearGradient
+                  colors={g.colors}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={{ width: '100%', height: '100%', borderRadius: 15 }}
+                />
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        <T style={[styles.ctrlHeading, { marginTop: 14 }]}>PENDAMPING MINI</T>
+        <View style={styles.itemGrid}>
+          <PngTile
+            assetId=""
+            label="Tanpa Pet"
+            isNone
+            active={!b.pet}
+            onPress={() => applyBuilderPatch({ pet: '' })}
+          />
+          {PNG_PETS.map((item) => (
+            <PngTile
+              key={item.id}
+              assetId={item.id}
+              label={item.label}
+              active={b.pet === item.id}
+              onPress={() => applyBuilderPatch({ pet: item.id })}
+            />
+          ))}
+        </View>
+
+        <T style={[styles.ctrlHeading, { marginTop: 14 }]}>BINGKAI LIGA</T>
+        <View style={styles.itemGrid}>
+          <PngTile
+            assetId=""
+            label="Tanpa Bingkai"
+            isNone
+            active={!b.frame}
+            onPress={() => applyBuilderPatch({ frame: '' })}
+          />
+          {PNG_FRAMES.map((item) => (
+            <PngTile
+              key={item.id}
+              assetId={item.id}
+              label={item.label}
+              active={b.frame === item.id}
+              onPress={() => applyBuilderPatch({ frame: item.id })}
+            />
+          ))}
+        </View>
+      </View>
+    );
+  };
+
+  return (
+    <Modal visible={visible} animationType="slide" statusBarTranslucent onRequestClose={onClose}>
+      <View style={[styles.root, { backgroundColor: mainMode === 'studio' ? '#0B1220' : theme.bg }]}>
+        {/* Header Aman dengan SafeArea */}
+        <View
+          style={[
+            styles.header,
+            {
+              paddingTop: topHeaderPad,
+              backgroundColor: mainMode === 'studio' ? '#0F172A' : theme.card,
+              borderBottomColor: mainMode === 'studio' ? '#1E293B' : theme.border,
+            },
+          ]}
+        >
+          <TouchableOpacity onPress={onClose} style={styles.iconCloseBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+            <Ionicons name="close" size={22} color={mainMode === 'studio' ? '#F8FAFC' : theme.text} />
+          </TouchableOpacity>
+
+          <View style={{ flex: 1 }}>
+            <T style={[styles.title, { color: mainMode === 'studio' ? '#F8FAFC' : theme.text }]}>
+              {title || (isTeacherUser ? 'Studio Avatar Guru' : 'Studio Avatar Pendaki')}
+            </T>
+            <T style={[styles.subtitle, { color: mainMode === 'studio' ? '#94A3B8' : theme.muted }]}>
+              {subtitle || 'Inisial, Karakter, atau Upload Foto'}
+            </T>
+          </View>
+
+          <TouchableOpacity
+            onPress={handleSave}
+            disabled={processingImg}
+            style={styles.headerSaveBtn}
+          >
+            <Text style={styles.headerSaveTxt}>{processingImg ? '...' : tr('SIMPAN')}</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* 5 Mode Utama Header (3 Mode Avatar + Border Avatar + Badge Pencapaian) */}
+        <View
+          style={[
+            styles.modeRowWrap,
+            {
+              backgroundColor: mainMode === 'studio' ? '#0F172A' : theme.card,
+              borderBottomColor: mainMode === 'studio' ? '#1E293B' : theme.border,
+            },
+          ]}
+        >
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.modeScrollContent}
+          >
+            {[
+              { id: 'initial', label: 'Inisial', prefix: 'Aa', icon: null },
+              { id: 'studio', label: 'Karakter', prefix: '', icon: 'sparkles' },
+              { id: 'upload', label: 'Upload Foto', prefix: '', icon: 'image-outline' },
+              { id: 'borders', label: `Border (${unlockedCosCount}/8)`, prefix: '', icon: 'scan-outline' },
+              { id: 'badges', label: `Badge (${unlockedCosCount}/8)`, prefix: '', icon: 'ribbon-outline' },
+            ].map((tab) => {
+              const active = mainMode === tab.id;
+              const inactiveColor = mainMode === 'studio' ? '#E2E8F0' : (theme.isDark ? '#CBD5E1' : '#334155');
+              return (
+                <TouchableOpacity
+                  key={tab.id}
+                  onPress={() => {
+                    Haptics.selectionAsync().catch(() => {});
+                    setMainMode(tab.id);
+                    if (tab.id === 'initial') setDraft((d) => ({ ...d, type: 'initial' }));
+                    else if (tab.id === 'studio') setDraft((d) => ({ ...d, type: 'builder' }));
+                    else if (tab.id === 'upload' && draft.uploadDataUrl) setDraft((d) => ({ ...d, type: 'upload' }));
+                  }}
+                  style={[
+                    styles.modeBtnCompact,
+                    !active && {
+                      backgroundColor: mainMode === 'studio' ? '#1E293B' : theme.bgSoft,
+                      borderColor: mainMode === 'studio' ? '#334155' : theme.border,
+                    },
+                    active && styles.modeBtnActive,
+                  ]}
+                >
+                  {tab.prefix ? (
+                    <Text style={[styles.modePrefixTxt, { color: active ? '#FFFFFF' : inactiveColor }]}>
+                      {tab.prefix}
+                    </Text>
+                  ) : null}
+                  {tab.icon ? (
+                    <Ionicons
+                      name={tab.icon}
+                      size={15}
+                      color={active ? '#FFFFFF' : inactiveColor}
+                    />
+                  ) : null}
+                  <T
+                    style={[
+                      styles.modeTxt,
+                      { color: active ? '#FFFFFF' : inactiveColor, fontWeight: active ? '800' : '700' },
+                    ]}
+                  >
+                    {tab.label}
+                  </T>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        </View>
+
+        <ScrollView contentContainerStyle={{ paddingBottom: bottomFooterPad + 24 }}>
+          {mainMode === 'borders' && renderCosmeticsTab('borders')}
+          {mainMode === 'badges' && renderCosmeticsTab('badges')}
+
+          {/* ================= MODE 1: INISIAL ================= */}
+          {mainMode === 'initial' && (
+            <View style={{ padding: 16 }}>
+              <View style={[styles.lightCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                <View style={{ alignItems: 'center', marginBottom: 16 }}>
+                  <AvatarRenderer user={{ ...previewUser, avatarType: 'initial' }} size={112} />
+                </View>
+
+                <T style={[styles.sectionLbl, { color: theme.muted }]}>INISIAL KUSTOM (1–2 HURUF)</T>
+                <View style={styles.iniInputRow}>
+                  <TextInput
+                    value={draft.initials}
+                    onChangeText={(txt) =>
+                      setDraft((d) => ({
+                        ...d,
+                        type: 'initial',
+                        initials: txt.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 2),
+                      }))
+                    }
+                    maxLength={2}
+                    placeholder="EP"
+                    placeholderTextColor={theme.muted}
+                    style={[
+                      styles.iniInput,
+                      { color: theme.text, backgroundColor: theme.elevated, borderColor: theme.border },
+                    ]}
+                  />
+                  <TouchableOpacity
+                    onPress={() =>
+                      setDraft((d) => ({
+                        ...d,
+                        type: 'initial',
+                        initials: autoInitials(userName),
+                      }))
+                    }
+                    style={[styles.autoBtn, { backgroundColor: theme.elevated, borderColor: theme.border }]}
+                  >
+                    <T style={[styles.autoBtnTxt, { color: theme.text }]}>Otomatis dari Nama</T>
+                  </TouchableOpacity>
+                </View>
+
+                <T style={[styles.sectionLbl, { color: theme.muted, marginTop: 18 }]}>12 TEMA WARNA</T>
+                <View style={styles.themeGrid}>
+                  {INITIAL_THEMES.map((t) => {
+                    const active = draft.initialColor === t.bg;
+                    return (
+                      <TouchableOpacity
+                        key={t.id}
+                        onPress={() => setDraft((d) => ({ ...d, type: 'initial', initialColor: t.bg }))}
+                        style={[styles.swatchWrap, active && styles.swatchActive]}
+                      >
+                        <LinearGradient colors={t.colors} style={styles.swatchCircle} />
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                <T style={[styles.sectionLbl, { color: theme.muted, marginTop: 18 }]}>4 GAYA FONT</T>
+                <View style={styles.fontGrid}>
+                  {INITIAL_FONTS.map((f) => {
+                    const active = draft.initialFont === f.id;
+                    return (
+                      <TouchableOpacity
+                        key={f.id}
+                        onPress={() => setDraft((d) => ({ ...d, type: 'initial', initialFont: f.id }))}
+                        style={[
+                          styles.fontBtn,
+                          {
+                            backgroundColor: active ? '#10B981' : theme.elevated,
+                            borderColor: active ? '#059669' : theme.border,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={{
+                            color: active ? '#FFFFFF' : theme.text,
+                            fontWeight: f.weight,
+                            fontStyle: f.style,
+                            fontFamily: f.family,
+                            fontSize: 13,
+                          }}
+                        >
+                          {draft.initials || 'EP'} · {f.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+            </View>
+          )}
+
+          {/* ================= MODE 2: KARAKTER ================= */}
+          {mainMode === 'studio' && (
+            <View style={{ padding: 14 }}>
+              <View style={styles.studioTopRow}>
+                <TouchableOpacity onPress={randomizeCharacter} style={styles.randBtn} activeOpacity={0.85}>
+                  <Ionicons name="shuffle" size={15} color="#FFFFFF" />
+                  <T style={styles.randBtnTxt}>Acak</T>
+                </TouchableOpacity>
+              </View>
+
+              {/* Stage Karakter Beranimasi 60 FPS (Auto Blink, Breathing, Sway, Pet Float) */}
+              <View style={styles.stageBox}>
+                <EkoAvatarCanvas
+                  config={draft.builder}
+                  size={158}
+                  animated
+                  popTrigger={popTick}
+                  shuffleTrigger={shuffleTick}
+                />
+              </View>
+
+              {isTeacherUser && (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{ gap: 8, paddingVertical: 6, paddingHorizontal: 2 }}
+                  style={{ marginBottom: 6 }}
+                >
+                  {EDUCATOR_PRESETS.map((p) => (
+                    <TouchableOpacity
+                      key={p.id}
+                      onPress={() => applyBuilderPatch(p.patch)}
+                      activeOpacity={0.85}
+                      style={styles.randBtn}
+                    >
+                      <Ionicons name="sparkles" size={13} color="#A7F3D0" />
+                      <Text style={styles.randBtnTxt}>{p.label}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              )}
+
+              {/* Switcher AVATAR vs KOSTUM */}
+              <View style={styles.duoWrap}>
+                <TouchableOpacity
+                  onPress={() => {
+                    Haptics.selectionAsync().catch(() => {});
+                    setCharTab('avatar');
+                  }}
+                  style={[styles.duoBtn, charTab === 'avatar' && styles.duoBtnActive]}
+                >
+                  <Text style={[styles.duoTxt, charTab === 'avatar' && styles.duoTxtActive]}>AVATAR</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => {
+                    Haptics.selectionAsync().catch(() => {});
+                    setCharTab('costumes');
+                  }}
+                  style={[styles.duoBtn, charTab === 'costumes' && styles.duoBtnActive]}
+                >
+                  <Text style={[styles.duoTxt, charTab === 'costumes' && styles.duoTxtActive]}>
+                    KOSTUM
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              {charTab === 'avatar' ? (
+                <>
+                  {/* 7 Sub-Menu Geser Horizontal */}
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.catScroll}
+                  >
+                    {AVATAR_CATEGORIES.map((c) => {
+                      const active = builderCat === c.id;
+                      return (
+                        <TouchableOpacity
+                          key={c.id}
+                          onPress={() => {
+                            Haptics.selectionAsync().catch(() => {});
+                            setBuilderCat(c.id);
+                          }}
+                          style={[styles.catChip, active && styles.catChipActive]}
+                        >
+                          <Text style={[styles.catChipTxt, active && styles.catChipTxtActive]}>
+                            {c.label}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </ScrollView>
+
+                  <View style={styles.controlsCard}>{renderCategoryContent()}</View>
+                </>
+              ) : (
+                <View style={styles.controlsCard}>
+                  <T style={styles.ctrlHeading}>KOSTUM SPESIAL</T>
+                  <View style={styles.itemGrid}>
+                    <VectorTile
+                      category="costume"
+                      itemId=""
+                      label="Tanpa Kostum"
+                      isNone
+                      draftBuilder={b}
+                      active={!b.costume}
+                      onPress={() => applyBuilderPatch({ costume: '' })}
+                    />
+                    {COSTUME_STYLES.map((c) => (
+                      <VectorTile
+                        key={c.id}
+                        category="costume"
+                        itemId={c.id}
+                        label={c.label}
+                        draftBuilder={b}
+                        active={b.costume === c.id}
+                        onPress={() => applyBuilderPatch({ costume: c.id })}
+                      />
+                    ))}
+                  </View>
+                </View>
+              )}
+            </View>
+          )}
+
+          {/* ================= MODE 3: UPLOAD FOTO ================= */}
+          {mainMode === 'upload' && (
+            <View style={{ padding: 16 }}>
+              <View style={[styles.lightCard, { backgroundColor: theme.card, borderColor: theme.border, alignItems: 'center' }]}>
+                <AvatarRenderer
+                  user={{ ...previewUser, avatarType: draft.uploadDataUrl ? 'upload' : 'initial' }}
+                  size={126}
+                />
+                <T style={[styles.uploadTitle, { color: theme.text }]}>Unggah Foto dari Perangkat</T>
+                <T style={[styles.uploadDesc, { color: theme.muted }]}>
+                  Foto otomatis di-crop persegi 256x256px, dikompres ringan, dan disinkronkan ke Web &amp; HP.
+                </T>
+                <View style={{ width: '100%', gap: 10, marginTop: 18 }}>
+                  <TactileButton
+                    title={processingImg ? 'Memproses Foto...' : 'Pilih dari Galeri Foto'}
+                    onPress={() => pickPhotoFromDevice(false)}
+                    disabled={processingImg}
+                    size="md"
+                  />
+                  <TactileButton
+                    title="Ambil Foto dengan Kamera"
+                    onPress={() => pickPhotoFromDevice(true)}
+                    disabled={processingImg}
+                    color="#4F46E5"
+                    borderBottomColor="#3730A3"
+                    size="md"
+                  />
+                  {Boolean(draft.uploadDataUrl) && (
+                    <TouchableOpacity
+                      onPress={() => {
+                        Haptics.selectionAsync().catch(() => {});
+                        setDraft((prev) => ({ ...prev, type: 'initial', uploadDataUrl: '' }));
+                        setMainMode('initial');
+                      }}
+                      activeOpacity={0.85}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 6,
+                        paddingVertical: 11,
+                        borderRadius: 14,
+                        borderWidth: 1.5,
+                        borderColor: '#FECACA',
+                        backgroundColor: '#FEF2F2',
+                      }}
+                    >
+                      <Ionicons name="trash-outline" size={16} color="#DC2626" />
+                      <Text style={{ color: '#DC2626', fontSize: 13, fontWeight: '800' }}>
+                        Hapus Foto (Kembali ke Inisial)
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              </View>
+            </View>
+          )}
+        </ScrollView>
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+  },
+  iconCloseBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  title: { fontSize: 16.5, fontWeight: '900' },
+  subtitle: { fontSize: 11.5, fontWeight: '600', marginTop: 1 },
+  headerSaveBtn: {
+    backgroundColor: '#10B981',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 12,
+  },
+  headerSaveTxt: { color: '#FFFFFF', fontWeight: '900', fontSize: 12.5 },
+
+  modeRow: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+  },
+  modeBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: '#CBD5E1',
+    backgroundColor: '#F1F5F9',
+  },
+  modeBtnActive: {
+    backgroundColor: '#059669',
+    borderColor: '#059669',
+  },
+  modePrefixTxt: { fontSize: 12.5, fontWeight: '900' },
+  modeTxt: { fontSize: 12.5, fontWeight: '700' },
+
+  lightCard: {
+    borderRadius: 20,
+    padding: 18,
+    borderWidth: 1.5,
+  },
+  sectionLbl: { fontSize: 11.5, fontWeight: '900', letterSpacing: 0.5, marginBottom: 8 },
+  iniInputRow: { flexDirection: 'row', gap: 10, alignItems: 'center' },
+  iniInput: {
+    width: 78,
+    height: 46,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    textAlign: 'center',
+    fontSize: 19,
+    fontWeight: '900',
+  },
+  autoBtn: {
+    flex: 1,
+    height: 46,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  autoBtnTxt: { fontSize: 13, fontWeight: '800' },
+  themeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  swatchWrap: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    padding: 3,
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  swatchActive: { borderColor: '#10B981' },
+  swatchCircle: { flex: 1, borderRadius: 16 },
+  fontGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  fontBtn: {
+    width: '48%',
+    paddingVertical: 11,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    alignItems: 'center',
+  },
+
+  /* Mode 2 Dark Studio */
+  studioTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    marginBottom: 10,
+  },
+  randBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#1E293B',
+    borderWidth: 1.5,
+    borderColor: '#334155',
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: 99,
+  },
+  randBtnTxt: { color: '#E2E8F0', fontSize: 12, fontWeight: '800' },
+
+  stageBox: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 16,
+    marginBottom: 12,
+    borderRadius: 22,
+    backgroundColor: '#111C33',
+    borderWidth: 1,
+    borderColor: '#1E293B',
+  },
+
+  duoWrap: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 10,
+    paddingBottom: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#1E293B',
+  },
+  duoBtn: {
+    flex: 1,
+    paddingVertical: 9,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+    alignItems: 'center',
+    backgroundColor: '#1E293B',
+    borderWidth: 1,
+    borderColor: '#334155',
+  },
+  duoBtnActive: {
+    backgroundColor: '#10B981',
+    borderColor: '#059669',
+  },
+  duoTxt: { color: '#E2E8F0', fontSize: 12.5, fontWeight: '800', letterSpacing: 0.4 },
+  duoTxtActive: { color: '#FFFFFF', fontWeight: '900' },
+
+  catScroll: { gap: 7, paddingVertical: 4, marginBottom: 10 },
+  catChip: {
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: 99,
+    backgroundColor: '#1E293B',
+    borderWidth: 1,
+    borderColor: '#334155',
+  },
+  catChipActive: { backgroundColor: '#059669', borderColor: '#34D399' },
+  catChipTxt: { color: '#E2E8F0', fontSize: 12, fontWeight: '800' },
+  catChipTxtActive: { color: '#FFFFFF' },
+
+  controlsCard: {
+    backgroundColor: '#111C33',
+    borderRadius: 18,
+    padding: 13,
+    borderWidth: 1,
+    borderColor: '#1E293B',
+  },
+  ctrlHeading: {
+    color: '#94A3B8',
+    fontSize: 11,
+    fontWeight: '900',
+    letterSpacing: 0.6,
+    marginBottom: 9,
+  },
+  infoNote: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    backgroundColor: 'rgba(59,130,246,0.14)',
+    borderColor: 'rgba(96,165,250,0.35)',
+    borderWidth: 1,
+    padding: 9,
+    borderRadius: 12,
+    marginBottom: 12,
+  },
+  infoNoteTxt: { flex: 1, color: '#BFDBFE', fontSize: 11.5, fontWeight: '700' },
+
+  genderRow: { flexDirection: 'row', gap: 10 },
+  genderBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 12,
+    borderRadius: 14,
+    backgroundColor: '#1E293B',
+    borderWidth: 2,
+    borderColor: '#334155',
+  },
+  genderBtnActive: {
+    backgroundColor: 'rgba(16,185,129,0.22)',
+    borderColor: '#10B981',
+  },
+  genderBtnTxt: { color: '#E2E8F0', fontSize: 13.5, fontWeight: '900' },
+
+  skinGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'stretch' },
+  skinCard: {
+    width: '18.2%',
+    minWidth: 58,
+    minHeight: 62,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 6,
+    borderRadius: 12,
+    backgroundColor: '#1E293B',
+    borderWidth: 2,
+    borderColor: '#334155',
+  },
+  skinCardActive: { borderColor: '#10B981', backgroundColor: 'rgba(16,185,129,0.18)' },
+  skinCircle: { width: 36, height: 36, borderRadius: 18, borderWidth: 2.5 },
+
+  colorSwatchRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 9, marginBottom: 8 },
+  colorDot: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    borderWidth: 2.5,
+    borderColor: 'rgba(255,255,255,0.25)',
+  },
+  gradSwatchBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    padding: 2,
+    borderWidth: 2,
+    borderColor: 'rgba(255,255,255,0.25)',
+  },
+  colorDotActive: {
+    borderColor: '#FFFFFF',
+    transform: [{ scale: 1.12 }],
+  },
+
+  itemGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'stretch' },
+  itemTile: {
+    width: '31.4%',
+    minHeight: 84,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 6,
+    borderRadius: 14,
+    backgroundColor: '#1E293B',
+    borderWidth: 2,
+    borderColor: '#334155',
+    position: 'relative',
+  },
+  itemTileCostume: {
+    minHeight: 98,
+  },
+  itemTileActive: {
+    borderColor: '#10B981',
+    backgroundColor: 'rgba(16,185,129,0.22)',
+  },
+  thumbBox: {
+    width: 62,
+    height: 62,
+    borderRadius: 12,
+    backgroundColor: 'rgba(248,250,252,0.08)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  thumbBoxCostume: {
+    width: 76,
+    height: 76,
+  },
+  pngThumbImg: { width: 56, height: 56 },
+  noneCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 2,
+    borderStyle: 'dashed',
+    borderColor: '#64748B',
+    backgroundColor: 'rgba(148,163,184,0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  noneSymbol: { color: '#E2E8F0', fontSize: 18, fontWeight: '700', lineHeight: 20 },
+
+  uploadTitle: { fontSize: 17, fontWeight: '900', marginTop: 14 },
+  uploadDesc: { fontSize: 12.5, fontWeight: '600', textAlign: 'center', marginTop: 5, lineHeight: 18 },
+
+  modeRowWrap: { borderBottomWidth: 1 },
+  modeScrollContent: { paddingHorizontal: 12, paddingVertical: 10, gap: 8, alignItems: 'center' },
+  modeBtnCompact: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+    borderRadius: 12,
+    borderWidth: 1.5,
+  },
+  cosPreviewCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
+  cosEyebrow: { fontSize: 10.5, fontWeight: '900', color: '#059669', letterSpacing: 0.4 },
+  cosHeading: { fontSize: 16, fontWeight: '900' },
+  cosMeta: { fontSize: 11.5, fontWeight: '600', lineHeight: 16 },
+  cosGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  cosCard: {
+    width: '48.2%',
+    borderRadius: 16,
+    borderWidth: 1.5,
+    padding: 12,
+    alignItems: 'center',
+    gap: 6,
+  },
+  cosThumbWrap: {
+    width: 78,
+    height: 78,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  cosThumbImg: { width: 74, height: 74 },
+  cosNoneThumb: {
+    width: 74,
+    height: 74,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cosNoneTxt: { fontSize: 28, fontWeight: '800' },
+  cosLockBadge: {
+    position: 'absolute',
+    right: -2,
+    bottom: -2,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#334155',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cosCheckBadge: {
+    position: 'absolute',
+    right: -2,
+    top: -2,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#059669',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cosCardTitle: { fontSize: 12.5, fontWeight: '800', textAlign: 'center', lineHeight: 16 },
+  cosOpenLbl: { fontSize: 11, fontWeight: '800', textAlign: 'center' },
+  cosReqTxt: { fontSize: 10.5, fontWeight: '600', textAlign: 'center', lineHeight: 14 },
+  cosProgTrack: { width: '100%', height: 5, borderRadius: 99, overflow: 'hidden' },
+  cosProgFill: { height: '100%', borderRadius: 99, backgroundColor: '#10B981' },
+});
