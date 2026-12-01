@@ -1,36 +1,6 @@
 #!/usr/bin/env node
-/**
- * ============================================================================
- * EkoPuncak — Pre-Production Security Audit & Automated Test Suite (Tahap 1/3)
- * ============================================================================
- * Zero external dependencies (Native Node.js >= 18 ESM).
- *
- * Cakupan Uji:
- *   [1] Static Secret, JWT Role & Dev-URL Scanner (Web + Mobile + Config)
- *   [2] Supabase Schema Column Hygiene & SQL Security Migration Audit
- *   [3] XSS Sanitization, Safe URL, Upload Validation & EkoTutor AI Proxy Tests
- *   [4] Web Infrastructure & HTTP Security Headers (`vercel.json`)
- *   [5] Live Supabase RLS, Anti-IDOR, Anti-Mass Assignment & Portal Guru BFLA
- *       (Membaca kredensial tes HANYA dari Environment Variables!)
- *
- * Cara Menjalankan:
- *   # Mode standar (Static + Unit + Infra + Anon Live Check):
- *   node scripts/preprod-security-audit.mjs
- *
- *   # Mode penuh dengan akun uji live Supabase (PowerShell):
- *   $env:TEST_STUDENT_EMAIL="siswa1@contoh.id"
- *   $env:TEST_STUDENT_PASSWORD="***"
- *   $env:TEST_STUDENT2_EMAIL="siswa2@contoh.id"
- *   $env:TEST_STUDENT2_PASSWORD="***"
- *   $env:TEST_TEACHER_EMAIL="guru@contoh.id"
- *   $env:TEST_TEACHER_PASSWORD="***"
- *   $env:TEST_OTHER_SCHOOL_STUDENT_ID="<uuid-opsional>"
- *   node scripts/preprod-security-audit.mjs --require-live
- *
- *   # Mode offline (tanpa jaringan ke Supabase):
- *   node scripts/preprod-security-audit.mjs --offline
- * ============================================================================
- */
+// Pre-production security audit suite (Node >= 18, zero external deps).
+// Usage: node scripts/preprod-security-audit.mjs [--offline | --require-live]
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -46,7 +16,7 @@ const ARGS = new Set(process.argv.slice(2));
 const OFFLINE_MODE = ARGS.has('--offline');
 const REQUIRE_LIVE = ARGS.has('--require-live');
 
-/* ------------------------- Test Runner Registry ------------------------- */
+// Test runner registry
 const results = [];
 
 function record(suite, name, status, detail = '') {
@@ -76,7 +46,7 @@ function assert(cond, msg) {
   if (!cond) throw new Error(msg || 'Assertion failed');
 }
 
-/* ------------------------- File Traversal Helpers ------------------------- */
+// File traversal helpers
 const SKIP_DIRS = new Set([
   'node_modules',
   '.git',
@@ -137,9 +107,7 @@ function normalizeSchoolKey(val) {
     .toLowerCase();
 }
 
-/* ==========================================================================
-   SUITE 1: STATIC SECRET, JWT ROLE & DEV-URL SCAN (WEB & MOBILE)
-   ========================================================================== */
+// Suite 1: Static secret, JWT role, and dev-URL scan
 async function runSuite1StaticScan() {
   const SUITE = '1. Static Secret & Config Scan';
   console.log(`\n=== ${SUITE} ===`);
@@ -230,9 +198,7 @@ async function runSuite1StaticScan() {
   });
 }
 
-/* ==========================================================================
-   SUITE 2: SUPABASE SCHEMA HYGIENE & SQL SECURITY MIGRATION AUDIT
-   ========================================================================== */
+// Suite 2: Schema column hygiene and SQL migration audit
 async function runSuite2SchemaAndSql() {
   const SUITE = '2. Schema Hygiene & SQL Security Audit';
   console.log(`\n=== ${SUITE} ===`);
@@ -292,9 +258,7 @@ async function runSuite2SchemaAndSql() {
   });
 }
 
-/* ==========================================================================
-   SUITE 3: XSS, SAFE URL, UPLOAD VALIDATION & EKOTUTOR AI PROXY UNIT TESTS
-   ========================================================================== */
+// Suite 3: XSS, URL validation, avatar upload, and EkoTutor proxy checks
 async function runSuite3XssUploadAndProxy() {
   const SUITE = '3. XSS, Upload Validation & EkoTutor Proxy';
   console.log(`\n=== ${SUITE} ===`);
@@ -602,9 +566,7 @@ async function runSuite3XssUploadAndProxy() {
   });
 }
 
-/* ==========================================================================
-   SUITE 4: WEB INFRASTRUCTURE & HTTP SECURITY HEADERS (vercel.json)
-   ========================================================================== */
+// Suite 4: vercel.json security headers
 async function runSuite4Infra() {
   const SUITE = '4. Web Infrastructure (vercel.json)';
   console.log(`\n=== ${SUITE} ===`);
@@ -640,9 +602,7 @@ async function runSuite4Infra() {
   });
 }
 
-/* ==========================================================================
-   SUITE 5: LIVE SUPABASE RLS, ANTI-IDOR, ANTI-MASS ASSIGNMENT & PORTAL GURU
-   ========================================================================== */
+// Suite 5: Live Supabase RLS and teacher portal isolation checks
 function readPublicSupabaseConfigFallback() {
   try {
     const src = fs.readFileSync(path.join(ROOT, 'src/config/supabase-config.js'), 'utf8');
@@ -889,9 +849,7 @@ async function runSuite5LiveSupabase() {
   }
 }
 
-/* ==========================================================================
-   MAIN EXECUTION & SUMMARY TABLE
-   ========================================================================== */
+// Main runner
 async function main() {
   console.log('========================================================================');
   console.log(' EkoPuncak — Pre-Production Security Audit Suite (Tahap 1 dari 3)');

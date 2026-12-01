@@ -1,34 +1,7 @@
--- ============================================================================
--- EkoPuncak — Pre-Production Security Hardening Migration (Stage 1)
--- File: supabase/migrations/20261130_security_hardening_rls.sql
--- ----------------------------------------------------------------------------
--- Cara menjalankan:
---   Salin & jalankan seluruh skrip ini di Supabase Dashboard -> SQL Editor.
---   100% idempoten (aman dijalankan berulang kali, tidak menghapus data lama).
---
--- Cakupan Pengamanan:
---   1. Anti-Mass Assignment Trigger pada `public.profiles`:
---      - Mengunci kolom sensitif (`role`, `verification_status`,
---        `verification_method`) agar user (`authenticated`/`anon`) TIDAK BISA
---        mempromosikan diri sendiri menjadi 'teacher' atau 'verified'.
---      - Admin lewat Supabase SQL Editor (`postgres`) atau `service_role`
---        tetap memiliki akses penuh untuk memverifikasi guru.
---   2. Strict Anti-IDOR RLS pada:
---      - `public.profiles` (siswa hanya baca/ubah miliknya sendiri + profil
---        guru rombelnya; guru baca rombelnya sendiri; BUKAN semua siswa)
---      - `public.user_sync_state` (menghapus policy `using (true)` berbahaya!)
---      - `public.ai_chat_sessions` & `public.chat_sessions` (isolasi per user)
---      - `storage.objects` bucket `avatars` (tulis/hapus hanya folder `<uid>/`)
---   3. RPC Aman:
---      - `public.get_leaderboard_public`: Papan Peringkat bebas PII (tanpa
---        email/NIP/NUPTK) agar Leaderboard tetap bekerja dengan RLS ketat.
---      - Penguatan `get_school_students_overview` & `get_school_student_detail`
---        dengan normalisasi spasi ganda + huruf besar/kecil serta REVOKE anon.
--- ============================================================================
+-- Idempotent security hardening migration: profile role-lock trigger, per-user RLS,
+-- avatars storage guards, non-PII leaderboard RPC, and school-isolated teacher RPCs.
 
--- ============================================================================
--- 1. TRIGGER ANTI-MASS ASSIGNMENT PADA public.profiles
--- ============================================================================
+-- 1. Guard sensitive role/verification columns on public.profiles
 create or replace function public.protect_profile_privileged_columns()
 returns trigger
 language plpgsql
@@ -108,10 +81,7 @@ begin
   end if;
 end $$;
 
--- ============================================================================
--- 2. HELPER SECURITY DEFINER (ANTI-RECURSION RLS 42P17 & ANTI TYPE MISMATCH 42883)
---    + STRICT ANTI-IDOR RLS PADA public.profiles
--- ============================================================================
+-- 2. SECURITY DEFINER helpers and per-user RLS on public.profiles
 create or replace function public.can_view_profile_via_class(
   p_viewer_id text,
   p_target_profile_id text
@@ -216,10 +186,7 @@ begin
   end if;
 end $$;
 
--- ============================================================================
--- 3. STRICT ANTI-IDOR RLS PADA user_sync_state, ai_chat_sessions, chat_sessions
---    (MENGHAPUS policy `using (true)` lama yang berbahaya!)
--- ============================================================================
+-- 3. Per-user RLS on user_sync_state, ai_chat_sessions, and chat_sessions
 do $$
 begin
   if exists (select 1 from pg_tables where schemaname = 'public' and tablename = 'user_sync_state') then
@@ -290,9 +257,7 @@ begin
   end if;
 end $$;
 
--- ============================================================================
--- 4. HARDENING STORAGE BUCKET `avatars` (MIME ketat, maks 2 MB, isolasi folder)
--- ============================================================================
+-- 4. Storage bucket hardening for avatars (MIME allowlist, 2 MB cap, uid folder)
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (
   'avatars',
@@ -346,11 +311,7 @@ create policy "avatars_auth_delete_own"
     and (storage.foldername(name))[1] = auth.uid()::text
   );
 
--- ============================================================================
--- 5. RPC PAPAN PERINGKAT BEBAS PII (`get_leaderboard_public`)
---    Memungkinkan Leaderboard Web/Mobile/Landing Page berjalan mulus walau
---    RLS `public.profiles` terkunci ketat per user (tanpa membocorkan email/NIP).
--- ============================================================================
+-- 5. Public leaderboard RPC without exposing email/NIP/NUPTK
 create or replace function public.get_leaderboard_public(
   p_grade int default null,
   p_limit int default 200
@@ -389,10 +350,7 @@ $$;
 revoke all on function public.get_leaderboard_public(int, int) from public;
 grant execute on function public.get_leaderboard_public(int, int) to anon, authenticated;
 
--- ============================================================================
--- 6. PENGUATAN ISOLASI SEKOLAH (NORMALISASI SPASI GANDA + REVOKE ANON)
---    PADA RPC PORTAL GURU (`get_school_students_overview` & `get_school_student_detail`)
--- ============================================================================
+-- 6. Normalized school isolation and anon revoke on teacher overview/detail RPCs
 create or replace function public.normalize_school_key(p_school text)
 returns text
 language sql

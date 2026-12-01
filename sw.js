@@ -1,13 +1,4 @@
-/* ==========================================================================
-   EkoPuncak — Service Worker PWA Ringan & Anti-Stale
-   File: sw.js
-   Strategi Caching:
-     1. BYPASS TOTAL         : /api/*, sw.js, request non-GET, & domain eksternal
-                               (Supabase, Google Gemini, Groq, CDN, YouTube).
-     2. NETWORK-FIRST        : Dokumen HTML & navigasi halaman agar update UI
-                               selalu langsung tampil saat online (fallback cache offline).
-     3. STALE-WHILE-REVALIDATE: Aset statis lokal (.css, .js, gambar, font, manifest).
-   ========================================================================== */
+// Service worker: bypasses /api/* and external origins, network-first for HTML, SWR for local static assets.
 'use strict';
 
 const CACHE_VERSION = 'v1';
@@ -99,19 +90,15 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 1. Bypass total untuk domain eksternal (Supabase, Google Gemini, Groq, CDN, dll.)
   if (url.origin !== self.location.origin) return;
 
-  // 2. Bypass total untuk seluruh endpoint /api/* dan file sw.js sendiri
   if (url.pathname.startsWith('/api/') || url.pathname === '/sw.js') return;
 
-  // 3. Network-first untuk dokumen HTML / navigasi halaman
   if (isHtmlNavigationRequest(request, url)) {
     event.respondWith(networkFirstHtml(request));
     return;
   }
 
-  // 4. Stale-while-revalidate untuk aset statis lokal (.css, .js, gambar, manifest)
   if (STATIC_EXT_RE.test(url.pathname)) {
     event.respondWith(staleWhileRevalidateStatic(request, event));
   }

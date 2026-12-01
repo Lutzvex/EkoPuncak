@@ -1,15 +1,6 @@
 #!/usr/bin/env node
-/* ==========================================================================
-   EkoPuncak — Lightweight Zero-Dependency Local Dev Server (Anti-Crash Windows)
-   File: scripts/dev-server.mjs
-   --------------------------------------------------------------------------
-   Pengganti `npx vercel dev` yang sering crash UV_HANDLE_CLOSING di Windows:
-   1. Otomatis memuat variabel lingkungan dari `.env.local` (dan `.env` opsional).
-   2. Menyajikan file statis proyek di http://localhost:3000 (+ rewrite /app, /login).
-   3. Menjalankan handler serverless `/api/ekotutor` & `/api/ekotutor-transcribe`
-      secara lokal dengan adapter kompatibel Vercel (`res.status/json/send/setHeader`).
-   4. Log singkat setiap request (status HTTP + provider/model, TANPA mencetak API key).
-   ========================================================================== */
+// Local static + Vercel-compatible API dev server (avoids vercel dev crashes on Windows).
+// Loads .env.local/.env, serves static files on :3000, and routes /api/ekotutor* handlers.
 
 import http from 'node:http';
 import fs from 'node:fs';

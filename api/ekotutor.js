@@ -1,23 +1,6 @@
-/* ==========================================================================
-   EkoPuncak — Secure Server-Side EkoTutor AI Proxy (Vercel Serverless Function)
-   File: api/ekotutor.js
-   --------------------------------------------------------------------------
-   Fitur & Keamanan Pre-Production:
-   1. API Key LLM HANYA dibaca di sisi server dari `process.env.GROQ_API_KEY`
-      dan `process.env.GEMINI_API_KEY` — TIDAK PERNAH ada di browser/HP.
-   2. Strict CORS Origin Allowlist (403 origin asing / 204 preflight, tanpa '*').
-   3. Verifikasi Supabase JWT (Bearer token -> 401), Method check (POST -> 405).
-   4. Sliding-window rate limiting + anti-spam cooldown per user/IP (429 + Retry-After).
-   5. Validasi ketat ukuran body (<= 3.5 MB), validasi magic bytes biner untuk
-      `imageBase64` (JPEG/PNG/WebP maks 2 MB, tolak SVG/HTML), sanitasi
-      `documentContext` (maks 12.000 karakter) & `curriculumContext` sebagai data
-      referensi pasif anti prompt-injection.
-   6. Routing Cerdas: Utama Gemini 3.8 Flash (`gemini-3.8-flash`, header `x-goog-api-key`,
-      `thinkingConfig.thinkingLevel`, tanpa parameter deprecated), Cadangan 1
-      `gemini-3.5-flash-lite`, Cadangan 2 Groq (`openai/gpt-oss-120b` / `qwen/qwen3.8-27b`).
-   7. Mode Adaptif: `thinkingMode` (Bedah Soal HOTS terstruktur, thinkingLevel high) &
-      `voiceMode` (percakapan suara 2 arah lugas 2–3 kalimat, thinkingLevel low).
-   ========================================================================== */
+// Server-side EkoTutor AI proxy (Vercel serverless function).
+// Reads API keys from server env vars, enforces CORS allowlist, Supabase JWT auth,
+// rate limiting, payload/magic-byte validation, and Gemini -> Groq fallback routing.
 
 const https = require('node:https');
 
@@ -432,12 +415,7 @@ function stripArtifacts(rawText) {
   return cleanRawLatex(cleaned).trim();
 }
 
-/**
- * Validasi ketat imageBase64:
- * - Mendukung data URL atau raw base64
- * - Wajib lolos validasi magic bytes biner (JPEG, PNG, atau WebP)
- * - Tolak image/svg+xml, HTML, skrip, atau payload > 2 MB setelah decode
- */
+// Validate imageBase64 via decoded size (<= 2 MB) and binary magic bytes (JPEG/PNG/WebP only).
 function validateAndParseImageBase64(rawInput) {
   if (rawInput === undefined || rawInput === null || rawInput === '') {
     return { ok: true, image: null };
@@ -562,10 +540,7 @@ function sanitizeCurriculumContext(rawCurr) {
   return { grade, chapterTitle, summary };
 }
 
-/**
- * Menyusun System Prompt adaptif sesuai Mode Berpikir (HOTS), Mode Suara, Vision,
- * serta pagar keamanan anti prompt-injection untuk konteks referensi.
- */
+// Build system prompt for thinking, voice, or vision modes.
 function buildAdaptiveSystemPrompt(
   basePrompt,
   { thinkingMode, voiceMode, hasImage, hasReferenceContext, hasCurriculumContext, jsonMode }
@@ -630,10 +605,7 @@ function buildAdaptiveSystemPrompt(
   return sections.join('\n\n');
 }
 
-/**
- * Menyisipkan konteks kurikulum & dokumen secara aman di layer pesan user (bukan system prompt)
- * untuk mencegah prompt injection.
- */
+// Attach curriculum/document context in the user turn instead of system prompt to limit prompt injection.
 function attachReferenceContextToMessages(messages, { curriculumContext, documentContext }) {
   const blocks = [];
   if (curriculumContext) {
@@ -773,12 +745,7 @@ function redactSensitiveTokens(msg) {
     .slice(0, 220);
 }
 
-/**
- * Menyusun array `contents` khusus Gemini API:
- * - Selalu bergantian role `user` / `model`
- * - Selalu diawali `user` dan WAJIB diakhiri `role: "user"` (tanpa prefilled model turn)
- * - Vision menyisipkan `inlineData: { mimeType, data }` di `parts` user terakhir
- */
+// Gemini requires alternating user/model turns ending with a user turn.
 function buildGeminiContents(messages, image) {
   const normalized = [];
   for (const m of messages || []) {
@@ -950,12 +917,7 @@ async function callGemini({
   };
 }
 
-/**
- * Routing Cerdas Berurutan:
- * 1. Utama: GEMINI_API_KEY -> `gemini-3.8-flash` (header `x-goog-api-key`, `thinkingConfig.thinkingLevel`)
- * 2. Cadangan 1: GEMINI_API_KEY -> `gemini-3.5-flash-lite` (bila model utama 429/503/500/gagal)
- * 3. Cadangan 2: GROQ_API_KEY -> `openai/gpt-oss-120b` (`openai/gpt-oss-20b`) / Vision `qwen/qwen3.8-27b`
- */
+// Sequential provider fallback: Gemini primary -> Gemini lite -> Groq.
 async function callUpstreamLlm({
   messages,
   systemPrompt,

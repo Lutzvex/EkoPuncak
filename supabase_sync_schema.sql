@@ -1,17 +1,5 @@
--- ============================================================================
--- EkoPuncak — Unified Web <-> Mobile Realtime Sync Schema Migration
--- File: supabase_sync_schema.sql
--- Jalankan langsung di Supabase SQL Editor (100% Idempotent / Aman diulang)
--- Mencakup:
---   1. Kolom sinkronisasi tambahan pada public.profiles (avatar_url, avatar_config,
---      xp_today, streak_days, active_dates, preferences)
---   2. Tabel terpadu public.user_sync_state (1 baris per user_id untuk progres
---      penuh Web <-> Mobile: XP, streak, video, PDF, pos gunung, kuis, HOTS,
---      lencana, misi harian, preferensi, & foto avatar)
---   3. Tabel riwayat EkoTutor AI public.ai_chat_sessions (sinkron 2 arah)
---   4. Supabase Storage Bucket publik `avatars` untuk unggahan foto profil
---   5. Indeks performa, RLS Policies, dan Publikasi Supabase Realtime
--- ============================================================================
+-- Idempotent sync migration for profiles extensions, user_sync_state, ai_chat_sessions,
+-- avatars storage bucket, RLS policies, and Realtime publications.
 
 -- 1. Pastikan kolom sinkronisasi lengkap tersedia pada tabel public.profiles
 alter table if exists public.profiles

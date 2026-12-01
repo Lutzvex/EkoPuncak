@@ -1,8 +1,4 @@
--- =============================================================================
--- EkoPuncak — Migrasi Idempotent Ekspedisi Naik Gunung & Bank Soal Hibrida
--- File: supabase_mountain_hybrid_questions.sql
--- Aman dijalankan berulang kali di SQL Editor Supabase (idempotent 100%).
--- =============================================================================
+-- Idempotent migration for mountain expedition progress and hybrid question bank.
 
 -- 1. Tabel Bank Soal Hibrida (Arsip Resmi + Hitungan Dinamis + Cache AI)
 CREATE TABLE IF NOT EXISTS public.hybrid_questions (
@@ -43,9 +39,7 @@ CREATE POLICY "hybrid_questions_select_authenticated"
   TO authenticated, anon
   USING (true);
 
--- Kebijakan INSERT: pengguna terautentikasi boleh menyimpan cache soal buatan AI
--- ATURAN MUTLAK: AI DILARANG memalsukan arsip resmi -> RLS hanya izinkan source_type = 'ai_generated'
--- dengan source_label wajib 'Soal Adaptif EkoTutor AI'!
+-- Only allow authenticated inserts for ai_generated cache items so official archive rows cannot be spoofed.
 DROP POLICY IF EXISTS "hybrid_questions_insert_ai_cache" ON public.hybrid_questions;
 CREATE POLICY "hybrid_questions_insert_ai_cache"
   ON public.hybrid_questions

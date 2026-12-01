@@ -114,7 +114,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" async></script>
 </head>
 <body>
-  <!-- ============ Sticky Top Navbar ============ -->
+  <!-- Top navigation -->
   <header class="lp-nav" id="lpNav">
     <div class="lp-nav-inner">
       <a href="index.html" class="lp-brand">
@@ -164,7 +164,7 @@
     </div>
   </header>
 
-  <!-- ============ Hero Section + Ambient Orbs + Interactive Mountain Preview & Raka ============ -->
+  <!-- Hero section -->
   <section class="lp-hero" id="beranda">
     <!-- Decorative Ambient Orbs & Faint Topographic Contour Lines (Subtle Parallax Only) -->
     <div class="lp-hero-ambient" id="lpHeroAmbient" aria-hidden="true">
@@ -261,7 +261,7 @@
     </div>
   </section>
 
-  <!-- ============ Infinite Marquee Strip (Social Proof & Fitur Unggulan) ============ -->
+  <!-- Marquee strip -->
   <section class="lp-marquee-section" id="lpMarqueeSection" aria-label="Fitur dan topik unggulan EkoPuncak">
     <div class="lp-marquee-viewport">
       <div class="lp-marquee-mover">
@@ -295,7 +295,7 @@
     </div>
   </section>
 
-  <!-- ============ Bento Grid: 4 Core Pillars ============ -->
+  <!-- Core pillars -->
   <section class="lp-section" id="fitur">
     <div class="lp-sec-head lp-reveal">
       <span class="badge badge-emerald mb-2"><i data-lucide="layers" class="ic-xs"></i> Arsitektur Pembelajaran Modern</span>
@@ -384,7 +384,7 @@
     </div>
   </section>
 
-  <!-- ============ Interactive Curriculum Explorer (Kelas 10, 11, 12) + Raka Reading Book ============ -->
+  <!-- Curriculum explorer -->
   <section class="lp-section" id="kurikulum" style="padding-top:16px">
     <div class="lp-curr-head-wrap">
       <div class="lp-curr-head-copy lp-reveal">
@@ -423,7 +423,7 @@
     <div id="lpCurriculumRoot"></div>
   </section>
 
-  <!-- ============ Live Global Leaderboard Preview & EkoTutor AI CTA Banner + Raka Summit ============ -->
+  <!-- Leaderboard preview & EkoTutor CTA -->
   <section class="lp-section" id="liga" style="padding-top:16px">
     <div class="grid-2" style="align-items:stretch">
       <div class="card p-6 flex flex-col justify-between gap-4 lp-reveal" style="--reveal-delay:0ms">
@@ -512,7 +512,7 @@
     </div>
   </section>
 
-  <!-- ============ Download Aplikasi (Mobile Android/Apple & Desktop Win/macOS/Linux) ============ -->
+  <!-- App downloads (Mobile & Desktop) -->
   <section class="lp-section lp-dl-section" id="download-app" aria-labelledby="lpDlTitle">
     <div class="lp-sec-head lp-reveal">
       <span class="badge badge-emerald mb-2"><i data-lucide="smartphone" class="ic-xs"></i> Aplikasi Mobile &amp; Desktop</span>
@@ -918,7 +918,7 @@
     </div>
   </div>
 
-  <!-- ============ FAQ Accordion ============ -->
+  <!-- FAQ -->
   <section class="lp-section" id="faq" style="padding-top:16px">
     <div class="lp-sec-head lp-reveal">
       <span class="badge badge-indigo mb-2"><i data-lucide="help-circle" class="ic-xs"></i> Pertanyaan Umum</span>
@@ -964,7 +964,7 @@
     </div>
   </section>
 
-  <!-- ============ Footer ============ -->
+  <!-- Footer -->
   <footer class="lp-footer">
     <div class="lp-footer-inner">
       <div class="flex items-center gap-3">
@@ -1100,7 +1100,7 @@
         });
       }
 
-      /* ============ EkoPuncak Desktop: Deteksi OS Otomatis & Tautan Langsung GitHub ============ */
+      // Desktop OS detection and direct GitHub release links
       (function initDesktopDownloads() {
         var dVer = String(cfg.desktopVersion || 'v1.1.0');
         var dDate = String(cfg.desktopUpdatedAt || 'Desember 2026');

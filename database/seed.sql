@@ -1,7 +1,4 @@
--- ============================================================================
--- EkoPuncak — Initial Seed Data (database/seed.sql)
--- Jalankan setelah database/schema.sql di Supabase SQL Editor
--- ============================================================================
+-- Initial seed data for EkoPuncak (run after database/schema.sql).
 
 -- 1. SEED PROFIL PENDAKI NASIONAL (LIGA ZAMRUD EKONOMI SMA)
 insert into public.profiles (

@@ -1,30 +1,6 @@
 #!/usr/bin/env node
-/**
- * ============================================================================
- * EkoPuncak — Pre-Production Web E2E Automated Test Suite (Tahap 2 dari 3)
- * ============================================================================
- * Zero external npm dependencies (Native Node.js >= 22 + Real Headless Chrome/Edge via CDP).
- * KHUSUS WEBSITE ONLY (tidak menyentuh /ekopuncak-mobile).
- *
- * Cakupan Uji:
- *   [1] Public Landing Page, Meta <head>, Logo Resmi, 4 Pose Maskot Raka,
- *       Kuis Hero P1-P4, Kurikulum Collapse/Expand, FAQ, & Top 5 Pendaki
- *   [2] Light <-> Dark Mode (Deep Navy Slate), localStorage, Anti-FOUC, &
- *       Audit Kontras WCAG (Landing, Login/OTP, Dasbor, Tabel HOTS, Modal, Portal Guru)
- *   [3] Studio Avatar (Rounded-Square w/ Border vs Circle w/o Border),
- *       27 Hadiah Gunung (Preview Nyata & Anti Kotak Putih), Konsistensi 27 Gunung,
- *       & Portal Guru (Verified tanpa banner kuning, tanpa tab Border/Badge)
- *   [4] Ketahanan Timer & Jawaban Ujian HOTS saat Refresh Tab +
- *       Responsive Zero Horizontal Overflow (1440x900, 768x1024, 375x812)
- *
- * Cara Menjalankan:
- *   # Terhadap server web lokal otomatis (direkomendasikan saat pre-prod):
- *   node scripts/preprod-web-e2e.mjs
- *
- *   # Terhadap URL Produksi Vercel:
- *   node scripts/preprod-web-e2e.mjs --url=https://ekopuncak.vercel.app
- * ============================================================================
- */
+// Headless Chrome/Edge CDP end-to-end test suite for the web app.
+// Usage: node scripts/preprod-web-e2e.mjs [--url=https://ekopuncak.vercel.app]
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -40,7 +16,7 @@ const urlArg = process.argv.find((a) => a.startsWith('--url='));
 const EXTERNAL_URL = urlArg ? urlArg.slice('--url='.length).replace(/\/+$/, '') : '';
 const VERBOSE = process.argv.includes('--verbose');
 
-/* ------------------------- Test Registry ------------------------- */
+// Test registry
 const results = [];
 function record(suite, name, status, detail = '') {
   results.push({ suite, name, status, detail });
@@ -63,7 +39,7 @@ function assert(cond, msg) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/* ------------------------- Local Static Web Server ------------------------- */
+// Local static server
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
@@ -120,7 +96,7 @@ function startLocalWebServer() {
   });
 }
 
-/* ------------------------- Headless Chrome / Edge CDP Driver ------------------------- */
+// Headless Chrome/Edge CDP driver
 function findBrowserExecutable() {
   const candidates = [
     process.env.CHROME_PATH,
@@ -406,7 +382,7 @@ class HeadlessBrowser {
   }
 }
 
-/* ------------------------- Synthetic Local Test Sessions ------------------------- */
+// Synthetic local test sessions
 function makeStudentSession(grade = 12) {
   return {
     mode: 'cloud',
@@ -456,7 +432,7 @@ function makeVerifiedTeacherSession() {
   };
 }
 
-/* ------------------------- In-Browser WCAG Contrast Helper Source ------------------------- */
+// In-browser WCAG contrast helper
 const CONTRAST_HELPERS_SRC = `
   function parseRgba(str) {
     const m = String(str || '').match(/rgba?\\((\\d+(?:\\.\\d+)?),\\s*(\\d+(?:\\.\\d+)?),\\s*(\\d+(?:\\.\\d+)?)(?:,\\s*(\\d+(?:\\.\\d+)?))?\\)/);
@@ -500,9 +476,7 @@ const CONTRAST_HELPERS_SRC = `
   }
 `;
 
-/* ==========================================================================
-   MAIN E2E SUITE EXECUTION
-   ========================================================================== */
+// Main E2E execution
 async function main() {
   let localSrv = null;
   let baseUrl = EXTERNAL_URL;
@@ -523,9 +497,7 @@ async function main() {
 
     await browser.launch(baseUrl);
 
-    /* ========================================================================
-       SUITE 1: PUBLIC LANDING PAGE, LOGO RESMI, META TAGS & MASKOT RAKA
-       ======================================================================== */
+    // Suite 1: Public landing page, meta tags, and Raka mascot checks
     const S1 = '1. Landing Page, Logo Resmi & Maskot Raka';
     console.log(`\n=== ${S1} ===`);
 
@@ -705,9 +677,7 @@ async function main() {
       return `Kurikulum K10-12 expand/collapse OK · FAQ OK · Top 5 Pendaki (${lbInfo.count} baris) tampil`;
     });
 
-    /* ========================================================================
-       SUITE 2: LIGHT <-> DARK MODE (DEEP NAVY SLATE), NO FOUC & KONTRAS WCAG
-       ======================================================================== */
+    // Suite 2: Theme switching, no-FOUC, and WCAG contrast checks
     const S2 = '2. Light/Dark Mode, Anti-FOUC & Kontras WCAG';
     console.log(`\n=== ${S2} ===`);
 
@@ -937,9 +907,7 @@ async function main() {
       return `Sub ${tableCheck.targetSub} #${tableCheck.targetIdx} · ${tblMetrics.tdCount} sel <td> · min kontras th=${tblMetrics.minThContrast}:1, td=${tblMetrics.minTdContrast}:1`;
     });
 
-    /* ========================================================================
-       SUITE 3: STUDIO AVATAR, BORDER, HADIAH GUNUNG & PORTAL GURU
-       ======================================================================== */
+    // Suite 3: Avatar studio, mountain rewards, and teacher portal checks
     const S3 = '3. Studio Avatar, Hadiah Gunung & Portal Guru';
     console.log(`\n=== ${S3} ===`);
 
@@ -1110,9 +1078,7 @@ async function main() {
       return `Verified tanpa banner kuning (buka+refresh) · Tab Border/Badge dihapus · Kontras=${tpContrast}:1`;
     });
 
-    /* ========================================================================
-       SUITE 4: KETAHANAN TIMER UJIAN HOTS & RESPONSIVE OVERFLOW AUDIT
-       ======================================================================== */
+    // Suite 4: Exam timer persistence on reload and responsive overflow audit
     const S4 = '4. Ketahanan Timer HOTS & Responsive Web';
     console.log(`\n=== ${S4} ===`);
 

@@ -1,13 +1,4 @@
--- ============================================================================
--- EkoPuncak — Supabase Migration & Seeder: 27 Bab & 54 Video YouTube Ekonomi SMA
--- File: supabase/migrations/seed_economics_videos.sql
--- Target Supabase: https://tpmlnvzildurclxxdqkj.supabase.co/rest/v1/
--- Repository:      https://github.com/Lutzvex/EkoPuncak.git
--- Referensi Master:
---   - Folder Google Drive : https://drive.google.com/drive/folders/1923HNLGpHY-X4QdOzmtQzBCHLCmLSABY
---   - Google Sheets Tabel : https://docs.google.com/spreadsheets/d/1YlDpCh1uLC2suJC3hPWZpz2ihdyAH9yMYh4XIN0rTr4/edit
---   - Google Docs Silabus : https://docs.google.com/document/d/1EQPSnsP0KzFk7zdKM3-hd09AHjXig1kRHLI6vn6vIwg/edit
--- ============================================================================
+-- Migration and seed data for 27 SMA Economics chapters and 54 YouTube learning videos.
 
 -- 1. TABEL MASTER 27 BAB & POS PENDAKIAN KURIKULUM EKONOMI (public.curriculum_chapters)
 create table if not exists public.curriculum_chapters (

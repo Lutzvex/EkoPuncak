@@ -1,21 +1,6 @@
 #!/usr/bin/env node
-/**
- * ============================================================================
- * EkoPuncak — Pre-Production Mobile, Sync & Release Audit Suite (Tahap 3/3)
- * ============================================================================
- * Menguji secara otomatis:
- *   [1] Sinkronisasi Cloud, Offline-Merge Anti-Overwrite, Anti-Duplikasi XP
- *       (Race Condition Lock), Offline Retry Queue, & Paritas 27 Gunung Web<->Mobile
- *   [2] UI Mobile, Keyboard Handling, Zero console.error Redbox, Stabilitas Media,
- *       Zero Missing require(), & Konsistensi Bentuk Avatar/Border
- *   [3] Keamanan Token (SecureStore-first Chunked Adapter), app.json Icons/Permissions,
- *       & Kepatuhan Google Play / Apple App Store (Privacy Policy & Hapus Akun)
- *   [4] Transpilasi Penuh Seluruh File Mobile dengan babel-preset-expo
- *
- * Cara Menjalankan:
- *   node scripts/preprod-mobile-sync-test.mjs
- * ============================================================================
- */
+// Mobile sync, asset integrity, store compliance, and Babel transpilation test suite.
+// Usage: node scripts/preprod-mobile-sync-test.mjs
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -67,9 +52,7 @@ async function main() {
   const syncLogic = await import(pathToFileURL(path.join(MOB_ROOT, 'src/utils/syncLogic.js')).href);
   const allMobFiles = walkJsFiles(MOB_ROOT);
 
-  /* ========================================================================
-     SUITE 1: SINKRONISASI CLOUD, OFFLINE-MERGE & ANTI-DUPLIKASI XP
-     ======================================================================== */
+  // Suite 1: Cloud sync, offline merge, and idempotent XP locks
   const S1 = '1. Sinkronisasi Cloud, Offline-Merge & Anti-Duplikasi XP';
   console.log(`\n=== ${S1} ===`);
 
@@ -223,9 +206,7 @@ async function main() {
     return '27/27 gunung & hadiah avatar identik 100% Web ↔ Mobile';
   });
 
-  /* ========================================================================
-     SUITE 2: UI MOBILE, KEYBOARD, LOGBOX, MEDIA & ASET
-     ======================================================================== */
+  // Suite 2: Mobile UI, media stability, and asset require checks
   const S2 = '2. UI Mobile, Keyboard, LogBox, Media & Aset';
   console.log(`\n=== ${S2} ===`);
 
@@ -303,9 +284,7 @@ async function main() {
     return `0 missing require() di ${allMobFiles.length} file + YouTube/PDF error handling aman`;
   });
 
-  /* ========================================================================
-     SUITE 3: KEAMANAN TOKEN, BUILD CONFIG (app.json) & KEPATUHAN STORE
-     ======================================================================== */
+  // Suite 3: Token storage security, app.json config, and store compliance
   const S3 = '3. Keamanan Token, Build Config & Kepatuhan Store';
   console.log(`\n=== ${S3} ===`);
 
@@ -357,9 +336,7 @@ async function main() {
     return 'privacy.html publik + alur Privasi & Hapus Akun tersedia di Siswa dan Guru';
   });
 
-  /* ========================================================================
-     SUITE 4: FULL BABEL-PRESET-EXPO TRANSPILATION AUDIT (ALL 74 FILES)
-     ======================================================================== */
+  // Suite 4: Babel transpilation check across mobile source files
   const S4 = '4. Transpilasi Penuh Expo / Metro Babel Check';
   console.log(`\n=== ${S4} ===`);
 

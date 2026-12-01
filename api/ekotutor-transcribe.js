@@ -1,16 +1,5 @@
-/* ==========================================================================
-   EkoPuncak — Secure Server-Side Speech-to-Text Proxy (Groq Whisper Turbo)
-   File: api/ekotutor-transcribe.js
-   --------------------------------------------------------------------------
-   Keamanan & Fitur (Identik dengan `api/ekotutor.js`):
-   1. API Key HANYA dibaca dari `process.env.GROQ_API_KEY` (nol hardcoded key).
-   2. Strict CORS Origin Allowlist (403 origin asing / 204 preflight, tanpa '*').
-   3. Verifikasi Supabase Bearer JWT (401), Method check POST (405).
-   4. Sliding-window rate limiting + anti-spam cooldown (429 + Retry-After).
-   5. Validasi MIME audio & ukuran biner maks 3 MB setelah decode.
-   6. Native Node 18+/20+ `FormData` + `Blob` -> Groq Whisper `whisper-large-v3-turbo`
-      dengan `AbortController` timeout 15 detik.
-   ========================================================================== */
+// Server-side speech-to-text proxy using Groq Whisper Turbo.
+// Enforces CORS allowlist, Supabase JWT auth, rate limiting, and 3 MB audio payload cap.
 
 const https = require('node:https');
 

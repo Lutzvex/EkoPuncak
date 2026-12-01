@@ -1,13 +1,5 @@
--- =============================================================================
--- EkoPuncak — Skema & Migrasi Idempotent Bank Soal HOTS Kaya Media (3 Sumber)
--- File: supabase_hots_rich_questions.sql
--- Aman dijalankan ulang berkali-kali di SQL Editor Supabase (100% idempotent).
--- Mendukung:
---   * 3 Sumber Terverifikasi: 'textbook' | 'internet_archive' | 'ai_generated'
---   * 4 Tipe Soal: 'mcq' | 'true_false_table' | 'multi_select' | 'cause_effect'
---   * Stimulus Visual JSONB: 'image' | 'table' | 'chart' | 'diagram'
---   * Aturan Anti-Pemalsuan Sumber (CHECK + RLS)
--- =============================================================================
+-- Idempotent schema migration for rich-media HOTS questions (textbook, internet_archive, ai_generated).
+-- Enforces source integrity constraints and restricts client inserts to ai_generated cache entries.
 
 -- 1. Buat tabel public.hots_questions bila belum ada
 CREATE TABLE IF NOT EXISTS public.hots_questions (

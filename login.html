@@ -124,9 +124,9 @@
   <link rel="stylesheet" href="assets/css/app-views.css?v=9.1" />
   <link rel="stylesheet" href="assets/css/landing-auth.css?v=9.7" />
   <link rel="stylesheet" href="assets/css/theme-system.css?v=9.9" />
-<!-- Dark Mode Override Khusus Halaman Login (Light Mode tetap 100% utuh) -->
+<!-- Dark mode overrides for auth page -->
   <style id="loginDarkFix">
-    /* 1. Tombol sekunder (Kembali ke Beranda & tombol studio avatar) */
+    /* Secondary buttons */
     html[data-theme="dark"] .btn.btn-secondary {
       background: #1E293B !important;
       color: #F8FAFC !important;
@@ -138,7 +138,7 @@
       border-color: rgba(16, 185, 129, 0.45) !important;
     }
 
-    /* 2. Tab Switcher (Masuk / Daftar) */
+    /* Tab switcher */
     html[data-theme="dark"] .auth-tabs {
       background: #0B1220 !important;
       border: 1px solid rgba(148, 163, 184, 0.2) !important;
@@ -156,7 +156,7 @@
       color: #34D399 !important;
     }
 
-    /* 3. Semua Input Form (Login, Daftar Siswa, Daftar Guru, OTP & Autofill Chrome) */
+    /* Form inputs and Chrome autofill */
     html[data-theme="dark"] .auth-card .input,
     html[data-theme="dark"] .auth-card input[type="text"],
     html[data-theme="dark"] .auth-card input[type="email"],
@@ -190,7 +190,7 @@
       color: #94A3B8 !important;
     }
 
-    /* 4. Kartu Pilihan Kelas, Target Harian, Kotak Avatar & Mobile Hero (Tab Daftar Siswa) */
+    /* Registration selectors */
     html[data-theme="dark"] .auth-grade-card,
     html[data-theme="dark"] .auth-target-pill,
     html[data-theme="dark"] .auth-avatar-box,
@@ -206,7 +206,7 @@
       color: #F8FAFC !important;
     }
 
-    /* 5. Ilustrasi Gunung SVG Kiri Bawah -> Nuansa Langit Malam Deep Navy */
+    /* Mountain SVG dark sky palette */
     html[data-theme="dark"] .auth-mountain-scene {
       background: #0B1220 !important;
       border-color: rgba(148, 163, 184, 0.2) !important;
@@ -553,7 +553,7 @@
   </style>
 </head>
 <body>
-  <!-- ============ Compact Native Header (HANYA Tampil di Desktop App) ============ -->
+  <!-- Desktop app header -->
   <header class="desktop-auth-header desktop-only-el" id="desktopAuthHeader">
     <div class="desktop-auth-header-left">
       <button type="button" class="desktop-auth-back-btn" id="desktopAuthBackBtn" aria-label="Kembali">
@@ -576,7 +576,7 @@
     </button>
   </header>
 
-  <!-- ============ Public Topbar (Clean Branding) ============ -->
+  <!-- Public topbar -->
   <header class="lp-nav">
     <div class="lp-nav-inner">
       <a href="index.html" class="lp-brand">
@@ -602,7 +602,7 @@
     </div>
   </header>
 
-  <!-- ============ Split Auth Layout ============ -->
+  <!-- Auth layout -->
   <main class="auth-shell">
     <!-- Mobile-Only Compact Header Banner (terlihat langsung di atas Form pada layar < 960px) -->
     <section class="auth-mobile-hero" aria-label="Ringkasan EkoPuncak">
@@ -818,7 +818,7 @@
         </button>
       </div>
 
-      <!-- TAB 1: LOGIN FORM (Default Siswa, Switchable ke Portal Guru di Bawah Tombol) -->
+      <!-- Login form -->
       <form id="loginForm" class="auth-form-panel" autocomplete="on">
         <div class="auth-welcome-head">
           <div id="teacherLoginBadge" class="auth-teacher-badge" hidden style="display:none">
@@ -902,7 +902,7 @@
         </div>
       </form>
 
-      <!-- TAB 2: REGISTER FORM -->
+      <!-- Student registration form -->
       <form id="regForm" class="auth-form-panel" style="display:none" autocomplete="on" novalidate>
         <!-- Header & Ringkasan Rute Onboarding (HANYA Tampil di Desktop App) -->
         <div class="desktop-reg-head desktop-only-el" id="desktopRegHead">
@@ -1119,7 +1119,7 @@
         </div>
       </form>
 
-      <!-- TAB 2B: FORM DAFTAR PORTAL GURU (RINGKAS: NUPTK 16 DIGIT + AVATAR INISIAL OTOMATIS) -->
+      <!-- Teacher registration form -->
       <form id="teacherRegForm" class="auth-form-panel" style="display:none" autocomplete="on" novalidate>
         <div class="auth-welcome-head" style="margin-bottom:14px">
           <div class="auth-teacher-badge">
@@ -1265,7 +1265,7 @@
         </div>
       </form>
 
-      <!-- LAYAR VERIFIKASI KODE OTP EMAIL (6 DIGIT) — TRANSISI IN-PLACE -->
+      <!-- Email OTP verification panel -->
       <div id="otpVerifyPanel" class="otp-panel auth-form-panel" hidden style="display:none">
         <div class="otp-icon-badge" aria-hidden="true">
           <i data-lucide="mail-check"></i>

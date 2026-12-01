@@ -1,10 +1,5 @@
--- ============================================================================
--- EkoPuncak — Supabase Cloud PostgreSQL Schema (database/schema.sql)
--- Target Project: https://tpmlnvzildurclxxdqkj.supabase.co
--- Repository:     https://github.com/Lutzvex/EkoPuncak.git
--- Cara Pakai:     Salin & jalankan seluruh isi file ini di Supabase SQL Editor
---                 (Untuk seeder 27 Bab & 54 Video, jalankan juga supabase/migrations/seed_economics_videos.sql)
--- ============================================================================
+-- Supabase PostgreSQL schema for EkoPuncak (run in Supabase SQL Editor).
+-- For chapter/video seed data, run supabase/migrations/seed_economics_videos.sql afterwards.
 
 -- 1. TABEL PROFIL PENDAKI & PROGRESS KURIKULUM (public.profiles)
 create table if not exists public.profiles (

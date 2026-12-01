@@ -1,21 +1,6 @@
 #!/usr/bin/env node
-/* ==========================================================================
-   EkoPuncak — Validator Kualitas & Distribusi Bank Soal Ekonomi SMA
-   File: scripts/validate-question-bank.mjs
-   Jalankan: node scripts/validate-question-bank.mjs
-   --------------------------------------------------------------------------
-   Memuat seluruh dataset soal nyata dari `src/data/` & `src/core/`,
-   menormalisasi lewat `src/utils/question-schema.js`, lalu mencetak laporan:
-     1. Total soal per kelas (10, 11, 12) & total keseluruhan
-     2. Persentase aktual Sumber (buku_paket / arsip_internet / adaptif_ai)
-        vs target 35% / 35% / 30%
-     3. Persentase aktual Format/Media (PG Teks / Tabel / Grafik-Diagram-Gambar
-        / Matriks Benar-Salah) vs target 45% / 20% / 20% / 15%
-     4. Persentase aktual Tingkat Kesulitan (LOTS / MOTS / HOTS)
-        vs target 25% / 45% / 30%
-     5. Deteksi otomatis id duplikat, conceptKey duplikat, kemiripan teks
-        soal (indikasi soal kembar ganti angka), & sisa sintaks LaTeX mentah
-   ========================================================================== */
+// Question bank quality & distribution validator (runs against src/data and src/core).
+// Usage: node scripts/validate-question-bank.mjs
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';

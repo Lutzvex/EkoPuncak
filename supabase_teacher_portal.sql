@@ -1,33 +1,9 @@
--- ============================================================================
--- EkoPuncak — Portal Guru (Teacher Portal) Schema, RLS & RPC Migration
--- File: supabase_teacher_portal.sql
--- 100% Idempotent (Aman dijalankan ulang berkali-kali di Supabase SQL Editor)
---
--- Mencakup:
---   1. Pembaruan kolom peran & profil guru pada public.profiles
---      (role, nuptk, nip, school_name, subject_focus, teacher_avatar_bg, avatar_url)
---   2. Tabel baru Portal Guru:
---      - public.classes
---      - public.class_members
---      - public.teacher_assignments
---      - public.assignment_submissions
---      - public.class_announcements
---   3. Storage bucket `avatars` (max 2MB) & `class-materials` (PDF/LKS max 10MB)
---   4. RLS ketat (guru hanya bisa membaca siswa yang terdaftar di kelasnya)
---   5. RPC aman:
---      - public.join_class_by_code(p_code text)
---      - public.lookup_teacher_email_by_nuptk(p_nuptk text)
---      - public.check_nuptk_available(p_nuptk text)
---      - public.get_teacher_class_roster_progress(p_class_id uuid)
--- ============================================================================
+-- Idempotent Teacher Portal schema, RLS policies, storage buckets, and RPC migration.
 
 -- Pastikan ekstensi UUID tersedia
 create extension if not exists pgcrypto;
 
--- ============================================================================
--- 1. PERBARUI TABEL public.profiles (Selaras Skema Asli: id, email, full_name,
---    school, grade, xp_total — TANPA kolom ganda school_name!)
--- ============================================================================
+-- 1. Teacher profile columns and constraints on public.profiles
 create table if not exists public.profiles (
   id          uuid primary key references auth.users(id) on delete cascade,
   email       text default '',
@@ -203,9 +179,7 @@ create index if not exists idx_profiles_verification_status on public.profiles (
 drop index if exists public.idx_profiles_school_lower;
 create index if not exists idx_profiles_school_lower on public.profiles (lower(trim(coalesce(school, ''))));
 
--- ============================================================================
--- 1B. TRIGGER OTOMATIS `on_auth_user_created` -> SINKRON KE public.profiles
--- ============================================================================
+-- 1B. Sync new auth.users rows into public.profiles
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
@@ -316,9 +290,7 @@ create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
 
--- ============================================================================
--- 2. TABEL BARU PORTAL GURU
--- ============================================================================
+-- 2. Teacher portal tables
 
 -- 2A. Kelas & Rombel
 create table if not exists public.classes (
@@ -397,9 +369,7 @@ create table if not exists public.class_announcements (
 
 create index if not exists idx_class_announcements_class on public.class_announcements (class_id, created_at desc);
 
--- ============================================================================
--- 3. HELPER KEAMANAN RLS (SECURITY DEFINER — Anti Infinite Recursion)
--- ============================================================================
+-- 3. SECURITY DEFINER RLS helpers (avoids recursive policy checks)
 create or replace function public.is_teacher_of_class(p_user_id text, p_class_id uuid)
 returns boolean
 language sql
@@ -446,9 +416,7 @@ as $$
   );
 $$;
 
--- ============================================================================
--- 4. ROW LEVEL SECURITY (RLS) KETAT PORTAL GURU
--- ============================================================================
+-- 4. Teacher portal RLS policies
 alter table public.classes enable row level security;
 alter table public.class_members enable row level security;
 alter table public.teacher_assignments enable row level security;
@@ -661,9 +629,7 @@ exception when others then
   raise notice 'RLS profiles/user_sync_state notice: %', sqlerrm;
 end $$;
 
--- ============================================================================
--- 5. FUNGSI RPC AMAN PORTAL GURU & GABUNG KELAS SISWA
--- ============================================================================
+-- 5. Teacher portal and class-join RPC functions
 
 -- 5A. Siswa bergabung ke kelas memakai kode 6 karakter secara aman
 create or replace function public.join_class_by_code(p_code text)
@@ -735,8 +701,7 @@ $$;
 
 grant execute on function public.join_class_by_code(text) to authenticated;
 
--- 5B. Lookup email guru berdasarkan NUPTK 16 digit untuk Login (Email ATAU NUPTK)
--- 5B. Lookup email guru berdasarkan NUPTK (16 digit) ATAU NIP / NI PPPK (18 digit)
+-- 5B. Resolve teacher login email from 16-digit NUPTK or 18-digit NIP
 create or replace function public.lookup_teacher_email_by_identity(p_identifier text)
 returns jsonb
 language plpgsql
@@ -1227,9 +1192,7 @@ $$;
 
 grant execute on function public.get_school_student_detail(uuid) to authenticated;
 
--- ============================================================================
--- 6. STORAGE BUCKETS (`avatars` max 2MB & `class-materials` max 10MB)
--- ============================================================================
+-- 6. Storage buckets (avatars 2 MB, class-materials 10 MB)
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (
   'avatars',
@@ -1279,9 +1242,7 @@ create policy "class_materials_auth_delete"
   on storage.objects for delete
   using (bucket_id = 'class-materials' and auth.role() = 'authenticated');
 
--- ============================================================================
--- 7. PUBLIKASI REALTIME UNTUK TABEL PORTAL GURU
--- ============================================================================
+-- 7. Realtime publication registration
 do $$
 declare
   tname text;
@@ -1304,11 +1265,7 @@ exception when others then
   raise notice 'Realtime publication notice: %', sqlerrm;
 end $$;
 
--- ============================================================================
--- 8. BACKFILL OTOMATIS AKUN LAMA DARI auth.users (+ user_sync_state) KE public.profiles
---    Aman dijalankan berulang kali: memulihkan seluruh Siswa & Guru yang sudah
---    terdaftar sebelumnya agar langsung tampil di public.profiles.
--- ============================================================================
+-- 8. Backfill existing auth.users rows into public.profiles
 with src as (
   select
     u.id,
