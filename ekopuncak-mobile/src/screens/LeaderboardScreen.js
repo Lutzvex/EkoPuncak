@@ -565,7 +565,7 @@ export default function LeaderboardScreen({ navigation }) {
         ) : (
           /* TAB LIGA & PERINGKAT 5 KASTA */
           <View>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }} contentContainerStyle={{ paddingRight: 20 }}>
               {LEAGUE_TIERS.map((tier) => {
                 const active = scope === 'league' && selectedTierId === tier.id;
                 const isMine = leagueInfo.id === tier.id;

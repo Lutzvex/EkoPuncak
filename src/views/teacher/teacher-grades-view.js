@@ -26,8 +26,10 @@ EK.views = EK.views || {};
     let assignments = [];
     let submissions = [];
     let loading = true;
+    let disposed = false;
 
     const paint = () => {
+      if (disposed || (root.dataset.routeKey && root.dataset.routeKey !== 'teacher-grades')) return;
       const clsObj = classes.find((c) => c.id === activeClassId) || classes[0] || null;
       const subMap = new Map();
       submissions.forEach((s) => subMap.set(`${s.assignment_id}::${s.student_id}`, s));
@@ -240,6 +242,8 @@ EK.views = EK.views || {};
     };
 
     loadInit();
-    return () => {};
+    return () => {
+      disposed = true;
+    };
   };
 })();

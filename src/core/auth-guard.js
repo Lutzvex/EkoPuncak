@@ -26,6 +26,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
   const authGuard = {
     initialized: false,
+    cloudProfileHydrated: false,
 
     /**
      * Memastikan pengguna memiliki sesi login asli yang valid (sinkron).
@@ -128,7 +129,28 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           const pulled = await EK.db.sync.pullUser(uid, email);
           if (pulled && (pulled.profile || pulled.userSyncState) && EK.store && typeof EK.store.hydrateFromCloud === 'function') {
             EK.store.hydrateFromCloud(pulled);
+            /* Segera perbarui cache sesi localStorage agar status verification_status terbaru ('verified') tidak basi saat reload */
+            if (pulled.profile && sess && sess.user && typeof EK.db.saveSession === 'function') {
+              const cp = pulled.profile;
+              const nextSessUser = {
+                ...sess.user,
+                ...(cp.full_name ? { name: cp.full_name, full_name: cp.full_name } : {}),
+                ...(cp.school ? { school: cp.school, schoolName: cp.school } : {}),
+                ...(cp.role ? { role: cp.role } : {}),
+                ...(cp.verification_status
+                  ? { verificationStatus: cp.verification_status, verification_status: cp.verification_status }
+                  : {}),
+                ...(cp.verification_method !== undefined
+                  ? { verificationMethod: cp.verification_method, verification_method: cp.verification_method }
+                  : {}),
+                ...(cp.teacher_asn_type !== undefined
+                  ? { teacherAsnType: cp.teacher_asn_type, teacher_asn_type: cp.teacher_asn_type }
+                  : {}),
+              };
+              EK.db.saveSession({ ...sess, user: nextSessUser });
+            }
           }
+          this.cloudProfileHydrated = true;
 
           /* Initial Local -> Cloud Push otomatis bila Cloud belum punya user_sync_state ATAU tertinggal di XP/Streak/Gunung/HOTS/Foto */
           if (EK.store && typeof EK.store.get === 'function' && EK.db.sync && typeof EK.db.sync.pushNow === 'function') {
@@ -219,20 +241,18 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
                   school: S.user.school || S.user.schoolName || '',
                   nuptk: S.user.nuptk || null,
                   nip: S.user.nip || null,
-                  verification_status: (S.user.verificationStatus || S.user.verification_status) === 'verified' ? 'verified' : 'pending',
-                  verification_method: S.user.verificationMethod || S.user.verification_method || null,
                   teacher_asn_type: S.user.teacherAsnType || S.user.teacher_asn_type || null,
                   avatar_url: S.user.avatarUrl || '',
                   avatar_config: S.user.avatarConfig || null,
                   subject_focus: S.user.subjectFocus || 'Ekonomi SMA',
                 });
                 if (upRes && !upRes.cloud) {
-                  console.error('[EkoPuncak AuthGuard] Auto-sync profil guru ke public.profiles gagal:', upRes.error || 'unknown');
+                  console.warn('[EkoPuncak AuthGuard] Auto-sync profil guru ke public.profiles gagal:', upRes.error || 'unknown');
                 }
               }
               const pushRes = await EK.db.sync.pushNow(EK.store.get());
               if (pushRes && !pushRes.ok) {
-                console.error('[EkoPuncak AuthGuard] Auto-sync pushNow gagal:', pushRes);
+                console.warn('[EkoPuncak AuthGuard] Auto-sync pushNow gagal:', pushRes);
               } else if (pushRes && pushRes.ok && EK.crossSync && typeof EK.crossSync.broadcastPulse === 'function') {
                 EK.crossSync.broadcastPulse('user_progress', { reason: 'web_boot_sync', xp: localXp });
               }
@@ -250,8 +270,10 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
             });
           }
         }
+        this.cloudProfileHydrated = true;
         return pingRes;
       } catch (e) {
+        this.cloudProfileHydrated = true;
         console.warn('[EkoPuncak AuthGuard] syncWithCloud gagal:', e && (e.message || e));
         return { ok: false, mode: 'offline' };
       }

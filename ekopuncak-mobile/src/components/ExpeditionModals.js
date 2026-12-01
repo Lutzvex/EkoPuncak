@@ -21,7 +21,7 @@ import {
 } from '../data/mountains-expedition';
 import { getMountainStory } from '../data/expedition-stories';
 import { AVATAR_ASSETS } from './avatar-manifest';
-import AvatarRenderer from './AvatarRenderer';
+import AvatarRenderer, { getPreferredFirstName } from './AvatarRenderer';
 import RakaMascot from './RakaMascot';
 import TactileButton from './TactileButton';
 
@@ -69,7 +69,7 @@ export function ExpeditionStoryModal({
   const insets = useSafeAreaInsets();
   if (!visible || !story) return null;
 
-  const firstName = String(user?.name || 'Kamu').trim().split(/\s+/)[0] || 'Kamu';
+  const firstName = getPreferredFirstName(user?.name, 'Kamu');
 
   return (
     <Modal visible={visible} animationType="fade" transparent onRequestClose={onClose}>
@@ -522,10 +522,12 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(251,191,36,0.65)',
   },
   passportRewardThumb: {
-    width: 46,
-    height: 46,
-    borderRadius: 11,
-    backgroundColor: 'rgba(255,255,255,0.92)',
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: 'rgba(15, 23, 42, 0.72)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(251, 191, 36, 0.52)',
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -114,46 +114,97 @@ alter table public.user_sync_state enable row level security;
 alter table public.ai_chat_sessions enable row level security;
 alter table public.chat_sessions enable row level security;
 
+-- 5a. Kebijakan RLS public.profiles (selaras dengan supabase_teacher_portal.sql: auth.uid() = id)
+do $$
+begin
+  if exists (select 1 from pg_tables where schemaname = 'public' and tablename = 'profiles') then
+    alter table public.profiles enable row level security;
+
+    drop policy if exists "profiles_select_authenticated" on public.profiles;
+    create policy "profiles_select_authenticated"
+      on public.profiles for select
+      to authenticated
+      using (true);
+
+    drop policy if exists "profiles_insert_own" on public.profiles;
+    create policy "profiles_insert_own"
+      on public.profiles for insert
+      to authenticated
+      with check (auth.uid() = id);
+
+    drop policy if exists "profiles_update_own" on public.profiles;
+    create policy "profiles_update_own"
+      on public.profiles for update
+      to authenticated
+      using (auth.uid() = id)
+      with check (auth.uid() = id);
+  end if;
+exception when others then
+  raise notice 'RLS profiles sync notice: %', sqlerrm;
+end $$;
+
 drop policy if exists "user_sync_state_select_all" on public.user_sync_state;
-create policy "user_sync_state_select_all" on public.user_sync_state for select using (true);
 drop policy if exists "user_sync_state_insert_all" on public.user_sync_state;
-create policy "user_sync_state_insert_all" on public.user_sync_state for insert with check (true);
 drop policy if exists "user_sync_state_update_all" on public.user_sync_state;
-create policy "user_sync_state_update_all" on public.user_sync_state for update using (true) with check (true);
 drop policy if exists "user_sync_state_delete_all" on public.user_sync_state;
-create policy "user_sync_state_delete_all" on public.user_sync_state for delete using (true);
+drop policy if exists "user_sync_state_select_own_or_teacher" on public.user_sync_state;
+drop policy if exists "user_sync_state_insert_own" on public.user_sync_state;
+drop policy if exists "user_sync_state_update_own" on public.user_sync_state;
+drop policy if exists "user_sync_state_delete_own" on public.user_sync_state;
+
+create policy "user_sync_state_select_own_or_teacher"
+  on public.user_sync_state for select
+  to authenticated
+  using (auth.uid()::text = user_id);
+create policy "user_sync_state_insert_own"
+  on public.user_sync_state for insert
+  to authenticated
+  with check (auth.uid()::text = user_id);
+create policy "user_sync_state_update_own"
+  on public.user_sync_state for update
+  to authenticated
+  using (auth.uid()::text = user_id)
+  with check (auth.uid()::text = user_id);
+create policy "user_sync_state_delete_own"
+  on public.user_sync_state for delete
+  to authenticated
+  using (auth.uid()::text = user_id);
 
 drop policy if exists "ai_chat_sessions_select_all" on public.ai_chat_sessions;
-create policy "ai_chat_sessions_select_all" on public.ai_chat_sessions for select using (true);
 drop policy if exists "ai_chat_sessions_insert_all" on public.ai_chat_sessions;
-create policy "ai_chat_sessions_insert_all" on public.ai_chat_sessions for insert with check (true);
 drop policy if exists "ai_chat_sessions_update_all" on public.ai_chat_sessions;
-create policy "ai_chat_sessions_update_all" on public.ai_chat_sessions for update using (true) with check (true);
 drop policy if exists "ai_chat_sessions_delete_all" on public.ai_chat_sessions;
-create policy "ai_chat_sessions_delete_all" on public.ai_chat_sessions for delete using (true);
+drop policy if exists "ai_chat_sessions_own_all" on public.ai_chat_sessions;
+create policy "ai_chat_sessions_own_all"
+  on public.ai_chat_sessions for all
+  to authenticated
+  using (auth.uid()::text = user_id)
+  with check (auth.uid()::text = user_id);
 
 drop policy if exists "chat_sessions_select_all" on public.chat_sessions;
-create policy "chat_sessions_select_all" on public.chat_sessions for select using (true);
 drop policy if exists "chat_sessions_insert_all" on public.chat_sessions;
-create policy "chat_sessions_insert_all" on public.chat_sessions for insert with check (true);
 drop policy if exists "chat_sessions_update_all" on public.chat_sessions;
-create policy "chat_sessions_update_all" on public.chat_sessions for update using (true) with check (true);
 drop policy if exists "chat_sessions_delete_all" on public.chat_sessions;
-create policy "chat_sessions_delete_all" on public.chat_sessions for delete using (true);
+drop policy if exists "chat_sessions_own_all" on public.chat_sessions;
+create policy "chat_sessions_own_all"
+  on public.chat_sessions for all
+  to authenticated
+  using (auth.uid()::text = user_id)
+  with check (auth.uid()::text = user_id);
 
--- 6. Supabase Storage Bucket publik `avatars` untuk foto profil Web & Mobile
+-- 6. Supabase Storage Bucket publik `avatars` untuk foto profil Web & Mobile (maks 2 MB, isolasi per folder uid)
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (
   'avatars',
   'avatars',
   true,
-  524288,
+  2097152,
   array['image/jpeg', 'image/png', 'image/webp']
 )
 on conflict (id) do update
 set
   public = true,
-  file_size_limit = 524288,
+  file_size_limit = 2097152,
   allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp'];
 
 drop policy if exists "avatars_public_read" on storage.objects;
@@ -162,20 +213,26 @@ create policy "avatars_public_read"
   using (bucket_id = 'avatars');
 
 drop policy if exists "avatars_public_insert" on storage.objects;
-create policy "avatars_public_insert"
+drop policy if exists "avatars_auth_insert_own" on storage.objects;
+create policy "avatars_auth_insert_own"
   on storage.objects for insert
-  with check (bucket_id = 'avatars');
+  to authenticated
+  with check (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
 
 drop policy if exists "avatars_public_update" on storage.objects;
-create policy "avatars_public_update"
+drop policy if exists "avatars_auth_update_own" on storage.objects;
+create policy "avatars_auth_update_own"
   on storage.objects for update
-  using (bucket_id = 'avatars')
-  with check (bucket_id = 'avatars');
+  to authenticated
+  using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text)
+  with check (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
 
 drop policy if exists "avatars_public_delete" on storage.objects;
-create policy "avatars_public_delete"
+drop policy if exists "avatars_auth_delete_own" on storage.objects;
+create policy "avatars_auth_delete_own"
   on storage.objects for delete
-  using (bucket_id = 'avatars');
+  to authenticated
+  using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
 
 -- 7. Aktifkan Realtime untuk tabel sinkronisasi baru
 do $$

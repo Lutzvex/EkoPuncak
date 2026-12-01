@@ -97,6 +97,9 @@ EK.views = EK.views || {};
         const maxPos = (prog && prog.totalPos) || curTrail.maxPos || eco.maxPos;
         const curPos = (prog && prog.completedPosCount != null) ? prog.completedPosCount : Math.min(maxPos, curTrailSt.pos || 0);
         const nextPosIdx = (prog && prog.nextPosIndex) || Math.min(maxPos, curPos + 1);
+        const expSummary = (EK.mountainsExpedition && typeof EK.mountainsExpedition.summarizeExpedition === 'function')
+          ? EK.mountainsExpedition.summarizeExpedition(S.mountainExpeditionProgress || {})
+          : { conqueredCount: 0, totalMountains: (EK.mountainsExpedition && EK.mountainsExpedition.TOTAL_MOUNTAINS) || 27 };
         const liveStreak = prog ? prog.streak : (Number(S.user.streak) || 0);
         const weekCal = prog ? prog.weekCalendar : [];
         const todayIdx = weekCal.findIndex((d) => d.isToday);
@@ -145,7 +148,7 @@ EK.views = EK.views || {};
                   <span class="badge badge-solid ${eco.cls}">${u.esc(gradeBadgeLabel)}</span>
                   <span class="badge badge-outline" data-no-translate="true">${u.esc(S.user.school)}</span>
                 </div>
-                <h2 class="h-page c-ink"><span>${u.esc(u.greeting())}</span>, <span data-no-translate="true">${u.esc(S.user.name.split(' ')[0])}</span>! <span>${u.esc(t('dash.heroQuestion', { grade: myGrade }))}</span></h2>
+                <h2 class="h-page c-ink"><span>${u.esc(u.greeting())}</span>, <span data-no-translate="true">${u.esc(u.nickName ? u.nickName(S.user.name) : S.user.name.split(' ')[0])}</span>! <span>${u.esc(t('dash.heroQuestion', { grade: myGrade }))}</span></h2>
                 <p class="c-ink2 fw-6 mt-2" style="max-width:620px">
                   ${u.esc(t('dash.heroSub', { chapter: lc(nextChapter.title), trail: lc(curTrail.name), pos: curPos, maxPos }))}
                 </p>
@@ -397,9 +400,12 @@ EK.views = EK.views || {};
                         </div>
                       </button>
                       <div class="well p-3 flex items-center justify-between flex-wrap gap-2">
-                        <div class="t-xs fw-7 c-muted inline-flex items-center gap-1">
-                          <i data-lucide="${curTrailSt.best ? 'timer' : 'flag'}" class="ic-xs"></i>
-                          <span>${curTrailSt.best ? `${u.esc(t('mtn.bestRecord'))}: <b>${u.fmtStopwatch(curTrailSt.best)}</b>` : `${u.esc(t('mtn.summitsLabel'))}: <b>${curTrailSt.summits}×</b>`}</span>
+                        <div class="t-xs fw-7 c-muted inline-flex items-center gap-2 flex-wrap">
+                          <span class="inline-flex items-center gap-1">
+                            <i data-lucide="${curTrailSt.best ? 'timer' : 'flag'}" class="ic-xs"></i>
+                            <span>${curTrailSt.best ? `${u.esc(t('mtn.bestRecord'))}: <b>${u.fmtStopwatch(curTrailSt.best)}</b>` : `${u.esc(t('mtn.summitsLabel'))}: <b>${curTrailSt.summits}×</b>`}</span>
+                          </span>
+                          <span class="badge badge-emerald tabular" data-dash-total-mountains>🏔️ ${expSummary.conqueredCount}/${expSummary.totalMountains} Gunung</span>
                         </div>
                         <button data-go-mountain="${curTrail.id}" data-next-pos="${nextPosIdx}" class="btn btn-tint btn-sm">
                           <i data-lucide="mountain"></i><span>${curPos >= maxPos ? u.esc(t('dash.repeatClimb')) : u.esc(t('dash.climbToPos', { pos: nextPosIdx }))}</span>

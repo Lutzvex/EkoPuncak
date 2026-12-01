@@ -43,6 +43,7 @@ function TeacherTabs() {
     <TeacherTab.Navigator
       screenOptions={({ route }) => ({
         headerShown: false,
+        tabBarHideOnKeyboard: true,
         tabBarActiveTintColor: theme.isDark ? '#34D399' : '#059669',
         tabBarInactiveTintColor: theme.muted,
         tabBarStyle: [
@@ -112,6 +113,7 @@ function MainTabs() {
     <Tab.Navigator
       screenOptions={({ route }) => ({
         headerShown: false,
+        tabBarHideOnKeyboard: true,
         tabBarActiveTintColor: theme.isDark ? '#34D399' : '#059669',
         tabBarInactiveTintColor: theme.muted,
         tabBarStyle: [

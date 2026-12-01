@@ -43,21 +43,31 @@ window.EK = window.EkoPuncak;
       ? cos.extractEquippedCosmetics(userOrCfg)
       : { equipped_border: null, equipped_badge: null };
 
-    const borderId = opts.borderId !== undefined
-      ? (cos ? cos.sanitizeCosmeticId(opts.borderId) : null)
-      : eq.equipped_border;
-    const badgeId = opts.badgeId !== undefined
-      ? (cos ? cos.sanitizeCosmeticId(opts.badgeId) : null)
-      : eq.equipped_badge;
+    const isTeacher = Boolean(
+      opts.isTeacher ||
+      (userOrCfg && typeof userOrCfg === 'object' && userOrCfg.role === 'teacher')
+    );
+
+    const borderId = isTeacher
+      ? null
+      : opts.borderId !== undefined
+        ? (cos ? cos.sanitizeCosmeticId(opts.borderId) : null)
+        : eq.equipped_border;
+    const badgeId = isTeacher
+      ? null
+      : opts.badgeId !== undefined
+        ? (cos ? cos.sanitizeCosmeticId(opts.badgeId) : null)
+        : eq.equipped_badge;
 
     const borderUrl = borderId && cos ? cos.getBorderAsset(borderId) : '';
     const borderMeta = borderId && cos ? cos.getCosmeticById(borderId) : null;
-    const showBadge = opts.showBadge !== false;
+    const showBadge = !isTeacher && opts.showBadge !== false;
     const badgeUrl = showBadge && badgeId && cos ? cos.getBadgeAsset(badgeId) : '';
     const badgeMeta = showBadge && badgeId && cos ? cos.getCosmeticById(badgeId) : null;
 
     const hasBorder = Boolean(borderUrl);
-    const innerPx = hasBorder ? Math.max(16, Math.round(px * 0.72)) : px;
+    /* 78% inset + 14% rounded-square fills all 8 ornate border PNG openings edge-to-edge without corner gaps or outer leaks */
+    const innerPx = hasBorder ? Math.max(16, Math.round(px * 0.78)) : px;
 
     let innerHtml = '';
     if (EK.avatarStudio && typeof EK.avatarStudio.renderUserAvatar === 'function') {
@@ -68,7 +78,7 @@ window.EK = window.EkoPuncak;
       });
     } else {
       const ini = String((userOrCfg && userOrCfg.avatarInitials) || 'EP').slice(0, 2).toUpperCase();
-      innerHtml = `<span class="avatar" style="width:${innerPx}px;height:${innerPx}px;border-radius:${hasBorder ? '18%' : '999px'};background:#059669;color:#fff;font-size:${Math.max(10, Math.round(innerPx * 0.37))}px">${esc(ini)}</span>`;
+      innerHtml = `<span class="avatar" style="width:${innerPx}px;height:${innerPx}px;border-radius:${hasBorder ? '14%' : '50%'};background:#059669;color:#fff;font-size:${Math.max(10, Math.round(innerPx * 0.37))}px">${esc(ini)}</span>`;
     }
 
     const extraCls = opts.extraClass ? ` ${esc(opts.extraClass)}` : '';
@@ -89,7 +99,7 @@ window.EK = window.EkoPuncak;
         ${borderId ? `data-border-id="${esc(borderId)}"` : ''}
         ${badgeId ? `data-badge-id="${esc(badgeId)}"` : ''}
         style="width:${px}px;height:${px}px">
-        <span class="avf-inner ${hasBorder ? 'is-framed' : 'is-round'}" style="width:${hasBorder ? '72%' : '100%'};height:${hasBorder ? '72%' : '100%'};border-radius:${hasBorder ? '18%' : '999px'}">
+        <span class="avf-inner ${hasBorder ? 'is-framed' : 'is-round'}" style="width:${hasBorder ? '78%' : '100%'};height:${hasBorder ? '78%' : '100%'};border-radius:${hasBorder ? '14%' : '50%'}">
           ${innerHtml}
         </span>
         ${borderLayer}

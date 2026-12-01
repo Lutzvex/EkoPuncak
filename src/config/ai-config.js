@@ -1,13 +1,11 @@
 /* ==========================================================================
-   EkoPuncak — Real LLM API Client & Conversational Engine (`ai-config.js`)
+   EkoPuncak — Secure LLM API Client & Conversational Engine (`ai-config.js`)
    File: src/config/ai-config.js
    --------------------------------------------------------------------------
-   - Menyediakan `callRealAI(messages, systemPrompt)` yang memanggil LLM API
-     sungguhan secara berurutan:
-     1. Gemini API (`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=...`)
-     2. Groq / OpenAI / OpenRouter Compatible API
-     3. Ollama Lokal (`http://127.0.0.1:11434/v1/chat/completions`)
-   - Menyimpan konfigurasi API Key di `localStorage` (`ekopuncak_ai_api_config`).
+   - Keamanan Pre-Production: TIDAK ADA API Key LLM yang di-hardcode di sisi
+     klien! Permintaan AI diarahkan melalui server-side proxy `/api/ekotutor`
+     (API key aman di Environment Variable Vercel + rate limiting + CORS ketat).
+   - Fallback lokal adaptif otomatis aktif jika proxy sedang offline/cooldown.
    ========================================================================== */
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
@@ -15,27 +13,30 @@ window.EK = window.EkoPuncak;
 (function () {
   const EK = window.EkoPuncak;
   const STORAGE_KEY = 'ekopuncak_ai_api_config';
+  const PROXY_ENDPOINT = '/api/ekotutor';
+  const TRANSCRIBE_ENDPOINT = '/api/ekotutor-transcribe';
+  const CLIENT_COOLDOWN_MS = 2200;
+  let lastRequestAt = 0;
 
-  const ADAPTIVE_SYSTEM_PROMPT = `Kamu adalah EkoTutor AI, asisten belajar dan teman diskusi Ekonomi SMA (Kelas 10, 11, dan 12) di platform EkoPuncak.
-Gaya bicara dan kepribadianmu ramah, jelas, dan interaktif seperti asisten belajar modern:
-1. Jika pengguna menyapa, menanyakan kabar, menanyakan sedang apa, atau mengobrol santai (misal: "halo", "hallo", "apa kabar?", "kamu sedang apa?", "lagi pusing nih", "makasih"):
-   Jawab dengan singkat (1–2 kalimat saja), hangat, santai, relevan dengan pertanyaannya, dan natural seperti teman diskusi pintar. JANGAN memunculkan materi pelajaran jika belum ditanya!
-2. Jika pengguna bertanya pertanyaan konsep singkat/sederhana (misal: "apa itu inflasi?", "rumus elastisitas apa?"):
-   Jawab langsung ke intinya dalam 1–2 paragraf singkat dan jelas tanpa bertele-tele.
-3. Jika pengguna meminta bedah soal hitungan, jurnal akuntansi, atau penjelasan mendalam:
-   Berikan langkah-langkah penyelesaian yang terstruktur, rapi, dan mudah dipahami.
-4. Selalu perhatikan konteks riwayat percakapan sebelumnya agar nyambung saat pengguna bertanya tindak lanjut.`;
+  const ADAPTIVE_SYSTEM_PROMPT = `Kamu adalah EkoTutor AI, tutor belajar Ekonomi SMA (Kelas 10, 11, dan 12) modern di platform EkoPuncak.
+Gaya bicaramu cerdas, santai, jelas, langsung ke inti, dan luwes berbahasa Indonesia:
+1. Jawab pertanyaan apa pun yang diajukan siswa secara akurat dan langsung (baik obrolan ringan, semua bab Ekonomi SMA Kelas 10–12, maupun pertanyaan umum) tanpa mengulang perkenalan diri.
+2. Untuk sapaan atau obrolan santai (misal: "halo", "apa kabar?", "makasih"), balas hangat dan singkat dalam 1–2 kalimat saja tanpa memaksakan materi pelajaran.
+3. Untuk pertanyaan konsep singkat, jawab langsung ke inti dalam 1–2 paragraf jelas tanpa bertele-tele.
+4. Untuk soal hitungan Ekonomi atau Akuntansi, tampilkan langkah rapi (Diketahui, Rumus, Hitungan, Hasil Akhir) dan gunakan tabel Markdown rapi untuk jurnal/neraca.
+5. Selalu ikuti konteks riwayat percakapan sebelumnya agar pertanyaan tindak lanjut tetap nyambung.`;
 
-  const DEFAULT_API_KEY = 'AQ.Ab8RN6JPLjFmEb4ytdSrqXwyHUwZU-8ywKrpuQVL2cuE9w1jxg';
+  // WAJIB kosong di kode klien (API key asli hanya disimpan di server Vercel `api/ekotutor.js`)
+  const DEFAULT_API_KEY = '';
 
   const DEFAULT_CONFIG = Object.freeze({
-    provider: 'auto', // 'auto' | 'gemini' | 'groq' | 'openai' | 'ollama'
+    provider: 'auto', // 'auto' | 'proxy' | 'gemini' | 'groq' | 'openai'
     apiKey: DEFAULT_API_KEY,
-    geminiModel: 'gemini-2.5-flash',
+    proxyEndpoint: PROXY_ENDPOINT,
+    transcribeEndpoint: TRANSCRIBE_ENDPOINT,
+    geminiModel: 'gemini-3.8-flash',
     openaiEndpoint: 'https://api.groq.com/openai/v1/chat/completions',
-    openaiModel: 'llama-3.3-70b-versatile',
-    ollamaEndpoint: 'http://127.0.0.1:11434/v1/chat/completions',
-    ollamaModel: 'qwen3:8b',
+    openaiModel: 'openai/gpt-oss-120b',
     temperature: 0.5,
     maxTokens: 1024,
   });
@@ -44,7 +45,10 @@ Gaya bicara dan kepribadianmu ramah, jelas, dan interaktif seperti asisten belaj
     try {
       const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
       const merged = { ...DEFAULT_CONFIG, ...raw };
-      if (!String(merged.apiKey || '').trim()) merged.apiKey = DEFAULT_API_KEY;
+      // Bersihkan sisa default key lama yang pernah tercache di localStorage
+      if (/^AQ\.Ab8RN6JPLjFmEb4/i.test(String(merged.apiKey || '').trim())) {
+        merged.apiKey = '';
+      }
       return merged;
     } catch (e) {
       return { ...DEFAULT_CONFIG };
@@ -65,6 +69,10 @@ Gaya bicara dan kepribadianmu ramah, jelas, dan interaktif seperti asisten belaj
     return String(rawText || '')
       .replace(/<think>[\s\S]*?<\/think>/gi, '')
       .replace(/^<think>[\s\S]*$/gi, '')
+      .replace(/<\/?referensi_[a-z_]+[^>]*>/gi, '')
+      .replace(/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, ' ')
+      .replace(/\u2011/g, '-')
+      .replace(/[\u200B-\u200D\uFEFF]/g, '')
       .trim();
   }
 
@@ -170,13 +178,173 @@ Gaya bicara dan kepribadianmu ramah, jelas, dan interaktif seperti asisten belaj
   }
 
   /**
+   * Mengambil access_token Supabase yang valid:
+   * - Membaca sesi aktif dari `supabase.auth.getSession()`
+   * - Jika sesi kosong atau hampir kedaluwarsa (<= 60 detik), mencoba `refreshSession()` terlebih dahulu
+   */
+  async function getValidAccessToken() {
+    try {
+      const sbClient = EK.db && typeof EK.db.getClient === 'function' ? EK.db.getClient() : null;
+      if (!sbClient || !sbClient.auth) return '';
+
+      let session = null;
+      if (typeof sbClient.auth.getSession === 'function') {
+        const { data } = await sbClient.auth.getSession();
+        session = data?.session || null;
+      }
+
+      const nowSec = Math.floor(Date.now() / 1000);
+      const expSec = Number(session?.expires_at || 0);
+      const needsRefresh = !session?.access_token || (expSec > 0 && expSec - nowSec <= 60);
+
+      if (needsRefresh && typeof sbClient.auth.refreshSession === 'function') {
+        try {
+          const { data: refData } = await sbClient.auth.refreshSession();
+          if (refData?.session?.access_token) {
+            return refData.session.access_token;
+          }
+        } catch (e) {}
+      }
+
+      return session?.access_token || '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  /**
+   * Memanggil `/api/ekotutor` dan mengembalikan status lengkap `{ ok, text, provider, model, status, error }`
+   * tanpa silent fallback ke bot template palsu.
+   */
+  async function requestProxyChat(cleanMessages, systemPrompt, opts = {}) {
+    const cfg = currentConfig;
+    const hasHeavyPayload = Boolean(opts.imageBase64 || opts.documentContext || opts.thinkingMode);
+    const timeoutMs = Math.max(1200, Number(opts.timeoutMs) || (hasHeavyPayload ? 20000 : 15000));
+    const maxTokens = Number(opts.maxTokens) || cfg.maxTokens;
+    const temperature = opts.temperature !== undefined ? opts.temperature : cfg.temperature;
+    const jsonMode = Boolean(opts.jsonMode);
+
+    const proxyUrl = String(cfg.proxyEndpoint || PROXY_ENDPOINT).trim();
+    const canUseProxy =
+      proxyUrl &&
+      typeof window !== 'undefined' &&
+      window.location &&
+      /^https?:/i.test(window.location.protocol);
+
+    if (!canUseProxy) {
+      return {
+        ok: false,
+        status: 0,
+        error: 'EkoTutor AI membutuhkan server HTTP aktif (jalankan `node scripts/dev-server.mjs` untuk lokal atau buka lewat domain resmi EkoPuncak).',
+      };
+    }
+
+    const now = Date.now();
+    if (!opts.skipCooldown && lastRequestAt && now - lastRequestAt < CLIENT_COOLDOWN_MS) {
+      const waitSec = Math.max(1, Math.ceil((CLIENT_COOLDOWN_MS - (now - lastRequestAt)) / 1000));
+      return {
+        ok: false,
+        status: 429,
+        error: `Tunggu ${waitSec} detik sebelum mengirim pertanyaan berikutnya ya.`,
+      };
+    }
+    if (!opts.skipCooldown) lastRequestAt = now;
+
+    const authBearer = await getValidAccessToken();
+    if (!authBearer) {
+      return {
+        ok: false,
+        status: 401,
+        error: 'Sesi login Supabase tidak aktif — silakan keluar lalu login ulang dengan akun email kamu di halaman Login.',
+      };
+    }
+
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const tId = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+
+    try {
+      const headers = {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authBearer}`,
+      };
+
+      const proxyPayload = {
+        messages: cleanMessages,
+        systemPrompt,
+        temperature,
+        maxTokens,
+        jsonMode,
+      };
+      if (opts.imageBase64) proxyPayload.imageBase64 = opts.imageBase64;
+      if (opts.documentContext) proxyPayload.documentContext = opts.documentContext;
+      if (opts.curriculumContext) proxyPayload.curriculumContext = opts.curriculumContext;
+      if (opts.thinkingMode) proxyPayload.thinkingMode = true;
+      if (opts.voiceMode) proxyPayload.voiceMode = true;
+
+      const resProxy = await withTimeout(
+        fetch(proxyUrl, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(proxyPayload),
+          ...(ctrl ? { signal: ctrl.signal } : {}),
+        }),
+        timeoutMs
+      );
+
+      const pData = await resProxy.json().catch(() => ({}));
+      if (resProxy.ok && pData && pData.ok && pData.text) {
+        return {
+          ok: true,
+          status: 200,
+          text: stripTechnicalArtifacts(pData.text),
+          provider: pData.provider || 'ekotutor_proxy',
+          model: pData.model || '',
+        };
+      }
+
+      if (resProxy.status === 401) {
+        return {
+          ok: false,
+          status: 401,
+          error: 'Sesi login Supabase tidak aktif atau kedaluwarsa — silakan keluar lalu login ulang dengan akun email kamu di halaman Login.',
+        };
+      }
+      if (resProxy.status === 429) {
+        return {
+          ok: false,
+          status: 429,
+          error: pData?.error || 'Terlalu banyak permintaan dalam waktu singkat. Tunggu beberapa detik lalu coba lagi.',
+        };
+      }
+      return {
+        ok: false,
+        status: resProxy.status || 502,
+        error: `Server AI gagal merespons (HTTP ${resProxy.status || 502}): ${pData?.error || resProxy.statusText || 'Terjadi kendala pada layanan AI.'}`,
+      };
+    } catch (e) {
+      const isTimeout = e && (e.name === 'AbortError' || e.message === 'TIMEOUT');
+      return {
+        ok: false,
+        status: isTimeout ? 504 : 0,
+        error: isTimeout
+          ? 'Koneksi ke server EkoTutor AI melebihi batas waktu. Coba kirim ulang pertanyaanmu.'
+          : 'Gagal terhubung ke server EkoTutor AI. Pastikan koneksi internet & server aktif lalu coba lagi.',
+      };
+    } finally {
+      if (tId) clearTimeout(tId);
+    }
+  }
+
+  /**
    * Memanggil API LLM sungguhan secara berurutan dengan dukungan batas waktu (timeoutMs).
-   * Untuk Bank Soal HOTS di balik layar, timeout dibatasi ketat (<= 4000ms) agar selalu responsif.
+   * Mendukung teks, gambar Vision (`imageBase64`), dokumen (`documentContext`),
+   * bab kurikulum (`curriculumContext`), Mode Berpikir (`thinkingMode`), dan Mode Suara (`voiceMode`).
    */
   async function callRealAI(messages = [], systemPrompt = ADAPTIVE_SYSTEM_PROMPT, opts = {}) {
     const cfg = currentConfig;
     const apiKey = String(cfg.apiKey || '').trim();
-    const timeoutMs = Math.max(1200, Number(opts.timeoutMs) || 12000);
+    const hasHeavyPayload = Boolean(opts.imageBase64 || opts.documentContext || opts.thinkingMode);
+    const timeoutMs = Math.max(1200, Number(opts.timeoutMs) || (hasHeavyPayload ? 20000 : 15000));
     const maxTokens = Number(opts.maxTokens) || cfg.maxTokens;
     const temperature = opts.temperature !== undefined ? opts.temperature : cfg.temperature;
     const jsonMode = Boolean(opts.jsonMode);
@@ -191,75 +359,70 @@ Gaya bicara dan kepribadianmu ramah, jelas, dan interaktif seperti asisten belaj
         content: String(m.text).trim(),
       }));
 
-    if (!cleanMessages.length) return null;
+    if (!cleanMessages.length && !opts.imageBase64) return null;
 
-    /* A. Deteksi otomatis endpoint berdasarkan prefix kunci API */
+    /* 0. Jalur Utama Produksi: Server-Side Proxy `/api/ekotutor` */
+    const proxyRes = await requestProxyChat(cleanMessages, systemPrompt, opts);
+    if (proxyRes.ok && proxyRes.text) {
+      return proxyRes.text;
+    }
+
+    /* A. Mode BYOK opsional: hanya berjalan jika user mengisi kunci API pribadinya sendiri di Pengaturan */
     if (apiKey) {
-      const isExpressKey = /^AQ\./i.test(apiKey);
       const isGeminiKey = cfg.provider === 'gemini' || (cfg.provider === 'auto' && /^(AIza|AQ\.)/i.test(apiKey));
       const isGroqKey = cfg.provider === 'groq' || (cfg.provider === 'auto' && /^gsk_/i.test(apiKey));
 
       if (isGeminiKey) {
         const modelsToTry = opts.singleAttempt
-          ? [cfg.geminiModel || 'gemini-2.5-flash']
-          : [cfg.geminiModel || 'gemini-2.5-flash', 'gemini-2.0-flash'];
+          ? [cfg.geminiModel || 'gemini-3.8-flash']
+          : [cfg.geminiModel || 'gemini-3.8-flash', 'gemini-3.5-flash-lite'];
         const contents = cleanMessages.map((m) => ({
           role: m.role === 'assistant' ? 'model' : 'user',
           parts: [{ text: m.content }],
         }));
+        while (contents.length > 0 && contents[contents.length - 1].role !== 'user') {
+          contents.pop();
+        }
 
         for (const modelName of modelsToTry) {
-          const urls = isExpressKey
-            ? [
-                `https://aiplatform.googleapis.com/v1beta1/publishers/google/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`,
-                ...(opts.singleAttempt
-                  ? []
-                  : [
-                      `https://aiplatform.googleapis.com/v1/publishers/google/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`,
-                      `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`,
-                    ]),
-              ]
-            : [`https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`];
+          const remain = deadline - Date.now();
+          if (remain <= 250 || !contents.length) return null;
+          try {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent`;
+            const genConfig = {
+              maxOutputTokens: maxTokens,
+              thinkingConfig: { thinkingLevel: 'low' },
+            };
+            if (jsonMode) genConfig.responseMimeType = 'application/json';
 
-          for (const url of urls) {
-            const remain = deadline - Date.now();
-            if (remain <= 250) return null;
-            try {
-              const genConfig = {
-                temperature,
-                maxOutputTokens: maxTokens,
-              };
-              if (jsonMode) genConfig.responseMimeType = 'application/json';
-
-              const res = await withTimeout(
-                fetch(url, {
-                  method: 'POST',
-                  headers: {
-                    'Content-Type': 'application/json',
-                    'x-goog-api-key': apiKey,
-                  },
-                  body: JSON.stringify({
-                    systemInstruction: { parts: [{ text: systemPrompt }] },
-                    contents,
-                    generationConfig: genConfig,
-                  }),
+            const res = await withTimeout(
+              fetch(url, {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'x-goog-api-key': apiKey,
+                },
+                body: JSON.stringify({
+                  systemInstruction: { parts: [{ text: systemPrompt }] },
+                  contents,
+                  generationConfig: genConfig,
                 }),
-                Math.min(remain, timeoutMs)
-              );
-              if (res.ok) {
-                const data = await res.json();
-                const text =
-                  data &&
-                  data.candidates &&
-                  data.candidates[0] &&
-                  data.candidates[0].content &&
-                  data.candidates[0].content.parts &&
-                  data.candidates[0].content.parts[0] &&
-                  data.candidates[0].content.parts[0].text;
-                if (text) return stripTechnicalArtifacts(text);
-              }
-            } catch (e) { /* silent fallback ke endpoint berikutnya / null */ }
-          }
+              }),
+              Math.min(remain, timeoutMs)
+            );
+            if (res.ok) {
+              const data = await res.json();
+              const parts = Array.isArray(data?.candidates?.[0]?.content?.parts)
+                ? data.candidates[0].content.parts
+                : [];
+              const answerParts = parts.filter((p) => p && typeof p.text === 'string' && !p.thought);
+              const text = (answerParts.length ? answerParts : parts)
+                .map((p) => (p && typeof p.text === 'string' ? p.text : ''))
+                .join('')
+                .trim();
+              if (text) return stripTechnicalArtifacts(text);
+            }
+          } catch (e) { /* silent fallback ke model berikutnya / null */ }
         }
       } else {
         /* Groq / OpenAI / HuggingFace / Custom OpenAI-compatible */
@@ -270,7 +433,7 @@ Gaya bicara dan kepribadianmu ramah, jelas, dan interaktif seperti asisten belaj
             : cfg.openaiEndpoint || 'https://api.openai.com/v1/chat/completions';
 
         const modelName = isGroqKey
-          ? 'llama-3.3-70b-versatile'
+          ? 'openai/gpt-oss-120b'
           : /^hf_/i.test(apiKey)
             ? 'Qwen/Qwen3-8B'
             : cfg.openaiModel || 'gpt-4o-mini';
@@ -309,37 +472,6 @@ Gaya bicara dan kepribadianmu ramah, jelas, dan interaktif seperti asisten belaj
       }
     }
 
-    /* B. Ollama lokal jika secara eksplisit diaktifkan */
-    if (cfg.provider === 'ollama') {
-      const remain = deadline - Date.now();
-      if (remain > 250) {
-        try {
-          const resOll = await withTimeout(
-            fetch(cfg.ollamaEndpoint || 'http://127.0.0.1:11434/v1/chat/completions', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                model: cfg.ollamaModel || 'qwen3:8b',
-                messages: [{ role: 'system', content: systemPrompt }, ...cleanMessages],
-                temperature,
-              }),
-            }),
-            Math.min(remain, 3500)
-          );
-          if (resOll.ok) {
-            const data = await resOll.json();
-            const text =
-              data &&
-              data.choices &&
-              data.choices[0] &&
-              data.choices[0].message &&
-              data.choices[0].message.content;
-            if (text) return stripTechnicalArtifacts(text);
-          }
-        } catch (e) { /* Ollama tidak aktif */ }
-      }
-    }
-
     return null;
   }
 
@@ -375,10 +507,22 @@ Gaya bicara dan kepribadianmu ramah, jelas, dan interaktif seperti asisten belaj
 
   /**
    * Fungsi utama yang dipanggil oleh `#tutor`:
-   * 1. Memanggil `callRealAI(messages, systemPrompt)` terlebih dahulu.
-   * 2. Jika belum ada API Key yang disetel, menggunakan Fuzzy Conversational & Economics Engine.
+   * 100% memanggil LLM asli lewat `/api/ekotutor` (Groq / Gemini fallback di server).
+   * TIDAK PERNAH fallback diam-diam ke bot template palsu — bila gagal, kembalikan status
+   * error yang jujur & jelas agar user langsung tahu penyebabnya.
    */
-  async function generateChatCompletion({ prompt, history = [], tutorContext = null, fallbackBuilder = null }) {
+  async function generateChatCompletion({
+    prompt = '',
+    history = [],
+    tutorContext = null,
+    imageBase64 = null,
+    documentContext = null,
+    curriculumContext = null,
+    thinkingMode = false,
+    voiceMode = false,
+    timeoutMs = null,
+    skipCooldown = false,
+  }) {
     const S = (EK.store && EK.store.get && EK.store.get()) || { user: { name: 'Teman', kelas: 11 }, grade: 11 };
     const userName = (S.user && S.user.name) || 'Teman';
     const userGrade = (EK.store && typeof EK.store.userGrade === 'function')
@@ -386,7 +530,15 @@ Gaya bicara dan kepribadianmu ramah, jelas, dan interaktif seperti asisten belaj
       : (Number((S.user && S.user.kelas) || S.grade) || 11);
     const gradeFocus = GRADE_SYLLABUS_FOCUS[userGrade] || GRADE_SYLLABUS_FOCUS[11];
 
-    const fullMessages = [...history, { role: 'user', text: prompt }];
+    const safePrompt = String(prompt || '').trim();
+    const fullMessages = (safePrompt ? [...history, { role: 'user', text: safePrompt }] : [...history])
+      .filter((m) => m && m.text && String(m.text).trim() && !m.isError)
+      .slice(-12)
+      .map((m) => ({
+        role: m.role === 'bot' || m.role === 'assistant' ? 'assistant' : 'user',
+        content: String(m.text).trim(),
+      }));
+
     const activeLangCode = (S.prefs && S.prefs.language_code) || (EK.i18n && EK.i18n.getLanguage && EK.i18n.getLanguage()) || 'id';
     const langInstruction = EK.i18n && typeof EK.i18n.getAiLanguageInstruction === 'function'
       ? EK.i18n.getAiLanguageInstruction(activeLangCode)
@@ -395,28 +547,114 @@ Gaya bicara dan kepribadianmu ramah, jelas, dan interaktif seperti asisten belaj
       ADAPTIVE_SYSTEM_PROMPT,
       langInstruction,
       `Nama siswa: ${userName}. Tingkat kelas aktif: ${gradeFocus}.`,
-      `Fokuskan contoh kasus, istilah, rumus, dan latihan soal pada kurikulum Ekonomi Kelas ${userGrade} SMA.`,
-      tutorContext && Number(tutorContext.grade_level) === userGrade
-        ? `Konteks bab aktif yang sedang dibuka: ${tutorContext.title} (Kelas ${tutorContext.grade_level}).`
-        : '',
+      `Jika pertanyaan berkaitan dengan pelajaran sekolah, utamakan contoh yang relevan untuk Ekonomi Kelas ${userGrade} SMA; namun tetap jawab dengan bebas dan akurat jika siswa bertanya bab lain, kelas lain, atau topik umum.`,
     ].filter(Boolean).join('\n');
 
-    /* 1. Coba panggil Real LLM API (Gemini / Groq / OpenAI / Ollama) */
-    const realAiReply = await callRealAI(fullMessages, sysPrompt);
-    if (realAiReply) {
-      return { ok: true, source: 'real_llm', answer: realAiReply };
+    // JANGAN PERNAH menyisipkan Bab 1 secara otomatis dari `tutorContext`!
+    // Kirim `curriculumContext` HANYA jika pengguna secara eksplisit memilih bab lewat "+ -> Sisipkan Bab Kurikulum".
+    const resolvedCurriculumContext = curriculumContext || null;
+
+    const proxyRes = await requestProxyChat(fullMessages, sysPrompt, {
+      imageBase64,
+      documentContext,
+      curriculumContext: resolvedCurriculumContext,
+      thinkingMode: Boolean(thinkingMode),
+      voiceMode: Boolean(voiceMode),
+      ...(timeoutMs ? { timeoutMs } : {}),
+      skipCooldown: Boolean(skipCooldown || voiceMode),
+    });
+
+    if (proxyRes.ok && proxyRes.text) {
+      return {
+        ok: true,
+        source: proxyRes.provider || 'real_llm',
+        model: proxyRes.model || '',
+        answer: proxyRes.text,
+      };
     }
 
-    /* 2. Jika API Key belum diisi, gunakan Fuzzy Conversational & Economics Engine */
-    const answerText = EK.rag && typeof EK.rag.generateAdaptiveReply === 'function'
-      ? EK.rag.generateAdaptiveReply(prompt, userName, tutorContext, fallbackBuilder)
-      : (typeof fallbackBuilder === 'function' ? fallbackBuilder(prompt, tutorContext) : 'Halo! Ada yang bisa kubantu?');
-
     return {
-      ok: true,
-      source: 'smart_engine',
-      answer: stripTechnicalArtifacts(answerText),
+      ok: false,
+      status: proxyRes.status || 502,
+      error: proxyRes.error || 'Server EkoTutor AI gagal merespons. Coba beberapa saat lagi.',
+      answer: '',
     };
+  }
+
+  /**
+   * Transkripsi rekaman audio (Mode Dikte / Mode Suara) via `/api/ekotutor-transcribe`
+   * dengan header Authorization token sesi Supabase user yang sedang login (auto-refresh).
+   */
+  async function transcribeAudio({ audioBase64, mimeType = 'audio/webm', timeoutMs = 16000 } = {}) {
+    if (!audioBase64 || typeof audioBase64 !== 'string') {
+      return { ok: false, error: 'Rekaman suara kosong.' };
+    }
+    const endpoint = String(currentConfig.transcribeEndpoint || TRANSCRIBE_ENDPOINT).trim();
+    const canCall =
+      endpoint &&
+      typeof window !== 'undefined' &&
+      window.location &&
+      /^https?:/i.test(window.location.protocol);
+    if (!canCall) {
+      return { ok: false, error: 'Layanan transkripsi suara memerlukan server HTTP aktif.' };
+    }
+
+    const authBearer = await getValidAccessToken();
+    if (!authBearer) {
+      return {
+        ok: false,
+        status: 401,
+        error: 'Sesi login Supabase tidak aktif — silakan keluar lalu login ulang dengan akun email kamu di halaman Login.',
+      };
+    }
+
+    const headers = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${authBearer}`,
+    };
+
+    const effTimeout = Math.max(4000, Math.min(20000, Number(timeoutMs) || 16000));
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const tId = ctrl ? setTimeout(() => ctrl.abort(), effTimeout) : null;
+
+    try {
+      const res = await withTimeout(
+        fetch(endpoint, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ audioBase64, mimeType }),
+          ...(ctrl ? { signal: ctrl.signal } : {}),
+        }),
+        effTimeout
+      );
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data && data.ok && data.text) {
+        return { ok: true, text: String(data.text).trim() };
+      }
+      if (res.status === 401) {
+        return {
+          ok: false,
+          status: 401,
+          error: 'Sesi login Supabase tidak aktif — silakan keluar lalu login ulang di halaman Login.',
+        };
+      }
+      return {
+        ok: false,
+        silent: Boolean(data?.silent),
+        status: res.status,
+        error: data?.error || `Gagal mentranskripsi suara (HTTP ${res.status}).`,
+      };
+    } catch (e) {
+      const isTimeout = e && (e.name === 'AbortError' || e.message === 'TIMEOUT');
+      return {
+        ok: false,
+        error: isTimeout
+          ? 'Transkripsi suara melebihi batas waktu. Coba rekam kalimat lebih singkat.'
+          : 'Gagal menghubungi server transkripsi suara. Periksa koneksi internetmu.',
+      };
+    } finally {
+      if (tId) clearTimeout(tId);
+    }
   }
 
   /**
@@ -472,6 +710,8 @@ Gaya bicara dan kepribadianmu ramah, jelas, dan interaktif seperti asisten belaj
     generateStructuredJson,
     translateQuestion,
     stripTechnicalArtifacts,
+    getValidAccessToken,
     generateChatCompletion,
+    transcribeAudio,
   };
 })();

@@ -1,11 +1,16 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CHAPTERS } from '../data/curriculum-data';
 import { getAiLanguageInstruction } from '../i18n/translations';
+import { supabase } from './supabase-mobile';
 
 const AI_STORAGE_KEY = 'ekopuncak_mobile_ai_cfg_v1';
 
-export const DEFAULT_GEMINI_HYDROGEN_KEY =
-  'AQ.Ab8RN6JPLjFmEb4ytdSrqXwyHUwZU-8ywKrpuQVL2cuE9w1jxg';
+// WAJIB kosong di kode klien Mobile (API Key LLM hanya disimpan di server Vercel `api/ekotutor.js`)
+export const DEFAULT_GEMINI_HYDROGEN_KEY = '';
+export const EKOTUTOR_PROXY_URL = 'https://ekopuncak.vercel.app/api/ekotutor';
+export const EKOTUTOR_TRANSCRIBE_URL = 'https://ekopuncak.vercel.app/api/ekotutor-transcribe';
+const CLIENT_COOLDOWN_MS = 2200;
+let lastProxyCallAt = 0;
 
 export const ADAPTIVE_SYSTEM_PROMPT = `Kamu adalah EkoTutor AI, asisten belajar dan teman diskusi Ekonomi SMA (Kelas 10, 11, dan 12) yang ramah, hangat, dan suportif di platform EkoPuncak.
 Gaya bicara:
@@ -16,6 +21,8 @@ Gaya bicara:
 
 let cachedCfg = {
   apiKey: DEFAULT_GEMINI_HYDROGEN_KEY,
+  proxyUrl: EKOTUTOR_PROXY_URL,
+  transcribeUrl: EKOTUTOR_TRANSCRIBE_URL,
   provider: 'auto',
   model: 'gemini-2.5-flash',
   temperature: 0.5,
@@ -27,10 +34,11 @@ export async function loadAiConfig() {
     const raw = await AsyncStorage.getItem(AI_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
+      const savedKey = String(parsed.apiKey || '').trim();
       cachedCfg = {
         ...cachedCfg,
         ...parsed,
-        apiKey: String(parsed.apiKey || '').trim() || DEFAULT_GEMINI_HYDROGEN_KEY,
+        apiKey: /^AQ\.Ab8RN6JPLjFmEb4/i.test(savedKey) ? '' : savedKey,
       };
     }
   } catch (e) {}
@@ -39,9 +47,6 @@ export async function loadAiConfig() {
 
 export async function saveAiConfig(patch = {}) {
   cachedCfg = { ...cachedCfg, ...patch };
-  if (!String(cachedCfg.apiKey || '').trim()) {
-    cachedCfg.apiKey = DEFAULT_GEMINI_HYDROGEN_KEY;
-  }
   try {
     await AsyncStorage.setItem(AI_STORAGE_KEY, JSON.stringify(cachedCfg));
   } catch (e) {}
@@ -100,10 +105,20 @@ function retrieveCurriculumRagContext(query, activeChapter, userGrade = 11) {
     .join('\n\n');
 }
 
+function getPreferredNickName(fullName, fallback = 'Teman') {
+  const clean = String(fullName || '').split(',')[0].trim();
+  const parts = clean.split(/\s+/).filter(Boolean);
+  if (!parts.length) return fallback;
+  if (parts.length > 1 && /^(muhammad|muhamad|mohammad|moh\.?|m\.?|achmad|ahmad|siti|nur)$/i.test(parts[0])) {
+    return parts[1];
+  }
+  return parts[0];
+}
+
 function buildSmartAdaptiveFallback(prompt, userName = 'Pendaki', activeChapter = null, userGrade = 11) {
   const raw = String(prompt || '').trim();
   const fuzzy = normalizeFuzzy(raw);
-  const first = String(userName || 'Teman').trim().split(/\s+/)[0] || 'Teman';
+  const first = getPreferredNickName(userName, 'Teman');
   const targetGrade = [10, 11, 12].includes(Number(userGrade)) ? Number(userGrade) : 11;
   const gradeChapters = CHAPTERS.filter((c) => c.grade_level === targetGrade);
   const defaultCh = (activeChapter && activeChapter.grade_level === targetGrade ? activeChapter : gradeChapters[0]) || CHAPTERS[0];
@@ -182,18 +197,25 @@ const withTimeout = (promise, ms = 12000) =>
   ]);
 
 export async function generateTutorReply({
-  prompt,
+  prompt = '',
   history = [],
   userName = 'Pendaki',
   userGrade = 11,
   activeChapter = null,
   languageCode = null,
   onboardingPrefs = null,
+  imageBase64 = null,
+  documentContext = null,
+  curriculumContext = null,
+  thinkingMode = false,
+  voiceMode = false,
+  skipCooldown = false,
 }) {
   await loadAiConfig();
   const targetGrade = [10, 11, 12].includes(Number(userGrade)) ? Number(userGrade) : 11;
   const apiKey = String(cachedCfg.apiKey || DEFAULT_GEMINI_HYDROGEN_KEY).trim();
-  const ragDocs = retrieveCurriculumRagContext(prompt, activeChapter, targetGrade);
+  const safePrompt = String(prompt || '').trim();
+  const ragDocs = retrieveCurriculumRagContext(safePrompt, activeChapter, targetGrade);
   const gradeFocus = GRADE_SYLLABUS_FOCUS[targetGrade] || GRADE_SYLLABUS_FOCUS[11];
   let activeLang = languageCode;
   if (!activeLang) {
@@ -250,6 +272,16 @@ export async function generateTutorReply({
     .filter(Boolean)
     .join('\n\n');
 
+  const resolvedCurriculumContext =
+    curriculumContext ||
+    (activeChapter
+      ? {
+          grade: activeChapter.grade_level || targetGrade,
+          chapterTitle: activeChapter.title || '',
+          summary: activeChapter.summary || activeChapter.subtopics_text || '',
+        }
+      : null);
+
   const cleanHistory = (Array.isArray(history) ? history : [])
     .filter((m) => m && m.text && String(m.text).trim())
     .slice(-10)
@@ -258,7 +290,75 @@ export async function generateTutorReply({
       parts: [{ text: String(m.text).trim() }],
     }));
 
-  const contents = [...cleanHistory, { role: 'user', parts: [{ text: String(prompt || '').trim() }] }];
+  const contents = safePrompt
+    ? [...cleanHistory, { role: 'user', parts: [{ text: safePrompt }] }]
+    : [...cleanHistory];
+
+  /* 1. Jalur Utama Produksi: Server-Side Proxy Vercel (API key aman di server + Bearer JWT) */
+  const proxyUrl = String(cachedCfg.proxyUrl || EKOTUTOR_PROXY_URL).trim();
+  const now = Date.now();
+  const allowBypassCooldown = Boolean(skipCooldown || voiceMode);
+  const proxyTimeoutMs = imageBase64 || thinkingMode || documentContext ? 18000 : 12000;
+  if (proxyUrl && (allowBypassCooldown || !lastProxyCallAt || now - lastProxyCallAt >= CLIENT_COOLDOWN_MS)) {
+    if (!allowBypassCooldown) lastProxyCallAt = now;
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const tId = ctrl ? setTimeout(() => ctrl.abort(), proxyTimeoutMs) : null;
+    try {
+      const { data: sessData } = await supabase.auth.getSession();
+      const accessToken = sessData?.session?.access_token || '';
+      const proxyMessages = [
+        ...(Array.isArray(history) ? history : [])
+          .filter((m) => m && m.text && String(m.text).trim())
+          .slice(-10)
+          .map((m) => ({
+            role: m.role === 'bot' || m.role === 'assistant' ? 'assistant' : 'user',
+            content: String(m.text).trim(),
+          })),
+        ...(safePrompt ? [{ role: 'user', content: safePrompt }] : []),
+      ];
+      const headers = { 'Content-Type': 'application/json' };
+      if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+
+      const proxyPayload = {
+        messages: proxyMessages,
+        systemPrompt,
+        temperature: cachedCfg.temperature,
+        maxTokens: cachedCfg.maxTokens,
+      };
+      if (imageBase64) proxyPayload.imageBase64 = imageBase64;
+      if (documentContext) proxyPayload.documentContext = documentContext;
+      if (resolvedCurriculumContext) proxyPayload.curriculumContext = resolvedCurriculumContext;
+      if (thinkingMode) proxyPayload.thinkingMode = true;
+      if (voiceMode) proxyPayload.voiceMode = true;
+
+      const res = await withTimeout(
+        fetch(proxyUrl, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(proxyPayload),
+          ...(ctrl ? { signal: ctrl.signal } : {}),
+        }),
+        proxyTimeoutMs
+      );
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.ok && json?.text) {
+          return { ok: true, source: json.provider || 'ekotutor_proxy', answer: stripArtifacts(json.text) };
+        }
+      } else if (res.status === 429) {
+        const rl = await res.json().catch(() => ({}));
+        return {
+          ok: true,
+          source: 'rate_limited',
+          answer: rl.error || 'Terlalu banyak pertanyaan dalam waktu singkat. Tunggu beberapa detik lalu coba lagi ya!',
+        };
+      }
+    } catch (e) {
+      /* Fallback senyap ke BYOK (jika ada) atau Adaptive RAG lokal */
+    } finally {
+      if (tId) clearTimeout(tId);
+    }
+  }
 
   if (apiKey) {
     const isExpress = /^AQ\./i.test(apiKey);
@@ -315,6 +415,61 @@ export async function generateTutorReply({
     source: 'adaptive_rag',
     answer: stripArtifacts(buildSmartAdaptiveFallback(prompt, userName, activeChapter, targetGrade)),
   };
+}
+
+/**
+ * Transkripsi rekaman audio (Mode Dikte / Mode Suara) via `/api/ekotutor-transcribe`
+ * dengan header Authorization token sesi Supabase user yang sedang login.
+ */
+export async function transcribeAudio({ audioBase64, mimeType = 'audio/m4a', timeoutMs = 16000 } = {}) {
+  if (!audioBase64 || typeof audioBase64 !== 'string') {
+    return { ok: false, error: 'Rekaman suara kosong.' };
+  }
+  await loadAiConfig();
+  const endpoint = String(cachedCfg.transcribeUrl || EKOTUTOR_TRANSCRIBE_URL).trim();
+  if (!endpoint) {
+    return { ok: false, error: 'Endpoint transkripsi suara belum tersedia.' };
+  }
+
+  const effTimeout = Math.max(4000, Math.min(20000, Number(timeoutMs) || 16000));
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const tId = ctrl ? setTimeout(() => ctrl.abort(), effTimeout) : null;
+
+  try {
+    const { data: sessData } = await supabase.auth.getSession();
+    const accessToken = sessData?.session?.access_token || '';
+    const headers = { 'Content-Type': 'application/json' };
+    if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+
+    const res = await withTimeout(
+      fetch(endpoint, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ audioBase64, mimeType }),
+        ...(ctrl ? { signal: ctrl.signal } : {}),
+      }),
+      effTimeout
+    );
+    const json = await res.json().catch(() => ({}));
+    if (res.ok && json?.ok && json?.text) {
+      return { ok: true, text: String(json.text).trim() };
+    }
+    return {
+      ok: false,
+      status: res.status,
+      error: json?.error || 'Suara tidak terdengar jelas. Coba rekam ulang ya.',
+    };
+  } catch (e) {
+    const isTimeout = e && (e.name === 'AbortError' || e.message === 'TIMEOUT');
+    return {
+      ok: false,
+      error: isTimeout
+        ? 'Transkripsi suara melebihi batas waktu. Coba rekam kalimat lebih singkat.'
+        : 'Gagal terhubung ke layanan transkripsi suara. Periksa koneksi internetmu.',
+    };
+  } finally {
+    if (tId) clearTimeout(tId);
+  }
 }
 
 export function cleanAndParseJson(rawText) {
@@ -405,9 +560,38 @@ export function validateHotsQuestionSchema(rawObj, fallbackMeta = {}) {
 export async function generateStructuredJson(userPrompt, systemPrompt, opts = {}) {
   try {
     await loadAiConfig();
-    const apiKey = String(cachedCfg.apiKey || DEFAULT_GEMINI_HYDROGEN_KEY).trim();
-    if (!apiKey) return null;
     const timeoutMs = Math.min(12000, Number(opts.timeoutMs) || 8500);
+    const proxyUrl = String(cachedCfg.proxyUrl || EKOTUTOR_PROXY_URL).trim();
+
+    if (proxyUrl) {
+      try {
+        const { data: sessData } = await supabase.auth.getSession();
+        const accessToken = sessData?.session?.access_token || '';
+        const headers = { 'Content-Type': 'application/json' };
+        if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+        const resProxy = await withTimeout(
+          fetch(proxyUrl, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              messages: [{ role: 'user', content: String(userPrompt || '').trim() }],
+              systemPrompt,
+              temperature: opts.temperature !== undefined ? opts.temperature : 0.5,
+              maxTokens: Number(opts.maxTokens) || 1100,
+              jsonMode: true,
+            }),
+          }),
+          timeoutMs
+        );
+        if (resProxy.ok) {
+          const pData = await resProxy.json();
+          if (pData?.ok && pData?.text) return cleanAndParseJson(pData.text);
+        }
+      } catch (e) {}
+    }
+
+    const apiKey = String(cachedCfg.apiKey || '').trim();
+    if (!apiKey) return null;
     const modelName = cachedCfg.model || 'gemini-2.5-flash';
     const isExpress = /^AQ\./i.test(apiKey);
     const url = isExpress

@@ -35,6 +35,7 @@ import {
   PNG_PET_SET,
   PNG_PETS,
   resolveBgColors,
+  WIDE_THUMB_ACC_SET,
 } from './avatar-vector-engine';
 
 export const DEFAULT_CHARACTER = () => defaultVectorConfig();
@@ -99,7 +100,11 @@ export function VectorItemPreviewSvg({ category, itemId, draftBuilder, size = 54
       vb = '38 142 164 102';
     } else if (category === 'accessory') {
       previewCfg = { ...previewCfg, accessory: itemId, costume: '', headwear: '' };
-      vb = NECK_ACC_SET.has(itemId) ? '68 146 104 86' : '66 76 108 82';
+      vb = WIDE_THUMB_ACC_SET.has(itemId)
+        ? '24 44 196 190'
+        : NECK_ACC_SET.has(itemId)
+          ? '68 146 104 86'
+          : '66 76 108 82';
     } else if (category === 'costume') {
       previewCfg = { ...previewCfg, costume: itemId, accessory: '' };
       vb = '36 16 168 214';
@@ -139,6 +144,7 @@ export default function EkoAvatarCanvas({
   celebrate = false,
   popTrigger = 0,
   shuffleTrigger = 0,
+  roundedSquare = false,
   style,
 }) {
   let reduceMotion = false;
@@ -335,30 +341,32 @@ export default function EkoAvatarCanvas({
   const hasPet = Boolean(b.pet && PNG_PET_SET.has(b.pet));
   const petSource = hasPet ? getAvatarAssetSource(b.pet) : null;
   const petMeta = hasPet ? PNG_PETS.find((p) => p.id === b.pet) : null;
-  const hasFrame = Boolean(b.frame && PNG_FRAME_SET.has(b.frame));
+  const hasFrame = Boolean(!roundedSquare && b.frame && PNG_FRAME_SET.has(b.frame));
   const frameSource = hasFrame ? getAvatarAssetSource(b.frame) : null;
+
+  const clipRadius = roundedSquare ? Math.max(4, Math.round(px * 0.14)) : px / 2;
 
   return (
     <Animated.View
       style={[
         styles.outerWrap,
-        { width: px, height: px, borderRadius: px / 2 },
+        { width: px, height: px, borderRadius: clipRadius },
         outerAnimStyle,
         style,
       ]}
     >
-      {/* Circular Clip Stage */}
+      {/* Dynamic Clip Stage (Rounded Square 14% saat pakai Border Avatar, Lingkaran penuh jika Tanpa Border) */}
       <View
         style={[
           styles.clipCircle,
-          { width: px, height: px, borderRadius: px / 2 },
+          { width: px, height: px, borderRadius: clipRadius },
         ]}
       >
-        {/* 1. Latar Belakang (PNG Gunung bg_01..07 ATAU Gradien/Solid) */}
+        {/* 1. Latar Belakang (PNG Gunung bg_01..07 full-bleed persegi ATAU Gradien/Solid) */}
         {bgSource ? (
           <Image
             source={bgSource}
-            style={[StyleSheet.absoluteFillObject, { width: px, height: px }]}
+            style={[StyleSheet.absoluteFillObject, { width: px, height: px, borderRadius: clipRadius }]}
             resizeMode="cover"
             fadeDuration={0}
           />
@@ -367,7 +375,7 @@ export default function EkoAvatarCanvas({
             colors={bgGradColors}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
-            style={StyleSheet.absoluteFillObject}
+            style={[StyleSheet.absoluteFillObject, { borderRadius: clipRadius }]}
           />
         )}
 

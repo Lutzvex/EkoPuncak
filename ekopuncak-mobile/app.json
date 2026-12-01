@@ -4,7 +4,7 @@
     "slug": "ekopuncak-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
     "splash": {
       "image": "./assets/splash-icon.png",
@@ -15,12 +15,14 @@
       "supportsTablet": true,
       "bundleIdentifier": "id.ekopuncak.mobile",
       "infoPlist": {
-        "NSPhotoLibraryUsageDescription": "EkoPuncak memerlukan akses galeri untuk memilih foto profil Pendaki.",
-        "NSCameraUsageDescription": "EkoPuncak memerlukan akses kamera untuk mengambil foto avatar Pendaki."
+        "NSPhotoLibraryUsageDescription": "EkoPuncak memerlukan akses galeri untuk memilih foto profil Pendaki atau foto soal EkoTutor AI.",
+        "NSCameraUsageDescription": "EkoPuncak memerlukan akses kamera untuk mengambil foto avatar Pendaki atau memotret soal EkoTutor AI.",
+        "NSMicrophoneUsageDescription": "EkoPuncak memerlukan akses mikrofon untuk fitur Dikte suara dan Mode Suara 2 arah bersama EkoTutor AI."
       }
     },
     "android": {
       "package": "id.ekopuncak.mobile",
+      "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#10B981"
@@ -28,6 +30,7 @@
       "permissions": [
         "READ_MEDIA_IMAGES",
         "CAMERA",
+        "RECORD_AUDIO",
         "POST_NOTIFICATIONS"
       ]
     },
@@ -38,8 +41,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Pilih foto profil pendaki dari galeri HP Anda.",
-          "cameraPermission": "Ambil foto selfie untuk avatar pendaki EkoPuncak."
+          "photosPermission": "Pilih foto profil pendaki atau foto soal dari galeri HP Anda.",
+          "cameraPermission": "Ambil foto avatar pendaki atau foto soal Ekonomi untuk EkoTutor AI."
         }
       ],
       [
@@ -50,8 +53,14 @@
       ],
       "expo-asset",
       "expo-font",
-      "expo-audio",
-      "expo-web-browser"
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Izinkan EkoPuncak mengakses mikrofon untuk fitur Dikte dan Mode Suara bersama EkoTutor AI."
+        }
+      ],
+      "expo-web-browser",
+      "expo-secure-store"
     ]
   }
 }

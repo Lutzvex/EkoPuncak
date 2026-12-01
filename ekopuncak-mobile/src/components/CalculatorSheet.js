@@ -208,7 +208,7 @@ export default function CalculatorSheet({ visible, grade = 11, onClose, onSendTo
             </TouchableOpacity>
           </View>
 
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.modeScroll}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.modeScroll} contentContainerStyle={{ paddingRight: 20 }}>
             {modes.map((m) => (
               <TouchableOpacity
                 key={m.id}

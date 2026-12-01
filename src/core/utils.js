@@ -11,6 +11,32 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
   u.$ = (s, r = document) => r.querySelector(s);
   u.$$ = (s, r = document) => Array.from(r.querySelectorAll(s));
   u.esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  /**
+   * Sanitasi URL agar tidak pernah mengeksekusi skema berbahaya (javascript:, vbscript:, data:text/html, data:image/svg+xml).
+   * Hanya mengizinkan https://, http://, path relatif aman, serta (opsional) data:image/(jpeg|jpg|png|webp) atau data:application/pdf.
+   */
+  u.safeUrl = (rawUrl, { allowDataImage = false, allowDataPdf = false } = {}) => {
+    const cleaned = String(rawUrl ?? '').replace(/[\u0000-\u001F\u007F]/g, '').trim();
+    if (!cleaned) return '';
+    if (/^(?:\.\.?\/|\/(?!\/)|assets\/)/i.test(cleaned)) {
+      return cleaned;
+    }
+    if (allowDataImage && /^data:image\/(?:jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=\s]+$/i.test(cleaned)) {
+      return cleaned;
+    }
+    if (allowDataPdf && /^data:application\/pdf;base64,[A-Za-z0-9+/=\s]+$/i.test(cleaned)) {
+      return cleaned;
+    }
+    if (/^https?:\/\//i.test(cleaned)) {
+      try {
+        const parsed = new URL(cleaned);
+        if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return parsed.href;
+      } catch (e) {
+        return '';
+      }
+    }
+    return '';
+  };
   u.icons = (root = document) => {
     try {
       if (window.lucide && typeof window.lucide.createIcons === 'function') {
@@ -143,8 +169,9 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     const bgStyle = cfg.initialColor || userObj.avatarColor || u.avatarGrad(displayName);
     const extraCls = [sizeCls, extra].filter(Boolean).join(' ');
 
-    if ((avatarType === 'upload' || avatarType === 'image') && imgSrc) {
-      return `<div class="avatar avatar-photo ${extraCls}" style="width:${px}px;height:${px}px;padding:0;overflow:hidden;background:#F1F5F9"><img src="${u.esc(imgSrc)}" alt="${u.esc(displayName)}" style="width:100%;height:100%;object-fit:cover;display:block;border-radius:999px" /></div>`;
+    const safeImgSrc = imgSrc ? u.safeUrl(imgSrc, { allowDataImage: true }) : '';
+    if ((avatarType === 'upload' || avatarType === 'image') && safeImgSrc) {
+      return `<div class="avatar avatar-photo ${extraCls}" style="width:${px}px;height:${px}px;padding:0;overflow:hidden;background:#F1F5F9"><img src="${u.esc(safeImgSrc)}" alt="${u.esc(displayName)}" style="width:100%;height:100%;object-fit:cover;display:block;border-radius:999px" /></div>`;
     }
 
     if (avatarType === 'character' && userObj.avatarEmoji) {
@@ -200,11 +227,12 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     if (!root) return;
     const el = document.createElement('div');
     el.className = `toast ${tint}`;
+    const safeIcon = /^[a-z0-9-]+$/i.test(String(opts.icon || '')) ? String(opts.icon) : icon;
     el.innerHTML = `
-      <div class="ic-box solid"><i data-lucide="${opts.icon || icon}"></i></div>
+      <div class="ic-box solid"><i data-lucide="${safeIcon}"></i></div>
       <div class="min-w-0 flex-1">
-        <div class="t-sm fw-8 c-ink">${title}</div>
-        ${opts.sub ? `<div class="t-xs fw-6 c-muted mt-1">${opts.sub}</div>` : ''}
+        <div class="t-sm fw-8 c-ink">${u.esc(title)}</div>
+        ${opts.sub ? `<div class="t-xs fw-6 c-muted mt-1">${u.esc(opts.sub)}</div>` : ''}
       </div>`;
     root.appendChild(el);
     u.icons(el);
@@ -353,41 +381,166 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     requestAnimationFrame(frame);
   };
 
-  /* ---------- Mini markdown (chat + reading) ---------- */
-  const inline = (s) => u.esc(s)
-    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-    .replace(/\*(.+?)\*/g, '<em>$1</em>')
-    .replace(/`([^`]+)`/g, '<code>$1</code>');
+  /* ---------- Mini markdown (chat + reading — XSS-safe) ---------- */
+  const normalizeMdSpaces = (val) =>
+    String(val ?? '')
+      .replace(/\r\n?/g, '\n')
+      // Normalisasi spasi Unicode sempit (NNBSP \u202F, NBSP \u00A0, dsb.) ke spasi ASCII biasa
+      .replace(/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, ' ')
+      .replace(/\u2011/g, '-')
+      .replace(/[\u200B-\u200D\uFEFF]/g, '');
+
+  const cleanLatexLine = (val) => {
+    let out = String(val ?? '');
+    if (!out.includes('\\') && !out.includes('&=')) return out;
+    out = out
+      .replace(/\\begin\{(?:aligned|align\*?|equation\*?|gather\*?|cases)\}/gi, '')
+      .replace(/\\end\{(?:aligned|align\*?|equation\*?|gather\*?|cases)\}/gi, '')
+      .replace(/\\\[/g, '')
+      .replace(/\\\]/g, '')
+      .replace(/\\\(/g, '')
+      .replace(/\\\)/g, '');
+    for (let k = 0; k < 3; k++) {
+      out = out
+        .replace(/\\(?:text|textbf|textit|mathrm|mathbf|operatorname)\{([^{}]*)\}/g, '$1')
+        .replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, '($1) ÷ ($2)');
+    }
+    return out
+      .replace(/&=/g, ' = ')
+      .replace(/\\times\b/g, '×')
+      .replace(/\\cdot\b/g, '×')
+      .replace(/\\div\b/g, '÷')
+      .replace(/\\pm\b/g, '±')
+      .replace(/\\(?:leq|le)\b/g, '≤')
+      .replace(/\\(?:geq|ge)\b/g, '≥')
+      .replace(/\\(?:neq|ne)\b/g, '≠')
+      .replace(/\\approx\b/g, '≈')
+      .replace(/\\(?:rightarrow|to)\b/g, '→')
+      .replace(/\\Rightarrow\b/g, '⇒')
+      .replace(/\\checkmark\b/g, '✓')
+      .replace(/\\Delta\b/g, 'Δ')
+      .replace(/\\sum\b/g, 'Σ')
+      .replace(/\\pi\b/g, 'π')
+      .replace(/\\%/g, '%')
+      .replace(/\\(?:q?quad|,|;|:|!)/g, ' ')
+      .replace(/\\\\\s*$/g, '')
+      .replace(/\s*\\\\\s*/g, ' — ');
+  };
+
+  const inline = (s, { allowSafeBr = false } = {}) => {
+    const cleaned = cleanLatexLine(normalizeMdSpaces(s));
+    const escaped = u.esc(cleaned);
+    let html = escaped
+      .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (match, label, rawHref) => {
+        /* Unescape only &amp; inside query string before validating strict http/https scheme */
+        const decodedHref = String(rawHref || '').replace(/&amp;/g, '&');
+        const safeHref = u.safeUrl(decodedHref);
+        if (!safeHref) return label;
+        return `<a href="${u.esc(safeHref)}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+      })
+      .replace(/\*\*([^*\n]+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/(^|[^\w*])\*([^*\n]+?)\*(?!\*)/g, '$1<em>$2</em>')
+      .replace(/`([^`]+)`/g, '<code>$1</code>');
+    if (allowSafeBr) {
+      // Hanya ubah tag <br> / <br/> murni tanpa atribut (tetap 100% kebal XSS)
+      html = html.replace(/&lt;br\s*\/?&gt;/gi, '<br>');
+    }
+    return html;
+  };
+
   u.md = (src) => {
-    const lines = String(src).split('\n');
+    const rawLines = normalizeMdSpaces(src).split('\n');
     const out = [];
     let i = 0;
-    while (i < lines.length) {
-      const l = lines[i];
+    const isUnordered = (line) => /^\s*(?:[-•]|\*(?!\*))\s+/.test(line);
+    const stripUnordered = (line) => line.replace(/^\s*(?:[-•]|\*(?!\*))\s+/, '');
+    const matchOrdered = (line) => line.match(/^\s*(\d+)[.)]\s+(.*)$/);
+
+    while (i < rawLines.length) {
+      const l = rawLines[i];
       if (l.trim().startsWith('```')) {
         const buf = []; i++;
-        while (i < lines.length && !lines[i].trim().startsWith('```')) buf.push(lines[i++]);
+        while (i < rawLines.length && !rawLines[i].trim().startsWith('```')) buf.push(rawLines[i++]);
         i++; out.push(`<div class="formula-block">${u.esc(buf.join('\n'))}</div>`); continue;
       }
       if (/^\s*\|/.test(l)) {
-        const rows = []; while (i < lines.length && /^\s*\|/.test(lines[i])) rows.push(lines[i++]);
+        const rows = []; while (i < rawLines.length && /^\s*\|/.test(rawLines[i])) rows.push(rawLines[i++]);
         const cells = (r) => r.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
         const body = rows.filter((r) => !/^[\s|:-]+$/.test(r));
         const [head, ...rest] = body;
-        out.push(`<table><thead><tr>${cells(head).map((c) => `<th>${inline(c)}</th>`).join('')}</tr></thead><tbody>${rest.map((r) => `<tr>${cells(r).map((c) => `<td>${inline(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`);
+        if (head) {
+          out.push(
+            `<div class="md-table-wrap"><table><thead><tr>${cells(head)
+              .map((c) => `<th>${inline(c, { allowSafeBr: true })}</th>`)
+              .join('')}</tr></thead><tbody>${rest
+              .map((r) => `<tr>${cells(r).map((c) => `<td>${inline(c, { allowSafeBr: true })}</td>`).join('')}</tr>`)
+              .join('')}</tbody></table></div>`
+          );
+        }
         continue;
       }
-      if (/^\s*[-•]\s+/.test(l)) {
-        const items = []; while (i < lines.length && /^\s*[-•]\s+/.test(lines[i])) items.push(lines[i++].replace(/^\s*[-•]\s+/, ''));
-        out.push(`<ul>${items.map((t) => `<li>${inline(t)}</li>`).join('')}</ul>`); continue;
+      if (/^\s*(?:---+|___+|\*\*\*+)\s*$/.test(l)) {
+        out.push('<hr class="md-hr" />');
+        i++;
+        continue;
       }
-      if (/^\s*\d+[.)]\s+/.test(l)) {
-        const items = []; while (i < lines.length && /^\s*\d+[.)]\s+/.test(lines[i])) items.push(lines[i++].replace(/^\s*\d+[.)]\s+/, ''));
-        out.push(`<ol>${items.map((t) => `<li>${inline(t)}</li>`).join('')}</ol>`); continue;
+      if (isUnordered(l)) {
+        const items = [];
+        while (i < rawLines.length && isUnordered(rawLines[i])) {
+          items.push(stripUnordered(rawLines[i++]));
+        }
+        out.push(`<ul>${items.map((t) => `<li>${inline(t)}</li>`).join('')}</ul>`);
+        continue;
       }
-      if (/^#{2,4}\s/.test(l)) { out.push(`<h4>${inline(l.replace(/^#+\s/, ''))}</h4>`); i++; continue; }
+      if (matchOrdered(l)) {
+        const items = [];
+        while (i < rawLines.length && matchOrdered(rawLines[i])) {
+          const m = matchOrdered(rawLines[i++]);
+          const num = Number(m[1]) || items.length + 1;
+          const bodyParts = [m[2]];
+          const subBullets = [];
+          // Serap sub-bullet atau baris lanjutan terindentasi di bawah item bernomor yang sama
+          while (i < rawLines.length) {
+            const nxt = rawLines[i];
+            if (!nxt.trim() || matchOrdered(nxt) || /^\s*\|/.test(nxt) || /^#{1,6}\s+/.test(nxt) || nxt.trim().startsWith('```')) {
+              break;
+            }
+            if (/^\s{2,}(?:[-•]|\*(?!\*))\s+/.test(nxt)) {
+              subBullets.push(stripUnordered(nxt));
+              i++;
+            } else if (/^\s{2,}\S/.test(nxt)) {
+              bodyParts.push(nxt.trim());
+              i++;
+            } else {
+              break;
+            }
+          }
+          items.push({ num, text: bodyParts.join(' '), subBullets });
+        }
+        const firstNum = items[0] ? items[0].num : 1;
+        const startAttr = firstNum > 1 ? ` start="${firstNum}"` : '';
+        out.push(
+          `<ol${startAttr}>${items
+            .map((it) => {
+              const subHtml = it.subBullets.length
+                ? `<ul>${it.subBullets.map((sb) => `<li>${inline(sb)}</li>`).join('')}</ul>`
+                : '';
+              return `<li value="${it.num}">${inline(it.text)}${subHtml}</li>`;
+            })
+            .join('')}</ol>`
+        );
+        continue;
+      }
+      if (/^#{1,6}\s+/.test(l)) {
+        out.push(`<h4>${inline(l.replace(/^#{1,6}\s+/, ''))}</h4>`);
+        i++;
+        continue;
+      }
       if (!l.trim()) { i++; continue; }
-      out.push(`<p>${inline(l)}</p>`); i++;
+      const cleanedLine = cleanLatexLine(l);
+      if (!cleanedLine.trim()) { i++; continue; }
+      out.push(`<p>${inline(cleanedLine)}</p>`);
+      i++;
     }
     return `<div class="md">${out.join('')}</div>`;
   };
@@ -544,6 +697,18 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     } catch (e) { /* ignore speech error */ }
   };
   u.stopSpeak = () => { try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {} };
+
+  /* ---------- Nama Panggilan Konsisten (Web & Mobile) ---------- */
+  const NAME_PREFIX_SKIP_RE = /^(muhammad|muhamad|mohammad|moh\.?|m\.?|achmad|ahmad|siti|nur)$/i;
+  u.nickName = (fullName, fallback = 'Pendaki') => {
+    const clean = String(fullName || '').split(',')[0].trim();
+    const parts = clean.split(/\s+/).filter(Boolean);
+    if (!parts.length) return fallback;
+    if (parts.length > 1 && NAME_PREFIX_SKIP_RE.test(parts[0])) {
+      return parts[1];
+    }
+    return parts[0];
+  };
 
   EK.u = u;
 })();

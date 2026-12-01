@@ -64,6 +64,13 @@ export default function QuizBattleModal({
   const [done, setDone] = useState(false);
   const [timeLeft, setTimeLeft] = useState(timeLimitSec);
   const answeredIdsRef = useRef([]);
+  const finishCalledRef = useRef(false);
+
+  const emitFinishOnce = (scoreVal, totalVal, idsVal, metaVal) => {
+    if (finishCalledRef.current) return;
+    finishCalledRef.current = true;
+    onFinish?.(scoreVal, totalVal, idsVal, metaVal);
+  };
 
   useEffect(() => {
     if (!visible) return;
@@ -79,13 +86,14 @@ export default function QuizBattleModal({
     setDone(false);
     setTimeLeft(timeLimitSec);
     answeredIdsRef.current = [];
+    finishCalledRef.current = false;
   }, [visible, timeLimitSec, maxOxygen, questions]);
 
   useEffect(() => {
     if (!visible || loading || !timeLimitSec || done || oxygenDepleted) return;
     if (timeLeft <= 0) {
       setDone(true);
-      onFinish?.(correctCount, questions.length, answeredIdsRef.current, {
+      emitFinishOnce(correctCount, questions.length, answeredIdsRef.current, {
         comboBonusXp,
         maxCombo,
         wrongItems,
@@ -147,9 +155,10 @@ export default function QuizBattleModal({
   };
 
   const handleNext = () => {
+    if (finishCalledRef.current) return;
     if (hasOxygen && oxygen <= 0) {
       setOxygenDepleted(true);
-      onFinish?.(correctCount, questions.length, answeredIdsRef.current, {
+      emitFinishOnce(correctCount, questions.length, answeredIdsRef.current, {
         comboBonusXp,
         maxCombo,
         wrongItems,
@@ -160,7 +169,7 @@ export default function QuizBattleModal({
     }
     if (idx + 1 >= questions.length) {
       setDone(true);
-      onFinish?.(correctCount, questions.length, answeredIdsRef.current, {
+      emitFinishOnce(correctCount, questions.length, answeredIdsRef.current, {
         comboBonusXp,
         maxCombo,
         wrongItems,

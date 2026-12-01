@@ -764,10 +764,13 @@ window.EK = window.EkoPuncak;
     };
   }
 
+  const TOTAL_MOUNTAINS = MOUNTAINS.length;
+
   window.EK.mountainsExpedition = Object.freeze({
     STAR_THRESHOLDS,
     EXPEDITION_LEVELS,
     MOUNTAINS,
+    TOTAL_MOUNTAINS,
     MOUNTAIN_BY_ID,
     LEVEL_BY_NUM,
     calcStars,

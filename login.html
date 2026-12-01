@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id" data-page-scope="public" data-theme="light">
+<html lang="id" data-page-scope="public" data-public-theme-enabled="1" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -25,32 +25,43 @@
   <meta name="twitter:description" content="Masuk atau daftar akun Pendaki &amp; Portal Guru EkoPuncak." />
   <meta name="twitter:image" content="/assets/brand/og-ekopuncak.png?v=2" />
 
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
-
-  <link rel="stylesheet" href="assets/css/core-theme.css?v=9.2" />
-  <link rel="stylesheet" href="assets/css/components-3d.css?v=9.1" />
-  <link rel="stylesheet" href="assets/css/app-views.css?v=9.1" />
-  <link rel="stylesheet" href="assets/css/landing-auth.css?v=9.6" />
-  <link rel="stylesheet" href="assets/css/theme-system.css?v=9.1" />
+  <!-- Anti-FOUC Theme & Accessibility Boot (runs synchronously BEFORE CSS paint) -->
   <script>
     (function () {
       try {
-        /* Halaman Login Publik: SELALU kunci Light Mode (anti-bocor Dark Mode setelah Logout) */
-        document.documentElement.setAttribute('data-theme', 'light');
-        document.documentElement.setAttribute('data-theme-mode', 'light');
-        document.documentElement.classList.remove('dark');
+        var root = document.documentElement;
+        var saved = localStorage.getItem('ekopuncak_theme');
+        if (saved !== 'dark' && saved !== 'light') {
+          try {
+            var rawSess = localStorage.getItem('ekopuncak-session-v1') || localStorage.getItem('ekopuncak_session');
+            if (rawSess) {
+              var parsed = JSON.parse(rawSess);
+              var uid = parsed && parsed.user && parsed.user.id ? String(parsed.user.id) : '';
+              if (uid) {
+                var accTheme = localStorage.getItem('ekopuncak_theme_' + uid);
+                if (accTheme === 'dark' || accTheme === 'light') saved = accTheme;
+              }
+            }
+          } catch (e) {}
+        }
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var resolved = (saved === 'dark' || saved === 'light') ? saved : (prefersDark ? 'dark' : 'light');
+        root.setAttribute('data-theme', resolved);
+        root.setAttribute('data-theme-mode', resolved);
+        root.classList.toggle('dark', resolved === 'dark');
+        var metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) metaTheme.setAttribute('content', resolved === 'dark' ? '#0B1120' : '#10B981');
+
         var a11y = JSON.parse(localStorage.getItem('ekopuncak_accessibility') || '{}');
         var sz = a11y.textSize || 'normal';
         var scaleVal = sz === 'xlarge' ? '125' : sz === 'large' ? '112' : '100';
-        document.documentElement.setAttribute('data-text-size', sz);
-        document.documentElement.dataset.fontScale = scaleVal;
+        root.setAttribute('data-text-size', sz);
+        root.dataset.fontScale = scaleVal;
         if (a11y.highContrast) {
-          document.documentElement.setAttribute('data-high-contrast', '1');
-          document.documentElement.dataset.contrast = 'high';
+          root.setAttribute('data-high-contrast', '1');
+          root.dataset.contrast = 'high';
         }
-        if (a11y.reduceMotion) document.documentElement.setAttribute('data-reduce-motion', 'true');
+        if (a11y.reduceMotion) root.setAttribute('data-reduce-motion', 'true');
         /* Auto-Detect bahasa publik dari Timezone Wilayah & Bahasa Browser (isolasi penuh dari akun) */
         var tz = (Intl && Intl.DateTimeFormat ? Intl.DateTimeFormat().resolvedOptions().timeZone : '') || '';
         var nav = (navigator.language || '').toLowerCase();
@@ -76,12 +87,137 @@
         } else if (nav.indexOf('en') === 0) {
           pubLang = 'en-US';
         }
-        document.documentElement.lang = pubLang;
-        if (pubLang === 'ar') document.documentElement.dir = 'rtl';
+        root.lang = pubLang;
+        if (pubLang === 'ar') root.dir = 'rtl';
       } catch (e) {}
     })();
   </script>
+  <style>html[data-theme="dark"],html[data-theme="dark"] body{background:#0B1120;color:#F8FAFC;}</style>
 
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="assets/css/core-theme.css?v=9.2" />
+  <link rel="stylesheet" href="assets/css/components-3d.css?v=9.1" />
+  <link rel="stylesheet" href="assets/css/app-views.css?v=9.1" />
+  <link rel="stylesheet" href="assets/css/landing-auth.css?v=9.7" />
+  <link rel="stylesheet" href="assets/css/theme-system.css?v=9.9" />
+<!-- Dark Mode Override Khusus Halaman Login (Light Mode tetap 100% utuh) -->
+  <style id="loginDarkFix">
+    /* 1. Tombol sekunder (Kembali ke Beranda & tombol studio avatar) */
+    html[data-theme="dark"] .btn.btn-secondary {
+      background: #1E293B !important;
+      color: #F8FAFC !important;
+      border-color: rgba(148, 163, 184, 0.28) !important;
+      box-shadow: 0 3px 0 #0F172A !important;
+    }
+    html[data-theme="dark"] .btn.btn-secondary:hover {
+      background: #273549 !important;
+      border-color: rgba(16, 185, 129, 0.45) !important;
+    }
+
+    /* 2. Tab Switcher (Masuk / Daftar) */
+    html[data-theme="dark"] .auth-tabs {
+      background: #0B1220 !important;
+      border: 1px solid rgba(148, 163, 184, 0.2) !important;
+    }
+    html[data-theme="dark"] .auth-tab-indicator {
+      background: #1E293B !important;
+      border: 1px solid rgba(16, 185, 129, 0.35) !important;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35) !important;
+    }
+    html[data-theme="dark"] .auth-tab {
+      background: transparent !important;
+      color: #94A3B8 !important;
+    }
+    html[data-theme="dark"] .auth-tab.active {
+      color: #34D399 !important;
+    }
+
+    /* 3. Semua Input Form (Login, Daftar Siswa, Daftar Guru, OTP & Autofill Chrome) */
+    html[data-theme="dark"] .auth-card .input,
+    html[data-theme="dark"] .auth-card input[type="text"],
+    html[data-theme="dark"] .auth-card input[type="email"],
+    html[data-theme="dark"] .auth-card input[type="password"],
+    html[data-theme="dark"] .otp-box {
+      background: #0F172A !important;
+      color: #F8FAFC !important;
+      border-color: rgba(148, 163, 184, 0.24) !important;
+      caret-color: #34D399 !important;
+    }
+    html[data-theme="dark"] .auth-card .input::placeholder,
+    html[data-theme="dark"] .auth-card input::placeholder {
+      color: #64748B !important;
+    }
+    html[data-theme="dark"] .auth-card .input:focus,
+    html[data-theme="dark"] .auth-card input:focus,
+    html[data-theme="dark"] .otp-box:focus {
+      background: #0B1220 !important;
+      border-color: #10B981 !important;
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2) !important;
+    }
+    html[data-theme="dark"] .auth-card input:-webkit-autofill,
+    html[data-theme="dark"] .auth-card input:-webkit-autofill:hover,
+    html[data-theme="dark"] .auth-card input:-webkit-autofill:focus {
+      -webkit-box-shadow: 0 0 0 1000px #0F172A inset !important;
+      -webkit-text-fill-color: #F8FAFC !important;
+      transition: background-color 9999s ease-in-out 0s;
+    }
+    html[data-theme="dark"] .auth-input-ico,
+    html[data-theme="dark"] .auth-eye-btn {
+      color: #94A3B8 !important;
+    }
+
+    /* 4. Kartu Pilihan Kelas, Target Harian, Kotak Avatar & Mobile Hero (Tab Daftar Siswa) */
+    html[data-theme="dark"] .auth-grade-card,
+    html[data-theme="dark"] .auth-target-pill,
+    html[data-theme="dark"] .auth-avatar-box,
+    html[data-theme="dark"] .auth-mobile-hero {
+      background: #0F172A !important;
+      border-color: rgba(148, 163, 184, 0.22) !important;
+      color: #E2E8F0 !important;
+    }
+    html[data-theme="dark"] .auth-grade-card.active,
+    html[data-theme="dark"] .auth-target-pill.active {
+      background: rgba(16, 185, 129, 0.14) !important;
+      border-color: #10B981 !important;
+      color: #F8FAFC !important;
+    }
+
+    /* 5. Ilustrasi Gunung SVG Kiri Bawah -> Nuansa Langit Malam Deep Navy */
+    html[data-theme="dark"] .auth-mountain-scene {
+      background: #0B1220 !important;
+      border-color: rgba(148, 163, 184, 0.2) !important;
+    }
+    html[data-theme="dark"] #skyGrad stop:first-child {
+      stop-color: #0B1325 !important;
+    }
+    html[data-theme="dark"] #skyGrad stop:last-child {
+      stop-color: #162238 !important;
+    }
+    html[data-theme="dark"] #mtnBack stop:first-child {
+      stop-color: #0F766E !important;
+    }
+    html[data-theme="dark"] #mtnBack stop:last-child {
+      stop-color: #064E3B !important;
+    }
+    html[data-theme="dark"] #mtnRight stop:first-child {
+      stop-color: #0D9488 !important;
+    }
+    html[data-theme="dark"] #mtnRight stop:last-child {
+      stop-color: #065F46 !important;
+    }
+    html[data-theme="dark"] .auth-mountain-svg .auth-cloud g {
+      opacity: 0.14 !important;
+    }
+    html[data-theme="dark"] .auth-mountain-svg rect[fill="#FFFBEB"] {
+      fill: #1E293B !important;
+    }
+    html[data-theme="dark"] .auth-mountain-svg text[fill="#B45309"] {
+      fill: #FDE68A !important;
+    }
+  </style>
   <script src="assets/vendor/lucide.min.js"></script>
   <script>
     if (!window.lucide) {
@@ -103,6 +239,10 @@
       </a>
 
       <div class="lp-actions">
+        <button type="button" class="auth-theme-toggle" id="authThemeToggle" aria-label="Ubah tema Terang atau Gelap" aria-pressed="false" title="Ubah Mode Terang / Gelap">
+          <i data-lucide="sun" class="ic-sm auth-theme-ic-sun"></i>
+          <i data-lucide="moon" class="ic-sm auth-theme-ic-moon"></i>
+        </button>
         <a href="index.html" class="btn btn-secondary btn-sm">
           ← Kembali ke Beranda
         </a>
@@ -142,7 +282,7 @@
         <div class="card p-4 flex items-center gap-3 auth-feature-card">
           <span class="ico-box emerald"><i data-lucide="mountain" class="ic-md"></i></span>
           <div>
-            <div class="fw-8 t-sm c-ink">3 Gunung · 15 Pos Tryout (A–E)</div>
+            <div class="fw-8 t-sm c-ink">27 Gunung Ekspedisi · 10 Level Puncak</div>
             <div class="t-xs fw-6 c-muted">Rekor speedrun stopwatch &amp; acak soal otomatis tersimpan per pos</div>
           </div>
         </div>
@@ -583,7 +723,7 @@
 
         <!-- Tombol Utama 3D Tactile Ungu/Indigo -->
         <button type="submit" id="regSubmitBtn" class="btn btn-indigo btn-lg w-full mt-2 auth-btn-shimmer" style="justify-content:center">
-          🚀 Daftar &amp; Kirim Kode Verifikasi
+          Daftar &amp; Kirim Kode Verifikasi
         </button>
 
         <!-- Pemisah Halus & Tautan Daftar Khusus Guru (Menggunakan NUPTK) -->

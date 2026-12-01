@@ -162,6 +162,19 @@
     { id: 'half_up_ribbon', label: 'Half-Up Pita', group: 'female' },
     { id: 'straight_clips', label: 'Lurus Jepit Emas', group: 'female' },
     { id: 'voluminous_curls', label: 'Ikal Bervolume', group: 'female' },
+    // 12 Variasi Modern Baru (Pria, Wanita & Unisex — Semua Terbuka Default)
+    { id: 'low_fade_wavy_v2', label: 'Low Fade Wavy', group: 'male' },
+    { id: 'two_block_comma', label: 'Two-Block / Comma Hair', group: 'male' },
+    { id: 'french_crop', label: 'Textured French Crop', group: 'male' },
+    { id: 'messy_fringe_casual', label: 'Messy Fringe Kasual', group: 'unisex' },
+    { id: 'neat_mullet', label: 'Mullet Rapi', group: 'unisex' },
+    { id: 'curly_volume', label: 'Curly Volume', group: 'unisex' },
+    { id: 'slick_back', label: 'Slick Back', group: 'male' },
+    { id: 'wolf_cut_shaggy', label: 'Wolf Cut Layer', group: 'unisex' },
+    { id: 'high_ponytail_sleek', label: 'High Ponytail Sleek', group: 'female' },
+    { id: 'twin_buns_ribbon', label: 'Twin Buns Pita', group: 'female' },
+    { id: 'long_wavy_layer', label: 'Long Wavy Layer', group: 'female' },
+    { id: 'bob_straight_bangs', label: 'Bob Pendek Berponi', group: 'female' },
   ];
 
   const HEADWEAR_STYLES = [
@@ -177,6 +190,13 @@
     { id: 'baseball_cap', label: 'Topi Baseball', hidesHair: false },
     { id: 'beret', label: 'Baret Seniman', hidesHair: false },
     { id: 'headphones', label: 'Headphone Belajar', hidesHair: false },
+    // 6 Hadiah Ekspedisi Naik Gunung
+    { id: 'headwear_14', label: 'Bandana Petualang', hidesHair: false, mountainId: 'wycheproof', mountainName: 'Mount Wycheproof' },
+    { id: 'headwear_05', label: 'Topi Rimba', hidesHair: false, mountainId: 'bromo', mountainName: 'Gunung Bromo' },
+    { id: 'headwear_04', label: 'Beanie Pom-Pom', hidesHair: false, mountainId: 'fuji', mountainName: 'Gunung Fuji' },
+    { id: 'headwear_18', label: 'Earmuff Salju', hidesHair: false, mountainId: 'mont_blanc', mountainName: 'Mont Blanc' },
+    { id: 'headwear_06', label: 'Helm Pendaki', hidesHair: false, mountainId: 'carstensz', mountainName: 'Puncak Jaya / Carstensz' },
+    { id: 'headwear_17', label: 'Helm Ekspedisi', hidesHair: false, mountainId: 'ojos_del_salado', mountainName: 'Ojos del Salado' },
   ];
 
   const OUTFIT_STYLES = [
@@ -192,6 +212,22 @@
     { id: 'knit_sweater', label: 'Sweater Rajut', customColor: true },
     { id: 'denim', label: 'Jaket Denim', customColor: false },
     { id: 'bomber', label: 'Jaket Bomber', customColor: true },
+    // 12 Variasi Pakaian Modern Baru (Semua Terbuka Default & Responsif Warna Baju)
+    { id: 'sma_putih_abu', label: 'Seragam Putih Abu SMA', customColor: true },
+    { id: 'batik_pelajar', label: 'Batik Pelajar', customColor: true },
+    { id: 'hoodie_oversize', label: 'Hoodie Oversize', customColor: true },
+    { id: 'jaket_varsity', label: 'Jaket Varsity', customColor: true },
+    { id: 'blazer_osis', label: 'Blazer OSIS / Jas Almamater', customColor: true },
+    { id: 'cardigan_rajut', label: 'Cardigan Rajut', customColor: true },
+    { id: 'kemeja_flanel', label: 'Kemeja Flanel Kotak', customColor: true },
+    { id: 'jaket_denim_pocket', label: 'Jaket Denim Saku', customColor: true },
+    { id: 'crewneck_sweatshirt', label: 'Crewneck Sweatshirt', customColor: true },
+    { id: 'vest_rajut_kemeja', label: 'Vest Rajut + Kemeja', customColor: true },
+    { id: 'turtleneck_minimalis', label: 'Turtleneck Minimalis', customColor: true },
+    { id: 'windbreaker_pendaki', label: 'Jaket Windbreaker Pendaki', customColor: true },
+    // 2 Hadiah Ekspedisi Naik Gunung
+    { id: 'outfit_05', label: 'Jaket Fleece Krem', customColor: false, mountainId: 'papandayan', mountainName: 'Gunung Papandayan' },
+    { id: 'outfit_01', label: 'Jaket Gunung Emerald', customColor: false, mountainId: 'slamet', mountainName: 'Gunung Slamet' },
   ];
 
   const ACCESSORY_STYLES = [
@@ -209,6 +245,13 @@
     { id: 'scarf', label: 'Syal Gunung', placement: 'neck' },
     { id: 'compass_necklace', label: 'Kalung Kompas', placement: 'neck' },
     { id: 'lanyard', label: 'Lanyard Pelajar', placement: 'neck' },
+    // 6 Hadiah Ekspedisi Naik Gunung
+    { id: 'acc_19', label: 'Kalung Kompas', placement: 'neck', mountainId: 'nglanggeran', mountainName: 'Gunung Nglanggeran' },
+    { id: 'acc_03', label: 'Goggles Pendaki', placement: 'face', mountainId: 'matterhorn', mountainName: 'Matterhorn' },
+    { id: 'prop_07', label: 'Termos Pendaki', placement: 'neck', wideThumb: true, mountainId: 'prau', mountainName: 'Gunung Prau' },
+    { id: 'prop_04', label: 'Trekking Poles', placement: 'neck', backProp: true, wideThumb: true, mountainId: 'gede', mountainName: 'Gunung Gede' },
+    { id: 'prop_01', label: 'Tas Carrier Gunung', placement: 'neck', backProp: true, wideThumb: true, mountainId: 'semeru', mountainName: 'Gunung Semeru' },
+    { id: 'prop_03', label: 'Bendera Puncak', placement: 'neck', backProp: true, wideThumb: true, mountainId: 'annapurna', mountainName: 'Annapurna I' },
   ];
 
   const COSTUME_STYLES = [
@@ -222,6 +265,13 @@
     { id: 'cyber', label: 'Cyber Netrunner', badge: 'Futuristik', hidesHair: false, hidesHeadwear: false },
     { id: 'wizard', label: 'Penyihir Cendekia', badge: 'Fantasi', hidesHair: false, hidesHeadwear: true },
     { id: 'champion_cloak', label: 'Mahkota Juara', badge: 'Legenda', hidesHair: false, hidesHeadwear: true },
+    // 6 Hadiah Ekspedisi Naik Gunung
+    { id: 'costume_03', label: 'Batik Hoodie Zamrud', badge: 'Rinjani', hidesHair: false, hidesHeadwear: false, mountainId: 'rinjani', mountainName: 'Gunung Rinjani' },
+    { id: 'costume_02', label: 'Hoodie Elang Jawa', badge: 'Kerinci', hidesHair: true, hidesHeadwear: true, mountainId: 'kerinci', mountainName: 'Gunung Kerinci' },
+    { id: 'costume_01', label: 'Parka Salju Teal', badge: 'Elbrus', hidesHair: true, hidesHeadwear: true, mountainId: 'elbrus', mountainName: 'Mount Elbrus' },
+    { id: 'costume_07', label: 'Parka Salju Merah', badge: 'Aconcagua', hidesHair: true, hidesHeadwear: true, mountainId: 'aconcagua', mountainName: 'Aconcagua' },
+    { id: 'costume_06', label: 'Ksatria Mahkota Zamrud', badge: 'K2', hidesHair: false, hidesHeadwear: true, mountainId: 'k2', mountainName: 'K2' },
+    { id: 'costume_04', label: 'Astronot Puncak', badge: 'Mars', hidesHair: true, hidesHeadwear: true, mountainId: 'olympus_mons', mountainName: 'Olympus Mons' },
   ];
 
   /* Latar Solid & Gradien + 7 Latar PNG Gunung yang dipertahankan */
@@ -239,34 +289,53 @@
   ];
 
   const PNG_BACKGROUNDS = [
-    { id: 'bg_01', label: 'Puncak Salju Fajar' },
-    { id: 'bg_02', label: 'Aurora Borealis' },
-    { id: 'bg_03', label: 'Hutan Pinus Kabut' },
-    { id: 'bg_04', label: 'Kemah Senja' },
     { id: 'bg_05', label: 'Grafik Bullish' },
     { id: 'bg_06', label: 'Perpustakaan' },
     { id: 'bg_07', label: 'Awan Cerah' },
+    // 4 Hadiah Ekspedisi Naik Gunung
+    { id: 'bg_03', label: 'Hutan Pinus Kabut', mountainId: 'merbabu', mountainName: 'Gunung Merbabu' },
+    { id: 'bg_04', label: 'Kemah Senja', mountainId: 'kilimanjaro', mountainName: 'Mount Kilimanjaro' },
+    { id: 'bg_02', label: 'Aurora Borealis', mountainId: 'denali', mountainName: 'Denali' },
+    { id: 'bg_01', label: 'Puncak Salju Fajar', mountainId: 'makalu', mountainName: 'Makalu' },
   ];
 
   const PNG_FRAMES = [
-    { id: 'frame_gold', label: 'Liga Emas' },
-    { id: 'frame_emerald', label: 'Liga Zamrud' },
+    // 2 Hadiah Ekspedisi Naik Gunung
+    { id: 'frame_emerald', label: 'Bingkai Liga Zamrud', mountainId: 'lhotse', mountainName: 'Lhotse' },
+    { id: 'frame_gold', label: 'Bingkai Liga Emas', mountainId: 'everest', mountainName: 'Mount Everest' },
   ];
 
   const PNG_PETS = [
     { id: 'prop_08', label: 'Kucing Belajar', isPet: true },
-    { id: 'prop_09', label: 'Bayi Elang Jawa', isPet: true },
     { id: 'prop_06', label: 'Piala Juara', isPet: false },
+    // 1 Hadiah Ekspedisi Naik Gunung
+    { id: 'prop_09', label: 'Bayi Elang Jawa', isPet: true, mountainId: 'kinabalu', mountainName: 'Gunung Kinabalu' },
   ];
 
   const HIJAB_SET = new Set(HEADWEAR_STYLES.filter((h) => h.hidesHair).map((h) => h.id));
   const COSTUME_HIDE_HAIR = new Set(COSTUME_STYLES.filter((c) => c.hidesHair).map((c) => c.id));
   const COSTUME_HIDE_HW = new Set(COSTUME_STYLES.filter((c) => c.hidesHeadwear).map((c) => c.id));
   const NECK_ACC_SET = new Set(ACCESSORY_STYLES.filter((a) => a.placement === 'neck').map((a) => a.id));
+  const BACK_PROP_ACC_SET = new Set(ACCESSORY_STYLES.filter((a) => a.backProp).map((a) => a.id));
+  const WIDE_THUMB_ACC_SET = new Set(ACCESSORY_STYLES.filter((a) => a.wideThumb).map((a) => a.id));
   const CLOSED_EYES_SET = new Set(EYES_STYLES.filter((e) => e.closed).map((e) => e.id));
   const PNG_BG_SET = new Set(PNG_BACKGROUNDS.map((b) => b.id));
   const PNG_FRAME_SET = new Set(PNG_FRAMES.map((f) => f.id));
   const PNG_PET_SET = new Set(PNG_PETS.map((p) => p.id));
+
+  const MOUNTAIN_REWARD_MAP = Object.freeze(
+    Object.fromEntries(
+      [
+        ...HEADWEAR_STYLES.filter((x) => x.mountainId).map((x) => [x.id, { ...x, category: 'headwear' }]),
+        ...OUTFIT_STYLES.filter((x) => x.mountainId).map((x) => [x.id, { ...x, category: 'outfit' }]),
+        ...ACCESSORY_STYLES.filter((x) => x.mountainId).map((x) => [x.id, { ...x, category: 'accessory' }]),
+        ...COSTUME_STYLES.filter((x) => x.mountainId).map((x) => [x.id, { ...x, category: 'costume' }]),
+        ...PNG_BACKGROUNDS.filter((x) => x.mountainId).map((x) => [x.id, { ...x, category: 'bg' }]),
+        ...PNG_PETS.filter((x) => x.mountainId).map((x) => [x.id, { ...x, category: 'pet' }]),
+        ...PNG_FRAMES.filter((x) => x.mountainId).map((x) => [x.id, { ...x, category: 'frame' }]),
+      ]
+    )
+  );
 
   const VALID_SETS = {
     skinTone: new Set(SKIN_TONES.map((s) => s.id)),
@@ -302,7 +371,7 @@
       outfitColor: '#059669',
       accessory: '',
       costume: '',
-      bg: 'bg_01',
+      bg: 'grad_sky',
       frame: '',
       pet: '',
     };
@@ -381,8 +450,13 @@
   /**
    * Generator Acak Cerdas (masuk akal: hormati gender, tidak menumpuk janggut/kumis dgn hijab/wanita!)
    */
-  function randomizeVectorConfig(current = null) {
+  function randomizeVectorConfig(current = null, unlockedRewards = null) {
     const r = (arr) => arr[Math.floor(Math.random() * arr.length)];
+    const unlockedSet = unlockedRewards instanceof Set
+      ? unlockedRewards
+      : new Set(Array.isArray(unlockedRewards) ? unlockedRewards : []);
+    const isAvail = (item) => !item.mountainId || unlockedSet.has(item.id);
+
     const gender = Math.random() < 0.5 ? 'male' : 'female';
     const skinTone = r(SKIN_TONES).id;
     const eyeColor = r(EYE_COLORS).id;
@@ -393,16 +467,20 @@
     const headwearColor = r(ACCENT_COLORS).id;
     const outfitColor = r(ACCENT_COLORS).id;
 
-    const useCostume = Math.random() < 0.24;
-    const costume = useCostume ? r(COSTUME_STYLES).id : '';
-    const outfit = r(OUTFIT_STYLES).id;
+    const availCostumes = COSTUME_STYLES.filter(isAvail);
+    const availOutfits = OUTFIT_STYLES.filter(isAvail);
+    const useCostume = availCostumes.length > 0 && Math.random() < 0.24;
+    const costume = useCostume ? r(availCostumes).id : '';
+    const outfit = r(availOutfits).id;
 
     let headwear = '';
     if (!useCostume) {
-      if (gender === 'female' && Math.random() < 0.36) {
-        headwear = r(HEADWEAR_STYLES.filter((h) => h.isHijab)).id;
-      } else if (Math.random() < 0.38) {
-        headwear = r(HEADWEAR_STYLES.filter((h) => !h.isHijab)).id;
+      const hijabPool = HEADWEAR_STYLES.filter((h) => h.isHijab && isAvail(h));
+      const nonHijabPool = HEADWEAR_STYLES.filter((h) => !h.isHijab && isAvail(h));
+      if (gender === 'female' && hijabPool.length && Math.random() < 0.36) {
+        headwear = r(hijabPool).id;
+      } else if (nonHijabPool.length && Math.random() < 0.38) {
+        headwear = r(nonHijabPool).id;
       }
     }
 
@@ -412,15 +490,17 @@
     const hair = r(poolHair).id;
 
     const accPool = ACCESSORY_STYLES.filter((a) => {
+      if (!isAvail(a)) return false;
       if (a.masculineOnly && (gender === 'female' || HIJAB_SET.has(headwear))) return false;
       if (a.placement === 'neck' && (HIJAB_SET.has(headwear) || useCostume)) return false;
       return true;
     });
-    const accessory = Math.random() < 0.52 ? r(accPool).id : '';
+    const accessory = accPool.length && Math.random() < 0.52 ? r(accPool).id : '';
 
-    const bgPool = [...PNG_BACKGROUNDS.map((b) => b.id), ...BG_SOLID_GRADIENTS.slice(0, 5).map((g) => g.id)];
+    const bgPool = [...PNG_BACKGROUNDS.filter(isAvail).map((b) => b.id), ...BG_SOLID_GRADIENTS.slice(0, 5).map((g) => g.id)];
     const bg = r(bgPool);
-    const pet = Math.random() < 0.42 ? r(PNG_PETS).id : '';
+    const availPets = PNG_PETS.filter(isAvail);
+    const pet = availPets.length && Math.random() < 0.42 ? r(availPets).id : '';
     const frame = current && current.frame ? current.frame : '';
 
     return {
@@ -1158,6 +1238,192 @@
             el('path', { d: 'M 86 62 Q 94 56 102 62 M 112 55 Q 120 49 128 55 M 138 62 Q 146 56 154 62', fill: 'none', stroke: hi, strokeWidth: 2.4, strokeLinecap: 'round', opacity: 0.52 }),
           ],
         };
+
+      /* ---- 12 VARIASI RAMBUT MODERN BARU ---- */
+      case 'low_fade_wavy_v2':
+        return {
+          back: [el('path', { d: 'M 80 96 C 78 62 94 46 120 46 C 146 46 162 62 160 96 Z', ...backAttr })],
+          front: [
+            el('path', {
+              d: 'M 81 95 C 80 78 82 62 92 52 C 104 41 128 39 145 48 C 158 55 161 73 159 95 C 156 82 153 74 147 72 C 139 76 130 74 121 71 C 110 75 99 77 91 72 C 86 77 83 85 81 95 Z',
+              ...sAttr,
+            }),
+            el('path', { d: 'M 95 62 C 106 54 118 59 129 53 C 138 50 146 55 150 63', fill: 'none', stroke: dark, strokeWidth: 2.1, strokeLinecap: 'round' }),
+            hiLine('M 100 53 C 114 46 130 47 142 54'),
+          ],
+        };
+      case 'two_block_comma':
+        return {
+          back: [baseSkullDome()],
+          front: [
+            el('path', {
+              d: 'M 79 95 C 76 64 90 46 119 46 C 148 46 164 64 161 95 C 156 85 151 77 145 74 C 148 85 141 95 128 96 C 134 86 132 74 123 67 C 112 72 103 82 99 91 C 94 86 92 78 93 72 C 87 77 82 85 79 95 Z',
+              ...sAttr,
+            }),
+            el('path', { d: 'M 122 65 C 131 69 138 78 135 89', fill: 'none', stroke: dark, strokeWidth: 2.0, strokeLinecap: 'round' }),
+            hiLine('M 96 58 Q 116 50 139 58'),
+          ],
+        };
+      case 'french_crop':
+        return {
+          back: [el('path', { d: 'M 80 94 C 79 62 94 49 120 49 C 146 49 161 62 160 94 Z', ...backAttr })],
+          front: [
+            el('path', {
+              d: 'M 80 94 C 79 65 92 49 120 49 C 148 49 161 65 160 94 C 156 84 152 78 147 78 L 143 82 L 136 77 L 128 82 L 120 77 L 112 82 L 104 77 L 97 82 L 93 78 C 88 78 84 84 80 94 Z',
+              ...sAttr,
+            }),
+            el('path', { d: 'M 98 63 L 104 68 M 114 59 L 119 65 M 130 60 L 135 66', fill: 'none', stroke: dark, strokeWidth: 2.0, strokeLinecap: 'round', opacity: 0.72 }),
+            hiLine('M 100 57 Q 120 52 140 57'),
+          ],
+        };
+      case 'messy_fringe_casual':
+        return {
+          back: [el('path', { d: 'M 76 101 C 73 62 92 46 120 46 C 148 46 167 62 164 101 Z', ...backAttr })],
+          front: [
+            el('path', {
+              d: 'M 77 101 C 73 70 86 47 116 45 C 146 44 166 64 163 101 L 154 88 L 148 94 L 143 81 L 134 93 L 126 78 L 116 92 L 106 79 L 97 91 L 88 81 L 84 92 Z',
+              ...sAttr,
+            }),
+            el('path', { d: 'M 92 66 Q 108 58 124 65 Q 137 60 148 68', fill: 'none', stroke: dark, strokeWidth: 2.0, strokeLinecap: 'round', opacity: 0.7 }),
+            hiLine('M 96 56 Q 118 49 142 57'),
+          ],
+        };
+      case 'neat_mullet':
+        return {
+          back: [
+            el('path', {
+              d: 'M 78 98 C 76 60 93 48 120 48 C 147 48 164 60 162 98 C 166 118 164 142 156 158 L 146 150 L 142 161 L 128 156 L 120 162 L 112 156 L 98 161 L 94 150 L 84 158 C 76 142 74 118 78 98 Z',
+              ...backAttr,
+            }),
+          ],
+          front: [
+            el('path', {
+              d: 'M 80 95 C 78 65 92 48 120 48 C 148 48 162 65 160 95 C 155 83 150 76 143 76 L 136 84 L 127 74 L 118 84 L 109 74 L 100 83 L 94 76 C 88 77 84 84 80 95 Z',
+              ...sAttr,
+            }),
+            hiLine('M 98 58 Q 120 51 142 58'),
+          ],
+        };
+      case 'curly_volume':
+        return {
+          back: [el('path', { d: 'M 74 98 C 68 62 86 40 120 40 C 154 40 172 62 166 98 Z', ...backAttr })],
+          front: [
+            el('path', {
+              d: 'M 80 96 C 74 86 73 72 80 62 C 79 49 91 39 104 42 C 111 34 129 34 136 42 C 149 39 161 49 160 62 C 167 72 166 86 160 96 C 154 84 147 77 139 80 C 132 72 123 73 120 79 C 117 73 108 72 101 80 C 93 77 86 84 80 96 Z',
+              ...sAttr,
+            }),
+            el('path', { d: 'M 92 58 Q 100 50 108 58 M 113 50 Q 120 43 127 50 M 132 58 Q 140 50 148 58', fill: 'none', stroke: hi, strokeWidth: 2.4, strokeLinecap: 'round', opacity: 0.6 }),
+            el('path', { d: 'M 102 68 Q 108 63 114 68 M 126 68 Q 132 63 138 68', fill: 'none', stroke: dark, strokeWidth: 2.0, strokeLinecap: 'round', opacity: 0.65 }),
+          ],
+        };
+      case 'slick_back':
+        return {
+          back: [el('path', { d: 'M 79 97 C 77 60 93 47 120 47 C 147 47 163 60 161 97 Z', ...backAttr })],
+          front: [
+            el('path', {
+              d: 'M 80 96 C 78 65 90 46 118 45 C 146 44 162 63 160 96 C 157 81 151 71 142 68 C 131 65 109 65 98 68 C 89 71 83 81 80 96 Z',
+              ...sAttr,
+            }),
+            el('path', { d: 'M 94 64 C 102 55 112 52 122 52 M 108 64 C 117 56 128 54 139 57 M 124 64 C 133 59 142 59 149 64', fill: 'none', stroke: dark, strokeWidth: 1.9, strokeLinecap: 'round', opacity: 0.72 }),
+            hiLine('M 96 55 C 112 48 130 48 144 55'),
+          ],
+        };
+      case 'wolf_cut_shaggy':
+        return {
+          back: [
+            el('path', {
+              d: 'M 70 102 C 66 58 90 45 120 45 C 150 45 174 58 170 102 C 176 122 174 146 164 166 L 152 154 L 146 168 L 134 157 L 120 166 L 106 157 L 94 168 L 88 154 L 76 166 C 66 146 64 122 70 102 Z',
+              ...backAttr,
+            }),
+          ],
+          front: [
+            el('path', {
+              d: 'M 75 106 C 72 66 90 46 120 46 C 150 46 168 66 165 106 C 166 122 162 136 155 144 C 156 126 155 104 148 86 C 139 84 130 78 123 68 C 120 76 117 76 117 68 C 110 78 101 84 92 86 C 85 104 84 126 85 144 C 78 136 74 122 75 106 Z',
+              ...sAttr,
+            }),
+            hiLine('M 93 60 Q 108 52 118 57'),
+            hiLine('M 122 57 Q 132 52 147 60'),
+          ],
+        };
+      case 'high_ponytail_sleek': {
+        const tieCol = accentColor || '#10B981';
+        return {
+          back: [
+            el('path', {
+              d: 'M 118 46 C 146 34 174 48 177 88 C 180 120 175 152 164 174 C 155 156 156 126 153 96 C 150 72 139 58 118 56 Z',
+              ...sAttr,
+            }),
+            el('path', { d: 'M 145 50 C 162 64 169 96 166 138', fill: 'none', stroke: hi, strokeWidth: 2.6, strokeLinecap: 'round', opacity: 0.62 }),
+            baseSkullDome(),
+          ],
+          front: [
+            el('path', {
+              d: 'M 78 97 C 76 62 93 48 120 48 C 147 48 164 62 162 97 C 156 80 144 70 120 67 C 96 70 84 80 78 97 Z',
+              ...sAttr,
+            }),
+            el('path', { d: 'M 81 85 C 77 98 79 112 85 120 C 83 108 84 96 87 84 Z', ...sAttr }),
+            el('path', { d: 'M 159 85 C 163 98 161 112 155 120 C 157 108 156 96 153 84 Z', ...sAttr }),
+            hiLine('M 96 59 Q 120 52 144 59'),
+            el('rect', { x: 132, y: 42, width: 15, height: 8, rx: 4, fill: tieCol, stroke: INK, strokeWidth: 2, transform: 'rotate(24 139 46)' }),
+          ],
+        };
+      }
+      case 'twin_buns_ribbon': {
+        const ribCol = accentColor || '#EC4899';
+        return {
+          back: [
+            baseSkullDome(),
+            el('circle', { cx: 88, cy: 53, r: 14.5, ...sAttr }),
+            el('circle', { cx: 152, cy: 53, r: 14.5, ...sAttr }),
+            el('path', { d: 'M 81 47 Q 88 41 95 47 M 145 47 Q 152 41 159 47', fill: 'none', stroke: hi, strokeWidth: 2.3, strokeLinecap: 'round', opacity: 0.6 }),
+          ],
+          front: [
+            el('path', {
+              d: 'M 78 99 C 76 62 93 48 120 48 C 147 48 164 62 162 99 C 156 86 146 78 134 78 C 127 78 122 73 120 67 C 118 73 113 78 106 78 C 94 78 84 86 78 99 Z',
+              ...sAttr,
+            }),
+            el('path', { d: 'M 91 64 L 80 58 L 83 68 Z M 91 64 L 101 59 L 98 69 Z', fill: ribCol, stroke: INK, strokeWidth: 1.8, strokeLinejoin: 'round' }),
+            el('circle', { cx: 91, cy: 64, r: 3.2, fill: shadeHex(ribCol, 0.2), stroke: INK, strokeWidth: 1.6 }),
+            el('path', { d: 'M 149 64 L 139 59 L 142 69 Z M 149 64 L 160 58 L 157 68 Z', fill: ribCol, stroke: INK, strokeWidth: 1.8, strokeLinejoin: 'round' }),
+            el('circle', { cx: 149, cy: 64, r: 3.2, fill: shadeHex(ribCol, 0.2), stroke: INK, strokeWidth: 1.6 }),
+            hiLine('M 97 60 Q 120 53 143 60'),
+          ],
+        };
+      }
+      case 'long_wavy_layer':
+        return {
+          back: [
+            el('path', {
+              d: 'M 70 96 C 67 56 91 45 120 45 C 149 45 173 56 170 96 C 176 116 172 134 176 154 C 179 170 173 186 162 194 C 151 190 144 196 135 190 L 105 190 C 96 196 89 190 78 194 C 67 186 61 170 64 154 C 68 134 64 116 70 96 Z',
+              ...backAttr,
+            }),
+            el('path', { d: 'M 72 140 Q 68 156 76 172 M 168 140 Q 172 156 164 172', fill: 'none', stroke: hi, strokeWidth: 2.2, strokeLinecap: 'round', opacity: 0.45 }),
+          ],
+          front: [
+            el('path', {
+              d: 'M 75 108 C 73 63 91 46 120 46 C 149 46 167 63 165 108 C 169 132 164 156 155 176 C 154 152 155 118 150 86 C 138 83 128 75 116 66 C 107 76 97 83 89 86 C 85 118 86 152 85 176 C 76 156 71 132 75 108 Z',
+              ...sAttr,
+            }),
+            hiLine('M 94 60 Q 116 51 145 60'),
+          ],
+        };
+      case 'bob_straight_bangs':
+        return {
+          back: [
+            el('path', {
+              d: 'M 72 96 C 70 57 92 46 120 46 C 148 46 170 57 168 96 C 170 122 167 143 156 152 L 84 152 C 73 143 70 122 72 96 Z',
+              ...backAttr,
+            }),
+          ],
+          front: [
+            el('path', {
+              d: 'M 75 104 C 73 62 92 46 120 46 C 148 46 167 62 165 104 C 166 125 162 142 151 149 C 154 131 154 106 151 84 L 89 84 C 86 106 86 131 89 149 C 78 142 74 125 75 104 Z',
+              ...sAttr,
+            }),
+            el('path', { d: 'M 103 75 L 103 83 M 120 75 L 120 83 M 137 75 L 137 83', fill: 'none', stroke: dark, strokeWidth: 1.7, strokeLinecap: 'round', opacity: 0.65 }),
+            hiLine('M 92 64 Q 120 56 148 64'),
+          ],
+        };
       default:
         return { back: [], front: [] };
     }
@@ -1302,6 +1568,79 @@
             el('rect', { x: 77, y: 95, width: 6, height: 22, rx: 3, fill: '#E2E8F0', stroke: INK, strokeWidth: 1.8 }),
             el('rect', { x: 159, y: 92, width: 14, height: 28, rx: 7, ...sAttr }),
             el('rect', { x: 157, y: 95, width: 6, height: 22, rx: 3, fill: '#E2E8F0', stroke: INK, strokeWidth: 1.8 }),
+          ],
+        };
+      /* === 6 HADIAH EKSPEDISI GUNUNG (HEADWEAR) === */
+      case 'headwear_14': // Bandana Petualang (Mount Wycheproof)
+        return {
+          back: [
+            el('path', { d: 'M 156 76 C 170 72 178 82 182 96 L 166 94 C 165 86 160 82 154 82 Z', fill: '#DC2626', stroke: INK, strokeWidth: 2.2, strokeLinejoin: 'round' }),
+            el('path', { d: 'M 157 80 C 170 84 176 96 174 108 L 161 102 C 162 94 159 88 153 84 Z', fill: '#B91C1C', stroke: INK, strokeWidth: 2.2, strokeLinejoin: 'round' }),
+          ],
+          front: [
+            el('path', { d: 'M 78 79 Q 120 67 162 79 L 160 89 Q 120 79 80 89 Z', fill: '#DC2626', stroke: INK, strokeWidth: 2.4, strokeLinejoin: 'round' }),
+            el('path', { d: 'M 86 82 Q 120 74 154 82', fill: 'none', stroke: '#FDE68A', strokeWidth: 2.2, strokeDasharray: '6 5', strokeLinecap: 'round' }),
+            el('polygon', { points: '120,73 127,82 113,82', fill: '#FBBF24', stroke: INK, strokeWidth: 1.6, strokeLinejoin: 'round' }),
+          ],
+        };
+      case 'headwear_05': // Topi Rimba (Gunung Bromo)
+        return {
+          back: [
+            el('path', { d: 'M 56 80 Q 120 68 184 80 Q 120 93 56 80 Z', fill: '#57534E', stroke: INK, strokeWidth: 2.5, strokeLinejoin: 'round' }),
+          ],
+          front: [
+            el('path', { d: 'M 82 75 C 83 50 97 43 120 43 C 143 43 157 50 158 75 Z', fill: '#65A30D', stroke: INK, strokeWidth: 2.5, strokeLinejoin: 'round' }),
+            el('path', { d: 'M 82 67 Q 120 61 158 67 L 158 75 Q 120 69 82 75 Z', fill: '#92400E', stroke: INK, strokeWidth: 2 }),
+            el('rect', { x: 114, y: 65, width: 12, height: 8, rx: 2, fill: '#F59E0B', stroke: INK, strokeWidth: 1.6 }),
+            el('path', { d: 'M 56 79 Q 120 67 184 79 Q 120 88 56 79 Z', fill: '#4D7C0F', stroke: INK, strokeWidth: 2.4, strokeLinejoin: 'round' }),
+          ],
+        };
+      case 'headwear_04': // Beanie Pom-Pom (Gunung Fuji)
+        return {
+          back: [],
+          front: [
+            el('circle', { cx: 120, cy: 36, r: 10.5, fill: '#FEF3C7', stroke: INK, strokeWidth: 2.4 }),
+            el('path', { d: 'M 78 78 C 78 48 96 39 120 39 C 144 39 162 48 162 78 Z', fill: '#DC2626', stroke: INK, strokeWidth: 2.5, strokeLinejoin: 'round' }),
+            el('path', { d: 'M 88 64 L 98 56 L 108 64 L 120 55 L 132 64 L 142 56 L 152 64', fill: 'none', stroke: '#FEF3C7', strokeWidth: 2.6, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+            el('path', { d: 'M 74 75 Q 120 66 166 75 L 164 87 Q 120 79 76 87 Z', fill: '#FEF3C7', stroke: INK, strokeWidth: 2.4, strokeLinejoin: 'round' }),
+            el('line', { x1: 96, y1: 72, x2: 96, y2: 83, stroke: '#CBD5E1', strokeWidth: 2 }),
+            el('line', { x1: 120, y1: 70, x2: 120, y2: 82, stroke: '#CBD5E1', strokeWidth: 2 }),
+            el('line', { x1: 144, y1: 72, x2: 144, y2: 83, stroke: '#CBD5E1', strokeWidth: 2 }),
+          ],
+        };
+      case 'headwear_18': // Earmuff Salju (Mont Blanc)
+        return {
+          back: [
+            el('path', { d: 'M 75 104 C 73 54 93 44 120 44 C 147 44 167 54 165 104', fill: 'none', stroke: '#38BDF8', strokeWidth: 7.5, strokeLinecap: 'round' }),
+            el('path', { d: 'M 75 104 C 73 54 93 44 120 44 C 147 44 167 54 165 104', fill: 'none', stroke: INK, strokeWidth: 2.2, strokeLinecap: 'round' }),
+          ],
+          front: [
+            el('circle', { cx: 74, cy: 105, r: 13.5, fill: '#F8FAFC', stroke: INK, strokeWidth: 2.4 }),
+            el('circle', { cx: 74, cy: 105, r: 7.5, fill: '#BAE6FD' }),
+            el('circle', { cx: 166, cy: 105, r: 13.5, fill: '#F8FAFC', stroke: INK, strokeWidth: 2.4 }),
+            el('circle', { cx: 166, cy: 105, r: 7.5, fill: '#BAE6FD' }),
+          ],
+        };
+      case 'headwear_06': // Helm Pendaki (Puncak Jaya / Carstensz)
+        return {
+          back: [],
+          front: [
+            el('path', { d: 'M 75 80 C 75 46 94 36 120 36 C 146 36 165 46 165 80 Q 120 71 75 80 Z', fill: '#059669', stroke: INK, strokeWidth: 2.6, strokeLinejoin: 'round' }),
+            el('path', { d: 'M 94 52 L 106 49 M 134 49 L 146 52', fill: 'none', stroke: '#064E3B', strokeWidth: 3.4, strokeLinecap: 'round' }),
+            el('path', { d: 'M 76 74 Q 120 65 164 74', fill: 'none', stroke: '#F59E0B', strokeWidth: 3.5, strokeLinecap: 'round' }),
+            el('rect', { x: 108, y: 58, width: 24, height: 14, rx: 5, fill: '#1E293B', stroke: INK, strokeWidth: 2 }),
+            el('circle', { cx: 120, cy: 65, r: 4.5, fill: '#FEF08A', stroke: '#F59E0B', strokeWidth: 1.5 }),
+          ],
+        };
+      case 'headwear_17': // Helm Ekspedisi (Ojos del Salado)
+        return {
+          back: [],
+          front: [
+            el('path', { d: 'M 73 82 C 73 45 93 34 120 34 C 147 34 167 45 167 82 Q 120 72 73 82 Z', fill: '#D97706', stroke: INK, strokeWidth: 2.6, strokeLinejoin: 'round' }),
+            el('path', { d: 'M 92 40 Q 120 33 148 40 L 144 50 Q 120 45 96 50 Z', fill: '#1E293B', stroke: INK, strokeWidth: 2 }),
+            el('path', { d: 'M 81 78 Q 120 69 159 78 L 154 91 Q 120 84 86 91 Z', fill: 'rgba(14,165,233,0.72)', stroke: INK, strokeWidth: 2.2, strokeLinejoin: 'round' }),
+            el('path', { d: 'M 92 81 L 108 79', fill: 'none', stroke: '#FFFFFF', strokeWidth: 2.2, strokeLinecap: 'round', opacity: 0.78 }),
+            el('circle', { cx: 120, cy: 43, r: 3.5, fill: '#FDE047' }),
           ],
         };
       default:
@@ -1483,6 +1822,212 @@
           ...sleeveFolds,
         ];
 
+      /* === 12 VARIASI PAKAIAN MODERN BARU === */
+    case 'sma_putih_abu':
+      return [
+        el('path', { d: g.torsoPath, fill: '#FFFFFF', ...tAttr }),
+        el('line', { x1: 120, y1: 174, x2: 120, y2: 242, stroke: '#CBD5E1', strokeWidth: 2 }),
+        el('polygon', { points: '115,172 125,172 128,229 120,237 112,229', fill: '#64748B', stroke: INK, strokeWidth: 2.1, strokeLinejoin: 'round' }),
+        el('line', { x1: 115, y1: 196, x2: 126, y2: 190, stroke: col, strokeWidth: 3.2 }),
+        el('line', { x1: 114, y1: 207, x2: 127, y2: 201, stroke: '#E2E8F0', strokeWidth: 2.4 }),
+        el('polygon', { points: '115,168 125,168 123,178 117,178', fill: '#475569', stroke: INK, strokeWidth: 1.9, strokeLinejoin: 'round' }),
+        el('polygon', { points: `${g.neckL - 1},160 120,173 ${g.neckL - 9},180`, fill: '#F8FAFC', stroke: INK, strokeWidth: 2.2, strokeLinejoin: 'round' }),
+        el('polygon', { points: `${g.neckR + 1},160 120,173 ${g.neckR + 9},180`, fill: '#F8FAFC', stroke: INK, strokeWidth: 2.2, strokeLinejoin: 'round' }),
+        el('rect', { x: 133, y: 193, width: 18, height: 20, rx: 3, fill: '#F1F5F9', stroke: INK, strokeWidth: 1.8 }),
+        el('line', { x1: 134, y1: 197, x2: 150, y2: 197, stroke: col, strokeWidth: 2.2 }),
+        el('circle', { cx: 142, cy: 205, r: 4, fill: '#F59E0B', stroke: '#78350F', strokeWidth: 1.2 }),
+        ...sleeveFolds,
+      ];
+
+    case 'batik_pelajar':
+      return [
+        el('path', { d: g.torsoPath, fill: col, ...tAttr }),
+        el('path', { d: `M ${g.chestL - 2} 184 L 104 196 L ${g.chestL - 2} 208 M ${g.chestL - 2} 214 L 104 226 L ${g.chestL - 2} 238`, fill: 'none', stroke: light, strokeWidth: 2.6, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+        el('path', { d: `M ${g.chestR + 2} 184 L 136 196 L ${g.chestR + 2} 208 M ${g.chestR + 2} 214 L 136 226 L ${g.chestR + 2} 238`, fill: 'none', stroke: light, strokeWidth: 2.6, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+        el('path', { d: 'M 98 186 L 104 192 L 98 198 L 92 192 Z M 142 186 L 148 192 L 142 198 L 136 192 Z M 98 216 L 104 222 L 98 228 L 92 222 Z M 142 216 L 148 222 L 142 228 L 136 222 Z', fill: '#FDE68A', opacity: 0.92 }),
+        el('rect', { x: 115, y: 170, width: 10, height: 72, fill: dark, stroke: INK, strokeWidth: 1.6 }),
+        el('circle', { cx: 120, cy: 188, r: 2.1, fill: '#FDE68A' }),
+        el('circle', { cx: 120, cy: 204, r: 2.1, fill: '#FDE68A' }),
+        el('circle', { cx: 120, cy: 220, r: 2.1, fill: '#FDE68A' }),
+        el('polygon', { points: `${g.neckL - 1},160 120,174 ${g.neckL - 9},180`, fill: dark, stroke: INK, strokeWidth: 2.2, strokeLinejoin: 'round' }),
+        el('polygon', { points: `${g.neckR + 1},160 120,174 ${g.neckR + 9},180`, fill: dark, stroke: INK, strokeWidth: 2.2, strokeLinejoin: 'round' }),
+        ...sleeveFolds,
+      ];
+
+    case 'hoodie_oversize':
+      return [
+        el('path', { d: g.torsoPath, fill: col, ...tAttr }),
+        el('path', {
+          d: `M ${g.neckL - 16} 162 C ${g.neckL - 14} 186 ${g.neckR + 14} 186 ${g.neckR + 16} 162 C ${g.neckR + 8} 174 ${g.neckL - 8} 174 ${g.neckL - 16} 162 Z`,
+          fill: dark,
+          stroke: INK,
+          strokeWidth: 2.5,
+          strokeLinejoin: 'round',
+        }),
+        el('path', {
+          d: `M ${g.neckL - 10} 161 Q 120 176 ${g.neckR + 10} 161`,
+          fill: 'none',
+          stroke: light,
+          strokeWidth: 2.6,
+          strokeLinecap: 'round',
+          opacity: 0.75,
+        }),
+        el('path', { d: 'M 109 175 C 108 190 107 202 109 212 M 131 175 C 132 190 133 202 131 212', fill: 'none', stroke: '#F8FAFC', strokeWidth: 3.6, strokeLinecap: 'round' }),
+        el('rect', { x: 107, y: 209, width: 4, height: 6, rx: 1.5, fill: '#94A3B8', stroke: INK, strokeWidth: 1.2 }),
+        el('rect', { x: 129, y: 209, width: 4, height: 6, rx: 1.5, fill: '#94A3B8', stroke: INK, strokeWidth: 1.2 }),
+        el('path', { d: 'M 94 242 L 100 222 L 140 222 L 146 242', fill: dark, opacity: 0.35, stroke: INK, strokeWidth: 2, strokeLinejoin: 'round' }),
+        ...sleeveFolds,
+      ];
+
+    case 'jaket_varsity':
+      return [
+        el('path', { d: g.torsoPath, fill: '#FEF3C7', ...tAttr }),
+        el('path', { d: `M ${g.neckL - 2} 161 L ${g.chestL - 2} 176 L ${g.chestL - 4} 244 L ${g.chestR + 4} 244 L ${g.chestR + 2} 176 L ${g.neckR + 2} 161 Z`, fill: col, ...tAttr }),
+        el('rect', { x: 116.5, y: 174, width: 7, height: 68, fill: dark }),
+        el('path', { d: `M ${g.neckL - 5} 158 Q 120 177 ${g.neckR + 5} 158 L ${g.neckR + 2} 169 Q 120 186 ${g.neckL - 2} 169 Z`, fill: dark, stroke: INK, strokeWidth: 2.3 }),
+        el('path', { d: `M ${g.neckL - 1} 163 Q 120 179 ${g.neckR + 1} 163`, fill: 'none', stroke: '#FEF3C7', strokeWidth: 2.2 }),
+        el('circle', { cx: 120, cy: 188, r: 3, fill: '#F8FAFC', stroke: INK, strokeWidth: 1.5 }),
+        el('circle', { cx: 120, cy: 204, r: 3, fill: '#F8FAFC', stroke: INK, strokeWidth: 1.5 }),
+        el('circle', { cx: 120, cy: 220, r: 3, fill: '#F8FAFC', stroke: INK, strokeWidth: 1.5 }),
+        el('path', { d: 'M 132 186 L 146 186 L 146 198 L 139 204 L 132 198 Z', fill: '#FEF3C7', stroke: INK, strokeWidth: 1.9, strokeLinejoin: 'round' }),
+        el('path', { d: 'M 136 191 L 142 191 M 136 195 L 141 195 M 136 199 L 142 199 M 136 191 L 136 199', fill: 'none', stroke: dark, strokeWidth: 1.8, strokeLinecap: 'round' }),
+      ];
+
+    case 'blazer_osis':
+      return [
+        el('path', { d: g.torsoPath, fill: col, ...tAttr }),
+        el('polygon', { points: `${g.neckL},161 120,208 ${g.neckR},161`, fill: '#FFFFFF', stroke: INK, strokeWidth: 2 }),
+        el('polygon', { points: '116.5,170 123.5,170 125,202 120,208 115,202', fill: dark, stroke: INK, strokeWidth: 1.8 }),
+        el('polygon', { points: `${g.neckL - 2},160 ${g.neckL - 17},183 ${g.neckL - 6},189 ${g.neckL - 12},194 120,210`, fill: dark, stroke: INK, strokeWidth: 2.2, strokeLinejoin: 'round' }),
+        el('polygon', { points: `${g.neckR + 2},160 ${g.neckR + 17},183 ${g.neckR + 6},189 ${g.neckR + 12},194 120,210`, fill: dark, stroke: INK, strokeWidth: 2.2, strokeLinejoin: 'round' }),
+        el('circle', { cx: 120, cy: 218, r: 3.1, fill: '#FBBF24', stroke: INK, strokeWidth: 1.5 }),
+        el('circle', { cx: 120, cy: 232, r: 3.1, fill: '#FBBF24', stroke: INK, strokeWidth: 1.5 }),
+        el('path', { d: 'M 134 191 L 145 191 L 145 200 L 139.5 205 L 134 200 Z', fill: '#FBBF24', stroke: INK, strokeWidth: 1.6, strokeLinejoin: 'round' }),
+        ...sleeveFolds,
+      ];
+
+    case 'cardigan_rajut':
+      return [
+        el('path', { d: g.torsoPath, fill: col, ...tAttr }),
+        el('path', { d: `M ${g.neckL + 1} 162 L 120 206 L ${g.neckR - 1} 162 Q 120 172 ${g.neckL + 1} 162 Z`, fill: '#FFFFFF', stroke: INK, strokeWidth: 2 }),
+        el('path', { d: `M ${g.neckL - 4} 161 L 116 206 L 116 244 L 124 244 L 124 206 L ${g.neckR + 4} 161`, fill: 'none', stroke: dark, strokeWidth: 5.5, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+        el('path', { d: `M ${g.neckL - 4} 161 L 120 208 L ${g.neckR + 4} 161`, fill: 'none', stroke: INK, strokeWidth: 2.1, strokeLinejoin: 'round' }),
+        el('circle', { cx: 120, cy: 214, r: 3, fill: '#FEF3C7', stroke: INK, strokeWidth: 1.5 }),
+        el('circle', { cx: 120, cy: 229, r: 3, fill: '#FEF3C7', stroke: INK, strokeWidth: 1.5 }),
+        el('line', { x1: 96, y1: 186, x2: 96, y2: 238, stroke: light, strokeWidth: 2, opacity: 0.55 }),
+        el('line', { x1: 144, y1: 186, x2: 144, y2: 238, stroke: light, strokeWidth: 2, opacity: 0.55 }),
+        ...sleeveFolds,
+      ];
+
+    case 'kemeja_flanel':
+      return [
+        el('path', { d: g.torsoPath, fill: col, ...tAttr }),
+        el('line', { x1: 94, y1: 170, x2: 94, y2: 242, stroke: dark, strokeWidth: 5, opacity: 0.6 }),
+        el('line', { x1: 146, y1: 170, x2: 146, y2: 242, stroke: dark, strokeWidth: 5, opacity: 0.6 }),
+        el('line', { x1: 108, y1: 168, x2: 108, y2: 242, stroke: '#FFFFFF', strokeWidth: 1.8, opacity: 0.45 }),
+        el('line', { x1: 132, y1: 168, x2: 132, y2: 242, stroke: '#FFFFFF', strokeWidth: 1.8, opacity: 0.45 }),
+        el('line', { x1: g.shL + 4, y1: 192, x2: g.shR - 4, y2: 192, stroke: dark, strokeWidth: 5, opacity: 0.55 }),
+        el('line', { x1: g.shL, y1: 214, x2: g.shR, y2: 214, stroke: dark, strokeWidth: 5, opacity: 0.55 }),
+        el('line', { x1: g.shL + 2, y1: 203, x2: g.shR - 2, y2: 203, stroke: '#FFFFFF', strokeWidth: 1.8, opacity: 0.42 }),
+        el('line', { x1: g.shL, y1: 226, x2: g.shR, y2: 226, stroke: '#FFFFFF', strokeWidth: 1.8, opacity: 0.42 }),
+        el('rect', { x: 116, y: 172, width: 8, height: 70, fill: dark, stroke: INK, strokeWidth: 1.6 }),
+        el('circle', { cx: 120, cy: 188, r: 2, fill: '#F8FAFC' }),
+        el('circle', { cx: 120, cy: 206, r: 2, fill: '#F8FAFC' }),
+        el('circle', { cx: 120, cy: 224, r: 2, fill: '#F8FAFC' }),
+        el('rect', { x: 87, y: 196, width: 17, height: 18, rx: 2, fill: col, stroke: INK, strokeWidth: 1.8 }),
+        el('rect', { x: 136, y: 196, width: 17, height: 18, rx: 2, fill: col, stroke: INK, strokeWidth: 1.8 }),
+        el('polygon', { points: `${g.neckL - 1},160 120,174 ${g.neckL - 9},180`, fill: dark, stroke: INK, strokeWidth: 2.2, strokeLinejoin: 'round' }),
+        el('polygon', { points: `${g.neckR + 1},160 120,174 ${g.neckR + 9},180`, fill: dark, stroke: INK, strokeWidth: 2.2, strokeLinejoin: 'round' }),
+        ...sleeveFolds,
+      ];
+
+    case 'jaket_denim_pocket':
+      return [
+        el('path', { d: g.torsoPath, fill: col, ...tAttr }),
+        el('rect', { x: 109, y: 164, width: 22, height: 78, fill: '#F8FAFC', stroke: INK, strokeWidth: 2 }),
+        el('line', { x1: 104, y1: 176, x2: 104, y2: 242, stroke: '#F59E0B', strokeWidth: 1.6, opacity: 0.85 }),
+        el('line', { x1: 136, y1: 176, x2: 136, y2: 242, stroke: '#F59E0B', strokeWidth: 1.6, opacity: 0.85 }),
+        el('polygon', { points: `${g.neckL - 2},160 110,179 ${g.neckL - 13},183`, fill: dark, stroke: INK, strokeWidth: 2.2, strokeLinejoin: 'round' }),
+        el('polygon', { points: `${g.neckR + 2},160 130,179 ${g.neckR + 13},183`, fill: dark, stroke: INK, strokeWidth: 2.2, strokeLinejoin: 'round' }),
+        el('rect', { x: 85, y: 192, width: 18, height: 19, rx: 2, fill: dark, stroke: INK, strokeWidth: 1.9 }),
+        el('polygon', { points: '85,192 103,192 94,200', fill: light, stroke: INK, strokeWidth: 1.6, strokeLinejoin: 'round' }),
+        el('circle', { cx: 94, cy: 197, r: 2, fill: '#FBBF24' }),
+        el('rect', { x: 137, y: 192, width: 18, height: 19, rx: 2, fill: dark, stroke: INK, strokeWidth: 1.9 }),
+        el('polygon', { points: '137,192 155,192 146,200', fill: light, stroke: INK, strokeWidth: 1.6, strokeLinejoin: 'round' }),
+        el('circle', { cx: 146, cy: 197, r: 2, fill: '#FBBF24' }),
+        ...sleeveFolds,
+      ];
+
+    case 'crewneck_sweatshirt':
+      return [
+        el('path', { d: g.torsoPath, fill: col, ...tAttr }),
+        el('path', { d: `M ${g.neckL - 5} 158 Q 120 175 ${g.neckR + 5} 158 L ${g.neckR + 3} 168 Q 120 183 ${g.neckL - 3} 168 Z`, fill: dark, stroke: INK, strokeWidth: 2.3 }),
+        el('polygon', { points: '114,175 126,175 120,184', fill: dark, stroke: INK, strokeWidth: 1.7, strokeLinejoin: 'round' }),
+        el('line', { x1: g.chestL + 2, y1: 198, x2: g.chestR - 2, y2: 198, stroke: '#FFFFFF', strokeWidth: 4.5, opacity: 0.9 }),
+        el('line', { x1: g.chestL + 2, y1: 206, x2: g.chestR - 2, y2: 206, stroke: light, strokeWidth: 3.5 }),
+        el('path', { d: `M ${g.neckL - 4} 165 L ${g.chestL} 194 M ${g.neckR + 4} 165 L ${g.chestR} 194`, fill: 'none', stroke: dark, strokeWidth: 2, opacity: 0.7 }),
+        ...sleeveFolds,
+      ];
+
+    case 'vest_rajut_kemeja':
+      return [
+        el('path', { d: g.torsoPath, fill: '#FFFFFF', ...tAttr }),
+        el('path', { d: `M ${g.neckL - 3} 162 L 120 202 L ${g.neckR + 3} 162 L ${g.chestR + 3} 175 L ${g.chestR} 244 L ${g.chestL} 244 L ${g.chestL - 3} 175 Z`, fill: col, ...tAttr }),
+        el('path', { d: `M ${g.neckL - 1} 165 L 120 198 L ${g.neckR + 1} 165`, fill: 'none', stroke: '#FEF3C7', strokeWidth: 3, strokeLinejoin: 'round' }),
+        el('path', { d: 'M 104 206 L 111 215 L 104 224 L 97 215 Z M 136 206 L 143 215 L 136 224 L 129 215 Z M 120 218 L 127 227 L 120 236 L 113 227 Z', fill: light, opacity: 0.85 }),
+        el('polygon', { points: `${g.neckL - 1},160 120,174 ${g.neckL - 10},180`, fill: '#FFFFFF', stroke: INK, strokeWidth: 2.1, strokeLinejoin: 'round' }),
+        el('polygon', { points: `${g.neckR + 1},160 120,174 ${g.neckR + 10},180`, fill: '#FFFFFF', stroke: INK, strokeWidth: 2.1, strokeLinejoin: 'round' }),
+        ...sleeveFolds,
+      ];
+
+    case 'turtleneck_minimalis':
+      return [
+        el('path', { d: g.torsoPath, fill: col, ...tAttr }),
+        el('path', { d: `M ${g.neckL - 3} 148 Q 120 154 ${g.neckR + 3} 148 L ${g.neckR + 5} 171 Q 120 179 ${g.neckL - 5} 171 Z`, fill: dark, stroke: INK, strokeWidth: 2.5, strokeLinejoin: 'round' }),
+        el('path', { d: `M ${g.neckL - 2} 159 Q 120 165 ${g.neckR + 2} 159`, fill: 'none', stroke: light, strokeWidth: 2, opacity: 0.6 }),
+        el('line', { x1: 112, y1: 152, x2: 112, y2: 173, stroke: INK, strokeWidth: 1.4, opacity: 0.35 }),
+        el('line', { x1: 120, y1: 153, x2: 120, y2: 174, stroke: INK, strokeWidth: 1.4, opacity: 0.35 }),
+        el('line', { x1: 128, y1: 152, x2: 128, y2: 173, stroke: INK, strokeWidth: 1.4, opacity: 0.35 }),
+        el('path', { d: `M ${g.shL + 8} 178 Q 120 188 ${g.shR - 8} 178`, fill: 'none', stroke: light, strokeWidth: 2.2, opacity: 0.45 }),
+        ...sleeveFolds,
+      ];
+
+    case 'windbreaker_pendaki':
+      return [
+        el('path', { d: g.torsoPath, fill: col, ...tAttr }),
+        el('path', { d: `M ${g.neckL - 3} 160 C ${g.shL + 16} 164 ${g.shL + 2} 172 ${g.shL - 2} 192 L 120 206 L ${g.shR + 2} 192 C ${g.shR - 2} 172 ${g.shR - 16} 164 ${g.neckR + 3} 160 Z`, fill: dark, stroke: INK, strokeWidth: 2.3, strokeLinejoin: 'round' }),
+        el('path', { d: `M ${g.shL + 1} 192 L 120 206 L ${g.shR - 1} 192`, fill: 'none', stroke: '#F8FAFC', strokeWidth: 3.2, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+        el('path', { d: `M ${g.neckL - 5} 154 L ${g.neckL - 4} 174 Q 120 184 ${g.neckR + 4} 174 L ${g.neckR + 5} 154 Q 120 164 ${g.neckL - 5} 154 Z`, fill: dark, stroke: INK, strokeWidth: 2.5, strokeLinejoin: 'round' }),
+        el('line', { x1: 120, y1: 174, x2: 120, y2: 244, stroke: INK, strokeWidth: 2.7 }),
+        el('rect', { x: 117.5, y: 179, width: 5, height: 8, rx: 2, fill: '#FBBF24', stroke: INK, strokeWidth: 1.4 }),
+        el('line', { x1: 132, y1: 185, x2: 147, y2: 185, stroke: '#FBBF24', strokeWidth: 2.6, strokeLinecap: 'round' }),
+        ...sleeveFolds,
+      ];
+
+    /* === 2 HADIAH EKSPEDISI GUNUNG (OUTFIT) === */
+      case 'outfit_05': // Jaket Fleece Krem (Gunung Papandayan)
+        return [
+          el('path', { d: g.torsoPath, fill: '#FEF3C7', ...tAttr }),
+          el('path', { d: `M ${g.neckL - 5} 156 L ${g.neckL - 4} 174 Q 120 185 ${g.neckR + 4} 174 L ${g.neckR + 5} 156 Q 120 166 ${g.neckL - 5} 156 Z`, fill: '#D97706', stroke: INK, strokeWidth: 2.5, strokeLinejoin: 'round' }),
+          el('line', { x1: 120, y1: 174, x2: 120, y2: 244, stroke: '#92400E', strokeWidth: 2.6 }),
+          el('rect', { x: 130, y: 184, width: 22, height: 24, rx: 4, fill: '#059669', stroke: INK, strokeWidth: 2 }),
+          el('line', { x1: 133, y1: 190, x2: 149, y2: 190, stroke: '#FDE68A', strokeWidth: 2 }),
+          el('path', { d: `M ${g.shL + 4} 186 Q 120 194 ${g.shR - 4} 186`, fill: 'none', stroke: '#F59E0B', strokeWidth: 2, opacity: 0.5 }),
+          ...sleeveFolds,
+        ];
+
+      case 'outfit_01': // Jaket Gunung Emerald (Gunung Slamet)
+        return [
+          el('path', { d: g.torsoPath, fill: '#059669', ...tAttr }),
+          el('path', { d: `M ${g.neckL - 3} 160 C ${g.shL + 16} 164 ${g.shL + 2} 172 ${g.shL - 2} 195 L ${g.shR + 2} 195 C ${g.shR - 2} 172 ${g.shR - 16} 164 ${g.neckR + 3} 160 Z`, fill: '#064E3B', stroke: INK, strokeWidth: 2.3 }),
+          el('path', { d: `M ${g.shL + 2} 195 L ${g.shR - 2} 195`, fill: 'none', stroke: '#6EE7B7', strokeWidth: 3.2 }),
+          el('path', { d: `M ${g.neckL - 5} 154 L ${g.neckL - 4} 175 Q 120 186 ${g.neckR + 4} 175 L ${g.neckR + 5} 154 Q 120 165 ${g.neckL - 5} 154 Z`, fill: '#047857', stroke: INK, strokeWidth: 2.5, strokeLinejoin: 'round' }),
+          el('line', { x1: 120, y1: 175, x2: 120, y2: 244, stroke: '#FBBF24', strokeWidth: 2.8 }),
+          el('polygon', { points: '134,187 141,176 148,187', fill: '#FBBF24', stroke: INK, strokeWidth: 1.6, strokeLinejoin: 'round' }),
+          el('rect', { x: 86, y: 204, width: 18, height: 14, rx: 3, fill: '#047857', stroke: INK, strokeWidth: 1.8 }),
+          ...sleeveFolds,
+        ];
+
       case 'windbreaker':
       default:
         return [
@@ -1599,6 +2144,83 @@
           el('rect', { x: 114, y: 202, width: 12, height: 4, rx: 1, fill: '#10B981' }),
           el('line', { x1: 114, y1: 211, x2: 126, y2: 211, stroke: '#94A3B8', strokeWidth: 2 }),
           el('line', { x1: 114, y1: 216, x2: 122, y2: 216, stroke: '#CBD5E1', strokeWidth: 2 }),
+        ];
+      /* === 6 HADIAH EKSPEDISI GUNUNG (AKSESORI & PROP) === */
+      case 'acc_19': // Kalung Kompas (Gunung Nglanggeran)
+        return [
+          el('path', { d: `M ${g.neckL + 1} 158 Q 120 198 ${g.neckR - 1} 158`, fill: 'none', stroke: '#78350F', strokeWidth: 3, strokeLinecap: 'round' }),
+          el('circle', { cx: 120, cy: 196, r: 12, fill: '#F59E0B', stroke: INK, strokeWidth: 2.3 }),
+          el('circle', { cx: 120, cy: 196, r: 8, fill: '#ECFDF5', stroke: '#059669', strokeWidth: 1.5 }),
+          el('polygon', { points: '120,189.5 123,196 120,202.5 117,196', fill: '#DC2626' }),
+          el('circle', { cx: 120, cy: 196, r: 1.8, fill: '#0F172A' }),
+        ];
+      case 'acc_03': // Goggles Pendaki (Matterhorn)
+        return [
+          el('path', { d: 'M 78 96 L 86 98 M 162 96 L 154 98', fill: 'none', stroke: '#0F172A', strokeWidth: 5, strokeLinecap: 'round' }),
+          el('rect', { x: 84, y: 88, width: 72, height: 25, rx: 11, fill: '#1E293B', stroke: INK, strokeWidth: 2.4 }),
+          el('path', { d: 'M 89 93 Q 120 90 151 93 L 149 107 Q 134 110 124 104 Q 120 101 116 104 Q 106 110 91 107 Z', fill: '#38BDF8', stroke: '#0284C7', strokeWidth: 1.5 }),
+          el('path', { d: 'M 94 96 L 108 105 M 131 95 L 144 104', fill: 'none', stroke: '#FEF08A', strokeWidth: 2.8, strokeLinecap: 'round', opacity: 0.78 }),
+        ];
+      case 'prop_07': // Termos Pendaki (Gunung Prau)
+        return [
+          el('path', { d: `M ${g.neckL - 2} 162 L 158 214`, fill: 'none', stroke: '#78350F', strokeWidth: 4.5, strokeLinecap: 'round' }),
+          el('g', { transform: 'translate(148,184) rotate(14)' }, [
+            el('rect', { x: 0, y: 10, width: 18, height: 34, rx: 6, fill: '#059669', stroke: INK, strokeWidth: 2.3 }),
+            el('rect', { x: 2, y: 18, width: 14, height: 10, rx: 2, fill: '#FBBF24' }),
+            el('rect', { x: 3, y: 2, width: 12, height: 9, rx: 3, fill: '#E2E8F0', stroke: INK, strokeWidth: 2 }),
+            el('line', { x1: 4, y1: 14, x2: 14, y2: 14, stroke: '#A7F3D0', strokeWidth: 2 }),
+          ]),
+        ];
+      case 'prop_04': // Trekking Poles — tali bahu depan (tongkat di back layer)
+        return [
+          el('path', { d: `M ${g.shL + 10} 168 L ${g.shR - 10} 214`, fill: 'none', stroke: '#475569', strokeWidth: 3.4, strokeLinecap: 'round' }),
+          el('circle', { cx: 120, cy: 191, r: 4.5, fill: '#F59E0B', stroke: INK, strokeWidth: 1.8 }),
+        ];
+      case 'prop_01': // Tas Carrier Gunung — harness strap depan (ransel di back layer)
+        return [
+          el('path', { d: `M ${g.shL + 10} 165 C ${g.shL + 6} 188 ${g.shL + 8} 212 ${g.shL + 12} 238`, fill: 'none', stroke: '#065F46', strokeWidth: 7.5, strokeLinecap: 'round' }),
+          el('path', { d: `M ${g.shR - 10} 165 C ${g.shR - 6} 188 ${g.shR - 8} 212 ${g.shR - 12} 238`, fill: 'none', stroke: '#065F46', strokeWidth: 7.5, strokeLinecap: 'round' }),
+          el('line', { x1: g.shL + 10, y1: 196, x2: g.shR - 10, y2: 196, stroke: '#1E293B', strokeWidth: 4 }),
+          el('rect', { x: 113, y: 191, width: 14, height: 10, rx: 3, fill: '#F59E0B', stroke: INK, strokeWidth: 1.8 }),
+        ];
+      case 'prop_03': // Bendera Puncak — strap selempang depan (tiang & bendera di back layer)
+        return [
+          el('path', { d: `M ${g.shR - 8} 164 L ${g.shL + 12} 226`, fill: 'none', stroke: '#B45309', strokeWidth: 4.2, strokeLinecap: 'round' }),
+        ];
+      default:
+        return [];
+    }
+  }
+
+  /* Lapisan belakang untuk aksesori punggung (Carrier, Trekking Poles, Bendera Puncak) */
+  function buildAccessoryBackNodes(accId, g) {
+    if (!accId) return [];
+    switch (accId) {
+      case 'prop_01': // Tas Carrier Gunung (Gunung Semeru)
+        return [
+          el('rect', { x: 52, y: 114, width: 136, height: 112, rx: 22, fill: '#047857', stroke: INK, strokeWidth: 2.8 }),
+          el('rect', { x: 64, y: 100, width: 112, height: 22, rx: 10, fill: '#F59E0B', stroke: INK, strokeWidth: 2.5 }),
+          el('line', { x1: 86, y1: 100, x2: 86, y2: 122, stroke: '#1E293B', strokeWidth: 3.5 }),
+          el('line', { x1: 154, y1: 100, x2: 154, y2: 122, stroke: '#1E293B', strokeWidth: 3.5 }),
+          el('rect', { x: 44, y: 150, width: 14, height: 42, rx: 6, fill: '#065F46', stroke: INK, strokeWidth: 2.2 }),
+          el('rect', { x: 182, y: 150, width: 14, height: 42, rx: 6, fill: '#065F46', stroke: INK, strokeWidth: 2.2 }),
+        ];
+      case 'prop_04': // Trekking Poles (Gunung Gede)
+        return [
+          el('line', { x1: 56, y1: 72, x2: 186, y2: 230, stroke: '#CBD5E1', strokeWidth: 6, strokeLinecap: 'round' }),
+          el('line', { x1: 56, y1: 72, x2: 186, y2: 230, stroke: INK, strokeWidth: 2, strokeLinecap: 'round' }),
+          el('rect', { x: 46, y: 60, width: 14, height: 24, rx: 5, transform: 'rotate(-39 53 72)', fill: '#059669', stroke: INK, strokeWidth: 2.2 }),
+          el('line', { x1: 184, y1: 72, x2: 54, y2: 230, stroke: '#CBD5E1', strokeWidth: 6, strokeLinecap: 'round' }),
+          el('line', { x1: 184, y1: 72, x2: 54, y2: 230, stroke: INK, strokeWidth: 2, strokeLinecap: 'round' }),
+          el('rect', { x: 180, y: 60, width: 14, height: 24, rx: 5, transform: 'rotate(39 187 72)', fill: '#F59E0B', stroke: INK, strokeWidth: 2.2 }),
+        ];
+      case 'prop_03': // Bendera Puncak (Annapurna I)
+        return [
+          el('line', { x1: 174, y1: 42, x2: 164, y2: 232, stroke: '#E2E8F0', strokeWidth: 6, strokeLinecap: 'round' }),
+          el('line', { x1: 174, y1: 42, x2: 164, y2: 232, stroke: INK, strokeWidth: 2.2, strokeLinecap: 'round' }),
+          el('circle', { cx: 174, cy: 40, r: 5, fill: '#FBBF24', stroke: INK, strokeWidth: 2 }),
+          el('path', { d: 'M 174 46 C 194 42 208 52 224 48 L 214 66 L 224 82 C 206 86 192 76 172 80 Z', fill: '#059669', stroke: INK, strokeWidth: 2.4, strokeLinejoin: 'round' }),
+          el('polygon', { points: '196,55 199,61 206,62 201,66 202,73 196,69 190,73 191,66 186,62 193,61', fill: '#FDE047', stroke: INK, strokeWidth: 1.2 }),
         ];
       default:
         return [];
@@ -1842,6 +2464,117 @@
           ],
         };
 
+      /* === 6 HADIAH EKSPEDISI GUNUNG (KOSTUM SPESIAL) === */
+      case 'costume_03': // Batik Hoodie Zamrud (Gunung Rinjani)
+        return {
+          back: [
+            el('path', { d: 'M 72 158 C 72 134 90 124 120 124 C 150 124 168 134 168 158 Z', fill: '#065F46', stroke: INK, strokeWidth: 2.5 }),
+          ],
+          torso: [
+            el('path', { d: g.torsoPath, fill: '#047857', ...tAttr }),
+            // Aksen Batik Parang emas di dada & bahu
+            el('path', { d: 'M 84 188 L 96 178 L 108 188 L 120 178 L 132 188 L 144 178 L 156 188', fill: 'none', stroke: '#FBBF24', strokeWidth: 3.2, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+            el('path', { d: 'M 88 206 L 100 196 L 112 206 L 124 196 L 136 206 L 148 196', fill: 'none', stroke: '#FDE68A', strokeWidth: 2.6, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+            el('path', { d: `M ${g.neckL - 6} 158 Q 120 176 ${g.neckR + 6} 158 L ${g.neckR + 8} 170 Q 120 186 ${g.neckL - 8} 170 Z`, fill: '#064E3B', stroke: INK, strokeWidth: 2.3 }),
+            el('line', { x1: 111, y1: 175, x2: 109, y2: 204, stroke: '#FDE68A', strokeWidth: 2.4, strokeLinecap: 'round' }),
+            el('line', { x1: 129, y1: 175, x2: 131, y2: 204, stroke: '#FDE68A', strokeWidth: 2.4, strokeLinecap: 'round' }),
+          ],
+          front: [],
+        };
+
+      case 'costume_02': // Hoodie Elang Jawa (Gunung Kerinci)
+        return {
+          back: [
+            el('path', { d: 'M 64 102 C 64 56 88 40 120 40 C 152 40 176 56 176 102 C 176 144 156 168 120 168 C 84 168 64 144 64 102 Z', fill: '#92400E', stroke: INK, strokeWidth: 2.6 }),
+          ],
+          torso: [
+            el('path', { d: g.torsoPath, fill: '#B45309', ...tAttr }),
+            el('path', { d: 'M 96 172 Q 120 198 144 172 L 138 238 L 102 238 Z', fill: '#FEF3C7', stroke: INK, strokeWidth: 2.2 }),
+            el('polygon', { points: '120,188 129,200 120,210 111,200', fill: '#059669', stroke: INK, strokeWidth: 1.8 }),
+          ],
+          front: [
+            ...hoodRing('#92400E', '#FDE68A', false),
+            // Jambul khas Elang Jawa (Spizaetus bartelsi)
+            el('path', { d: 'M 106 42 L 114 20 L 122 38 L 132 18 L 136 42 Z', fill: '#F59E0B', stroke: INK, strokeWidth: 2.3, strokeLinejoin: 'round' }),
+            el('polygon', { points: '120,50 127,61 113,61', fill: '#FBBF24', stroke: INK, strokeWidth: 2, strokeLinejoin: 'round' }),
+          ],
+        };
+
+      case 'costume_01': // Parka Salju Teal (Mount Elbrus)
+        return {
+          back: [
+            el('path', { d: 'M 60 104 C 60 54 84 36 120 36 C 156 36 180 54 180 104 C 180 148 158 170 120 170 C 82 170 60 148 60 104 Z', fill: '#0F766E', stroke: INK, strokeWidth: 2.6 }),
+          ],
+          torso: [
+            el('path', { d: g.torsoPath, fill: '#0D9488', ...tAttr }),
+            el('path', { d: `M ${g.shL + 4} 192 Q 120 202 ${g.shR - 4} 192`, fill: 'none', stroke: '#0F766E', strokeWidth: 3 }),
+            el('path', { d: `M ${g.shL} 214 Q 120 224 ${g.shR} 214`, fill: 'none', stroke: '#0F766E', strokeWidth: 3 }),
+            el('line', { x1: 120, y1: 164, x2: 120, y2: 244, stroke: '#CCFBF1', strokeWidth: 3 }),
+            el('rect', { x: 132, y: 178, width: 16, height: 10, rx: 3, fill: '#FBBF24', stroke: INK, strokeWidth: 1.6 }),
+          ],
+          front: [
+            ...hoodRing('#0F766E', '#F8FAFC', true),
+          ],
+        };
+
+      case 'costume_07': // Parka Salju Merah (Aconcagua)
+        return {
+          back: [
+            el('path', { d: 'M 60 104 C 60 54 84 36 120 36 C 156 36 180 54 180 104 C 180 148 158 170 120 170 C 82 170 60 148 60 104 Z', fill: '#B91C1C', stroke: INK, strokeWidth: 2.6 }),
+          ],
+          torso: [
+            el('path', { d: g.torsoPath, fill: '#DC2626', ...tAttr }),
+            el('path', { d: `M ${g.shL + 4} 192 Q 120 202 ${g.shR - 4} 192`, fill: 'none', stroke: '#991B1B', strokeWidth: 3.2 }),
+            el('path', { d: `M ${g.shL} 214 Q 120 224 ${g.shR} 214`, fill: 'none', stroke: '#991B1B', strokeWidth: 3.2 }),
+            el('line', { x1: 120, y1: 164, x2: 120, y2: 244, stroke: '#1E293B', strokeWidth: 3 }),
+            el('circle', { cx: 140, cy: 184, r: 6.5, fill: '#FBBF24', stroke: INK, strokeWidth: 1.8 }),
+          ],
+          front: [
+            ...hoodRing('#B91C1C', '#FFFFFF', true),
+          ],
+        };
+
+      case 'costume_06': // Ksatria Mahkota Zamrud (K2)
+        return {
+          back: [
+            el('path', { d: 'M 62 170 L 48 242 L 192 242 L 178 170 Z', fill: '#065F46', stroke: INK, strokeWidth: 2.4 }),
+          ],
+          torso: [
+            el('path', { d: g.torsoPath, fill: '#475569', ...tAttr }),
+            el('path', { d: `M ${g.shL - 4} 190 C ${g.shL + 8} 164 ${g.neckL - 4} 158 ${g.neckL + 4} 174 L ${g.chestL + 10} 198 Z`, fill: '#10B981', stroke: INK, strokeWidth: 2.4 }),
+            el('path', { d: `M ${g.shR + 4} 190 C ${g.shR - 8} 164 ${g.neckR + 4} 158 ${g.neckR - 4} 174 L ${g.chestR - 10} 198 Z`, fill: '#10B981', stroke: INK, strokeWidth: 2.4 }),
+            el('polygon', { points: '120,174 136,196 120,222 104,196', fill: '#047857', stroke: '#FBBF24', strokeWidth: 2.6, strokeLinejoin: 'round' }),
+            el('polygon', { points: '120,185 127,196 120,207 113,196', fill: '#6EE7B7', stroke: INK, strokeWidth: 1.5 }),
+          ],
+          front: [
+            el('path', { d: 'M 83 73 L 80 42 L 101 56 L 120 30 L 139 56 L 160 42 L 157 73 Q 120 79 83 73 Z', fill: '#10B981', stroke: INK, strokeWidth: 2.6, strokeLinejoin: 'round' }),
+            el('path', { d: 'M 85 70 Q 120 75 155 70', fill: 'none', stroke: '#FBBF24', strokeWidth: 3.2 }),
+            el('polygon', { points: '120,45 126,56 120,66 114,56', fill: '#FEF08A', stroke: INK, strokeWidth: 1.6 }),
+          ],
+        };
+
+      case 'costume_04': // Astronot Puncak (Olympus Mons Mars)
+        return {
+          back: [
+            el('circle', { cx: 120, cy: 102, r: 58, fill: '#E2E8F0', stroke: INK, strokeWidth: 2.8 }),
+            el('line', { x1: 162, y1: 60, x2: 176, y2: 34, stroke: '#94A3B8', strokeWidth: 3.4, strokeLinecap: 'round' }),
+            el('circle', { cx: 176, cy: 32, r: 4.5, fill: '#EF4444', stroke: INK, strokeWidth: 1.8 }),
+          ],
+          torso: [
+            el('path', { d: g.torsoPath, fill: '#F8FAFC', ...tAttr }),
+            el('path', { d: `M ${g.neckL - 10} 158 Q 120 172 ${g.neckR + 10} 158 L ${g.neckR + 14} 168 Q 120 182 ${g.neckL - 14} 168 Z`, fill: '#EF4444', stroke: INK, strokeWidth: 2.3 }),
+            el('rect', { x: 96, y: 184, width: 48, height: 32, rx: 7, fill: '#CBD5E1', stroke: INK, strokeWidth: 2.3 }),
+            el('circle', { cx: 108, cy: 196, r: 4, fill: '#10B981', stroke: INK, strokeWidth: 1.4 }),
+            el('circle', { cx: 120, cy: 196, r: 4, fill: '#F59E0B', stroke: INK, strokeWidth: 1.4 }),
+            el('rect', { x: 128, y: 192, width: 10, height: 14, rx: 2, fill: '#0EA5E9', stroke: INK, strokeWidth: 1.4 }),
+          ],
+          front: [
+            el('circle', { cx: 120, cy: 102, r: 55, fill: 'rgba(186,230,253,0.18)', stroke: '#CBD5E1', strokeWidth: 5 }),
+            el('circle', { cx: 120, cy: 102, r: 57, fill: 'none', stroke: INK, strokeWidth: 2.4 }),
+            el('path', { d: 'M 86 68 Q 98 56 116 54', fill: 'none', stroke: '#FFFFFF', strokeWidth: 4.5, strokeLinecap: 'round', opacity: 0.78 }),
+          ],
+        };
+
       default:
         return { back: [], torso: [], front: [] };
     }
@@ -1874,13 +2607,16 @@
 
     const neckAccNodes = isNeckAcc ? buildAccessoryNodes(cfg.accessory, g, skin) : [];
     const faceAccNodes = isFaceAcc ? buildAccessoryNodes(cfg.accessory, g, skin) : [];
+    const backAccNodes = cfg.accessory && BACK_PROP_ACC_SET.has(cfg.accessory)
+      ? buildAccessoryBackNodes(cfg.accessory, g)
+      : [];
 
     return {
       config: cfg,
       canBlink: !CLOSED_EYES_SET.has(cfg.eyes),
       // Urutan kedalaman 2-lapis sempurna:
       // 1. Back layers (di BELAKANG leher, bahu & telinga)
-      headBack: [...costumeLayers.back, ...hairLayers.back, ...hwLayers.back],
+      headBack: [...backAccNodes, ...costumeLayers.back, ...hairLayers.back, ...hwLayers.back],
       // 2. Body group (torso pakaian/kostum + leher + aksesori leher)
       body: [...torsoNodes, ...buildNeckNodes(skin, g), ...neckAccNodes],
       // 3. Head front group (telinga + kepala + mata + blink + alis + mulut + rambut depan + aksesori wajah + hijab/topi depan + tudung/helm depan)
@@ -1957,7 +2693,7 @@
       vb = '88 108 64 40';
     } else if (category === 'hair') {
       previewCfg = { ...previewCfg, hair: itemId, costume: '', headwear: '', accessory: '' };
-      vb = '46 24 148 148';
+      vb = '38 20 164 172';
     } else if (category === 'headwear') {
       previewCfg = { ...previewCfg, headwear: itemId, costume: '', accessory: '' };
       vb = '46 22 148 156';
@@ -1966,7 +2702,11 @@
       vb = '38 142 164 102';
     } else if (category === 'accessory') {
       previewCfg = { ...previewCfg, accessory: itemId, costume: '', headwear: '' };
-      vb = NECK_ACC_SET.has(itemId) ? '68 146 104 86' : '66 76 108 82';
+      vb = WIDE_THUMB_ACC_SET.has(itemId)
+        ? '24 44 196 190'
+        : NECK_ACC_SET.has(itemId)
+          ? '68 146 104 86'
+          : '66 76 108 82';
     } else if (category === 'costume') {
       previewCfg = { ...previewCfg, costume: itemId, accessory: '' };
       vb = '36 16 168 214';
@@ -1988,7 +2728,8 @@
     return ['#E2E8F0', '#E2E8F0'];
   }
 
-  export const ENGINE = 'vector_v3';
+
+export const ENGINE = 'vector_v3';
 export {
   INK,
   SKIN_TONES,
@@ -2011,6 +2752,9 @@ export {
   COSTUME_HIDE_HAIR,
   COSTUME_HIDE_HW,
   NECK_ACC_SET,
+  BACK_PROP_ACC_SET,
+  WIDE_THUMB_ACC_SET,
+  MOUNTAIN_REWARD_MAP,
   CLOSED_EYES_SET,
   PNG_BG_SET,
   PNG_FRAME_SET,
@@ -2048,6 +2792,9 @@ export default {
   COSTUME_HIDE_HAIR,
   COSTUME_HIDE_HW,
   NECK_ACC_SET,
+  BACK_PROP_ACC_SET,
+  WIDE_THUMB_ACC_SET,
+  MOUNTAIN_REWARD_MAP,
   CLOSED_EYES_SET,
   PNG_BG_SET,
   PNG_FRAME_SET,

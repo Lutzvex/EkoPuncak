@@ -13,3 +13,9 @@ dist/
 *.log
 tmp/
 temp/
+
+# Environment Variables (Rahasia)
+.env
+.env.local
+.env.*.local
+.vercel

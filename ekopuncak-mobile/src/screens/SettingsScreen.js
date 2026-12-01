@@ -10,6 +10,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
+  KeyboardAvoidingView,
+  Linking,
   Modal,
   Platform,
   ScrollView,
@@ -39,7 +41,7 @@ import {
   scheduleDailyReminders,
   sendTestNotification,
 } from '../utils/notifications';
-import AvatarRenderer from '../components/AvatarRenderer';
+import AvatarRenderer, { getPreferredFirstName } from '../components/AvatarRenderer';
 import TactileButton from '../components/TactileButton';
 import SchoolPickerModal from '../components/SchoolPickerModal';
 
@@ -160,7 +162,7 @@ export default function SettingsScreen({ navigation }) {
         id: 'account',
         title: t('settings.group.account'),
         items: [
-          { id: 'profile', icon: 'person-outline', label: t('settings.item.profile'), value: (user.name || '').split(' ')[0] || '' },
+          { id: 'profile', icon: 'person-outline', label: t('settings.item.profile'), value: getPreferredFirstName(user.name, '') },
           { id: 'grade', icon: 'school-outline', label: t('settings.item.grade'), value: t('common.gradeLabel', { grade: userGrade }) },
           { id: 'learning', icon: 'locate-outline', label: t('settings.item.learning'), value: `${user.dailyTarget || 200} XP` },
           { id: 'notifications', icon: 'notifications-outline', label: t('settings.item.notifications'), value: '' },
@@ -970,6 +972,18 @@ export default function SettingsScreen({ navigation }) {
             <T style={{ fontSize: 12.5, fontWeight: '600', color: theme.muted, lineHeight: 20 }}>
               3. Kendali Penuh: Kamu dapat menyembunyikan profil dari Liga, mereset progres, atau menghapus akun secara permanen kapan saja.
             </T>
+            <TouchableOpacity
+              onPress={() => {
+                Linking.openURL('https://ekopuncak.vercel.app/privacy.html').catch(() => {
+                  Alert.alert('Kebijakan Privasi', 'Buka https://ekopuncak.vercel.app/privacy.html di peramban untuk dokumen lengkap.');
+                });
+              }}
+              style={[styles.pillBtn, { borderColor: theme.accent, alignSelf: 'flex-start', marginTop: 4 }]}
+            >
+              <Text style={{ fontWeight: '800', fontSize: 12.5, color: theme.accentDark }}>
+                Buka Versi Web Kebijakan Privasi →
+              </Text>
+            </TouchableOpacity>
           </View>
         );
 
@@ -1021,7 +1035,14 @@ export default function SettingsScreen({ navigation }) {
         </TouchableOpacity>
       </View>
 
-      <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: bottomScrollPad }]}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={{ flex: 1 }}
+      >
+      <ScrollView
+        contentContainerStyle={[styles.scroll, { paddingBottom: bottomScrollPad }]}
+        keyboardShouldPersistTaps="handled"
+      >
         {activePanel ? (
           renderDetailContent()
         ) : (
@@ -1122,6 +1143,7 @@ export default function SettingsScreen({ navigation }) {
           </>
         )}
       </ScrollView>
+      </KeyboardAvoidingView>
 
       <SchoolPickerModal
         visible={schoolPickerOpen}
@@ -1133,7 +1155,10 @@ export default function SettingsScreen({ navigation }) {
 
       {/* Modal Konfirmasi Hapus Akun */}
       <Modal visible={deleteModalOpen} transparent animationType="fade" onRequestClose={() => setDeleteModalOpen(false)}>
-        <View style={styles.modalBackdrop}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalBackdrop}
+        >
           <View style={[styles.modalBox, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <T style={{ fontSize: 17, fontWeight: '900', color: theme.danger }}>Hapus Akun Permanen?</T>
             <Text style={{ fontSize: 13, fontWeight: '600', color: theme.muted, marginTop: 6 }}>
@@ -1155,7 +1180,7 @@ export default function SettingsScreen({ navigation }) {
               <TactileButton title={tr('Hapus Selamanya')} color={COLORS.red} borderBottomColor={COLORS.redDark} onPress={handleDeletePermanent} style={{ flex: 1 }} size="sm" />
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );

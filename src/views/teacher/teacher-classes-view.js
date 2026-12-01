@@ -26,6 +26,7 @@ EK.views = EK.views || {};
     let activeSubTab = 'classes';
     let schoolOverview = null;
     let loading = true;
+    let disposed = false;
 
     const renderEmblem = (xp) => {
       if (EK.leagueEmblem && typeof EK.leagueEmblem.render === 'function') {
@@ -198,6 +199,7 @@ EK.views = EK.views || {};
     };
 
     const paint = () => {
+      if (disposed || (root.dataset.routeKey && root.dataset.routeKey !== 'teacher-classes')) return;
       const activeCls = classes.find((c) => c.id === activeClassId) || classes[0] || null;
       const schoolTotal = schoolOverview?.counts?.total ?? 0;
 
@@ -482,6 +484,8 @@ EK.views = EK.views || {};
     };
 
     loadAll();
-    return () => {};
+    return () => {
+      disposed = true;
+    };
   };
 })();

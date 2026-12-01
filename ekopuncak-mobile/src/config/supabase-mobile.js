@@ -48,12 +48,110 @@ export const SUPABASE_CONFIG = Object.freeze({
   }),
 });
 
+/**
+ * Adapter Penyimpanan Token Sesi Supabase Aman (SecureStore-first + Chunking 1800 byte):
+ * - Jika `expo-secure-store` tersedia (Android Keystore / iOS Keychain), token JWT
+ *   disimpan terenkripsi dan otomatis dipecah per chunk <= 1800 byte (batas native 2048 byte).
+ * - Otomatis memigrasikan token lama dari AsyncStorage ke SecureStore saat pertama kali dibaca.
+ * - Fallback mulus ke AsyncStorage jika berjalan di Web / lingkungan tanpa modul native SecureStore.
+ */
+function createSecureSupabaseStorage() {
+  let SecureStore = null;
+  try {
+    // eslint-disable-next-line global-require
+    const mod = require('expo-secure-store');
+    if (mod && typeof mod.getItemAsync === 'function' && typeof mod.setItemAsync === 'function') {
+      SecureStore = mod;
+    }
+  } catch (e) {
+    SecureStore = null;
+  }
+
+  if (!SecureStore) {
+    return AsyncStorage;
+  }
+
+  const CHUNK_SIZE = 1800;
+  const sanitizeKey = (k) => String(k || '').replace(/[^A-Za-z0-9._-]/g, '_');
+
+  return {
+    async getItem(key) {
+      const sk = sanitizeKey(key);
+      try {
+        const meta = await SecureStore.getItemAsync(`${sk}__chunks`);
+        if (meta) {
+          const count = Math.max(0, Number(meta) || 0);
+          const parts = [];
+          for (let i = 0; i < count; i += 1) {
+            const p = await SecureStore.getItemAsync(`${sk}__c${i}`);
+            if (p === null || p === undefined) return null;
+            parts.push(p);
+          }
+          return parts.join('');
+        }
+        const direct = await SecureStore.getItemAsync(sk);
+        if (direct !== null && direct !== undefined) return direct;
+      } catch (e) {}
+
+      /* Migrasi otomatis dari AsyncStorage legacy ke SecureStore terenkripsi */
+      try {
+        const legacyVal = await AsyncStorage.getItem(key);
+        if (legacyVal !== null && legacyVal !== undefined) {
+          await this.setItem(key, legacyVal);
+          await AsyncStorage.removeItem(key).catch(() => {});
+          return legacyVal;
+        }
+      } catch (e) {}
+      return null;
+    },
+
+    async setItem(key, value) {
+      const sk = sanitizeKey(key);
+      const str = String(value ?? '');
+      try {
+        await this.removeItem(key);
+        if (str.length <= CHUNK_SIZE) {
+          await SecureStore.setItemAsync(sk, str);
+        } else {
+          const count = Math.ceil(str.length / CHUNK_SIZE);
+          for (let i = 0; i < count; i += 1) {
+            await SecureStore.setItemAsync(`${sk}__c${i}`, str.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE));
+          }
+          await SecureStore.setItemAsync(`${sk}__chunks`, String(count));
+        }
+        return;
+      } catch (e) {
+        /* Fallback jika perangkat tidak mendukung Keystore/Keychain */
+        await AsyncStorage.setItem(key, str);
+      }
+    },
+
+    async removeItem(key) {
+      const sk = sanitizeKey(key);
+      try {
+        const meta = await SecureStore.getItemAsync(`${sk}__chunks`);
+        if (meta) {
+          const count = Math.max(0, Number(meta) || 0);
+          for (let i = 0; i < count; i += 1) {
+            await SecureStore.deleteItemAsync(`${sk}__c${i}`).catch(() => {});
+          }
+          await SecureStore.deleteItemAsync(`${sk}__chunks`).catch(() => {});
+        }
+        await SecureStore.deleteItemAsync(sk).catch(() => {});
+      } catch (e) {}
+      await AsyncStorage.removeItem(key).catch(() => {});
+    },
+  };
+}
+
+export const supabaseAuthStorage = createSecureSupabaseStorage();
+
 export const supabase = createClient(
   SUPABASE_CONFIG.SUPABASE_URL,
   SUPABASE_CONFIG.SUPABASE_ANON_KEY,
   {
     auth: {
-      storage: AsyncStorage,
+      storage: supabaseAuthStorage,
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: false,
@@ -139,30 +237,76 @@ function decodeBase64ToBytes(b64Str) {
   return out;
 }
 
+const MAX_AVATAR_UPLOAD_BYTES = 2 * 1024 * 1024; // 2 MB
+const ALLOWED_MOBILE_AVATAR_DATA_URI_RE = /^data:(image\/(?:jpeg|jpg|png|webp));base64,([A-Za-z0-9+/=\s]+)$/i;
+
+function hasValidRasterMagicBytesMobile(bytes) {
+  if (!bytes || bytes.length < 4) return false;
+  const isJpeg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  const isPng = bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
+  const isWebp =
+    bytes.length >= 12 &&
+    bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 &&
+    bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50;
+  return isJpeg || isPng || isWebp;
+}
+
 /**
- * Unggah foto avatar terkompresi (JPEG max 256x256) dari React Native ke
- * Supabase Storage bucket `avatars` (`${userId}/avatar.jpg`).
- * Jika bucket belum dibuat / offline, otomatis fallback ke Data URI terkompresi
- * agar foto tetap tersinkron 100% Web <-> Mobile.
+ * Unggah foto avatar terkompresi (JPG/PNG/WEBP, maks 2 MB) dari React Native ke
+ * Supabase Storage bucket `avatars` (`${userId}/avatar.<ext>`).
+ * Secara ketat menolak SVG, HTML, dan URL non-http(s).
  */
 export async function uploadAvatarPhotoMobile(userId, base64OrDataUrl) {
   const cleanUid = String(userId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '_');
   const raw = String(base64OrDataUrl || '').trim();
-  if (!cleanUid || !raw) return raw;
-  if (/^https?:\/\//i.test(raw)) return raw;
+  if (!cleanUid || !raw) return '';
+  if (/^https?:\/\//i.test(raw)) {
+    try {
+      const parsed = new URL(raw);
+      return (parsed.protocol === 'https:' || parsed.protocol === 'http:') ? parsed.href : '';
+    } catch (e) {
+      return '';
+    }
+  }
+  if (/^(javascript|vbscript|file):/i.test(raw)) {
+    throw new Error('Skema URL avatar tidak diizinkan.');
+  }
 
-  const isDataUri = raw.startsWith('data:image/');
-  const dataUri = isDataUri ? raw : `data:image/jpeg;base64,${raw}`;
-  const b64Payload = isDataUri ? (raw.split(',')[1] || '') : raw;
-  if (!b64Payload) return dataUri;
+  let contentType = 'image/jpeg';
+  let b64Payload = '';
+  let dataUri = '';
+
+  if (raw.startsWith('data:')) {
+    const match = raw.match(ALLOWED_MOBILE_AVATAR_DATA_URI_RE);
+    if (!match) {
+      throw new Error('Format avatar ditolak. Hanya JPG, PNG, atau WEBP yang diizinkan (SVG/HTML dilarang).');
+    }
+    contentType = match[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : match[1].toLowerCase();
+    b64Payload = match[2].replace(/\s+/g, '');
+    dataUri = `data:${contentType};base64,${b64Payload}`;
+  } else {
+    b64Payload = raw.replace(/\s+/g, '');
+    dataUri = `data:image/jpeg;base64,${b64Payload}`;
+  }
+  if (!b64Payload) {
+    throw new Error('Data foto avatar kosong.');
+  }
+
+  const bytes = decodeBase64ToBytes(b64Payload);
+  if (!bytes || bytes.length === 0 || bytes.length > MAX_AVATAR_UPLOAD_BYTES) {
+    throw new Error('Ukuran foto avatar maksimal 2 MB.');
+  }
+  if (!hasValidRasterMagicBytesMobile(bytes)) {
+    throw new Error('Isi file avatar bukan gambar JPG, PNG, atau WEBP yang valid.');
+  }
 
   try {
-    const bytes = decodeBase64ToBytes(b64Payload);
     const bucket = SUPABASE_CONFIG.AVATAR_STORAGE_BUCKET || 'avatars';
-    const filePath = `${cleanUid}/avatar.jpg`;
+    const ext = contentType === 'image/png' ? 'png' : contentType === 'image/webp' ? 'webp' : 'jpg';
+    const filePath = `${cleanUid}/avatar.${ext}`;
     const { error } = await supabase.storage.from(bucket).upload(filePath, bytes, {
       upsert: true,
-      contentType: 'image/jpeg',
+      contentType,
       cacheControl: '3600',
     });
     if (!error) {
@@ -171,7 +315,7 @@ export async function uploadAvatarPhotoMobile(userId, base64OrDataUrl) {
       if (pubUrl) return `${pubUrl}?t=${Date.now()}`;
     }
   } catch (e) {
-    /* Fallback mulus ke Data URI terkompresi */
+    /* Fallback mulus ke Data URI raster terkompresi yang sudah lolos validasi */
   }
   return dataUri;
 }
@@ -292,6 +436,7 @@ export function buildProfileRow(stateObj, includeExtended = true, unifiedSnapsho
   };
 
   const resolvedSchool = String(usr.school || usr.schoolName || 'SMA Indonesia').trim();
+  const isTeacher = usr.role === 'teacher';
   const row = {
     id: usr.id,
     email: String(usr.email || '').trim().toLowerCase(),
@@ -309,9 +454,11 @@ export function buildProfileRow(stateObj, includeExtended = true, unifiedSnapsho
       type: compactCfg.type || usr.avatarType || (avImg ? 'upload' : 'initial'),
       initials: compactCfg.initials || safeInitials,
       initialColor: compactCfg.initialColor || usr.avatarColor || 'linear-gradient(135deg, #10B981, #047857)',
-      equipped_border: compactCfg.equipped_border || null,
-      equipped_badge: compactCfg.equipped_badge || null,
-      unlocked_cosmetics: Array.isArray(compactCfg.unlocked_cosmetics) ? compactCfg.unlocked_cosmetics : [],
+      equipped_border: isTeacher ? null : (compactCfg.equipped_border || null),
+      equipped_badge: isTeacher ? null : (compactCfg.equipped_badge || null),
+      unlocked_cosmetics: isTeacher
+        ? []
+        : (Array.isArray(compactCfg.unlocked_cosmetics) ? compactCfg.unlocked_cosmetics : []),
     };
     row.xp_today = xpTodayVal;
     row.streak_days = syncedStreak;
@@ -322,21 +469,39 @@ export function buildProfileRow(stateObj, includeExtended = true, unifiedSnapsho
       lastActiveDate: canonicalSync.last_active_date,
     };
     if (includeSyncExtCols) {
-      row.role = usr.role === 'teacher' ? 'teacher' : 'student';
-      if (usr.role === 'teacher') {
+      row.role = isTeacher ? 'teacher' : 'student';
+      if (isTeacher) {
         const cNuptk = String(usr.nuptk || '').replace(/\D/g, '');
         const cNip = String(usr.nip || '').replace(/\D/g, '');
         row.nuptk = cNuptk.length === 16 ? cNuptk : null;
         row.nip = cNip.length === 18 ? cNip : null;
         row.subject_focus = String(usr.subjectFocus || 'Ekonomi SMA').trim();
         row.teacher_avatar_bg = (usr.teacherAvatarBg || usr.teacher_avatar_bg) === 'red' ? 'red' : 'blue';
-        row.verification_status = (usr.verificationStatus || usr.verification_status) === 'verified' ? 'verified' : 'pending';
-        row.verification_method = usr.verificationMethod || usr.verification_method || null;
         row.teacher_asn_type = usr.teacherAsnType || usr.teacher_asn_type || null;
       }
     }
   }
   return row;
+}
+
+/**
+ * Payload UPDATE rutin yang 100% aman terhadap RLS public.profiles:
+ * - Tanpa kolom `id` (target baris memakai `.eq('id', authUid)`)
+ * - Tanpa kolom sensitif/admin (`role`, `verification_status`, `verification_method`, `nuptk`, `nip`, `teacher_asn_type`)
+ */
+export function buildSafeProfileUpdatePayload(stateObj, includeExtended = true, unifiedProgress = null) {
+  const full = buildProfileRow(stateObj, includeExtended, unifiedProgress, false);
+  const {
+    id: _omitId,
+    role: _omitRole,
+    verification_status: _omitVer,
+    verification_method: _omitVerMethod,
+    nuptk: _omitNuptk,
+    nip: _omitNip,
+    teacher_asn_type: _omitAsn,
+    ...safeFields
+  } = full;
+  return safeFields;
 }
 
 export function buildUserSyncStateRow(stateObj, unifiedProgress = null, includeExpeditionCols = true) {

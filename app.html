@@ -25,16 +25,7 @@
   <meta name="twitter:description" content="Belajar Ekonomi SMA Kelas 10–12 lewat Peta Naik Gunung, EkoTutor AI, dan Portal Guru." />
   <meta name="twitter:image" content="/assets/brand/og-ekopuncak.png?v=2" />
 
-  <!-- Font: Plus Jakarta Sans (UI) + Nunito (angka, judul & aksara Kiril/Cyrillic) -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
-
-  <!-- Modular Stylesheets -->
-  <link rel="stylesheet" href="assets/css/core-theme.css?v=9.2" />
-  <link rel="stylesheet" href="assets/css/components-3d.css?v=9.1" />
-  <link rel="stylesheet" href="assets/css/app-views.css?v=9.1" />
-  <link rel="stylesheet" href="assets/css/theme-system.css?v=9.9" />
+  <!-- Anti-FOUC Theme & Accessibility Boot (runs synchronously BEFORE CSS paint) -->
   <script>
     (function () {
       try {
@@ -49,7 +40,10 @@
         var mode = (uid && localStorage.getItem('ekopuncak_theme_' + uid)) || localStorage.getItem('ekopuncak_theme') || 'light';
         var dark = mode === 'dark' || (mode === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
         document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme-mode', mode);
         document.documentElement.classList.toggle('dark', dark);
+        var metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) metaTheme.setAttribute('content', dark ? '#0B1120' : '#10B981');
         var sbCollapsed = localStorage.getItem('ekopuncak_sidebar_collapsed');
         if (sbCollapsed === '1' || sbCollapsed === 'true') {
           document.documentElement.setAttribute('data-sidebar-collapsed', 'true');
@@ -72,6 +66,18 @@
       } catch (e) {}
     })();
   </script>
+  <style>html[data-theme="dark"],html[data-theme="dark"] body{background:#0B1120;color:#F8FAFC;}</style>
+
+  <!-- Font: Plus Jakarta Sans (UI) + Nunito (angka, judul & aksara Kiril/Cyrillic) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Modular Stylesheets -->
+  <link rel="stylesheet" href="assets/css/core-theme.css?v=9.2" />
+  <link rel="stylesheet" href="assets/css/components-3d.css?v=9.1" />
+  <link rel="stylesheet" href="assets/css/app-views.css?v=9.1" />
+  <link rel="stylesheet" href="assets/css/theme-system.css?v=9.9" />
 
   <!-- Ikon Lokal + Cadangan CDN -->
   <script src="assets/vendor/lucide.min.js"></script>
@@ -190,7 +196,13 @@
   <script src="src/data/hots-question-bank.js?v=8.2"></script>
   <script src="src/data/hots-textbook-questions.js?v=8.2"></script>
   <script src="src/data/hots-internet-questions.js?v=8.2"></script>
-  <script src="src/core/hots-bank-merger.js?v=8.2"></script>
+  <script src="src/data/curated-bank-kelas10.js?v=1.0"></script>
+  <script src="src/data/curated-bank-kelas11.js?v=1.0"></script>
+  <script src="src/data/curated-bank-kelas12.js?v=1.0"></script>
+  <script src="src/core/hots-bank-merger.js?v=9.0"></script>
+  <script src="src/utils/question-schema.js?v=1.0"></script>
+  <script src="src/utils/question-renderer.js?v=1.0"></script>
+  <script src="src/utils/mountain-question-engine.js?v=1.0"></script>
   <script src="src/components/question-media-renderer.js?v=8.2"></script>
   <script src="src/components/question-interaction-panel.js?v=8.2"></script>
   <script src="src/data/challenges-data.js?v=5.8"></script>

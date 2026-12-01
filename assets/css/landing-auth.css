@@ -3409,3 +3409,94 @@ body.ob-wizard-active .auth-shell {
     align-items: flex-start;
   }
 }
+
+/* ==========================================================================
+   10. Auth Page Theme Toggle & Complete Deep Navy Slate Dark Mode Coverage
+   ========================================================================== */
+.auth-theme-toggle {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border, #E2E8F0);
+  background: var(--bg-card, #FFFFFF);
+  color: var(--ink, #0F172A);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.16s ease, background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+.auth-theme-toggle:hover {
+  transform: translateY(-1px);
+  border-color: #10B981;
+  color: #059669;
+}
+.auth-theme-toggle .auth-theme-ic-sun { display: none; }
+.auth-theme-toggle .auth-theme-ic-moon { display: block; }
+html[data-theme="dark"] .auth-theme-toggle .auth-theme-ic-sun { display: block; color: #FBBF24; }
+html[data-theme="dark"] .auth-theme-toggle .auth-theme-ic-moon { display: none; }
+
+html[data-theme="dark"] .auth-theme-toggle {
+  background: #162032;
+  border-color: #2A374F;
+  color: #F8FAFC;
+}
+html[data-theme="dark"] .lp-nav {
+  background: rgba(11, 17, 32, 0.88) !important;
+  border-bottom-color: #1E293B !important;
+}
+html[data-theme="dark"] .auth-card,
+html[data-theme="dark"] .auth-mobile-hero,
+html[data-theme="dark"] .auth-feature-card {
+  background: #162032 !important;
+  border-color: #2A374F !important;
+  color: #F8FAFC !important;
+}
+html[data-theme="dark"] .auth-welcome-title,
+html[data-theme="dark"] .auth-label,
+html[data-theme="dark"] .auth-showcase-title {
+  color: #F8FAFC !important;
+}
+html[data-theme="dark"] .auth-welcome-sub {
+  color: #CBD5E1 !important;
+}
+html[data-theme="dark"] .auth-card .input {
+  background: #0F172A !important;
+  border-color: #334155 !important;
+  color: #F8FAFC !important;
+}
+html[data-theme="dark"] .auth-card .input::placeholder {
+  color: #94A3B8 !important;
+}
+html[data-theme="dark"] .auth-teacher-badge {
+  background: rgba(16, 185, 129, 0.16) !important;
+  border-color: rgba(52, 211, 153, 0.4) !important;
+  color: #6EE7B7 !important;
+}
+html[data-theme="dark"] .auth-teacher-switch-bar {
+  border-top-color: #2A374F !important;
+}
+html[data-theme="dark"] .auth-teacher-switch-btn,
+html[data-theme="dark"] .auth-teacher-switch-btn.is-back {
+  background: #0F172A !important;
+  border-color: #334155 !important;
+  color: #E2E8F0 !important;
+}
+html[data-theme="dark"] .auth-teacher-switch-btn strong {
+  color: #34D399 !important;
+}
+html[data-theme="dark"] .auth-pasfoto-box {
+  background: #0F172A !important;
+  border-color: #2A374F !important;
+}
+html[data-theme="dark"] .ta-bg-pill {
+  background: #1E293B !important;
+  border-color: #334155 !important;
+  color: #E2E8F0 !important;
+}
+html[data-theme="dark"] .auth-float-badge {
+  background: #162032 !important;
+  border-color: #2A374F !important;
+  color: #F8FAFC !important;
+}

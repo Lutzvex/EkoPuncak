@@ -40,6 +40,21 @@ export const defaultBuilder = () => DEFAULT_CHARACTER();
 const PLACEHOLDER_INITIALS = new Set(['', 'PB', 'NP', '??', 'USER']);
 
 const TRAILING_DEGREE_RE = /^(?:s\.?pd\.?i?|m\.?pd\.?i?|s\.?e\.?|m\.?e\.?|m\.?si\.?|s\.?si\.?|s\.?sos\.?|m\.?sos\.?|s\.?h\.?|m\.?h\.?|s\.?kom\.?|m\.?kom\.?|s\.?ak\.?|m\.?ak\.?|s\.?ag\.?|m\.?ag\.?|s\.?psi\.?|m\.?psi\.?|s\.?t\.?|m\.?t\.?|s\.?ip\.?|m\.?ip\.?|m\.?m\.?|mba|ph\.?d\.?|gr\.?|b\.?ed\.?|m\.?ed\.?|akt\.?|ca|cpa|dr\.?|dra\.?|drs\.?|prof\.?|ir\.?|s\.?hum\.?|m\.?hum\.?)$/i;
+const NAME_PREFIX_SKIP_RE = /^(muhammad|muhamad|mohammad|moh\.?|m\.?|achmad|ahmad|siti|nur)$/i;
+
+/**
+ * Ekstrak nama panggilan konsisten di seluruh layar Mobile & Web
+ * (mis. "Muhammad Dzaky Pratama" -> "Dzaky", identik dengan EkoTutor Web & Mobile).
+ */
+export function getPreferredFirstName(fullName, fallback = 'Pendaki') {
+  const clean = String(fullName || '').split(',')[0].trim();
+  const parts = clean.split(/\s+/).filter(Boolean);
+  if (!parts.length) return fallback;
+  if (parts.length > 1 && NAME_PREFIX_SKIP_RE.test(parts[0])) {
+    return parts[1];
+  }
+  return parts[0];
+}
 
 export function autoInitials(fullName, fallback = 'EP') {
   let clean = String(fullName || '').trim();
@@ -182,15 +197,24 @@ export default function AvatarRenderer({
 }) {
   const cfg = normalizeAvatarConfig(user || {});
   const px = Math.max(16, Number(size) || 40);
+  const isTeacher = user?.role === 'teacher';
 
-  const resolvedBorderId = borderId !== undefined ? sanitizeCosmeticId(borderId) : cfg.equipped_border;
-  const resolvedBadgeId = badgeId !== undefined ? sanitizeCosmeticId(badgeId) : cfg.equipped_badge;
+  const resolvedBorderId = isTeacher
+    ? null
+    : borderId !== undefined
+      ? sanitizeCosmeticId(borderId)
+      : cfg.equipped_border;
+  const resolvedBadgeId = isTeacher
+    ? null
+    : badgeId !== undefined
+      ? sanitizeCosmeticId(badgeId)
+      : cfg.equipped_badge;
   const borderSrc = !raw && resolvedBorderId ? getBorderAsset(resolvedBorderId) : null;
   const badgeSrc = !raw && showBadge && resolvedBadgeId ? getBadgeAsset(resolvedBadgeId) : null;
   const badgeMeta = badgeSrc ? getCosmeticById(resolvedBadgeId) : null;
 
   const renderInnerCore = (innerSize, isFramed) => {
-    const rad = isFramed ? Math.round(innerSize * 0.18) : innerSize / 2;
+    const rad = isFramed ? Math.max(4, Math.round(innerSize * 0.14)) : innerSize / 2;
 
     if (cfg.type === 'upload' && cfg.uploadDataUrl) {
       return (
@@ -224,6 +248,7 @@ export default function AvatarRenderer({
             celebrate={celebrate}
             popTrigger={popTrigger}
             shuffleTrigger={shuffleTrigger}
+            roundedSquare={isFramed}
           />
         </View>
       );
@@ -269,7 +294,7 @@ export default function AvatarRenderer({
   }
 
   const hasBorder = Boolean(borderSrc);
-  const innerSize = hasBorder ? Math.max(16, Math.round(px * 0.72)) : px;
+  const innerSize = hasBorder ? Math.max(16, Math.round(px * 0.78)) : px;
   const badgeSize = Math.max(14, Math.min(42, Math.round(px * (px >= 72 ? 0.34 : 0.4))));
   const badgeOffset = -Math.max(2, Math.round(px * 0.05));
 

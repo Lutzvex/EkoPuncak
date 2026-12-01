@@ -149,6 +149,9 @@ window.EK = window.EkoPuncak;
 
   function extractEquippedCosmetics(userOrCfg) {
     const obj = userOrCfg && typeof userOrCfg === 'object' ? userOrCfg : {};
+    if (obj.role === 'teacher') {
+      return { equipped_border: null, equipped_badge: null, unlocked_cosmetics: [] };
+    }
     const cfg =
       (obj.avatarConfig && typeof obj.avatarConfig === 'object' ? obj.avatarConfig : null) ||
       (obj.avatar_config && typeof obj.avatar_config === 'object' ? obj.avatar_config : null) ||

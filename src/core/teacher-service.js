@@ -737,24 +737,61 @@ window.EK = window.EkoPuncak;
     return ldb.announcements.filter((a) => (classId ? a.class_id === classId : !teacherId || a.teacher_id === teacherId));
   }
 
+  const ALLOWED_MATERIAL_MIMES = new Set([
+    'application/pdf',
+    'image/jpeg',
+    'image/png',
+    'image/webp',
+  ]);
+  const ALLOWED_MATERIAL_EXT_RE = /\.(pdf|jpe?g|png|webp)$/i;
+  const BLOCKED_MATERIAL_EXT_RE = /\.(svg|svgz|html?|xhtml|xml|js|mjs|cjs|php|exe|sh|bat)$/i;
+
+  function sanitizeAnnouncementAttachmentUrl(rawUrl) {
+    const cleaned = String(rawUrl || '').replace(/[\u0000-\u001F\u007F]/g, '').trim();
+    if (!cleaned) return '';
+    if (/^data:application\/pdf;base64,[A-Za-z0-9+/=\s]+$/i.test(cleaned)) return cleaned;
+    if (/^data:image\/(?:jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=\s]+$/i.test(cleaned)) return cleaned;
+    if (/^https?:\/\//i.test(cleaned)) {
+      try {
+        const parsed = new URL(cleaned);
+        if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return parsed.href;
+      } catch (e) {
+        return '';
+      }
+    }
+    return '';
+  }
+
   async function uploadClassMaterial(classId, file) {
     if (!file) return { ok: false, error: 'File tidak dipilih.' };
+    const origName = String(file.name || '').trim();
+    const mime = String(file.type || '').trim().toLowerCase();
+    if (BLOCKED_MATERIAL_EXT_RE.test(origName) || /svg|html|javascript|xml/i.test(mime)) {
+      return { ok: false, error: 'File SVG/HTML/skrip dilarang demi keamanan. Gunakan PDF, JPG, PNG, atau WEBP.' };
+    }
+    if ((mime && !ALLOWED_MATERIAL_MIMES.has(mime)) || (origName && !ALLOWED_MATERIAL_EXT_RE.test(origName))) {
+      return { ok: false, error: 'Format lampiran hanya mendukung PDF, JPG, PNG, atau WEBP.' };
+    }
     if (file.size > 10 * 1024 * 1024) return { ok: false, error: 'Ukuran lampiran maksimal 10 MB.' };
-    const safeName = String(file.name || 'materi.pdf').replace(/[^a-zA-Z0-9._-]/g, '_');
+    const safeName = (origName || 'materi.pdf').replace(/[^a-zA-Z0-9._-]/g, '_');
+    const safeClassId = String(classId || 'general').replace(/[^a-zA-Z0-9_-]/g, '_');
+    const resolvedMime = ALLOWED_MATERIAL_MIMES.has(mime)
+      ? mime
+      : /\.png$/i.test(safeName) ? 'image/png' : /\.webp$/i.test(safeName) ? 'image/webp' : /\.jpe?g$/i.test(safeName) ? 'image/jpeg' : 'application/pdf';
     const bucket = CFG.CLASS_MATERIALS_BUCKET || 'class-materials';
-    const path = `${classId || 'general'}/${Date.now()}_${safeName}`;
+    const path = `${safeClassId}/${Date.now()}_${safeName}`;
     try {
       const cli = getClient();
       if (cli && cli.storage) {
         const { error } = await cli.storage.from(bucket).upload(path, file, {
           upsert: true,
-          contentType: file.type || 'application/pdf',
+          contentType: resolvedMime,
           cacheControl: '3600',
         });
         if (!error) {
           const pub = cli.storage.from(bucket).getPublicUrl(path);
           if (pub?.data?.publicUrl) {
-            return { ok: true, url: pub.data.publicUrl, name: file.name, cloud: true };
+            return { ok: true, url: pub.data.publicUrl, name: origName || safeName, cloud: true };
           }
         }
       }
@@ -767,19 +804,28 @@ window.EK = window.EkoPuncak;
         r.onerror = () => reject(new Error('Gagal membaca lampiran.'));
         r.readAsDataURL(file);
       });
-      return { ok: true, url: dataUrl, name: file.name, cloud: false };
+      const safeDataUrl = sanitizeAnnouncementAttachmentUrl(dataUrl);
+      if (!safeDataUrl) {
+        return { ok: false, error: 'Format konten lampiran tidak valid.' };
+      }
+      return { ok: true, url: safeDataUrl, name: origName || safeName, cloud: false };
     }
     return { ok: false, error: 'Bucket penyimpanan `class-materials` belum siap di Supabase. Jalankan `supabase_teacher_portal.sql`.' };
   }
 
   async function createAnnouncement({ class_id, teacher_id, title, body, attachment_url = '', attachment_name = '' }) {
+    const rawAttachUrl = String(attachment_url || '').trim();
+    const safeAttachUrl = rawAttachUrl ? sanitizeAnnouncementAttachmentUrl(rawAttachUrl) : '';
+    if (rawAttachUrl && !safeAttachUrl) {
+      return { ok: false, error: 'URL lampiran tidak valid. Gunakan tautan https:// atau unggah file PDF/gambar.' };
+    }
     const row = {
       id: uuidLike(),
       class_id,
       teacher_id,
       title: String(title || '').trim(),
       body: String(body || '').trim(),
-      attachment_url: String(attachment_url || '').trim(),
+      attachment_url: safeAttachUrl,
       attachment_name: String(attachment_name || '').trim(),
       created_at: new Date().toISOString(),
     };
@@ -1270,6 +1316,8 @@ window.EK = window.EkoPuncak;
   function renderPendingVerificationBannerHtml(user = {}) {
     const status = user.verificationStatus || user.verification_status || 'pending';
     if (status === 'verified') return '';
+    // Jangan pernah tampilkan banner kuning dari cache localStorage sebelum status asli Supabase terhidrasi
+    if (EK.authGuard && EK.authGuard.cloudProfileHydrated === false) return '';
     return `
       <div class="tp-pending-verify-banner" style="display:flex;align-items:center;gap:12px;padding:11px 15px;border-radius:14px;background:rgba(254,243,199,0.72);border:1px solid rgba(245,158,11,0.45);color:#92400E">
         <span style="width:28px;height:28px;border-radius:9px;background:#FDE68A;color:#B45309;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;font-weight:900;font-size:13px">⏳</span>

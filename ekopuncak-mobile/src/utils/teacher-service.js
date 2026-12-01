@@ -234,35 +234,62 @@ export async function updateTeacherProfileCloud(userId, patch = {}) {
     cleanPatch.teacher_asn_type = ['PNS', 'PPPK', 'Non-ASN'].includes(a) ? a : null;
   }
 
+  const safeMutablePatch = { ...cleanPatch };
+  delete safeMutablePatch.role;
+  delete safeMutablePatch.verification_status;
+  delete safeMutablePatch.verification_method;
+
+  const devWarn = (...args) => {
+    if (typeof __DEV__ !== 'undefined' && __DEV__) console.warn(...args);
+  };
+
   let lastErr = null;
   try {
-    const upsertRow = { id: userId, ...cleanPatch, updated_at: new Date().toISOString() };
-    const { error } = await supabase.from(TABLES.profiles).upsert(upsertRow, { onConflict: 'id' });
-    if (!error) return { ok: true, cloud: true };
-    lastErr = error;
-    console.error('[EkoPuncak Mobile TeacherService] upsert public.profiles gagal:', error.code || '', error.message || error);
+    const { data: sessData } = await supabase.auth.getSession();
+    const authUid = sessData?.session?.user?.id || '';
+    if (!authUid || authUid !== userId) {
+      return { ok: true, cloud: false, error: 'Sesi Supabase aktif belum siap.' };
+    }
 
-    const { error: updErr } = await supabase.from(TABLES.profiles).update({ ...cleanPatch, updated_at: new Date().toISOString() }).eq('id', userId);
-    if (!updErr) return { ok: true, cloud: true };
-    lastErr = updErr;
-    console.error('[EkoPuncak Mobile TeacherService] update public.profiles gagal:', updErr.code || '', updErr.message || updErr);
+    const nowIso = new Date().toISOString();
+    /* Pola RLS-Aman: UPDATE baris milik authUid dulu hanya dengan kolom aman (tanpa menyentuh role/verification_status) */
+    const { data: updRows, error: updErr } = await supabase
+      .from(TABLES.profiles)
+      .update({ ...safeMutablePatch, updated_at: nowIso })
+      .eq('id', authUid)
+      .select('id');
+    if (!updErr && Array.isArray(updRows) && updRows.length > 0) {
+      return { ok: true, cloud: true };
+    }
+    if (updErr) {
+      lastErr = updErr;
+      devWarn('[EkoPuncak Mobile TeacherService] update public.profiles tertunda:', updErr.code || '', updErr.message || updErr);
+    }
 
-    if (updErr.code === 'PGRST204' || updErr.code === '42703' || /column|schema cache/i.test(String(updErr.message || ''))) {
+    /* Jika baris profil belum ada (0 rows updated), lakukan INSERT awal */
+    if (!updErr && (!Array.isArray(updRows) || updRows.length === 0)) {
+      const insertRow = { id: authUid, ...cleanPatch, updated_at: nowIso };
+      const { error: insErr } = await supabase.from(TABLES.profiles).insert(insertRow);
+      if (!insErr) return { ok: true, cloud: true };
+      lastErr = insErr;
+      devWarn('[EkoPuncak Mobile TeacherService] insert awal public.profiles tertunda:', insErr.code || '', insErr.message || insErr);
+    }
+
+    if (lastErr && (lastErr.code === 'PGRST204' || lastErr.code === '42703' || /column|schema cache/i.test(String(lastErr.message || '')))) {
       const minimalRow = {
-        id: userId,
-        ...(cleanPatch.email !== undefined ? { email: cleanPatch.email } : {}),
-        ...(cleanPatch.full_name !== undefined ? { full_name: cleanPatch.full_name } : {}),
-        ...(cleanPatch.school !== undefined ? { school: cleanPatch.school } : {}),
-        updated_at: new Date().toISOString(),
+        ...(safeMutablePatch.email !== undefined ? { email: safeMutablePatch.email } : {}),
+        ...(safeMutablePatch.full_name !== undefined ? { full_name: safeMutablePatch.full_name } : {}),
+        ...(safeMutablePatch.school !== undefined ? { school: safeMutablePatch.school } : {}),
+        updated_at: nowIso,
       };
-      const { error: minErr } = await supabase.from(TABLES.profiles).upsert(minimalRow, { onConflict: 'id' });
+      const { error: minErr } = await supabase.from(TABLES.profiles).update(minimalRow).eq('id', authUid);
       if (!minErr) return { ok: true, cloud: true, partial: true };
       lastErr = minErr;
-      console.error('[EkoPuncak Mobile TeacherService] fallback minimal upsert public.profiles gagal:', minErr.code || '', minErr.message || minErr);
+      devWarn('[EkoPuncak Mobile TeacherService] fallback minimal update public.profiles tertunda:', minErr.code || '', minErr.message || minErr);
     }
   } catch (e) {
     lastErr = e;
-    console.error('[EkoPuncak Mobile TeacherService] Exception saat updateTeacherProfileCloud:', e?.message || e);
+    devWarn('[EkoPuncak Mobile TeacherService] Exception saat updateTeacherProfileCloud:', e?.message || e);
   }
   return { ok: true, cloud: false, error: lastErr ? (lastErr.message || String(lastErr)) : 'unknown' };
 }

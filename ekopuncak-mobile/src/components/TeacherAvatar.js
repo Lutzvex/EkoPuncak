@@ -12,7 +12,6 @@ import { View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AvatarRenderer from './AvatarRenderer';
 import AvatarStudioModal from './AvatarStudioModal';
-import { extractEquippedCosmetics } from '../data/avatarCosmetics';
 
 export const TEACHER_INITIAL_PALETTES = [
   { id: 'emerald', label: 'Hijau Zamrud', hex: '#059669' },
@@ -59,16 +58,24 @@ export default function TeacherAvatar({
     role: 'teacher',
     name: name || user?.name || user?.full_name || user?.fullName || 'Guru Ekonomi',
     ...(avatarUrl !== undefined ? { avatarUrl, avatar_url: avatarUrl } : {}),
-    ...(avatarConfig ? { avatarConfig } : {}),
+    ...(avatarConfig
+      ? { avatarConfig: { ...avatarConfig, equipped_border: null, equipped_badge: null, unlocked_cosmetics: [] } }
+      : {}),
     ...(bgColor ? { teacherAvatarBg: bgColor, teacher_avatar_bg: bgColor } : {}),
   };
 
-  const hasCosmeticBadge = Boolean(extractEquippedCosmetics(mergedUser).equipped_badge);
-
   return (
     <View style={{ width: px, height: px, position: 'relative' }}>
-      <AvatarRenderer user={mergedUser} size={px} animated={animated} />
-      {showBadge && !hasCosmeticBadge && px >= 36 && (
+      <AvatarRenderer
+        user={mergedUser}
+        size={px}
+        animated={animated}
+        raw
+        borderId={null}
+        badgeId={null}
+        showBadge={false}
+      />
+      {showBadge && px >= 36 && (
         <View
           style={{
             position: 'absolute',
@@ -101,6 +108,7 @@ export function TeacherAvatarModal({ visible, user, onSave, onClose }) {
     <AvatarStudioModal
       visible={Boolean(visible)}
       user={teacherUser}
+      isTeacher
       title="Studio Avatar Guru"
       subtitle="Inisial, Karakter Vektor 2D, atau Upload Foto"
       onSave={onSave}

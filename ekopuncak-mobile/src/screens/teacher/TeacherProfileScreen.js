@@ -7,6 +7,8 @@
 import React, { useState } from 'react';
 import {
   Alert,
+  KeyboardAvoidingView,
+  Linking,
   Platform,
   ScrollView,
   StatusBar,
@@ -37,7 +39,7 @@ import {
 } from '../../utils/teacher-service';
 
 export default function TeacherProfileScreen() {
-  const { state, updateProfile, signOut } = useSyncState();
+  const { state, updateProfile, signOut, deleteAccount } = useSyncState();
   const { theme, themeMode, setThemeMode } = useTheme();
   const insets = useSafeAreaInsets();
   const user = state?.user || {};
@@ -95,7 +97,9 @@ export default function TeacherProfileScreen() {
       subject_focus: subject.trim() || 'Ekonomi SMA',
     });
     if (upRes && !upRes.cloud) {
-      console.error('[EkoPuncak Mobile TeacherProfile] Gagal simpan profil ke Supabase:', upRes.error || 'unknown');
+      if (typeof __DEV__ !== 'undefined' && __DEV__) {
+        console.warn('[EkoPuncak Mobile TeacherProfile] Sinkron profil ke Supabase tertunda:', upRes.error || 'unknown');
+      }
     }
     await registerLocalIdentity({ nuptk: idCheck.nuptk, nip: idCheck.nip, email: user.email });
     setSaving(false);
@@ -104,8 +108,13 @@ export default function TeacherProfileScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={{ flex: 1 }}
+      >
       <ScrollView
         contentContainerStyle={[styles.scroll, { paddingTop: topPad, paddingBottom: bottomPad }]}
+        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -241,8 +250,36 @@ export default function TeacherProfileScreen() {
             <Ionicons name="log-out-outline" size={17} color="#DC2626" />
             <Text style={styles.logoutTxt}>Keluar dari Akun Guru</Text>
           </TouchableOpacity>
+
+          <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 14, marginTop: 6 }}>
+            <TouchableOpacity
+              onPress={() => {
+                Linking.openURL('https://ekopuncak.vercel.app/privacy.html').catch(() => {
+                  Alert.alert('Kebijakan Privasi', 'Buka https://ekopuncak.vercel.app/privacy.html untuk membaca Kebijakan Privasi.');
+                });
+              }}
+            >
+              <Text style={{ fontSize: 12, fontWeight: '700', color: theme.muted }}>Kebijakan Privasi</Text>
+            </TouchableOpacity>
+            <Text style={{ color: theme.muted }}>·</Text>
+            <TouchableOpacity
+              onPress={() =>
+                Alert.alert(
+                  'Hapus Akun Guru Permanen?',
+                  'Tindakan ini akan menghapus profil dan data akun Anda secara permanen. Lanjutkan?',
+                  [
+                    { text: 'Batal', style: 'cancel' },
+                    { text: 'Hapus Permanen', style: 'destructive', onPress: () => deleteAccount?.() },
+                  ]
+                )
+              }
+            >
+              <Text style={{ fontSize: 12, fontWeight: '700', color: '#DC2626' }}>Hapus Akun</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </ScrollView>
+      </KeyboardAvoidingView>
 
       <TeacherAvatarModal
         visible={avatarModalOpen}
@@ -255,9 +292,9 @@ export default function TeacherProfileScreen() {
             type: patch.avatarType || 'initial',
             initials: patch.avatarInitials || '',
             initialColor: patch.avatarColor || '#059669',
-            equipped_border: patch.avatarConfig?.equipped_border || null,
-            equipped_badge: patch.avatarConfig?.equipped_badge || null,
-            unlocked_cosmetics: Array.isArray(patch.avatarConfig?.unlocked_cosmetics) ? patch.avatarConfig.unlocked_cosmetics : [],
+            equipped_border: null,
+            equipped_badge: null,
+            unlocked_cosmetics: [],
           };
           await updateTeacherProfileCloud(user.id, {
             avatar_url: patch.avatarUrl || '',

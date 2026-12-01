@@ -26,6 +26,7 @@ EK.views = EK.views || {};
     let submissions = [];
     let wizardOpen = false;
     let wizardSourceTab = 'hots'; // 'hots' | 'custom'
+    let disposed = false;
 
     /* State Form Tugas */
     let formTitle = '';
@@ -139,6 +140,7 @@ EK.views = EK.views || {};
     };
 
     const paint = () => {
+      if (disposed || (root.dataset.routeKey && root.dataset.routeKey !== 'teacher-assignments')) return;
       const classMap = new Map(classes.map((c) => [c.id, c]));
       const filteredHots = wizardOpen && wizardSourceTab === 'hots' ? getFilteredHots().slice(0, 40) : [];
       const totalSelectedQ = selectedHotsIds.size + customQuestions.length;
@@ -600,17 +602,22 @@ EK.views = EK.views || {};
     };
 
     const loadAll = async () => {
+      paint();
       classes = await ts.listTeacherClasses(user.id);
+      if (disposed) return;
       if (!formClassId && classes.length) {
         formClassId = classes[0].id;
         filterGrade = Number(classes[0].grade) || 11;
       }
       assignments = await ts.listClassAssignments({ teacherId: user.id });
+      if (disposed) return;
       submissions = await ts.listAssignmentSubmissions(assignments.map((a) => a.id));
       paint();
     };
 
     loadAll();
-    return () => {};
+    return () => {
+      disposed = true;
+    };
   };
 })();

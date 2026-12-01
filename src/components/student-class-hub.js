@@ -106,7 +106,10 @@ window.EK = window.EkoPuncak;
         </div>
         <div class="modal-body stack-4">
           <div class="t-md fw-7 c-ink" style="line-height:1.6">${u.esc(q.question_text || q.q || '')}</div>
-          ${q.image_url ? `<img src="${u.esc(q.image_url)}" alt="Gambar soal" style="max-height:220px;border-radius:12px;border:1px solid var(--border,#E2E8F0)" />` : ''}
+          ${(() => {
+            const safeImg = u.safeUrl ? u.safeUrl(q.image_url, { allowDataImage: true }) : '';
+            return safeImg ? `<img src="${u.esc(safeImg)}" alt="Gambar soal" style="max-height:220px;border-radius:12px;border:1px solid var(--border,#E2E8F0)" />` : '';
+          })()}
 
           ${
             q.question_type === 'true_false_table'
@@ -324,9 +327,12 @@ window.EK = window.EkoPuncak;
                            ${an.body ? `<div class="t-xs fw-6 c-muted">${u.esc(an.body)}</div>` : ''}
                          </div>
                          ${
-                           an.attachment_url
-                             ? `<a href="${u.esc(an.attachment_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-xs">Unduh PDF</a>`
-                             : ''
+                           (() => {
+                             const safeAttach = u.safeUrl ? u.safeUrl(an.attachment_url, { allowDataImage: true, allowDataPdf: true }) : '';
+                             return safeAttach
+                               ? `<a href="${u.esc(safeAttach)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-xs">Unduh Lampiran</a>`
+                               : '';
+                           })()
                          }
                        </div>`
                    )

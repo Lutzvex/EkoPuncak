@@ -202,6 +202,8 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           <div class="nav-label">Akun Pendidik</div>
           <a href="#teacher-profile" data-route="teacher-profile" data-tooltip="Profil Guru" class="nav-link t-green"><span class="nav-ic"><i data-lucide="user-cog"></i></span><span class="nav-text">Profil &amp; Pengaturan</span></a>
         `;
+        const curHash = (location.hash || '#teacher-dashboard').replace('#', '');
+        this.setActive(curHash || 'teacher-dashboard');
       }
       if (bottomNavEl && isTeacher && bottomNavEl.dataset.portalMode !== 'teacher') {
         bottomNavEl.dataset.portalMode = 'teacher';
@@ -355,10 +357,12 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           if (e.target && e.target.closest && (e.target.closest('#sidebarClose') || e.target.closest('#sidebarToggleBtn'))) return;
           e.preventDefault();
           this.closeMobile();
+          const curIsTeacher = Boolean(EK.store && EK.store.get()?.user?.role === 'teacher');
+          const homeRoute = curIsTeacher ? 'teacher-dashboard' : 'dashboard';
           if (typeof EK.navigateTo === 'function') {
-            EK.navigateTo('dashboard');
+            EK.navigateTo(homeRoute);
           } else {
-            location.hash = '#dashboard';
+            location.hash = `#${homeRoute}`;
           }
           try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (err) {}
         });

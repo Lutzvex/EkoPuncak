@@ -102,6 +102,9 @@ window.EK = window.EkoPuncak;
             ...rawCfg,
             initials: rawCfg.initials || initials,
             initialColor: rawCfg.initialColor || legacyColor,
+            equipped_border: null,
+            equipped_badge: null,
+            unlocked_cosmetics: [],
           }
         : {
             version: 3,
@@ -110,34 +113,29 @@ window.EK = window.EkoPuncak;
             initialColor: uObj.avatarColor || legacyColor,
             initialFont: 'display',
             uploadDataUrl: photoUrl,
-            equipped_border: (rawCfg && rawCfg.equipped_border) || uObj.equipped_border || null,
-            equipped_badge: (rawCfg && rawCfg.equipped_badge) || uObj.equipped_badge || null,
-            unlocked_cosmetics: Array.isArray(rawCfg && rawCfg.unlocked_cosmetics)
-              ? rawCfg.unlocked_cosmetics
-              : Array.isArray(uObj.unlocked_cosmetics)
-                ? uObj.unlocked_cosmetics
-                : [],
+            equipped_border: null,
+            equipped_badge: null,
+            unlocked_cosmetics: [],
           },
     };
   }
 
   /**
-   * Render HTML Avatar Guru (Inisial / Karakter Vektor 2D / Upload Foto + Border & Badge)
+   * Render HTML Avatar Guru (Inisial / Karakter Vektor 2D / Upload Foto — TANPA Border/Badge Siswa)
    * menggunakan renderer universal Studio Avatar EkoPuncak.
    */
   function render(user = {}, size = 44, opts = {}) {
     const px = Math.max(24, Number(size) || 44);
     const normalized = buildNormalizedTeacherUser(user);
-    const hasCosmeticBadge = Boolean(
-      EK.avatarCosmetics && EK.avatarCosmetics.extractEquippedCosmetics(normalized).equipped_badge
-    );
-    const showBadge = opts.showBadge !== false && px >= 36 && !hasCosmeticBadge;
+    const showBadge = opts.showBadge !== false && px >= 36;
     const badgeSize = Math.max(14, Math.round(px * 0.3));
 
     let innerHtml = '';
     if (EK.avatarStudio && typeof EK.avatarStudio.renderUserAvatar === 'function') {
       innerHtml = EK.avatarStudio.renderUserAvatar(normalized, px, opts.className || '', {
         animated: opts.animated !== false,
+        raw: true,
+        isTeacher: true,
       });
     } else {
       const ini = escHtml(normalized.avatarInitials || 'GR');
@@ -198,11 +196,9 @@ window.EK = window.EkoPuncak;
             type: fullPatch.avatarType || 'initial',
             initials: fullPatch.avatarInitials || '',
             initialColor: fullPatch.avatarColor || '#059669',
-            equipped_border: (fullPatch.avatarConfig && fullPatch.avatarConfig.equipped_border) || null,
-            equipped_badge: (fullPatch.avatarConfig && fullPatch.avatarConfig.equipped_badge) || null,
-            unlocked_cosmetics: Array.isArray(fullPatch.avatarConfig && fullPatch.avatarConfig.unlocked_cosmetics)
-              ? fullPatch.avatarConfig.unlocked_cosmetics
-              : [],
+            equipped_border: null,
+            equipped_badge: null,
+            unlocked_cosmetics: [],
           };
           await EK.teacherService.updateTeacherProfile(uid, {
             avatar_url: fullPatch.avatarUrl,

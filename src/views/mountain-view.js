@@ -47,28 +47,38 @@ EK.views = EK.views || {};
 
   function renderSourceLineHtml(q) {
     if (!q) return '';
-    const st = q.source_type || 'ai_generated';
-    const diff = Number(q.difficulty_level) || 1;
-    if (st === 'official_archive') {
-      const label = q.source_label || 'Arsip Resmi Ekonomi SMA';
-      const linkHtml = q.source_url
-        ? `<a href="${u.esc(q.source_url)}" target="_blank" rel="noopener noreferrer" class="mtn-source-link"><i data-lucide="external-link" class="ic-xs"></i><span>Referensi</span></a>`
-        : '';
+    const stCanonical = q.sourceType || '';
+    const stLegacy = q.source_type || 'ai_generated';
+    const diffStars = Number(q.difficulty) || Math.min(5, Math.max(1, Math.ceil((Number(q.difficulty_level) || 2) / 2)));
+    const label = q.sourceLabel || q.source_label || q.source_name || 'Bank Soal Ekonomi SMA';
+    const safeLink = q.source_url && u && typeof u.safeUrl === 'function' ? u.safeUrl(q.source_url) : '';
+    const linkHtml = safeLink
+      ? `<a href="${u.esc(safeLink)}" target="_blank" rel="noopener noreferrer" class="mtn-source-link"><i data-lucide="external-link" class="ic-xs"></i><span>Referensi</span></a>`
+      : '';
+
+    if (stCanonical === 'buku_paket' || stLegacy === 'textbook') {
       return `
-        <div class="mtn-source-line official" data-question-source="official_archive">
+        <div class="mtn-source-line official" data-question-source="buku_paket">
+          <span class="flex items-center gap-2"><i data-lucide="book-open" class="ic-sm"></i><span>Buku Paket: ${u.esc(label)}</span></span>
+          ${linkHtml}
+        </div>`;
+    }
+    if (stCanonical === 'arsip_internet' || stLegacy === 'official_archive' || stLegacy === 'internet_archive') {
+      return `
+        <div class="mtn-source-line official" data-question-source="arsip_internet">
           <span class="flex items-center gap-2"><i data-lucide="file-text" class="ic-sm"></i><span>Sumber: ${u.esc(label)}</span></span>
           ${linkHtml}
         </div>`;
     }
-    if (st === 'parametric_dynamic') {
+    if (stLegacy === 'parametric_dynamic') {
       return `
-        <div class="mtn-source-line parametric" data-question-source="parametric_dynamic">
-          <span class="flex items-center gap-2"><i data-lucide="calculator" class="ic-sm"></i><span>Latihan Hitungan Dinamis • Lv.${diff}</span></span>
+        <div class="mtn-source-line parametric" data-question-source="adaptif_ai">
+          <span class="flex items-center gap-2"><i data-lucide="calculator" class="ic-sm"></i><span>${u.esc(label)} • Kesulitan ${diffStars}/5</span></span>
         </div>`;
     }
     return `
-      <div class="mtn-source-line ai" data-question-source="ai_generated">
-        <span class="flex items-center gap-2"><i data-lucide="sparkles" class="ic-sm"></i><span>Soal Adaptif EkoTutor AI • Lv.${diff}</span></span>
+      <div class="mtn-source-line ai" data-question-source="adaptif_ai">
+        <span class="flex items-center gap-2"><i data-lucide="sparkles" class="ic-sm"></i><span>${u.esc(label)} • Kesulitan ${diffStars}/5</span></span>
       </div>`;
   }
 
@@ -263,7 +273,7 @@ EK.views = EK.views || {};
                 const av = isUser
                   ? renderAvatarHtml(userObj, 56, { pose: ln.pose || 'pose_ready' })
                   : renderOfficialRakaHtml(56, rakaMood);
-                const speakerName = isUser ? (userObj.name || 'Kamu').split(' ')[0] : 'Raka • Pemandu';
+                const speakerName = isUser ? (u.nickName ? u.nickName(userObj.name, 'Kamu') : (userObj.name || 'Kamu').split(' ')[0]) : 'Raka • Pemandu';
                 return `
                   <div class="mtn-story-line ${isUser ? 'is-user' : 'is-raka'}">
                     <div style="flex-shrink:0">${av}</div>
@@ -365,7 +375,7 @@ EK.views = EK.views || {};
 
                   <div style="display:flex;align-items:center;gap:12px;padding:12px;border-radius:14px;background:rgba(245,158,11,0.18);border:1.5px solid rgba(251,191,36,0.65)">
                     <img src="${u.esc(iconChest)}" alt="Peti Hadiah" style="width:46px;height:46px;object-fit:contain;flex-shrink:0" />
-                    ${rewardImg ? `<img src="${u.esc(rewardImg)}" alt="${u.esc(mountain.unlockAvatarRewardName)}" style="width:50px;height:50px;object-fit:contain;border-radius:12px;background:rgba(255,255,255,0.92);padding:3px;flex-shrink:0" />` : ''}
+                    ${rewardImg ? `<img src="${u.esc(rewardImg)}" alt="${u.esc(mountain.unlockAvatarRewardName)}" class="mtn-reward-icon-tile" style="width:52px;height:52px;padding:4px" />` : ''}
                     <div>
                       <div class="t-xs fw-9" style="color:#FDE68A">${resultInfo && resultInfo.conqueredNow ? 'HADIAH STUDIO AVATAR TERBUKA!' : 'KOLEKSI HADIAH GUNUNG INI'}</div>
                       <div class="fw-9" style="color:#FFFFFF;font-size:15px">${u.esc(mountain.unlockAvatarRewardName)}</div>
@@ -451,8 +461,8 @@ EK.views = EK.views || {};
       u.icons(m.el);
     };
 
-    /* ============ MODAL 4: KUIS POS HIBRIDA (OKSIGEN + COMBO + SUMBER SOAL + BEDAH EKOTUTOR) ============ */
-    const openPosQuizModal = async (mountain, posNode) => {
+    /* ============ MODAL 4: KUIS POS HIBRIDA (OKSIGEN + COMBO + MEDIA + MATRIKS B/S + ANTI-REPEAT) ============ */
+    const openPosQuizModal = async (mountain, posNode, { isRetry = false } = {}) => {
       if (!mountain || !posNode || posNode.type === 'basecamp') return;
       if (!swRunning) startStopwatch();
       if (audio) {
@@ -462,6 +472,10 @@ EK.views = EK.views || {};
           else audio.startBgm(mountain.level);
         }
       }
+
+      const qEngine = EK.mountainQuestionEngine || (EK.utils && EK.utils.mountainQuestionEngine) || null;
+      const qRenderer = EK.questionRenderer || (EK.utils && EK.utils.questionRenderer) || null;
+      const qSchema = EK.questionSchema || (EK.utils && EK.utils.questionSchema) || null;
 
       const grade = getMyGrade();
       const qCount = exp.getQuestionsCountForMountain(mountain);
@@ -480,6 +494,8 @@ EK.views = EK.views || {};
       let comboBonusXp = 0;
       let wrongItems = [];
       let selectedOpt = null;
+      let matrixSelections = [];
+      let currentEval = null;
       let oxygenDepleted = false;
       let finished = false;
       let finalResult = null;
@@ -508,12 +524,22 @@ EK.views = EK.views || {};
             </div>
             ${wrongItems.slice(0, 4).map((wi, idx) => {
               const qObj = wi.question;
-              const opts = qObj.options || [];
+              const qTxt = String(qObj.prompt || qObj.question_text || '');
+              if (qObj.questionType === 'matrix_tf' && wi.matrixEval) {
+                return `
+                  <div class="mtn-wrong-item">
+                    <div class="fw-8 c-ink">${idx + 1}. ${u.esc(qTxt.slice(0, 140))}${qTxt.length > 140 ? '…' : ''}</div>
+                    <div class="t-xs fw-7 mt-1" style="color:#BE123C">Matriks Benar/Salah: ${wi.matrixEval.correctCount}/${wi.matrixEval.totalCount} pernyataan tepat</div>
+                    <div class="t-xs fw-8" style="color:#047857">Syarat lulus soal: seluruh pernyataan harus tepat.</div>
+                  </div>`;
+              }
+              const opts = qObj.options || qObj.opts || [];
+              const expIdx = qObj.answerIndex !== undefined ? qObj.answerIndex : qObj.correct_index;
               return `
                 <div class="mtn-wrong-item">
-                  <div class="fw-8 c-ink">${idx + 1}. ${u.esc(qObj.question_text.slice(0, 140))}${qObj.question_text.length > 140 ? '…' : ''}</div>
+                  <div class="fw-8 c-ink">${idx + 1}. ${u.esc(qTxt.slice(0, 140))}${qTxt.length > 140 ? '…' : ''}</div>
                   <div class="t-xs fw-7 mt-1" style="color:#BE123C">Jawabanmu: ${KEYS[wi.pickedIndex] || '?'}. ${u.esc(opts[wi.pickedIndex] || '-')}</div>
-                  <div class="t-xs fw-8" style="color:#047857">Kunci Benar: ${KEYS[qObj.correct_index] || '?'}. ${u.esc(opts[qObj.correct_index] || '-')}</div>
+                  <div class="t-xs fw-8" style="color:#047857">Kunci Benar: ${KEYS[expIdx] || '?'}. ${u.esc(opts[expIdx] || '-')}</div>
                 </div>`;
             }).join('')}
             <button type="button" class="btn btn-indigo" data-bedah-ekotutor style="width:100%;justify-content:center">
@@ -590,7 +616,7 @@ EK.views = EK.views || {};
           if (retryBtn) {
             retryBtn.addEventListener('click', () => {
               m.close();
-              openPosQuizModal(mountain, posNode);
+              openPosQuizModal(mountain, posNode, { isRetry: true });
             });
           }
           return;
@@ -633,13 +659,13 @@ EK.views = EK.views || {};
               </div>
 
               ${finalResult.conqueredNow && finalResult.rewardName ? `
-                <div class="card card-pad-sm" style="background:linear-gradient(135deg,#FEF3C7,#FFFBEB);border-color:#F59E0B">
+                <div class="card card-pad-sm mtn-victory-reward-card">
                   <div class="flex items-center justify-center gap-3 flex-wrap">
                     <img src="${u.esc(iconChestUrl)}" alt="Hadiah" style="width:46px;height:46px;object-fit:contain" />
-                    ${rewardImgUrl ? `<img src="${u.esc(rewardImgUrl)}" alt="${u.esc(finalResult.rewardName)}" style="width:52px;height:52px;object-fit:contain;border-radius:12px;background:rgba(255,255,255,0.92);padding:3px" />` : ''}
+                    ${rewardImgUrl ? `<img src="${u.esc(rewardImgUrl)}" alt="${u.esc(finalResult.rewardName)}" class="mtn-reward-icon-tile" style="width:54px;height:54px;padding:4px" />` : ''}
                     <div style="text-align:left">
-                      <div class="t-xs fw-8" style="color:#B45309">HADIAH AVATAR BARU TERBUKA!</div>
-                      <div class="h-card" style="color:#78350F">${u.esc(finalResult.rewardName)}</div>
+                      <div class="t-xs fw-8 mtn-victory-reward-eyebrow">HADIAH AVATAR BARU TERBUKA!</div>
+                      <div class="h-card mtn-victory-reward-name">${u.esc(finalResult.rewardName)}</div>
                     </div>
                   </div>
                 </div>` : ''}
@@ -662,7 +688,7 @@ EK.views = EK.views || {};
           if (retryBtn) {
             retryBtn.addEventListener('click', () => {
               m.close();
-              openPosQuizModal(mountain, posNode);
+              openPosQuizModal(mountain, posNode, { isRetry: true });
             });
           }
           const doneBtn = u.$('[data-done-pos]', mRoot);
@@ -697,8 +723,23 @@ EK.views = EK.views || {};
         const q = questions[qIdx];
         if (!q) return;
         const pctProg = Math.round(((qIdx + 1) / Math.max(1, questions.length)) * 100);
-        const answered = selectedOpt !== null;
-        const isCorrect = answered && selectedOpt === q.correct_index;
+        const isMatrix = q.questionType === 'matrix_tf' || q.question_type === 'true_false_table';
+        const answered = isMatrix ? Boolean(currentEval && currentEval.isValid) : selectedOpt !== null;
+        const expectedIdx = q.answerIndex !== undefined ? q.answerIndex : q.correct_index;
+        const isCorrect = answered
+          ? (isMatrix ? Boolean(currentEval && currentEval.isCorrect) : selectedOpt === expectedIdx)
+          : false;
+        const promptText = q.prompt || q.question_text || q.stem || '';
+        const mediaHtml = qRenderer && typeof qRenderer.renderQuestionMedia === 'function'
+          ? qRenderer.renderQuestionMedia(q.media || q.stimulus_media)
+          : '';
+        const diffStarsHtml = qRenderer && typeof qRenderer.renderDifficultyStars === 'function'
+          ? qRenderer.renderDifficultyStars(q.difficulty || Math.min(5, Math.max(1, Math.ceil((Number(q.difficulty_level) || 2) / 2))))
+          : '';
+        const solutionHtml = Array.isArray(q.solution)
+          ? q.solution.map((step) => `<div>${u.esc(step)}</div>`).join('')
+          : u.esc(q.solution || q.explanation || '');
+        const optsList = q.options || q.opts || [];
 
         mRoot.innerHTML = `
           <div class="stack-4">
@@ -719,6 +760,7 @@ EK.views = EK.views || {};
                   <i data-lucide="music" class="ic-xs"></i>
                   <span>BGM</span>
                 </button>
+                ${diffStarsHtml}
                 <span class="badge t-indigo">${u.esc(q.bloom_level || 'C3')}</span>
                 <span class="badge t-green">Skor: ${score}/${qIdx + (answered ? 1 : 0)}</span>
                 <button type="button" class="icon-btn" data-close-modal aria-label="Tutup kuis"><i data-lucide="x"></i></button>
@@ -747,42 +789,51 @@ EK.views = EK.views || {};
               <div style="width:${pctProg}%;height:100%;background:linear-gradient(90deg,#10B981,#34D399);transition:width .25s ease"></div>
             </div>
 
-            <!-- Kotak Teks Soal + WAJIB Baris Sumber Soal tepat di bawah teks soal -->
-            <div class="card card-pad" style="border-width:2px">
-              <p class="fw-7 c-ink" style="font-size:15.5px;line-height:1.65;margin:0">${u.esc(q.question_text)}</p>
+            <!-- Kotak Stimulus Media + Teks Soal + Baris Sumber Soal -->
+            <div class="card card-pad stack-3" style="border-width:2px">
+              ${mediaHtml}
+              <p class="fw-7 c-ink" style="font-size:15.5px;line-height:1.65;margin:0;white-space:pre-line">${u.esc(promptText)}</p>
               ${renderSourceLineHtml(q)}
             </div>
 
-            <!-- Pilihan Jawaban A–E -->
-            <div class="stack-2">
-              ${q.options.map((optText, idx) => {
-                let cls = 'btn btn-white';
-                let extraStyle = 'justify-content:flex-start;text-align:left;padding:12px 14px;height:auto;white-space:normal;line-height:1.45';
-                if (answered) {
-                  if (idx === q.correct_index) {
-                    cls = 'btn';
-                    extraStyle += ';background:#ECFDF5;border:2px solid #10B981;color:#065F46';
-                  } else if (idx === selectedOpt && idx !== q.correct_index) {
-                    cls = 'btn';
-                    extraStyle += ';background:#FFF1F2;border:2px solid #F43F5E;color:#9F1239';
-                  }
-                }
-                return `
-                  <button type="button" class="${cls}" style="${extraStyle}" data-pick-opt="${idx}" ${answered ? 'disabled' : ''}>
-                    <span class="badge ${answered && idx === q.correct_index ? 't-green' : 't-indigo'}" style="min-width:28px;justify-content:center;flex-shrink:0">${KEYS[idx]}</span>
-                    <span style="flex:1;font-weight:700">${u.esc(optText)}</span>
-                  </button>`;
-              }).join('')}
-            </div>
+            <!-- Area Jawaban: Matriks Benar/Salah ATAU Pilihan Ganda A–E -->
+            ${
+              isMatrix && qRenderer && typeof qRenderer.renderMatrixTrueFalse === 'function'
+                ? qRenderer.renderMatrixTrueFalse(q, {
+                    selections: matrixSelections,
+                    evaluation: currentEval,
+                    disabled: answered,
+                  })
+                : `<div class="stack-2">
+                    ${optsList.map((optText, idx) => {
+                      let cls = 'btn btn-white';
+                      let extraStyle = 'justify-content:flex-start;text-align:left;padding:12px 14px;height:auto;white-space:normal;line-height:1.45';
+                      if (answered) {
+                        if (idx === expectedIdx) {
+                          cls = 'btn mtn-opt-correct';
+                        } else if (idx === selectedOpt && idx !== expectedIdx) {
+                          cls = 'btn mtn-opt-wrong';
+                        }
+                      }
+                      return `
+                        <button type="button" class="${cls}" style="${extraStyle}" data-pick-opt="${idx}" ${answered ? 'disabled' : ''}>
+                          <span class="badge ${answered && idx === expectedIdx ? 't-green' : 't-indigo'}" style="min-width:28px;justify-content:center;flex-shrink:0">${KEYS[idx]}</span>
+                          <span style="flex:1;font-weight:700">${u.esc(optText)}</span>
+                        </button>`;
+                    }).join('')}
+                  </div>`
+            }
 
             ${answered ? `
               <div class="card card-pad-sm" style="border-width:2px;border-color:${isCorrect ? '#10B981' : '#F43F5E'};background:${isCorrect ? 'rgba(16,185,129,0.08)' : 'rgba(244,63,94,0.08)'}">
                 <div class="fw-9" style="color:${isCorrect ? '#047857' : '#BE123C'}">
                   ${isCorrect
                     ? (combo >= 2 ? `✓ Jawaban Benar! 🔥 Combo ×${combo} (+${(combo - 1) * 10} Bonus XP)` : '✓ Jawaban Benar!')
-                    : `✕ Kurang Tepat (-1 Oksigen) — Kunci: ${KEYS[q.correct_index]}`}
+                    : (isMatrix && currentEval
+                        ? `✕ Kurang Tepat (-1 Oksigen) — ${currentEval.correctCount}/${currentEval.totalCount} pernyataan tepat`
+                        : `✕ Kurang Tepat (-1 Oksigen) — Kunci: ${KEYS[expectedIdx]}`)}
                 </div>
-                <p class="t-sm fw-6 c-ink mt-1" style="line-height:1.55;margin-bottom:0">${u.esc(q.explanation)}</p>
+                <div class="t-sm fw-6 c-ink mt-1" style="line-height:1.55;margin-bottom:0;white-space:pre-line">${solutionHtml}</div>
               </div>
               <div class="flex justify-end">
                 <button type="button" class="btn btn-primary" data-next-q>
@@ -821,39 +872,74 @@ EK.views = EK.views || {};
           });
         }
 
+        const applyAnswerOutcome = (evalOk, wrongPayload) => {
+          if (q.id && !answeredIds.includes(q.id)) answeredIds.push(q.id);
+          if (evalOk) {
+            score += 1;
+            combo += 1;
+            if (combo > maxCombo) maxCombo = combo;
+            if (combo >= 2) {
+              comboBonusXp += (combo - 1) * 10;
+              if (audio) audio.playSfx('combo', { combo });
+            } else if (audio) {
+              audio.playSfx('correct');
+            }
+          } else {
+            combo = 0;
+            oxygen = Math.max(0, oxygen - 1);
+            wrongItems.push(wrongPayload);
+            if (audio) audio.playSfx('wrong');
+            if (getPrefs().haptics !== false && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+              try { navigator.vibrate(45); } catch (e) {}
+            }
+          }
+          renderQuiz();
+        };
+
         if (!answered) {
-          u.$$('[data-pick-opt]', mRoot).forEach((btn) => {
-            btn.addEventListener('click', () => {
-              selectedOpt = Number(btn.dataset.pickOpt);
-              if (q.id && !answeredIds.includes(q.id)) answeredIds.push(q.id);
-              if (selectedOpt === q.correct_index) {
-                score += 1;
-                combo += 1;
-                if (combo > maxCombo) maxCombo = combo;
-                if (combo >= 2) {
-                  comboBonusXp += (combo - 1) * 10;
-                  if (audio) audio.playSfx('combo', { combo });
-                } else if (audio) {
-                  audio.playSfx('correct');
-                }
-              } else {
-                combo = 0;
-                oxygen = Math.max(0, oxygen - 1);
-                wrongItems.push({ question: q, pickedIndex: selectedOpt });
-                if (audio) audio.playSfx('wrong');
-                if (getPrefs().haptics !== false && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-                  try { navigator.vibrate(45); } catch (e) {}
-                }
-              }
-              renderQuiz();
+          if (isMatrix) {
+            u.$$('[data-tf-pick]', mRoot).forEach((btn) => {
+              btn.addEventListener('click', () => {
+                const [rStr, vStr] = String(btn.dataset.tfPick || '').split(':');
+                const rIdx = Number(rStr);
+                if (Number.isNaN(rIdx)) return;
+                matrixSelections[rIdx] = vStr === 'true';
+                renderQuiz();
+              });
             });
-          });
+            const confirmBtn = u.$('[data-tf-confirm]', mRoot);
+            if (confirmBtn) {
+              confirmBtn.addEventListener('click', () => {
+                const evalRes = qRenderer && typeof qRenderer.evaluateQuestionAnswer === 'function'
+                  ? qRenderer.evaluateQuestionAnswer(q, matrixSelections)
+                  : { isValid: false, isCorrect: false };
+                if (!evalRes.isValid) return;
+                currentEval = evalRes;
+                selectedOpt = evalRes.isCorrect ? 1 : 0;
+                applyAnswerOutcome(evalRes.isCorrect, { question: q, pickedIndex: -1, matrixEval: evalRes });
+              });
+            }
+          } else {
+            u.$$('[data-pick-opt]', mRoot).forEach((btn) => {
+              btn.addEventListener('click', () => {
+                selectedOpt = Number(btn.dataset.pickOpt);
+                const evalRes = qRenderer && typeof qRenderer.evaluateQuestionAnswer === 'function'
+                  ? qRenderer.evaluateQuestionAnswer(q, selectedOpt)
+                  : { isValid: true, isCorrect: selectedOpt === expectedIdx };
+                currentEval = evalRes;
+                applyAnswerOutcome(evalRes.isCorrect, { question: q, pickedIndex: selectedOpt });
+              });
+            });
+          }
         } else {
           const nextBtn = u.$('[data-next-q]', mRoot);
           if (nextBtn) {
             nextBtn.addEventListener('click', () => {
               if (oxygen <= 0) {
                 stopStopwatch();
+                if (qEngine && typeof qEngine.recordAttempt === 'function') {
+                  qEngine.recordAttempt({ mountainId: mountain.id, posIndex: posNode.index, questions });
+                }
                 if (answeredIds.length && typeof store.markQuestionsSeen === 'function') {
                   store.markQuestionsSeen(answeredIds, { pushCloud: true });
                 }
@@ -863,6 +949,9 @@ EK.views = EK.views || {};
               }
               if (qIdx + 1 >= questions.length) {
                 stopStopwatch();
+                if (qEngine && typeof qEngine.recordAttempt === 'function') {
+                  qEngine.recordAttempt({ mountainId: mountain.id, posIndex: posNode.index, questions });
+                }
                 finalResult = store.recordExpeditionPosResult({
                   mountainId: mountain.id,
                   posIndex: posNode.index,
@@ -888,6 +977,8 @@ EK.views = EK.views || {};
               } else {
                 qIdx += 1;
                 selectedOpt = null;
+                matrixSelections = [];
+                currentEval = null;
                 renderQuiz();
               }
             });
@@ -898,17 +989,35 @@ EK.views = EK.views || {};
       renderQuiz();
 
       try {
-        questions = await hybrid.getExpeditionPosQuestions({
-          grade,
-          difficultyLevel: mountain.difficultyTier,
-          count: qCount,
-          seenIds,
-          allowAi: true,
-        });
+        if (qEngine && typeof qEngine.drawMountainQuestions === 'function') {
+          const totalPosForMtn =
+            Number(mountain.totalPos || mountain.posCount || (Array.isArray(mountain.posNodes) ? mountain.posNodes.length : 0)) || 3;
+          questions = qEngine.drawMountainQuestions({
+            mountainId: mountain.id,
+            mountainLevel: mountain.level,
+            posIndex: posNode.index,
+            totalPos: totalPosForMtn,
+            grade,
+            count: qCount,
+            isRetry,
+          });
+        }
+        if (!Array.isArray(questions) || questions.length < qCount) {
+          const extra = await hybrid.getExpeditionPosQuestions({
+            grade,
+            difficultyLevel: mountain.difficultyTier,
+            count: qCount - (questions ? questions.length : 0),
+            seenIds: [...seenIds, ...(questions || []).map((x) => x.id)],
+            allowAi: true,
+          });
+          const normExtra = (extra || []).map((x) => (qSchema ? qSchema.normalizeQuestion(x, { grade }) : x)).filter(Boolean);
+          questions = [...(questions || []), ...normExtra].slice(0, qCount);
+        }
       } catch (e) {
         questions = [];
         for (let i = 0; i < qCount; i += 1) {
-          questions.push(hybrid.generateParametricQuestion(grade, mountain.difficultyTier, i));
+          const rawP = hybrid.generateParametricQuestion(grade, mountain.difficultyTier, i);
+          questions.push(qSchema ? qSchema.normalizeQuestion(rawP, { grade }) : rawP);
         }
       }
       loading = false;
@@ -947,7 +1056,7 @@ EK.views = EK.views || {};
             <div class="flex items-start justify-between flex-wrap gap-3">
               <div style="flex:1;min-width:240px">
                 <div class="flex items-center gap-2 flex-wrap mb-2">
-                  <span class="badge" style="background:rgba(16,185,129,0.22);color:#A7F3D0;border:1px solid rgba(52,211,153,0.45)">EKSPEDISI 10 LEVEL • 26 GUNUNG + MARS</span>
+                  <span class="badge" style="background:rgba(16,185,129,0.22);color:#A7F3D0;border:1px solid rgba(52,211,153,0.45)">EKSPEDISI 10 LEVEL • ${summary.totalMountains} GUNUNG</span>
                   <span class="badge" style="background:rgba(255,255,255,0.12);color:#E0F2FE;border:1px solid rgba(255,255,255,0.2)">Bank Soal Aktif: Kelas ${grade} SMA</span>
                 </div>
                 <h2 class="h-section" style="color:#FFFFFF;margin:0">Peta Ekspedisi Naik Gunung Dunia</h2>
@@ -968,7 +1077,7 @@ EK.views = EK.views || {};
               <div class="mtn-exp-stat">
                 <img src="${u.esc(iconFlag)}" alt="Puncak" />
                 <div>
-                  <div class="mtn-exp-stat-val">${summary.conqueredCount}/${summary.earthTotal}</div>
+                  <div class="mtn-exp-stat-val">${summary.conqueredCount}/${summary.totalMountains}</div>
                   <div class="mtn-exp-stat-lbl">Gunung Ditaklukkan</div>
                 </div>
               </div>
@@ -1253,7 +1362,7 @@ EK.views = EK.views || {};
               <div class="mtn-chest-banner">
                 <div class="flex items-center gap-3">
                   <img src="${u.esc(iconChest)}" alt="Peti Hadiah" style="width:48px;height:48px;object-fit:contain;flex-shrink:0" />
-                  ${rewardImgUrl ? `<img src="${u.esc(rewardImgUrl)}" alt="${u.esc(mtn.unlockAvatarRewardName)}" style="width:48px;height:48px;object-fit:contain;border-radius:12px;background:rgba(255,255,255,0.92);padding:3px;flex-shrink:0" />` : ''}
+                  ${rewardImgUrl ? `<img src="${u.esc(rewardImgUrl)}" alt="${u.esc(mtn.unlockAvatarRewardName)}" class="mtn-reward-icon-tile" style="width:50px;height:50px;padding:4px" />` : ''}
                   <div>
                     <div class="t-xs fw-8" style="color:#FDE68A">${entry.stars >= 1 ? 'HADIAH PUNCAK TERBUKA ✓' : 'HADIAH PUNCAK EKSPEDISI'}</div>
                     <div class="fw-9" style="font-size:15px;color:#FFFFFF">${u.esc(mtn.unlockAvatarRewardName)}</div>

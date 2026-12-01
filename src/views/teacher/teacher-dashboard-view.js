@@ -19,6 +19,7 @@ EK.views = EK.views || {};
     const S = store.get();
     const user = S.user || {};
 
+    let activeMainTab = 'overview'; // 'overview' | 'question-bank'
     let selectedClassId = 'all';
     let classes = [];
     let allStudents = [];
@@ -27,6 +28,253 @@ EK.views = EK.views || {};
     let submissions = [];
     let schoolOverview = null;
     let loading = true;
+    let disposed = false;
+
+    /* State khusus Tab Guru: Bank Soal & Kunci (ala GO Expert) */
+    const tbState = {
+      grade: 'all', // 'all' | '10' | '11' | '12'
+      chapter: 'all',
+      source: 'all', // 'all' | 'buku_paket' | 'arsip_internet' | 'adaptif_ai'
+      format: 'all', // 'all' | 'pg' | 'matrix_tf' | 'table' | 'visual'
+      difficulty: 'all', // 'all' | 'LOTS' | 'MOTS' | 'HOTS'
+      search: '',
+      page: 1,
+      pageSize: 15,
+      expandedSolIds: new Set(),
+      allSolOpen: false,
+    };
+
+    const getTeacherUnifiedPool = () => {
+      const mEngine = EK.mountainQuestionEngine || (EK.utils && EK.utils.mountainQuestionEngine);
+      const qSchema = EK.questionSchema || (EK.utils && EK.utils.questionSchema);
+      const all = [];
+      const seen = new Set();
+      [10, 11, 12].forEach((g) => {
+        let items = [];
+        if (mEngine && typeof mEngine.buildUnifiedGradePool === 'function') {
+          items = mEngine.buildUnifiedGradePool(g);
+        } else if (EK.data && EK.data.hotsBank && typeof EK.data.hotsBank.getCuratedPoolByGrade === 'function') {
+          items = EK.data.hotsBank
+            .getCuratedPoolByGrade(g)
+            .map((raw) => (qSchema ? qSchema.normalizeQuestion(raw, { grade: g }) : raw))
+            .filter(Boolean);
+        }
+        items.forEach((it) => {
+          if (!it || !it.id || seen.has(it.id)) return;
+          seen.add(it.id);
+          all.push(it);
+        });
+      });
+      return all;
+    };
+
+    const classifyTeacherFormat = (q) => {
+      if (q.questionType === 'matrix_tf' || q.question_type === 'true_false_table') return 'matrix_tf';
+      const mediaList = !q.media ? [] : (Array.isArray(q.media) ? q.media : [q.media]);
+      const types = new Set(mediaList.map((m) => m && m.type).filter(Boolean));
+      if (types.has('chart_line') || types.has('chart_bar') || types.has('curve_supply_demand') || types.has('diagram_flow') || types.has('image')) {
+        return 'visual';
+      }
+      if (types.has('table')) return 'table';
+      return 'pg';
+    };
+
+    const renderTeacherQuestionBankHtml = (allPool) => {
+      const qRenderer = EK.questionRenderer || (EK.utils && EK.utils.questionRenderer);
+      const qSchema = EK.questionSchema || (EK.utils && EK.utils.questionSchema);
+
+      const gradeScoped = tbState.grade === 'all'
+        ? allPool
+        : allPool.filter((q) => String(q.grade) === String(tbState.grade));
+
+      /* Daftar bab unik berdasarkan filter kelas */
+      let chapterOptions = [];
+      if (tbState.grade !== 'all' && qSchema && qSchema.CURRICULUM_CHAPTERS && qSchema.CURRICULUM_CHAPTERS[Number(tbState.grade)]) {
+        chapterOptions = qSchema.CURRICULUM_CHAPTERS[Number(tbState.grade)].slice();
+      } else {
+        chapterOptions = Array.from(new Set(gradeScoped.map((q) => q.chapter).filter(Boolean)));
+      }
+      if (tbState.chapter !== 'all' && !chapterOptions.includes(tbState.chapter)) {
+        tbState.chapter = 'all';
+      }
+
+      /* Ringkasan distribusi sumber Bank Soal (pada cakupan kelas aktif) */
+      const distTotal = gradeScoped.length || 1;
+      const cntBook = gradeScoped.filter((q) => q.sourceType === 'buku_paket').length;
+      const cntArc = gradeScoped.filter((q) => q.sourceType === 'arsip_internet').length;
+      const cntAi = gradeScoped.filter((q) => q.sourceType === 'adaptif_ai').length;
+      const pctBook = Math.round((cntBook / distTotal) * 100);
+      const pctArc = Math.round((cntArc / distTotal) * 100);
+      const pctAi = Math.round((cntAi / distTotal) * 100);
+
+      /* Terapkan 6 filter guru */
+      const searchQ = String(tbState.search || '').trim().toLowerCase();
+      const filtered = gradeScoped.filter((q) => {
+        if (tbState.chapter !== 'all' && q.chapter !== tbState.chapter) return false;
+        if (tbState.source !== 'all' && q.sourceType !== tbState.source) return false;
+        if (tbState.difficulty !== 'all' && q.difficultyTier !== tbState.difficulty) return false;
+        if (tbState.format !== 'all') {
+          const fmt = classifyTeacherFormat(q);
+          if (tbState.format === 'pg' && q.questionType !== 'pg') return false;
+          if (tbState.format === 'matrix_tf' && fmt !== 'matrix_tf') return false;
+          if (tbState.format === 'table' && fmt !== 'table') return false;
+          if (tbState.format === 'visual' && fmt !== 'visual') return false;
+        }
+        if (searchQ) {
+          const hay = [
+            q.prompt,
+            q.chapter,
+            q.sourceLabel,
+            Array.isArray(q.options) ? q.options.join(' ') : '',
+            Array.isArray(q.statements) ? q.statements.map((s) => s.text).join(' ') : '',
+            Array.isArray(q.solution) ? q.solution.join(' ') : q.solution,
+          ].join(' ').toLowerCase();
+          if (!hay.includes(searchQ)) return false;
+        }
+        return true;
+      });
+
+      const totalPages = Math.max(1, Math.ceil(filtered.length / tbState.pageSize));
+      if (tbState.page > totalPages) tbState.page = totalPages;
+      const startOffset = (tbState.page - 1) * tbState.pageSize;
+      const pageItems = filtered.slice(startOffset, startOffset + tbState.pageSize);
+
+      const cardsHtml = pageItems.length && qRenderer && typeof qRenderer.renderGoExpertQuestionCard === 'function'
+        ? pageItems.map((q, idx) => {
+            const globalNo = startOffset + idx + 1;
+            const isOpen = tbState.allSolOpen || tbState.expandedSolIds.has(q.id);
+            return qRenderer.renderGoExpertQuestionCard(q, {
+              mode: 'teacher_key',
+              number: globalNo,
+              total: filtered.length,
+              solutionExpanded: isOpen,
+              toggleAttr: 'data-tp-qb-toggle-sol',
+              toggleValue: q.id,
+            });
+          }).join('')
+        : `<div class="card p-5 text-center c-muted fw-7 t-sm">Tidak ada soal yang cocok dengan kombinasi filter ini. Coba ubah kata kunci atau reset filter.</div>`;
+
+      return `
+        <section class="tp-qb-shell stack-4" data-teacher-question-bank>
+          <!-- Ringkasan Distribusi Sumber Bank Soal untuk Pemantauan Guru -->
+          <div class="card p-5 stack-3">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <div>
+                <div class="t-xs fw-9 c-emerald uppercase">MONITORING KOMPOSISI BANK SOAL</div>
+                <h3 class="h-card c-ink mt-1">Distribusi Sumber Bank Soal ${tbState.grade === 'all' ? '(Kelas 10, 11 & 12)' : `(Kelas ${tbState.grade})`}</h3>
+              </div>
+              <span class="badge badge-indigo tabular">${gradeScoped.length} Soal Terkurasi</span>
+            </div>
+
+            <div class="tp-qb-dist-grid">
+              <div class="tp-qb-dist-card is-book">
+                <div class="flex items-center justify-between">
+                  <span class="t-xs fw-8">Buku Paket</span>
+                  <strong class="tabular">${cntBook} (${pctBook}%)</strong>
+                </div>
+                <div class="tp-qb-dist-bar"><span style="width:${pctBook}%"></span></div>
+              </div>
+              <div class="tp-qb-dist-card is-archive">
+                <div class="flex items-center justify-between">
+                  <span class="t-xs fw-8">Arsip Internet</span>
+                  <strong class="tabular">${cntArc} (${pctArc}%)</strong>
+                </div>
+                <div class="tp-qb-dist-bar"><span style="width:${pctArc}%"></span></div>
+              </div>
+              <div class="tp-qb-dist-card is-ai">
+                <div class="flex items-center justify-between">
+                  <span class="t-xs fw-8">Adaptif AI</span>
+                  <strong class="tabular">${cntAi} (${pctAi}%)</strong>
+                </div>
+                <div class="tp-qb-dist-bar"><span style="width:${pctAi}%"></span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 6 Filter Lengkap Khusus Guru -->
+          <div class="card p-4 stack-3">
+            <div class="tp-qb-filter-grid">
+              <div>
+                <label class="label" for="tpQbGrade">Kelas</label>
+                <select id="tpQbGrade" class="input tp-qb-select">
+                  <option value="all" ${tbState.grade === 'all' ? 'selected' : ''}>Semua Kelas (10–12)</option>
+                  <option value="10" ${tbState.grade === '10' ? 'selected' : ''}>Kelas 10 (Fase E)</option>
+                  <option value="11" ${tbState.grade === '11' ? 'selected' : ''}>Kelas 11 (Fase F1)</option>
+                  <option value="12" ${tbState.grade === '12' ? 'selected' : ''}>Kelas 12 (Fase F2)</option>
+                </select>
+              </div>
+              <div>
+                <label class="label" for="tpQbChapter">Bab Kurikulum</label>
+                <select id="tpQbChapter" class="input tp-qb-select">
+                  <option value="all" ${tbState.chapter === 'all' ? 'selected' : ''}>Semua Bab</option>
+                  ${chapterOptions.map((ch) => `<option value="${u.esc(ch)}" ${tbState.chapter === ch ? 'selected' : ''}>${u.esc(ch)}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="label" for="tpQbSource">Sumber Soal</label>
+                <select id="tpQbSource" class="input tp-qb-select">
+                  <option value="all" ${tbState.source === 'all' ? 'selected' : ''}>Semua Sumber</option>
+                  <option value="buku_paket" ${tbState.source === 'buku_paket' ? 'selected' : ''}>Buku Paket</option>
+                  <option value="arsip_internet" ${tbState.source === 'arsip_internet' ? 'selected' : ''}>Arsip Internet</option>
+                  <option value="adaptif_ai" ${tbState.source === 'adaptif_ai' ? 'selected' : ''}>Adaptif AI</option>
+                </select>
+              </div>
+              <div>
+                <label class="label" for="tpQbFormat">Format &amp; Media</label>
+                <select id="tpQbFormat" class="input tp-qb-select">
+                  <option value="all" ${tbState.format === 'all' ? 'selected' : ''}>Semua Format</option>
+                  <option value="pg" ${tbState.format === 'pg' ? 'selected' : ''}>Pilihan Ganda (A–E)</option>
+                  <option value="matrix_tf" ${tbState.format === 'matrix_tf' ? 'selected' : ''}>Matriks Benar / Salah</option>
+                  <option value="table" ${tbState.format === 'table' ? 'selected' : ''}>Bermedia Tabel</option>
+                  <option value="visual" ${tbState.format === 'visual' ? 'selected' : ''}>Grafik, Diagram &amp; Gambar</option>
+                </select>
+              </div>
+              <div>
+                <label class="label" for="tpQbDiff">Tingkat Kesulitan</label>
+                <select id="tpQbDiff" class="input tp-qb-select">
+                  <option value="all" ${tbState.difficulty === 'all' ? 'selected' : ''}>Semua Kesulitan</option>
+                  <option value="LOTS" ${tbState.difficulty === 'LOTS' ? 'selected' : ''}>LOTS (1–2 ★ Dasar)</option>
+                  <option value="MOTS" ${tbState.difficulty === 'MOTS' ? 'selected' : ''}>MOTS (3 ★ Menengah)</option>
+                  <option value="HOTS" ${tbState.difficulty === 'HOTS' ? 'selected' : ''}>HOTS (4–5 ★ Tinggi)</option>
+                </select>
+              </div>
+              <div>
+                <label class="label" for="tpQbSearch">Cari Kata Kunci</label>
+                <div class="flex gap-2">
+                  <input id="tpQbSearch" type="search" class="input tp-qb-select flex-1" placeholder="Cari topik, rumus, akun..." value="${u.esc(tbState.search)}" />
+                  <button type="button" id="tpQbSearchBtn" class="btn btn-secondary btn-sm" title="Terapkan pencarian"><i data-lucide="search" class="ic-xs"></i></button>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between flex-wrap gap-2 pt-2" style="border-top:1px solid var(--border-color,#E2E8F0)">
+              <div class="t-xs fw-8 c-muted">
+                Menampilkan <b class="c-ink">${pageItems.length}</b> dari <b class="c-ink">${filtered.length}</b> soal (Halaman ${tbState.page}/${totalPages}) — Mode Kunci Guru Langsung
+              </div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <button type="button" class="btn btn-secondary btn-xs" id="tpQbToggleAllSol">
+                  <i data-lucide="${tbState.allSolOpen ? 'eye-off' : 'eye'}" class="ic-xs"></i>
+                  <span>${tbState.allSolOpen ? 'Tutup Semua Solusi' : 'Buka Semua Solusi'}</span>
+                </button>
+                <button type="button" class="btn btn-white btn-xs" id="tpQbResetFilter">Reset Filter</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Daftar Soal Kunci & Pembahasan Guru (ala GO Expert) -->
+          <div class="stack-4">${cardsHtml}</div>
+
+          ${
+            totalPages > 1
+              ? `<div class="flex items-center justify-center gap-3 pt-2">
+                   <button type="button" class="btn btn-white btn-sm" id="tpQbPrevPage" ${tbState.page <= 1 ? 'disabled' : ''}>← Sebelumnya</button>
+                   <span class="t-xs fw-8 c-muted tabular">Halaman ${tbState.page} dari ${totalPages}</span>
+                   <button type="button" class="btn btn-white btn-sm" id="tpQbNextPage" ${tbState.page >= totalPages ? 'disabled' : ''}>Berikutnya →</button>
+                 </div>`
+              : ''
+          }
+        </section>`;
+    };
 
     const renderEmblem = (xp) => {
       if (EK.leagueEmblem && typeof EK.leagueEmblem.render === 'function') {
@@ -37,6 +285,7 @@ EK.views = EK.views || {};
     };
 
     const paint = () => {
+      if (disposed || (root.dataset.routeKey && root.dataset.routeKey !== 'teacher-dashboard')) return;
       const visibleStudents =
         selectedClassId === 'all'
           ? allStudents
@@ -120,12 +369,33 @@ EK.views = EK.views || {};
               </div>
             </div>
             <div class="tp-hero-actions">
+              <button type="button" class="btn btn-white btn-sm" data-tp-switch-tab="question-bank"><i data-lucide="book-open-check" class="ic-xs"></i> Bank Soal &amp; Kunci</button>
               <a href="#teacher-classes" class="btn btn-white btn-sm"><i data-lucide="plus" class="ic-xs"></i> Buat Kelas</a>
               <a href="#teacher-assignments" class="btn btn-white btn-sm"><i data-lucide="file-plus-2" class="ic-xs"></i> Buat Tugas</a>
               <a href="#teacher-grades" class="btn btn-white btn-sm"><i data-lucide="download" class="ic-xs"></i> Ekspor Nilai</a>
             </div>
           </section>
 
+          <!-- Sub-Tab Portal Guru: Ringkasan Kelas | Bank Soal & Kunci (Khusus Guru) -->
+          ${(() => {
+            const teacherPool = getTeacherUnifiedPool();
+            return `
+              <div class="tp-subtab-bar" role="tablist" aria-label="Menu Portal Guru">
+                <button type="button" class="tp-subtab-btn ${activeMainTab === 'overview' ? 'active' : ''}" data-tp-switch-tab="overview" role="tab" aria-selected="${activeMainTab === 'overview'}">
+                  <i data-lucide="layout-dashboard" class="ic-xs"></i>
+                  <span>Ringkasan Kelas</span>
+                </button>
+                <button type="button" class="tp-subtab-btn ${activeMainTab === 'question-bank' ? 'active' : ''}" data-tp-switch-tab="question-bank" role="tab" aria-selected="${activeMainTab === 'question-bank'}">
+                  <i data-lucide="book-open-check" class="ic-xs"></i>
+                  <span>Bank Soal &amp; Kunci</span>
+                  <span class="tp-subtab-cnt tabular">${teacherPool.length}</span>
+                </button>
+              </div>
+              ${activeMainTab === 'question-bank' ? renderTeacherQuestionBankHtml(teacherPool) : ''}
+            `;
+          })()}
+
+          ${activeMainTab === 'overview' ? `
           <!-- Filter Kelas -->
           <div class="flex items-center justify-between gap-3 flex-wrap">
             <div>
@@ -295,7 +565,100 @@ EK.views = EK.views || {};
                  </section>`
               : ''
           }
+          ` : ''}
         </div>`;
+
+      u.$$('[data-tp-switch-tab]', root).forEach((btn) =>
+        btn.addEventListener('click', () => {
+          const nextTab = btn.getAttribute('data-tp-switch-tab') || 'overview';
+          if (activeMainTab !== nextTab) {
+            activeMainTab = nextTab;
+            paint();
+          }
+        })
+      );
+
+      if (activeMainTab === 'question-bank') {
+        u.$('#tpQbGrade', root)?.addEventListener('change', (e) => {
+          tbState.grade = e.target.value || 'all';
+          tbState.chapter = 'all';
+          tbState.page = 1;
+          paint();
+        });
+        u.$('#tpQbChapter', root)?.addEventListener('change', (e) => {
+          tbState.chapter = e.target.value || 'all';
+          tbState.page = 1;
+          paint();
+        });
+        u.$('#tpQbSource', root)?.addEventListener('change', (e) => {
+          tbState.source = e.target.value || 'all';
+          tbState.page = 1;
+          paint();
+        });
+        u.$('#tpQbFormat', root)?.addEventListener('change', (e) => {
+          tbState.format = e.target.value || 'all';
+          tbState.page = 1;
+          paint();
+        });
+        u.$('#tpQbDiff', root)?.addEventListener('change', (e) => {
+          tbState.difficulty = e.target.value || 'all';
+          tbState.page = 1;
+          paint();
+        });
+        const applySearch = () => {
+          const el = u.$('#tpQbSearch', root);
+          tbState.search = el ? el.value : '';
+          tbState.page = 1;
+          paint();
+        };
+        u.$('#tpQbSearchBtn', root)?.addEventListener('click', applySearch);
+        u.$('#tpQbSearch', root)?.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            applySearch();
+          }
+        });
+        u.$('#tpQbToggleAllSol', root)?.addEventListener('click', () => {
+          tbState.allSolOpen = !tbState.allSolOpen;
+          if (!tbState.allSolOpen) tbState.expandedSolIds.clear();
+          paint();
+        });
+        u.$('#tpQbResetFilter', root)?.addEventListener('click', () => {
+          tbState.grade = 'all';
+          tbState.chapter = 'all';
+          tbState.source = 'all';
+          tbState.format = 'all';
+          tbState.difficulty = 'all';
+          tbState.search = '';
+          tbState.page = 1;
+          paint();
+        });
+        u.$$('[data-tp-qb-toggle-sol]', root).forEach((btn) =>
+          btn.addEventListener('click', () => {
+            const qId = btn.getAttribute('data-tp-qb-toggle-sol') || '';
+            if (!qId) return;
+            if (tbState.allSolOpen) {
+              tbState.allSolOpen = false;
+              tbState.expandedSolIds.clear();
+            } else if (tbState.expandedSolIds.has(qId)) {
+              tbState.expandedSolIds.delete(qId);
+            } else {
+              tbState.expandedSolIds.add(qId);
+            }
+            paint();
+          })
+        );
+        u.$('#tpQbPrevPage', root)?.addEventListener('click', () => {
+          if (tbState.page > 1) {
+            tbState.page -= 1;
+            paint();
+          }
+        });
+        u.$('#tpQbNextPage', root)?.addEventListener('click', () => {
+          tbState.page += 1;
+          paint();
+        });
+      }
 
       u.$('#tpHeroAvatarBtn', root)?.addEventListener('click', () => {
         if (EK.teacherAvatar) EK.teacherAvatar.openModal({ user: store.get().user || user, onUpdated: () => paint() });
@@ -351,6 +714,8 @@ EK.views = EK.views || {};
     };
 
     loadData();
-    return () => {};
+    return () => {
+      disposed = true;
+    };
   };
 })();

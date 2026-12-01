@@ -505,7 +505,7 @@ EK.views = EK.views || {};
               <div class="battle-score me">
                 ${u.renderUserAvatar(S.user, 32)}
                 <div class="min-w-0 flex-1">
-                  <div class="t-xs fw-8 c-ink truncate">${u.esc(S.user.name.split(' ')[0])} (Kamu)</div>
+                  <div class="t-xs fw-8 c-ink truncate">${u.esc(u.nickName ? u.nickName(S.user.name) : S.user.name.split(' ')[0])} (Kamu)</div>
                   <div class="display fw-9 t-md c-gold tabular">${myScore} pts</div>
                 </div>
               </div>

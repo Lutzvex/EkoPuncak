@@ -35,6 +35,7 @@ import {
   getBorderAsset,
   getCosmeticById,
 } from '../data/avatarCosmetics';
+import { MOUNTAINS, summarizeExpedition } from '../data/mountains-expedition';
 import EkoAvatarCanvas, {
   isValidHex,
   normalizeCharacterConfig,
@@ -137,16 +138,39 @@ const EDUCATOR_PRESETS = [
   },
 ];
 
-function VectorTile({ category, itemId, label, active, onPress, isNone = false, draftBuilder }) {
+function VectorTile({
+  category,
+  itemId,
+  label,
+  active,
+  onPress,
+  isNone = false,
+  draftBuilder,
+  mountainName = '',
+  unlocked = true,
+}) {
   const isCostume = category === 'costume';
+  const isReward = Boolean(mountainName);
+  const isLocked = isReward && !unlocked;
   return (
     <TouchableOpacity
       onPress={onPress}
       activeOpacity={0.8}
-      accessibilityLabel={label}
-      style={[styles.itemTile, isCostume && styles.itemTileCostume, active && styles.itemTileActive]}
+      accessibilityLabel={isReward ? `${label} — ${isLocked ? `Taklukkan ${mountainName}` : `Hadiah ${mountainName}`}` : label}
+      style={[
+        styles.itemTile,
+        isCostume && styles.itemTileCostume,
+        isReward && !isLocked && styles.itemTileRewardOpen,
+        isLocked && styles.itemTileRewardLocked,
+        active && styles.itemTileActive,
+      ]}
     >
-      <View style={[styles.thumbBox, isCostume && styles.thumbBoxCostume]}>
+      {isLocked ? (
+        <View style={styles.mtnLockBadge}>
+          <Ionicons name="lock-closed" size={11} color="#FDE68A" />
+        </View>
+      ) : null}
+      <View style={[styles.thumbBox, isCostume && styles.thumbBoxCostume, isLocked && { opacity: 0.52 }]}>
         {isNone ? (
           <View style={styles.noneCircle}>
             <Text style={styles.noneSymbol}>∅</Text>
@@ -156,7 +180,7 @@ function VectorTile({ category, itemId, label, active, onPress, isNone = false, 
             category={category}
             itemId={itemId}
             draftBuilder={draftBuilder}
-            size={isCostume ? 68 : 56}
+            size={isCostume ? 64 : 54}
           />
         )}
       </View>
@@ -164,22 +188,40 @@ function VectorTile({ category, itemId, label, active, onPress, isNone = false, 
   );
 }
 
-function PngTile({ assetId, label, active, onPress, isNone = false }) {
+function PngTile({ assetId, label, active, onPress, isNone = false, mountainName = '', unlocked = true }) {
   const src = isNone ? null : getAvatarAssetSource(assetId);
+  const isReward = Boolean(mountainName);
+  const isLocked = isReward && !unlocked;
+  const isBg = String(assetId || '').startsWith('bg_');
   return (
     <TouchableOpacity
       onPress={onPress}
       activeOpacity={0.8}
-      accessibilityLabel={label}
-      style={[styles.itemTile, active && styles.itemTileActive]}
+      accessibilityLabel={isReward ? `${label} — ${isLocked ? `Taklukkan ${mountainName}` : `Hadiah ${mountainName}`}` : label}
+      style={[
+        styles.itemTile,
+        isReward && !isLocked && styles.itemTileRewardOpen,
+        isLocked && styles.itemTileRewardLocked,
+        active && styles.itemTileActive,
+      ]}
     >
-      <View style={styles.thumbBox}>
+      {isLocked ? (
+        <View style={styles.mtnLockBadge}>
+          <Ionicons name="lock-closed" size={11} color="#FDE68A" />
+        </View>
+      ) : null}
+      <View style={[styles.thumbBox, isLocked && { opacity: 0.52 }]}>
         {isNone ? (
           <View style={styles.noneCircle}>
             <Text style={styles.noneSymbol}>∅</Text>
           </View>
         ) : src ? (
-          <Image source={src} style={styles.pngThumbImg} resizeMode="contain" fadeDuration={0} />
+          <Image
+            source={src}
+            style={isBg ? styles.pngThumbBgImg : styles.pngThumbImg}
+            resizeMode={isBg ? 'cover' : 'contain'}
+            fadeDuration={0}
+          />
         ) : null}
       </View>
     </TouchableOpacity>
@@ -211,6 +253,7 @@ function ColorSwatchRow({ colors, selected, onSelect }) {
 export default function AvatarStudioModal({
   visible,
   user,
+  isTeacher = false,
   title,
   subtitle,
   onSave,
@@ -224,10 +267,35 @@ export default function AvatarStudioModal({
   const androidTop = Platform.OS === 'android' ? StatusBar.currentHeight || 28 : 0;
   const topHeaderPad = Math.max(insets.top, androidTop, 20) + 8;
   const bottomFooterPad = Math.max(insets.bottom, 16);
-  const isTeacherUser = user?.role === 'teacher';
+  const isTeacherUser = Boolean(isTeacher || user?.role === 'teacher');
   const userName = user?.name || user?.fullName || (isTeacherUser ? 'Guru' : 'Siswa');
 
-  const [draft, setDraft] = useState(() => normalizeAvatarConfig(user || {}));
+  const unlockedMountainRewards = React.useMemo(() => {
+    const unlocked = new Set();
+    if (isTeacherUser) return unlocked;
+    const prog = appState?.mountainExpeditionProgress || user?.mountainExpeditionProgress || {};
+    if (Array.isArray(prog.unlockedRewards)) {
+      prog.unlockedRewards.forEach((id) => { if (id) unlocked.add(String(id)); });
+    }
+    try {
+      const sum = summarizeExpedition(prog);
+      (sum.unlockedRewards || []).forEach((id) => { if (id) unlocked.add(String(id)); });
+    } catch (e) {}
+    if (prog.mountains && typeof prog.mountains === 'object') {
+      MOUNTAINS.forEach((m) => {
+        const entry = prog.mountains[m.id];
+        if (entry && (Number(entry.stars) >= 1 || entry.conqueredAt || Number(entry.completedPos) >= (Number(m.postCount) || 3))) {
+          if (m.unlockAvatarRewardId) unlocked.add(String(m.unlockAvatarRewardId));
+        }
+      });
+    }
+    return unlocked;
+  }, [isTeacherUser, appState?.mountainExpeditionProgress, user?.mountainExpeditionProgress]);
+
+  const [draft, setDraft] = useState(() => {
+    const norm = normalizeAvatarConfig(user || {});
+    return isTeacherUser ? { ...norm, equipped_border: null, equipped_badge: null, unlocked_cosmetics: [] } : norm;
+  });
   const [mainMode, setMainMode] = useState('initial'); // 'initial' | 'studio' | 'upload' | 'borders' | 'badges'
   const [charTab, setCharTab] = useState('avatar'); // 'avatar' | 'costumes'
   const [builderCat, setBuilderCat] = useState('body');
@@ -238,7 +306,11 @@ export default function AvatarStudioModal({
   useEffect(() => {
     if (!visible) return;
     const norm = normalizeAvatarConfig(user || {});
-    setDraft(norm);
+    setDraft(
+      isTeacherUser
+        ? { ...norm, equipped_border: null, equipped_badge: null, unlocked_cosmetics: [] }
+        : norm
+    );
     setMainMode(
       norm.type === 'upload'
         ? 'upload'
@@ -247,15 +319,18 @@ export default function AvatarStudioModal({
           : 'initial'
     );
     setCharTab('avatar');
-  }, [visible, user]);
+  }, [visible, user, isTeacherUser]);
 
   const previewUser = {
+    role: isTeacherUser ? 'teacher' : (user?.role || 'student'),
     name: userName,
     avatarType: draft.type,
     avatarInitials: draft.initials,
     avatarColor: draft.initialColor,
     avatarImage: draft.type === 'upload' ? draft.uploadDataUrl : '',
-    avatarConfig: draft,
+    avatarConfig: isTeacherUser
+      ? { ...draft, equipped_border: null, equipped_badge: null, unlocked_cosmetics: [] }
+      : draft,
   };
 
   const applyBuilderPatch = (patch, isShuffle = false) => {
@@ -270,8 +345,23 @@ export default function AvatarStudioModal({
     else setPopTick((n) => n + 1);
   };
 
+  const handleRewardSelect = (item, patch) => {
+    if (item && item.mountainId && !unlockedMountainRewards.has(item.id)) {
+      const legacyBgAllowed = item.id === 'bg_01' && draft.builder?.bg === 'bg_01';
+      if (!legacyBgAllowed) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+        Alert.alert(
+          `${item.label} Terkunci 🔒`,
+          `Taklukkan ${item.mountainName} di Ekspedisi Naik Gunung untuk membuka hadiah avatar ini!`
+        );
+        return;
+      }
+    }
+    applyBuilderPatch(patch);
+  };
+
   const randomizeCharacter = () => {
-    applyBuilderPatch(randomizeVectorConfig(draft.builder), true);
+    applyBuilderPatch(randomizeVectorConfig(draft.builder, unlockedMountainRewards), true);
   };
 
   const pushToHistory = (cfg) => {
@@ -321,10 +411,12 @@ export default function AvatarStudioModal({
     const evalSource = appState
       ? { ...appState, user: { ...(appState.user || {}), ...(user || {}), avatarConfig: draft } }
       : { user: { ...(user || {}), avatarConfig: draft } };
-    const cosEval = evaluateCosmetics(evalSource);
-    const mergedUnlocked = Array.from(new Set([...(draft.unlocked_cosmetics || []), ...(cosEval.unlockedIds || [])]));
-    const safeBorder = draft.equipped_border && mergedUnlocked.includes(draft.equipped_border) ? draft.equipped_border : null;
-    const safeBadge = draft.equipped_badge && mergedUnlocked.includes(draft.equipped_badge) ? draft.equipped_badge : null;
+    const cosEval = isTeacherUser ? { unlockedIds: [] } : evaluateCosmetics(evalSource);
+    const mergedUnlocked = isTeacherUser
+      ? []
+      : Array.from(new Set([...(draft.unlocked_cosmetics || []), ...(cosEval.unlockedIds || [])]));
+    const safeBorder = !isTeacherUser && draft.equipped_border && mergedUnlocked.includes(draft.equipped_border) ? draft.equipped_border : null;
+    const safeBadge = !isTeacherUser && draft.equipped_badge && mergedUnlocked.includes(draft.equipped_badge) ? draft.equipped_badge : null;
 
     const preparedDraft = {
       ...draft,
@@ -391,9 +483,28 @@ export default function AvatarStudioModal({
         return;
       }
 
+      const pickedAsset = pickerRes.assets[0];
+      const pickedMime = String(pickedAsset.mimeType || '').trim().toLowerCase();
+      const pickedName = String(pickedAsset.fileName || pickedAsset.uri || '').trim().toLowerCase();
+      if (/\.(svg|svgz|html?|xml|js)(?:\?.*)?$/i.test(pickedName) || /svg|html|xml/i.test(pickedMime)) {
+        Alert.alert('Format Tidak Diizinkan', 'File SVG/HTML tidak diizinkan demi keamanan. Pilih foto JPG, PNG, atau WEBP.');
+        setProcessingImg(false);
+        return;
+      }
+      if (pickedMime && !/^image\/(jpeg|jpg|png|webp|heic|heif)$/i.test(pickedMime)) {
+        Alert.alert('Format Tidak Didukung', 'Pilih foto berformat JPG, PNG, atau WEBP.');
+        setProcessingImg(false);
+        return;
+      }
+      if (typeof pickedAsset.fileSize === 'number' && pickedAsset.fileSize > 5 * 1024 * 1024) {
+        Alert.alert('Ukuran Foto Terlalu Besar', 'Maksimal ukuran file foto yang dipilih adalah 5 MB.');
+        setProcessingImg(false);
+        return;
+      }
+
       let compress = 0.75;
       let manip = await ImageManipulator.manipulateAsync(
-        pickerRes.assets[0].uri,
+        pickedAsset.uri,
         [{ resize: { width: 256, height: 256 } }],
         { compress, format: ImageManipulator.SaveFormat.JPEG, base64: true }
       );
@@ -723,6 +834,7 @@ export default function AvatarStudioModal({
     }
 
     if (builderCat === 'headwear') {
+      const items = isTeacherUser ? HEADWEAR_STYLES.filter((x) => !x.mountainId) : HEADWEAR_STYLES;
       return (
         <View>
           <T style={styles.ctrlHeading}>WARNA HIJAB &amp; TOPI</T>
@@ -742,15 +854,17 @@ export default function AvatarStudioModal({
               active={!b.headwear}
               onPress={() => applyBuilderPatch({ headwear: '' })}
             />
-            {HEADWEAR_STYLES.map((item) => (
+            {items.map((item) => (
               <VectorTile
                 key={item.id}
                 category="headwear"
                 itemId={item.id}
                 label={item.label}
+                mountainName={item.mountainName || ''}
+                unlocked={!item.mountainId || unlockedMountainRewards.has(item.id)}
                 draftBuilder={b}
                 active={b.headwear === item.id}
-                onPress={() => applyBuilderPatch({ headwear: item.id })}
+                onPress={() => handleRewardSelect(item, { headwear: item.id })}
               />
             ))}
           </View>
@@ -759,6 +873,7 @@ export default function AvatarStudioModal({
     }
 
     if (builderCat === 'outfit') {
+      const items = isTeacherUser ? OUTFIT_STYLES.filter((x) => !x.mountainId) : OUTFIT_STYLES;
       return (
         <View>
           {Boolean(b.costume) && (
@@ -777,15 +892,17 @@ export default function AvatarStudioModal({
           />
           <T style={[styles.ctrlHeading, { marginTop: 8 }]}>MODEL BAJU</T>
           <View style={styles.itemGrid}>
-            {OUTFIT_STYLES.map((item) => (
+            {items.map((item) => (
               <VectorTile
                 key={item.id}
                 category="outfit"
                 itemId={item.id}
                 label={item.label}
+                mountainName={item.mountainName || ''}
+                unlocked={!item.mountainId || unlockedMountainRewards.has(item.id)}
                 draftBuilder={b}
                 active={!b.costume && b.outfit === item.id}
-                onPress={() => applyBuilderPatch({ outfit: item.id, costume: '' })}
+                onPress={() => handleRewardSelect(item, { outfit: item.id, costume: '' })}
               />
             ))}
           </View>
@@ -794,6 +911,7 @@ export default function AvatarStudioModal({
     }
 
     if (builderCat === 'accessory') {
+      const items = isTeacherUser ? ACCESSORY_STYLES.filter((x) => !x.mountainId) : ACCESSORY_STYLES;
       return (
         <View>
           <T style={styles.ctrlHeading}>AKSESORI</T>
@@ -807,15 +925,17 @@ export default function AvatarStudioModal({
               active={!b.accessory}
               onPress={() => applyBuilderPatch({ accessory: '' })}
             />
-            {ACCESSORY_STYLES.map((item) => (
+            {items.map((item) => (
               <VectorTile
                 key={item.id}
                 category="accessory"
                 itemId={item.id}
                 label={item.label}
+                mountainName={item.mountainName || ''}
+                unlocked={!item.mountainId || unlockedMountainRewards.has(item.id)}
                 draftBuilder={b}
                 active={b.accessory === item.id}
-                onPress={() => applyBuilderPatch({ accessory: item.id })}
+                onPress={() => handleRewardSelect(item, { accessory: item.id })}
               />
             ))}
           </View>
@@ -824,17 +944,22 @@ export default function AvatarStudioModal({
     }
 
     // Latar & Pet
+    const pngBgs = isTeacherUser ? PNG_BACKGROUNDS.filter((x) => !x.mountainId) : PNG_BACKGROUNDS;
+    const pngPets = isTeacherUser ? PNG_PETS.filter((x) => !x.mountainId) : PNG_PETS;
+    const pngFrames = isTeacherUser ? [] : PNG_FRAMES;
     return (
       <View>
         <T style={styles.ctrlHeading}>LATAR GUNUNG</T>
         <View style={styles.itemGrid}>
-          {PNG_BACKGROUNDS.map((item) => (
+          {pngBgs.map((item) => (
             <PngTile
               key={item.id}
               assetId={item.id}
               label={item.label}
+              mountainName={item.mountainName || ''}
+              unlocked={!item.mountainId || unlockedMountainRewards.has(item.id) || (item.id === 'bg_01' && b.bg === 'bg_01')}
               active={b.bg === item.id}
-              onPress={() => applyBuilderPatch({ bg: item.id })}
+              onPress={() => handleRewardSelect(item, { bg: item.id })}
             />
           ))}
         </View>
@@ -871,36 +996,44 @@ export default function AvatarStudioModal({
             active={!b.pet}
             onPress={() => applyBuilderPatch({ pet: '' })}
           />
-          {PNG_PETS.map((item) => (
+          {pngPets.map((item) => (
             <PngTile
               key={item.id}
               assetId={item.id}
               label={item.label}
+              mountainName={item.mountainName || ''}
+              unlocked={!item.mountainId || unlockedMountainRewards.has(item.id)}
               active={b.pet === item.id}
-              onPress={() => applyBuilderPatch({ pet: item.id })}
+              onPress={() => handleRewardSelect(item, { pet: item.id })}
             />
           ))}
         </View>
 
-        <T style={[styles.ctrlHeading, { marginTop: 14 }]}>BINGKAI LIGA</T>
-        <View style={styles.itemGrid}>
-          <PngTile
-            assetId=""
-            label="Tanpa Bingkai"
-            isNone
-            active={!b.frame}
-            onPress={() => applyBuilderPatch({ frame: '' })}
-          />
-          {PNG_FRAMES.map((item) => (
-            <PngTile
-              key={item.id}
-              assetId={item.id}
-              label={item.label}
-              active={b.frame === item.id}
-              onPress={() => applyBuilderPatch({ frame: item.id })}
-            />
-          ))}
-        </View>
+        {pngFrames.length > 0 ? (
+          <>
+            <T style={[styles.ctrlHeading, { marginTop: 14 }]}>BINGKAI LIGA (HADIAH EKSPEDISI)</T>
+            <View style={styles.itemGrid}>
+              <PngTile
+                assetId=""
+                label="Tanpa Bingkai"
+                isNone
+                active={!b.frame}
+                onPress={() => applyBuilderPatch({ frame: '' })}
+              />
+              {pngFrames.map((item) => (
+                <PngTile
+                  key={item.id}
+                  assetId={item.id}
+                  label={item.label}
+                  mountainName={item.mountainName || ''}
+                  unlocked={!item.mountainId || unlockedMountainRewards.has(item.id)}
+                  active={b.frame === item.id}
+                  onPress={() => handleRewardSelect(item, { frame: item.id })}
+                />
+              ))}
+            </View>
+          </>
+        ) : null}
       </View>
     );
   };
@@ -960,8 +1093,12 @@ export default function AvatarStudioModal({
               { id: 'initial', label: 'Inisial', prefix: 'Aa', icon: null },
               { id: 'studio', label: 'Karakter', prefix: '', icon: 'sparkles' },
               { id: 'upload', label: 'Upload Foto', prefix: '', icon: 'image-outline' },
-              { id: 'borders', label: `Border (${unlockedCosCount}/8)`, prefix: '', icon: 'scan-outline' },
-              { id: 'badges', label: `Badge (${unlockedCosCount}/8)`, prefix: '', icon: 'ribbon-outline' },
+              ...(!isTeacherUser
+                ? [
+                    { id: 'borders', label: `Border (${unlockedCosCount}/8)`, prefix: '', icon: 'scan-outline' },
+                    { id: 'badges', label: `Badge (${unlockedCosCount}/8)`, prefix: '', icon: 'ribbon-outline' },
+                  ]
+                : []),
             ].map((tab) => {
               const active = mainMode === tab.id;
               const inactiveColor = mainMode === 'studio' ? '#E2E8F0' : (theme.isDark ? '#CBD5E1' : '#334155');
@@ -1011,8 +1148,8 @@ export default function AvatarStudioModal({
         </View>
 
         <ScrollView contentContainerStyle={{ paddingBottom: bottomFooterPad + 24 }}>
-          {mainMode === 'borders' && renderCosmeticsTab('borders')}
-          {mainMode === 'badges' && renderCosmeticsTab('badges')}
+          {!isTeacherUser && mainMode === 'borders' && renderCosmeticsTab('borders')}
+          {!isTeacherUser && mainMode === 'badges' && renderCosmeticsTab('badges')}
 
           {/* ================= MODE 1: INISIAL ================= */}
           {mainMode === 'initial' && (
@@ -1118,13 +1255,23 @@ export default function AvatarStudioModal({
 
               {/* Stage Karakter Beranimasi 60 FPS (Auto Blink, Breathing, Sway, Pet Float) */}
               <View style={styles.stageBox}>
-                <EkoAvatarCanvas
-                  config={draft.builder}
-                  size={158}
-                  animated
-                  popTrigger={popTick}
-                  shuffleTrigger={shuffleTick}
-                />
+                {!isTeacherUser && (draft.equipped_border || draft.equipped_badge) ? (
+                  <AvatarWithFrame
+                    user={{ ...previewUser, avatarType: 'builder', avatarConfig: { ...draft, type: 'builder' } }}
+                    size={158}
+                    borderId={draft.equipped_border}
+                    badgeId={draft.equipped_badge}
+                    animated
+                  />
+                ) : (
+                  <EkoAvatarCanvas
+                    config={draft.builder}
+                    size={158}
+                    animated
+                    popTrigger={popTick}
+                    shuffleTrigger={shuffleTick}
+                  />
+                )}
               </View>
 
               {isTeacherUser && (
@@ -1214,15 +1361,17 @@ export default function AvatarStudioModal({
                       active={!b.costume}
                       onPress={() => applyBuilderPatch({ costume: '' })}
                     />
-                    {COSTUME_STYLES.map((c) => (
+                    {(isTeacherUser ? COSTUME_STYLES.filter((x) => !x.mountainId) : COSTUME_STYLES).map((c) => (
                       <VectorTile
                         key={c.id}
                         category="costume"
                         itemId={c.id}
                         label={c.label}
+                        mountainName={c.mountainName || ''}
+                        unlocked={!c.mountainId || unlockedMountainRewards.has(c.id)}
                         draftBuilder={b}
                         active={b.costume === c.id}
-                        onPress={() => applyBuilderPatch({ costume: c.id })}
+                        onPress={() => handleRewardSelect(c, { costume: c.id })}
                       />
                     ))}
                   </View>
@@ -1569,6 +1718,29 @@ const styles = StyleSheet.create({
     borderColor: '#10B981',
     backgroundColor: 'rgba(16,185,129,0.22)',
   },
+  itemTileRewardOpen: {
+    borderColor: 'rgba(52,211,153,0.52)',
+    backgroundColor: 'rgba(16,185,129,0.12)',
+  },
+  itemTileRewardLocked: {
+    opacity: 0.78,
+    borderStyle: 'dashed',
+    borderColor: 'rgba(148,163,184,0.45)',
+  },
+  mtnLockBadge: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: 'rgba(15,23,42,0.88)',
+    borderWidth: 1,
+    borderColor: 'rgba(148,163,184,0.5)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 4,
+  },
   thumbBox: {
     width: 62,
     height: 62,
@@ -1583,6 +1755,7 @@ const styles = StyleSheet.create({
     height: 76,
   },
   pngThumbImg: { width: 56, height: 56 },
+  pngThumbBgImg: { width: '100%', height: '100%' },
   noneCircle: {
     width: 36,
     height: 36,

@@ -257,9 +257,11 @@ window.EK = window.EkoPuncak;
     }
 
     const cosApi = EK.avatarCosmetics || null;
-    const eqCos = cosApi && typeof cosApi.extractEquippedCosmetics === 'function'
-      ? cosApi.extractEquippedCosmetics(userObj)
-      : { equipped_border: raw.equipped_border || null, equipped_badge: raw.equipped_badge || null, unlocked_cosmetics: Array.isArray(raw.unlocked_cosmetics) ? raw.unlocked_cosmetics : [] };
+    const eqCos = isTeacher
+      ? { equipped_border: null, equipped_badge: null, unlocked_cosmetics: [] }
+      : cosApi && typeof cosApi.extractEquippedCosmetics === 'function'
+        ? cosApi.extractEquippedCosmetics(userObj)
+        : { equipped_border: raw.equipped_border || null, equipped_badge: raw.equipped_badge || null, unlocked_cosmetics: Array.isArray(raw.unlocked_cosmetics) ? raw.unlocked_cosmetics : [] };
 
     const base = {
       version: 3,
@@ -333,8 +335,8 @@ window.EK = window.EkoPuncak;
          </div>`
       : '';
 
-    // 4. Bingkai Liga PNG (frame_gold / frame_emerald) di atas circular clip
-    const hasFrame = Boolean(b.frame && vec && vec.PNG_FRAME_SET.has(b.frame));
+    // 4. Bingkai Liga PNG (frame_gold / frame_emerald) — disembunyikan otomatis bila memakai Border Avatar persegi
+    const hasFrame = Boolean(!opts.roundedSquare && b.frame && vec && vec.PNG_FRAME_SET.has(b.frame));
     const frameHtml = hasFrame
       ? `<img src="${esc(manifest.assetUrl(b.frame))}" alt="Bingkai Liga" class="eko-av3-frame-img" draggable="false" decoding="async" />`
       : '';
@@ -359,7 +361,7 @@ window.EK = window.EkoPuncak;
     ]
       .filter(Boolean)
       .join(' ');
-    const radiusStyle = opts.roundedSquare ? 'border-radius:18%;' : '';
+    const radiusStyle = opts.roundedSquare ? 'border-radius:14%;' : 'border-radius:50%;';
 
     return `
       <span class="${classes}${animFxClass}${extraClass}" data-eko-avatar="true" data-avatar-engine="vector_v3" style="width:${px}px;height:${px}px;${radiusStyle}">
@@ -377,7 +379,7 @@ window.EK = window.EkoPuncak;
   function renderUserAvatar(userOrCfg, sizePx = 40, extraClass = '', opts = {}) {
     const px = Math.max(16, Number(sizePx) || 40);
     const extra = extraClass ? ` ${esc(extraClass)}` : '';
-    const radiusCss = opts.roundedSquare ? '18%' : '999px';
+    const radiusCss = opts.roundedSquare ? '14%' : '50%';
     if (typeof userOrCfg === 'string') {
       const ini = autoInitials(userOrCfg);
       const fs = Math.max(10, Math.round(px * 0.37));
@@ -385,14 +387,20 @@ window.EK = window.EkoPuncak;
     }
 
     const cfg = normalizeAvatarConfig(userOrCfg || {});
+    const isTeacher = Boolean(opts.isTeacher || (userOrCfg && userOrCfg.role === 'teacher'));
 
-    if (!opts.raw && EK.avatarWithFrame && typeof EK.avatarWithFrame.render === 'function' && (cfg.equipped_border || cfg.equipped_badge)) {
+    if (!opts.raw && !isTeacher && EK.avatarWithFrame && typeof EK.avatarWithFrame.render === 'function' && (cfg.equipped_border || cfg.equipped_badge)) {
       return EK.avatarWithFrame.render(userOrCfg, px, { ...opts, extraClass });
     }
 
-    if (cfg.type === 'upload' && cfg.uploadDataUrl) {
+    const safeUploadSrc = cfg.uploadDataUrl
+      ? (EK.u && typeof EK.u.safeUrl === 'function'
+          ? EK.u.safeUrl(cfg.uploadDataUrl, { allowDataImage: true })
+          : (/^(?:https?:\/\/|data:image\/(?:jpeg|jpg|png|webp);base64,)/i.test(cfg.uploadDataUrl) ? cfg.uploadDataUrl : ''))
+      : '';
+    if (cfg.type === 'upload' && safeUploadSrc) {
       const celebrateCls = opts.celebrate && !isReduceMotionEnabled() ? ' is-celebrate' : '';
-      return `<span class="avatar${celebrateCls}${extra}" style="width:${px}px;height:${px}px;border-radius:${radiusCss};padding:0;overflow:hidden;background:#0F172A;flex-shrink:0"><img src="${esc(cfg.uploadDataUrl)}" alt="${esc((userOrCfg && userOrCfg.name) || 'Avatar')}" style="width:100%;height:100%;object-fit:cover;display:block;border-radius:${radiusCss}" /></span>`;
+      return `<span class="avatar${celebrateCls}${extra}" style="width:${px}px;height:${px}px;border-radius:${radiusCss};padding:0;overflow:hidden;background:#0F172A;flex-shrink:0"><img src="${esc(safeUploadSrc)}" alt="${esc((userOrCfg && userOrCfg.name) || 'Avatar')}" style="width:100%;height:100%;object-fit:cover;display:block;border-radius:${radiusCss}" /></span>`;
     }
 
     if (cfg.type === 'builder') {
@@ -463,8 +471,17 @@ window.EK = window.EkoPuncak;
         return;
       }
 
+      const rawName = String((fileOrImg && fileOrImg.name) || '').trim().toLowerCase();
+      if (/\.(svg|svgz|html?|xml|js|mjs|php)$/i.test(rawName)) {
+        reject(new Error('Format SVG/HTML tidak diizinkan demi keamanan. Gunakan JPG, PNG, atau WEBP.'));
+        return;
+      }
       if (!fileOrImg || !fileOrImg.type || !/^image\/(jpeg|jpg|png|webp)$/i.test(fileOrImg.type)) {
         reject(new Error('Format gambar harus JPG, PNG, atau WEBP.'));
+        return;
+      }
+      if (rawName && /\.[a-z0-9]+$/i.test(rawName) && !/\.(jpe?g|png|webp)$/i.test(rawName)) {
+        reject(new Error('Ekstensi file harus .jpg, .jpeg, .png, atau .webp.'));
         return;
       }
       if (fileOrImg.size > 2 * 1024 * 1024) {
@@ -472,15 +489,39 @@ window.EK = window.EkoPuncak;
         return;
       }
 
-      const reader = new FileReader();
-      reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
-      reader.onload = () => {
-        const img = new Image();
-        img.onerror = () => reject(new Error('File gambar tidak valid.'));
-        img.onload = () => runWithImg(img);
-        img.src = reader.result;
+      const loadImageFromFile = () => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('File gambar tidak valid.'));
+          img.onload = () => runWithImg(img);
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(fileOrImg);
       };
-      reader.readAsDataURL(fileOrImg);
+
+      /* Verifikasi magic bytes agar file SVG/HTML yang diganti ekstensi tetap ditolak */
+      if (typeof fileOrImg.slice === 'function' && typeof Blob !== 'undefined') {
+        const headerSlice = fileOrImg.slice(0, 12);
+        const checkHeader = (buf) => {
+          const b = new Uint8Array(buf || []);
+          const isJpeg = b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+          const isPng = b.length >= 4 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47;
+          const isWebp = b.length >= 12 && b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50;
+          if (!isJpeg && !isPng && !isWebp) {
+            reject(new Error('Isi file bukan gambar JPG, PNG, atau WEBP yang valid.'));
+            return;
+          }
+          loadImageFromFile();
+        };
+        if (typeof headerSlice.arrayBuffer === 'function') {
+          headerSlice.arrayBuffer().then(checkHeader).catch(() => reject(new Error('Gagal memverifikasi header file gambar.')));
+          return;
+        }
+      }
+
+      loadImageFromFile();
     });
   }
 
@@ -527,14 +568,49 @@ window.EK = window.EkoPuncak;
     const userName = (opts.getName ? opts.getName() : baseUser.name) || 'Pendaki';
 
     let draft = normalizeAvatarConfig(baseUser, userName, { isRegistration: isReg, userId: ownerUserId });
+    if (isTeacherUser) {
+      draft = { ...draft, equipped_border: null, equipped_badge: null, unlocked_cosmetics: [] };
+    }
     let mainMode =
       opts.initialMode ||
       (draft.type === 'upload' ? 'upload' : draft.type === 'builder' ? 'studio' : 'initial');
+    if (isTeacherUser && (mainMode === 'borders' || mainMode === 'badges')) {
+      mainMode = draft.type === 'upload' ? 'upload' : draft.type === 'builder' ? 'studio' : 'initial';
+    }
     let builderMainTab = 'avatar';
     let builderCat = 'body'; // 'body' | 'face' | 'hair' | 'headwear' | 'outfit' | 'accessory' | 'bg'
     let rawUploadImg = null;
     let manualInitialOverride = Boolean(opts.initialManualOverride);
     let lastAnimFx = '';
+
+    const getUnlockedMountainRewards = () => {
+      const unlocked = new Set();
+      if (isTeacherUser) return unlocked;
+      try {
+        const prog =
+          (store && typeof store.getExpeditionProgress === 'function' ? store.getExpeditionProgress() : null) ||
+          (store && typeof store.get === 'function' ? store.get().mountainExpeditionProgress : null) ||
+          baseUser.mountainExpeditionProgress ||
+          {};
+        if (Array.isArray(prog.unlockedRewards)) {
+          prog.unlockedRewards.forEach((id) => { if (id) unlocked.add(String(id)); });
+        }
+        const expApi = EK.mountainsExpedition;
+        if (expApi && typeof expApi.summarizeExpedition === 'function') {
+          const sum = expApi.summarizeExpedition(prog);
+          (sum.unlockedRewards || []).forEach((id) => { if (id) unlocked.add(String(id)); });
+        }
+        if (expApi && Array.isArray(expApi.MOUNTAINS) && prog.mountains && typeof prog.mountains === 'object') {
+          expApi.MOUNTAINS.forEach((m) => {
+            const entry = prog.mountains[m.id];
+            if (entry && (Number(entry.stars) >= 1 || entry.conqueredAt || Number(entry.completedPos) >= (Number(m.postCount) || 3))) {
+              if (m.unlockAvatarRewardId) unlocked.add(String(m.unlockAvatarRewardId));
+            }
+          });
+        }
+      } catch (e) {}
+      return unlocked;
+    };
 
     const AVATAR_CATS = [
       { id: 'body', label: 'Tubuh' },
@@ -575,10 +651,12 @@ window.EK = window.EkoPuncak;
 
       const cosApi = EK.avatarCosmetics || null;
       const evalSource = store && typeof store.get === 'function' ? store.get() : { user: { ...baseUser, avatarConfig: draft } };
-      const cosEval = cosApi ? cosApi.evaluateCosmetics(evalSource) : { unlockedIds: draft.unlocked_cosmetics || [] };
-      const mergedUnlocked = Array.from(new Set([...(draft.unlocked_cosmetics || []), ...(cosEval.unlockedIds || [])]));
-      const safeBorder = draft.equipped_border && mergedUnlocked.includes(draft.equipped_border) ? draft.equipped_border : null;
-      const safeBadge = draft.equipped_badge && mergedUnlocked.includes(draft.equipped_badge) ? draft.equipped_badge : null;
+      const cosEval = !isTeacherUser && cosApi ? cosApi.evaluateCosmetics(evalSource) : { unlockedIds: [] };
+      const mergedUnlocked = isTeacherUser
+        ? []
+        : Array.from(new Set([...(draft.unlocked_cosmetics || []), ...(cosEval.unlockedIds || [])]));
+      const safeBorder = !isTeacherUser && draft.equipped_border && mergedUnlocked.includes(draft.equipped_border) ? draft.equipped_border : null;
+      const safeBadge = !isTeacherUser && draft.equipped_badge && mergedUnlocked.includes(draft.equipped_badge) ? draft.equipped_badge : null;
 
       const savedCfg = {
         ...draft,
@@ -625,7 +703,7 @@ window.EK = window.EkoPuncak;
       if (closeAfter && typeof opts.onRequestClose === 'function') opts.onRequestClose();
     };
 
-    const renderVectorTile = ({ category, id, label, attr, active, isNone = false }) => {
+    const renderVectorTile = ({ category, id, label, attr, active, isNone = false, mountainName = '', unlocked = true }) => {
       if (isNone) {
         return `
           <button type="button" class="av-png-tile ${active ? 'active' : ''}" ${attr}="" title="${esc(label)}" aria-label="${esc(label)}">
@@ -633,23 +711,40 @@ window.EK = window.EkoPuncak;
           </button>`;
       }
       const svgThumb = vec.renderItemPreviewSvgHtml(category, id, draft.builder);
+      const isReward = Boolean(mountainName);
+      const isLocked = isReward && !unlocked;
+      const tip = isReward
+        ? (isLocked ? `${label} — Taklukkan ${mountainName} untuk membuka` : `${label} — Hadiah ${mountainName}`)
+        : label;
+      const extraCls = isReward ? ` is-mtn-reward ${isLocked ? 'is-mtn-locked' : 'is-mtn-unlocked'}` : '';
+      const lockAttrs = isLocked ? ` data-st-mtn-locked="1" data-st-mtn-name="${esc(mountainName)}" data-st-mtn-item="${esc(label)}"` : '';
       return `
-        <button type="button" class="av-png-tile ${active ? 'active' : ''}" ${attr}="${esc(id)}" title="${esc(label)}" aria-label="${esc(label)}">
+        <button type="button" class="av-png-tile ${active ? 'active' : ''}${extraCls}" ${attr}="${esc(id)}"${lockAttrs} title="${esc(tip)}" aria-label="${esc(tip)}">
+          ${isLocked ? `<span class="av-mtn-lock-ico" aria-hidden="true">🔒</span>` : ''}
           <span class="av-png-thumb-wrap">${svgThumb}</span>
         </button>`;
     };
 
-    const renderPngAssetTile = ({ id, label, attr, active, isNone = false }) => {
+    const renderPngAssetTile = ({ id, label, attr, active, isNone = false, mountainName = '', unlocked = true }) => {
       if (isNone) {
         return `
           <button type="button" class="av-png-tile ${active ? 'active' : ''}" ${attr}="" title="${esc(label)}" aria-label="${esc(label)}">
             <span class="av-png-thumb-wrap"><span class="av-png-none-icon" aria-hidden="true">∅</span></span>
           </button>`;
       }
+      const isReward = Boolean(mountainName);
+      const isLocked = isReward && !unlocked;
+      const isBgThumb = String(id || '').startsWith('bg_');
+      const tip = isReward
+        ? (isLocked ? `${label} — Taklukkan ${mountainName} untuk membuka` : `${label} — Hadiah ${mountainName}`)
+        : label;
+      const extraCls = isReward ? ` is-mtn-reward ${isLocked ? 'is-mtn-locked' : 'is-mtn-unlocked'}` : '';
+      const lockAttrs = isLocked ? ` data-st-mtn-locked="1" data-st-mtn-name="${esc(mountainName)}" data-st-mtn-item="${esc(label)}"` : '';
       return `
-        <button type="button" class="av-png-tile ${active ? 'active' : ''}" ${attr}="${esc(id)}" title="${esc(label)}" aria-label="${esc(label)}">
+        <button type="button" class="av-png-tile ${active ? 'active' : ''}${extraCls}" ${attr}="${esc(id)}"${lockAttrs} title="${esc(tip)}" aria-label="${esc(tip)}">
+          ${isLocked ? `<span class="av-mtn-lock-ico" aria-hidden="true">🔒</span>` : ''}
           <span class="av-png-thumb-wrap">
-            <img src="${esc(manifest.assetUrl(id))}" alt="${esc(label)}" class="av-png-thumb" loading="lazy" decoding="async" />
+            <img src="${esc(manifest.assetUrl(id))}" alt="" class="av-png-thumb${isBgThumb ? ' is-bg-cover' : ''}" loading="lazy" decoding="async" />
           </span>
         </button>`;
     };
@@ -730,54 +825,89 @@ window.EK = window.EkoPuncak;
       }
 
       if (builderCat === 'headwear') {
+        const mtnUnlocked = getUnlockedMountainRewards();
+        const items = isTeacherUser ? vec.HEADWEAR_STYLES.filter((x) => !x.mountainId) : vec.HEADWEAR_STYLES;
         return `
           <div class="av-ctrl-title">WARNA HIJAB &amp; TOPI</div>
           ${renderColorRow(vec.ACCENT_COLORS, b.headwearColor, 'data-st-hw-color')}
           <div class="av-ctrl-title">HIJAB &amp; TOPI</div>
           <div class="av-png-grid">
             ${renderVectorTile({ category: 'headwear', id: '', label: 'Tanpa Topi', attr: 'data-st-headwear', active: !b.headwear, isNone: true })}
-            ${vec.HEADWEAR_STYLES.map((item) =>
+            ${items.map((item) =>
               renderVectorTile({
                 category: 'headwear',
                 id: item.id,
                 label: item.label,
                 attr: 'data-st-headwear',
                 active: b.headwear === item.id,
+                mountainName: item.mountainName || '',
+                unlocked: !item.mountainId || mtnUnlocked.has(item.id),
               })
             ).join('')}
           </div>`;
       }
 
       if (builderCat === 'outfit') {
+        const mtnUnlocked = getUnlockedMountainRewards();
+        const items = isTeacherUser ? vec.OUTFIT_STYLES.filter((x) => !x.mountainId) : vec.OUTFIT_STYLES;
         return `
           ${b.costume ? '<div class="av-info-note">Memilih pakaian harian akan melepas Kostum Spesial yang sedang aktif.</div>' : ''}
           <div class="av-ctrl-title">WARNA BAJU</div>
           ${renderColorRow(vec.ACCENT_COLORS, b.outfitColor, 'data-st-outfit-color')}
           <div class="av-ctrl-title">MODEL BAJU</div>
           <div class="av-png-grid">
-            ${vec.OUTFIT_STYLES.map((item) =>
-              renderVectorTile({ category: 'outfit', id: item.id, label: item.label, attr: 'data-st-outfit', active: !b.costume && b.outfit === item.id })
+            ${items.map((item) =>
+              renderVectorTile({
+                category: 'outfit',
+                id: item.id,
+                label: item.label,
+                attr: 'data-st-outfit',
+                active: !b.costume && b.outfit === item.id,
+                mountainName: item.mountainName || '',
+                unlocked: !item.mountainId || mtnUnlocked.has(item.id),
+              })
             ).join('')}
           </div>`;
       }
 
       if (builderCat === 'accessory') {
+        const mtnUnlocked = getUnlockedMountainRewards();
+        const items = isTeacherUser ? vec.ACCESSORY_STYLES.filter((x) => !x.mountainId) : vec.ACCESSORY_STYLES;
         return `
           <div class="av-ctrl-title">AKSESORI</div>
           <div class="av-png-grid">
             ${renderVectorTile({ category: 'accessory', id: '', label: 'Tanpa Aksesori', attr: 'data-st-acc', active: !b.accessory, isNone: true })}
-            ${vec.ACCESSORY_STYLES.map((item) =>
-              renderVectorTile({ category: 'accessory', id: item.id, label: item.label, attr: 'data-st-acc', active: b.accessory === item.id })
+            ${items.map((item) =>
+              renderVectorTile({
+                category: 'accessory',
+                id: item.id,
+                label: item.label,
+                attr: 'data-st-acc',
+                active: b.accessory === item.id,
+                mountainName: item.mountainName || '',
+                unlocked: !item.mountainId || mtnUnlocked.has(item.id),
+              })
             ).join('')}
           </div>`;
       }
 
       // Latar & Pet
+      const mtnUnlocked = getUnlockedMountainRewards();
+      const pngBgs = isTeacherUser ? vec.PNG_BACKGROUNDS.filter((x) => !x.mountainId) : vec.PNG_BACKGROUNDS;
+      const pngPets = isTeacherUser ? vec.PNG_PETS.filter((x) => !x.mountainId) : vec.PNG_PETS;
+      const pngFrames = isTeacherUser ? [] : vec.PNG_FRAMES;
       return `
         <div class="av-ctrl-title">LATAR GUNUNG</div>
-        <div class="av-png-grid" style="max-height:140px">
-          ${vec.PNG_BACKGROUNDS.map((item) =>
-            renderPngAssetTile({ id: item.id, label: item.label, attr: 'data-st-bg', active: b.bg === item.id })
+        <div class="av-png-grid" style="max-height:190px">
+          ${pngBgs.map((item) =>
+            renderPngAssetTile({
+              id: item.id,
+              label: item.label,
+              attr: 'data-st-bg',
+              active: b.bg === item.id,
+              mountainName: item.mountainName || '',
+              unlocked: !item.mountainId || mtnUnlocked.has(item.id) || (item.id === 'bg_01' && b.bg === 'bg_01'),
+            })
           ).join('')}
         </div>
         <div class="av-ctrl-title" style="margin-top:12px">WARNA LATAR</div>
@@ -788,19 +918,37 @@ window.EK = window.EkoPuncak;
           ).join('')}
         </div>
         <div class="av-ctrl-title" style="margin-top:10px">PENDAMPING MINI</div>
-        <div class="av-png-grid" style="max-height:130px">
+        <div class="av-png-grid" style="max-height:170px">
           ${renderPngAssetTile({ id: '', label: 'Tanpa Pet', attr: 'data-st-pet', active: !b.pet, isNone: true })}
-          ${vec.PNG_PETS.map((item) =>
-            renderPngAssetTile({ id: item.id, label: item.label, attr: 'data-st-pet', active: b.pet === item.id })
+          ${pngPets.map((item) =>
+            renderPngAssetTile({
+              id: item.id,
+              label: item.label,
+              attr: 'data-st-pet',
+              active: b.pet === item.id,
+              mountainName: item.mountainName || '',
+              unlocked: !item.mountainId || mtnUnlocked.has(item.id),
+            })
           ).join('')}
         </div>
-        <div class="av-ctrl-title" style="margin-top:10px">BINGKAI LIGA</div>
-        <div class="av-png-grid" style="max-height:130px">
-          ${renderPngAssetTile({ id: '', label: 'Tanpa Bingkai', attr: 'data-st-frame', active: !b.frame, isNone: true })}
-          ${vec.PNG_FRAMES.map((item) =>
-            renderPngAssetTile({ id: item.id, label: item.label, attr: 'data-st-frame', active: b.frame === item.id })
-          ).join('')}
-        </div>`;
+        ${
+          pngFrames.length
+            ? `<div class="av-ctrl-title" style="margin-top:10px">BINGKAI LIGA (HADIAH EKSPEDISI)</div>
+               <div class="av-png-grid" style="max-height:170px">
+                 ${renderPngAssetTile({ id: '', label: 'Tanpa Bingkai', attr: 'data-st-frame', active: !b.frame, isNone: true })}
+                 ${pngFrames.map((item) =>
+                   renderPngAssetTile({
+                     id: item.id,
+                     label: item.label,
+                     attr: 'data-st-frame',
+                     active: b.frame === item.id,
+                     mountainName: item.mountainName || '',
+                     unlocked: !item.mountainId || mtnUnlocked.has(item.id),
+                   })
+                 ).join('')}
+               </div>`
+            : ''
+        }`;
     };
 
     const draw = () => {
@@ -812,16 +960,19 @@ window.EK = window.EkoPuncak;
       lastAnimFx = '';
 
       const cosApi = EK.avatarCosmetics || null;
+      const allowCosmetics = !isReg && !isTeacherUser && Boolean(cosApi);
       const evalState = store && typeof store.get === 'function'
         ? { ...store.get(), user: { ...(store.get().user || {}), ...baseUser, avatarConfig: draft } }
         : { user: { ...baseUser, avatarConfig: draft } };
-      const cosEval = !isReg && cosApi
+      const cosEval = allowCosmetics
         ? cosApi.evaluateCosmetics(evalState)
         : { unlockedIds: [], progressById: {} };
       const unlockedSet = new Set(cosEval.unlockedIds || []);
       const unlockedCount = unlockedSet.size;
-      const activeBorderMeta = cosApi && draft.equipped_border ? cosApi.getCosmeticById(draft.equipped_border) : null;
-      const activeBadgeMeta = cosApi && draft.equipped_badge ? cosApi.getCosmeticById(draft.equipped_badge) : null;
+      const activeBorderMeta = allowCosmetics && draft.equipped_border ? cosApi.getCosmeticById(draft.equipped_border) : null;
+      const activeBadgeMeta = allowCosmetics && draft.equipped_badge ? cosApi.getCosmeticById(draft.equipped_badge) : null;
+      const mtnUnlockedForCostumes = getUnlockedMountainRewards();
+      const visibleCostumes = isTeacherUser ? vec.COSTUME_STYLES.filter((x) => !x.mountainId) : vec.COSTUME_STYLES;
 
       const renderCosmeticsTabBody = (kind) => {
         if (!cosApi) return '';
@@ -920,8 +1071,8 @@ window.EK = window.EkoPuncak;
             </div>
           </div>
 
-          <!-- Mode Utama Studio Avatar (+ Tab Border Avatar & Badge Pencapaian) -->
-          <div class="av-mode-tabs ${!isReg && cosApi ? 'has-cosmetics' : ''}" role="tablist">
+          <!-- Mode Utama Studio Avatar (+ Tab Border Avatar & Badge Pencapaian khusus Siswa) -->
+          <div class="av-mode-tabs ${allowCosmetics ? 'has-cosmetics' : ''}" role="tablist">
             <button type="button" class="av-mode-tab ${mainMode === 'initial' ? 'active' : ''}" data-st-mode="initial">
               <span class="av-mode-ico">Aa</span><span>${esc(tr('avatar.modeInitial', 'Inisial'))}</span>
             </button>
@@ -932,7 +1083,7 @@ window.EK = window.EkoPuncak;
               <i data-lucide="image-plus" class="ic-sm"></i><span>${esc(tr('avatar.modeUpload', 'Upload Foto'))}</span>
             </button>
             ${
-              !isReg && cosApi
+              allowCosmetics
                 ? `
                   <button type="button" class="av-mode-tab ${mainMode === 'borders' ? 'active' : ''}" data-st-mode="borders">
                     <i data-lucide="frame" class="ic-sm"></i><span>Border Avatar</span>
@@ -949,9 +1100,9 @@ window.EK = window.EkoPuncak;
           <!-- Konten per Mode -->
           <div class="av-studio-body">
             ${
-              mainMode === 'borders'
+              allowCosmetics && mainMode === 'borders'
                 ? renderCosmeticsTabBody('borders')
-                : mainMode === 'badges'
+                : allowCosmetics && mainMode === 'badges'
                   ? renderCosmeticsTabBody('badges')
                   : mainMode === 'initial'
                 ? `
@@ -1002,7 +1153,15 @@ window.EK = window.EkoPuncak;
 
                       <!-- Stage Pratinjau Karakter Beranimasi (Auto Blink + Breathing + Head Sway + Pet Float) -->
                       <div class="av-builder-stage">
-                        ${renderEkoAvatarCanvas(draft.builder, 156, { animated: true, animFxClass: fx })}
+                        ${
+                          allowCosmetics && EK.avatarWithFrame && (draft.equipped_border || draft.equipped_badge)
+                            ? EK.avatarWithFrame.render(
+                                { ...pUser, avatarType: 'builder', avatarConfig: { ...draft, type: 'builder' } },
+                                156,
+                                { borderId: draft.equipped_border, badgeId: draft.equipped_badge, animated: true, animFxClass: fx }
+                              )
+                            : renderEkoAvatarCanvas(draft.builder, 156, { animated: true, animFxClass: fx })
+                        }
                       </div>
 
                       ${
@@ -1043,13 +1202,15 @@ window.EK = window.EkoPuncak;
                               <div class="av-ctrl-title">KOSTUM SPESIAL</div>
                               <div class="av-costume-grid">
                                 ${renderVectorTile({ category: 'costume', id: '', label: 'Tanpa Kostum', attr: 'data-st-costume', active: !draft.builder.costume, isNone: true })}
-                                ${vec.COSTUME_STYLES.map((c) =>
+                                ${visibleCostumes.map((c) =>
                                   renderVectorTile({
                                     category: 'costume',
                                     id: c.id,
                                     label: c.label,
                                     attr: 'data-st-costume',
                                     active: draft.builder.costume === c.id,
+                                    mountainName: c.mountainName || '',
+                                    unlocked: !c.mountainId || mtnUnlockedForCostumes.has(c.id),
                                   })
                                 ).join('')}
                               </div>
@@ -1269,9 +1430,24 @@ window.EK = window.EkoPuncak;
           draw();
         });
       });
+      const guardMountainUnlock = (btn) => {
+        if (btn.getAttribute('data-st-mtn-locked') === '1') {
+          const mtnName = btn.getAttribute('data-st-mtn-name') || 'gunung ekspedisi terkait';
+          const itemLabel = btn.getAttribute('data-st-mtn-item') || 'Item ini';
+          if (EK.u && EK.u.toast) {
+            EK.u.toast(`${itemLabel} Masih Terkunci 🔒`, {
+              type: 'info',
+              sub: `Taklukkan ${mtnName} di Ekspedisi Naik Gunung untuk membuka hadiah ini!`,
+            });
+          }
+          return true;
+        }
+        return false;
+      };
+
       container.querySelectorAll('[data-st-rand]').forEach((b) => {
         b.addEventListener('click', () => {
-          applyBuilderChange(vec.randomizeVectorConfig(draft.builder), 'eko-av-shuffle');
+          applyBuilderChange(vec.randomizeVectorConfig(draft.builder, getUnlockedMountainRewards()), 'eko-av-shuffle');
         });
       });
       container.querySelectorAll('[data-st-edu-preset]').forEach((b) => {
@@ -1309,28 +1485,49 @@ window.EK = window.EkoPuncak;
         b.addEventListener('click', () => applyBuilderChange({ headwearColor: b.dataset.stHwColor }));
       });
       container.querySelectorAll('[data-st-headwear]').forEach((b) => {
-        b.addEventListener('click', () => applyBuilderChange({ headwear: b.dataset.stHeadwear }));
+        b.addEventListener('click', () => {
+          if (guardMountainUnlock(b)) return;
+          applyBuilderChange({ headwear: b.dataset.stHeadwear });
+        });
       });
       container.querySelectorAll('[data-st-outfit-color]').forEach((b) => {
         b.addEventListener('click', () => applyBuilderChange({ outfitColor: b.dataset.stOutfitColor, costume: '' }));
       });
       container.querySelectorAll('[data-st-outfit]').forEach((b) => {
-        b.addEventListener('click', () => applyBuilderChange({ outfit: b.dataset.stOutfit, costume: '' }));
+        b.addEventListener('click', () => {
+          if (guardMountainUnlock(b)) return;
+          applyBuilderChange({ outfit: b.dataset.stOutfit, costume: '' });
+        });
       });
       container.querySelectorAll('[data-st-costume]').forEach((b) => {
-        b.addEventListener('click', () => applyBuilderChange({ costume: b.dataset.stCostume }));
+        b.addEventListener('click', () => {
+          if (guardMountainUnlock(b)) return;
+          applyBuilderChange({ costume: b.dataset.stCostume });
+        });
       });
       container.querySelectorAll('[data-st-acc]').forEach((b) => {
-        b.addEventListener('click', () => applyBuilderChange({ accessory: b.dataset.stAcc }));
+        b.addEventListener('click', () => {
+          if (guardMountainUnlock(b)) return;
+          applyBuilderChange({ accessory: b.dataset.stAcc });
+        });
       });
       container.querySelectorAll('[data-st-bg]').forEach((b) => {
-        b.addEventListener('click', () => applyBuilderChange({ bg: b.dataset.stBg }));
+        b.addEventListener('click', () => {
+          if (guardMountainUnlock(b)) return;
+          applyBuilderChange({ bg: b.dataset.stBg });
+        });
       });
       container.querySelectorAll('[data-st-pet]').forEach((b) => {
-        b.addEventListener('click', () => applyBuilderChange({ pet: b.dataset.stPet }));
+        b.addEventListener('click', () => {
+          if (guardMountainUnlock(b)) return;
+          applyBuilderChange({ pet: b.dataset.stPet });
+        });
       });
       container.querySelectorAll('[data-st-frame]').forEach((b) => {
-        b.addEventListener('click', () => applyBuilderChange({ frame: b.dataset.stFrame }));
+        b.addEventListener('click', () => {
+          if (guardMountainUnlock(b)) return;
+          applyBuilderChange({ frame: b.dataset.stFrame });
+        });
       });
 
       /* Mode 3: Upload Foto */

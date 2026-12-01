@@ -977,7 +977,7 @@ export default function MountainScreen({ navigation }) {
         <View style={styles.heroCard}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
             <View style={styles.heroBadgeEmerald}>
-              <Text style={styles.heroBadgeEmeraldTxt}>10 LEVEL • 26 GUNUNG + MARS</Text>
+              <Text style={styles.heroBadgeEmeraldTxt}>10 LEVEL • {summary.totalMountains} GUNUNG</Text>
             </View>
             {renderAudioPills(1, false)}
           </View>
@@ -1018,7 +1018,7 @@ export default function MountainScreen({ navigation }) {
               <Image source={MOUNTAIN_ICONS.icon_flag} style={styles.statIcon} resizeMode="contain" />
               <View>
                 <Text style={styles.statVal}>
-                  {summary.conqueredCount}/{summary.earthTotal}
+                  {summary.conqueredCount}/{summary.totalMountains}
                 </Text>
                 <Text style={styles.statLbl}>Gunung Tuntas</Text>
               </View>
@@ -1528,10 +1528,12 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(251,191,36,0.18)',
   },
   rewardPreviewBox: {
-    width: 34,
-    height: 34,
-    borderRadius: 9,
-    backgroundColor: 'rgba(255,255,255,0.94)',
+    width: 38,
+    height: 38,
+    borderRadius: 11,
+    backgroundColor: 'rgba(16, 185, 129, 0.16)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(52, 211, 153, 0.45)',
     alignItems: 'center',
     justifyContent: 'center',
   },

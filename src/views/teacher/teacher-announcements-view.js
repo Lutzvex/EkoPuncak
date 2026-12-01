@@ -23,8 +23,10 @@ EK.views = EK.views || {};
     let attachUrl = '';
     let attachName = '';
     let uploading = false;
+    let disposed = false;
 
     const paint = () => {
+      if (disposed || (root.dataset.routeKey && root.dataset.routeKey !== 'teacher-announcements')) return;
       const classMap = new Map(classes.map((c) => [c.id, c]));
 
       root.innerHTML = `
@@ -119,13 +121,16 @@ EK.views = EK.views || {};
                           </div>
                           ${an.body ? `<p class="t-sm fw-6 c-sub" style="white-space:pre-line;line-height:1.55">${u.esc(an.body)}</p>` : ''}
                           ${
-                            an.attachment_url
-                              ? `<div class="pt-1">
-                                   <a href="${u.esc(an.attachment_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-xs">
-                                     <i data-lucide="file-down" class="ic-xs"></i> Unduh Lampiran: ${u.esc(an.attachment_name || 'Materi Kelas')}
-                                   </a>
-                                 </div>`
-                              : ''
+                            (() => {
+                              const safeAttach = u.safeUrl ? u.safeUrl(an.attachment_url, { allowDataImage: true, allowDataPdf: true }) : '';
+                              return safeAttach
+                                ? `<div class="pt-1">
+                                     <a href="${u.esc(safeAttach)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-xs">
+                                       <i data-lucide="file-down" class="ic-xs"></i> Unduh Lampiran: ${u.esc(an.attachment_name || 'Materi Kelas')}
+                                     </a>
+                                   </div>`
+                                : '';
+                            })()
                           }
                         </div>`;
                     })
@@ -199,13 +204,17 @@ EK.views = EK.views || {};
     };
 
     const loadAll = async () => {
+      paint();
       classes = await ts.listTeacherClasses(user.id);
+      if (disposed) return;
       if (!selectedClassId && classes.length) selectedClassId = classes[0].id;
       announcements = await ts.listClassAnnouncements({ teacherId: user.id });
       paint();
     };
 
     loadAll();
-    return () => {};
+    return () => {
+      disposed = true;
+    };
   };
 })();

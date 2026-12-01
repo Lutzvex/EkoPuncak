@@ -204,6 +204,14 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       const query = Object.entries(eq).map(([k, v]) => `${k}=eq.${encodeURIComponent(v)}`).join('&');
       return rest(table, { method: 'DELETE', query, prefer: 'return=representation' });
     },
+    async rpc(fnName, params = {}) {
+      if (client && typeof client.rpc === 'function') {
+        const { data, error } = await withTimeout(client.rpc(fnName, params));
+        if (error) throw error;
+        return data;
+      }
+      return rest(`rpc/${fnName}`, { method: 'POST', body: params });
+    },
   };
 
   /** Jalankan operasi cloud dengan penanganan error terpusat. Mengembalikan null bila gagal. */
@@ -899,29 +907,62 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     return Boolean(CFG && CFG.SUPABASE_URL && CFG.SUPABASE_ANON_KEY) && status.tablesReady !== false;
   };
 
+  const MAX_AVATAR_BYTES = 2 * 1024 * 1024; // 2 MB
+  const ALLOWED_AVATAR_MIME_RE = /^data:(image\/(?:jpeg|jpg|png|webp));base64$/i;
+
+  function hasValidRasterMagicBytes(bytes) {
+    if (!bytes || bytes.length < 4) return false;
+    const isJpeg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+    const isPng = bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
+    const isWebp =
+      bytes.length >= 12 &&
+      bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 &&
+      bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50;
+    return isJpeg || isPng || isWebp;
+  }
+
   /**
-   * Unggah foto avatar terkompresi (JPEG max 256x256) ke Supabase Storage bucket `avatars`.
-   * Jika bucket belum siap atau jaringan gagal, otomatis fallback ke Data URI terkompresi
-   * agar foto tetap tersinkron 100% di `profiles.avatar_url` & `user_sync_state.avatar_url`.
+   * Unggah foto avatar terkompresi (JPG/PNG/WEBP, maks 2 MB) ke Supabase Storage bucket `avatars`.
+   * Secara ketat menolak SVG, HTML, dan URL berbahaya (javascript:).
+   * Jika bucket belum siap atau jaringan gagal, otomatis fallback ke Data URI terkompresi yang sudah lolos validasi.
    */
   async function uploadAvatarPhoto(userId, dataUrl) {
     const cleanUid = String(userId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '_');
     const raw = String(dataUrl || '').trim();
-    if (!cleanUid || !raw) return raw;
-    if (/^https?:\/\//i.test(raw)) return raw;
-    if (!raw.startsWith('data:image/')) return raw;
+    if (!cleanUid || !raw) return '';
+    if (/^https?:\/\//i.test(raw)) {
+      try {
+        const parsed = new URL(raw);
+        return (parsed.protocol === 'https:' || parsed.protocol === 'http:') ? parsed.href : '';
+      } catch (e) {
+        return '';
+      }
+    }
+
+    const parts = raw.split(',');
+    if (parts.length !== 2) {
+      throw new Error('Format foto avatar tidak valid. Gunakan JPG, PNG, atau WEBP.');
+    }
+    const mimeMatch = parts[0].match(ALLOWED_AVATAR_MIME_RE);
+    if (!mimeMatch) {
+      throw new Error('Tipe file avatar ditolak. Hanya JPG, PNG, atau WEBP yang diizinkan (SVG/HTML dilarang).');
+    }
+    const contentType = mimeMatch[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : mimeMatch[1].toLowerCase();
+    const binStr = atob(parts[1]);
+    if (binStr.length === 0 || binStr.length > MAX_AVATAR_BYTES) {
+      throw new Error('Ukuran foto avatar melebihi batas maksimal 2 MB.');
+    }
+    const bytes = new Uint8Array(binStr.length);
+    for (let i = 0; i < binStr.length; i += 1) bytes[i] = binStr.charCodeAt(i);
+    if (!hasValidRasterMagicBytes(bytes)) {
+      throw new Error('Header file foto bukan JPG, PNG, atau WEBP yang valid.');
+    }
 
     const bucket = (CFG && CFG.AVATAR_STORAGE_BUCKET) || 'avatars';
-    const filePath = `${cleanUid}/avatar.jpg`;
+    const ext = contentType === 'image/png' ? 'png' : contentType === 'image/webp' ? 'webp' : 'jpg';
+    const filePath = `${cleanUid}/avatar.${ext}`;
     try {
       initClient();
-      const parts = raw.split(',');
-      if (parts.length < 2) return raw;
-      const mimeMatch = parts[0].match(/data:(image\/[a-zA-Z0-9.+-]+);base64/);
-      const contentType = (mimeMatch && mimeMatch[1]) || 'image/jpeg';
-      const binStr = atob(parts[1]);
-      const bytes = new Uint8Array(binStr.length);
-      for (let i = 0; i < binStr.length; i += 1) bytes[i] = binStr.charCodeAt(i);
       const blob = new Blob([bytes], { type: contentType });
 
       if (client && client.storage && typeof client.storage.from === 'function') {
@@ -940,7 +981,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         }
       }
     } catch (e) {
-      /* Fallback mulus ke Data URI JPEG terkompresi */
+      /* Fallback mulus ke Data URI raster terkompresi yang sudah lolos validasi */
     }
     return raw;
   }
@@ -1074,22 +1115,25 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       updated_at: new Date().toISOString(),
     };
     if (includeExtendedCols) {
-      const cosEq = EK.avatarCosmetics && typeof EK.avatarCosmetics.extractEquippedCosmetics === 'function'
-        ? EK.avatarCosmetics.extractEquippedCosmetics(S.user)
-        : {
-            equipped_border: (compactCfg && compactCfg.equipped_border) || null,
-            equipped_badge: (compactCfg && compactCfg.equipped_badge) || null,
-            unlocked_cosmetics: Array.isArray(compactCfg && compactCfg.unlocked_cosmetics) ? compactCfg.unlocked_cosmetics : [],
-          };
+      const isTeacher = S.user.role === 'teacher';
+      const cosEq = isTeacher
+        ? { equipped_border: null, equipped_badge: null, unlocked_cosmetics: [] }
+        : EK.avatarCosmetics && typeof EK.avatarCosmetics.extractEquippedCosmetics === 'function'
+          ? EK.avatarCosmetics.extractEquippedCosmetics(S.user)
+          : {
+              equipped_border: (compactCfg && compactCfg.equipped_border) || null,
+              equipped_badge: (compactCfg && compactCfg.equipped_badge) || null,
+              unlocked_cosmetics: Array.isArray(compactCfg && compactCfg.unlocked_cosmetics) ? compactCfg.unlocked_cosmetics : [],
+            };
       row.avatar_url = photoUrl || '';
       row.avatar_config = {
         ...(compactCfg && typeof compactCfg === 'object' ? compactCfg : {}),
         type: (compactCfg && compactCfg.type) || S.user.avatarType || (photoUrl ? 'upload' : 'initial'),
         initials: (compactCfg && compactCfg.initials) || S.user.avatarInitials || 'EP',
         initialColor: (compactCfg && compactCfg.initialColor) || S.user.avatarColor || 'linear-gradient(135deg, #10B981, #047857)',
-        equipped_border: cosEq.equipped_border || null,
-        equipped_badge: cosEq.equipped_badge || null,
-        unlocked_cosmetics: Array.isArray(cosEq.unlocked_cosmetics) ? cosEq.unlocked_cosmetics : [],
+        equipped_border: isTeacher ? null : (cosEq.equipped_border || null),
+        equipped_badge: isTeacher ? null : (cosEq.equipped_badge || null),
+        unlocked_cosmetics: isTeacher ? [] : (Array.isArray(cosEq.unlocked_cosmetics) ? cosEq.unlocked_cosmetics : []),
       };
       row.xp_today = xpTodayVal;
       row.streak_days = syncedStreak;
@@ -1100,21 +1144,34 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         lastActiveDate: canonicalSync.last_active_date,
       };
       if (includeSyncExtCols) {
-        row.role = S.user.role === 'teacher' ? 'teacher' : 'student';
-        if (S.user.role === 'teacher') {
+        row.role = isTeacher ? 'teacher' : 'student';
+        if (isTeacher) {
           const cNuptk = String(S.user.nuptk || '').replace(/\D/g, '');
           const cNip = String(S.user.nip || '').replace(/\D/g, '');
           row.nuptk = cNuptk.length === 16 ? cNuptk : null;
           row.nip = cNip.length === 18 ? cNip : null;
           row.subject_focus = String(S.user.subjectFocus || 'Ekonomi SMA').trim();
           row.teacher_avatar_bg = (S.user.teacherAvatarBg || S.user.teacher_avatar_bg) === 'red' ? 'red' : 'blue';
-          row.verification_status = (S.user.verificationStatus || S.user.verification_status) === 'verified' ? 'verified' : 'pending';
-          row.verification_method = S.user.verificationMethod || S.user.verification_method || null;
           row.teacher_asn_type = S.user.teacherAsnType || S.user.teacher_asn_type || null;
         }
       }
     }
     return row;
+  };
+
+  const safeProfileUpdatePayload = (S, lv, includeExtendedCols = true) => {
+    const full = profileRow(S, lv, includeExtendedCols, false);
+    const {
+      id: _omitId,
+      role: _omitRole,
+      verification_status: _omitVer,
+      verification_method: _omitVerMethod,
+      nuptk: _omitNuptk,
+      nip: _omitNip,
+      teacher_asn_type: _omitAsn,
+      ...safeFields
+    } = full;
+    return safeFields;
   };
 
   /**
@@ -1283,43 +1340,66 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         return { ok: false, skipped: true };
       }
       initClient();
-      const lv = EK.state ? EK.state.level(S.user.xp) : { level: Math.floor((S.user.xp || 0) / 500) + 1 };
+      /* Verifikasi sesi JWT Supabase aktif sebelum menulis ke public.profiles (mencegah RLS 42501) */
+      let authUid = '';
+      if (sb && sb.auth && typeof sb.auth.getSession === 'function') {
+        try {
+          const { data: sData } = await sb.auth.getSession();
+          authUid = sData?.session?.user?.id || '';
+        } catch (e) {}
+      }
+      const effectiveUid = authUid || S.user.id;
+      const SAuth = effectiveUid === S.user.id ? S : { ...S, user: { ...S.user, id: effectiveUid } };
+      const lv = EK.state ? EK.state.level(SAuth.user.xp) : { level: Math.floor((SAuth.user.xp || 0) / 500) + 1 };
       let a = null;
       let profErrMsg = '';
-      try {
-        a = await db.upsert(T.profiles, profileRow(S, lv, true, true), 'id');
-      } catch (err) {
-        const errMsg1 = (err && (err.message || err.code)) || String(err);
-        const isSchemaColErr = (e) =>
-          Boolean(e && (e.code === 'PGRST204' || e.code === '42703' || /column|schema cache/i.test(String(e.message || ''))));
-        if (isSchemaColErr(err)) {
-          console.error('[EkoPuncak Sync] Upsert public.profiles (full) gagal kolom, mencoba fallback sync:', errMsg1, err);
-          try {
-            a = await db.upsert(T.profiles, profileRow(S, lv, true, false), 'id');
-          } catch (err2) {
-            if (isSchemaColErr(err2)) {
-              console.error('[EkoPuncak Sync] Upsert public.profiles (sync) gagal kolom, mencoba fallback base:', (err2 && err2.message) || err2);
-              try {
-                a = await db.upsert(T.profiles, profileRow(S, lv, false, false), 'id');
-              } catch (err3) {
-                profErrMsg = (err3 && err3.message) || String(err3);
-              }
-            } else {
-              profErrMsg = (err2 && err2.message) || String(err2);
+      const isSchemaColErr = (e) =>
+        Boolean(e && (e.code === 'PGRST204' || e.code === '42703' || /column|schema cache/i.test(String(e.message || ''))));
+
+      if (sb && authUid) {
+        try {
+          const safeExtPatch = safeProfileUpdatePayload(SAuth, lv, true);
+          let updRes = await sb.from(T.profiles).update(safeExtPatch).eq('id', authUid).select('id');
+          let pErr = updRes.error;
+          let updatedRows = updRes.data;
+          if (isSchemaColErr(pErr)) {
+            const safeBasePatch = safeProfileUpdatePayload(SAuth, lv, false);
+            updRes = await sb.from(T.profiles).update(safeBasePatch).eq('id', authUid).select('id');
+            pErr = updRes.error;
+            updatedRows = updRes.data;
+          }
+          if (!pErr && (!Array.isArray(updatedRows) || updatedRows.length === 0)) {
+            let insRes = await sb.from(T.profiles).insert({ id: authUid, ...safeExtPatch });
+            pErr = insRes.error;
+            if (isSchemaColErr(pErr)) {
+              const safeBasePatch = safeProfileUpdatePayload(SAuth, lv, false);
+              insRes = await sb.from(T.profiles).insert({ id: authUid, ...safeBasePatch });
+              pErr = insRes.error;
             }
           }
-        } else {
-          profErrMsg = errMsg1;
+          if (pErr) {
+            profErrMsg = (pErr && (pErr.message || pErr.code)) || String(pErr);
+            console.warn('[EkoPuncak Sync] Sinkron public.profiles tertunda:', profErrMsg);
+          } else {
+            a = updatedRows || [{ id: authUid }];
+          }
+        } catch (err) {
+          profErrMsg = (err && (err.message || err.code)) || String(err);
+          console.warn('[EkoPuncak Sync] Sinkron public.profiles tertunda:', profErrMsg);
         }
-        if (profErrMsg) {
-          console.error('[EkoPuncak Sync] Upsert public.profiles GAGAL:', profErrMsg, err);
+      } else if (!sb) {
+        try {
+          a = await db.upsert(T.profiles, { id: effectiveUid, ...safeProfileUpdatePayload(SAuth, lv, true) }, 'id');
+        } catch (err) {
+          profErrMsg = (err && (err.message || err.code)) || String(err);
+          console.warn('[EkoPuncak Sync] Sinkron public.profiles (REST) tertunda:', profErrMsg);
         }
       }
 
       /* Upsert 1 baris utuh ke tabel terpadu public.user_sync_state (Single Source of Truth Web <-> Mobile) */
       let ussRes = null;
       let ussErrMsg = '';
-      const ussRow = userSyncStateRow(S, ussHasExpeditionCols);
+      const ussRow = userSyncStateRow(SAuth, ussHasExpeditionCols);
       if (ussRow) {
         try {
           ussRes = await db.upsert(T.userSyncState || 'user_sync_state', ussRow, 'user_id');
@@ -1327,7 +1407,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           if (e && (e.code === 'PGRST204' || e.code === '42703' || /mountain_expedition_progress|seen_question_ids|column/i.test(String(e.message || '')))) {
             ussHasExpeditionCols = false;
             try {
-              const ussCompat = userSyncStateRow(S, false);
+              const ussCompat = userSyncStateRow(SAuth, false);
               ussRes = await db.upsert(T.userSyncState || 'user_sync_state', ussCompat, 'user_id');
             } catch (e2) {
               ussErrMsg = (e2 && e2.message) || String(e2);
@@ -1344,7 +1424,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
       /* Tabel sekunder/opsional — jangan pernah merusak status sinkronisasi utama jika 404/PGRST205 */
       let b = null;
-      const mRows = mountainRows(S);
+      const mRows = mountainRows(SAuth);
       if (a && mRows.length && !missingTables.has(T.mountain)) {
         try {
           b = await db.upsert(T.mountain, mRows, 'user_id,trail_id');
@@ -1354,7 +1434,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       }
       let c = null;
       const upTbl = T.userProgress || 'user_progress';
-      const upRow = userProgressRow(S);
+      const upRow = userProgressRow(SAuth);
       if (a && upRow && !missingTables.has(upTbl)) {
         try {
           c = await db.upsert(upTbl, upRow, 'user_id');
@@ -1960,15 +2040,22 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       const targetGrade = activeUserGrade(gradeOverride);
       let rows = null;
       try {
-        rows = await db.select(T.profiles, { eq: { grade: targetGrade }, order: 'xp_total', ascending: false, limit: 200 });
-      } catch (err) {
-        if (isMissingColError(err)) {
-          rows = await safe('select profiles (xp order)', () =>
-            db.select(T.profiles, { eq: { grade: targetGrade }, order: 'xp', ascending: false, limit: 200 })
-          );
-        } else {
-          rows = await safe('select profiles', () => Promise.reject(err));
-        }
+        /* Prioritaskan RPC aman non-PII (tidak membocorkan email/NIP/NUPTK siswa) */
+        const rpcRows = await db.rpc('get_leaderboard_public', { p_grade: targetGrade, p_limit: 200 });
+        if (Array.isArray(rpcRows)) rows = rpcRows;
+      } catch (rpcErr) {
+        /* Fallback jika migrasi RPC get_leaderboard_public belum dijalankan */
+      }
+      if (!rows) {
+        rows = await safe('select profiles leaderboard', () =>
+          db.select(T.profiles, {
+            columns: 'id,full_name,school,grade,xp_total,streak_days,avatar_url,avatar_config',
+            eq: { grade: targetGrade },
+            order: 'xp_total',
+            ascending: false,
+            limit: 200,
+          })
+        );
       }
       if (!rows) return null;
 

@@ -3,7 +3,10 @@ import {
   ActivityIndicator,
   Alert,
   Animated,
+  Image,
+  Keyboard,
   KeyboardAvoidingView,
+  Linking,
   Modal,
   PanResponder,
   Platform,
@@ -18,16 +21,52 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
+import * as ImagePicker from 'expo-image-picker';
+import * as ImageManipulator from 'expo-image-manipulator';
+import * as DocumentPicker from 'expo-document-picker';
+import * as Speech from 'expo-speech';
+import {
+  RecordingPresets,
+  requestRecordingPermissionsAsync,
+  setAudioModeAsync,
+  useAudioRecorder,
+} from 'expo-audio';
+import { File as ExpoFile } from 'expo-file-system';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, UI } from '../theme/colors';
 import { useSyncState } from '../context/SyncStateContext';
 import { useTheme } from '../context/ThemeContext';
 import { T } from '../i18n/LiveTranslatorContext';
-import { generateTutorReply } from '../config/ai-config';
+import { generateTutorReply, transcribeAudio } from '../config/ai-config';
 import { CHAPTERS, getChapterById } from '../data/curriculum-data';
-import AvatarRenderer from '../components/AvatarRenderer';
+import AvatarRenderer, { getPreferredFirstName } from '../components/AvatarRenderer';
 import CalculatorSheet from '../components/CalculatorSheet';
 import MarkdownText from '../components/MarkdownText';
+
+const RAKA_MASCOT_IMG = require('../../assets/icon.png');
+const MAX_DOC_CHARS = 12000;
+const MAX_RECORD_SEC = 45;
+
+/* Preset rekaman AAC/M4A ringkas (mono 22kHz 48kbps ≈ ~270 KB / 45 dtk, kompatibel penuh Groq Whisper) */
+const COMPACT_M4A_RECORDING = {
+  ...RecordingPresets.HIGH_QUALITY,
+  extension: '.m4a',
+  sampleRate: 22050,
+  numberOfChannels: 1,
+  bitRate: 48000,
+  android: {
+    extension: '.m4a',
+    outputFormat: 'mpeg4',
+    audioEncoder: 'aac',
+  },
+  ios: {
+    ...(RecordingPresets.HIGH_QUALITY?.ios || {}),
+    extension: '.m4a',
+    sampleRate: 22050,
+    numberOfChannels: 1,
+    bitRate: 48000,
+  },
+};
 
 const QUICK_CHIPS_BY_GRADE = {
   10: [
@@ -59,9 +98,53 @@ function cleanChapterTitle(rawTitle) {
     .trim();
 }
 
+function cleanSpeechText(raw) {
+  return String(raw || '')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/[*_`#>|]/g, ' ')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+async function readLocalFileAsBase64(uri) {
+  if (!uri) return '';
+  try {
+    const f = new ExpoFile(uri);
+    if (typeof f.base64 === 'function') {
+      return await f.base64();
+    }
+  } catch (e) {}
+  // Fallback aman lintas platform via fetch + FileReader
+  const resp = await fetch(uri);
+  const blob = await resp.blob();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const s = String(reader.result || '');
+      const idx = s.indexOf(',');
+      resolve(idx >= 0 ? s.slice(idx + 1) : s);
+    };
+    reader.onerror = () => reject(new Error('Gagal membaca file audio'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function readLocalFileAsText(uri) {
+  if (!uri) return '';
+  try {
+    const f = new ExpoFile(uri);
+    if (typeof f.text === 'function') {
+      return await f.text();
+    }
+  } catch (e) {}
+  const resp = await fetch(uri);
+  return resp.text();
+}
+
 export default function TutorScreen({ route }) {
   const insets = useSafeAreaInsets();
-  const androidTop = Platform.OS === 'android' ? (StatusBar.currentHeight || 28) : 0;
+  const androidTop = Platform.OS === 'android' ? StatusBar.currentHeight || 28 : 0;
   const topHeaderPad = Math.max(insets.top, androidTop, 20) + 8;
   const bottomBarPad = Math.max(insets.bottom, 16);
 
@@ -87,9 +170,79 @@ export default function TutorScreen({ route }) {
   const [calcOpen, setCalcOpen] = useState(false);
   const [quizGenOpen, setQuizGenOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+
+  /* State Composer Modern: Lampiran, Menu +, Mode Berpikir, Dikte & Mode Suara */
+  const [attachedImage, setAttachedImage] = useState(null); // { name, dataUrl, thumbUrl, sizeKb }
+  const [attachedDoc, setAttachedDoc] = useState(null); // { filename, text, charCount }
+  const [attachedChapter, setAttachedChapter] = useState(null); // { id, grade, chapterTitle, summary }
+  const [thinkingMode, setThinkingMode] = useState(false);
+  const [plusSheetOpen, setPlusSheetOpen] = useState(false);
+  const [currPickerOpen, setCurrPickerOpen] = useState(false);
+  const [currPickerGrade, setCurrPickerGrade] = useState(Number(userGrade) || 11);
+
+  /* State Dikte & Mode Suara */
+  const audioRecorder = useAudioRecorder(COMPACT_M4A_RECORDING);
+  const [dictatePhase, setDictatePhase] = useState('idle'); // 'idle' | 'recording' | 'transcribing'
+  const [dictateSec, setDictateSec] = useState(0);
+  const [voiceOpen, setVoiceOpen] = useState(false);
+  const [voicePhase, setVoicePhase] = useState('idle'); // 'idle' | 'recording' | 'transcribing' | 'thinking' | 'speaking'
+  const [voiceSec, setVoiceSec] = useState(0);
+  const [voiceTranscript, setVoiceTranscript] = useState('');
+  const [voiceReply, setVoiceReply] = useState('');
+
   const drawerAnim = useRef(new Animated.Value(-310)).current;
+  const pulseAnim = useRef(new Animated.Value(1)).current;
   const scrollRef = useRef(null);
   const lastPrefillNonceRef = useRef(null);
+  const lastSentAtRef = useRef(0);
+  const recTimerRef = useRef(null);
+  const activeRecTargetRef = useRef(null); // 'dictate' | 'voice' | null
+  const voiceCancelledRef = useRef(false);
+
+  /* Animasi cincin lembut untuk Mode Suara */
+  useEffect(() => {
+    if (!voiceOpen || voicePhase === 'idle') {
+      pulseAnim.setValue(1);
+      return undefined;
+    }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, { toValue: 1.14, duration: 750, useNativeDriver: true }),
+        Animated.timing(pulseAnim, { toValue: 0.96, duration: 750, useNativeDriver: true }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [voiceOpen, voicePhase, pulseAnim]);
+
+  /* Bersihkan rekaman & TTS saat layar unmount */
+  useEffect(() => {
+    return () => {
+      voiceCancelledRef.current = true;
+      clearInterval(recTimerRef.current);
+      try { Speech.stop(); } catch (e) {}
+      try {
+        if (audioRecorder?.isRecording) audioRecorder.stop();
+      } catch (e) {}
+    };
+  }, [audioRecorder]);
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const subShow = Keyboard.addListener(showEvent, () => {
+      setKeyboardVisible(true);
+      setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 90);
+    });
+    const subHide = Keyboard.addListener(hideEvent, () => {
+      setKeyboardVisible(false);
+    });
+    return () => {
+      subShow.remove();
+      subHide.remove();
+    };
+  }, []);
 
   const handleSyncHistory = useCallback(
     async (autoSelectLatest = false) => {
@@ -106,7 +259,6 @@ export default function TutorScreen({ route }) {
     [pullChatSessionsFromCloud]
   );
 
-  /* Langsung tarik semua riwayat dari public.ai_chat_sessions (Web & Mobile) saat layar dibuka */
   useEffect(() => {
     handleSyncHistory(true);
   }, [handleSyncHistory, state?.user?.id]);
@@ -114,17 +266,20 @@ export default function TutorScreen({ route }) {
   const sortedSessions = useMemo(
     () =>
       [...(Array.isArray(chatSessions) ? chatSessions : [])].sort(
-        (a, b) => (Boolean(b.pinned) - Boolean(a.pinned)) || ((b.updatedAt || 0) - (a.updatedAt || 0))
+        (a, b) => Boolean(b.pinned) - Boolean(a.pinned) || (b.updatedAt || 0) - (a.updatedAt || 0)
       ),
     [chatSessions]
   );
 
-  const activeSession =
-    sortedSessions.find((s) => s.id === activeChatId) || sortedSessions[0];
+  const activeSession = sortedSessions.find((s) => s.id === activeChatId) || sortedSessions[0];
   const rawChapter = getChapterById(state?.activeChapterId);
   const gradeChapters = useMemo(
     () => CHAPTERS.filter((c) => Number(c.grade_level) === Number(userGrade)),
     [userGrade]
+  );
+  const pickerChapters = useMemo(
+    () => CHAPTERS.filter((c) => Number(c.grade_level) === Number(currPickerGrade)),
+    [currPickerGrade]
   );
   const activeChapter =
     rawChapter && Number(rawChapter.grade_level) === Number(userGrade)
@@ -135,10 +290,7 @@ export default function TutorScreen({ route }) {
   const toggleDrawer = (open) => {
     const target = typeof open === 'boolean' ? open : !drawerOpen;
     setDrawerOpen(target);
-    if (target) {
-      /* Setiap tombol History ditekan, langsung sinkronkan data terbaru dari public.ai_chat_sessions */
-      handleSyncHistory(false);
-    }
+    if (target) handleSyncHistory(false);
     Animated.spring(drawerAnim, {
       toValue: target ? 0 : -310,
       useNativeDriver: true,
@@ -188,10 +340,176 @@ export default function TutorScreen({ route }) {
     setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
   }, [activeSession?.messages?.length, thinking]);
 
-  const sendMessage = async (rawText) => {
-    const clean = String(rawText || input).trim();
-    if (!clean || !activeSession || thinking) return;
-    setInput('');
+  /* ================= HELPER IZIN JUST-IN-TIME ================= */
+  const showPermissionDeniedAlert = (titleTxt, bodyTxt) => {
+    Alert.alert(titleTxt, bodyTxt, [
+      { text: 'Tutup', style: 'cancel' },
+      { text: 'Buka Pengaturan', onPress: () => Linking.openSettings().catch(() => {}) },
+    ]);
+  };
+
+  const ensureMicPermissionJustInTime = async () => {
+    try {
+      const res = await requestRecordingPermissionsAsync();
+      if (res && res.granted) return true;
+      showPermissionDeniedAlert(
+        'Izin Mikrofon Diperlukan',
+        'Aktifkan izin mikrofon di Pengaturan perangkat agar kamu bisa memakai fitur Dikte dan Mode Suara EkoTutor AI.'
+      );
+      return false;
+    } catch (e) {
+      Alert.alert('Mikrofon Tidak Tersedia', 'Perangkat tidak dapat mengakses mikrofon saat ini.');
+      return false;
+    }
+  };
+
+  /* ================= MENU + : FOTO SOAL, DOKUMEN MATERI, BAB KURIKULUM ================= */
+  const pickQuestionPhoto = async (useCamera = false) => {
+    setPlusSheetOpen(false);
+    try {
+      if (useCamera) {
+        const perm = await ImagePicker.requestCameraPermissionsAsync();
+        if (!perm.granted) {
+          showPermissionDeniedAlert(
+            'Izin Kamera Diperlukan',
+            'Aktifkan izin kamera di Pengaturan perangkat untuk memotret soal Ekonomi.'
+          );
+          return;
+        }
+      } else {
+        const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!perm.granted) {
+          showPermissionDeniedAlert(
+            'Izin Galeri Diperlukan',
+            'Aktifkan izin galeri foto di Pengaturan perangkat untuk memilih foto soal.'
+          );
+          return;
+        }
+      }
+
+      const picked = useCamera
+        ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.9 })
+        : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.9 });
+
+      if (picked.canceled || !picked.assets?.[0]?.uri) return;
+      const asset = picked.assets[0];
+      const targetWidth = asset.width && asset.width > 1280 ? 1280 : asset.width || 1280;
+
+      // Kompres otomatis ke JPEG <= 1280px kualitas 0.8 (aman <= 1.5 MB)
+      let manip = await ImageManipulator.manipulateAsync(
+        asset.uri,
+        asset.width && asset.width > 1280 ? [{ resize: { width: targetWidth } }] : [],
+        { compress: 0.8, format: ImageManipulator.SaveFormat.JPEG, base64: true }
+      );
+      if (manip.base64 && manip.base64.length * 0.75 > 1.5 * 1024 * 1024) {
+        manip = await ImageManipulator.manipulateAsync(
+          asset.uri,
+          [{ resize: { width: 960 } }],
+          { compress: 0.58, format: ImageManipulator.SaveFormat.JPEG, base64: true }
+        );
+      }
+      if (!manip.base64 || manip.base64.length * 0.75 > 1.5 * 1024 * 1024) {
+        Alert.alert('Foto Terlalu Besar', 'Ukuran foto tetap di atas 1.5 MB. Coba potong bagian soalnya saja ya.');
+        return;
+      }
+
+      // Thumbnail ringan 160px untuk preview gelembung chat
+      const thumb = await ImageManipulator.manipulateAsync(
+        manip.uri,
+        [{ resize: { width: 160 } }],
+        { compress: 0.65, format: ImageManipulator.SaveFormat.JPEG, base64: true }
+      );
+
+      setAttachedImage({
+        name: String(asset.fileName || 'foto-soal.jpg').slice(0, 60),
+        dataUrl: `data:image/jpeg;base64,${manip.base64}`,
+        thumbUrl: `data:image/jpeg;base64,${thumb.base64 || manip.base64}`,
+        sizeKb: Math.max(1, Math.round((manip.base64.length * 0.75) / 1024)),
+      });
+      Haptics.selectionAsync().catch(() => {});
+    } catch (err) {
+      Alert.alert('Gagal Memuat Foto', 'Terjadi kendala saat membuka foto soal. Coba ulangi.');
+    }
+  };
+
+  const openPhotoChoiceAlert = () => {
+    setPlusSheetOpen(false);
+    Alert.alert('Foto Soal / Gambar', 'Pilih sumber foto soal LKS, tabel akuntansi, atau kurva:', [
+      { text: 'Ambil Foto (Kamera)', onPress: () => pickQuestionPhoto(true) },
+      { text: 'Pilih dari Galeri', onPress: () => pickQuestionPhoto(false) },
+      { text: 'Batal', style: 'cancel' },
+    ]);
+  };
+
+  const pickMaterialDocument = async () => {
+    setPlusSheetOpen(false);
+    try {
+      const res = await DocumentPicker.getDocumentAsync({
+        type: ['text/plain', 'text/markdown', 'application/pdf'],
+        copyToCacheDirectory: true,
+        multiple: false,
+      });
+      if (res.canceled || !res.assets?.[0]) return;
+      const doc = res.assets[0];
+      const fname = String(doc.name || 'materi.txt').slice(0, 120);
+      const isPdf = /\.pdf$/i.test(fname) || doc.mimeType === 'application/pdf';
+
+      if (isPdf) {
+        Alert.alert(
+          'Tips Unggah PDF di HP',
+          'File PDF (terutama hasil scan atau ukuran besar) lebih akurat dibaca jika kamu screenshot/foto halamannya lalu kirim lewat menu "Foto Soal / Gambar", atau unggah rangkuman teks (.txt / .md).'
+        );
+        return;
+      }
+
+      if (doc.size && doc.size > 2 * 1024 * 1024) {
+        Alert.alert('File Terlalu Besar', 'Pilih file teks (.txt / .md) di bawah 2 MB ya.');
+        return;
+      }
+
+      const rawText = await readLocalFileAsText(doc.uri);
+      const trimmed = String(rawText || '').replace(/\u0000/g, '').trim().slice(0, MAX_DOC_CHARS);
+      if (!trimmed) {
+        Alert.alert('File Kosong', 'Isi dokumen teks kosong atau tidak bisa dibaca.');
+        return;
+      }
+      setAttachedDoc({ filename: fname, text: trimmed, charCount: trimmed.length });
+      Haptics.selectionAsync().catch(() => {});
+    } catch (err) {
+      Alert.alert('Gagal Membaca Dokumen', 'Pastikan file berformat .txt atau .md yang valid.');
+    }
+  };
+
+  /* ================= KIRIM PESAN (TEXT, VISION, DOKUMEN, KURIKULUM, BERPIKIR, SUARA) ================= */
+  const sendMessage = async (rawText, sendOpts = {}) => {
+    const isVoiceCall = Boolean(sendOpts.voiceMode);
+    const snapImage = isVoiceCall ? null : attachedImage;
+    const snapDoc = isVoiceCall ? null : attachedDoc;
+    const snapChapter = isVoiceCall ? null : attachedChapter;
+    const snapThinking = isVoiceCall ? false : thinkingMode;
+
+    const cleanRaw = String(rawText !== undefined ? rawText : input).trim().slice(0, 2500);
+    if ((!cleanRaw && !snapImage && !snapDoc) || !activeSession || thinking) return null;
+
+    const nowTs = Date.now();
+    if (!sendOpts.skipCooldown && lastSentAtRef.current && nowTs - lastSentAtRef.current < 2000) {
+      Alert.alert('Tunggu Sebentar', 'Beri jeda 2 detik sebelum mengirim pertanyaan berikutnya ya.');
+      return null;
+    }
+
+    const clean =
+      cleanRaw ||
+      (snapImage
+        ? 'Tolong baca dan jelaskan foto soal Ekonomi ini langkah demi langkah.'
+        : `Tolong ringkas poin utama dari file ${snapDoc.filename}.`);
+
+    lastSentAtRef.current = nowTs;
+    if (!isVoiceCall) {
+      setInput('');
+      setAttachedImage(null);
+      setAttachedDoc(null);
+      setAttachedChapter(null);
+    }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
 
     const userMsgCount = (activeSession.messages || []).filter((m) => m.role === 'user').length;
@@ -202,24 +520,242 @@ export default function TutorScreen({ route }) {
           : clean
         : null;
 
-    appendChatMessages(activeSession.id, [{ role: 'user', text: clean }], autoTitle);
+    const msgMeta =
+      snapImage || snapDoc || snapChapter || snapThinking || isVoiceCall
+        ? {
+            ...(snapImage ? { imageThumb: snapImage.thumbUrl } : {}),
+            ...(snapDoc ? { docName: snapDoc.filename } : {}),
+            ...(snapChapter ? { chapterLabel: `Kls ${snapChapter.grade} · ${snapChapter.chapterTitle}` } : {}),
+            ...(snapThinking ? { thinkingMode: true } : {}),
+            ...(isVoiceCall ? { voiceMode: true } : {}),
+          }
+        : undefined;
+
+    appendChatMessages(activeSession.id, [{ role: 'user', text: clean, ...(msgMeta ? { meta: msgMeta } : {}) }], autoTitle);
     setThinking(true);
 
-    const res = await generateTutorReply({
-      prompt: clean,
-      history: activeSession.messages || [],
-      userName: state?.user?.name || 'Pendaki',
-      userGrade,
-      activeChapter,
-      languageCode,
-      onboardingPrefs: state?.prefs?.onboarding || null,
-    });
+    let answerText = 'Maaf, koneksi EkoTutor AI sedang terganggu. Coba kirim ulang pertanyaanmu sebentar lagi ya!';
+    try {
+      const res = await generateTutorReply({
+        prompt: clean,
+        history: activeSession.messages || [],
+        userName: state?.user?.name || 'Pendaki',
+        userGrade,
+        activeChapter,
+        languageCode,
+        onboardingPrefs: state?.prefs?.onboarding || null,
+        imageBase64: snapImage ? snapImage.dataUrl : null,
+        documentContext: snapDoc ? { filename: snapDoc.filename, text: snapDoc.text } : null,
+        curriculumContext: snapChapter
+          ? { grade: snapChapter.grade, chapterTitle: snapChapter.chapterTitle, summary: snapChapter.summary }
+          : null,
+        thinkingMode: snapThinking,
+        voiceMode: isVoiceCall,
+        skipCooldown: Boolean(sendOpts.skipCooldown || isVoiceCall),
+      });
 
-    setThinking(false);
-    appendChatMessages(activeSession.id, [
-      { role: 'bot', text: res.answer || tr('Halo! Ada soal Ekonomi yang mau kita bahas?') },
-    ]);
-    addXP(10);
+      answerText = res?.answer || tr('Halo! Ada soal Ekonomi yang mau kita bahas?');
+      appendChatMessages(activeSession.id, [{ role: 'bot', text: answerText }]);
+      addXP(10);
+    } catch (err) {
+      appendChatMessages(activeSession.id, [{ role: 'bot', text: answerText }]);
+    } finally {
+      setThinking(false);
+    }
+    return answerText;
+  };
+
+  /* ================= MODE DIKTE (AAC/M4A -> GROQ WHISPER -> INPUT) ================= */
+  const cancelActiveRecording = async () => {
+    clearInterval(recTimerRef.current);
+    recTimerRef.current = null;
+    activeRecTargetRef.current = null;
+    try {
+      if (audioRecorder?.isRecording) await audioRecorder.stop();
+    } catch (e) {}
+    setDictatePhase('idle');
+    setDictateSec(0);
+  };
+
+  const stopAndTranscribeDictation = async () => {
+    clearInterval(recTimerRef.current);
+    recTimerRef.current = null;
+    activeRecTargetRef.current = null;
+    setDictatePhase('transcribing');
+    try {
+      await audioRecorder.stop();
+      const uri = audioRecorder.uri;
+      if (!uri) {
+        setDictatePhase('idle');
+        return;
+      }
+      const audioBase64 = await readLocalFileAsBase64(uri);
+      const stt = await transcribeAudio({ audioBase64, mimeType: 'audio/m4a' });
+      if (stt?.ok && stt.text) {
+        setInput((prev) => (prev.trim() ? `${prev.trim()} ${stt.text}` : stt.text));
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      } else {
+        Alert.alert('Suara Belum Terbaca', stt?.error || 'Suara tidak terdengar jelas. Coba rekam lebih dekat ke mikrofon.');
+      }
+    } catch (err) {
+      Alert.alert('Gagal Transkripsi', 'Periksa koneksi internetmu lalu coba dikte ulang.');
+    } finally {
+      setDictatePhase('idle');
+      setDictateSec(0);
+    }
+  };
+
+  const toggleDictation = async () => {
+    if (dictatePhase === 'transcribing') return;
+    if (dictatePhase === 'recording') {
+      await stopAndTranscribeDictation();
+      return;
+    }
+
+    const granted = await ensureMicPermissionJustInTime();
+    if (!granted) return;
+
+    try {
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await audioRecorder.prepareToRecordAsync();
+      audioRecorder.record();
+      activeRecTargetRef.current = 'dictate';
+      setDictatePhase('recording');
+      setDictateSec(0);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+
+      let sec = 0;
+      clearInterval(recTimerRef.current);
+      recTimerRef.current = setInterval(() => {
+        sec += 1;
+        setDictateSec(sec);
+        if (sec >= MAX_RECORD_SEC && activeRecTargetRef.current === 'dictate') {
+          stopAndTranscribeDictation();
+        }
+      }, 1000);
+    } catch (err) {
+      await cancelActiveRecording();
+      Alert.alert('Gagal Merekam', 'Tidak dapat memulai rekaman mikrofon saat ini.');
+    }
+  };
+
+  /* ================= MODE SUARA 2 ARAH (OVERLAY RAKA + WHISPER + EXPO-SPEECH) ================= */
+  const closeVoiceOverlay = async () => {
+    voiceCancelledRef.current = true;
+    clearInterval(recTimerRef.current);
+    recTimerRef.current = null;
+    activeRecTargetRef.current = null;
+    try { Speech.stop(); } catch (e) {}
+    try {
+      if (audioRecorder?.isRecording) await audioRecorder.stop();
+    } catch (e) {}
+    setVoiceOpen(false);
+    setVoicePhase('idle');
+    setVoiceSec(0);
+  };
+
+  const openVoiceOverlay = async () => {
+    if (dictatePhase === 'recording') await cancelActiveRecording();
+    voiceCancelledRef.current = false;
+    setVoiceTranscript('');
+    setVoiceReply('');
+    setVoicePhase('idle');
+    setVoiceSec(0);
+    setVoiceOpen(true);
+    Haptics.selectionAsync().catch(() => {});
+  };
+
+  const startVoiceRecording = async () => {
+    try { Speech.stop(); } catch (e) {}
+    voiceCancelledRef.current = false;
+    const granted = await ensureMicPermissionJustInTime();
+    if (!granted) return;
+
+    try {
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await audioRecorder.prepareToRecordAsync();
+      audioRecorder.record();
+      activeRecTargetRef.current = 'voice';
+      setVoicePhase('recording');
+      setVoiceSec(0);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+
+      let sec = 0;
+      clearInterval(recTimerRef.current);
+      recTimerRef.current = setInterval(() => {
+        sec += 1;
+        setVoiceSec(sec);
+        if (sec >= MAX_RECORD_SEC && activeRecTargetRef.current === 'voice') {
+          finishVoiceRecordingAndReply();
+        }
+      }, 1000);
+    } catch (err) {
+      setVoicePhase('idle');
+      Alert.alert('Gagal Merekam', 'Tidak dapat memulai perekaman suara. Coba ulangi.');
+    }
+  };
+
+  const finishVoiceRecordingAndReply = async () => {
+    clearInterval(recTimerRef.current);
+    recTimerRef.current = null;
+    activeRecTargetRef.current = null;
+    setVoicePhase('transcribing');
+
+    try {
+      await audioRecorder.stop();
+      await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
+      const uri = audioRecorder.uri;
+      if (voiceCancelledRef.current || !uri) {
+        setVoicePhase('idle');
+        return;
+      }
+
+      const audioBase64 = await readLocalFileAsBase64(uri);
+      const stt = await transcribeAudio({ audioBase64, mimeType: 'audio/m4a' });
+      if (voiceCancelledRef.current) return;
+
+      if (!stt?.ok || !stt.text) {
+        Alert.alert('Suara Belum Terdengar', stt?.error || 'Coba ucapkan pertanyaanmu sedikit lebih jelas ya.');
+        setVoicePhase('idle');
+        return;
+      }
+
+      setVoiceTranscript(stt.text);
+      setVoicePhase('thinking');
+
+      const reply = await sendMessage(stt.text, { voiceMode: true, skipCooldown: true });
+      if (voiceCancelledRef.current) return;
+
+      const spoken = cleanSpeechText(reply || 'Halo, ada yang ingin kamu tanyakan lagi?');
+      setVoiceReply(spoken);
+      setVoicePhase('speaking');
+
+      Speech.stop();
+      Speech.speak(spoken, {
+        language: 'id-ID',
+        rate: 0.98,
+        pitch: 1.0,
+        onDone: () => {
+          if (!voiceCancelledRef.current) setVoicePhase('idle');
+        },
+        onStopped: () => {
+          if (!voiceCancelledRef.current) setVoicePhase('idle');
+        },
+        onError: () => {
+          if (!voiceCancelledRef.current) setVoicePhase('idle');
+        },
+      });
+    } catch (err) {
+      if (!voiceCancelledRef.current) {
+        Alert.alert('Kendala Mode Suara', 'Gagal memproses percakapan suara. Periksa internet lalu coba lagi.');
+        setVoicePhase('idle');
+      }
+    }
+  };
+
+  const handleInterruptSpeech = () => {
+    try { Speech.stop(); } catch (e) {}
+    startVoiceRecording();
   };
 
   const handleGenerateHotsQuiz = (chapterObj = activeChapter) => {
@@ -241,10 +777,20 @@ export default function TutorScreen({ route }) {
     }
   }, [route?.params?.prefillPrompt, route?.params?.nonce, activeSession?.id]);
 
-  const firstName = String(state?.user?.name || 'Pendaki').trim().split(/\s+/)[0] || 'Pendaki';
-  const hasUserMessages = Boolean(
-    activeSession?.messages?.some((m) => m && m.role === 'user')
-  );
+  const firstName = getPreferredFirstName(state?.user?.name, 'Pendaki');
+  const hasInputOrAttach = Boolean(input.trim() || attachedImage || attachedDoc || attachedChapter);
+  const fmtTimer = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+  const voiceStatusLabel =
+    voicePhase === 'recording'
+      ? `Sedang Merekam (${fmtTimer(voiceSec)})`
+      : voicePhase === 'transcribing'
+        ? 'Mengubah Suara ke Teks...'
+        : voicePhase === 'thinking'
+          ? 'EkoTutor Berpikir...'
+          : voicePhase === 'speaking'
+            ? 'EkoTutor Berbicara'
+            : 'Siap Mendengarkan';
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]} {...panResponder.panHandlers}>
@@ -329,27 +875,45 @@ export default function TutorScreen({ route }) {
       </View>
 
       {/* Quick Chips Khusus Kelas Aktif */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={[styles.chipsRow, { backgroundColor: theme.card, borderBottomColor: theme.border }]}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={[styles.chipsRow, { backgroundColor: theme.card, borderBottomColor: theme.border }]}
+        contentContainerStyle={styles.chipsContent}
+      >
         {quickChips.map((c, idx) => (
-          <TouchableOpacity key={idx} onPress={() => sendMessage(c)} style={[styles.chip, { backgroundColor: theme.elevated, borderColor: theme.border }]}>
+          <TouchableOpacity
+            key={idx}
+            onPress={() => sendMessage(c)}
+            style={[styles.chip, { backgroundColor: theme.elevated, borderColor: theme.border }]}
+          >
             <T style={[styles.chipTxt, { color: theme.textSecondary }]}>{c}</T>
           </TouchableOpacity>
         ))}
       </ScrollView>
 
-      {/* Messages Stream (User Photo Avatar on Right + Clean Markdown) */}
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <ScrollView ref={scrollRef} contentContainerStyle={styles.stream}>
+      {/* Messages Stream + Modern Capsule Composer */}
+      <KeyboardAvoidingView
+        behavior="padding"
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
+        style={{ flex: 1 }}
+      >
+        <ScrollView
+          ref={scrollRef}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.stream}
+        >
           {(activeSession?.messages || []).map((m, idx) => {
             const isUser = m.role === 'user';
             const isInitialWelcome =
               !isUser &&
               idx === 0 &&
-              !hasUserMessages &&
               /Ada materi Ekonomi|EkoTutor|ingin kita bahas/i.test(String(m.text || ''));
             const welcomeBase = `Halo **${firstName}**! Ada materi Ekonomi atau soal hitungan yang ingin kita bahas bersama hari ini?`;
             const rawBody = isInitialWelcome ? welcomeBase : String(m.text || '');
             const displayMsg = !isUser && languageCode !== 'id' ? tr(rawBody) : rawBody;
+            const meta = isUser && m.meta && typeof m.meta === 'object' ? m.meta : null;
+
             return (
               <View key={idx} style={[styles.msgRow, isUser && styles.msgRowUser]}>
                 {!isUser ? (
@@ -367,6 +931,36 @@ export default function TutorScreen({ route }) {
                       : [styles.bubbleBot, { backgroundColor: theme.card, borderColor: theme.border }],
                   ]}
                 >
+                  {meta ? (
+                    <View style={styles.msgMetaWrap}>
+                      {meta.imageThumb ? (
+                        <Image source={{ uri: meta.imageThumb }} style={styles.msgThumbImg} resizeMode="cover" />
+                      ) : null}
+                      <View style={styles.msgMetaChips}>
+                        {meta.docName ? (
+                          <View style={styles.msgMetaChip}>
+                            <Text style={styles.msgMetaChipTxt} numberOfLines={1}>📄 {meta.docName}</Text>
+                          </View>
+                        ) : null}
+                        {meta.chapterLabel ? (
+                          <View style={styles.msgMetaChip}>
+                            <Text style={styles.msgMetaChipTxt} numberOfLines={1}>📚 {meta.chapterLabel}</Text>
+                          </View>
+                        ) : null}
+                        {meta.thinkingMode ? (
+                          <View style={styles.msgMetaChip}>
+                            <Text style={styles.msgMetaChipTxt}>🧠 Berpikir HOTS</Text>
+                          </View>
+                        ) : null}
+                        {meta.voiceMode ? (
+                          <View style={styles.msgMetaChip}>
+                            <Text style={styles.msgMetaChipTxt}>🎙️ Mode Suara</Text>
+                          </View>
+                        ) : null}
+                      </View>
+                    </View>
+                  ) : null}
+
                   <MarkdownText
                     style={[styles.bubbleTxt, { color: isUser ? '#FFFFFF' : theme.text }]}
                     boldStyle={{ fontWeight: '700', color: isUser ? '#FFFFFF' : theme.text }}
@@ -389,26 +983,436 @@ export default function TutorScreen({ route }) {
           )}
         </ScrollView>
 
-        <View style={[styles.inputBar, { paddingBottom: bottomBarPad, backgroundColor: theme.card, borderTopColor: theme.border }]}>
-          <TextInput
-            value={input}
-            onChangeText={setInput}
-            placeholder={tr('Tanya materi Ekonomi, soal hitungan, atau kuis...')}
-            placeholderTextColor={theme.muted}
-            style={[styles.textInput, { backgroundColor: theme.inputBg, borderColor: theme.border, color: theme.text }]}
-            onSubmitEditing={() => sendMessage(input)}
-            returnKeyType="send"
-          />
-          <TouchableOpacity onPress={() => sendMessage(input)} style={styles.sendBtn}>
-            <Ionicons name="send" size={18} color="#fff" />
-          </TouchableOpacity>
+        {/* COMPOSER KAPSUL MODERN (Lampiran, Menu +, Berpikir, Dikte & Mode Suara / Kirim) */}
+        <View
+          style={[
+            styles.composerOuter,
+            {
+              paddingBottom: keyboardVisible ? 8 : bottomBarPad,
+              backgroundColor: isDark ? '#0B1120' : theme.card,
+              borderTopColor: theme.border,
+            },
+          ]}
+        >
+          <View
+            style={[
+              styles.composerCard,
+              {
+                backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                borderColor: isDark ? 'rgba(148,163,184,0.28)' : '#CBD5E1',
+              },
+            ]}
+          >
+            {/* Baris Lampiran Aktif (hanya muncul bila ada gambar/file/bab) */}
+            {(attachedImage || attachedDoc || attachedChapter) && (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.attachBarRow}
+              >
+                {attachedImage && (
+                  <View style={[styles.attachChip, { backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: theme.border }]}>
+                    <Image source={{ uri: attachedImage.thumbUrl }} style={styles.attachThumb} />
+                    <Text style={[styles.attachTxt, { color: theme.text }]} numberOfLines={1}>
+                      {attachedImage.name} ({attachedImage.sizeKb} KB)
+                    </Text>
+                    <TouchableOpacity onPress={() => setAttachedImage(null)} style={styles.attachXBtn}>
+                      <Ionicons name="close" size={13} color={theme.muted} />
+                    </TouchableOpacity>
+                  </View>
+                )}
+                {attachedDoc && (
+                  <View style={[styles.attachChip, { backgroundColor: isDark ? 'rgba(99,102,241,0.22)' : '#EEF2FF', borderColor: isDark ? '#818CF8' : '#C7D2FE' }]}>
+                    <Text style={[styles.attachTxt, { color: isDark ? '#C7D2FE' : '#3730A3' }]} numberOfLines={1}>
+                      📄 {attachedDoc.filename}
+                    </Text>
+                    <TouchableOpacity onPress={() => setAttachedDoc(null)} style={styles.attachXBtn}>
+                      <Ionicons name="close" size={13} color={isDark ? '#C7D2FE' : '#3730A3'} />
+                    </TouchableOpacity>
+                  </View>
+                )}
+                {attachedChapter && (
+                  <View style={[styles.attachChip, { backgroundColor: isDark ? 'rgba(16,185,129,0.2)' : '#ECFDF5', borderColor: isDark ? '#34D399' : '#6EE7B7' }]}>
+                    <Text style={[styles.attachTxt, { color: isDark ? '#6EE7B7' : '#065F46' }]} numberOfLines={1}>
+                      📚 Kls {attachedChapter.grade} · {attachedChapter.chapterTitle}
+                    </Text>
+                    <TouchableOpacity onPress={() => setAttachedChapter(null)} style={styles.attachXBtn}>
+                      <Ionicons name="close" size={13} color={isDark ? '#6EE7B7' : '#065F46'} />
+                    </TouchableOpacity>
+                  </View>
+                )}
+              </ScrollView>
+            )}
+
+            {/* Status Rekaman Dikte */}
+            {dictatePhase !== 'idle' && (
+              <View style={styles.dictateBanner}>
+                <View style={styles.recDot} />
+                <Text style={styles.dictateBannerTxt} numberOfLines={1}>
+                  {dictatePhase === 'recording'
+                    ? `Mendengarkan (${fmtTimer(dictateSec)})...`
+                    : 'Mengubah suara ke teks...'}
+                </Text>
+                {dictatePhase === 'recording' && (
+                  <TouchableOpacity onPress={cancelActiveRecording} style={{ paddingHorizontal: 6 }}>
+                    <Text style={styles.dictateCancelTxt}>Batal</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            )}
+
+            {/* Input Teks Multi-Baris */}
+            <TextInput
+              value={input}
+              onChangeText={setInput}
+              multiline
+              maxLength={2500}
+              onFocus={() => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 120)}
+              placeholder={tr('Tanya materi Ekonomi, soal hitungan, atau foto LKS...')}
+              placeholderTextColor={theme.muted}
+              style={[styles.composerInput, { color: theme.text }]}
+            />
+
+            {/* Bar Aksi Bawah Composer */}
+            <View style={styles.composerBar}>
+              <View style={styles.composerLeft}>
+                <TouchableOpacity
+                  onPress={() => {
+                    Haptics.selectionAsync().catch(() => {});
+                    setPlusSheetOpen(true);
+                  }}
+                  style={[
+                    styles.iconCircleBtn,
+                    {
+                      backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+                      borderColor: isDark ? 'rgba(148,163,184,0.3)' : '#CBD5E1',
+                    },
+                  ]}
+                  accessibilityLabel="Tambah lampiran"
+                >
+                  <Ionicons name="add" size={20} color={theme.text} />
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={() => {
+                    Haptics.selectionAsync().catch(() => {});
+                    setThinkingMode((v) => !v);
+                  }}
+                  style={[
+                    styles.thinkChip,
+                    {
+                      backgroundColor: thinkingMode
+                        ? isDark
+                          ? 'rgba(16,185,129,0.24)'
+                          : '#ECFDF5'
+                        : isDark
+                          ? '#0F172A'
+                          : '#FFFFFF',
+                      borderColor: thinkingMode
+                        ? '#10B981'
+                        : isDark
+                          ? 'rgba(148,163,184,0.3)'
+                          : '#CBD5E1',
+                    },
+                  ]}
+                >
+                  <Text style={{ fontSize: 13 }}>🧠</Text>
+                  <Text
+                    style={[
+                      styles.thinkChipTxt,
+                      { color: thinkingMode ? (isDark ? '#6EE7B7' : '#047857') : theme.textSecondary },
+                    ]}
+                  >
+                    Berpikir
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.composerRight}>
+                {/* 1. Tombol Dikte (Mikrofon) */}
+                <TouchableOpacity
+                  onPress={toggleDictation}
+                  disabled={dictatePhase === 'transcribing'}
+                  style={[
+                    styles.iconCircleBtn,
+                    dictatePhase === 'recording'
+                      ? { backgroundColor: '#EF4444', borderColor: '#DC2626' }
+                      : {
+                          backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+                          borderColor: isDark ? 'rgba(148,163,184,0.3)' : '#CBD5E1',
+                        },
+                  ]}
+                  accessibilityLabel="Dikte suara"
+                >
+                  {dictatePhase === 'transcribing' ? (
+                    <ActivityIndicator size="small" color="#10B981" />
+                  ) : (
+                    <Ionicons
+                      name={dictatePhase === 'recording' ? 'stop' : 'mic-outline'}
+                      size={18}
+                      color={dictatePhase === 'recording' ? '#FFFFFF' : theme.text}
+                    />
+                  )}
+                </TouchableOpacity>
+
+                {/* 2. Tombol Mode Suara vs Tombol Kirim */}
+                {hasInputOrAttach ? (
+                  <TouchableOpacity
+                    onPress={() => sendMessage(input)}
+                    disabled={thinking}
+                    style={[styles.primaryCircleBtn, thinking && { opacity: 0.6 }]}
+                    accessibilityLabel="Kirim pertanyaan"
+                  >
+                    <Ionicons name="arrow-up" size={20} color="#FFFFFF" />
+                  </TouchableOpacity>
+                ) : (
+                  <TouchableOpacity
+                    onPress={openVoiceOverlay}
+                    style={styles.primaryCircleBtn}
+                    accessibilityLabel="Mode Suara 2 Arah"
+                  >
+                    <Ionicons name="pulse" size={20} color="#FFFFFF" />
+                  </TouchableOpacity>
+                )}
+              </View>
+            </View>
+          </View>
         </View>
       </KeyboardAvoidingView>
 
+      {/* Bottom Sheet Menu + (3 Opsi Khusus Belajar Ekonomi) */}
+      <Modal visible={plusSheetOpen} transparent animationType="slide" onRequestClose={() => setPlusSheetOpen(false)}>
+        <Pressable style={styles.quizBackdrop} onPress={() => setPlusSheetOpen(false)}>
+          <Pressable
+            style={[styles.plusSheet, { backgroundColor: isDark ? '#0F172A' : theme.card, paddingBottom: bottomBarPad + 12 }]}
+            onPress={() => {}}
+          >
+            <View style={[styles.quizHead, { borderBottomColor: theme.border }]}>
+              <Text style={{ fontSize: 15.5, fontWeight: '900', color: theme.text, flex: 1 }}>
+                Lampirkan ke EkoTutor AI
+              </Text>
+              <TouchableOpacity onPress={() => setPlusSheetOpen(false)} style={{ padding: 4 }}>
+                <Ionicons name="close" size={22} color={theme.muted} />
+              </TouchableOpacity>
+            </View>
+
+            <TouchableOpacity
+              onPress={openPhotoChoiceAlert}
+              style={[styles.plusOptionRow, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: theme.border }]}
+            >
+              <View style={[styles.plusOptionIco, { backgroundColor: isDark ? 'rgba(16,185,129,0.2)' : '#ECFDF5' }]}>
+                <Ionicons name="image-outline" size={20} color="#10B981" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.plusOptionTitle, { color: theme.text }]}>Foto Soal / Gambar</Text>
+                <Text style={[styles.plusOptionSub, { color: theme.muted }]}>
+                  Pilih galeri atau ambil foto LKS, tabel akuntansi &amp; kurva
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={theme.muted} />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={pickMaterialDocument}
+              style={[styles.plusOptionRow, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: theme.border }]}
+            >
+              <View style={[styles.plusOptionIco, { backgroundColor: isDark ? 'rgba(99,102,241,0.2)' : '#EEF2FF' }]}>
+                <Ionicons name="document-text-outline" size={20} color="#6366F1" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.plusOptionTitle, { color: theme.text }]}>Unggah File Materi (PDF / TXT)</Text>
+                <Text style={[styles.plusOptionSub, { color: theme.muted }]}>
+                  Baca catatan teks (.txt / .md) hingga 12.000 karakter
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={theme.muted} />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => {
+                setPlusSheetOpen(false);
+                setCurrPickerGrade(Number(userGrade) || 11);
+                setCurrPickerOpen(true);
+              }}
+              style={[styles.plusOptionRow, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: theme.border }]}
+            >
+              <View style={[styles.plusOptionIco, { backgroundColor: isDark ? 'rgba(245,158,11,0.2)' : '#FEF3C7' }]}>
+                <Ionicons name="book-outline" size={20} color="#F59E0B" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.plusOptionTitle, { color: theme.text }]}>Sisipkan Bab Kurikulum</Text>
+                <Text style={[styles.plusOptionSub, { color: theme.muted }]}>
+                  Pilih bab Ekonomi Kelas 10, 11, atau 12 sebagai konteks
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={theme.muted} />
+            </TouchableOpacity>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Bottom Sheet Pemilih Bab Kurikulum (Kelas 10, 11, 12) */}
+      <Modal visible={currPickerOpen} transparent animationType="slide" onRequestClose={() => setCurrPickerOpen(false)}>
+        <View style={styles.quizBackdrop}>
+          <View style={[styles.quizSheet, { backgroundColor: isDark ? '#0F172A' : theme.card, paddingBottom: bottomBarPad + 8 }]}>
+            <View style={[styles.quizHead, { borderBottomColor: theme.border }]}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 16, fontWeight: '900', color: theme.text }}>Sisipkan Bab Kurikulum</Text>
+                <Text style={{ fontSize: 11.5, fontWeight: '600', color: theme.muted, marginTop: 2 }}>
+                  EkoTutor langsung fokus ke materi &amp; rumus bab pilihanmu
+                </Text>
+              </View>
+              <TouchableOpacity onPress={() => setCurrPickerOpen(false)} style={{ padding: 4 }}>
+                <Ionicons name="close" size={22} color={theme.muted} />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.currGradeRow}>
+              {[10, 11, 12].map((g) => {
+                const active = Number(currPickerGrade) === g;
+                return (
+                  <TouchableOpacity
+                    key={g}
+                    onPress={() => setCurrPickerGrade(g)}
+                    style={[
+                      styles.currGradeBtn,
+                      {
+                        backgroundColor: active ? '#059669' : isDark ? '#1E293B' : '#F1F5F9',
+                        borderColor: active ? '#10B981' : theme.border,
+                      },
+                    ]}
+                  >
+                    <Text style={{ fontSize: 12.5, fontWeight: '800', color: active ? '#FFFFFF' : theme.textSecondary }}>
+                      Kelas {g}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <ScrollView style={{ maxHeight: 310 }} contentContainerStyle={{ gap: 8, paddingBottom: 8 }}>
+              {pickerChapters.map((ch) => {
+                const titleClean = cleanChapterTitle(ch.title);
+                return (
+                  <TouchableOpacity
+                    key={ch.id}
+                    onPress={() => {
+                      setAttachedChapter({
+                        id: ch.id,
+                        grade: ch.grade_level,
+                        chapterTitle: titleClean,
+                        summary: String(ch.summary || ch.subtopics_text || '').slice(0, 1600),
+                      });
+                      setCurrPickerOpen(false);
+                      Haptics.selectionAsync().catch(() => {});
+                    }}
+                    style={[styles.quizChapRow, { backgroundColor: isDark ? '#1E293B' : theme.elevated, borderColor: theme.border }]}
+                  >
+                    <View style={[styles.quizChapNum, { backgroundColor: 'rgba(16,185,129,0.16)' }]}>
+                      <Text style={{ fontSize: 11, fontWeight: '900', color: '#10B981' }}>{ch.no}</Text>
+                    </View>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={{ fontSize: 13, fontWeight: '800', color: theme.text }} numberOfLines={2}>
+                        {titleClean}
+                      </Text>
+                      <Text style={{ fontSize: 10.5, fontWeight: '600', color: theme.muted, marginTop: 1 }} numberOfLines={1}>
+                        {(ch.subtopics || []).slice(0, 3).join(' · ') || ch.pos_label}
+                      </Text>
+                    </View>
+                    <Ionicons name="add-circle" size={20} color="#10B981" />
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Fullscreen Overlay Mode Suara 2 Arah (Deep Navy + Maskot Raka) */}
+      <Modal visible={voiceOpen} animationType="fade" statusBarTranslucent onRequestClose={closeVoiceOverlay}>
+        <View style={[styles.voiceRoot, { paddingTop: topHeaderPad + 6, paddingBottom: bottomBarPad + 16 }]}>
+          <View style={styles.voiceTopBar}>
+            <View style={styles.voiceBrandPill}>
+              <Ionicons name="sparkles" size={14} color="#6EE7B7" />
+              <Text style={styles.voiceBrandTxt}>Mode Suara EkoTutor</Text>
+            </View>
+            <TouchableOpacity onPress={closeVoiceOverlay} style={styles.voiceCloseBtn} accessibilityLabel="Tutup Mode Suara">
+              <Ionicons name="close" size={22} color="#F8FAFC" />
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.voiceCenter}>
+            <View style={styles.voiceStage}>
+              <Animated.View
+                style={[
+                  styles.voiceRingOuter,
+                  {
+                    transform: [{ scale: pulseAnim }],
+                    borderColor:
+                      voicePhase === 'recording'
+                        ? 'rgba(239,68,68,0.62)'
+                        : voicePhase === 'thinking' || voicePhase === 'transcribing'
+                          ? 'rgba(99,102,241,0.6)'
+                          : 'rgba(16,185,129,0.55)',
+                  },
+                ]}
+              />
+              <View style={styles.voiceMascotWrap}>
+                <Image source={RAKA_MASCOT_IMG} style={styles.voiceMascotImg} resizeMode="cover" />
+              </View>
+            </View>
+
+            <Text style={styles.voiceStatusTxt}>{voiceStatusLabel}</Text>
+
+            <View style={styles.voiceCaptionBox}>
+              {voiceTranscript ? (
+                <Text style={styles.voiceQText} numberOfLines={3}>“{voiceTranscript}”</Text>
+              ) : null}
+              {voiceReply ? (
+                <ScrollView style={{ maxHeight: 130 }}>
+                  <Text style={styles.voiceAText}>{voiceReply}</Text>
+                </ScrollView>
+              ) : (
+                <Text style={styles.voiceHintTxt}>
+                  Ketuk tombol mikrofon di bawah, tanyakan soal atau materi Ekonomi, lalu ketuk Selesai.
+                </Text>
+              )}
+            </View>
+          </View>
+
+          <View style={styles.voiceControls}>
+            {voicePhase === 'speaking' ? (
+              <TouchableOpacity onPress={handleInterruptSpeech} style={styles.voiceInterruptBtn} activeOpacity={0.85}>
+                <Ionicons name="stop-circle-outline" size={22} color="#FFFFFF" />
+                <Text style={styles.voiceBtnTxt}>Hentikan Suara &amp; Tanya Lagi</Text>
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity
+                onPress={voicePhase === 'recording' ? finishVoiceRecordingAndReply : startVoiceRecording}
+                disabled={voicePhase === 'transcribing' || voicePhase === 'thinking'}
+                activeOpacity={0.85}
+                style={[
+                  styles.voiceMainBtn,
+                  voicePhase === 'recording' && styles.voiceMainBtnRec,
+                  (voicePhase === 'transcribing' || voicePhase === 'thinking') && { opacity: 0.55 },
+                ]}
+              >
+                {voicePhase === 'transcribing' || voicePhase === 'thinking' ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Ionicons name={voicePhase === 'recording' ? 'stop' : 'mic'} size={22} color="#FFFFFF" />
+                )}
+                <Text style={styles.voiceBtnTxt}>
+                  {voicePhase === 'recording' ? 'Selesai Bicara' : 'Mulai Bicara'}
+                </Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        </View>
+      </Modal>
+
       {/* Slide-Over Left History Drawer (100% Synced with Web public.ai_chat_sessions) */}
-      {drawerOpen && (
-        <Pressable onPress={() => toggleDrawer(false)} style={styles.drawerBackdrop} />
-      )}
+      {drawerOpen && <Pressable onPress={() => toggleDrawer(false)} style={styles.drawerBackdrop} />}
       <Animated.View
         style={[
           styles.drawerPanel,
@@ -444,9 +1448,6 @@ export default function TutorScreen({ route }) {
             <T style={[styles.drawerSection, { color: theme.muted, paddingVertical: 0, paddingHorizontal: 0 }]}>
               Semua Percakapan ({sortedSessions.length})
             </T>
-            <Text style={{ fontSize: 10, fontWeight: '800', color: theme.accentDark }}>
-              Web ⇄ HP
-            </Text>
           </View>
 
           <ScrollView style={{ flex: 1, paddingHorizontal: 10 }} contentContainerStyle={{ paddingBottom: bottomBarPad }}>
@@ -504,7 +1505,7 @@ export default function TutorScreen({ route }) {
         </View>
       </Animated.View>
 
-      {/* Modal Pembuat Kuis AI (Latihan HOTS) — Setara Versi Web */}
+      {/* Modal Pembuat Kuis AI (Latihan HOTS) */}
       <Modal
         visible={quizGenOpen}
         transparent
@@ -628,7 +1629,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingRight: 16,
+    paddingLeft: 2,
+    paddingRight: 28,
   },
   actionPill: {
     flexDirection: 'row',
@@ -648,7 +1650,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   countChipTxt: { fontSize: 10.5, fontWeight: '800' },
-  chipsRow: { maxHeight: 50, backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: COLORS.border, paddingHorizontal: 14, paddingVertical: 8 },
+  chipsRow: { maxHeight: 50, backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: COLORS.border },
+  chipsContent: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingRight: 28, paddingVertical: 8 },
   chip: { paddingHorizontal: 12, paddingVertical: 6.5, borderRadius: 99, backgroundColor: COLORS.bg, borderWidth: 1, borderColor: COLORS.border, marginRight: 8 },
   chipTxt: { fontSize: 11.5, fontWeight: '600', color: COLORS.ink2 },
   stream: { padding: 16, gap: 14, paddingBottom: 24 },
@@ -659,9 +1662,244 @@ const styles = StyleSheet.create({
   bubbleBot: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: COLORS.border, borderBottomLeftRadius: 4, ...UI.subtleShadow },
   bubbleUser: { backgroundColor: COLORS.greenDark, borderBottomRightRadius: 4 },
   bubbleTxt: { fontSize: 13.5, fontWeight: '500', color: COLORS.ink2, lineHeight: 21 },
-  inputBar: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 14, paddingTop: 10, backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: COLORS.border },
-  textInput: { flex: 1, height: 46, borderRadius: 23, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.bg, paddingHorizontal: 16, fontWeight: '600', fontSize: 13.5, color: COLORS.ink },
-  sendBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: COLORS.greenDark, alignItems: 'center', justifyContent: 'center', ...UI.subtleShadow },
+  msgMetaWrap: { marginBottom: 7, gap: 6 },
+  msgThumbImg: { width: 140, height: 120, borderRadius: 12, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.35)' },
+  msgMetaChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 5 },
+  msgMetaChip: { backgroundColor: 'rgba(255,255,255,0.2)', paddingHorizontal: 8, paddingVertical: 2.5, borderRadius: 99 },
+  msgMetaChipTxt: { color: '#FFFFFF', fontSize: 10.5, fontWeight: '800' },
+
+  /* Modern Capsule Composer */
+  composerOuter: {
+    paddingHorizontal: 12,
+    paddingTop: 8,
+    borderTopWidth: 1,
+  },
+  composerCard: {
+    borderRadius: 22,
+    borderWidth: 1.5,
+    paddingHorizontal: 11,
+    paddingTop: 8,
+    paddingBottom: 8,
+    gap: 6,
+  },
+  attachBarRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingBottom: 4,
+  },
+  attachChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 12,
+    borderWidth: 1,
+    maxWidth: 220,
+  },
+  attachThumb: { width: 28, height: 28, borderRadius: 6 },
+  attachTxt: { fontSize: 11.5, fontWeight: '700', flexShrink: 1 },
+  attachXBtn: { padding: 2 },
+  dictateBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 11,
+    backgroundColor: 'rgba(239,68,68,0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(239,68,68,0.35)',
+  },
+  recDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#EF4444' },
+  dictateBannerTxt: { flex: 1, color: '#EF4444', fontSize: 12, fontWeight: '800' },
+  dictateCancelTxt: { color: '#EF4444', fontSize: 12, fontWeight: '900' },
+  composerInput: {
+    minHeight: 34,
+    maxHeight: 110,
+    fontSize: 14,
+    fontWeight: '600',
+    lineHeight: 20,
+    paddingHorizontal: 4,
+    paddingVertical: 2,
+  },
+  composerBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  composerLeft: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  composerRight: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  iconCircleBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  primaryCircleBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#10B981',
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...UI.subtleShadow,
+  },
+  thinkChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    height: 34,
+    paddingHorizontal: 11,
+    borderRadius: 99,
+    borderWidth: 1,
+  },
+  thinkChipTxt: { fontSize: 12, fontWeight: '800' },
+
+  /* Bottom Sheet + Menu & Curriculum Picker */
+  plusSheet: {
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    gap: 10,
+  },
+  plusOptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  plusOptionIco: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  plusOptionTitle: { fontSize: 13.5, fontWeight: '800' },
+  plusOptionSub: { fontSize: 11.5, fontWeight: '600', marginTop: 2 },
+  currGradeRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 12,
+    marginBottom: 12,
+  },
+  currGradeBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 11,
+    borderWidth: 1.5,
+    alignItems: 'center',
+  },
+
+  /* Voice Mode Overlay (Deep Navy + Maskot Raka) */
+  voiceRoot: {
+    flex: 1,
+    backgroundColor: '#0B1120',
+    paddingHorizontal: 20,
+    justifyContent: 'space-between',
+  },
+  voiceTopBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  voiceBrandPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 99,
+    backgroundColor: 'rgba(16,185,129,0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(52,211,153,0.4)',
+  },
+  voiceBrandTxt: { color: '#6EE7B7', fontSize: 12.5, fontWeight: '800' },
+  voiceCloseBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(30,41,59,0.9)',
+    borderWidth: 1,
+    borderColor: 'rgba(148,163,184,0.35)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  voiceCenter: {
+    alignItems: 'center',
+    gap: 18,
+  },
+  voiceStage: {
+    width: 192,
+    height: 192,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  voiceRingOuter: {
+    position: 'absolute',
+    width: 192,
+    height: 192,
+    borderRadius: 96,
+    borderWidth: 3,
+  },
+  voiceMascotWrap: {
+    width: 150,
+    height: 150,
+    borderRadius: 75,
+    overflow: 'hidden',
+    borderWidth: 3,
+    borderColor: '#34D399',
+    backgroundColor: '#0F172A',
+  },
+  voiceMascotImg: { width: '100%', height: '100%' },
+  voiceStatusTxt: { color: '#6EE7B7', fontSize: 17, fontWeight: '900', letterSpacing: 0.3 },
+  voiceCaptionBox: {
+    width: '100%',
+    minHeight: 84,
+    padding: 14,
+    borderRadius: 16,
+    backgroundColor: 'rgba(15,23,42,0.85)',
+    borderWidth: 1,
+    borderColor: 'rgba(148,163,184,0.22)',
+    gap: 8,
+  },
+  voiceQText: { color: '#94A3B8', fontSize: 13, fontWeight: '700', fontStyle: 'italic', textAlign: 'center' },
+  voiceAText: { color: '#F1F5F9', fontSize: 14.5, fontWeight: '600', lineHeight: 22, textAlign: 'center' },
+  voiceHintTxt: { color: '#94A3B8', fontSize: 13, fontWeight: '600', lineHeight: 20, textAlign: 'center' },
+  voiceControls: { alignItems: 'center', paddingBottom: 6 },
+  voiceMainBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    paddingHorizontal: 28,
+    paddingVertical: 15,
+    borderRadius: 99,
+    backgroundColor: '#10B981',
+    minWidth: 220,
+  },
+  voiceMainBtnRec: { backgroundColor: '#EF4444' },
+  voiceInterruptBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingHorizontal: 22,
+    paddingVertical: 14,
+    borderRadius: 99,
+    backgroundColor: '#D97706',
+  },
+  voiceBtnTxt: { color: '#FFFFFF', fontSize: 14.5, fontWeight: '900' },
+
+  /* Existing Drawer & Quiz Sheet Styles */
   drawerBackdrop: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(15,23,42,0.45)', zIndex: 20 },
   drawerPanel: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 296, backgroundColor: '#FFFFFF', zIndex: 30, elevation: 12, borderTopRightRadius: 20, borderBottomRightRadius: 20 },
   drawerTop: { flexDirection: 'row', alignItems: 'center', gap: 7, padding: 14, borderBottomWidth: 1.5, borderBottomColor: COLORS.border },

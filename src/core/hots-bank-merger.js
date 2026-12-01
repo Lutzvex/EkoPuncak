@@ -31,15 +31,19 @@ EK.core = EK.core || {};
 
   function mediaRichnessScore(q) {
     let score = 0;
-    const media = Array.isArray(q.stimulus_media) ? q.stimulus_media : [];
+    const media = Array.isArray(q.stimulus_media)
+      ? q.stimulus_media
+      : q.media
+        ? (Array.isArray(q.media) ? q.media : [q.media])
+        : [];
     for (const m of media) {
       if (!m || !m.type) continue;
       if (m.type === 'image') score = Math.max(score, 50);
-      else if (m.type === 'chart') score = Math.max(score, 40);
-      else if (m.type === 'diagram') score = Math.max(score, 35);
+      else if (m.type === 'chart' || m.type === 'chart_line' || m.type === 'chart_bar' || m.type === 'curve_supply_demand') score = Math.max(score, 40);
+      else if (m.type === 'diagram' || m.type === 'diagram_flow') score = Math.max(score, 35);
       else if (m.type === 'table') score = Math.max(score, 28);
     }
-    if (q.question_type === 'true_false_table') score += 18;
+    if (q.question_type === 'true_false_table' || q.questionType === 'matrix_tf') score += 18;
     else if (q.question_type === 'multi_select') score += 10;
     else if (q.question_type === 'cause_effect') score += 6;
     return score;
@@ -53,15 +57,19 @@ EK.core = EK.core || {};
       seen.add(id);
       badges.push({ id, label });
     };
-    const media = Array.isArray(q && q.stimulus_media) ? q.stimulus_media : [];
+    const media = Array.isArray(q && q.stimulus_media)
+      ? q.stimulus_media
+      : q && q.media
+        ? (Array.isArray(q.media) ? q.media : [q.media])
+        : [];
     for (const m of media) {
       if (!m) continue;
       if (m.type === 'image') push('image', 'Gambar');
-      else if (m.type === 'chart') push('chart', 'Grafik');
-      else if (m.type === 'diagram') push('diagram', 'Diagram');
+      else if (m.type === 'chart' || m.type === 'chart_line' || m.type === 'chart_bar' || m.type === 'curve_supply_demand') push('chart', 'Grafik');
+      else if (m.type === 'diagram' || m.type === 'diagram_flow') push('diagram', 'Diagram');
       else if (m.type === 'table') push('table', 'Tabel');
     }
-    if (q && q.question_type === 'true_false_table') push('tf', 'Benar/Salah');
+    if (q && (q.question_type === 'true_false_table' || q.questionType === 'matrix_tf')) push('tf', 'Benar/Salah');
     else if (q && q.question_type === 'multi_select') push('multi', 'Kompleks');
     else if (q && q.question_type === 'cause_effect') push('ce', 'Sebab-Akibat');
     return badges;
@@ -131,51 +139,248 @@ EK.core = EK.core || {};
     };
   }
 
-  /* 1. Kumpulkan & validasi soal Buku Paket + Arsip Internet per sub-bab */
+  /* 1. Kumpulkan 100% Bank Soal Statis Terkurasi (480 Soal Unik — Nol Kloningan Parametrik) */
+  const SEED_CHAPTER_TO_SUB = Object.freeze({
+    'k10-kelangkaan': '10.01.01',
+    'k10-pasar': '10.02.03',
+    'k10-elastisitas': '10.02.02',
+    'k10-struktur-pasar': '10.03.01',
+    'k10-lembaga-keuangan': '10.04.01',
+    'k10-produksi': '10.03.02',
+    'k10-koperasi': '10.04.05',
+    'k11-pdb': '11.01.01',
+    'k11-ketenagakerjaan': '11.01.05',
+    'k11-pertumbuhan': '11.01.03',
+    'k11-apbn': '11.05.01',
+    'k11-inflasi': '11.02.01',
+    'k11-moneter': '11.03.02',
+    'k11-perdagangan': '11.04.01',
+    'k11-kurs': '11.04.02',
+    'k12-pda': '12.01.01',
+    'k12-jasa': '12.01.02',
+    'k12-dagang': '12.02.02',
+    'k12-penyesuaian': '12.01.05',
+    'k12-hpp': '12.02.03',
+  });
+
+  const CURRICULUM_CH_TO_SUB = Object.freeze({
+    'k10-1': '10.01.02', 'k10-2': '10.01.05', 'k10-3': '10.03.03', 'k10-4': '10.02.06',
+    'k10-5': '10.02.05', 'k10-6': '10.03.04', 'k10-7': '10.04.02', 'k10-8': '10.05.01',
+    'k10-9': '10.06.01', 'k10-10': '10.04.05', 'k10-11': '10.06.03', 'k10-12': '10.07.01',
+    'k11-1': '11.01.01', 'k11-2': '11.01.03', 'k11-3': '11.01.05', 'k11-4': '11.02.02',
+    'k11-5': '11.03.03', 'k11-6': '11.05.01', 'k11-7': '11.05.04', 'k11-8': '11.04.05',
+    'k11-9': '11.04.03', 'k11-10': '11.06.01',
+    'k12-1': '12.01.03', 'k12-2': '12.01.01', 'k12-3': '12.01.02', 'k12-4': '12.01.05',
+    'k12-5': '12.01.07', 'k12-6': '12.02.02', 'k12-7': '12.02.03', 'k12-8': '12.02.07',
+    'k12-9': '12.03.01', 'k12-10': '12.05.01',
+  });
+
+  function resolveValidSubCode(preferredCode, grade) {
+    const code = String(preferredCode || '').trim();
+    if (code && hb.SUBCHAPTER_MAP.has(code)) return code;
+    const g = Number(grade) || 10;
+    return g === 11 ? '11.01.01' : g === 12 ? '12.01.01' : '10.01.01';
+  }
+
+  function adaptCuratedUniversalItem(raw, forcedSource = null) {
+    if (!raw || typeof raw !== 'object') return null;
+    const grade = Number(raw.grade) || 10;
+    const sc = resolveValidSubCode(raw.subchapter_code || raw.subchapterCode, grade);
+    const st = String(forcedSource || raw.sourceType || raw.source_type || 'adaptif_ai').trim().toLowerCase();
+    const mappedSource =
+      st === 'buku_paket' || st === 'textbook'
+        ? 'textbook'
+        : st === 'arsip_internet' || st === 'internet_archive' || st === 'official_archive'
+          ? 'internet_archive'
+          : 'ai_generated';
+    const isMatrix = raw.questionType === 'matrix_tf' || raw.question_type === 'true_false_table';
+    const mediaList = raw.media
+      ? (Array.isArray(raw.media) ? raw.media : [raw.media])
+      : Array.isArray(raw.stimulus_media)
+        ? raw.stimulus_media
+        : [];
+    const diffNum =
+      typeof raw.difficulty === 'number' && Number.isFinite(raw.difficulty)
+        ? raw.difficulty
+        : typeof raw.difficulty_level === 'number'
+          ? Math.min(5, Math.max(1, Math.ceil(raw.difficulty_level / 2)))
+          : raw.difficulty === 'standar'
+            ? 2
+            : raw.difficulty === 'ekstrem'
+              ? 5
+              : 3;
+    const diffLabel = diffNum <= 2 ? 'standar' : diffNum === 3 ? 'menengah' : 'ekstrem';
+    const solText = Array.isArray(raw.solution)
+      ? raw.solution.join('\n')
+      : String(raw.solution || raw.explanation || raw.exp || '');
+    const stemText = String(raw.prompt || raw.stem || raw.question_text || raw.q || '').trim();
+    if (!stemText) return null;
+
+    const adapted = {
+      ...raw,
+      grade,
+      subchapter_code: sc,
+      stem: stemText,
+      prompt: stemText,
+      question_text: stemText,
+      question_type: isMatrix ? 'true_false_table' : (raw.question_type || 'mcq'),
+      questionType: isMatrix ? 'matrix_tf' : 'pg',
+      difficulty: diffNum,
+      difficulty_label: diffLabel,
+      cognitive: raw.bloom_level || raw.cognitive || (diffNum <= 2 ? 'C2' : diffNum === 3 ? 'C3' : 'C4'),
+      bloom_level: raw.bloom_level || raw.cognitive || (diffNum <= 2 ? 'C2' : diffNum === 3 ? 'C3' : 'C4'),
+      explanation: solText,
+      stimulus_media: mediaList,
+      source_type: mappedSource,
+      source_name:
+        raw.sourceLabel ||
+        raw.source_label ||
+        raw.source_name ||
+        (mappedSource === 'textbook'
+          ? `Buku Ekonomi SMA Kelas ${grade} Kemendikbudristek`
+          : mappedSource === 'internet_archive'
+            ? 'Arsip UTBK-SNBT / OSN Ekonomi'
+            : 'Adaptif AI — Bank Soal Terkurasi'),
+      source_detail: raw.chapter || raw.source_detail || `Kurikulum Ekonomi SMA Kelas ${grade}`,
+      source_url: mappedSource === 'internet_archive' ? String(raw.source_url || 'https://snpmb.bppp.kemdikbud.go.id') : null,
+    };
+
+    if (isMatrix) {
+      adapted.statements = (Array.isArray(raw.statements) ? raw.statements : []).map((s) => ({
+        ...s,
+        isTrue: typeof s.answer === 'boolean' ? s.answer : Boolean(s.isTrue),
+        answer: typeof s.answer === 'boolean' ? s.answer : Boolean(s.isTrue),
+      }));
+      if (adapted.statements.length < 2) return null;
+    } else {
+      adapted.opts = Array.isArray(raw.options) ? raw.options : (Array.isArray(raw.opts) ? raw.opts : []);
+      adapted.options = adapted.opts;
+      const rawAns =
+        raw.answerIndex !== undefined
+          ? raw.answerIndex
+          : raw.correctIndex !== undefined
+            ? raw.correctIndex
+            : raw.correct_index !== undefined
+              ? raw.correct_index
+              : raw.a;
+      adapted.correctIndex = Number(rawAns);
+      adapted.answerIndex = adapted.correctIndex;
+      if (adapted.opts.length < 4 || Number.isNaN(adapted.correctIndex)) return null;
+    }
+    return adapted;
+  }
+
   const rawTextbook = Array.isArray(EK.data.hotsTextbookQuestions) ? EK.data.hotsTextbookQuestions : [];
   const rawInternet = Array.isArray(EK.data.hotsInternetQuestions) ? EK.data.hotsInternetQuestions : [];
+  const rawCuratedBanks = [
+    ...(Array.isArray(EK.data.curatedBankKelas10) ? EK.data.curatedBankKelas10 : []),
+    ...(Array.isArray(EK.data.curatedBankKelas11) ? EK.data.curatedBankKelas11 : []),
+    ...(Array.isArray(EK.data.curatedBankKelas12) ? EK.data.curatedBankKelas12 : []),
+  ];
 
   const validTextbook = rawTextbook.map((q) => sanitizeRichItem(q, 'textbook')).filter(Boolean);
   const validInternet = rawInternet.map((q) => sanitizeRichItem(q, 'internet_archive')).filter(Boolean);
+  const validCuratedUniversal = rawCuratedBanks.map((q) => adaptCuratedUniversalItem(q)).filter(Boolean);
 
-  /* Map subCode -> array soal rich terurut (prioritas media visual, interleaving textbook & internet) */
+  /* Soal HOTS terkurasi asli dari hots-question-bank.js (Adaptif AI statis, nol parametrik) */
+  const validHotsCuratedAi = [];
+  if (typeof hb.getCuratedPoolByGrade === 'function') {
+    [10, 11, 12].forEach((g) => {
+      hb.getCuratedPoolByGrade(g).forEach((q, idx) => {
+        const adapted = adaptCuratedUniversalItem(
+          {
+            ...q,
+            id: q.id || `hb-cur-g${g}-${q.subchapterCode || 'x'}-${idx + 1}`,
+            grade: g,
+            subchapter_code: q.subchapterCode || q.subchapter_code,
+          },
+          'ai_generated'
+        );
+        if (adapted) validHotsCuratedAi.push(adapted);
+      });
+    });
+  }
+
+  /* 54 soal arsip resmi terkurasi dari hybrid-question-engine.js (OFFICIAL_ARCHIVE_SEED) */
+  const validArchiveSeed = [];
+  if (EK.hybridQuestions && Array.isArray(EK.hybridQuestions.OFFICIAL_ARCHIVE_SEED)) {
+    EK.hybridQuestions.OFFICIAL_ARCHIVE_SEED.forEach((q) => {
+      const sc = SEED_CHAPTER_TO_SUB[q.chapter_code] || resolveValidSubCode('', q.grade);
+      const seedSource = /(?:kemendikbud|buku|modul)/i.test(String(q.source_label || '')) ? 'textbook' : 'internet_archive';
+      const adapted = adaptCuratedUniversalItem({ ...q, subchapter_code: sc }, seedSource);
+      if (adapted) validArchiveSeed.push(adapted);
+    });
+  }
+
+  /* 96 soal kuis materi kurikulum Kelas 10–12 (Buku Paket / Kurikulum EkoPuncak) */
+  const validCurriculumQuiz = [];
+  (EK.data.chapters || []).forEach((ch) => {
+    const g = Number(ch.kelas) || 10;
+    const sc = CURRICULUM_CH_TO_SUB[ch.id] || resolveValidSubCode('', g);
+    (ch.quiz || []).forEach((qz, idx) => {
+      const adapted = adaptCuratedUniversalItem(
+        {
+          id: `curr-${ch.id}-q${idx + 1}`,
+          grade: g,
+          chapter: ch.title,
+          subchapter_code: sc,
+          source_name: `Buku & Materi Kurikulum EkoPuncak Kelas ${g}`,
+          source_detail: ch.title,
+          difficulty: idx === 0 ? 1 : idx === 1 ? 2 : 3,
+          bloom_level: idx === 0 ? 'C1' : idx === 1 ? 'C2' : 'C3',
+          prompt: qz.q,
+          options: qz.opts,
+          answerIndex: qz.a,
+          solution: qz.exp || '',
+        },
+        'textbook'
+      );
+      if (adapted) validCurriculumQuiz.push(adapted);
+    });
+  });
+
+  /* Map subCode -> array soal statis terkurasi unik (dedup ketat berdasarkan id) */
   const RICH_BY_SUB = new Map();
   const tbBySub = new Map();
   const iaBySub = new Map();
+  const aiCurBySub = new Map();
+  const seenStaticIds = new Set();
 
-  validTextbook.forEach((q) => {
-    const sc = String(q.subchapter_code || '').trim();
-    if (!sc) return;
-    if (!tbBySub.has(sc)) tbBySub.set(sc, []);
-    tbBySub.get(sc).push(q);
-  });
-  validInternet.forEach((q) => {
-    const sc = String(q.subchapter_code || '').trim();
-    if (!sc) return;
-    if (!iaBySub.has(sc)) iaBySub.set(sc, []);
-    iaBySub.get(sc).push(q);
-  });
+  const registerStaticItem = (q) => {
+    if (!q) return;
+    const uid = String(q.id || `${q.subchapter_code}:${(q.stem || '').slice(0, 48)}`).trim();
+    if (seenStaticIds.has(uid)) return;
+    seenStaticIds.add(uid);
+    const sc = resolveValidSubCode(q.subchapter_code, q.grade);
+    const bucket = q.source_type === 'textbook' ? tbBySub : q.source_type === 'internet_archive' ? iaBySub : aiCurBySub;
+    if (!bucket.has(sc)) bucket.set(sc, []);
+    bucket.get(sc).push({ ...q, id: uid, subchapter_code: sc });
+  };
 
-  const allRichSubCodes = new Set([...tbBySub.keys(), ...iaBySub.keys()]);
+  validCuratedUniversal.forEach(registerStaticItem);
+  validTextbook.forEach(registerStaticItem);
+  validInternet.forEach(registerStaticItem);
+  validHotsCuratedAi.forEach(registerStaticItem);
+  validArchiveSeed.forEach(registerStaticItem);
+  validCurriculumQuiz.forEach(registerStaticItem);
+
+  const allRichSubCodes = new Set([...tbBySub.keys(), ...iaBySub.keys(), ...aiCurBySub.keys()]);
   allRichSubCodes.forEach((sc) => {
     const tList = (tbBySub.get(sc) || []).slice().sort((a, b) => mediaRichnessScore(b) - mediaRichnessScore(a));
     const iList = (iaBySub.get(sc) || []).slice().sort((a, b) => mediaRichnessScore(b) - mediaRichnessScore(a));
+    const aList = (aiCurBySub.get(sc) || []).slice().sort((a, b) => mediaRichnessScore(b) - mediaRichnessScore(a));
     const combined = [];
-    const maxLen = Math.max(tList.length, iList.length);
+    const maxLen = Math.max(tList.length, iList.length, aList.length);
     for (let k = 0; k < maxLen; k++) {
       if (tList[k]) combined.push(tList[k]);
       if (iList[k]) combined.push(iList[k]);
+      if (aList[k]) combined.push(aList[k]);
     }
     combined.sort((a, b) => mediaRichnessScore(b) - mediaRichnessScore(a));
     RICH_BY_SUB.set(sc, combined);
   });
 
-  /* Simpan fungsi asli hotsBank sebelum di-wrap oleh 3-source merger */
-  const origGetInstantQuestion = hb.getInstantQuestion.bind(hb);
-  const origFetchOrGenerateQuestion = hb.fetchOrGenerateQuestion.bind(hb);
-  const origEnsureSubchapterBatch = typeof hb.ensureSubchapterBatch === 'function' ? hb.ensureSubchapterBatch.bind(hb) : null;
-
-  /* 2. Perbarui katalog PACKAGES, SUBCHAPTER_MAP, & totalQuestions secara terpadu */
+  /* 2. Perbarui katalog PACKAGES, SUBCHAPTER_MAP, & totalQuestions = 100% 480 Soal Statis Terkurasi (baseCount = 0) */
   const SUB_META_EXTRA = new Map();
 
   hb.PACKAGES.forEach((pkg) => {
@@ -188,18 +393,20 @@ EK.core = EK.core || {};
     pkg.chapters.forEach((ch) => {
       let chTotal = 0;
       const chBadgeMap = new Map();
+      const nonEmptySubs = [];
       ch.subchapters.forEach((sc) => {
-        const baseCount = Number(sc.baseQuestionCount || sc.questionCount) || 12;
-        sc.baseQuestionCount = baseCount;
+        const baseCount = 0; /* MATIKAN slot kloningan parametrik — 100% soal statis terkurasi */
+        sc.baseQuestionCount = 0;
         const richList = RICH_BY_SUB.get(sc.code) || [];
         const tbCount = richList.filter((q) => q.source_type === 'textbook').length;
         const iaCount = richList.filter((q) => q.source_type === 'internet_archive').length;
-        const mergedCount = richList.length + baseCount;
+        const aiCount = richList.filter((q) => q.source_type === 'ai_generated').length;
+        const mergedCount = richList.length;
 
         sc.questionCount = mergedCount;
         sc.textbookCount = tbCount;
         sc.internetCount = iaCount;
-        sc.aiCount = baseCount;
+        sc.aiCount = aiCount;
 
         const subBadgeMap = new Map();
         richList.forEach((q) => {
@@ -213,11 +420,11 @@ EK.core = EK.core || {};
 
         const mapped = hb.SUBCHAPTER_MAP.get(sc.code);
         if (mapped) {
-          mapped.baseQuestionCount = baseCount;
+          mapped.baseQuestionCount = 0;
           mapped.questionCount = mergedCount;
           mapped.textbookCount = tbCount;
           mapped.internetCount = iaCount;
-          mapped.aiCount = baseCount;
+          mapped.aiCount = aiCount;
           mapped.mediaBadges = sc.mediaBadges;
         }
         SUB_META_EXTRA.set(sc.code, {
@@ -225,66 +432,60 @@ EK.core = EK.core || {};
           richList,
           tbCount,
           iaCount,
-          aiCount: baseCount,
+          aiCount,
           mergedCount,
           mediaBadges: sc.mediaBadges,
         });
 
-        chTotal += mergedCount;
-        pkgTotal += mergedCount;
-        pkgTb += tbCount;
-        pkgIa += iaCount;
-        pkgAi += baseCount;
+        if (mergedCount > 0) {
+          nonEmptySubs.push(sc);
+          chTotal += mergedCount;
+          pkgTotal += mergedCount;
+          pkgTb += tbCount;
+          pkgIa += iaCount;
+          pkgAi += aiCount;
+        }
       });
+      ch.subchapters = nonEmptySubs;
       ch.computedTotal = chTotal;
       ch.mediaBadges = Array.from(chBadgeMap.values());
     });
 
+    pkg.chapters = pkg.chapters.filter((ch) => ch.subchapters.length > 0);
     pkg.computedTotal = pkgTotal;
     pkg.totalQuestions = pkgTotal;
     pkg.sourceBreakdown = { textbook: pkgTb, internet_archive: pkgIa, ai_generated: pkgAi };
     pkg.mediaBadges = Array.from(pkgBadgeMap.values());
     if (pkg.subtitle && /\d+\+? Soal HOTS/i.test(pkg.subtitle)) {
-      pkg.subtitle = pkg.subtitle.replace(/\d+\+? Soal HOTS/i, `${pkgTotal} Soal HOTS`);
+      pkg.subtitle = pkg.subtitle.replace(/\d+\+? Soal HOTS/i, `${pkgTotal} Soal Terkurasi`);
     }
   });
 
   hb.TOTAL_ALL_QUESTIONS = hb.PACKAGES.reduce((sum, p) => sum + (Number(p.computedTotal) || 0), 0);
 
-  /* 3. Resolver Terpadu (Index 1..K = Textbook & Internet, Index K+1..K+base = AI/Parametric) */
+  /* 3. Resolver Terpadu — 100% Soal Statis Terkurasi (Nol Fallback Generator Parametrik) */
   function getRichEntryAt(subCode, questionIndex) {
     const extra = SUB_META_EXTRA.get(subCode);
     const richList = extra ? extra.richList : (RICH_BY_SUB.get(subCode) || []);
-    const idx = Math.max(1, Number(questionIndex) || 1);
-    if (idx <= richList.length) {
-      const subMeta = hb.SUBCHAPTER_MAP.get(subCode);
-      const q = richList[idx - 1];
-      return {
-        ...q,
-        id: q.id || `${subCode}#${idx}`,
-        subchapterCode: subCode,
-        subchapterTitle: q.subchapter_title || (subMeta && subMeta.title) || '',
-        questionIndex: idx,
-      };
-    }
-    return null;
+    if (!richList.length) return null;
+    const idx = Math.max(1, Math.min(richList.length, Number(questionIndex) || 1));
+    const subMeta = hb.SUBCHAPTER_MAP.get(subCode);
+    const q = richList[idx - 1];
+    return {
+      ...q,
+      id: q.id || `${subCode}#${idx}`,
+      subchapterCode: subCode,
+      subchapterTitle: q.subchapter_title || (subMeta && subMeta.title) || '',
+      questionIndex: idx,
+    };
   }
 
   function getMergedInstantQuestion(subCode, questionIndex) {
-    const idx = Math.max(1, Number(questionIndex) || 1);
-    const rich = getRichEntryAt(subCode, idx);
-    if (rich) return rich;
-    const extra = SUB_META_EXTRA.get(subCode);
-    const offset = extra ? extra.richList.length : 0;
-    const baseIdx = Math.max(1, idx - offset);
-    const subMeta = hb.SUBCHAPTER_MAP.get(subCode);
-    const raw = origGetInstantQuestion(subCode, baseIdx);
-    return stampAiQuestion(raw, subCode, idx, subMeta);
+    return getRichEntryAt(subCode, questionIndex);
   }
 
   async function fetchMergedQuestion(subCode, questionIndex) {
-    const idx = Math.max(1, Number(questionIndex) || 1);
-    const rich = getRichEntryAt(subCode, idx);
+    const rich = getRichEntryAt(subCode, questionIndex);
     if (rich) {
       return {
         ok: true,
@@ -292,26 +493,11 @@ EK.core = EK.core || {};
         item: rich,
       };
     }
-    const extra = SUB_META_EXTRA.get(subCode);
-    const offset = extra ? extra.richList.length : 0;
-    const baseIdx = Math.max(1, idx - offset);
-    const subMeta = hb.SUBCHAPTER_MAP.get(subCode);
-    const res = await origFetchOrGenerateQuestion(subCode, baseIdx);
-    if (res && res.item) {
-      return {
-        ...res,
-        item: stampAiQuestion(res.item, subCode, idx, subMeta),
-      };
-    }
-    return res;
+    return { ok: false, source: 'empty', item: null };
   }
 
-  async function ensureMergedBatch(subCode, startIdx, count) {
-    if (!origEnsureSubchapterBatch) return { ok: true, loaded: 0, generated: 0 };
-    const extra = SUB_META_EXTRA.get(subCode);
-    const offset = extra ? extra.richList.length : 0;
-    const baseStart = Math.max(1, (Number(startIdx) || 1) - offset);
-    return origEnsureSubchapterBatch(subCode, baseStart, count);
+  async function ensureMergedBatch() {
+    return { ok: true, loaded: 0, generated: 0 };
   }
 
   function getSubchapterQuestionIndices(subCode, sourceFilter = 'all') {
@@ -420,97 +606,47 @@ EK.core = EK.core || {};
     const g = Number(grade) || 10;
     const pkgs = hb.getPackagesByGrade(g).filter((p) => packageCode === 'all' || p.code === packageCode);
     const richCandidates = [];
-    const aiCandidates = [];
 
     pkgs.forEach((p) => {
       p.chapters.forEach((ch) => {
         ch.subchapters.forEach((sc) => {
           const indices = getSubchapterQuestionIndices(sc.code, sourceFilter);
-          const extra = SUB_META_EXTRA.get(sc.code);
-          const richLen = extra ? extra.richList.length : 0;
-
           indices.forEach((qIdx) => {
-            if (qIdx <= richLen) {
-              const q = getMergedInstantQuestion(sc.code, qIdx);
-              if (!q) return;
-              if (difficultyFilter !== 'all' && q.difficulty !== difficultyFilter) return;
-              richCandidates.push({
-                ...q,
-                _richScore: mediaRichnessScore(q),
-                packageCode: p.code,
-                chapterCode: ch.code,
-                chapterTitle: ch.title,
-              });
-            }
+            const q = getMergedInstantQuestion(sc.code, qIdx);
+            if (!q) return;
+            if (difficultyFilter !== 'all' && q.difficulty !== difficultyFilter && q.difficulty_label !== difficultyFilter) return;
+            richCandidates.push({
+              ...q,
+              _richScore: mediaRichnessScore(q),
+              packageCode: p.code,
+              chapterCode: ch.code,
+              chapterTitle: ch.title,
+            });
           });
-
-          if (sourceFilter === 'all' || sourceFilter === 'ai_generated') {
-            if (difficultyFilter === 'all' || sc.difficulty === difficultyFilter) {
-              const firstAiIdx = richLen + 1;
-              if (firstAiIdx <= sc.questionCount) {
-                const qAi = getMergedInstantQuestion(sc.code, firstAiIdx);
-                if (qAi) {
-                  aiCandidates.push({
-                    ...qAi,
-                    packageCode: p.code,
-                    chapterCode: ch.code,
-                    chapterTitle: ch.title,
-                  });
-                }
-              }
-            }
-          }
         });
       });
     });
 
-    /* Urutkan richCandidates: bermedia visual tertinggi lebih dulu, seimbang textbook & internet_archive */
+    /* Urutkan richCandidates: bermedia visual tertinggi lebih dulu, seimbang 3 sumber terkurasi */
     const tbRich = richCandidates.filter((q) => q.source_type === 'textbook').sort((a, b) => b._richScore - a._richScore);
     const iaRich = richCandidates.filter((q) => q.source_type === 'internet_archive').sort((a, b) => b._richScore - a._richScore);
+    const aiRich = richCandidates.filter((q) => q.source_type === 'ai_generated').sort((a, b) => b._richScore - a._richScore);
     const interleavedRich = [];
-    const maxR = Math.max(tbRich.length, iaRich.length);
+    const maxR = Math.max(tbRich.length, iaRich.length, aiRich.length);
     for (let i = 0; i < maxR; i++) {
       if (tbRich[i]) interleavedRich.push(tbRich[i]);
       if (iaRich[i]) interleavedRich.push(iaRich[i]);
+      if (aiRich[i]) interleavedRich.push(aiRich[i]);
     }
 
     const picked = [];
     const usedIds = new Set();
-    const targetRichCount = sourceFilter === 'all' ? Math.min(interleavedRich.length, Math.ceil(count * 0.65)) : count;
 
     for (const q of interleavedRich) {
-      if (picked.length >= targetRichCount) break;
+      if (picked.length >= count) break;
       if (usedIds.has(q.id)) continue;
       usedIds.add(q.id);
       picked.push(q);
-    }
-
-    if (sourceFilter === 'all' || sourceFilter === 'ai_generated') {
-      for (const q of aiCandidates) {
-        if (picked.length >= count) break;
-        if (usedIds.has(q.id)) continue;
-        usedIds.add(q.id);
-        picked.push(q);
-      }
-      /* Jika masih kurang (misal filter ekstrem), ambil nomor AI berikutnya */
-      if (picked.length < count) {
-        for (const p of pkgs) {
-          for (const ch of p.chapters) {
-            for (const sc of ch.subchapters) {
-              if (picked.length >= count) break;
-              const extra = SUB_META_EXTRA.get(sc.code);
-              const richLen = extra ? extra.richList.length : 0;
-              for (let idx = richLen + 2; idx <= sc.questionCount && picked.length < count; idx++) {
-                const q = getMergedInstantQuestion(sc.code, idx);
-                if (!q || usedIds.has(q.id)) continue;
-                if (difficultyFilter !== 'all' && q.difficulty !== difficultyFilter) continue;
-                usedIds.add(q.id);
-                picked.push({ ...q, packageCode: p.code, chapterCode: ch.code, chapterTitle: ch.title });
-              }
-            }
-          }
-        }
-      }
     }
 
     return picked.slice(0, count);
@@ -628,10 +764,24 @@ EK.core = EK.core || {};
   };
   hb.SOURCE_FILTERS = SOURCE_FILTERS;
 
+  const totalBreakdown = hb.PACKAGES.reduce(
+    (acc, p) => {
+      const b = p.sourceBreakdown || {};
+      acc.textbook += Number(b.textbook) || 0;
+      acc.internet_archive += Number(b.internet_archive) || 0;
+      acc.ai_generated += Number(b.ai_generated) || 0;
+      return acc;
+    },
+    { textbook: 0, internet_archive: 0, ai_generated: 0 }
+  );
+
   EK.core.hotsMerger = {
     SOURCE_FILTERS,
-    TEXTBOOK_COUNT: validTextbook.length,
-    INTERNET_COUNT: validInternet.length,
+    TEXTBOOK_COUNT: totalBreakdown.textbook,
+    INTERNET_COUNT: totalBreakdown.internet_archive,
+    AI_COUNT: totalBreakdown.ai_generated,
+    TOTAL_STATIC_COUNT: hb.TOTAL_ALL_QUESTIONS,
+    PARAMETRIC_DISABLED: true,
     getMergedInstantQuestion,
     fetchMergedQuestion,
     getSubchapterQuestionIndices,

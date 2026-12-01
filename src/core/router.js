@@ -164,6 +164,10 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     const viewEl = u.$('#view');
     if (!viewEl) return;
 
+    // Reset DOM & tandai routeKey aktif agar callback async halaman sebelumnya tidak pernah menimpa halaman baru
+    viewEl.dataset.routeKey = key;
+    viewEl.innerHTML = '';
+
     try {
       cleanupView = cfg.render(viewEl) || null;
     } catch (err) {
@@ -249,8 +253,16 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       EK.crossSync.start();
     }
     if (EK.authGuard && typeof EK.authGuard.syncWithCloud === 'function') {
+      const beforeRole = store.get()?.user?.role || '';
+      const beforeVer = store.get()?.user?.verificationStatus || store.get()?.user?.verification_status || '';
       EK.authGuard.syncWithCloud().then(() => {
         renderChrome();
+        const afterRole = store.get()?.user?.role || '';
+        const afterVer = store.get()?.user?.verificationStatus || store.get()?.user?.verification_status || '';
+        // Re-render view aktif saat role/status verifikasi berubah atau saat guru selesai hidrasi cloud
+        if (afterRole === 'teacher' || afterRole !== beforeRole || afterVer !== beforeVer) {
+          route();
+        }
         if (EK.crossSync && typeof EK.crossSync.start === 'function') {
           EK.crossSync.start();
         }

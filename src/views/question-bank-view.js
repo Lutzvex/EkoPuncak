@@ -106,6 +106,8 @@ EK.views = EK.views || {};
     const merger = EK.core && EK.core.hotsMerger;
     const mediaRenderer = EK.components && EK.components.QuestionMediaRenderer;
     const interactionPanel = EK.components && EK.components.QuestionInteractionPanel;
+    const qSchema = EK.questionSchema || (EK.utils && EK.utils.questionSchema) || null;
+    const qRenderer = EK.questionRenderer || (EK.utils && EK.utils.questionRenderer) || null;
     if (!bank) {
       root.innerHTML = `<div class="card"><h3 class="h-section">Data Bank Soal HOTS Belum Siap</h3></div>`;
       return;
@@ -136,6 +138,142 @@ EK.views = EK.views || {};
 
     let timerHandle = null;
     let destroyed = false;
+
+    function getTryoutStorageKey() {
+      const uObj = (store.get && store.get().user) || {};
+      const uid = String(uObj.id || uObj.email || 'anon').replace(/[^a-zA-Z0-9_-]/g, '_');
+      return `ekopuncak_hots_tryout_v1_${uid}`;
+    }
+
+    function clearSavedTryout() {
+      try {
+        localStorage.removeItem(getTryoutStorageKey());
+      } catch (e) {}
+    }
+
+    function saveActiveTryout() {
+      const ws = uiState.ws;
+      if (!ws || ws.mode !== 'tryout' || ws.sessionFinished || !ws.subMeta) return;
+      try {
+        const mixedRefs = ws.isMixedTryout
+          ? (ws.questionIndices || []).map((slot) => {
+              const it = ws.loadedItems && ws.loadedItems[slot];
+              return it && it._origSubCode ? { slot, sub: it._origSubCode, idx: Number(it._origQIdx) || 1 } : null;
+            }).filter(Boolean)
+          : null;
+        const payload = {
+          v: 1,
+          isMixedTryout: Boolean(ws.isMixedTryout),
+          subCode: ws.subMeta.code,
+          grade: Number(ws.subMeta.grade) || getMyGrade(),
+          sourceFilter: ws.sourceFilter || 'all',
+          questionIndices: Array.isArray(ws.questionIndices) ? ws.questionIndices : [],
+          mixedRefs,
+          qIndex: Number(ws.qIndex) || 1,
+          examAnswers: ws.examAnswers || {},
+          startedAt: Number(ws.startedAt) || Date.now(),
+          endsAt: Number(ws.endsAt) || (Date.now() + (Number(ws.secondsLeft) || 60) * 1000),
+          secondsTotal: Number(ws.secondsTotal) || 900,
+          savedAt: Date.now(),
+        };
+        localStorage.setItem(getTryoutStorageKey(), JSON.stringify(payload));
+      } catch (e) {}
+    }
+
+    function tryRestoreActiveTryout() {
+      try {
+        const raw = localStorage.getItem(getTryoutStorageKey());
+        if (!raw) return false;
+        const saved = JSON.parse(raw);
+        if (!saved || saved.v !== 1 || !saved.endsAt || !saved.subCode) {
+          clearSavedTryout();
+          return false;
+        }
+        const myGrade = getMyGrade();
+        if (Number(saved.grade) && Number(saved.grade) !== myGrade) {
+          return false;
+        }
+        const now = Date.now();
+        // Abaikan sesi basi (> 6 jam lewat batas akhir)
+        if (now - Number(saved.endsAt) > 6 * 3600 * 1000) {
+          clearSavedTryout();
+          return false;
+        }
+        const remainingSec = Math.max(0, Math.ceil((Number(saved.endsAt) - now) / 1000));
+
+        let subMeta = null;
+        const loadedItems = {};
+        if (saved.isMixedTryout) {
+          const refs = Array.isArray(saved.mixedRefs) ? saved.mixedRefs : [];
+          if (!refs.length) {
+            clearSavedTryout();
+            return false;
+          }
+          refs.forEach((ref) => {
+            const rawItem = typeof bank.getInstantQuestion === 'function'
+              ? bank.getInstantQuestion(ref.sub, ref.idx)
+              : bank.generateParametricHotsQuestion(ref.sub, ref.idx);
+            if (rawItem) {
+              loadedItems[ref.slot] = { ...rawItem, _origSubCode: ref.sub, _origQIdx: ref.idx };
+            }
+          });
+          subMeta = {
+            code: saved.subCode,
+            packageCode: getAllowedCodes(myGrade)[0],
+            grade: myGrade,
+            title: `Simulasi Ujian Campuran 3 Sumber · Kelas ${myGrade}`,
+            questionCount: saved.questionIndices.length || refs.length,
+            difficulty: 'menengah',
+          };
+        } else {
+          subMeta = bank.SUBCHAPTER_MAP.get(saved.subCode);
+          if (!subMeta) {
+            clearSavedTryout();
+            return false;
+          }
+        }
+
+        const activeIndices = Array.isArray(saved.questionIndices) && saved.questionIndices.length
+          ? saved.questionIndices
+          : Array.from({ length: subMeta.questionCount }, (_, i) => i + 1);
+        const restoredQIndex = activeIndices.includes(Number(saved.qIndex))
+          ? Number(saved.qIndex)
+          : activeIndices[0];
+
+        uiState.screen = 'workspace';
+        uiState.ws = {
+          isMixedTryout: Boolean(saved.isMixedTryout),
+          subMeta,
+          mode: 'tryout',
+          sourceFilter: saved.sourceFilter || 'all',
+          questionIndices: activeIndices,
+          qIndex: restoredQIndex,
+          startedAt: Number(saved.startedAt) || now,
+          endsAt: Number(saved.endsAt),
+          sessionXpEarned: 0,
+          loading: false,
+          errorMsg: '',
+          loadedItems,
+          pendingOption: null,
+          checked: {},
+          evaluations: {},
+          examAnswers: saved.examAnswers && typeof saved.examAnswers === 'object' ? { ...saved.examAnswers } : {},
+          examSubmitted: false,
+          sessionFinished: false,
+          resultSummary: null,
+          irtScore: null,
+          reviewFilter: 'all',
+          expandedExps: new Set(),
+          retryWrongQueue: null,
+          secondsLeft: remainingSec,
+          secondsTotal: Number(saved.secondsTotal) || activeIndices.length * 90,
+        };
+        return true;
+      } catch (e) {
+        clearSavedTryout();
+        return false;
+      }
+    }
 
     function stopTimer() {
       if (timerHandle) {
@@ -377,6 +515,8 @@ EK.views = EK.views || {};
         questionCount: pool.length,
         difficulty: diffFilter === 'all' ? 'menengah' : diffFilter,
       };
+      const nowMs = Date.now();
+      const totalSec = pool.length * 90;
       uiState.ws = {
         isMixedTryout: true,
         subMeta: pseudoSub,
@@ -384,7 +524,8 @@ EK.views = EK.views || {};
         sourceFilter: srcFilter,
         questionIndices: indices,
         qIndex: 1,
-        startedAt: Date.now(),
+        startedAt: nowMs,
+        endsAt: nowMs + totalSec * 1000,
         sessionXpEarned: 0,
         loading: false,
         errorMsg: '',
@@ -400,9 +541,10 @@ EK.views = EK.views || {};
         reviewFilter: 'all',
         expandedExps: new Set(),
         retryWrongQueue: null,
-        secondsLeft: pool.length * 90,
-        secondsTotal: pool.length * 90,
+        secondsLeft: totalSec,
+        secondsTotal: totalSec,
       };
+      saveActiveTryout();
       startTryoutCountdown();
       render();
       loadCurrentQuestion();
@@ -452,6 +594,9 @@ EK.views = EK.views || {};
         };
       }
 
+      const nowMs = Date.now();
+      const totalSec = activeIndices.length * 90;
+      if (mode !== 'tryout' || opts.openResult) clearSavedTryout();
       uiState.ws = {
         isMixedTryout: false,
         subMeta,
@@ -459,7 +604,8 @@ EK.views = EK.views || {};
         sourceFilter: srcFilter,
         questionIndices: activeIndices,
         qIndex: startIdx,
-        startedAt: Date.now(),
+        startedAt: nowMs,
+        endsAt: nowMs + totalSec * 1000,
         sessionXpEarned: 0,
         loading: false,
         errorMsg: '',
@@ -475,10 +621,11 @@ EK.views = EK.views || {};
         reviewFilter: 'all', // 'all' | 'wrong' | 'correct'
         expandedExps: new Set(),
         retryWrongQueue,
-        secondsLeft: activeIndices.length * 90,
-        secondsTotal: activeIndices.length * 90,
+        secondsLeft: totalSec,
+        secondsTotal: totalSec,
       };
       if (mode === 'tryout' && !opts.openResult) {
+        saveActiveTryout();
         startTryoutCountdown();
       }
       render();
@@ -497,7 +644,8 @@ EK.views = EK.views || {};
           stopTimer();
           return;
         }
-        uiState.ws.secondsLeft = Math.max(0, uiState.ws.secondsLeft - 1);
+        const endsAt = Number(uiState.ws.endsAt) || (Date.now() + uiState.ws.secondsLeft * 1000);
+        uiState.ws.secondsLeft = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
         const timerEl = u.$('#qbTimerValue', root);
         if (timerEl) timerEl.textContent = formatTimer(uiState.ws.secondsLeft);
         if (uiState.ws.secondsLeft <= 0) {
@@ -805,6 +953,7 @@ EK.views = EK.views || {};
       ws.sessionFinished = true;
       ws.examSubmitted = true;
       ws.timedOut = timedOut;
+      clearSavedTryout();
       ws.resultSummary = finalSummary;
       ws.irtScore = irtScore;
       ws.reviewFilter = 'all';
@@ -1195,63 +1344,82 @@ EK.views = EK.views || {};
       };
 
       const t = (k, p) => (EK.t ? EK.t(k, p) : k);
+      const allExpanded = visibleItems.length > 0 && visibleItems.every((it) => ws.expandedExps && ws.expandedExps.has(it.num));
+
+      const revNavStripHtml = `
+        <div class="qb-rev-nav-strip" aria-label="Navigasi Nomor Hasil Soal">
+          ${allItems.map((it) => {
+            const cls = it.isBlank ? 'is-blank' : it.isOk ? 'is-ok' : 'is-err';
+            return `
+              <button type="button" class="qb-rev-nav-pill ${cls}" data-qb-rev-jump="${it.num}" title="Lompat ke Soal No ${it.num} (${it.isBlank ? 'Belum Dijawab' : it.isOk ? 'Benar' : 'Salah'})">
+                <span>${it.num}</span>
+              </button>`;
+          }).join('')}
+        </div>`;
+
       const rowsHtml = visibleItems.length
         ? visibleItems.map((it) => {
-            const { num, qItem, chosen, isBlank, isOk } = it;
-            const isExpanded = ws.expandedExps && ws.expandedExps.has(num);
+            const { num, qItem, chosen, isBlank, isOk, evalRes } = it;
+            const isExpanded = Boolean(ws.expandedExps && ws.expandedExps.has(num));
+            const normQ = qItem && qSchema
+              ? qSchema.normalizeQuestion(qItem, { grade: ws.subMeta.grade || getMyGrade() })
+              : qItem;
+
+            if (normQ && qRenderer && typeof qRenderer.renderGoExpertQuestionCard === 'function' && (qItem.question_type || 'mcq') !== 'multi_select') {
+              const askTutorBtn = `
+                <button type="button" class="btn btn-xs btn-indigo" data-qb-tutor-idx="${num}">
+                  <i data-lucide="bot" class="ic-xs"></i><span>${u.esc(t('qb.askTutor'))}</span>
+                </button>`;
+              return qRenderer.renderGoExpertQuestionCard(normQ, {
+                mode: 'review',
+                number: num,
+                total,
+                selectedAnswer: isBlank ? null : chosen,
+                evaluation: evalRes,
+                isBlank,
+                isOk,
+                flagged: it.flagged,
+                solutionExpanded: isExpanded,
+                toggleAttr: 'data-qb-toggle-exp',
+                toggleValue: String(num),
+                extraActionsHtml: askTutorBtn,
+                cardId: `qbRevCard-${num}`,
+              });
+            }
+
+            /* Fallback aman untuk multi_select kompleks */
             const chosenLetter = formatAnsSummary(qItem, chosen, isBlank);
             const keyLetter = formatKeySummary(qItem);
             const stemText = qItem ? qItem.stem : '';
-            const snippet = stemText.length > 175 ? `${stemText.slice(0, 175)}…` : stemText;
             const sourceBarHtml = qItem && interactionPanel ? interactionPanel.renderSourceAttribution(qItem) : '';
-
             return `
-              <div class="qb-rev-item ${isBlank ? 'is-blank' : isOk ? 'is-ok' : 'is-err'}" data-qb-rev-row="${num}">
+              <div class="qb-rev-item ${isBlank ? 'is-blank' : isOk ? 'is-ok' : 'is-err'}" id="qbRevCard-${num}" data-qb-rev-row="${num}">
                 <div class="qb-rev-head">
                   <div class="flex items-center gap-2 flex-wrap">
-                    <span class="qb-rev-num">Nomor #${num}</span>
+                    ${normQ && qRenderer ? qRenderer.renderDifficultyStars(normQ.difficulty) : ''}
+                    <span class="qb-rev-num">No ${num}/${total}</span>
                     <span class="badge ${isBlank ? 'badge-slate' : isOk ? 'badge-emerald' : 'badge-rose'}">
                       ${isBlank ? u.esc(t('qb.unanswered')) : isOk ? '✓ ' + u.esc(t('qb.correct')) : '✕ ' + u.esc(t('qb.wrong'))}
                     </span>
                     ${it.flagged ? '<span class="badge badge-amber"><i data-lucide="flag" class="ic-xs"></i><span>Ragu</span></span>' : ''}
                   </div>
                   <div class="qb-rev-ans-pair">
-                    <span class="qb-ans-chip ${isBlank ? 'is-blank' : isOk ? 'is-ok' : 'is-err'}">
-                      Jawaban Kamu: <b>${u.esc(chosenLetter)}</b>
-                    </span>
-                    <span class="qb-ans-chip is-key">
-                      Kunci Jawaban: <b>${u.esc(keyLetter)}</b>
-                    </span>
+                    <span class="qb-ans-chip ${isBlank ? 'is-blank' : isOk ? 'is-ok' : 'is-err'}">Jawaban Kamu: <b>${u.esc(chosenLetter)}</b></span>
+                    <span class="qb-ans-chip is-key">Kunci: <b>${u.esc(keyLetter)}</b></span>
                   </div>
                 </div>
-
                 ${qItem ? `
-                  <p class="qb-rev-snippet">${formatRichText(snippet)}</p>
+                  <p class="qb-rev-snippet">${formatRichText(stemText)}</p>
+                  ${normQ && qRenderer ? qRenderer.renderQuestionMedia(normQ.media || qItem.stimulus_media) : ''}
                   ${sourceBarHtml}
-                  <div class="qb-rev-actions">
-                    <button type="button" class="btn btn-xs btn-white" data-qb-toggle-exp="${num}" aria-expanded="${isExpanded}">
-                      ${u.esc(isExpanded ? t('qb.hideExplanation') : t('qb.viewExplanation'))}
-                    </button>
-                    <button type="button" class="btn btn-xs btn-indigo" data-qb-tutor-idx="${num}">
-                      ${u.esc(t('qb.askTutor'))}
-                    </button>
-                  </div>
-
-                  ${isExpanded ? `
-                    <div class="qb-rev-exp-panel" data-qb-exp-panel="${num}">
-                      ${qItem.formulaHint ? `<div class="qb-formula-hint mb-2"><b>Rumus / Prinsip Kunci:</b> ${u.esc(qItem.formulaHint)}</div>` : ''}
-                      <div class="t-xs fw-9 c-ink mb-1">Pembahasan Langkah-demi-Langkah:</div>
-                      <div class="t-xs fw-6 c-ink2" style="line-height:1.65">${formatRichText(qItem.explanation)}</div>
-                      ${qItem.opts && qItem.opts[Number(qItem.correctIndex)] ? `
-                        <div class="qb-rev-key-full mt-2">
-                          <b>Kunci (${keyLetter}):</b> ${formatRichText(qItem.opts[Number(qItem.correctIndex)])}
-                        </div>
-                      ` : ''}
-                    </div>
-                  ` : ''}
+                  ${qRenderer ? qRenderer.renderSolutionToggleBlock(normQ || qItem, {
+                    expanded: isExpanded,
+                    toggleAttr: 'data-qb-toggle-exp',
+                    toggleValue: String(num),
+                    extraActionsHtml: `<button type="button" class="btn btn-xs btn-indigo" data-qb-tutor-idx="${num}"><i data-lucide="bot" class="ic-xs"></i><span>${u.esc(t('qb.askTutor'))}</span></button>`,
+                  }) : ''}
                 ` : ''}
-              </div>
-            `;
+              </div>`;
           }).join('')
         : `
           <div class="p-5 text-center well fw-7 t-sm c-muted">
@@ -1337,27 +1505,35 @@ EK.views = EK.views || {};
             </div>
           </div>
 
-          <!-- Daftar Tinjauan Soal Lengkap (1-N) -->
+          <!-- Daftar Tinjauan Soal Lengkap ala GO Expert (Nomor 1–N) -->
           <div class="card qb-review-card">
             <div class="flex items-center justify-between flex-wrap gap-3 mb-3">
               <div>
-                <h3 class="h-card c-ink">Tinjauan Jawaban &amp; Pembahasan (Nomor 1–${total})</h3>
-                <p class="t-xs fw-7 c-muted mt-1">Klik tombol pembahasan pada setiap soal untuk membedah rumus &amp; alur analisisnya.</p>
+                <h3 class="h-card c-ink">Review Hasil &amp; Solusi Lengkap (No 1–${total})</h3>
+                <p class="t-xs fw-7 c-muted mt-1">Klik nomor di bawah untuk melompat ke soal tertentu, atau klik <b>Tampilkan Solusi</b> di bawah tiap kartu.</p>
               </div>
-              <div class="qb-rev-tabs" role="tablist" aria-label="Filter Tinjauan Soal">
-                <button type="button" class="qb-rev-tab ${activeFilter === 'all' ? 'is-active' : ''}" data-qb-rev-filter="all">
-                  ${u.esc(t('qb.all'))} (${total})
+              <div class="flex items-center gap-2 flex-wrap">
+                <button type="button" class="btn btn-xs btn-secondary" data-qb-rev-toggle-all-sol="${allExpanded ? 'close' : 'open'}">
+                  <i data-lucide="${allExpanded ? 'eye-off' : 'eye'}" class="ic-xs"></i>
+                  <span>${allExpanded ? 'Tutup Semua Solusi' : 'Buka Semua Solusi'}</span>
                 </button>
-                <button type="button" class="qb-rev-tab is-err ${activeFilter === 'wrong' ? 'is-active' : ''}" data-qb-rev-filter="wrong">
-                  ❌ ${u.esc(t('qb.wrongOnly'))} (${wrongCount})
-                </button>
-                <button type="button" class="qb-rev-tab is-ok ${activeFilter === 'correct' ? 'is-active' : ''}" data-qb-rev-filter="correct">
-                  ✅ ${u.esc(t('qb.correctOnly'))} (${correctCount})
-                </button>
+                <div class="qb-rev-tabs" role="tablist" aria-label="Filter Tinjauan Soal">
+                  <button type="button" class="qb-rev-tab ${activeFilter === 'all' ? 'is-active' : ''}" data-qb-rev-filter="all">
+                    ${u.esc(t('qb.all'))} (${total})
+                  </button>
+                  <button type="button" class="qb-rev-tab is-err ${activeFilter === 'wrong' ? 'is-active' : ''}" data-qb-rev-filter="wrong">
+                    ❌ ${u.esc(t('qb.wrongOnly'))} (${wrongCount})
+                  </button>
+                  <button type="button" class="qb-rev-tab is-ok ${activeFilter === 'correct' ? 'is-active' : ''}" data-qb-rev-filter="correct">
+                    ✅ ${u.esc(t('qb.correctOnly'))} (${correctCount})
+                  </button>
+                </div>
               </div>
             </div>
 
-            <div class="flex-col gap-3">${rowsHtml}</div>
+            ${revNavStripHtml}
+
+            <div class="flex-col gap-4 mt-3">${rowsHtml}</div>
           </div>
 
           <!-- 3 Tombol Aksi Utama Bagian Bawah -->
@@ -1455,30 +1631,59 @@ EK.views = EK.views || {};
             return a && a.selected !== null && a.selected !== undefined && Number(a.selected) >= 0;
           }).length;
 
-      const mediaHtml = mediaRenderer ? mediaRenderer.renderMediaList(qItem.stimulus_media) : '';
+      const normQ = qSchema
+        ? qSchema.normalizeQuestion(qItem, { grade: ws.subMeta.grade || getMyGrade() })
+        : qItem;
+      const isMatrixQ = qItem.question_type === 'true_false_table' || (normQ && normQ.questionType === 'matrix_tf');
+      const isMultiQ = qItem.question_type === 'multi_select';
+
+      const mediaHtml = qRenderer && typeof qRenderer.renderQuestionMedia === 'function'
+        ? qRenderer.renderQuestionMedia((normQ && normQ.media) || qItem.stimulus_media)
+        : (mediaRenderer ? mediaRenderer.renderMediaList(qItem.stimulus_media) : '');
+      const starsHtml = qRenderer && typeof qRenderer.renderDifficultyStars === 'function'
+        ? qRenderer.renderDifficultyStars((normQ && normQ.difficulty) || 3)
+        : `<span class="badge ${diffMeta.badgeCls}"><i class="diff-dot ${diffMeta.dotCls || 'is-amber'}"></i><span>${u.esc(diffLabel)}</span></span>`;
+      const srcBadgeHtml = qRenderer && typeof qRenderer.renderSourceBadge === 'function'
+        ? qRenderer.renderSourceBadge(normQ || qItem)
+        : '';
       const mediaBadgesHtml = interactionPanel ? interactionPanel.renderMediaBadges(qItem, 4) : '';
       const sourceBarHtml = interactionPanel ? interactionPanel.renderSourceAttribution(qItem) : '';
-      const interactionHtml = interactionPanel
-        ? interactionPanel.renderInteractionPanel({
-            qItem,
-            answer: pendingAns,
-            checked: revealed,
-            evaluation: evalObj,
-            mode: ws.mode,
-          })
-        : '';
 
-      let solHeadText = isOkNow ? '✓ Analisis Jawabanmu Tepat! (+15 XP)' : '✕ Belum Sepenuhnya Tepat';
-      if (!isOkNow) {
-        if (qItem.question_type === 'true_false_table') {
-          solHeadText = evalObj && evalObj.summary ? `✕ ${evalObj.summary}` : '✕ Periksa koreksi tiap baris Benar/Salah di atas';
-        } else if (qItem.question_type === 'multi_select') {
-          const keys = (qItem.correctIndices || []).map((k) => Number(k) + 1).join(', ');
-          solHeadText = `✕ Pernyataan Benar: Nomor ${keys}`;
-        } else {
-          solHeadText = `✕ Jawaban Tepat: ${LETTERS[qItem.correctIndex]}`;
-        }
+      let interactionHtml = '';
+      if (isMultiQ && interactionPanel) {
+        interactionHtml = interactionPanel.renderInteractionPanel({
+          qItem,
+          answer: pendingAns,
+          checked: revealed,
+          evaluation: evalObj,
+          mode: ws.mode,
+        });
+      } else if (isMatrixQ && qRenderer && typeof qRenderer.renderMatrixTrueFalse === 'function') {
+        interactionHtml = qRenderer.renderMatrixTrueFalse(normQ || qItem, {
+          mode: revealed ? 'review' : 'attempt',
+          selections: Array.isArray(pendingAns) ? pendingAns : [],
+          evaluation: evalObj,
+          pickAttrPrefix: 'qb',
+          showConfirm: false,
+        });
+      } else if (qRenderer && typeof qRenderer.renderPgOptions === 'function') {
+        interactionHtml = qRenderer.renderPgOptions(normQ || qItem, {
+          mode: revealed ? 'review' : 'attempt',
+          selectedIndex: pendingAns,
+          pickAttr: 'data-qb-pick',
+        });
+      } else if (interactionPanel) {
+        interactionHtml = interactionPanel.renderInteractionPanel({
+          qItem,
+          answer: pendingAns,
+          checked: revealed,
+          evaluation: evalObj,
+          mode: ws.mode,
+        });
       }
+
+      if (!ws.latihanSolExpanded) ws.latihanSolExpanded = new Set();
+      const wsSolOpen = revealed && !ws.latihanSolExpanded.has(`hide:${ws.qIndex}`);
 
       const questionHtml = `
           <div class="qb-question-card card">
@@ -1489,40 +1694,44 @@ EK.views = EK.views || {};
               </div>
             ` : ''}
 
-            <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
-              <div class="flex items-center gap-2 flex-wrap">
+            <!-- Header GO Expert: Bintang Kesulitan + Badge Sumber + No X/Y + Checkbox Ragu -->
+            <div class="qr-go-head mb-3">
+              <div class="qr-go-head-left">
+                ${starsHtml}
+                ${srcBadgeHtml}
+                <span class="qr-num-pill">No ${displayPos}/${total}</span>
                 <span class="badge ${typeMeta.badgeCls}"><i data-lucide="${typeMeta.icon || 'bar-chart-2'}" class="ic-xs"></i><span>${u.esc(typeLabel)}</span></span>
-                <span class="badge ${diffMeta.badgeCls}"><i class="diff-dot ${diffMeta.dotCls || 'is-amber'}"></i><span>${u.esc(diffLabel)}</span></span>
-                <span class="badge badge-slate">Level ${u.esc(qItem.cognitive || qItem.bloom_level || 'C4')}</span>
-                <span class="badge badge-emerald">${u.esc(t('qb.qOfTotal', { n: displayPos, total }))}</span>
                 ${mediaBadgesHtml}
               </div>
-              <button type="button" class="btn btn-xs ${isFlagged ? 'btn-amber' : 'btn-secondary'}" data-qb-flag>
-                <i data-lucide="flag" class="ic-xs"></i><span>${isFlagged ? 'Ditandai Ragu-ragu' : 'Tandai Ragu-ragu'}</span>
-              </button>
+              <div class="qr-go-head-right">
+                <button type="button" class="qr-ragu-check ${isFlagged ? 'is-checked' : ''}" data-qb-flag role="checkbox" aria-checked="${isFlagged ? 'true' : 'false'}">
+                  <span class="qr-ragu-box" aria-hidden="true">${isFlagged ? '✓' : ''}</span>
+                  <span>Ragu</span>
+                </button>
+              </div>
             </div>
+
+            <!-- Teks Soal + Media Visual Tepat di Bawah Teks Soal -->
+            <div class="qb-stem">${formatRichText((normQ && normQ.prompt) || qItem.stem)}</div>
 
             ${mediaHtml}
 
-            <div class="qb-stem">${formatRichText(qItem.stem)}</div>
-
-            <!-- BARIS ATRIBUSI SUMBER WAJIB TEPAT DI BAWAH SOAL -->
+            <!-- BARIS ATRIBUSI SUMBER -->
             ${sourceBarHtml}
 
             ${interactionHtml}
 
-            ${revealed ? `
-              <div class="qb-solution-box ${isOkNow ? 'is-ok' : 'is-err'}">
-                <div class="qb-sol-head">
-                  <strong>${u.esc(solHeadText)}</strong>
+            ${revealed && qRenderer && typeof qRenderer.renderSolutionToggleBlock === 'function' ? `
+              <div class="mt-3">
+                <div class="qb-ws-verdict ${isOkNow ? 'is-ok' : 'is-err'} mb-2">
+                  <strong>${u.esc(isOkNow ? '✓ Jawabanmu Tepat! (+15 XP)' : (isMatrixQ && evalObj && evalObj.summary ? `✕ ${evalObj.summary}` : `✕ Kurang Tepat — Kunci: ${LETTERS[qItem.correctIndex] || '-'}`))}</strong>
                 </div>
-                ${qItem.formulaHint ? `<div class="qb-formula-hint"><b>Rumus / Prinsip Kunci:</b> ${u.esc(qItem.formulaHint)}</div>` : ''}
-                <div class="qb-sol-body">${formatRichText(qItem.explanation)}</div>
-                <div class="qb-sol-footer">
-                  <button type="button" class="btn btn-indigo btn-sm" data-qb-ask-tutor>
-                    <i data-lucide="bot" class="ic-sm"></i><span>${u.esc(t('qb.askTutor'))}</span>
-                  </button>
-                </div>
+                ${qRenderer.renderSolutionToggleBlock(normQ || qItem, {
+                  expanded: wsSolOpen,
+                  toggleAttr: 'data-qb-toggle-ws-sol',
+                  toggleValue: String(ws.qIndex),
+                  extraActionsHtml: `<button type="button" class="btn btn-indigo btn-xs" data-qb-ask-tutor><i data-lucide="bot" class="ic-xs"></i><span>${u.esc(t('qb.askTutor'))}</span></button>`,
+                })}
               </div>
             ` : ''}
 
@@ -1613,6 +1822,7 @@ EK.views = EK.views || {};
       u.$$('[data-qb-jump]', mount).forEach((b) =>
         b.addEventListener('click', () => {
           uiState.ws.qIndex = Number(b.getAttribute('data-qb-jump')) || 1;
+          saveActiveTryout();
           syncPendingOptionFromAttempt();
           loadCurrentQuestion();
         })
@@ -1640,6 +1850,7 @@ EK.views = EK.views || {};
           uiState.ws.pendingOption = picked;
           if (uiState.ws.mode === 'tryout') {
             uiState.ws.examAnswers[uiState.ws.qIndex] = picked;
+            saveActiveTryout();
           }
           renderWorkspaceBody();
         })
@@ -1657,6 +1868,7 @@ EK.views = EK.views || {};
           ws.pendingOption = prevArr;
           if (ws.mode === 'tryout') {
             ws.examAnswers[ws.qIndex] = prevArr.slice();
+            saveActiveTryout();
           }
           renderWorkspaceBody();
         })
@@ -1672,6 +1884,7 @@ EK.views = EK.views || {};
           ws.pendingOption = nextArr;
           if (ws.mode === 'tryout') {
             ws.examAnswers[ws.qIndex] = nextArr.slice();
+            saveActiveTryout();
           }
           renderWorkspaceBody();
         })
@@ -1709,6 +1922,13 @@ EK.views = EK.views || {};
         const qItem = getQuestionSync(uiState.ws.subMeta.code, uiState.ws.qIndex);
         if (qItem) sendQuestionToTutor(qItem, uiState.ws.pendingOption);
       });
+      u.$('[data-qb-toggle-ws-sol]', mount)?.addEventListener('click', () => {
+        if (!uiState.ws.latihanSolExpanded) uiState.ws.latihanSolExpanded = new Set();
+        const hideKey = `hide:${uiState.ws.qIndex}`;
+        if (uiState.ws.latihanSolExpanded.has(hideKey)) uiState.ws.latihanSolExpanded.delete(hideKey);
+        else uiState.ws.latihanSolExpanded.add(hideKey);
+        renderWorkspaceBody();
+      });
       u.$('[data-qb-prev]', mount)?.addEventListener('click', () => {
         const ws = uiState.ws;
         const list = Array.isArray(ws.retryWrongQueue) && ws.retryWrongQueue.length
@@ -1718,6 +1938,7 @@ EK.views = EK.views || {};
           const pos = list.indexOf(ws.qIndex);
           if (pos > 0) {
             ws.qIndex = list[pos - 1];
+            saveActiveTryout();
             syncPendingOptionFromAttempt();
             loadCurrentQuestion();
             return;
@@ -1725,6 +1946,7 @@ EK.views = EK.views || {};
         }
         if (ws.qIndex > 1) {
           ws.qIndex -= 1;
+          saveActiveTryout();
           syncPendingOptionFromAttempt();
           loadCurrentQuestion();
         }
@@ -1738,6 +1960,7 @@ EK.views = EK.views || {};
           const pos = list.indexOf(ws.qIndex);
           if (pos >= 0 && pos < list.length - 1) {
             ws.qIndex = list[pos + 1];
+            saveActiveTryout();
             syncPendingOptionFromAttempt();
             loadCurrentQuestion();
             return;
@@ -1745,6 +1968,7 @@ EK.views = EK.views || {};
         }
         if (ws.qIndex < ws.subMeta.questionCount) {
           ws.qIndex += 1;
+          saveActiveTryout();
           syncPendingOptionFromAttempt();
           loadCurrentQuestion();
         }
@@ -1758,6 +1982,34 @@ EK.views = EK.views || {};
           renderWorkspaceBody();
         })
       );
+      u.$$('[data-qb-rev-jump]', mount).forEach((btn) =>
+        btn.addEventListener('click', () => {
+          const num = Number(btn.getAttribute('data-qb-rev-jump'));
+          if (!num) return;
+          let targetEl = u.$(`#qbRevCard-${num}`, mount);
+          if (!targetEl && uiState.ws.reviewFilter !== 'all') {
+            uiState.ws.reviewFilter = 'all';
+            renderWorkspaceBody();
+            targetEl = u.$(`#qbRevCard-${num}`, root);
+          }
+          if (targetEl && typeof targetEl.scrollIntoView === 'function') {
+            targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        })
+      );
+      u.$('[data-qb-rev-toggle-all-sol]', mount)?.addEventListener('click', (e) => {
+        const action = e.currentTarget.getAttribute('data-qb-rev-toggle-all-sol');
+        if (!uiState.ws.expandedExps) uiState.ws.expandedExps = new Set();
+        if (action === 'close') {
+          uiState.ws.expandedExps.clear();
+        } else {
+          const indices = uiState.ws.isMixedTryout
+            ? (uiState.ws.questionIndices || [])
+            : Array.from({ length: Number(uiState.ws.resultSummary?.totalQuestions || uiState.ws.subMeta.questionCount) || 0 }, (_, i) => i + 1);
+          indices.forEach((n) => uiState.ws.expandedExps.add(n));
+        }
+        renderWorkspaceBody();
+      });
       u.$$('[data-qb-toggle-exp]', mount).forEach((btn) =>
         btn.addEventListener('click', () => {
           const num = Number(btn.getAttribute('data-qb-toggle-exp'));
@@ -1855,6 +2107,7 @@ EK.views = EK.views || {};
         root.innerHTML = renderWorkspaceShell();
         u.$('[data-qb-back-list]', root)?.addEventListener('click', () => {
           stopTimer();
+          clearSavedTryout();
           uiState.screen = 'list';
           uiState.ws = null;
           render();
@@ -2114,6 +2367,7 @@ EK.views = EK.views || {};
     const unsubGrade = store.on('grade', () => {
       if (destroyed) return;
       stopTimer();
+      clearSavedTryout();
       uiState.screen = 'list';
       uiState.ws = null;
       uiState.filter = 'all';
@@ -2140,7 +2394,17 @@ EK.views = EK.views || {};
     };
     window.addEventListener('eko:progress-updated', onProgressUpdated);
 
-    render();
+    if (tryRestoreActiveTryout()) {
+      render();
+      loadCurrentQuestion();
+      if (uiState.ws && uiState.ws.secondsLeft <= 0) {
+        finalizeSubchapterSession(true);
+      } else {
+        startTryoutCountdown();
+      }
+    } else {
+      render();
+    }
 
     return function cleanup() {
       destroyed = true;

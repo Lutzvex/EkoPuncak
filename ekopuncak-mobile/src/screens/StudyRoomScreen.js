@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Alert,
+  KeyboardAvoidingView,
   Modal,
   Platform,
   ScrollView,
@@ -57,6 +58,7 @@ export default function StudyRoomScreen() {
   const [newTopic, setNewTopic] = useState(defaultTopicByGrade);
   const [chatText, setChatText] = useState('');
   const [battleOpen, setBattleOpen] = useState(false);
+  const roomScrollRef = useRef(null);
 
   /* Timer Fokus 25:00 (Pomodoro tersinkron real-time antar anggota room) */
   const [timerSec, setTimerSec] = useState(25 * 60);
@@ -169,8 +171,15 @@ export default function StudyRoomScreen() {
     );
 
     return (
-      <View style={[styles.root, { backgroundColor: theme.bg }]}>
-        <ScrollView contentContainerStyle={[styles.scroll, { paddingTop: topPad, paddingBottom: bottomPad }]}>
+      <KeyboardAvoidingView
+        behavior="padding"
+        style={[styles.root, { backgroundColor: theme.bg }]}
+      >
+        <ScrollView
+          ref={roomScrollRef}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={[styles.scroll, { paddingTop: topPad, paddingBottom: bottomPad }]}
+        >
           {/* Active Room Header */}
           <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -302,6 +311,7 @@ export default function StudyRoomScreen() {
               <TextInput
                 value={chatText}
                 onChangeText={setChatText}
+                onFocus={() => setTimeout(() => roomScrollRef.current?.scrollToEnd({ animated: true }), 140)}
                 placeholder={tr('Kirim pesan ke anggota room...')}
                 placeholderTextColor={theme.muted}
                 style={[styles.chatInp, { flex: 1, backgroundColor: theme.inputBg, borderColor: theme.border, color: theme.text }]}
@@ -331,7 +341,7 @@ export default function StudyRoomScreen() {
           onFinish={(score, total) => contributeRoomBattlePoints(score, total)}
           onClose={() => setBattleOpen(false)}
         />
-      </View>
+      </KeyboardAvoidingView>
     );
   }
 

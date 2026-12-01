@@ -1,9 +1,11 @@
 /* ==========================================================================
-   Module 4 — Interactive AI Tutor (`#tutor`) · EkoTutor AI (Grade-Locked 100%)
-   - Layout 3 Kolom:
-     1. Kolom Kiri (~240px): Sidebar "✏️ Percakapan baru" & "Semua Percakapan"
-     2. Kolom Tengah: Ruang obrolan aktif EkoTutor AI terkunci ke kurikulum kelas aktif
-     3. Kolom Kanan: Workbench Kalkulator Rumus Khusus Kelas Aktif & Generator Kuis AI
+   Module 4 — Interactive AI Tutor (`#tutor`) · EkoTutor AI (Modern Editorial UI)
+   - Ruang obrolan lega 100% ala ChatGPT/Gemini (max-width 820px terpusat)
+   - Topbar tipis minimalis 52px; Drawer Riwayat (kiri) & Panel Alat Hitung (kanan)
+     tertutup default dan geser keluar rapi hanya saat tombolnya diklik
+   - 100% memanggil LLM asli (/api/ekotutor -> Groq / Gemini fallback) — nol template palsu
+   - Composer kapsul modern: Lampiran (Foto Vision, PDF/TXT, Bab Kurikulum),
+     Toggle Berpikir (HOTS), Dikte (Web Speech API + Whisper fallback), & Mode Suara 2 Arah
    ========================================================================== */
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
@@ -12,16 +14,15 @@ EK.views = EK.views || {};
 (function () {
   const EK = window.EK;
   const u = EK.u;
-  const ui = EK.ui;
   const store = EK.store;
 
   const SESSIONS_STORAGE_KEY = 'ekopuncak_chat_sessions';
-  const KEYS = ['A', 'B', 'C', 'D', 'E'];
+  const MAX_DOC_CHARS = 12000;
+  const MAX_RECORD_SEC = 45;
 
   const QUICK_CHIPS_BY_GRADE = {
     10: [
       'Apa itu kelangkaan dan biaya peluang?',
-      'Rumus elastisitas permintaan apa?',
       'Hitung keseimbangan pasar Qd=60-2P dan Qs=-12+4P setelah pajak t=3',
       'Hitung BEP dan laba usaha jika FC=4000000 P=50000 VC=30000 Q=250',
       'Bedanya tugas Bank Indonesia dan OJK apa?',
@@ -31,13 +32,11 @@ EK.views = EK.views || {};
       'Cek hitungan Pendapatan Nasionalku: C=850 I=320 G=280 X=210 M=160',
       'Bedanya Kebijakan Moneter dan Kebijakan Fiskal',
       'Hitung PPh Pasal 21 untuk PKP=80 juta sesuai UU HPP',
-      'Kapan pakai Kurs Beli dan kapan pakai Kurs Jual?',
     ],
     12: [
       'Cara cepat hafal Debit dan Kredit Jurnal Umum',
       'Cek Persamaan Dasar Akuntansi (H=U+M): Harta=150 juta, Utang=45 juta, Laba=25 juta, Prive=5 juta',
       'Cek hitungan HPP perusahaan dagang: Persediaan Awal 30 juta, Pembelian Bersih 85 juta, Persediaan Akhir 25 juta',
-      'Hitung Laba Rugi dagang: Penjualan=220 juta, HPP=135 juta, Beban=45 juta',
       'Kasih 1 soal latihan HOTS Persamaan Dasar Akuntansi',
     ],
   };
@@ -64,508 +63,46 @@ EK.views = EK.views || {};
   function calcPPh21Juta(pkpJuta) {
     let sisa = Math.max(0, Number(pkpJuta) || 0);
     const brackets = [
-      { cap: 60, rate: 0.05, label: '0–60 Juta (5%)' },
-      { cap: 190, rate: 0.15, label: '60–250 Juta (15%)' },
-      { cap: 250, rate: 0.25, label: '250–500 Juta (25%)' },
-      { cap: 4500, rate: 0.30, label: '500 Juta–5 M (30%)' },
-      { cap: Infinity, rate: 0.35, label: '> 5 Miliar (35%)' },
+      { cap: 60, rate: 0.05 },
+      { cap: 190, rate: 0.15 },
+      { cap: 250, rate: 0.25 },
+      { cap: 4500, rate: 0.30 },
+      { cap: Infinity, rate: 0.35 },
     ];
     let total = 0;
-    const steps = [];
     for (const b of brackets) {
       if (sisa <= 0) break;
       const portion = Math.min(sisa, b.cap);
-      const tax = portion * b.rate;
-      total += tax;
-      steps.push({ label: b.label, portion, ratePct: Math.round(b.rate * 100), tax });
+      total += portion * b.rate;
       sisa -= portion;
     }
-    return { total, steps };
-  }
-
-  const parseNums = (str) =>
-    (String(str || '').match(/-?\d+(?:[.,]\d+)?/g) || []).map((x) =>
-      parseFloat(x.replace(/\./g, '').replace(',', '.'))
-    );
-
-  const getNickName = (fullName) => {
-    const parts = String(fullName || 'Teman').trim().split(/\s+/).filter(Boolean);
-    if (!parts.length) return 'Teman';
-    if (parts.length > 1 && /^(muhammad|muhamad|mohammad|moh\.?|m\.?|achmad|ahmad|siti|nur)$/i.test(parts[0])) {
-      return parts[1];
-    }
-    return parts[0];
-  };
-
-  function formatChapterResponse(ch, vidMeta, mode = 'full') {
-    const subtopics = (vidMeta && vidMeta.subtopics) || ch.subtopics || ch.tags || [];
-    const qList = ch.quiz || [];
-    const sampleQ = qList[0];
-
-    if (mode === 'quiz' && qList.length) {
-      if (EK.rag && EK.rag.memory && sampleQ) {
-        EK.rag.memory.activePracticeQuestion = sampleQ;
-      }
-      return `Berikut latihan soal untuk **${ch.title}** (Kelas ${ch.kelas}):
-
-${qList.map((qItem, idx) => `#### Soal #${idx + 1}
-**${qItem.q}**
-${qItem.opts.map((opt, oi) => `- **${KEYS[oi]}.** ${opt}`).join('\n')}
-
-\`\`\`
-Kunci Jawaban: ${KEYS[qItem.a]}. ${qItem.opts[qItem.a]}
-Pembahasan: ${qItem.exp}
-\`\`\``).join('\n\n')}`;
-    }
-
-    return `### ${ch.title} (Kelas ${ch.kelas})
-
-${(ch.sections || []).map((s) => `- **${s.h}:** ${String(s.p || '').replace(/<[^>]+>/g, '')}`).join('\n')}
-
-${ch.formulas && ch.formulas.length ? `\`\`\`\n${ch.formulas.map((f) => `${f.name}: ${f.f}`).join('\n')}\n\`\`\`` : ''}
-
-${ch.example ? `#### Contoh Kasus Singkat:
-**Soal:** ${ch.example.q}
-${(ch.example.steps || []).map((s, i) => `${i + 1}. ${s}`).join('\n')}
-- **Jawaban:** **${ch.example.a}**` : ''}
-
-*(Kalau ada sub-materi dari **${subtopics.slice(0, 3).join(', ')}** yang mau dibahas lebih santai atau mau coba 1 soal latihan, bilang aja ya!)*`;
-  }
-
-  /**
-   * Handler untuk bedah soal hitungan angka, akuntansi, atau penjelasan mendalam.
-   */
-  function buildDeepEconomicsReply(rawText, activeCtx) {
-    const q = String(rawText || '').trim();
-    const low = q.toLowerCase();
-    const S = store.get();
-    const firstName = getNickName(S.user && S.user.name);
-    const ctx = activeCtx || (store.getTutorContext ? store.getTutorContext() : null);
-    const activeCh =
-      ((EK.data && EK.data.chapters) || []).find((c) => c.id === (ctx && ctx.id)) ||
-      (EK.data && EK.data.chapters && EK.data.chapters[0]);
-    const activeVid =
-      (EK.data && EK.data.getVideoByChapterId && activeCh && EK.data.getVideoByChapterId(activeCh.id)) ||
-      activeCh;
-
-    /* 1. Permintaan kuis / latihan soal 5 opsi */
-    if (low.includes('kuis') || low.includes('latihan soal') || low.includes('buat soal')) {
-      const matchCh =
-        (EK.data.chapters || []).find(
-          (c) =>
-            low.includes(c.title.toLowerCase()) ||
-            (c.tags && c.tags.some((t) => low.includes(t.toLowerCase())))
-        ) || activeCh;
-      const mVid = (EK.data.getVideoByChapterId && EK.data.getVideoByChapterId(matchCh.id)) || matchCh;
-      return formatChapterResponse(matchCh, mVid, 'quiz');
-    }
-
-    /* 2. Permintaan ringkasan bab aktif / video aktif */
-    if (
-      low.includes('bab aktif') ||
-      low.includes('video aktif') ||
-      low.includes('sedang ditonton') ||
-      low.includes('ringkas materi video')
-    ) {
-      return formatChapterResponse(activeCh, activeVid, 'full');
-    }
-
-    /* 3. Hitungan Pendapatan Nasional (PDB: Y = C + I + G + X - M) */
-    if (low.includes('pendapatan nasional') || /\bpdb\b|\bgdp\b|\bc\s*=\s*\d+/i.test(low)) {
-      if (EK.rag && EK.rag.memory) EK.rag.memory.lastTopicKey = 'pdb';
-      const mC = low.match(/c\s*=\s*(\d+(?:[.,]\d+)?)/i);
-      const mI = low.match(/i\s*=\s*(\d+(?:[.,]\d+)?)/i);
-      const mG = low.match(/g\s*=\s*(\d+(?:[.,]\d+)?)/i);
-      const mX = low.match(/x\s*=\s*(\d+(?:[.,]\d+)?)/i);
-      const mM = low.match(/m\s*=\s*(\d+(?:[.,]\d+)?)/i);
-      const C = mC ? +mC[1] : 850;
-      const I = mI ? +mI[1] : 320;
-      const G = mG ? +mG[1] : 280;
-      const X = mX ? +mX[1] : 210;
-      const M = mM ? +mM[1] : 160;
-      const dom = C + I + G;
-      const nx = X - M;
-      const Y = dom + nx;
-
-      return `Yuk kita bedah hitungan **Pendapatan Nasional (Metode Pengeluaran)**-nya:
-
-\`\`\`
-Rumus: Y = C + I + G + (X − M)
-\`\`\`
-
-1. **Konsumsi Rumah Tangga ($C$)** = Rp${u.num(C)} triliun
-2. **Investasi Swasta ($I$)** = Rp${u.num(I)} triliun
-3. **Pengeluaran Pemerintah ($G$)** = Rp${u.num(G)} triliun
-4. **Ekspor Neto ($X - M$)** = Rp${u.num(X)} − Rp${u.num(M)} = **Rp${u.num(nx)} triliun**
-
-| Komponen | Perhitungan | Nilai (Triliun Rp) |
-| --- | --- | --- |
-| Permintaan Domestik ($C + I + G$) | ${u.num(C)} + ${u.num(I)} + ${u.num(G)} | Rp${u.num(dom)} |
-| Ekspor Neto ($X - M$) | ${u.num(X)} − ${u.num(M)} | Rp${u.num(nx)} |
-| **Pendapatan Nasional ($Y$ / PDB)** | **Total** | **Rp${u.num(Y)} Triliun** |
-
-Jadi total Pendapatan Nasional ($Y$) adalah **Rp${u.num(Y)} triliun**. Sudah pas banget hitunganmu! 👍`;
-    }
-
-    /* 4. Hitungan Elastisitas Harga Permintaan */
-    if (low.includes('elastisitas') || (low.includes('p1') && low.includes('q1'))) {
-      if (EK.rag && EK.rag.memory) EK.rag.memory.lastTopicKey = 'elastisitas';
-      const mP1 = low.match(/p1\s*=\s*(\d+(?:[.,]\d+)?)/i);
-      const mP2 = low.match(/p2\s*=\s*(\d+(?:[.,]\d+)?)/i);
-      const mQ1 = low.match(/q1\s*=\s*(\d+(?:[.,]\d+)?)/i);
-      const mQ2 = low.match(/q2\s*=\s*(\d+(?:[.,]\d+)?)/i);
-      const nums = parseNums(q);
-      const P1 = mP1 ? +mP1[1] : (nums[0] || 10000);
-      const P2 = mP2 ? +mP2[1] : (nums[1] || 12000);
-      const Q1 = mQ1 ? +mQ1[1] : (nums[2] || 100);
-      const Q2 = mQ2 ? +mQ2[1] : (nums[3] || 70);
-      const pctP = ((P2 - P1) / (P1 || 1)) * 100;
-      const pctQ = ((Q2 - Q1) / (Q1 || 1)) * 100;
-      const E = Math.abs(pctQ / (pctP || 1));
-      const jenis = E > 1 ? 'Elastis (|Ed| > 1)' : E < 1 ? 'Inelastis (|Ed| < 1)' : 'Elastis Uniter (|Ed| = 1)';
-
-      return `Mari kita hitung koefisien **Elastisitas Harga ($E_d$)**-nya langkah demi langkah:
-
-\`\`\`
-Ed = | %ΔQ ÷ %ΔP | = | ((Q₂ − Q₁) ÷ Q₁) ÷ ((P₂ − P₁) ÷ P₁) |
-\`\`\`
-
-1. **Persentase Perubahan Jumlah ($\\%\\Delta Q$):**
-   \`((${u.num(Q2)} − ${u.num(Q1)}) ÷ ${u.num(Q1)}) × 100%\` = **${u.num(pctQ)}%**
-2. **Persentase Perubahan Harga ($\\%\\Delta P$):**
-   \`((${u.num(P2)} − ${u.num(P1)}) ÷ ${u.num(P1)}) × 100%\` = **${u.num(pctP)}%**
-3. **Koefisien Elastisitas ($|E_d|$):**
-   \`|${u.num(pctQ)}% ÷ ${u.num(pctP)}%| \` = **${u.num(E)}** → **${jenis}**
-
-Artinya, permintaan barang ini bersifat **${jenis}**. ${E > 1 ? 'Karena konsumen sangat peka terhadap harga, menurunkan harga jual justru bisa meningkatkan total pendapatan (Total Revenue).' : 'Karena tergolong kebutuhan pokok (kurang peka harga), perubahan harga tidak terlalu mengguncang jumlah pembelian.'}`;
-    }
-
-    /* 5. Hitungan Keseimbangan Pasar (Qd = Qs & Pajak) */
-    if (
-      low.includes('keseimbangan pasar') ||
-      low.includes('ekuilibrium') ||
-      (low.includes('qd') && low.includes('qs')) ||
-      (low.includes('kurva') && (low.includes('permintaan') || low.includes('penawaran')))
-    ) {
-      if (EK.rag && EK.rag.memory) EK.rag.memory.lastTopicKey = 'permintaan_penawaran';
-      const mA = low.match(/a\s*=\s*(\d+(?:[.,]\d+)?)/i);
-      const mB = low.match(/b\s*=\s*(\d+(?:[.,]\d+)?)/i);
-      const mC = low.match(/c\s*=\s*(-?\d+(?:[.,]\d+)?)/i);
-      const mD = low.match(/d\s*=\s*(\d+(?:[.,]\d+)?)/i);
-      const mT = low.match(/t\s*=\s*(\d+(?:[.,]\d+)?)/i);
-
-      const eqQd = low.match(/qd\s*=\s*(\d+(?:[.,]\d+)?)\s*-\s*(\d+(?:[.,]\d+)?)\s*p/i);
-      const eqQs = low.match(/qs\s*=\s*(-?\d+(?:[.,]\d+)?)\s*\+\s*(\d+(?:[.,]\d+)?)\s*p/i);
-
-      const a = mA ? +mA[1] : (eqQd ? +eqQd[1] : 60);
-      const b = mB ? +mB[1] : (eqQd ? +eqQd[2] : 2);
-      const c = mC ? +mC[1] : (eqQs ? +eqQs[1] : -12);
-      const d = mD ? +mD[1] : (eqQs ? +eqQs[2] : 4);
-      const t = mT ? +mT[1] : 3;
-
-      const p0 = (a - c) / ((b + d) || 1);
-      const q0 = a - b * p0;
-      const cTax = c - d * t;
-      const pt = (a - cTax) / ((b + d) || 1);
-      const qt = a - b * pt;
-
-      return `Berikut langkah penyelesaian **Keseimbangan Pasar Sebelum & Sesudah Pajak**:
-
-\`\`\`
-Fungsi Permintaan : Qd = ${a} − ${b}P
-Fungsi Penawaran  : Qs = ${c} + ${d}P
-Pajak per Unit    : t = Rp${u.num(t)}   →   Qs' = ${c} + ${d}(P − ${t}) = ${cTax} + ${d}P
-\`\`\`
-
-1. **Sebelum Pajak ($Q_d = Q_s$):**
-   - \`${a} − ${b}P = ${c} + ${d}P\` → \`${a - c} = ${b + d}P\` → **$P_0 = \\text{Rp}${u.num(p0)}$**
-   - \`Q₀ = ${a} − ${b}(${u.num(p0)})\` → **$Q_0 = ${u.num(q0)}\\text{ unit}$**
-2. **Sesudah Pajak ($Q_d = Q_s'$):**
-   - \`${a} − ${b}P = ${cTax} + ${d}P\` → \`${a - cTax} = ${b + d}P\` → **$P_t = \\text{Rp}${u.num(pt)}$**
-   - \`Qt = ${a} − ${b}(${u.num(pt)})\` → **$Q_t = ${u.num(qt)}\\text{ unit}$**
-
-Setelah pajak, harga keseimbangan naik menjadi **Rp${u.num(pt)}** dan kuantitas turun menjadi **${u.num(qt)} unit** (beban pajak konsumen Rp${u.num(pt - p0)}/unit).`;
-    }
-
-    /* 6. Hitungan Konversi Kurs Valuta Asing */
-    if (low.includes('kurs') || low.includes('valas') || low.includes('valuta asing') || low.includes('usd')) {
-      if (EK.rag && EK.rag.memory) EK.rag.memory.lastTopicKey = 'kurs_valas';
-      const mKj = low.match(/jual\s*=?\s*(?:rp)?(\d+(?:[.,]\d+)?)/i);
-      const mKb = low.match(/beli\s*=?\s*(?:rp)?(\d+(?:[.,]\d+)?)/i);
-      const mUsd = low.match(/usd\s*=?\s*(\d+(?:[.,]\d+)?)/i);
-      const kj = mKj ? +mKj[1].replace(/\./g, '') : 16400;
-      const kb = mKb ? +mKb[1].replace(/\./g, '') : 16200;
-      const usd = mUsd ? +mUsd[1].replace(/\./g, '') : 250;
-      const rpTerima = usd * kb;
-      const rpButuhBeli = usd * kj;
-
-      return `Dalam transaksi valas, kita selalu melihat dari **sudut pandang Bank**:
-
-\`\`\`
-- Menukar USD → Rupiah (Bank MEMBELI USD) → Pakai Kurs Beli (Rp${u.num(kb)})
-- Membeli USD ← Rupiah (Bank MENJUAL USD) → Pakai Kurs Jual (Rp${u.num(kj)})
-\`\`\`
-
-- **Jika kamu menukar USD ${u.num(usd)} ke Rupiah:**
-  \`USD ${u.num(usd)} × Rp${u.num(kb)}\` = **${u.rupiah(rpTerima)}**
-- **Jika kamu ingin membeli USD ${u.num(usd)} dari Bank:**
-  \`USD ${u.num(usd)} × Rp${u.num(kj)}\` = **${u.rupiah(rpButuhBeli)}**`;
-    }
-
-    /* 7. Hitungan Harga Pokok Penjualan (HPP Perusahaan Dagang) */
-    if (low.includes('hpp') || low.includes('harga pokok penjualan') || low.includes('persediaan awal')) {
-      if (EK.rag && EK.rag.memory) EK.rag.memory.lastTopicKey = 'hpp_dagang';
-      const mPa = low.match(/awal\s*(?:rp)?(\d+(?:[.,]\d+)?)/i);
-      const mPb = low.match(/bersih\s*(?:rp)?(\d+(?:[.,]\d+)?)/i);
-      const mPk = low.match(/akhir\s*(?:rp)?(\d+(?:[.,]\d+)?)/i);
-      const pa = mPa ? +mPa[1] : 30;
-      const pb = mPb ? +mPb[1] : 85;
-      const pk = mPk ? +mPk[1] : 25;
-      const btud = pa + pb;
-      const hpp = btud - pk;
-
-      return `Berikut rincian perhitungan **Harga Pokok Penjualan (HPP)**-nya:
-
-\`\`\`
-BTUD = Persediaan Awal + Pembelian Bersih
-HPP  = BTUD − Persediaan Akhir
-\`\`\`
-
-1. **Barang Tersedia untuk Dijual (BTUD):** \`Rp${u.num(pa)} juta + Rp${u.num(pb)} juta\` = **Rp${u.num(btud)} juta**
-2. **Dikurangi Persediaan Akhir:** \`Rp${u.num(btud)} juta − Rp${u.num(pk)} juta\` = **Rp${u.num(hpp)} juta**
-
-Jadi besar **HPP = Rp${u.num(hpp)} juta**.`;
-    }
-
-    /* 8. Persamaan Dasar Akuntansi (H = U + M) & Jurnal Umum */
-    if (low.includes('persamaan dasar akuntansi') || low.includes('h=u+m') || (low.includes('harta') && low.includes('utang'))) {
-      if (EK.rag && EK.rag.memory) EK.rag.memory.lastTopicKey = 'persamaan_akuntansi';
-      const mH = low.match(/harta\s*=?\s*(?:rp)?(\d+(?:[.,]\d+)?)/i);
-      const mU = low.match(/utang\s*=?\s*(?:rp)?(\d+(?:[.,]\d+)?)/i);
-      const mLaba = low.match(/laba\s*=?\s*(?:rp)?(\d+(?:[.,]\d+)?)/i);
-      const mPrive = low.match(/prive\s*=?\s*(?:rp)?(\d+(?:[.,]\d+)?)/i);
-      const H = mH ? +mH[1] : 150;
-      const U = mU ? +mU[1] : 45;
-      const laba = mLaba ? +mLaba[1] : 25;
-      const prive = mPrive ? +mPrive[1] : 5;
-      const modalAwal = H - U;
-      const modalAkhir = modalAwal + laba - prive;
-      const hartaAkhir = U + modalAkhir;
-
-      return `Mari kita cek dengan **Persamaan Dasar Akuntansi ($H = U + M$)**:
-
-\`\`\`
-Harta (Aset) = Utang (Liabilitas) + Modal (Ekuitas)
-Modal Akhir  = Modal Awal + Laba Bersih − Prive
-\`\`\`
-
-1. **Modal Awal:** \`Rp${u.num(H)} juta − Rp${u.num(U)} juta\` = **Rp${u.num(modalAwal)} juta**
-2. **Modal Akhir:** \`Rp${u.num(modalAwal)} juta + Rp${u.num(laba)} juta (Laba) − Rp${u.num(prive)} juta (Prive)\` = **Rp${u.num(modalAkhir)} juta**
-3. **Total Harta Akhir ($U + M_{\\text{akhir}}$):** \`Rp${u.num(U)} juta + Rp${u.num(modalAkhir)} juta\` = **Rp${u.num(hartaAkhir)} juta (Seimbang)**`;
-    }
-
-    if (low.includes('jurnal umum') || low.includes('debit') || low.includes('kredit') || (low.includes('latihan') && low.includes('akuntansi'))) {
-      if (EK.rag && EK.rag.memory) EK.rag.memory.lastTopicKey = 'jurnal_akuntansi';
-      return `Untuk menyusun **Jurnal Umum**, pegang aturan saldo normal **H-B-Prive** vs **U-M-P**:
-- **Harta, Beban, Prive** bertambah di **Debit (D)**, berkurang di **Kredit (K)**
-- **Utang, Modal, Pendapatan** bertambah di **Kredit (K)**, berkurang di **Debit (D)**
-
-| Tanggal | Akun / Keterangan | Debit (Rp) | Kredit (Rp) |
-| --- | --- | --- | --- |
-| 1 Nov | Kas | 40.000.000 | — |
-| 1 Nov | Modal Pemilik | — | 40.000.000 |
-| 5 Nov | Peralatan Desain | 15.000.000 | — |
-| 5 Nov | Utang Usaha | — | 15.000.000 |
-| 12 Nov | Kas | 8.500.000 | — |
-| 12 Nov | Pendapatan Jasa | — | 8.500.000 |
-| 25 Nov | Beban Listrik & Internet | 1.200.000 | — |
-| 25 Nov | Kas | — | 1.200.000 |
-
-\`\`\`
-Total Debit = Rp64.700.000   |   Total Kredit = Rp64.700.000  (Seimbang)
-\`\`\``;
-    }
-
-    /* 8b. Hitungan Titik Impas (BEP) & Laba Usaha (Kelas 10) */
-    if (low.includes('bep') || low.includes('titik impas') || (low.includes('fc=') && low.includes('vc='))) {
-      if (EK.rag && EK.rag.memory) EK.rag.memory.lastTopicKey = 'konsumen_produsen';
-      const mFC = low.match(/fc\s*=\s*(\d+(?:[.,]\d+)?)/i);
-      const mP = low.match(/\bp\s*=\s*(\d+(?:[.,]\d+)?)/i);
-      const mVC = low.match(/vc\s*=\s*(\d+(?:[.,]\d+)?)/i);
-      const mQ = low.match(/\bq\s*=\s*(\d+(?:[.,]\d+)?)/i);
-      const fc = mFC ? +mFC[1] : 4000000;
-      const p = mP ? +mP[1] : 50000;
-      const vc = mVC ? +mVC[1] : 30000;
-      const qUnit = mQ ? +mQ[1] : 250;
-      const margin = Math.max(1, p - vc);
-      const bepUnit = fc / margin;
-      const bepRp = bepUnit * p;
-      const tr = p * qUnit;
-      const tc = fc + vc * qUnit;
-      const laba = tr - tc;
-
-      return `Mari kita bedah hitungan **Titik Impas (BEP) & Laba Usaha (Kelas 10)**:
-
-\`\`\`
-BEP (Unit)   = FC ÷ (P − VC)
-BEP (Rupiah) = BEP (Unit) × P
-Laba (π)     = TR − TC = (P × Q) − (FC + VC × Q)
-\`\`\`
-
-1. **Margin Kontribusi per Unit:** \`Rp${u.num(p)} − Rp${u.num(vc)}\` = **Rp${u.num(margin)}/unit**
-2. **Titik Impas (BEP Unit):** \`Rp${u.num(fc)} ÷ Rp${u.num(margin)}\` = **${u.num(bepUnit)} unit** (atau **${u.rupiah(bepRp)}**)
-3. **Pada produksi ${u.num(qUnit)} unit:**
-   - Total Penerimaan ($TR$) = **${u.rupiah(tr)}**
-   - Total Biaya ($TC$) = **${u.rupiah(tc)}**
-   - **${laba >= 0 ? 'Laba Bersih' : 'Rugi Usaha'} ($\\pi$):** **${u.rupiah(laba)}**`;
-    }
-
-    /* 8c. Hitungan Laju Inflasi & IHK (Kelas 11) */
-    if ((low.includes('ihk') || low.includes('laju inflasi')) && (low.includes('ihk1') || low.includes('ihk2') || /\d+/.test(low))) {
-      if (EK.rag && EK.rag.memory) EK.rag.memory.lastTopicKey = 'inflasi';
-      const m1 = low.match(/ihk1\s*=\s*(\d+(?:[.,]\d+)?)/i);
-      const m2 = low.match(/ihk2\s*=\s*(\d+(?:[.,]\d+)?)/i);
-      const nums = parseNums(q);
-      const ihk1 = m1 ? +m1[1] : (nums[0] || 120);
-      const ihk2 = m2 ? +m2[1] : (nums[1] || 126);
-      const rate = ((ihk2 - ihk1) / (ihk1 || 1)) * 100;
-      const absRate = Math.abs(rate);
-      const kat = rate < 0 ? 'Deflasi' : absRate < 10 ? 'Inflasi Ringan (< 10%)' : absRate < 30 ? 'Inflasi Sedang (10–30%)' : absRate < 100 ? 'Inflasi Berat (30–100%)' : 'Hiperinflasi (> 100%)';
-
-      return `Berikut langkah menghitung **Laju Inflasi dari Indeks Harga Konsumen (IHK)**:
-
-\`\`\`
-Laju Inflasi = ((IHK_t − IHK_{t-1}) ÷ IHK_{t-1}) × 100%
-\`\`\`
-
-1. **Selisih IHK:** \`${u.num(ihk2)} − ${u.num(ihk1)}\` = **${u.num(ihk2 - ihk1)}**
-2. **Persentase Laju Inflasi:** \`(${u.num(ihk2 - ihk1)} ÷ ${u.num(ihk1)}) × 100%\` = **${u.num(rate)}%**
-3. **Kategori:** **${kat}**`;
-    }
-
-    /* 8d. Hitungan Pajak Penghasilan PPh Pasal 21 UU HPP (Kelas 11) */
-    if (low.includes('pph') || low.includes('pkp=') || (low.includes('pajak') && low.includes('pkp'))) {
-      if (EK.rag && EK.rag.memory) EK.rag.memory.lastTopicKey = 'moneter_fiskal_pajak';
-      const mPkp = low.match(/pkp\s*=\s*(\d+(?:[.,]\d+)?)/i);
-      const pkp = mPkp ? +mPkp[1] : 80;
-      const calc = calcPPh21Juta(pkp);
-
-      return `Berikut perhitungan **PPh Pasal 21 Progresif (UU HPP)** untuk **PKP = Rp${u.num(pkp)} juta/tahun**:
-
-\`\`\`
-Tarif Progresif UU HPP: 0–60 Jt (5%) · 60–250 Jt (15%) · 250–500 Jt (25%) · 500 Jt–5 M (30%)
-\`\`\`
-
-${calc.steps.map((st, idx) => `${idx + 1}. **Lapis ${st.label}:** \`${st.ratePct}% × Rp${u.num(st.portion)} juta\` = **Rp${u.num(st.tax)} juta**`).join('\n')}
-
-- **Total PPh 21 Terutang / Tahun:** **Rp${u.num(calc.total)} juta** (atau sekitar **Rp${u.num(calc.total / 12)} juta/bulan**).`;
-    }
-
-    /* 8e. Hitungan Laporan Laba Rugi Perusahaan Dagang (Kelas 12) */
-    if (low.includes('laba rugi') || (low.includes('penjualan=') && low.includes('beban='))) {
-      if (EK.rag && EK.rag.memory) EK.rag.memory.lastTopicKey = 'hpp_dagang';
-      const mPenj = low.match(/penjualan\s*=\s*(\d+(?:[.,]\d+)?)/i);
-      const mHpp = low.match(/hpp\s*=\s*(\d+(?:[.,]\d+)?)/i);
-      const mBeb = low.match(/beban\s*=\s*(\d+(?:[.,]\d+)?)/i);
-      const penj = mPenj ? +mPenj[1] : 220;
-      const hpp = mHpp ? +mHpp[1] : 135;
-      const beban = mBeb ? +mBeb[1] : 45;
-      const labaKotor = penj - hpp;
-      const labaBersih = labaKotor - beban;
-
-      return `Berikut rincian **Laporan Laba Rugi Perusahaan Dagang (Kelas 12)**:
-
-\`\`\`
-Laba Kotor  = Penjualan Bersih − HPP
-Laba Bersih = Laba Kotor − Beban Usaha
-\`\`\`
-
-1. **Penjualan Bersih:** **Rp${u.num(penj)} juta**
-2. **Harga Pokok Penjualan (HPP):** **(Rp${u.num(hpp)} juta)**
-3. **Laba Kotor:** \`${u.num(penj)} − ${u.num(hpp)}\` = **Rp${u.num(labaKotor)} juta**
-4. **Beban Operasional/Usaha:** **(Rp${u.num(beban)} juta)**
-5. **${labaBersih >= 0 ? 'Laba Bersih Usaha' : 'Rugi Bersih Usaha'}:** **Rp${u.num(labaBersih)} juta**`;
-    }
-
-    /* 9. Rekomendasi Belajar Personal (Khusus Kelas Aktif) */
-    if (low.includes('rekomendasi') || low.includes('belum dikuasai')) {
-      const myGrade = typeof store.userGrade === 'function' ? store.userGrade() : (Number(S.user.kelas || S.grade) || 11);
-      const gradeChs = (EK.data.chapters || []).filter((c) => c.kelas === myGrade);
-      const weakEntries = Object.entries(S.weak || {})
-        .filter(([id]) => gradeChs.some((c) => c.id === id))
-        .sort((a, b) => b[1] - a[1]);
-      const unfinished = gradeChs.filter((c) => store.chapterProgress(c.id) < 100);
-      const rows = (
-        weakEntries.length
-          ? weakEntries.map(([id, cnt]) => {
-              const ch = gradeChs.find((c) => c.id === id);
-              return ch
-                ? `- **${ch.title} (Kelas ${ch.kelas})** — penguasaan saat ini **${store.chapterProgress(id)}%** (${cnt}× perlu penguatan).`
-                : '';
-            })
-          : unfinished.slice(0, 4).map((ch) => `- **${ch.title} (Kelas ${ch.kelas})** — penguasaan saat ini **${store.chapterProgress(ch.id)}%**.`)
-      ).join('\n');
-
-      return `Berdasarkan progres Kelas ${myGrade}-mu saat ini, ini beberapa materi yang paling pas untuk kamu ulas lebih dulu, ${firstName}:\n\n${rows}\n\nMau kita bahas salah satu dari bab Kelas ${myGrade} di atas sekarang?`;
-    }
-
-    /* 10. Pencarian bab spesifik dari 27 bab */
-    const matchCh = (EK.data.chapters || []).find(
-      (c) =>
-        low.includes(c.title.toLowerCase()) ||
-        (c.subtopics && c.subtopics.some((st) => low.includes(st.toLowerCase()))) ||
-        (c.tags && c.tags.some((t) => low.includes(t.toLowerCase())))
-    );
-    if (matchCh) {
-      const mVid = (EK.data.getVideoByChapterId && EK.data.getVideoByChapterId(matchCh.id)) || matchCh;
-      if (store.setTutorContext) store.setTutorContext(matchCh.id, 'primary');
-      return formatChapterResponse(matchCh, mVid, 'full');
-    }
-
-    /* 11. Jika topik terdeteksi di TOPIC_KNOWLEDGE */
-    const tKey = EK.rag && EK.rag.detectTopicKey ? EK.rag.detectTopicKey(rawText) : null;
-    if (tKey && EK.rag.TOPIC_KNOWLEDGE && EK.rag.TOPIC_KNOWLEDGE[tKey]) {
-      const tk = EK.rag.TOPIC_KNOWLEDGE[tKey];
-      EK.rag.memory.lastTopicKey = tKey;
-      return `${tk.concise}\n\n**Contoh Penerapannya:**\n${tk.example}`;
-    }
-
-    /* 12. Respons percakapan umum yang natural */
-    return `Siap ${firstName}, aku dengerin kok! 😊 Langsung saja tulis materi Ekonomi atau tempel soal hitungan yang lagi ingin kita bahas di bawah ya.`;
-  }
-
-  /* ========================================================================
-     Manajemen Sesi Riwayat Percakapan (`ekopuncak_chat_sessions`)
-     ======================================================================== */
-  function createWelcomeMessage(firstName) {
-    const text = EK.t
-      ? EK.t('tutor.welcomeMsg', { name: firstName })
-      : `Halo **${firstName}**! Ada materi Ekonomi atau soal hitungan yang ingin kita bahas bersama hari ini?`;
-    return {
-      role: 'bot',
-      isWelcome: true,
-      text,
-    };
+    return { total };
   }
 
   function cleanChapterTitle(rawTitle) {
-    return String(rawTitle || '').replace(/^\s*(?:Bab|Chapter|Kapitel|Chapitre|Capítulo)\s*\d+\s*[:.\-–—]\s*/i, '').trim();
+    return String(rawTitle || '')
+      .replace(/^\s*(?:Bab|Chapter|Kapitel|Chapitre|Capítulo)\s*\d+\s*[:.\-–—]\s*/i, '')
+      .trim();
   }
 
-  function loadAllSessions(firstName) {
+  function isLegacyWelcomeMsg(m, idx, hasUserMsg) {
+    if (!m || m.role !== 'bot') return false;
+    if (m.isWelcome) return true;
+    return idx === 0 && !hasUserMsg && /Ada materi Ekonomi|EkoTutor|ingin kita bahas/i.test(String(m.text || ''));
+  }
+
+  function loadAllSessions() {
     try {
       const raw = JSON.parse(localStorage.getItem(SESSIONS_STORAGE_KEY) || '[]');
-      if (Array.isArray(raw) && raw.length > 0) {
-        return raw;
-      }
-    } catch (e) { /* ignore */ }
+      if (Array.isArray(raw) && raw.length > 0) return raw;
+    } catch (e) {}
     const initial = [
       {
         id: `sess-${Date.now()}`,
         title: 'Percakapan Baru',
         pinned: false,
         updatedAt: Date.now(),
-        messages: [createWelcomeMessage(firstName)],
+        messages: [],
       },
     ];
     saveAllSessions(initial);
@@ -573,46 +110,27 @@ Laba Bersih = Laba Kotor − Beban Usaha
   }
 
   let chatCloudSyncTimer = null;
-  async function syncLocalChatsToCloud(explicitList = null) {
-    const list = Array.isArray(explicitList)
-      ? explicitList
-      : (() => {
-          try {
-            const raw = JSON.parse(localStorage.getItem(SESSIONS_STORAGE_KEY) || '[]');
-            return Array.isArray(raw) ? raw : [];
-          } catch (e) {
-            return [];
-          }
-        })();
-    if (EK.crossSync && typeof EK.crossSync.syncLocalChatsToCloud === 'function' && !explicitList) {
+  async function syncLocalChatsToCloud() {
+    if (EK.crossSync && typeof EK.crossSync.syncLocalChatsToCloud === 'function') {
       try {
         return await EK.crossSync.syncLocalChatsToCloud();
       } catch (err) {
         console.warn('[EkoTutor Web] syncLocalChatsToCloud gagal:', err && (err.message || err));
       }
-    } else if (EK.crossSync && typeof EK.crossSync.migrateLocalChatsToCloud === 'function' && !explicitList) {
+    } else if (EK.crossSync && typeof EK.crossSync.migrateLocalChatsToCloud === 'function') {
       try {
         return await EK.crossSync.migrateLocalChatsToCloud();
       } catch (err) {
         console.warn('[EkoTutor Web] migrateLocalChatsToCloud gagal:', err && (err.message || err));
       }
     }
-    if (EK.db && EK.db.aiChatCloud && typeof EK.db.aiChatCloud.upsertRows === 'function') {
-      const S = store.get ? store.get() : null;
-      const g = Number(S?.user?.kelas || S?.grade) || 11;
-      const res = await EK.db.aiChatCloud.upsertRows(list, g);
-      if (!res || !res.ok) {
-        console.warn('[EkoTutor Web] Upsert semua sesi ke ai_chat_sessions gagal:', res && res.error);
-      }
-      return list;
-    }
-    return list;
+    return null;
   }
 
   function saveAllSessions(sessions, { immediateSession = null } = {}) {
     try {
       localStorage.setItem(SESSIONS_STORAGE_KEY, JSON.stringify(sessions));
-    } catch (e) { /* ignore quota */ }
+    } catch (e) {}
     if (immediateSession && EK.crossSync && typeof EK.crossSync.upsertSingleChatSession === 'function') {
       EK.crossSync.upsertSingleChatSession(immediateSession).catch((err) => {
         console.warn('[EkoTutor Web] Gagal upsert sesi aktif:', err && (err.message || err));
@@ -629,78 +147,520 @@ Laba Bersih = Laba Kotor − Beban Usaha
   }
 
   function makeAutoTitle(firstUserPrompt) {
-    const clean = String(firstUserPrompt || '')
-      .replace(/\s+/g, ' ')
-      .trim();
+    const clean = String(firstUserPrompt || '').replace(/\s+/g, ' ').trim();
     if (!clean) return 'Percakapan Baru';
-    return clean.length > 30 ? `${clean.slice(0, 30)}…` : clean;
+    return clean.length > 34 ? `${clean.slice(0, 34)}…` : clean;
+  }
+
+  const RAKA_AVATAR_SRC = 'assets/img/raka-ekotutor-avatar.jpg';
+  const RAKA_AVATAR_FALLBACK = 'assets/mascot/01_Raka_Hero_Menyapa.png';
+
+  function renderRakaAvatarImg(className, alt = 'Raka EkoTutor AI') {
+    return `<img src="${RAKA_AVATAR_SRC}" alt="${u.esc(alt)}" class="${className}" onerror="this.onerror=null;this.src='${RAKA_AVATAR_FALLBACK}';" />`;
+  }
+
+  function renderSafeMarkdown(text) {
+    const html = u.md ? u.md(text) : u.esc(text);
+    const str = String(html || '');
+    if (str.includes('class="md-table-wrap"')) return str;
+    // Bungkus tabel Markdown bila belum dibungkus container scroll horizontal
+    return str.replace(/<table(\b[^>]*)>([\s\S]*?)<\/table>/gi, '<div class="md-table-wrap"><table$1>$2</table></div>');
   }
 
   /* ========================================================================
      Render Utama View `#tutor`
      ======================================================================== */
   EK.views.tutor = function (root) {
-    const getMyGrade = () => (typeof store.userGrade === 'function' ? store.userGrade() : (Number(store.get().user.kelas || store.get().grade) || 11));
+    document.documentElement.classList.add('tutor-immersive-active');
+    const getMyGrade = () =>
+      typeof store.userGrade === 'function'
+        ? store.userGrade()
+        : Number(store.get().user.kelas || store.get().grade) || 11;
     const S = store.get();
-    const firstName = getNickName(S.user && S.user.name);
+
     const getCtx = () => {
       const myGrade = getMyGrade();
       const rawCtx = store.getTutorContext ? store.getTutorContext() : null;
       if (rawCtx && Number(rawCtx.grade_level) === myGrade) return rawCtx;
-      const firstCh = (EK.data && EK.data.chapters || []).find((c) => c.kelas === myGrade);
+      const firstCh = ((EK.data && EK.data.chapters) || []).find((c) => c.kelas === myGrade);
       if (firstCh) {
         return {
           id: firstCh.id,
           pos_label: firstCh.pos_label || `Pos ${firstCh.chapter_order || firstCh.no}`,
           grade_level: myGrade,
-          phase: firstCh.phase || (myGrade === 10 ? 'Fase E' : myGrade === 11 ? 'Fase F1' : 'Fase F2'),
           title: firstCh.title,
+          summary: (firstCh.sections || [])
+            .map((s) => `${s.h}: ${String(s.p || '').replace(/<[^>]+>/g, '')}`)
+            .join(' ')
+            .slice(0, 1200),
           subtopics: firstCh.subtopics || firstCh.tags || [],
-          active_video_title: firstCh.primary_video_title || firstCh.title,
-          active_video_channel: firstCh.primary_video_channel || 'EkoPuncak',
-          active_video_duration: firstCh.primary_video_duration || '15:00',
         };
       }
       return {
         id: 'k10-1',
         pos_label: 'Pos 1',
         grade_level: myGrade,
-        phase: myGrade === 10 ? 'Fase E' : myGrade === 11 ? 'Fase F1' : 'Fase F2',
         title: 'Konsep Dasar Ilmu Ekonomi',
         subtopics: ['Kelangkaan', 'Biaya Peluang'],
       };
     };
 
-    let sessions = loadAllSessions(firstName);
+    let sessions = loadAllSessions();
     let activeSessionId = sessions[0].id;
     let drawerOpen = false;
     let workbenchOpen = false;
     let destroyed = false;
 
-    const toggleMobileDrawer = (force) => {
-      drawerOpen = force === undefined ? !drawerOpen : !!force;
-      if (drawerOpen) workbenchOpen = false;
-      const sb = u.$('[data-tutor-sidebar]', root);
-      const bd = u.$('[data-tutor-backdrop]', root);
-      if (sb) sb.classList.toggle('open', drawerOpen);
-      if (bd) bd.classList.toggle('open', drawerOpen);
-      const wb = u.$('[data-tutor-workbench]', root);
-      const wbd = u.$('[data-workbench-backdrop]', root);
-      if (wb && !workbenchOpen) wb.classList.remove('open');
-      if (wbd && !workbenchOpen) wbd.classList.remove('open');
+    /* State Composer Modern EkoTutor (Lampiran, Mode Berpikir, Draft Teks) */
+    let draftInputText = '';
+    let attachedImage = null; // { name, dataUrl, thumbUrl, sizeKb }
+    let attachedDoc = null;   // { filename, text, charCount }
+    let attachedChapter = null; // { id, grade, chapterTitle, summary }
+    let thinkingMode = false;
+    let plusMenuOpen = false;
+
+    /* State Dikte dengan manajemen timer, Mic Meter & pembatalan ketat (anti-macet!) */
+    const dictateState = {
+      isDictating: false,
+      isTranscribing: false,
+      sec: 0,
+      timerId: null,
+      speechRec: null,
+      mediaRec: null,
+      stream: null,
+      audioCtx: null,
+      meterRaf: null,
+      peakRms: 0,
+      audioMeasured: false,
+      cancelled: false,
     };
 
-    const toggleMobileWorkbench = (force) => {
+    /* State Mode Suara 2 Arah & Pilihan Perangkat Mikrofon */
+    const MIC_SILENCE_RMS_THRESHOLD = 0.006;
+    let selectedMicId = '';
+    let audioInputDevices = [];
+    let voiceOverlayOpen = false;
+    let voicePhase = 'idle'; // 'idle' | 'recording' | 'transcribing' | 'thinking' | 'speaking'
+    let voiceAuthMissing = false;
+    let voiceNoticeMsg = '';
+    let voiceTranscript = '';
+    let voiceReplyText = '';
+    let voiceMediaRec = null;
+    let voiceStream = null;
+    let voiceRecTimer = null;
+    let voiceRecSec = 0;
+    let voiceAudioCtx = null;
+    let voiceSilenceRaf = null;
+    let voicePeakRms = 0;
+    let voiceAudioMeasured = false;
+    let voiceCancelFlag = false;
+
+    let syncComposerUi = () => {};
+    let triggerRegenerateMsg = null;
+    let speakingMsgIdx = -1;
+
+    const computeAnalyserRms = (analyser, floatArr, byteArr) => {
+      let sumSq = 0;
+      let peakAbs = 0;
+      if (typeof analyser.getFloatTimeDomainData === 'function' && floatArr) {
+        analyser.getFloatTimeDomainData(floatArr);
+        for (let i = 0; i < floatArr.length; i++) {
+          const s = floatArr[i];
+          sumSq += s * s;
+          const a = Math.abs(s);
+          if (a > peakAbs) peakAbs = a;
+        }
+        return { rms: Math.sqrt(sumSq / floatArr.length), peakAbs };
+      }
+      analyser.getByteTimeDomainData(byteArr);
+      for (let i = 0; i < byteArr.length; i++) {
+        const s = (byteArr[i] - 128) / 128;
+        sumSq += s * s;
+        const a = Math.abs(s);
+        if (a > peakAbs) peakAbs = a;
+      }
+      return { rms: Math.sqrt(sumSq / byteArr.length), peakAbs };
+    };
+
+    const syncSpeakButtonsUi = () => {
+      u.$$('[data-speak-msg]', root).forEach((btn) => {
+        const idx = Number(btn.dataset.speakMsg);
+        const active = idx === speakingMsgIdx;
+        btn.classList.toggle('is-speaking', active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        btn.title = active ? 'Hentikan suara' : 'Dengarkan jawaban';
+        btn.innerHTML = active
+          ? '<i data-lucide="square" class="ic-xs"></i><span>Stop</span>'
+          : '<i data-lucide="volume-2" class="ic-xs"></i><span>Dengarkan</span>';
+      });
+      u.icons(root);
+    };
+
+    const refreshAudioInputs = async () => {
+      try {
+        if (!navigator.mediaDevices || typeof navigator.mediaDevices.enumerateDevices !== 'function') {
+          return audioInputDevices;
+        }
+        const list = await navigator.mediaDevices.enumerateDevices();
+        const seen = new Set();
+        audioInputDevices = (list || [])
+          .filter((d) => d && d.kind === 'audioinput')
+          .reduce((acc, d, idx) => {
+            const devId = String(d.deviceId || '');
+            if (devId && seen.has(devId)) return acc;
+            if (devId) seen.add(devId);
+            acc.push({
+              deviceId: devId,
+              label: String(d.label || '').trim() || `Mikrofon ${idx + 1}`,
+            });
+            return acc;
+          }, []);
+        if (selectedMicId && !audioInputDevices.some((d) => d.deviceId === selectedMicId)) {
+          selectedMicId = '';
+        }
+      } catch (e) {}
+      return audioInputDevices;
+    };
+
+    const requestMicStream = async () => {
+      const constraints = selectedMicId
+        ? { audio: { deviceId: { exact: selectedMicId } } }
+        : { audio: true };
+      let streamObj = null;
+      try {
+        streamObj = await navigator.mediaDevices.getUserMedia(constraints);
+      } catch (err) {
+        if (selectedMicId && err && (err.name === 'OverconstrainedError' || err.name === 'NotFoundError')) {
+          selectedMicId = '';
+          streamObj = await navigator.mediaDevices.getUserMedia({ audio: true });
+        } else {
+          throw err;
+        }
+      }
+      await refreshAudioInputs();
+      return streamObj;
+    };
+
+    const updateVoiceMicMeterDom = (normLevel) => {
+      const ov = document.getElementById('ekoVoiceModeOverlay');
+      if (!ov) return;
+      const meter = ov.querySelector('[data-voice-mic-meter]');
+      if (!meter) return;
+      const level = Math.max(0, Math.min(1, Number(normLevel) || 0));
+      meter.classList.toggle('is-active', level > 0.08);
+      const weights = [0.55, 0.85, 1, 0.82, 0.58];
+      const bars = meter.querySelectorAll('[data-mic-bar]');
+      bars.forEach((bar, idx) => {
+        const h = Math.round(5 + level * 20 * (weights[idx] || 0.7));
+        bar.style.height = `${h}px`;
+      });
+    };
+
+    const cleanSpeechText = (raw) =>
+      String(raw || '')
+        .replace(/```[\s\S]*?```/g, ' ')
+        .replace(/[*_`#>|]/g, ' ')
+        .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    const stopTtsWeb = () => {
+      try {
+        if (typeof window !== 'undefined' && window.speechSynthesis) {
+          window.speechSynthesis.cancel();
+        }
+      } catch (e) {}
+    };
+
+    const pickIndonesianVoice = () => {
+      try {
+        if (typeof window === 'undefined' || !window.speechSynthesis) return null;
+        const voices = window.speechSynthesis.getVoices() || [];
+        return (
+          voices.find((v) => /^id[-_]id$/i.test(v.lang) && /google|natural|online|gadis|ardi/i.test(v.name)) ||
+          voices.find((v) => /^id[-_]id$/i.test(v.lang)) ||
+          voices.find((v) => /^id\b/i.test(v.lang)) ||
+          null
+        );
+      } catch (e) {
+        return null;
+      }
+    };
+
+    const speakWebIndonesian = (text, onEnd) => {
+      stopTtsWeb();
+      const spoken = cleanSpeechText(text);
+      if (!spoken || typeof window === 'undefined' || !window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') {
+        if (onEnd) onEnd();
+        return;
+      }
+      try {
+        const utt = new SpeechSynthesisUtterance(spoken);
+        utt.lang = 'id-ID';
+        utt.rate = 1.02;
+        utt.pitch = 1.0;
+        const v = pickIndonesianVoice();
+        if (v) utt.voice = v;
+        let finished = false;
+        const finish = () => {
+          if (finished) return;
+          finished = true;
+          if (onEnd) onEnd();
+        };
+        utt.onend = finish;
+        utt.onerror = finish;
+        window.speechSynthesis.speak(utt);
+      } catch (e) {
+        if (onEnd) onEnd();
+      }
+    };
+
+    const stopMediaStream = (streamObj) => {
+      try {
+        if (streamObj && typeof streamObj.getTracks === 'function') {
+          streamObj.getTracks().forEach((tr) => tr.stop());
+        }
+      } catch (e) {}
+    };
+
+    const stopDictationCleanup = ({ cancel = false } = {}) => {
+      if (cancel) dictateState.cancelled = true;
+      if (dictateState.timerId) {
+        clearInterval(dictateState.timerId);
+        dictateState.timerId = null;
+      }
+      dictateState.sec = 0;
+
+      if (dictateState.speechRec) {
+        const rec = dictateState.speechRec;
+        dictateState.speechRec = null;
+        try {
+          rec.onresult = null;
+          rec.onerror = null;
+          rec.onend = null;
+          if (cancel && typeof rec.abort === 'function') rec.abort();
+          else rec.stop();
+        } catch (e) {}
+      }
+
+      if (dictateState.meterRaf) {
+        cancelAnimationFrame(dictateState.meterRaf);
+        dictateState.meterRaf = null;
+      }
+      if (dictateState.audioCtx) {
+        try { dictateState.audioCtx.close(); } catch (e) {}
+        dictateState.audioCtx = null;
+      }
+      dictateState.peakRms = 0;
+      dictateState.audioMeasured = false;
+
+      if (dictateState.mediaRec) {
+        const mr = dictateState.mediaRec;
+        dictateState.mediaRec = null;
+        try {
+          if (cancel) mr.onstop = null;
+          if (mr.state !== 'inactive') mr.stop();
+        } catch (e) {}
+      }
+
+      stopMediaStream(dictateState.stream);
+      dictateState.stream = null;
+      dictateState.isDictating = false;
+      if (cancel) dictateState.isTranscribing = false;
+      syncComposerUi();
+    };
+
+    const stopVoiceRecordingCleanup = () => {
+      if (voiceRecTimer) {
+        clearInterval(voiceRecTimer);
+        voiceRecTimer = null;
+      }
+      voiceRecSec = 0;
+      if (voiceSilenceRaf) {
+        cancelAnimationFrame(voiceSilenceRaf);
+        voiceSilenceRaf = null;
+      }
+      if (voiceAudioCtx) {
+        try { voiceAudioCtx.close(); } catch (e) {}
+        voiceAudioCtx = null;
+      }
+      voicePeakRms = 0;
+      voiceAudioMeasured = false;
+      if (voiceMediaRec) {
+        const mr = voiceMediaRec;
+        voiceMediaRec = null;
+        try {
+          if (mr.state !== 'inactive') mr.stop();
+        } catch (e) {}
+      }
+      stopMediaStream(voiceStream);
+      voiceStream = null;
+    };
+
+    const closeVoiceOverlayCleanup = () => {
+      voiceCancelFlag = true;
+      stopVoiceRecordingCleanup();
+      stopTtsWeb();
+      voiceOverlayOpen = false;
+      voicePhase = 'idle';
+      const ov = document.getElementById('ekoVoiceModeOverlay');
+      if (ov) ov.remove();
+    };
+
+    const blobToBase64 = (blob) =>
+      new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const res = String(reader.result || '');
+          const idx = res.indexOf(',');
+          resolve(idx >= 0 ? res.slice(idx + 1) : res);
+        };
+        reader.onerror = () => reject(new Error('Gagal membaca audio'));
+        reader.readAsDataURL(blob);
+      });
+
+    const compressImageFile = (file) =>
+      new Promise((resolve, reject) => {
+        if (!file || !/^image\/(jpeg|jpg|png|webp)$/i.test(file.type || '')) {
+          reject(new Error('Format gambar tidak didukung. Pilih foto JPG, PNG, atau WebP.'));
+          return;
+        }
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('File gambar tidak valid atau rusak.'));
+          img.onload = () => {
+            try {
+              const maxW = 1280;
+              const scale = img.width > maxW ? maxW / img.width : 1;
+              const w = Math.max(1, Math.round(img.width * scale));
+              const h = Math.max(1, Math.round(img.height * scale));
+              const canvas = document.createElement('canvas');
+              canvas.width = w;
+              canvas.height = h;
+              const ctx2d = canvas.getContext('2d');
+              ctx2d.fillStyle = '#FFFFFF';
+              ctx2d.fillRect(0, 0, w, h);
+              ctx2d.drawImage(img, 0, 0, w, h);
+
+              let q = 0.8;
+              let dataUrl = canvas.toDataURL('image/jpeg', q);
+              while (dataUrl.length * 0.75 > 1.5 * 1024 * 1024 && q > 0.42) {
+                q -= 0.12;
+                dataUrl = canvas.toDataURL('image/jpeg', q);
+              }
+              if (dataUrl.length * 0.75 > 1.5 * 1024 * 1024) {
+                reject(new Error('Ukuran gambar tetap melebihi 1.5 MB setelah kompresi.'));
+                return;
+              }
+
+              const tScale = Math.min(1, 160 / Math.max(w, h));
+              const tc = document.createElement('canvas');
+              tc.width = Math.max(1, Math.round(w * tScale));
+              tc.height = Math.max(1, Math.round(h * tScale));
+              const tctx = tc.getContext('2d');
+              tctx.fillStyle = '#FFFFFF';
+              tctx.fillRect(0, 0, tc.width, tc.height);
+              tctx.drawImage(canvas, 0, 0, tc.width, tc.height);
+              const thumbUrl = tc.toDataURL('image/jpeg', 0.65);
+
+              resolve({
+                name: String(file.name || 'foto-soal.jpg').slice(0, 80),
+                dataUrl,
+                thumbUrl,
+                sizeKb: Math.max(1, Math.round((dataUrl.length * 0.75) / 1024)),
+              });
+            } catch (err) {
+              reject(new Error('Gagal mengompresi gambar.'));
+            }
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+
+    let pdfJsPromise = null;
+    const loadPdfJsLazy = () => {
+      if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+      if (pdfJsPromise) return pdfJsPromise;
+      pdfJsPromise = new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+        s.async = true;
+        s.onload = () => {
+          if (window.pdfjsLib) {
+            window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+              'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+            resolve(window.pdfjsLib);
+          } else {
+            pdfJsPromise = null;
+            reject(new Error('PDF.js gagal diinisialisasi.'));
+          }
+        };
+        s.onerror = () => {
+          pdfJsPromise = null;
+          reject(new Error('Gagal memuat pembaca PDF (periksa koneksi internet).'));
+        };
+        document.head.appendChild(s);
+      });
+      return pdfJsPromise;
+    };
+
+    const extractDocumentFile = async (file) => {
+      if (!file) throw new Error('File tidak ditemukan.');
+      const fname = String(file.name || 'materi.txt').slice(0, 120);
+      const isPdf = /\.pdf$/i.test(fname) || file.type === 'application/pdf';
+      const isText = /\.(txt|md|csv)$/i.test(fname) || /^text\//i.test(file.type || '');
+      if (!isPdf && !isText) {
+        throw new Error('Hanya file materi PDF (.pdf) atau teks (.txt / .md) yang didukung.');
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        throw new Error('Ukuran file terlalu besar (maksimal 10 MB).');
+      }
+
+      if (isText) {
+        const rawText = await file.text();
+        const trimmed = String(rawText || '').replace(/\u0000/g, '').trim().slice(0, MAX_DOC_CHARS);
+        if (!trimmed) throw new Error('Isi file teks kosong.');
+        return { filename: fname, text: trimmed, charCount: trimmed.length };
+      }
+
+      const pdfjs = await loadPdfJsLazy();
+      const arrBuf = await file.arrayBuffer();
+      const pdf = await pdfjs.getDocument({ data: arrBuf }).promise;
+      let acc = '';
+      const maxPages = Math.min(pdf.numPages || 1, 20);
+      for (let p = 1; p <= maxPages; p++) {
+        const page = await pdf.getPage(p);
+        const tc = await page.getTextContent();
+        const line = (tc.items || []).map((it) => it.str || '').join(' ').trim();
+        if (line) acc += (acc ? '\n\n' : '') + line;
+        if (acc.length >= MAX_DOC_CHARS) break;
+      }
+      const finalTxt = acc.trim().slice(0, MAX_DOC_CHARS);
+      if (finalTxt.length < 15) {
+        throw new Error('PDF tampak berupa hasil scan/gambar. Unggah foto halaman soal lewat menu "Foto Soal / Gambar" ya!');
+      }
+      return { filename: fname, text: finalTxt, charCount: finalTxt.length };
+    };
+
+    const toggleHistoryDrawer = (force) => {
+      drawerOpen = force === undefined ? !drawerOpen : !!force;
+      if (drawerOpen) workbenchOpen = false;
+      u.$('[data-tutor-sidebar]', root)?.classList.toggle('open', drawerOpen);
+      u.$('[data-tutor-backdrop]', root)?.classList.toggle('open', drawerOpen);
+      u.$('[data-tutor-workbench]', root)?.classList.toggle('open', workbenchOpen);
+      u.$('[data-workbench-backdrop]', root)?.classList.toggle('open', workbenchOpen);
+    };
+
+    const toggleWorkbenchDrawer = (force) => {
       workbenchOpen = force === undefined ? !workbenchOpen : !!force;
       if (workbenchOpen) drawerOpen = false;
-      const wb = u.$('[data-tutor-workbench]', root);
-      const wbd = u.$('[data-workbench-backdrop]', root);
-      if (wb) wb.classList.toggle('open', workbenchOpen);
-      if (wbd) wbd.classList.toggle('open', workbenchOpen);
-      const sb = u.$('[data-tutor-sidebar]', root);
-      const bd = u.$('[data-tutor-backdrop]', root);
-      if (sb && !drawerOpen) sb.classList.remove('open');
-      if (bd && !drawerOpen) bd.classList.remove('open');
+      u.$('[data-tutor-workbench]', root)?.classList.toggle('open', workbenchOpen);
+      u.$('[data-workbench-backdrop]', root)?.classList.toggle('open', workbenchOpen);
+      u.$('[data-tutor-sidebar]', root)?.classList.toggle('open', drawerOpen);
+      u.$('[data-tutor-backdrop]', root)?.classList.toggle('open', drawerOpen);
     };
 
     const getActiveSession = () => {
@@ -723,8 +683,6 @@ Laba Bersih = Laba Kotor − Beban Usaha
       sortSessions();
       const myGrade = getMyGrade();
       const ctx = getCtx();
-      const activeSession = getActiveSession();
-      const messages = activeSession.messages;
 
       const t = (k, p) => (EK.t ? EK.t(k, p) : k);
       const lc = (txt) => (EK.i18n && EK.i18n.localizeContent ? EK.i18n.localizeContent(txt) : txt);
@@ -740,157 +698,192 @@ Laba Bersih = Laba Kotor − Beban Usaha
         const tr = EK.t ? EK.t(key) : key;
         return { id: opt.id, label: tr && tr !== key ? tr : lc(opt.label) };
       });
-      const gradeChapters = (EK.data.chapters || []).filter((c) => c.kelas === myGrade);
+      const gradeChapters = ((EK.data && EK.data.chapters) || []).filter((c) => c.kelas === myGrade);
 
       root.innerHTML = `
-        <div class="view-enter stack-5 tutor-view-shell">
-          <!-- Layout 3 Kolom: Sidebar Riwayat Chat (~240px) + Chat Utama + Alat Bantu Hitung -->
-          <div class="tutor-layout-3col">
-            <div class="tutor-drawer-backdrop ${drawerOpen ? 'open' : ''}" data-tutor-backdrop></div>
-            <!-- KOLOM 1 (KIRI): Sidebar Percakapan Baru & Riwayat Chat -->
-            <aside class="card tutor-history-sidebar ${drawerOpen ? 'open' : ''}" data-tutor-sidebar>
-              <div class="p-3 flex items-center gap-2" style="border-bottom:2px solid var(--line)">
-                <button type="button" data-new-chat-btn class="btn btn-primary btn-sm flex-1">
-                  <i data-lucide="square-pen" class="ic-xs"></i><span>${u.esc(t('tutor.newChat'))}</span>
-                </button>
-                <button type="button" data-close-history-drawer class="icon-btn tutor-drawer-close" style="width:34px;height:34px" aria-label="${u.esc(t('common.close'))}">
-                  <i data-lucide="x"></i>
-                </button>
-              </div>
-              <div class="tutor-history-head">${u.esc(t('tutor.allChats'))}</div>
-              <div class="tutor-history-list" data-history-list>
-                ${sessions.map((sess) => `
-                  <div class="tutor-history-item ${sess.id === activeSessionId ? 'active' : ''}" data-select-session="${u.esc(sess.id)}">
-                    <div class="tutor-history-title" title="${u.esc(sess.title)}">
-                      ${sess.pinned ? '<i data-lucide="pin" class="ic-xs c-gold"></i>' : '<i data-lucide="message-square" class="ic-xs c-muted"></i>'}
-                      <span class="truncate">${u.esc(sess.title === 'Percakapan Baru' ? t('tutor.newChat') : (sess.title || t('tutor.newChat')))}</span>
-                    </div>
-                    <div class="tutor-history-actions">
-                      <button type="button" class="hist-act-btn ${sess.pinned ? 'pinned' : ''}" data-pin-session="${u.esc(sess.id)}" title="${u.esc(sess.pinned ? t('tutor.unpinChat') : t('tutor.pinChat'))}"><i data-lucide="pin" class="ic-xs"></i></button>
-                      <button type="button" class="hist-act-btn del" data-del-session="${u.esc(sess.id)}" title="${u.esc(t('tutor.deleteChat'))}"><i data-lucide="trash-2" class="ic-xs"></i></button>
-                    </div>
-                  </div>
-                `).join('')}
-              </div>
-              <div class="tutor-drawer-mob-foot p-3 flex items-center gap-2" style="border-top:2px solid var(--line)">
-                <button type="button" data-clear-chat class="btn btn-white btn-sm flex-1">
-                  <i data-lucide="rotate-ccw"></i><span>${u.esc(t('tutor.resetChat'))}</span>
-                </button>
-              </div>
-            </aside>
-
-            <!-- KOLOM 2 (TENGAH): Ruang Chat Aktif EkoTutor AI -->
-            <div class="card chat">
-              <!-- Header Chat -->
-              <div class="chat-head p-4 flex items-center justify-between flex-wrap gap-3" style="border-bottom:2px solid var(--border-color, var(--line));background:var(--bg-card)">
-                <div class="flex items-center gap-3 chat-head-left">
-                  <button type="button" data-toggle-history-drawer class="btn btn-white btn-sm tutor-mobile-menu-btn" title="${u.esc(t('tutor.allChats'))}" aria-label="${u.esc(t('tutor.allChats'))}">
-                    <i data-lucide="menu"></i><span class="hide-xs-lbl">${u.esc(t('avatar.history'))}</span>
-                  </button>
-                  <span class="tutor-desktop-mascot">${ui.climberSVG(42, '#8B5CF6')}</span>
-                    <div class="tutor-head-title-wrap">
-                      <div class="h-card c-ink tutor-main-title">EkoTutor AI · ${u.esc(t('common.gradeLabel', { grade: myGrade }))}</div>
-                      <div class="t-xs fw-6 c-muted tutor-main-sub">${u.esc(t('tutor.subtitle', { grade: myGrade }))}</div>
-                    </div>
-                </div>
-                <div class="flex items-center gap-2 chat-head-actions">
-                  <button type="button" data-toggle-workbench-sheet class="btn btn-indigo btn-sm tutor-mobile-wb-btn" title="${u.esc(t('tutor.calcAndQuiz'))}">
-                    <span>${u.esc(t('tutor.calcAndQuiz'))}</span>
-                  </button>
-                  <button type="button" data-clear-chat class="btn btn-white btn-sm tutor-desktop-act">
-                    <i data-lucide="rotate-ccw"></i><span>${u.esc(t('tutor.resetChat'))}</span>
-                  </button>
-                </div>
-              </div>
-
-              <!-- Stream Pesan (Chip saran hanya muncul saat sesi masih kosong / Empty State) -->
-              <div data-stream class="chat-stream messages-container"></div>
-
-              <!-- Input Pesan -->
-              <form data-chat-form class="chat-input">
-                <input data-chat-input class="input" placeholder="${u.esc(t('tutor.inputPlaceholder'))}" autocomplete="off" />
-                <button type="submit" class="btn btn-primary"><i data-lucide="send"></i><span>${u.esc(t('tutor.sendBtn'))}</span></button>
-              </form>
+        <div class="view-enter tutor-modern-shell">
+          <!-- Slide-Over Left Drawer: Riwayat Percakapan (TERTUTUP DEFAULT) -->
+          <div class="tutor-drawer-overlay ${drawerOpen ? 'open' : ''}" data-tutor-backdrop></div>
+          <aside class="tutor-drawer-left ${drawerOpen ? 'open' : ''}" data-tutor-sidebar aria-label="Riwayat Obrolan">
+            <div class="tutor-drawer-head">
+              <button type="button" data-new-chat-btn class="btn btn-primary btn-sm flex-1">
+                <i data-lucide="square-pen" class="ic-xs"></i><span>Obrolan Baru</span>
+              </button>
+              <button type="button" data-close-history-drawer class="tutor-top-icon-btn" aria-label="Tutup Riwayat">
+                <i data-lucide="x"></i>
+              </button>
             </div>
+            <div class="tutor-history-head">Semua Percakapan (${sessions.length})</div>
+            <div class="tutor-history-list" data-history-list></div>
+          </aside>
 
-            <!-- KOLOM 3 (KANAN di Desktop / Slide-Up Bottom Sheet di Mobile <= 768px): Alat Bantu Hitung Ekonomi + Generator Kuis -->
-            <div class="tutor-workbench-backdrop ${workbenchOpen ? 'open' : ''}" data-workbench-backdrop></div>
-            <aside class="tutor-workbench-sheet ${workbenchOpen ? 'open' : ''}" data-tutor-workbench aria-label="${u.esc(t('tutor.calcTitle'))}">
-              <div class="tutor-sheet-grab" aria-hidden="true"><span></span></div>
-              <div class="tutor-sheet-head">
-                <div class="flex items-center gap-2">
-                  <i data-lucide="calculator" class="ic-sm c-indigo"></i>
-                  <span class="fw-9 t-md c-ink">${u.esc(t('tutor.calcTitle'))}</span>
-                </div>
-                <button type="button" data-close-workbench-sheet class="icon-btn" style="width:36px;height:36px" aria-label="${u.esc(t('common.close'))}">
-                  <i data-lucide="x"></i>
-                </button>
+          <!-- Slide-Over Right Drawer: Alat Hitung & Generator Kuis (TERTUTUP DEFAULT) -->
+          <div class="tutor-drawer-overlay ${workbenchOpen ? 'open' : ''}" data-workbench-backdrop></div>
+          <aside class="tutor-drawer-right ${workbenchOpen ? 'open' : ''}" data-tutor-workbench aria-label="Alat Bantu Hitung Ekonomi">
+            <div class="tutor-drawer-head">
+              <div class="flex items-center gap-2 min-w-0">
+                <i data-lucide="calculator" class="ic-sm c-emerald"></i>
+                <span class="fw-9 t-md c-ink truncate">Alat Hitung &amp; Kuis</span>
               </div>
-              <div class="stack-5 tutor-workbench-body">
-              <!-- Card 1: Alat Bantu Hitung Ekonomi -->
+              <button type="button" data-close-workbench-sheet class="tutor-top-icon-btn" aria-label="Tutup Alat Hitung">
+                <i data-lucide="x"></i>
+              </button>
+            </div>
+            <div class="tutor-drawer-body stack-4">
               <div class="card card-pad t-indigo">
                 <div class="flex items-center justify-between gap-2 mb-3">
-                  <div class="flex items-center gap-3">
-                    <div class="ic-box sm solid"><i data-lucide="calculator"></i></div>
-                    <div>
-                      <div class="eyebrow">${u.esc(t('tutor.calcEyebrow'))}</div>
-                      <h3 class="h-card c-ink">${u.esc(t('tutor.calcTitle'))}</h3>
-                    </div>
+                  <div>
+                    <div class="eyebrow">Pengecek Hitungan</div>
+                    <h3 class="h-card c-ink">Kalkulator Ekonomi</h3>
                   </div>
-                  <span class="badge t-indigo">Chat</span>
+                  <span class="badge t-indigo">Kelas ${myGrade}</span>
                 </div>
-
-                <label class="label">${u.esc(t('common.gradeLabel', { grade: myGrade }))}</label>
+                <label class="label">Pilih Rumus</label>
                 <select data-calc-type class="input mb-3">
                   ${gradeCalcOpts.map((opt) => `<option value="${opt.id}">${u.esc(opt.label)}</option>`).join('')}
                 </select>
-
                 <div data-calc-fields class="stack-3"></div>
-
                 <div data-calc-preview class="calc-result mt-4"></div>
-
                 <button type="button" data-run-calc class="btn btn-indigo btn-block mt-3">
-                  <i data-lucide="list-checks"></i><span>${u.esc(t('tutor.sendToChat'))}</span>
+                  <i data-lucide="list-checks"></i><span>Kirim ke Obrolan EkoTutor</span>
                 </button>
               </div>
 
-              <!-- Card 2: Generator Kuis AI -->
               <div class="card card-pad ${u.gradeClass(myGrade)}">
                 <div class="flex items-center justify-between gap-2 mb-2">
                   <div>
-                    <div class="eyebrow">${u.esc(t('tutor.quizGenEyebrow', { grade: myGrade }))}</div>
-                    <h3 class="h-card c-ink mt-1">${u.esc(t('tutor.quizGenTitle'))}</h3>
+                    <div class="eyebrow">Latihan HOTS · Kelas ${myGrade}</div>
+                    <h3 class="h-card c-ink mt-1">Generator Kuis AI</h3>
                   </div>
-                  <span class="badge badge-solid">${u.esc(t('tutor.hotsBadge'))}</span>
+                  <span class="badge badge-solid">HOTS</span>
                 </div>
-                <p class="t-xs fw-6 c-muted mb-3">
-                  ${u.esc(t('tutor.quizGenDesc', { grade: myGrade }))}
-                </p>
-
-                <div class="stack-2 mb-3">
-                  <button type="button" data-gen-auto-quiz="${u.esc(ctx.id)}" class="btn btn-primary btn-sm btn-block">
-                    <i data-lucide="wand-sparkles"></i><span>${u.esc(t('tutor.genAutoQuizBtn', { pos: ctx.pos_label }))}</span>
-                  </button>
-                </div>
-
-                <div class="t-xs fw-8 c-muted uppercase mb-2">${u.esc(t('tutor.quickAskChapters', { count: gradeChapters.length, grade: myGrade }))}</div>
+                <button type="button" data-gen-auto-quiz="${u.esc(ctx.id)}" class="btn btn-primary btn-sm btn-block mb-3">
+                  <i data-lucide="wand-sparkles"></i><span>Buat Soal Otomatis (${u.esc(ctx.pos_label)})</span>
+                </button>
+                <div class="t-xs fw-8 c-muted uppercase mb-2">Tanya Cepat per Bab</div>
                 <div class="tutor-quick-chapters">
-                  ${gradeChapters.map((c) => {
-                    const baseTitle = cleanChapterTitle(c.title);
-                    const locTitle = lc(baseTitle);
-                    const labelText = `${t('common.chapterWord')} ${c.no}: ${locTitle}`;
-                    return `
-                      <button type="button" data-chip="${u.esc(t('tutor.quickAskPrompt', { title: locTitle }))}" class="chip" title="${u.esc(labelText)}">
-                        <span>${u.esc(labelText)}</span>
-                      </button>`;
-                  }).join('')}
+                  ${gradeChapters
+                    .map((c) => {
+                      const locTitle = lc(cleanChapterTitle(c.title));
+                      return `<button type="button" data-chip="${u.esc(`Jelaskan konsep inti dan 1 contoh soal untuk bab ${locTitle}`)}" class="chip" title="${u.esc(locTitle)}"><span>Bab ${c.no}: ${u.esc(locTitle)}</span></button>`;
+                    })
+                    .join('')}
                 </div>
               </div>
+            </div>
+          </aside>
+
+          <!-- RUANG CHAT UTAMA LEGA 100% (ALA CHATGPT / GEMINI) -->
+          <section class="tutor-chat-canvas">
+            <!-- 1 Topbar Tipis Minimalis (52px) -->
+            <header class="tutor-topbar-slim">
+              <div class="tutor-topbar-left">
+                <button type="button" data-toggle-history-drawer class="tutor-top-icon-btn" title="Riwayat Obrolan" aria-label="Buka Riwayat Obrolan">
+                  <i data-lucide="panel-left"></i>
+                </button>
+                <button type="button" data-new-chat-btn class="tutor-top-icon-btn" title="Obrolan Baru" aria-label="Obrolan Baru">
+                  <i data-lucide="square-pen"></i>
+                </button>
+                <div class="tutor-topbar-title-group">
+                  <span class="tutor-topbar-title">EkoTutor AI</span>
+                  <span class="tutor-grade-pill">Kelas ${myGrade}</span>
+                </div>
               </div>
-            </aside>
-          </div>
+              <div class="tutor-topbar-right">
+                <button type="button" data-toggle-workbench-sheet class="tutor-top-pill-btn" title="Alat Hitung & Generator Kuis" aria-label="Buka Alat Hitung">
+                  <i data-lucide="calculator"></i><span>Alat Hitung</span>
+                </button>
+                <button type="button" data-clear-chat class="tutor-top-icon-btn" title="Reset Obrolan Aktif" aria-label="Reset Chat">
+                  <i data-lucide="rotate-ccw"></i>
+                </button>
+              </div>
+            </header>
+
+            <!-- Area Stream Pesan Terpusat (max-width: 820px) -->
+            <div class="tutor-stream-scroll" data-stream-scroll>
+              <div class="tutor-stream-inner" data-stream></div>
+            </div>
+
+            <!-- Composer Kapsul Modern Terpusat (max-width: 820px) -->
+            <div class="tutor-composer-dock">
+              <form data-chat-form class="tutor-composer-inner">
+                <input type="file" data-file-image accept="image/jpeg,image/png,image/webp" hidden />
+                <input type="file" data-file-doc accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown" hidden />
+
+                <div class="tutor-composer-card">
+                  <!-- Baris Lampiran Aktif (kondisional) -->
+                  <div class="tutor-attach-bar" data-attach-bar hidden></div>
+
+                  <!-- Indikator Dikte (strictly hidden kecuali isDictating / isTranscribing!) -->
+                  <div class="tutor-dictate-status" data-dictate-status hidden></div>
+
+                  <!-- Input Teks Multi-Baris Auto-Expand -->
+                  <textarea
+                    data-chat-input
+                    class="tutor-composer-input"
+                    rows="1"
+                    placeholder="Tanya materi Ekonomi, tempel soal, atau kirim foto LKS..."
+                    autocomplete="off"
+                  ></textarea>
+
+                  <!-- Baris Aksi Bawah -->
+                  <div class="tutor-composer-bar">
+                    <div class="tutor-composer-left">
+                      <div class="tutor-plus-wrap">
+                        <button type="button" class="tutor-icon-btn tutor-plus-btn" data-plus-btn title="Lampirkan Foto, Materi, atau Bab Kurikulum" aria-label="Tambah lampiran" aria-expanded="false">
+                          <i data-lucide="plus"></i>
+                        </button>
+                        <div class="tutor-plus-popover" data-plus-popover hidden role="menu">
+                          <button type="button" class="tutor-plus-item" data-pick-image role="menuitem">
+                            <span class="tutor-plus-ico is-emerald"><i data-lucide="image"></i></span>
+                            <span class="tutor-plus-txt">
+                              <b>Foto Soal / Gambar</b>
+                              <small>LKS, tabel akuntansi, atau kurva (JPG/PNG/WebP)</small>
+                            </span>
+                          </button>
+                          <button type="button" class="tutor-plus-item" data-pick-doc role="menuitem">
+                            <span class="tutor-plus-ico is-indigo"><i data-lucide="file-text"></i></span>
+                            <span class="tutor-plus-txt">
+                              <b>Unggah File Materi (PDF / TXT)</b>
+                              <small>Ekstrak teks rangkuman hingga 12.000 karakter</small>
+                            </span>
+                          </button>
+                          <button type="button" class="tutor-plus-item" data-pick-chapter role="menuitem">
+                            <span class="tutor-plus-ico is-amber"><i data-lucide="book-open"></i></span>
+                            <span class="tutor-plus-txt">
+                              <b>Sisipkan Bab Kurikulum</b>
+                              <small>Pilih bab Ekonomi Kelas 10, 11, atau 12</small>
+                            </span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <button type="button" class="tutor-think-chip ${thinkingMode ? 'active' : ''}" data-thinking-toggle aria-pressed="${thinkingMode ? 'true' : 'false'}" title="Aktifkan Mode Berpikir untuk bedah soal HOTS terstruktur">
+                        <span aria-hidden="true">🧠</span><span>Berpikir</span>
+                      </button>
+                    </div>
+
+                    <div class="tutor-composer-right">
+                      <button type="button" class="tutor-icon-btn tutor-mic-btn" data-dictate-btn title="Dikte suara ke teks" aria-label="Dikte suara">
+                        <i data-lucide="mic"></i>
+                      </button>
+
+                      <!-- 1 Tombol Aksi Utama Bulat: Gelombang Mode Suara (saat kosong) <-> Kirim ⬆ (saat ada teks/lampiran) -->
+                      <button type="button" class="tutor-primary-action-btn is-voice" data-voice-mode-btn title="Mode Suara 2 Arah dengan EkoTutor" aria-label="Buka Mode Suara">
+                        <i data-lucide="audio-lines"></i>
+                      </button>
+                      <button type="submit" class="tutor-primary-action-btn is-send" data-send-btn title="Kirim Pesan" aria-label="Kirim Pesan" hidden>
+                        <i data-lucide="arrow-up"></i>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </form>
+            </div>
+          </section>
         </div>`;
 
+      const streamScroll = u.$('[data-stream-scroll]', root);
       const stream = u.$('[data-stream]', root);
       const input = u.$('[data-chat-input]', root);
       const calcType = u.$('[data-calc-type]', root);
@@ -898,82 +891,284 @@ Laba Bersih = Laba Kotor − Beban Usaha
       const calcPreview = u.$('[data-calc-preview]', root);
       const historyListEl = u.$('[data-history-list]', root);
 
+      if (input && draftInputText) {
+        input.value = draftInputText;
+      }
+
       const renderHistoryList = () => {
         if (!historyListEl) return;
         sortSessions();
-        historyListEl.innerHTML = sessions.map((sess) => `
+        historyListEl.innerHTML = sessions
+          .map(
+            (sess) => `
           <div class="tutor-history-item ${sess.id === activeSessionId ? 'active' : ''}" data-select-session="${u.esc(sess.id)}">
             <div class="tutor-history-title" title="${u.esc(sess.title)}">
               ${sess.pinned ? '<i data-lucide="pin" class="ic-xs c-gold"></i>' : '<i data-lucide="message-square" class="ic-xs c-muted"></i>'}
-              <span class="truncate">${u.esc(sess.title === 'Percakapan Baru' ? t('tutor.newChat') : (sess.title || t('tutor.newChat')))}</span>
+              <span class="truncate">${u.esc(sess.title || 'Percakapan Baru')}</span>
             </div>
             <div class="tutor-history-actions">
-              <button type="button" class="hist-act-btn ${sess.pinned ? 'pinned' : ''}" data-pin-session="${u.esc(sess.id)}" title="${u.esc(sess.pinned ? t('tutor.unpinChat') : t('tutor.pinChat'))}"><i data-lucide="pin" class="ic-xs"></i></button>
-              <button type="button" class="hist-act-btn del" data-del-session="${u.esc(sess.id)}" title="${u.esc(t('tutor.deleteChat'))}"><i data-lucide="trash-2" class="ic-xs"></i></button>
+              <button type="button" class="hist-act-btn ${sess.pinned ? 'pinned' : ''}" data-pin-session="${u.esc(sess.id)}" title="${sess.pinned ? 'Lepas sematan' : 'Sematkan'}"><i data-lucide="pin" class="ic-xs"></i></button>
+              <button type="button" class="hist-act-btn del" data-del-session="${u.esc(sess.id)}" title="Hapus"><i data-lucide="trash-2" class="ic-xs"></i></button>
             </div>
-          </div>
-        `).join('');
+          </div>`
+          )
+          .join('');
         u.icons(historyListEl);
       };
 
-      const scrollChatToBottom = () => {
-        if (!stream) return;
-        stream.scrollTop = stream.scrollHeight;
+      const isNearBottom = () => {
+        if (!streamScroll) return true;
+        return streamScroll.scrollHeight - streamScroll.scrollTop - streamScroll.clientHeight < 120;
+      };
+
+      const scrollChatToBottom = ({ onlyIfNear = false } = {}) => {
+        if (!streamScroll) return;
+        if (onlyIfNear && !isNearBottom()) return;
+        streamScroll.scrollTop = streamScroll.scrollHeight;
         if (typeof requestAnimationFrame === 'function') {
           requestAnimationFrame(() => {
-            if (stream) stream.scrollTop = stream.scrollHeight;
+            if (streamScroll && (!onlyIfNear || isNearBottom())) {
+              streamScroll.scrollTop = streamScroll.scrollHeight;
+            }
           });
         }
       };
 
+      const renderBotThinkingHtml = (isHotsMode) => `
+        <div class="tutor-avatar-ring-wrap is-thinking">
+          <div class="tutor-bot-avatar is-raka">${renderRakaAvatarImg('tutor-raka-img', 'Raka EkoTutor AI')}</div>
+        </div>
+        <div class="tutor-bot-editorial">
+          <div class="tutor-bot-head">
+            <span class="tutor-bot-name">EkoTutor AI</span>
+            ${isHotsMode ? '<span class="tutor-hots-pill">HOTS</span>' : ''}
+          </div>
+          <div class="tutor-bot-md md">
+            <div class="tutor-thinking-shimmer">${isHotsMode ? 'Raka sedang membedah soal HOTS...' : 'Raka sedang mengetik...'}</div>
+          </div>
+        </div>`;
+
+      const renderUserAttachmentsHtml = (meta) => {
+        if (!meta || typeof meta !== 'object') return '';
+        const parts = [];
+        const safeImg = meta.imageThumb
+          ? typeof u.safeUrl === 'function'
+            ? u.safeUrl(meta.imageThumb, { allowDataImage: true })
+            : ''
+          : '';
+        if (safeImg) {
+          parts.push(`<img src="${u.esc(safeImg)}" alt="Foto soal" class="tutor-msg-thumb" loading="lazy" />`);
+        }
+        const chips = [];
+        if (meta.docName) chips.push(`<span class="tutor-msg-chip">📄 ${u.esc(meta.docName)}</span>`);
+        if (meta.chapterLabel) chips.push(`<span class="tutor-msg-chip">📚 ${u.esc(meta.chapterLabel)}</span>`);
+        if (meta.thinkingMode) chips.push(`<span class="tutor-msg-chip">🧠 Berpikir HOTS</span>`);
+        if (meta.voiceMode) chips.push(`<span class="tutor-msg-chip">🎙️ Mode Suara</span>`);
+        if (chips.length) parts.push(`<div class="tutor-msg-chips">${chips.join('')}</div>`);
+        return parts.length ? `<div class="tutor-msg-attachments">${parts.join('')}</div>` : '';
+      };
+
       const renderStream = () => {
         const curSess = getActiveSession();
-        const hasUserMsg = curSess.messages.some((m) => m.role === 'user');
-        const msgHtml = curSess.messages.map((m, mIdx) => {
-          const isInitialWelcome = m.isWelcome || (mIdx === 0 && m.role === 'bot' && !hasUserMsg && /Ada materi Ekonomi|EkoTutor/i.test(String(m.text || '')));
-          const displayText = isInitialWelcome ? t('tutor.welcomeMsg', { name: firstName }) : m.text;
-          return `
-          <div class="msg ${m.role}">
-            ${m.role === 'bot'
-              ? `<div class="ic-box sm solid t-violet"><i data-lucide="bot"></i></div>`
-              : u.renderUserAvatar(S.user, 36)}
-            <div class="bubble">${m.role === 'bot' ? u.md(displayText) : u.esc(displayText)}</div>
-          </div>`;
-        }).join('');
+        const rawMsgs = Array.isArray(curSess.messages) ? curSess.messages : [];
+        const hasUserMsg = rawMsgs.some((m) => m && m.role === 'user');
+        const visibleMsgs = rawMsgs.filter((m, idx) => !isLegacyWelcomeMsg(m, idx, hasUserMsg));
 
-        const emptyChipsHtml = !hasUserMsg ? `
-          <div class="tutor-empty-chips" data-empty-chips>
-            <div class="t-xs fw-8 c-muted uppercase inline-flex items-center gap-1"><i data-lucide="sparkles" class="ic-xs"></i><span>${u.esc(t('tutor.tryAsking'))}</span></div>
-            <div class="tutor-empty-chips-grid">
-              ${QUICK_CHIPS.map((c) => `<button type="button" data-chip="${u.esc(c)}" class="chip"><i data-lucide="sparkles" class="ic-xs shrink-0" style="margin-top:2px"></i><span>${u.esc(c)}</span></button>`).join('')}
-            </div>
-          </div>` : '';
+        if (!visibleMsgs.length) {
+          stream.innerHTML = `
+            <div class="tutor-empty-hero">
+              <div class="tutor-empty-mascot is-raka-circle">
+                ${renderRakaAvatarImg('tutor-empty-raka-img', 'Maskot Raka EkoTutor AI')}
+              </div>
+              <h2 class="tutor-empty-title">Mau belajar Ekonomi apa hari ini?</h2>
+              <p class="tutor-empty-sub">Tanya konsep, bedah hitungan HOTS, unggah foto soal LKS, atau diskusi suara langsung untuk Kelas ${myGrade}.</p>
+              <div class="tutor-empty-grid">
+                ${QUICK_CHIPS.slice(0, 4)
+                  .map(
+                    (c) => `
+                  <button type="button" data-chip="${u.esc(c)}" class="tutor-prompt-card">
+                    <i data-lucide="sparkles" class="ic-xs tutor-prompt-ico"></i>
+                    <span>${u.esc(c)}</span>
+                  </button>`
+                  )
+                  .join('')}
+              </div>
+            </div>`;
+          u.icons(stream);
+          return;
+        }
 
-        stream.innerHTML = msgHtml + emptyChipsHtml;
+        stream.innerHTML = visibleMsgs
+          .map((m, idx) => {
+            if (m.role === 'user') {
+              const attachHtml = renderUserAttachmentsHtml(m.meta);
+              return `
+                <div class="tutor-row-user">
+                  <div class="tutor-bubble-user">
+                    ${attachHtml}
+                    <div class="tutor-user-text">${u.esc(m.text)}</div>
+                  </div>
+                </div>`;
+            }
+            if (m.isError) {
+              return `
+                <div class="tutor-row-bot">
+                  <div class="tutor-bot-avatar is-error"><i data-lucide="alert-triangle"></i></div>
+                  <div class="tutor-bot-editorial">
+                    <div class="tutor-bot-head">
+                      <span class="tutor-bot-name">EkoTutor AI</span>
+                    </div>
+                    <div class="tutor-error-box">${u.esc(m.text)}</div>
+                  </div>
+                </div>`;
+            }
+            const isHotsReply = Boolean(m.meta && m.meta.thinkingMode);
+            const isSpeakingThis = speakingMsgIdx === idx;
+            return `
+              <div class="tutor-row-bot" data-bot-idx="${idx}">
+                <div class="tutor-avatar-ring-wrap">
+                  <div class="tutor-bot-avatar is-raka">${renderRakaAvatarImg('tutor-raka-img', 'Raka EkoTutor AI')}</div>
+                </div>
+                <div class="tutor-bot-editorial">
+                  <div class="tutor-bot-head">
+                    <span class="tutor-bot-name">EkoTutor AI</span>
+                    ${isHotsReply ? '<span class="tutor-hots-pill">HOTS</span>' : ''}
+                  </div>
+                  <div class="tutor-bot-md md">${renderSafeMarkdown(m.text)}</div>
+                  <div class="tutor-bot-actions">
+                    <button type="button" class="tutor-act-btn" data-copy-msg="${idx}" title="Salin jawaban">
+                      <i data-lucide="copy" class="ic-xs"></i><span>Salin</span>
+                    </button>
+                    <button type="button" class="tutor-act-btn ${isSpeakingThis ? 'is-speaking' : ''}" data-speak-msg="${idx}" aria-pressed="${isSpeakingThis ? 'true' : 'false'}" title="${isSpeakingThis ? 'Hentikan suara' : 'Dengarkan jawaban'}">
+                      <i data-lucide="${isSpeakingThis ? 'square' : 'volume-2'}" class="ic-xs"></i><span>${isSpeakingThis ? 'Stop' : 'Dengarkan'}</span>
+                    </button>
+                    <button type="button" class="tutor-act-btn" data-regen-msg="${idx}" title="Jawab ulang pertanyaan ini">
+                      <i data-lucide="rotate-cw" class="ic-xs"></i><span>Jawab Ulang</span>
+                    </button>
+                  </div>
+                </div>
+              </div>`;
+          })
+          .join('');
+
         u.icons(stream);
         scrollChatToBottom();
       };
 
-      const animateStreamingBubble = (bubbleEl, fullText, onComplete) => {
+      syncComposerUi = () => {
+        const attachBar = u.$('[data-attach-bar]', root);
+        const sendBtn = u.$('[data-send-btn]', root);
+        const voiceBtn = u.$('[data-voice-mode-btn]', root);
+        const thinkBtn = u.$('[data-thinking-toggle]', root);
+        const micBtn = u.$('[data-dictate-btn]', root);
+        const dictStatus = u.$('[data-dictate-status]', root);
+        const popEl = u.$('[data-plus-popover]', root);
+        const plusBtn = u.$('[data-plus-btn]', root);
+
+        if (popEl) popEl.hidden = !plusMenuOpen;
+        if (plusBtn) plusBtn.setAttribute('aria-expanded', plusMenuOpen ? 'true' : 'false');
+
+        if (thinkBtn) {
+          thinkBtn.classList.toggle('active', thinkingMode);
+          thinkBtn.setAttribute('aria-pressed', thinkingMode ? 'true' : 'false');
+        }
+
+        if (attachBar) {
+          const items = [];
+          if (attachedImage) {
+            const safeThumb =
+              typeof u.safeUrl === 'function' ? u.safeUrl(attachedImage.thumbUrl, { allowDataImage: true }) : '';
+            items.push(`
+              <div class="tutor-attach-chip is-img">
+                ${safeThumb ? `<img src="${u.esc(safeThumb)}" alt="" class="tutor-attach-thumb" />` : ''}
+                <span class="tutor-attach-lbl">${u.esc(attachedImage.name)} <small>(${attachedImage.sizeKb} KB)</small></span>
+                <button type="button" class="tutor-attach-x" data-clear-img aria-label="Hapus gambar">×</button>
+              </div>`);
+          }
+          if (attachedDoc) {
+            items.push(`
+              <div class="tutor-attach-chip is-doc">
+                <span>📄</span>
+                <span class="tutor-attach-lbl">${u.esc(attachedDoc.filename)} <small>(${u.num(attachedDoc.charCount)} kar)</small></span>
+                <button type="button" class="tutor-attach-x" data-clear-doc aria-label="Hapus dokumen">×</button>
+              </div>`);
+          }
+          if (attachedChapter) {
+            items.push(`
+              <div class="tutor-attach-chip is-curr">
+                <span>📚</span>
+                <span class="tutor-attach-lbl">Kls ${u.esc(String(attachedChapter.grade))} · ${u.esc(attachedChapter.chapterTitle)}</span>
+                <button type="button" class="tutor-attach-x" data-clear-curr aria-label="Hapus bab kurikulum">×</button>
+              </div>`);
+          }
+          attachBar.innerHTML = items.join('');
+          attachBar.hidden = items.length === 0;
+        }
+
+        const showDictBar = dictateState.isDictating || dictateState.isTranscribing;
+        if (micBtn) {
+          micBtn.classList.toggle('is-recording', dictateState.isDictating);
+          micBtn.disabled = dictateState.isTranscribing;
+        }
+        if (dictStatus) {
+          if (showDictBar) {
+            const mm = Math.floor(dictateState.sec / 60);
+            const ss = String(dictateState.sec % 60).padStart(2, '0');
+            const label = dictateState.isTranscribing
+              ? 'Mengubah suara ke teks...'
+              : `Mendengarkan (${mm}:${ss}) — ketuk mikrofon untuk selesai`;
+            const existingLabel = dictStatus.querySelector('[data-dictate-label]');
+            const hasMeter = Boolean(dictStatus.querySelector('[data-dictate-meter-fill]'));
+            const needsMeter = dictateState.isDictating && Boolean(dictateState.mediaRec);
+            if (!dictStatus.hidden && existingLabel && hasMeter === needsMeter) {
+              existingLabel.textContent = label;
+            } else {
+              dictStatus.innerHTML = `
+                <span class="tutor-rec-dot" aria-hidden="true"></span>
+                ${needsMeter ? '<span class="tutor-dictate-meter" aria-hidden="true"><span class="tutor-dictate-meter-fill" data-dictate-meter-fill></span></span>' : ''}
+                <span data-dictate-label>${u.esc(label)}</span>
+                <button type="button" class="tutor-dictate-stop" data-dictate-cancel>Batal</button>`;
+              dictStatus.hidden = false;
+            }
+          } else {
+            dictStatus.innerHTML = '';
+            dictStatus.hidden = true;
+          }
+        }
+
+        const curText = input ? input.value : draftInputText;
+        const hasInputOrAttach = Boolean((curText && curText.trim()) || attachedImage || attachedDoc || attachedChapter);
+        if (sendBtn) sendBtn.hidden = !hasInputOrAttach;
+        if (voiceBtn) voiceBtn.hidden = hasInputOrAttach;
+
+        if (input) {
+          input.style.height = 'auto';
+          input.style.height = `${Math.min(144, Math.max(26, input.scrollHeight))}px`;
+        }
+      };
+
+      const animateStreamingEditorial = (targetEl, fullText, onComplete) => {
         const tokens = String(fullText || '').split(/(?<=\s)/);
         if (tokens.length <= 4) {
-          bubbleEl.innerHTML = u.md(fullText);
-          scrollChatToBottom();
+          const shouldScroll = isNearBottom();
+          targetEl.innerHTML = renderSafeMarkdown(fullText);
+          if (shouldScroll) scrollChatToBottom({ onlyIfNear: true });
           if (onComplete) onComplete();
           return;
         }
 
         let currentIdx = 0;
-        const stepSize = Math.max(2, Math.ceil(tokens.length / 26));
+        const stepSize = Math.max(3, Math.ceil(tokens.length / 26));
 
         const tick = () => {
+          if (destroyed) return;
+          const shouldScroll = isNearBottom();
           currentIdx = Math.min(tokens.length, currentIdx + stepSize);
-          const partial = tokens.slice(0, currentIdx).join('');
-          bubbleEl.innerHTML = u.md(partial);
-          scrollChatToBottom();
+          targetEl.innerHTML = renderSafeMarkdown(tokens.slice(0, currentIdx).join(''));
+          if (shouldScroll) scrollChatToBottom({ onlyIfNear: true });
 
           if (currentIdx < tokens.length) {
-            setTimeout(tick, 24);
+            setTimeout(tick, 18);
           } else if (onComplete) {
             onComplete();
           }
@@ -982,114 +1177,915 @@ Laba Bersih = Laba Kotor − Beban Usaha
         tick();
       };
 
-      const sendPrompt = async (text) => {
-        if (!text || !text.trim()) return;
-        const cleanPrompt = text.trim();
-        const curSess = getActiveSession();
+      let isSendingPrompt = false;
+      let lastSentPromptAt = 0;
 
-        /* Otomatis beri judul sesi berdasarkan pesan pertama pengguna */
-        const userMsgCount = curSess.messages.filter((m) => m.role === 'user').length;
+      const sendPrompt = async (text, sendOpts = {}) => {
+        const isVoiceCall = Boolean(sendOpts.voiceMode);
+        if (dictateState.isDictating) stopDictationCleanup({ cancel: false });
+
+        const snapImage = isVoiceCall ? null : attachedImage;
+        const snapDoc = isVoiceCall ? null : attachedDoc;
+        const snapChapter = isVoiceCall ? null : attachedChapter;
+        const snapThinking = isVoiceCall ? false : thinkingMode;
+
+        const cleanRaw = String(text || '').trim().slice(0, 2500);
+        if ((!cleanRaw && !snapImage && !snapDoc) || isSendingPrompt) return null;
+
+        const nowTs = Date.now();
+        if (!sendOpts.skipCooldown && lastSentPromptAt && nowTs - lastSentPromptAt < 1900) {
+          u.toast?.('Tunggu sebentar sebelum mengirim pesan berikutnya.', { type: 'info' });
+          return null;
+        }
+
+        const cleanPrompt =
+          cleanRaw ||
+          (snapImage
+            ? 'Tolong baca dan jelaskan foto soal Ekonomi ini langkah demi langkah.'
+            : `Tolong ringkas dan jelaskan poin utama dari file ${snapDoc.filename}.`);
+
+        isSendingPrompt = true;
+        lastSentPromptAt = nowTs;
+        if (!isVoiceCall) {
+          draftInputText = '';
+          if (input) input.value = '';
+          attachedImage = null;
+          attachedDoc = null;
+          attachedChapter = null;
+          plusMenuOpen = false;
+          syncComposerUi();
+        }
+
+        const curSess = getActiveSession();
+        const userMsgCount = (curSess.messages || []).filter((m) => m.role === 'user').length;
         if (userMsgCount === 0 || curSess.title === 'Percakapan Baru') {
           curSess.title = makeAutoTitle(cleanPrompt);
         }
 
-        curSess.messages.push({ role: 'user', text: cleanPrompt });
+        const msgMeta =
+          snapImage || snapDoc || snapChapter || snapThinking || isVoiceCall
+            ? {
+                ...(snapImage ? { imageThumb: snapImage.thumbUrl } : {}),
+                ...(snapDoc ? { docName: snapDoc.filename } : {}),
+                ...(snapChapter ? { chapterLabel: `Kls ${snapChapter.grade} · ${snapChapter.chapterTitle}` } : {}),
+                ...(snapThinking ? { thinkingMode: true } : {}),
+                ...(isVoiceCall ? { voiceMode: true } : {}),
+              }
+            : null;
+
+        curSess.messages.push({ role: 'user', text: cleanPrompt, ...(msgMeta ? { meta: msgMeta } : {}) });
         curSess.grade = getMyGrade();
         curSess.updatedAt = Date.now();
         saveAllSessions(sessions, { immediateSession: curSess });
         renderHistoryList();
         renderStream();
 
-        const curCtx = getCtx();
-
-        const botMsgEl = document.createElement('div');
-        botMsgEl.className = 'msg bot';
-        botMsgEl.innerHTML = `
-          <div class="ic-box sm solid t-violet"><i data-lucide="bot"></i></div>
-          <div class="bubble"><div class="typing"><span></span><span></span><span></span></div></div>`;
-        stream.appendChild(botMsgEl);
-        u.icons(botMsgEl);
+        const botRowEl = document.createElement('div');
+        botRowEl.className = 'tutor-row-bot';
+        botRowEl.innerHTML = renderBotThinkingHtml(snapThinking);
+        stream.appendChild(botRowEl);
         scrollChatToBottom();
 
-        const bubbleEl = u.$('.bubble', botMsgEl);
+        const mdTargetEl = u.$('.tutor-bot-md', botRowEl);
+        const ringWrapEl = u.$('.tutor-avatar-ring-wrap', botRowEl);
 
-        const wait500ms = new Promise((resolve) => setTimeout(resolve, 500));
-        const genPromise = EK.ai
-          ? EK.ai.generateChatCompletion({
-              prompt: cleanPrompt,
-              history: curSess.messages.slice(0, -1),
-              tutorContext: curCtx,
-              fallbackBuilder: (p, c) => buildDeepEconomicsReply(p, c),
-            })
-          : Promise.resolve({
-              answer: EK.rag
-                ? EK.rag.generateAdaptiveReply(cleanPrompt, S.user.name, curCtx, buildDeepEconomicsReply)
-                : buildDeepEconomicsReply(cleanPrompt, curCtx),
-            });
+        let genRes = null;
+        try {
+          genRes =
+            EK.ai && typeof EK.ai.generateChatCompletion === 'function'
+              ? await EK.ai.generateChatCompletion({
+                  prompt: cleanPrompt,
+                  history: curSess.messages.slice(0, -1),
+                  tutorContext: null,
+                  imageBase64: snapImage ? snapImage.dataUrl : null,
+                  documentContext: snapDoc ? { filename: snapDoc.filename, text: snapDoc.text } : null,
+                  curriculumContext: snapChapter
+                    ? { grade: snapChapter.grade, chapterTitle: snapChapter.chapterTitle, summary: snapChapter.summary }
+                    : null,
+                  thinkingMode: snapThinking,
+                  voiceMode: isVoiceCall,
+                  skipCooldown: Boolean(sendOpts.skipCooldown || isVoiceCall),
+                })
+              : { ok: false, error: 'Modul EkoTutor AI (`ai-config.js`) belum dimuat.' };
+        } catch (err) {
+          genRes = { ok: false, error: err?.message || 'Gagal menghubungi server EkoTutor AI.' };
+        } finally {
+          isSendingPrompt = false;
+        }
 
-        const [, genRes] = await Promise.all([wait500ms, genPromise]);
-        const finalAnswer = (genRes && genRes.answer) || 'Halo! Ada yang bisa kubantu?';
+        if (ringWrapEl) ringWrapEl.classList.remove('is-thinking');
 
-        animateStreamingBubble(bubbleEl, finalAnswer, () => {
+        if (!genRes || !genRes.ok || !genRes.answer) {
+          const errMsg = genRes?.error || 'Server EkoTutor AI gagal merespons. Coba kirim ulang sebentar lagi.';
+          curSess.messages.push({ role: 'bot', isError: true, text: errMsg });
+          curSess.updatedAt = Date.now();
+          saveAllSessions(sessions, { immediateSession: curSess });
+          renderStream();
+          return { ok: false, error: errMsg };
+        }
+
+        const finalAnswer = genRes.answer;
+        animateStreamingEditorial(mdTargetEl, finalAnswer, () => {
           curSess.messages.push({
             role: 'bot',
             text: finalAnswer,
+            ...(snapThinking ? { meta: { thinkingMode: true } } : {}),
           });
           curSess.grade = getMyGrade();
           curSess.updatedAt = Date.now();
           saveAllSessions(sessions, { immediateSession: curSess });
+          renderStream();
           store.bump('tutorWeek');
           store.addXP(10, false);
         });
+        return { ok: true, answer: finalAnswer };
       };
 
+      const regenerateBotMessage = async (visibleBotIdx) => {
+        if (isSendingPrompt) return;
+        const curSess = getActiveSession();
+        const rawMsgs = Array.isArray(curSess.messages) ? curSess.messages : [];
+        const hasUserMsg = rawMsgs.some((m) => m && m.role === 'user');
+        const visibleIndices = [];
+        rawMsgs.forEach((m, rawIdx) => {
+          if (!isLegacyWelcomeMsg(m, rawIdx, hasUserMsg)) visibleIndices.push(rawIdx);
+        });
+        const targetRawIdx = visibleIndices[visibleBotIdx];
+        if (targetRawIdx === undefined || !rawMsgs[targetRawIdx] || rawMsgs[targetRawIdx].role !== 'bot') return;
+
+        // Cari pesan user tepat sebelum balasan bot ini
+        let userRawIdx = -1;
+        for (let k = targetRawIdx - 1; k >= 0; k--) {
+          if (rawMsgs[k] && rawMsgs[k].role === 'user') {
+            userRawIdx = k;
+            break;
+          }
+        }
+        if (userRawIdx < 0) return;
+
+        const userMsg = rawMsgs[userRawIdx];
+        const useThinking = Boolean(
+          (rawMsgs[targetRawIdx].meta && rawMsgs[targetRawIdx].meta.thinkingMode) ||
+            (userMsg.meta && userMsg.meta.thinkingMode)
+        );
+        const priorHistory = rawMsgs.slice(0, userRawIdx);
+
+        stopTtsWeb();
+        speakingMsgIdx = -1;
+        isSendingPrompt = true;
+
+        const rowEl = u.$(`[data-bot-idx="${visibleBotIdx}"]`, stream);
+        if (rowEl) {
+          rowEl.innerHTML = renderBotThinkingHtml(useThinking);
+        }
+        const mdTargetEl = rowEl ? u.$('.tutor-bot-md', rowEl) : null;
+        const ringWrapEl = rowEl ? u.$('.tutor-avatar-ring-wrap', rowEl) : null;
+
+        let genRes = null;
+        try {
+          genRes =
+            EK.ai && typeof EK.ai.generateChatCompletion === 'function'
+              ? await EK.ai.generateChatCompletion({
+                  prompt: userMsg.text,
+                  history: priorHistory,
+                  tutorContext: null,
+                  thinkingMode: useThinking,
+                  voiceMode: false,
+                  skipCooldown: true,
+                })
+              : { ok: false, error: 'Modul EkoTutor AI (`ai-config.js`) belum dimuat.' };
+        } catch (err) {
+          genRes = { ok: false, error: err?.message || 'Gagal menghubungi server EkoTutor AI.' };
+        } finally {
+          isSendingPrompt = false;
+        }
+
+        if (ringWrapEl) ringWrapEl.classList.remove('is-thinking');
+
+        if (!genRes || !genRes.ok || !genRes.answer) {
+          u.toast?.(genRes?.error || 'Gagal membuat ulang jawaban. Coba lagi sebentar lagi.', { type: 'error' });
+          renderStream();
+          return;
+        }
+
+        const newAnswer = genRes.answer;
+        if (mdTargetEl) {
+          animateStreamingEditorial(mdTargetEl, newAnswer, () => {
+            curSess.messages[targetRawIdx] = {
+              role: 'bot',
+              text: newAnswer,
+              ...(useThinking ? { meta: { thinkingMode: true } } : {}),
+            };
+            curSess.updatedAt = Date.now();
+            saveAllSessions(sessions, { immediateSession: curSess });
+            renderStream();
+          });
+        } else {
+          curSess.messages[targetRawIdx] = {
+            role: 'bot',
+            text: newAnswer,
+            ...(useThinking ? { meta: { thinkingMode: true } } : {}),
+          };
+          curSess.updatedAt = Date.now();
+          saveAllSessions(sessions, { immediateSession: curSess });
+          renderStream();
+        }
+      };
+
+      triggerRegenerateMsg = regenerateBotMessage;
+
+      /* ================= PEMILIH BAB KURIKULUM (KELAS 10, 11, 12) ================= */
+      const openCurriculumPickerModal = () => {
+        if (!u || !u.modal) return;
+        let pickGrade = getMyGrade();
+        const allChapters = (EK.data && EK.data.chapters) || [];
+        const modal = u.modal({
+          size: 'md',
+          html: `
+            <div class="modal-head">
+              <div class="ic-box sm solid t-amber"><i data-lucide="book-open"></i></div>
+              <div class="min-w-0 flex-1">
+                <h3 class="h-card c-ink">Sisipkan Bab Kurikulum</h3>
+                <div class="t-xs fw-6 c-muted">EkoTutor akan menjawab fokus pada konsep &amp; rumus bab pilihanmu</div>
+              </div>
+              <button type="button" data-close class="icon-btn" aria-label="Tutup"><i data-lucide="x"></i></button>
+            </div>
+            <div class="modal-body stack-3">
+              <div class="tutor-curr-tabs" data-curr-tabs>
+                ${[10, 11, 12]
+                  .map((g) => `<button type="button" class="tutor-curr-tab ${g === pickGrade ? 'active' : ''}" data-curr-grade="${g}">Kelas ${g}</button>`)
+                  .join('')}
+              </div>
+              <div class="tutor-curr-list" data-curr-list></div>
+            </div>`,
+        });
+
+        const drawList = () => {
+          const listEl = u.$('[data-curr-list]', modal.el);
+          u.$$('[data-curr-grade]', modal.el).forEach((b) =>
+            b.classList.toggle('active', Number(b.dataset.currGrade) === pickGrade)
+          );
+          const list = allChapters.filter((c) => Number(c.kelas) === pickGrade);
+          listEl.innerHTML = list
+            .map((c) => {
+              const title = cleanChapterTitle(c.title);
+              const sub = (c.subtopics || c.tags || []).slice(0, 3).join(' · ');
+              return `
+                <button type="button" class="tutor-curr-item" data-choose-ch="${u.esc(c.id)}">
+                  <span class="tutor-curr-num">${u.esc(String(c.no || ''))}</span>
+                  <span class="min-w-0 flex-1">
+                    <b>${u.esc(title)}</b>
+                    <small>${u.esc(sub || `Kelas ${c.kelas}`)}</small>
+                  </span>
+                  <i data-lucide="plus-circle" class="ic-sm c-emerald"></i>
+                </button>`;
+            })
+            .join('');
+          u.icons(listEl);
+        };
+
+        drawList();
+        u.on(modal.el, 'click', '[data-curr-grade]', (_, btn) => {
+          pickGrade = Number(btn.dataset.currGrade) || 11;
+          drawList();
+        });
+        u.on(modal.el, 'click', '[data-choose-ch]', (_, btn) => {
+          const ch = allChapters.find((c) => c.id === btn.dataset.chooseCh);
+          if (ch) {
+            const summaryText = (ch.sections || [])
+              .map((s) => `${s.h}: ${String(s.p || '').replace(/<[^>]+>/g, '')}`)
+              .join(' ')
+              .slice(0, 1600);
+            attachedChapter = {
+              id: ch.id,
+              grade: ch.kelas,
+              chapterTitle: cleanChapterTitle(ch.title),
+              summary: summaryText || (ch.subtopics || []).join(', '),
+            };
+            syncComposerUi();
+            input?.focus();
+          }
+          modal.close();
+        });
+      };
+
+      /* ================= MODE DIKTE (LIFECYCLE BERSIH, MIC METER & ANTI-HALUSINASI) ================= */
+      const startDictationFallbackMediaRecorder = async () => {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+          u.toast?.('Browser ini tidak mendukung perekaman mikrofon.', { type: 'error' });
+          return;
+        }
+        let streamObj = null;
+        try {
+          streamObj = await requestMicStream();
+        } catch (err) {
+          u.toast?.('Izin mikrofon ditolak', {
+            type: 'error',
+            sub: 'Aktifkan izin mikrofon di pengaturan browser lalu coba lagi.',
+          });
+          return;
+        }
+
+        const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+          ? 'audio/webm;codecs=opus'
+          : MediaRecorder.isTypeSupported('audio/webm')
+            ? 'audio/webm'
+            : MediaRecorder.isTypeSupported('audio/mp4')
+              ? 'audio/mp4'
+              : '';
+        const chunks = [];
+        const mr = mimeType ? new MediaRecorder(streamObj, { mimeType }) : new MediaRecorder(streamObj);
+        dictateState.stream = streamObj;
+        dictateState.mediaRec = mr;
+        dictateState.isDictating = true;
+        dictateState.isTranscribing = false;
+        dictateState.cancelled = false;
+        dictateState.sec = 0;
+        dictateState.peakRms = 0;
+        dictateState.audioMeasured = false;
+        syncComposerUi();
+
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            dictateState.audioCtx = new AudioCtx();
+            if (dictateState.audioCtx.state === 'suspended') {
+              await dictateState.audioCtx.resume();
+            }
+            const srcNode = dictateState.audioCtx.createMediaStreamSource(streamObj);
+            const analyser = dictateState.audioCtx.createAnalyser();
+            analyser.fftSize = 512;
+            srcNode.connect(analyser);
+            const floatArr = typeof Float32Array !== 'undefined' ? new Float32Array(analyser.fftSize) : null;
+            const byteArr = new Uint8Array(analyser.fftSize);
+            dictateState.audioMeasured = true;
+            const trackDictateLevel = () => {
+              if (!dictateState.isDictating || !dictateState.mediaRec) return;
+              if (dictateState.audioCtx && dictateState.audioCtx.state === 'suspended') {
+                dictateState.audioCtx.resume().catch(() => {});
+              }
+              const { rms } = computeAnalyserRms(analyser, floatArr, byteArr);
+              if (rms > dictateState.peakRms) dictateState.peakRms = rms;
+              const fillEl = u.$('[data-dictate-meter-fill]', root);
+              if (fillEl) {
+                const pct = Math.min(100, Math.max(8, Math.round(rms * 900)));
+                fillEl.style.width = `${pct}%`;
+              }
+              dictateState.meterRaf = requestAnimationFrame(trackDictateLevel);
+            };
+            dictateState.meterRaf = requestAnimationFrame(trackDictateLevel);
+          }
+        } catch (e) {}
+
+        mr.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+        };
+        mr.onstop = async () => {
+          const capturedPeakRms = dictateState.peakRms;
+          const wasMeasured = dictateState.audioMeasured;
+          if (dictateState.timerId) {
+            clearInterval(dictateState.timerId);
+            dictateState.timerId = null;
+          }
+          if (dictateState.meterRaf) {
+            cancelAnimationFrame(dictateState.meterRaf);
+            dictateState.meterRaf = null;
+          }
+          if (dictateState.audioCtx) {
+            try { dictateState.audioCtx.close(); } catch (e) {}
+            dictateState.audioCtx = null;
+          }
+          stopMediaStream(dictateState.stream);
+          dictateState.stream = null;
+          dictateState.mediaRec = null;
+          dictateState.isDictating = false;
+          dictateState.sec = 0;
+          dictateState.peakRms = 0;
+          dictateState.audioMeasured = false;
+
+          if (dictateState.cancelled || !chunks.length) {
+            dictateState.isTranscribing = false;
+            syncComposerUi();
+            return;
+          }
+
+          if (wasMeasured && capturedPeakRms < MIC_SILENCE_RMS_THRESHOLD) {
+            dictateState.isTranscribing = false;
+            syncComposerUi();
+            u.toast?.('Mikrofon tidak menangkap suara — cek perangkat mikrofon aktif di Windows/Chrome.', {
+              type: 'info',
+            });
+            return;
+          }
+
+          dictateState.isTranscribing = true;
+          syncComposerUi();
+          try {
+            const finalMime = mr.mimeType || mimeType || 'audio/webm';
+            const blob = new Blob(chunks, { type: finalMime });
+            const audioBase64 = await blobToBase64(blob);
+            const res =
+              EK.ai && typeof EK.ai.transcribeAudio === 'function'
+                ? await EK.ai.transcribeAudio({ audioBase64, mimeType: finalMime })
+                : { ok: false, error: 'Layanan transkripsi tidak tersedia.' };
+            if (!dictateState.cancelled && res && res.ok && res.text) {
+              const prev = (input ? input.value : draftInputText).trim();
+              const nextVal = prev ? `${prev} ${res.text}` : res.text;
+              draftInputText = nextVal;
+              if (input) {
+                input.value = nextVal;
+                input.focus();
+              }
+              syncComposerUi();
+            } else if (!dictateState.cancelled) {
+              u.toast?.(res?.error || 'Suara tidak tertangkap — cek perangkat mikrofon yang aktif di Chrome.', {
+                type: 'info',
+              });
+            }
+          } catch (e) {
+            if (!dictateState.cancelled) u.toast?.('Gagal memproses suara dikte.', { type: 'error' });
+          } finally {
+            dictateState.isTranscribing = false;
+            syncComposerUi();
+          }
+        };
+
+        mr.start();
+        dictateState.timerId = setInterval(() => {
+          dictateState.sec += 1;
+          syncComposerUi();
+          if (dictateState.sec >= MAX_RECORD_SEC && dictateState.mediaRec && dictateState.mediaRec.state !== 'inactive') {
+            dictateState.mediaRec.stop();
+          }
+        }, 1000);
+      };
+
+      const toggleDictation = () => {
+        if (dictateState.isTranscribing) return;
+        if (dictateState.isDictating) {
+          if (dictateState.mediaRec && dictateState.mediaRec.state !== 'inactive') {
+            dictateState.cancelled = false;
+            dictateState.mediaRec.stop();
+            return;
+          }
+          stopDictationCleanup({ cancel: false });
+          return;
+        }
+
+        const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SpeechRec) {
+          startDictationFallbackMediaRecorder();
+          return;
+        }
+
+        try {
+          const rec = new SpeechRec();
+          rec.lang = 'id-ID';
+          rec.interimResults = true;
+          rec.continuous = false;
+          const baseText = (input ? input.value : draftInputText).trim();
+          let capturedSpeech = false;
+          let handledSpeechErr = false;
+
+          dictateState.speechRec = rec;
+          dictateState.isDictating = true;
+          dictateState.isTranscribing = false;
+          dictateState.cancelled = false;
+          dictateState.sec = 0;
+          syncComposerUi();
+
+          dictateState.timerId = setInterval(() => {
+            dictateState.sec += 1;
+            syncComposerUi();
+            if (dictateState.sec >= MAX_RECORD_SEC) {
+              stopDictationCleanup({ cancel: false });
+            }
+          }, 1000);
+
+          rec.onresult = (ev) => {
+            if (dictateState.cancelled) return;
+            let interim = '';
+            let finals = '';
+            for (let i = 0; i < ev.results.length; i++) {
+              const seg = ev.results[i][0]?.transcript || '';
+              if (ev.results[i].isFinal) finals += `${seg} `;
+              else interim += seg;
+            }
+            const spokenChunk = [finals.trim(), interim.trim()].filter(Boolean).join(' ').trim();
+            if (spokenChunk) capturedSpeech = true;
+            const combined = [baseText, spokenChunk].filter(Boolean).join(' ');
+            draftInputText = combined;
+            if (input) input.value = combined;
+            syncComposerUi();
+          };
+
+          rec.onerror = (ev) => {
+            const errCode = ev && ev.error;
+            handledSpeechErr = true;
+            stopDictationCleanup({ cancel: true });
+            if (errCode === 'not-allowed' || errCode === 'service-not-allowed') {
+              u.toast?.('Izin mikrofon ditolak', {
+                type: 'error',
+                sub: 'Buka pengaturan izin mikrofon di browser lalu coba ketuk tombol Dikte lagi.',
+              });
+            } else if (errCode === 'no-speech') {
+              u.toast?.('Suara tidak tertangkap — cek perangkat mikrofon yang aktif di Chrome', { type: 'info' });
+            } else if (errCode === 'audio-capture') {
+              u.toast?.('Mikrofon tidak terdeteksi — cek perangkat mikrofon yang aktif di Windows/Chrome', {
+                type: 'error',
+              });
+            } else if (errCode !== 'aborted') {
+              startDictationFallbackMediaRecorder();
+            }
+          };
+
+          rec.onend = () => {
+            const wasCancelled = dictateState.cancelled;
+            stopDictationCleanup({ cancel: false });
+            if (!wasCancelled && !handledSpeechErr && !capturedSpeech) {
+              u.toast?.('Suara tidak tertangkap — cek perangkat mikrofon yang aktif di Chrome', { type: 'info' });
+              return;
+            }
+            if (capturedSpeech) {
+              if (input && draftInputText) input.value = draftInputText;
+              syncComposerUi();
+              input?.focus();
+            }
+          };
+
+          rec.start();
+        } catch (e) {
+          stopDictationCleanup({ cancel: true });
+          startDictationFallbackMediaRecorder();
+        }
+      };
+
+      /* ================= MODE SUARA 2 ARAH (MIC METER + PILIH MIC + ANTI-HALUSINASI) ================= */
+      const renderVoiceOverlayDom = () => {
+        if (!voiceOverlayOpen) return;
+        let ov = document.getElementById('ekoVoiceModeOverlay');
+        if (!ov) {
+          ov = document.createElement('div');
+          ov.id = 'ekoVoiceModeOverlay';
+          ov.className = 'tutor-voice-overlay';
+          document.body.appendChild(ov);
+        }
+
+        const mascotImg =
+          voicePhase === 'thinking' || voicePhase === 'transcribing'
+            ? 'assets/mascot/03_Raka_Belajar_Buku.png'
+            : voicePhase === 'speaking'
+              ? 'assets/mascot/02_Raka_Selebrasi_Benar.png'
+              : 'assets/mascot/01_Raka_Hero_Menyapa.png';
+
+        const mm = Math.floor(voiceRecSec / 60);
+        const ss = String(voiceRecSec % 60).padStart(2, '0');
+        const statusLabel = voiceAuthMissing
+          ? 'Sesi Login Diperlukan'
+          : voicePhase === 'recording'
+            ? `Sedang Merekam (${mm}:${ss})`
+            : voicePhase === 'transcribing'
+              ? 'Mengubah Suara ke Teks...'
+              : voicePhase === 'thinking'
+                ? 'EkoTutor Berpikir...'
+                : voicePhase === 'speaking'
+                  ? 'EkoTutor Berbicara'
+                  : 'Siap Mendengarkan';
+
+        const selectableMics = audioInputDevices.filter((d) => d.deviceId && d.deviceId !== 'default');
+        const micPickerDisabled = voicePhase === 'recording' || voicePhase === 'transcribing' || voicePhase === 'thinking';
+
+        ov.innerHTML = `
+          <div class="tutor-voice-brand-fixed"><i data-lucide="sparkles" class="ic-xs"></i> Mode Suara EkoTutor</div>
+          <button type="button" class="tutor-voice-close-fixed" data-voice-close aria-label="Tutup Mode Suara">
+            <i data-lucide="x"></i>
+          </button>
+
+          <div class="tutor-voice-dialog" role="dialog" aria-modal="true" aria-label="Mode Suara EkoTutor AI">
+            <div class="tutor-voice-stage is-${voicePhase}">
+              <div class="tutor-voice-ring r1"></div>
+              <div class="tutor-voice-ring r2"></div>
+              <div class="tutor-voice-avatar">
+                <img src="${mascotImg}" alt="Maskot Raka EkoTutor" />
+              </div>
+            </div>
+
+            <div class="tutor-voice-status" data-voice-status>${u.esc(statusLabel)}</div>
+
+            ${
+              voicePhase === 'recording'
+                ? `<div class="tutor-mic-meter" data-voice-mic-meter aria-label="Indikator volume mikrofon">
+                     <span class="tutor-mic-bar" data-mic-bar></span>
+                     <span class="tutor-mic-bar" data-mic-bar></span>
+                     <span class="tutor-mic-bar" data-mic-bar></span>
+                     <span class="tutor-mic-bar" data-mic-bar></span>
+                     <span class="tutor-mic-bar" data-mic-bar></span>
+                   </div>`
+                : ''
+            }
+
+            <div class="tutor-voice-captions">
+              ${
+                voiceAuthMissing
+                  ? `<div class="tutor-voice-err">Sesi login Supabase tidak aktif — silakan keluar lalu login ulang dengan akun email kamu di halaman Login agar Mode Suara bisa digunakan.</div>`
+                  : `${voiceNoticeMsg ? `<div class="tutor-voice-warn">⚠️ ${u.esc(voiceNoticeMsg)}</div>` : ''}
+                     ${voiceTranscript ? `<div class="tutor-voice-q">“${u.esc(voiceTranscript)}”</div>` : ''}
+                     ${voiceReplyText ? `<div class="tutor-voice-a">${u.esc(cleanSpeechText(voiceReplyText))}</div>` : !voiceNoticeMsg ? `<div class="tutor-voice-hint">Ketuk tombol mikrofon di bawah, tanyakan materi atau soal Ekonomi, lalu ketuk Selesai.</div>` : ''}`
+              }
+            </div>
+
+            <div class="tutor-voice-controls">
+              ${
+                voiceAuthMissing
+                  ? `<button type="button" class="tutor-voice-interrupt" data-voice-close><span>Tutup</span></button>`
+                  : voicePhase === 'speaking'
+                    ? `<button type="button" class="tutor-voice-interrupt" data-voice-interrupt>
+                         <i data-lucide="square"></i><span>Hentikan Suara &amp; Tanya Lagi</span>
+                       </button>`
+                    : `<button type="button" class="tutor-voice-main-btn ${voicePhase === 'recording' ? 'is-rec' : ''}" data-voice-toggle ${voicePhase === 'transcribing' || voicePhase === 'thinking' ? 'disabled' : ''}>
+                         <i data-lucide="${voicePhase === 'recording' ? 'square' : 'mic'}"></i>
+                         <span>${voicePhase === 'recording' ? 'Selesai Bicara' : 'Mulai Bicara'}</span>
+                       </button>`
+              }
+            </div>
+
+            ${
+              !voiceAuthMissing
+                ? `<div class="tutor-voice-mic-picker">
+                     <label class="tutor-voice-mic-label" for="ekoVoiceMicSelect">
+                       <i data-lucide="mic" class="ic-xs"></i><span>Mikrofon</span>
+                     </label>
+                     <select id="ekoVoiceMicSelect" class="tutor-voice-mic-select" data-voice-mic-select ${micPickerDisabled ? 'disabled' : ''}>
+                       <option value="">Mikrofon Default Sistem</option>
+                       ${selectableMics
+                         .map(
+                           (d) =>
+                             `<option value="${u.esc(d.deviceId)}" ${d.deviceId === selectedMicId ? 'selected' : ''}>${u.esc(d.label)}</option>`
+                         )
+                         .join('')}
+                     </select>
+                   </div>`
+                : ''
+            }
+          </div>`;
+
+        u.icons(ov);
+        u.$$('[data-voice-close]', ov).forEach((btn) => btn.addEventListener('click', closeVoiceOverlayCleanup));
+        u.$('[data-voice-mic-select]', ov)?.addEventListener('change', async (ev) => {
+          selectedMicId = String(ev.target.value || '');
+          voiceNoticeMsg = '';
+          try {
+            if (voiceAudioCtx && voiceAudioCtx.state === 'suspended') {
+              await voiceAudioCtx.resume();
+            }
+          } catch (e) {}
+        });
+        u.$('[data-voice-interrupt]', ov)?.addEventListener('click', () => {
+          stopTtsWeb();
+          voicePhase = 'idle';
+          renderVoiceOverlayDom();
+          startVoiceTurnRecording();
+        });
+        u.$('[data-voice-toggle]', ov)?.addEventListener('click', () => {
+          if (voicePhase === 'recording') {
+            if (voiceMediaRec && voiceMediaRec.state !== 'inactive') voiceMediaRec.stop();
+          } else if (voicePhase === 'idle') {
+            startVoiceTurnRecording();
+          }
+        });
+      };
+
+      const startVoiceTurnRecording = async () => {
+        const token = EK.ai && typeof EK.ai.getValidAccessToken === 'function' ? await EK.ai.getValidAccessToken() : '';
+        if (!token) {
+          voiceAuthMissing = true;
+          voicePhase = 'idle';
+          renderVoiceOverlayDom();
+          return;
+        }
+        voiceAuthMissing = false;
+        voiceNoticeMsg = '';
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+          u.toast?.('Browser ini belum mendukung rekaman audio untuk Mode Suara.', { type: 'error' });
+          return;
+        }
+        stopTtsWeb();
+        stopVoiceRecordingCleanup();
+        voiceCancelFlag = false;
+
+        try {
+          voiceStream = await requestMicStream();
+        } catch (err) {
+          voiceNoticeMsg = 'Izin mikrofon ditolak atau perangkat tidak tersedia. Cek pengaturan mic Windows/Chrome.';
+          u.toast?.('Izin mikrofon ditolak', {
+            type: 'error',
+            sub: 'Izinkan akses mikrofon di pengaturan browser untuk berbicara dengan EkoTutor.',
+          });
+          voicePhase = 'idle';
+          renderVoiceOverlayDom();
+          return;
+        }
+
+        const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+          ? 'audio/webm;codecs=opus'
+          : MediaRecorder.isTypeSupported('audio/webm')
+            ? 'audio/webm'
+            : MediaRecorder.isTypeSupported('audio/mp4')
+              ? 'audio/mp4'
+              : '';
+        const chunks = [];
+        const mr = mimeType ? new MediaRecorder(voiceStream, { mimeType }) : new MediaRecorder(voiceStream);
+        voiceMediaRec = mr;
+        voicePhase = 'recording';
+        voiceRecSec = 0;
+        voicePeakRms = 0;
+        voiceAudioMeasured = false;
+        renderVoiceOverlayDom();
+
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            voiceAudioCtx = new AudioCtx();
+            if (voiceAudioCtx.state === 'suspended') {
+              await voiceAudioCtx.resume();
+            }
+            const srcNode = voiceAudioCtx.createMediaStreamSource(voiceStream);
+            const analyser = voiceAudioCtx.createAnalyser();
+            analyser.fftSize = 512;
+            srcNode.connect(analyser);
+            const floatArr = typeof Float32Array !== 'undefined' ? new Float32Array(analyser.fftSize) : null;
+            const byteArr = new Uint8Array(analyser.fftSize);
+            voiceAudioMeasured = true;
+            let heardSpeech = false;
+            let silentSince = 0;
+            const monitorAudio = () => {
+              if (!voiceOverlayOpen || voicePhase !== 'recording' || !voiceMediaRec) return;
+              if (voiceAudioCtx && voiceAudioCtx.state === 'suspended') {
+                voiceAudioCtx.resume().catch(() => {});
+              }
+              const { rms, peakAbs } = computeAnalyserRms(analyser, floatArr, byteArr);
+              if (rms > voicePeakRms) voicePeakRms = rms;
+              updateVoiceMicMeterDom(Math.min(1, rms * 10));
+
+              if (rms > 0.025 || peakAbs > 0.11) {
+                heardSpeech = true;
+                silentSince = 0;
+              } else if (heardSpeech) {
+                if (!silentSince) silentSince = Date.now();
+                else if (Date.now() - silentSince > 2300 && voiceMediaRec.state !== 'inactive') {
+                  voiceMediaRec.stop();
+                  return;
+                }
+              }
+              voiceSilenceRaf = requestAnimationFrame(monitorAudio);
+            };
+            voiceSilenceRaf = requestAnimationFrame(monitorAudio);
+          }
+        } catch (e) {}
+
+        mr.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+        };
+        mr.onstop = async () => {
+          const finalMime = mr.mimeType || mimeType || 'audio/webm';
+          const capturedPeakRms = voicePeakRms;
+          const wasMeasured = voiceAudioMeasured;
+          stopVoiceRecordingCleanup();
+          if (voiceCancelFlag || !voiceOverlayOpen || !chunks.length) return;
+
+          if (wasMeasured && capturedPeakRms < MIC_SILENCE_RMS_THRESHOLD) {
+            voiceNoticeMsg =
+              'Mikrofon tidak menangkap suara. Coba ganti perangkat mikrofon di bawah atau cek pengaturan mic Windows/Chrome.';
+            voicePhase = 'idle';
+            renderVoiceOverlayDom();
+            return;
+          }
+
+          voicePhase = 'transcribing';
+          renderVoiceOverlayDom();
+
+          try {
+            const blob = new Blob(chunks, { type: finalMime });
+            const audioBase64 = await blobToBase64(blob);
+            const stt =
+              EK.ai && typeof EK.ai.transcribeAudio === 'function'
+                ? await EK.ai.transcribeAudio({ audioBase64, mimeType: finalMime })
+                : { ok: false, error: 'Layanan transkripsi tidak tersedia.' };
+            if (voiceCancelFlag || !voiceOverlayOpen) return;
+
+            if (!stt || !stt.ok || stt.silent || !stt.text) {
+              voiceNoticeMsg =
+                stt?.error || 'Suara tidak terdeteksi. Pastikan mikrofon aktif dan tidak sedang mute.';
+              voicePhase = 'idle';
+              renderVoiceOverlayDom();
+              return;
+            }
+
+            voiceNoticeMsg = '';
+            voiceTranscript = stt.text;
+            voicePhase = 'thinking';
+            renderVoiceOverlayDom();
+
+            const replyRes = await sendPrompt(stt.text, { voiceMode: true, skipCooldown: true });
+            if (voiceCancelFlag || !voiceOverlayOpen) return;
+
+            if (!replyRes || !replyRes.ok || !replyRes.answer) {
+              voiceReplyText = replyRes?.error || 'Server EkoTutor AI gagal merespons.';
+              voicePhase = 'idle';
+              renderVoiceOverlayDom();
+              return;
+            }
+
+            voiceReplyText = replyRes.answer;
+            voicePhase = 'speaking';
+            renderVoiceOverlayDom();
+
+            speakWebIndonesian(voiceReplyText, () => {
+              if (!voiceCancelFlag && voiceOverlayOpen) {
+                voicePhase = 'idle';
+                renderVoiceOverlayDom();
+              }
+            });
+          } catch (e) {
+            if (!voiceCancelFlag && voiceOverlayOpen) {
+              voiceNoticeMsg = 'Gagal memproses percakapan suara. Coba ulangi beberapa saat lagi.';
+              voicePhase = 'idle';
+              renderVoiceOverlayDom();
+            }
+          }
+        };
+
+        mr.start();
+        voiceRecTimer = setInterval(() => {
+          voiceRecSec += 1;
+          const statusEl = document.querySelector('#ekoVoiceModeOverlay [data-voice-status]');
+          if (statusEl && voicePhase === 'recording') {
+            const mm = Math.floor(voiceRecSec / 60);
+            const ss = String(voiceRecSec % 60).padStart(2, '0');
+            statusEl.textContent = `Sedang Merekam (${mm}:${ss})`;
+          }
+          if (voiceRecSec >= MAX_RECORD_SEC && voiceMediaRec && voiceMediaRec.state !== 'inactive') {
+            voiceMediaRec.stop();
+          }
+        }, 1000);
+      };
+
+      const openVoiceOverlay = async () => {
+        stopDictationCleanup({ cancel: true });
+        plusMenuOpen = false;
+        syncComposerUi();
+        voiceCancelFlag = false;
+        voiceOverlayOpen = true;
+        voicePhase = 'idle';
+        voiceNoticeMsg = '';
+        voiceTranscript = '';
+        voiceReplyText = '';
+        const token = EK.ai && typeof EK.ai.getValidAccessToken === 'function' ? await EK.ai.getValidAccessToken() : '';
+        voiceAuthMissing = !token;
+        await refreshAudioInputs();
+        renderVoiceOverlayDom();
+      };
+
+      /* ================= KALKULATOR EKONOMI (DRAWER KANAN) ================= */
       const updateCalcPreview = () => {
         const ct = calcType.value;
         const val = (k) => +u.$(`[data-f="${k}"]`, calcFields)?.value || 0;
         if (ct === 'pdb') {
           const y = val('c') + val('i') + val('g') + (val('x') - val('m'));
-          calcPreview.innerHTML = `<div class="t-xs fw-8 uppercase c-green">${u.esc(t('calc.res.pdb'))}</div><div class="big mt-1">Rp${u.num(y)} ${u.esc(t('calc.unit.trillion'))}</div>`;
+          calcPreview.innerHTML = `<div class="t-xs fw-8 uppercase c-green">Pendapatan Nasional (PDB)</div><div class="big mt-1">Rp${u.num(y)} Triliun</div>`;
         } else if (ct === 'elastis') {
           const p1 = val('p1') || 1, p2 = val('p2'), q1 = val('q1') || 1, q2 = val('q2');
-          const pctQ = ((q2 - q1) / q1) * 100;
-          const pctP = ((p2 - p1) / p1) * 100;
-          const e = Math.abs(pctQ / (pctP || 1));
-          const lbl = e > 1 ? t('calc.elastic') : e < 1 ? t('calc.inelastic') : t('calc.unitary');
-          calcPreview.innerHTML = `<div class="t-xs fw-8 uppercase c-green">${u.esc(t('calc.res.elastis'))}</div><div class="big mt-1">${u.num(e)} (${u.esc(lbl)})</div>`;
+          const e = Math.abs((((q2 - q1) / q1) * 100) / ((((p2 - p1) / p1) * 100) || 1));
+          const lbl = e > 1 ? 'Elastis' : e < 1 ? 'Inelastis' : 'Uniter';
+          calcPreview.innerHTML = `<div class="t-xs fw-8 uppercase c-green">Koefisien Elastisitas</div><div class="big mt-1">${u.num(e)} (${lbl})</div>`;
         } else if (ct === 'ekuilibrium') {
           const a = val('a'), b = val('b') || 1, c = val('c'), d = val('d') || 1, tax = val('t');
-          const cTax = c - d * tax;
-          const pt = (a - cTax) / (b + d);
+          const pt = (a - (c - d * tax)) / (b + d);
           const qt = a - b * pt;
-          calcPreview.innerHTML = `<div class="t-xs fw-8 uppercase c-green">${u.esc(t('calc.res.ekuilibrium'))}</div><div class="big mt-1">Q* = ${u.num(qt)} · P* = Rp${u.num(pt)}</div>`;
+          calcPreview.innerHTML = `<div class="t-xs fw-8 uppercase c-green">Ekuilibrium Setelah Pajak</div><div class="big mt-1">Q* = ${u.num(qt)} · P* = Rp${u.num(pt)}</div>`;
         } else if (ct === 'bep_laba') {
           const fc = val('fc'), p = val('p'), vc = val('vc'), qU = val('q');
-          const margin = Math.max(1, p - vc);
-          const bepUnit = fc / margin;
-          const laba = (p * qU) - (fc + vc * qU);
-          calcPreview.innerHTML = `<div class="t-xs fw-8 uppercase c-green">${u.esc(t('calc.res.bep'))}</div><div class="big mt-1">BEP ${u.num(bepUnit)} unit · π ${u.rupiah(laba)}</div>`;
+          const bepUnit = fc / Math.max(1, p - vc);
+          const laba = p * qU - (fc + vc * qU);
+          calcPreview.innerHTML = `<div class="t-xs fw-8 uppercase c-green">Titik Impas &amp; Laba</div><div class="big mt-1">BEP ${u.num(bepUnit)} unit · π ${u.rupiah(laba)}</div>`;
         } else if (ct === 'inflasi') {
           const i1 = val('ihk1') || 1, i2 = val('ihk2');
           const rate = ((i2 - i1) / i1) * 100;
-          const kat = rate < 0 ? t('calc.deflation') : rate < 10 ? t('calc.mild') : rate < 30 ? t('calc.moderate') : t('calc.severe');
-          calcPreview.innerHTML = `<div class="t-xs fw-8 uppercase c-green">${u.esc(t('calc.res.inflasi'))} (${u.esc(kat)})</div><div class="big mt-1">${u.num(rate)}%</div>`;
+          calcPreview.innerHTML = `<div class="t-xs fw-8 uppercase c-green">Laju Inflasi</div><div class="big mt-1">${u.num(rate)}%</div>`;
         } else if (ct === 'pajak') {
-          const pkp = val('pkp');
-          const res = calcPPh21Juta(pkp);
-          calcPreview.innerHTML = `<div class="t-xs fw-8 uppercase c-green">${u.esc(t('calc.res.pajak'))}</div><div class="big mt-1">Rp${u.num(res.total)} ${u.esc(t('calc.unit.million'))}</div>`;
+          const res = calcPPh21Juta(val('pkp'));
+          calcPreview.innerHTML = `<div class="t-xs fw-8 uppercase c-green">PPh Pasal 21 (UU HPP)</div><div class="big mt-1">Rp${u.num(res.total)} Juta</div>`;
         } else if (ct === 'kurs') {
-          const rp = val('usd') * val('kb');
-          calcPreview.innerHTML = `<div class="t-xs fw-8 uppercase c-green">${u.esc(t('calc.res.kurs'))}</div><div class="big mt-1">${u.rupiah(rp)}</div>`;
+          calcPreview.innerHTML = `<div class="t-xs fw-8 uppercase c-green">Konversi Valas</div><div class="big mt-1">${u.rupiah(val('usd') * val('kb'))}</div>`;
         } else if (ct === 'hpp') {
-          const hpp = val('pa') + val('pb') - val('pk');
-          calcPreview.innerHTML = `<div class="t-xs fw-8 uppercase c-green">${u.esc(t('calc.res.hpp'))}</div><div class="big mt-1">Rp${u.num(hpp)} ${u.esc(t('calc.unit.million'))}</div>`;
+          calcPreview.innerHTML = `<div class="t-xs fw-8 uppercase c-green">HPP Dagang</div><div class="big mt-1">Rp${u.num(val('pa') + val('pb') - val('pk'))} Juta</div>`;
         } else if (ct === 'labarugi') {
           const lk = val('penj') - val('hpp');
-          const lb = lk - val('beban');
-          calcPreview.innerHTML = `<div class="t-xs fw-8 uppercase c-green">${u.esc(t('calc.res.labarugi'))}</div><div class="big mt-1">${u.esc(t('calc.grossShort'))} Rp${u.num(lk)} · ${u.esc(t('calc.netShort'))} Rp${u.num(lb)}</div>`;
+          calcPreview.innerHTML = `<div class="t-xs fw-8 uppercase c-green">Laba Rugi Dagang</div><div class="big mt-1">Kotor Rp${u.num(lk)} · Bersih Rp${u.num(lk - val('beban'))}</div>`;
         } else {
-          const mAkhir = (val('h') - val('u')) + val('laba') - val('prive');
-          calcPreview.innerHTML = `<div class="t-xs fw-8 uppercase c-green">${u.esc(t('calc.res.pda'))}</div><div class="big mt-1">Rp${u.num(mAkhir)} ${u.esc(t('calc.unit.million'))}</div>`;
+          const mAkhir = val('h') - val('u') + val('laba') - val('prive');
+          calcPreview.innerHTML = `<div class="t-xs fw-8 uppercase c-green">Modal Akhir (PDA)</div><div class="big mt-1">Rp${u.num(mAkhir)} Juta</div>`;
         }
       };
 
@@ -1098,92 +2094,84 @@ Laba Bersih = Laba Kotor − Beban Usaha
         if (ct === 'pdb') {
           calcFields.innerHTML = `
             <div class="cols-2" style="gap:10px">
-              <div><label class="label">${u.esc(t('calc.field.c'))}</label><input data-f="c" type="number" value="850" class="input"/></div>
-              <div><label class="label">${u.esc(t('calc.field.i'))}</label><input data-f="i" type="number" value="320" class="input"/></div>
-              <div><label class="label">${u.esc(t('calc.field.g'))}</label><input data-f="g" type="number" value="280" class="input"/></div>
-              <div><label class="label">${u.esc(t('calc.field.x'))}</label><input data-f="x" type="number" value="210" class="input"/></div>
-              <div class="span-2"><label class="label">${u.esc(t('calc.field.m'))}</label><input data-f="m" type="number" value="160" class="input"/></div>
+              <div><label class="label">Konsumsi (C)</label><input data-f="c" type="number" value="850" class="input"/></div>
+              <div><label class="label">Investasi (I)</label><input data-f="i" type="number" value="320" class="input"/></div>
+              <div><label class="label">Pemerintah (G)</label><input data-f="g" type="number" value="280" class="input"/></div>
+              <div><label class="label">Ekspor (X)</label><input data-f="x" type="number" value="210" class="input"/></div>
+              <div class="span-2"><label class="label">Impor (M)</label><input data-f="m" type="number" value="160" class="input"/></div>
             </div>`;
         } else if (ct === 'elastis') {
           calcFields.innerHTML = `
             <div class="cols-2" style="gap:10px">
-              <div><label class="label">${u.esc(t('calc.field.p1'))}</label><input data-f="p1" type="number" value="10000" class="input"/></div>
-              <div><label class="label">${u.esc(t('calc.field.p2'))}</label><input data-f="p2" type="number" value="12000" class="input"/></div>
-              <div><label class="label">${u.esc(t('calc.field.q1'))}</label><input data-f="q1" type="number" value="100" class="input"/></div>
-              <div><label class="label">${u.esc(t('calc.field.q2'))}</label><input data-f="q2" type="number" value="70" class="input"/></div>
+              <div><label class="label">P₁</label><input data-f="p1" type="number" value="10000" class="input"/></div>
+              <div><label class="label">P₂</label><input data-f="p2" type="number" value="12000" class="input"/></div>
+              <div><label class="label">Q₁</label><input data-f="q1" type="number" value="100" class="input"/></div>
+              <div><label class="label">Q₂</label><input data-f="q2" type="number" value="70" class="input"/></div>
             </div>`;
         } else if (ct === 'ekuilibrium') {
           calcFields.innerHTML = `
             <div class="cols-2" style="gap:10px">
-              <div><label class="label">${u.esc(t('calc.field.a'))}</label><input data-f="a" type="number" value="60" class="input"/></div>
-              <div><label class="label">${u.esc(t('calc.field.b'))}</label><input data-f="b" type="number" value="2" class="input"/></div>
-              <div><label class="label">${u.esc(t('calc.field.cs'))}</label><input data-f="c" type="number" value="-12" class="input"/></div>
-              <div><label class="label">${u.esc(t('calc.field.d'))}</label><input data-f="d" type="number" value="4" class="input"/></div>
-              <div class="span-2"><label class="label">${u.esc(t('calc.field.tax'))}</label><input data-f="t" type="number" value="3" class="input"/></div>
+              <div><label class="label">a (Qd = a - bP)</label><input data-f="a" type="number" value="60" class="input"/></div>
+              <div><label class="label">b</label><input data-f="b" type="number" value="2" class="input"/></div>
+              <div><label class="label">c (Qs = c + dP)</label><input data-f="c" type="number" value="-12" class="input"/></div>
+              <div><label class="label">d</label><input data-f="d" type="number" value="4" class="input"/></div>
+              <div class="span-2"><label class="label">Pajak (t)</label><input data-f="t" type="number" value="3" class="input"/></div>
             </div>`;
         } else if (ct === 'bep_laba') {
           calcFields.innerHTML = `
             <div class="cols-2" style="gap:10px">
-              <div><label class="label">${u.esc(t('calc.field.fc'))}</label><input data-f="fc" type="number" value="4000000" class="input"/></div>
-              <div><label class="label">${u.esc(t('calc.field.price'))}</label><input data-f="p" type="number" value="50000" class="input"/></div>
-              <div><label class="label">${u.esc(t('calc.field.vc'))}</label><input data-f="vc" type="number" value="30000" class="input"/></div>
-              <div><label class="label">${u.esc(t('calc.field.qty'))}</label><input data-f="q" type="number" value="250" class="input"/></div>
+              <div><label class="label">Biaya Tetap (FC)</label><input data-f="fc" type="number" value="4000000" class="input"/></div>
+              <div><label class="label">Harga (P)</label><input data-f="p" type="number" value="50000" class="input"/></div>
+              <div><label class="label">Biaya Variabel (VC)</label><input data-f="vc" type="number" value="30000" class="input"/></div>
+              <div><label class="label">Kuantitas (Q)</label><input data-f="q" type="number" value="250" class="input"/></div>
             </div>`;
         } else if (ct === 'inflasi') {
           calcFields.innerHTML = `
             <div class="cols-2" style="gap:10px">
-              <div><label class="label">${u.esc(t('calc.field.ihk1'))}</label><input data-f="ihk1" type="number" value="120" class="input"/></div>
-              <div><label class="label">${u.esc(t('calc.field.ihk2'))}</label><input data-f="ihk2" type="number" value="126" class="input"/></div>
+              <div><label class="label">IHK Awal</label><input data-f="ihk1" type="number" value="120" class="input"/></div>
+              <div><label class="label">IHK Akhir</label><input data-f="ihk2" type="number" value="126" class="input"/></div>
             </div>`;
         } else if (ct === 'pajak') {
-          calcFields.innerHTML = `
-            <div class="stack-2">
-              <div><label class="label">${u.esc(t('calc.field.pkp'))}</label><input data-f="pkp" type="number" value="80" class="input"/></div>
-            </div>`;
+          calcFields.innerHTML = `<div class="stack-2"><div><label class="label">PKP (Juta/tahun)</label><input data-f="pkp" type="number" value="80" class="input"/></div></div>`;
         } else if (ct === 'kurs') {
           calcFields.innerHTML = `
             <div class="cols-2" style="gap:10px">
-              <div><label class="label">${u.esc(t('calc.field.kj'))}</label><input data-f="kj" type="number" value="16400" class="input"/></div>
-              <div><label class="label">${u.esc(t('calc.field.kb'))}</label><input data-f="kb" type="number" value="16200" class="input"/></div>
-              <div class="span-2"><label class="label">${u.esc(t('calc.field.usd'))}</label><input data-f="usd" type="number" value="250" class="input"/></div>
+              <div><label class="label">Kurs Jual</label><input data-f="kj" type="number" value="16400" class="input"/></div>
+              <div><label class="label">Kurs Beli</label><input data-f="kb" type="number" value="16200" class="input"/></div>
+              <div class="span-2"><label class="label">Nominal USD</label><input data-f="usd" type="number" value="250" class="input"/></div>
             </div>`;
         } else if (ct === 'hpp') {
           calcFields.innerHTML = `
             <div class="cols-2" style="gap:10px">
-              <div><label class="label">${u.esc(t('calc.field.pa'))}</label><input data-f="pa" type="number" value="30" class="input"/></div>
-              <div><label class="label">${u.esc(t('calc.field.pb'))}</label><input data-f="pb" type="number" value="85" class="input"/></div>
-              <div class="span-2"><label class="label">${u.esc(t('calc.field.pk'))}</label><input data-f="pk" type="number" value="25" class="input"/></div>
+              <div><label class="label">Persediaan Awal</label><input data-f="pa" type="number" value="30" class="input"/></div>
+              <div><label class="label">Pembelian Bersih</label><input data-f="pb" type="number" value="85" class="input"/></div>
+              <div class="span-2"><label class="label">Persediaan Akhir</label><input data-f="pk" type="number" value="25" class="input"/></div>
             </div>`;
         } else if (ct === 'labarugi') {
           calcFields.innerHTML = `
             <div class="cols-2" style="gap:10px">
-              <div><label class="label">${u.esc(t('calc.field.penj'))}</label><input data-f="penj" type="number" value="220" class="input"/></div>
-              <div><label class="label">${u.esc(t('calc.field.hpp'))}</label><input data-f="hpp" type="number" value="135" class="input"/></div>
-              <div class="span-2"><label class="label">${u.esc(t('calc.field.beban'))}</label><input data-f="beban" type="number" value="45" class="input"/></div>
+              <div><label class="label">Penjualan</label><input data-f="penj" type="number" value="220" class="input"/></div>
+              <div><label class="label">HPP</label><input data-f="hpp" type="number" value="135" class="input"/></div>
+              <div class="span-2"><label class="label">Beban Usaha</label><input data-f="beban" type="number" value="45" class="input"/></div>
             </div>`;
         } else {
           calcFields.innerHTML = `
             <div class="cols-2" style="gap:10px">
-              <div><label class="label">${u.esc(t('calc.field.harta'))}</label><input data-f="h" type="number" value="150" class="input"/></div>
-              <div><label class="label">${u.esc(t('calc.field.utang'))}</label><input data-f="u" type="number" value="45" class="input"/></div>
-              <div><label class="label">${u.esc(t('calc.field.laba'))}</label><input data-f="laba" type="number" value="25" class="input"/></div>
-              <div><label class="label">${u.esc(t('calc.field.prive'))}</label><input data-f="prive" type="number" value="5" class="input"/></div>
+              <div><label class="label">Harta</label><input data-f="h" type="number" value="150" class="input"/></div>
+              <div><label class="label">Utang</label><input data-f="u" type="number" value="45" class="input"/></div>
+              <div><label class="label">Laba</label><input data-f="laba" type="number" value="25" class="input"/></div>
+              <div><label class="label">Prive</label><input data-f="prive" type="number" value="5" class="input"/></div>
             </div>`;
         }
         u.$$('input', calcFields).forEach((inp) => inp.addEventListener('input', updateCalcPreview));
         updateCalcPreview();
-        if (EK.liveTranslator && typeof EK.liveTranslator.translateSubtree === 'function') {
-          EK.liveTranslator.translateSubtree(calcFields);
-          EK.liveTranslator.translateSubtree(calcPreview);
-        }
       };
 
+      renderHistoryList();
       renderStream();
       renderCalcForm();
+      syncComposerUi();
       u.icons(root);
-      if (EK.liveTranslator && typeof EK.liveTranslator.translateSubtree === 'function') {
-        EK.liveTranslator.translateSubtree(root);
-      }
 
       if (EK.pendingPrompt) {
         const p = EK.pendingPrompt;
@@ -1193,45 +2181,191 @@ Laba Bersih = Laba Kotor − Beban Usaha
 
       calcType.addEventListener('change', renderCalcForm);
 
-      /* Event: Buat Percakapan Baru ("✏️ Percakapan baru") */
-      u.$('[data-new-chat-btn]', root)?.addEventListener('click', () => {
-        const newSess = {
-          id: `sess-${Date.now()}`,
-          title: 'Percakapan Baru',
-          pinned: false,
-          updatedAt: Date.now(),
-          messages: [createWelcomeMessage(firstName)],
-        };
-        sessions.unshift(newSess);
-        activeSessionId = newSess.id;
-        drawerOpen = false;
-        if (EK.rag && EK.rag.memory) EK.rag.memory.activePracticeQuestion = null;
-        saveAllSessions(sessions);
-        renderView();
-        u.$('[data-chat-input]', root)?.focus();
+      /* Composer Events */
+      input?.addEventListener('input', () => {
+        draftInputText = input.value;
+        syncComposerUi();
+      });
+      input?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          u.$('[data-chat-form]', root)?.dispatchEvent(new Event('submit', { cancelable: true }));
+        }
       });
 
+      u.$('[data-plus-btn]', root)?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        plusMenuOpen = !plusMenuOpen;
+        syncComposerUi();
+      });
+      u.$('[data-pick-image]', root)?.addEventListener('click', () => {
+        plusMenuOpen = false;
+        syncComposerUi();
+        u.$('[data-file-image]', root)?.click();
+      });
+      u.$('[data-pick-doc]', root)?.addEventListener('click', () => {
+        plusMenuOpen = false;
+        syncComposerUi();
+        u.$('[data-file-doc]', root)?.click();
+      });
+      u.$('[data-pick-chapter]', root)?.addEventListener('click', () => {
+        plusMenuOpen = false;
+        syncComposerUi();
+        openCurriculumPickerModal();
+      });
+
+      u.$('[data-file-image]', root)?.addEventListener('change', async (e) => {
+        const f = e.target.files && e.target.files[0];
+        e.target.value = '';
+        if (!f) return;
+        try {
+          attachedImage = await compressImageFile(f);
+          syncComposerUi();
+          input?.focus();
+        } catch (err) {
+          u.toast?.(err?.message || 'Gagal memuat foto soal.', { type: 'error' });
+        }
+      });
+
+      u.$('[data-file-doc]', root)?.addEventListener('change', async (e) => {
+        const f = e.target.files && e.target.files[0];
+        e.target.value = '';
+        if (!f) return;
+        u.toast?.('Membaca isi file materi...', { type: 'info' });
+        try {
+          attachedDoc = await extractDocumentFile(f);
+          syncComposerUi();
+          input?.focus();
+        } catch (err) {
+          u.toast?.(err?.message || 'Gagal membaca file materi.', { type: 'error' });
+        }
+      });
+
+      u.$('[data-attach-bar]', root)?.addEventListener('click', (e) => {
+        if (e.target.closest('[data-clear-img]')) {
+          attachedImage = null;
+          syncComposerUi();
+        } else if (e.target.closest('[data-clear-doc]')) {
+          attachedDoc = null;
+          syncComposerUi();
+        } else if (e.target.closest('[data-clear-curr]')) {
+          attachedChapter = null;
+          syncComposerUi();
+        }
+      });
+
+      u.$('[data-dictate-status]', root)?.addEventListener('click', (e) => {
+        if (e.target.closest('[data-dictate-cancel]')) {
+          stopDictationCleanup({ cancel: true });
+        }
+      });
+
+      u.$('[data-thinking-toggle]', root)?.addEventListener('click', () => {
+        thinkingMode = !thinkingMode;
+        syncComposerUi();
+      });
+      u.$('[data-dictate-btn]', root)?.addEventListener('click', toggleDictation);
+      u.$('[data-voice-mode-btn]', root)?.addEventListener('click', openVoiceOverlay);
+
+      u.$$('[data-new-chat-btn]', root).forEach((btn) =>
+        btn.addEventListener('click', () => {
+          stopDictationCleanup({ cancel: true });
+          const newSess = {
+            id: `sess-${Date.now()}`,
+            title: 'Percakapan Baru',
+            pinned: false,
+            updatedAt: Date.now(),
+            messages: [],
+          };
+          sessions.unshift(newSess);
+          activeSessionId = newSess.id;
+          drawerOpen = false;
+          saveAllSessions(sessions);
+          renderView();
+          u.$('[data-chat-input]', root)?.focus();
+        })
+      );
+
       u.$('[data-gen-auto-quiz]', root)?.addEventListener('click', () => {
-        toggleMobileWorkbench(false);
+        toggleWorkbenchDrawer(false);
         const curCtx = getCtx();
-        sendPrompt(`Buat kuis latihan soal 5 opsi (A–E) untuk ${curCtx.title}`);
+        sendPrompt(`Buat 1 soal latihan HOTS Ekonomi 5 opsi (A–E) lengkap dengan kunci jawaban & pembahasan untuk bab ${cleanChapterTitle(curCtx.title)}`);
       });
 
       u.$('[data-chat-form]', root).addEventListener('submit', (e) => {
         e.preventDefault();
-        const val = input.value;
-        input.value = '';
+        const val = input ? input.value : draftInputText;
         sendPrompt(val);
       });
     };
 
     renderView();
 
-    /* Delegasi klik untuk pilih, pin (📌), dan hapus (🗑️) riwayat sesi chat */
+    /* Delegasi klik Bar Aksi AI: Salin, Dengarkan (TTS id-ID), & Jawab Ulang */
+    const getVisibleMessagesList = () => {
+      const curSess = getActiveSession();
+      const rawMsgs = Array.isArray(curSess.messages) ? curSess.messages : [];
+      const hasUserMsg = rawMsgs.some((m) => m && m.role === 'user');
+      return rawMsgs.filter((m, idx) => !isLegacyWelcomeMsg(m, idx, hasUserMsg));
+    };
+
+    u.on(root, 'click', '[data-copy-msg]', (_, btn) => {
+      const visibleMsgs = getVisibleMessagesList();
+      const target = visibleMsgs[Number(btn.dataset.copyMsg)];
+      if (!target || !target.text) return;
+      const copyText = String(target.text);
+      const showCopiedFeedback = () => {
+        btn.classList.add('is-copied');
+        btn.innerHTML = '<i data-lucide="check" class="ic-xs"></i><span>Disalin</span>';
+        u.icons(btn);
+        setTimeout(() => {
+          if (destroyed) return;
+          btn.classList.remove('is-copied');
+          btn.innerHTML = '<i data-lucide="copy" class="ic-xs"></i><span>Salin</span>';
+          u.icons(btn);
+        }, 1800);
+      };
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(copyText).then(showCopiedFeedback).catch(() => {});
+      }
+    });
+
+    u.on(root, 'click', '[data-speak-msg]', (_, btn) => {
+      const idx = Number(btn.dataset.speakMsg);
+      if (speakingMsgIdx === idx) {
+        stopTtsWeb();
+        speakingMsgIdx = -1;
+        syncSpeakButtonsUi();
+        return;
+      }
+      const visibleMsgs = getVisibleMessagesList();
+      const target = visibleMsgs[idx];
+      if (!target || !target.text) return;
+      if (typeof window === 'undefined' || !window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') {
+        u.toast?.('Browser ini tidak mendukung fitur pembacaan suara (Text-to-Speech).', { type: 'info' });
+        return;
+      }
+      speakingMsgIdx = idx;
+      syncSpeakButtonsUi();
+      speakWebIndonesian(target.text, () => {
+        if (!destroyed && speakingMsgIdx === idx) {
+          speakingMsgIdx = -1;
+          syncSpeakButtonsUi();
+        }
+      });
+    });
+
+    u.on(root, 'click', '[data-regen-msg]', (_, btn) => {
+      const idx = Number(btn.dataset.regenMsg);
+      if (typeof triggerRegenerateMsg === 'function') {
+        triggerRegenerateMsg(idx);
+      }
+    });
+
+    /* Delegasi klik riwayat sesi chat */
     u.on(root, 'click', '[data-pin-session]', (e, btn) => {
       e.stopPropagation();
-      const targetId = btn.dataset.pinSession;
-      const targetSess = sessions.find((s) => s.id === targetId);
+      const targetSess = sessions.find((s) => s.id === btn.dataset.pinSession);
       if (targetSess) {
         targetSess.pinned = !targetSess.pinned;
         targetSess.updatedAt = Date.now();
@@ -1242,6 +2376,7 @@ Laba Bersih = Laba Kotor − Beban Usaha
 
     u.on(root, 'click', '[data-del-session]', (e, btn) => {
       e.stopPropagation();
+      stopDictationCleanup({ cancel: true });
       const targetId = btn.dataset.delSession;
       sessions = sessions.filter((s) => s.id !== targetId);
       if (EK.crossSync && typeof EK.crossSync.deleteChatSessionFromCloud === 'function') {
@@ -1253,78 +2388,59 @@ Laba Bersih = Laba Kotor − Beban Usaha
           title: 'Percakapan Baru',
           pinned: false,
           updatedAt: Date.now(),
-          messages: [createWelcomeMessage(firstName)],
+          messages: [],
         });
       }
-      if (activeSessionId === targetId) {
-        activeSessionId = sessions[0].id;
-      }
+      if (activeSessionId === targetId) activeSessionId = sessions[0].id;
       saveAllSessions(sessions);
       renderView();
     });
 
     u.on(root, 'click', '[data-select-session]', (e, item) => {
       if (e.target.closest('[data-pin-session]') || e.target.closest('[data-del-session]')) return;
+      stopDictationCleanup({ cancel: true });
       const pickedId = item.dataset.selectSession;
       if (pickedId && pickedId !== activeSessionId) {
         activeSessionId = pickedId;
-        if (EK.rag && EK.rag.memory) EK.rag.memory.activePracticeQuestion = null;
         drawerOpen = false;
         renderView();
       } else {
-        toggleMobileDrawer(false);
+        toggleHistoryDrawer(false);
       }
     });
 
-    u.on(root, 'click', '[data-toggle-history-drawer]', () => toggleMobileDrawer());
-    u.on(root, 'click', '[data-close-history-drawer]', () => toggleMobileDrawer(false));
-    u.on(root, 'click', '[data-tutor-backdrop]', () => toggleMobileDrawer(false));
-    u.on(root, 'click', '[data-toggle-workbench-sheet]', () => toggleMobileWorkbench());
-    u.on(root, 'click', '[data-close-workbench-sheet]', () => toggleMobileWorkbench(false));
-    u.on(root, 'click', '[data-workbench-backdrop]', () => toggleMobileWorkbench(false));
+    u.on(root, 'click', '[data-toggle-history-drawer]', () => toggleHistoryDrawer());
+    u.on(root, 'click', '[data-close-history-drawer]', () => toggleHistoryDrawer(false));
+    u.on(root, 'click', '[data-tutor-backdrop]', () => toggleHistoryDrawer(false));
+    u.on(root, 'click', '[data-toggle-workbench-sheet]', () => toggleWorkbenchDrawer());
+    u.on(root, 'click', '[data-close-workbench-sheet]', () => toggleWorkbenchDrawer(false));
+    u.on(root, 'click', '[data-workbench-backdrop]', () => toggleWorkbenchDrawer(false));
 
-    /* Swipe gesture (buka dari tepi kiri, tutup dengan geser ke kiri) untuk Mobile Browser */
-    let touchStartX = 0;
-    let touchStartY = 0;
-    const onTouchStart = (e) => {
-      const t = e.touches && e.touches[0];
-      if (!t) return;
-      touchStartX = t.clientX;
-      touchStartY = t.clientY;
+    const onRootOutsideClick = (e) => {
+      if (plusMenuOpen && !e.target.closest('.tutor-plus-wrap')) {
+        plusMenuOpen = false;
+        syncComposerUi();
+      }
     };
-    const onTouchEnd = (e) => {
-      const t = e.changedTouches && e.changedTouches[0];
-      if (!t) return;
-      const dx = t.clientX - touchStartX;
-      const dy = Math.abs(t.clientY - touchStartY);
-      if (dy > 60) return;
-      if (!drawerOpen && touchStartX < 48 && dx > 55) toggleMobileDrawer(true);
-      else if (drawerOpen && dx < -55) toggleMobileDrawer(false);
-    };
-    root.addEventListener('touchstart', onTouchStart, { passive: true });
-    root.addEventListener('touchend', onTouchEnd, { passive: true });
+    root.addEventListener('click', onRootOutsideClick);
 
     let unsubCloudChat = null;
     syncLocalChatsToCloud()
       .then((merged) => {
         if (!destroyed && Array.isArray(merged) && merged.length) {
           sessions = merged;
-          const activeCur = sessions.find((s) => s.id === activeSessionId);
-          const hasUserMsg = activeCur && Array.isArray(activeCur.messages) && activeCur.messages.some((m) => m.role === 'user');
-          if (!activeCur || !hasUserMsg) {
-            const latestReal = sessions.find((s) => Array.isArray(s.messages) && s.messages.some((m) => m.role === 'user'));
-            activeSessionId = (latestReal || sessions[0]).id;
+          if (!sessions.some((s) => s.id === activeSessionId)) {
+            activeSessionId = sessions[0].id;
           }
           renderView();
         }
       })
-      .catch((err) => {
-        console.warn('[EkoTutor Web] Migrasi awal chat gagal:', err && (err.message || err));
-      });
+      .catch(() => {});
+
     if (EK.crossSync) {
       unsubCloudChat = EK.crossSync.onSyncEvent((ev) => {
         if (destroyed || !ev || ev.type !== 'chat_updated') return;
-        sessions = loadAllSessions(firstName);
+        sessions = loadAllSessions();
         if (!sessions.some((s) => s.id === activeSessionId) && sessions.length) {
           activeSessionId = sessions[0].id;
         }
@@ -1333,31 +2449,30 @@ Laba Bersih = Laba Kotor − Beban Usaha
     }
 
     u.on(root, 'click', '[data-chip]', (_, b) => {
-      toggleMobileWorkbench(false);
-      toggleMobileDrawer(false);
+      toggleWorkbenchDrawer(false);
+      toggleHistoryDrawer(false);
       const form = u.$('[data-chat-form]', root);
       const inp = u.$('[data-chat-input]', root);
       if (inp && form) {
         inp.value = b.dataset.chip;
+        draftInputText = inp.value;
         form.dispatchEvent(new Event('submit', { cancelable: true }));
       }
     });
 
     u.on(root, 'click', '[data-clear-chat]', () => {
+      stopDictationCleanup({ cancel: true });
       const curSess = getActiveSession();
-      curSess.messages = [createWelcomeMessage(firstName)];
+      curSess.messages = [];
       curSess.title = 'Percakapan Baru';
       curSess.updatedAt = Date.now();
       drawerOpen = false;
-      if (EK.rag && EK.rag.memory) {
-        EK.rag.memory.activePracticeQuestion = null;
-      }
       saveAllSessions(sessions, { immediateSession: curSess });
       renderView();
     });
 
     u.on(root, 'click', '[data-run-calc]', () => {
-      toggleMobileWorkbench(false);
+      toggleWorkbenchDrawer(false);
       const calcType = u.$('[data-calc-type]', root);
       const calcFields = u.$('[data-calc-fields]', root);
       const t = calcType.value;
@@ -1366,27 +2481,18 @@ Laba Bersih = Laba Kotor − Beban Usaha
       const inp = u.$('[data-chat-input]', root);
       if (!inp || !form) return;
 
-      if (t === 'pdb') {
-        inp.value = `Cek hitungan Pendapatan Nasionalku: C=${val('c')} I=${val('i')} G=${val('g')} X=${val('x')} M=${val('m')}`;
-      } else if (t === 'elastis') {
-        inp.value = `Hitung elastisitas harga permintaan P1=${val('p1')} P2=${val('p2')} Q1=${val('q1')} Q2=${val('q2')}`;
-      } else if (t === 'ekuilibrium') {
-        inp.value = `Hitung keseimbangan pasar Qd = a - bP dan Qs = c + dP dengan a=${val('a')} b=${val('b')} c=${val('c')} d=${val('d')} dan pajak t=${val('t')}`;
-      } else if (t === 'bep_laba') {
-        inp.value = `Hitung BEP dan laba usaha jika FC=${val('fc')} P=${val('p')} VC=${val('vc')} Q=${val('q')}`;
-      } else if (t === 'inflasi') {
-        inp.value = `Hitung laju inflasi dari IHK1=${val('ihk1')} dan IHK2=${val('ihk2')}`;
-      } else if (t === 'pajak') {
-        inp.value = `Hitung PPh Pasal 21 UU HPP untuk PKP=${val('pkp')} juta`;
-      } else if (t === 'kurs') {
-        inp.value = `Cek konversi kurs valas USD=${val('usd')} ke Rupiah dengan Kurs Jual=${val('kj')} dan Kurs Beli=${val('kb')}`;
-      } else if (t === 'hpp') {
-        inp.value = `Cek hitungan HPP perusahaan dagang: Persediaan Awal ${val('pa')} juta, Pembelian Bersih ${val('pb')} juta, Persediaan Akhir ${val('pk')} juta`;
-      } else if (t === 'labarugi') {
-        inp.value = `Hitung Laporan Laba Rugi perusahaan dagang: Penjualan=${val('penj')} juta, HPP=${val('hpp')} juta, Beban=${val('beban')} juta`;
-      } else {
-        inp.value = `Cek Persamaan Dasar Akuntansi (H=U+M): Harta=${val('h')} juta, Utang=${val('u')} juta, Laba=${val('laba')} juta, Prive=${val('prive')} juta`;
-      }
+      if (t === 'pdb') inp.value = `Cek hitungan Pendapatan Nasionalku: C=${val('c')} I=${val('i')} G=${val('g')} X=${val('x')} M=${val('m')}`;
+      else if (t === 'elastis') inp.value = `Hitung elastisitas harga permintaan P1=${val('p1')} P2=${val('p2')} Q1=${val('q1')} Q2=${val('q2')}`;
+      else if (t === 'ekuilibrium') inp.value = `Hitung keseimbangan pasar Qd = a - bP dan Qs = c + dP dengan a=${val('a')} b=${val('b')} c=${val('c')} d=${val('d')} dan pajak t=${val('t')}`;
+      else if (t === 'bep_laba') inp.value = `Hitung BEP dan laba usaha jika FC=${val('fc')} P=${val('p')} VC=${val('vc')} Q=${val('q')}`;
+      else if (t === 'inflasi') inp.value = `Hitung laju inflasi dari IHK1=${val('ihk1')} dan IHK2=${val('ihk2')}`;
+      else if (t === 'pajak') inp.value = `Hitung PPh Pasal 21 UU HPP untuk PKP=${val('pkp')} juta`;
+      else if (t === 'kurs') inp.value = `Cek konversi kurs valas USD=${val('usd')} ke Rupiah dengan Kurs Jual=${val('kj')} dan Kurs Beli=${val('kb')}`;
+      else if (t === 'hpp') inp.value = `Cek hitungan HPP perusahaan dagang: Persediaan Awal ${val('pa')} juta, Pembelian Bersih ${val('pb')} juta, Persediaan Akhir ${val('pk')} juta`;
+      else if (t === 'labarugi') inp.value = `Hitung Laporan Laba Rugi perusahaan dagang: Penjualan=${val('penj')} juta, HPP=${val('hpp')} juta, Beban=${val('beban')} juta`;
+      else inp.value = `Cek Persamaan Dasar Akuntansi (H=U+M): Harta=${val('h')} juta, Utang=${val('u')} juta, Laba=${val('laba')} juta, Prive=${val('prive')} juta`;
+
+      draftInputText = inp.value;
       form.dispatchEvent(new Event('submit', { cancelable: true }));
     });
 
@@ -1399,8 +2505,12 @@ Laba Bersih = Laba Kotor − Beban Usaha
 
     return () => {
       destroyed = true;
-      root.removeEventListener('touchstart', onTouchStart);
-      root.removeEventListener('touchend', onTouchEnd);
+      document.documentElement.classList.remove('tutor-immersive-active');
+      speakingMsgIdx = -1;
+      stopTtsWeb();
+      stopDictationCleanup({ cancel: true });
+      closeVoiceOverlayCleanup();
+      root.removeEventListener('click', onRootOutsideClick);
       if (typeof unsubCloudChat === 'function') unsubCloudChat();
       try { unsubGrade(); } catch (e) {}
       try { unsubLang(); } catch (e) {}

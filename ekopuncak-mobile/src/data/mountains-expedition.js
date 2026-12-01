@@ -727,6 +727,8 @@ export function getQuestionsCountForMountain(mountain) {
   return (lv && lv.questionsPerPos) || (mtn.difficultyTier <= 3 ? 5 : mtn.difficultyTier <= 7 ? 6 : 7);
 }
 
+export const TOTAL_MOUNTAINS = MOUNTAINS.length;
+
 export function summarizeExpedition(progressMap) {
   let conqueredCount = 0;
   let totalStars = 0;

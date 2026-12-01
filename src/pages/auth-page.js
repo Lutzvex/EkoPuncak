@@ -1731,6 +1731,34 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       handleEmailConfirmRedirect,
     };
 
+    /* Theme Toggle on Login/Register Page (Light <-> Deep Navy Slate Dark Mode) */
+    (function initAuthThemeToggle() {
+      const rootEl = document.documentElement;
+      const btn = document.getElementById('authThemeToggle');
+      function applyAuthTheme(theme, persist) {
+        const resolved = theme === 'dark' ? 'dark' : 'light';
+        rootEl.setAttribute('data-theme', resolved);
+        rootEl.setAttribute('data-theme-mode', resolved);
+        if (rootEl.classList) rootEl.classList.toggle('dark', resolved === 'dark');
+        const metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) metaTheme.setAttribute('content', resolved === 'dark' ? '#0B1120' : '#10B981');
+        if (btn) {
+          btn.setAttribute('aria-pressed', resolved === 'dark' ? 'true' : 'false');
+          btn.setAttribute('title', resolved === 'dark' ? 'Beralih ke Mode Terang' : 'Beralih ke Mode Gelap');
+        }
+        if (persist) {
+          try { localStorage.setItem('ekopuncak_theme', resolved); } catch (e) {}
+        }
+      }
+      applyAuthTheme(rootEl.getAttribute('data-theme') === 'dark' ? 'dark' : 'light', false);
+      if (btn) {
+        btn.addEventListener('click', () => {
+          const next = rootEl.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+          applyAuthTheme(next, true);
+        });
+      }
+    })();
+
     if (EK.i18n && typeof EK.i18n.applyDom === 'function') {
       EK.i18n.applyDom();
     }

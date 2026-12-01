@@ -534,7 +534,7 @@ export default function LearningScreen({ navigation, route }) {
           /* ==================== TAB 2: BUKU PAKET & RANGKUMAN ==================== */
           <View style={{ gap: 12 }}>
             {/* Filter Semua / Buku Paket Bab / Cheat Sheet */}
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingRight: 20 }}>
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 {[
                   { id: 'all', label: `Semua (${allGradeTextbooks.length + gradeChapters.length})` },
@@ -891,7 +891,16 @@ export default function LearningScreen({ navigation, route }) {
                 <View style={{ gap: 8, marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: theme.border }}>
                   <View style={styles.btnRow}>
                     <TouchableOpacity
-                      onPress={() => activeVid.url && Linking.openURL(activeVid.url)}
+                      onPress={async () => {
+                        if (!activeVid.url) return;
+                        try {
+                          const ok = await Linking.canOpenURL(activeVid.url);
+                          if (!ok) throw new Error('Tidak ada aplikasi pemutar video.');
+                          await Linking.openURL(activeVid.url);
+                        } catch (e) {
+                          Alert.alert('Gagal Membuka Video', 'Pastikan aplikasi YouTube atau browser tersedia dan koneksi internet aktif.');
+                        }
+                      }}
                       style={[styles.actBtn, { backgroundColor: '#EF4444', flex: 1 }]}
                     >
                       <Ionicons name="play" size={13} color="#FFFFFF" />

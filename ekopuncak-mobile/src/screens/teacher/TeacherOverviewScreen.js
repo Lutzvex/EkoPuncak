@@ -308,9 +308,9 @@ export default function TeacherOverviewScreen({ navigation }) {
             type: patch.avatarType || 'initial',
             initials: patch.avatarInitials || '',
             initialColor: patch.avatarColor || '#059669',
-            equipped_border: patch.avatarConfig?.equipped_border || null,
-            equipped_badge: patch.avatarConfig?.equipped_badge || null,
-            unlocked_cosmetics: Array.isArray(patch.avatarConfig?.unlocked_cosmetics) ? patch.avatarConfig.unlocked_cosmetics : [],
+            equipped_border: null,
+            equipped_badge: null,
+            unlocked_cosmetics: [],
           };
           await updateTeacherProfileCloud(user.id, {
             avatar_url: patch.avatarUrl || '',

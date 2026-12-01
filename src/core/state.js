@@ -570,6 +570,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         localStorage.setItem(getAccountThemeKey(uid), themeMode);
         localStorage.setItem(getAccountLangKey(uid), langCode);
       }
+      localStorage.setItem('ekopuncak_theme', resolvedTheme);
       localStorage.setItem(A11Y_LS_KEY, JSON.stringify(a11y));
     } catch (e) {}
 
@@ -1365,9 +1366,6 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       S.user.streak = Math.max(targetStreak, Number(S.user.streak) || 0);
       S.user.streak_days = S.user.streak;
 
-      if (p.mastery_json && typeof p.mastery_json === 'object' && Object.keys(p.mastery_json).length) {
-        S.chapters = { ...S.chapters, ...p.mastery_json };
-      }
       if (upRow && upRow.chapters_json && typeof upRow.chapters_json === 'object') {
         S.chapters = { ...S.chapters, ...upRow.chapters_json };
       }
@@ -2103,6 +2101,13 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       const expApi = EK.mountainsExpedition;
       const mtn = expApi && expApi.MOUNTAIN_BY_ID ? expApi.MOUNTAIN_BY_ID[mountainId] : null;
       if (!mtn) return { passed: false, posStars: 0, accuracyPct: 0, mountainStars: 0, conqueredNow: false, isSummitPass: false, xpGain: 0 };
+      const lockKey = `pos:${mountainId}:${posIndex}`;
+      store._xpActionLocks = store._xpActionLocks || {};
+      const nowLock = Date.now();
+      if (store._xpActionLocks[lockKey] && nowLock < store._xpActionLocks[lockKey]) {
+        return { passed: false, posStars: 0, accuracyPct: 0, mountainStars: 0, conqueredNow: false, isSummitPass: false, xpGain: 0, deduplicated: true };
+      }
+      store._xpActionLocks[lockKey] = nowLock + 2500;
 
       const safeTotal = Math.max(1, Number(total) || 1);
       const safeScore = Math.max(0, Math.min(safeTotal, Number(score) || 0));

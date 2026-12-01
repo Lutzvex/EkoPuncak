@@ -1920,21 +1920,13 @@ window.EK = window.EkoPuncak;
   }
 
   /* =========================================================================
-     5. PROPORTIONAL MIXER + ANTI-REPEAT SELECTOR (5–7 SOAL / POS)
+     5. SELECTOR 100% SOAL STATIS TERKURASI + ANTI-REPEAT (NOL PARAMETRIK)
      ========================================================================= */
   function getMixPlan(difficultyLevel, totalCount) {
     const d = Math.max(1, Math.min(10, Number(difficultyLevel) || 1));
     const n = Math.max(5, Math.min(7, Number(totalCount) || (d <= 3 ? 5 : d <= 7 ? 6 : 7)));
-    if (d <= 3) {
-      // Lv.1-3: dominan dasar (arsip + hitungan dinamis)
-      return { total: n, archive: Math.min(3, n - 2), parametric: 2, ai: Math.max(0, n - 5) };
-    }
-    if (d <= 7) {
-      // Lv.4-7: seimbang Arsip + Hitungan Dinamis + AI
-      return { total: n, archive: 2, parametric: 2, ai: Math.max(1, n - 4) };
-    }
-    // Lv.8-10 & Mars: dominan Arsip UTBK/SBMPTN/SIMAK/OSN + HOTS AI + Hitungan Sulit
-    return { total: n, archive: 3, parametric: 2, ai: Math.max(2, n - 5) };
+    /* Kloningan parametrik dinonaktifkan (parametric: 0) — 100% bank statis terkurasi */
+    return { total: n, archive: n, parametric: 0, ai: 0 };
   }
 
   function shuffleCopy(arr) {
@@ -1953,100 +1945,53 @@ window.EK = window.EkoPuncak;
     difficultyLevel = 1,
     count = null,
     seenIds = [],
-    allowAi = true,
   } = {}) {
     const g = [10, 11, 12].includes(Number(grade)) ? Number(grade) : 11;
     const d = Math.max(1, Math.min(10, Number(difficultyLevel) || 1));
     const plan = getMixPlan(d, count);
+
+    /* Prioritas utama: delegasikan ke MountainQuestionEngine (480 soal statis unik, anti-repeat ketat) */
+    if (EK.mountainQuestionEngine && typeof EK.mountainQuestionEngine.drawMountainQuestions === 'function') {
+      const drawn = EK.mountainQuestionEngine.drawMountainQuestions({
+        grade: g,
+        mountainLevel: d,
+        count: plan.total,
+        autoRecord: false,
+      });
+      if (Array.isArray(drawn) && drawn.length) {
+        return drawn.slice(0, plan.total);
+      }
+    }
+
+    /* Fallback murni statis terkurasi (tanpa generator parametrik ganti angka) */
     const seenSet = new Set(Array.isArray(seenIds) ? seenIds : []);
-
-    // 1. Gather local seed + cloud cached questions for this grade
-    const localGradeSeed = OFFICIAL_ARCHIVE_SEED.filter((q) => q.grade === g).map(normalizeQuestion).filter(Boolean);
-    const cloudRows = await fetchCloudQuestions(g, d, 20);
-
-    const allArchive = [];
-    const allCloudAi = [];
+    const curatedGradeBank =
+      g === 10
+        ? (EK.data && EK.data.curatedBankKelas10) || []
+        : g === 11
+          ? (EK.data && EK.data.curatedBankKelas11) || []
+          : (EK.data && EK.data.curatedBankKelas12) || [];
+    const staticRaw = [
+      ...OFFICIAL_ARCHIVE_SEED.filter((q) => q.grade === g),
+      ...curatedGradeBank.filter((q) => q && q.questionType !== 'matrix_tf'),
+    ];
+    const staticPool = [];
     const seenRowIds = new Set();
-    [...localGradeSeed, ...cloudRows].forEach((q) => {
+    staticRaw.forEach((raw) => {
+      const q = normalizeQuestion(raw);
       if (!q || seenRowIds.has(q.id)) return;
       seenRowIds.add(q.id);
-      if (q.source_type === 'official_archive') allArchive.push(q);
-      else if (q.source_type === 'ai_generated') allCloudAi.push(q);
+      staticPool.push(q);
     });
 
-    // Prioritize exact difficulty band first (|diff - d| <= 2), then broader grade pool; ALWAYS prefer !seenSet
-    const sortByDifficultyRelevance = (list) =>
-      shuffleCopy(list).sort((a, b) => {
-        const seenA = seenSet.has(a.id) ? 1 : 0;
-        const seenB = seenSet.has(b.id) ? 1 : 0;
-        if (seenA !== seenB) return seenA - seenB;
-        const distA = Math.abs(a.difficulty_level - d);
-        const distB = Math.abs(b.difficulty_level - d);
-        return distA - distB;
-      });
+    const ranked = shuffleCopy(staticPool).sort((a, b) => {
+      const seenA = seenSet.has(a.id) ? 1 : 0;
+      const seenB = seenSet.has(b.id) ? 1 : 0;
+      if (seenA !== seenB) return seenA - seenB;
+      return Math.abs(a.difficulty_level - d) - Math.abs(b.difficulty_level - d);
+    });
 
-    const chosen = [];
-    const chosenIds = new Set();
-    const pushUnique = (q) => {
-      if (!q || chosenIds.has(q.id)) return false;
-      chosenIds.add(q.id);
-      chosen.push(q);
-      return true;
-    };
-
-    // A) Pick official_archive quota (prefer unseen + closest difficulty)
-    const rankedArchive = sortByDifficultyRelevance(allArchive);
-    const unseenArchiveNear = rankedArchive.filter((q) => !seenSet.has(q.id) && Math.abs(q.difficulty_level - d) <= 3);
-    const unseenArchiveAny = rankedArchive.filter((q) => !seenSet.has(q.id));
-    const archiveCandidates = unseenArchiveNear.length >= plan.archive
-      ? unseenArchiveNear
-      : (unseenArchiveAny.length ? unseenArchiveAny : rankedArchive);
-
-    for (const q of archiveCandidates) {
-      if (chosen.length >= plan.archive) break;
-      pushUnique(q);
-    }
-
-    // B) Generate pure-JS parametric_dynamic quota (always fresh numbers, never repeats!)
-    const startVariant = Math.floor(Math.random() * 3);
-    for (let i = 0; i < plan.parametric; i += 1) {
-      pushUnique(generateParametricQuestion(g, d, startVariant + i));
-    }
-
-    // C) Fill AI quota (or refill if unseen archive ran low!)
-    const neededAi = Math.max(plan.ai, plan.total - chosen.length);
-    if (neededAi > 0) {
-      const unseenCloudAi = sortByDifficultyRelevance(allCloudAi).filter((q) => !seenSet.has(q.id));
-      let addedAi = 0;
-      for (const q of unseenCloudAi) {
-        if (addedAi >= neededAi || chosen.length >= plan.total) break;
-        if (pushUnique(q)) addedAi += 1;
-      }
-
-      const stillMissing = Math.min(neededAi - addedAi, plan.total - chosen.length);
-      if (stillMissing > 0 && allowAi) {
-        const liveAi = await generateAiQuestions(g, d, stillMissing);
-        for (const q of liveAi) {
-          if (chosen.length >= plan.total) break;
-          pushUnique(q);
-        }
-      }
-    }
-
-    // D) Guarantee exact `plan.total` count even offline (fresh parametric or remaining archive)
-    let safety = 0;
-    while (chosen.length < plan.total && safety < 12) {
-      safety += 1;
-      if (safety <= 4) {
-        pushUnique(generateParametricQuestion(g, d, startVariant + plan.parametric + safety));
-      } else {
-        const fallbackArc = rankedArchive.find((q) => !chosenIds.has(q.id));
-        if (fallbackArc) pushUnique(fallbackArc);
-        else pushUnique(generateParametricQuestion(g, d, safety));
-      }
-    }
-
-    return shuffleCopy(chosen).slice(0, plan.total);
+    return ranked.slice(0, plan.total);
   }
 
   window.EK.hybridQuestions = Object.freeze({

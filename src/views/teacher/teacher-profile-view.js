@@ -16,7 +16,10 @@ EK.views = EK.views || {};
     const store = EK.store;
     const ts = EK.teacherService;
 
+    let disposed = false;
+
     const paint = () => {
+      if (disposed || (root.dataset.routeKey && root.dataset.routeKey !== 'teacher-profile')) return;
       const S = store.get();
       const user = S.user || {};
       const curTheme = (S.prefs && S.prefs.theme_mode) || 'light';
@@ -201,6 +204,8 @@ EK.views = EK.views || {};
     };
 
     paint();
-    return () => {};
+    return () => {
+      disposed = true;
+    };
   };
 })();

@@ -22,7 +22,7 @@ import { COLORS, GRADE_THEME, UI } from '../theme/colors';
 import { useSyncState } from '../context/SyncStateContext';
 import { useTheme } from '../context/ThemeContext';
 import { T } from '../i18n/LiveTranslatorContext';
-import AvatarRenderer from '../components/AvatarRenderer';
+import AvatarRenderer, { getPreferredFirstName } from '../components/AvatarRenderer';
 import BrandLogo from '../components/BrandLogo';
 import LeagueRankEmblem from '../components/LeagueRankEmblem';
 import TactileButton from '../components/TactileButton';
@@ -310,7 +310,7 @@ export default function DashboardScreen({ navigation }) {
   const nextChapterCleanTitle = nextActiveChapter
     ? stripChapterPrefix(nextActiveChapter.title)
     : '';
-  const firstName = String(user.name || 'Pendaki').trim().split(/\s+/)[0] || 'Pendaki';
+  const firstName = getPreferredFirstName(user.name, 'Pendaki');
   const xpTodayVal = Number(state?.counters?.xpToday) || 0;
   const dailyTargetVal = Math.max(1, Number(user.dailyTarget) || 200);
   const videoPct = gradeVideos.length ? Math.min(100, Math.round((watchedGradeCount / gradeVideos.length) * 100)) : 0;
@@ -779,7 +779,12 @@ export default function DashboardScreen({ navigation }) {
         {/* TAB 2: BUKU PAKET & RANGKUMAN RESMI KEMENDIKBUDRISTEK */}
         {libTab === 'pdfs' && (
           <View style={{ gap: 10 }}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 4 }}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={{ marginBottom: 4 }}
+              contentContainerStyle={{ paddingRight: 20 }}
+            >
               {[
                 { id: 'all', label: `Semua (${gradeTextbooks.length + gradeChapters.length})` },
                 { id: 'textbook', label: `Buku Paket Bab (${textbookSlices.length + reviewUtbkSlices.length})` },
