@@ -13,8 +13,15 @@ window.EK = window.EkoPuncak;
 (function () {
   const EK = window.EkoPuncak;
   const STORAGE_KEY = 'ekopuncak_ai_api_config';
-  const PROXY_ENDPOINT = '/api/ekotutor';
-  const TRANSCRIBE_ENDPOINT = '/api/ekotutor-transcribe';
+  const DESKTOP_API_ORIGIN = 'https://ekopuncak.vercel.app';
+  const IS_DESKTOP_APP = Boolean(
+    (typeof window !== 'undefined' && window.EKOPUNCAK_DESKTOP && window.EKOPUNCAK_DESKTOP.isDesktop) ||
+    (typeof window !== 'undefined' && window.location && window.location.protocol === 'app:')
+  );
+  const PROXY_ENDPOINT = IS_DESKTOP_APP ? `${DESKTOP_API_ORIGIN}/api/ekotutor` : '/api/ekotutor';
+  const TRANSCRIBE_ENDPOINT = IS_DESKTOP_APP
+    ? `${DESKTOP_API_ORIGIN}/api/ekotutor-transcribe`
+    : '/api/ekotutor-transcribe';
   const CLIENT_COOLDOWN_MS = 2200;
   let lastRequestAt = 0;
 
@@ -48,6 +55,15 @@ Gaya bicaramu cerdas, santai, jelas, langsung ke inti, dan luwes berbahasa Indon
       // Bersihkan sisa default key lama yang pernah tercache di localStorage
       if (/^AQ\.Ab8RN6JPLjFmEb4/i.test(String(merged.apiKey || '').trim())) {
         merged.apiKey = '';
+      }
+      // Di aplikasi Desktop (app://ekopuncak), pastikan endpoint selalu mengarah ke API produksi HTTPS
+      if (IS_DESKTOP_APP) {
+        if (!/^https:\/\//i.test(String(merged.proxyEndpoint || '').trim())) {
+          merged.proxyEndpoint = PROXY_ENDPOINT;
+        }
+        if (!/^https:\/\//i.test(String(merged.transcribeEndpoint || '').trim())) {
+          merged.transcribeEndpoint = TRANSCRIBE_ENDPOINT;
+        }
       }
       return merged;
     } catch (e) {
@@ -229,7 +245,7 @@ Gaya bicaramu cerdas, santai, jelas, langsung ke inti, dan luwes berbahasa Indon
       proxyUrl &&
       typeof window !== 'undefined' &&
       window.location &&
-      /^https?:/i.test(window.location.protocol);
+      (/^https?:/i.test(window.location.protocol) || (IS_DESKTOP_APP && /^https:\/\//i.test(proxyUrl)));
 
     if (!canUseProxy) {
       return {
@@ -594,7 +610,7 @@ Gaya bicaramu cerdas, santai, jelas, langsung ke inti, dan luwes berbahasa Indon
       endpoint &&
       typeof window !== 'undefined' &&
       window.location &&
-      /^https?:/i.test(window.location.protocol);
+      (/^https?:/i.test(window.location.protocol) || (IS_DESKTOP_APP && /^https:\/\//i.test(endpoint)));
     if (!canCall) {
       return { ok: false, error: 'Layanan transkripsi suara memerlukan server HTTP aktif.' };
     }

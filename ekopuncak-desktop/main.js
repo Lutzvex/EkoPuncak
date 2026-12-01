@@ -1,0 +1,318 @@
+/* ==========================================================================
+   EkoPuncak Desktop — Electron Main Process (Bundled Local + Auto-Updater)
+   File: ekopuncak-desktop/main.js
+   --------------------------------------------------------------------------
+   - Melayani aplikasi web dari `web-dist/` melalui custom protocol aman
+     `app://ekopuncak/` tanpa landing page (langsung `app.html`).
+   - Keamanan ketat: contextIsolation: true, nodeIntegration: false,
+     sandbox: true, proteksi anti path-traversal, link eksternal via OS browser.
+   - Auto-updater via `electron-updater` (hanya saat `app.isPackaged === true`).
+   ========================================================================== */
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { app, BrowserWindow, dialog, protocol, shell } = require('electron');
+
+const APP_SCHEME = 'app';
+const APP_HOST = 'ekopuncak';
+const APP_ORIGIN = `${APP_SCHEME}://${APP_HOST}`;
+const START_URL = `${APP_ORIGIN}/app.html`;
+const RELEASES_URL = 'https://github.com/Lutzvex/EkoPuncak/releases/latest';
+const WEB_DIST_DIR = path.resolve(__dirname, 'web-dist');
+
+const MIME_TYPES = Object.freeze({
+  '.html': 'text/html; charset=utf-8',
+  '.htm': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.ico': 'image/x-icon',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
+  '.ogg': 'audio/ogg',
+  '.m4a': 'audio/mp4',
+  '.pdf': 'application/pdf',
+});
+
+/* Wajib didaftarkan sebelum app.whenReady() */
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: APP_SCHEME,
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+      corsEnabled: true,
+      stream: true,
+    },
+  },
+]);
+
+let mainWindow = null;
+
+function resolveSafeWebDistFile(rawPathname) {
+  let decodedPath = '/';
+  try {
+    decodedPath = decodeURIComponent(String(rawPathname || '/'));
+  } catch (e) {
+    return null;
+  }
+
+  // Normalisasi rute ramah desktop (tanpa landing page)
+  const cleanRoute = decodedPath.replace(/\\+/g, '/');
+  let mappedPath = cleanRoute;
+  if (
+    cleanRoute === '/' ||
+    cleanRoute === '/app' ||
+    cleanRoute === '/app/' ||
+    cleanRoute === '/index.html'
+  ) {
+    mappedPath = '/app.html';
+  } else if (cleanRoute === '/login' || cleanRoute === '/login/') {
+    mappedPath = '/login.html';
+  } else if (cleanRoute === '/privacy' || cleanRoute === '/privacy/') {
+    mappedPath = '/privacy.html';
+  }
+
+  const relPath = mappedPath.replace(/^\/+/, '');
+  if (!relPath || relPath.includes('\0')) return null;
+
+  // Tolak akses ke file tersembunyi / .env
+  const segments = relPath.split('/');
+  if (segments.some((seg) => seg === '..' || seg.startsWith('.'))) {
+    return null;
+  }
+
+  const fullPath = path.resolve(WEB_DIST_DIR, relPath);
+  const rootPrefix = WEB_DIST_DIR.endsWith(path.sep) ? WEB_DIST_DIR : `${WEB_DIST_DIR}${path.sep}`;
+  if (!fullPath.startsWith(rootPrefix)) {
+    return null;
+  }
+
+  try {
+    const stat = fs.statSync(fullPath);
+    if (!stat.isFile()) return null;
+    return fullPath;
+  } catch (e) {
+    return null;
+  }
+}
+
+function registerAppProtocol() {
+  protocol.handle(APP_SCHEME, async (request) => {
+    let parsed;
+    try {
+      parsed = new URL(request.url);
+    } catch (e) {
+      return new Response('Bad Request', { status: 400 });
+    }
+
+    if (parsed.hostname.toLowerCase() !== APP_HOST) {
+      return new Response('Not Found', { status: 404 });
+    }
+
+    const targetFile = resolveSafeWebDistFile(parsed.pathname);
+    if (!targetFile) {
+      return new Response('Not Found', {
+        status: 404,
+        headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+      });
+    }
+
+    const ext = path.extname(targetFile).toLowerCase();
+    const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+
+    try {
+      const data = await fs.promises.readFile(targetFile);
+      return new Response(data, {
+        status: 200,
+        headers: {
+          'Content-Type': contentType,
+          'Cache-Control': 'no-cache',
+        },
+      });
+    } catch (err) {
+      return new Response('Internal Server Error', { status: 500 });
+    }
+  });
+}
+
+function isExternalHttpUrl(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch (e) {
+    return false;
+  }
+}
+
+function createMainWindow() {
+  const iconPath = path.join(__dirname, 'build', 'icon.png');
+  const win = new BrowserWindow({
+    width: 1280,
+    height: 820,
+    minWidth: 960,
+    minHeight: 640,
+    title: 'EkoPuncak',
+    icon: fs.existsSync(iconPath) ? iconPath : undefined,
+    autoHideMenuBar: true,
+    backgroundColor: '#0b1220',
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+
+  win.once('ready-to-show', () => {
+    win.show();
+  });
+
+  // Link eksternal (target="_blank" atau window.open ke https://) dibuka di browser bawaan OS
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (isExternalHttpUrl(url)) {
+      shell.openExternal(url).catch(() => {});
+      return { action: 'deny' };
+    }
+    if (String(url || '').startsWith(APP_ORIGIN)) {
+      win.loadURL(url).catch(() => {});
+      return { action: 'deny' };
+    }
+    return { action: 'deny' };
+  });
+
+  win.webContents.on('will-navigate', (event, targetUrl) => {
+    if (isExternalHttpUrl(targetUrl)) {
+      event.preventDefault();
+      shell.openExternal(targetUrl).catch(() => {});
+    }
+  });
+
+  // Fallback ke offline.html jika main frame gagal dimuat
+  win.webContents.on('did-fail-load', (_event, errorCode, _errorDesc, validatedURL, isMainFrame) => {
+    if (!isMainFrame || errorCode === -3) return;
+    if (String(validatedURL || '').endsWith('offline.html')) return;
+    win.loadFile(path.join(__dirname, 'offline.html')).catch(() => {});
+  });
+
+  win.on('closed', () => {
+    if (mainWindow === win) mainWindow = null;
+  });
+
+  win.loadURL(START_URL).catch(() => {
+    win.loadFile(path.join(__dirname, 'offline.html')).catch(() => {});
+  });
+
+  mainWindow = win;
+  return win;
+}
+
+function setupAutoUpdater(win) {
+  if (!app.isPackaged) return;
+
+  let autoUpdater;
+  try {
+    ({ autoUpdater } = require('electron-updater'));
+  } catch (e) {
+    return;
+  }
+  if (!autoUpdater) return;
+
+  const isMac = process.platform === 'darwin';
+  autoUpdater.autoDownload = !isMac;
+  autoUpdater.autoInstallOnAppQuit = !isMac;
+
+  // Tangani error jaringan/offline diam-diam agar tidak mengganggu pengguna
+  autoUpdater.on('error', () => {});
+
+  autoUpdater.on('update-available', (info) => {
+    const ver = (info && info.version) ? `v${info.version}` : 'versi terbaru';
+    if (isMac) {
+      // Di macOS unsigned build, tawarkan buka halaman GitHub Releases
+      dialog
+        .showMessageBox(win || undefined, {
+          type: 'info',
+          title: 'Pembaruan EkoPuncak Tersedia',
+          message: `EkoPuncak ${ver} sudah tersedia untuk macOS.`,
+          detail: 'Klik "Buka Halaman Rilis" untuk mengunduh installer .dmg versi terbaru.',
+          buttons: ['Buka Halaman Rilis', 'Nanti Saja'],
+          defaultId: 0,
+          cancelId: 1,
+        })
+        .then(({ response }) => {
+          if (response === 0) {
+            shell.openExternal(RELEASES_URL).catch(() => {});
+          }
+        })
+        .catch(() => {});
+    }
+  });
+
+  autoUpdater.on('update-downloaded', (info) => {
+    const ver = (info && info.version) ? `v${info.version}` : 'versi terbaru';
+    dialog
+      .showMessageBox(win || undefined, {
+        type: 'info',
+        title: 'Pembaruan Siap Dipasang',
+        message: `EkoPuncak ${ver} selesai diunduh.`,
+        detail: 'Mulai ulang aplikasi sekarang untuk memasang pembaruan terbaru.',
+        buttons: ['Mulai Ulang & Pasang', 'Nanti Saat Tutup'],
+        defaultId: 0,
+        cancelId: 1,
+      })
+      .then(({ response }) => {
+        if (response === 0) {
+          autoUpdater.quitAndInstall();
+        }
+      })
+      .catch(() => {});
+  });
+
+  setTimeout(() => {
+    autoUpdater.checkForUpdates().catch(() => {});
+  }, 4500);
+}
+
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    }
+  });
+
+  app.whenReady().then(() => {
+    registerAppProtocol();
+    const win = createMainWindow();
+    setupAutoUpdater(win);
+
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) {
+        createMainWindow();
+      }
+    });
+  });
+
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') {
+      app.quit();
+    }
+  });
+}

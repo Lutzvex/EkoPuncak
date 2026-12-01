@@ -19,3 +19,8 @@ temp/
 .env.local
 .env.*.local
 .vercel
+
+# Desktop (Electron) Build & Bundled Web Output
+ekopuncak-desktop/node_modules/
+ekopuncak-desktop/web-dist/
+ekopuncak-desktop/dist/

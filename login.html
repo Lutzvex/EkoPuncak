@@ -55,6 +55,8 @@
         var metaTheme = document.querySelector('meta[name="theme-color"]');
         if (metaTheme) metaTheme.setAttribute('content', resolved === 'dark' ? '#0B1120' : '#10B981');
 
+        var isDesktopApp = Boolean((window.EKOPUNCAK_DESKTOP && window.EKOPUNCAK_DESKTOP.isDesktop) || window.location.protocol === 'app:');
+        if (isDesktopApp) root.setAttribute('data-desktop-app', '1');
         var a11y = JSON.parse(localStorage.getItem('ekopuncak_accessibility') || '{}');
         var sz = a11y.textSize || 'normal';
         var scaleVal = sz === 'xlarge' ? '125' : sz === 'large' ? '112' : '100';
@@ -228,6 +230,15 @@
     }
   </script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" async></script>
+  <style>
+    html[data-desktop-app="1"] .lp-back-landing-btn {
+      display: none !important;
+    }
+    html[data-desktop-app="1"] .lp-brand {
+      pointer-events: none;
+      cursor: default;
+    }
+  </style>
 </head>
 <body>
   <!-- ============ Public Topbar (Clean Branding) ============ -->
@@ -246,7 +257,7 @@
           <i data-lucide="sun" class="ic-sm auth-theme-ic-sun"></i>
           <i data-lucide="moon" class="ic-sm auth-theme-ic-moon"></i>
         </button>
-        <a href="index.html" class="btn btn-secondary btn-sm">
+        <a href="index.html" class="btn btn-secondary btn-sm lp-back-landing-btn">
           ← Kembali ke Beranda
         </a>
       </div>

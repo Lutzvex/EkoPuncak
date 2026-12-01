@@ -128,6 +128,7 @@ const DEFAULT_ALLOWED_ORIGINS = [
   'https://www.ekopuncak.vercel.app',
   'https://ekopuncak.id',
   'https://www.ekopuncak.id',
+  'app://ekopuncak',
 ];
 
 const EXTRA_ALLOWED_ORIGINS = String(process.env.ALLOWED_ORIGINS || '')

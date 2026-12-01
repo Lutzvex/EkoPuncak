@@ -1,0 +1,91 @@
+{
+  "name": "ekopuncak-desktop",
+  "version": "1.0.0",
+  "description": "EkoPuncak Desktop — Platform Gamifikasi & Kurikulum Ekonomi SMA (Kelas 10–12)",
+  "main": "main.js",
+  "author": "EkoPuncak Team",
+  "license": "MIT",
+  "scripts": {
+    "sync": "node scripts/sync-web.mjs",
+    "start": "npm run sync && electron .",
+    "build:win": "npm run sync && electron-builder --win nsis",
+    "build:mac": "npm run sync && electron-builder --mac dmg",
+    "build:linux": "npm run sync && electron-builder --linux AppImage"
+  },
+  "dependencies": {
+    "electron-updater": "^6.3.9"
+  },
+  "devDependencies": {
+    "electron": "^35.1.5",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.ekopuncak.desktop",
+    "productName": "EkoPuncak",
+    "copyright": "Copyright © 2026 EkoPuncak",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "offline.html",
+      "build/icon.png",
+      "web-dist/**/*"
+    ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Lutzvex",
+        "repo": "EkoPuncak"
+      }
+    ],
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "EkoPuncak-Setup-Windows.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "EkoPuncak"
+    },
+    "mac": {
+      "icon": "build/icon.png",
+      "category": "public.app-category.education",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "EkoPuncak-macOS-${arch}.${ext}"
+    },
+    "linux": {
+      "icon": "build/icon.png",
+      "category": "Education",
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "EkoPuncak-Linux.${ext}"
+    }
+  }
+}
