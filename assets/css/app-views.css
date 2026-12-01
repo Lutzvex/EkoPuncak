@@ -5927,3 +5927,158 @@ html[data-reduce-motion="true"] .rank-up-aura {
   .tp-class-grid { grid-template-columns: 1fr; }
   .tp-student-mini-grid { grid-template-columns: 1fr; }
 }
+
+/* ==========================================================================
+   Optimasi Tablet (768px – 1024px) — iPad Portrait (768–834px) & Landscape
+   Memastikan sidebar dapat dibuka/tutup rapi dan ruang Bank Soal, Peta Naik
+   Gunung, serta EkoTutor AI lega tanpa teks terjepit.
+   ========================================================================== */
+@media (min-width: 768px) and (max-width: 1024px) {
+  /* 1. Pastikan tombol buka/tutup drawer sidebar selalu rapi & mudah dijangkau di tablet */
+  .sidebar,
+  #sidebar {
+    width: 272px !important;
+    max-width: 82vw;
+    height: 100dvh;
+    z-index: 125;
+    transform: translateX(-105%);
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .sidebar.open,
+  #sidebar.open {
+    transform: translateX(0);
+    box-shadow: 0 24px 56px rgba(15, 23, 42, 0.42);
+  }
+  .sidebar .sb-toggle-btn {
+    display: none !important;
+  }
+  #sidebarOpen,
+  .topbar-sb-toggle.only-tablet-nav {
+    display: inline-grid !important;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+  }
+  #sidebarClose {
+    display: inline-grid !important;
+    place-items: center;
+  }
+  .main,
+  #main-content,
+  html[data-sidebar-collapsed="true"] .main,
+  html[data-sidebar-collapsed="true"] #main-content,
+  .app.sidebar-collapsed .main,
+  .app.sidebar-collapsed #main-content {
+    margin-left: 0 !important;
+    width: 100% !important;
+    min-width: 0;
+  }
+
+  /* 2. Topbar Tablet lega & tidak menimpa judul halaman maupun kontrol */
+  .topbar-in {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 12px !important;
+    padding: 0 20px !important;
+    height: 64px !important;
+  }
+  .topbar-title {
+    display: block !important;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+  .topbar-title h1 {
+    font-size: 18px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mobile-top-left {
+    display: none !important;
+  }
+  #gradeSwitch {
+    display: inline-flex !important;
+    flex-shrink: 0;
+  }
+  #topStats {
+    display: flex !important;
+    align-items: center;
+    gap: 8px !important;
+    flex-shrink: 0;
+  }
+
+  /* 3. Ruang konten utama lega (padding nyaman + 100% bebas overflow horizontal) */
+  .view {
+    padding: 20px 22px calc(92px + env(safe-area-inset-bottom)) !important;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  /* 4. Bank Soal HOTS, Peta Naik Gunung & EkoTutor AI: tata letak lega di Tablet */
+  .qb-ws-layout,
+  .qb-workspace-grid,
+  .split,
+  .split-wide {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 16px !important;
+  }
+  .qb-card,
+  .qb-ws-main,
+  .qb-ws-side,
+  .mtn-stage,
+  .mtn-map-card {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .qb-filter-bar,
+  .qb-source-bar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  /* Peta Naik Gunung: grid 2 kolom seimbang di Tablet */
+  .mtn-grid,
+  .exp-mountain-grid,
+  .cols-3,
+  .cols-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 14px;
+  }
+
+  /* EkoTutor AI: ruang chat penuh agar pesan, rumus & tabel leluasa dibaca */
+  .tutor-layout-3col {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 14px !important;
+  }
+  .tutor-chat-panel,
+  .tutor-main-col {
+    min-width: 0;
+    width: 100%;
+  }
+  .tutor-msg-bubble {
+    max-width: 86%;
+  }
+  .tutor-history-sidebar {
+    max-height: 220px;
+  }
+}
+
+/* Tablet Portrait Khusus (768px – 834px · iPad / iPad Air / Galaxy Tab Portrait) */
+@media (min-width: 768px) and (max-width: 834px) {
+  .topbar-in {
+    padding: 0 16px !important;
+    gap: 10px !important;
+  }
+  .view {
+    padding: 16px 16px calc(88px + env(safe-area-inset-bottom)) !important;
+  }
+  .qb-stat-grid,
+  .qb-result-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .tutor-msg-bubble {
+    max-width: 90%;
+  }
+}

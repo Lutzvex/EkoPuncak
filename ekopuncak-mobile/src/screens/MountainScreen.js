@@ -3,7 +3,6 @@ import {
   Alert,
   Animated,
   AppState,
-  Dimensions,
   Image,
   ImageBackground,
   Platform,
@@ -13,6 +12,7 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -49,10 +49,7 @@ import {
   stopExpeditionBgm,
 } from '../core/expedition-audio';
 import { AVATAR_ASSETS } from '../components/avatar-manifest';
-import {
-  generateParametricQuestion,
-  getExpeditionPosQuestions,
-} from '../utils/hybrid-question-engine';
+import { drawMountainQuestionsAsync } from '../utils/mountain-question-engine';
 import AvatarRenderer from '../components/AvatarRenderer';
 import RakaMascot from '../components/RakaMascot';
 import QuizBattleModal from '../components/QuizBattleModal';
@@ -370,7 +367,7 @@ export default function MountainScreen({ navigation }) {
   };
 
   const loadPosQuestionsAndOpen = useCallback(
-    async (mtn, posNode) => {
+    async (mtn, posNode, { isRetry = false } = {}) => {
       if (!mtn || !posNode || posNode.type === 'basecamp') return;
       if (hapticsOn) Haptics.selectionAsync().catch(() => {});
       playSfx('step_pos');
@@ -388,26 +385,38 @@ export default function MountainScreen({ navigation }) {
 
       const qCount = getQuestionsCountForMountain(mtn);
       const seenIds = Array.isArray(state?.seenQuestionIds) ? state.seenQuestionIds : [];
+      const activeUid = state?.user?.id || state?.user?.email || state?.user?.name || 'guest';
       try {
-        const list = await getExpeditionPosQuestions({
+        const list = await drawMountainQuestionsAsync({
+          mountainId: mtn.id,
+          mountainLevel: mtn.level,
+          posIndex: posNode.index,
+          totalPos: mtn.postCount,
           grade: userGrade,
-          difficultyLevel: mtn.difficultyTier,
           count: qCount,
-          seenIds,
-          allowAi: true,
+          isRetry,
+          userId: activeUid,
+          legacySeenIds: seenIds,
         });
         setQuizQuestions(list);
       } catch (e) {
-        const fb = [];
-        for (let i = 0; i < qCount; i += 1) {
-          fb.push(generateParametricQuestion(userGrade, mtn.difficultyTier, i));
-        }
-        setQuizQuestions(fb);
+        const fallback = await drawMountainQuestionsAsync({
+          mountainId: mtn.id,
+          mountainLevel: mtn.level,
+          posIndex: posNode.index,
+          totalPos: mtn.postCount,
+          grade: userGrade,
+          count: qCount,
+          isRetry: true,
+          userId: activeUid,
+          autoRecord: false,
+        }).catch(() => []);
+        setQuizQuestions(fallback);
       } finally {
         setQuizLoading(false);
       }
     },
-    [swRunning, hapticsOn, bgmOn, state?.seenQuestionIds, userGrade]
+    [swRunning, hapticsOn, bgmOn, state?.seenQuestionIds, state?.user?.id, state?.user?.email, state?.user?.name, userGrade]
   );
 
   const handleFinishPosQuiz = useCallback(
@@ -505,8 +514,12 @@ export default function MountainScreen({ navigation }) {
     });
   };
 
-  const screenWidth = Dimensions.get('window').width;
-  const cardWidth = Math.min(276, Math.max(232, Math.round(screenWidth * 0.72)));
+  const { width: screenWidth } = useWindowDimensions();
+  const isTablet = screenWidth >= 768;
+  const tabletContainerStyle = isTablet ? { maxWidth: 860, width: '100%', alignSelf: 'center' } : null;
+  const cardWidth = isTablet
+    ? '48.6%'
+    : Math.min(276, Math.max(232, Math.round(screenWidth * 0.72)));
 
   /* =========================================================================
      VIEW 2: HALAMAN DALAM GUNUNG — PETA POS PENDAKIAN FLEKSIBEL & BISA DIMAINKAN
@@ -537,6 +550,7 @@ export default function MountainScreen({ navigation }) {
         <ScrollView
           contentContainerStyle={[
             styles.scroll,
+            tabletContainerStyle,
             { paddingTop: topHeaderPad, paddingBottom: bottomScrollPad },
           ]}
           refreshControl={
@@ -900,7 +914,7 @@ export default function MountainScreen({ navigation }) {
           }
           onPrimaryFinish={handlePrimaryCloseQuiz}
           onFinish={handleFinishPosQuiz}
-          onRetry={() => loadPosQuestionsAndOpen(activeMountain, quizPosNode)}
+          onRetry={() => loadPosQuestionsAndOpen(activeMountain, quizPosNode, { isRetry: true })}
           onReviewWithTutor={handleReviewWrongWithTutor}
           onClose={() => {
             setQuizOpen(false);
@@ -962,6 +976,7 @@ export default function MountainScreen({ navigation }) {
       <ScrollView
         contentContainerStyle={[
           styles.scroll,
+          tabletContainerStyle,
           { paddingTop: topHeaderPad, paddingBottom: bottomScrollPad },
         ]}
         refreshControl={
@@ -986,7 +1001,7 @@ export default function MountainScreen({ navigation }) {
             <View style={{ flex: 1 }}>
               <Text style={styles.heroTitle}>Ekspedisi Naik Gunung</Text>
               <Text style={styles.heroSub}>
-                Kelas {userGrade} • Daki 148 mdpl → 8.848 mdpl hingga Olympus Mons Mars dengan bank soal hibrida anti-berulang!
+                Kelas {userGrade} • Daki 148 mdpl → 8.848 mdpl hingga Olympus Mons Mars dengan 480 soal terkurasi anti-berulang!
               </Text>
             </View>
             <Image
@@ -1112,9 +1127,15 @@ export default function MountainScreen({ navigation }) {
             </View>
 
             <ScrollView
-              horizontal={list.length > 1}
+              horizontal={!isTablet && list.length > 1}
               showsHorizontalScrollIndicator={false}
-              contentContainerStyle={list.length > 1 ? styles.cardsHScroll : styles.singleCardWrap}
+              contentContainerStyle={
+                isTablet
+                  ? { flexDirection: 'row', flexWrap: 'wrap', gap: 12 }
+                  : list.length > 1
+                    ? styles.cardsHScroll
+                    : styles.singleCardWrap
+              }
             >
               {list.map((mtn) => {
                 const unlocked = isMountainUnlocked(mtn.id, expProgress);

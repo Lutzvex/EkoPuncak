@@ -1750,12 +1750,13 @@ export function sanitizeAiQuestion(rawObj, grade, difficultyLevel) {
   });
 }
 
+export const PARAMETRIC_DISABLED = true;
+
 export function getMixPlan(difficultyLevel, totalCount) {
   const d = Math.max(1, Math.min(10, Number(difficultyLevel) || 1));
   const n = Math.max(5, Math.min(7, Number(totalCount) || (d <= 3 ? 5 : d <= 7 ? 6 : 7)));
-  if (d <= 3) return { total: n, archive: Math.min(3, n - 2), parametric: 2, ai: Math.max(0, n - 5) };
-  if (d <= 7) return { total: n, archive: 2, parametric: 2, ai: Math.max(1, n - 4) };
-  return { total: n, archive: 3, parametric: 2, ai: Math.max(2, n - 5) };
+  // Parametrik dinonaktifkan (0) — 100% menggunakan pool 480 soal statis terkurasi
+  return { total: n, archive: n, parametric: 0, ai: 0 };
 }
 
 function shuffleCopy(arr) {

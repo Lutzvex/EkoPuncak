@@ -3,7 +3,7 @@
     "name": "EkoPuncak",
     "slug": "ekopuncak-mobile",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
     "splash": {
@@ -13,24 +13,24 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "id.ekopuncak.mobile",
+      "bundleIdentifier": "com.ekopuncak.app",
       "infoPlist": {
-        "NSPhotoLibraryUsageDescription": "EkoPuncak memerlukan akses galeri untuk memilih foto profil Pendaki atau foto soal EkoTutor AI.",
-        "NSCameraUsageDescription": "EkoPuncak memerlukan akses kamera untuk mengambil foto avatar Pendaki atau memotret soal EkoTutor AI.",
-        "NSMicrophoneUsageDescription": "EkoPuncak memerlukan akses mikrofon untuk fitur Dikte suara dan Mode Suara 2 arah bersama EkoTutor AI."
+        "NSPhotoLibraryUsageDescription": "EkoPuncak memerlukan akses galeri foto untuk memilih foto profil Pendaki dan mengunggah foto soal Ekonomi ke EkoTutor AI.",
+        "NSCameraUsageDescription": "EkoPuncak memerlukan akses kamera untuk memotret soal Ekonomi yang ingin dibahas bersama EkoTutor AI atau mengambil foto avatar Pendaki.",
+        "NSMicrophoneUsageDescription": "EkoPuncak memerlukan akses mikrofon untuk fitur Dikte Suara dan Mode Suara 2 Arah bersama EkoTutor AI."
       }
     },
     "android": {
-      "package": "id.ekopuncak.mobile",
+      "package": "com.ekopuncak.app",
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#10B981"
       },
       "permissions": [
-        "READ_MEDIA_IMAGES",
-        "CAMERA",
         "RECORD_AUDIO",
+        "CAMERA",
+        "READ_MEDIA_IMAGES",
         "POST_NOTIFICATIONS"
       ]
     },

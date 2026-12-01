@@ -1,32 +1,56 @@
 /* ==========================================================================
-   EkoPuncak Mobile — Interactive Question Panel & Source Attribution
+   EkoPuncak Mobile — Interactive Question Panel (GO Expert Style)
    File: ekopuncak-mobile/src/components/QuestionInteractionPanel.js
-   100% Parity dengan Web:
-     1. QuestionSourceBar — WAJIB di bawah teks soal (internet_archive + link
-        buka browser, textbook badge, ai_generated chip)
-     2. QuestionMediaBadges — Lencana mini (Gambar, Grafik, Tabel, Benar/Salah)
-     3. QuestionInteractionPanel — 4 Tipe Soal:
-        - 'mcq' & 'cause_effect' (A–E)
-        - 'true_false_table' (Tabel No | Pernyataan | Benar | Salah + koreksi per baris)
-        - 'multi_select' (Checkbox Pilihan Ganda Kompleks + skor parsial/penuh)
+   Fitur:
+     1. DifficultyStars      — Indikator 1–5 bintang kesulitan (★/☆ + LOTS/MOTS/HOTS)
+     2. QuestionSourceBar    — Atribusi sumber akurat di bawah stem
+     3. QuestionMediaBadges  — Lencana mini (Tabel, Grafik, Diagram, Matriks B/S)
+     4. QuestionInteractionPanel — 4 Tipe Soal dengan review ala GO Expert:
+        - PG ('mcq'/'cause_effect'): tanda centang hijau ✓ & silang × di mode review
+        - Matriks B/S ('true_false_table'/'matrix_tf'): header Pernyataan | Benar | Salah,
+          radio bundar saat pengerjaan, blok highlight hijau/merah per sel saat review
+        - PG Kompleks ('multi_select')
+     5. SolutionToggleBlock  — Tombol "Tampilkan Solusi" / "Sembunyikan Solusi" ->
+        panel "Solusi :" bersih tanpa LaTeX mentah
    ========================================================================== */
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Text, Pressable, StyleSheet, Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { extractQuestionBadges } from '../core/hots-bank-merger';
+import {
+  stripRawLatex,
+  normalizeDifficultyNumber,
+  getDifficultyTier,
+} from '../utils/question-text-cleaner';
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E'];
 
-const BADGE_STYLE_MAP = {
-  image: { bg: '#FEF3C7', darkBg: 'rgba(245,158,11,0.2)', fg: '#B45309', darkFg: '#FBBF24' },
-  chart: { bg: '#D1FAE5', darkBg: 'rgba(16,185,129,0.2)', fg: '#047857', darkFg: '#34D399' },
-  diagram: { bg: '#E0E7FF', darkBg: 'rgba(99,102,241,0.2)', fg: '#4338CA', darkFg: '#A5B4FC' },
-  table: { bg: '#E0F2FE', darkBg: 'rgba(14,165,233,0.2)', fg: '#0369A1', darkFg: '#38BDF8' },
-  tf: { bg: '#FCE7F3', darkBg: 'rgba(236,72,153,0.2)', fg: '#BE185D', darkFg: '#F472B6' },
-  multi: { bg: '#EDE9FE', darkBg: 'rgba(139,92,246,0.2)', fg: '#6D28D9', darkFg: '#C4B5FD' },
-  ce: { bg: '#FFEDD5', darkBg: 'rgba(249,115,22,0.2)', fg: '#C2410C', darkFg: '#FB923C' },
-};
+export function DifficultyStars({ item, difficulty, showTier = true, size = 13 }) {
+  const { isDark } = useTheme();
+  const d = typeof difficulty === 'number' ? Math.max(1, Math.min(5, Math.round(difficulty))) : normalizeDifficultyNumber(item);
+  const tier = getDifficultyTier(d);
+  const tierStyle =
+    tier === 'LOTS'
+      ? { bg: isDark ? 'rgba(16,185,129,0.18)' : '#ECFDF5', fg: isDark ? '#6EE7B7' : '#047857' }
+      : tier === 'MOTS'
+        ? { bg: isDark ? 'rgba(245,158,11,0.18)' : '#FFFBEB', fg: isDark ? '#FCD34D' : '#B45309' }
+        : { bg: isDark ? 'rgba(239,68,68,0.18)' : '#FEF2F2', fg: isDark ? '#FCA5A5' : '#B91C1C' };
+
+  return (
+    <View style={styles.starsRow}>
+      <Text style={{ fontSize: size, color: '#F59E0B', letterSpacing: 1 }}>
+        {'★'.repeat(d)}
+        <Text style={{ color: isDark ? '#475569' : '#CBD5E1' }}>{'☆'.repeat(5 - d)}</Text>
+      </Text>
+      {showTier ? (
+        <View style={[styles.tierPill, { backgroundColor: tierStyle.bg }]}>
+          <Text style={[styles.tierPillText, { color: tierStyle.fg }]}>{tier}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
 
 export function QuestionMediaBadges({ item, badges: propBadges, maxCount = 4 }) {
   const { isDark } = useTheme();
@@ -61,16 +85,10 @@ export function QuestionMediaBadges({ item, badges: propBadges, maxCount = 4 }) 
   );
 }
 
-/**
- * Baris Atribusi Sumber WAJIB tepat di bawah teks soal (sebelum opsi / tabel Benar-Salah):
- *  - internet_archive: Sumber: {source_name} — {source_detail} + tombol buka URL eksternal
- *  - textbook        : Sumber: {source_name} ({source_detail})
- *  - ai_generated    : Sumber: Soal Adaptif EkoTutor AI
- */
 export function QuestionSourceBar({ item }) {
   const { isDark } = useTheme();
   if (!item || typeof item !== 'object') return null;
-  const srcType = item.source_type || 'ai_generated';
+  const srcType = item.source_type || (item.sourceType === 'buku_paket' ? 'textbook' : item.sourceType === 'arsip_internet' ? 'internet_archive' : 'ai_generated');
 
   if (srcType === 'internet_archive') {
     const url = String(item.source_url || '').trim();
@@ -88,9 +106,9 @@ export function QuestionSourceBar({ item }) {
         <View style={styles.sourceLeft}>
           <Ionicons name="globe-outline" size={15} color={isDark ? '#38BDF8' : '#0284C7'} />
           <Text style={[styles.sourceText, { color: isDark ? '#E0F2FE' : '#0C4A6E' }]}>
-            <Text style={{ fontWeight: '800' }}>Sumber: </Text>
-            {item.source_name || 'Arsip Ujian Ekonomi'}
-            {item.source_detail ? ` — ${item.source_detail}` : ''}
+            <Text style={{ fontWeight: '800' }}>Arsip Internet: </Text>
+            {item.source_name || item.sourceLabel || 'Arsip Ujian Ekonomi'}
+            {item.source_detail && !String(item.source_name || '').includes(item.source_detail) ? ` — ${item.source_detail}` : ''}
           </Text>
         </View>
         {validUrl ? (
@@ -127,9 +145,9 @@ export function QuestionSourceBar({ item }) {
         <View style={styles.sourceLeft}>
           <Ionicons name="book-outline" size={15} color={isDark ? '#34D399' : '#059669'} />
           <Text style={[styles.sourceText, { color: isDark ? '#D1FAE5' : '#064E3B' }]}>
-            <Text style={{ fontWeight: '800' }}>Sumber: </Text>
-            {item.source_name || 'Buku Paket Ekonomi Kemendikbudristek'}
-            {item.source_detail ? ` (${item.source_detail})` : ''}
+            <Text style={{ fontWeight: '800' }}>Buku Paket: </Text>
+            {item.source_name || item.sourceLabel || 'Buku Paket Ekonomi Kemendikbudristek'}
+            {item.source_detail && !String(item.source_name || '').includes(item.source_detail) ? ` (${item.source_detail})` : ''}
           </Text>
         </View>
       </View>
@@ -141,17 +159,142 @@ export function QuestionSourceBar({ item }) {
       style={[
         styles.sourceBar,
         {
-          backgroundColor: isDark ? 'rgba(148,163,184,0.12)' : '#F8FAFC',
-          borderColor: isDark ? 'rgba(148,163,184,0.24)' : '#E2E8F0',
+          backgroundColor: isDark ? 'rgba(139,92,246,0.14)' : '#F5F3FF',
+          borderColor: isDark ? 'rgba(167,139,250,0.32)' : '#DDD6FE',
         },
       ]}
     >
       <View style={styles.sourceLeft}>
-        <Ionicons name="sparkles-outline" size={14} color={isDark ? '#94A3B8' : '#64748B'} />
-        <Text style={[styles.sourceText, { color: isDark ? '#CBD5E1' : '#475569' }]}>
-          Sumber: Soal Adaptif EkoTutor AI
+        <Ionicons name="sparkles-outline" size={14} color={isDark ? '#C4B5FD' : '#6D28D9'} />
+        <Text style={[styles.sourceText, { color: isDark ? '#EDE9FE' : '#4C1D95' }]}>
+          <Text style={{ fontWeight: '800' }}>Adaptif AI: </Text>
+          {item.source_name || item.sourceLabel || 'Studi Kasus Ekonomi Modern'}
         </Text>
       </View>
+    </View>
+  );
+}
+
+/**
+ * Panel Solusi Collapsible ala GO Expert:
+ * Tombol "Tampilkan Solusi" / "Sembunyikan Solusi" -> box "Solusi :" bersih tanpa LaTeX mentah.
+ */
+export function SolutionToggleBlock({ item, defaultOpen = false, forcedOpen = null }) {
+  const { theme, isDark, fs } = useTheme();
+  const [open, setOpen] = useState(Boolean(defaultOpen));
+
+  useEffect(() => {
+    if (forcedOpen !== null && forcedOpen !== undefined) {
+      setOpen(Boolean(forcedOpen));
+    }
+  }, [forcedOpen]);
+
+  if (!item) return null;
+  const rawSol = item.solution !== undefined && item.solution !== '' ? item.solution : (item.explanation || item.exp || '');
+  const cleanSteps = Array.isArray(rawSol)
+    ? rawSol.map((s) => stripRawLatex(s)).filter(Boolean)
+    : stripRawLatex(rawSol)
+        .split('\n')
+        .map((s) => s.trim())
+        .filter(Boolean);
+  const formulaHint = item.formulaHint ? stripRawLatex(item.formulaHint) : '';
+  const isMatrix = item.questionType === 'matrix_tf' || item.question_type === 'true_false_table';
+  const stmts = isMatrix && Array.isArray(item.statements) ? item.statements : [];
+
+  return (
+    <View style={styles.solWrap}>
+      <Pressable
+        onPress={() => setOpen((v) => !v)}
+        style={[
+          styles.solToggleBtn,
+          {
+            backgroundColor: open
+              ? (isDark ? 'rgba(16,185,129,0.2)' : '#ECFDF5')
+              : (isDark ? 'rgba(148,163,184,0.14)' : '#F1F5F9'),
+            borderColor: open ? '#10B981' : (theme?.border || '#CBD5E1'),
+          },
+        ]}
+      >
+        <Ionicons
+          name={open ? 'eye-off-outline' : 'bulb-outline'}
+          size={16}
+          color={open ? '#059669' : (isDark ? '#E2E8F0' : '#0F172A')}
+        />
+        <Text
+          style={[
+            styles.solToggleText,
+            { color: open ? (isDark ? '#6EE7B7' : '#047857') : (theme?.text || '#0F172A') },
+          ]}
+        >
+          {open ? 'Sembunyikan Solusi' : 'Tampilkan Solusi'}
+        </Text>
+        <Ionicons
+          name={open ? 'chevron-up' : 'chevron-down'}
+          size={16}
+          color={open ? '#059669' : (theme?.muted || '#64748B')}
+        />
+      </Pressable>
+
+      {open ? (
+        <View
+          style={[
+            styles.solBox,
+            {
+              backgroundColor: isDark ? 'rgba(15,23,42,0.88)' : '#F8FAFC',
+              borderColor: isDark ? 'rgba(52,211,153,0.38)' : '#A7F3D0',
+            },
+          ]}
+        >
+          <Text style={[styles.solHeading, { color: isDark ? '#34D399' : '#047857', fontSize: fs(13.5) }]}>
+            Solusi :
+          </Text>
+          {formulaHint ? (
+            <View
+              style={[
+                styles.formulaBadge,
+                {
+                  backgroundColor: isDark ? 'rgba(14,165,233,0.16)' : '#E0F2FE',
+                  borderColor: isDark ? 'rgba(56,189,248,0.3)' : '#BAE6FD',
+                },
+              ]}
+            >
+              <Text style={[styles.formulaText, { color: isDark ? '#7DD3FC' : '#0369A1', fontSize: fs(12.5) }]}>
+                Rumus Kunci: {formulaHint}
+              </Text>
+            </View>
+          ) : null}
+
+          {stmts.length ? (
+            <View style={{ gap: 5, marginBottom: cleanSteps.length ? 8 : 0 }}>
+              {stmts.map((st, idx) => {
+                const expected = typeof st.answer === 'boolean' ? st.answer : Boolean(st.isTrue);
+                return (
+                  <Text key={idx} style={[styles.solBody, { color: theme?.text || '#1E293B', fontSize: fs(13) }]}>
+                    <Text style={{ fontWeight: '800', color: expected ? '#059669' : '#DC2626' }}>
+                      ({idx + 1}) {expected ? 'Benar' : 'Salah'}:{' '}
+                    </Text>
+                    {st.explanation ? stripRawLatex(st.explanation) : stripRawLatex(st.text)}
+                  </Text>
+                );
+              })}
+            </View>
+          ) : null}
+
+          {cleanSteps.length ? (
+            <View style={{ gap: 6 }}>
+              {cleanSteps.map((step, i) => (
+                <Text key={i} style={[styles.solBody, { color: theme?.text || '#1E293B', fontSize: fs(13) }]}>
+                  {step}
+                </Text>
+              ))}
+            </View>
+          ) : (
+            <Text style={[styles.solBody, { color: theme?.muted || '#64748B', fontSize: fs(13) }]}>
+              Tinjau kembali konsep dan hubungan variabel ekonomi pada soal di atas.
+            </Text>
+          )}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -174,10 +317,10 @@ export default function QuestionInteractionPanel({
   };
   if (!item) return null;
 
-  const qType = item.question_type || 'mcq';
-  const isEvalVisible = Boolean(checked && mode === 'latihan');
+  const qType = item.questionType === 'matrix_tf' ? 'true_false_table' : (item.question_type || 'mcq');
+  const isEvalVisible = Boolean(checked && (mode === 'latihan' || mode === 'review'));
 
-  /* ---------------- 1. TABEL BENAR / SALAH ---------------- */
+  /* ---------------- 1. MATRIKS BENAR / SALAH (GO EXPERT) ---------------- */
   if (qType === 'true_false_table') {
     const stmts = Array.isArray(item.statements) ? item.statements : [];
     const arr = Array.isArray(answer) ? answer : [];
@@ -185,99 +328,118 @@ export default function QuestionInteractionPanel({
     const rowResults = evaluation?.rowResults || [];
 
     const setRow = (idx, boolVal) => {
-      if (isEvalVisible) return;
+      if (isEvalVisible || !onChangeAnswer) return;
       const next = stmts.map((_, i) => (i === idx ? boolVal : (typeof arr[i] === 'boolean' ? arr[i] : null)));
       onChangeAnswer(next);
     };
 
     return (
       <View style={styles.tfWrap}>
-        <View style={[styles.guideBar, { backgroundColor: isDark ? 'rgba(236,72,153,0.14)' : '#FDF2F8', borderColor: isDark ? 'rgba(244,114,182,0.3)' : '#FBCFE8' }]}>
-          <Text style={[styles.guideText, { color: isDark ? '#F9A8D4' : '#9D174D' }]}>
-            Tabel Benar / Salah · Pilih Benar atau Salah di tiap baris ({filled}/{stmts.length} dipilih)
+        <View style={[styles.guideBar, { backgroundColor: isDark ? 'rgba(14,165,233,0.14)' : '#F0F9FF', borderColor: isDark ? 'rgba(56,189,248,0.3)' : '#BAE6FD' }]}>
+          <Text style={[styles.guideText, { color: isDark ? '#7DD3FC' : '#0369A1' }]}>
+            Matriks Benar / Salah · Tentukan kebenaran tiap pernyataan ({filled}/{stmts.length} dipilih)
           </Text>
         </View>
 
         <View style={[styles.tfTableBox, { borderColor: colors.border, backgroundColor: colors.card }]}>
-          <View style={[styles.tfHeader, { backgroundColor: isDark ? 'rgba(148,163,184,0.12)' : '#F1F5F9', borderBottomColor: colors.border }]}>
-            <Text style={[styles.tfHeadCell, { width: 28, textAlign: 'center', color: colors.textMuted }]}>No</Text>
-            <Text style={[styles.tfHeadCell, { flex: 1, color: colors.textMuted }]}>Pernyataan</Text>
-            <Text style={[styles.tfHeadCell, { width: 124, textAlign: 'center', color: colors.textMuted }]}>Benar / Salah</Text>
+          <View style={[styles.tfHeader, { backgroundColor: isDark ? 'rgba(148,163,184,0.14)' : '#F1F5F9', borderBottomColor: colors.border }]}>
+            <Text style={[styles.tfHeadCell, { flex: 1, color: colors.text }]}>Pernyataan</Text>
+            <Text style={[styles.tfHeadCell, { width: 64, textAlign: 'center', color: colors.text }]}>Benar</Text>
+            <Text style={[styles.tfHeadCell, { width: 64, textAlign: 'center', color: colors.text }]}>Salah</Text>
           </View>
 
           {stmts.map((st, idx) => {
             const val = typeof arr[idx] === 'boolean' ? arr[idx] : null;
-            const expected = Boolean(st.isTrue);
+            const expected = typeof st.answer === 'boolean' ? st.answer : Boolean(st.isTrue);
             const rr = rowResults[idx];
             const rowOk = rr ? rr.isCorrect : val === expected;
 
-            let rowBg = 'transparent';
-            if (isEvalVisible) {
-              rowBg = rowOk
-                ? (isDark ? 'rgba(16,185,129,0.14)' : '#ECFDF5')
-                : (isDark ? 'rgba(239,68,68,0.14)' : '#FEF2F2');
-            }
+            const cellState = (colBool) => {
+              const isPicked = val === colBool;
+              const isKey = expected === colBool;
+              if (!isEvalVisible) {
+                return {
+                  bg: isPicked ? (isDark ? 'rgba(16,185,129,0.18)' : '#ECFDF5') : 'transparent',
+                  dotBorder: isPicked ? '#10B981' : colors.textMuted,
+                  dotFill: isPicked ? '#10B981' : null,
+                  mark: null,
+                };
+              }
+              // Mode Review ala GO Expert: highlight blok hijau penuh untuk jawaban benar, merah untuk salah!
+              if (isKey) {
+                return {
+                  bg: isDark ? 'rgba(16,185,129,0.28)' : '#DCFCE7',
+                  dotBorder: '#059669',
+                  dotFill: isPicked ? '#059669' : null,
+                  mark: '✓',
+                  markColor: isDark ? '#6EE7B7' : '#047857',
+                };
+              }
+              if (isPicked && !isKey) {
+                return {
+                  bg: isDark ? 'rgba(239,68,68,0.28)' : '#FEE2E2',
+                  dotBorder: '#DC2626',
+                  dotFill: '#DC2626',
+                  mark: '×',
+                  markColor: isDark ? '#FCA5A5' : '#B91C1C',
+                };
+              }
+              return { bg: 'transparent', dotBorder: colors.border, dotFill: null, mark: null };
+            };
+
+            const benState = cellState(true);
+            const salState = cellState(false);
 
             return (
-              <View
-                key={idx}
-                style={[styles.tfRow, { borderBottomColor: colors.border, backgroundColor: rowBg }]}
-              >
-                <View style={styles.tfRowMain}>
-                  <Text style={[styles.tfNo, { color: colors.textMuted }]}>{idx + 1}.</Text>
-                  <Text style={[styles.tfStmtText, { color: colors.text, fontSize: fs(13.5) }]}>{st.text}</Text>
-                </View>
+              <View key={idx} style={[styles.tfMatrixRow, { borderBottomColor: colors.border }]}>
+                <View style={styles.tfMatrixTop}>
+                  <View style={styles.tfStmtCol}>
+                    <Text style={[styles.tfStmtText, { color: colors.text, fontSize: fs(13) }]}>
+                      <Text style={{ fontWeight: '800', color: colors.textMuted }}>{idx + 1}. </Text>
+                      {stripRawLatex(st.text)}
+                    </Text>
+                  </View>
 
-                <View style={styles.tfBtnGroup}>
                   <Pressable
                     onPress={() => setRow(idx, true)}
                     disabled={isEvalVisible}
                     style={[
-                      styles.tfPill,
-                      {
-                        borderColor: val === true ? '#10B981' : colors.border,
-                        backgroundColor: val === true ? (isDark ? 'rgba(16,185,129,0.28)' : '#D1FAE5') : colors.surface,
-                      },
-                      isEvalVisible && expected === true ? { borderColor: '#10B981', borderWidth: 2 } : null,
+                      styles.tfRadioCell,
+                      { borderLeftColor: colors.border, backgroundColor: benState.bg },
                     ]}
+                    accessibilityLabel={`Pernyataan ${idx + 1} Benar`}
                   >
-                    <View style={[styles.tfRadioDot, { borderColor: val === true ? '#10B981' : colors.textMuted }]}>
-                      {val === true ? <View style={[styles.tfRadioFill, { backgroundColor: '#10B981' }]} /> : null}
+                    <View style={[styles.tfRadioDot, { borderColor: benState.dotBorder }]}>
+                      {benState.dotFill ? <View style={[styles.tfRadioFill, { backgroundColor: benState.dotFill }]} /> : null}
                     </View>
-                    <Text style={[styles.tfPillText, { color: val === true ? (isDark ? '#6EE7B7' : '#047857') : colors.text }]}>
-                      Benar
-                    </Text>
+                    {benState.mark ? (
+                      <Text style={[styles.tfCellMark, { color: benState.markColor }]}>{benState.mark}</Text>
+                    ) : null}
                   </Pressable>
 
                   <Pressable
                     onPress={() => setRow(idx, false)}
                     disabled={isEvalVisible}
                     style={[
-                      styles.tfPill,
-                      {
-                        borderColor: val === false ? '#EF4444' : colors.border,
-                        backgroundColor: val === false ? (isDark ? 'rgba(239,68,68,0.25)' : '#FEE2E2') : colors.surface,
-                      },
-                      isEvalVisible && expected === false ? { borderColor: '#10B981', borderWidth: 2 } : null,
+                      styles.tfRadioCell,
+                      { borderLeftColor: colors.border, backgroundColor: salState.bg },
                     ]}
+                    accessibilityLabel={`Pernyataan ${idx + 1} Salah`}
                   >
-                    <View style={[styles.tfRadioDot, { borderColor: val === false ? '#EF4444' : colors.textMuted }]}>
-                      {val === false ? <View style={[styles.tfRadioFill, { backgroundColor: '#EF4444' }]} /> : null}
+                    <View style={[styles.tfRadioDot, { borderColor: salState.dotBorder }]}>
+                      {salState.dotFill ? <View style={[styles.tfRadioFill, { backgroundColor: salState.dotFill }]} /> : null}
                     </View>
-                    <Text style={[styles.tfPillText, { color: val === false ? (isDark ? '#FCA5A5' : '#B91C1C') : colors.text }]}>
-                      Salah
-                    </Text>
+                    {salState.mark ? (
+                      <Text style={[styles.tfCellMark, { color: salState.markColor }]}>{salState.mark}</Text>
+                    ) : null}
                   </Pressable>
                 </View>
 
                 {isEvalVisible ? (
-                  <View style={styles.tfEvalBlock}>
+                  <View style={[styles.tfMatrixFoot, { backgroundColor: rowOk ? (isDark ? 'rgba(16,185,129,0.1)' : '#F0FDF4') : (isDark ? 'rgba(239,68,68,0.1)' : '#FEF2F2') }]}>
                     <Text style={[styles.tfEvalBadge, { color: rowOk ? '#059669' : '#DC2626' }]}>
-                      {rowOk ? '✓ Tepat' : `✕ Keliru · Kunci: ${expected ? 'Benar' : 'Salah'}`}
+                      {rowOk ? '✓ Tepat' : `× Keliru · Kunci: ${expected ? 'Benar' : 'Salah'}`}
                     </Text>
-                    {st.explanation ? (
-                      <Text style={[styles.tfEvalExp, { color: colors.textMuted }]}>{st.explanation}</Text>
-                    ) : null}
                   </View>
                 ) : null}
               </View>
@@ -306,13 +468,13 @@ export default function QuestionInteractionPanel({
 
   /* ---------------- 2. PILIHAN GANDA KOMPLEKS (MULTI-SELECT) ---------------- */
   if (qType === 'multi_select') {
-    const opts = Array.isArray(item.opts) ? item.opts : [];
+    const opts = Array.isArray(item.opts) ? item.opts : (Array.isArray(item.options) ? item.options : []);
     const pickedArr = Array.isArray(answer) ? answer.map(Number) : [];
     const pickedSet = new Set(pickedArr);
     const expectedSet = new Set((Array.isArray(item.correctIndices) ? item.correctIndices : []).map(Number));
 
     const toggleOpt = (oi) => {
-      if (isEvalVisible) return;
+      if (isEvalVisible || !onChangeAnswer) return;
       const next = new Set(pickedSet);
       if (next.has(oi)) next.delete(oi);
       else next.add(oi);
@@ -344,12 +506,12 @@ export default function QuestionInteractionPanel({
             } else if (isPicked && !isKey) {
               borderCol = '#EF4444';
               bgCol = isDark ? 'rgba(239,68,68,0.18)' : '#FEF2F2';
-              statusLabel = '✕ Keliru';
+              statusLabel = '× Keliru';
               statusCol = '#DC2626';
             } else if (!isPicked && isKey) {
               borderCol = '#F59E0B';
               bgCol = isDark ? 'rgba(245,158,11,0.16)' : '#FFFBEB';
-              statusLabel = 'Kunci Benar';
+              statusLabel = '✓ Kunci Benar';
               statusCol = '#D97706';
             }
           } else if (isPicked) {
@@ -376,7 +538,7 @@ export default function QuestionInteractionPanel({
                 {isPicked ? <Ionicons name="checkmark" size={14} color="#FFFFFF" /> : null}
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.optText, { color: colors.text, fontSize: fs(13.5) }]}>{optText}</Text>
+                <Text style={[styles.optText, { color: colors.text, fontSize: fs(13.5) }]}>{stripRawLatex(optText)}</Text>
                 {statusLabel ? (
                   <Text style={[styles.multiTag, { color: statusCol }]}>{statusLabel}</Text>
                 ) : null}
@@ -404,8 +566,9 @@ export default function QuestionInteractionPanel({
     );
   }
 
-  /* ---------------- 3. MCQ & SEBAB-AKIBAT (A–E) ---------------- */
-  const opts = Array.isArray(item.opts) ? item.opts : [];
+  /* ---------------- 3. PILIHAN GANDA A–E (GO EXPERT REVIEW) ---------------- */
+  const opts = Array.isArray(item.opts) ? item.opts : (Array.isArray(item.options) ? item.options : []);
+  const correctIdx = Number(item.answerIndex !== undefined ? item.answerIndex : item.correctIndex);
   const sel = answer !== null && answer !== undefined && !Number.isNaN(Number(answer)) ? Number(answer) : null;
   const isCE = qType === 'cause_effect' || item.type === 'sebab_akibat';
 
@@ -420,24 +583,35 @@ export default function QuestionInteractionPanel({
       ) : null}
 
       {opts.map((optText, oi) => {
+        const isCorrectKey = oi === correctIdx;
+        const isPicked = sel === oi;
         let borderCol = colors.border;
         let bgCol = colors.surface;
         let badgeBg = isDark ? '#334155' : '#F1F5F9';
         let badgeFg = colors.text;
+        let markSymbol = '';
+        let markColor = colors.textMuted;
 
         if (isEvalVisible) {
-          if (oi === Number(item.correctIndex)) {
+          if (isCorrectKey) {
             borderCol = '#10B981';
-            bgCol = isDark ? 'rgba(16,185,129,0.18)' : '#ECFDF5';
+            bgCol = isDark ? 'rgba(16,185,129,0.22)' : '#ECFDF5';
             badgeBg = '#10B981';
             badgeFg = '#FFFFFF';
-          } else if (sel === oi) {
+            markSymbol = '✓';
+            markColor = '#059669';
+          } else if (isPicked) {
             borderCol = '#EF4444';
-            bgCol = isDark ? 'rgba(239,68,68,0.18)' : '#FEF2F2';
+            bgCol = isDark ? 'rgba(239,68,68,0.2)' : '#FEF2F2';
             badgeBg = '#EF4444';
             badgeFg = '#FFFFFF';
+            markSymbol = '×';
+            markColor = '#DC2626';
+          } else {
+            markSymbol = '×';
+            markColor = isDark ? '#64748B' : '#94A3B8';
           }
-        } else if (sel === oi) {
+        } else if (isPicked) {
           borderCol = '#10B981';
           bgCol = isDark ? 'rgba(16,185,129,0.16)' : '#ECFDF5';
           badgeBg = '#10B981';
@@ -447,14 +621,46 @@ export default function QuestionInteractionPanel({
         return (
           <Pressable
             key={oi}
-            onPress={() => !isEvalVisible && onChangeAnswer(oi)}
+            onPress={() => !isEvalVisible && onChangeAnswer && onChangeAnswer(oi)}
             disabled={isEvalVisible}
             style={[styles.optCard, { borderColor: borderCol, backgroundColor: bgCol }]}
           >
             <View style={[styles.letterBadge, { backgroundColor: badgeBg }]}>
               <Text style={[styles.letterText, { color: badgeFg }]}>{LETTERS[oi] || String.fromCharCode(65 + oi)}</Text>
             </View>
-            <Text style={[styles.optText, { color: colors.text, flex: 1, fontSize: fs(13.5) }]}>{optText}</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.optText, { color: colors.text, fontSize: fs(13.5) }]}>{stripRawLatex(optText)}</Text>
+              {isEvalVisible && (isPicked || isCorrectKey) ? (
+                <Text
+                  style={[
+                    styles.pickTag,
+                    { color: isCorrectKey ? (isDark ? '#6EE7B7' : '#047857') : (isDark ? '#FCA5A5' : '#DC2626') },
+                  ]}
+                >
+                  {isPicked && isCorrectKey
+                    ? 'Pilihanmu · Tepat'
+                    : isCorrectKey
+                      ? 'Kunci Benar'
+                      : 'Pilihanmu · Keliru'}
+                </Text>
+              ) : null}
+            </View>
+            {isEvalVisible && markSymbol ? (
+              <View
+                style={[
+                  styles.goMarkCircle,
+                  {
+                    backgroundColor: isCorrectKey
+                      ? (isDark ? 'rgba(16,185,129,0.25)' : '#DCFCE7')
+                      : isPicked
+                        ? (isDark ? 'rgba(239,68,68,0.25)' : '#FEE2E2')
+                        : 'transparent',
+                  },
+                ]}
+              >
+                <Text style={[styles.goMarkText, { color: markColor }]}>{markSymbol}</Text>
+              </View>
+            ) : null}
           </Pressable>
         );
       })}
@@ -463,6 +669,9 @@ export default function QuestionInteractionPanel({
 }
 
 const styles = StyleSheet.create({
+  starsRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  tierPill: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 },
+  tierPillText: { fontSize: 10, fontWeight: '800' },
   badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 5 },
   mediaBadge: { paddingHorizontal: 7, paddingVertical: 2.5, borderRadius: 6 },
   mediaBadgeText: { fontSize: 10.5, fontWeight: '800' },
@@ -498,36 +707,32 @@ const styles = StyleSheet.create({
   guideText: { fontSize: 11.5, fontWeight: '700', lineHeight: 16 },
   tfWrap: { gap: 8 },
   tfTableBox: { borderRadius: 12, borderWidth: 1, overflow: 'hidden' },
-  tfHeader: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 8, borderBottomWidth: 1 },
-  tfHeadCell: { fontSize: 11, fontWeight: '800' },
-  tfRow: { paddingHorizontal: 10, paddingVertical: 10, borderBottomWidth: 1, gap: 8 },
-  tfRowMain: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
-  tfNo: { width: 22, fontSize: 13, fontWeight: '800' },
-  tfStmtText: { flex: 1, lineHeight: 19, fontWeight: '500' },
-  tfBtnGroup: { flexDirection: 'row', gap: 8, paddingLeft: 26 },
-  tfPill: {
-    flex: 1,
-    flexDirection: 'row',
+  tfHeader: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 9, borderBottomWidth: 1 },
+  tfHeadCell: { fontSize: 11.5, fontWeight: '800' },
+  tfMatrixRow: { borderBottomWidth: 1 },
+  tfMatrixTop: { flexDirection: 'row', alignItems: 'stretch' },
+  tfStmtCol: { flex: 1, paddingHorizontal: 10, paddingVertical: 10, justifyContent: 'center' },
+  tfStmtText: { lineHeight: 19, fontWeight: '500' },
+  tfRadioCell: {
+    width: 64,
+    borderLeftWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 8,
-    borderRadius: 10,
-    borderWidth: 1.4,
+    paddingVertical: 10,
+    gap: 4,
   },
   tfRadioDot: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    borderWidth: 1.8,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tfRadioFill: { width: 8, height: 8, borderRadius: 4 },
-  tfPillText: { fontSize: 12.5, fontWeight: '800' },
-  tfEvalBlock: { paddingLeft: 26, gap: 2 },
-  tfEvalBadge: { fontSize: 11.5, fontWeight: '800' },
-  tfEvalExp: { fontSize: 11.5, lineHeight: 16 },
+  tfRadioFill: { width: 9, height: 9, borderRadius: 5 },
+  tfCellMark: { fontSize: 13, fontWeight: '900' },
+  tfMatrixFoot: { paddingHorizontal: 10, paddingVertical: 5 },
+  tfEvalBadge: { fontSize: 11, fontWeight: '800' },
   optStack: { gap: 8 },
   optCard: {
     flexDirection: 'row',
@@ -547,6 +752,16 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   letterText: { fontSize: 13, fontWeight: '800' },
+  goMarkCircle: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 1,
+  },
+  goMarkText: { fontSize: 15, fontWeight: '900' },
+  pickTag: { fontSize: 11, fontWeight: '800', marginTop: 4 },
   checkbox: {
     width: 22,
     height: 22,
@@ -566,4 +781,31 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   summaryText: { fontSize: 12, fontWeight: '700', lineHeight: 17 },
+  solWrap: { marginTop: 12, gap: 8 },
+  solToggleBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 11,
+    borderWidth: 1.2,
+  },
+  solToggleText: { fontSize: 13, fontWeight: '800' },
+  solBox: {
+    borderRadius: 12,
+    borderWidth: 1.2,
+    padding: 13,
+    gap: 7,
+  },
+  solHeading: { fontWeight: '900', letterSpacing: 0.2 },
+  formulaBadge: {
+    borderRadius: 9,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  formulaText: { fontWeight: '700', lineHeight: 18 },
+  solBody: { lineHeight: 20 },
 });

@@ -1,0 +1,26 @@
+{
+  "name": "EkoPuncak — Petualangan & Belajar Ekonomi SMA",
+  "short_name": "EkoPuncak",
+  "description": "Platform belajar interaktif Ekonomi SMA Kelas 10–12 dengan gamifikasi Naik Gunung, Bank Soal HOTS, dan EkoTutor AI.",
+  "start_url": "/app.html",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#059669",
+  "background_color": "#0B1120",
+  "lang": "id",
+  "icons": [
+    {
+      "src": "/assets/brand/logo-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/brand/logo-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

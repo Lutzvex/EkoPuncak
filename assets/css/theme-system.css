@@ -4714,3 +4714,73 @@ html[lang="ru"] .qb-opt-btn {
     grid-template-columns: 1fr;
   }
 }
+
+/* ==========================================================================
+   Optimasi Responsif Tablet & PWA Standalone (768px – 1024px · iPad & Tab)
+   ========================================================================== */
+@media (display-mode: standalone) {
+  body {
+    overscroll-behavior-y: none;
+  }
+  .topbar {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1024px) {
+  /* Kontainer utama Bank Soal, Naik Gunung, EkoTutor AI & Pengaturan tetap lega di layar Tablet */
+  .view {
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .qr-table-wrap,
+  .tutor-md-table-wrap,
+  .qb-media-table-wrap {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .qr-card,
+  .qb-card,
+  .set-detail-card,
+  .tp-qb-dist-card {
+    min-width: 0;
+  }
+
+  .tp-qb-dist-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .tp-qb-filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .set-master-detail {
+    grid-template-columns: 240px minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 834px) {
+  /* iPad Portrait (768px – 834px): cegah kolom kanan terjepit */
+  .set-master-detail {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .tp-qb-dist-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .qb-rev-nav-strip {
+    gap: 6px;
+  }
+
+  .qr-matrix-table th,
+  .qr-matrix-table td {
+    padding: 9px 10px;
+    font-size: 13px;
+  }
+}

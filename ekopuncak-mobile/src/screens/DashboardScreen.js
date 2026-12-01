@@ -11,6 +11,7 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -103,6 +104,9 @@ function formatShortPosBadge(ch) {
 
 export default function DashboardScreen({ navigation }) {
   const insets = useSafeAreaInsets();
+  const { width: screenW } = useWindowDimensions();
+  const isTablet = screenW >= 768;
+  const tabletContainerStyle = isTablet ? { maxWidth: 860, width: '100%', alignSelf: 'center' } : null;
   const androidTop = Platform.OS === 'android' ? (StatusBar.currentHeight || 28) : 0;
   const topHeaderPad = Math.max(insets.top, androidTop, 20) + 8;
   const bottomPad = Math.max(insets.bottom, 16);
@@ -319,7 +323,11 @@ export default function DashboardScreen({ navigation }) {
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
       <ScrollView
-        contentContainerStyle={[styles.scroll, { paddingTop: topHeaderPad, paddingBottom: bottomPad + 28 }]}
+        contentContainerStyle={[
+          styles.scroll,
+          tabletContainerStyle,
+          { paddingTop: topHeaderPad, paddingBottom: bottomPad + 28 },
+        ]}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -705,76 +713,87 @@ export default function DashboardScreen({ navigation }) {
           </View>
         </View>
 
-        {/* TAB 1: DAFTAR BAB — Badge Pos Ringkas di Atas Judul agar Judul Lebar Penuh */}
-        {libTab === 'videos' && visibleChapters.map((ch) => {
-          const chVids = ch.videos || [];
-          const chDetail = unifiedProgress?.chaptersById?.[ch.id];
-          const doneV = chDetail?.components?.video?.done ?? chVids.filter((v) => watchedList.includes(v.id)).length;
-          const chPct = chDetail?.progress ?? 0;
-          const mastered = Boolean(chDetail?.isMastered);
-          const mappedTb = getTextbookForChapter(ch.id);
-          const tbDone = mappedTb ? isTbRead(mappedTb.id) : false;
-          const shortPos = formatShortPosBadge(ch);
-          return (
-            <View key={ch.id} style={[styles.chCardWrap, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              <TouchableOpacity onPress={() => openChapterModal(ch)} activeOpacity={0.82} style={{ gap: 6 }}>
-                <View style={styles.chTopBadgeRow}>
-                  <View style={[styles.chBadge, { backgroundColor: theme.accentSoft }]}>
-                    <Text style={{ fontWeight: '800', fontSize: 11, color: theme.accentDark }}>{shortPos}</Text>
-                  </View>
-                  <View style={[styles.chPctPill, { backgroundColor: mastered ? '#DCFCE7' : theme.elevated }]}>
-                    <Text style={{ fontWeight: '800', fontSize: 10.5, color: mastered ? '#15803D' : theme.muted }}>
-                      {mastered ? 'Tuntas ✓' : `${chPct}%`}
-                    </Text>
-                  </View>
-                  <View style={{ flex: 1 }} />
-                  <Ionicons
-                    name={mastered ? 'checkmark-circle' : 'chevron-forward'}
-                    size={19}
-                    color={mastered ? COLORS.green : theme.faint}
-                  />
-                </View>
+        {/* TAB 1: DAFTAR BAB — 2 Kolom Rapi di Tablet, 1 Kolom Lebar Penuh di HP */}
+        {libTab === 'videos' && (
+          <View style={isTablet ? { flexDirection: 'row', flexWrap: 'wrap', gap: 12 } : { gap: 10 }}>
+            {visibleChapters.map((ch) => {
+              const chVids = ch.videos || [];
+              const chDetail = unifiedProgress?.chaptersById?.[ch.id];
+              const doneV = chDetail?.components?.video?.done ?? chVids.filter((v) => watchedList.includes(v.id)).length;
+              const chPct = chDetail?.progress ?? 0;
+              const mastered = Boolean(chDetail?.isMastered);
+              const mappedTb = getTextbookForChapter(ch.id);
+              const tbDone = mappedTb ? isTbRead(mappedTb.id) : false;
+              const shortPos = formatShortPosBadge(ch);
+              return (
+                <View
+                  key={ch.id}
+                  style={[
+                    styles.chCardWrap,
+                    isTablet && { width: '48.8%', marginBottom: 0 },
+                    { backgroundColor: theme.card, borderColor: theme.border },
+                  ]}
+                >
+                  <TouchableOpacity onPress={() => openChapterModal(ch)} activeOpacity={0.82} style={{ gap: 6 }}>
+                    <View style={styles.chTopBadgeRow}>
+                      <View style={[styles.chBadge, { backgroundColor: theme.accentSoft }]}>
+                        <Text style={{ fontWeight: '800', fontSize: 11, color: theme.accentDark }}>{shortPos}</Text>
+                      </View>
+                      <View style={[styles.chPctPill, { backgroundColor: mastered ? '#DCFCE7' : theme.elevated }]}>
+                        <Text style={{ fontWeight: '800', fontSize: 10.5, color: mastered ? '#15803D' : theme.muted }}>
+                          {mastered ? 'Tuntas ✓' : `${chPct}%`}
+                        </Text>
+                      </View>
+                      <View style={{ flex: 1 }} />
+                      <Ionicons
+                        name={mastered ? 'checkmark-circle' : 'chevron-forward'}
+                        size={19}
+                        color={mastered ? COLORS.green : theme.faint}
+                      />
+                    </View>
 
-                <T style={[styles.chTitle, { color: theme.text }]} numberOfLines={2}>
-                  {ch.title}
-                </T>
-                <T style={[styles.chSub, { color: theme.muted }]} numberOfLines={1}>
-                  {`${doneV}/${chVids.length} Video${mappedTb ? ` · ${mappedTb.bookPageRange}` : ''}`}
-                </T>
-              </TouchableOpacity>
-              <View style={[styles.quickPdfRow, { borderTopColor: theme.border }]}>
-                {mappedTb ? (
-                  <TouchableOpacity
-                    onPress={() => setTextbookModal(mappedTb)}
-                    style={[
-                      styles.quickPdfChip,
-                      {
-                        backgroundColor: tbDone ? '#DCFCE7' : theme.accentSoft,
-                        borderColor: tbDone ? '#86EFAC' : theme.isDark ? 'rgba(52,211,153,0.35)' : '#A7F3D0',
-                        flex: 1,
-                        flexDirection: 'row',
-                        justifyContent: 'center',
-                        gap: 5,
-                      },
-                    ]}
-                  >
-                    <Ionicons name="book-outline" size={13} color={tbDone ? '#15803D' : theme.accentDark} />
-                    <T style={[styles.quickPdfTxt, { color: tbDone ? '#15803D' : theme.accentDark }]} numberOfLines={1}>
-                      {`Buku Paket PDF${tbDone ? ' ✓' : ''}`}
+                    <T style={[styles.chTitle, { color: theme.text }]} numberOfLines={2}>
+                      {ch.title}
+                    </T>
+                    <T style={[styles.chSub, { color: theme.muted }]} numberOfLines={1}>
+                      {`${doneV}/${chVids.length} Video${mappedTb ? ` · ${mappedTb.bookPageRange}` : ''}`}
                     </T>
                   </TouchableOpacity>
-                ) : null}
-                <TouchableOpacity
-                  onPress={() => setPdfModal({ chapter: ch, type: 'cheatsheet' })}
-                  style={[styles.quickPdfChip, { backgroundColor: theme.amberSoft, borderColor: theme.isDark ? 'rgba(245,158,11,0.35)' : '#FDE68A', flexDirection: 'row', justifyContent: 'center', gap: 5 }]}
-                >
-                  <Ionicons name="flash-outline" size={13} color={theme.amberDark} />
-                  <T style={[styles.quickPdfTxt, { color: theme.amberDark }]}>Ringkasan</T>
-                </TouchableOpacity>
-              </View>
-            </View>
-          );
-        })}
+                  <View style={[styles.quickPdfRow, { borderTopColor: theme.border }]}>
+                    {mappedTb ? (
+                      <TouchableOpacity
+                        onPress={() => setTextbookModal(mappedTb)}
+                        style={[
+                          styles.quickPdfChip,
+                          {
+                            backgroundColor: tbDone ? '#DCFCE7' : theme.accentSoft,
+                            borderColor: tbDone ? '#86EFAC' : theme.isDark ? 'rgba(52,211,153,0.35)' : '#A7F3D0',
+                            flex: 1,
+                            flexDirection: 'row',
+                            justifyContent: 'center',
+                            gap: 5,
+                          },
+                        ]}
+                      >
+                        <Ionicons name="book-outline" size={13} color={tbDone ? '#15803D' : theme.accentDark} />
+                        <T style={[styles.quickPdfTxt, { color: tbDone ? '#15803D' : theme.accentDark }]} numberOfLines={1}>
+                          {`Buku Paket PDF${tbDone ? ' ✓' : ''}`}
+                        </T>
+                      </TouchableOpacity>
+                    ) : null}
+                    <TouchableOpacity
+                      onPress={() => setPdfModal({ chapter: ch, type: 'cheatsheet' })}
+                      style={[styles.quickPdfChip, { backgroundColor: theme.amberSoft, borderColor: theme.isDark ? 'rgba(245,158,11,0.35)' : '#FDE68A', flexDirection: 'row', justifyContent: 'center', gap: 5 }]}
+                    >
+                      <Ionicons name="flash-outline" size={13} color={theme.amberDark} />
+                      <T style={[styles.quickPdfTxt, { color: theme.amberDark }]}>Ringkasan</T>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        )}
 
         {/* TAB 2: BUKU PAKET & RANGKUMAN RESMI KEMENDIKBUDRISTEK */}
         {libTab === 'pdfs' && (

@@ -8,6 +8,7 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -19,6 +20,13 @@ import { T, useLiveTranslator, useTranslatedObject } from '../i18n/LiveTranslato
 import { MOUNTAIN_ICONS } from '../data/mountain-manifest';
 import { calcStars } from '../data/mountains-expedition';
 import { playExpeditionSfx } from '../core/expedition-audio';
+import { evaluateQuestionAnswer } from '../core/hots-bank-merger';
+import { getMediaArray, stripRawLatex } from '../utils/question-text-cleaner';
+import QuestionMediaRenderer from './QuestionMediaRenderer';
+import QuestionInteractionPanel, {
+  DifficultyStars,
+  SolutionToggleBlock,
+} from './QuestionInteractionPanel';
 import TactileButton from './TactileButton';
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E'];
@@ -27,7 +35,7 @@ export default function QuizBattleModal({
   visible,
   loading = false,
   title = 'Kuis Ekonomi',
-  subtitle = 'Pilih 1 jawaban paling tepat (5 Opsi A–E)',
+  subtitle = 'Pilih jawaban paling tepat',
   questions = [],
   timeLimitSec = 0,
   maxOxygen = 0,
@@ -48,12 +56,17 @@ export default function QuizBattleModal({
 }) {
   const { theme, isDark } = useTheme();
   const { tr } = useLiveTranslator();
+  const { width: screenW } = useWindowDimensions();
+  const isTablet = screenW >= 768;
   const insets = useSafeAreaInsets();
   const topHeaderPad = Math.max(insets.top, 16) + 8;
   const bottomScrollPad = Math.max(insets.bottom, 16) + 24;
 
   const [idx, setIdx] = useState(0);
   const [picked, setPicked] = useState(null);
+  const [matrixDraft, setMatrixDraft] = useState([]);
+  const [matrixEval, setMatrixEval] = useState(null);
+  const [answeredCorrect, setAnsweredCorrect] = useState(false);
   const [correctCount, setCorrectCount] = useState(0);
   const [oxygen, setOxygen] = useState(maxOxygen || 0);
   const [oxygenDepleted, setOxygenDepleted] = useState(false);
@@ -76,6 +89,9 @@ export default function QuizBattleModal({
     if (!visible) return;
     setIdx(0);
     setPicked(null);
+    setMatrixDraft([]);
+    setMatrixEval(null);
+    setAnsweredCorrect(false);
     setCorrectCount(0);
     setOxygen(maxOxygen || 0);
     setOxygenDepleted(false);
@@ -109,23 +125,34 @@ export default function QuizBattleModal({
   const rawCurQ = questions[idx] || null;
   const curQ = useTranslatedObject(rawCurQ, ['q', 'question_text', 'stem', 'opts', 'options', 'exp', 'explanation']);
 
-  const qText = curQ?.question_text || curQ?.q || curQ?.stem || '';
+  const isMatrix = rawCurQ?.questionType === 'matrix_tf' || rawCurQ?.question_type === 'true_false_table';
+  const qText = stripRawLatex(curQ?.question_text || curQ?.q || curQ?.stem || '');
   const qOpts = Array.isArray(curQ?.options) ? curQ.options : (Array.isArray(curQ?.opts) ? curQ.opts : []);
-  const qAnswerIdx = curQ?.correct_index !== undefined ? Number(curQ.correct_index) : Number(curQ?.a);
-  const qExp = curQ?.explanation || curQ?.exp || '';
-  const sourceType = rawCurQ?.source_type || null;
-  const sourceLabel = rawCurQ?.source_label || '';
+  const qAnswerIdx = curQ?.answerIndex !== undefined
+    ? Number(curQ.answerIndex)
+    : curQ?.correct_index !== undefined
+      ? Number(curQ.correct_index)
+      : curQ?.correctIndex !== undefined
+        ? Number(curQ.correctIndex)
+        : Number(curQ?.a);
+  const qMedia = getMediaArray(rawCurQ);
+  const sourceType = rawCurQ?.source_type || (rawCurQ?.sourceType === 'buku_paket' ? 'textbook' : rawCurQ?.sourceType === 'arsip_internet' ? 'internet_archive' : 'ai_generated');
+  const sourceLabel = rawCurQ?.source_label || rawCurQ?.sourceLabel || rawCurQ?.source_name || '';
   const sourceUrl = rawCurQ?.source_url || null;
-  const diffLv = Number(rawCurQ?.difficulty_level) || 1;
   const hasOxygen = maxOxygen > 0;
 
-  const handleAnswer = (optIndex) => {
-    if (!curQ || picked !== null) return;
-    setPicked(optIndex);
+  const isAnswered = isMatrix ? Boolean(matrixEval) : picked !== null;
+  const matrixReady = isMatrix
+    && Array.isArray(rawCurQ?.statements)
+    && rawCurQ.statements.length > 0
+    && matrixDraft.length === rawCurQ.statements.length
+    && matrixDraft.every((v) => typeof v === 'boolean');
+
+  const recordScoreOutcome = (isOk, pickedMeta) => {
+    setAnsweredCorrect(isOk);
     if (rawCurQ?.id && !answeredIdsRef.current.includes(rawCurQ.id)) {
       answeredIdsRef.current = [...answeredIdsRef.current, rawCurQ.id];
     }
-    const isOk = optIndex === qAnswerIdx;
     if (isOk) {
       const nextCombo = combo + 1;
       setCorrectCount((c) => c + 1);
@@ -146,12 +173,26 @@ export default function QuizBattleModal({
       if (hasOxygen) {
         setOxygen((o) => Math.max(0, o - 1));
       }
-      setWrongItems((prev) => [...prev, { question: rawCurQ || curQ, pickedIndex: optIndex }]);
+      setWrongItems((prev) => [...prev, { question: rawCurQ || curQ, pickedIndex: pickedMeta }]);
       playExpeditionSfx('wrong');
       if (hapticsEnabled) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
       }
     }
+  };
+
+  const handleAnswerPg = (optIndex) => {
+    if (!curQ || isAnswered) return;
+    setPicked(optIndex);
+    recordScoreOutcome(optIndex === qAnswerIdx, optIndex);
+  };
+
+  const handleSubmitMatrix = () => {
+    if (!rawCurQ || isAnswered || !matrixReady) return;
+    const ev = evaluateQuestionAnswer(rawCurQ, matrixDraft);
+    if (!ev?.isValid) return;
+    setMatrixEval(ev);
+    recordScoreOutcome(Boolean(ev.isCorrect), matrixDraft);
   };
 
   const handleNext = () => {
@@ -179,43 +220,16 @@ export default function QuizBattleModal({
     } else {
       setIdx((i) => i + 1);
       setPicked(null);
+      setMatrixDraft([]);
+      setMatrixEval(null);
+      setAnsweredCorrect(false);
     }
   };
 
   const renderSourceLine = () => {
     if (!sourceType) return null;
 
-    if (sourceType === 'official_archive') {
-      return (
-        <View
-          style={[
-            styles.sourceRow,
-            {
-              backgroundColor: isDark ? 'rgba(30,64,175,0.24)' : '#EFF6FF',
-              borderColor: isDark ? 'rgba(96,165,250,0.45)' : '#BFDBFE',
-            },
-          ]}
-        >
-          <View style={styles.sourceLeft}>
-            <Ionicons name="document-text-outline" size={15} color={isDark ? '#BFDBFE' : '#1E40AF'} />
-            <Text style={[styles.sourceTxt, { color: isDark ? '#BFDBFE' : '#1E40AF' }]}>
-              Sumber: {sourceLabel || 'Arsip Resmi Ekonomi SMA'}
-            </Text>
-          </View>
-          {Boolean(sourceUrl) && (
-            <TouchableOpacity
-              onPress={() => Linking.openURL(sourceUrl).catch(() => {})}
-              style={styles.sourceLinkBtn}
-            >
-              <Text style={[styles.sourceLinkTxt, { color: isDark ? '#93C5FD' : '#1D4ED8' }]}>Referensi</Text>
-              <Ionicons name="open-outline" size={13} color={isDark ? '#93C5FD' : '#1D4ED8'} />
-            </TouchableOpacity>
-          )}
-        </View>
-      );
-    }
-
-    if (sourceType === 'parametric_dynamic') {
+    if (sourceType === 'textbook') {
       return (
         <View
           style={[
@@ -227,11 +241,41 @@ export default function QuizBattleModal({
           ]}
         >
           <View style={styles.sourceLeft}>
-            <Ionicons name="calculator-outline" size={15} color={isDark ? '#A7F3D0' : '#065F46'} />
+            <Ionicons name="book-outline" size={15} color={isDark ? '#A7F3D0' : '#065F46'} />
             <Text style={[styles.sourceTxt, { color: isDark ? '#A7F3D0' : '#065F46' }]}>
-              Latihan Hitungan Dinamis • Lv.{diffLv}
+              Buku Paket: {sourceLabel || 'Buku Ekonomi SMA Kemendikbudristek'}
             </Text>
           </View>
+        </View>
+      );
+    }
+
+    if (sourceType === 'official_archive' || sourceType === 'internet_archive') {
+      return (
+        <View
+          style={[
+            styles.sourceRow,
+            {
+              backgroundColor: isDark ? 'rgba(30,64,175,0.24)' : '#EFF6FF',
+              borderColor: isDark ? 'rgba(96,165,250,0.45)' : '#BFDBFE',
+            },
+          ]}
+        >
+          <View style={styles.sourceLeft}>
+            <Ionicons name="globe-outline" size={15} color={isDark ? '#BFDBFE' : '#1E40AF'} />
+            <Text style={[styles.sourceTxt, { color: isDark ? '#BFDBFE' : '#1E40AF' }]}>
+              Arsip Internet: {sourceLabel || 'Arsip Resmi UTBK / OSN Ekonomi'}
+            </Text>
+          </View>
+          {Boolean(sourceUrl) && /^https:\/\//i.test(String(sourceUrl)) && (
+            <TouchableOpacity
+              onPress={() => Linking.openURL(sourceUrl).catch(() => {})}
+              style={styles.sourceLinkBtn}
+            >
+              <Text style={[styles.sourceLinkTxt, { color: isDark ? '#93C5FD' : '#1D4ED8' }]}>Sumber</Text>
+              <Ionicons name="open-outline" size={13} color={isDark ? '#93C5FD' : '#1D4ED8'} />
+            </TouchableOpacity>
+          )}
         </View>
       );
     }
@@ -249,7 +293,7 @@ export default function QuizBattleModal({
         <View style={styles.sourceLeft}>
           <Ionicons name="sparkles-outline" size={15} color={isDark ? '#DDD6FE' : '#5B21B6'} />
           <Text style={[styles.sourceTxt, { color: isDark ? '#DDD6FE' : '#5B21B6' }]}>
-            Soal Adaptif EkoTutor AI • Lv.{diffLv}
+            Adaptif AI: {sourceLabel || 'Studi Kasus Ekonomi Terkurasi'}
           </Text>
         </View>
       </View>
@@ -273,20 +317,29 @@ export default function QuizBattleModal({
         </Text>
         {wrongItems.slice(0, 4).map((wi, wIdx) => {
           const qObj = wi.question || {};
+          const isM = qObj.questionType === 'matrix_tf' || qObj.question_type === 'true_false_table';
           const opts = Array.isArray(qObj.options) ? qObj.options : (Array.isArray(qObj.opts) ? qObj.opts : []);
-          const ci = qObj.correct_index !== undefined ? Number(qObj.correct_index) : Number(qObj.a);
-          const stem = String(qObj.question_text || qObj.q || '');
+          const ci = qObj.answerIndex !== undefined ? Number(qObj.answerIndex) : (qObj.correct_index !== undefined ? Number(qObj.correct_index) : Number(qObj.a));
+          const stem = stripRawLatex(String(qObj.question_text || qObj.q || qObj.stem || ''));
           return (
             <View key={wIdx} style={[styles.wrongItem, { backgroundColor: theme.card, borderColor: theme.border }]}>
               <Text style={[styles.wrongStem, { color: theme.text }]} numberOfLines={2}>
                 {wIdx + 1}. {stem}
               </Text>
-              <Text style={styles.wrongPicked} numberOfLines={1}>
-                Pilihanmu: {LETTERS[wi.pickedIndex] || '?'}. {opts[wi.pickedIndex] || '-'}
-              </Text>
-              <Text style={styles.wrongCorrect} numberOfLines={1}>
-                Kunci Benar: {LETTERS[ci] || '?'}. {opts[ci] || '-'}
-              </Text>
+              {isM ? (
+                <Text style={styles.wrongCorrect} numberOfLines={1}>
+                  Kunci Matriks: {(qObj.statements || []).map((s) => ((typeof s.answer === 'boolean' ? s.answer : s.isTrue) ? 'B' : 'S')).join('-')}
+                </Text>
+              ) : (
+                <>
+                  <Text style={styles.wrongPicked} numberOfLines={1}>
+                    Pilihanmu: {LETTERS[wi.pickedIndex] || '?'}. {stripRawLatex(opts[wi.pickedIndex] || '-')}
+                  </Text>
+                  <Text style={styles.wrongCorrect} numberOfLines={1}>
+                    Kunci Benar: {LETTERS[ci] || '?'}. {stripRawLatex(opts[ci] || '-')}
+                  </Text>
+                </>
+              )}
             </View>
           );
         })}
@@ -379,14 +432,19 @@ export default function QuizBattleModal({
           </TouchableOpacity>
         </View>
 
-        <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: bottomScrollPad }}>
+        <ScrollView
+          contentContainerStyle={[
+            { padding: 18, paddingBottom: bottomScrollPad },
+            isTablet && { maxWidth: 820, width: '100%', alignSelf: 'center' },
+          ]}
+        >
           {loading ? (
             <View style={[styles.finishCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
               <Image source={MOUNTAIN_ICONS.icon_compass} style={{ width: 64, height: 64 }} resizeMode="contain" />
               <ActivityIndicator size="small" color={COLORS.green} style={{ marginTop: 12 }} />
-              <Text style={[styles.finishTitle, { color: theme.text }]}>Menyiapkan Soal Hibrida…</Text>
+              <Text style={[styles.finishTitle, { color: theme.text }]}>Menyiapkan Soal Anti-Berulang…</Text>
               <Text style={[styles.finishSub, { color: theme.muted, textAlign: 'center' }]}>
-                Memilih paket soal anti-berulang sesuai kelas dan level gunungmu.
+                Memilih paket soal terkurasi sesuai kelas dan level gunungmu.
               </Text>
             </View>
           ) : oxygenDepleted ? (
@@ -399,14 +457,14 @@ export default function QuizBattleModal({
                 Oksigen Habis — Turun ke Pos Sebelumnya untuk Isi Ulang
               </Text>
               <Text style={[styles.finishSub, { color: theme.muted, textAlign: 'center' }]}>
-                Tanpa hukuman waktu tunggu! Evaluasi kekeliruanmu lalu langsung coba lagi dengan soal baru.
+                Tanpa hukuman waktu tunggu! Evaluasi kekeliruanmu lalu langsung coba lagi dengan 100% soal baru.
               </Text>
 
               {renderWrongReviewCard()}
 
               {typeof onRetry === 'function' && (
                 <TactileButton
-                  title="Coba Lagi Pos Ini"
+                  title="Coba Lagi Pos Ini (Soal Baru)"
                   onPress={onRetry}
                   size="lg"
                   style={{ width: '100%', marginTop: 16 }}
@@ -526,98 +584,99 @@ export default function QuizBattleModal({
                   <View
                     style={[
                       styles.progFill,
-                      { width: `${((idx + (picked !== null ? 1 : 0)) / Math.max(1, questions.length)) * 100}%` },
+                      { width: `${((idx + (isAnswered ? 1 : 0)) / Math.max(1, questions.length)) * 100}%` },
                     ]}
                   />
                 </View>
-                {Boolean(rawCurQ?.bloom_level) && (
-                  <View style={[styles.bloomPill, { backgroundColor: isDark ? 'rgba(99,102,241,0.22)' : '#EEF2FF' }]}>
-                    <Text style={[styles.bloomTxt, { color: isDark ? '#C7D2FE' : '#4338CA' }]}>{rawCurQ.bloom_level}</Text>
-                  </View>
-                )}
+                <DifficultyStars item={rawCurQ} size={12} showTier={true} />
               </View>
 
-              {/* Kotak Teks Soal + WAJIB Baris Sumber Soal tepat di bawah teks soal */}
+              {/* Kotak Teks Soal + Media Visual (Tabel/Kurva/Grafik SVG) + Sumber */}
               <View style={[styles.qCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
                 <Text style={[styles.qText, { color: theme.text }]}>{qText}</Text>
+                {qMedia.length > 0 ? (
+                  <View style={{ marginTop: 10 }}>
+                    <QuestionMediaRenderer media={qMedia} />
+                  </View>
+                ) : null}
                 {renderSourceLine()}
               </View>
 
-              <View style={{ gap: 10, marginTop: 14 }}>
-                {qOpts.map((opt, oi) => {
-                  const answered = picked !== null;
-                  const isCorrectOpt = oi === qAnswerIdx;
-                  const isPickedOpt = oi === picked;
-                  let bg = theme.card;
-                  let border = theme.border;
-                  let txtColor = theme.text;
-                  if (answered) {
-                    if (isCorrectOpt) {
-                      bg = theme.accentSoft;
-                      border = COLORS.green;
-                      txtColor = theme.accentDark;
-                    } else if (isPickedOpt) {
-                      bg = theme.dangerSoft;
-                      border = COLORS.red;
-                      txtColor = theme.danger;
-                    }
-                  }
-                  return (
-                    <TouchableOpacity
-                      key={oi}
-                      disabled={answered}
-                      onPress={() => handleAnswer(oi)}
-                      style={[styles.optBtn, { backgroundColor: bg, borderColor: border }]}
-                    >
-                      <View style={[styles.optKey, { backgroundColor: theme.elevated }, answered && isCorrectOpt && { backgroundColor: COLORS.green }]}>
-                        <Text style={[styles.optKeyTxt, { color: theme.text }, answered && isCorrectOpt && { color: '#fff' }]}>
-                          {LETTERS[oi]}
-                        </Text>
-                      </View>
-                      <Text style={[styles.optLabel, { color: txtColor }]}>{opt}</Text>
-                    </TouchableOpacity>
-                  );
-                })}
+              {/* Panel Jawaban: Matriks B/S atau Pilihan Ganda ala GO Expert */}
+              <View style={{ marginTop: 14 }}>
+                {isMatrix ? (
+                  <View style={{ gap: 10 }}>
+                    <QuestionInteractionPanel
+                      item={rawCurQ}
+                      answer={matrixDraft}
+                      onChangeAnswer={(nextArr) => setMatrixDraft(nextArr)}
+                      checked={Boolean(matrixEval)}
+                      evaluation={matrixEval}
+                      mode="latihan"
+                    />
+                    {!matrixEval && (
+                      <TactileButton
+                        title={matrixReady ? 'Periksa Jawaban Matriks' : 'Lengkapi Semua Baris Benar/Salah'}
+                        disabled={!matrixReady}
+                        onPress={handleSubmitMatrix}
+                        color={COLORS.green}
+                        borderBottomColor={COLORS.greenDark}
+                      />
+                    )}
+                  </View>
+                ) : (
+                  <QuestionInteractionPanel
+                    item={{ ...rawCurQ, opts: qOpts, options: qOpts, correctIndex: qAnswerIdx, answerIndex: qAnswerIdx }}
+                    answer={picked}
+                    onChangeAnswer={handleAnswerPg}
+                    checked={isAnswered}
+                    mode="latihan"
+                  />
+                )}
               </View>
 
-              {picked !== null && (
+              {isAnswered && (
                 <View
                   style={[
                     styles.fbCard,
-                    { backgroundColor: picked === qAnswerIdx ? theme.accentSoft : theme.dangerSoft },
+                    { backgroundColor: answeredCorrect ? theme.accentSoft : theme.dangerSoft },
                   ]}
                 >
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <Ionicons
-                      name={picked === qAnswerIdx ? 'checkmark-circle' : 'close-circle'}
-                      size={16}
-                      color={picked === qAnswerIdx ? theme.accentDark : theme.danger}
+                      name={answeredCorrect ? 'checkmark-circle' : 'close-circle'}
+                      size={18}
+                      color={answeredCorrect ? theme.accentDark : theme.danger}
                     />
                     <Text
                       style={{
                         fontWeight: '900',
                         fontSize: 13.5,
                         flex: 1,
-                        color: picked === qAnswerIdx ? theme.accentDark : theme.danger,
+                        color: answeredCorrect ? theme.accentDark : theme.danger,
                       }}
                     >
-                      {picked === qAnswerIdx
+                      {answeredCorrect
                         ? (combo >= 2 ? `Jawaban Benar! 🔥 Combo ×${combo} (+${(combo - 1) * 10} XP)` : tr('Jawaban Benar!'))
-                        : `${hasOxygen ? 'Salah (-1 O₂) • ' : ''}${tr('Jawaban Tepat')}: ${LETTERS[qAnswerIdx]}`}
+                        : isMatrix
+                          ? `${hasOxygen ? 'Belum Tepat (-1 O₂) • ' : ''}${matrixEval?.summary || 'Cek koreksi matriks di atas'}`
+                          : `${hasOxygen ? 'Salah (-1 O₂) • ' : ''}${tr('Jawaban Tepat')}: ${LETTERS[qAnswerIdx]}`}
                     </Text>
                   </View>
-                  <Text style={[styles.fbExp, { color: theme.textSecondary }]}>{qExp}</Text>
+
+                  <SolutionToggleBlock item={curQ || rawCurQ} defaultOpen={true} />
+
                   <TactileButton
                     title={
                       hasOxygen && oxygen <= 0
                         ? 'Lihat Status Oksigen'
                         : idx + 1 >= questions.length
-                        ? tr('Lihat Hasil Akhir')
-                        : tr('Soal Berikutnya')
+                          ? tr('Lihat Hasil Akhir')
+                          : tr('Soal Berikutnya')
                     }
                     onPress={handleNext}
-                    color={picked === qAnswerIdx ? COLORS.green : COLORS.indigo}
-                    borderBottomColor={picked === qAnswerIdx ? COLORS.greenDark : COLORS.indigoDark}
+                    color={answeredCorrect ? COLORS.green : COLORS.indigo}
+                    borderBottomColor={answeredCorrect ? COLORS.greenDark : COLORS.indigoDark}
                     style={{ marginTop: 12 }}
                   />
                 </View>
@@ -701,142 +760,89 @@ const styles = StyleSheet.create({
     borderRadius: 99,
     backgroundColor: '#EA580C',
   },
-  comboPillTxt: { fontSize: 11.5, fontWeight: '900', color: '#FFFFFF' },
-  o2EmptyBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 99,
-    backgroundColor: '#FFE4E6',
-  },
-  o2EmptyBadgeTxt: { fontSize: 11.5, fontWeight: '900', color: '#BE123C' },
+  comboPillTxt: { color: '#FFFFFF', fontSize: 11.5, fontWeight: '900' },
   progressRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 },
-  stepTxt: { fontSize: 12.5, fontWeight: '800', color: COLORS.muted },
-  progTrack: { flex: 1, height: 8, backgroundColor: '#E2E8F0', borderRadius: 99, overflow: 'hidden' },
+  stepTxt: { fontSize: 12, fontWeight: '800', color: COLORS.muted },
+  progTrack: { flex: 1, height: 8, borderRadius: 99, backgroundColor: COLORS.border, overflow: 'hidden' },
   progFill: { height: '100%', backgroundColor: COLORS.green, borderRadius: 99 },
-  bloomPill: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
-  bloomTxt: { fontSize: 11, fontWeight: '900' },
   qCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    padding: 18,
-    borderWidth: 2,
-    borderColor: COLORS.border,
-  },
-  qText: { fontSize: 15.5, fontWeight: '800', color: COLORS.ink, lineHeight: 23.5 },
-  sourceRow: {
-    marginTop: 12,
-    paddingHorizontal: 11,
-    paddingVertical: 8,
-    borderRadius: 11,
+    padding: 16,
+    borderRadius: 16,
     borderWidth: 1.5,
+  },
+  qText: { fontSize: 15, fontWeight: '700', lineHeight: 23 },
+  sourceRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
-    flexWrap: 'wrap',
+    marginTop: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 10,
+    borderWidth: 1,
   },
-  sourceLeft: {
+  sourceLeft: { flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 },
+  sourceTxt: { fontSize: 11.5, fontWeight: '800', flex: 1 },
+  sourceLinkBtn: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 6, paddingVertical: 2 },
+  sourceLinkTxt: { fontSize: 11, fontWeight: '800' },
+  fbCard: {
+    marginTop: 14,
+    padding: 14,
+    borderRadius: 16,
+  },
+  finishCard: {
+    padding: 20,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    alignItems: 'center',
+  },
+  finishTitle: { fontSize: 18, fontWeight: '900', textAlign: 'center', marginTop: 10 },
+  finishSub: { fontSize: 13, fontWeight: '600', marginTop: 6, lineHeight: 19 },
+  starSummaryRow: { flexDirection: 'row', gap: 6, marginTop: 10 },
+  o2EmptyBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    flex: 1,
-    minWidth: 180,
+    backgroundColor: '#FFE4E6',
+    borderColor: '#FDA4AF',
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 99,
   },
-  sourceTxt: {
-    fontSize: 12,
-    fontWeight: '800',
-    flexShrink: 1,
-  },
-  sourceLinkBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    paddingVertical: 2,
-    paddingHorizontal: 4,
-  },
-  sourceLinkTxt: {
-    fontSize: 11.5,
-    fontWeight: '800',
-    textDecorationLine: 'underline',
-  },
-  optBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    padding: 13,
-    borderRadius: 15,
-    borderWidth: 2,
-  },
-  optKey: {
-    width: 30,
-    height: 30,
-    borderRadius: 9,
-    backgroundColor: COLORS.bg,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  optKeyTxt: { fontSize: 13, fontWeight: '900', color: COLORS.ink },
-  optLabel: { flex: 1, fontSize: 14, fontWeight: '700', lineHeight: 20 },
-  fbCard: {
-    marginTop: 16,
-    padding: 16,
-    borderRadius: 16,
-  },
-  fbExp: { marginTop: 6, fontSize: 13, fontWeight: '600', color: COLORS.ink2, lineHeight: 19 },
-  finishCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 22,
-    padding: 22,
-    alignItems: 'center',
-    borderWidth: 2,
-    borderColor: COLORS.border,
-    marginTop: 14,
-  },
-  finishTitle: { fontSize: 19, fontWeight: '900', color: COLORS.ink, marginTop: 10, textAlign: 'center' },
-  finishSub: { fontSize: 13, fontWeight: '700', color: COLORS.muted, marginTop: 4 },
-  starSummaryRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 },
+  o2EmptyBadgeTxt: { fontSize: 11, fontWeight: '900', color: '#BE123C' },
   rewardBanner: {
+    width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    width: '100%',
-    padding: 12,
-    borderRadius: 14,
+    gap: 10,
     borderWidth: 1.5,
+    borderRadius: 14,
+    padding: 12,
     marginTop: 14,
   },
   wrongCard: {
     width: '100%',
-    marginTop: 16,
-    padding: 13,
-    borderRadius: 16,
-    borderWidth: 1.5,
+    borderRadius: 14,
+    borderWidth: 1.2,
+    padding: 12,
+    marginTop: 14,
     gap: 8,
   },
-  wrongTitle: { fontSize: 13, fontWeight: '900' },
-  wrongItem: {
-    padding: 9,
-    borderRadius: 11,
-    borderWidth: 1,
-    gap: 3,
-  },
-  wrongStem: { fontSize: 12, fontWeight: '800', lineHeight: 17 },
-  wrongPicked: { fontSize: 11.5, fontWeight: '700', color: '#BE123C' },
-  wrongCorrect: { fontSize: 11.5, fontWeight: '800', color: '#047857' },
+  wrongTitle: { fontSize: 12.5, fontWeight: '900' },
+  wrongItem: { borderRadius: 10, borderWidth: 1, padding: 10, gap: 3 },
+  wrongStem: { fontSize: 12, fontWeight: '700', lineHeight: 17 },
+  wrongPicked: { fontSize: 11.5, fontWeight: '700', color: '#DC2626' },
+  wrongCorrect: { fontSize: 11.5, fontWeight: '800', color: '#059669' },
   quizAudioBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
+    gap: 4,
     paddingHorizontal: 8,
-    paddingVertical: 6,
-    borderRadius: 10,
-    borderWidth: 1.5,
+    paddingVertical: 5,
+    borderRadius: 9,
+    borderWidth: 1,
   },
-  quizAudioTxt: {
-    fontSize: 10.5,
-    fontWeight: '900',
-  },
+  quizAudioTxt: { fontSize: 11, fontWeight: '800' },
 });

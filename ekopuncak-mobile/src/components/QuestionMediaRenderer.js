@@ -1,11 +1,14 @@
 /* ==========================================================================
-   EkoPuncak Mobile — Cross-Media Visual Stimulus Renderer (React Native + SVG)
+   EkoPuncak Mobile — Universal Visual Stimulus Renderer (React Native + SVG)
    File: ekopuncak-mobile/src/components/QuestionMediaRenderer.js
-   Merender stimulus_media JSONB secara tajam & adaptif Light/Dark mode:
-     1. image   — Bingkai membulat, caption, + Tap-to-Zoom Lightbox Modal
-     2. table   — Header lembut, tabular-nums rata kanan, horizontal ScrollView
-     3. chart   — react-native-svg: supply_demand, bar, line, pie, lorenz
-     4. diagram — react-native-svg: circular_flow, accounting_cycle, policy_flow
+   Mendukung skema media universal (media / stimulus_media):
+     1. image               — Bingkai membulat, caption, + Tap-to-Zoom Lightbox
+     2. table               — Header rapi, tabular-nums, horizontal ScrollView
+     3. curve_supply_demand — Kurva D/S, pergeseran (supply/demand left/right),
+                              floor/ceiling price, & kotak pajak
+     4. chart_bar / bar     — Diagram batang SVG (bars[] atau labels[]+values[])
+     5. chart_line / line   — Diagram garis / Kurva Lorenz SVG (series[] atau labels[]+values[])
+     6. diagram_flow        — Circular flow, policy flow, accounting cycle, atau steps[]
    ========================================================================== */
 import React, { useState } from 'react';
 import {
@@ -16,21 +19,27 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Dimensions,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Line, Path, Rect, Circle, Polygon, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '../context/ThemeContext';
 import { resolveQuestionMediaAsset } from '../../assets/question-media/manifest';
+import { stripRawLatex } from '../utils/question-text-cleaner';
 
-const SCREEN_W = Dimensions.get('window').width;
+const BAR_PALETTE = ['#10B981', '#0EA5E9', '#6366F1', '#F59E0B', '#EC4899', '#14B8A6'];
 
 function SupplyDemandChart({ cfg = {}, isDark }) {
   const axisCol = isDark ? '#94A3B8' : '#64748B';
   const gridCol = isDark ? 'rgba(148,163,184,0.18)' : 'rgba(148,163,184,0.28)';
   const textCol = isDark ? '#E2E8F0' : '#334155';
-  const shift = cfg.shift || '';
-  const policyLine = cfg.policyLine || '';
+  const rawShift = String(cfg.shift || '').trim().toLowerCase();
+  const policyLine = String(
+    cfg.policyLine || (rawShift === 'ceiling' || rawShift === 'floor' ? rawShift : '')
+  )
+    .trim()
+    .toLowerCase();
+  const shift = rawShift === 'ceiling' || rawShift === 'floor' ? '' : rawShift;
   const xLabel = cfg.xLabel || 'Kuantitas (Q)';
   const yLabel = cfg.yLabel || 'Harga (P)';
   const eq1Label = cfg.eq1Label || 'E1';
@@ -38,7 +47,7 @@ function SupplyDemandChart({ cfg = {}, isDark }) {
 
   return (
     <View>
-      <Svg width="100%" height={205} viewBox="0 0 520 250">
+      <Svg width="100%" height={208} viewBox="0 0 520 252">
         {[60, 100, 140, 180].map((gy) => (
           <Line key={gy} x1={70} y1={gy} x2={470} y2={gy} stroke={gridCol} strokeDasharray="3,4" strokeWidth={1} />
         ))}
@@ -47,7 +56,7 @@ function SupplyDemandChart({ cfg = {}, isDark }) {
         <Polygon points="70,18 65,28 75,28" fill={axisCol} />
         <Polygon points="486,218 476,213 476,223" fill={axisCol} />
         <SvgText x={64} y={20} textAnchor="end" fill={textCol} fontSize={12} fontWeight="700">{yLabel}</SvgText>
-        <SvgText x={480} y={238} textAnchor="end" fill={textCol} fontSize={12} fontWeight="700">{xLabel}</SvgText>
+        <SvgText x={480} y={239} textAnchor="end" fill={textCol} fontSize={12} fontWeight="700">{xLabel}</SvgText>
         <SvgText x={60} y={232} textAnchor="end" fill={axisCol} fontSize={11}>0</SvgText>
 
         {cfg.taxBox && shift === 'supply_left' ? (
@@ -84,6 +93,19 @@ function SupplyDemandChart({ cfg = {}, isDark }) {
           </>
         ) : null}
 
+        {shift === 'demand_left' ? (
+          <>
+            <Line x1={90} y1={76} x2={345} y2={203} stroke="#6366F1" strokeWidth={3} strokeDasharray="6,4" />
+            <SvgText x={352} y={206} fill="#6366F1" fontSize={13} fontWeight="800">D2</SvgText>
+            <Line x1={70} y1={143} x2={225} y2={143} stroke="#6366F1" strokeDasharray="4,3" strokeWidth={1.2} />
+            <Line x1={225} y1={143} x2={225} y2={218} stroke="#6366F1" strokeDasharray="4,3" strokeWidth={1.2} />
+            <Circle cx={225} cy={143} r={5.5} fill="#6366F1" stroke="#FFFFFF" strokeWidth={2} />
+            <SvgText x={198} y={136} fill="#6366F1" fontSize={12} fontWeight="800">{eq2Label}</SvgText>
+            <Line x1={206} y1={82} x2={152} y2={82} stroke="#6366F1" strokeWidth={2} />
+            <Polygon points="146,82 156,77 156,87" fill="#6366F1" />
+          </>
+        ) : null}
+
         {shift === 'supply_left' ? (
           <>
             <Line x1={115} y1={158} x2={335} y2={48} stroke="#F59E0B" strokeWidth={3} strokeDasharray="6,4" />
@@ -97,6 +119,19 @@ function SupplyDemandChart({ cfg = {}, isDark }) {
           </>
         ) : null}
 
+        {shift === 'supply_right' ? (
+          <>
+            <Line x1={195} y1={198} x2={465} y2={63} stroke="#0D9488" strokeWidth={3} strokeDasharray="6,4" />
+            <SvgText x={468} y={66} fill="#0D9488" fontSize={13} fontWeight="800">S2</SvgText>
+            <Line x1={70} y1={143} x2={305} y2={143} stroke="#0D9488" strokeDasharray="4,3" strokeWidth={1.2} />
+            <Line x1={305} y1={143} x2={305} y2={218} stroke="#0D9488" strokeDasharray="4,3" strokeWidth={1.2} />
+            <Circle cx={305} cy={143} r={5.5} fill="#0D9488" stroke="#FFFFFF" strokeWidth={2} />
+            <SvgText x={315} y={138} fill="#0D9488" fontSize={12} fontWeight="800">{eq2Label}</SvgText>
+            <Line x1={325} y1={84} x2={382} y2={84} stroke="#0D9488" strokeWidth={2} />
+            <Polygon points="388,84 378,79 378,89" fill="#0D9488" />
+          </>
+        ) : null}
+
         {policyLine === 'ceiling' ? (
           <>
             <Line x1={70} y1={158} x2={455} y2={158} stroke="#EF4444" strokeWidth={2.4} strokeDasharray="6,4" />
@@ -107,15 +142,35 @@ function SupplyDemandChart({ cfg = {}, isDark }) {
             <Circle cx={335} cy={158} r={4} fill="#DC2626" />
           </>
         ) : null}
+
+        {policyLine === 'floor' ? (
+          <>
+            <Line x1={70} y1={88} x2={455} y2={88} stroke="#F59E0B" strokeWidth={2.4} strokeDasharray="6,4" />
+            <SvgText x={458} y={92} fill="#D97706" fontSize={12} fontWeight="800">{cfg.policyLabel || 'Floor'}</SvgText>
+            <Rect x={195} y={81} width={140} height={14} rx={4} fill="rgba(245,158,11,0.2)" stroke="#F59E0B" strokeWidth={1} />
+            <SvgText x={265} y={74} textAnchor="middle" fill="#D97706" fontSize={11} fontWeight="700">Surplus (Qs &gt; Qd)</SvgText>
+            <Circle cx={195} cy={88} r={4} fill="#D97706" />
+            <Circle cx={335} cy={88} r={4} fill="#D97706" />
+          </>
+        ) : null}
       </Svg>
-      {cfg.note ? <Text style={[styles.chartNote, { color: axisCol }]}>{cfg.note}</Text> : null}
+      {cfg.note ? <Text style={[styles.chartNote, { color: axisCol }]}>{stripRawLatex(cfg.note)}</Text> : null}
     </View>
   );
 }
 
 function BarChartSvg({ cfg = {}, isDark }) {
-  const bars = Array.isArray(cfg.bars) ? cfg.bars : [];
+  const bars = Array.isArray(cfg.bars)
+    ? cfg.bars
+    : Array.isArray(cfg.labels) && Array.isArray(cfg.values)
+      ? cfg.labels.map((label, idx) => ({
+          label: String(label),
+          value: Number(cfg.values[idx]) || 0,
+          color: BAR_PALETTE[idx % BAR_PALETTE.length],
+        }))
+      : [];
   if (!bars.length) return null;
+
   const axisCol = isDark ? '#94A3B8' : '#64748B';
   const gridCol = isDark ? 'rgba(148,163,184,0.18)' : 'rgba(148,163,184,0.28)';
   const textCol = isDark ? '#F1F5F9' : '#0F172A';
@@ -125,7 +180,10 @@ function BarChartSvg({ cfg = {}, isDark }) {
   const minV = Math.min(0, ...vals) * 1.25;
   const span = maxV - minV || 1;
 
-  const left = 56, right = 492, top = 26, bottom = 200;
+  const left = 58;
+  const right = 492;
+  const top = 26;
+  const bottom = 200;
   const h = bottom - top;
   const yOf = (v) => top + ((maxV - v) / span) * h;
   const yZero = yOf(0);
@@ -133,7 +191,7 @@ function BarChartSvg({ cfg = {}, isDark }) {
   const barW = Math.min(54, slotW * 0.56);
 
   return (
-    <Svg width="100%" height={200} viewBox="0 0 520 240">
+    <Svg width="100%" height={202} viewBox="0 0 520 242">
       {[0, 1, 2, 3, 4].map((i) => {
         const tv = minV + (span * i) / 4;
         const ty = yOf(tv);
@@ -157,12 +215,12 @@ function BarChartSvg({ cfg = {}, isDark }) {
         const lblY = val >= 0 ? rectY - 7 : rectY + rectH + 14;
         return (
           <React.Fragment key={idx}>
-            <Rect x={x} y={rectY} width={barW} height={rectH} rx={6} fill={b.color || '#10B981'} />
-            <SvgText x={cx} y={lblY} textAnchor="middle" fill={textCol} fontSize={11.5} fontWeight="700">
+            <Rect x={x} y={rectY} width={barW} height={rectH} rx={6} fill={b.color || BAR_PALETTE[idx % BAR_PALETTE.length]} />
+            <SvgText x={cx} y={lblY} textAnchor="middle" fill={textCol} fontSize={11} fontWeight="700">
               {String(val).replace('.', ',') + unit}
             </SvgText>
-            <SvgText x={cx} y={bottom + 20} textAnchor="middle" fill={axisCol} fontSize={11.5} fontWeight="600">
-              {b.label}
+            <SvgText x={cx} y={bottom + 20} textAnchor="middle" fill={axisCol} fontSize={11} fontWeight="600">
+              {String(b.label).slice(0, 14)}
             </SvgText>
           </React.Fragment>
         );
@@ -174,28 +232,38 @@ function BarChartSvg({ cfg = {}, isDark }) {
 
 function LineChartSvg({ cfg = {}, isDark }) {
   const labels = Array.isArray(cfg.labels) ? cfg.labels : [];
-  const series = Array.isArray(cfg.series) ? cfg.series : [];
+  const series = Array.isArray(cfg.series) && cfg.series.length
+    ? cfg.series
+    : Array.isArray(cfg.values) && cfg.values.length
+      ? [{ name: cfg.yLabel || 'Nilai', color: '#0EA5E9', values: cfg.values }]
+      : [];
   if (!labels.length || !series.length) return null;
+
   const axisCol = isDark ? '#94A3B8' : '#64748B';
   const gridCol = isDark ? 'rgba(148,163,184,0.18)' : 'rgba(148,163,184,0.28)';
   const textCol = isDark ? '#F1F5F9' : '#0F172A';
+  const unit = cfg.unit || '';
 
   const allVals = series.flatMap((s) => (Array.isArray(s.values) ? s.values.map(Number) : []));
   const rawMin = Math.min(...allVals);
   const rawMax = Math.max(...allVals);
-  const pad = Math.max(1, (rawMax - rawMin) * 0.16);
+  const pad = Math.max(0.5, (rawMax - rawMin) * 0.16);
   const minV = rawMin >= 0 ? Math.max(0, Math.floor((rawMin - pad) * 10) / 10) : rawMin - pad;
   const maxV = Math.ceil((rawMax + pad) * 10) / 10;
   const span = maxV - minV || 1;
 
-  const left = 62, right = 486, top = 28, bottom = 196;
-  const w = right - left, h = bottom - top;
+  const left = 62;
+  const right = 486;
+  const top = 28;
+  const bottom = 196;
+  const w = right - left;
+  const h = bottom - top;
   const xOf = (i) => left + (labels.length > 1 ? (w * i) / (labels.length - 1) : w / 2);
   const yOf = (v) => top + ((maxV - v) / span) * h;
 
   return (
     <View>
-      <Svg width="100%" height={200} viewBox="0 0 520 242">
+      <Svg width="100%" height={202} viewBox="0 0 520 244">
         {[0, 1, 2, 3, 4].map((i) => {
           const tv = minV + (span * i) / 4;
           const ty = yOf(tv);
@@ -213,7 +281,7 @@ function LineChartSvg({ cfg = {}, isDark }) {
         ))}
 
         {series.map((s, si) => {
-          const col = s.color || '#0EA5E9';
+          const col = s.color || BAR_PALETTE[si % BAR_PALETTE.length];
           const pts = (s.values || []).map((v, i) => [xOf(i), yOf(Number(v) || 0), v]);
           const dPath = pts.map((p, idx) => `${idx === 0 ? 'M' : 'L'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
           const areaPath = pts.length ? `${dPath} L${pts[pts.length - 1][0].toFixed(1)},${bottom} L${pts[0][0].toFixed(1)},${bottom} Z` : '';
@@ -224,8 +292,8 @@ function LineChartSvg({ cfg = {}, isDark }) {
               {pts.map((p, pi) => (
                 <React.Fragment key={pi}>
                   <Circle cx={p[0]} cy={p[1]} r={4.5} fill={col} stroke="#FFFFFF" strokeWidth={2} />
-                  <SvgText x={p[0]} y={p[1] - 9} textAnchor="middle" fill={textCol} fontSize={11} fontWeight="700">
-                    {String(p[2]).replace('.', ',')}
+                  <SvgText x={p[0]} y={p[1] - 9} textAnchor="middle" fill={textCol} fontSize={10.5} fontWeight="700">
+                    {String(p[2]).replace('.', ',') + unit}
                   </SvgText>
                 </React.Fragment>
               ))}
@@ -233,7 +301,7 @@ function LineChartSvg({ cfg = {}, isDark }) {
           );
         })}
         {cfg.yLabel ? <SvgText x={left} y={14} fill={axisCol} fontSize={11.5} fontWeight="700">{cfg.yLabel}</SvgText> : null}
-        {cfg.xLabel ? <SvgText x={right} y={235} textAnchor="end" fill={axisCol} fontSize={11.5} fontWeight="700">{cfg.xLabel}</SvgText> : null}
+        {cfg.xLabel ? <SvgText x={right} y={236} textAnchor="end" fill={axisCol} fontSize={11.5} fontWeight="700">{cfg.xLabel}</SvgText> : null}
       </Svg>
     </View>
   );
@@ -242,7 +310,10 @@ function LineChartSvg({ cfg = {}, isDark }) {
 function PieChartSvg({ cfg = {}, isDark }) {
   const slices = Array.isArray(cfg.slices) ? cfg.slices : [];
   const total = slices.reduce((s, sl) => s + Math.max(0, Number(sl.value) || 0), 0) || 1;
-  const cx = 130, cy = 110, r = 84, innerR = 40;
+  const cx = 130;
+  const cy = 110;
+  const r = 84;
+  const innerR = 40;
   let angle = -Math.PI / 2;
   const textCol = isDark ? '#F1F5F9' : '#0F172A';
   const strokeBg = isDark ? '#1E293B' : '#FFFFFF';
@@ -292,8 +363,11 @@ function LorenzChartSvg({ cfg = {}, isDark }) {
   const axisCol = isDark ? '#94A3B8' : '#64748B';
   const gridCol = isDark ? 'rgba(148,163,184,0.18)' : 'rgba(148,163,184,0.28)';
   const textCol = isDark ? '#F1F5F9' : '#0F172A';
-  const left = 68, top = 24, size = 186;
-  const right = left + size, bottom = top + size;
+  const left = 68;
+  const top = 24;
+  const size = 186;
+  const right = left + size;
+  const bottom = top + size;
   const xOf = (p) => left + (p / 100) * size;
   const yOf = (p) => bottom - (p / 100) * size;
 
@@ -340,10 +414,36 @@ function DiagramSvg({ item, isDark }) {
   const axisCol = isDark ? '#94A3B8' : '#64748B';
   const textCol = isDark ? '#F1F5F9' : '#0F172A';
   const subCol = isDark ? '#CBD5E1' : '#475569';
-  const nodes = Array.isArray(item.nodes) ? item.nodes : [];
-  const edges = Array.isArray(item.edges) ? item.edges : [];
+  const data = item.data && typeof item.data === 'object' ? item.data : item;
+  const diagramKind = String(item.diagramKind || data.diagramKind || '').toLowerCase();
 
-  if (item.diagramKind === 'circular_flow') {
+  let nodes = Array.isArray(item.nodes)
+    ? item.nodes
+    : Array.isArray(data.nodes)
+      ? data.nodes
+      : [];
+  const edges = Array.isArray(item.edges)
+    ? item.edges
+    : Array.isArray(data.edges)
+      ? data.edges
+      : [];
+
+  // Konversi skema universal `steps` atau `instrument/channel/impact` menjadi nodes rapi
+  if (!nodes.length && Array.isArray(data.steps) && data.steps.length) {
+    nodes = data.steps.map((st, idx) =>
+      typeof st === 'string'
+        ? { id: `st-${idx}`, label: stripRawLatex(st), sub: `Tahap ${idx + 1}` }
+        : { id: st.id || `st-${idx}`, label: stripRawLatex(st.label || st.title || ''), sub: stripRawLatex(st.sub || '') }
+    );
+  } else if (!nodes.length && (data.instrument || data.channel || data.impact)) {
+    nodes = [
+      data.instrument ? { id: 'inst', label: stripRawLatex(data.instrument), sub: 'Instrumen' } : null,
+      data.channel ? { id: 'chan', label: stripRawLatex(data.channel), sub: 'Transmisi' } : null,
+      data.impact ? { id: 'imp', label: stripRawLatex(data.impact), sub: 'Dampak' } : null,
+    ].filter(Boolean);
+  }
+
+  if (diagramKind === 'circular_flow') {
     const byId = Object.fromEntries(nodes.map((n) => [n.id, n]));
     const rtk = byId.rtk || nodes[0] || { label: 'RTK', sub: 'Konsumen' };
     const rtp = byId.rtp || nodes[1] || { label: 'RTP', sub: 'Produsen' };
@@ -390,6 +490,47 @@ function DiagramSvg({ item, isDark }) {
     );
   }
 
+  if (!nodes.length) return null;
+
+  // Untuk diagram dengan teks langkah panjang (>16 karakter), tampilkan alur kartu vertikal yang super terbaca di layar HP
+  const hasLongStepText = nodes.some((nd) => String(nd.label || '').length > 18);
+  if (hasLongStepText) {
+    const palette = ['#0EA5E9', '#6366F1', '#F59E0B', '#10B981', '#EC4899'];
+    return (
+      <View style={styles.flowStepWrap}>
+        {nodes.map((nd, idx) => {
+          const col = palette[idx % palette.length];
+          return (
+            <React.Fragment key={nd.id || idx}>
+              <View
+                style={[
+                  styles.flowStepBox,
+                  {
+                    borderColor: col,
+                    backgroundColor: isDark ? 'rgba(30,41,59,0.85)' : '#F8FAFC',
+                  },
+                ]}
+              >
+                <View style={[styles.flowStepNum, { backgroundColor: col }]}>
+                  <Text style={styles.flowStepNumText}>{idx + 1}</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.flowStepTitle, { color: textCol }]}>{nd.label}</Text>
+                  {nd.sub ? <Text style={[styles.flowStepSub, { color: subCol }]}>{nd.sub}</Text> : null}
+                </View>
+              </View>
+              {idx < nodes.length - 1 ? (
+                <View style={styles.flowArrowRow}>
+                  <Ionicons name="arrow-down" size={16} color={axisCol} />
+                </View>
+              ) : null}
+            </React.Fragment>
+          );
+        })}
+      </View>
+    );
+  }
+
   const palette = ['#0EA5E9', '#6366F1', '#F59E0B', '#10B981'];
   const n = Math.max(1, nodes.length);
   const gap = 20;
@@ -421,6 +562,7 @@ function DiagramSvg({ item, isDark }) {
 
 export default function QuestionMediaRenderer({ media = [] }) {
   const { theme, isDark } = useTheme();
+  const { width: screenW } = useWindowDimensions();
   const colors = {
     card: theme?.card || '#FFFFFF',
     border: theme?.border || '#E2E8F0',
@@ -430,11 +572,12 @@ export default function QuestionMediaRenderer({ media = [] }) {
   const [zoomItem, setZoomItem] = useState(null);
   const [zoomedIn, setZoomedIn] = useState(false);
 
-  if (!Array.isArray(media) || !media.length) return null;
+  const mediaList = Array.isArray(media) ? media : (media && typeof media === 'object' ? [media] : []);
+  if (!mediaList.length) return null;
 
   return (
     <View style={styles.stack}>
-      {media.map((item, idx) => {
+      {mediaList.map((item, idx) => {
         if (!item || typeof item !== 'object') return null;
 
         if (item.type === 'image') {
@@ -460,7 +603,7 @@ export default function QuestionMediaRenderer({ media = [] }) {
                 </View>
               </Pressable>
               {item.caption ? (
-                <Text style={[styles.caption, { color: colors.textMuted }]}>{item.caption}</Text>
+                <Text style={[styles.caption, { color: colors.textMuted }]}>{stripRawLatex(item.caption)}</Text>
               ) : null}
             </View>
           );
@@ -470,7 +613,7 @@ export default function QuestionMediaRenderer({ media = [] }) {
           const headers = Array.isArray(item.headers) ? item.headers : [];
           const rows = Array.isArray(item.rows) ? item.rows : [];
           const aligns = Array.isArray(item.align) ? item.align : [];
-          const colW = headers.length <= 2 ? 156 : headers.length === 3 ? 124 : 108;
+          const colW = headers.length <= 2 ? 156 : headers.length === 3 ? 124 : 112;
 
           return (
             <View
@@ -480,7 +623,7 @@ export default function QuestionMediaRenderer({ media = [] }) {
               {item.title ? (
                 <View style={[styles.mediaHead, { borderBottomColor: colors.border }]}>
                   <Text style={[styles.kindPill, { backgroundColor: isDark ? 'rgba(14,165,233,0.18)' : '#E0F2FE', color: '#0284C7' }]}>TABEL</Text>
-                  <Text style={[styles.mediaTitle, { color: colors.text }]} numberOfLines={2}>{item.title}</Text>
+                  <Text style={[styles.mediaTitle, { color: colors.text }]} numberOfLines={2}>{stripRawLatex(item.title)}</Text>
                 </View>
               ) : null}
               <ScrollView horizontal showsHorizontalScrollIndicator={true}>
@@ -494,13 +637,13 @@ export default function QuestionMediaRenderer({ media = [] }) {
                             styles.tblCell,
                             styles.tblHeaderText,
                             {
-                              width: ci === 0 && headers.length >= 3 ? Math.max(54, colW - 24) : colW,
+                              width: ci === 0 && headers.length >= 3 ? Math.max(96, colW - 8) : colW,
                               color: colors.text,
                               textAlign: aligns[ci] || 'left',
                             },
                           ]}
                         >
-                          {h}
+                          {stripRawLatex(h)}
                         </Text>
                       ))}
                     </View>
@@ -517,21 +660,22 @@ export default function QuestionMediaRenderer({ media = [] }) {
                       ]}
                     >
                       {(Array.isArray(r) ? r : []).map((cell, ci) => {
-                        const isNum = aligns[ci] === 'right' || /^(Rp|US\$|[+\-−]?\d[\d.,]*%?)$/.test(String(cell || '').trim());
+                        const txt = stripRawLatex(cell);
+                        const isNum = aligns[ci] === 'right' || /^(Rp|US\$|[+\-−]?\d[\d.,]*%?)$/.test(txt.trim());
                         return (
                           <Text
                             key={ci}
                             style={[
                               styles.tblCell,
                               {
-                                width: ci === 0 && headers.length >= 3 ? Math.max(54, colW - 24) : colW,
+                                width: ci === 0 && headers.length >= 3 ? Math.max(96, colW - 8) : colW,
                                 color: colors.text,
                                 textAlign: aligns[ci] || (isNum ? 'right' : 'left'),
                                 fontVariant: isNum ? ['tabular-nums'] : undefined,
                               },
                             ]}
                           >
-                            {cell}
+                            {txt}
                           </Text>
                         );
                       })}
@@ -539,13 +683,59 @@ export default function QuestionMediaRenderer({ media = [] }) {
                   ))}
                 </View>
               </ScrollView>
+              {item.caption ? (
+                <Text style={[styles.caption, { color: colors.textMuted }]}>{stripRawLatex(item.caption)}</Text>
+              ) : null}
+            </View>
+          );
+        }
+
+        if (item.type === 'curve_supply_demand') {
+          const cfg = item.data || item.config || {};
+          return (
+            <View key={`sd-${idx}`} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              {item.title ? (
+                <View style={[styles.mediaHead, { borderBottomColor: colors.border }]}>
+                  <Text style={[styles.kindPill, { backgroundColor: isDark ? 'rgba(16,185,129,0.18)' : '#D1FAE5', color: '#059669' }]}>KURVA</Text>
+                  <Text style={[styles.mediaTitle, { color: colors.text }]} numberOfLines={2}>{stripRawLatex(item.title)}</Text>
+                </View>
+              ) : null}
+              <View style={styles.svgPad}>
+                <SupplyDemandChart cfg={cfg} isDark={isDark} />
+              </View>
+              {item.caption ? <Text style={[styles.caption, { color: colors.textMuted }]}>{stripRawLatex(item.caption)}</Text> : null}
+            </View>
+          );
+        }
+
+        if (item.type === 'chart_bar' || item.type === 'chart_line') {
+          const cfg = item.data || item.config || {};
+          const isLorenz = cfg.chartKind === 'lorenz' || Array.isArray(cfg.curves);
+          return (
+            <View key={`chv-${idx}`} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              {item.title ? (
+                <View style={[styles.mediaHead, { borderBottomColor: colors.border }]}>
+                  <Text style={[styles.kindPill, { backgroundColor: isDark ? 'rgba(16,185,129,0.18)' : '#D1FAE5', color: '#059669' }]}>GRAFIK</Text>
+                  <Text style={[styles.mediaTitle, { color: colors.text }]} numberOfLines={2}>{stripRawLatex(item.title)}</Text>
+                </View>
+              ) : null}
+              <View style={styles.svgPad}>
+                {item.type === 'chart_bar' ? (
+                  <BarChartSvg cfg={cfg} isDark={isDark} />
+                ) : isLorenz ? (
+                  <LorenzChartSvg cfg={cfg} isDark={isDark} />
+                ) : (
+                  <LineChartSvg cfg={cfg} isDark={isDark} />
+                )}
+              </View>
+              {item.caption ? <Text style={[styles.caption, { color: colors.textMuted }]}>{stripRawLatex(item.caption)}</Text> : null}
             </View>
           );
         }
 
         if (item.type === 'chart') {
           const kind = item.chartKind || 'bar';
-          const cfg = item.config || {};
+          const cfg = item.config || item.data || {};
           return (
             <View
               key={`ch-${idx}`}
@@ -554,7 +744,7 @@ export default function QuestionMediaRenderer({ media = [] }) {
               {item.title ? (
                 <View style={[styles.mediaHead, { borderBottomColor: colors.border }]}>
                   <Text style={[styles.kindPill, { backgroundColor: isDark ? 'rgba(16,185,129,0.18)' : '#D1FAE5', color: '#059669' }]}>GRAFIK</Text>
-                  <Text style={[styles.mediaTitle, { color: colors.text }]} numberOfLines={2}>{item.title}</Text>
+                  <Text style={[styles.mediaTitle, { color: colors.text }]} numberOfLines={2}>{stripRawLatex(item.title)}</Text>
                 </View>
               ) : null}
               <View style={styles.svgPad}>
@@ -568,7 +758,7 @@ export default function QuestionMediaRenderer({ media = [] }) {
           );
         }
 
-        if (item.type === 'diagram') {
+        if (item.type === 'diagram' || item.type === 'diagram_flow') {
           return (
             <View
               key={`dg-${idx}`}
@@ -577,12 +767,13 @@ export default function QuestionMediaRenderer({ media = [] }) {
               {item.title ? (
                 <View style={[styles.mediaHead, { borderBottomColor: colors.border }]}>
                   <Text style={[styles.kindPill, { backgroundColor: isDark ? 'rgba(99,102,241,0.18)' : '#E0E7FF', color: '#4F46E5' }]}>DIAGRAM</Text>
-                  <Text style={[styles.mediaTitle, { color: colors.text }]} numberOfLines={2}>{item.title}</Text>
+                  <Text style={[styles.mediaTitle, { color: colors.text }]} numberOfLines={2}>{stripRawLatex(item.title)}</Text>
                 </View>
               ) : null}
               <View style={styles.svgPad}>
                 <DiagramSvg item={item} isDark={isDark} />
               </View>
+              {item.caption ? <Text style={[styles.caption, { color: colors.textMuted }]}>{stripRawLatex(item.caption)}</Text> : null}
             </View>
           );
         }
@@ -621,8 +812,8 @@ export default function QuestionMediaRenderer({ media = [] }) {
               <Image
                 source={zoomItem.assetSrc}
                 style={{
-                  width: zoomedIn ? SCREEN_W * 1.65 : SCREEN_W - 24,
-                  height: zoomedIn ? SCREEN_W * 2.1 : SCREEN_W * 1.25,
+                  width: zoomedIn ? screenW * 1.65 : Math.min(screenW - 24, 680),
+                  height: zoomedIn ? screenW * 2.1 : Math.min(screenW * 1.25, 680),
                 }}
                 resizeMode="contain"
               />
@@ -680,6 +871,27 @@ const styles = StyleSheet.create({
   tblHeaderText: { fontWeight: '800' },
   svgPad: { paddingHorizontal: 8, paddingVertical: 10 },
   chartNote: { fontSize: 11, lineHeight: 15, textAlign: 'center', paddingHorizontal: 8, paddingBottom: 4 },
+  flowStepWrap: { gap: 4, paddingHorizontal: 6, paddingVertical: 4 },
+  flowStepBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderWidth: 1.4,
+    borderRadius: 11,
+    paddingHorizontal: 10,
+    paddingVertical: 9,
+  },
+  flowStepNum: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  flowStepNumText: { color: '#FFFFFF', fontSize: 11.5, fontWeight: '800' },
+  flowStepTitle: { fontSize: 12.5, fontWeight: '700', lineHeight: 17 },
+  flowStepSub: { fontSize: 11, marginTop: 2 },
+  flowArrowRow: { alignItems: 'center', paddingVertical: 1 },
   lbOverlay: {
     flex: 1,
     backgroundColor: 'rgba(2, 6, 23, 0.94)',

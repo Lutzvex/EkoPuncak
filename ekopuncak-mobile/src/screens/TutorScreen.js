@@ -17,6 +17,7 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -43,7 +44,7 @@ import AvatarRenderer, { getPreferredFirstName } from '../components/AvatarRende
 import CalculatorSheet from '../components/CalculatorSheet';
 import MarkdownText from '../components/MarkdownText';
 
-const RAKA_MASCOT_IMG = require('../../assets/icon.png');
+const RAKA_MASCOT_IMG = require('../../assets/raka-ekotutor-avatar.jpg');
 const MAX_DOC_CHARS = 12000;
 const MAX_RECORD_SEC = 45;
 
@@ -778,6 +779,9 @@ export default function TutorScreen({ route }) {
   }, [route?.params?.prefillPrompt, route?.params?.nonce, activeSession?.id]);
 
   const firstName = getPreferredFirstName(state?.user?.name, 'Pendaki');
+  const { width: screenW } = useWindowDimensions();
+  const isTablet = screenW >= 768;
+  const tabletWrapStyle = isTablet ? styles.tabletCenter : null;
   const hasInputOrAttach = Boolean(input.trim() || attachedImage || attachedDoc || attachedChapter);
   const fmtTimer = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
@@ -796,16 +800,16 @@ export default function TutorScreen({ route }) {
     <View style={[styles.root, { backgroundColor: theme.bg }]} {...panResponder.panHandlers}>
       {/* Top Chat Header + Riwayat, Baru, Atur Ulang, Kuis AI & Kalkulator */}
       <View style={[styles.headerWrap, { paddingTop: topHeaderPad, backgroundColor: theme.card, borderBottomColor: theme.border }]}>
-        <View style={styles.headerTopRow}>
-          <View style={styles.botBadge}>
-            <Ionicons name="sparkles" size={16} color="#FFFFFF" />
+        <View style={[styles.headerTopRow, tabletWrapStyle]}>
+          <View style={styles.rakaHeaderRing}>
+            <Image source={RAKA_MASCOT_IMG} style={styles.rakaHeaderAvatar} resizeMode="cover" />
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={[styles.headerTitle, { color: theme.text, fontSize: fs(15.5) }]} numberOfLines={1}>
-              EkoTutor AI · {t('common.gradeLabel', { grade: userGrade })}
+              Raka · EkoTutor AI ({t('common.gradeLabel', { grade: userGrade })})
             </Text>
             <T style={[styles.headerSub, { color: theme.muted }]} numberOfLines={1}>
-              {`Asisten Ekonomi Khusus Kelas ${userGrade} · ${activeChapter?.pos_label || ''}`}
+              {`Mentor Ekonomi Khusus Kelas ${userGrade} · ${activeChapter?.pos_label || ''}`}
             </T>
           </View>
           <TouchableOpacity
@@ -821,6 +825,7 @@ export default function TutorScreen({ route }) {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
+          style={tabletWrapStyle}
           contentContainerStyle={styles.headerActionRow}
         >
           <TouchableOpacity
@@ -901,7 +906,7 @@ export default function TutorScreen({ route }) {
         <ScrollView
           ref={scrollRef}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={styles.stream}
+          contentContainerStyle={[styles.stream, tabletWrapStyle]}
         >
           {(activeSession?.messages || []).map((m, idx) => {
             const isUser = m.role === 'user';
@@ -909,19 +914,19 @@ export default function TutorScreen({ route }) {
               !isUser &&
               idx === 0 &&
               /Ada materi Ekonomi|EkoTutor|ingin kita bahas/i.test(String(m.text || ''));
-            const welcomeBase = `Halo **${firstName}**! Ada materi Ekonomi atau soal hitungan yang ingin kita bahas bersama hari ini?`;
+            const welcomeBase = `Halo **${firstName}**! Aku **Raka**, mentor EkoTutor AI-mu. Ada materi Ekonomi, tabel akuntansi, atau soal hitungan yang ingin kita bedah hari ini?`;
             const rawBody = isInitialWelcome ? welcomeBase : String(m.text || '');
             const displayMsg = !isUser && languageCode !== 'id' ? tr(rawBody) : rawBody;
             const meta = isUser && m.meta && typeof m.meta === 'object' ? m.meta : null;
 
             return (
-              <View key={idx} style={[styles.msgRow, isUser && styles.msgRowUser]}>
+              <View key={idx} style={[styles.msgRow, isTablet && { maxWidth: '80%' }, isUser && styles.msgRowUser]}>
                 {!isUser ? (
-                  <View style={styles.botAvatar}>
-                    <Ionicons name="sparkles" size={16} color="#fff" />
+                  <View style={styles.rakaAvatarRing}>
+                    <Image source={RAKA_MASCOT_IMG} style={styles.rakaMsgAvatar} resizeMode="cover" />
                   </View>
                 ) : (
-                  <AvatarRenderer user={state?.user} size={32} />
+                  <AvatarRenderer user={state?.user} size={34} />
                 )}
                 <View
                   style={[
@@ -931,6 +936,11 @@ export default function TutorScreen({ route }) {
                       : [styles.bubbleBot, { backgroundColor: theme.card, borderColor: theme.border }],
                   ]}
                 >
+                  {!isUser ? (
+                    <Text style={[styles.rakaSenderLbl, { color: isDark ? '#34D399' : '#047857' }]}>
+                      Raka · EkoTutor AI
+                    </Text>
+                  ) : null}
                   {meta ? (
                     <View style={styles.msgMetaWrap}>
                       {meta.imageThumb ? (
@@ -972,12 +982,22 @@ export default function TutorScreen({ route }) {
             );
           })}
           {thinking && (
-            <View style={styles.msgRow}>
-              <View style={styles.botAvatar}>
-                <Ionicons name="sparkles" size={16} color="#fff" />
+            <View style={[styles.msgRow, isTablet && { maxWidth: '80%' }]}>
+              <View style={styles.rakaAvatarRing}>
+                <Image source={RAKA_MASCOT_IMG} style={styles.rakaMsgAvatar} resizeMode="cover" />
               </View>
-              <View style={[styles.bubble, styles.bubbleBot, { backgroundColor: theme.card, borderColor: theme.border }]}>
-                <T style={{ color: theme.muted, fontWeight: '700' }}>EkoTutor sedang mengetik...</T>
+              <View style={[styles.bubble, styles.bubbleBot, styles.thinkingBubble, { backgroundColor: theme.card, borderColor: '#10B981' }]}>
+                <ActivityIndicator size="small" color="#10B981" />
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.rakaSenderLbl, { color: isDark ? '#34D399' : '#047857', marginBottom: 1 }]}>
+                    Raka · EkoTutor AI
+                  </Text>
+                  <T style={{ color: theme.muted, fontWeight: '700', fontSize: 12.5 }}>
+                    {thinkingMode
+                      ? 'Raka sedang berpikir mendalam & menghitung langkah HOTS...'
+                      : 'Raka sedang berpikir & menyiapkan penjelasan...'}
+                  </T>
+                </View>
               </View>
             </View>
           )}
@@ -997,6 +1017,7 @@ export default function TutorScreen({ route }) {
           <View
             style={[
               styles.composerCard,
+              tabletWrapStyle,
               {
                 backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
                 borderColor: isDark ? 'rgba(148,163,184,0.28)' : '#CBD5E1',
@@ -1612,6 +1633,48 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.greenDark,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  tabletCenter: {
+    maxWidth: 860,
+    width: '100%',
+    alignSelf: 'center',
+  },
+  rakaHeaderRing: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 2,
+    borderColor: '#10B981',
+    overflow: 'hidden',
+    backgroundColor: '#ECFDF5',
+  },
+  rakaHeaderAvatar: {
+    width: '100%',
+    height: '100%',
+  },
+  rakaAvatarRing: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 1.8,
+    borderColor: '#10B981',
+    overflow: 'hidden',
+    backgroundColor: '#ECFDF5',
+  },
+  rakaMsgAvatar: {
+    width: '100%',
+    height: '100%',
+  },
+  rakaSenderLbl: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    marginBottom: 4,
+    letterSpacing: 0.2,
+  },
+  thinkingBubble: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
   headerTitle: { fontSize: 16, fontWeight: '800', color: COLORS.ink },
   headerSub: { fontSize: 11.5, fontWeight: '600', color: COLORS.muted, marginTop: 1 },

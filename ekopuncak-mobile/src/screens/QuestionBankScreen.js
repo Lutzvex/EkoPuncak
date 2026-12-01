@@ -8,6 +8,7 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,7 +23,12 @@ import { T, useTranslatedObject, useTranslatedText } from '../i18n/LiveTranslato
 import TactileButton from '../components/TactileButton';
 import AvatarRenderer from '../components/AvatarRenderer';
 import QuestionMediaRenderer from '../components/QuestionMediaRenderer';
-import QuestionInteractionPanel, { QuestionMediaBadges, QuestionSourceBar } from '../components/QuestionInteractionPanel';
+import QuestionInteractionPanel, {
+  DifficultyStars,
+  QuestionMediaBadges,
+  QuestionSourceBar,
+  SolutionToggleBlock,
+} from '../components/QuestionInteractionPanel';
 import {
   DIFFICULTY_LEVELS,
   HOTS_PACKAGES,
@@ -31,6 +37,8 @@ import {
   SUBCHAPTER_MAP,
 } from '../data/hots-question-bank';
 import {
+  DIFFICULTY_FILTERS,
+  FORMAT_FILTERS,
   SOURCE_FILTERS,
   buildMergedTryoutPool,
   ensureMergedBatch,
@@ -40,6 +48,7 @@ import {
   getMergedInstantQuestion,
   getSubchapterQuestionIndices,
 } from '../core/hots-bank-merger';
+import { getMediaArray, stripRawLatex } from '../utils/question-text-cleaner';
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E'];
 const GRADE_PACKAGE_CODES = {
@@ -50,7 +59,7 @@ const GRADE_PACKAGE_CODES = {
 
 function isAnswerReady(qItem, ans) {
   if (!qItem) return false;
-  const qType = qItem.question_type || 'mcq';
+  const qType = qItem.questionType === 'matrix_tf' ? 'true_false_table' : (qItem.question_type || 'mcq');
   if (qType === 'true_false_table') {
     const stmts = Array.isArray(qItem.statements) ? qItem.statements : [];
     return Array.isArray(ans) && ans.length === stmts.length && ans.every((v) => typeof v === 'boolean');
@@ -138,18 +147,27 @@ export default function QuestionBankScreen({ navigation }) {
   } = useSyncState();
   const { theme, isDark, languageCode, t, tr, fs, getLocalizedQuestion, localizeContent } = useTheme();
   const insets = useSafeAreaInsets();
+  const { width: screenW } = useWindowDimensions();
+  const isTablet = screenW >= 768;
+  const tabletContainerStyle = isTablet ? { maxWidth: 860, width: '100%', alignSelf: 'center' } : null;
   const androidTop = Platform.OS === 'android' ? (StatusBar.currentHeight || 30) : 0;
   const safeTopInset = Math.max(insets.top, androidTop, 22);
   const topHeaderPad = safeTopInset + 10;
   const bottomDockPad = Math.max(insets.bottom, 16);
   const bottomScrollPad = Math.max(insets.bottom, 16) + 26;
 
+  const [selectedGrade, setSelectedGrade] = useState(() => ([10, 11, 12].includes(Number(userGrade)) ? Number(userGrade) : 11));
+  useEffect(() => {
+    if ([10, 11, 12].includes(Number(userGrade))) setSelectedGrade(Number(userGrade));
+  }, [userGrade]);
+
+  const activeGrade = selectedGrade;
   const attemptsBag = useMemo(() => state?.questionAttempts || {}, [state?.questionAttempts]);
   const subchapterResultsBag = useMemo(() => state?.subchapterResults || {}, [state?.subchapterResults]);
 
   const allowedCodes = useMemo(
-    () => GRADE_PACKAGE_CODES[userGrade] || GRADE_PACKAGE_CODES[11],
-    [userGrade]
+    () => GRADE_PACKAGE_CODES[activeGrade] || GRADE_PACKAGE_CODES[11],
+    [activeGrade]
   );
   const allowedPackages = useMemo(
     () => HOTS_PACKAGES.filter((pkg) => allowedCodes.includes(pkg.code)),
@@ -167,11 +185,13 @@ export default function QuestionBankScreen({ navigation }) {
     },
     [orderedSubchapters]
   );
-  const gradeFilterOptions = useMemo(() => getGradeFilterOptions(userGrade), [userGrade]);
+  const gradeFilterOptions = useMemo(() => getGradeFilterOptions(activeGrade), [activeGrade]);
 
   const [filterId, setFilterId] = useState('all');
-  const [difficultyFilter, setDifficultyFilter] = useState('all'); // 'all' | 'standar' | 'menengah' | 'ekstrem'
+  const [difficultyFilter, setDifficultyFilter] = useState('all'); // 'all' | 'lots' | 'mots' | 'hots' | '1'..'5'
   const [sourceFilter, setSourceFilter] = useState('all'); // 'all' | 'textbook' | 'internet_archive' | 'ai_generated'
+  const [formatFilter, setFormatFilter] = useState('all'); // 'all' | 'pg' | 'table' | 'visual' | 'matrix_tf'
+  const [allSolutionsOpen, setAllSolutionsOpen] = useState(null);
   const [filterModalOpen, setFilterModalOpen] = useState(false);
   const [tryoutPickerOpen, setTryoutPickerOpen] = useState(false);
   const [screenMode, setScreenMode] = useState('list'); // 'list' | 'recap' | 'workspace'
@@ -184,11 +204,13 @@ export default function QuestionBankScreen({ navigation }) {
   useEffect(() => {
     setFilterId('all');
     setSourceFilter('all');
+    setFormatFilter('all');
+    setDifficultyFilter('all');
     setRecapPkgCode(null);
     setScreenMode('list');
     setOpenPackages({ [defaultOpenPkg]: true });
     setOpenChapters({});
-  }, [userGrade, defaultOpenPkg]);
+  }, [activeGrade, defaultOpenPkg]);
 
   /* Active Workspace State */
   const [wsSub, setWsSub] = useState(null);
@@ -232,8 +254,9 @@ export default function QuestionBankScreen({ navigation }) {
 
   const subStats = useCallback(
     (subCode, srcFilter = sourceFilter) => {
-      if (srcFilter && srcFilter !== 'all') {
-        const st = getFilteredSubchapterStats(subCode, attemptsBag, srcFilter);
+      const extraF = { formatFilter, difficultyFilter };
+      if ((srcFilter && srcFilter !== 'all') || formatFilter !== 'all' || difficultyFilter !== 'all') {
+        const st = getFilteredSubchapterStats(subCode, attemptsBag, srcFilter, extraF);
         return {
           attempted: st.attempted,
           correct: st.correct,
@@ -258,7 +281,7 @@ export default function QuestionBankScreen({ navigation }) {
       });
       return { attempted, correct, wrong, flagged, total: SUBCHAPTER_MAP.get(subCode)?.questionCount || 0 };
     },
-    [attemptsBag, sourceFilter]
+    [attemptsBag, sourceFilter, formatFilter, difficultyFilter]
   );
 
   const filteredPackages = useMemo(() => {
@@ -269,15 +292,21 @@ export default function QuestionBankScreen({ navigation }) {
         return true;
       })
       .map((pkg) => {
-        const needSubFilter = filterId === 'accounting_quant' || difficultyFilter !== 'all' || sourceFilter !== 'all';
+        const needSubFilter =
+          filterId === 'accounting_quant' ||
+          difficultyFilter !== 'all' ||
+          sourceFilter !== 'all' ||
+          formatFilter !== 'all';
         if (!needSubFilter) return pkg;
         const chapters = pkg.chapters
           .map((ch) => {
             const subchapters = ch.subchapters.filter((sc) => {
               if (filterId === 'accounting_quant' && !(sc.accounting || sc.quant)) return false;
-              if (difficultyFilter !== 'all' && (sc.difficulty || 'menengah') !== difficultyFilter) return false;
-              if (sourceFilter !== 'all' && getSubchapterQuestionIndices(sc.code, sourceFilter).length === 0) return false;
-              return true;
+              const matchedIdx = getSubchapterQuestionIndices(sc.code, sourceFilter, {
+                formatFilter,
+                difficultyFilter,
+              });
+              return matchedIdx.length > 0;
             });
             return subchapters.length ? { ...ch, subchapters } : null;
           })
@@ -285,9 +314,9 @@ export default function QuestionBankScreen({ navigation }) {
         return { ...pkg, chapters };
       })
       .filter((pkg) => pkg.chapters.length > 0);
-  }, [allowedPackages, filterId, difficultyFilter, sourceFilter]);
+  }, [allowedPackages, filterId, difficultyFilter, sourceFilter, formatFilter]);
 
-  const gradeSourceCounts = useMemo(() => getGradeSourceBreakdown(userGrade), [userGrade]);
+  const gradeSourceCounts = useMemo(() => getGradeSourceBreakdown(activeGrade), [activeGrade]);
 
   const globalStats = useMemo(() => {
     let attempted = 0;
@@ -403,9 +432,10 @@ export default function QuestionBankScreen({ navigation }) {
 
   const openMixedTryout = useCallback(
     (count = 15) => {
-      const pool = buildMergedTryoutPool(userGrade, {
+      const pool = buildMergedTryoutPool(activeGrade, {
         count,
         sourceFilter,
+        formatFilter,
         difficultyFilter,
       });
       if (!pool.length) return;
@@ -418,10 +448,10 @@ export default function QuestionBankScreen({ navigation }) {
         indices.push(slot);
       });
       const pseudoSub = {
-        code: `TRYOUT-K${userGrade}`,
+        code: `TRYOUT-K${activeGrade}`,
         packageCode: allowedCodes[0],
-        grade: userGrade,
-        title: `Simulasi Ujian Campuran 3 Sumber · Kelas ${userGrade}`,
+        grade: activeGrade,
+        title: `Simulasi Ujian Terkurasi · Kelas ${activeGrade}`,
         questionCount: pool.length,
         difficulty: difficultyFilter === 'all' ? 'menengah' : difficultyFilter,
       };
@@ -450,7 +480,7 @@ export default function QuestionBankScreen({ navigation }) {
       setScreenMode('workspace');
       Haptics.selectionAsync().catch(() => {});
     },
-    [allowedCodes, difficultyFilter, sourceFilter, userGrade]
+    [allowedCodes, difficultyFilter, formatFilter, sourceFilter, activeGrade]
   );
 
   const openWorkspace = useCallback(
@@ -459,7 +489,11 @@ export default function QuestionBankScreen({ navigation }) {
       if (!sc) return;
       if (timerRef.current) clearInterval(timerRef.current);
       const total = sc.questionCount;
-      const filteredIdx = getSubchapterQuestionIndices(sc.code, opts.sourceFilter !== undefined ? opts.sourceFilter : sourceFilter);
+      const filteredIdx = getSubchapterQuestionIndices(
+        sc.code,
+        opts.sourceFilter !== undefined ? opts.sourceFilter : sourceFilter,
+        { formatFilter, difficultyFilter }
+      );
       const retryQueue = Array.isArray(opts.retryWrongQueue) && opts.retryWrongQueue.length
         ? opts.retryWrongQueue
         : null;
@@ -549,7 +583,7 @@ export default function QuestionBankScreen({ navigation }) {
         ensureMergedBatch(sc.code, 1, 10).catch(() => {});
       }
     },
-    [attemptsBag, loadQuestionAt, sourceFilter, subStats, subchapterResultsBag]
+    [attemptsBag, difficultyFilter, formatFilter, loadQuestionAt, sourceFilter, subStats, subchapterResultsBag]
   );
 
   const autoGradePendingLatihan = useCallback(() => {
@@ -917,7 +951,7 @@ export default function QuestionBankScreen({ navigation }) {
         const ev = !isBlank && it ? evaluateQuestionAnswer(it, payload) : null;
         const isOk = !isBlank && Boolean(ev?.isValid ? ev.isCorrect : att?.isCorrect);
         if (!isBlank && !isOk) wrongNums.push(num);
-        allItems.push({ num, it, chosen: payload, isBlank, isOk, flagged: Boolean(att?.flagged) });
+        allItems.push({ num, it, chosen: payload, ev, isBlank, isOk, flagged: Boolean(att?.flagged) });
       }
 
       const correctCount = Number(resultSummary.correctCount ?? 0);
@@ -1021,12 +1055,38 @@ export default function QuestionBankScreen({ navigation }) {
             </View>
           </View>
 
-          {/* Tinjauan Soal Lengkap (1-N) + Filter Tabs */}
+          {/* Tinjauan Soal Lengkap ala GO Expert (1-N) + Filter Tabs + Buka/Tutup Semua Solusi */}
           <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-            <Text style={[styles.sectionH, { color: theme.text }]}>{tr('Tinjauan Soal')} (1–{total})</Text>
-            <T style={{ fontSize: 11.5, color: theme.muted, fontWeight: '600', marginTop: 2 }}>
-              Buka pembahasan langkah demi langkah di setiap nomor untuk memahami analisisnya.
-            </T>
+            <View style={styles.rowBetween}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.sectionH, { color: theme.text }]}>{tr('Tinjauan Soal & Pembahasan')} (1–{total})</Text>
+                <T style={{ fontSize: 11.5, color: theme.muted, fontWeight: '600', marginTop: 2 }}>
+                  Cek koreksi ✓ / × di tiap opsi & matriks Benar/Salah, lalu buka Solusi langkah demi langkah.
+                </T>
+              </View>
+              <TouchableOpacity
+                onPress={() => {
+                  Haptics.selectionAsync().catch(() => {});
+                  setAllSolutionsOpen((prev) => !(prev === true));
+                }}
+                style={[
+                  styles.solAllBtn,
+                  {
+                    backgroundColor: allSolutionsOpen ? theme.accentSoft : theme.elevated,
+                    borderColor: allSolutionsOpen ? '#10B981' : theme.border,
+                  },
+                ]}
+              >
+                <Ionicons
+                  name={allSolutionsOpen ? 'eye-off-outline' : 'bulb-outline'}
+                  size={13}
+                  color={allSolutionsOpen ? '#047857' : theme.text}
+                />
+                <Text style={{ fontSize: 11, fontWeight: '800', color: allSolutionsOpen ? '#047857' : theme.text }}>
+                  {allSolutionsOpen ? 'Tutup Semua' : 'Buka Semua'}
+                </Text>
+              </TouchableOpacity>
+            </View>
 
             <View style={[styles.revTabBar, { backgroundColor: theme.elevated }]}>
               {[
@@ -1056,29 +1116,14 @@ export default function QuestionBankScreen({ navigation }) {
               <View style={[styles.emptyRevBox, { backgroundColor: theme.elevated }]}>
                 <T style={{ fontSize: 12.5, fontWeight: '700', color: theme.muted, textAlign: 'center' }}>
                   {reviewFilter === 'wrong'
-                    ? 'Tidak ada jawaban salah pada sub-bab ini!'
+                    ? 'Tidak ada jawaban salah pada sesi ini!'
                     : 'Belum ada soal yang masuk kategori filter ini.'}
                 </T>
               </View>
             ) : (
               visibleRows.map((row) => {
-                const { num, it, chosen, isBlank, isOk } = row;
-                const isExp = Boolean(expandedExps[num]);
-                const qType = it?.question_type || 'mcq';
-                const chosenLabel = isBlank
-                  ? '-'
-                  : qType === 'true_false_table'
-                    ? (Array.isArray(chosen) ? chosen.map((b) => (b ? 'B' : 'S')).join('-') : 'Dijawab')
-                    : qType === 'multi_select'
-                      ? (Array.isArray(chosen) ? chosen.map((i) => Number(i) + 1).join(', ') : 'Dijawab')
-                      : LETTERS[Number(chosen)] || '-';
-                const keyLabel = !it
-                  ? '-'
-                  : qType === 'true_false_table'
-                    ? (it.statements || []).map((st) => (st.isTrue ? 'B' : 'S')).join('-')
-                    : qType === 'multi_select'
-                      ? (it.correctIndices || []).map((i) => Number(i) + 1).join(', ')
-                      : LETTERS[Number(it.correctIndex)] || '-';
+                const { num, it, chosen, ev, isBlank, isOk } = row;
+                const qMedia = getMediaArray(it);
                 return (
                   <View
                     key={num}
@@ -1089,12 +1134,15 @@ export default function QuestionBankScreen({ navigation }) {
                       !isBlank && !isOk && { backgroundColor: isDark ? theme.dangerSoft : '#FFF1F2', borderColor: '#FECDD3' },
                     ]}
                   >
-                    <View style={styles.rowBetween}>
-                      <Text style={{ fontWeight: '900', color: theme.text, fontSize: 13.5 }}>{tr('Nomor')} #{num}</Text>
+                    <View style={[styles.rowBetween, { marginBottom: 6 }]}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                        <Text style={{ fontWeight: '900', color: theme.text, fontSize: 13.5 }}>{tr('No')} {num}/{total}</Text>
+                        {it ? <DifficultyStars item={it} size={11.5} showTier={true} /> : null}
+                      </View>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                         <Ionicons
                           name={isBlank ? 'ellipse-outline' : isOk ? 'checkmark-circle' : 'close-circle'}
-                          size={14}
+                          size={15}
                           color={isBlank ? theme.muted : isOk ? '#047857' : '#BE123C'}
                         />
                         <Text
@@ -1109,50 +1157,28 @@ export default function QuestionBankScreen({ navigation }) {
                       </View>
                     </View>
 
-                    <View style={styles.revAnsPair}>
-                      <View
-                        style={[
-                          styles.ansChip,
-                          { backgroundColor: theme.card, borderColor: theme.border },
-                          isOk && { backgroundColor: '#ECFDF5', borderColor: '#6EE7B7' },
-                          !isBlank && !isOk && { backgroundColor: '#FFE4E6', borderColor: '#FDA4AF' },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.ansChipTxt,
-                            { color: isBlank ? theme.muted : isOk ? '#065F46' : '#BE123C' },
-                          ]}
-                        >
-                          {tr('Jawaban Kamu')}: {chosenLabel}
-                        </Text>
-                      </View>
-                      <View style={[styles.ansChip, { backgroundColor: '#D1FAE5', borderColor: '#6EE7B7' }]}>
-                        <Text style={[styles.ansChipTxt, { color: '#065F46' }]}>{tr('Kunci Jawaban')}: {keyLabel}</Text>
-                      </View>
-                    </View>
-
                     {it && (
                       <>
-                        <Text style={[styles.revSnippet, { color: theme.textSecondary }]} numberOfLines={isExp ? undefined : 3}>
-                          {it.stem}
+                        <Text style={[styles.revSnippet, { color: theme.text, fontSize: fs(13.5), lineHeight: fs(20), marginBottom: 8 }]}>
+                          {stripRawLatex(it.stem)}
                         </Text>
+
+                        {qMedia.length > 0 ? <QuestionMediaRenderer media={qMedia} /> : null}
                         <QuestionSourceBar item={it} />
 
-                        <View style={styles.revActionRow}>
-                          <TouchableOpacity
-                            onPress={() => {
-                              Haptics.selectionAsync().catch(() => {});
-                              setExpandedExps((prev) => ({ ...prev, [num]: !prev[num] }));
-                            }}
-                            style={[styles.expToggleBtn, { backgroundColor: theme.card, borderColor: theme.border, flexDirection: 'row', alignItems: 'center', gap: 5 }]}
-                          >
-                            <Ionicons name="book-outline" size={13} color={theme.text} />
-                            <T style={[styles.expToggleTxt, { color: theme.text }]}>
-                              {isExp ? 'Sembunyikan Pembahasan' : 'Lihat Pembahasan Langkah-demi-Langkah'}
-                            </T>
-                          </TouchableOpacity>
+                        {/* Review Interaktif ala GO Expert: ✓ / × pada PG & blok hijau/merah pada Matriks B/S */}
+                        <QuestionInteractionPanel
+                          item={it}
+                          answer={chosen}
+                          checked={true}
+                          evaluation={ev}
+                          mode="review"
+                        />
 
+                        {/* Collapsible "Tampilkan Solusi" -> "Solusi :" bersih tanpa LaTeX */}
+                        <SolutionToggleBlock item={it} forcedOpen={allSolutionsOpen} />
+
+                        <View style={styles.revActionRow}>
                           <TouchableOpacity
                             onPress={() => askTutorAboutQuestion(it, chosen)}
                             style={[styles.askTutorMini, { flexDirection: 'row', alignItems: 'center', gap: 5 }]}
@@ -1161,29 +1187,6 @@ export default function QuestionBankScreen({ navigation }) {
                             <T style={styles.askTutorMiniTxt}>Tanya Soal Ini ke EkoTutor AI</T>
                           </TouchableOpacity>
                         </View>
-
-                        {isExp && (
-                          <View style={[styles.revExpPanel, { backgroundColor: theme.card, borderColor: theme.border }]}>
-                            {Boolean(it.formulaHint) && (
-                              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                                <Ionicons name="calculator-outline" size={13} color={theme.indigo} />
-                                <Text style={[styles.formulaBox, { marginTop: 0, flex: 1, backgroundColor: theme.elevated, color: theme.indigo }]}>
-                                  {tr('Prinsip Kunci')}: {it.formulaHint}
-                                </Text>
-                              </View>
-                            )}
-                            <Text style={{ fontSize: 12, color: theme.textSecondary, marginTop: 6, lineHeight: 19, fontWeight: '600' }}>
-                              {it.explanation}
-                            </Text>
-                            {it.opts?.[Number(it.correctIndex)] && (
-                              <View style={styles.revKeyFullBox}>
-                                <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#065F46' }}>
-                                  {tr('Kunci')} ({keyLabel}): {it.opts[Number(it.correctIndex)]}
-                                </Text>
-                              </View>
-                            )}
-                          </View>
-                        )}
                       </>
                     )}
                   </View>
@@ -1323,7 +1326,7 @@ export default function QuestionBankScreen({ navigation }) {
           )}
         </View>
 
-        <ScrollView contentContainerStyle={styles.wsScroll}>
+        <ScrollView contentContainerStyle={[styles.wsScroll, tabletContainerStyle]}>
           {sessionFinished && resultView ? (
             resultView
           ) : (
@@ -1338,28 +1341,21 @@ export default function QuestionBankScreen({ navigation }) {
               )}
 
               <View style={styles.rowBetween}>
-                <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', flex: 1 }}>
-                  <View style={[styles.typeBadge, { backgroundColor: typeMeta.bg }]}>
-                    <T style={[styles.typeBadgeTxt, { color: typeMeta.color }]}>
-                      {qItem.question_type === 'true_false_table'
-                        ? 'Tabel Benar/Salah'
-                        : qItem.question_type === 'multi_select'
-                          ? 'Pilihan Ganda Kompleks'
-                          : typeMeta.label}
-                    </T>
-                  </View>
-                  {(() => {
-                    const dm = DIFFICULTY_LEVELS[qItem.difficulty || wsSub?.difficulty] || DIFFICULTY_LEVELS.menengah;
-                    return (
-                      <View style={[styles.typeBadge, { backgroundColor: dm.bg }]}>
-                        <T style={[styles.typeBadgeTxt, { color: dm.color }]}>{dm.short}</T>
-                      </View>
-                    );
-                  })()}
+                <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', alignItems: 'center', flex: 1 }}>
+                  <DifficultyStars item={qItem} size={13} showTier={true} />
                   <View style={[styles.cogBadge, { backgroundColor: theme.elevated }]}>
                     <Text style={[styles.cogBadgeTxt, { color: theme.textSecondary }]}>
-                      {tr('Soal')} #{displayPos}/{totalVisible}
+                      No {displayPos}/{totalVisible}
                     </Text>
+                  </View>
+                  <View style={[styles.typeBadge, { backgroundColor: typeMeta.bg }]}>
+                    <T style={[styles.typeBadgeTxt, { color: typeMeta.color }]}>
+                      {qItem.question_type === 'true_false_table' || qItem.questionType === 'matrix_tf'
+                        ? 'Matriks B/S'
+                        : qItem.question_type === 'multi_select'
+                          ? 'PG Kompleks'
+                          : typeMeta.label}
+                    </T>
                   </View>
                 </View>
 
@@ -1380,7 +1376,7 @@ export default function QuestionBankScreen({ navigation }) {
                     color={isFlagged ? '#B45309' : theme.text}
                   />
                   <T style={[styles.flagBtnTxt, { color: isFlagged ? '#92400E' : theme.text }]}>
-                    {isFlagged ? 'Ragu-ragu' : 'Tandai'}
+                    {isFlagged ? 'Ragu-ragu' : 'Ragu'}
                   </T>
                 </TouchableOpacity>
               </View>
@@ -1389,15 +1385,17 @@ export default function QuestionBankScreen({ navigation }) {
                 <QuestionMediaBadges item={qItem} maxCount={4} />
               </View>
 
-              {/* Stimulus Visual: Gambar (+Zoom), Tabel, Grafik/Kurva SVG, Diagram */}
-              <QuestionMediaRenderer media={qItem.stimulus_media} />
+              <Text style={[styles.stemTxt, { color: theme.text, fontSize: fs(14.5), lineHeight: fs(22) }]}>
+                {stripRawLatex(qItem.stem)}
+              </Text>
 
-              <Text style={[styles.stemTxt, { color: theme.text, fontSize: fs(14.5), lineHeight: fs(22) }]}>{qItem.stem}</Text>
+              {/* Stimulus Visual tepat di bawah stem: Gambar (+Zoom), Tabel, Grafik/Kurva SVG, Diagram */}
+              <QuestionMediaRenderer media={getMediaArray(qItem)} />
 
               {/* Baris Atribusi Sumber WAJIB tepat di bawah soal */}
               <QuestionSourceBar item={qItem} />
 
-              {/* Panel Interaksi 4 Tipe Soal (MCQ, Sebab-Akibat, Tabel Benar/Salah, Kompleks) */}
+              {/* Panel Interaksi 4 Tipe Soal (PG, Sebab-Akibat, Matriks Benar/Salah, Kompleks) */}
               <QuestionInteractionPanel
                 item={qItem}
                 answer={pendingOption}
@@ -1414,40 +1412,36 @@ export default function QuestionBankScreen({ navigation }) {
               />
 
               {revealed && (
-                <View
-                  style={[
-                    styles.solBox,
-                    { backgroundColor: isDark ? theme.accentSoft : '#F0FDF4' },
-                    !isCorrectNow && [
-                      styles.solBoxErr,
-                      { backgroundColor: isDark ? theme.amberSoft : '#FFF7ED' },
-                    ],
-                  ]}
-                >
-                  <Text style={[styles.solTitle, { color: theme.text }]}>
-                    {isCorrectNow
-                      ? tr('Jawabanmu Tepat! (+15 XP)')
-                      : qItem.question_type === 'true_false_table'
-                        ? (curEval?.summary || tr('Cek koreksi tiap baris tabel di atas'))
-                        : qItem.question_type === 'multi_select'
-                          ? `${tr('Pernyataan Benar')}: ${(qItem.correctIndices || []).map((k) => Number(k) + 1).join(', ')}`
-                          : `${tr('Kunci Jawaban')}: ${LETTERS[qItem.correctIndex]}`}
-                  </Text>
-                  {Boolean(qItem.formulaHint) && (
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 7, backgroundColor: theme.card, borderRadius: 9, padding: 8 }}>
-                      <Ionicons name="calculator-outline" size={14} color={theme.indigo} />
-                      <Text style={{ flex: 1, fontSize: 11.5, fontWeight: '700', color: theme.indigo }}>
-                        {tr('Prinsip Kunci')}: {qItem.formulaHint}
-                      </Text>
-                    </View>
-                  )}
-                  <Text style={[styles.solBody, { color: theme.textSecondary, fontSize: fs(13), lineHeight: fs(20) }]}>{qItem.explanation}</Text>
+                <View style={{ marginTop: 8 }}>
+                  <View
+                    style={[
+                      styles.solBox,
+                      { backgroundColor: isDark ? theme.accentSoft : '#F0FDF4', marginBottom: 4 },
+                      !isCorrectNow && [
+                        styles.solBoxErr,
+                        { backgroundColor: isDark ? theme.amberSoft : '#FFF7ED' },
+                      ],
+                    ]}
+                  >
+                    <Text style={[styles.solTitle, { color: theme.text }]}>
+                      {isCorrectNow
+                        ? tr('Jawabanmu Tepat! (+15 XP)')
+                        : qItem.question_type === 'true_false_table' || qItem.questionType === 'matrix_tf'
+                          ? (curEval?.summary || tr('Cek koreksi tiap baris tabel di atas'))
+                          : qItem.question_type === 'multi_select'
+                            ? `${tr('Pernyataan Benar')}: ${(qItem.correctIndices || []).map((k) => Number(k) + 1).join(', ')}`
+                            : `${tr('Kunci Jawaban')}: ${LETTERS[qItem.correctIndex]}`}
+                    </Text>
+                  </View>
+
+                  <SolutionToggleBlock item={qItem} defaultOpen={true} />
+
                   <TactileButton
                     title={tr('Diskusikan Soal Ini dengan EkoTutor AI')}
                     color={COLORS.indigo}
                     borderBottomColor={COLORS.indigoDark}
                     size="sm"
-                    style={{ marginTop: 12 }}
+                    style={{ marginTop: 10 }}
                     onPress={() => askTutorAboutQuestion(qItem, pendingOption)}
                   />
                 </View>
@@ -1685,14 +1679,14 @@ export default function QuestionBankScreen({ navigation }) {
   }
 
   /* =====================================================================
-     MAIN LIST / RECAP VIEW (Grade-Locked Khusus Kelas Aktif)
+     MAIN LIST / RECAP VIEW (480 Soal Terkurasi · Filter Kelas, Sumber, Format & Bintang)
      ===================================================================== */
   const activeFilterObj = gradeFilterOptions.find((f) => f.id === filterId) || gradeFilterOptions[0];
-  const gradePillTxt = userGrade === 12
-    ? 'Kelas 12 · Akuntansi, Ekonomi Internasional & UTBK'
-    : userGrade === 11
-      ? 'Kelas 11 · Makroekonomi & Moneter'
-      : 'Kelas 10 · Mikroekonomi & Pasar';
+  const gradePillTxt = activeGrade === 12
+    ? 'Kelas 12 · Akuntansi, Ekonomi Internasional & UTBK (160 Soal)'
+    : activeGrade === 11
+      ? 'Kelas 11 · Makroekonomi, APBN & Pasar Global (160 Soal)'
+      : 'Kelas 10 · Mikroekonomi, Pasar & Lembaga Keuangan (160 Soal)';
   const shortPkgLabel = filterId === 'all' ? 'Semua Paket' : tr(activeFilterObj.label).split('(')[0].trim();
 
   return (
@@ -1702,10 +1696,11 @@ export default function QuestionBankScreen({ navigation }) {
       <ScrollView
         contentContainerStyle={[
           styles.scroll,
+          tabletContainerStyle,
           { paddingTop: 10, paddingBottom: bottomScrollPad + 12 },
         ]}
       >
-        {/* Header & Area Filter Kompak (Anti Bertumpuk 3 Lapis) */}
+        {/* Header & Area Filter Lengkap (Kelas 10/11/12 · Sumber · Format · Bintang 1–5) */}
         <View style={[styles.topCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
           <View style={styles.rowBetween}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
@@ -1713,7 +1708,7 @@ export default function QuestionBankScreen({ navigation }) {
                 <Ionicons name="library-outline" size={18} color="#059669" />
               </View>
               <Text style={[styles.pageTitle, { color: theme.text, marginTop: 0, fontSize: fs(18.5), flexShrink: 1 }]} numberOfLines={1}>
-                {tr('Bank Soal HOTS')} · {tr('Kelas')} {userGrade}
+                {tr('Bank Soal')} · {tr('Kelas')} {activeGrade}
               </Text>
             </View>
             <View style={[styles.globalProgressPill, { backgroundColor: theme.accentSoft, borderColor: theme.isDark ? 'rgba(52,211,153,0.35)' : '#A7F3D0' }]}>
@@ -1727,7 +1722,34 @@ export default function QuestionBankScreen({ navigation }) {
             {gradePillTxt}
           </T>
 
-          {/* Baris Filter Kompak 1 Baris: Pemilih Paket + Chip Tingkat Kesulitan */}
+          {/* Pemilih Kelas 10 / 11 / 12 (Total 480 Soal Unik) */}
+          <View style={styles.gradeSwitcherRow}>
+            {[10, 11, 12].map((g) => {
+              const active = activeGrade === g;
+              return (
+                <TouchableOpacity
+                  key={g}
+                  onPress={() => {
+                    Haptics.selectionAsync().catch(() => {});
+                    setSelectedGrade(g);
+                  }}
+                  style={[
+                    styles.gradeSwitchPill,
+                    {
+                      backgroundColor: active ? COLORS.greenDark : theme.elevated,
+                      borderColor: active ? COLORS.greenDark : theme.border,
+                    },
+                  ]}
+                >
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: active ? '#FFFFFF' : theme.textSecondary }}>
+                    Kelas {g}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          {/* Baris Filter 1: Paket + Tingkat Kesulitan (LOTS/MOTS/HOTS & 1–5★) */}
           <View style={styles.compactFilterRow}>
             <TouchableOpacity
               onPress={() => setFilterModalOpen(true)}
@@ -1746,12 +1768,7 @@ export default function QuestionBankScreen({ navigation }) {
               style={{ flex: 1 }}
               contentContainerStyle={{ paddingRight: 18, gap: 6, alignItems: 'center' }}
             >
-              {[
-                { id: 'all', label: tr('Semua Level') },
-                { id: 'standar', label: t('qb.diffStandard') },
-                { id: 'menengah', label: t('qb.diffMedium') },
-                { id: 'ekstrem', label: t('qb.diffExtreme') },
-              ].map((d) => {
+              {DIFFICULTY_FILTERS.map((d) => {
                 const active = difficultyFilter === d.id;
                 return (
                   <TouchableOpacity
@@ -1778,7 +1795,46 @@ export default function QuestionBankScreen({ navigation }) {
             </ScrollView>
           </View>
 
-          {/* Baris Sumber Soal Minimalis (Underline / Soft Pill) */}
+          {/* Baris Filter 2: Format Soal (Semua · PG · Tabel · Grafik & Diagram · Matriks B/S) */}
+          <View style={[styles.sourceBarWrap, { borderTopColor: theme.border }]}>
+            <Text style={[styles.sourceLabelTxt, { color: theme.muted }]}>Format Soal</Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ paddingRight: 16, gap: 6 }}
+            >
+              {FORMAT_FILTERS.map((ff) => {
+                const active = formatFilter === ff.id;
+                return (
+                  <TouchableOpacity
+                    key={ff.id}
+                    onPress={() => {
+                      Haptics.selectionAsync().catch(() => {});
+                      setFormatFilter(ff.id);
+                      if (screenMode === 'recap') setScreenMode('list');
+                    }}
+                    style={[
+                      styles.diffChip,
+                      {
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 4,
+                        backgroundColor: active ? theme.indigo : theme.elevated,
+                        borderColor: active ? theme.indigo : theme.border,
+                      },
+                    ]}
+                  >
+                    <Ionicons name={ff.icon} size={12} color={active ? '#FFFFFF' : theme.muted} />
+                    <Text style={{ fontSize: 11.5, fontWeight: '700', color: active ? '#FFFFFF' : theme.textSecondary }}>
+                      {ff.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
+
+          {/* Baris Filter 3: Sumber Soal (Semua · Buku Paket · Arsip Internet · Adaptif AI) */}
           <View style={[styles.sourceBarWrap, { borderTopColor: theme.border }]}>
             <Text style={[styles.sourceLabelTxt, { color: theme.muted }]}>Sumber Soal</Text>
             <ScrollView
@@ -1789,13 +1845,6 @@ export default function QuestionBankScreen({ navigation }) {
               {SOURCE_FILTERS.map((sf) => {
                 const active = sourceFilter === sf.id;
                 const cnt = gradeSourceCounts[sf.id] ?? 0;
-                const shortSrcLabel = sf.id === 'all'
-                  ? 'Semua'
-                  : sf.id === 'textbook'
-                    ? 'Buku Paket'
-                    : sf.id === 'internet_archive'
-                      ? 'Internet'
-                      : 'AI';
                 return (
                   <TouchableOpacity
                     key={sf.id}
@@ -1824,7 +1873,7 @@ export default function QuestionBankScreen({ navigation }) {
                         color: active ? theme.accentDark : theme.textSecondary,
                       }}
                     >
-                      {shortSrcLabel}
+                      {sf.short}
                     </Text>
                     <Text
                       style={{
@@ -1842,11 +1891,15 @@ export default function QuestionBankScreen({ navigation }) {
           </View>
         </View>
 
-        {/* 3 Quick Hub Mode Latihan (Sudut Membulat Serasi + Ikon Soft-Tint Lebih Besar) */}
+        {/* 3 Quick Hub Mode Latihan (Responsif 3 Kolom di Tablet, Horizontal Scroll di HP) */}
         <ScrollView
-          horizontal
+          horizontal={!isTablet}
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={[styles.hubScroll, { paddingRight: 16 }]}
+          contentContainerStyle={
+            isTablet
+              ? { flexDirection: 'row', gap: 10, paddingVertical: 2 }
+              : [styles.hubScroll, { paddingRight: 16 }]
+          }
         >
           <TouchableOpacity
             onPress={() => {
@@ -1856,7 +1909,7 @@ export default function QuestionBankScreen({ navigation }) {
               if (pk?.chapters?.[0]) setOpenChapters((prev) => ({ ...prev, [pk.chapters[0].code]: true }));
               Haptics.selectionAsync().catch(() => {});
             }}
-            style={[styles.hubCard, { backgroundColor: theme.card, borderColor: theme.border }]}
+            style={[styles.hubCard, isTablet && { flex: 1, width: undefined }, { backgroundColor: theme.card, borderColor: theme.border }]}
           >
             <View style={[styles.hubIconCircle, { backgroundColor: theme.isDark ? 'rgba(16,185,129,0.18)' : '#ECFDF5' }]}>
               <Ionicons name="book-outline" size={19} color="#059669" />
@@ -1870,13 +1923,13 @@ export default function QuestionBankScreen({ navigation }) {
               setTryoutPickerOpen(true);
               Haptics.selectionAsync().catch(() => {});
             }}
-            style={[styles.hubCard, { backgroundColor: theme.card, borderColor: theme.border }]}
+            style={[styles.hubCard, isTablet && { flex: 1, width: undefined }, { backgroundColor: theme.card, borderColor: theme.border }]}
           >
             <View style={[styles.hubIconCircle, { backgroundColor: theme.isDark ? 'rgba(245,158,11,0.18)' : '#FEF3C7' }]}>
               <Ionicons name="timer-outline" size={19} color="#D97706" />
             </View>
             <T style={[styles.hubTitle, { color: theme.text }]}>Simulasi Ujian</T>
-            <T style={[styles.hubSub, { color: theme.muted }]}>Timer hitung mundur ketat & skor IRT</T>
+            <T style={[styles.hubSub, { color: theme.muted }]}>Timer hitung mundur ketat & review GO Expert</T>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -1887,6 +1940,7 @@ export default function QuestionBankScreen({ navigation }) {
             }}
             style={[
               styles.hubCard,
+              isTablet && { flex: 1, width: undefined },
               { backgroundColor: theme.card, borderColor: theme.border },
               screenMode === 'recap' && { borderColor: COLORS.greenDark, backgroundColor: theme.accentSoft },
             ]}
@@ -1970,7 +2024,7 @@ export default function QuestionBankScreen({ navigation }) {
                   pkgTot += s.total;
                 })
               );
-              const totalDisplay = (filterId === 'accounting_quant' || difficultyFilter !== 'all' || sourceFilter !== 'all') ? pkgTot : pkg.totalQuestions;
+              const totalDisplay = (filterId === 'accounting_quant' || difficultyFilter !== 'all' || sourceFilter !== 'all' || formatFilter !== 'all') ? pkgTot : pkg.totalQuestions;
               const pct = totalDisplay > 0 ? Math.min(100, Math.round((pkgAtt / totalDisplay) * 100)) : 0;
               const isOpen = Boolean(openPackages[pkg.code]);
 
@@ -2834,5 +2888,27 @@ const styles = StyleSheet.create({
     backgroundColor: '#F1F5F9',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  gradeSwitcherRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 10,
+  },
+  gradeSwitchPill: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1.2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  solAllBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+    borderRadius: 9,
+    borderWidth: 1,
   },
 });

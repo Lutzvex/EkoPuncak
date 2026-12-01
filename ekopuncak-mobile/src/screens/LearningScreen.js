@@ -19,6 +19,7 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -47,6 +48,10 @@ import TactileButton from '../components/TactileButton';
 
 export default function LearningScreen({ navigation, route }) {
   const insets = useSafeAreaInsets();
+  const { width: screenW } = useWindowDimensions();
+  const isTablet = screenW >= 768;
+  const tabletContainerStyle = isTablet ? { maxWidth: 860, width: '100%', alignSelf: 'center' } : null;
+  const tabletCardWidth = isTablet ? { width: '48.8%' } : null;
   const topHeaderPad = Platform.OS === 'android' ? Math.max(insets.top + 8, 22) : Math.max(insets.top + 4, 16);
   const bottomPad = Math.max(insets.bottom, 16);
 
@@ -198,6 +203,7 @@ export default function LearningScreen({ navigation, route }) {
         key={tb.id}
         style={[
           styles.card,
+          tabletCardWidth,
           {
             backgroundColor: theme.card,
             borderColor: done ? COLORS.green : theme.border,
@@ -346,7 +352,10 @@ export default function LearningScreen({ navigation, route }) {
       </View>
 
       <ScrollView
-        contentContainerStyle={{ padding: 14, paddingBottom: bottomPad + 28, gap: 12 }}
+        contentContainerStyle={[
+          { padding: 14, paddingBottom: bottomPad + 28, gap: 12 },
+          tabletContainerStyle,
+        ]}
         showsVerticalScrollIndicator={false}
       >
         {/* Kotak Pencarian */}
@@ -454,80 +463,86 @@ export default function LearningScreen({ navigation, route }) {
                 })
               )
             ) : (
-              visibleChapters.map((ch) => {
-                const chVids = ch.videos || [];
-                const chDet = unifiedProgress?.chaptersById?.[ch.id];
-                const doneV = chDet?.components?.video?.done ?? chVids.filter((v) => watchedList.includes(v.id)).length;
-                const chPct = chDet?.progress ?? 0;
-                const mastered = Boolean(chDet?.isMastered);
-                const mappedTb = getTextbookForChapter(ch.id);
-                const tbDone = mappedTb ? isPdfRead(mappedTb.id) : false;
+              <View style={isTablet ? { flexDirection: 'row', flexWrap: 'wrap', gap: 12 } : { gap: 10 }}>
+                {visibleChapters.map((ch) => {
+                  const chVids = ch.videos || [];
+                  const chDet = unifiedProgress?.chaptersById?.[ch.id];
+                  const doneV = chDet?.components?.video?.done ?? chVids.filter((v) => watchedList.includes(v.id)).length;
+                  const chPct = chDet?.progress ?? 0;
+                  const mastered = Boolean(chDet?.isMastered);
+                  const mappedTb = getTextbookForChapter(ch.id);
+                  const tbDone = mappedTb ? isPdfRead(mappedTb.id) : false;
 
-                return (
-                  <View
-                    key={ch.id}
-                    style={[styles.card, { backgroundColor: theme.card, borderColor: mastered ? COLORS.green : theme.border }]}
-                  >
-                    <TouchableOpacity onPress={() => openChapterModal(ch)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                      <View style={[styles.posBadge, { backgroundColor: gTheme.soft }]}>
-                        <Text style={{ fontSize: 10.5, fontWeight: '900', color: gTheme.dark }} numberOfLines={1}>
-                          {`Bab ${ch.no}`}
-                        </Text>
-                      </View>
-                      <View style={{ flex: 1, minWidth: 0 }}>
-                        <T style={[styles.cardTitle, { color: theme.text }]} numberOfLines={2}>
-                          {ch.title}
-                        </T>
-                        <Text style={{ fontSize: 11.5, fontWeight: '700', color: theme.muted, marginTop: 2 }} numberOfLines={1}>
-                          {`${chPct}%${mastered ? ' · Tuntas' : ''} · ${doneV}/${chVids.length} Video${mappedTb ? ` · ${mappedTb.bookPageRange}` : ''}`}
-                        </Text>
-                      </View>
-                      <Ionicons
-                        name={mastered ? 'checkmark-circle' : 'chevron-forward'}
-                        size={22}
-                        color={mastered ? COLORS.green : theme.faint}
-                      />
-                    </TouchableOpacity>
+                  return (
+                    <View
+                      key={ch.id}
+                      style={[
+                        styles.card,
+                        tabletCardWidth,
+                        { backgroundColor: theme.card, borderColor: mastered ? COLORS.green : theme.border },
+                      ]}
+                    >
+                      <TouchableOpacity onPress={() => openChapterModal(ch)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                        <View style={[styles.posBadge, { backgroundColor: gTheme.soft }]}>
+                          <Text style={{ fontSize: 10.5, fontWeight: '900', color: gTheme.dark }} numberOfLines={1}>
+                            {`Bab ${ch.no}`}
+                          </Text>
+                        </View>
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                          <T style={[styles.cardTitle, { color: theme.text }]} numberOfLines={2}>
+                            {ch.title}
+                          </T>
+                          <Text style={{ fontSize: 11.5, fontWeight: '700', color: theme.muted, marginTop: 2 }} numberOfLines={1}>
+                            {`${chPct}%${mastered ? ' · Tuntas' : ''} · ${doneV}/${chVids.length} Video${mappedTb ? ` · ${mappedTb.bookPageRange}` : ''}`}
+                          </Text>
+                        </View>
+                        <Ionicons
+                          name={mastered ? 'checkmark-circle' : 'chevron-forward'}
+                          size={22}
+                          color={mastered ? COLORS.green : theme.faint}
+                        />
+                      </TouchableOpacity>
 
-                    <View style={[styles.chipRow, { borderTopColor: theme.border }]}>
-                      {mappedTb ? (
+                      <View style={[styles.chipRow, { borderTopColor: theme.border }]}>
+                        {mappedTb ? (
+                          <TouchableOpacity
+                            onPress={() => setTextbookModal(mappedTb)}
+                            style={[
+                              styles.quickChip,
+                              {
+                                backgroundColor: tbDone ? '#DCFCE7' : gTheme.soft,
+                                borderColor: tbDone ? '#86EFAC' : gTheme.color,
+                                flex: 1,
+                              },
+                            ]}
+                          >
+                            <Ionicons name="book-outline" size={13} color={tbDone ? '#15803D' : gTheme.dark} />
+                            <Text
+                              style={{ fontSize: 11.5, fontWeight: '800', color: tbDone ? '#15803D' : gTheme.dark }}
+                              numberOfLines={1}
+                            >
+                              {`Buku Paket (PDF Bab)${tbDone ? ' ✓' : ''}`}
+                            </Text>
+                          </TouchableOpacity>
+                        ) : null}
                         <TouchableOpacity
-                          onPress={() => setTextbookModal(mappedTb)}
+                          onPress={() => setCheatSheetModal(ch)}
                           style={[
                             styles.quickChip,
                             {
-                              backgroundColor: tbDone ? '#DCFCE7' : gTheme.soft,
-                              borderColor: tbDone ? '#86EFAC' : gTheme.color,
-                              flex: 1,
+                              backgroundColor: theme.amberSoft,
+                              borderColor: '#FDE68A',
                             },
                           ]}
                         >
-                          <Ionicons name="book-outline" size={13} color={tbDone ? '#15803D' : gTheme.dark} />
-                          <Text
-                            style={{ fontSize: 11.5, fontWeight: '800', color: tbDone ? '#15803D' : gTheme.dark }}
-                            numberOfLines={1}
-                          >
-                            {`Buku Paket (PDF Bab)${tbDone ? ' ✓' : ''}`}
-                          </Text>
+                          <Ionicons name="flash-outline" size={13} color="#B45309" />
+                          <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#B45309' }}>Cheat Sheet</Text>
                         </TouchableOpacity>
-                      ) : null}
-                      <TouchableOpacity
-                        onPress={() => setCheatSheetModal(ch)}
-                        style={[
-                          styles.quickChip,
-                          {
-                            backgroundColor: theme.amberSoft,
-                            borderColor: '#FDE68A',
-                          },
-                        ]}
-                      >
-                        <Ionicons name="flash-outline" size={13} color="#B45309" />
-                        <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#B45309' }}>Cheat Sheet</Text>
-                      </TouchableOpacity>
+                      </View>
                     </View>
-                  </View>
-                );
-              })
+                  );
+                })}
+              </View>
             )}
           </View>
         ) : (
@@ -641,7 +656,9 @@ export default function LearningScreen({ navigation, route }) {
                 <T style={[styles.sectionHead, { color: theme.text }]}>
                   {`Buku Paket per Bab · Kelas ${userGrade} (${visibleSlices.length} PDF)`}
                 </T>
-                {visibleSlices.map(renderTextbookSliceCard)}
+                <View style={isTablet ? { flexDirection: 'row', flexWrap: 'wrap', gap: 12 } : { gap: 10 }}>
+                  {visibleSlices.map(renderTextbookSliceCard)}
+                </View>
               </View>
             ) : null}
 
@@ -654,7 +671,7 @@ export default function LearningScreen({ navigation, route }) {
                 <T style={{ fontSize: 11.5, color: theme.muted, marginBottom: 6 }}>
                   Potongan Pembangunan Ekonomi & APBN/APBD dari buku Kelas XII 2022 untuk pemantapan SNBT.
                 </T>
-                <View style={{ gap: 10 }}>
+                <View style={isTablet ? { flexDirection: 'row', flexWrap: 'wrap', gap: 12 } : { gap: 10 }}>
                   {visibleReviews.map(renderTextbookSliceCard)}
                 </View>
               </View>
@@ -666,17 +683,19 @@ export default function LearningScreen({ navigation, route }) {
                 <T style={[styles.sectionHead, { color: theme.text }]}>
                   {`Cheat Sheet Rumus & Poin Inti (${visibleChapters.length})`}
                 </T>
-                {visibleChapters.map((ch) => {
-                  const csDone = isPdfRead(`${ch.id}-cheatsheet`);
-                  const shortT = String(ch.title || '').replace(/^Bab\s+\d+\s*:\s*/i, '').trim();
-                  return (
-                    <View
-                      key={`cs-${ch.id}`}
-                      style={[
-                        styles.card,
-                        { backgroundColor: theme.card, borderColor: csDone ? COLORS.green : theme.border },
-                      ]}
-                    >
+                <View style={isTablet ? { flexDirection: 'row', flexWrap: 'wrap', gap: 12 } : { gap: 10 }}>
+                  {visibleChapters.map((ch) => {
+                    const csDone = isPdfRead(`${ch.id}-cheatsheet`);
+                    const shortT = String(ch.title || '').replace(/^Bab\s+\d+\s*:\s*/i, '').trim();
+                    return (
+                      <View
+                        key={`cs-${ch.id}`}
+                        style={[
+                          styles.card,
+                          tabletCardWidth,
+                          { backgroundColor: theme.card, borderColor: csDone ? COLORS.green : theme.border },
+                        ]}
+                      >
                       <View style={styles.rowBetween}>
                         <View style={[styles.badgePill, { backgroundColor: theme.amberSoft }]}>
                           <Ionicons name="flash" size={11} color="#B45309" />
@@ -703,9 +722,10 @@ export default function LearningScreen({ navigation, route }) {
                           <T style={[styles.actBtnDark, { color: theme.text }]}>Unduh</T>
                         </TouchableOpacity>
                       </View>
-                    </View>
-                  );
-                })}
+                      </View>
+                    );
+                  })}
+                </View>
               </View>
             ) : null}
           </View>
