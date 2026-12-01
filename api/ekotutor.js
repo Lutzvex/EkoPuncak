@@ -19,8 +19,109 @@
       `voiceMode` (percakapan suara 2 arah lugas 2–3 kalimat, thinkingLevel low).
    ========================================================================== */
 
-const SUPABASE_URL = process.env.SUPABASE_URL || 'https://tpmlnvzildurclxxdqkj.supabase.co';
-const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || '';
+const https = require('node:https');
+
+const DEFAULT_SUPABASE_ORIGIN = 'https://tpmlnvzildurclxxdqkj.supabase.co';
+
+function cleanEnv(val) {
+  return String(val || '')
+    .replace(/[\r\n\t\x00-\x1F\x7F]/g, '')
+    .trim()
+    .replace(/^["']|["']$/g, '')
+    .trim();
+}
+
+function normalizeSupabaseOrigin(rawInput) {
+  const cleaned = cleanEnv(rawInput);
+  if (!cleaned) return DEFAULT_SUPABASE_ORIGIN;
+  const withProto = /^https?:\/\//i.test(cleaned) ? cleaned : `https://${cleaned}`;
+  try {
+    const parsed = new URL(withProto);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.origin;
+    }
+  } catch (e) {}
+  return DEFAULT_SUPABASE_ORIGIN;
+}
+
+function getSupabaseEnv() {
+  const rawUrl =
+    cleanEnv(process.env.SUPABASE_URL) ||
+    cleanEnv(process.env.NEXT_PUBLIC_SUPABASE_URL) ||
+    DEFAULT_SUPABASE_ORIGIN;
+  const url = normalizeSupabaseOrigin(rawUrl);
+  const anonKey =
+    cleanEnv(process.env.SUPABASE_ANON_KEY) ||
+    cleanEnv(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) ||
+    cleanEnv(process.env.SUPABASE_PUBLISHABLE_KEY) ||
+    cleanEnv(process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
+  return { url, anonKey };
+}
+
+function httpsGetJsonFallback(targetUrl, headers, timeoutMs = 6500) {
+  return new Promise((resolve, reject) => {
+    let parsed;
+    try {
+      parsed = new URL(targetUrl);
+    } catch (e) {
+      reject(e);
+      return;
+    }
+    const req = https.request(
+      {
+        protocol: parsed.protocol,
+        hostname: parsed.hostname,
+        port: parsed.port || 443,
+        path: `${parsed.pathname}${parsed.search}`,
+        method: 'GET',
+        headers,
+        family: 4,
+        timeout: timeoutMs,
+      },
+      (res) => {
+        const chunks = [];
+        res.on('data', (chunk) => chunks.push(chunk));
+        res.on('end', () => {
+          const text = Buffer.concat(chunks).toString('utf8');
+          const status = Number(res.statusCode) || 502;
+          resolve({ ok: status >= 200 && status < 300, status, text });
+        });
+      }
+    );
+    req.on('timeout', () => {
+      const err = new Error('https request timeout');
+      err.code = 'ETIMEDOUT';
+      req.destroy(err);
+    });
+    req.on('error', (err) => reject(err));
+    req.end();
+  });
+}
+
+function formatSafeNetworkError(err) {
+  const cause = err && err.cause && typeof err.cause === 'object' ? err.cause : null;
+  const code = String((cause && cause.code) || (err && err.code) || 'UNKNOWN').slice(0, 48);
+  const rawMsg = String((cause && cause.message) || (err && err.message) || 'unknown')
+    .replace(/\b(?:eyJ[A-Za-z0-9._-]{10,}|sb_[A-Za-z0-9._-]{10,}|AIza[0-9A-Za-z_-]{10,}|gsk_[0-9A-Za-z_-]{10,})\b/g, '[REDACTED]')
+    .replace(/[\r\n]+/g, ' ')
+    .slice(0, 140);
+  return { code, causeMsg: rawMsg };
+}
+
+function getHeaderCaseInsensitive(headers, name) {
+  if (!headers || typeof headers !== 'object') return '';
+  const lower = String(name || '').toLowerCase();
+  const direct = headers[lower] ?? headers[name];
+  if (direct !== undefined && direct !== null) {
+    return Array.isArray(direct) ? String(direct[0] || '') : String(direct);
+  }
+  for (const [k, v] of Object.entries(headers)) {
+    if (String(k).toLowerCase() === lower) {
+      return Array.isArray(v) ? String(v[0] || '') : String(v ?? '');
+    }
+  }
+  return '';
+}
 
 const DEFAULT_ALLOWED_ORIGINS = [
   'https://ekopuncak.vercel.app',
@@ -127,45 +228,121 @@ function checkRateLimit(identityKey) {
   return { allowed: true, retryAfterSec: 0 };
 }
 
-async function verifySupabaseJwt(authHeader) {
-  const m = String(authHeader || '').match(/^Bearer\s+([A-Za-z0-9._-]+)$/i);
-  if (!m) return null;
+async function verifySupabaseJwt(authInput) {
+  const rawHeader =
+    typeof authInput === 'string'
+      ? authInput
+      : getHeaderCaseInsensitive(authInput, 'authorization');
+  const trimmedHeader = String(rawHeader || '').trim();
+  const m = trimmedHeader.match(/^Bearer\s+([A-Za-z0-9._-]+)$/i);
+  if (!m) {
+    console.error(
+      `[EkoTutor Auth] verify_failed reason=missing_bearer hasHeader=${Boolean(trimmedHeader)}`
+    );
+    return null;
+  }
+
   const token = m[1];
-  const cacheKey = token.slice(-32);
+  const { url: cleanSupabaseUrl, anonKey: cleanAnonKey } = getSupabaseEnv();
+  if (!cleanSupabaseUrl || !cleanAnonKey) {
+    console.error(
+      `[EkoTutor Auth] verify_failed reason=missing_env hasUrl=${Boolean(cleanSupabaseUrl)} hasAnonKey=${Boolean(cleanAnonKey)}`
+    );
+    return null;
+  }
+
+  const cacheKey = `${cleanSupabaseUrl}|${token.slice(-32)}`;
   const cached = tokenUserCache.get(cacheKey);
   if (cached && cached.exp > Date.now()) {
     return cached.userId;
   }
 
-  const apikey = process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || SUPABASE_ANON_KEY || '';
-  if (!apikey) {
-    return null;
-  }
+  const authUrl = new URL('/auth/v1/user', cleanSupabaseUrl).toString();
+  const host = new URL(authUrl).hostname;
+  const authHeaders = {
+    Authorization: `Bearer ${token}`,
+    apikey: cleanAnonKey,
+    Accept: 'application/json',
+  };
+
+  let status = 0;
+  let ok = false;
+  let dataObj = null;
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 4500);
+  const timer = setTimeout(() => controller.abort(), 8000);
   try {
-    const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
-      method: 'GET',
-      headers: {
-        apikey,
-        Authorization: `Bearer ${token}`,
-      },
-      signal: controller.signal,
-    });
-    if (!res.ok) return null;
-    const data = await res.json();
-    const uid = data && data.id ? String(data.id) : null;
-    if (uid) {
-      if (tokenUserCache.size > 1000) tokenUserCache.clear();
-      tokenUserCache.set(cacheKey, { userId: uid, exp: Date.now() + 120_000 });
+    let res;
+    try {
+      res = await fetch(authUrl, {
+        method: 'GET',
+        headers: authHeaders,
+        signal: controller.signal,
+      });
+    } catch (fetchErr) {
+      const { code, causeMsg } = formatSafeNetworkError(fetchErr);
+      console.error(
+        `[EkoTutor Auth] fetch_retry_https host=${host} code=${code} cause=${causeMsg}`
+      );
+      try {
+        const fbRes = await httpsGetJsonFallback(authUrl, authHeaders, 6500);
+        status = fbRes.status;
+        ok = fbRes.ok;
+        try {
+          dataObj = JSON.parse(fbRes.text || '{}');
+        } catch (e) {
+          dataObj = null;
+        }
+      } catch (httpsErr) {
+        const fbInfo = formatSafeNetworkError(httpsErr);
+        const reason =
+          (httpsErr && httpsErr.code === 'ETIMEDOUT') || (fetchErr && fetchErr.name === 'AbortError')
+            ? 'supabase_timeout'
+            : 'supabase_fetch_error';
+        console.error(
+          `[EkoTutor Auth] verify_failed reason=${reason} host=${host} code=${fbInfo.code} cause=${fbInfo.causeMsg}`
+        );
+        return null;
+      }
     }
-    return uid;
-  } catch (e) {
-    return null;
+
+    if (res) {
+      status = res.status;
+      ok = Boolean(res.ok);
+      try {
+        if (typeof res.json === 'function') {
+          dataObj = await res.json();
+        } else if (typeof res.text === 'function') {
+          dataObj = JSON.parse((await res.text()) || '{}');
+        }
+      } catch (e) {
+        dataObj = null;
+      }
+    }
   } finally {
     clearTimeout(timer);
   }
+
+  if (!ok) {
+    const errHint = String(
+      dataObj?.error_code || dataObj?.code || dataObj?.msg || dataObj?.message || ''
+    )
+      .replace(/\b(?:eyJ[A-Za-z0-9._-]{10,}|sb_[A-Za-z0-9._-]{10,})\b/g, '[REDACTED]')
+      .slice(0, 100);
+    console.error(
+      `[EkoTutor Auth] verify_failed reason=supabase_status_${status} host=${host}${errHint ? ` detail=${errHint}` : ''}`
+    );
+    return null;
+  }
+
+  const uid = dataObj && dataObj.id ? String(dataObj.id) : null;
+  if (!uid) {
+    console.error(`[EkoTutor Auth] verify_failed reason=supabase_missing_uid host=${host}`);
+    return null;
+  }
+  if (tokenUserCache.size > 1000) tokenUserCache.clear();
+  tokenUserCache.set(cacheKey, { userId: uid, exp: Date.now() + 120_000 });
+  return uid;
 }
 
 const EKOPUNCAK_CURRICULUM_TOC = [
@@ -495,8 +672,8 @@ function attachReferenceContextToMessages(messages, { curriculumContext, documen
 async function callGroq({ groqKey, messages, systemPrompt, temperature, maxTokens, jsonMode, image, signal }) {
   const isVision = Boolean(image);
   const primaryModel = isVision
-    ? process.env.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b'
-    : process.env.GROQ_TEXT_MODEL || process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
+    ? cleanEnv(process.env.GROQ_VISION_MODEL) || 'qwen/qwen3.8-27b'
+    : cleanEnv(process.env.GROQ_TEXT_MODEL) || cleanEnv(process.env.GROQ_MODEL) || 'openai/gpt-oss-120b';
 
   const candidateModels = isVision
     ? [primaryModel]
@@ -683,8 +860,8 @@ async function callGemini({
   signal,
 }) {
   const isVision = Boolean(image);
-  const primaryModel = process.env.GEMINI_PRIMARY_MODEL || 'gemini-3.8-flash';
-  const fallbackModel = process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.5-flash-lite';
+  const primaryModel = cleanEnv(process.env.GEMINI_PRIMARY_MODEL) || 'gemini-3.8-flash';
+  const fallbackModel = cleanEnv(process.env.GEMINI_FALLBACK_MODEL) || 'gemini-3.5-flash-lite';
   const models = Array.from(new Set([primaryModel, fallbackModel].filter(Boolean)));
 
   const contents = buildGeminiContents(messages, image);
@@ -790,8 +967,8 @@ async function callUpstreamLlm({
   hasDocument,
   timeoutMs,
 }) {
-  const geminiKey = String(process.env.GEMINI_API_KEY || '').trim();
-  const groqKey = String(process.env.GROQ_API_KEY || '').trim();
+  const geminiKey = cleanEnv(process.env.GEMINI_API_KEY);
+  const groqKey = cleanEnv(process.env.GROQ_API_KEY);
 
   if (!geminiKey && !groqKey) {
     return {
@@ -890,8 +1067,8 @@ async function handler(req, res) {
     return res.status(413).json({ ok: false, error: 'Ukuran permintaan melebihi batas maksimal 3.5 MB.' });
   }
 
-  const requireAuth = process.env.EKOTUTOR_REQUIRE_AUTH !== 'false';
-  const authUserId = await verifySupabaseJwt(req.headers.authorization);
+  const requireAuth = cleanEnv(process.env.EKOTUTOR_REQUIRE_AUTH).toLowerCase() !== 'false';
+  const authUserId = await verifySupabaseJwt(req.headers);
   if (requireAuth && !authUserId) {
     return res.status(401).json({
       ok: false,
