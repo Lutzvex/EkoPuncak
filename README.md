@@ -1,128 +1,211 @@
-# 🏔️ EkoPuncak — Platform Gamifikasi & Studio 3D Ekonomi SMA (Kelas 10–12)
+# EkoPuncak
 
-**Repository Resmi:** [`https://github.com/Lutzvex/EkoPuncak.git`](https://github.com/Lutzvex/EkoPuncak.git)  
-**Database Cloud:** Supabase PostgreSQL (`https://tpmlnvzildurclxxdqkj.supabase.co`)  
-**Arsitektur:** Multi-Page + Hash SPA (`index.html`, `login.html`, `app.html`) dengan **Hybrid Cloud-First + LocalStorage Fallback** (100% bebas layar kosong/CORS baik di `file://`, VS Code Live Server `127.0.0.1:5500`, maupun Vercel Production).
+EkoPuncak adalah platform belajar Ekonomi SMA (Kelas 10–12) berbasis kurikulum merdeka dan gamifikasi progres yang tersedia di tiga klien: Web (PWA), Desktop (Electron), dan Mobile (React Native / Expo). Seluruh progres belajar, XP, streak, dan riwayat latihan disinkronkan lintas perangkat melalui Supabase dengan penyimpanan lokal sebagai cadangan saat luring.
 
----
+- **Web Produksi:** https://ekopuncak.vercel.app
+- **Unduhan & Rilis (Desktop & Android):** https://github.com/Lutzvex/EkoPuncak/releases
+- **Repositori:** https://github.com/Lutzvex/EkoPuncak
 
-## ✨ Identitas Visual: Vibrant Light Mode (Duolingo × Ruangguru × GO Expert)
+## Fitur Utama
 
-EkoPuncak dirancang secara khusus menggunakan **Vibrant Light Mode** (`#F4F6F9` & `#FFFFFF`) yang nyaman untuk membaca soal Ekonomi SMA serta memadukan keunggulan 3 aplikasi EdTech terbaik:
+- **Bank Soal HOTS (480 Soal):** Soal pilihan ganda 5 opsi (A–E) mencakup seluruh bab Ekonomi Kelas 10, 11, dan 12 lengkap dengan pembahasan langkah demi langkah.
+- **Mode Naik Gunung:** Jalur latihan berjenjang per bab dengan sistem pos pendakian, pencatat waktu, dan pemantauan target ketuntasan belajar.
+- **Materi & Video Pembelajaran:** Ringkasan konsep per jenjang kelas, tautan buku teks resmi, dan integrasi video pembelajaran YouTube.
+- **EkoTutor AI:** Asisten belajar Ekonomi dan Akuntansi berbasis serverless API (`/api/ekotutor` dan `/api/ekotutor-transcribe`) yang mendukung tanya-jawab teks, analisis gambar soal, input suara, serta kalkulator rumus ekonomi.
+- **Ruang Belajar & Liga:** Ruang belajar kolaboratif menggunakan kode ruang (Pomodoro dan kuis bersama), papan peringkat 5 kasta liga, serta misi harian.
+- **Sinkronisasi Lintas Perangkat:** Penyimpanan akun dan progres pada Supabase PostgreSQL (Auth + RLS) yang berbagi data antara klien Web, Desktop, dan Mobile, dengan fallback lokal saat koneksi terputus.
 
-1. **Gaya Duolingo (Gamifikasi Taktil 3D & Jalur Gunung)**
-   - Tombol 3D dengan *chunky bottom border* yang membal saat ditekan, efek suara interaktif berbasis *Web Audio API Synthesizer*, rentetan belajar harian (*Streak Api*), dan peta jalur pendakian vertikal dari Basecamp hingga Puncak.
-2. **Gaya Ruangguru (Visual Belajar Terstruktur per Jenjang Kelas)**
-   - Sistem kode warna jelas per kelas:
-     - **Kelas 10 (Biru Cerah `#0EA5E9`)**: Kelangkaan, Biaya Peluang, Permintaan-Penawaran, Elastisitas, Struktur Pasar, & Bank Sentral.
-     - **Kelas 11 (Indigo `#6366F1`)**: Pendapatan Nasional (PDB), Ketenagakerjaan, Indeks Harga & Inflasi, Kebijakan Moneter-Fiskal, & APBN/APBD.
-     - **Kelas 12 (Emerald `#10B981`)**: Perdagangan Internasional & Kurs, Persamaan Dasar Akuntansi ($H = U + M$), Siklus Akuntansi Jasa, & HPP Perusahaan Dagang.
-   - **Studio Video AI 3D Interaktif (60 FPS Canvas)**: Geser kurva secara langsung, amati aliran uang *Circular Flow 4 Sektor*, atur *BI-Rate*, dan seimbangkan *Timbangan Neraca Akuntansi*.
-3. **Gaya GO Expert (Analitik Presisi & Tryout 5 Opsi A–E)**
-   - Grafik penguasaan materi per bab dengan garis indikator **Target Lulus/Puncak** yang dapat dikalibrasi (default `80%`).
-   - Seluruh kuis bab, pos gunung, dan *Quiz Battle* menggunakan standar **5 opsi jawaban (A–E)** lengkap dengan timer dan **Pembahasan Langkah-demi-Langkah (*Step-by-Step*)**.
-   - **Meja Kerja Kalkulator Rumus Ekonomi** di dalam *EkoTutor AI* untuk menghitung Ekuilibrium Pasar ($P^*, Q^*$), Elastisitas Harga ($E_d$), PDB Pengeluaran ($Y = C+I+G+(X-M)$), Inflasi, dan HPP Dagang.
+## Arsitektur & Struktur Repositori
 
----
-
-## 📁 Struktur Direktori Proyek
+Frontend web dibangun menggunakan HTML/CSS/JavaScript modular tanpa bundler (`index.html`, `login.html`, `app.html`, `privacy.html`) bersama service worker (`sw.js`) dan dua endpoint serverless Vercel di `api/`. Klien Desktop membungkus aplikasi web yang sama ke dalam Electron melalui `ekopuncak-desktop/scripts/sync-web.mjs` ditambah alur welcome, onboarding, dan login khusus desktop. Klien Mobile berada secara terpisah di `ekopuncak-mobile/` menggunakan Expo.
 
 ```text
-ekopuncak-project/
-├── index.html                          # 1. PUBLIC LANDING PAGE (Showcase, Simulasi Pos Gunung, & Kurikulum)
-├── login.html                          # 2. AUTHENTICATION PAGE (Cloud Login, Daftar Pendaki, & 1-Klik Demo)
-├── app.html                            # 3. MAIN APPLICATION SHELL (Sidebar, Topbar, & 7 Tampilan Utama)
-├── README.md                           # Dokumentasi Lengkap Proyek
-├── .gitignore                          # Aturan Git Ignore standar
-├── vercel.json                         # Konfigurasi routing & header untuk Vercel
-├── deploy-github.sh                    # Script otomatis git init, remote add, commit, & push ke GitHub
+.
+├── index.html                           # Halaman landing publik dan tautan unduhan aplikasi
+├── login.html                           # Halaman autentikasi (login, registrasi, mode demo)
+├── app.html                             # Shell utama aplikasi web (hash SPA)
+├── privacy.html                         # Kebijakan privasi
+├── sw.js                                # Service worker caching PWA
+├── manifest.webmanifest                 # Manifest aplikasi web
+├── vercel.json                          # Rewrites dan security headers Vercel
+├── api/
+│   ├── ekotutor.js                      # Endpoint chat/vision EkoTutor AI (Groq & Gemini)
+│   └── ekotutor-transcribe.js           # Endpoint transkripsi audio EkoTutor
+├── assets/                              # CSS (assets/css/), audio, avatar, brand, gambar, mascot, vendor
+├── public/                              # Aset statis publik (ikon kasta liga, dll.)
+├── src/
+│   ├── components/                      # Komponen UI (sidebar, topbar, modal kuis, toast, ilustrasi)
+│   ├── config/                          # Konfigurasi Supabase, aplikasi, audio, dan tautan unduhan
+│   ├── core/                            # State store, hash router, auth guard, dan klien DB hybrid
+│   ├── data/                            # Kurikulum Kelas 10–12, dataset video, bank soal, data komunitas
+│   ├── pages/                           # Controller halaman landing dan autentikasi
+│   ├── utils/                           # Utilitas bersama
+│   └── views/                           # Tampilan utama (#dashboard, #learning, #mountain, #tutor, #room, #leaderboard, #settings)
 ├── database/
-│   ├── schema.sql                      # Skema DDL PostgreSQL Supabase (profiles, mountain_progress, study_rooms, curriculum_chapters, learning_videos)
-│   └── seed.sql                        # Data awal Liga Zamrud Nasional, rekor gunung, & Study Room
+│   ├── schema.sql                       # Skema utama tabel PostgreSQL Supabase
+│   └── seed.sql                         # Data awal papan peringkat dan ruang belajar
 ├── supabase/
 │   └── migrations/
-│       └── seed_economics_videos.sql   # Migrasi & Seeder 27 Bab Kurikulum + 54 Video YouTube (ON CONFLICT DO UPDATE)
-├── assets/
-│   ├── vendor/
-│   │   └── lucide.min.js               # Library ikon lokal (anti gagal muat saat offline)
-│   └── css/
-│       ├── core-theme.css              # Design tokens, tipografi Plus Jakarta Sans & Nunito, Light Mode
-│       ├── components-3d.css           # Tombol 3D Duolingo, toggle 3D, badge Ruangguru, progress bar GO Expert
-│       ├── landing-auth.css            # Styling khusus halaman publik (index.html) & autentikasi (login.html)
-│       └── app-views.css               # Styling 7 tampilan utama aplikasi, peta gunung SVG, & Studio 3D
-└── src/
-    ├── config/
-    │   ├── supabase-config.js          # Kredensial aktif Supabase (tpmlnvzildurclxxdqkj.supabase.co) & Master Links
-    │   ├── app-config.js               # Gelar level, aturan Liga Zamrud, target harian, & preferensi default
-    │   └── audio-fx.js                 # Efek suara Web Audio API (klik 3D, benar, salah, naik level, puncak)
-    ├── core/
-    │   ├── utils.js                    # Helper DOM, format angka Rupiah/persen, modal, toast, & confetti
-    │   ├── db-client.js                # Klien Hybrid Supabase Cloud + LocalStorage Fallback otomatis
-    │   ├── state.js                    # Reactive state store (profil, XP, streak, progres 27 bab, 54 video & gunung)
-    │   ├── auth-guard.js               # Validator sesi & sinkronisasi awal ke Supabase Cloud
-    │   └── router.js                   # Hash router (#dashboard, #learning, #mountain, #tutor, #room, #leaderboard, #settings)
-    ├── data/
-    │   ├── economicsCurriculumVideos.ts # Typed constant TypeScript: ECONOMICS_CURRICULUM_VIDEOS (27 Bab & 54 Video)
-    │   ├── economics-curriculum-videos.js # Browser runtime dataset 27 Bab & 54 Video YouTube + Master References
-    │   ├── curriculum-kelas10.js       # 12 Bab Lengkap (Pos 1–12 Fase E) Ekonomi Kelas 10 + 24 Video YouTube
-    │   ├── curriculum-kelas11.js       # 9 Bab Lengkap (Pos 13–21 Fase F1) Ekonomi Kelas 11 + 18 Video YouTube
-    │   ├── curriculum-kelas12.js       # 6 Bab Lengkap (Pos 22–Puncak 27 Fase F2) Akuntansi & Digital Kelas 12 + 12 Video
-    │   ├── studio-videos-data.js       # Simulasi Studio Video 3D Interaktif + Narasi Suara
-    │   ├── mountain-questions.js       # 27 Pos Pendakian Berjenjang + Bank Soal Multi-Varian 5 Opsi (A–E)
-    │   └── community-data.js           # Data awal Study Room (EKO-XII7, AKT-2026), Liga Zamrud, & Misi
-    ├── components/
-    │   ├── illustrations.js            # Ilustrasi SVG pegunungan, maskot pendaki, & grafik ring
-    │   ├── sidebar.js                  # Navigasi Sidebar + Kartu Profil Bawah (klik -> #settings)
-    │   ├── topbar.js                   # Pemilih Kelas 10/11/12, Streak, XP, Badge Cloud Supabase, & Tombol Settings
-    │   ├── video-player.js             # Mesin pemutar Studio Video 3D & Web Speech API
-    │   ├── quiz-modal.js               # Komponen modal kuis 5 opsi (A–E) dengan timer & pembahasan
-    │   └── toast.js                    # Notifikasi toast & dialog konfirmasi 3D
-    ├── views/
-    │   ├── dashboard-view.js           # #dashboard   — Analitik GO Expert, Target Lulus, & Grafik 7 Hari
-    │   ├── learning-view.js            # #learning    — Modul Belajar Kelas 10–12 & Studio Video 3D
-    │   ├── mountain-view.js            # #mountain    — Peta Naik Gunung Duolingo & Speedrun Stopwatch
-    │   ├── tutor-view.js               # #tutor       — EkoTutor AI + Kalkulator Rumus Ekonomi Interaktif
-    │   ├── room-view.js                # #room        — Study Room Kolaboratif, Kode Room, Pomodoro & Quiz Battle
-    │   ├── leaderboard-view.js         # #leaderboard — Klasemen Liga Zamrud, Rekor Puncak & Misi Harian
-    │   └── settings-view.js            # #settings    — Edit Profil, Kalibrasi Target, Toggle Audio/Animasi & Cloud Sync
-    └── pages/
-        ├── landing-page.js             # Controller interaktif untuk index.html
-        └── auth-page.js                # Controller autentikasi Cloud & 1-Klik Demo untuk login.html
+│       ├── seed_economics_videos.sql    # Migrasi & seeder bab kurikulum serta daftar video
+│       └── 20261130_security_hardening_rls.sql  # Penguatan kebijakan Row Level Security (RLS)
+├── supabase_*.sql                       # Skrip SQL tambahan (sinkronisasi, bank soal HOTS/hybrid, portal guru)
+├── scripts/
+│   ├── dev-server.mjs                   # Server pengembangan lokal (file statis + routing /api/*)
+│   ├── validate-question-bank.mjs       # Validator struktur dan konsistensi bank soal
+│   ├── preprod-security-audit.mjs       # Audit keamanan pra-rilis (headers, API guard, RLS, secrets)
+│   ├── preprod-web-e2e.mjs              # Pengujian end-to-end klien web
+│   └── preprod-mobile-sync-test.mjs     # Pengujian sinkronisasi data klien mobile
+├── ekopuncak-desktop/
+│   ├── main.js                          # Proses utama Electron, protokol app://ekopuncak, auto-updater
+│   ├── preload.js                       # Bridge IPC terbatas (contextIsolation aktif)
+│   ├── welcome.html                     # Layar sambutan desktop
+│   ├── onboarding.html                  # Alur pemetaan jalur belajar 6 tahap
+│   ├── offline.html                     # Halaman cadangan saat luring
+│   ├── build/                           # Aset ikon build installer
+│   ├── scripts/sync-web.mjs             # Sinkronisasi aset web ke bundel desktop (web-dist/)
+│   └── package.json                     # Konfigurasi Electron & electron-builder (v1.1.0)
+├── ekopuncak-mobile/
+│   ├── App.js                           # Entry point aplikasi Expo / React Native
+│   ├── app.json                         # Konfigurasi aplikasi Expo
+│   ├── eas.json                         # Profil build EAS (development, preview, production)
+│   ├── src/                             # Komponen, screen, context, tema, i18n, dan data mobile
+│   └── package.json                     # Dependensi Expo & React Native
+└── .github/
+    └── workflows/
+        └── release-desktop.yml          # Pipeline CI/CD build dan rilis installer Desktop lintas OS
 ```
 
----
+## Menjalankan Secara Lokal
 
-## ☁️ Konfigurasi Database Supabase Cloud
+### Prasyarat
 
-Kredensial proyek Supabase sudah dikonfigurasi langsung di [`src/config/supabase-config.js`](src/config/supabase-config.js):
+- Node.js 22 atau lebih baru
+- Proyek Supabase aktif (untuk autentikasi dan sinkronisasi cloud)
+- API key Groq dan/atau Google Gemini jika ingin menguji endpoint EkoTutor AI (`/api/ekotutor` dan `/api/ekotutor-transcribe`)
 
-- **Project URL:** `https://tpmlnvzildurclxxdqkj.supabase.co`
-- **REST Endpoint:** `https://tpmlnvzildurclxxdqkj.supabase.co/rest/v1/`
+### Konfigurasi Variabel Lingkungan
 
-### Cara Mengaktifkan Tabel di Supabase SQL Editor:
-1. Buka dashboard proyek Supabase Anda (`tpmlnvzildurclxxdqkj`).
-2. Masuk ke menu **SQL Editor** -> klik **New Query**.
-3. Salin seluruh isi file [`database/schema.sql`](database/schema.sql) lalu klik **Run** (atau salin langsung dari tombol **"Lihat Skema SQL Supabase"** di menu `#settings` dalam aplikasi).
-4. *(Opsional)* Salin dan jalankan [`database/seed.sql`](database/seed.sql) untuk mengisi data awal papan peringkat nasional dan Study Room.
-5. Klik tombol **"🔄 Test & Sinkronkan Cloud Database"** di halaman `#settings` aplikasi.
+Buat file `.env.local` di root repositori (jangan di-commit ke Git) untuk menjalankan server pengembangan dan endpoint EkoTutor AI secara lokal:
 
-> **Catatan Ketahanan (Hybrid Fallback):** Bahkan jika tabel SQL belum dijalankan atau pengguna sedang offline, `src/core/db-client.js` secara otomatis menangkap error dan menyimpan seluruh progres di `LocalStorage` sehingga aplikasi **tidak pernah mengalami crash atau layar kosong**.
+```env
+# Server lokal (opsional, default 3000)
+PORT=3000
 
----
+# Provider LLM untuk EkoTutor AI (isi minimal salah satu)
+GROQ_API_KEY=<your-groq-api-key>
+GEMINI_API_KEY=<your-gemini-api-key>
 
-## 🚀 Cara Menjalankan & Deploy
+# Override model (opsional)
+GROQ_TEXT_MODEL=
+GROQ_VISION_MODEL=
+GEMINI_PRIMARY_MODEL=
+GEMINI_FALLBACK_MODEL=
 
-### 1. Menjalankan secara Lokal (VS Code Live Server / Browser Langsung)
-- Buka folder proyek di VS Code lalu klik **"Go Live"** (Live Server di `http://127.0.0.1:5500/index.html` atau `http://127.0.0.1:5500/app.html`).
-- Atau klik dua kali langsung file `index.html` / `app.html` di File Explorer (seluruh script dimuat secara berurutan tanpa kendala CORS).
+# Verifikasi token & kebijakan API (opsional saat lokal, disarankan di produksi)
+SUPABASE_URL=https://<project-ref>.supabase.co
+SUPABASE_ANON_KEY=<your-supabase-anon-key>
+EKOTUTOR_REQUIRE_AUTH=false
+ALLOWED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
+```
 
-### 2. Push ke GitHub (`https://github.com/Lutzvex/EkoPuncak.git`)
-Jalankan script helper:
+Pengaturan rate-limit tambahan (`AI_RATE_LIMIT_PER_MIN`, `AI_MIN_COOLDOWN_MS`, `AI_TIMEOUT_MS`, `AI_TRANSCRIBE_RATE_LIMIT_PER_MIN`, `AI_TRANSCRIBE_MIN_COOLDOWN_MS`) dapat ditambahkan bila diperlukan di `.env.local` atau Environment Variables Vercel.
+
+### 1. Menjalankan Aplikasi Web
+
 ```bash
-bash deploy-github.sh
+node scripts/dev-server.mjs
 ```
 
-### 3. Deploy ke Vercel
-1. Buka [Vercel Dashboard](https://vercel.com/new) dan impor repository `Lutzvex/EkoPuncak`.
-2. Biarkan pengaturan *Framework Preset* sebagai **Other** (Static Site) karena [`vercel.json`](vercel.json) sudah mengatur routing dengan rapi.
-3. Klik **Deploy** — selesai!
+Server berjalan di `http://localhost:3000` (melayani file statis sekaligus memetakan rute `/api/ekotutor` dan `/api/ekotutor-transcribe`).
+
+### 2. Menjalankan Aplikasi Desktop (Electron)
+
+```bash
+cd ekopuncak-desktop
+npm install
+npm start
+```
+
+Perintah `npm start` otomatis menjalankan `npm run sync` (`scripts/sync-web.mjs`) untuk menyalin aset web terbaru ke `ekopuncak-desktop/web-dist/` sebelum membuka jendela Electron.
+
+### 3. Menjalankan Aplikasi Mobile (Expo)
+
+```bash
+cd ekopuncak-mobile
+npm install
+npx expo start
+```
+
+Buka menggunakan Expo Go, Android Emulator, atau iOS Simulator.
+
+## Database & Validasi
+
+### Menyiapkan Skema Supabase
+
+Jalankan file SQL melalui Supabase SQL Editor dengan urutan berikut:
+
+1. `database/schema.sql` — membuat tabel inti (`profiles`, progres gunung, ruang belajar, bab kurikulum, video).
+2. `supabase_sync_schema.sql` — penyesuaian tabel/kolom sinkronisasi lintas perangkat.
+3. `supabase/migrations/seed_economics_videos.sql` — mengisi daftar bab kurikulum dan video pembelajaran.
+4. `supabase/migrations/20261130_security_hardening_rls.sql` — menerapkan kebijakan Row Level Security (RLS).
+5. *(Opsional)* `database/seed.sql`, `supabase_hots_rich_questions.sql`, `supabase_mountain_hybrid_questions.sql`, dan `supabase_teacher_portal.sql` sesuai kebutuhan data awal dan fitur bank soal/portal guru.
+
+### Skrip Pengecekan & Pengujian
+
+Jalankan skrip validasi dari root repositori sebelum melakukan commit atau rilis:
+
+```bash
+# Validasi integritas dan format seluruh Bank Soal
+node scripts/validate-question-bank.mjs
+
+# Audit keamanan pra-rilis (headers, proteksi API, RLS, pencegahan kebocoran kunci)
+node scripts/preprod-security-audit.mjs
+```
+
+Tersedia juga pengujian tambahan untuk alur web dan sinkronisasi mobile:
+
+```bash
+node scripts/preprod-web-e2e.mjs
+node scripts/preprod-mobile-sync-test.mjs
+```
+
+## Rilis & Deployment
+
+### Web (Vercel)
+
+Repositori terhubung ke Vercel dengan konfigurasi pada `vercel.json` (rewrites `/app` dan `/login`, serta security headers untuk halaman web dan `/api/*`). Pastikan variabel lingkungan produksi (`GROQ_API_KEY`, `GEMINI_API_KEY`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `EKOTUTOR_REQUIRE_AUTH`, `ALLOWED_ORIGINS`) telah diatur di pengaturan proyek Vercel. Setiap push ke branch utama otomatis memicu deployment produksi.
+
+### Desktop (GitHub Actions & GitHub Releases)
+
+Build dan publikasi installer Desktop diotomatiskan oleh workflow `.github/workflows/release-desktop.yml`.
+
+1. Pastikan versi di `ekopuncak-desktop/package.json` sudah sesuai dengan tag rilis yang akan dibuat.
+2. Buat dan push tag berawalan `v` (contoh: `v1.1.0`):
+
+```bash
+git tag v1.1.0
+git push origin v1.1.0
+```
+
+Workflow akan menjalankan `npm run sync` dan membangun installer di runner Windows, macOS, serta Linux menggunakan `electron-builder`, lalu memublikasikan artefak ke GitHub Releases:
+
+- **Windows (x64):** `EkoPuncak-Setup-Windows.exe`
+- **macOS (Apple Silicon & Intel):** `EkoPuncak-macOS-arm64.dmg`, `EkoPuncak-macOS-x64.dmg`
+- **Linux (x64):** `EkoPuncak-Linux.AppImage`
+
+Workflow juga mendukung pemicu manual (`workflow_dispatch`) untuk verifikasi build tanpa menerbitkan rilis.
+
+### Mobile (Expo EAS Build)
+
+Build aplikasi Android dan iOS menggunakan konfigurasi profil di `ekopuncak-mobile/eas.json`:
+
+```bash
+cd ekopuncak-mobile
+
+# Build APK internal/preview untuk Android
+npx eas build -p android --profile preview
+
+# Build rilis produksi (Android App Bundle / iOS)
+npx eas build -p android --profile production
+npx eas build -p ios --profile production
+```
