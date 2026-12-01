@@ -1027,7 +1027,7 @@ export default function DashboardScreen({ navigation }) {
         )}
       </ScrollView>
 
-      {/* ============ MODAL BAB: 3–4 VIDEO TERKATEGORI + BOOKMARK + CATATAN + 3 PDF ============ */}
+      {/* MODAL BAB: 3–4 VIDEO TERKATEGORI + BOOKMARK + CATATAN + 3 PDF */}
       <Modal
         visible={Boolean(readerChapter)}
         animationType="slide"
@@ -1275,7 +1275,7 @@ export default function DashboardScreen({ navigation }) {
         </View>
       </Modal>
 
-      {/* ============ MODAL PEMBACA PDF DALAM APLIKASI (+15 XP & UNDUH .PDF) ============ */}
+      {/* MODAL PEMBACA PDF DALAM APLIKASI (+15 XP & UNDUH .PDF) */}
       <Modal
         visible={Boolean(activePdfDoc)}
         animationType="slide"
@@ -1354,7 +1354,7 @@ export default function DashboardScreen({ navigation }) {
         </View>
       </Modal>
 
-      {/* ============ MODAL BUKU PAKET RESMI KEMENDIKBUDRISTEK (WEB-BROWSER + OFFLINE) ============ */}
+      {/* MODAL BUKU PAKET RESMI KEMENDIKBUDRISTEK (WEB-BROWSER + OFFLINE) */}
       <Modal
         visible={Boolean(textbookModal)}
         animationType="slide"
@@ -1419,7 +1419,7 @@ export default function DashboardScreen({ navigation }) {
         </View>
       </Modal>
 
-      {/* ============ MODAL IZIN NOTIFIKASI PERTAMA KALI (EXPO-NOTIFICATIONS) ============ */}
+      {/* MODAL IZIN NOTIFIKASI PERTAMA KALI (EXPO-NOTIFICATIONS) */}
       <Modal visible={notifModalOpen} transparent animationType="fade" onRequestClose={handleSkipNotifs}>
         <View style={{ flex: 1, backgroundColor: 'rgba(15,23,42,0.58)', justifyContent: 'center', padding: 20 }}>
           <View style={{ backgroundColor: theme.card, borderRadius: 22, padding: 22, borderWidth: borderWidth, borderColor: theme.border, gap: 12 }}>

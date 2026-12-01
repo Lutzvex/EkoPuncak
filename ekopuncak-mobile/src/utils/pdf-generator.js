@@ -1,13 +1,4 @@
-/* ==========================================================================
-   EkoPuncak Mobile — Official Textbook PDF Launcher, Offline Downloader &
-   In-App Cheat Sheet PDF Generator (Expo SDK 58)
-   - Membuka potongan PDF Buku Paket Resmi Kemendikbudristek via `expo-web-browser`
-     (Chrome Custom Tabs / SFSafariViewController) dari Supabase Storage bucket
-     `textbooks` atau dev server lokal tanpa membundel PDF ke APK.
-   - Mengunduh & menyimpan offline / membagikan PDF via `expo-file-system` (SDK 58
-     `File` + `Paths.cache`) + `expo-sharing`.
-   - Tetap menyediakan generator Cheat Sheet offline via `expo-print` + `expo-sharing`.
-   ========================================================================== */
+// Official Textbook PDF Launcher, Offline Downloader &
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import * as WebBrowser from 'expo-web-browser';

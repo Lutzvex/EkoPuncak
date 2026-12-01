@@ -1,10 +1,4 @@
-/* ==========================================================================
-   EkoPuncak Mobile Portal Guru — Tab 3: Pantau Tugas & Pengumuman Cepat
-   File: ekopuncak-mobile/src/screens/teacher/TeacherAssignmentsScreen.js
-   - Pantau progres pengumpulan tiap tugas (siapa sudah mengumpulkan, nilai,
-     Tuntas/Remedial, dan siapa yang belum mengumpulkan)
-   - Kirim pengumuman cepat ke kelas langsung dari HP
-   ========================================================================== */
+// EkoPuncak Mobile Portal Guru — Tab 3: Pantau Tugas & Pengumuman Cepat
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Alert,

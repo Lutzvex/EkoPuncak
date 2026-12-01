@@ -883,9 +883,7 @@ export default function QuestionBankScreen({ navigation }) {
     navigation.navigate('EkoTutor', { prefillPrompt: prompt, nonce: Date.now() });
   };
 
-  /* =====================================================================
-     WORKSPACE VIEW (Latihan / Tryout / Halaman Hasil & Review Lengkap)
-     ===================================================================== */
+  // WORKSPACE VIEW (Latihan / Tryout / Halaman Hasil & Review Lengkap)
   if (screenMode === 'workspace' && wsSub) {
     const qItem = liveActiveQ || loadedItems[qIndex] || getMergedInstantQuestion(wsSub.code, qIndex);
     const subAttempts = isMixedTryout ? {} : (attemptsBag[wsSub.code] || {});
@@ -1166,7 +1164,7 @@ export default function QuestionBankScreen({ navigation }) {
                         {qMedia.length > 0 ? <QuestionMediaRenderer media={qMedia} /> : null}
                         <QuestionSourceBar item={it} />
 
-                        {/* Review Interaktif ala GO Expert: ✓ / × pada PG & blok hijau/merah pada Matriks B/S */}
+                        {/* Review Interaktif ala GO Expert: check/cross pada PG & blok hijau/merah pada Matriks B/S */}
                         <QuestionInteractionPanel
                           item={it}
                           answer={chosen}
@@ -1678,9 +1676,7 @@ export default function QuestionBankScreen({ navigation }) {
     );
   }
 
-  /* =====================================================================
-     MAIN LIST / RECAP VIEW (480 Soal Terkurasi · Filter Kelas, Sumber, Format & Bintang)
-     ===================================================================== */
+  // MAIN LIST / RECAP VIEW (480 Soal Terkurasi · Filter Kelas, Sumber, Format & Bintang)
   const activeFilterObj = gradeFilterOptions.find((f) => f.id === filterId) || gradeFilterOptions[0];
   const gradePillTxt = activeGrade === 12
     ? 'Kelas 12 · Akuntansi, Ekonomi Internasional & UTBK (160 Soal)'
@@ -1749,7 +1745,7 @@ export default function QuestionBankScreen({ navigation }) {
             })}
           </View>
 
-          {/* Baris Filter 1: Paket + Tingkat Kesulitan (LOTS/MOTS/HOTS & 1–5★) */}
+          {/* Baris Filter 1: Paket + Tingkat Kesulitan (LOTS/MOTS/HOTS & 1-5 stars) */}
           <View style={styles.compactFilterRow}>
             <TouchableOpacity
               onPress={() => setFilterModalOpen(true)}

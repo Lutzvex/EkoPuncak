@@ -1,11 +1,4 @@
-/* ==========================================================================
-   EkoPuncak Mobile — Unified 3-Source Curated Question Bank Merger (480 Soal)
-   File: ekopuncak-mobile/src/core/hots-bank-merger.js
-   100% Parity dengan Web (src/core/hots-bank-merger.js):
-     - 480 Soal Statis Terkurasi Unik (160/kelas: 10, 11, 12)
-     - Proporsi Sumber: 168 Buku Paket (35%) · 168 Arsip Internet (35%) · 144 Adaptif AI (30%)
-     - NOL Kloningan Parametrik (baseCount = 0, PARAMETRIC_DISABLED = true)
-   ========================================================================== */
+// Unified 3-Source Curated Question Bank Merger (480 Soal)
 import {
   HOTS_PACKAGES,
   SUBCHAPTER_MAP,

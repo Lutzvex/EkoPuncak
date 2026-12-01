@@ -1,11 +1,4 @@
-/* ==========================================================================
-   EkoPuncak Mobile Portal Guru — Tab: Siswa Sekolah (Otomatis Lintas Kelas 10–12)
-   File: ekopuncak-mobile/src/screens/teacher/TeacherSchoolStudentsScreen.js
-   - Memanggil RPC `get_school_students_overview` & `get_school_student_detail`
-   - Filter chip: Semua, Kls 10, Kls 11, Kls 12 + Pencarian Nama + Urutkan
-   - Kartu siswa ringkas: Avatar, Nama, Kelas, League Rank, Total XP,
-     Progres Gunung (Pos & Gunung), Akurasi Soal, Streak + Modal Detail
-   ========================================================================== */
+// EkoPuncak Mobile Portal Guru — Tab: Siswa Sekolah (Otomatis Lintas Kelas 10–12)
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,

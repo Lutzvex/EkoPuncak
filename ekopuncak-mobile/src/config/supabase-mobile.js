@@ -48,13 +48,7 @@ export const SUPABASE_CONFIG = Object.freeze({
   }),
 });
 
-/**
- * Adapter Penyimpanan Token Sesi Supabase Aman (SecureStore-first + Chunking 1800 byte):
- * - Jika `expo-secure-store` tersedia (Android Keystore / iOS Keychain), token JWT
- *   disimpan terenkripsi dan otomatis dipecah per chunk <= 1800 byte (batas native 2048 byte).
- * - Otomatis memigrasikan token lama dari AsyncStorage ke SecureStore saat pertama kali dibaca.
- * - Fallback mulus ke AsyncStorage jika berjalan di Web / lingkungan tanpa modul native SecureStore.
- */
+// Adapter Penyimpanan Token Sesi Supabase Aman (SecureStore-first + Chunking 1800 byte):
 function createSecureSupabaseStorage() {
   let SecureStore = null;
   try {
@@ -251,11 +245,7 @@ function hasValidRasterMagicBytesMobile(bytes) {
   return isJpeg || isPng || isWebp;
 }
 
-/**
- * Unggah foto avatar terkompresi (JPG/PNG/WEBP, maks 2 MB) dari React Native ke
- * Supabase Storage bucket `avatars` (`${userId}/avatar.<ext>`).
- * Secara ketat menolak SVG, HTML, dan URL non-http(s).
- */
+// Unggah foto avatar terkompresi (JPG/PNG/WEBP, maks 2 MB) dari React Native ke
 export async function uploadAvatarPhotoMobile(userId, base64OrDataUrl) {
   const cleanUid = String(userId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '_');
   const raw = String(base64OrDataUrl || '').trim();
@@ -484,11 +474,7 @@ export function buildProfileRow(stateObj, includeExtended = true, unifiedSnapsho
   return row;
 }
 
-/**
- * Payload UPDATE rutin yang 100% aman terhadap RLS public.profiles:
- * - Tanpa kolom `id` (target baris memakai `.eq('id', authUid)`)
- * - Tanpa kolom sensitif/admin (`role`, `verification_status`, `verification_method`, `nuptk`, `nip`, `teacher_asn_type`)
- */
+// Payload UPDATE rutin yang aman terhadap RLS public.profiles:
 export function buildSafeProfileUpdatePayload(stateObj, includeExtended = true, unifiedProgress = null) {
   const full = buildProfileRow(stateObj, includeExtended, unifiedProgress, false);
   const {

@@ -1,9 +1,4 @@
-/* ==========================================================================
-   EkoPuncak Mobile Portal Guru — Tab 4: Profil Guru
-   File: ekopuncak-mobile/src/screens/teacher/TeacherProfileScreen.js
-   - <TeacherAvatar /> + Modal ganti latar Biru/Merah atau unggah foto galeri
-   - Info NUPTK 16 digit, edit NIP / Sekolah / Fokus Mapel, Tema, & Keluar
-   ========================================================================== */
+// EkoPuncak Mobile Portal Guru — Tab 4: Profil Guru
 import React, { useState } from 'react';
 import {
   Alert,

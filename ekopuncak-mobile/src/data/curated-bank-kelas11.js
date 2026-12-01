@@ -1,7 +1,4 @@
-/* ==========================================================================
-   EkoPuncak Mobile — Bank Soal Terkurasi Kelas 11 (76 Soal Unik)
-   Disinkronkan 100% dari Web src/data/curated-bank-kelas11.js
-   ========================================================================== */
+// Bank Soal Terkurasi Kelas 11 (76 Soal Unik)
 export const CURATED_BANK_KELAS11 = [
   {
     "id": "k11-cur-01",

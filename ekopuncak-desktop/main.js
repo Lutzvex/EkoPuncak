@@ -1,13 +1,5 @@
-/* ==========================================================================
-   EkoPuncak Desktop — Electron Main Process (Bundled Local + Auto-Updater)
-   File: ekopuncak-desktop/main.js
-   --------------------------------------------------------------------------
-   - Melayani aplikasi web dari `web-dist/` melalui custom protocol aman
-     `app://ekopuncak/` tanpa landing page (langsung `app.html`).
-   - Keamanan ketat: contextIsolation: true, nodeIntegration: false,
-     sandbox: true, proteksi anti path-traversal, link eksternal via OS browser.
-   - Auto-updater via `electron-updater` (hanya saat `app.isPackaged === true`).
-   ========================================================================== */
+// Electron main process: serves web-dist via app://ekopuncak with path-traversal guard,
+// injects HTTPS Referer for YouTube embeds, and runs electron-updater on packaged builds.
 'use strict';
 
 const fs = require('node:fs');

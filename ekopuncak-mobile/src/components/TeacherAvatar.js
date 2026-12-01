@@ -1,12 +1,4 @@
-/* ==========================================================================
-   EkoPuncak Mobile — Komponen Avatar Guru Terpadu (3 Opsi Seragam dengan Siswa)
-   File: ekopuncak-mobile/src/components/TeacherAvatar.js
-   - Menggunakan ulang <AvatarRenderer /> & <AvatarStudioModal /> yang sama
-     persis dengan akun Siswa (1. Inisial, 2. Karakter Vektor 2D, 3. Upload Foto).
-   - Kompatibilitas mundur: akun guru lama dengan `teacher_avatar_bg`
-     ('blue'/'red') tanpa `avatar_config`/`avatar_url` otomatis tampil sebagai
-     Avatar Inisial berwarna Biru (#2563EB) / Merah (#B91C1C).
-   ========================================================================== */
+// Komponen Avatar Guru Terpadu (3 Opsi Seragam dengan Siswa)
 import React from 'react';
 import { View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';

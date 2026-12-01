@@ -1,9 +1,4 @@
-/* ==========================================================================
-   EkoPuncak Mobile — Katalog Border Avatar & Badge Pencapaian Khusus
-   File: ekopuncak-mobile/src/data/avatarCosmetics.js
-   - 100% selaras dengan Web src/data/avatarCosmetics.js
-   - Static require() untuk seluruh 16 PNG transparan 512x512 agar dibundel Expo Metro
-   ========================================================================== */
+// Katalog Border Avatar & Badge Pencapaian Khusus
 
 export const TEACHER_AUTO_UNLOCK_IDS = Object.freeze([
   'penakluk_puncak',

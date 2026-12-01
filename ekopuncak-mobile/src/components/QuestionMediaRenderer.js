@@ -1,15 +1,4 @@
-/* ==========================================================================
-   EkoPuncak Mobile — Universal Visual Stimulus Renderer (React Native + SVG)
-   File: ekopuncak-mobile/src/components/QuestionMediaRenderer.js
-   Mendukung skema media universal (media / stimulus_media):
-     1. image               — Bingkai membulat, caption, + Tap-to-Zoom Lightbox
-     2. table               — Header rapi, tabular-nums, horizontal ScrollView
-     3. curve_supply_demand — Kurva D/S, pergeseran (supply/demand left/right),
-                              floor/ceiling price, & kotak pajak
-     4. chart_bar / bar     — Diagram batang SVG (bars[] atau labels[]+values[])
-     5. chart_line / line   — Diagram garis / Kurva Lorenz SVG (series[] atau labels[]+values[])
-     6. diagram_flow        — Circular flow, policy flow, accounting cycle, atau steps[]
-   ========================================================================== */
+// Universal Visual Stimulus Renderer (React Native + SVG)
 import React, { useState } from 'react';
 import {
   View,

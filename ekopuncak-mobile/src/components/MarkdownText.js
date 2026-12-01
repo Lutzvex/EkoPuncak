@@ -1,10 +1,4 @@
-/* ==========================================================================
-   EkoPuncak Mobile — Clean Markdown + Table Renderer for EkoTutor AI
-   File: ekopuncak-mobile/src/components/MarkdownText.js
-   - Membersihkan seluruh LaTeX mentah (\[, \], \text{}, \frac{}{}, \times, dll)
-   - Merender **bold**, *italic*, `code`, daftar bernomor & bullet rapi
-   - Merender tabel Markdown (| Kolom 1 | Kolom 2 |) dalam kartu horizontal scroll
-   ========================================================================== */
+// Clean Markdown + Table Renderer for EkoTutor AI
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../context/ThemeContext';

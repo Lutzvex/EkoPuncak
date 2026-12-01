@@ -1,18 +1,4 @@
-/* ==========================================================================
-   EkoPuncak Mobile — Interactive Question Panel (GO Expert Style)
-   File: ekopuncak-mobile/src/components/QuestionInteractionPanel.js
-   Fitur:
-     1. DifficultyStars      — Indikator 1–5 bintang kesulitan (★/☆ + LOTS/MOTS/HOTS)
-     2. QuestionSourceBar    — Atribusi sumber akurat di bawah stem
-     3. QuestionMediaBadges  — Lencana mini (Tabel, Grafik, Diagram, Matriks B/S)
-     4. QuestionInteractionPanel — 4 Tipe Soal dengan review ala GO Expert:
-        - PG ('mcq'/'cause_effect'): tanda centang hijau ✓ & silang × di mode review
-        - Matriks B/S ('true_false_table'/'matrix_tf'): header Pernyataan | Benar | Salah,
-          radio bundar saat pengerjaan, blok highlight hijau/merah per sel saat review
-        - PG Kompleks ('multi_select')
-     5. SolutionToggleBlock  — Tombol "Tampilkan Solusi" / "Sembunyikan Solusi" ->
-        panel "Solusi :" bersih tanpa LaTeX mentah
-   ========================================================================== */
+// Interactive Question Panel (GO Expert Style)
 import React, { useState, useEffect } from 'react';
 import { View, Text, Pressable, StyleSheet, Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -320,7 +306,7 @@ export default function QuestionInteractionPanel({
   const qType = item.questionType === 'matrix_tf' ? 'true_false_table' : (item.question_type || 'mcq');
   const isEvalVisible = Boolean(checked && (mode === 'latihan' || mode === 'review'));
 
-  /* ---------------- 1. MATRIKS BENAR / SALAH (GO EXPERT) ---------------- */
+  // 1. MATRIKS BENAR / SALAH (GO EXPERT)
   if (qType === 'true_false_table') {
     const stmts = Array.isArray(item.statements) ? item.statements : [];
     const arr = Array.isArray(answer) ? answer : [];
@@ -466,7 +452,7 @@ export default function QuestionInteractionPanel({
     );
   }
 
-  /* ---------------- 2. PILIHAN GANDA KOMPLEKS (MULTI-SELECT) ---------------- */
+  // 2. PILIHAN GANDA KOMPLEKS (MULTI-SELECT)
   if (qType === 'multi_select') {
     const opts = Array.isArray(item.opts) ? item.opts : (Array.isArray(item.options) ? item.options : []);
     const pickedArr = Array.isArray(answer) ? answer.map(Number) : [];
@@ -566,7 +552,7 @@ export default function QuestionInteractionPanel({
     );
   }
 
-  /* ---------------- 3. PILIHAN GANDA A–E (GO EXPERT REVIEW) ---------------- */
+  // 3. PILIHAN GANDA A–E (GO EXPERT REVIEW)
   const opts = Array.isArray(item.opts) ? item.opts : (Array.isArray(item.options) ? item.options : []);
   const correctIdx = Number(item.answerIndex !== undefined ? item.answerIndex : item.correctIndex);
   const sel = answer !== null && answer !== undefined && !Number.isNaN(Number(answer)) ? Number(answer) : null;

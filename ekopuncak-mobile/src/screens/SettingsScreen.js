@@ -1,12 +1,4 @@
-/* ==========================================================================
-   EkoPuncak Mobile — Modern Grouped Settings Screen (14 Items · 3 Groups)
-   File: ekopuncak-mobile/src/screens/SettingsScreen.js
-   --------------------------------------------------------------------------
-   - Header bersih: < | Pengaturan | SELESAI
-   - 3 Grup Rounded Cards dengan panah > & sub-halaman detail rapi
-   - Dark / Light / System Mode + 26 Bahasa (4 Kawasan + Pencarian) + Aksesibilitas
-   - Tersinkron 2 arah ke AsyncStorage & profiles.preferences / feedback
-   ========================================================================== */
+// Modern Grouped Settings Screen (14 Items · 3 Groups)
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
@@ -372,7 +364,7 @@ export default function SettingsScreen({ navigation }) {
   const topHeaderPad = Math.max(insets.top, androidTop, 20) + 8;
   const bottomScrollPad = Math.max(insets.bottom, 16) + 28;
 
-  /* ---------------- Sub-Page Detail Renderer ---------------- */
+  // Sub-Page Detail Renderer
   const renderDetailContent = () => {
     switch (activePanel) {
       case 'profile':

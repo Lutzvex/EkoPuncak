@@ -1,18 +1,4 @@
-/* ==========================================================================
-   EkoPuncak Mobile — Unified Progress Engine (Single Source of Truth)
-   File: ekopuncak-mobile/src/utils/progressEngine.js
-   100% Parity dengan Web (`src/core/progress-engine.js`):
-     A. Progres Per Bab (0% – 100%) dari 4 komponen nyata:
-        1) Video Materi Bab (30%)      : (videoSelesai / totalVideo) * 30
-        2) Modul PDF Bab (15%)         : (pdfDibaca / totalPdf) * 15
-        3) Kuis Bab / Pos Gunung (25%) : (posAtauKuisLulus ? 25 : rasioSkorTerbaik * 25)
-        4) Bank Soal HOTS Sub-Bab (30%): (soalHotsSelesaiDiBab / totalSoalHotsDiBab) * 30
-        Status Bab Tuntas (`isMastered = true`) bila progres bab >= 80%.
-     B. Penguasaan Kelas Global (0% – 100%) = Math.round(sum(babProgress) / totalBab)
-     C. Rekomendasi Bab Berikutnya (`nextActiveChapter`) & Pos Gunung (`nextPosIndex`)
-     D. Sinkronisasi Streak murni dari `active_dates` (WIB Asia/Jakarta) + Kalender 7 Hari
-     E. Sinkronisasi 24 Lencana Bertingkat + 4 Misi Harian + 3 Ekspedisi Mingguan
-   ========================================================================== */
+// Unified Progress Engine (Single Source of Truth)
 import { CHAPTERS, TRAILS } from '../data/curriculum-data';
 import { countReadTextbooksForGrade, getTextbookForChapter } from '../data/textbook-library';
 import { SUBCHAPTER_MAP } from '../data/hots-question-bank';

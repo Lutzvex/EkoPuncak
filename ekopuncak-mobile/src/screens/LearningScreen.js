@@ -1,12 +1,4 @@
-/* ==========================================================================
-   EkoPuncak Mobile — Layar Belajar & Materi (Grade-Locked · Expo SDK 58)
-   File: ekopuncak-mobile/src/screens/LearningScreen.js
-   - 2 Tab Utama yang Bersih & Fokus:
-     1. Kurikulum & Video · Kelas {10|11|12}
-     2. Buku Paket & Rangkuman (Potongan PDF Resmi Kemendikbudristek + Cheat Sheet)
-   - Membaca PDF resmi via `expo-web-browser` + Unduh/Simpan Offline via
-     `expo-file-system` + `expo-sharing` + Tandai Selesai Dibaca (+15 XP).
-   ========================================================================== */
+// Layar Belajar & Materi (Grade-Locked · Expo SDK 58)
 import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -379,7 +371,7 @@ export default function LearningScreen({ navigation, route }) {
           ) : null}
         </View>
 
-        {/* ==================== TAB 1: KURIKULUM & VIDEO ==================== */}
+        {/* TAB 1: KURIKULUM & VIDEO */}
         {mainTab === 'curriculum' ? (
           <View style={{ gap: 10 }}>
             {/* Ringkasan & Filter Cepat */}
@@ -546,7 +538,7 @@ export default function LearningScreen({ navigation, route }) {
             )}
           </View>
         ) : (
-          /* ==================== TAB 2: BUKU PAKET & RANGKUMAN ==================== */
+          // TAB 2: BUKU PAKET & RANGKUMAN
           <View style={{ gap: 12 }}>
             {/* Filter Semua / Buku Paket Bab / Cheat Sheet */}
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingRight: 20 }}>
@@ -732,7 +724,7 @@ export default function LearningScreen({ navigation, route }) {
         )}
       </ScrollView>
 
-      {/* ============ MODAL PEMBACA BUKU PAKET RESMI KEMENDIKBUDRISTEK ============ */}
+      {/* MODAL PEMBACA BUKU PAKET RESMI KEMENDIKBUDRISTEK */}
       <Modal
         visible={Boolean(textbookModal)}
         animationType="slide"
@@ -799,7 +791,7 @@ export default function LearningScreen({ navigation, route }) {
         </View>
       </Modal>
 
-      {/* ============ MODAL DETAIL BAB (VIDEO + BUKU PAKET + CHEAT SHEET + MATERI) ============ */}
+      {/* MODAL DETAIL BAB (VIDEO + BUKU PAKET + CHEAT SHEET + MATERI) */}
       <Modal
         visible={Boolean(readerChapter)}
         animationType="slide"
@@ -1016,7 +1008,7 @@ export default function LearningScreen({ navigation, route }) {
         </View>
       </Modal>
 
-      {/* ============ MODAL CHEAT SHEET IN-APP READER ============ */}
+      {/* MODAL CHEAT SHEET IN-APP READER */}
       <Modal
         visible={Boolean(activeCheatSheetDoc)}
         animationType="slide"

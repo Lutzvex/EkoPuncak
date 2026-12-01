@@ -1,14 +1,4 @@
-/* ==========================================================================
-   EkoPuncak Mobile — Real Local & Push Notifications (`expo-notifications`)
-   File: ekopuncak-mobile/src/utils/notifications.js
-   --------------------------------------------------------------------------
-   - Lazy-load `expo-notifications` hanya saat fungsi dipanggil setelah aplikasi
-     selesai mount (TIDAK ada import / pemanggilan top-level saat startup).
-   - Meminta izin sistem Android/iOS melalui `Notifications.requestPermissionsAsync()`.
-   - Menjadwalkan notifikasi harian otomatis (`scheduleNotificationAsync`):
-     * Pengingat Streak Harian (pukul 19:00 setiap hari)
-     * Misi Harian & Challenge Baru (pukul 08:00 setiap hari)
-   ========================================================================== */
+// Real Local & Push Notifications (`expo-notifications`)
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 

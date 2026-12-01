@@ -1,12 +1,4 @@
-/* ==========================================================================
-   EkoPuncak Mobile — Perpustakaan Buku Paket Resmi Kemendikbudristek (Kelas 10–12)
-   File: ekopuncak-mobile/src/data/textbook-library.js
-   --------------------------------------------------------------------------
-   100% Parity dengan Web (`src/data/textbook-library.js`).
-   Semua 21 file PDF resmi diakses dari Supabase Storage bucket `textbooks`
-   (atau dev server lokal opsional via EXPO_PUBLIC_TEXTBOOK_BASE_URL) sehingga
-   ukuran APK/bundle React Native tetap ringan tanpa membundel puluhan MB PDF.
-   ========================================================================== */
+// Perpustakaan Buku Paket Resmi Kemendikbudristek (Kelas 10–12)
 import { SUPABASE_CONFIG } from '../config/supabase-mobile';
 
 export const TEXTBOOK_BUCKET = 'textbooks';
@@ -98,7 +90,7 @@ export const OFFICIAL_BOOKS = Object.freeze({
 });
 
 export const TEXTBOOK_SLICES = Object.freeze([
-  /* ===================== KELAS 10 ===================== */
+  // KELAS 10
   {
     id: 'k10_bab1_pengantar_ekonomi',
     grade: 10,
@@ -190,7 +182,7 @@ export const TEXTBOOK_SLICES = Object.freeze([
     ...makePaths('k10_evaluasi_ekonomi.pdf'),
   },
 
-  /* ===================== KELAS 11 ===================== */
+  // KELAS 11
   {
     id: 'k11_bab1_pertumbuhan_kemiskinan',
     grade: 11,
@@ -336,7 +328,7 @@ export const TEXTBOOK_SLICES = Object.freeze([
     ...makePaths('k11_bab4_apbn_apbd_fiskal.pdf'),
   },
 
-  /* ===================== KELAS 12 ===================== */
+  // KELAS 12
   {
     id: 'k12_bab_ekonomi_internasional',
     grade: 12,

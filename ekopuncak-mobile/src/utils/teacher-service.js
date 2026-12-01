@@ -1,9 +1,4 @@
-/* ==========================================================================
-   EkoPuncak Mobile — Teacher Portal & Student Class Sync Service
-   File: ekopuncak-mobile/src/utils/teacher-service.js
-   - 100% selaras dengan kontrak Supabase `supabase_teacher_portal.sql` & Web
-   - Cloud-First + AsyncStorage cache fallback untuk mode pantau cepat Mobile
-   ========================================================================== */
+// Teacher Portal & Student Class Sync Service
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase, SUPABASE_CONFIG, TABLES } from '../config/supabase-mobile';
 import { getLeagueForXP } from '../theme/colors';
@@ -544,7 +539,7 @@ export function computeWeakChapters(students = [], grade = 11) {
   };
 }
 
-/* ---------------- Sisi Siswa: Gabung Kelas, Feed Tugas & Kumpul Skor ---------------- */
+// Sisi Siswa: Gabung Kelas, Feed Tugas & Kumpul Skor
 export async function joinClassByCodeMobile(rawCode) {
   const clean = String(rawCode || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
   if (clean.length !== 6) {
@@ -642,7 +637,7 @@ export async function submitAssignmentResultMobile({ assignmentId, studentId, sc
   }
 }
 
-/* ---------------- Progres Siswa Satu Sekolah (Otomatis Lintas Kelas 10, 11, 12) ---------------- */
+// Progres Siswa Satu Sekolah (Otomatis Lintas Kelas 10, 11, 12)
 const SCHOOL_LEAGUE_TIERS = {
   bronze: { id: 'bronze', name: 'Liga Perunggu', color: '#B45309', bg: '#FEF3C7', darkBg: 'rgba(180,83,9,0.25)', darkColor: '#FCD34D' },
   silver: { id: 'silver', name: 'Liga Perak', color: '#475569', bg: '#F1F5F9', darkBg: 'rgba(148,163,184,0.22)', darkColor: '#E2E8F0' },

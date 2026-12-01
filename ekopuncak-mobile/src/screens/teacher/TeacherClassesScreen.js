@@ -1,10 +1,4 @@
-/* ==========================================================================
-   EkoPuncak Mobile Portal Guru — Tab 2: Kelas & Daftar Siswa
-   File: ekopuncak-mobile/src/screens/teacher/TeacherClassesScreen.js
-   - Buat rombel baru cepat + salin/bagikan kode 6 digit
-   - Daftar siswa per kelas: status aktif, XP, Liga, Progres Gunung (X/27)
-   - Modal detail singkat progres per siswa
-   ========================================================================== */
+// EkoPuncak Mobile Portal Guru — Tab 2: Kelas & Daftar Siswa
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Alert,

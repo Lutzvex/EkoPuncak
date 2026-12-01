@@ -1,10 +1,4 @@
-/* ==========================================================================
-   EkoPuncak Mobile Portal Guru — Tab 1: Ringkasan (Pantau Cepat)
-   File: ekopuncak-mobile/src/screens/teacher/TeacherOverviewScreen.js
-   - KPI kelas (Total Siswa, Kelas Aktif, Rata-Rata Penguasaan, Tugas Aktif)
-   - Daftar kelas + tombol Salin / Bagikan kode 6 digit
-   - Topik terlemah siswa (bar progress merah/kuning/hijau)
-   ========================================================================== */
+// EkoPuncak Mobile Portal Guru — Tab 1: Ringkasan (Pantau Cepat)
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Alert,

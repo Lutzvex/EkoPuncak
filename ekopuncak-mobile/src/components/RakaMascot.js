@@ -11,17 +11,7 @@ import Svg, {
   Stop,
 } from 'react-native-svg';
 
-/**
- * Komponen Global Resmi Maskot Pendaki EkoPuncak: "Raka"
- * Identik 100% di Welcome/Onboarding DAN seluruh menu Naik Gunung (Web & Mobile):
- * - Kupluk biru-ungu ber-pom-pom kuning-oranye + logo segitiga puncak putih
- * - Rompi hijau emerald + syal emas + lencana kompas bulat di dada
- * - Tas ransel & lengan bernuansa oranye petualang
- *
- * Mendukung mood:
- *   'happy' | 'wave' | 'think' | 'epic'
- *   (+ alias kompatibilitas lama: 'waving', 'excited', 'coach', 'celebrate')
- */
+// Komponen Global Resmi Maskot Pendaki EkoPuncak: "Raka"
 function normalizeMood(raw) {
   const m = String(raw || 'wave').toLowerCase();
   if (m === 'waving' || m === 'pose_wave') return 'wave';

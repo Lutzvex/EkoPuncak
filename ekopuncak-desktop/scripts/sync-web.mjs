@@ -1,13 +1,5 @@
-/* ==========================================================================
-   EkoPuncak Desktop — Web App Asset Synchronizer
-   File: ekopuncak-desktop/scripts/sync-web.mjs
-   --------------------------------------------------------------------------
-   Membersihkan `ekopuncak-desktop/web-dist/` lalu menyalin aset aplikasi web
-   inti (`app.html`, `login.html`, `privacy.html`, `src/`, `assets/`) serta
-   ikon build dari root proyek.
-   DILARANG menyalin `index.html`, `api/`, `ekopuncak-mobile/`, `.env*`, atau
-   `downloads/`.
-   ========================================================================== */
+// Syncs core web app files (app/login/privacy HTML, src/, assets/, public/) into web-dist/.
+// Excludes index.html, api/, ekopuncak-mobile/, .env*, downloads/, and assets/**/raw/.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

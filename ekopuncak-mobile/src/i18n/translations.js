@@ -1,17 +1,4 @@
-/* ==========================================================================
-   EkoPuncak Mobile — Hybrid 0ms Core UI i18n (26 Languages)
-   + Ultra-Fast Parallel LiveTranslator + True LRU AsyncStorage Cache
-   File: ekopuncak-mobile/src/i18n/translations.js
-   --------------------------------------------------------------------------
-   4 Optimasi Kecepatan Utama:
-   1. Kamus statis 0ms (`CORE_UI_DICTS`) lengkap untuk seluruh 20 bahasa dasar
-      (mencakup 26 varian bahasa) khusus UI inti: Tab Navigasi, Pengaturan 14 menu,
-      Tombol Aksi, Bank Soal, Ruang Belajar, Studio Avatar, & Dasbor.
-   2. Parallel Batching (concurrency 4 × maks 15 string) + `prewarmLanguageCache`
-      + `prefetchUpcomingQuestions` (5 soal HOTS berikutnya di latar belakang).
-   3. Nol fallback Bahasa Inggris & nol regex/replace kata-per-kata!
-   4. Cache LRU Persisten di AsyncStorage (`eko_tr_cache_<lang>`, maks 2.500 entri).
-   ========================================================================== */
+// Hybrid 0ms Core UI i18n (26 Languages)
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { generateStructuredJson } from '../config/ai-config';
@@ -408,7 +395,7 @@ export function isLongOrComplexText(str) {
   return s.length > 110 || s.includes('\n') || /\(\s*[1-5]\s*\)/.test(s);
 }
 
-/* ---------------- Persistent TRUE LRU AsyncStorage Cache (0ms In-Memory Map) ---------------- */
+// Persistent TRUE LRU AsyncStorage Cache (0ms In-Memory Map)
 const memCaches = new Map();
 const loadedLangs = new Set();
 const inFlightTexts = new Map();
@@ -487,7 +474,7 @@ export async function clearTranslationCache(langCode = null) {
   } catch (e) {}
 }
 
-/* ---------------- Do-Not-Translate Guard & Inline Masking ---------------- */
+// Do-Not-Translate Guard & Inline Masking
 function escapeRegex(s) {
   return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -575,7 +562,7 @@ export function restoreProtectedTokens(translatedText, tokens) {
   return out;
 }
 
-/* ---------------- Multi-Tier Reliable Translation Engine (GTX -> Clients5 -> MyMemory -> AI) ---------------- */
+// Multi-Tier Reliable Translation Engine (GTX -> Clients5 -> MyMemory -> AI)
 const withTimeout = (promise, ms) =>
   Promise.race([
     promise,
@@ -1011,7 +998,7 @@ export async function fetchTranslationBatch(
   return out;
 }
 
-/* ---------------- Background Pre-Warm Cache & 5-Question Prefetch ---------------- */
+// Background Pre-Warm Cache & 5-Question Prefetch
 export async function prewarmLanguageCache(
   targetLang,
   extraTexts = [],
@@ -1077,7 +1064,7 @@ export async function prefetchUpcomingQuestions(
   return { prefetched: end - start + 1, textsCount: texts.length };
 }
 
-/* ---------------- Hybrid 0ms Core UI Helpers (Zero English Fallback / Zero Regex Mangling) ---------------- */
+// Hybrid 0ms Core UI Helpers (Zero English Fallback / Zero Regex Mangling)
 function interpolate(raw, params) {
   let out = String(raw ?? '');
   if (params && typeof params === 'object') {

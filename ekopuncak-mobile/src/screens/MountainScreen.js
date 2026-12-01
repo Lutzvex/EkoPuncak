@@ -521,9 +521,7 @@ export default function MountainScreen({ navigation }) {
     ? '48.6%'
     : Math.min(276, Math.max(232, Math.round(screenWidth * 0.72)));
 
-  /* =========================================================================
-     VIEW 2: HALAMAN DALAM GUNUNG — PETA POS PENDAKIAN FLEKSIBEL & BISA DIMAINKAN
-     ========================================================================= */
+  // VIEW 2: HALAMAN DALAM GUNUNG — PETA POS PENDAKIAN FLEKSIBEL & BISA DIMAINKAN
   if (activeMountain && activeEntry) {
     const lv = LEVEL_BY_NUM[activeMountain.level] || EXPEDITION_LEVELS[0];
     const allNodes = buildPosNodes(activeMountain);
@@ -656,7 +654,7 @@ export default function MountainScreen({ navigation }) {
             imageStyle={{ borderRadius: 18, resizeMode: 'cover' }}
           >
             <View style={styles.posMapOverlay}>
-              {/* Header Hadiah Puncak: Nama Hadiah Utuh Tanpa Terpotong + 0/3 ★ di Kanan Atas */}
+              {/* Header Hadiah Puncak: Nama Hadiah Utuh Tanpa Terpotong + 0/3 stars di Kanan Atas */}
               <View style={styles.chestBanner}>
                 <Image
                   source={MOUNTAIN_ICONS.icon_chest}
@@ -956,9 +954,7 @@ export default function MountainScreen({ navigation }) {
     );
   }
 
-  /* =========================================================================
-     VIEW 1: HALAMAN UTAMA "NAIK GUNUNG" — PETA 10 LEVEL + PASPOR PUNCAK + AUDIO
-     ========================================================================= */
+  // VIEW 1: HALAMAN UTAMA "NAIK GUNUNG" — PETA 10 LEVEL + PASPOR PUNCAK + AUDIO
   const filteredLevels = EXPEDITION_LEVELS.map((lv) => {
     const list = MOUNTAINS.filter((m) => m.level === lv.level).filter((m) => {
       const unlocked = isMountainUnlocked(m.id, expProgress);

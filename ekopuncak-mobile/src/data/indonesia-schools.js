@@ -157,9 +157,7 @@ import { supabase, TABLES } from '../config/supabase-mobile';
     'Bontang', 'Banjarbaru', 'Parepare', 'Palopo', 'Bitung', 'Tomohon', 'Blitar', 'Mojokerto', 'Pasuruan', 'Probolinggo',
   ];
 
-  /* ------------------------------------------------------------------------
-     2. Normalisasi & kanonisasi teks
-     ------------------------------------------------------------------------ */
+  // 2. Normalisasi & kanonisasi teks
   const normalize = (s) => String(s || '')
     .toLowerCase()
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -189,9 +187,7 @@ import { supabase, TABLES } from '../config/supabase-mobile';
   const tokensOf = (s) => canonical(s).split(' ').filter(Boolean);
   const TYPE_TOKENS = new Set(['sman', 'man', 'sma', 'ma', 'smas', 'mas']);
 
-  /* ------------------------------------------------------------------------
-     3. Bangun indeks wilayah
-     ------------------------------------------------------------------------ */
+  // 3. Bangun indeks wilayah
   const cities = [];
   const cityByKey = new Map();          // 'kota:Bandung' → city
   const kotaNames = new Set();
@@ -237,9 +233,7 @@ import { supabase, TABLES } from '../config/supabase-mobile';
     return cityByKey.get(`kota:${ref}`) || cityByKey.get(`kab:${ref}`) || null;
   };
 
-  /* ------------------------------------------------------------------------
-     4. SMA / MA kurasi populer se-Indonesia
-     ------------------------------------------------------------------------ */
+  // 4. SMA / MA kurasi populer se-Indonesia
   const CURATED_SMAN_RANGES = { Bandung: 27, Surabaya: 22, Yogyakarta: 11, Semarang: 16, Malang: 10, Medan: 21, Denpasar: 8, Surakarta: 8 };
 
   const CURATED = {
@@ -495,9 +489,7 @@ function guessCity(name) {
   return null;
 }
 
-  /* ------------------------------------------------------------------------
-     6. Dynamic Pattern Engine + pencarian berperingkat
-     ------------------------------------------------------------------------ */
+  // 6. Dynamic Pattern Engine + pencarian berperingkat
   const prefixHit = (words, t) => words.some((w) => w === t || (!/^\d+$/.test(t) && w.startsWith(t)));
 
   /** Skor kecocokan kota terhadap token sisa (selain jenis & nomor) */

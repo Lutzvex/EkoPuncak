@@ -1,12 +1,4 @@
-/* ==========================================================================
-   EkoPuncak Mobile — Question Text Cleaner & Universal Normalizer
-   File: ekopuncak-mobile/src/utils/question-text-cleaner.js
-   --------------------------------------------------------------------------
-   1. Membersihkan seluruh sintaks LaTeX mentah (\[, \], \(, \), \text{},
-      \frac{}{}, \times, \div, $...$) sambil mempertahankan mata uang ($50, US$100).
-   2. Menormalisasi tingkat kesulitan (1..5 bintang) & format soal (pg, table,
-      visual, matrix_tf) agar konsisten di Bank Soal, Naik Gunung, & EkoTutor AI.
-   ========================================================================== */
+// Question Text Cleaner & Universal Normalizer
 
 const STOP_WORDS = new Set([
   'yang', 'dan', 'di', 'ke', 'dari', 'pada', 'untuk', 'dengan', 'dalam', 'adalah',
@@ -205,13 +197,7 @@ export function getMediaArray(q) {
   return [];
 }
 
-/**
- * Mengelompokkan format soal untuk filter Bank Soal Mobile:
- * - 'matrix_tf' : Matriks Benar / Salah
- * - 'table'     : Soal bermedia Tabel Akuntansi / Data
- * - 'visual'    : Soal bermedia Grafik / Kurva / Diagram SVG / Gambar
- * - 'pg'        : Pilihan Ganda murni
- */
+// Mengelompokkan format soal untuk filter Bank Soal Mobile:
 export function getQuestionFormatFlags(q) {
   const isMatrix = q?.questionType === 'matrix_tf' || q?.question_type === 'true_false_table';
   const media = getMediaArray(q);

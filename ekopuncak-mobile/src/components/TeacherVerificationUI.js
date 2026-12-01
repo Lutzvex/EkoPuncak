@@ -1,9 +1,4 @@
-/* ==========================================================================
-   EkoPuncak Mobile — Komponen Lencana & Penanda Status Verifikasi Guru
-   File: ekopuncak-mobile/src/components/TeacherVerificationUI.js
-   - TeacherVerifiedBadge: lencana centang hijau "✓ Guru Terverifikasi · PNS/PPPK/Pendidik"
-   - TeacherPendingBanner: penanda halus "Menunggu Verifikasi Admin" (2 jalur alami)
-   ========================================================================== */
+// Komponen Lencana & Penanda Status Verifikasi Guru
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';

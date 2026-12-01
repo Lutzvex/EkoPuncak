@@ -341,7 +341,7 @@ export default function TutorScreen({ route }) {
     setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
   }, [activeSession?.messages?.length, thinking]);
 
-  /* ================= HELPER IZIN JUST-IN-TIME ================= */
+  // HELPER IZIN JUST-IN-TIME
   const showPermissionDeniedAlert = (titleTxt, bodyTxt) => {
     Alert.alert(titleTxt, bodyTxt, [
       { text: 'Tutup', style: 'cancel' },
@@ -364,7 +364,7 @@ export default function TutorScreen({ route }) {
     }
   };
 
-  /* ================= MENU + : FOTO SOAL, DOKUMEN MATERI, BAB KURIKULUM ================= */
+  // MENU + : FOTO SOAL, DOKUMEN MATERI, BAB KURIKULUM
   const pickQuestionPhoto = async (useCamera = false) => {
     setPlusSheetOpen(false);
     try {
@@ -481,7 +481,7 @@ export default function TutorScreen({ route }) {
     }
   };
 
-  /* ================= KIRIM PESAN (TEXT, VISION, DOKUMEN, KURIKULUM, BERPIKIR, SUARA) ================= */
+  // KIRIM PESAN (TEXT, VISION, DOKUMEN, KURIKULUM, BERPIKIR, SUARA)
   const sendMessage = async (rawText, sendOpts = {}) => {
     const isVoiceCall = Boolean(sendOpts.voiceMode);
     const snapImage = isVoiceCall ? null : attachedImage;
@@ -566,7 +566,7 @@ export default function TutorScreen({ route }) {
     return answerText;
   };
 
-  /* ================= MODE DIKTE (AAC/M4A -> GROQ WHISPER -> INPUT) ================= */
+  // MODE DIKTE (AAC/M4A -> GROQ WHISPER -> INPUT)
   const cancelActiveRecording = async () => {
     clearInterval(recTimerRef.current);
     recTimerRef.current = null;
@@ -640,7 +640,7 @@ export default function TutorScreen({ route }) {
     }
   };
 
-  /* ================= MODE SUARA 2 ARAH (OVERLAY RAKA + WHISPER + EXPO-SPEECH) ================= */
+  // MODE SUARA 2 ARAH (OVERLAY RAKA + WHISPER + EXPO-SPEECH)
   const closeVoiceOverlay = async () => {
     voiceCancelledRef.current = true;
     clearInterval(recTimerRef.current);

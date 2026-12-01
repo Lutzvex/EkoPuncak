@@ -57,12 +57,7 @@ const SyncContext = createContext(null);
 
 const todayKey = () => getWibToday();
 
-/**
- * Safe bi-directional merge (Web <-> Mobile) — tidak pernah menimpa progres dengan data kosong.
- * - Math.max untuk xp, daily_xp, streak, & bintang/pos tiap gunung
- * - Union untuk completed_posts, seen_question_ids, read_pdf_ids, completed_videos, badges, active_dates
- * - Rekomputasi Liga secara deterministik dari total xp hasil merge
- */
+// Safe bi-directional merge (Web <-> Mobile) — tidak pernah menimpa progres dengan data kosong.
 export function mergeSyncState(local = {}, remote = {}) {
   const l = local && typeof local === 'object' ? local : {};
   const r = remote && typeof remote === 'object' ? remote : {};
@@ -1569,7 +1564,7 @@ export function SyncStateProvider({ children }) {
     } catch (e) {}
   }, [getCurrentGrade]);
 
-  /* ---------------- Auth Actions (100% Real Accounts, OTP & Zero-State) ---------------- */
+  // Auth Actions (100% Real Accounts, OTP & Zero-State)
   const activateVerifiedAccount = useCallback(
     async ({ userId, email, seed = {}, onboardingPrefs = null, deferActivate = false }) => {
       const cleanEmail = String(email || '').trim().toLowerCase();
@@ -2055,7 +2050,7 @@ export function SyncStateProvider({ children }) {
     return { ok: true };
   }, [signOut]);
 
-  /* ---------------- Progress, Grade Upgrade & Avatar Helpers ---------------- */
+  // Progress, Grade Upgrade & Avatar Helpers
   const updateProfile = useCallback(
     (patch = {}) => {
       updateState(
@@ -3146,7 +3141,7 @@ export function SyncStateProvider({ children }) {
     [getCurrentGrade, refreshLeaderboard, updateState]
   );
 
-  /* ---------------- EkoTutor AI Chat Sessions (2-Way Synced with Web via public.ai_chat_sessions) ---------------- */
+  // EkoTutor AI Chat Sessions (2-Way Synced with Web via public.ai_chat_sessions)
   const resolveChatAuthUserId = useCallback(async () => {
     try {
       const { data, error } = await supabase.auth.getUser();
@@ -3393,7 +3388,7 @@ export function SyncStateProvider({ children }) {
     [resolveChatAuthUserId]
   );
 
-  /* ---------------- Study Room Real-Time Multi-User (Web ⇄ RN) ---------------- */
+  // Study Room Real-Time Multi-User (Web ⇄ RN)
   const fetchRoomByCode = useCallback(async (code) => {
     const norm = String(code || '').trim().toUpperCase();
     if (!norm) return null;
@@ -3670,7 +3665,7 @@ export function SyncStateProvider({ children }) {
     [updateState]
   );
 
-  /* ---------------- Initial Boot + Real-Time Supabase Subscriptions ---------------- */
+  // Initial Boot + Real-Time Supabase Subscriptions
   useEffect(() => {
     let mounted = true;
     (async () => {

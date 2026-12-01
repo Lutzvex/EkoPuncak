@@ -1,25 +1,8 @@
-/* ==========================================================================
-   EkoPuncak — Mesin Avatar Vektor Modern 2D Soft-Shaded (vector_v3)
-   File: src/components/avatar-vector-engine.js
-   --------------------------------------------------------------------------
-   - 1 Sistem Koordinat Baku Identik Web & Mobile: viewBox="0 0 240 240"
-     * cx = 120 | Kepala: cy=104, w~78, h~88 (crown=60, chin=148)
-     * Telinga: (80, 106) & (160, 106)
-     * Mata: (102, 104) & (138, 104) | Alis: y=92
-     * Hidung: (120, 114) | Mulut: (120, 127)
-     * Leher: y=142..166 | Bahu & Torso: y=162..240 (gender-adaptive!)
-   - Gaya Cel-Shaded Hangat: outline #2A2421 (2.4-3px, round caps/joins),
-     bayangan lengkung dagu di leher, lipatan telinga, kilau mata & rambut,
-     rona pipi lembut, lipatan kain pada pakaian/hijab/kostum.
-   - Kedalaman 2 Lapis (backLayer & frontLayer) untuk rambut panjang, hijab,
-     dan kostum bertudung agar menyatu alami tanpa garis tumpang tindih!
-   - Menghasilkan declarative node spec yang sama persis untuk Web SVG
-     maupun Mobile react-native-svg.
-   ========================================================================== */
+// Mesin Avatar Vektor Modern 2D Soft-Shaded (vector_v3)
 /* Auto-synced ESM core from src/components/avatar-vector-engine.js (100% identical Web & Mobile) */
   const INK = '#2A2421';
 
-  /* =================== WARNA & UTILITAS SHADING =================== */
+  // WARNA & UTILITAS SHADING
   function clampByte(n) {
     return Math.max(0, Math.min(255, Math.round(n)));
   }
@@ -56,7 +39,7 @@
   const el = (tag, attrs = {}, children = null) =>
     children && children.length ? { tag, attrs, children } : { tag, attrs };
 
-  /* =================== KATALOG LENGKAP VECTOR_V3 =================== */
+  // KATALOG LENGKAP VECTOR_V3
   const SKIN_TONES = [
     { id: 'porcelain', name: 'Porcelain', base: '#FDE2D1', shadow: '#E8BEA5', earInner: '#DFA88D', blush: '#F89B9B' },
     { id: 'ivory', name: 'Ivory', base: '#F7D3BA', shadow: '#DFAD8C', earInner: '#D39773', blush: '#F2918B' },
@@ -525,9 +508,7 @@
     };
   }
 
-  /* ==========================================================================
-     GEOMETRI ANATOMI BAKU (viewBox="0 0 240 240")
-     ========================================================================== */
+  // GEOMETRI ANATOMI BAKU (viewBox="0 0 240 240")
   function getBodyGeom(gender) {
     const isFemale = gender === 'female';
     return {
@@ -551,7 +532,7 @@
     };
   }
 
-  /* =================== 1. LEHER, TELINGA & KEPALA SOFT-SHADED =================== */
+  // 1. LEHER, TELINGA & KEPALA SOFT-SHADED
   function buildNeckNodes(skin, g) {
     return [
       // Batang leher + dasar tulang selangka
@@ -618,7 +599,7 @@
     ];
   }
 
-  /* =================== 2. MATA (10 GAYA + 8 WARNA IRIS + KILAU) =================== */
+  // 2. MATA (10 GAYA + 8 WARNA IRIS + KILAU)
   function buildEyeSingle(cx, cy, styleId, eyeColor, isFemale, isRight) {
     const irisDark = shadeHex(eyeColor, -0.35);
     const irisLight = shadeHex(eyeColor, 0.25);
@@ -777,7 +758,7 @@
     ];
   }
 
-  /* =================== 3. ALIS (6 GAYA · y = 92) =================== */
+  // 3. ALIS (6 GAYA · y = 92)
   function buildBrowsNodes(cfg) {
     const browColor = shadeHex(cfg.hairColor, -0.18);
     const isFemale = cfg.gender === 'female';
@@ -813,7 +794,7 @@
     ];
   }
 
-  /* =================== 4. MULUT (10 GAYA · x = 120, y = 127) =================== */
+  // 4. MULUT (10 GAYA · x = 120, y = 127)
   function buildMouthNodes(mouthId, skin) {
     const dimple = el('path', {
       d: 'M 116.5 133.2 Q 120 135 123.5 133.2',
@@ -878,7 +859,7 @@
     }
   }
 
-  /* =================== 5. RAMBUT VEKTOR 2-LAPIS (18 GAYA · BACK & FRONT) =================== */
+  // 5. RAMBUT VEKTOR 2-LAPIS (18 GAYA · BACK & FRONT)
   function buildHairLayers(hairId, hairColor, accentColor) {
     if (!hairId) return { back: [], front: [] };
     const base = hairColor || '#1F242D';
@@ -895,7 +876,7 @@
       });
 
     switch (hairId) {
-      /* ---- 9 PRIA / UNISEX ---- */
+      // 9 PRIA / UNISEX
       case 'wavy_fade':
         return {
           back: [baseSkullDome()],
@@ -1004,7 +985,7 @@
         };
       }
 
-      /* ---- 9 WANITA / PANJANG (2-LAPIS BACK + FRONT PRESISI!) ---- */
+      // 9 WANITA / PANJANG (2-LAPIS BACK + FRONT PRESISI!)
       case 'bob_bangs':
         return {
           back: [
@@ -1239,7 +1220,7 @@
           ],
         };
 
-      /* ---- 12 VARIASI RAMBUT MODERN BARU ---- */
+      // 12 VARIASI RAMBUT MODERN BARU
       case 'low_fade_wavy_v2':
         return {
           back: [el('path', { d: 'M 80 96 C 78 62 94 46 120 46 C 146 46 162 62 160 96 Z', ...backAttr })],
@@ -1429,7 +1410,7 @@
     }
   }
 
-  /* =================== 6. HIJAB & TOPI (12 ITEM · 2-LAPIS) =================== */
+  // 6. HIJAB & TOPI (12 ITEM · 2-LAPIS)
   function buildHeadwearLayers(hwId, hwColor, g) {
     if (!hwId) return { back: [], front: [] };
     const col = hwId === 'hijab_sma' ? '#F8FAFC' : (hwColor || '#059669');
@@ -1648,7 +1629,7 @@
     }
   }
 
-  /* =================== 7. PAKAIAN HARIAN (12 OUTFIT · GENDER-ADAPTIVE) =================== */
+  // 7. PAKAIAN HARIAN (12 OUTFIT · GENDER-ADAPTIVE)
   function buildOutfitNodes(outfitId, outfitColor, g, skin) {
     const col = outfitColor || '#059669';
     const dark = shadeHex(col, -0.25);
@@ -2044,7 +2025,7 @@
     }
   }
 
-  /* =================== 8. AKSESORI PRESISI (14 ITEM) =================== */
+  // 8. AKSESORI PRESISI (14 ITEM)
   function buildAccessoryNodes(accId, g, skin) {
     if (!accId) return [];
     switch (accId) {
@@ -2227,7 +2208,7 @@
     }
   }
 
-  /* =================== 9. 10 KOSTUM SPESIAL EKSPEDISI (2-LAPIS · 240x240) =================== */
+  // 9. 10 KOSTUM SPESIAL EKSPEDISI (2-LAPIS · 240x240)
   function buildCostumeLayers(costumeId, g) {
     if (!costumeId) return { back: [], torso: [], front: [] };
     const tAttr = { stroke: INK, strokeWidth: 2.6, strokeLinecap: 'round', strokeLinejoin: 'round' };
@@ -2580,9 +2561,7 @@
     }
   }
 
-  /* ==========================================================================
-     PEMBANGUN LAYER DECLARATIVE UTAMA (Identik 100% Web & React Native!)
-     ========================================================================== */
+  // PEMBANGUN LAYER DECLARATIVE UTAMA (Identik 100% Web & React Native!)
   function buildAvatarVectorLayers(rawConfig) {
     const cfg = normalizeVectorConfig(rawConfig);
     const skin = SKIN_MAP[cfg.skinTone] || SKIN_TONES[4];
@@ -2629,9 +2608,7 @@
     };
   }
 
-  /* ==========================================================================
-     SERIALIZER HTML SVG (Web) — Mendukung Avatar Penuh & Thumbnail Picker!
-     ========================================================================== */
+  // SERIALIZER HTML SVG (Web) — Mendukung Avatar Penuh & Thumbnail Picker!
   const ATTR_MAP = {
     strokeWidth: 'stroke-width',
     strokeLinecap: 'stroke-linecap',

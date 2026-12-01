@@ -1,12 +1,4 @@
-/* ==========================================================================
-   EkoPuncak Mobile — LiveTranslatorContext (`<T>`, `useTranslatedText`, `useTranslatedObject`)
-   File: ekopuncak-mobile/src/i18n/LiveTranslatorContext.js
-   --------------------------------------------------------------------------
-   Menyediakan mesin translasi waktu nyata + AsyncStorage cache 0ms yang
-   identik dengan Web (`src/core/live-translator.js`) untuk seluruh layar
-   React Native (Onboarding, Auth, Dashboard, Bank Soal HOTS, Naik Gunung,
-   EkoTutor AI, Study Room, Leaderboard, Avatar Studio, & Pengaturan).
-   ========================================================================== */
+// LiveTranslatorContext (`<T>`, `useTranslatedText`, `useTranslatedObject`)
 
 import React, {
   createContext,
@@ -363,12 +355,7 @@ export function useTranslatedText(text, params = null) {
   return tr(text, params);
 }
 
-/**
- * Hook untuk menerjemahkan objek (misal Soal HOTS { stem, opts, formulaHint, explanation }
- * atau Bab { title, subtitle }) sekaligus melalui batch + AsyncStorage cache.
- * Menggunakan signature stabil agar tidak membatalkan request translasi di tengah jalan
- * saat teks lain di layar menyelesaikan batch translasi!
- */
+// Hook untuk menerjemahkan objek (misal Soal HOTS { stem, opts, formulaHint, explanation }
 export function useTranslatedObject(
   obj,
   fields = ['stem', 'q', 'opts', 'formulaHint', 'explanation', 'exp', 'title', 'subtitle', 'desc']
@@ -483,14 +470,7 @@ function flattenTextChildren(children) {
   return null;
 }
 
-/**
- * Komponen Drop-In `<T>Teks Indonesia</T>` untuk React Native:
- * - Menerjemahkan anak teks secara otomatis dengan Kamus Statis 0ms + LRU cache + batching 16ms.
- * - Otomatis menyesuaikan skala font global Aksesibilitas (`textScale`: 1 / 1.12 / 1.24).
- * - Tanpa peredupan opacity (anti pudar/abu-abu) agar seluruh menu & teks selalu tampak tajam aktif.
- * - Mendukung `noTranslate` untuk melindungi nama user, sekolah, kode, & nama bahasa asli.
- * - Otomatis menyesuaikan arah baca RTL (`writingDirection: 'rtl'`) saat bahasa Arab (`ar`).
- */
+// Komponen Drop-In `<T>Teks Indonesia</T>` untuk React Native:
 export function T({ children, style, noTranslate = false, forceLtr = false, params = null, ...rest }) {
   const { tr, isRTL, textScale = 1 } = useLiveTranslator();
   const flat = flattenTextChildren(children);

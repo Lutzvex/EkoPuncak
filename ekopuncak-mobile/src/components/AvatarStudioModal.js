@@ -1151,7 +1151,7 @@ export default function AvatarStudioModal({
           {!isTeacherUser && mainMode === 'borders' && renderCosmeticsTab('borders')}
           {!isTeacherUser && mainMode === 'badges' && renderCosmeticsTab('badges')}
 
-          {/* ================= MODE 1: INISIAL ================= */}
+          {/* MODE 1: INISIAL */}
           {mainMode === 'initial' && (
             <View style={{ padding: 16 }}>
               <View style={[styles.lightCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
@@ -1243,7 +1243,7 @@ export default function AvatarStudioModal({
             </View>
           )}
 
-          {/* ================= MODE 2: KARAKTER ================= */}
+          {/* MODE 2: KARAKTER */}
           {mainMode === 'studio' && (
             <View style={{ padding: 14 }}>
               <View style={styles.studioTopRow}>
@@ -1380,7 +1380,7 @@ export default function AvatarStudioModal({
             </View>
           )}
 
-          {/* ================= MODE 3: UPLOAD FOTO ================= */}
+          {/* MODE 3: UPLOAD FOTO */}
           {mainMode === 'upload' && (
             <View style={{ padding: 16 }}>
               <View style={[styles.lightCard, { backgroundColor: theme.card, borderColor: theme.border, alignItems: 'center' }]}>

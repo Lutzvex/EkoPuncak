@@ -1,18 +1,4 @@
-/* ==========================================================================
-   EkoPuncak Mobile — Mesin Audio Ekspedisi (expo-audio SDK 58 + expo-asset)
-   File: ekopuncak-mobile/src/core/expedition-audio.js
-   --------------------------------------------------------------------------
-   - 6 SFX WAV bebas hak cipta (static require via manifest):
-     correct, wrong, combo, step_pos, summit_fanfare, chest_unlock (volume 0.85)
-   - 3 Zona BGM instrumental bebas hak cipta (volume 0.40, looping mulus):
-     bgm_zone_1 (Lv.1-4), bgm_zone_2 (Lv.5-7), bgm_zone_3 (Lv.8-10 & Mars)
-   - Menggunakan expo-audio SDK 58 dengan playsInSilentMode: true,
-     interruptionMode: 'duckOthers', shouldRouteThroughEarpiece: false,
-     setIsAudioActiveAsync(true), serta Asset.fromModule().downloadAsync()
-     agar file WAV lokal selalu berbunyi nyata di Android & iOS.
-   - Singleton module-level bgmPlayer agar musik tidak terputus saat pindah
-     Peta 10 Level -> Peta Pos -> Kuis Pos.
-   ========================================================================== */
+// Mesin Audio Ekspedisi (expo-audio SDK 58 + expo-asset)
 import { createAudioPlayer, setAudioModeAsync, setIsAudioActiveAsync } from 'expo-audio';
 import { Asset } from 'expo-asset';
 import { EXPEDITION_BGM, EXPEDITION_SFX } from '../../assets/audio/manifest';

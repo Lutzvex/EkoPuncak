@@ -1,7 +1,4 @@
-/* ==========================================================================
-   EkoPuncak Mobile — Bank Soal Terkurasi Kelas 10 (66 Soal Unik)
-   Disinkronkan 100% dari Web src/data/curated-bank-kelas10.js
-   ========================================================================== */
+// Bank Soal Terkurasi Kelas 10 (66 Soal Unik)
 export const CURATED_BANK_KELAS10 = [
   {
     "id": "k10-cur-01",

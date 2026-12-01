@@ -55,9 +55,7 @@ function MiniStars({ stars = 0 }) {
   );
 }
 
-/* ============================================================================
-   1. DIALOG CERITA PROGRESIF MASKOT RAKA + AVATAR PNG PENGGUNA (dengan Skip)
-   ============================================================================ */
+// 1. DIALOG CERITA PROGRESIF MASKOT RAKA + AVATAR PNG PENGGUNA (dengan Skip)
 export function ExpeditionStoryModal({
   visible,
   story,
@@ -172,9 +170,7 @@ export function ExpeditionStoryModal({
   );
 }
 
-/* ============================================================================
-   2. MODAL SELEBRASI "PASPOR PUNCAK" (SUMMIT PASSPORT)
-   ============================================================================ */
+// 2. MODAL SELEBRASI "PASPOR PUNCAK" (SUMMIT PASSPORT)
 export function SummitPassportModal({
   visible,
   mountain,
@@ -278,9 +274,7 @@ export function SummitPassportModal({
   );
 }
 
-/* ============================================================================
-   3. BUKU KOLEKSI PASPOR PUNCAK (X/27 STEMPEL TERSINKRON SUPABASE)
-   ============================================================================ */
+// 3. BUKU KOLEKSI PASPOR PUNCAK (X/27 STEMPEL TERSINKRON SUPABASE)
 export function PassportBookModal({
   visible,
   progressMap,

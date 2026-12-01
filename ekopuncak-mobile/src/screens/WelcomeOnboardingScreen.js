@@ -385,12 +385,7 @@ function buildPersonalAnalysis({ trackObj, levelObj, selectedGoalIds, ritmeObj, 
   };
 }
 
-/**
- * Kartu pilihan seragam di seluruh Pertanyaan 1/5 s/d 5/5:
- * - TIDAK dipilih: backgroundColor '#FFFFFF', borderWidth 1.5, borderColor '#E2E8F0'
- * - DIPILIH:       backgroundColor '#ECFDF5', borderWidth 2,   borderColor '#10B981'
- * Tanpa border hitam/gelap maupun borderBottomWidth kondisional yang menyangkut.
- */
+// Kartu pilihan seragam di seluruh Pertanyaan 1/5 s/d 5/5:
 function BouncyOptionCard({ selected, onPress, children, style }) {
   const scaleAnim = useRef(new Animated.Value(1)).current;
 
@@ -436,18 +431,7 @@ export default function WelcomeOnboardingScreen({ navigation }) {
   const topHeaderPad = Math.max(insets.top, androidTop, 16) + 8;
   const bottomDockPad = Math.max(insets.bottom, 16);
 
-  /**
-   * Stages:
-   * - '0': Welcome
-   * - '1A', '1B': Intro Maskot Raka
-   * - '2': Pertanyaan 1/5 (Jalur & Kelas)
-   * - '3': Pertanyaan 2/5 (Tingkat Pemahaman)
-   * - '4': Pertanyaan 3/5 (Target Utama - Multi-select)
-   * - '5': Pertanyaan 4/5 (Target Waktu & Komitmen XP)
-   * - '6': Pertanyaan 5/5 (Gaya Belajar Favorit)
-   * - 'analyzing': Transisi ~1,2 detik menyusun analisis
-   * - 'analysis': Layar Analisis Personal Terpisah (view = 'analysis')
-   */
+  // Stages:
   const [stage, setStage] = useState('0');
   const [selectedTrack, setSelectedTrack] = useState('kelas11');
   const [selectedLevel, setSelectedLevel] = useState(null);
@@ -701,9 +685,7 @@ export default function WelcomeOnboardingScreen({ navigation }) {
   const currentStepNum = stepNumMap[stage] || 0;
   const view = stage === 'analysis' ? 'analysis' : 'questions';
 
-  /* =====================================================================
-     TAHAP 0: WELCOME SCREEN
-     ===================================================================== */
+  // TAHAP 0: WELCOME SCREEN
   if (stage === '0') {
     return (
       <View style={styles.safe}>
@@ -781,9 +763,7 @@ export default function WelcomeOnboardingScreen({ navigation }) {
     );
   }
 
-  /* =====================================================================
-     TAHAP 1A & 1B: INTRO MASKOT RAKA & SPEECH BUBBLE
-     ===================================================================== */
+  // TAHAP 1A & 1B: INTRO MASKOT RAKA & SPEECH BUBBLE
   if (stage === '1A' || stage === '1B') {
     const is1B = stage === '1B';
     return (
@@ -832,9 +812,7 @@ export default function WelcomeOnboardingScreen({ navigation }) {
     );
   }
 
-  /* =====================================================================
-     TRANSISI ~1,2 DETIK SEBELUM MASUK LAYAR ANALISIS TERPISAH
-     ===================================================================== */
+  // TRANSISI ~1,2 DETIK SEBELUM MASUK LAYAR ANALISIS TERPISAH
   if (stage === 'analyzing') {
     return (
       <View style={styles.safe}>
@@ -864,9 +842,7 @@ export default function WelcomeOnboardingScreen({ navigation }) {
     );
   }
 
-  /* =====================================================================
-     PERTANYAAN 1/5 s/d 5/5 & LAYAR ANALISIS PERSONAL TERPISAH (view = 'analysis')
-     ===================================================================== */
+  // PERTANYAAN 1/5 s/d 5/5 & LAYAR ANALISIS PERSONAL TERPISAH (view = 'analysis')
   const renderMascotSpeech = (text, mood = 'coach') => (
     <View style={styles.mascotSpeechRow}>
       <RakaMascot mood={mood} size={66} />
@@ -933,7 +909,7 @@ export default function WelcomeOnboardingScreen({ navigation }) {
         showsVerticalScrollIndicator={false}
       >
         <Animated.View style={{ transform: [{ translateY: stageSlide }] }}>
-          {/* ---------- PERTANYAAN 1/5: JALUR KURIKULUM & KELAS ---------- */}
+          {/* PERTANYAAN 1/5: JALUR KURIKULUM & KELAS */}
           {stage === '2' && (
             <View>
               {renderMascotSpeech('Jalur gunung Ekonomi mana yang ingin kamu taklukkan lebih dulu?')}
@@ -971,7 +947,7 @@ export default function WelcomeOnboardingScreen({ navigation }) {
             </View>
           )}
 
-          {/* ---------- PERTANYAAN 2/5: TINGKAT PEMAHAMAN (4 IKON VEKTOR BERBEDA) ---------- */}
+          {/* PERTANYAAN 2/5: TINGKAT PEMAHAMAN (4 IKON VEKTOR BERBEDA) */}
           {stage === '3' && (
             <View>
               {renderMascotSpeech(
@@ -1011,7 +987,7 @@ export default function WelcomeOnboardingScreen({ navigation }) {
             </View>
           )}
 
-          {/* ---------- PERTANYAAN 3/5: TARGET UTAMA (MULTI-SELECT SERAGAM) ---------- */}
+          {/* PERTANYAAN 3/5: TARGET UTAMA (MULTI-SELECT SERAGAM) */}
           {stage === '4' && (
             <View>
               {renderMascotSpeech(
@@ -1047,7 +1023,7 @@ export default function WelcomeOnboardingScreen({ navigation }) {
             </View>
           )}
 
-          {/* ---------- PERTANYAAN 4/5: TARGET WAKTU & KOMITMEN XP ---------- */}
+          {/* PERTANYAAN 4/5: TARGET WAKTU & KOMITMEN XP */}
           {stage === '5' && (
             <View>
               {renderMascotSpeech(
@@ -1118,7 +1094,7 @@ export default function WelcomeOnboardingScreen({ navigation }) {
             </View>
           )}
 
-          {/* ---------- PERTANYAAN 5/5: GAYA BELAJAR FAVORIT (SINGLE-SELECT) ---------- */}
+          {/* PERTANYAAN 5/5: GAYA BELAJAR FAVORIT (SINGLE-SELECT) */}
           {stage === '6' && (
             <View>
               {renderMascotSpeech(
@@ -1159,7 +1135,7 @@ export default function WelcomeOnboardingScreen({ navigation }) {
             </View>
           )}
 
-          {/* ---------- PERTANYAAN 6/6: PERAN PENDAFTAR (SISWA SMA vs GURU EKONOMI) ---------- */}
+          {/* PERTANYAAN 6/6: PERAN PENDAFTAR (SISWA SMA vs GURU EKONOMI) */}
           {stage === '7' && (
             <View>
               {renderMascotSpeech(
@@ -1206,7 +1182,7 @@ export default function WelcomeOnboardingScreen({ navigation }) {
             </View>
           )}
 
-          {/* ---------- LAYAR ANALISIS PERSONAL TERPISAH (view === 'analysis') ---------- */}
+          {/* LAYAR ANALISIS PERSONAL TERPISAH (view === 'analysis') */}
           {view === 'analysis' && (
             <View style={styles.analysisStack}>
               {/* 1. Header Maskot Raka + Ringkasan Personal Dinamis (Q1–Q5) */}

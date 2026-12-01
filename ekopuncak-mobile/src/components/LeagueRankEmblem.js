@@ -14,15 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { RANK_ASSETS, RANK_TIER_META, normalizeRankTier } from '../data/rank-assets';
 import { useTheme } from '../context/ThemeContext';
 
-/**
- * <LeagueRankEmblem /> — Komponen Global Emblem 5 Liga Ekonomi (React Native Expo SDK 58)
- * Props:
- *  - tier: 'bronze' | 'silver' | 'gold' | 'sapphire' | 'emerald' (atau nama Indonesia)
- *  - size: number (default 48)
- *  - showGlow: boolean (default true untuk size >= 40)
- *  - animate: boolean (default true untuk size >= 64, otomatis mati jika reduceMotion aktif)
- *  - locked: boolean (efek redup/terkunci untuk tier di atas user)
- */
+// <LeagueRankEmblem /> — Komponen Global Emblem 5 Liga Ekonomi (React Native Expo SDK 58)
 export default function LeagueRankEmblem({
   tier = 'bronze',
   size = 48,

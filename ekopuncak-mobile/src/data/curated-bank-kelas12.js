@@ -1,7 +1,4 @@
-/* ==========================================================================
-   EkoPuncak Mobile — Bank Soal Terkurasi Kelas 12 (72 Soal Unik)
-   Disinkronkan 100% dari Web src/data/curated-bank-kelas12.js
-   ========================================================================== */
+// Bank Soal Terkurasi Kelas 12 (72 Soal Unik)
 export const CURATED_BANK_KELAS12 = [
   {
     "id": "k12-cur-01",

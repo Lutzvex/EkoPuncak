@@ -1,10 +1,4 @@
-/* ==========================================================================
-   EkoPuncak Mobile — Reusable Official BrandLogo Component
-   File: ekopuncak-mobile/src/components/BrandLogo.js
-   - Menampilkan logo resmi EkoPuncak (`assets/icon.png`) dengan sudut membulat
-     proporsional (borderRadius = 22% dari ukuran), object-fit cover, dan ring
-     halus yang menyatu elegan di Light Mode maupun Dark Mode Deep Navy.
-   ========================================================================== */
+// Reusable Official BrandLogo Component
 import React from 'react';
 import { Image, Platform, StyleSheet, View } from 'react-native';
 

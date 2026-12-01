@@ -1,7 +1,4 @@
-/* ==========================================================================
-   EkoPuncak Mobile — Pusat Challenge, Mini-Mode & 24 Lencana per Kelas
-   100% Parity dengan Web (`src/data/challenges-data.js`) & Grade-Locked
-   ========================================================================== */
+// Pusat Challenge, Mini-Mode & 24 Lencana per Kelas
 import { CHAPTERS, MOUNTAIN_BANK, TRAILS } from './curriculum-data';
 import { getCuratedPoolByGrade, SUBCHAPTER_MAP } from './hots-question-bank';
 

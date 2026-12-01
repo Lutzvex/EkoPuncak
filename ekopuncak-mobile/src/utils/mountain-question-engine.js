@@ -1,21 +1,4 @@
-/* ==========================================================================
-   EkoPuncak Mobile — Engine Anti-Repeat Ketat Mode Naik Gunung (AsyncStorage)
-   File: ekopuncak-mobile/src/utils/mountain-question-engine.js
-   --------------------------------------------------------------------------
-   Menyediakan seleksi soal anti-berulang yang persisi dengan Web:
-     1. Pelacakan riwayat persisten per akun di AsyncStorage:
-        `ekopuncak_mountain_seen_v2_{userId}`
-        - seenIds, seenConceptKeys, attemptsByPos[`${mountainId}::${posIndex}`]
-     2. 100% menggunakan pool 480 soal statis terkurasi (160/kelas),
-        NOL kloningan parametrik ganti angka.
-     3. 4 Jaminan Anti-Repeat:
-        - Pos berbeda dalam 1 gunung = soal & conceptKey berbeda
-        - Oksigen habis / ulang pos (`isRetry: true`) = blokir KERAS lastAttemptIds
-          dan lastAttemptConcepts sehingga soal 100% baru
-        - Pindah gunung meski level sama = soal baru (blokir seluruh seenIds/concepts)
-        - Level gunung naik = tingkat kesulitan naik (1–5 bintang) & prioritas
-          tabel, grafik SVG, diagram, dan Matriks B/S di level tinggi
-   ========================================================================== */
+// Engine Anti-Repeat Ketat Mode Naik Gunung (AsyncStorage)
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getCuratedQuestionsByGrade } from '../core/hots-bank-merger';
 import {

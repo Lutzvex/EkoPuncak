@@ -1,12 +1,4 @@
-/* ==========================================================================
-   EkoPuncak Mobile — Komponen Komposit AvatarWithFrame
-   File: ekopuncak-mobile/src/components/AvatarWithFrame.js
-   - Ukuran preset: xs (28), sm (36), md (48), lg (72), xl (116) atau angka px
-   - 3 Lapisan Presisi:
-     1) Avatar user (Inisial / Karakter / Foto Upload) 72% x 72% (borderRadius 18%) saat memakai Border
-     2) PNG Border Avatar menimpa penuh (position: absolute, 100%, contain)
-     3) PNG Badge Pencapaian di sudut kanan bawah + tooltip saat diketuk
-   ========================================================================== */
+// Komponen Komposit AvatarWithFrame
 import React from 'react';
 import { Alert, Image, TouchableOpacity } from 'react-native';
 import AvatarRenderer from './AvatarRenderer';

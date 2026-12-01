@@ -27,10 +27,7 @@ function AnimatedPath(props) {
 
 import RakaMascotComponent from './RakaMascot';
 
-/**
- * Re-export Maskot resmi pemandu gunung EkoPuncak bernama "Raka" dari komponen global
- * agar 100% identik di Welcome/Onboarding DAN seluruh menu Naik Gunung.
- */
+// Re-export Maskot resmi pemandu gunung EkoPuncak bernama "Raka" dari komponen global
 export const RakaMascot = RakaMascotComponent;
 
 /**
@@ -78,13 +75,7 @@ const POS_RANGE_BY_GRADE = {
   12: { startPos: 23, endPos: 31 },
 };
 
-/**
- * Animated Semi-Circle Arc Gauge untuk Tahap 6.
- * Menampilkan awal perjalanan murni sesuai kelas pilihan:
- * - Kelas 10: Pos 1 – Puncak 12
- * - Kelas 11: Pos 13 – Puncak 22
- * - Kelas 12: Pos 23 – Puncak 31
- */
+// Animated Semi-Circle Arc Gauge untuk Tahap 6.
 export function SemiCircleArcGauge({ grade = 11, gradeLabel, targetXP, dailyMinutes }) {
   const range = POS_RANGE_BY_GRADE[Number(grade)] || POS_RANGE_BY_GRADE[11];
   const progressAnim = useRef(new Animated.Value(0)).current;

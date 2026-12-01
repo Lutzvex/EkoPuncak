@@ -1,10 +1,4 @@
-/* ==========================================================================
-   EkoPuncak Desktop — Secure Preload Bridge
-   File: ekopuncak-desktop/preload.js
-   --------------------------------------------------------------------------
-   Mengekspos identitas desktop read-only melalui contextBridge tanpa membuka
-   akses Node.js ke renderer (contextIsolation: true, nodeIntegration: false).
-   ========================================================================== */
+// Preload bridge: exposes read-only desktop metadata via contextBridge without Node access.
 'use strict';
 
 const { contextBridge } = require('electron');

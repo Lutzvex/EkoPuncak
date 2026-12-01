@@ -719,7 +719,7 @@ export default function LeaderboardScreen({ navigation }) {
         )}
       </ScrollView>
 
-      {/* ============ MODAL ARENA MINI-MODE (SPEEDRUN / SUDDEN DEATH / BOSS BATTLE) ============ */}
+      {/* MODAL ARENA MINI-MODE (SPEEDRUN / SUDDEN DEATH / BOSS BATTLE) */}
       <Modal visible={Boolean(arenaMode)} animationType="slide" onRequestClose={() => { clearInterval(timerRef.current); setArenaMode(null); }}>
         <View style={{ flex: 1, backgroundColor: theme.bg }}>
           {arenaMode && (

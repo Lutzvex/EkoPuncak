@@ -1,11 +1,4 @@
-/**
- * EkoPuncak Mobile — Pure Sync, Offline-Merge & Anti-Duplication XP Engine
- * File: ekopuncak-mobile/src/utils/syncLogic.js
- * --------------------------------------------------------------------------
- * Modul murni (zero React/RN runtime dependency) yang dipakai langsung oleh
- * SyncStateContext.js sekaligus diuji otomatis oleh skrip unit test Node.js
- * (`scripts/preprod-mobile-sync-test.mjs`).
- */
+// Pure Sync, Offline-Merge & Anti-Duplication XP Engine
 
 export function extractMountainsBag(prog) {
   if (!prog || typeof prog !== 'object') return {};
@@ -144,11 +137,7 @@ export function createActionLock(defaultCooldownMs = 2000) {
   };
 }
 
-/**
- * Reducer idempoten untuk Klaim Hadiah Misi:
- * Memeriksa `prev.claimedQuests` DI DALAM state updater agar klik ganda cepat
- * tidak pernah menggandakan XP.
- */
+// Reducer idempoten untuk Klaim Hadiah Misi:
 export function applyClaimQuestIdempotent(prev, { keys = [], xpReward = 50, today }) {
   if (!prev || !prev.user || !Array.isArray(keys) || !keys.length) {
     return { changed: false, xpGain: 0, nextState: prev };
@@ -184,11 +173,7 @@ export function applyClaimQuestIdempotent(prev, { keys = [], xpReward = 50, toda
   };
 }
 
-/**
- * Reducer idempoten untuk Kirim Jawaban Bank Soal HOTS:
- * Memeriksa `prev.questionAttempts[sub][key]?.xpAwarded` DI DALAM state updater
- * agar klik ganda cepat tidak pernah menggandakan +15 XP.
- */
+// Reducer idempoten untuk Kirim Jawaban Bank Soal HOTS:
 export function applyQuestionAttemptIdempotent(
   prev,
   { subchapterCode, questionIndex, selectedOption, answerPayload = null, isCorrect, mode = 'latihan', nowMs = Date.now(), today }

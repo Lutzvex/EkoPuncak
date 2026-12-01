@@ -1,14 +1,4 @@
-/* ==========================================================================
-   EkoPuncak Mobile — Global Theme, Accessibility & i18n Context
-   File: ekopuncak-mobile/src/context/ThemeContext.js
-   --------------------------------------------------------------------------
-   Menyediakan:
-   - Mode Terang (light), Mode Gelap (dark), dan Ikuti Sistem (system)
-   - Palet kontras tinggi anti-silau untuk seluruh layar React Native
-   - Aksesibilitas: textScale (normal / large / xlarge), highContrast, reduceMotion
-   - Multi-Language 26 Bahasa (t(key, params), languageCode, langMeta, isRTL)
-   - Toast halus lintas layar saat pengguna mengubah pengaturan
-   ========================================================================== */
+// Global Theme, Accessibility & i18n Context
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';

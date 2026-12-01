@@ -1,10 +1,4 @@
-/* ==========================================================================
-   EkoPuncak Mobile — Pure React Native WebSocket Shim (`ws` -> `globalThis.WebSocket`)
-   File: ekopuncak-mobile/src/config/ws-shim.js
-   --------------------------------------------------------------------------
-   Dipetakan oleh `config.resolver.resolveRequest` di `metro.config.js` khusus
-   untuk modul `'ws'` tanpa mematikan `unstable_enablePackageExports` di SDK 58.
-   ========================================================================== */
+// Pure React Native WebSocket Shim (`ws` -> `globalThis.WebSocket`)
 
 const NativeWebSocket =
   typeof globalThis !== 'undefined' && typeof globalThis.WebSocket !== 'undefined'

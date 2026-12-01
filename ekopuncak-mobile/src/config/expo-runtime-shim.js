@@ -1,11 +1,4 @@
-/* ==========================================================================
-   EkoPuncak Mobile — Expo SDK 58 Runtime Guard Shim
-   File: ekopuncak-mobile/src/config/expo-runtime-shim.js
-   --------------------------------------------------------------------------
-   Menjamin `globalThis.expo` (`EventEmitter`, `NativeModule`, `SharedObject`,
-   `SharedRef`, `modules`) selalu tersedia dengan fallback JS murni apabila
-   dievaluasi sebelum JSI native runtime siap (`[runtime not ready]`).
-   ========================================================================== */
+// Expo SDK 58 Runtime Guard Shim
 
 class PureJsEventEmitter {
   constructor() {

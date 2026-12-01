@@ -127,16 +127,7 @@ export function VectorItemPreviewSvg({ category, itemId, draftBuilder, size = 54
   );
 }
 
-/**
- * Universal EkoAvatarCanvas (React Native Expo SDK 58 · react-native-svg + Reanimated)
- * - Mesin Vektor Modern 2D Soft-Shaded pada viewBox="0 0 240 240" (identik 100% Web!)
- * - Mempertahankan PNG berkualitas tinggi untuk:
- *     * Latar Gunung (bg_01..bg_07)
- *     * Pendamping Mini sudut kanan bawah (prop_08, prop_09, prop_06)
- *     * Bingkai Liga (frame_gold, frame_emerald)
- * - Animasi 60 FPS: Auto Blink (3.5-5s), Idle Breathing, Head Sway (±1.2deg),
- *   Pet Float, Interactive Spring Pop, Shuffle Bounce, & Victory Celebration!
- */
+// Universal EkoAvatarCanvas (React Native Expo SDK 58 · react-native-svg + Reanimated)
 export default function EkoAvatarCanvas({
   config,
   size = 80,
@@ -312,7 +303,7 @@ export default function EkoAvatarCanvas({
     ],
   }));
 
-  // Pivot goyangan kepala (120, 146) pada viewBox 240x240 — 100% identik untuk headBack & headFront
+  // Pivot goyangan kepala (120, 146) pada viewBox 240x240 — identik untuk headBack & headFront
   const pivotOffsetY = px * ((146 - 120) / 240);
   const headAnimStyle = useAnimatedStyle(() => ({
     transform: [

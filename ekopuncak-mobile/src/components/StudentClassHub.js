@@ -1,12 +1,4 @@
-/* ==========================================================================
-   EkoPuncak Mobile — Koneksi Kelas Guru di Sisi Siswa
-   File: ekopuncak-mobile/src/components/StudentClassHub.js
-   - `StudentClassBannerCard`: Kartu ringan di atas Beranda siswa (Gabung
-     Kode 6 Digit bila belum masuk kelas, atau "Tugas & Pengumuman Guru" +
-     tombol "Kerjakan Tugas →" dengan runner kuis simpan ke Supabase).
-   - `StudentClassSettingsCard`: Kartu Gabung Kelas & Daftar Kelas Guru di
-     Pengaturan siswa.
-   ========================================================================== */
+// Koneksi Kelas Guru di Sisi Siswa
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Alert,

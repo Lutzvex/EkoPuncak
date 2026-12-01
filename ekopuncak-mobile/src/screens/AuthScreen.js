@@ -678,7 +678,7 @@ export default function AuthScreen({ navigation, route }) {
         >
           {!otpMode && <MountainSvgHero height={124} style={{ marginBottom: 14 }} />}
 
-          {/* ============ LAYAR VERIFIKASI OTP 6 DIGIT (IN-PLACE) ============ */}
+          {/* LAYAR VERIFIKASI OTP 6 DIGIT (IN-PLACE) */}
           {otpMode ? (
             <Animated.View
               style={[
@@ -850,7 +850,7 @@ export default function AuthScreen({ navigation, route }) {
               </View>
             </Animated.View>
           ) : mode === 'login' ? (
-            /* ============ JALUR A: KHUSUS LOGIN SAJA (DEFAULT SISWA + LINK PORTAL GURU DI BAWAH) ============ */
+            // JALUR A: KHUSUS LOGIN SAJA (DEFAULT SISWA + LINK PORTAL GURU DI BAWAH)
             <Animated.View style={[dynamicCardStyle, { transform: [{ translateX: shakeAnim }] }]}>
               {teacherLoginMode ? (
                 <View style={styles.teacherBadgePill}>
@@ -1018,7 +1018,7 @@ export default function AuthScreen({ navigation, route }) {
               </View>
             </Animated.View>
           ) : registerRole === 'teacher' ? (
-            /* ============ JALUR B2: FORM DAFTAR PORTAL GURU (NUPTK 16 DIGIT + PAS FOTO BIRU/MERAH) ============ */
+            // JALUR B2: FORM DAFTAR PORTAL GURU (NUPTK 16 DIGIT + PAS FOTO BIRU/MERAH)
             <Animated.View style={[dynamicCardStyle, { transform: [{ translateX: shakeAnim }] }]}>
               <View style={styles.teacherBadgePill}>
                 <Ionicons name="school" size={13} color="#047857" />
@@ -1242,7 +1242,7 @@ export default function AuthScreen({ navigation, route }) {
               </View>
             </Animated.View>
           ) : (
-            /* ============ JALUR B: KHUSUS DAFTAR AKUN SAJA (TANPA TAB LOGIN) ============ */
+            // JALUR B: KHUSUS DAFTAR AKUN SAJA (TANPA TAB LOGIN)
             <Animated.View style={[dynamicCardStyle, { transform: [{ translateX: shakeAnim }] }]}>
               <T style={[styles.cardTitle, { color: theme.text }]}>
                 Buat Akun Pendaki (Mulai 0 XP)

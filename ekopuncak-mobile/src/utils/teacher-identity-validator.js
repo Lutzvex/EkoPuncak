@@ -1,13 +1,4 @@
-/* ==========================================================================
-   EkoPuncak Mobile — Shared Validator Identitas & Verifikasi Guru Anti-Ngasal
-   File: ekopuncak-mobile/src/utils/teacher-identity-validator.js
-   - 100% identik logikanya dengan Web: src/core/teacher-identity-validator.js
-   - A. Validasi rumus struktur resmi BKN: NIP PNS & NI PPPK (18 digit)
-   - B. Validasi anti-pola ngasal NUPTK (16 digit)
-   - C. Klasifikasi domain resmi Kemendikbud (`@guru.*.belajar.id` / `@admin.*.belajar.id`)
-        dan pemblokiran email siswa `belajar.id` (`@sma/smk/smp/sd.belajar.id`)
-   - D. Penentuan otomatis status verifikasi & jenis ASN guru
-   ========================================================================== */
+// Shared Validator Identitas & Verifikasi Guru Anti-Ngasal
 
 export const OFFICIAL_TEACHER_EMAIL_RE = /^[^\s@]+@(guru|admin)\.[a-z0-9-]+\.belajar\.id$/i;
 export const STUDENT_BELAJAR_ID_RE = /^[^\s@]+@(sma|smk|smp|sd|paud|kesetaraan|slb)\.belajar\.id$/i;

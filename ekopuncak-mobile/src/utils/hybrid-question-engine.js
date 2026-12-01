@@ -1,12 +1,4 @@
-/* ==========================================================================
-   EkoPuncak Mobile — Mesin Soal Hibrida Anti-Berulang
-   File: ekopuncak-mobile/src/utils/hybrid-question-engine.js
-   Identik 100% dengan Web src/core/hybrid-question-engine.js
-   --------------------------------------------------------------------------
-   ATURAN MUTLAK: AI DILARANG KERAS mengarang atau memalsukan source_label
-   resmi; setiap soal buatan AI WAJIB memakai source_type = 'ai_generated'
-   dan source_label = 'Soal Adaptif EkoTutor AI'.
-   ========================================================================== */
+// Mesin Soal Hibrida Anti-Berulang
 import { supabase, TABLES } from '../config/supabase-mobile';
 import { generateStructuredJson } from '../config/ai-config';
 
@@ -16,11 +8,9 @@ export const PARAM_SOURCE_LABEL = 'Latihan Hitungan Dinamis';
 const fmtRp = (n) => 'Rp' + Math.round(Number(n) || 0).toLocaleString('id-ID');
 const fmtNum = (n) => Number(n || 0).toLocaleString('id-ID');
 
-/* =========================================================================
-   1. OFFICIAL ARCHIVE SEED (54 Soal Terkurasi: Kelas 10, 11, 12 · Lv. 1–10)
-   ========================================================================= */
+// 1. OFFICIAL ARCHIVE SEED (54 Soal Terkurasi: Kelas 10, 11, 12 · Lv. 1–10)
 const RAW_OFFICIAL_ARCHIVE_SEED = [
-  /* ----------------------- KELAS 10 (18 SOAL) ----------------------- */
+  // KELAS 10 (18 SOAL)
   {
     id: 'arc-k10-01',
     grade: 10,
@@ -388,7 +378,7 @@ const RAW_OFFICIAL_ARCHIVE_SEED = [
     is_verified: true,
   },
 
-  /* ----------------------- KELAS 11 (18 SOAL) ----------------------- */
+  // KELAS 11 (18 SOAL)
   {
     id: 'arc-k11-01',
     grade: 11,
@@ -750,7 +740,7 @@ const RAW_OFFICIAL_ARCHIVE_SEED = [
     is_verified: true,
   },
 
-  /* ----------------------- KELAS 12 (18 SOAL) ----------------------- */
+  // KELAS 12 (18 SOAL)
   {
     id: 'arc-k12-01',
     grade: 12,
@@ -1113,9 +1103,7 @@ const RAW_OFFICIAL_ARCHIVE_SEED = [
   },
 ];
 
-/* =========================================================================
-   2. PURE-JS PARAMETRIC DYNAMIC GENERATORS (100% Exact Math)
-   ========================================================================= */
+// 2. PURE-JS PARAMETRIC DYNAMIC GENERATORS (100% Exact Math)
 const randPick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
 
