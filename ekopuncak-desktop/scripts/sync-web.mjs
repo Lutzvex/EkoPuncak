@@ -36,6 +36,7 @@ const BLOCKED_NAMES = new Set([
   '.vercel',
   '.DS_Store',
   'Thumbs.db',
+  '__pycache__',
 ]);
 
 let copiedFiles = 0;
@@ -56,15 +57,16 @@ function copyFileSafe(srcPath, destPath) {
   copiedBytes += stat.size;
 }
 
-function copyDirRecursive(srcDir, destDir) {
+function copyDirRecursive(srcDir, destDir, opts = {}) {
   fs.mkdirSync(destDir, { recursive: true });
   const entries = fs.readdirSync(srcDir, { withFileTypes: true });
   for (const entry of entries) {
     if (isBlockedEntry(entry.name)) continue;
+    if (opts.skipRawDir && entry.isDirectory() && entry.name.toLowerCase() === 'raw') continue;
     const srcPath = path.join(srcDir, entry.name);
     const destPath = path.join(destDir, entry.name);
     if (entry.isDirectory()) {
-      copyDirRecursive(srcPath, destPath);
+      copyDirRecursive(srcPath, destPath, opts);
     } else if (entry.isFile()) {
       copyFileSafe(srcPath, destPath);
     }
@@ -97,7 +99,9 @@ function main() {
     if (!fs.existsSync(srcDir)) {
       throw new Error(`Folder wajib tidak ditemukan di root proyek: ${dirName}`);
     }
-    copyDirRecursive(srcDir, path.join(WEB_DIST_DIR, dirName));
+    copyDirRecursive(srcDir, path.join(WEB_DIST_DIR, dirName), {
+      skipRawDir: dirName === 'assets',
+    });
   }
   for (const dirName of OPTIONAL_ROOT_DIRS) {
     const srcDir = path.join(REPO_ROOT, dirName);

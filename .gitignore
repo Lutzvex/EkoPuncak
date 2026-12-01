@@ -24,3 +24,7 @@ temp/
 ekopuncak-desktop/node_modules/
 ekopuncak-desktop/web-dist/
 ekopuncak-desktop/dist/
+
+# Python Cache
+__pycache__/
+*.pyc
