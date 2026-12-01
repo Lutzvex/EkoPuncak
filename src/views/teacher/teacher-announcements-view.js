@@ -1,9 +1,4 @@
-/* ==========================================================================
-   EkoPuncak Portal Guru (Web) — Modul 5: Materi & Pengumuman Kelas
-   File: src/views/teacher/teacher-announcements-view.js
-   - Kirim pengumuman ke rombel tertentu dengan opsi unggah PDF/LKS tambahan
-     ke Supabase Storage bucket `class-materials`
-   ========================================================================== */
+// EkoPuncak Portal Guru (Web) — Modul 5: Materi & Pengumuman Kelas
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 EK.views = EK.views || {};

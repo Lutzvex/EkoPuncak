@@ -1,15 +1,4 @@
-/* =========================================================
-   Module 2 — Belajar & Materi (Grade-Locked 100%)
-   - 2 Tab Utama yang Bersih & Fokus:
-     1. Kurikulum & Video · Kelas {10|11|12}
-     2. Buku Paket & Rangkuman (Potongan PDF Resmi Kemendikbudristek + Cheat Sheet)
-   - Fitur:
-     * 3 Kategori Video per Bab (Konsep Inti, Simulasi/Hitungan/Jurnal, Soal HOTS)
-     * Bookmark Video, Catatan Pribadi per Video, Status Selesai Ditonton (+20 XP)
-     * Tombol "Tanya Video Ini ke EkoTutor AI"
-     * Buku Paket Resmi Kemendikbudristek per Bab + Pembaca PDF Lebar (+15 XP)
-       & Cheat Sheet Rumus EkoPuncak, tersinkron ke akun.
-   ========================================================= */
+// Module 2 — Belajar & Materi (Grade-Locked 100%)
 window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 EK.views = EK.views || {};
 

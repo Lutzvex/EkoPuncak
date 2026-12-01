@@ -1,12 +1,4 @@
-/* ==========================================================================
-   EkoPuncak Portal Guru (Web) — Modul 4: Rekap & Ekspor Nilai (KKTP + CSV)
-   File: src/views/teacher/teacher-grades-view.js
-   - Tabel matriks nilai per kelas & per tugas dengan penanda status KKTP:
-     * Hijau `Tuntas` (>= KKTP)
-     * Merah lembut `Remedial` (< KKTP)
-     * Abu-abu `Belum Mengumpulkan`
-   - Tombol `Ekspor CSV / Excel (.csv UTF-8 BOM)` siap buka di Excel & Sheets
-   ========================================================================== */
+// EkoPuncak Portal Guru (Web) — Modul 4: Rekap & Ekspor Nilai (KKTP + CSV)
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 EK.views = EK.views || {};

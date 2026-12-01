@@ -1,16 +1,4 @@
-/* =========================================================
-   EkoPuncak — Supabase & Repository Configuration
-   ---------------------------------------------------------
-   File ini adalah script PERTAMA yang dimuat di setiap halaman,
-   sehingga sekaligus menyiapkan namespace global `window.EkoPuncak`
-   (alias pendek `window.EK` dipakai oleh modul-modul internal).
-
-   Catatan keamanan: SUPABASE_ANON_KEY adalah *publishable key* yang
-   memang dirancang untuk dipakai di sisi browser. Keamanan data
-   dijaga oleh Row Level Security (lihat database/schema.sql &
-   supabase/migrations/seed_economics_videos.sql).
-   JANGAN pernah menaruh `service_role` key di file frontend.
-   ========================================================= */
+// Supabase & Repository Configuration
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 

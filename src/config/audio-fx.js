@@ -1,8 +1,4 @@
-/* =========================================================
-   EkoPuncak — Audio FX (Web Audio API, tanpa file audio)
-   Suara klik, jawaban benar/salah, XP, level up & puncak.
-   Menghormati preferensi `prefs.sound` di Pengaturan.
-   ========================================================= */
+// Audio FX (Web Audio API, tanpa file audio)
 window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
 (function () {

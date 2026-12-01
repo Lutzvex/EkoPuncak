@@ -1,11 +1,6 @@
-/* =====================================================================
-   EkoPuncak — app-views.css
-   App shell (sidebar/topbar/bottom-nav), dashboard, learning & 3D video studio,
-   mountain trail SVG map, tutor calculator workbench, study room,
-   leaderboard & settings.
-   ===================================================================== */
+/* app-views.css: App shell (sidebar/topbar/bottom-nav), dashboard, learning & 3D video studio, */
 
-/* ---------- 4. App shell & Collapsible Sidebar (260px <-> 76px) ---------- */
+/* 4. App shell & Collapsible Sidebar (260px <-> 76px) */
 .app { display: flex; min-height: 100vh; width: 100%; }
 .sidebar,
 #sidebar {
@@ -255,7 +250,7 @@ html[data-sidebar-collapsed="true"] .sb-toggle-btn .ic-expand,
 .bottom-nav a.active { color: var(--ct); background: var(--cs); border-color: var(--c); }
 
 
-/* ---------- 14. Dashboard ---------- */
+/* 14. Dashboard */
 .hero { position: relative; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; align-items: center; padding: 28px 32px; background: var(--green-50); border-color: #A7F3D0; }
 .hero-art { position: absolute; right: 0; bottom: 0; width: 380px; height: 100%; pointer-events: none; }
 .hero-goal { position: relative; z-index: 1; background: #fff; border: 2px solid var(--line); border-radius: 18px; padding: 18px; display: flex; align-items: center; gap: 16px; }
@@ -340,7 +335,7 @@ html[data-sidebar-collapsed="true"] .sb-toggle-btn .ic-expand,
   .dash-bottom-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* ---------- 15. Learning ---------- */
+/* 15. Learning */
 .video-card { display: block; overflow: hidden; text-align: left; }
 .video-thumb { position: relative; aspect-ratio: 16 / 9; background: var(--cs); overflow: hidden; border-bottom: 2px solid var(--line); }
 .video-thumb svg.thumb-art { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -402,7 +397,7 @@ html[data-sidebar-collapsed="true"] .sb-toggle-btn .ic-expand,
 .transcript li.on { background: var(--sky-s); color: var(--sky-t); font-weight: 700; }
 .transcript li .ts { font-weight: 800; font-variant-numeric: tabular-nums; }
 
-/* ---------- 16. Naik Gunung — Duolingo path ---------- */
+/* 16. Naik Gunung — Duolingo path */
 .trail-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .trail-tab { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 16px; background: #fff; border: 2px solid var(--line); border-bottom-width: 4px; text-align: left; transition: border-color .15s, background .15s; }
 .trail-tab:hover { background: var(--bg-soft); }
@@ -462,7 +457,7 @@ html[data-sidebar-collapsed="true"] .sb-toggle-btn .ic-expand,
 .q-text { font-size: 17px; font-weight: 700; line-height: 1.65; color: var(--ink); }
 .q-num { display: inline-grid; place-items: center; min-width: 40px; height: 40px; padding: 0 10px; border-radius: 12px; background: var(--c); color: #fff; font-family: var(--font-display); font-weight: 900; font-size: 16px; border-bottom: 3px solid var(--cd); }
 
-/* ---------- 17. Tutor ---------- */
+/* 17. Tutor */
 .chat { display: flex; flex-direction: column; height: calc(100vh - 136px); min-height: 540px; max-height: 820px; overflow: hidden; }
 .chat-head { flex-shrink: 0; }
 .chat-stream, .messages-container { flex: 1 1 0%; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 20px; background: var(--bg-soft); display: flex; flex-direction: column; gap: 16px; scroll-behavior: smooth; }
@@ -505,7 +500,7 @@ html[data-sidebar-collapsed="true"] .sb-toggle-btn .ic-expand,
 .calc-result { padding: 16px; border-radius: 14px; background: var(--green-50); border: 2px solid #A7F3D0; }
 .calc-result .big { font-family: var(--font-display); font-weight: 900; font-size: 26px; color: var(--green-t); line-height: 1.15; }
 
-/* ---------- 18. Study room ---------- */
+/* 18. Study room */
 .room-card { display: flex; flex-direction: column; gap: 14px; padding: 20px; }
 .live-dot { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; color: var(--red-d); }
 .live-dot::before { content: ""; width: 8px; height: 8px; border-radius: 99px; background: var(--red); animation: livePulse 1.8s infinite; }
@@ -522,7 +517,7 @@ html[data-sidebar-collapsed="true"] .sb-toggle-btn .ic-expand,
 .battle-score { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; }
 .battle-score.me { background: var(--green-50); border: 2px solid #A7F3D0; }
 
-/* ---------- 19. Leaderboard ---------- */
+/* 19. Leaderboard */
 .league { display: flex; align-items: center; gap: 18px; padding: 22px 24px; }
 .league-shield { width: 64px; height: 72px; flex-shrink: 0; }
 .podium { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; align-items: end; }
@@ -563,7 +558,7 @@ html[data-sidebar-collapsed="true"] .sb-toggle-btn .ic-expand,
 .badge-tile.locked .badge-medal { background: #E5E7EB; border-bottom-color: #CBD5E1; color: #9CA3AF; }
 .badge-tile.locked { background: var(--bg-soft); }
 
-/* ---------- Settings & Qwen/Qwen3-8B + RAG UI ---------- */
+/* Settings & Qwen/Qwen3-8B + RAG UI */
 :root { --border: var(--line); }
 .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
 .c-sub { color: var(--ink-2); }
@@ -640,7 +635,7 @@ button.toggle.on::after { transform: translateX(24px); border-color: var(--green
   background: #8B5CF6; color: #FFFFFF;
 }
 
-/* 💡 Alur Analisis Konsep Accordion */
+/* Alur Analisis Konsep Accordion */
 .qwen-think-box {
   border-radius: 14px; border: 2px solid #DDD6FE; background: #FAF5FF;
   overflow: hidden; margin-bottom: 12px;
@@ -683,7 +678,7 @@ button.toggle.on::after { transform: translateX(24px); border-color: var(--green
   padding: 8px 10px; border-radius: 10px; background: #F8FAFC; border: 1.5px solid var(--line);
 }
 
-/* ---------- 3-Column Tutor Layout & Gemini History Sidebar ---------- */
+/* 3-Column Tutor Layout & Gemini History Sidebar */
 .tutor-layout-3col {
   display: grid;
   grid-template-columns: 240px minmax(0, 1fr) 360px;
@@ -778,7 +773,7 @@ button.toggle.on::after { transform: translateX(24px); border-color: var(--green
   background: var(--gold-s);
 }
 
-/* ---------- Studio Avatar Pendaki (3 Mode Lengkap: Inisial, Duolingo x Netflix, Upload) ---------- */
+/* Studio Avatar Pendaki (3 Mode Lengkap: Inisial, Duolingo x Netflix, Upload) */
 .sb-avatar-btn {
   position: relative; display: inline-flex; flex-shrink: 0; border-radius: 999px;
   cursor: pointer; transition: transform .15s cubic-bezier(.34,1.56,.64,1);
@@ -942,9 +937,7 @@ body.dark-mode .av-mode-tab:hover {
 }
 .av-suit-lock.open { background: #065F46; color: #6EE7B7; }
 
-/* ==========================================================================
-   EkoAvatarCanvas — 11-Layer Transparent PNG Modular Avatar + Animations
-   ========================================================================== */
+/* EkoAvatarCanvas — 11-Layer Transparent PNG Modular Avatar + Animations */
 .eko-avatar-canvas {
   position: relative;
   display: inline-flex;
@@ -1464,7 +1457,7 @@ body.no-map-anim .climber { transition: none !important; }
   max-width: 100%;
 }
 
-/* ---------- App responsive ---------- */
+/* App responsive */
 @media (max-width: 1280px) {
   .split, .split-wide { grid-template-columns: minmax(0, 1fr) 320px; }
   .tutor-layout-3col { grid-template-columns: 220px minmax(0, 1fr) 310px; gap: 16px; }
@@ -2223,9 +2216,7 @@ body.no-map-anim .climber { transition: none !important; }
   }
 }
 
-/* =====================================================================
-   BANK SOAL HOTS (#question-bank) — White-Label EkoPuncak Theme
-   ===================================================================== */
+/* BANK SOAL HOTS (#question-bank) — White-Label EkoPuncak Theme */
 .qb-page {
   display: flex;
   flex-direction: column;
@@ -3010,9 +3001,7 @@ body.no-map-anim .climber { transition: none !important; }
 }
 
 
-/* ==========================================================================
-   Ekspansi Masif: Video 3 Kategori, Pembaca PDF A4 & Badge Kesulitan HOTS
-   ========================================================================== */
+/* Ekspansi Masif: Video 3 Kategori, Pembaca PDF A4 & Badge Kesulitan HOTS */
 .badge-rose {
   background: #FFE4E6;
   color: #BE123C;
@@ -3247,9 +3236,7 @@ body.no-map-anim .climber { transition: none !important; }
   }
 }
 
-/* ==========================================================================
-   Bank Soal HOTS: Tombol Selesai 3D, Sidebar Finish & Halaman Hasil / Review
-   ========================================================================== */
+/* Bank Soal HOTS: Tombol Selesai 3D, Sidebar Finish & Halaman Hasil / Review */
 .qb-sub-right-wrap {
   display: flex;
   align-items: center;
@@ -3577,9 +3564,7 @@ body.no-map-anim .climber { transition: none !important; }
 }
 
 
-/* ==========================================================================
-   Naik Gunung — Peta Ekspedisi 10 Level, Peta Pos Atmosferik & Baris Sumber
-   ========================================================================== */
+/* Naik Gunung — Peta Ekspedisi 10 Level, Peta Pos Atmosferik & Baris Sumber */
 .mtn-exp-hero {
   position: relative;
   border-radius: 24px;
@@ -4064,9 +4049,7 @@ body.no-map-anim .climber { transition: none !important; }
 }
 
 
-/* ==========================================================================
-   Naik Gunung Tahap 2 — Cerita Raka, Audio Controls, Oksigen, Combo & Paspor Puncak
-   ========================================================================== */
+/* Naik Gunung Tahap 2 — Cerita Raka, Audio Controls, Oksigen, Combo & Paspor Puncak */
 .mtn-audio-bar {
   display: inline-flex;
   align-items: center;
@@ -4336,9 +4319,7 @@ body.no-map-anim .climber { transition: none !important; }
 }
 
 
-/* =========================================================
-   BELAJAR & MATERI — BUKU PAKET RESMI KEMENDIKBUDRISTEK & PDF READER
-   ========================================================= */
+/* BELAJAR & MATERI — BUKU PAKET RESMI KEMENDIKBUDRISTEK & PDF READER */
 .tb-official-banner {
   position: relative;
   overflow: hidden;
@@ -4702,10 +4683,7 @@ body.no-map-anim .climber { transition: none !important; }
 }
 
 
-/* ==========================================================================
-   Bank Soal HOTS — 3 Sumber, Stimulus Visual (Gambar/Grafik/Tabel/Diagram),
-   Tabel Benar/Salah, Pilihan Ganda Kompleks, Baris Sumber & Zoom Lightbox
-   ========================================================================== */
+/* Bank Soal HOTS — 3 Sumber, Stimulus Visual (Gambar/Grafik/Tabel/Diagram), */
 :root {
   --qb-chart-axis: #64748B;
   --qb-chart-grid: rgba(148, 163, 184, 0.28);
@@ -5267,9 +5245,7 @@ body.no-map-anim .climber { transition: none !important; }
 }
 
 
-/* ==========================================================================
-   Topbar Layout Fix — 1 Tombol Sidebar Saja & Topbar Mobile 2 Grup Rapi
-   ========================================================================== */
+/* Topbar Layout Fix — 1 Tombol Sidebar Saja & Topbar Mobile 2 Grup Rapi */
 /* Desktop (sidebar = rel tetap): tombol collapse hanya di dalam sidebar.
    Tombol topbar disembunyikan total, termasuk saat sidebar ter-collapse. */
 @media (min-width: 1024px) {
@@ -5343,9 +5319,7 @@ body.no-map-anim .climber { transition: none !important; }
 }
 
 
-/* ==========================================================================
-   5 Liga Ekonomi — Global <LeagueRankEmblem /> & Banner Gradients (Light/Dark)
-   ========================================================================== */
+/* 5 Liga Ekonomi — Global <LeagueRankEmblem /> & Banner Gradients (Light/Dark) */
 .rank-emblem-wrap {
   position: relative;
   display: inline-flex;
@@ -5547,9 +5521,7 @@ html[data-reduce-motion="true"] .rank-up-aura {
 }
 
 
-/* ==========================================================================
-   PORTAL GURU EKOPUNCAK (Web) — Tema Hijau Zamrud Seragam (#059669)
-   ========================================================================== */
+/* PORTAL GURU EKOPUNCAK (Web) — Tema Hijau Zamrud Seragam (#059669) */
 .sb-teacher-badge {
   display: inline-flex;
   align-items: center;
@@ -5987,11 +5959,7 @@ html[data-reduce-motion="true"] .rank-up-aura {
   .tp-student-mini-grid { grid-template-columns: 1fr; }
 }
 
-/* ==========================================================================
-   Optimasi Tablet (768px – 1024px) — iPad Portrait (768–834px) & Landscape
-   Memastikan sidebar dapat dibuka/tutup rapi dan ruang Bank Soal, Peta Naik
-   Gunung, serta EkoTutor AI lega tanpa teks terjepit.
-   ========================================================================== */
+/* Optimasi Tablet (768px – 1024px) — iPad Portrait (768–834px) & Landscape */
 @media (min-width: 768px) and (max-width: 1024px) {
   /* 1. Pastikan tombol buka/tutup drawer sidebar selalu rapi & mudah dijangkau di tablet */
   .sidebar,
@@ -6068,7 +6036,7 @@ html[data-reduce-motion="true"] .rank-up-aura {
     flex-shrink: 0;
   }
 
-  /* 3. Ruang konten utama lega (padding nyaman + 100% bebas overflow horizontal) */
+  /* 3. Ruang konten utama lega (padding nyaman + bebas overflow horizontal) */
   .view {
     padding: 20px 22px calc(92px + env(safe-area-inset-bottom)) !important;
     max-width: 100%;

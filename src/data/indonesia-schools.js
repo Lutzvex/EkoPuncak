@@ -1,23 +1,9 @@
-/* ==========================================================================
-   EkoPuncak — Database & Mesin Pencarian SMA / MA Seluruh Indonesia
-   (src/data/indonesia-schools.js)
-   --------------------------------------------------------------------------
-   Menggabungkan 4 sumber data menjadi satu hasil pencarian berperingkat:
-     1. Wilayah   : 38 Provinsi beserta seluruh Kota & Kabupaten.
-     2. Pattern   : Dynamic Pattern Engine — "SMAN 24", "SMA Negeri 3",
-                    "MAN 2", "SMAN 24 Bandung" → SMAN 1–30 & MAN 1–5 per kota.
-     3. Kurasi    : Ratusan SMA/MA Negeri & Swasta populer se-Indonesia.
-     4. Custom    : Sekolah tambahan siswa (LocalStorage + Supabase
-                    tabel `schools_registry`) agar terdaftar permanen.
-   API publik  : window.EK.schools  (lihat bagian "Ekspor" di bawah)
-   ========================================================================== */
+// Database & Mesin Pencarian SMA / MA Seluruh Indonesia
 window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 (function () {
   const EK = window.EK;
 
-  /* ------------------------------------------------------------------------
-     1. 38 PROVINSI · KOTA (K) & KABUPATEN (B)
-     ------------------------------------------------------------------------ */
+  // 1. 38 PROVINSI · KOTA (K) & KABUPATEN (B)
   const REGIONS = [
     ['Aceh',
       'Banda Aceh,Langsa,Lhokseumawe,Sabang,Subulussalam',
@@ -173,9 +159,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     'Bontang', 'Banjarbaru', 'Parepare', 'Palopo', 'Bitung', 'Tomohon', 'Blitar', 'Mojokerto', 'Pasuruan', 'Probolinggo',
   ];
 
-  /* ------------------------------------------------------------------------
-     2. Normalisasi & kanonisasi teks
-     ------------------------------------------------------------------------ */
+  // 2. Normalisasi & kanonisasi teks
   const normalize = (s) => String(s || '')
     .toLowerCase()
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -205,9 +189,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
   const tokensOf = (s) => canonical(s).split(' ').filter(Boolean);
   const TYPE_TOKENS = new Set(['sman', 'man', 'sma', 'ma', 'smas', 'mas']);
 
-  /* ------------------------------------------------------------------------
-     3. Bangun indeks wilayah
-     ------------------------------------------------------------------------ */
+  // 3. Bangun indeks wilayah
   const cities = [];
   const cityByKey = new Map();          // 'kota:Bandung' → city
   const kotaNames = new Set();
@@ -253,9 +235,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     return cityByKey.get(`kota:${ref}`) || cityByKey.get(`kab:${ref}`) || null;
   };
 
-  /* ------------------------------------------------------------------------
-     4. SMA / MA kurasi populer se-Indonesia
-     ------------------------------------------------------------------------ */
+  // 4. SMA / MA kurasi populer se-Indonesia
   const CURATED_SMAN_RANGES = { Bandung: 27, Surabaya: 22, Yogyakarta: 11, Semarang: 16, Malang: 10, Medan: 21, Denpasar: 8, Surakarta: 8 };
 
   const CURATED = {
@@ -472,9 +452,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     }
   })();
 
-  /* ------------------------------------------------------------------------
-     5. Sekolah custom (LocalStorage + Supabase `schools_registry`)
-     ------------------------------------------------------------------------ */
+  // 5. Sekolah custom (LocalStorage + Supabase `schools_registry`)
   const LS_KEY = 'ekopuncak-custom-schools-v1';
   const CLOUD_TABLE = 'schools_registry';
   let custom = [];
@@ -572,9 +550,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     return cloudSyncPromise;
   }
 
-  /* ------------------------------------------------------------------------
-     6. Dynamic Pattern Engine + pencarian berperingkat
-     ------------------------------------------------------------------------ */
+  // 6. Dynamic Pattern Engine + pencarian berperingkat
   const prefixHit = (words, t) => words.some((w) => w === t || (!/^\d+$/.test(t) && w.startsWith(t)));
 
   /** Skor kecocokan kota terhadap token sisa (selain jenis & nomor) */
@@ -734,9 +710,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     return res.slice(0, limit);
   }
 
-  /* ------------------------------------------------------------------------
-     7. Highlight huruf yang cocok (mengembalikan HTML aman)
-     ------------------------------------------------------------------------ */
+  // 7. Highlight huruf yang cocok (mengembalikan HTML aman)
   const escHTML = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   function highlight(name, query) {
@@ -768,9 +742,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     return html;
   }
 
-  /* ------------------------------------------------------------------------
-     8. Interactive Searchable Combobox / Autocomplete Dropdown UI
-     ------------------------------------------------------------------------ */
+  // 8. Interactive Searchable Combobox / Autocomplete Dropdown UI
   const PROVINCE_SHORT = {
     'Aceh': 'Aceh',
     'Sumatera Utara': 'Sumut',
@@ -1372,9 +1344,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     return { wrap, input, menu, refresh: renderMenu, close: closeDropdown };
   }
 
-  /* ------------------------------------------------------------------------
-     9. Ekspor
-     ------------------------------------------------------------------------ */
+  // 9. Ekspor
   loadCustom();
 
   EK.schools = {

@@ -1,7 +1,4 @@
-/* =========================================================
-   Kurikulum Ekonomi — KELAS 11 (Fase F1 · Pos 13 s.d. Pos 22 · 10 Bab Lengkap)
-   Terintegrasi dengan 37 Video YouTube & 30 Modul PDF EkoPuncak
-   ========================================================= */
+// Kurikulum Ekonomi — KELAS 11 (Fase F1 · Pos 13 s.d. Pos 22 · 10 Bab Lengkap)
 window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 EK.data = EK.data || {};
 EK.data.chapters = EK.data.chapters || [];

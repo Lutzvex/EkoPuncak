@@ -1,24 +1,4 @@
-/* ==========================================================================
-   EkoPuncak — Studio Avatar Pendaki v3 (Mesin Vektor Modern 2D Soft-Shaded)
-   File: src/components/avatar-studio.js
-   --------------------------------------------------------------------------
-   3 Mode Utama:
-   1. Aa Inisial  : Inisial otomatis/kustom + 12 Tema Warna + 4 Gaya Font
-   2. Karakter    : Mesin Vektor 2D Cel-Shaded (viewBox 0 0 240 240, 2-Lapis)
-                    + Latar Gunung PNG (bg_01..07), Bingkai Liga PNG, & Pet PNG!
-                    - Tab AVATAR (7 Sub-menu): Tubuh (Gender + 10 Kulit),
-                      Wajah (10 Mata + 8 Iris + 6 Alis + 10 Mulut),
-                      Rambut (18 Gaya 2-Lapis + 10 Warna),
-                      Hijab & Topi (12 Item + 8 Warna),
-                      Baju (12 Pakaian + 8 Warna),
-                      Aksesori (14 Item Presisi),
-                      Latar & Pet (Solid/Gradien + 7 PNG Gunung + 2 Bingkai + 3 Pet)
-                    - Tab KOSTUM (10 Kostum Spesial Ekspedisi Vektor 2-Lapis)
-   3. Upload Foto : Auto-crop persegi 256x256, Zoom & Geser, Upload Supabase
-   + Animasi Hidup 60 FPS: Auto Blink, Idle Breathing, Head Sway, Pet Float, Pop
-   + Migrasi aman otomatis avatar_config v1/v2 -> skema vector_v3
-   + Helper Global: window.renderEkoAvatarCanvas & window.renderUserAvatar
-   ========================================================================== */
+// Studio Avatar Pendaki v3 (Mesin Vektor Modern 2D Soft-Shaded)
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 
@@ -295,10 +275,7 @@ window.EK = window.EkoPuncak;
     return base;
   }
 
-  /* ==========================================================================
-     UNIVERSAL <EkoAvatarCanvas /> RENDERER (Web — Vector 2D Soft-Shaded v3
-     + Kept PNG Mountain Backgrounds, League Frames & Mini Pets!)
-     ========================================================================== */
+  // UNIVERSAL <EkoAvatarCanvas /> RENDERER (Web — Vector 2D Soft-Shaded v3
   function renderEkoAvatarCanvas(avatarConfigOrBuilder, sizePx = 80, opts = {}) {
     const vec = getVec();
     const manifest = getManifest();
@@ -375,7 +352,7 @@ window.EK = window.EkoPuncak;
       </span>`;
   }
 
-  /* ================== GLOBAL AVATAR RENDERER ================== */
+  // GLOBAL AVATAR RENDERER
   function renderUserAvatar(userOrCfg, sizePx = 40, extraClass = '', opts = {}) {
     const px = Math.max(16, Number(sizePx) || 40);
     const extra = extraClass ? ` ${esc(extraClass)}` : '';
@@ -431,7 +408,7 @@ window.EK = window.EkoPuncak;
     });
   }
 
-  /* ================== MODE 3: AUTO-CROP 256x256 + COMPRESS ================== */
+  // MODE 3: AUTO-CROP 256x256 + COMPRESS
   function cropAndCompressImage(fileOrImg, { zoom = 1, offsetX = 0, offsetY = 0, size = 256 } = {}) {
     return new Promise((resolve, reject) => {
       const runWithImg = (img) => {
@@ -554,7 +531,7 @@ window.EK = window.EkoPuncak;
     return next;
   }
 
-  /* ================== STUDIO AVATAR MODAL & EMBEDDED MOUNT ================== */
+  // STUDIO AVATAR MODAL & EMBEDDED MOUNT
   function mount(container, opts = {}) {
     if (!container) return;
     const vec = getVec();

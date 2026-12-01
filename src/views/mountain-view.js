@@ -1,19 +1,4 @@
-/* ==========================================================================
-   Module 3 — Ekspedisi "Naik Gunung" (Tahap 1 + Tahap 2 Gamifikasi Lengkap)
-   File: src/views/mountain-view.js
-   --------------------------------------------------------------------------
-   Tahap 1: Peta 10 Level + 26 Gunung + Olympus Mons Mars + 36 PNG + Bank Soal
-            Hibrida Anti-Berulang + Baris Sumber Soal WAJIB.
-   Tahap 2:
-     1. Cerita Progresif Maskot Raka + Avatar PNG Pengguna (modal hanya saat
-        pertama buka Level baru & saat taklukkan Puncak, tombol Lewati/Skip,
-        plus gelembung tips 1 baris non-blokir antar-Pos).
-     2. Mesin Audio Bebas Hak Cipta (6 SFX Web Audio API + 3 Zona BGM 22% +
-        toggle SFX & BGM terpisah di header Gunung & Pengaturan).
-     3. Bar Oksigen Pendakian (4/3/2 tabung sesuai level) & Combo ×N + Bonus XP.
-     4. Tombol "Bedah Soal Salah bareng EkoTutor AI" di layar Ringkasan Pos.
-     5. Kartu Selebrasi "Paspor Puncak" & Buku Koleksi Stempel (X/27).
-   ========================================================================== */
+// Module 3 — Ekspedisi "Naik Gunung" (Tahap 1 + Tahap 2 Gamifikasi Lengkap)
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 EK.views = EK.views || {};
@@ -228,7 +213,7 @@ EK.views = EK.views || {};
       return '';
     };
 
-    /* ============ MODAL 1: DIALOG CERITA PROGRESIF MASKOT RAKA + AVATAR USER ============ */
+    // MODAL 1: DIALOG CERITA PROGRESIF MASKOT RAKA + AVATAR USER
     const openStoryDialogModal = ({ badge, title, lines = [], fact = '', econLink = '', tone = 'casual', ctaLabel = 'Lanjut Mendaki!', onComplete }) => {
       if (!stories || !lines.length) {
         if (typeof onComplete === 'function') onComplete();
@@ -318,7 +303,7 @@ EK.views = EK.views || {};
       }
     };
 
-    /* ============ MODAL 2: SELEBRASI KARTU "PASPOR PUNCAK" (SUMMIT PASSPORT) ============ */
+    // MODAL 2: SELEBRASI KARTU "PASPOR PUNCAK" (SUMMIT PASSPORT)
     const openSummitPassportCelebrationModal = (mountain, resultInfo) => {
       if (!mountain) return;
       const userObj = store.get().user;
@@ -405,7 +390,7 @@ EK.views = EK.views || {};
       }
     };
 
-    /* ============ MODAL 3: BUKU KOLEKSI PASPOR PUNCAK (X/27) ============ */
+    // MODAL 3: BUKU KOLEKSI PASPOR PUNCAK (X/27)
     const openPassportBookModal = () => {
       const prog = store.getExpeditionProgress();
       const summary = exp.summarizeExpedition(prog);
@@ -461,7 +446,7 @@ EK.views = EK.views || {};
       u.icons(m.el);
     };
 
-    /* ============ MODAL 4: KUIS POS HIBRIDA (OKSIGEN + COMBO + MEDIA + MATRIKS B/S + ANTI-REPEAT) ============ */
+    // MODAL 4: KUIS POS HIBRIDA (OKSIGEN + COMBO + MEDIA + MATRIKS B/S + ANTI-REPEAT)
     const openPosQuizModal = async (mountain, posNode, { isRetry = false } = {}) => {
       if (!mountain || !posNode || posNode.type === 'basecamp') return;
       if (!swRunning) startStopwatch();
@@ -1024,7 +1009,7 @@ EK.views = EK.views || {};
       renderQuiz();
     };
 
-    /* ============ RENDER 1: HALAMAN UTAMA PETA 10 LEVEL EKSPEDISI ============ */
+    // RENDER 1: HALAMAN UTAMA PETA 10 LEVEL EKSPEDISI
     const renderWorldMap = () => {
       const grade = getMyGrade();
       const prog = store.getExpeditionProgress();
@@ -1264,7 +1249,7 @@ EK.views = EK.views || {};
       });
     };
 
-    /* ============ RENDER 2: HALAMAN DALAM GUNUNG (PETA POS + BUBBLE RAKA NON-BLOKIR) ============ */
+    // RENDER 2: HALAMAN DALAM GUNUNG (PETA POS + BUBBLE RAKA NON-BLOKIR)
     const renderInsideMountain = () => {
       const mtn = exp.MOUNTAIN_BY_ID[activeMountainId];
       if (!mtn) {

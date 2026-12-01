@@ -1,12 +1,4 @@
-/* ==========================================================================
-   EkoPuncak — View #7: Pengaturan Modern (Grouped List & Master-Detail)
-   File: src/views/settings-view.js
-   --------------------------------------------------------------------------
-   - 100% White-Label · 14 Menu dalam 3 Grup Rapi + Footer Logout
-   - Desktop (>= 768px): Tata letak Master-Detail 2 Kolom (320px + Detail)
-   - Mobile (< 768px): Header < | Pengaturan | SELESAI + Slide-in Detail Panel
-   - Dark / Light / System Mode + 27 Bahasa (4 Kawasan) + Aksesibilitas + Sync
-   ========================================================================== */
+// View #7: Pengaturan Modern (Grouped List & Master-Detail)
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 
@@ -121,7 +113,7 @@ window.EK = window.EkoPuncak;
       return groups[0].items[0];
     }
 
-    /* ---------------- Renderers untuk 14 Panel Detail ---------------- */
+    // Renderers untuk 14 Panel Detail
     function renderDetailPanel(S, myGrade) {
       const prefs = S.prefs || {};
       const notifs = prefs.notifications || {};

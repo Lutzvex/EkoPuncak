@@ -1,11 +1,4 @@
-/* ==========================================================================
-   EkoPuncak — Perpustakaan Buku Paket Resmi Kemendikbudristek (Kelas 10–12)
-   File: src/data/textbook-library.js
-   --------------------------------------------------------------------------
-   Memetakan seluruh 21 file potongan PDF resmi dari 3 buku paket Kurikulum
-   Merdeka (`public/assets/textbooks/` + fallback Supabase Storage `textbooks`)
-   ke setiap bab pada Tab 1 (Kurikulum & Video) dan Tab 2 (Buku Paket & Rangkuman).
-   ========================================================================== */
+// Perpustakaan Buku Paket Resmi Kemendikbudristek (Kelas 10–12)
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 EK.data = EK.data || {};
@@ -103,7 +96,7 @@ EK.data = EK.data || {};
 
   /* 18 Potongan PDF per Bab & Lampiran Review UTBK (total 21 file bersama 3 buku utuh) */
   const TEXTBOOK_SLICES = Object.freeze([
-    /* ===================== KELAS 10 (5 POTONGAN TEMA 03) ===================== */
+    // KELAS 10 (5 POTONGAN TEMA 03)
     {
       id: 'k10_bab1_pengantar_ekonomi',
       grade: 10,
@@ -195,7 +188,7 @@ EK.data = EK.data || {};
       ...makePaths('k10_evaluasi_ekonomi.pdf'),
     },
 
-    /* ===================== KELAS 11 (8 POTONGAN BAB & SUB-BAB) ===================== */
+    // KELAS 11 (8 POTONGAN BAB & SUB-BAB)
     {
       id: 'k11_bab1_pertumbuhan_kemiskinan',
       grade: 11,
@@ -341,7 +334,7 @@ EK.data = EK.data || {};
       ...makePaths('k11_bab4_apbn_apbd_fiskal.pdf'),
     },
 
-    /* ===================== KELAS 12 (3 BAB UTAMA + 2 REVIEW UTBK) ===================== */
+    // KELAS 12 (3 BAB UTAMA + 2 REVIEW UTBK)
     {
       id: 'k12_bab_ekonomi_internasional',
       grade: 12,

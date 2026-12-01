@@ -1,20 +1,4 @@
-/* ==========================================================================
-   EkoPuncak — Ultra-Fast Live Translation Engine (0ms Hybrid + LRU + Pre-Warm)
-   File: src/core/live-translator.js
-   --------------------------------------------------------------------------
-   4 Optimasi Kecepatan Utama:
-   1. Terintegrasi dengan Kamus Statis 0ms (`EK.i18n.CORE_UI_DICTS`) untuk
-      seluruh UI inti (Sidebar, Topbar, Tombol, Tab, Legenda, Settings, dll.)
-      sehingga teks UI inti tampil 0ms TANPA memanggil API.
-   2. Parallel Batching (concurrency 4 × maks 15 string) + Background Pre-Warm
-      (`prewarmLanguageCache(targetLang)`) saat memilih bahasa di Pengaturan
-      + Prefetch 5 soal berikutnya (`prefetchUpcomingQuestions`) di Bank Soal HOTS.
-   3. Anti-Kedip Total: TANPA meredupkan halaman (tanpa `.eko-translating`),
-      MutationObserver mengabaikan timer/countdown/angka & `data-no-translate`,
-      serta menandai `node.__ekoTranslatedLang = targetLang` untuk skip 0ms.
-   4. Cache LRU Persisten lintas sesi (`eko_tr_cache_<lang>`, maks 2.500 entri
-      per bahasa) di `localStorage` — sekali terjemah, selamanya 0ms!
-   ========================================================================== */
+// Fast Live Translation Engine (0ms Hybrid + LRU + Pre-Warm)
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 
@@ -74,7 +58,7 @@ window.EK = window.EkoPuncak;
     return API_LANG_MAP[base] || base || 'id';
   }
 
-  /* ---------------- 1. Persistent TRUE LRU Cache (0ms In-Memory Map) ---------------- */
+  // 1. Persistent TRUE LRU Cache (0ms In-Memory Map)
   const memCaches = new Map();
   const dirtyLangs = new Set();
   let flushTimer = null;
@@ -227,7 +211,7 @@ window.EK = window.EkoPuncak;
     return { lang: targetLang, entries: map.size, maxEntries: MAX_CACHE_ENTRIES };
   }
 
-  /* ---------------- 2. Do-Not-Translate Guard & Inline Token Masking ---------------- */
+  // 2. Do-Not-Translate Guard & Inline Token Masking
   const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'SVG', 'PATH', 'CIRCLE', 'RECT', 'LINE', 'POLYGON', 'TEXTAREA']);
 
   function getUserProtectedStrings() {
@@ -338,7 +322,7 @@ window.EK = window.EkoPuncak;
     return out;
   }
 
-  /* ---------------- 3. Multi-Tier Reliable Translation (GTX -> Clients5 -> MyMemory -> AI) ---------------- */
+  // 3. Multi-Tier Reliable Translation (GTX -> Clients5 -> MyMemory -> AI)
   const inFlightTexts = new Map();
 
   const withTimeout = (promise, ms) =>
@@ -771,7 +755,7 @@ window.EK = window.EkoPuncak;
     return arr[0];
   }
 
-  /* ---------------- 4. Background Pre-Warm Cache & 5-Question Prefetch ---------------- */
+  // 4. Background Pre-Warm Cache & 5-Question Prefetch
   let prewarmTimer = null;
 
   function collectPrewarmStrings() {
@@ -887,11 +871,7 @@ window.EK = window.EkoPuncak;
     return { warmed, totalCandidates: allStrings.length };
   }
 
-  /**
-   * Prefetch 5 soal HOTS berikutnya di latar belakang (`#(currentIndex+1)` s.d. `#(currentIndex+5)`):
-   * menerjemahkan & meng-cache stem, 5 opsi A–E, formulaHint, & pembahasan agar klik
-   * "Soal Berikutnya" langsung tampil 0ms tanpa jeda!
-   */
+  // Prefetch 5 soal HOTS berikutnya di latar belakang (`#(currentIndex+1)` s.d. `#(currentIndex+5)`):
   async function prefetchUpcomingQuestions(subchapterCode, currentIndex, targetLang = getActiveLang(), count = 5) {
     const lang = String(targetLang || 'id');
     if (lang === 'id' || !subchapterCode) return { prefetched: 0 };
@@ -931,7 +911,7 @@ window.EK = window.EkoPuncak;
     return { prefetched: end - start + 1, textsCount: texts.length };
   }
 
-  /* ---------------- 5. DOM Subtree Translator + Anti-Flicker + WeakMap Source Memory ---------------- */
+  // 5. DOM Subtree Translator + Anti-Flicker + WeakMap Source Memory
   const origTextMap = new WeakMap();
   const lastAppliedTextMap = new WeakMap();
   const origAttrMap = new WeakMap();
@@ -1182,12 +1162,7 @@ window.EK = window.EkoPuncak;
     } catch (e) {}
   }
 
-  /**
-   * Anti-Flicker Subtree Translator (Tanpa `.eko-translating` / Tanpa Meredupkan Halaman!):
-   * - Tahap 1 (0ms sinkron): Terapkan seluruh hit dari Kamus Statis 0ms & Cache LRU 0ms.
-   * - Tandai setiap node selesai dengan `node.__ekoTranslatedLang = lang` agar skip 0ms di pass berikutnya.
-   * - Konten dinamis yang belum ter-cache diambil secara paralel di latar belakang dan diganti mulus tanpa kedipan!
-   */
+  // Anti-Flicker Subtree Translator (Tanpa `.eko-translating` / Tanpa Meredupkan Halaman!):
   async function translateSubtree(rootElement, targetLang = getActiveLang()) {
     const root = rootElement || (typeof document !== 'undefined' ? document.body : null);
     if (!root) return { translated: 0, fromCache: 0, fetched: 0 };
@@ -1314,7 +1289,7 @@ window.EK = window.EkoPuncak;
     return { translated: cacheHits + newlyApplied, fromCache: cacheHits, fetched: missingUnique.length };
   }
 
-  /* ---------------- 6. Smart MutationObserver (Abaikan Timer/Angka & Node Terterjemah) ---------------- */
+  // 6. Smart MutationObserver (Abaikan Timer/Angka & Node Terterjemah)
   function isIgnorableMutationNode(node, lang) {
     if (!node) return true;
     if (node.nodeType === 3) {

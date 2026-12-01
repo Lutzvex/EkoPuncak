@@ -1,22 +1,11 @@
-/* ==========================================================================
-   EkoPuncak — Bank Soal HOTS Arsip Ujian Publik & Portal Resmi Terverifikasi
-   File: src/data/hots-internet-questions.js
-   ATURAN ANTI-PEMALSUAN SUMBER (WAJIB):
-     - Setiap item WAJIB memiliki source_type: 'internet_archive', source_name,
-       source_detail, dan source_url https:// nyata & valid dari portal resmi
-       (SNPMB/UTBK, Puspresnas/OSN, Pusmendik/UN, SIMAK UI, UM UGM, BI, OJK,
-       BPS, DJP Kemenkeu, IDX).
-     - Kaya stimulus visual: chart (supply_demand, bar, line, pie, lorenz),
-       table, diagram (circular_flow, accounting_cycle, policy_flow), serta
-       tipe soal true_false_table, multi_select, cause_effect, dan mcq.
-   ========================================================================== */
+// Bank Soal HOTS Arsip Ujian Publik & Portal Resmi Terverifikasi
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 EK.data = EK.data || {};
 
 (function () {
   const INTERNET_ARCHIVE_QUESTIONS = [
-    /* ==================== KELAS 10 (EKO-X01) — 10 SOAL ==================== */
+    // KELAS 10 (EKO-X01) — 10 SOAL
     {
       id: 'ia-k10-01',
       grade: 10,
@@ -416,7 +405,7 @@ EK.data = EK.data || {};
       source_url: 'https://www.idx.co.id',
     },
 
-    /* ==================== KELAS 11 (EKO-XI02) — 10 SOAL ==================== */
+    // KELAS 11 (EKO-XI02) — 10 SOAL
     {
       id: 'ia-k11-01',
       grade: 11,
@@ -787,7 +776,7 @@ EK.data = EK.data || {};
       source_url: 'https://www.idx.co.id',
     },
 
-    /* ==================== KELAS 12 & UTBK (EKO-XII03 + UTBK-HOTS) — 10 SOAL ==================== */
+    // KELAS 12 & UTBK (EKO-XII03 + UTBK-HOTS) — 10 SOAL
     {
       id: 'ia-k12-01',
       grade: 12,

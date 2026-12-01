@@ -1,14 +1,6 @@
-/* ==========================================================================
-   EkoPuncak — Global Theme System, Accessibility, RTL & Modern Settings UI
-   File: assets/css/theme-system.css
-   --------------------------------------------------------------------------
-   - CSS Custom Properties global: :root (Light) & [data-theme="dark"] (Dark)
-   - Aksesibilitas: [data-text-size], [data-high-contrast="1"], [data-reduce-motion="1"]
-   - RTL aman untuk Bahasa Arab ([dir="rtl"])
-   - Tata letak Pengaturan Grouped List (Mobile) & Master-Detail 2 Kolom (Desktop)
-   ========================================================================== */
+/* Global Theme System, Accessibility, RTL & Modern Settings UI */
 
-/* ---------- 1. Global Theme Variables (Light Mode Default) ---------- */
+/* 1. Global Theme Variables (Light Mode Default) */
 :root {
   --bg-main: #F8FAFC;
   --bg-card: #FFFFFF;
@@ -22,7 +14,7 @@
   --shadow-card: 0 2px 10px rgba(15, 23, 42, 0.04);
 }
 
-/* ---------- 2. Global Dark Mode Palette ([data-theme="dark"]) ---------- */
+/* 2. Global Dark Mode Palette ([data-theme="dark"]) */
 [data-theme="dark"],
 .dark {
   color-scheme: dark;
@@ -416,7 +408,7 @@ html, body, .card, .sidebar, .topbar, .bottom-nav, .modal, .well, .input, select
   border-color: rgba(248, 113, 113, 0.4) !important;
 }
 
-/* ---------- 3. Accessibility Modes (Berfungsi Nyata di Seluruh Aplikasi) ---------- */
+/* 3. Accessibility Modes (Berfungsi Nyata di Seluruh Aplikasi) */
 html[data-font-scale="100"],
 html[data-text-size="normal"] {
   --font-scale: 1;
@@ -483,7 +475,7 @@ html[data-reduce-motion="1"] *::after {
   scroll-behavior: auto !important;
 }
 
-/* ---------- 3b. Pusat Notifikasi (Bell Badge, In-App Banner & Inbox) ---------- */
+/* 3b. Pusat Notifikasi (Bell Badge, In-App Banner & Inbox) */
 .notif-bell-btn {
   position: relative;
 }
@@ -574,7 +566,7 @@ html[data-reduce-motion="1"] *::after {
 .diff-dot.is-amber { background: #F59E0B; }
 .diff-dot.is-rose { background: #EF4444; }
 
-/* ---------- 4. Safe RTL Adjustments (Arabic `ar`) ---------- */
+/* 4. Safe RTL Adjustments (Arabic `ar`) */
 html[dir="rtl"] .set-menu-item { text-align: right; }
 html[dir="rtl"] .set-menu-chev { transform: rotate(180deg); }
 html[dir="rtl"] .set-menu-val { margin-right: auto; margin-left: 0; }
@@ -584,9 +576,7 @@ html[dir="rtl"] .nav-link,
 html[dir="rtl"] .view,
 html[dir="rtl"] .topbar-title { direction: rtl; }
 
-/* ==========================================================================
-   5. Modern Settings Layout (Grouped List + Desktop Master-Detail)
-   ========================================================================== */
+/* 5. Modern Settings Layout (Grouped List + Desktop Master-Detail) */
 .set-shell {
   display: flex;
   flex-direction: column;
@@ -1142,7 +1132,7 @@ html[dir="rtl"] .topbar-title { direction: rtl; }
   text-decoration: underline;
 }
 
-/* ---------- 6. Mobile Settings Navigation (< 768px) ---------- */
+/* 6. Mobile Settings Navigation (< 768px) */
 @media (max-width: 768px) {
   .set-master-detail {
     grid-template-columns: 1fr;
@@ -1168,7 +1158,7 @@ html[dir="rtl"] .topbar-title { direction: rtl; }
   }
 }
 
-/* ---------- 7. RTL Mode (Khusus Bahasa Arab `ar`) & LTR Isolation ---------- */
+/* 7. RTL Mode (Khusus Bahasa Arab `ar`) & LTR Isolation */
 [dir="rtl"] body,
 [dir="rtl"] .main,
 [dir="rtl"] .view,
@@ -1202,7 +1192,7 @@ html[dir="rtl"] .topbar-title { direction: rtl; }
   unicode-bidi: isolate;
 }
 
-/* ---------- 8. Public Pages Light Mode Lock (`index.html` & `login.html`) ---------- */
+/* 8. Public Pages Light Mode Lock (`index.html` & `login.html`) */
 html[data-page-scope="public"] {
   color-scheme: light;
   --bg-main: #F4F6F9;
@@ -1218,7 +1208,7 @@ html[data-page-scope="public"] {
   --input-bg: #FFFFFF;
 }
 
-/* ---------- 9. Cyrillic (`ru`) Typography & Overflow Guard ---------- */
+/* 9. Cyrillic (`ru`) Typography & Overflow Guard */
 html[lang="ru"] {
   --font: 'Nunito', 'Segoe UI', 'Roboto', system-ui, -apple-system, sans-serif;
   --font-display: 'Nunito', 'Segoe UI', 'Roboto', system-ui, -apple-system, sans-serif;
@@ -1234,7 +1224,7 @@ html[lang="ru"] .qb-opt-btn {
   word-break: break-word;
 }
 
-/* ---------- 10. Dark Mode Support for Collapsible Sidebar & Floating Tooltip ---------- */
+/* 10. Dark Mode Support for Collapsible Sidebar & Floating Tooltip */
 [data-theme="dark"] .sidebar-head,
 [data-theme="dark"] .sidebar-foot {
   background: var(--bg-card);
@@ -1264,10 +1254,7 @@ html[lang="ru"] .qb-opt-btn {
 
 
 
-/* ==========================================================================
-   Dark Mode Comprehensive Polish — Naik Gunung, 5 Kasta Liga, Bank Soal,
-   Ruang Belajar, Belajar & Materi, & Portal Guru (Anti Kartu Putih Silau)
-   ========================================================================== */
+/* Dark Mode Comprehensive Polish — Naik Gunung, 5 Kasta Liga, Bank Soal, */
 
 /* 1. Halaman Naik Gunung — Header Level 1..10 (Bukan Putih #FFFFFF!) */
 [data-theme="dark"] .mtn-level-head:not(.is-secret),
@@ -1568,9 +1555,7 @@ html[lang="ru"] .qb-opt-btn {
   color: #FECACA !important;
 }
 
-/* ==========================================================================
-   Portal Guru — Pantau Progres Siswa Satu Sekolah (Kls 10, 11, 12) + Subtab
-   ========================================================================== */
+/* Portal Guru — Pantau Progres Siswa Satu Sekolah (Kls 10, 11, 12) + Subtab */
 .tp-subtab-bar {
   display: inline-flex;
   align-items: center;
@@ -1926,9 +1911,7 @@ html[lang="ru"] .qb-opt-btn {
   border-color: rgba(148, 163, 184, 0.2) !important;
 }
 
-/* ==========================================================================
-   Komponen Komposit AvatarWithFrame & Tab Border Avatar / Badge Pencapaian
-   ========================================================================== */
+/* Komponen Komposit AvatarWithFrame & Tab Border Avatar / Badge Pencapaian */
 .avf-wrap {
   position: relative;
   display: inline-flex;
@@ -2213,10 +2196,7 @@ html[lang="ru"] .qb-opt-btn {
 [data-theme="dark"] .avf-tab-cnt,
 .dark .avf-tab-cnt { background: rgba(16, 185, 129, 0.22) !important; color: #6EE7B7 !important; }
 
-/* ==========================================================================
-   Global Dark Mode Harmonization: HOTS Data Tables, Markdown Tables,
-   Portal Guru Tables, Stimulus Cards, Tooltips, Modals & Reward Tiles
-   ========================================================================== */
+/* Global Dark Mode Harmonization: HOTS Data Tables, Markdown Tables, */
 [data-theme="dark"] .qb-media-card,
 .dark .qb-media-card {
   background: #111827 !important;
@@ -2493,9 +2473,7 @@ html[lang="ru"] .qb-opt-btn {
   z-index: 3;
 }
 
-/* ==========================================================================
-   EkoTutor AI — Spacious ChatGPT/Gemini Editorial UI, Drawers, Composer & Voice
-   ========================================================================== */
+/* EkoTutor AI — Spacious ChatGPT/Gemini Editorial UI, Drawers, Composer & Voice */
 /* Hapus header ganda di desktop saat halaman EkoTutor aktif (cukup 1 topbar tipis) */
 @media (min-width: 961px) {
   html.tutor-immersive-active .topbar {
@@ -3911,10 +3889,7 @@ html[lang="ru"] .qb-opt-btn {
   color: #F1F5F9 !important;
 }
 
-/* ==========================================================================
-   Universal Question Renderer (.qr-*) — Media Visual, SVG, Bintang & Matrix TF
-   Otomatis adaptif Light Mode & Dark Mode Deep Navy Slate (#0B1120 / #131C2E)
-   ========================================================================== */
+/* Universal Question Renderer (.qr-*) — Media Visual, SVG, Bintang & Matrix TF */
 :root {
   --qr-bg: #F8FAFC;
   --qr-surface: #FFFFFF;
@@ -4224,9 +4199,7 @@ html[lang="ru"] .qb-opt-btn {
   gap: 10px;
 }
 
-/* ==========================================================================
-   GO Expert Style Cards — PG A-E (✓/×), Radio Matrix B/S, Solusi, & Bank Guru
-   ========================================================================== */
+/* GO Expert Style Cards — PG A-E (/x), Radio Matrix B/S, Solusi, & Bank Guru */
 .qr-go-card {
   padding: 18px 20px;
   border-radius: 18px;
@@ -4361,7 +4334,7 @@ html[lang="ru"] .qb-opt-btn {
   color: var(--qr-muted);
 }
 
-/* PG A–E Cards (Mode Kerjakan, Review ✓/×, & Kunci Guru) */
+/* PG A–E Cards (Mode Kerjakan, Review /x, & Kunci Guru) */
 .qr-pg-list {
   display: flex;
   flex-direction: column;
@@ -4715,9 +4688,7 @@ html[lang="ru"] .qb-opt-btn {
   }
 }
 
-/* ==========================================================================
-   Optimasi Responsif Tablet & PWA Standalone (768px – 1024px · iPad & Tab)
-   ========================================================================== */
+/* Optimasi Responsif Tablet & PWA Standalone (768px – 1024px · iPad & Tab) */
 @media (display-mode: standalone) {
   body {
     overscroll-behavior-y: none;

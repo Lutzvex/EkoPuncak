@@ -1,21 +1,4 @@
-/* ==========================================================================
-   EkoPuncak — Mesin Soal Hibrida Anti-Berulang (Web)
-   File: src/core/hybrid-question-engine.js
-   --------------------------------------------------------------------------
-   3 Lapisan Bank Soal untuk Ekspedisi Naik Gunung (5-7 soal / Pos):
-     1. official_archive   : Arsip soal resmi Ekonomi SMA Kelas 10/11/12
-                             (UN, SBMPTN, UTBK-SNBT, SIMAK UI, UTUL UGM, OSN,
-                             Modul Kemendikbud) dengan source_label akurat.
-     2. parametric_dynamic : Generator hitungan acak berbasis rumus JS murni
-                             (Elastisitas, Keseimbangan Pasar, BEP, PDB/PNB,
-                             IHK/Inflasi, Kurs Valas, PDA, Penyesuaian, HPP)
-                             100% akurat secara matematis.
-     3. ai_generated       : Soal adaptif dari EkoTutor AI saat stok unseen
-                             menipis, disimpan ke cache Supabase hybrid_questions.
-   ATURAN MUTLAK: AI DILARANG KERAS memalsukan source_label resmi; setiap soal
-   buatan AI WAJIB memakai source_type='ai_generated' dan
-   source_label='Soal Adaptif EkoTutor AI'.
-   ========================================================================== */
+// Mesin Soal Hibrida Anti-Berulang (Web)
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 
@@ -28,11 +11,9 @@ window.EK = window.EkoPuncak;
   const fmtRp = (n) => 'Rp' + Math.round(Number(n) || 0).toLocaleString('id-ID');
   const fmtNum = (n) => Number(n || 0).toLocaleString('id-ID');
 
-  /* =========================================================================
-     1. OFFICIAL ARCHIVE SEED (54 Soal Terkurasi: Kelas 10, 11, 12 · Lv. 1–10)
-     ========================================================================= */
+  // 1. OFFICIAL ARCHIVE SEED (54 Soal Terkurasi: Kelas 10, 11, 12 · Lv. 1–10)
   const OFFICIAL_ARCHIVE_SEED = [
-    /* ----------------------- KELAS 10 (18 SOAL) ----------------------- */
+    // KELAS 10 (18 SOAL)
     {
       id: 'arc-k10-01',
       grade: 10,
@@ -412,7 +393,7 @@ window.EK = window.EkoPuncak;
       is_verified: true,
     },
 
-    /* ----------------------- KELAS 11 (18 SOAL) ----------------------- */
+    // KELAS 11 (18 SOAL)
     {
       id: 'arc-k11-01',
       grade: 11,
@@ -792,7 +773,7 @@ window.EK = window.EkoPuncak;
       is_verified: true,
     },
 
-    /* ----------------------- KELAS 12 (18 SOAL) ----------------------- */
+    // KELAS 12 (18 SOAL)
     {
       id: 'arc-k12-01',
       grade: 12,
@@ -1173,9 +1154,7 @@ window.EK = window.EkoPuncak;
     },
   ];
 
-  /* =========================================================================
-     2. PURE-JS PARAMETRIC DYNAMIC GENERATORS (100% Exact Math, Infinite Pool)
-     ========================================================================= */
+  // 2. PURE-JS PARAMETRIC DYNAMIC GENERATORS (100% Exact Math, Infinite Pool)
   const randPick = (arr) => arr[Math.floor(Math.random() * arr.length)];
   const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
 
@@ -1747,9 +1726,7 @@ window.EK = window.EkoPuncak;
     return normalizeQuestion(fn(d));
   }
 
-  /* =========================================================================
-     3. NORMALIZER & STRICT ANTI-FABRICATION AI SANITIZER
-     ========================================================================= */
+  // 3. NORMALIZER & STRICT ANTI-FABRICATION AI SANITIZER
   function normalizeQuestion(raw) {
     if (!raw || typeof raw !== 'object') return null;
     const text = String(raw.question_text || raw.stem || raw.q || '').trim();
@@ -1828,9 +1805,7 @@ window.EK = window.EkoPuncak;
     return normalizeQuestion(forced);
   }
 
-  /* =========================================================================
-     4. SUPABASE CLOUD FETCH & AI ADAPTIVE CACHE
-     ========================================================================= */
+  // 4. SUPABASE CLOUD FETCH & AI ADAPTIVE CACHE
   async function fetchCloudQuestions(grade, difficultyLevel, limit = 15) {
     try {
       const dbRef = EK.db;
@@ -1919,9 +1894,7 @@ window.EK = window.EkoPuncak;
     }
   }
 
-  /* =========================================================================
-     5. SELECTOR 100% SOAL STATIS TERKURASI + ANTI-REPEAT (NOL PARAMETRIK)
-     ========================================================================= */
+  // 5. SELECTOR 100% SOAL STATIS TERKURASI + ANTI-REPEAT (NOL PARAMETRIK)
   function getMixPlan(difficultyLevel, totalCount) {
     const d = Math.max(1, Math.min(10, Number(difficultyLevel) || 1));
     const n = Math.max(5, Math.min(7, Number(totalCount) || (d <= 3 ? 5 : d <= 7 ? 6 : 7)));

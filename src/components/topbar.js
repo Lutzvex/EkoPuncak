@@ -1,8 +1,4 @@
-/* ==========================================================================
-   EkoPuncak — Topbar Component (src/components/topbar.js)
-   Renders Non-Switchable Active Grade Badge (Grade-Locked Ecosystem),
-   Streak, XP, & Settings / Avatar Button
-   ========================================================================== */
+// Topbar Component (src/components/topbar.js)
 window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 (function () {
   const EK = window.EK;

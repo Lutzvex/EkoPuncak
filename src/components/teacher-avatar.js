@@ -1,12 +1,4 @@
-/* ==========================================================================
-   EkoPuncak — Komponen Avatar Guru Terpadu (3 Opsi Seragam dengan Siswa)
-   File: src/components/teacher-avatar.js
-   - Menggunakan ulang Studio Avatar EkoPuncak (Inisial, Karakter Vektor 2D,
-     dan Upload Foto) agar 100% seragam dengan Siswa & sinkron Web <-> Mobile.
-   - Kompatibilitas mundur: akun guru lama dengan `teacher_avatar_bg`
-     ('blue'/'red') tanpa `avatar_config`/`avatar_url` otomatis tampil sebagai
-     Avatar Inisial berwarna Biru (#2563EB) / Merah (#B91C1C).
-   ========================================================================== */
+// Komponen Avatar Guru Terpadu (3 Opsi Seragam dengan Siswa)
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 

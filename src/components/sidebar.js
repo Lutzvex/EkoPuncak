@@ -1,13 +1,4 @@
-/* ==========================================================================
-   EkoPuncak — Collapsible Sidebar Component (src/components/sidebar.js)
-   - Expanded (260px): Logo + Teks EkoPuncak, Seksi (BELAJAR, KOMUNITAS, SISTEM & AKUN),
-     Ikon + Label Menu Lengkap, & Kartu Profil Pengguna di Bawah (flex-shrink: 0).
-   - Collapsed Mini-Rail (76px pada Desktop >= 1024px): Hanya Logo Ikon + Deretan Ikon
-     Menu Terpusat + Floating Tooltip di Kanan saat Hover + Persistensi localStorage
-     (`ekopuncak_sidebar_collapsed`).
-   - Tablet/Mobile (< 1024px): Slide-Over Drawer dengan Backdrop Gelap Transparan
-     & Otomatis Tertutup saat Menu Diklik.
-   ========================================================================== */
+// Collapsible Sidebar Component (src/components/sidebar.js)
 window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 (function () {
   const EK = window.EK;
@@ -187,7 +178,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           : `${u.esc(t('common.econSma'))} · ${u.esc(t('common.gradeLabel', { grade: myGrade }))}`;
       }
 
-      /* Navigasi Khusus Portal Guru vs Siswa (Siswa tetap 100% asli dari app.html) */
+      // Navigasi Khusus Portal Guru vs Siswa (Siswa tetap asli dari app.html)
       const navEl = u.$('#nav');
       const bottomNavEl = u.$('#bottomNav');
       if (navEl && isTeacher && navEl.dataset.portalMode !== 'teacher') {

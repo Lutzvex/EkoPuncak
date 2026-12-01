@@ -1,10 +1,4 @@
-/* ==========================================================================
-   EkoPuncak — Konfigurasi Link Unduhan Aplikasi Terpusat (Android & Apple)
-   File: src/config/download-config.js
-   --------------------------------------------------------------------------
-   Cukup ubah file ini saat merilis versi baru aplikasi Android (.apk) atau
-   ketika tautan TestFlight / App Store iOS sudah tersedia.
-   ========================================================================== */
+// Konfigurasi Link Unduhan Aplikasi Terpusat (Android & Apple)
 (function (root) {
   'use strict';
 

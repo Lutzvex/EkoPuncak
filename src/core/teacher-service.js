@@ -1,10 +1,4 @@
-/* ==========================================================================
-   EkoPuncak — Teacher Portal & Student Class Integration Service (Web)
-   File: src/core/teacher-service.js
-   - Cloud-First (Supabase Tables + RPC + Storage `class-materials`)
-   - Graceful LocalStorage Fallback agar tetap responsif saat offline/preview
-   - 100% Terisolasi: TIDAK mengubah `user_sync_state` atau progres siswa
-   ========================================================================== */
+// Teacher Portal & Student Class Integration Service (Web)
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 
@@ -49,7 +43,7 @@ window.EK = window.EkoPuncak;
     writeJson(LS_KEY, db);
   }
 
-  /* ---------------- Validasi & Utilitas NUPTK (16 digit) & NIP / NI PPPK (18 digit) ---------------- */
+  // Validasi & Utilitas NUPTK (16 digit) & NIP / NI PPPK (18 digit)
   const getValidator = () => EK.teacherIdentityValidator || null;
 
   function cleanNuptk(raw) {
@@ -182,7 +176,7 @@ window.EK = window.EkoPuncak;
     return json;
   }
 
-  /* ---------------- Identity Registry (NUPTK 16 / NIP 18 — Cloud RPC + Local Fallback) ---------------- */
+  // Identity Registry (NUPTK 16 / NIP 18 — Cloud RPC + Local Fallback)
   function registerLocalIdentity({ nuptk = '', nip = '', email = '', profile = {} } = {}) {
     const cleanEmail = String(email || '').trim().toLowerCase();
     if (!cleanEmail) return;
@@ -272,7 +266,7 @@ window.EK = window.EkoPuncak;
     return lookupTeacherEmailByIdentity(rawNuptk);
   }
 
-  /* ---------------- Upsert / Update Profil Guru (Selaras Skema Asli public.profiles) ---------------- */
+  // Upsert / Update Profil Guru (Selaras Skema Asli public.profiles)
   async function updateTeacherProfile(userId, patch = {}) {
     if (!userId) return { ok: false, error: 'User ID kosong.' };
     const cleanPatch = { role: 'teacher' };
@@ -377,7 +371,7 @@ window.EK = window.EkoPuncak;
     return { ok: true, cloud: false, error: lastErr ? (lastErr.message || String(lastErr)) : 'Supabase client offline' };
   }
 
-  /* ---------------- 1. Kelas & Rombel ---------------- */
+  // 1. Kelas & Rombel
   async function listTeacherClasses(teacherId) {
     if (!teacherId) return [];
     const ldb = getLocalDb();
@@ -603,7 +597,7 @@ window.EK = window.EkoPuncak;
     return { ok: true, cloud: false };
   }
 
-  /* ---------------- 2. Tugas & Ujian Kuis ---------------- */
+  // 2. Tugas & Ujian Kuis
   async function listClassAssignments({ teacherId, classId } = {}) {
     const ldb = getLocalDb();
     try {
@@ -716,7 +710,7 @@ window.EK = window.EkoPuncak;
     return ldb.submissions.filter((s) => idSet.has(s.assignment_id));
   }
 
-  /* ---------------- 3. Pengumuman & Lampiran Materi ---------------- */
+  // 3. Pengumuman & Lampiran Materi
   async function listClassAnnouncements({ teacherId, classId } = {}) {
     const ldb = getLocalDb();
     try {
@@ -879,7 +873,7 @@ window.EK = window.EkoPuncak;
     return { ok: true, cloud: false };
   }
 
-  /* ---------------- 4. Analitik Peta Kelemahan Bab & Ekspor CSV ---------------- */
+  // 4. Analitik Peta Kelemahan Bab & Ekspor CSV
   function resolveChapterTitle(codeOrId) {
     const key = String(codeOrId || '').trim();
     const chapters = (EK.data && Array.isArray(EK.data.CHAPTERS) ? EK.data.CHAPTERS : []);
@@ -1012,7 +1006,7 @@ window.EK = window.EkoPuncak;
     return { ok: true, filename };
   }
 
-  /* ---------------- 5. Koneksi Sisi Siswa (Gabung Kelas, Tugas & Pengumuman) ---------------- */
+  // 5. Koneksi Sisi Siswa (Gabung Kelas, Tugas & Pengumuman)
   async function joinClassByCode(rawCode, studentUser = null) {
     const clean = String(rawCode || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
     if (clean.length !== 6) {
@@ -1239,7 +1233,7 @@ window.EK = window.EkoPuncak;
     return { ok: true, data: row, cloud: false };
   }
 
-  /* ---------------- Helper Resolve Soal HOTS untuk Tugas ---------------- */
+  // Helper Resolve Soal HOTS untuk Tugas
   function resolveQuestionsForAssignment(assignment) {
     const custom = Array.isArray(assignment?.custom_questions) ? assignment.custom_questions : [];
     const hotsIds = Array.isArray(assignment?.question_ids) ? assignment.question_ids : [];
@@ -1298,7 +1292,7 @@ window.EK = window.EkoPuncak;
     return resolved;
   }
 
-  /* ---------------- Lencana & Penanda Status Verifikasi Guru ---------------- */
+  // Lencana & Penanda Status Verifikasi Guru
   function renderVerificationBadgeHtml(user = {}, { onDark = false, compact = false } = {}) {
     const status = user.verificationStatus || user.verification_status || 'pending';
     const asnRaw = user.teacherAsnType || user.teacher_asn_type || '';
@@ -1328,7 +1322,7 @@ window.EK = window.EkoPuncak;
       </div>`;
   }
 
-  /* ---------------- Progres Siswa Satu Sekolah (Otomatis Lintas Kelas 10, 11, 12) ---------------- */
+  // Progres Siswa Satu Sekolah (Otomatis Lintas Kelas 10, 11, 12)
   const SCHOOL_LEAGUE_TIERS = {
     bronze: { id: 'bronze', name: 'Liga Perunggu', color: '#B45309', bg: '#FEF3C7', border: '#FDE68A' },
     silver: { id: 'silver', name: 'Liga Perak', color: '#475569', bg: '#F1F5F9', border: '#CBD5E1' },

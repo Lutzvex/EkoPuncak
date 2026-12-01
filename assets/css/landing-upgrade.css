@@ -1,16 +1,6 @@
-/* ==========================================================================
-   EkoPuncak — Public Landing Page Upgrade (assets/css/landing-upgrade.css)
-   --------------------------------------------------------------------------
-   1. Deep Navy Slate Dark Mode & Light Mode CSS Custom Properties (WCAG AA)
-   2. 4 Raka Mascot Poses, Dynamic Speech Bubbles & Live Quiz State Machine
-   3. 4 Pillars of Modern Web Animation (Native CSS + rAF Parallax + IO)
-   4. Infinite Marquee, Curriculum Collapse/Expand & Liga Zamrud Fallback
-   * Website Public Landing Page ONLY — does not alter login.html or mobile *
-   ========================================================================== */
+/* Public Landing Page Upgrade (assets/css/landing-upgrade.css) */
 
-/* --------------------------------------------------------------------------
-   1. Theme Tokens (:root Light & [data-theme="dark"] Deep Navy Slate)
-   -------------------------------------------------------------------------- */
+/* 1. Theme Tokens (:root Light & [data-theme="dark"] Deep Navy Slate) */
 :root,
 html[data-public-theme-enabled="1"] {
   --bg-page: #F8FAFC;
@@ -131,9 +121,7 @@ html[data-public-theme-enabled="1"] body {
   overflow-x: clip;
 }
 
-/* --------------------------------------------------------------------------
-   2. Navbar Glassmorphism, Scroll Elevation, Scroll-Spy & Theme Toggle
-   -------------------------------------------------------------------------- */
+/* 2. Navbar Glassmorphism, Scroll Elevation, Scroll-Spy & Theme Toggle */
 html[data-public-theme-enabled="1"] .lp-nav {
   background: var(--lp-nav-bg) !important;
   backdrop-filter: blur(14px);
@@ -256,9 +244,7 @@ html[data-theme="dark"] .lp-theme-toggle .ic-moon {
   transform: rotate(90deg) scale(0.45);
 }
 
-/* --------------------------------------------------------------------------
-   3. Hero Section, Ambient Orbs, Topo Contours & Staggered Entrance
-   -------------------------------------------------------------------------- */
+/* 3. Hero Section, Ambient Orbs, Topo Contours & Staggered Entrance */
 html[data-public-theme-enabled="1"] .lp-hero {
   position: relative;
   overflow: hidden;
@@ -468,9 +454,7 @@ html[data-public-theme-enabled="1"][data-theme="dark"] .lp-trust-val.c-emerald {
 html[data-public-theme-enabled="1"][data-theme="dark"] .lp-trust-val.c-sky     { color: #38BDF8; }
 html[data-public-theme-enabled="1"][data-theme="dark"] .lp-trust-val.c-indigo  { color: #818CF8; }
 
-/* --------------------------------------------------------------------------
-   4. Hero Right Column: Raka Companion Stage & Interactive Quiz Card
-   -------------------------------------------------------------------------- */
+/* 4. Hero Right Column: Raka Companion Stage & Interactive Quiz Card */
 .lp-hero-visual {
   display: flex;
   flex-direction: column;
@@ -876,9 +860,7 @@ html[data-theme="dark"] .lp-mini-feedback.is-hint {
   color: #FECACA;
 }
 
-/* --------------------------------------------------------------------------
-   5. Infinite Marquee Strip (Between Hero & 4 Pillars)
-   -------------------------------------------------------------------------- */
+/* 5. Infinite Marquee Strip (Between Hero & 4 Pillars) */
 .lp-marquee-section {
   position: relative;
   width: 100%;
@@ -949,9 +931,7 @@ html[data-theme="dark"] .lp-mini-feedback.is-hint {
   100% { transform: translate3d(-50%, 0, 0); }
 }
 
-/* --------------------------------------------------------------------------
-   6. Tactile Buttons, 4 Pillar Bento Cards & Micro-interactions
-   -------------------------------------------------------------------------- */
+/* 6. Tactile Buttons, 4 Pillar Bento Cards & Micro-interactions */
 html[data-public-theme-enabled="1"] .btn {
   transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, filter 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
 }
@@ -1065,9 +1045,7 @@ html[data-public-theme-enabled="1"] .lp-bento-card:hover {
   border-color: rgba(16, 185, 129, 0.55) !important;
 }
 
-/* --------------------------------------------------------------------------
-   7. Curriculum Section: Raka Reading Book, Grade Tabs & Collapse/Expand
-   -------------------------------------------------------------------------- */
+/* 7. Curriculum Section: Raka Reading Book, Grade Tabs & Collapse/Expand */
 .lp-curr-head-wrap {
   display: flex;
   align-items: center;
@@ -1261,9 +1239,7 @@ html[data-theme="dark"] .lp-curr-expand-btn:hover {
   transform: translateY(1px);
 }
 
-/* --------------------------------------------------------------------------
-   8. Liga Zamrud Smart Fallback & EkoTutor AI CTA Banner with Raka Summit
-   -------------------------------------------------------------------------- */
+/* 8. Liga Zamrud Smart Fallback & EkoTutor AI CTA Banner with Raka Summit */
 .lp-lb-row {
   display: flex;
   align-items: center;
@@ -1439,9 +1415,7 @@ html[data-theme="dark"] .lp-raka-summit-glow {
   filter: var(--lp-raka-shadow);
 }
 
-/* --------------------------------------------------------------------------
-   9. Smooth FAQ Accordion (grid-template-rows: 0fr -> 1fr + chevron 180deg)
-   -------------------------------------------------------------------------- */
+/* 9. Smooth FAQ Accordion (grid-template-rows: 0fr -> 1fr + chevron 180deg) */
 html[data-public-theme-enabled="1"] .lp-faq-item {
   background: var(--bg-surface);
   border-color: var(--border-card);
@@ -1498,17 +1472,13 @@ html[data-public-theme-enabled="1"] .lp-faq-item.open .lp-faq-a {
   color: var(--text-primary);
 }
 
-/* --------------------------------------------------------------------------
-   10. Footer Theme Harmonization
-   -------------------------------------------------------------------------- */
+/* 10. Footer Theme Harmonization */
 html[data-public-theme-enabled="1"] .lp-footer {
   background: var(--bg-surface);
   border-top: 1.5px solid var(--border-subtle);
 }
 
-/* --------------------------------------------------------------------------
-   11. Scroll-Triggered Reveal (IntersectionObserver)
-   -------------------------------------------------------------------------- */
+/* 11. Scroll-Triggered Reveal (IntersectionObserver) */
 .lp-reveal {
   opacity: 0;
   transform: translateY(22px);
@@ -1532,9 +1502,7 @@ html[data-public-theme-enabled="1"] .lp-footer {
   transform: translateY(0) rotate(0deg);
 }
 
-/* --------------------------------------------------------------------------
-   12. Responsive Layouts (Tablet 960px / 768px & Mobile 375px)
-   -------------------------------------------------------------------------- */
+/* 12. Responsive Layouts (Tablet 960px / 768px & Mobile 375px) */
 @media (max-width: 960px) {
   .lp-curr-head-wrap {
     flex-direction: column;
@@ -1673,9 +1641,7 @@ html[data-public-theme-enabled="1"] .lp-footer {
   }
 }
 
-/* --------------------------------------------------------------------------
-   13. Accessibility: Prefers Reduced Motion & App Reduce Motion Setting
-   -------------------------------------------------------------------------- */
+/* 13. Accessibility: Prefers Reduced Motion & App Reduce Motion Setting */
 @media (prefers-reduced-motion: reduce) {
   html[data-public-theme-enabled="1"] {
     scroll-behavior: auto;
@@ -1741,9 +1707,7 @@ html[data-reduce-motion="true"] .lp-reveal-raka {
   transform: none !important;
 }
 
-/* ==========================================================================
-   Section Download Aplikasi (Android & Apple — HP & Tablet · Light & Dark)
-   ========================================================================== */
+/* Section Download Aplikasi (Android & Apple — HP & Tablet · Light & Dark) */
 .lp-hidden {
   display: none !important;
 }

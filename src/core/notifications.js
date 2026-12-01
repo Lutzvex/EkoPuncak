@@ -1,15 +1,4 @@
-/* ==========================================================================
-   EkoPuncak — Web Notifications Engine & Pusat Notifikasi (Notification Inbox)
-   File: src/core/notifications.js
-   --------------------------------------------------------------------------
-   - Integrasi penuh Browser Web Notification API (`Notification.requestPermission()`
-     & `new Notification(...)`) dengan fallback In-App Notification Banner elegan.
-   - Riwayat Pusat Notifikasi per akun (`ekopuncak_notif_inbox_<userId>`) yang
-     dapat dibuka lewat ikon lonceng di Topbar.
-   - Mendukung tes notifikasi langsung dari Pengaturan + pemicu otomatis:
-     target harian tercapai, streak terjaga, timer Pomodoro selesai, pesan
-     Study Room baru, dan pencapaian Challenge/Lencana.
-   ========================================================================== */
+// Web Notifications Engine & Pusat Notifikasi (Notification Inbox)
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 

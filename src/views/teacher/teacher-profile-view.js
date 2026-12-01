@@ -1,9 +1,4 @@
-/* ==========================================================================
-   EkoPuncak Portal Guru (Web) — Profil & Pengaturan Guru
-   File: src/views/teacher/teacher-profile-view.js
-   - <TeacherAvatar /> + Modal Ubah Foto Profil Guru (Upload / Biru / Merah / Hapus)
-   - NUPTK (16 digit), NIP (opsional), Nama Sekolah, Fokus Mapel, Tema & Logout
-   ========================================================================== */
+// EkoPuncak Portal Guru (Web) — Profil & Pengaturan Guru
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 EK.views = EK.views || {};

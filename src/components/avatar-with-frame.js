@@ -1,13 +1,4 @@
-/* ==========================================================================
-   EkoPuncak — Komponen Komposit AvatarWithFrame (Web)
-   File: src/components/avatar-with-frame.js
-   - 3 Lapisan Presisi di segala ukuran (sm, md, lg, xl, atau angka px):
-     * Lapisan 1 (Dalam): Avatar user (Inisial / Karakter / Upload Foto)
-       72% x 72% dengan border-radius: 18% saat memakai Border; lingkaran penuh
-       jika borderId === null.
-     * Lapisan 2 (Bingkai): PNG Border Avatar menimpa penuh (inset: 0, 100%, contain)
-     * Lapisan 3 (Emblem Badge): PNG Badge kecil di sudut kanan bawah + tooltip
-   ========================================================================== */
+// Komponen Komposit AvatarWithFrame (Web)
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 

@@ -1,12 +1,4 @@
-/* ==========================================================================
-   EkoPuncak — Cross-Media Visual Stimulus Renderer (Web HTML + SVG)
-   File: src/components/question-media-renderer.js
-   Merender stimulus_media JSONB secara tajam & adaptif Light/Dark mode:
-     1. image   — Bingkai membulat, caption, + Zoom Lightbox modal
-     2. table   — Header lembut, angka rata kanan tabular-nums, scroll horizontal
-     3. chart   — SVG presisi: supply_demand, bar, line, pie, lorenz
-     4. diagram — SVG alur: circular_flow, accounting_cycle, policy_flow
-   ========================================================================== */
+// Cross-Media Visual Stimulus Renderer (Web HTML + SVG)
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 EK.components = EK.components || {};
@@ -26,7 +18,7 @@ EK.components = EK.components || {};
       .replace(/'/g, '&#39;');
   }
 
-  /* ---------------- 1. IMAGE + LIGHTBOX ZOOM MODAL ---------------- */
+  // 1. IMAGE + LIGHTBOX ZOOM MODAL
   function renderImageBlock(item) {
     const src = String(item.src || '').trim();
     if (!src) return '';
@@ -98,7 +90,7 @@ EK.components = EK.components || {};
     });
   }
 
-  /* ---------------- 2. TABLE RENDERER ---------------- */
+  // 2. TABLE RENDERER
   function renderTableBlock(item) {
     const headers = Array.isArray(item.headers) ? item.headers : [];
     const rows = Array.isArray(item.rows) ? item.rows : [];
@@ -139,7 +131,7 @@ EK.components = EK.components || {};
     `;
   }
 
-  /* ---------------- 3. SVG CHARTS (supply_demand, bar, line, pie, lorenz) ---------------- */
+  // 3. SVG CHARTS (supply_demand, bar, line, pie, lorenz)
   function renderSupplyDemandSvg(cfg = {}) {
     const shift = cfg.shift || '';
     const policyLine = cfg.policyLine || '';
@@ -462,7 +454,7 @@ EK.components = EK.components || {};
     `;
   }
 
-  /* ---------------- 4. SVG DIAGRAMS (circular_flow, accounting_cycle, policy_flow) ---------------- */
+  // 4. SVG DIAGRAMS (circular_flow, accounting_cycle, policy_flow)
   function renderCircularFlowSvg(item) {
     const nodes = Array.isArray(item.nodes) ? item.nodes : [];
     const edges = Array.isArray(item.edges) ? item.edges : [];

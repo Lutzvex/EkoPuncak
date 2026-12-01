@@ -1,14 +1,4 @@
-/* ==========================================================================
-   EkoPuncak — Bank Soal Terkurasi Ekonomi SMA Kelas 12 (Fase F2)
-   File: src/data/curated-bank-kelas12.js
-   --------------------------------------------------------------------------
-   72 soal orisinal unik lintas 10 Bab Kurikulum Ekonomi SMA Kelas 12:
-     - Sumber  : 10 buku_paket | 30 arsip_internet | 32 adaptif_ai
-     - Format  : 27 PG bertabel | 25 PG bergrafik/diagram SVG | 20 Matriks B/S
-     - Tingkat : 5 LOTS (1–2) | 39 MOTS (3) | 28 HOTS (4–5)
-   Seluruh soal mengikuti Skema Universal `src/utils/question-schema.js`
-   dan 100% kompatibel dengan `renderQuestionMedia()` di `question-renderer.js`.
-   ========================================================================== */
+// Bank Soal Terkurasi Ekonomi SMA Kelas 12 (Fase F2)
 (function (root, factory) {
   const bank = factory();
   if (typeof module !== 'undefined' && module.exports) {
@@ -24,9 +14,7 @@
   'use strict';
 
   const CURATED_BANK_KELAS12 = [
-    /* ======================================================================
-       BAB 1: AKUNTANSI SEBAGAI SISTEM INFORMASI (5 Soal: #01 - #05)
-       ====================================================================== */
+    // BAB 1: AKUNTANSI SEBAGAI SISTEM INFORMASI (5 Soal: #01 - #05)
     {
       id: 'k12-cur-01',
       conceptKey: 'g12:bab1:alur-sistem-informasi-akuntansi-keputusan',
@@ -229,9 +217,7 @@
       ],
     },
 
-    /* ======================================================================
-       BAB 2: PERSAMAAN DASAR AKUNTANSI & ANALISIS TRANSAKSI (7 Soal: #06 - #12)
-       ====================================================================== */
+    // BAB 2: PERSAMAAN DASAR AKUNTANSI & ANALISIS TRANSAKSI (7 Soal: #06 - #12)
     {
       id: 'k12-cur-06',
       conceptKey: 'g12:bab2:keseimbangan-persamaan-dasar-akuntansi-bengkel',
@@ -510,9 +496,7 @@
       ],
     },
 
-    /* ======================================================================
-       BAB 3: SIKLUS AKUNTANSI JASA — JURNAL UMUM, BUKU BESAR & NERACA SALDO (8 Soal: #13 - #20)
-       ====================================================================== */
+    // BAB 3: SIKLUS AKUNTANSI JASA — JURNAL UMUM, BUKU BESAR & NERACA SALDO (8 Soal: #13 - #20)
     {
       id: 'k12-cur-13',
       conceptKey: 'g12:bab3:aturan-saldo-normal-debit-kredit-lima-golongan-akun',
@@ -825,9 +809,7 @@
       ],
     },
 
-    /* ======================================================================
-       BAB 4: JURNAL PENYESUAIAN (AJP) & KERTAS KERJA JASA (8 Soal: #21 - #28)
-       ====================================================================== */
+    // BAB 4: JURNAL PENYESUAIAN (AJP) & KERTAS KERJA JASA (8 Soal: #21 - #28)
     {
       id: 'k12-cur-21',
       conceptKey: 'g12:bab4:ajp-sewa-dibayar-di-muka-pendekatan-harta-vs-beban',
@@ -1141,9 +1123,7 @@
       ],
     },
 
-    /* ======================================================================
-       BAB 5: LAPORAN KEUANGAN, JURNAL PENUTUP & PEMBALIK JASA (7 Soal: #29 - #35)
-       ====================================================================== */
+    // BAB 5: LAPORAN KEUANGAN, JURNAL PENUTUP & PEMBALIK JASA (7 Soal: #29 - #35)
     {
       id: 'k12-cur-29',
       conceptKey: 'g12:bab5:laporan-laba-rugi-dan-perubahan-ekuitas-klinik-gigi',
@@ -1421,9 +1401,7 @@
       ],
     },
 
-    /* ======================================================================
-       BAB 6: SIKLUS AKUNTANSI DAGANG — JURNAL KHUSUS & PEMBANTU (8 Soal: #36 - #43)
-       ====================================================================== */
+    // BAB 6: SIKLUS AKUNTANSI DAGANG — JURNAL KHUSUS & PEMBANTU (8 Soal: #36 - #43)
     {
       id: 'k12-cur-36',
       conceptKey: 'g12:bab6:perhitungan-syarat-pembayaran-2-10-n-30-dan-retur',
@@ -1741,9 +1719,7 @@
       ],
     },
 
-    /* ======================================================================
-       BAB 7: HARGA POKOK PENJUALAN (HPP) & PENILAIAN PERSEDIAAN (9 Soal: #44 - #52)
-       ====================================================================== */
+    // BAB 7: HARGA POKOK PENJUALAN (HPP) & PENILAIAN PERSEDIAAN (9 Soal: #44 - #52)
     {
       id: 'k12-cur-44',
       conceptKey: 'g12:bab7:perhitungan-pembelian-bersih-btud-dan-hpp-dagang',
@@ -2103,9 +2079,7 @@
       ],
     },
 
-    /* ======================================================================
-       BAB 8: KERTAS KERJA, LAPORAN KEUANGAN & PENUTUPAN DAGANG (7 Soal: #53 - #59)
-       ====================================================================== */
+    // BAB 8: KERTAS KERJA, LAPORAN KEUANGAN & PENUTUPAN DAGANG (7 Soal: #53 - #59)
     {
       id: 'k12-cur-53',
       conceptKey: 'g12:bab8:ajp-persediaan-dagang-pendekatan-ikhtisar-lr-vs-hpp',
@@ -2382,9 +2356,7 @@
       ],
     },
 
-    /* ======================================================================
-       BAB 9: EKONOMI DIGITAL, FINTECH & BEDAH ANALITIS UTBK-SNBT (6 Soal: #60 - #65)
-       ====================================================================== */
+    // BAB 9: EKONOMI DIGITAL, FINTECH & BEDAH ANALITIS UTBK-SNBT (6 Soal: #60 - #65)
     {
       id: 'k12-cur-60',
       conceptKey: 'g12:bab9:rasio-likuiditas-current-ratio-dan-solvabilitas-der-umkm',
@@ -2624,9 +2596,7 @@
       ],
     },
 
-    /* ======================================================================
-       BAB 10: EKONOMI INTERNASIONAL — PERDAGANGAN, NERACA & KERJA SAMA (7 Soal: #66 - #72)
-       ====================================================================== */
+    // BAB 10: EKONOMI INTERNASIONAL — PERDAGANGAN, NERACA & KERJA SAMA (7 Soal: #66 - #72)
     {
       id: 'k12-cur-66',
       conceptKey: 'g12:bab10:kurva-tarif-impor-komoditas-dan-kesejahteraan-pasar',

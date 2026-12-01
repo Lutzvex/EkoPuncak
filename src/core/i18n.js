@@ -1,18 +1,4 @@
-/* ==========================================================================
-   EkoPuncak — Hybrid 0ms Core UI i18n (27 Languages) + LiveTranslator Bridge
-   File: src/core/i18n.js
-   --------------------------------------------------------------------------
-   - 27 bahasa dunia dalam 4 kawasan (Asia 10, Eropa 10, Amerika 4, Oseania 3).
-   - Kamus statis 0ms (`CORE_UI_DICTS`) lengkap untuk seluruh 21 bahasa dasar
-     (mencakup 100% 27 varian bahasa) khusus seluruh UI inti: Sidebar, Topbar,
-     Tombol Aksi, Tab, Legenda Bank Soal, Label Pengaturan (14 menu + 3 grup),
-     Ruang Belajar, Studio Avatar, Dasbor, Naik Gunung, & EkoTutor AI.
-   - TIDAK PERNAH fallback ke Bahasa Inggris ketika bahasa non-Inggris dipilih,
-     dan TIDAK ADA regex/replace glosarium kata-per-kata!
-   - Konten dinamis (judul bab, misi, narasi soal HOTS, opsi A–E, pembahasan)
-     diterjemahkan oleh `EK.liveTranslator` dengan parallel batching, prewarm
-     latar belakang, prefetch 5 soal berikutnya, & cache LRU persisten 0ms.
-   ========================================================================== */
+// Hybrid 0ms Core UI i18n (27 Languages) + LiveTranslator Bridge
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 
@@ -536,11 +522,7 @@ window.EK = window.EkoPuncak;
     'pref.savedToast': 'Preferensi berhasil disimpan',
   });
 
-  /* ========================================================================
-     KAMUS STATIS 0ms UNTUK SELURUH UI INTI (20 BAHASA DASAR -> 26 VARIAN)
-     Tanpa perlu API untuk Sidebar, Topbar, Tombol Aksi, Tab, Legenda Bank Soal,
-     14 Menu Pengaturan, Ruang Belajar, & Studio Avatar!
-     ======================================================================== */
+  // KAMUS STATIS 0ms UNTUK SELURUH UI INTI (20 BAHASA DASAR -> 26 VARIAN)
   const CORE_UI_KEYS = [
     'nav.section.learn', 'nav.section.community', 'nav.section.system',
     'nav.dashboard', 'nav.home', 'nav.learning', 'nav.mountain', 'nav.mountainShort',
@@ -1443,11 +1425,7 @@ window.EK = window.EkoPuncak;
     return NAV_BASE_TO_CODE[base] || null;
   }
 
-  /**
-   * Auto-Detect bahasa publik (`index.html` & `login.html`) berdasarkan zona waktu wilayah
-   * (`Intl.DateTimeFormat().resolvedOptions().timeZone`) & bahasa browser (`navigator.language`).
-   * Tidak pernah membaca pilihan bahasa akun yang tersimpan di `localStorage`!
-   */
+  // Auto-Detect bahasa publik (`index.html` & `login.html`) berdasarkan zona waktu wilayah
   function detectPublicLanguage(opts = {}) {
     let tz = opts.timeZone;
     let nav = opts.navigatorLang;
@@ -1522,13 +1500,7 @@ window.EK = window.EkoPuncak;
     return out;
   }
 
-  /**
-   * 0ms Hybrid Lookup:
-   * 1. Jika `currentLang === 'id'` -> langsung kembalikan `SOURCE_ID[key]`.
-   * 2. Jika `currentLang !== 'id'` -> cek `CORE_UI_DICTS[meta.base][key]` (0ms, TANPA API, TANPA fallback Inggris!).
-   * 3. Jika key bukan UI inti (konten dinamis/panjang) -> cek cache LRU 0ms `EK.liveTranslator.getCached(...)`,
-   *    atau kembalikan Bahasa Indonesia baku untuk diterjemahkan otomatis oleh `EK.liveTranslator`.
-   */
+  // 0ms Hybrid Lookup:
   function t(key, params = {}) {
     const meta = getLangMeta(currentLang);
     if (!meta || meta.code === 'id') {

@@ -1,9 +1,4 @@
-/* ==========================================================================
-   EkoPuncak — Authentication Page Controller (src/pages/auth-page.js)
-   Handles Sign-In (with Unverified Email OTP Shortcut), New Climber Sign-Up
-   (Real-Time Confirm Password & Strength Meter, Fresh 0 XP State),
-   6-Digit Email OTP Verification, School Combobox & Studio Avatar 3 Mode
-   ========================================================================== */
+// Authentication Page Controller (src/pages/auth-page.js)
 window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 (function () {
   const EK = window.EK;
@@ -364,13 +359,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       el.style.display = 'none';
     }
 
-    /**
-     * Single Source of Truth untuk seluruh tampilan Auth Web berdasarkan:
-     *   - authMode: 'login' | 'register'
-     *   - authRole: 'student' | 'teacher'
-     * Menjamin TIDAK PERNAH ada tombol peran dobel, badge guru bocor ke siswa,
-     * atau tautan Daftar Guru yang memantul ke form siswa / login!
-     */
+    // Single Source of Truth untuk seluruh tampilan Auth Web berdasarkan:
     function renderAuthView(options = {}) {
       const isLogin = authMode === 'login';
       const isTeacher = authRole === 'teacher';
@@ -633,7 +622,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     };
     tRegEmailInp?.addEventListener('input', syncTeacherEmailUI);
 
-    /* 2. Show / Hide Password Toggle (👁️ — Independen di Login, Password, & Konfirmasi Password) */
+    // 2. Show / Hide Password Toggle (Independen di Login, Password, & Konfirmasi Password)
     document.querySelectorAll('[data-toggle-pw]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const targetId = btn.getAttribute('data-toggle-pw');
@@ -919,9 +908,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     });
     syncSignupAvatarPreview();
 
-    /* ======================================================================
-       6. 6-Digit Email OTP Verification Controller (In-Place Smooth Screen)
-       ====================================================================== */
+    // 6. 6-Digit Email OTP Verification Controller (In-Place Smooth Screen)
     function getOtpCode() {
       return otpBoxes.map((b) => String(b.value || '').replace(/\D/g, '').slice(0, 1)).join('');
     }

@@ -1,31 +1,4 @@
-/* ==========================================================================
-   EkoPuncak — Engine Anti-Repeat Ketat Mode Naik Gunung
-   File: src/utils/mountain-question-engine.js
-   --------------------------------------------------------------------------
-   Menyediakan seleksi soal anti-berulang yang presisi untuk Mode Naik Gunung:
-     1. Pelacakan riwayat persisten per akun di localStorage:
-        `ekopuncak_mountain_seen_v2_{userId}`
-        - seenIds: seluruh id soal yang pernah muncul (urutan terlama -> terbaru)
-        - seenConceptKeys: seluruh conceptKey yang pernah muncul
-        - attemptsByPos[`${mountainId}::${posIndex}`]:
-          { lastAttemptIds, lastAttemptConcepts, updatedAt }
-     2. Filter tingkat kesulitan adaptif sesuai Level Gunung & Pos:
-        - Level rendah (Pemula, Lv. 1–3): prioritas difficulty 1–2 (LOTS),
-          naik ke 2–3 di Pos Puncak.
-        - Level menengah (Lv. 4–7): prioritas difficulty 3 (MOTS), campuran 2–4.
-        - Level tinggi / Puncak (Lv. 8+): prioritas difficulty 4–5 (HOTS),
-          mengutamakan soal tabel, grafik SVG, diagram, dan matriks Benar/Salah.
-     3. Blokir pengulangan pada 4 skenario wajib:
-        - Antar-pos dalam 1 gunung (blokir id & conceptKey)
-        - Ulang pos saat oksigen habis (`isRetry: true`): blokir keras seluruh
-          lastAttemptIds & lastAttemptConcepts dari percobaan gagal sebelumnya
-        - Lanjut ke gunung lain walau level sama (kecualikan seluruh seenIds
-          & seenConceptKeys dari gunung sebelumnya)
-        - Dalam 1 batch pos: nol duplikat id maupun conceptKey
-     4. Fallback aman saat pool 100% habis: hanya reset riwayat TERLAMA sambil
-        TETAP memblokir lastAttemptIds & lastAttemptConcepts.
-   Kompatibel Browser (window.EK.mountainQuestionEngine) & Node.js.
-   ========================================================================== */
+// Engine Anti-Repeat Ketat Mode Naik Gunung
 (function (root, factory) {
   const schema =
     typeof module !== 'undefined' && module.exports

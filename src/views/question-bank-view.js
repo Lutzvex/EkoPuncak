@@ -1,10 +1,4 @@
-/* ==========================================================================
-   Module 8 — Bank Soal HOTS Ekonomi & Persiapan TKA / UTBK-SNBT (`#question-bank`)
-   - Hirarki Accordion 3 Tingkat (4 Paket: 240/260/250/300 -> 14 Bab -> 69 Sub-Bab)
-   - Filter Paket, 3 Quick Hub Cards, Rekap & Evaluasi Kelemahan per Paket/Sub-Bab
-   - Workspace Pengerjaan Soal: Grid Nomor 1..N, Flag Ragu-ragu, Mode Latihan
-     (Pembahasan Step-by-Step + +15 XP + EkoTutor AI) & Mode Tryout (Timer + IRT)
-   ========================================================================== */
+// Module 8 — Bank Soal HOTS Ekonomi & Persiapan TKA / UTBK-SNBT (`#question-bank`)
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 EK.views = EK.views || {};

@@ -1,8 +1,4 @@
-/* =========================================================
-   EkoPuncak — SPA Hash Router, Shell Header & Sidebar Controller
-   Handles #dashboard, #learning, #mountain, #tutor, #room, #leaderboard, #settings
-   Anti-Blank: langsung merender Dashboard saat DOMContentLoaded
-   ========================================================= */
+// SPA Hash Router, Shell Header & Sidebar Controller
 window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 (function () {
   const EK = window.EK;

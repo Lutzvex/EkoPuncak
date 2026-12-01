@@ -1,15 +1,4 @@
-/* =========================================================
-   Module 6 — Pusat Challenge, Mini-Mode, 24 Lencana & Papan Peringkat 5 Kasta Liga
-   100% Grade-Locked per Angkatan & 100% Real-Time Multi-User Supabase
-   - ⚔️ Pusat Challenge:
-     * 4 Daily Quests (reset 00:00 WIB) + tombol "🎁 Klaim Hadiah XP"
-     * 3 Weekly Expeditions (reset mingguan) + tombol "🎁 Klaim Hadiah XP"
-     * ⚡ Speedrun Hitungan/Kurva (3 Menit / 180s) + Rekor Kelas
-     * 💀 Sudden Death HOTS (1 Nyawa + Streak Multiplier x1 → x3)
-     * 👹 Boss Battle Akhir Bab (20 Soal HOTS, terbuka saat progres bab ≥ 50%, Trofi Bab + +250 XP)
-     * 🏅 Lemari 24 Lencana Bertingkat per Kelas (Perunggu → Perak → Emas)
-   - 🏆 5 Kasta Liga Angkatan (Perunggu, Perak, Emas, Safir, Zamrud)
-   ========================================================= */
+// Module 6 — Pusat Challenge, Mini-Mode, 24 Lencana & Papan Peringkat 5 Kasta Liga
 window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 EK.views = EK.views || {};
 
@@ -29,7 +18,7 @@ EK.views = EK.views || {};
     return 1;
   }
 
-  /* ==================== 1. PLAYABLE MINI-MODE: SPEEDRUN 3 MENIT (180s) ==================== */
+  // 1. PLAYABLE MINI-MODE: SPEEDRUN 3 MENIT (180s)
   function openSpeedrun3MinModal(onComplete, myGrade) {
     const g = [10, 11, 12].includes(Number(myGrade)) ? Number(myGrade) : (store.userGrade ? store.userGrade() : 11);
     const hub = EK.data && EK.data.challengeHub;
@@ -145,7 +134,7 @@ EK.views = EK.views || {};
     }, 1000);
   }
 
-  /* ==================== 2. PLAYABLE MINI-MODE: SUDDEN DEATH HOTS (1 NYAWA) ==================== */
+  // 2. PLAYABLE MINI-MODE: SUDDEN DEATH HOTS (1 NYAWA)
   function openSuddenDeathModal(onComplete, myGrade) {
     const g = [10, 11, 12].includes(Number(myGrade)) ? Number(myGrade) : (store.userGrade ? store.userGrade() : 11);
     const hub = EK.data && EK.data.challengeHub;
@@ -252,7 +241,7 @@ EK.views = EK.views || {};
     paint();
   }
 
-  /* ==================== 3. PLAYABLE MINI-MODE: BOSS BATTLE AKHIR BAB (20 SOAL HOTS) ==================== */
+  // 3. PLAYABLE MINI-MODE: BOSS BATTLE AKHIR BAB (20 SOAL HOTS)
   function openBossBattleModal(boss, onComplete) {
     const hub = EK.data && EK.data.challengeHub;
     const pool = hub ? hub.buildGradeQuestionPool(boss.grade, boss.questionCount, boss.chapterId) : [];

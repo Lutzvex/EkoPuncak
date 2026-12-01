@@ -1,21 +1,4 @@
-/* ==========================================================================
-   EkoPuncak — Standarisasi Skema Soal Universal (Backward-Compatible)
-   File: src/utils/question-schema.js
-   --------------------------------------------------------------------------
-   Menormalisasi seluruh format soal EkoPuncak (soal baru maupun warisan dari
-   Buku Paket, Arsip Internet, Hybrid Engine, & Kurikulum) ke 1 skema baku:
-     - id, conceptKey, grade (10|11|12), chapter (persis kurikulum EkoPuncak)
-     - sourceType: 'buku_paket' | 'arsip_internet' | 'adaptif_ai'
-     - sourceLabel: string sumber spesifik
-     - questionType: 'pg' | 'matrix_tf'
-     - difficulty: 1 | 2 | 3 | 4 | 5 (1-2 LOTS, 3 MOTS, 4-5 HOTS)
-     - media (opsional): table | chart_line | chart_bar | curve_supply_demand
-       | diagram_flow | image
-     - PG: options[5] + answerIndex (0..4)
-     - Matrix TF: statements[{ text, answer, explanation? }] (min 3 baris)
-     - solution: langkah pembahasan bersih tanpa sintaks LaTeX mentah
-   Kompatibel Browser (window.EK.questionSchema) & Node.js (module.exports).
-   ========================================================================== */
+// Standarisasi Skema Soal Universal (Backward-Compatible)
 (function (root, factory) {
   const api = factory();
   if (typeof module !== 'undefined' && module.exports) {
@@ -478,11 +461,7 @@
     return unique;
   }
 
-  /**
-   * Menentukan `conceptKey` mikro yang stabil:
-   * - Dua soal parametrik beda angka tetapi pola/konsep sama menghasilkan `conceptKey` IDENTIK.
-   * - Dua soal yang berbeda konsep di bab yang sama menghasilkan `conceptKey` BERBEDA.
-   */
+  // Menentukan `conceptKey` mikro yang stabil:
   function deriveConceptKey(raw, grade, chapter) {
     const explicit = String(raw.conceptKey || raw.concept_key || '').trim();
     if (explicit) {

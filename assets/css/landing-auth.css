@@ -1,7 +1,4 @@
-/* ==========================================================================
-   EkoPuncak — Landing Page & Authentication Styles
-   3D Tactile Gamification, Real-Time Validation & 6-Digit OTP Verification
-   ========================================================================== */
+/* Landing Page & Authentication Styles */
 
 :root {
   --border: var(--line, #E2E8F0);
@@ -13,9 +10,7 @@
   --emerald-dark: var(--green-d, #059669);
 }
 
-/* --------------------------------------------------------------------------
-   1. Public Navbar (index.html & login.html)
-   -------------------------------------------------------------------------- */
+/* 1. Public Navbar (index.html & login.html) */
 .lp-nav {
   position: sticky;
   top: 0;
@@ -99,9 +94,7 @@
   gap: 10px;
 }
 
-/* --------------------------------------------------------------------------
-   2. Hero Section & Interactive Mountain Checkpoint Card
-   -------------------------------------------------------------------------- */
+/* 2. Hero Section & Interactive Mountain Checkpoint Card */
 .lp-hero {
   position: relative;
   overflow: hidden;
@@ -349,9 +342,7 @@
   flex-shrink: 0;
 }
 
-/* --------------------------------------------------------------------------
-   3. Section Containers, Bento Grid & Curriculum Tabs
-   -------------------------------------------------------------------------- */
+/* 3. Section Containers, Bento Grid & Curriculum Tabs */
 .lp-section {
   max-width: 1240px;
   margin: 0 auto;
@@ -618,9 +609,7 @@
   gap: 20px;
 }
 
-/* --------------------------------------------------------------------------
-   4. Authentication Split Page (login.html) & 60 FPS Motion Layer
-   -------------------------------------------------------------------------- */
+/* 4. Authentication Split Page (login.html) & 60 FPS Motion Layer */
 .auth-shell {
   min-height: calc(100vh - 76px);
   max-width: 1200px;
@@ -1984,9 +1973,7 @@
   }
 }
 
-/* ==========================================================================
-   FIRST-TIME INTERACTIVE ONBOARDING WIZARD (Mode Web App Mobile + ?onboarding=1)
-   ========================================================================== */
+/* FIRST-TIME INTERACTIVE ONBOARDING WIZARD (Mode Web App Mobile + ?onboarding=1) */
 html.ob-booting .lp-nav,
 html.ob-booting .auth-shell,
 body.ob-wizard-active .lp-nav,
@@ -2719,9 +2706,7 @@ body.ob-wizard-active .auth-shell {
   background: #EEF2FF;
 }
 
-/* ==========================================================================
-   8. Real-Time Password Strength, Confirm Password Validation & 6-Digit OTP
-   ========================================================================== */
+/* 8. Real-Time Password Strength, Confirm Password Validation & 6-Digit OTP */
 
 /* Inline Validation Feedback & Borders */
 .auth-field-feedback {
@@ -3108,9 +3093,7 @@ body.ob-wizard-active .auth-shell {
   border: 2px solid var(--border);
 }
 
-/* ==========================================================================
-   9. Dark Mode Harmonization for Auth, Validation & 6-Digit OTP
-   ========================================================================== */
+/* 9. Dark Mode Harmonization for Auth, Validation & 6-Digit OTP */
 [data-theme="dark"] .auth-showcase {
   background: linear-gradient(160deg, #0F1E2E 0%, #132238 55%, #1A1F38 100%) !important;
   border-color: #2A3D58 !important;
@@ -3280,9 +3263,7 @@ body.ob-wizard-active .auth-shell {
 [data-theme="dark"] .ob-auth-banner small { color: #CBD5E1; }
 
 
-/* ==========================================================================
-   Portal Guru — Login/Daftar Switch Link & Pas Foto Biru/Merah Selector
-   ========================================================================== */
+/* Portal Guru — Login/Daftar Switch Link & Pas Foto Biru/Merah Selector */
 .auth-card [hidden],
 .auth-teacher-badge[hidden],
 .auth-teacher-switch-btn[hidden] {
@@ -3410,9 +3391,7 @@ body.ob-wizard-active .auth-shell {
   }
 }
 
-/* ==========================================================================
-   10. Auth Page Theme Toggle & Complete Deep Navy Slate Dark Mode Coverage
-   ========================================================================== */
+/* 10. Auth Page Theme Toggle & Complete Deep Navy Slate Dark Mode Coverage */
 .auth-theme-toggle {
   width: 38px;
   height: 38px;

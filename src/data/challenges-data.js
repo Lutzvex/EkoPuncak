@@ -1,15 +1,4 @@
-/* ==========================================================================
-   EkoPuncak — Pusat Challenge & Misi Berlapis per Kelas (100% Grade-Locked)
-   File: src/data/challenges-data.js
-   - 4 Daily Quests (reset 00:00 WIB) dengan tombol Klaim Hadiah XP
-   - 3 Weekly Expeditions (reset mingguan) dengan tombol Klaim Hadiah XP
-   - 3 Mini-Mode Bermain Aktif:
-     1) ⚡ Speedrun Hitungan/Kurva (3 Menit / 180s)
-     2) 💀 Sudden Death HOTS (1 Nyawa + Streak Multiplier x1 → x3)
-     3) 👹 Boss Battle Akhir Bab (20 Soal HOTS, terbuka saat progres bab >= 50%)
-   - 24 Pencapaian / Lencana Bertingkat per Kelas (Perunggu → Perak → Emas)
-   - 100% Mulai dari 0 untuk akun baru & 100% White-Label
-   ========================================================================== */
+// Pusat Challenge & Misi Berlapis per Kelas (100% Grade-Locked)
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 EK.data = EK.data || {};

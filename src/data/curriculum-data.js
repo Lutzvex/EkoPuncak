@@ -1,11 +1,4 @@
-/* =========================================================
-   EkoPuncak — Ekspansi Masif Kurikulum Video & Perpustakaan Modul PDF (Per Kelas)
-   - Kelas 10 (Fase E): 12 Bab · 40 Video Pembelajaran · 36 Dokumen PDF
-   - Kelas 11 (Fase F1): 10 Bab · 37 Video Pembelajaran · 30 Dokumen PDF
-   - Kelas 12 (Fase F2): 9 Bab  · 36 Video Pembelajaran · 27 Dokumen PDF
-   - TOTAL: 31 Bab · 113 Video Terkurasi (3 Kategori) · 93 Modul PDF Siap Baca & Unduh
-   100% White-Label (Tanpa Google Drive/Docs/Sheets mentah, tanpa merek pihak lain)
-   ========================================================= */
+// Ekspansi Masif Kurikulum Video & Perpustakaan Modul PDF (Per Kelas)
 window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 EK.data = EK.data || {};
 
@@ -68,7 +61,7 @@ EK.data = EK.data || {};
 
   /* Katalog lengkap 113 video pembelajaran terkurasi (3–4 video per bab) */
   const CHAPTER_VIDEOS_MAP = {
-    /* ==================== KELAS 10 (12 BAB · 40 VIDEO) ==================== */
+    // KELAS 10 (12 BAB · 40 VIDEO)
     'k10-1': [
       { id: 'k10-1-v1', category: 'konsep', title: 'Bedah Konsep Inti: Kelangkaan, Pilihan & Pembagian Ilmu Ekonomi', channel: 'Shafira Mentari Putri', duration: '20:57', youtubeId: '30-QRbUA_w4', focus: 'Kelangkaan (Scarcity), motif ekonomi, ekonomi mikro vs makro.' },
       { id: 'k10-1-v2', category: 'praktik', title: 'Langkah Hitungan Biaya Peluang (Opportunity Cost) & Skala Prioritas', channel: 'Edcent', duration: '07:41', youtubeId: 'PnrCODo7pd8', focus: 'Menghitung biaya peluang pada kasus pilihan usaha & kuliah.' },
@@ -134,7 +127,7 @@ EK.data = EK.data || {};
       { id: 'k10-12-v3', category: 'hots', title: 'Pembahasan Soal HOTS Pemilihan Akad Pembiayaan UMKM & Perhitungan Nisbah', channel: 'dewi noor sani', duration: '10:15', youtubeId: 'iDqAp61WaRo', focus: 'Membedakan pembagian kerugian pada Mudharabah vs Musyarakah.' },
     ],
 
-    /* ==================== KELAS 11 (10 BAB · 37 VIDEO) ==================== */
+    // KELAS 11 (10 BAB · 37 VIDEO)
     'k11-1': [
       { id: 'k11-1-v1', category: 'konsep', title: 'Bedah Konsep Inti: Urutan PDB/GDP, PNB/GNP, NNP, NNI, PI & DI', channel: 'Edcent', duration: '26:15', youtubeId: 'zqQJ2_IQP8o', focus: 'Perbedaan kewilayahan (GDP) vs kewarganegaraan (GNP) & transfer payment.' },
       { id: 'k11-1-v2', category: 'praktik', title: 'Langkah Hitungan 3 Metode PDB (Produksi/Value Added, Pendapatan, Pengeluaran)', channel: 'Edcent', duration: '26:15', youtubeId: 'zqQJ2_IQP8o', focus: 'Menghindari double counting pada metode nilai tambah.' },
@@ -193,7 +186,7 @@ EK.data = EK.data || {};
       { id: 'k11-10-v3', category: 'hots', title: 'Pembahasan Soal HOTS Analisis Risiko-Return Portofolio & Dampak Kerja Sama Regional', channel: 'Portal Sekolah', duration: '19:30', youtubeId: 'DGGpElXCmcY', focus: 'Kasus aliran modal asing (FDI vs portofolio) di pasar modal Indonesia.' },
     ],
 
-    /* ==================== KELAS 12 (9 BAB · 36 VIDEO) ==================== */
+    // KELAS 12 (9 BAB · 36 VIDEO)
     'k12-1': [
       { id: 'k12-1-v1', category: 'konsep', title: 'Bedah Konsep Inti: Akuntansi sebagai Sistem Informasi & Pemakai Internal-Eksternal', channel: 'Biper Pusat', duration: '25:21', youtubeId: 'Ub8sE6cmGKs', focus: 'Kebutuhan informasi investor, kreditur, pemerintah, dan manajemen.' },
       { id: 'k12-1-v2', category: 'praktik', title: 'Simulasi Klasifikasi Akun (Riil vs Nominal), Kode Akun & Aturan Saldo Normal', channel: 'dewi noor sani', duration: '09:44', youtubeId: '_s6QryxaPdQ', focus: 'Menghafal kode 1–5 dan mekanisme saldo normal H-U-M-P-B.' },

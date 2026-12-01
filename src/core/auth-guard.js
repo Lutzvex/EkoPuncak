@@ -1,9 +1,4 @@
-/* ==========================================================================
-   EkoPuncak — Session Validator & Cloud Hydrator (src/core/auth-guard.js)
-   Melindungi app.html: wajib login dengan akun terdaftar (tanpa akun demo palsu).
-   Juga mendeteksi tautan konfirmasi email (URL hash #access_token / ?code)
-   agar siswa yang mengklik link verifikasi inbox langsung melengkapi profil & masuk Dashboard.
-   ========================================================================== */
+// Session Validator & Cloud Hydrator (src/core/auth-guard.js)
 window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 (function () {
   const EK = window.EK;
@@ -100,13 +95,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       return this.ensureSession();
     },
 
-    /**
-     * Sinkronisasi latar belakang dua arah dengan Cloud (Web ⇄ Mobile):
-     * 1. Pull data terbaru dari Supabase (profiles + user_sync_state + user_progress + mountain + attempts).
-     * 2. Merge ke state lokal tanpa menghapus progres lebih tinggi atau foto avatar lokal.
-     * 3. Jika Cloud masih kosong / tertinggal dibanding state Web lokal (XP, video, PDF, pos, soal, foto),
-     *    langsung lakukan initial push ke Supabase agar perangkat Mobile langsung menerima data terbaru!
-     */
+    // Sinkronisasi latar belakang dua arah dengan Cloud (Web ⇄ Mobile):
     async syncWithCloud() {
       if (!EK.db) return { ok: false, mode: 'local' };
       const sumExpeditionScore = (expObj) => {

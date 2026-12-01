@@ -1,7 +1,4 @@
-/* =========================================================
-   Kurikulum Ekonomi — KELAS 10 (Fase E · Pos 1 s.d. Pos 12 · 12 Bab Lengkap)
-   Terintegrasi dengan 24 Video YouTube (12 Video Utama + 12 Video Pendukung)
-   ========================================================= */
+// Kurikulum Ekonomi — KELAS 10 (Fase E · Pos 1 s.d. Pos 12 · 12 Bab Lengkap)
 window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 EK.data = EK.data || {};
 EK.data.chapters = EK.data.chapters || [];

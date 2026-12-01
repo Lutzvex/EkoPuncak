@@ -1,21 +1,4 @@
-/* ==========================================================================
-   EkoPuncak — Renderer Media Visual, Bintang Kesulitan & Evaluator Soal
-   File: src/utils/question-renderer.js
-   --------------------------------------------------------------------------
-   Modul aman anti-XSS (semua teks melewati escapeHtml & validasi URL ketat)
-   yang dapat dipakai bersama oleh Bank Soal, Mode Naik Gunung & Portal Guru:
-     1. renderQuestionMedia(media):
-        - table (tabel akuntansi/data responsif, angka rata kanan tabular-nums)
-        - curve_supply_demand (SVG kurva S/D + pergeseran + titik keseimbangan)
-        - chart_line (SVG grafik garis inflasi/PDB/kurs/Lorenz)
-        - chart_bar (SVG grafik batang perbandingan makro/fiskal)
-        - diagram_flow (SVG circular flow / siklus akuntansi / alur kebijakan)
-        - image (gambar/infografis berbingkai + caption, validasi URL ketat)
-     2. renderDifficultyStars(difficulty): 5 bintang emas/amber (★/☆) + tier
-     3. renderMatrixTrueFalse(question, opts): tabel pernyataan Benar/Salah
-     4. evaluateQuestionAnswer(question, userAnswer): evaluator PG & matrix_tf
-   Kompatibel Browser (window.EK.questionRenderer) & Node.js (module.exports).
-   ========================================================================== */
+// Renderer Media Visual, Bintang Kesulitan & Evaluator Soal
 (function (root, factory) {
   const schema =
     typeof module !== 'undefined' && module.exports
@@ -75,7 +58,7 @@
       </div>`;
   }
 
-  /* ---------------- 1. TABEL AKUNTANSI & DATA MAKRO ---------------- */
+  // 1. TABEL AKUNTANSI & DATA MAKRO
   function renderTableMedia(media) {
     const headers = Array.isArray(media.headers) ? media.headers : [];
     const rows = Array.isArray(media.rows) ? media.rows : [];
@@ -120,7 +103,7 @@
       </figure>`;
   }
 
-  /* ---------------- 2. SVG KURVA PERMINTAAN & PENAWARAN ---------------- */
+  // 2. SVG KURVA PERMINTAAN & PENAWARAN
   function renderSupplyDemandSvg(media) {
     const d = (media && media.data) || {};
     const xLabel = esc(d.xLabel || 'Kuantitas (Q)');
@@ -220,7 +203,7 @@
       </figure>`;
   }
 
-  /* ---------------- 3. SVG GRAFIK GARIS (INFLASI / PDB / KURS / LORENZ) ---------------- */
+  // 3. SVG GRAFIK GARIS (INFLASI / PDB / KURS / LORENZ)
   function renderLineChartSvg(media) {
     const d = (media && media.data) || {};
     const labels = Array.isArray(d.labels) && d.labels.length ? d.labels : ['2021', '2022', '2023', '2024', '2025'];
@@ -287,7 +270,7 @@
       </figure>`;
   }
 
-  /* ---------------- 4. SVG GRAFIK BATANG (PDB / APBN / EKSPOR) ---------------- */
+  // 4. SVG GRAFIK BATANG (PDB / APBN / EKSPOR)
   function renderBarChartSvg(media) {
     const d = (media && media.data) || {};
     const labels = Array.isArray(d.labels) && d.labels.length ? d.labels : ['Q1', 'Q2', 'Q3', 'Q4'];
@@ -332,7 +315,7 @@
       </figure>`;
   }
 
-  /* ---------------- 5. SVG DIAGRAM ALUR (CIRCULAR FLOW / KEBIJAKAN / SIKLUS) ---------------- */
+  // 5. SVG DIAGRAM ALUR (CIRCULAR FLOW / KEBIJAKAN / SIKLUS)
   function renderFlowDiagramSvg(media) {
     const d = (media && media.data) || {};
     const kind = String(d.diagramKind || d.kind || 'circular_flow').toLowerCase();
@@ -430,7 +413,7 @@
       </figure>`;
   }
 
-  /* ---------------- 6. GAMBAR / INFOGRAFIS AMAN ---------------- */
+  // 6. GAMBAR / INFOGRAFIS AMAN
   function renderImageMedia(media) {
     const src = safeImageUrl(media.src);
     if (!src) return '';
@@ -480,9 +463,7 @@
     return `<div class="qr-media-stack">${htmlBlocks.join('')}</div>`;
   }
 
-  /**
-   * Menampilkan 5 bintang tingkat kesulitan (★ aktif warna emas/amber, ☆ redup).
-   */
+  // Menampilkan 5 bintang tingkat kesulitan (star aktif warna emas/amber, redup).
   function renderDifficultyStars(difficulty, { showTier = true } = {}) {
     const level = Math.max(1, Math.min(5, Math.round(Number(difficulty) || 3)));
     const tier = level <= 2 ? 'LOTS' : level === 3 ? 'MOTS' : 'HOTS';
@@ -534,12 +515,7 @@
     return '<span class="qr-src-badge is-ai">Adaptif AI</span>';
   }
 
-  /**
-   * Merender 5 kartu opsi Pilihan Ganda (A–E) ala GO Expert:
-   *  - mode 'attempt'     : 5 kartu klik nyaman desktop & mobile
-   *  - mode 'review'      : kunci hijau (✓), opsi salah (×), sorotan pilihan siswa (hijau/merah)
-   *  - mode 'teacher_key' : kunci hijau (✓) & opsi lain (×) tanpa tombol jawab
-   */
+  // Merender 5 kartu opsi Pilihan Ganda (A–E) ala GO Expert:
   function renderPgOptions(question, { mode = 'attempt', selectedIndex = null, pickAttr = 'data-qb-pick', disabled = false } = {}) {
     const q = normalizeQuestionSafe(question);
     if (!q) return '';
@@ -603,12 +579,7 @@
       </div>`;
   }
 
-  /**
-   * Merender tabel pernyataan Benar/Salah (matrix_tf) ala GO Expert:
-   *  - mode 'attempt'     : tabel Pernyataan | Benar | Salah dengan tombol radio bulat
-   *  - mode 'review'      : blok hijau di sel kunci + blok merah bila pilihan siswa meleset
-   *  - mode 'teacher_key' : blok hijau langsung pada kolom kunci tiap pernyataan
-   */
+  // Merender tabel pernyataan Benar/Salah (matrix_tf) ala GO Expert:
   function renderMatrixTrueFalse(
     question,
     {

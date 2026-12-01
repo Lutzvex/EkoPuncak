@@ -1,9 +1,4 @@
-/* =========================================================
-   Naik Gunung — 31 Pos Pendakian Berjenjang per Kelas (100% Grade-Locked)
-   - Kelas 10 (Fase E): 12 Pos (Basecamp – Pos 12) · Gunung Mikroekonomi & Kelembagaan
-   - Kelas 11 (Fase F1): 10 Pos (Pos 13 – Pos 22) · Gunung Makroekonomi, Kebijakan & Pasar Modal
-   - Kelas 12 (Fase F2): 9 Pos  (Pos 23 – Puncak 31) · Gunung Akuntansi, Ekonomi Digital & UTBK
-   ========================================================= */
+// Naik Gunung — 31 Pos Pendakian Berjenjang per Kelas (100% Grade-Locked)
 window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 EK.data = EK.data || {};
 

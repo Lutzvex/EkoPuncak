@@ -1,10 +1,4 @@
-/* ==========================================================================
-   EkoPuncak Portal Guru (Web) — Modul 1: Dasbor & Analitik Kelas
-   File: src/views/teacher/teacher-dashboard-view.js
-   - 4 Kartu KPI (Total Siswa, Kelas Aktif, Rata-Rata Penguasaan, Tugas Aktif)
-   - Peta Kelemahan Bab (Heatmap / Bar Chart agregasi jawaban salah siswa)
-   - Aktivitas Terbaru Siswa (Pos Gunung & Pengumpulan Tugas)
-   ========================================================================== */
+// EkoPuncak Portal Guru (Web) — Modul 1: Dasbor & Analitik Kelas
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 EK.views = EK.views || {};

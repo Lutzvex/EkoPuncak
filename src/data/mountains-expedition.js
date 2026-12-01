@@ -1,16 +1,12 @@
-/* ==========================================================================
-   EkoPuncak — Konfigurasi Ekspedisi Naik Gunung (10 Level · 26 Gunung + Mars)
-   File: src/data/mountains-expedition.js
-   Identik 100% dengan ekopuncak-mobile/src/data/mountains-expedition.js
-   ========================================================================== */
+// Konfigurasi Ekspedisi Naik Gunung (10 Level · 26 Gunung + Mars)
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 
 (function () {
   const STAR_THRESHOLDS = Object.freeze({
-    1: 60, // 1★ lulus >= 60%
-    2: 80, // 2★ >= 80%
-    3: 95, // 3★ >= 95%
+    1: 60, // 1-star lulus >= 60%
+    2: 80, // 2-star >= 80%
+    3: 95, // 3-star >= 95%
   });
 
   const EXPEDITION_LEVELS = Object.freeze([
@@ -601,7 +597,7 @@ window.EK = window.EkoPuncak;
       tagline: 'Atap Dunia 8.848 mdpl — 6 Pos puncak pembuktian Master Ekonomi!',
     },
 
-    /* Lv. ★ — Puncak Rahasia */
+    // Secret Lv — Puncak Rahasia
     {
       id: 'olympus_mons',
       order: 27,

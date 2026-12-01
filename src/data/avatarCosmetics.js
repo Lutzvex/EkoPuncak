@@ -1,11 +1,4 @@
-/* ==========================================================================
-   EkoPuncak — Katalog Border Avatar & Badge Pencapaian Khusus (Web)
-   File: src/data/avatarCosmetics.js
-   - 8 pasangan 1-ke-1 Border + Badge dengan syarat unlock otomatis dari progres nyata
-   - Opsi default: Tanpa Border (null) & Tanpa Badge (null)
-   - Auto-unlock khusus Guru (role === 'teacher'):
-     penakluk_puncak, cendekiawan_ekonomi, legenda_zamrud
-   ========================================================================== */
+// Katalog Border Avatar & Badge Pencapaian Khusus (Web)
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 

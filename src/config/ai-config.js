@@ -1,12 +1,4 @@
-/* ==========================================================================
-   EkoPuncak — Secure LLM API Client & Conversational Engine (`ai-config.js`)
-   File: src/config/ai-config.js
-   --------------------------------------------------------------------------
-   - Keamanan Pre-Production: TIDAK ADA API Key LLM yang di-hardcode di sisi
-     klien! Permintaan AI diarahkan melalui server-side proxy `/api/ekotutor`
-     (API key aman di Environment Variable Vercel + rate limiting + CORS ketat).
-   - Fallback lokal adaptif otomatis aktif jika proxy sedang offline/cooldown.
-   ========================================================================== */
+// Secure LLM API Client & Conversational Engine (`ai-config.js`)
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 
@@ -193,11 +185,7 @@ Gaya bicaramu cerdas, santai, jelas, langsung ke inti, dan luwes berbahasa Indon
     };
   }
 
-  /**
-   * Mengambil access_token Supabase yang valid:
-   * - Membaca sesi aktif dari `supabase.auth.getSession()`
-   * - Jika sesi kosong atau hampir kedaluwarsa (<= 60 detik), mencoba `refreshSession()` terlebih dahulu
-   */
+  // Mengambil access_token Supabase yang valid:
   async function getValidAccessToken() {
     try {
       const sbClient = EK.db && typeof EK.db.getClient === 'function' ? EK.db.getClient() : null;
@@ -351,11 +339,7 @@ Gaya bicaramu cerdas, santai, jelas, langsung ke inti, dan luwes berbahasa Indon
     }
   }
 
-  /**
-   * Memanggil API LLM sungguhan secara berurutan dengan dukungan batas waktu (timeoutMs).
-   * Mendukung teks, gambar Vision (`imageBase64`), dokumen (`documentContext`),
-   * bab kurikulum (`curriculumContext`), Mode Berpikir (`thinkingMode`), dan Mode Suara (`voiceMode`).
-   */
+  // Memanggil API LLM sungguhan secara berurutan dengan dukungan batas waktu (timeoutMs).
   async function callRealAI(messages = [], systemPrompt = ADAPTIVE_SYSTEM_PROMPT, opts = {}) {
     const cfg = currentConfig;
     const apiKey = String(cfg.apiKey || '').trim();
@@ -521,12 +505,7 @@ Gaya bicaramu cerdas, santai, jelas, langsung ke inti, dan luwes berbahasa Indon
     12: 'Kelas 12 SMA (Fase F2: Persamaan Dasar Akuntansi, Siklus Akuntansi Perusahaan Jasa, Siklus Akuntansi Perusahaan Dagang, HPP, Laporan Keuangan, Ekonomi Digital & Persiapan TKA/UTBK-SNBT)',
   };
 
-  /**
-   * Fungsi utama yang dipanggil oleh `#tutor`:
-   * 100% memanggil LLM asli lewat `/api/ekotutor` (Groq / Gemini fallback di server).
-   * TIDAK PERNAH fallback diam-diam ke bot template palsu — bila gagal, kembalikan status
-   * error yang jujur & jelas agar user langsung tahu penyebabnya.
-   */
+  // Fungsi utama yang dipanggil oleh `#tutor`:
   async function generateChatCompletion({
     prompt = '',
     history = [],

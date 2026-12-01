@@ -1,7 +1,4 @@
-/* =========================================================
-   Module 1 — Dashboard Akademik & Gamifikasi (Grade-Locked 100%)
-   Menampilkan Peta Progres Mendalam Khusus Kelas Aktif Siswa
-   ========================================================= */
+// Module 1 — Dashboard Akademik & Gamifikasi (Grade-Locked 100%)
 window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 EK.views = EK.views || {};
 

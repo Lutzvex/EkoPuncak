@@ -1,6 +1,4 @@
-/* ==========================================================================
-   EkoPuncak — Reusable Tryout 5-Option (A–E) Modal & Audio Hook (src/components/quiz-modal.js)
-   ========================================================================== */
+// Reusable Tryout 5-Option (A–E) Modal & Audio Hook (src/components/quiz-modal.js)
 window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 (function () {
   const EK = window.EK;

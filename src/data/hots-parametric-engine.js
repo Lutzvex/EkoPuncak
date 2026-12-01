@@ -1,12 +1,4 @@
-/* ==========================================================================
-   EkoPuncak — Dual-Layer Parametric & Analytical HOTS Engine
-   File: src/data/hots-parametric-engine.js
-   --------------------------------------------------------------------------
-   Menghasilkan soal HOTS Ekonomi & Akuntansi SMA (C4–C6) yang deterministik,
-   unik per nomor soal (`seed = subchapterCode + "#" + questionIndex`),
-   100% akurat secara matematis, dilengkapi pengecoh realistis & pembahasan
-   langkah demi langkah (0ms, siap online maupun offline tanpa template dangkal).
-   ========================================================================== */
+// Dual-Layer Parametric & Analytical HOTS Engine
 (function (root) {
   const BIZ_JASA = [
     'Bengkel Maju Jaya', 'Studio Desain Karsa', 'Klinik Gigi Harmoni', 'Laundry Express Prima',
@@ -182,10 +174,7 @@
     }, rng, subCode, qIndex, diff);
   }
 
-  /* =========================================================================
-     ENGINE 1: PERSAMAAN DASAR AKUNTANSI (H = U + M) — 12.01.01 & UTBK.03.01
-     8 arketipe berbeda per nomor agar nomor #1..#24 100% bervariasi!
-     ========================================================================= */
+  // ENGINE 1: PERSAMAAN DASAR AKUNTANSI (H = U + M) — 12.01.01 & UTBK.03.01
   function genPDA(subCode, qIndex, rng, diff) {
     const biz = BIZ_JASA[(qIndex * 3 + rint(0, 5, rng)) % BIZ_JASA.length];
     const owner = OWNERS[(qIndex * 2 + rint(0, 4, rng)) % OWNERS.length];
@@ -423,9 +412,7 @@
     }, rng, subCode, qIndex, diff);
   }
 
-  /* =========================================================================
-     ENGINE 2: JURNAL UMUM, BUKU BESAR 4 KOLOM, JURNAL KHUSUS & KOREKSI
-     ========================================================================= */
+  // ENGINE 2: JURNAL UMUM, BUKU BESAR 4 KOLOM, JURNAL KHUSUS & KOREKSI
   function genJurnalBukuBesar(subCode, qIndex, rng, diff) {
     const biz = BIZ_JASA[(qIndex * 2) % BIZ_JASA.length];
     const dag = BIZ_DAGANG[(qIndex * 3) % BIZ_DAGANG.length];
@@ -570,9 +557,7 @@
     return buildSebabAkibat(sebabJurnal[Math.floor(qIndex / 6) % sebabJurnal.length], rng, subCode, qIndex, diff);
   }
 
-  /* =========================================================================
-     ENGINE 3: AJP, KERTAS KERJA 10 KOLOM, JURNAL PENUTUP & AUDIT KESALAHAN
-     ========================================================================= */
+  // ENGINE 3: AJP, KERTAS KERJA 10 KOLOM, JURNAL PENUTUP & AUDIT KESALAHAN
   function genAJPWorksheetPenutup(subCode, qIndex, rng, diff) {
     const biz = BIZ_JASA[(qIndex * 3) % BIZ_JASA.length];
     const dag = BIZ_DAGANG[(qIndex * 2) % BIZ_DAGANG.length];
@@ -756,9 +741,7 @@
     }, rng, subCode, qIndex, diff);
   }
 
-  /* =========================================================================
-     ENGINE 4: HPP, LABA RUGI DAGANG, FIFO/AVERAGE, FOB & REVERSE ENGINEERING
-     ========================================================================= */
+  // ENGINE 4: HPP, LABA RUGI DAGANG, FIFO/AVERAGE, FOB & REVERSE ENGINEERING
   function genHPPPersediaanDagang(subCode, qIndex, rng, diff) {
     const dag = BIZ_DAGANG[(qIndex * 3) % BIZ_DAGANG.length];
     const mode = (qIndex - 1) % 5;
@@ -906,9 +889,7 @@
     }, rng, subCode, qIndex, diff);
   }
 
-  /* =========================================================================
-     ENGINE 5: RASIO KEUANGAN UMKM, REKONSILIASI BANK, EKONOMI DIGITAL & AUDIT
-     ========================================================================= */
+  // ENGINE 5: RASIO KEUANGAN UMKM, REKONSILIASI BANK, EKONOMI DIGITAL & AUDIT
   function genRasioDigitalAudit(subCode, qIndex, rng, diff) {
     const biz = BIZ_JASA[(qIndex * 3) % BIZ_JASA.length];
     const dag = BIZ_DAGANG[(qIndex * 2) % BIZ_DAGANG.length];
@@ -1075,9 +1056,7 @@
     }, rng, subCode, qIndex, diff);
   }
 
-  /* =========================================================================
-     ENGINE 6: BIAYA PELUANG, PPC, KELANGKAAN & SISTEM EKONOMI (10.01.* / UTBK.01.01)
-     ========================================================================= */
+  // ENGINE 6: BIAYA PELUANG, PPC, KELANGKAAN & SISTEM EKONOMI (10.01.* / UTBK.01.01)
   function genOpportunityCostSistem(subCode, qIndex, rng, diff) {
     const owner = OWNERS[(qIndex * 3) % OWNERS.length];
     const city = CITIES[(qIndex * 2) % CITIES.length];
@@ -1234,9 +1213,7 @@
     return buildSebabAkibat(sebabDasar[qIndex % sebabDasar.length], rng, subCode, qIndex, diff);
   }
 
-  /* =========================================================================
-     ENGINE 7: PERMINTAAN, PENAWARAN, PAJAK, SUBSIDI, SURPLUS & CIRCULAR FLOW
-     ========================================================================= */
+  // ENGINE 7: PERMINTAAN, PENAWARAN, PAJAK, SUBSIDI, SURPLUS & CIRCULAR FLOW
   function genKeseimbanganPajakSubsidi(subCode, qIndex, rng, diff) {
     const comm = COMMODITIES[(qIndex * 2) % COMMODITIES.length];
     const mode = (qIndex - 1) % 5;
@@ -1421,9 +1398,7 @@
     }, rng, subCode, qIndex, diff);
   }
 
-  /* =========================================================================
-     ENGINE 8: ELASTISITAS HARGA, SILANG, PENDAPATAN & TOTAL REVENUE (10.02.02)
-     ========================================================================= */
+  // ENGINE 8: ELASTISITAS HARGA, SILANG, PENDAPATAN & TOTAL REVENUE (10.02.02)
   function genElastisitas(subCode, qIndex, rng, diff) {
     const mode = (qIndex - 1) % 4;
     if (mode === 0) {
@@ -1519,9 +1494,7 @@
     return buildSebabAkibat(sebabElast[qIndex % sebabElast.length], rng, subCode, qIndex, diff);
   }
 
-  /* =========================================================================
-     ENGINE 9: BIAYA PRODUKSI, MR=MC (PPS vs MONOPOLI), KONSUMEN & PRODUSEN
-     ========================================================================= */
+  // ENGINE 9: BIAYA PRODUKSI, MR=MC (PPS vs MONOPOLI), KONSUMEN & PRODUSEN
   function genBiayaPasarKonsumenProdusen(subCode, qIndex, rng, diff) {
     const prod = BIZ_PROD[(qIndex * 2) % BIZ_PROD.length];
     const mode = (qIndex - 1) % 5;
@@ -1696,9 +1669,7 @@
     }, rng, subCode, qIndex, diff);
   }
 
-  /* =========================================================================
-     ENGINE 10: LJK (OJK/BI/LPS), KOPERASI SHU, BADAN USAHA, POAC & SYARIAH
-     ========================================================================= */
+  // ENGINE 10: LJK (OJK/BI/LPS), KOPERASI SHU, BADAN USAHA, POAC & SYARIAH
   function genLJKKoperasiManajemenSyariah(subCode, qIndex, rng, diff) {
     const owner = OWNERS[(qIndex * 3) % OWNERS.length];
 
@@ -1889,9 +1860,7 @@
     }, rng, subCode, qIndex, diff);
   }
 
-  /* =========================================================================
-     ENGINE 11: PDB, PNB→DI, PERTUMBUHAN RIIL, GINI & KETENAGAKERJAAN (11.01.*)
-     ========================================================================= */
+  // ENGINE 11: PDB, PNB→DI, PERTUMBUHAN RIIL, GINI & KETENAGAKERJAAN (11.01.*)
   function genPDBPendapatanNasional(subCode, qIndex, rng, diff) {
     const mode = (qIndex - 1) % 5;
 
@@ -2047,9 +2016,7 @@
     }, rng, subCode, qIndex, diff);
   }
 
-  /* =========================================================================
-     ENGINE 12: INFLASI, LASPEYRES, FISHER MV=PT, MONETER & FISKAL MULTIPLIER
-     ========================================================================= */
+  // ENGINE 12: INFLASI, LASPEYRES, FISHER MV=PT, MONETER & FISKAL MULTIPLIER
   function genInflasiMoneterFiskal(subCode, qIndex, rng, diff) {
     const mode = (qIndex - 1) % 5;
 
@@ -2175,9 +2142,7 @@
     }, rng, subCode, qIndex, diff);
   }
 
-  /* =========================================================================
-     ENGINE 13: PERDAGANGAN INTERNASIONAL, KOMPARATIF, KURS VALAS & NPI (11.04.*)
-     ========================================================================= */
+  // ENGINE 13: PERDAGANGAN INTERNASIONAL, KOMPARATIF, KURS VALAS & NPI (11.04.*)
   function genPerdaganganKursNPI(subCode, qIndex, rng, diff) {
     const owner = OWNERS[(qIndex * 2) % OWNERS.length];
     const mode = (qIndex - 1) % 4;
@@ -2288,9 +2253,7 @@
     }, rng, subCode, qIndex, diff);
   }
 
-  /* =========================================================================
-     ENGINE 14: APBN, PAJAK (PPh 21 UU HPP, PBB-P2, PPN) & PASAR MODAL (11.05–11.06)
-     ========================================================================= */
+  // ENGINE 14: APBN, PAJAK (PPh 21 UU HPP, PBB-P2, PPN) & PASAR MODAL (11.05–11.06)
   function genAPBNPajakPasarModal(subCode, qIndex, rng, diff) {
     const owner = OWNERS[(qIndex * 3) % OWNERS.length];
 
@@ -2450,9 +2413,7 @@
     }, rng, subCode, qIndex, diff);
   }
 
-  /* =========================================================================
-     ENGINE 15 & 16: UTBK-SNBT SEBAB–AKIBAT & MULTI-PERNYATAAN (UTBK.03.04 / 05)
-     ========================================================================= */
+  // ENGINE 15 & 16: UTBK-SNBT SEBAB–AKIBAT & MULTI-PERNYATAAN (UTBK.03.04 / 05)
   const UTBK_SEBAB_BANK = [
     { stmt: 'Kenaikan harga barang substitusi seperti daging ayam akan menggeser kurva permintaan daging sapi ke kanan atas.', reason: 'Konsumen cenderung mengalihkan belanja ke daging sapi yang menjadi relatif lebih murah dibandingkan daging ayam.', ansIdx: 0, hint: 'Barang substitusi memiliki elastisitas silang positif (+).', exp: 'Kedua pernyataan BENAR dan berhubungan sebab-akibat langsung.' },
     { stmt: 'Pada pasar persaingan sempurna jangka panjang, perusahaan masih dapat menikmati laba supernormal secara terus-menerus.', reason: 'Hambatan masuk (free entry) yang rendah mendorong perusahaan baru masuk pasar hingga harga turun ke titik AC minimum (laba normal).', ansIdx: 3, hint: 'Free entry menghilangkan laba supernormal PPS di jangka panjang.', exp: 'PERNYATAAN SALAH (jangka panjang PPS hanya mencetak laba normal); ALASAN BENAR.' },
@@ -2483,9 +2444,7 @@
     { intro: 'Perhatikan pernyataan mengenai APBN, Perpajakan, dan Utang Publik:', p: ['Tarif PPh Pasal 21 UU HPP menggunakan sistem tarif progresif berjenjang berdasarkan lapisan Penghasilan Kena Pajak (PKP).', 'PPN bersifat pajak tidak langsung dan regresif secara proporsi terhadap kelompok berpendapatan sangat rendah jika tanpa pengecualian barang pokok.', 'Dana Alokasi Umum (DAU) bertujuan mengurangi ketimpangan kemampuan keuangan antar-pemerintah daerah.', 'Defisit APBN Indonesia menurut UU Keuangan Negara diperbolehkan mencapai maksimal 15% dari PDB per tahun.'], correctKey: '123', hint: 'Batas defisit APBN UU No. 17 Tahun 2003 adalah maksimal 3% dari PDB.', exp: '(1), (2), dan (3) BENAR. (4) SALAH (batas UU adalah 3% PDB).' },
   ];
 
-  /* =========================================================================
-     ROUTER UTAMA DUAL-LAYER PARAMETRIC ENGINE (92 SUB-BAB TERCAKUP 100%)
-     ========================================================================= */
+  // ROUTER UTAMA DUAL-LAYER PARAMETRIC ENGINE (92 SUB-BAB TERCAKUP 100%)
   function generateParametricHotsQuestion(subchapterCode, questionIndex, subMeta = {}) {
     const subCode = String(subchapterCode || '10.01.01');
     const idx = Math.max(1, Number(questionIndex) || 1);

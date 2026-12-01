@@ -1,8 +1,4 @@
-/* =========================================================
-   EkoPuncak — Application Configuration
-   Gelar level, ambang XP, aturan Liga Zamrud, pilihan target,
-   dan preferensi default pengguna.
-   ========================================================= */
+// Application Configuration
 window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
 (function () {

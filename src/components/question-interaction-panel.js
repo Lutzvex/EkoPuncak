@@ -1,15 +1,4 @@
-/* ==========================================================================
-   EkoPuncak — Interactive Question Panel & Source Attribution (Web)
-   File: src/components/question-interaction-panel.js
-   Menangani:
-     1. Baris Atribusi Sumber WAJIB di bawah teks soal (internet_archive + link,
-        textbook badge, ai_generated chip)
-     2. Lencana Mini Jenis Media & Tipe Soal (Gambar, Grafik, Tabel, Benar/Salah)
-     3. UI Interaktif 4 Tipe Soal:
-        - 'mcq' & 'cause_effect' (Pilihan Ganda A–E)
-        - 'true_false_table' (Tabel Interaktif No | Pernyataan | Benar | Salah + evaluasi tiap baris)
-        - 'multi_select' (Pilihan Ganda Kompleks ber-checkbox + skor parsial/penuh)
-   ========================================================================== */
+// Interactive Question Panel & Source Attribution (Web)
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 EK.components = EK.components || {};
@@ -41,12 +30,7 @@ EK.components = EK.components || {};
       .join('');
   }
 
-  /**
-   * Baris Atribusi Sumber WAJIB tepat di bawah teks soal (sebelum opsi / tabel Benar-Salah):
-   *  - internet_archive: Sumber: {source_name} — {source_detail} + tautan eksternal klikable
-   *  - textbook        : Sumber: {source_name} ({source_detail})
-   *  - ai_generated    : Sumber: Soal Adaptif EkoTutor AI
-   */
+  // Baris Atribusi Sumber WAJIB tepat di bawah teks soal (sebelum opsi / tabel Benar-Salah):
   function renderSourceAttribution(qItem) {
     if (!qItem || typeof qItem !== 'object') return '';
     const srcType = qItem.source_type || 'ai_generated';

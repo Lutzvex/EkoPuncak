@@ -1,12 +1,4 @@
-/* ==========================================================================
-   EkoPuncak — Integrasi Koneksi Kelas Guru di Sisi Siswa (Web)
-   File: src/components/student-class-hub.js
-   - 1) Gabung Kelas dengan Kode 6 Digit (di Pengaturan & kartu ringan di Beranda)
-   - 2) Kartu "Tugas & Pengumuman Guru" di bagian atas Beranda siswa
-   - 3) Modal Pengerjaan Tugas (`Kerjakan Tugas →`) mendukung Pilihan Ganda A–E
-        & Tabel Benar/Salah lalu menyimpan skor ke `assignment_submissions`.
-   - TIDAK mengubah layout inti maupun progres siswa yang sudah berjalan!
-   ========================================================================== */
+// Integrasi Koneksi Kelas Guru di Sisi Siswa (Web)
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 
@@ -200,11 +192,7 @@ window.EK = window.EkoPuncak;
     });
   }
 
-  /**
-   * Slot ringkas di bagian atas Dashboard Siswa (`dashboard-view.js`):
-   * - Belum gabung kelas -> kartu compact opsional input kode 6 digit
-   * - Sudah gabung kelas -> banner prioritas "Tugas & Pengumuman Guru"
-   */
+  // Slot ringkas di bagian atas Dashboard Siswa (`dashboard-view.js`):
   async function renderDashboardSlot(slotEl) {
     const u = EK.u;
     const store = EK.store;

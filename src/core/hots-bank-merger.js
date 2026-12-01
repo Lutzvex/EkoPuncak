@@ -1,16 +1,4 @@
-/* ==========================================================================
-   EkoPuncak — Unified 3-Source HOTS Question Bank Merger (Web)
-   File: src/core/hots-bank-merger.js
-   Menggabungkan secara mulus:
-     1. 'textbook'         — Soal asli 3 Buku Paket Kemendikbudristek
-     2. 'internet_archive' — Soal terverifikasi Arsip Ujian & Portal Resmi
-     3. 'ai_generated'     — Soal Curated/Parametric/AI Adaptif EkoTutor AI
-   Dengan:
-     - Aturan Anti-Pemalsuan Sumber (validasi ketat URL & label)
-     - Prioritas soal Buku Paket & Arsip Internet bermedia visual di urutan awal
-     - Filter sumber dinamis ('all' | 'textbook' | 'internet_archive' | 'ai_generated')
-     - Evaluator lintas tipe soal ('mcq' | 'cause_effect' | 'true_false_table' | 'multi_select')
-   ========================================================================== */
+// Unified 3-Source HOTS Question Bank Merger (Web)
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 EK.core = EK.core || {};
@@ -597,11 +585,7 @@ EK.core = EK.core || {};
     return res;
   }
 
-  /**
-   * Menyusun pool Simulasi Ujian Waktu Nyata (Tryout) yang memadukan 3 sumber:
-   * - Memprioritaskan soal Buku Paket & Arsip Internet yang memiliki grafik/tabel/gambar/Benar-Salah terlebih dahulu.
-   * - Melengkapi sisa slot dengan soal AI secara merata lintas bab.
-   */
+  // Menyusun pool Simulasi Ujian Waktu Nyata (Tryout) yang memadukan 3 sumber:
   function buildMergedTryoutPool(grade, { count = 15, sourceFilter = 'all', difficultyFilter = 'all', packageCode = 'all' } = {}) {
     const g = Number(grade) || 10;
     const pkgs = hb.getPackagesByGrade(g).filter((p) => packageCode === 'all' || p.code === packageCode);
@@ -652,12 +636,7 @@ EK.core = EK.core || {};
     return picked.slice(0, count);
   }
 
-  /**
-   * Evaluator jawaban universal untuk seluruh 4 tipe soal:
-   *  - 'mcq' & 'cause_effect': answer = number (0..4)
-   *  - 'true_false_table': answer = array of boolean ([true, false, ...])
-   *  - 'multi_select': answer = array of selected indices ([0, 2, 3])
-   */
+  // Evaluator jawaban universal untuk seluruh 4 tipe soal:
   function evaluateQuestionAnswer(qItem, userAnswer) {
     if (!qItem || typeof qItem !== 'object') {
       return { isValid: false, isCorrect: false, scoreRatio: 0, selectedOption: null, answerPayload: null };

@@ -1,12 +1,4 @@
-/* ==========================================================================
-   EkoPuncak Portal Guru (Web) — Modul 2: Kelola Kelas & Rombel
-   File: src/views/teacher/teacher-classes-view.js
-   - + Buat Kelas Baru (Nama Rombel, Kelas 10/11/12, Tahun Ajaran) -> Kode 6 Digit
-   - Tombol Salin Kode & Mode Proyektor Besar untuk ditampilkan di papan kelas
-   - Daftar Siswa per Kelas: Avatar, Nama, XP, <LeagueRankEmblem size={22} />,
-     Progres Gunung (X/27), Lihat Detail Progres (bab tuntas, PDF, skor kuis),
-     dan tombol Keluarkan Anggota.
-   ========================================================================== */
+// EkoPuncak Portal Guru (Web) — Modul 2: Kelola Kelas & Rombel
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 EK.views = EK.views || {};

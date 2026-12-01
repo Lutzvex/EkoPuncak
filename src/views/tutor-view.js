@@ -1,12 +1,4 @@
-/* ==========================================================================
-   Module 4 — Interactive AI Tutor (`#tutor`) · EkoTutor AI (Modern Editorial UI)
-   - Ruang obrolan lega 100% ala ChatGPT/Gemini (max-width 820px terpusat)
-   - Topbar tipis minimalis 52px; Drawer Riwayat (kiri) & Panel Alat Hitung (kanan)
-     tertutup default dan geser keluar rapi hanya saat tombolnya diklik
-   - 100% memanggil LLM asli (/api/ekotutor -> Groq / Gemini fallback) — nol template palsu
-   - Composer kapsul modern: Lampiran (Foto Vision, PDF/TXT, Bab Kurikulum),
-     Toggle Berpikir (HOTS), Dikte (Web Speech API + Whisper fallback), & Mode Suara 2 Arah
-   ========================================================================== */
+// Module 4 — Interactive AI Tutor (`#tutor`) · EkoTutor AI (Modern Editorial UI)
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 EK.views = EK.views || {};
@@ -167,9 +159,7 @@ EK.views = EK.views || {};
     return str.replace(/<table(\b[^>]*)>([\s\S]*?)<\/table>/gi, '<div class="md-table-wrap"><table$1>$2</table></div>');
   }
 
-  /* ========================================================================
-     Render Utama View `#tutor`
-     ======================================================================== */
+  // Render Utama View `#tutor`
   EK.views.tutor = function (root) {
     document.documentElement.classList.add('tutor-immersive-active');
     const getMyGrade = () =>
@@ -1394,7 +1384,7 @@ EK.views = EK.views || {};
 
       triggerRegenerateMsg = regenerateBotMessage;
 
-      /* ================= PEMILIH BAB KURIKULUM (KELAS 10, 11, 12) ================= */
+      // PEMILIH BAB KURIKULUM (KELAS 10, 11, 12)
       const openCurriculumPickerModal = () => {
         if (!u || !u.modal) return;
         let pickGrade = getMyGrade();
@@ -1469,7 +1459,7 @@ EK.views = EK.views || {};
         });
       };
 
-      /* ================= MODE DIKTE (LIFECYCLE BERSIH, MIC METER & ANTI-HALUSINASI) ================= */
+      // MODE DIKTE (LIFECYCLE BERSIH, MIC METER & ANTI-HALUSINASI)
       const startDictationFallbackMediaRecorder = async () => {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
           u.toast?.('Browser ini tidak mendukung perekaman mikrofon.', { type: 'error' });
@@ -1720,7 +1710,7 @@ EK.views = EK.views || {};
         }
       };
 
-      /* ================= MODE SUARA 2 ARAH (MIC METER + PILIH MIC + ANTI-HALUSINASI) ================= */
+      // MODE SUARA 2 ARAH (MIC METER + PILIH MIC + ANTI-HALUSINASI)
       const renderVoiceOverlayDom = () => {
         if (!voiceOverlayOpen) return;
         let ov = document.getElementById('ekoVoiceModeOverlay');
@@ -2047,7 +2037,7 @@ EK.views = EK.views || {};
         renderVoiceOverlayDom();
       };
 
-      /* ================= KALKULATOR EKONOMI (DRAWER KANAN) ================= */
+      // KALKULATOR EKONOMI (DRAWER KANAN)
       const updateCalcPreview = () => {
         const ct = calcType.value;
         const val = (k) => +u.$(`[data-f="${k}"]`, calcFields)?.value || 0;

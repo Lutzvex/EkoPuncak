@@ -1,7 +1,4 @@
-/* ==========================================================================
-   EkoPuncak — Toast & Confirmation Modal Component (src/components/toast.js)
-   Augments EK.u.toast and provides rich confirmation dialogs
-   ========================================================================== */
+// Toast & Confirmation Modal Component (src/components/toast.js)
 window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 (function () {
   const EK = window.EK;

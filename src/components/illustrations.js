@@ -1,7 +1,4 @@
-/* =========================================================
-   EkoPuncak — Shared UI Illustrations & Visual Components
-   (Maskot Pendaki, Ring Gauge, Hero Art, Video Thumbnail SVG)
-   ========================================================= */
+// Shared UI Illustrations & Visual Components
 window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 (function () {
   const EK = window.EK;

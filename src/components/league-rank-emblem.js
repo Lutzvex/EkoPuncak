@@ -1,12 +1,4 @@
-/* ==========================================================================
-   EkoPuncak — Global <LeagueRankEmblem /> Component (Web)
-   File: src/components/league-rank-emblem.js
-   - Memetakan 5 Liga Ekonomi (Perunggu/bronze, Perak/silver, Emas/gold,
-     Safir/sapphire, Zamrud/emerald) ke aset PNG transparan 512x512.
-   - Aura glow premium per tier, animasi float/kilau halus untuk ukuran >= 64px
-     (menghormati pengaturan Aksesibilitas "Kurangi Animasi" / reduce-motion).
-   - Modal Selebrasi Naik Liga (`openRankUpModal`) dengan emblem ukuran 120px.
-   ========================================================================== */
+// Global <LeagueRankEmblem /> Component (Web)
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 EK.components = EK.components || {};
@@ -104,11 +96,7 @@ EK.components = EK.components || {};
       : String(str ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
-  /**
-   * Render HTML `<LeagueRankEmblem />`
-   * Dapat dipanggil sebagai `render({ tier, size, showGlow, animate, locked, className, alt })`
-   * maupun `render(tier, size, opts)`.
-   */
+  // Render HTML `<LeagueRankEmblem />`
   function render(tierOrProps, sizeArg, optsArg) {
     let props;
     if (tierOrProps && typeof tierOrProps === 'object' && ('tier' in tierOrProps || 'size' in tierOrProps || 'showGlow' in tierOrProps)) {

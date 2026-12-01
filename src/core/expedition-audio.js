@@ -1,19 +1,4 @@
-/* ==========================================================================
-   EkoPuncak — Mesin Audio Ekspedisi Bebas Hak Cipta (Multi-Instrument BGM WAV + SFX)
-   File: src/core/expedition-audio.js
-   --------------------------------------------------------------------------
-   - 6 SFX sintetis jernih via Web Audio API:
-     correct, wrong, combo, step_pos, summit_fanfare, chest_unlock
-   - 3 Zona BGM multi-instrumen bebas hak cipta (default volume 35% / 0.35):
-     * assets/audio/bgm/bgm_zone_1.wav (Lv.1-4 ceria petualangan, 108 BPM C Maj)
-     * assets/audio/bgm/bgm_zone_2.wav (Lv.5-7 megah fokus alpine, 94 BPM D Maj)
-     * assets/audio/bgm/bgm_zone_3.wav (Lv.8-10 & Mars epik boss, 116 BPM A Min)
-   - Penanganan autoplay policy browser: otomatis mencoba putar saat masuk peta,
-     dan bila diblokir browser langsung memasang unlock listener sekali-pakai
-     sehingga begitu user klik kartu gunung / tombol "Mulai" Pos, musik langsung
-     mengalir halus di peta maupun selama Kuis Pos!
-   - Toggle SFX dan BGM terpisah penuh dan tersinkron ke profil/Supabase.
-   ========================================================================== */
+// Mesin Audio Ekspedisi Bebas Hak Cipta (Multi-Instrument BGM WAV + SFX)
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 

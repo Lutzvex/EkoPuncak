@@ -1,16 +1,4 @@
-/* ==========================================================================
-   EkoPuncak Web — Komponen Global Resmi Maskot Pendaki "Raka"
-   File: src/components/raka-mascot.js
-   --------------------------------------------------------------------------
-   Desain SVG 100% IDENTIK pixel-for-pixel dengan RakaMascot di Mobile
-   (WelcomeOnboardingScreen & seluruh menu Naik Gunung):
-   - Kupluk biru-ungu (#4F46E5 -> #312E81) + brim (#6366F1) + pom-pom kuning-oranye
-     (#F59E0B) + emblem segitiga puncak putih di dahi
-   - Rompi hijau emerald (#10B981 -> #047857) + syal emas (#F59E0B) +
-     lencana kompas bulat putih-emerald di dada
-   - Ransel & lengan bernuansa oranye (#EA580C / #F97316 / #FDBA74)
-   Mendukung mood: 'happy' | 'wave' | 'think' | 'epic'
-   ========================================================================== */
+// Komponen Global Resmi Maskot Pendaki "Raka"
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 

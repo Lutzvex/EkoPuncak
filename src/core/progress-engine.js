@@ -1,20 +1,4 @@
-/* ==========================================================================
-   EkoPuncak — Unified Progress Engine (Single Source of Truth)
-   File: src/core/progress-engine.js
-   --------------------------------------------------------------------------
-   Satu mesin hitung terpadu `computeUnifiedGradeProgress(userState)` untuk
-   seluruh view (Dashboard, Belajar, Naik Gunung, Bank Soal HOTS, Tantangan & Liga):
-     A. Progres Per Bab (0% – 100%) dari 4 komponen nyata:
-        1) Video Materi Bab (30%)      : (videoSelesai / totalVideo) * 30
-        2) Modul PDF Bab (15%)         : (pdfDibaca / totalPdf) * 15
-        3) Kuis Bab / Pos Gunung (25%) : (posAtauKuisLulus ? 25 : rasioSkorTerbaik * 25)
-        4) Bank Soal HOTS Sub-Bab (30%): (soalHotsSelesaiDiBab / totalSoalHotsDiBab) * 30
-        Status Bab Tuntas (`isMastered = true`) bila progres bab >= 80%.
-     B. Penguasaan Kelas Global (0% – 100%) = Math.round(sum(babProgress) / totalBab)
-     C. Rekomendasi Bab Berikutnya (`nextActiveChapter`) & Pos Gunung (`nextPosIndex`)
-     D. Sinkronisasi Streak murni dari `active_dates` (WIB Asia/Jakarta) + Kalender 7 Hari
-     E. Sinkronisasi 24 Lencana Bertingkat + 4 Misi Harian + 3 Ekspedisi Mingguan
-   ========================================================================== */
+// Unified Progress Engine (Single Source of Truth)
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 
@@ -148,11 +132,7 @@ window.EK = window.EkoPuncak;
     return Array.from(set).sort();
   }
 
-  /**
-   * Hitung streak beruntun murni dari `active_dates`:
-   * Jumlah hari berturut-turut tanpa putus yang berakhir pada hari ini (WIB),
-   * atau berakhir kemarin jika hari ini belum beraktivitas.
-   */
+  // Hitung streak beruntun murni dari `active_dates`:
   function computeStreakFromActiveDates(activeDates, todayWib = getWibToday()) {
     const arr = Array.isArray(activeDates) ? activeDates : [];
     if (!arr.length) return 0;
@@ -381,11 +361,7 @@ window.EK = window.EkoPuncak;
     };
   }
 
-  /**
-   * ========================================================================
-   * SINGLE SOURCE OF TRUTH: computeUnifiedGradeProgress(userState, options)
-   * ========================================================================
-   */
+  // SINGLE SOURCE OF TRUTH: computeUnifiedGradeProgress(userState, options)
   function computeUnifiedGradeProgress(userState, opts = {}) {
     const S = userState || (EK.store && EK.store.get ? EK.store.get() : {}) || {};
     const usr = S.user || {};

@@ -1,7 +1,4 @@
-/* =========================================================
-   Kurikulum Ekonomi — KELAS 12 (Fase F2 · Pos 23 s.d. Puncak 31 · 9 Bab Lengkap)
-   Terintegrasi dengan 36 Video YouTube & 27 Modul PDF EkoPuncak
-   ========================================================= */
+// Kurikulum Ekonomi — KELAS 12 (Fase F2 · Pos 23 s.d. Puncak 31 · 9 Bab Lengkap)
 window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 EK.data = EK.data || {};
 EK.data.chapters = EK.data.chapters || [];

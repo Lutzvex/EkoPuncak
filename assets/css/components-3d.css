@@ -1,10 +1,6 @@
-/* =====================================================================
-   EkoPuncak — components-3d.css
-   Duolingo 3D chunky buttons & toggles, Ruangguru badges/chips,
-   GO Expert progress bars, forms, tabs, quiz options (A–E), modal & toast.
-   ===================================================================== */
+/* components-3d.css: Duolingo 3D chunky buttons & toggles, Ruangguru badges/chips, */
 
-/* ---------- 6. Buttons — Duolingo tactile 3D ---------- */
+/* 6. Buttons — Duolingo tactile 3D */
 .btn {
   --bc: var(--green); --bd: var(--green-d); --bt: #fff;
   position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
@@ -40,7 +36,7 @@
 .btn-ghost:hover:not(:disabled) { background: var(--slate-s); color: var(--ink); filter: none; }
 .btn-ghost:active:not(:disabled) { transform: none; border-bottom-width: 4px; margin-bottom: 0; }
 
-/* ---------- 7. Badges, chips, tags ---------- */
+/* 7. Badges, chips, tags */
 .badge { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 99px; background: var(--cs); color: var(--ct); font-size: 12px; font-weight: 800; line-height: 1.3; white-space: nowrap; }
 .badge svg { width: 14px; height: 14px; }
 .badge-solid { background: var(--c); color: #fff; }
@@ -53,7 +49,7 @@
 .tag { display: inline-block; padding: 3px 9px; border-radius: 8px; background: var(--slate-s); color: var(--slate-t); font-size: 12px; font-weight: 700; }
 .kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 6px; border: 2px solid var(--line); border-bottom-width: 3px; font-size: 11px; font-weight: 800; color: var(--muted); background: #fff; }
 
-/* ---------- 8. Progress & data viz ---------- */
+/* 8. Progress & data viz */
 .prog { position: relative; height: 14px; border-radius: 99px; background: #E9EDF2; overflow: hidden; }
 .prog > span { position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: var(--c); transition: width .7s cubic-bezier(.2, .8, .2, 1); min-width: 0; }
 .prog > span::after { content: ""; position: absolute; left: 8px; right: 8px; top: 3px; height: 4px; border-radius: 99px; background: rgba(255, 255, 255, .35); }
@@ -90,7 +86,7 @@
 .colchart .day { font-size: 12px; font-weight: 800; color: var(--faint); }
 .colchart .day.today { color: var(--ink); }
 
-/* ---------- 9. Forms ---------- */
+/* 9. Forms */
 .input { width: 100%; min-height: 46px; padding: 10px 14px; border-radius: 14px; border: 2px solid var(--line); background: var(--bg-soft); font-size: 14.5px; font-weight: 600; color: var(--ink); outline: none; transition: border-color .15s, background .15s; }
 .input:focus { border-color: var(--sky); background: #fff; }
 .input::placeholder { color: var(--faint); font-weight: 500; }
@@ -100,7 +96,7 @@ select.input { appearance: none; background-image: linear-gradient(45deg, transp
 .search svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--faint); width: 18px; height: 18px; }
 .search .input { padding-left: 42px; }
 
-/* ---------- 10. Tabs ---------- */
+/* 10. Tabs */
 .tabs { display: flex; gap: 6px; border-bottom: 2px solid var(--line); overflow-x: auto; overflow-y: hidden; }
 .tabs button { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 12px 14px; font-weight: 800; font-size: 14px; color: var(--faint); white-space: nowrap; }
 .tabs button svg { width: 18px; height: 18px; }
@@ -109,7 +105,7 @@ select.input { appearance: none; background-image: linear-gradient(45deg, transp
 .tabs button.active::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: 0; height: 4px; border-radius: 4px 4px 0 0; background: var(--c); }
 .pills { display: inline-flex; flex-wrap: wrap; gap: 8px; }
 
-/* ---------- 11. Quiz option — tombol 3D (A–E) ---------- */
+/* 11. Quiz option — tombol 3D (A–E) */
 .opt {
   width: 100%; display: flex; align-items: center; gap: 14px; text-align: left;
   padding: 12px 16px; min-height: 60px; border-radius: 16px;
@@ -152,7 +148,7 @@ select.input { appearance: none; background-image: linear-gradient(45deg, transp
 .timer.warn { background: var(--red-s); border-color: #FECACA; color: var(--red-d); animation: tick 1s infinite; }
 .timer.warn svg { color: var(--red-d); }
 
-/* ---------- 12. Modal & toast ---------- */
+/* 12. Modal & toast */
 body.modal-open { overflow: hidden !important; overscroll-behavior: none; }
 .modal-wrap { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; padding: 20px; background: rgba(15, 23, 42, .54); animation: fadeIn .18s ease; overflow-y: auto; }
 .modal { position: relative; width: 100%; max-height: calc(100vh - 40px); overflow-y: auto; background: #fff; border: 2px solid var(--line); border-radius: 24px; animation: popIn .3s cubic-bezier(.2, 1.15, .3, 1); }
@@ -171,13 +167,13 @@ body.modal-open { overflow: hidden !important; overscroll-behavior: none; }
 .float-xp { position: fixed; z-index: 10030; pointer-events: none; font-family: var(--font-display); font-weight: 900; font-size: 22px; color: var(--gold); -webkit-text-stroke: 1px var(--gold-d); animation: floatUp 1.3s ease-out forwards; }
 #confetti { position: fixed; inset: 0; z-index: 10010; pointer-events: none; }
 
-/* ---------- 13. Avatars ---------- */
+/* 13. Avatars */
 .avatar { flex-shrink: 0; border-radius: 99px; display: grid; place-items: center; font-weight: 800; color: #fff; border: 2px solid #fff; box-shadow: 0 0 0 2px var(--line); }
 .avatar-stack { display: flex; }
 .avatar-stack > * + * { margin-left: -10px; }
 .mascot { display: block; }
 
-/* ---------- 3D Toggle switch (Duolingo) ---------- */
+/* 3D Toggle switch (Duolingo) */
 .toggle { position: relative; display: inline-flex; flex-shrink: 0; width: 58px; height: 34px; cursor: pointer; }
 .toggle input { position: absolute; opacity: 0; width: 0; height: 0; }
 .toggle .track { position: absolute; inset: 0; border-radius: 99px; background: #E5E7EB; border: 2px solid #D1D5DB; border-bottom-width: 4px; transition: background .15s, border-color .15s; }
@@ -186,12 +182,12 @@ body.modal-open { overflow: hidden !important; overscroll-behavior: none; }
 .toggle input:checked + .track + .thumb { transform: translateX(24px); border-color: var(--green-d); }
 .toggle input:focus-visible + .track { outline: 3px solid var(--sky-s); outline-offset: 2px; }
 
-/* ---------- Range slider ---------- */
+/* Range slider */
 .range { -webkit-appearance: none; appearance: none; width: 100%; height: 12px; border-radius: 99px; background: #E9EDF2; outline: none; }
 .range::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; border-radius: 99px; background: #fff; border: 3px solid var(--c); box-shadow: 0 3px 0 var(--cd); cursor: pointer; }
 .range::-moz-range-thumb { width: 22px; height: 22px; border-radius: 99px; background: #fff; border: 3px solid var(--c); cursor: pointer; }
 
-/* ---------- Choice cards (pilih target / kelas) ---------- */
+/* Choice cards (pilih target / kelas) */
 .choice-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
 .choice { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 10px; border-radius: 14px; background: #fff; border: 2px solid var(--line); border-bottom-width: 4px; font-weight: 800; text-align: center; cursor: pointer; transition: background .12s, border-color .12s; }
 .choice:hover { background: var(--bg-soft); }
@@ -199,7 +195,7 @@ body.modal-open { overflow: hidden !important; overscroll-behavior: none; }
 .choice.active, .choice:has(input:checked) { background: var(--cs); border-color: var(--c); color: var(--ct); }
 .choice small { font-size: 11.5px; font-weight: 700; color: var(--muted); }
 
-/* ---------- Cloud status pill ---------- */
+/* Cloud status pill */
 .cloud-pill { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 12px; border: 2px solid var(--line); background: #fff; font-size: 12.5px; font-weight: 800; white-space: nowrap; color: var(--muted); }
 .cloud-pill .dot { width: 9px; height: 9px; border-radius: 99px; background: var(--faint); }
 .cloud-pill.online { color: var(--green-t); border-color: #A7F3D0; background: var(--green-50); }

@@ -1,16 +1,4 @@
-/* =========================================================
-   EkoPuncak — Integrated PDF Reader & Pure-JS Binary PDF 1.4 Engine
-   - Anti-Broken Link & 100% White-Label (tanpa Google Drive / Docs / Sheets)
-   - Menyediakan 3 jenis dokumen PDF resmi per bab:
-     1. Modul Lengkap Bab (.pdf)
-     2. Cheat Sheet Rumus & Kurva (.pdf)
-     3. Lembar Kerja Latihan Mandiri + Kunci (.pdf)
-   - Fitur:
-     * In-App PDF Reader Modal multi-halaman ("Baca PDF di Layar") + "+15 XP"
-     * Generator Binary PDF 1.4 asli (valid %PDF-1.4, header/watermark EkoPuncak,
-       typography rapi, pagination & unduh langsung sebagai .pdf bahkan offline)
-     * Integrasi opsional Supabase Storage bucket `course_pdfs` bila admin mengunggah file kustom
-   ========================================================= */
+// Integrated PDF Reader & Pure-JS Binary PDF 1.4 Engine
 window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
 (function () {
@@ -312,11 +300,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     };
   }
 
-  /**
-   * Pure-JS Binary PDF 1.4 Generator (tanpa dependensi eksternal / 100% offline-ready).
-   * Menghasilkan Uint8Array berformat valid `%PDF-1.4` dengan layout A4 (595 x 842 pt),
-   * header banner EkoPuncak, watermark halus, kotak rumus, pagination & xref yang sah.
-   */
+  // Pure-JS Binary PDF 1.4 Generator (tanpa dependensi eksternal / 100% offline-ready).
   function generatePdfBytes(chapter, docType) {
     const doc = buildDocument(chapter, docType);
     if (!doc) return new Uint8Array(0);

@@ -1,6 +1,4 @@
-/* =========================================================
-   Data sosial: lencana, siswa (leaderboard), room, tantangan
-   ========================================================= */
+// Data sosial: lencana, siswa (leaderboard), room, tantangan
 window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 EK.data = EK.data || {};
 

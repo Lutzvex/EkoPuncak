@@ -1,14 +1,4 @@
-/* ==========================================================================
-   EkoPuncak — Bank Soal Terkurasi Ekonomi SMA Kelas 10 (Fase E)
-   File: src/data/curated-bank-kelas10.js
-   --------------------------------------------------------------------------
-   66 soal orisinal unik lintas 12 Bab Kurikulum Ekonomi SMA Kelas 10:
-     - Sumber  : 10 buku_paket | 30 arsip_internet | 26 adaptif_ai
-     - Format  : 22 PG bertabel | 26 PG bergrafik/diagram SVG | 18 Matriks B/S
-     - Tingkat : 4 LOTS (1–2) | 36 MOTS (3) | 26 HOTS (4–5)
-   Seluruh soal mengikuti Skema Universal `src/utils/question-schema.js`
-   dan 100% kompatibel dengan `renderQuestionMedia()` di `question-renderer.js`.
-   ========================================================================== */
+// Bank Soal Terkurasi Ekonomi SMA Kelas 10 (Fase E)
 (function (root, factory) {
   const bank = factory();
   if (typeof module !== 'undefined' && module.exports) {
@@ -24,9 +14,7 @@
   'use strict';
 
   const CURATED_BANK_KELAS10 = [
-    /* ======================================================================
-       BAB 1: KONSEP DASAR ILMU EKONOMI (6 Soal: #01 - #06)
-       ====================================================================== */
+    // BAB 1: KONSEP DASAR ILMU EKONOMI (6 Soal: #01 - #06)
     {
       id: 'k10-cur-01',
       conceptKey: 'g10:bab1:biaya-peluang-manfaat-bersih-kerja',
@@ -268,9 +256,7 @@
       ],
     },
 
-    /* ======================================================================
-       BAB 2: MASALAH POKOK EKONOMI & SISTEM EKONOMI (5 Soal: #07 - #11)
-       ====================================================================== */
+    // BAB 2: MASALAH POKOK EKONOMI & SISTEM EKONOMI (5 Soal: #07 - #11)
     {
       id: 'k10-cur-07',
       conceptKey: 'g10:bab2:masalah-pokok-ekonomi-modern-umkm',
@@ -472,9 +458,7 @@
       ],
     },
 
-    /* ======================================================================
-       BAB 3: KEGIATAN EKONOMI & PERILAKU KONSUMEN-PRODUSEN (6 Soal: #12 - #17)
-       ====================================================================== */
+    // BAB 3: KEGIATAN EKONOMI & PERILAKU KONSUMEN-PRODUSEN (6 Soal: #12 - #17)
     {
       id: 'k10-cur-12',
       conceptKey: 'g10:bab3:hukum-gossen-1-utilitas-total-marjinal',
@@ -720,9 +704,7 @@
       ],
     },
 
-    /* ======================================================================
-       BAB 4: PELAKU EKONOMI & CIRCULAR FLOW DIAGRAM (5 Soal: #18 - #22)
-       ====================================================================== */
+    // BAB 4: PELAKU EKONOMI & CIRCULAR FLOW DIAGRAM (5 Soal: #18 - #22)
     {
       id: 'k10-cur-18',
       conceptKey: 'g10:bab4:circular-flow-dua-sektor-pasar-input-output',
@@ -916,9 +898,7 @@
       ],
     },
 
-    /* ======================================================================
-       BAB 5: PERMINTAAN, PENAWARAN, KESEIMBANGAN & ELASTISITAS (10 Soal: #23 - #32)
-       ====================================================================== */
+    // BAB 5: PERMINTAAN, PENAWARAN, KESEIMBANGAN & ELASTISITAS (10 Soal: #23 - #32)
     {
       id: 'k10-cur-23',
       conceptKey: 'g10:bab5:skedul-keseimbangan-excess-supply-beras',
@@ -1321,9 +1301,7 @@
       ],
     },
 
-    /* ======================================================================
-       BAB 6: STRUKTUR & BENTUK PASAR DALAM PEREKONOMIAN (6 Soal: #33 - #38)
-       ====================================================================== */
+    // BAB 6: STRUKTUR & BENTUK PASAR DALAM PEREKONOMIAN (6 Soal: #33 - #38)
     {
       id: 'k10-cur-33',
       conceptKey: 'g10:bab6:matriks-empat-struktur-pasar-utama',
@@ -1562,9 +1540,7 @@
       ],
     },
 
-    /* ======================================================================
-       BAB 7: LEMBAGA JASA KEUANGAN (OJK, PERBANKAN, IKNB & PASAR MODAL) (6 Soal: #39 - #44)
-       ====================================================================== */
+    // BAB 7: LEMBAGA JASA KEUANGAN (OJK, PERBANKAN, IKNB & PASAR MODAL) (6 Soal: #39 - #44)
     {
       id: 'k10-cur-39',
       conceptKey: 'g10:bab7:alur-tugas-pengawasan-terintegrasi-ojk',
@@ -1800,9 +1776,7 @@
       ],
     },
 
-    /* ======================================================================
-       BAB 8: BANK SENTRAL, SISTEM PEMBAYARAN & ALAT PEMBAYARAN (6 Soal: #45 - #50)
-       ====================================================================== */
+    // BAB 8: BANK SENTRAL, SISTEM PEMBAYARAN & ALAT PEMBAYARAN (6 Soal: #45 - #50)
     {
       id: 'k10-cur-45',
       conceptKey: 'g10:bab8:tiga-pilar-tugas-bank-indonesia-stabilitas-rupiah',
@@ -2044,9 +2018,7 @@
       ],
     },
 
-    /* ======================================================================
-       BAB 9: BADAN USAHA DALAM PEREKONOMIAN (BUMN, BUMD, BUMS) (4 Soal: #51 - #54)
-       ====================================================================== */
+    // BAB 9: BADAN USAHA DALAM PEREKONOMIAN (BUMN, BUMD, BUMS) (4 Soal: #51 - #54)
     {
       id: 'k10-cur-51',
       conceptKey: 'g10:bab9:perbandingan-perum-persero-bumd-bums',
@@ -2206,9 +2178,7 @@
       ],
     },
 
-    /* ======================================================================
-       BAB 10: PERKOPERASIAN & PERHITUNGAN SHU (4 Soal: #55 - #58)
-       ====================================================================== */
+    // BAB 10: PERKOPERASIAN & PERHITUNGAN SHU (4 Soal: #55 - #58)
     {
       id: 'k10-cur-55',
       conceptKey: 'g10:bab10:perhitungan-shu-koperasi-konsumsi-jasa-modal-usaha',
@@ -2369,9 +2339,7 @@
       ],
     },
 
-    /* ======================================================================
-       BAB 11: KONSEP MANAJEMEN (4 Soal: #59 - #62)
-       ====================================================================== */
+    // BAB 11: KONSEP MANAJEMEN (4 Soal: #59 - #62)
     {
       id: 'k10-cur-59',
       conceptKey: 'g10:bab11:siklus-fungsi-manajemen-poac-peluncuran-produk',
@@ -2527,9 +2495,7 @@
       ],
     },
 
-    /* ======================================================================
-       BAB 12: EKONOMI SYARIAH (PRINSIP, KARAKTERISTIK & AKAD) (4 Soal: #63 - #66)
-       ====================================================================== */
+    // BAB 12: EKONOMI SYARIAH (PRINSIP, KARAKTERISTIK & AKAD) (4 Soal: #63 - #66)
     {
       id: 'k10-cur-63',
       conceptKey: 'g10:bab12:perhitungan-nisbah-dan-risiko-akad-mudharabah',

@@ -1,14 +1,4 @@
-/* =========================================================
-   EkoPuncak — Hybrid Database Client
-   Cloud-First (Supabase) + LocalStorage Fallback
-   ---------------------------------------------------------
-   Lapisan transport:
-     1. @supabase/supabase-js@2 (CDN)           → jalur utama
-     2. Supabase REST v1 + Auth v1 via fetch()  → bila CDN gagal dimuat
-     3. LocalStorage + seed data                → bila offline / tabel belum dibuat
-   Semua error cloud ditangkap & diklasifikasikan sehingga UI
-   TIDAK PERNAH crash atau menampilkan layar kosong.
-   ========================================================= */
+// Hybrid Database Client
 window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
 (function () {
@@ -38,7 +28,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
   const readJSON = (k, fb) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? fb : v; } catch (e) { return fb; } };
   const writeJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage penuh / diblokir */ } };
 
-  /* ---------------- Status koneksi ---------------- */
+  // Status koneksi
   const status = {
     mode: 'checking',      // 'checking' | 'online' | 'local'
     reachable: null,       // server Supabase bisa dihubungi?
@@ -59,7 +49,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     statusListeners.forEach((fn) => { try { fn({ ...status }); } catch (e) { console.error(e); } });
   };
 
-  /* ---------------- Client init ---------------- */
+  // Client init
   let client = null;
   const initClient = () => {
     if (client) return client;
@@ -97,7 +87,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     return 'unknown';
   };
 
-  /* ---------------- Session (milik EkoPuncak) ---------------- */
+  // Session (milik EkoPuncak)
   const getSession = () => {
     const s = readJSON(LS.session, null) || readJSON(LS.sessionAlias, null);
     if (!s) return null;
@@ -136,7 +126,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     return (s && s.accessToken) || CFG.SUPABASE_ANON_KEY;
   };
 
-  /* ---------------- REST v1 transport ---------------- */
+  // REST v1 transport
   const rest = async (table, { method = 'GET', query = '', body, prefer } = {}) => {
     const token = await accessToken();
     const headers = { apikey: CFG.SUPABASE_ANON_KEY, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
@@ -148,7 +138,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     return json;
   };
 
-  /* ---------------- Operasi data generik ---------------- */
+  // Operasi data generik
   const db = {
     async select(table, { columns = '*', eq = {}, order, ascending = false, limit } = {}) {
       if (client) {
@@ -244,7 +234,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     }
   };
 
-  /* ---------------- Ping / health-check ---------------- */
+  // Ping / health-check
   const ping = async () => {
     initClient();
     setStatus({ mode: 'checking', message: 'Menguji koneksi Supabase Cloud…' });
@@ -285,7 +275,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     return { ok: status.mode === 'online', ...status };
   };
 
-  /* ---------------- Password hashing akun lokal ---------------- */
+  // Password hashing akun lokal
   const hashPassword = async (password, salt) => {
     const input = `${salt}::${password}`;
     try {
@@ -358,7 +348,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     return 'Terjadi kendala saat memproses permintaan. Silakan coba lagi sebentar.';
   };
 
-  /* ---------------- Auth HTTP fallback (tanpa supabase-js) ---------------- */
+  // Auth HTTP fallback (tanpa supabase-js)
   const authFetch = async (path, body) => {
     const res = await withTimeout(fetch(`${CFG.SUPABASE_URL}/auth/v1/${path}`, {
       method: 'POST',
@@ -446,7 +436,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     };
   };
 
-  /* ---------------- Public Auth API ---------------- */
+  // Public Auth API
   const toSessionUser = (userId, email, profile) => {
     const resolvedRole = profile.role === 'teacher' ? 'teacher' : 'student';
     const resolvedBg = profile.teacherAvatarBg || profile.teacher_avatar_bg || '';
@@ -898,7 +888,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     },
   };
 
-  /* ---------------- Sinkronisasi data ---------------- */
+  // Sinkronisasi data
   const GRADE_BY_TRAIL = { mikro: 10, makro: 11, akuntansi: 12 };
   const TRAIL_BY_GRADE = { 10: 'mikro', 11: 'makro', 12: 'akuntansi' };
   const canWriteCloud = () => {
@@ -921,11 +911,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     return isJpeg || isPng || isWebp;
   }
 
-  /**
-   * Unggah foto avatar terkompresi (JPG/PNG/WEBP, maks 2 MB) ke Supabase Storage bucket `avatars`.
-   * Secara ketat menolak SVG, HTML, dan URL berbahaya (javascript:).
-   * Jika bucket belum siap atau jaringan gagal, otomatis fallback ke Data URI terkompresi yang sudah lolos validasi.
-   */
+  // Unggah foto avatar terkompresi (JPG/PNG/WEBP, maks 2 MB) ke Supabase Storage bucket `avatars`.
   async function uploadAvatarPhoto(userId, dataUrl) {
     const cleanUid = String(userId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '_');
     const raw = String(dataUrl || '').trim();
@@ -1174,10 +1160,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     return safeFields;
   };
 
-  /**
-   * 1 baris utuh per user_id di tabel terpadu `public.user_sync_state`
-   * yang dibaca & ditulis 100% identik oleh Web dan Mobile React Native.
-   */
+  // 1 baris utuh per user_id di tabel terpadu `public.user_sync_state`
   const userSyncStateRow = (S, includeExpeditionCols = true) => {
     const uid = S.user.id || S.userId || '';
     if (!uid) return null;
@@ -1548,7 +1531,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     },
   };
 
-  /* ---------------- Bank Soal HOTS (`question_bank_items` & `user_question_attempts`) ---------------- */
+  // Bank Soal HOTS (`question_bank_items` & `user_question_attempts`)
   const questionBank = {
     async getItem(subchapterCode, questionIndex) {
       if (status.tablesReady === false) return null;
@@ -1661,7 +1644,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     },
   };
 
-  /* ---------------- Challenge Records & Storage PDF Helper ---------------- */
+  // Challenge Records & Storage PDF Helper
   const challengesCloud = {
     async saveScore({ userId, fullName, school, grade, mode, score, streak = 0 }) {
       if (!userId || !canWriteCloud()) return null;
@@ -1706,7 +1689,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     },
   };
 
-  /* ---------------- Saran, Masukan & Laporan Bug (public.feedback) ---------------- */
+  // Saran, Masukan & Laporan Bug (public.feedback)
   const feedbackCloud = {
     async submit({ userId = '', fullName = 'Pendaki', email = '', grade = 11, category = 'saran', rating = 5, message = '', platform = 'web' } = {}) {
       const cleanMsg = String(message || '').trim();
@@ -1752,7 +1735,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     },
   };
 
-  /* ---------------- Kurikulum 27 Bab & 54 Video YouTube Cloud Sync ---------------- */
+  // Kurikulum 27 Bab & 54 Video YouTube Cloud Sync
   const curriculum = {
     async fetchChapters() {
       const rows = await safe('select curriculum_chapters', () =>
@@ -1827,7 +1810,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     },
   };
 
-  /* ---------------- Cache data komunitas & Study Room asli ---------------- */
+  // Cache data komunitas & Study Room asli
   const rawCache = readJSON(LS.cache, { leaderboard: [], rooms: [], ts: 0 });
   const cache = {
     leaderboard: (Array.isArray(rawCache.leaderboard) ? rawCache.leaderboard : []).filter(
@@ -1911,7 +1894,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     return code === 'PGRST204' || code === '42703' || /column .* does not exist|Could not find the .* column/i.test(msg);
   };
 
-  /* ---------------- Supabase Realtime Channels (`postgres_changes` + Broadcast) ---------------- */
+  // Supabase Realtime Channels (`postgres_changes` + Broadcast)
   const activeChannels = new Map();
   const realtime = {
     isReady() {
@@ -2644,7 +2627,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     },
   };
 
-  /* ---------------- Helper Auth UUID & EkoTutor AI Chat Cloud ---------------- */
+  // Helper Auth UUID & EkoTutor AI Chat Cloud
   const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
   async function resolveAuthUserId() {
@@ -2737,7 +2720,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     },
   };
 
-  /* ---------------- Ekspor API ---------------- */
+  // Ekspor API
   EK.db = {
     status,
     get lastError() { return status.reason || status.lastError; },

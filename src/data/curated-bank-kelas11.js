@@ -1,14 +1,4 @@
-/* ==========================================================================
-   EkoPuncak — Bank Soal Terkurasi Ekonomi SMA Kelas 11 (Fase F1)
-   File: src/data/curated-bank-kelas11.js
-   --------------------------------------------------------------------------
-   76 soal orisinal unik lintas 10 Bab Kurikulum Ekonomi SMA Kelas 11:
-     - Sumber  : 10 buku_paket | 30 arsip_internet | 36 adaptif_ai
-     - Format  : 26 PG bertabel | 28 PG bergrafik/diagram SVG | 22 Matriks B/S
-     - Tingkat : 5 LOTS (1–2) | 41 MOTS (3) | 30 HOTS (4–5)
-   Seluruh soal mengikuti Skema Universal `src/utils/question-schema.js`
-   dan 100% kompatibel dengan `renderQuestionMedia()` di `question-renderer.js`.
-   ========================================================================== */
+// Bank Soal Terkurasi Ekonomi SMA Kelas 11 (Fase F1)
 (function (root, factory) {
   const bank = factory();
   if (typeof module !== 'undefined' && module.exports) {
@@ -24,9 +14,7 @@
   'use strict';
 
   const CURATED_BANK_KELAS11 = [
-    /* ======================================================================
-       BAB 1: PENDAPATAN NASIONAL & KESENJANGAN EKONOMI (9 Soal: #01 - #09)
-       ====================================================================== */
+    // BAB 1: PENDAPATAN NASIONAL & KESENJANGAN EKONOMI (9 Soal: #01 - #09)
     {
       id: 'k11-cur-01',
       conceptKey: 'g11:bab1:pdb-pendekatan-pengeluaran-neraca-makro',
@@ -390,9 +378,7 @@
       ],
     },
 
-    /* ======================================================================
-       BAB 2: PERTUMBUHAN & PEMBANGUNAN EKONOMI (7 Soal: #10 - #16)
-       ====================================================================== */
+    // BAB 2: PERTUMBUHAN & PEMBANGUNAN EKONOMI (7 Soal: #10 - #16)
     {
       id: 'k11-cur-10',
       conceptKey: 'g11:bab2:perhitungan-laju-pertumbuhan-ekonomi-pdb-riil',
@@ -666,9 +652,7 @@
       ],
     },
 
-    /* ======================================================================
-       BAB 3: KETENAGAKERJAAN, SISTEM UPAH & PENGANGGURAN (8 Soal: #17 - #24)
-       ====================================================================== */
+    // BAB 3: KETENAGAKERJAAN, SISTEM UPAH & PENGANGGURAN (8 Soal: #17 - #24)
     {
       id: 'k11-cur-17',
       conceptKey: 'g11:bab3:perhitungan-tpak-dan-tpt-sakernas-bps',
@@ -986,9 +970,7 @@
       ],
     },
 
-    /* ======================================================================
-       BAB 4: TEORI UANG, INDEKS HARGA & INFLASI (9 Soal: #25 - #33)
-       ====================================================================== */
+    // BAB 4: TEORI UANG, INDEKS HARGA & INFLASI (9 Soal: #25 - #33)
     {
       id: 'k11-cur-25',
       conceptKey: 'g11:bab4:indeks-harga-agregatif-sederhana-kebutuhan-pokok',
@@ -1345,9 +1327,7 @@
       ],
     },
 
-    /* ======================================================================
-       BAB 5: KEBIJAKAN MONETER & KEBIJAKAN FISKAL (9 Soal: #34 - #42)
-       ====================================================================== */
+    // BAB 5: KEBIJAKAN MONETER & KEBIJAKAN FISKAL (9 Soal: #34 - #42)
     {
       id: 'k11-cur-34',
       conceptKey: 'g11:bab5:alur-transmisi-kebijakan-moneter-kontraktif-bi-rate',
@@ -1706,9 +1686,7 @@
       ],
     },
 
-    /* ======================================================================
-       BAB 6: APBN & APBD (7 Soal: #43 - #49)
-       ====================================================================== */
+    // BAB 6: APBN & APBD (7 Soal: #43 - #49)
     {
       id: 'k11-cur-43',
       conceptKey: 'g11:bab6:postur-apbn-defisit-rasio-pdb-dan-keseimbangan-primer',
@@ -1984,9 +1962,7 @@
       ],
     },
 
-    /* ======================================================================
-       BAB 7: PERPAJAKAN DI INDONESIA (9 Soal: #50 - #58)
-       ====================================================================== */
+    // BAB 7: PERPAJAKAN DI INDONESIA (9 Soal: #50 - #58)
     {
       id: 'k11-cur-50',
       conceptKey: 'g11:bab7:perhitungan-pph-21-uu-hpp-status-kawin-tanggungan',
@@ -2344,9 +2320,7 @@
       ],
     },
 
-    /* ======================================================================
-       BAB 8: KERJA SAMA EKONOMI & PERDAGANGAN INTERNASIONAL (7 Soal: #59 - #65)
-       ====================================================================== */
+    // BAB 8: KERJA SAMA EKONOMI & PERDAGANGAN INTERNASIONAL (7 Soal: #59 - #65)
     {
       id: 'k11-cur-59',
       conceptKey: 'g11:bab8:keunggulan-komparatif-david-ricardo-dtdn-dan-keuntungan-tukar',
@@ -2625,9 +2599,7 @@
       ],
     },
 
-    /* ======================================================================
-       BAB 9: NERACA PEMBAYARAN, KURS VALUTA ASING & DEVISA (6 Soal: #66 - #71)
-       ====================================================================== */
+    // BAB 9: NERACA PEMBAYARAN, KURS VALUTA ASING & DEVISA (6 Soal: #66 - #71)
     {
       id: 'k11-cur-66',
       conceptKey: 'g11:bab9:kalkulasi-kurs-beli-dan-kurs-jual-valuta-asing-bank',
@@ -2869,9 +2841,7 @@
       ],
     },
 
-    /* ======================================================================
-       BAB 10: PASAR MODAL, INVESTASI & KERJA SAMA EKONOMI GLOBAL (5 Soal: #72 - #76)
-       ====================================================================== */
+    // BAB 10: PASAR MODAL, INVESTASI & KERJA SAMA EKONOMI GLOBAL (5 Soal: #72 - #76)
     {
       id: 'k11-cur-72',
       conceptKey: 'g11:bab10:alur-pasar-perdana-ipo-menuju-pasar-sekunder-bei',

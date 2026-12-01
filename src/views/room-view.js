@@ -1,10 +1,4 @@
-/* =========================================================
-   Module 5 — Study Room Kolaboratif & Teater Belajar Bersama (Grade-Locked 100%)
-   - Isolasi server penuh per tingkat kelas (`grade_level = user.grade`)
-   - Memisahkan state Lobby (Default Kosong / Tidak Auto-Join) & Ruang Kerja Room
-   - Obrolan Kelompok mulai kosong & tersinkronisasi secara real-time
-   - Misi Tim mulai 0 / 500 pts & hanya bertambah saat menjawab benar di Quiz Battle (A–E)
-   ========================================================= */
+// Module 5 — Study Room Kolaboratif & Teater Belajar Bersama (Grade-Locked 100%)
 window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 EK.views = EK.views || {};
 

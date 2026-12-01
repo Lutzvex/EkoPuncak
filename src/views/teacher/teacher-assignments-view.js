@@ -1,13 +1,4 @@
-/* ==========================================================================
-   EkoPuncak Portal Guru (Web) — Modul 3: Buat Tugas & Ujian Kuis
-   File: src/views/teacher/teacher-assignments-view.js
-   - Wizard 2 Mode Sumber Soal:
-     1) Ambil dari Bank Soal HOTS EkoPuncak (filter Kelas 10/11/12, Bab,
-        Tingkat Kesulitan, Sumber Buku Paket / Arsip Internet / AI -> centang)
-     2) Tambah Soal Mandiri Guru (Pilihan Ganda A–E, Tabel Benar/Salah,
-        lampiran gambar soal, kunci jawaban, & pembahasan)
-   - Atur Kelas Target, Tenggat Waktu, Durasi (menit), KKTP (default 80)
-   ========================================================================== */
+// EkoPuncak Portal Guru (Web) — Modul 3: Buat Tugas & Ujian Kuis
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 EK.views = EK.views || {};

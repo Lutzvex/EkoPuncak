@@ -1,16 +1,4 @@
-/* ==========================================================================
-   EkoPuncak — Naskah Cerita Progresif Maskot Raka (10 Level · 26 Gunung + Mars)
-   File: src/data/expedition-stories.js
-   Identik 100% dengan ekopuncak-mobile/src/data/expedition-stories.js
-   --------------------------------------------------------------------------
-   Nada Progresif:
-     - Lv. 1–4 (Wycheproof s.d. Rinjani): Santai, akrab, humor ringan ala teman
-       sebaya + 1 fakta unik gunung disambungkan ringan ke konsep Ekonomi.
-     - Lv. 5–7 (Fuji s.d. Denali): Petualang global suportif, mengapresiasi
-       tajamnya logika + fakta geografis ikonik.
-     - Lv. 8–10 & Mars (Ojos del Salado s.d. Everest & Olympus Mons): Epik
-       penuh tensi ala boss fight RPG pendamping soal HOTS berat UTBK/OSN.
-   ========================================================================== */
+// Naskah Cerita Progresif Maskot Raka (10 Level · 26 Gunung + Mars)
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 

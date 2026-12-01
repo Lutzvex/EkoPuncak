@@ -1,13 +1,4 @@
-/* ==========================================================================
-   EkoPuncak — Bank Soal HOTS Asli dari 3 Buku Paket Resmi Kemendikbudristek
-   File: src/data/hots-textbook-questions.js
-   Sumber terverifikasi 100% dari folder assets/textbooks/raw/:
-     1. Ilmu Pengetahuan Sosial SMA Kelas X (Kemendikbudristek 2021 · Tema 03)
-     2. Ekonomi untuk SMA/MA Kelas XI Edisi Revisi (Kemendikbudristek 2024 · Bab I–IV)
-     3. Ekonomi untuk SMA/MA Kelas XII (Kemendikbudristek 2022 · Bab 1–4)
-   ATURAN ANTI-PEMALSUAN: Seluruh item berstatus source_type: 'textbook' disertai
-   identitas buku, bab, dan nomor halaman asli yang dapat diverifikasi.
-   ========================================================================== */
+// Bank Soal HOTS Asli dari 3 Buku Paket Resmi Kemendikbudristek
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 EK.data = EK.data || {};
@@ -18,7 +9,7 @@ EK.data = EK.data || {};
   const BOOK_XII = 'Buku Paket Ekonomi Kelas XII (Kemendikbudristek 2022)';
 
   const TEXTBOOK_QUESTIONS = [
-    /* ======================== KELAS 10 (EKO-X01) ======================== */
+    // KELAS 10 (EKO-X01)
     {
       id: 'tb-k10-01',
       grade: 10,
@@ -291,7 +282,7 @@ EK.data = EK.data || {};
       source_url: null,
     },
 
-    /* ======================== KELAS 11 (EKO-XI02) ======================== */
+    // KELAS 11 (EKO-XI02)
     {
       id: 'tb-k11-01',
       grade: 11,
@@ -900,7 +891,7 @@ EK.data = EK.data || {};
       source_url: null,
     },
 
-    /* ======================== KELAS 12 — EKONOMI INTERNASIONAL (12.05) ======================== */
+    // KELAS 12 — EKONOMI INTERNASIONAL (12.05)
     {
       id: 'tb-k12-01',
       grade: 12,
@@ -1090,7 +1081,7 @@ EK.data = EK.data || {};
       source_url: null,
     },
 
-    /* ======================== KELAS 12 — AKUNTANSI (12.01 & 12.04) ======================== */
+    // KELAS 12 — AKUNTANSI (12.01 & 12.04)
     {
       id: 'tb-k12-06',
       grade: 12,

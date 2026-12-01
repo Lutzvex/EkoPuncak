@@ -1,13 +1,10 @@
-/* =========================================================
-   EkoPuncak — Core utilities (DOM, format, modal, toast, quiz)
-   Anti-Blank & Theme-System Ready (Light & Dark Mode)
-   ========================================================= */
+// Core utilities (DOM, format, modal, toast, quiz)
 window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 (function () {
   const EK = window.EK;
   const u = {};
 
-  /* ---------- DOM ---------- */
+  // DOM
   u.$ = (s, r = document) => r.querySelector(s);
   u.$$ = (s, r = document) => Array.from(r.querySelectorAll(s));
   u.esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -53,7 +50,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     if (t && root.contains(t)) fn(e, t);
   });
 
-  /* ---------- Math / animation ---------- */
+  // Math / animation
   u.clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   u.lerp = (a, b, t) => a + (b - a) * t;
   u.ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -73,7 +70,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
   u.rand = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
   u.hash = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
 
-  /* ---------- Format ---------- */
+  // Format
   u.rupiah = (n) => (n < 0 ? '-Rp' : 'Rp') + Math.abs(Math.round(n)).toLocaleString('id-ID');
   u.num = (n, d = 2) => Number(n).toLocaleString('id-ID', { maximumFractionDigits: d });
   u.pad = (n, l = 2) => String(Math.floor(n)).padStart(l, '0');
@@ -199,7 +196,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
   u.gradeBadge = (kelas) => (Number(kelas) === 10 ? 'badge-sky' : Number(kelas) === 11 ? 'badge-indigo' : 'badge-emerald');
   u.gradeLabel = (kelas) => (kelas === 10 ? 'Kelas 10 · Mikro' : kelas === 11 ? 'Kelas 11 · Makro' : 'Kelas 12 · Akuntansi');
 
-  /* ---------- Global 1s ticker ---------- */
+  // Global 1s ticker
   const tickers = new Set();
   setInterval(() => tickers.forEach((fn) => { try { fn(); } catch (e) { console.error(e); } }), 1000);
   u.onTick = (fn) => { tickers.add(fn); return () => tickers.delete(fn); };
@@ -212,7 +209,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
   };
   u.onTick(u.refreshCountdowns);
 
-  /* ---------- Toasts (Vibrant Light) ---------- */
+  // Toasts (Vibrant Light)
   const TOAST = {
     success: ['circle-check', 't-green'],
     xp: ['zap', 't-gold'],
@@ -258,7 +255,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     setTimeout(() => el.remove(), 1400);
   };
 
-  /* ---------- Modal (Event Delegation stabil untuk [data-close], [data-close-modal], Backdrop & Escape) ---------- */
+  // Modal (Event Delegation stabil untuk [data-close], [data-close-modal], Backdrop & Escape)
   function syncModalBodyScrollLock() {
     try {
       if (!document || !document.body) return;
@@ -348,7 +345,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
   };
   u.openModal = (html, opts = {}) => u.modal({ html, size: opts.wide ? 'lg' : opts.size || 'md', dismissible: opts.dismissible !== false, onClose: opts.onClose });
 
-  /* ---------- Confetti ---------- */
+  // Confetti
   u.confetti = (count = 150) => {
     const cv = u.$('#confetti');
     if (!cv) return;
@@ -381,7 +378,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     requestAnimationFrame(frame);
   };
 
-  /* ---------- Mini markdown (chat + reading — XSS-safe) ---------- */
+  // Mini markdown (chat + reading — XSS-safe)
   const normalizeMdSpaces = (val) =>
     String(val ?? '')
       .replace(/\r\n?/g, '\n')
@@ -545,7 +542,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     return `<div class="md">${out.join('')}</div>`;
   };
 
-  /* ---------- 5-Option Quiz Preparer (A-E) ---------- */
+  // 5-Option Quiz Preparer (A-E)
   const EXTRA_DISTRACTORS = [
     'Tidak mengalami perubahan baik dalam jangka pendek maupun panjang',
     'Ditentukan sepenuhnya oleh mekanisme kuota impor luar negeri',
@@ -588,7 +585,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     return parts;
   };
 
-  /* ---------- Sequential Quiz Runner (GO Expert x Duolingo 3D) ---------- */
+  // Sequential Quiz Runner (GO Expert x Duolingo 3D)
   u.quiz = (el, questions, opts = {}) => {
     const qs = questions.map(u.prepQ);
     const xpPer = opts.xpPer ?? 25;
@@ -684,7 +681,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     render();
   };
 
-  /* ---------- Speech (narasi video AI) ---------- */
+  // Speech (narasi video AI)
   u.speak = (text) => {
     if (!('speechSynthesis' in window)) return;
     try {
@@ -698,7 +695,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
   };
   u.stopSpeak = () => { try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {} };
 
-  /* ---------- Nama Panggilan Konsisten (Web & Mobile) ---------- */
+  // Nama Panggilan Konsisten (Web & Mobile)
   const NAME_PREFIX_SKIP_RE = /^(muhammad|muhamad|mohammad|moh\.?|m\.?|achmad|ahmad|siti|nur)$/i;
   u.nickName = (fullName, fallback = 'Pendaki') => {
     const clean = String(fullName || '').split(',')[0].trim();

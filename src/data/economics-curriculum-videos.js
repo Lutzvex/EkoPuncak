@@ -1,10 +1,4 @@
-/* =========================================================
-   EkoPuncak — Master Dataset 31 Bab & Video Pembelajaran Ekonomi SMA (Kelas 10–12)
-   Kurikulum Merdeka & K13 Lengkap per Kelas (100% White-Label)
-   - Kelas 10 (Fase E): 12 Bab (Pos 1–12)
-   - Kelas 11 (Fase F1): 10 Bab (Pos 13–22)
-   - Kelas 12 (Fase F2): 9 Bab (Pos 23–31)
-   ========================================================= */
+// Master Dataset 31 Bab & Video Pembelajaran Ekonomi SMA (Kelas 10–12)
 window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 EK.data = EK.data || {};
 
@@ -12,7 +6,7 @@ EK.data = EK.data || {};
   const EK = window.EK;
 
   const ECONOMICS_CURRICULUM_VIDEOS = [
-    /* ================= KELAS 10 (FASE E: POS 1 – POS 12 · 12 BAB) ================= */
+    // KELAS 10 (FASE E: POS 1 – POS 12 · 12 BAB)
     {
       id: 'k10-1', chapter_order: 1, pos_number: 1, pos_label: 'Pos 1', phase: 'Fase E', trail_id: 'mikro', alt_mdpl: 1350,
       grade_level: 10, chapter_number: 1,
@@ -218,7 +212,7 @@ EK.data = EK.data || {};
       secondary_youtube_id: 'rD_b9IXq0xE',
     },
 
-    /* ================= KELAS 11 (FASE F1: POS 13 – POS 22 · 10 BAB) ================= */
+    // KELAS 11 (FASE F1: POS 13 – POS 22 · 10 BAB)
     {
       id: 'k11-1', chapter_order: 13, pos_number: 13, pos_label: 'Pos 13', phase: 'Fase F1', trail_id: 'makro', alt_mdpl: 1500,
       grade_level: 11, chapter_number: 1,
@@ -390,7 +384,7 @@ EK.data = EK.data || {};
       secondary_youtube_id: 'epShAA3-YeY',
     },
 
-    /* ================= KELAS 12 (FASE F2: POS 23 – PUNCAK 31 · 9 BAB) ================= */
+    // KELAS 12 (FASE F2: POS 23 – PUNCAK 31 · 9 BAB)
     {
       id: 'k12-1', chapter_order: 23, pos_number: 23, pos_label: 'Pos 23', phase: 'Fase F2', trail_id: 'akuntansi', alt_mdpl: 1700,
       grade_level: 12, chapter_number: 1,

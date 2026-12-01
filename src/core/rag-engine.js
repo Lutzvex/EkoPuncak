@@ -1,13 +1,4 @@
-/* ==========================================================================
-   EkoPuncak — Fuzzy Conversational Matcher & Economics Knowledge Engine
-   File: src/core/rag-engine.js
-   --------------------------------------------------------------------------
-   - Dilengkapi normalisasi karakter berulang (`text.toLowerCase().replace(/(.)\1+/g, '$1')`)
-     sehingga variasi ketikan seperti "hallo", "hallooo", "haai", "helo", "woy",
-     "apa kabar?", "kamu sedang apa?", "sibuk gak" semuanya dikenali secara akurat.
-   - TIDAK PERNAH menggunakan template statis "Pertanyaan menarik... Biar kita bisa bahas..."
-     atau menyuruh memilih Mikro/Makro/Akuntansi saat pengguna mengobrol santai.
-   ========================================================================== */
+// Fuzzy Conversational Matcher & Economics Knowledge Engine
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 
@@ -321,11 +312,7 @@ window.EK = window.EkoPuncak;
     return null;
   }
 
-  /**
-   * Klasifikasi Maksud Pesan menggunakan Fuzzy Normalization:
-   * Mengenali "hallo", "hallooo", "haai", "apa kabar?", "kamu sedang apa?",
-   * "lagi ngapain", "sibuk gak", "bantu aku", "pusing", "makasih", dll.
-   */
+  // Klasifikasi Maksud Pesan menggunakan Fuzzy Normalization:
   function classifyIntent(rawText) {
     const raw = String(rawText || '').trim();
     const clean = raw

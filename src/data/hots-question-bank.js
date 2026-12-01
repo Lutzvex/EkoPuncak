@@ -1,14 +1,4 @@
-/* ==========================================================================
-   EkoPuncak — Bank Soal HOTS Ekonomi SMA & TKA/UTBK-SNBT (Dual-Layer Engine)
-   File: src/data/hots-question-bank.js
-   - Hirarki 3 Tingkat (1.520 SOAL HOTS):
-     * Kelas 10 (EKO-X01): 420 Soal HOTS
-     * Kelas 11 (EKO-XI02): 440 Soal HOTS
-     * Kelas 12 (EKO-XII03 + UTBK-HOTS): 480 + 180 = 660 Soal HOTS
-   - 3 Level Kesulitan HOTS: Standar (🟢), Menengah Analisis Data (🟡), Ekstrem Olimpiade/UTBK (🔴)
-   - Dual-Layer HOTS Engine (Curated + Parametric Case Engine): 0ms siap buka #1..#N online/offline
-   - Silent Background Enhancement + cache permanen `question_bank_items`
-   ========================================================================== */
+// Bank Soal HOTS Ekonomi SMA & TKA/UTBK-SNBT (Dual-Layer Engine)
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 EK.data = EK.data || {};
@@ -39,7 +29,7 @@ EK.data = EK.data || {};
     { id: 'accounting_quant', label: 'Kasus Akuntansi & Hitungan' },
   ]);
 
-  /* ---------------- 4 Paket -> 1.520 SOAL HOTS (420 / 440 / 480 + 180) ---------------- */
+  // 4 Paket -> 1.520 SOAL HOTS (420 / 440 / 480 + 180)
   const HOTS_PACKAGES = [
     {
       code: 'EKO-X01',
@@ -301,7 +291,7 @@ EK.data = EK.data || {};
     },
   ];
 
-  /* ---------------- Bank Soal HOTS Asli & Terkurasi (C4–C6, Nol Template) ---------------- */
+  // Bank Soal HOTS Asli & Terkurasi (C4–C6, Nol Template)
   const CURATED_QUESTIONS = {
     '10.01.01': [
       {
@@ -1297,12 +1287,7 @@ EK.data = EK.data || {};
     };
   }
 
-  /**
-   * Dual-Layer Instant Lookup (0ms, 100% sinkron, anti-blank, anti-error, online & offline):
-   * 1) Bank Soal Kurasi (`CURATED_QUESTIONS`)
-   * 2) Cache Lokal (`localStorage`) hasil pengayaan cloud/AI
-   * 3) Parametric Economic & Accounting HOTS Engine (`generateParametricHotsQuestion`)
-   */
+  // Dual-Layer Instant Lookup (0ms, 100% sinkron, anti-blank, anti-error, online & offline):
   function getInstantQuestion(subchapterCode, questionIndex) {
     const idx = Math.max(1, Number(questionIndex) || 1);
     const itemId = `${subchapterCode}#${idx}`;
@@ -1343,11 +1328,7 @@ EK.data = EK.data || {};
     };
   }
 
-  /**
-   * Silent Background Loader & Enhancement (tidak pernah memblokir atau memunculkan error UI):
-   * 1) Muat soal sub-bab dari database cloud `question_bank_items` ke cache lokal.
-   * 2) Pengayaan AI latar belakang berbatas timeout ketat <= 4 detik + validasi skema JSON.
-   */
+  // Silent Background Loader & Enhancement (tidak pernah memblokir atau memunculkan error UI):
   async function ensureSubchapterBatch(subchapterCode, startIndex = 1, batchSize = 10) {
     const subMeta = SUBCHAPTER_MAP.get(subchapterCode);
     if (!subMeta) return { ok: true, loaded: 0, generated: 0 };
@@ -1448,11 +1429,7 @@ ATURAN MUTLAK:
     return { ok: true, loaded: loaded.length, generated: 0 };
   }
 
-  /**
-   * Async resolver dengan Silent Fallback mutlak:
-   * Tidak pernah mengembalikan error atau layar gagal muat!
-   * Urutan: Curated -> Local Cache -> Cloud Cache -> Silent AI (<= 4s) -> Parametric Dual-Layer Engine.
-   */
+  // Async resolver dengan Silent Fallback mutlak:
   async function fetchOrGenerateQuestion(subchapterCode, questionIndex) {
     const idx = Math.max(1, Number(questionIndex) || 1);
     const itemId = `${subchapterCode}#${idx}`;

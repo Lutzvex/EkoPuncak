@@ -1,9 +1,4 @@
-/* =========================================================
-   EkoPuncak — Reactive State Store (Hybrid Cloud + LocalStorage)
-   STATE_VERSION = 'v3_clean_zero' — Semua akun baru mulai dari 0!
-   Mendukung 27 Bab Kurikulum, 54 Video YouTube, 27 Pos Pendakian,
-   Custom Avatar (Foto / Karakter / Inisial), & Isolasi Progres per Akun.
-   ========================================================= */
+// Reactive State Store (Hybrid Cloud + LocalStorage)
 window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 (function () {
   const EK = window.EK;
@@ -706,7 +701,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       return S;
     },
 
-    /* ---------- Active Chapter Context (untuk AI Tutor & Study Room) ---------- */
+    // Active Chapter Context (untuk AI Tutor & Study Room)
     setTutorContext(chapterId, videoRole = 'primary') {
       if (!chapterId) return;
       S.activeChapterId = chapterId;
@@ -748,7 +743,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       };
     },
 
-    /* ---------- Profile & Preferences (Settings + Auth) ---------- */
+    // Profile & Preferences (Settings + Auth)
     updateProfile(patch = {}) {
       if (!patch || typeof patch !== 'object') return S.user;
       if (patch.name != null) S.user.name = String(patch.name).trim() || S.user.name;
@@ -1567,7 +1562,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       }
     },
 
-    /* ---------- Single Source of Truth Progress Engine & Live Reactive Sync ---------- */
+    // Single Source of Truth Progress Engine & Live Reactive Sync
     computeProgress(gradeOverride = null) {
       if (EK.progressEngine && typeof EK.progressEngine.computeUnifiedGradeProgress === 'function') {
         return EK.progressEngine.computeUnifiedGradeProgress(S, gradeOverride != null ? { grade: gradeOverride } : {});
@@ -1680,7 +1675,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       return { ok: false, mode: 'local' };
     },
 
-    /* ---------- Level, 5 Kasta Liga & XP ---------- */
+    // Level, 5 Kasta Liga & XP
     league(xp = S.user.xp) {
       const tiers = (EK.appConfig && EK.appConfig.LEAGUE_TIERS) || [
         { id: 'bronze', order: 1, emoji: '🥉', name: 'Liga Perunggu', label: 'Liga Perunggu (Bronze)', minXP: 0, maxXP: 499, nextMinXP: 500, nextId: 'silver', color: '#B45309', accent: '#D97706', bg: '#FEF3C7', border: '#FCD34D', shieldFill: '#D97706', shieldStroke: '#92400E', shieldInner: '#F59E0B' },
@@ -1795,7 +1790,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       store.notifyProgressChanged('xp_added', { xpGain: n, reason });
     },
 
-    /* ---------- Badges ---------- */
+    // Badges
     hasBadge(id) {
       if (S.badges.includes(id)) return true;
       const uni = store.computeProgress();
@@ -1812,7 +1807,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       return true;
     },
 
-    /* ---------- Streak (Murni dari array `active_dates` WIB — 100% Sinkron Kalender 7 Hari) ---------- */
+    // Streak (Murni dari array `active_dates` WIB — 100% Sinkron Kalender 7 Hari)
     touchStreak(skipSave = false) {
       const today = (EK.progressEngine && typeof EK.progressEngine.getWibToday === 'function')
         ? EK.progressEngine.getWibToday()
@@ -1840,7 +1835,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       if (!skipSave) store.save();
     },
 
-    /* ---------- Grade (Full Grade-Locked Ecosystem · Single Source of Truth) ---------- */
+    // Grade (Full Grade-Locked Ecosystem · Single Source of Truth)
     userGrade() {
       const g = Number((S.user && S.user.kelas) || S.grade) || 11;
       return [10, 11, 12].includes(g) ? g : 11;
@@ -1883,7 +1878,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       return num;
     },
 
-    /* ---------- Chapters, Multi-Category Videos, Bookmarks, Notes & PDFs ---------- */
+    // Chapters, Multi-Category Videos, Bookmarks, Notes & PDFs
     chapter: (id) => S.chapters[id] || { read: false, quiz: null },
     isYoutubeWatched(chapterId, role = 'primary') {
       const key = `${chapterId}:${role}`;
@@ -2018,7 +2013,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       store.commitProgressUpdate('video_watched', { immediateCloud: true, detail: { videoId: vid } });
     },
 
-    /* ---------- Counters, Quests, Challenges & Tiered Achievements ---------- */
+    // Counters, Quests, Challenges & Tiered Achievements
     ensureCounters() {
       const c = S.counters;
       const today = u.today();
@@ -2325,7 +2320,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       return { val, target: ch.target, done: val >= ch.target };
     },
 
-    /* ---------- Mountain ---------- */
+    // Mountain
     trail: (id) => S.mountain[id],
     bestTimes() {
       const o = {};
@@ -2343,7 +2338,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       return store.commitProgressUpdate('mountain_pos', { immediateCloud: true, detail: { trailId, pos: tr.pos } });
     },
 
-    /* ---------- Bank Soal HOTS (`#question-bank`) ---------- */
+    // Bank Soal HOTS (`#question-bank`)
     getQuestionAttempts() {
       return S.questionAttempts && typeof S.questionAttempts === 'object' ? S.questionAttempts : {};
     },
@@ -2521,12 +2516,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       store.emit('questionAttempts', S.questionAttempts);
       return { xpGain: totalXpGain, saved: cloudRows.length };
     },
-    /**
-     * Menyelesaikan & menyimpan sesi pengerjaan Sub-Bab Bank Soal HOTS (Mode Latihan & Mode Tryout):
-     * - Anti-duplikat XP: +15 XP hanya diberikan 1x per nomor unik (subchapterCode + questionIndex) saat pertama kali benar.
-     * - Menghitung ringkasan hasil akhir (Benar, Salah, Belum Dijawab, Skor %, Skor Terbaik, Durasi).
-     * - Menyimpan permanen ke localStorage per user.id + upsert ke Supabase `user_question_attempts` & `subchapter_results`.
-     */
+    // Menyelesaikan & menyimpan sesi pengerjaan Sub-Bab Bank Soal HOTS (Mode Latihan & Mode Tryout):
     completeSubchapterSession({
       subchapterCode,
       packageCode = '',
@@ -2687,7 +2677,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       return resultSummary;
     },
 
-    /* ---------- Leaderboard (Murni Akun Asli) ---------- */
+    // Leaderboard (Murni Akun Asli)
     me() {
       const xpVal = Number(S.user.xp) || 0;
       const lg = store.league(xpVal);

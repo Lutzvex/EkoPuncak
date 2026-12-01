@@ -1,14 +1,4 @@
-/* ==========================================================================
-   EkoPuncak — Public Landing Page Controller (src/pages/landing-page.js)
-   --------------------------------------------------------------------------
-   - Light / Dark Mode Toggle + localStorage Sync (ekopuncak_theme)
-   - 4 Raka Mascot Poses + Graceful SVG Fallback + Live Hero Quiz State Machine
-   - Interactive P1–P4 Mountain Checkpoints (+10 XP Particle, Hints, Progress)
-   - Curriculum Explorer (Kelas 10–12) with 6-Card Collapse/Expand & Tab Motion
-   - Live Supabase Leaderboard + Rich Liga Zamrud Preview Fallback
-   - Native IntersectionObserver Scroll Reveal, rAF Count-Up, Subtle Parallax,
-     Navbar Scroll Elevation & Scroll-Spy, Smooth Grid FAQ Accordion
-   ========================================================================== */
+// Public Landing Page Controller (src/pages/landing-page.js)
 window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 (function () {
   const EK = window.EK;
@@ -166,9 +156,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     } catch (e) {}
   }
 
-  /* ------------------------------------------------------------------------
-     A. Public Landing Page Dark Mode Controller (with App Theme Key Sync)
-     ------------------------------------------------------------------------ */
+  // A. Public Landing Page Dark Mode Controller (with App Theme Key Sync)
   function initThemeToggle() {
     const root = document.documentElement;
     const btn = document.getElementById('lpThemeToggle');
@@ -236,9 +224,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     } catch (e) {}
   }
 
-  /* ------------------------------------------------------------------------
-     B. Single Global Scroll-Reveal Observer (IntersectionObserver)
-     ------------------------------------------------------------------------ */
+  // B. Single Global Scroll-Reveal Observer (IntersectionObserver)
   function createScrollRevealObserver() {
     const reduced = prefersReducedMotion();
     if (reduced || typeof window.IntersectionObserver !== 'function') {
@@ -276,9 +262,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     return { observe };
   }
 
-  /* ------------------------------------------------------------------------
-     C. Hero Stats Number Count-Up (0 -> target over 900ms via rAF)
-     ------------------------------------------------------------------------ */
+  // C. Hero Stats Number Count-Up (0 -> target over 900ms via rAF)
   function initHeroCountUp() {
     const els = Array.from(document.querySelectorAll('.lp-countup[data-target]'));
     if (!els.length) return;
@@ -328,9 +312,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     runAll();
   }
 
-  /* ------------------------------------------------------------------------
-     D. Navbar Scroll Elevation (> 24px), Scroll-Spy & Subtle Hero Parallax
-     ------------------------------------------------------------------------ */
+  // D. Navbar Scroll Elevation (> 24px), Scroll-Spy & Subtle Hero Parallax
   function initScrollChoreography() {
     const nav = document.getElementById('lpNav');
     const hero = document.getElementById('beranda');
@@ -395,9 +377,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     update();
   }
 
-  /* ------------------------------------------------------------------------
-     E. Main Landing Page Initialization
-     ------------------------------------------------------------------------ */
+  // E. Main Landing Page Initialization
   function initLandingPage() {
     let activePosIdx = 1; // Default Pos 2 · Tebing Ekuilibrium
     let activeGradeTab = 10;
@@ -422,9 +402,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       }, { passive: true });
     }
 
-    /* ----------------------------------------------------------------------
-       1. Raka Mascot State Machine + Interactive Mini Mountain Quiz (P1–P4)
-       ---------------------------------------------------------------------- */
+    // 1. Raka Mascot State Machine + Interactive Mini Mountain Quiz (P1–P4)
     const miniRoot = document.getElementById('lpMiniMountain');
     const heroVisual = document.querySelector('.lp-hero-visual');
     const rakaImg = document.getElementById('lpRakaHeroImg');
@@ -662,9 +640,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       });
     }
 
-    /* ----------------------------------------------------------------------
-       2. Curriculum Explorer Tabs (Kelas 10–12) with 6-Card Collapse/Expand
-       ---------------------------------------------------------------------- */
+    // 2. Curriculum Explorer Tabs (Kelas 10–12) with 6-Card Collapse/Expand
     const currRoot = document.getElementById('lpCurriculumRoot');
 
     function formatLandingPosBadge(ch, idx) {
@@ -772,9 +748,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       });
     }
 
-    /* ----------------------------------------------------------------------
-       3. Live Global Leaderboard Preview + Smart Liga Zamrud Fallback
-       ---------------------------------------------------------------------- */
+    // 3. Live Global Leaderboard Preview + Smart Liga Zamrud Fallback
     const lbRoot = document.getElementById('lpLeaderboardPreview');
 
     function renderLeaderboardFallback() {
@@ -883,9 +857,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       u.icons(lbRoot);
     }
 
-    /* ----------------------------------------------------------------------
-       4. Smooth FAQ Accordion (syncs aria-expanded + CSS grid-template-rows)
-       ---------------------------------------------------------------------- */
+    // 4. Smooth FAQ Accordion (syncs aria-expanded + CSS grid-template-rows)
     document.querySelectorAll('.lp-faq-q').forEach((btn) => {
       btn.addEventListener('click', () => {
         const item = btn.closest('.lp-faq-item');

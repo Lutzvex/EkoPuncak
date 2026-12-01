@@ -1,14 +1,4 @@
-/* ==========================================================================
-   EkoPuncak — Cross-Platform Real-Time Sync Engine (Web ⇄ React Native)
-   File: src/core/cross-platform-sync.js
-   --------------------------------------------------------------------------
-   Menghubungkan Web (Desktop & Mobile Browser) dan Aplikasi React Native
-   secara real-time 2 arah ke Supabase (`tpmlnvzildurclxxdqkj.supabase.co`):
-     - Listener `postgres_changes` untuk 5 tabel:
-       `profiles`, `mountain_progress`, `chat_sessions`, `study_rooms`, `room_messages`
-     - Broadcast `ekopuncak-sync-bus` untuk refresh cepat antar perangkat
-     - Sinkronisasi dua arah riwayat chat EkoTutor AI (`chat_sessions` + fallback `prefs_json`)
-   ========================================================================== */
+// Cross-Platform Real-Time Sync Engine (Web ⇄ React Native)
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 
