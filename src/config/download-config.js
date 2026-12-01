@@ -14,7 +14,16 @@
     androidApkUrl: 'https://github.com/Lutzvex/EkoPuncak/releases/download/v1.0.0/EkoPuncak-v1.0.0.apk.apk',
     androidFileSize: '~138 MB · Android 8.0+ (HP & Tablet)',
     iosStoreOrTestFlightUrl: '',
-    supportedDevices: 'Mendukung HP & Tablet Android, iPhone, serta iPad',
+    supportedDevices: 'Mendukung Android, iPhone, iPad, serta Desktop (Windows, macOS, Linux)',
+
+    /* Konfigurasi Rilis Desktop (Tag terpisah v1.1.0 agar tidak bentrok dengan APK v1.0.0) */
+    desktopVersion: 'v1.1.0',
+    desktopUpdatedAt: 'Desember 2026',
+    windowsUrl: 'https://github.com/Lutzvex/EkoPuncak/releases/download/v1.1.0/EkoPuncak-Setup-Windows.exe',
+    macArm64Url: 'https://github.com/Lutzvex/EkoPuncak/releases/download/v1.1.0/EkoPuncak-macOS-arm64.dmg',
+    macX64Url: 'https://github.com/Lutzvex/EkoPuncak/releases/download/v1.1.0/EkoPuncak-macOS-x64.dmg',
+    linuxUrl: 'https://github.com/Lutzvex/EkoPuncak/releases/download/v1.1.0/EkoPuncak-Linux.AppImage',
+    releasesPageUrl: 'https://github.com/Lutzvex/EkoPuncak/releases/tag/v1.1.0',
   });
 
   if (root && typeof root === 'object') {

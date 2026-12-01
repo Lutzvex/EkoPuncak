@@ -512,13 +512,13 @@
     </div>
   </section>
 
-  <!-- ============ Download Aplikasi (Android & Apple — HP & Tablet) ============ -->
+  <!-- ============ Download Aplikasi (Mobile Android/Apple & Desktop Win/macOS/Linux) ============ -->
   <section class="lp-section lp-dl-section" id="download-app" aria-labelledby="lpDlTitle">
     <div class="lp-sec-head lp-reveal">
-      <span class="badge badge-emerald mb-2"><i data-lucide="smartphone" class="ic-xs"></i> Aplikasi HP &amp; Tablet</span>
-      <h2 class="lp-sec-title" id="lpDlTitle">Belajar Kapan Saja di Android, iPhone &amp; iPad</h2>
+      <span class="badge badge-emerald mb-2"><i data-lucide="smartphone" class="ic-xs"></i> Aplikasi Mobile &amp; Desktop</span>
+      <h2 class="lp-sec-title" id="lpDlTitle">Belajar Kapan Saja di Android, Apple &amp; Desktop</h2>
       <p class="lp-sec-sub" id="lpDlSubtitle">
-        Pasang aplikasi EkoPuncak langsung di layar utama perangkatmu — lengkap dengan Peta Naik Gunung, 480 Bank Soal HOTS, dan EkoTutor AI Raka dalam tampilan layar penuh.
+        Pasang aplikasi EkoPuncak langsung di HP, Tablet, maupun PC/Laptop (Windows, macOS, Linux) — lengkap dengan Peta Naik Gunung, 480 Bank Soal HOTS, dan EkoTutor AI Raka.
       </p>
     </div>
 
@@ -680,6 +680,64 @@
         </article>
       </div>
     </div>
+
+    <!-- 3. Kartu EkoPuncak Desktop (Windows, macOS, Linux) — Deteksi OS Otomatis -->
+    <article class="lp-dl-card lp-dl-card-desktop lp-reveal" id="lpDesktopDownloadCard" style="--reveal-delay:190ms">
+      <div class="lp-dl-desktop-grid">
+        <div class="lp-dl-desktop-info">
+          <div class="lp-dl-card-head">
+            <div class="lp-dl-os-icon is-desktop" aria-hidden="true">
+              <i data-lucide="monitor" class="ic-md"></i>
+            </div>
+            <div class="lp-dl-card-title-wrap">
+              <div class="lp-dl-badge-row">
+                <span class="lp-dl-pill is-indigo">Windows · macOS · Linux</span>
+                <span class="lp-dl-pill is-soft" id="lpDlDesktopVerPill">v1.1.0</span>
+                <span class="lp-dl-pill is-emerald lp-hidden" id="lpDlDetectedOsPill"></span>
+              </div>
+              <h3 class="lp-dl-card-title">EkoPuncak Desktop (PC &amp; Laptop)</h3>
+              <p class="lp-dl-card-sub" id="lpDlDesktopMeta">v1.1.0 · Desember 2026 · Auto-Update GitHub Releases</p>
+            </div>
+          </div>
+
+          <p class="lp-dl-card-desc">
+            Pengalaman belajar layar lebar tanpa browser — hadir dengan layar Welcome, pemetaan jalur Onboarding 6 tahap, 31 Pos Naik Gunung, dan EkoTutor AI yang tersinkronisasi otomatis dengan akun HP-mu.
+          </p>
+
+          <div class="lp-dl-desktop-links-row">
+            <button type="button" class="lp-dl-guide-btn" id="lpBtnDesktopGuide">
+              <i data-lucide="book-open" class="ic-xs"></i>
+              <span>Panduan Instalasi Desktop</span>
+            </button>
+            <a
+              href="https://github.com/Lutzvex/EkoPuncak/releases/tag/v1.1.0"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="lp-dl-releases-link"
+              id="lpLinkDesktopReleases"
+            >
+              <i data-lucide="external-link" class="ic-xs"></i>
+              <span>Lihat Semua File Rilis (GitHub)</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="lp-dl-desktop-actions">
+          <div class="lp-dl-desktop-primary-label" id="lpDesktopPrimaryLabel">Unduh Installer Resmi:</div>
+          <div class="lp-dl-btn-group lp-dl-desktop-primary-group" id="lpDesktopPrimaryGroup"></div>
+
+          <div class="lp-dl-desktop-others" id="lpDesktopOthersWrap">
+            <span class="lp-dl-desktop-others-lbl" id="lpDesktopOthersLabel">Pilihan OS lainnya:</span>
+            <div class="lp-dl-desktop-others-links" id="lpDesktopOthersLinks"></div>
+          </div>
+
+          <div class="lp-dl-card-note">
+            <i data-lucide="shield-check" class="ic-xs"></i>
+            <span>Unduhan langsung dari rilis resmi GitHub EkoPuncak · Mendukung Windows x64, macOS Apple Silicon (M1–M4) &amp; Intel, serta Linux AppImage.</span>
+          </div>
+        </div>
+      </div>
+    </article>
   </section>
 
   <!-- Modal Android Anti-404: Install PWA 1-Klik & Panduan 3 Langkah APK -->
@@ -797,6 +855,69 @@
     </div>
   </div>
 
+  <!-- Modal Panduan Instalasi Desktop (Windows SmartScreen, macOS Gatekeeper, Linux AppImage) -->
+  <div class="lp-dl-modal-backdrop" id="lpDesktopModal" role="dialog" aria-modal="true" aria-labelledby="lpDesktopModalTitle" hidden>
+    <div class="lp-dl-modal-card">
+      <div class="lp-dl-modal-head">
+        <div>
+          <span class="lp-dl-pill is-indigo" id="lpDesktopModalVerPill">EkoPuncak Desktop · v1.1.0</span>
+          <h3 class="lp-dl-modal-title" id="lpDesktopModalTitle">Panduan Instalasi Desktop</h3>
+        </div>
+        <button type="button" class="lp-dl-modal-close" data-close-dl-modal="lpDesktopModal" aria-label="Tutup jendela">
+          <i data-lucide="x" class="ic-sm"></i>
+        </button>
+      </div>
+
+      <p class="lp-dl-modal-intro">
+        Karena rilis independen EkoPuncak Desktop belum menggunakan sertifikat komersial berbayar, sistem operasi mungkin menampilkan peringatan keamanan pada pembukaan pertama. Ikuti panduan singkat sesuai OS perangkatmu:
+      </p>
+
+      <ol class="lp-dl-steps-list is-visual">
+        <li>
+          <span class="lp-dl-step-ic is-sky" aria-hidden="true">
+            <i data-lucide="monitor" class="ic-sm"></i>
+          </span>
+          <div>
+            <div class="lp-dl-step-lbl">Windows (.exe · Windows 10/11 x64)</div>
+            <p>Jalankan <code>EkoPuncak-Setup-Windows.exe</code>. Jika muncul layar biru <b>Windows SmartScreen</b> (<i>Windows protected your PC</i>), klik <b>More info</b> lalu pilih <b>Run anyway</b> untuk melanjutkan instalasi.</p>
+          </div>
+        </li>
+        <li>
+          <span class="lp-dl-step-ic is-indigo" aria-hidden="true">
+            <i data-lucide="laptop" class="ic-sm"></i>
+          </span>
+          <div>
+            <div class="lp-dl-step-lbl">macOS (.dmg · Apple Silicon M1–M4 &amp; Intel)</div>
+            <p>Pilih <b>Apple Silicon (arm64)</b> untuk Mac M1–M4 atau <b>Intel (x64)</b> untuk Mac Intel, lalu seret <b>EkoPuncak</b> ke folder <b>Applications</b>. Jika terblokir <b>Gatekeeper</b>, klik kanan ikon aplikasi → <b>Open</b>, atau izinkan lewat <b>System Settings → Privacy &amp; Security → Open Anyway</b>.</p>
+          </div>
+        </li>
+        <li>
+          <span class="lp-dl-step-ic is-emerald" aria-hidden="true">
+            <i data-lucide="terminal" class="ic-sm"></i>
+          </span>
+          <div>
+            <div class="lp-dl-step-lbl">Linux (.AppImage · x64)</div>
+            <p>Beri izin eksekusi terlebih dahulu di terminal lalu buka aplikasinya: <code>chmod +x EkoPuncak-Linux.AppImage</code> kemudian jalankan <code>./EkoPuncak-Linux.AppImage</code>.</p>
+          </div>
+        </li>
+      </ol>
+
+      <div class="lp-dl-modal-foot">
+        <a
+          href="https://github.com/Lutzvex/EkoPuncak/releases/tag/v1.1.0"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="btn btn-primary flex-1"
+          id="lpDesktopModalReleasesBtn"
+          style="justify-content:center"
+        >
+          <i data-lucide="external-link" class="ic-sm"></i> Buka Halaman Rilis GitHub
+        </a>
+        <button type="button" class="btn btn-secondary" data-close-dl-modal="lpDesktopModal">Tutup</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ============ FAQ Accordion ============ -->
   <section class="lp-section" id="faq" style="padding-top:16px">
     <div class="lp-sec-head lp-reveal">
@@ -867,7 +988,7 @@
   <canvas id="confetti"></canvas>
 
   <!-- Scripts for Landing Page -->
-  <script src="src/config/download-config.js?v=1.0"></script>
+  <script src="src/config/download-config.js?v=1.1"></script>
   <script src="src/config/supabase-config.js?v=5.8"></script>
   <script src="src/config/app-config.js?v=5.8"></script>
   <script src="src/config/ai-config.js?v=5.8"></script>
@@ -892,7 +1013,14 @@
         androidApkUrl: '/downloads/EkoPuncak-v1.0.0.apk',
         androidFileSize: '~38 MB · Android 8.0+ (HP & Tablet)',
         iosStoreOrTestFlightUrl: '',
-        supportedDevices: 'Mendukung HP & Tablet Android, iPhone, serta iPad',
+        supportedDevices: 'Mendukung Android, iPhone, iPad, serta Desktop (Windows, macOS, Linux)',
+        desktopVersion: 'v1.1.0',
+        desktopUpdatedAt: 'Desember 2026',
+        windowsUrl: 'https://github.com/Lutzvex/EkoPuncak/releases/download/v1.1.0/EkoPuncak-Setup-Windows.exe',
+        macArm64Url: 'https://github.com/Lutzvex/EkoPuncak/releases/download/v1.1.0/EkoPuncak-macOS-arm64.dmg',
+        macX64Url: 'https://github.com/Lutzvex/EkoPuncak/releases/download/v1.1.0/EkoPuncak-macOS-x64.dmg',
+        linuxUrl: 'https://github.com/Lutzvex/EkoPuncak/releases/download/v1.1.0/EkoPuncak-Linux.AppImage',
+        releasesPageUrl: 'https://github.com/Lutzvex/EkoPuncak/releases/tag/v1.1.0',
       };
 
       var deferredPwaPrompt = null;
@@ -942,7 +1070,7 @@
         });
       });
 
-      ['lpAndroidModal', 'lpIosModal'].forEach(function (mid) {
+      ['lpAndroidModal', 'lpIosModal', 'lpDesktopModal'].forEach(function (mid) {
         var backdrop = document.getElementById(mid);
         if (!backdrop) return;
         backdrop.addEventListener('click', function (ev) {
@@ -954,6 +1082,7 @@
         if (ev.key === 'Escape') {
           closeModal('lpAndroidModal');
           closeModal('lpIosModal');
+          closeModal('lpDesktopModal');
         }
       });
 
@@ -963,6 +1092,174 @@
           openModal('lpIosModal');
         });
       }
+
+      var btnDesktopGuide = document.getElementById('lpBtnDesktopGuide');
+      if (btnDesktopGuide) {
+        btnDesktopGuide.addEventListener('click', function () {
+          openModal('lpDesktopModal');
+        });
+      }
+
+      /* ============ EkoPuncak Desktop: Deteksi OS Otomatis & Tautan Langsung GitHub ============ */
+      (function initDesktopDownloads() {
+        var dVer = String(cfg.desktopVersion || 'v1.1.0');
+        var dDate = String(cfg.desktopUpdatedAt || 'Desember 2026');
+        var relUrl = /^https:\/\/[^\s]+$/i.test(String(cfg.releasesPageUrl || ''))
+          ? String(cfg.releasesPageUrl)
+          : 'https://github.com/Lutzvex/EkoPuncak/releases/tag/' + encodeURIComponent(dVer);
+
+        setText('lpDlDesktopVerPill', dVer);
+        setText('lpDlDesktopMeta', dVer + ' · ' + dDate + ' · Auto-Update GitHub Releases');
+        setText('lpDesktopModalVerPill', 'EkoPuncak Desktop · ' + dVer);
+
+        var relLink = document.getElementById('lpLinkDesktopReleases');
+        if (relLink) relLink.setAttribute('href', relUrl);
+        var relModalBtn = document.getElementById('lpDesktopModalReleasesBtn');
+        if (relModalBtn) relModalBtn.setAttribute('href', relUrl);
+
+        function safeHttps(raw) {
+          var s = String(raw || '').trim();
+          return /^https:\/\/[^\s]+$/i.test(s) ? s : relUrl;
+        }
+
+        var DESKTOP_TARGETS = {
+          windows: {
+            key: 'windows',
+            primaryLabel: 'Unduh untuk Windows (.exe)',
+            shortLabel: 'Windows (.exe)',
+            url: safeHttps(cfg.windowsUrl),
+          },
+          macArm64: {
+            key: 'macArm64',
+            primaryLabel: 'Unduh untuk macOS (Apple Silicon M1–M4)',
+            shortLabel: 'macOS Apple Silicon (.dmg)',
+            url: safeHttps(cfg.macArm64Url),
+          },
+          macX64: {
+            key: 'macX64',
+            primaryLabel: 'Unduh untuk macOS (Intel x64)',
+            shortLabel: 'macOS Intel (.dmg)',
+            url: safeHttps(cfg.macX64Url),
+          },
+          linux: {
+            key: 'linux',
+            primaryLabel: 'Unduh untuk Linux (.AppImage)',
+            shortLabel: 'Linux (.AppImage)',
+            url: safeHttps(cfg.linuxUrl),
+          },
+        };
+
+        function detectVisitorOs() {
+          var uadPlatform = (navigator.userAgentData && navigator.userAgentData.platform)
+            ? String(navigator.userAgentData.platform)
+            : '';
+          var uadMobile = Boolean(navigator.userAgentData && navigator.userAgentData.mobile);
+          var plat = String(navigator.platform || '');
+          var ua = String(navigator.userAgent || '');
+
+          if (uadMobile || /android|iphone|ipad|ipod|mobile/i.test(ua)) {
+            return 'mobile';
+          }
+          if (/win/i.test(uadPlatform) || /win/i.test(plat) || /windows/i.test(ua)) {
+            return 'windows';
+          }
+          if (/mac/i.test(uadPlatform) || /mac/i.test(plat) || /macintosh|mac os x/i.test(ua)) {
+            return 'macos';
+          }
+          if (/linux|x11|cros/i.test(uadPlatform + ' ' + plat + ' ' + ua)) {
+            return 'linux';
+          }
+          return 'other';
+        }
+
+        function createDownloadAnchor(item, variantClass, labelText) {
+          var a = document.createElement('a');
+          a.href = item.url;
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          a.className = variantClass;
+
+          var ico = document.createElement('i');
+          ico.setAttribute('data-lucide', 'download');
+          ico.className = 'ic-sm';
+          a.appendChild(ico);
+
+          var span = document.createElement('span');
+          span.textContent = labelText;
+          a.appendChild(span);
+          return a;
+        }
+
+        function createOtherOsLink(item) {
+          var a = document.createElement('a');
+          a.href = item.url;
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          a.className = 'lp-dl-other-os-link';
+          a.textContent = item.shortLabel;
+          return a;
+        }
+
+        var primaryGroup = document.getElementById('lpDesktopPrimaryGroup');
+        var othersWrap = document.getElementById('lpDesktopOthersWrap');
+        var othersLinks = document.getElementById('lpDesktopOthersLinks');
+        var detectedPill = document.getElementById('lpDlDetectedOsPill');
+        var primaryLbl = document.getElementById('lpDesktopPrimaryLabel');
+        if (!primaryGroup || !othersLinks) return;
+
+        var os = detectVisitorOs();
+        primaryGroup.textContent = '';
+        othersLinks.textContent = '';
+
+        var primaryItems = [];
+        var otherItems = [];
+
+        if (os === 'windows') {
+          primaryItems = [{ item: DESKTOP_TARGETS.windows, cls: 'btn btn-primary btn-lg lp-dl-cta-btn', lbl: DESKTOP_TARGETS.windows.primaryLabel }];
+          otherItems = [DESKTOP_TARGETS.macArm64, DESKTOP_TARGETS.macX64, DESKTOP_TARGETS.linux];
+          if (detectedPill) { detectedPill.textContent = 'Terdeteksi: Windows'; detectedPill.classList.remove('lp-hidden'); }
+          if (primaryLbl) primaryLbl.textContent = 'Rekomendasi untuk perangkatmu (Windows):';
+        } else if (os === 'macos') {
+          primaryItems = [
+            { item: DESKTOP_TARGETS.macArm64, cls: 'btn btn-primary btn-lg lp-dl-cta-btn', lbl: DESKTOP_TARGETS.macArm64.primaryLabel },
+            { item: DESKTOP_TARGETS.macX64, cls: 'btn btn-secondary btn-lg lp-dl-cta-btn', lbl: DESKTOP_TARGETS.macX64.primaryLabel },
+          ];
+          otherItems = [DESKTOP_TARGETS.windows, DESKTOP_TARGETS.linux];
+          if (detectedPill) { detectedPill.textContent = 'Terdeteksi: macOS'; detectedPill.classList.remove('lp-hidden'); }
+          if (primaryLbl) primaryLbl.textContent = 'Rekomendasi untuk perangkatmu (macOS — pilih chip Mac):';
+        } else if (os === 'linux') {
+          primaryItems = [{ item: DESKTOP_TARGETS.linux, cls: 'btn btn-primary btn-lg lp-dl-cta-btn', lbl: DESKTOP_TARGETS.linux.primaryLabel }];
+          otherItems = [DESKTOP_TARGETS.windows, DESKTOP_TARGETS.macArm64, DESKTOP_TARGETS.macX64];
+          if (detectedPill) { detectedPill.textContent = 'Terdeteksi: Linux'; detectedPill.classList.remove('lp-hidden'); }
+          if (primaryLbl) primaryLbl.textContent = 'Rekomendasi untuk perangkatmu (Linux):';
+        } else {
+          primaryItems = [
+            { item: DESKTOP_TARGETS.windows, cls: 'btn btn-primary btn-lg lp-dl-cta-btn', lbl: DESKTOP_TARGETS.windows.primaryLabel },
+            { item: DESKTOP_TARGETS.macArm64, cls: 'btn btn-secondary btn-lg lp-dl-cta-btn', lbl: 'macOS Apple Silicon (.dmg)' },
+            { item: DESKTOP_TARGETS.macX64, cls: 'btn btn-secondary btn-lg lp-dl-cta-btn', lbl: 'macOS Intel (.dmg)' },
+            { item: DESKTOP_TARGETS.linux, cls: 'btn btn-secondary btn-lg lp-dl-cta-btn', lbl: DESKTOP_TARGETS.linux.primaryLabel },
+          ];
+          otherItems = [];
+          if (primaryLbl) primaryLbl.textContent = 'Pilih installer untuk PC / Laptop kamu:';
+        }
+
+        primaryItems.forEach(function (entry) {
+          primaryGroup.appendChild(createDownloadAnchor(entry.item, entry.cls, entry.lbl));
+        });
+
+        if (otherItems.length > 0) {
+          if (othersWrap) othersWrap.hidden = false;
+          otherItems.forEach(function (item) {
+            othersLinks.appendChild(createOtherOsLink(item));
+          });
+        } else if (othersWrap) {
+          othersWrap.hidden = true;
+        }
+
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
+      })();
 
       var btnAndroid = document.getElementById('lpBtnAndroidApk');
       var btnAndroidTxt = document.getElementById('lpBtnAndroidApkTxt');

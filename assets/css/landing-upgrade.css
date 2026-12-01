@@ -2128,9 +2128,27 @@ html[data-theme="dark"] .lp-dl-card {
   box-shadow: 0 10px 20px -10px rgba(15, 23, 42, 0.65);
 }
 
+.lp-dl-os-icon.is-desktop {
+  background: linear-gradient(135deg, #4F46E5, #0EA5E9);
+  color: #FFFFFF;
+  box-shadow: 0 10px 20px -10px rgba(79, 70, 229, 0.72);
+}
+
 html[data-theme="dark"] .lp-dl-os-icon.is-apple {
   background: linear-gradient(135deg, #F8FAFC, #CBD5E1);
   color: #0F172A;
+}
+
+.lp-dl-pill.is-indigo {
+  background: #EEF2FF;
+  color: #4338CA;
+  border: 1px solid #C7D2FE;
+}
+
+html[data-theme="dark"] .lp-dl-pill.is-indigo {
+  background: rgba(99, 102, 241, 0.2);
+  color: #C7D2FE;
+  border-color: rgba(129, 140, 248, 0.36);
 }
 
 .lp-dl-card-title-wrap {
@@ -2247,6 +2265,143 @@ html[data-theme="dark"] .lp-btn-apple {
   flex-shrink: 0;
   margin-top: 2px;
   color: #059669;
+}
+
+/* Kartu Khusus EkoPuncak Desktop (Windows, macOS, Linux) */
+.lp-dl-card-desktop {
+  margin-top: 22px;
+  padding: 26px;
+}
+
+.lp-dl-desktop-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: 24px;
+  align-items: center;
+}
+
+.lp-dl-desktop-info,
+.lp-dl-desktop-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  min-width: 0;
+}
+
+.lp-dl-desktop-primary-label {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--text-secondary, #475569);
+}
+
+.lp-dl-desktop-links-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  margin-top: 2px;
+}
+
+.lp-dl-guide-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: 10px;
+  border: 1.5px solid #C7D2FE;
+  background: #EEF2FF;
+  color: #4338CA;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+.lp-dl-guide-btn:hover {
+  background: #E0E7FF;
+  border-color: #818CF8;
+}
+
+html[data-theme="dark"] .lp-dl-guide-btn {
+  background: rgba(99, 102, 241, 0.18);
+  border-color: rgba(129, 140, 248, 0.35);
+  color: #C7D2FE;
+}
+
+html[data-theme="dark"] .lp-dl-guide-btn:hover {
+  background: rgba(99, 102, 241, 0.28);
+}
+
+.lp-dl-releases-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--text-secondary, #475569);
+  text-decoration: none;
+}
+
+.lp-dl-releases-link:hover {
+  color: #059669;
+  text-decoration: underline;
+}
+
+.lp-dl-desktop-others {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding-top: 2px;
+}
+
+.lp-dl-desktop-others[hidden] {
+  display: none !important;
+}
+
+.lp-dl-desktop-others-lbl {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-muted, #64748B);
+}
+
+.lp-dl-desktop-others-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.lp-dl-other-os-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle, #CBD5E1);
+  background: var(--bg-surface-soft, #F8FAFC);
+  color: var(--text-primary, #0F172A);
+  font-size: 0.76rem;
+  font-weight: 800;
+  text-decoration: none;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.lp-dl-other-os-link:hover {
+  border-color: #10B981;
+  color: #047857;
+  background: #ECFDF5;
+}
+
+html[data-theme="dark"] .lp-dl-other-os-link {
+  background: rgba(30, 41, 59, 0.85);
+  border-color: rgba(148, 163, 184, 0.28);
+  color: #E2E8F0;
+}
+
+html[data-theme="dark"] .lp-dl-other-os-link:hover {
+  border-color: #34D399;
+  color: #6EE7B7;
+  background: rgba(16, 185, 129, 0.16);
 }
 
 /* Modal Panduan Android & Apple Safari */
@@ -2454,7 +2609,8 @@ html[data-theme="dark"] .lp-dl-step-ic.is-emerald { background: rgba(16, 185, 12
 }
 
 @media (max-width: 960px) {
-  .lp-dl-grid {
+  .lp-dl-grid,
+  .lp-dl-desktop-grid {
     grid-template-columns: 1fr;
     gap: 20px;
   }
