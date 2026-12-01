@@ -21,7 +21,9 @@ const WEB_DIST_DIR = path.join(DESKTOP_ROOT, 'web-dist');
 const BUILD_DIR = path.join(DESKTOP_ROOT, 'build');
 
 const ALLOWED_ROOT_FILES = ['app.html', 'login.html', 'privacy.html'];
+const OPTIONAL_ROOT_FILES = ['favicon.ico'];
 const ALLOWED_ROOT_DIRS = ['src', 'assets'];
+const OPTIONAL_ROOT_DIRS = ['public'];
 
 const BLOCKED_NAMES = new Set([
   'index.html',
@@ -74,7 +76,7 @@ function main() {
   fs.rmSync(WEB_DIST_DIR, { recursive: true, force: true });
   fs.mkdirSync(WEB_DIST_DIR, { recursive: true });
 
-  // 2. Salin file HTML inti (tanpa index.html)
+  // 2. Salin file HTML inti & aset root opsional (tanpa index.html)
   for (const fileName of ALLOWED_ROOT_FILES) {
     const srcPath = path.join(REPO_ROOT, fileName);
     if (!fs.existsSync(srcPath)) {
@@ -82,14 +84,26 @@ function main() {
     }
     copyFileSafe(srcPath, path.join(WEB_DIST_DIR, fileName));
   }
+  for (const fileName of OPTIONAL_ROOT_FILES) {
+    const srcPath = path.join(REPO_ROOT, fileName);
+    if (fs.existsSync(srcPath) && fs.statSync(srcPath).isFile()) {
+      copyFileSafe(srcPath, path.join(WEB_DIST_DIR, fileName));
+    }
+  }
 
-  // 3. Salin folder src/ & assets/
+  // 3. Salin folder src/, assets/, dan public/ (ikon Kasta Liga, media soal & PDF buku paket)
   for (const dirName of ALLOWED_ROOT_DIRS) {
     const srcDir = path.join(REPO_ROOT, dirName);
     if (!fs.existsSync(srcDir)) {
       throw new Error(`Folder wajib tidak ditemukan di root proyek: ${dirName}`);
     }
     copyDirRecursive(srcDir, path.join(WEB_DIST_DIR, dirName));
+  }
+  for (const dirName of OPTIONAL_ROOT_DIRS) {
+    const srcDir = path.join(REPO_ROOT, dirName);
+    if (fs.existsSync(srcDir) && fs.statSync(srcDir).isDirectory()) {
+      copyDirRecursive(srcDir, path.join(WEB_DIST_DIR, dirName));
+    }
   }
 
   // 4. Sinkronkan ikon 512x512 ke ekopuncak-desktop/build/icon.png

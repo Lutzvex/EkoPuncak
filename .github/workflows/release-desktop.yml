@@ -1,0 +1,123 @@
+name: Release EkoPuncak Desktop
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  prepare-release:
+    name: Prepare Draft Release
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - name: Ensure draft GitHub Release exists
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            echo "Release $TAG already exists — reusing existing release."
+          else
+            cat <<'EOF' > /tmp/release-notes.md
+          ## EkoPuncak Desktop
+
+          Aplikasi desktop resmi **EkoPuncak — Platform Belajar & Gamifikasi Ekonomi SMA (Kelas 10–12)** untuk Windows, macOS, dan Linux.
+
+          ### Fitur Utama
+          - **Alur Native Desktop:** Layar Welcome, Pemetaan Jalur Onboarding 6 Tahap, dan Login/Daftar terisolasi tanpa browser tambahan.
+          - **Kurikulum Lengkap Kelas 10–12:** 31 Pos Pendakian Gunung, Bank Soal HOTS, Buku Paket Resmi, Video Pembelajaran, Study Room, dan Liga Nasional 5 Kasta.
+          - **EkoTutor AI Terhubung Cloud:** Bimbingan belajar Ekonomi & Akuntansi berbasis AI dan sinkronisasi progres real-time lintas perangkat.
+          - **Auto-Update Otomatis:** Pembaruan aplikasi langsung dari GitHub Releases.
+
+          ### Panduan Instalasi Singkat
+          - **Windows (`EkoPuncak-Setup-Windows.exe`):** Jika muncul peringatan *Windows protected your PC (SmartScreen)* karena rilis independen belum menggunakan sertifikat komersial, klik **More info** lalu pilih **Run anyway**.
+          - **macOS (`EkoPuncak-macOS-arm64.dmg` untuk Apple Silicon M1/M2/M3/M4 atau `EkoPuncak-macOS-x64.dmg` untuk Intel):** Buka file `.dmg`, seret **EkoPuncak** ke folder **Applications**. Jika muncul peringatan *Gatekeeper*, klik kanan aplikasi lalu pilih **Open**, atau buka **System Settings → Privacy & Security → Open Anyway**.
+          - **Linux (`EkoPuncak-Linux.AppImage`):** Beri izin eksekusi terlebih dahulu di terminal lalu jalankan:
+            ```bash
+            chmod +x EkoPuncak-Linux.AppImage
+            ./EkoPuncak-Linux.AppImage
+            ```
+          EOF
+
+            gh release create "$TAG" \
+              --repo "$REPO" \
+              --draft \
+              --title "EkoPuncak Desktop $TAG" \
+              --notes-file /tmp/release-notes.md
+          fi
+
+  build:
+    name: Build (${{ matrix.label }})
+    needs: [prepare-release]
+    if: always() && (needs.prepare-release.result == 'success' || needs.prepare-release.result == 'skipped')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            label: Windows x64
+            builder_args: --win --x64
+          - os: macos-latest
+            label: macOS arm64 & x64
+            builder_args: --mac --arm64 --x64
+          - os: ubuntu-latest
+            label: Linux x64
+            builder_args: --linux --x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install desktop dependencies
+        working-directory: ekopuncak-desktop
+        shell: bash
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci || npm install
+          else
+            npm install
+          fi
+
+      - name: Sync web application bundle
+        working-directory: ekopuncak-desktop
+        shell: bash
+        run: npm run sync
+
+      - name: Build desktop installer (${{ matrix.label }})
+        working-directory: ekopuncak-desktop
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            PUBLISH_MODE="always"
+          else
+            PUBLISH_MODE="never"
+          fi
+          echo "Running electron-builder (${{ matrix.builder_args }}) with --publish ${PUBLISH_MODE}"
+          npx electron-builder ${{ matrix.builder_args }} --publish "$PUBLISH_MODE"
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build]
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v') && needs.build.result == 'success'
+    steps:
+      - name: Mark release as published
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: gh release edit "$TAG" --repo "$REPO" --draft=false

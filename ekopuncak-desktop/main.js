@@ -12,14 +12,25 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { app, BrowserWindow, dialog, protocol, shell } = require('electron');
+const { app, BrowserWindow, dialog, protocol, session, shell } = require('electron');
 
 const APP_SCHEME = 'app';
 const APP_HOST = 'ekopuncak';
 const APP_ORIGIN = `${APP_SCHEME}://${APP_HOST}`;
+const DESKTOP_WEB_ORIGIN = 'https://ekopuncak.vercel.app';
+const DESKTOP_WEB_REFERER = `${DESKTOP_WEB_ORIGIN}/`;
 const START_URL = `${APP_ORIGIN}/app.html`;
+const YOUTUBE_EMBED_URLS = Object.freeze([
+  'https://www.youtube.com/*',
+  'https://youtube.com/*',
+  'https://www.youtube-nocookie.com/*',
+  'https://youtube-nocookie.com/*',
+  'https://m.youtube.com/*',
+]);
 const RELEASES_URL = 'https://github.com/Lutzvex/EkoPuncak/releases/latest';
 const WEB_DIST_DIR = path.resolve(__dirname, 'web-dist');
+const WELCOME_HTML_FILE = path.resolve(__dirname, 'welcome.html');
+const ONBOARDING_HTML_FILE = path.resolve(__dirname, 'onboarding.html');
 
 const MIME_TYPES = Object.freeze({
   '.html': 'text/html; charset=utf-8',
@@ -35,6 +46,7 @@ const MIME_TYPES = Object.freeze({
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
   '.gif': 'image/gif',
+  '.avif': 'image/avif',
   '.ico': 'image/x-icon',
   '.woff': 'font/woff',
   '.woff2': 'font/woff2',
@@ -62,6 +74,21 @@ protocol.registerSchemesAsPrivileged([
 
 let mainWindow = null;
 
+function tryResolveFileWithin(baseDir, relPath) {
+  const fullPath = path.resolve(baseDir, relPath);
+  const rootPrefix = baseDir.endsWith(path.sep) ? baseDir : `${baseDir}${path.sep}`;
+  if (!fullPath.startsWith(rootPrefix)) {
+    return null;
+  }
+  try {
+    const stat = fs.statSync(fullPath);
+    if (!stat.isFile()) return null;
+    return fullPath;
+  } catch (e) {
+    return null;
+  }
+}
+
 function resolveSafeWebDistFile(rawPathname) {
   let decodedPath = '/';
   try {
@@ -72,6 +99,31 @@ function resolveSafeWebDistFile(rawPathname) {
 
   // Normalisasi rute ramah desktop (tanpa landing page)
   const cleanRoute = decodedPath.replace(/\\+/g, '/');
+  if (
+    cleanRoute === '/welcome' ||
+    cleanRoute === '/welcome/' ||
+    cleanRoute === '/welcome.html'
+  ) {
+    try {
+      const stat = fs.statSync(WELCOME_HTML_FILE);
+      return stat.isFile() ? WELCOME_HTML_FILE : null;
+    } catch (e) {
+      return null;
+    }
+  }
+  if (
+    cleanRoute === '/onboarding' ||
+    cleanRoute === '/onboarding/' ||
+    cleanRoute === '/onboarding.html'
+  ) {
+    try {
+      const stat = fs.statSync(ONBOARDING_HTML_FILE);
+      return stat.isFile() ? ONBOARDING_HTML_FILE : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
   let mappedPath = cleanRoute;
   if (
     cleanRoute === '/' ||
@@ -89,25 +141,19 @@ function resolveSafeWebDistFile(rawPathname) {
   const relPath = mappedPath.replace(/^\/+/, '');
   if (!relPath || relPath.includes('\0')) return null;
 
-  // Tolak akses ke file tersembunyi / .env
+  // Tolak akses ke file tersembunyi / .env / path traversal
   const segments = relPath.split('/');
   if (segments.some((seg) => seg === '..' || seg.startsWith('.'))) {
     return null;
   }
 
-  const fullPath = path.resolve(WEB_DIST_DIR, relPath);
-  const rootPrefix = WEB_DIST_DIR.endsWith(path.sep) ? WEB_DIST_DIR : `${WEB_DIST_DIR}${path.sep}`;
-  if (!fullPath.startsWith(rootPrefix)) {
-    return null;
-  }
+  // 1. Cari langsung di root web-dist/
+  const directHit = tryResolveFileWithin(WEB_DIST_DIR, relPath);
+  if (directHit) return directHit;
 
-  try {
-    const stat = fs.statSync(fullPath);
-    if (!stat.isFile()) return null;
-    return fullPath;
-  } catch (e) {
-    return null;
-  }
+  // 2. Fallback pencarian ke web-dist/public/ (mengikuti perilaku static serving Vercel)
+  const publicDir = path.join(WEB_DIST_DIR, 'public');
+  return tryResolveFileWithin(publicDir, relPath);
 }
 
 function registerAppProtocol() {
@@ -287,6 +333,36 @@ function setupAutoUpdater(win) {
   }, 4500);
 }
 
+function setupYoutubeEmbedHeaders() {
+  session.defaultSession.webRequest.onBeforeSendHeaders(
+    { urls: [...YOUTUBE_EMBED_URLS] },
+    (details, callback) => {
+      const headers = { ...(details.requestHeaders || {}) };
+
+      // Hapus header Referer lama (case-insensitive) lalu pasang Referer HTTPS resmi
+      for (const key of Object.keys(headers)) {
+        if (key.toLowerCase() === 'referer') {
+          delete headers[key];
+        }
+      }
+      headers['Referer'] = DESKTOP_WEB_REFERER;
+
+      // Ganti Origin app://ekopuncak atau null ke Origin HTTPS resmi
+      for (const key of Object.keys(headers)) {
+        if (key.toLowerCase() === 'origin') {
+          const val = String(headers[key] || '').trim().toLowerCase();
+          if (val === APP_ORIGIN || val === 'null' || val === '') {
+            delete headers[key];
+            headers['Origin'] = DESKTOP_WEB_ORIGIN;
+          }
+        }
+      }
+
+      callback({ requestHeaders: headers });
+    }
+  );
+}
+
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) {
   app.quit();
@@ -300,6 +376,7 @@ if (!gotSingleInstanceLock) {
 
   app.whenReady().then(() => {
     registerAppProtocol();
+    setupYoutubeEmbedHeaders();
     const win = createMainWindow();
     setupAutoUpdater(win);
 

@@ -1,0 +1,1955 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="google" content="notranslate" />
+  <title>Pemetaan Jalur Pendakian — EkoPuncak</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/brand/favicon-32x32.png" />
+  <style>
+    :root {
+      --bg: #F8FAFC;
+      --surface: #FFFFFF;
+      --ink: #0F172A;
+      --ink-2: #1E293B;
+      --slate: #475569;
+      --slate-2: #334155;
+      --muted: #64748B;
+      --border: #E2E8F0;
+      --border-strong: #CBD5E1;
+      --emerald: #10B981;
+      --emerald-dark: #059669;
+      --emerald-deep: #047857;
+      --emerald-soft: #ECFDF5;
+      --emerald-border: #A7F3D0;
+      --indigo: #4F46E5;
+      --indigo-soft: #EEF2FF;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: 'Plus Jakarta Sans', 'Nunito', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .ob-shell {
+      width: 100%;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+    }
+
+    /* Fixed Header Bar */
+    .ob-header {
+      flex-shrink: 0;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      z-index: 10;
+    }
+
+    .ob-header-inner {
+      width: 100%;
+      max-width: 680px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .ob-header-inner.is-analysis {
+      justify-content: space-between;
+    }
+
+    .ob-back-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: #F1F5F9;
+      color: var(--slate);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+    }
+
+    .ob-back-btn:hover {
+      background: #E2E8F0;
+      color: var(--ink);
+    }
+
+    .ob-back-btn:active {
+      transform: scale(0.96);
+    }
+
+    .ob-progress-track {
+      flex: 1;
+      height: 12px;
+      border-radius: 999px;
+      background: var(--border);
+      overflow: hidden;
+    }
+
+    .ob-progress-fill {
+      height: 100%;
+      width: 6%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #10B981, #059669);
+      transition: width 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .ob-step-label {
+      font-size: 13px;
+      font-weight: 900;
+      color: var(--slate);
+      min-width: 106px;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .ob-analysis-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--emerald-soft);
+      border: 1.5px solid var(--emerald);
+      border-radius: 999px;
+      padding: 6px 16px;
+      font-size: 12px;
+      font-weight: 900;
+      color: var(--emerald-dark);
+      letter-spacing: 0.45px;
+    }
+
+    .ob-header-spacer {
+      width: 40px;
+      flex-shrink: 0;
+    }
+
+    /* Main Scroll Body */
+    .ob-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px 24px 32px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .ob-body.is-centered {
+      justify-content: center;
+      align-items: center;
+    }
+
+    .ob-content {
+      width: 100%;
+      max-width: 640px;
+      margin: 0 auto;
+      animation: stageEnter 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    @keyframes stageEnter {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* Stage 1A & 1B: Raka Intro Center */
+    .intro-center {
+      width: 100%;
+      max-width: 460px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+
+    .big-bubble {
+      position: relative;
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 22px;
+      padding: 20px 24px;
+      box-shadow: 0 8px 24px -10px rgba(15, 23, 42, 0.1);
+    }
+
+    .big-bubble-title {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--ink);
+      line-height: 1.48;
+    }
+
+    .big-bubble-tail {
+      position: absolute;
+      left: 50%;
+      bottom: -9px;
+      width: 16px;
+      height: 16px;
+      background: var(--surface);
+      border-right: 1.5px solid var(--border);
+      border-bottom: 1.5px solid var(--border);
+      transform: translateX(-50%) rotate(45deg);
+    }
+
+    .intro-mascot-wrap {
+      margin-top: 24px;
+      width: 168px;
+      height: 168px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      animation: rakaFloat 2.4s ease-in-out infinite;
+    }
+
+    .intro-mascot-img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      filter: drop-shadow(0 12px 18px rgba(15, 23, 42, 0.14));
+    }
+
+    @keyframes rakaFloat {
+      0%, 100% {
+        transform: translateY(0);
+      }
+      50% {
+        transform: translateY(-6px);
+      }
+    }
+
+    .intro-hint {
+      margin-top: 18px;
+      max-width: 380px;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--slate);
+      line-height: 1.5;
+    }
+
+    /* Inline Raka Speech Row (Questions & Analysis) */
+    .mascot-speech-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .mascot-mini {
+      width: 72px;
+      height: 72px;
+      object-fit: contain;
+      flex-shrink: 0;
+      filter: drop-shadow(0 6px 10px rgba(15, 23, 42, 0.12));
+    }
+
+    .inline-bubble-wrap {
+      position: relative;
+      flex: 1;
+    }
+
+    .inline-bubble-tail {
+      position: absolute;
+      left: -6px;
+      top: 22px;
+      width: 12px;
+      height: 12px;
+      background: var(--surface);
+      border-left: 1.5px solid var(--border);
+      border-bottom: 1.5px solid var(--border);
+      transform: rotate(45deg);
+      z-index: 2;
+    }
+
+    .inline-bubble {
+      position: relative;
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 18px;
+      padding: 14px 18px;
+      box-shadow: 0 4px 14px -8px rgba(15, 23, 42, 0.08);
+    }
+
+    .inline-bubble-text {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--ink);
+      line-height: 1.48;
+    }
+
+    .section-prompt {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: var(--slate);
+      margin-bottom: 12px;
+    }
+
+    /* Option Cards Stack */
+    .cards-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .option-card {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      text-align: left;
+      border-radius: 16px;
+      padding: 15px 16px;
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      cursor: pointer;
+      font-family: inherit;
+      transition: transform 0.12s ease, border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .option-card:hover {
+      border-color: #94A3B8;
+      box-shadow: 0 6px 16px -10px rgba(15, 23, 42, 0.14);
+    }
+
+    .option-card:active {
+      transform: scale(0.99);
+    }
+
+    .option-card.is-selected {
+      background: var(--emerald-soft);
+      border: 2px solid var(--emerald);
+      padding: 14.5px 15.5px;
+      box-shadow: 0 8px 18px -12px rgba(16, 185, 129, 0.35);
+    }
+
+    .option-card.is-role {
+      padding: 18px 18px;
+    }
+
+    .option-card.is-role.is-selected {
+      padding: 17.5px 17.5px;
+    }
+
+    .icon-badge {
+      width: 46px;
+      height: 46px;
+      border-radius: 13px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .icon-badge.is-lg {
+      width: 54px;
+      height: 54px;
+      border-radius: 16px;
+    }
+
+    .option-main {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .option-title-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .option-title {
+      font-size: 14.5px;
+      font-weight: 900;
+      color: var(--ink);
+      line-height: 1.35;
+    }
+
+    .option-title.is-lg {
+      font-size: 16px;
+    }
+
+    .option-sub {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--slate);
+      margin-top: 3px;
+      line-height: 1.45;
+    }
+
+    .ritme-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      background: #F1F5F9;
+      color: var(--slate-2);
+    }
+
+    .option-card.is-selected .ritme-pill {
+      background: var(--emerald);
+      color: #FFFFFF;
+    }
+
+    .ritme-xp {
+      font-size: 12px;
+      font-weight: 800;
+      margin-top: 5px;
+      color: var(--indigo);
+    }
+
+    .option-card.is-selected .ritme-xp {
+      color: var(--emerald-dark);
+    }
+
+    .role-tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .indicator {
+      width: 24px;
+      height: 24px;
+      border: 2px solid var(--border-strong);
+      background: transparent;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      color: #FFFFFF;
+      transition: background-color 0.14s ease, border-color 0.14s ease;
+    }
+
+    .indicator.is-radio {
+      border-radius: 999px;
+    }
+
+    .indicator.is-check {
+      border-radius: 7px;
+    }
+
+    .option-card.is-selected .indicator {
+      background: var(--emerald);
+      border-color: var(--emerald);
+    }
+
+    /* Analyzing Screen */
+    .analyzing-box {
+      width: 100%;
+      max-width: 440px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+
+    .analyzing-ring {
+      width: 172px;
+      height: 172px;
+      border-radius: 999px;
+      background: var(--emerald-soft);
+      border: 2px solid var(--emerald-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 20px;
+      box-shadow: 0 12px 28px -12px rgba(16, 185, 129, 0.35);
+    }
+
+    .analyzing-ring img {
+      width: 138px;
+      height: 138px;
+      object-fit: contain;
+      animation: rakaFloat 1.5s ease-in-out infinite;
+    }
+
+    .analyzing-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--emerald-soft);
+      border: 1.5px solid var(--emerald-border);
+      border-radius: 999px;
+      padding: 5px 14px;
+      font-size: 11.5px;
+      font-weight: 900;
+      color: var(--emerald-dark);
+      letter-spacing: 0.4px;
+      margin-bottom: 12px;
+    }
+
+    .analyzing-title {
+      font-size: 21px;
+      font-weight: 900;
+      color: var(--ink);
+      line-height: 1.35;
+    }
+
+    .analyzing-sub {
+      margin-top: 8px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--slate);
+      line-height: 1.5;
+      max-width: 360px;
+    }
+
+    .analyzing-bar-track {
+      width: 100%;
+      max-width: 340px;
+      height: 12px;
+      border-radius: 999px;
+      background: var(--border);
+      overflow: hidden;
+      margin-top: 22px;
+    }
+
+    .analyzing-bar-fill {
+      height: 100%;
+      width: 8%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #10B981, #059669);
+      animation: analyzeFill 1.15s cubic-bezier(0.42, 0, 0.58, 1) forwards;
+    }
+
+    @keyframes analyzeFill {
+      from { width: 8%; }
+      to { width: 100%; }
+    }
+
+    /* Analysis Cards */
+    .analysis-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .analysis-card {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 4px 16px -10px rgba(15, 23, 42, 0.08);
+    }
+
+    .analysis-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .analysis-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--emerald-soft);
+      color: var(--emerald-dark);
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 0.3px;
+    }
+
+    .analysis-track-chip {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--slate-2);
+      background: #F1F5F9;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .analysis-title {
+      font-size: 16.5px;
+      font-weight: 900;
+      color: var(--ink);
+      line-height: 1.35;
+    }
+
+    .analysis-sub {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--slate);
+      margin-top: -6px;
+    }
+
+    .metrics-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .metric-tile {
+      border-radius: 14px;
+      border: 1.5px solid;
+      padding: 12px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 3px;
+    }
+
+    .metric-val {
+      font-size: 16px;
+      font-weight: 900;
+      margin-top: 2px;
+    }
+
+    .metric-lbl {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--slate-2);
+    }
+
+    .metric-tiny {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .milestone-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .milestone-heading {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--slate-2);
+    }
+
+    .milestone-track-wrap {
+      position: relative;
+      padding-top: 2px;
+    }
+
+    .milestone-line-bg {
+      position: absolute;
+      top: 13px;
+      left: 16%;
+      right: 16%;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--border-strong);
+    }
+
+    .milestone-line-fill {
+      position: absolute;
+      top: 13px;
+      left: 16%;
+      width: 68%;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--emerald);
+    }
+
+    .milestone-nodes {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      z-index: 1;
+    }
+
+    .milestone-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+
+    .milestone-dot {
+      width: 26px;
+      height: 26px;
+      border-radius: 999px;
+      border: 3px solid;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 6px;
+      color: #FFFFFF;
+    }
+
+    .milestone-title {
+      font-size: 12px;
+      font-weight: 900;
+      color: var(--ink);
+    }
+
+    .milestone-sub {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--emerald-dark);
+      margin-top: 1px;
+    }
+
+    .milestone-tiny {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-top: 1px;
+    }
+
+    .zero-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--emerald-soft);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #065F46;
+      line-height: 1.4;
+    }
+
+    .strategy-box {
+      background: #F0FDF4;
+      border-left: 3.5px solid var(--emerald);
+      border-radius: 10px;
+      padding: 11px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.5;
+    }
+
+    .feature-pills-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .feature-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--emerald-soft);
+      border: 1px solid var(--emerald-border);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #065F46;
+    }
+
+    .steps-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .step-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--slate-2);
+      line-height: 1.45;
+    }
+
+    .step-bullet {
+      width: 19px;
+      height: 19px;
+      border-radius: 999px;
+      background: var(--emerald);
+      color: #FFFFFF;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .goals-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .goal-item {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 11px 12px;
+    }
+
+    .goal-ico {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .goal-title {
+      font-size: 13.5px;
+      font-weight: 900;
+      color: var(--ink);
+    }
+
+    .goal-feat {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--slate);
+      margin-top: 2px;
+    }
+
+    /* Bottom Sticky Dock */
+    .ob-dock {
+      flex-shrink: 0;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 14px 24px 18px;
+    }
+
+    .ob-dock-inner {
+      width: 100%;
+      max-width: 640px;
+      margin: 0 auto;
+    }
+
+    .tactile-btn {
+      width: 100%;
+      height: 54px;
+      border-radius: 16px;
+      border: 1.5px solid var(--emerald-dark);
+      background: var(--emerald);
+      color: #FFFFFF;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 900;
+      letter-spacing: 0.35px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      cursor: pointer;
+      box-shadow: 0 4px 0 var(--emerald-dark), 0 10px 22px -10px rgba(16, 185, 129, 0.5);
+      transition: transform 0.12s ease, background-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    .tactile-btn:hover:not(:disabled) {
+      background: var(--emerald-dark);
+      border-color: var(--emerald-deep);
+      box-shadow: 0 4px 0 var(--emerald-deep), 0 12px 24px -10px rgba(5, 150, 105, 0.55);
+    }
+
+    .tactile-btn:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 var(--emerald-dark);
+    }
+
+    .tactile-btn:disabled {
+      background: #CBD5E1;
+      border-color: #94A3B8;
+      color: #64748B;
+      box-shadow: 0 3px 0 #94A3B8;
+      cursor: not-allowed;
+    }
+
+    .tactile-btn.is-teacher {
+      background: #059669;
+      border-color: #047857;
+      box-shadow: 0 4px 0 #047857;
+    }
+
+    .ob-hidden {
+      display: none !important;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .ob-content,
+      .intro-mascot-wrap,
+      .analyzing-ring img,
+      .analyzing-bar-fill {
+        animation: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="ob-shell">
+    <header class="ob-header" id="obHeader">
+      <div class="ob-header-inner" id="obHeaderInner">
+        <button type="button" class="ob-back-btn" id="obBackBtn" aria-label="Kembali">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 12H5" />
+            <path d="m12 19-7-7 7-7" />
+          </svg>
+        </button>
+
+        <div class="ob-progress-track" id="obProgressWrap">
+          <div class="ob-progress-fill" id="obProgressFill"></div>
+        </div>
+        <div class="ob-step-label" id="obStepLabel">Mulai</div>
+
+        <div class="ob-analysis-pill ob-hidden" id="obAnalysisPill">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z" />
+          </svg>
+          <span>HASIL ANALISIS RUTE</span>
+        </div>
+        <div class="ob-header-spacer ob-hidden" id="obHeaderSpacer"></div>
+      </div>
+    </header>
+
+    <main class="ob-body" id="obBody">
+      <div class="ob-content" id="obContent"></div>
+    </main>
+
+    <footer class="ob-dock" id="obDock">
+      <div class="ob-dock-inner">
+        <button type="button" class="tactile-btn" id="obNextBtn">LANJUTKAN</button>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var DRAFT_KEY = 'ekopuncak_onboarding_draft';
+
+      var TRACK_OPTIONS = [
+        {
+          id: 'kelas10',
+          grade: 10,
+          chaptersCount: 12,
+          icon: 'book',
+          posRange: 'Pos 1 – Puncak 12',
+          startPos: 1,
+          endPos: 12,
+          title: 'Kelas 10 — Gunung Mikro & Pasar',
+          sub: '12 Bab · Kelangkaan, Permintaan & Penawaran, Elastisitas, Struktur Pasar',
+          shortLabel: 'Kelas 10 · 12 Bab (Pos 1–12)',
+          compactLabel: 'Kelas 10',
+          iconColor: '#0284C7',
+          iconBg: '#E0F2FE',
+        },
+        {
+          id: 'kelas11',
+          grade: 11,
+          chaptersCount: 10,
+          icon: 'building',
+          posRange: 'Pos 13 – Puncak 22',
+          startPos: 13,
+          endPos: 22,
+          title: 'Kelas 11 — Gunung Makro & APBN',
+          sub: '10 Bab · Pendapatan Nasional, Inflasi, Kebijakan Fiskal & Moneter',
+          shortLabel: 'Kelas 11 · 10 Bab (Pos 13–22)',
+          compactLabel: 'Kelas 11',
+          iconColor: '#4F46E5',
+          iconBg: '#EEF2FF',
+        },
+        {
+          id: 'kelas12',
+          grade: 12,
+          chaptersCount: 9,
+          icon: 'scale',
+          posRange: 'Pos 23 – Puncak 31',
+          startPos: 23,
+          endPos: 31,
+          title: 'Kelas 12 — Puncak Akuntansi & Ekonomi Digital',
+          sub: '9 Bab · Siklus Akuntansi Jasa & Dagang, Neraca Saldo, Ekonomi Digital',
+          shortLabel: 'Kelas 12 · 9 Bab (Pos 23–31)',
+          compactLabel: 'Kelas 12',
+          iconColor: '#059669',
+          iconBg: '#DCFCE7',
+        },
+        {
+          id: 'utbk',
+          grade: 12,
+          chaptersCount: 31,
+          icon: 'award',
+          posRange: 'Pos 1 – Puncak 31 (Lintas Fase)',
+          startPos: 1,
+          endPos: 31,
+          title: 'Ekspedisi Lengkap (Persiapan TKA / UTBK-SNBT)',
+          sub: '31 Bab Lintas Fase E–F · Penguatan soal HOTS Mikro, Makro, dan Akuntansi',
+          shortLabel: 'Lintas Fase / UTBK · 31 Bab',
+          compactLabel: 'Lintas Fase (TKA/UTBK)',
+          iconColor: '#D97706',
+          iconBg: '#FEF3C7',
+        },
+      ];
+
+      var LEVEL_OPTIONS = [
+        {
+          id: 'dasar',
+          icon: 'compass',
+          iconBg: '#E0F2FE',
+          iconColor: '#0284C7',
+          title: 'Baru Mulai dari Dasar',
+          sub: 'Butuh penjelasan konsep pelan-pelan dari awal',
+          badgeText: 'Fondasi Dasar',
+          diagnosisTitle: 'Bangun Fondasi Konsep Bertahap',
+          recommendedStrategy:
+            'Mulai dari Video Konsep & Modul PDF tiap Bab sebelum masuk Kuis Pos agar dasar teorimu kuat tanpa terburu-buru.',
+          steps: [
+            'Tonton Video Konsep singkat pada setiap Bab terlebih dahulu',
+            'Pelajari ringkasan inti & contoh soal di Modul PDF sebelum kuis',
+            'Lanjut taklukkan Kuis Pos bertahap dengan target lulus ≥ 80%',
+          ],
+        },
+        {
+          id: 'kurva',
+          icon: 'calculator',
+          iconBg: '#FEF3C7',
+          iconColor: '#D97706',
+          title: 'Paham Teori, Bingung Hitungan & Kurva',
+          sub: 'Mau fokus latihan rumus, grafik pasar & jurnal',
+          badgeText: 'Fokus Praktik & Rumus',
+          diagnosisTitle: 'Penguatan Hitungan, Kurva & Jurnal',
+          recommendedStrategy:
+            'Fokus latihan bertahap di Kalkulator Ekonomi, bedah rumus/jurnal bersama EkoTutor AI, lalu uji di Bank Soal HOTS.',
+          steps: [
+            'Latih elastisitas, PDB, APBN & HPP lewat Kalkulator Ekonomi',
+            'Bedah langkah rumus & jurnal akuntansi bersama EkoTutor AI',
+            'Uji ketepatan hitungan secara rutin di Bank Soal HOTS',
+          ],
+        },
+        {
+          id: 'lancar',
+          icon: 'book',
+          iconBg: '#EDE9FE',
+          iconColor: '#6D28D9',
+          title: 'Cukup Lancar di Kelas',
+          sub: 'Ingin mengasah konsistensi & kesiapan ulangan',
+          badgeText: 'Fokus Konsistensi',
+          diagnosisTitle: 'Jaga Ritme Streak & Akurasi Pos',
+          recommendedStrategy:
+            'Jaga konsistensi streak harian, taklukkan Pos Naik Gunung target ≥ 80%, dan kejar latihan HOTS rutin.',
+          steps: [
+            'Pertahankan streak harian tanpa putus lewat target XP rutin',
+            'Selesaikan Pos Naik Gunung dengan target akurasi ≥ 80%',
+            'Perdalam ketajaman analisis soal lewat latihan Bank Soal HOTS',
+          ],
+        },
+        {
+          id: 'puncak',
+          icon: 'flame',
+          iconBg: '#DCFCE7',
+          iconColor: '#059669',
+          title: 'Siap Kejar Skor Puncak',
+          sub: 'Langsung tantang diri lewat kuis HOTS & Liga Zamrud',
+          badgeText: 'Akselerasi Puncak',
+          diagnosisTitle: 'Mode Tantangan HOTS & Podium Liga',
+          recommendedStrategy:
+            'Langsung terjun ke Bank Soal HOTS, Speedrun Puncak Gunung, dan bersaing di Liga Nasional.',
+          steps: [
+            'Langsung kerjakan paket Bank Soal HOTS Menengah & Ekstrem',
+            'Uji kecepatan berpikir di Speedrun & Boss Battle Gunung',
+            'Kejar promosi cepat menuju Liga Emas, Safir, dan Liga Zamrud',
+          ],
+        },
+      ];
+
+      var MOTIVATION_OPTIONS = [
+        {
+          id: 'rapor',
+          icon: 'award',
+          iconBg: '#DCFCE7',
+          iconColor: '#15803D',
+          short: 'Nilai Rapor & Ujian',
+          label: 'Mendongkrak Nilai Rapor & Ujian Sekolah',
+          recommendedFeature: 'Video Kurikulum, Modul PDF & Kuis Bab Terstruktur',
+        },
+        {
+          id: 'rumus',
+          icon: 'calculator',
+          iconBg: '#E0F2FE',
+          iconColor: '#0369A1',
+          short: 'Rumus, Kurva & Akuntansi',
+          label: 'Menaklukkan Rumus Hitungan, Kurva & Siklus Akuntansi',
+          recommendedFeature: 'Kalkulator Ekonomi & Bedah Langkah EkoTutor AI',
+        },
+        {
+          id: 'utbk',
+          icon: 'school',
+          iconBg: '#EDE9FE',
+          iconColor: '#6D28D9',
+          short: 'TKA & UTBK-SNBT',
+          label: 'Persiapan Lolos TKA & UTBK-SNBT ke PTN Impian',
+          recommendedFeature: 'Bank Soal HOTS (1.520 Soal) & Simulasi Tryout',
+        },
+        {
+          id: 'liga',
+          icon: 'trophy',
+          iconBg: '#FEF3C7',
+          iconColor: '#B45309',
+          short: 'Liga & Study Room',
+          label: 'Berkompetisi di Liga Nasional & Belajar Bareng di Study Room',
+          recommendedFeature: 'Liga Nasional Angkatan & Study Room Real-Time',
+        },
+        {
+          id: 'dunia_nyata',
+          icon: 'cash',
+          iconBg: '#FCE7F3',
+          iconColor: '#BE185D',
+          short: 'Ekonomi Dunia Nyata',
+          label: 'Memahami Cara Kerja Uang, Pasar & Ekonomi Dunia Nyata',
+          recommendedFeature: 'Studi Kasus Aktual & Analisis Kurva Pasar',
+        },
+      ];
+
+      var RITME_OPTIONS = [
+        {
+          minutes: 5,
+          xp: 100,
+          icon: 'leaf',
+          iconBg: '#DCFCE7',
+          iconColor: '#059669',
+          timeLabel: '5 mnt / hari',
+          tagLabel: 'Santai',
+          sub: 'Cukup untuk menjaga nyala api streak setiap hari',
+        },
+        {
+          minutes: 15,
+          xp: 200,
+          icon: 'flame',
+          iconBg: '#FFEDD5',
+          iconColor: '#EA580C',
+          timeLabel: '15 mnt / hari',
+          tagLabel: 'Rutin (Disarankan)',
+          sub: 'Ritme ideal menamatkan 1 bab + kuis pos gunung',
+        },
+        {
+          minutes: 25,
+          xp: 300,
+          icon: 'zap',
+          iconBg: '#FEF3C7',
+          iconColor: '#D97706',
+          timeLabel: '25 mnt / hari',
+          tagLabel: 'Serius',
+          sub: 'Percepatan naik kelas & kejar podium Liga Emas',
+        },
+        {
+          minutes: 45,
+          xp: 500,
+          icon: 'rocket',
+          iconBg: '#EEF2FF',
+          iconColor: '#4F46E5',
+          timeLabel: '45 mnt / hari',
+          tagLabel: 'Ambis Puncak',
+          sub: 'Latihan intensif siap TKA / UTBK-SNBT & Liga Zamrud',
+        },
+      ];
+
+      var LEARNING_STYLE_OPTIONS = [
+        {
+          id: 'visual_video',
+          icon: 'play',
+          iconBg: '#E0F2FE',
+          iconColor: '#0284C7',
+          title: 'Visual & Konsep Runtut',
+          sub: 'Paling cepat paham lewat video penjelasan & rangkuman modul PDF.',
+          badgeText: 'Tipe Visual & Terstruktur',
+          primaryFeature: 'Ruang Video Konsep & Modul PDF Kurikulum',
+          openingRecommendation:
+            'Mulai dari menonton Video Konsep Bab 1 dan unduh Modul PDF & Cheatsheet rumus sebelum menaklukkan Pos Gunung pertamamu.',
+          featurePills: ['Video Konsep HD', 'Modul PDF & Cheatsheet', 'Catatan Pribadi Video'],
+        },
+        {
+          id: 'practice_hots',
+          icon: 'zap',
+          iconBg: '#FEF3C7',
+          iconColor: '#D97706',
+          title: 'Langsung Praktik & Uji Nyali',
+          sub: 'Lebih suka langsung kerjakan Bank Soal HOTS & speedrun Naik Gunung.',
+          badgeText: 'Tipe Praktisi & Penakluk Soal',
+          primaryFeature: 'Bank Soal HOTS & Ekspedisi Pos Gunung',
+          openingRecommendation:
+            'Langsung mulai dari Bank Soal HOTS dan Kuis Pos 1 Naik Gunung untuk menguji ketajaman analisis serta mencetak rekor Speedrun!',
+          featurePills: ['Bank Soal HOTS (1.520 Soal)', 'Pos Naik Gunung', 'Speedrun & Boss Battle'],
+        },
+        {
+          id: 'interactive_ai',
+          icon: 'chat',
+          iconBg: '#DCFCE7',
+          iconColor: '#059669',
+          title: 'Diskusi & Bedah Rumus',
+          sub: 'Suka tanya jawab pelan-pelan bareng EkoTutor AI & cek hitungan pakai kalkulator.',
+          badgeText: 'Tipe Diskusi & Analitis',
+          primaryFeature: 'EkoTutor AI & Kalkulator Ekonomi Interaktif',
+          openingRecommendation:
+            'Mulai dengan berdiskusi bareng EkoTutor AI untuk membedah konsep/rumus langkah demi langkah dan simulasikan angka di Kalkulator Ekonomi.',
+          featurePills: ['Chat EkoTutor AI', 'Pembuat Kuis AI HOTS', 'Kalkulator Ekonomi'],
+        },
+        {
+          id: 'social_league',
+          icon: 'trophy',
+          iconBg: '#EDE9FE',
+          iconColor: '#6D28D9',
+          title: 'Fokus Bareng & Kompetitif',
+          sub: 'Makin semangat belajar lewat timer Study Room & kejar peringkat Liga.',
+          badgeText: 'Tipe Kolaboratif & Kompetitif',
+          primaryFeature: 'Study Room Real-Time & Liga Nasional 5 Kasta',
+          openingRecommendation:
+            'Mulai dengan masuk ke Study Room angkatanmu untuk fokus bareng lewat Timer & Quiz Battle, sambil mengejar promosi cepat ke Liga Perak!',
+          featurePills: ['Study Room & Quiz Battle', 'Liga Nasional Angkatan', 'Misi Harian & 24 Lencana'],
+        },
+      ];
+
+      var ACCOUNT_ROLE_OPTIONS = [
+        {
+          id: 'student',
+          icon: 'school',
+          iconBg: '#DCFCE7',
+          iconColor: '#059669',
+          title: 'Saya Siswa SMA',
+          sub: 'Belajar Ekonomi interaktif, naik gunung 10 level, latihan Bank Soal HOTS, dan bersaing di Liga.',
+          tag: 'Akun Pendaki',
+        },
+        {
+          id: 'teacher',
+          icon: 'briefcase',
+          iconBg: '#EFF6FF',
+          iconColor: '#2563EB',
+          title: 'Saya Guru Ekonomi',
+          sub: 'Kelola rombel & kode kelas 6 digit, buat tugas HOTS, pantau progres & peta kelemahan siswa.',
+          tag: 'Portal Guru · NUPTK',
+        },
+      ];
+
+      var QUESTION_PROGRESS = {
+        '1A': 6,
+        '1B': 11,
+        '2': 16.67,
+        '3': 33.33,
+        '4': 50,
+        '5': 66.67,
+        '6': 83.33,
+        '7': 100,
+      };
+
+      var STEP_NUM_MAP = { '2': 1, '3': 2, '4': 3, '5': 4, '6': 5, '7': 6 };
+
+      var MASCOT_SRC = {
+        waving: '/assets/mascot/01_Raka_Hero_Menyapa.png',
+        excited: '/assets/mascot/02_Raka_Selebrasi_Benar.png',
+        coach: '/assets/mascot/03_Raka_Belajar_Buku.png',
+        celebrate: '/assets/mascot/04_Raka_Menaklukkan_Puncak.png',
+      };
+
+      function svgIcon(name, color, size) {
+        var sz = size || 22;
+        var stroke = color || 'currentColor';
+        var paths = {
+          book: '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>',
+          building: '<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01"/>',
+          scale: '<path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/>',
+          award: '<circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/>',
+          compass: '<circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>',
+          calculator: '<rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M8 18h.01M12 18h.01"/>',
+          flame: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
+          school: '<path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/>',
+          trophy: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
+          cash: '<rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/>',
+          leaf: '<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>',
+          zap: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+          rocket: '<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/>',
+          play: '<circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/>',
+          chat: '<path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4c0-1.1.9-2 2-2h8a2 2 0 0 1 2 2z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/>',
+          briefcase: '<rect width="20" height="14" x="2" y="7" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>',
+          analytics: '<path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/>',
+          flag: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/>',
+          shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/>',
+          check: '<path d="M20 6 9 17l-5-5"/>',
+          checkCircle: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+          trend: '<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>',
+          sparkles: '<path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/>',
+        };
+        return (
+          '<svg width="' + sz + '" height="' + sz + '" viewBox="0 0 24 24" fill="none" stroke="' +
+          stroke + '" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+          (paths[name] || paths.compass) +
+          '</svg>'
+        );
+      }
+
+      function esc(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function formatNumberID(num) {
+        return String(Math.max(0, Math.round(Number(num) || 0))).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+      }
+
+      /* State */
+      var state = {
+        stage: '1A',
+        selectedTrack: 'kelas11',
+        selectedLevel: null,
+        selectedMotivations: [],
+        selectedXP: 200,
+        selectedLearningStyle: null,
+        selectedAccountRole: null,
+      };
+      var analyzeTimer = null;
+
+      /* Pulihkan draft dari localStorage jika user menekan Kembali */
+      try {
+        var rawDraft = localStorage.getItem(DRAFT_KEY);
+        if (rawDraft) {
+          var parsed = JSON.parse(rawDraft);
+          if (parsed && typeof parsed === 'object') {
+            if (parsed.selectedTrack && TRACK_OPTIONS.some(function (t) { return t.id === parsed.selectedTrack; })) {
+              state.selectedTrack = parsed.selectedTrack;
+            }
+            if (parsed.proficiencyLevel && LEVEL_OPTIONS.some(function (l) { return l.id === parsed.proficiencyLevel; })) {
+              state.selectedLevel = parsed.proficiencyLevel;
+            }
+            if (Array.isArray(parsed.learningGoals) && parsed.learningGoals.length > 0) {
+              var validGoals = parsed.learningGoals.filter(function (id) {
+                return MOTIVATION_OPTIONS.some(function (m) { return m.id === id; });
+              });
+              if (validGoals.length > 0) state.selectedMotivations = validGoals;
+            }
+            if (parsed.dailyXpTarget && RITME_OPTIONS.some(function (r) { return r.xp === Number(parsed.dailyXpTarget); })) {
+              state.selectedXP = Number(parsed.dailyXpTarget);
+            }
+            if (parsed.learningStyle && LEARNING_STYLE_OPTIONS.some(function (s) { return s.id === parsed.learningStyle; })) {
+              state.selectedLearningStyle = parsed.learningStyle;
+            }
+            if (parsed.accountRole === 'student' || parsed.accountRole === 'teacher') {
+              state.selectedAccountRole = parsed.accountRole;
+            }
+          }
+        }
+      } catch (e) {}
+
+      /* Dukung ?stage=analysis atau ?stage=7 saat tombol Kembali dari halaman Daftar ditekan */
+      try {
+        var qs = new URLSearchParams(window.location.search || '');
+        var initStage = qs.get('stage') || '';
+        if (['1A', '1B', '2', '3', '4', '5', '6', '7', 'analysis'].indexOf(initStage) >= 0) {
+          state.stage = initStage;
+        }
+      } catch (e) {}
+
+      function getTrackObj() {
+        return TRACK_OPTIONS.find(function (t) { return t.id === state.selectedTrack; }) || TRACK_OPTIONS[1];
+      }
+      function getLevelObj() {
+        return LEVEL_OPTIONS.find(function (l) { return l.id === state.selectedLevel; }) || LEVEL_OPTIONS[1];
+      }
+      function getRitmeObj() {
+        return RITME_OPTIONS.find(function (r) { return r.xp === state.selectedXP; }) || RITME_OPTIONS[1];
+      }
+      function getStyleObj() {
+        return LEARNING_STYLE_OPTIONS.find(function (s) { return s.id === state.selectedLearningStyle; }) || LEARNING_STYLE_OPTIONS[0];
+      }
+
+      function buildAnalysis() {
+        var trackObj = getTrackObj();
+        var levelObj = getLevelObj();
+        var ritmeObj = getRitmeObj();
+        var styleObj = getStyleObj();
+        var chaptersCount = Number(trackObj.chaptersCount) || 10;
+        var dailyXp = Number(ritmeObj.xp) || 200;
+        var dailyMinutes = Number(ritmeObj.minutes) || 15;
+        var weeklyXp = dailyXp * 7;
+        var daysToSilver = Math.max(1, Math.ceil(500 / dailyXp));
+        var daysToGold = Math.max(1, Math.ceil(1500 / dailyXp));
+        var weeklyMinutes = dailyMinutes * 7;
+        var estimatedWeeks = Math.max(1, Math.ceil((chaptersCount * 45) / Math.max(1, weeklyMinutes)));
+        var week1LeagueLabel =
+          weeklyXp >= 1500 ? 'Tembus Liga Emas' : weeklyXp >= 500 ? 'Tembus Liga Perak' : 'Naik Level Cepat';
+        var checkedGoals = MOTIVATION_OPTIONS.filter(function (m) {
+          return state.selectedMotivations.indexOf(m.id) >= 0;
+        });
+        var rakaSummary =
+          'Rute ekspedisimu sudah siap! Dengan ritme ' + dailyMinutes + ' mnt/hari (' + dailyXp + ' XP) di jalur ' +
+          trackObj.compactLabel + ' (' + chaptersCount + ' Bab), level "' + levelObj.title + '", serta gaya "' +
+          styleObj.title + '", kamu diproyeksikan tuntas dalam ±' + estimatedWeeks +
+          ' minggu dan menembus Liga Perak dalam ' + daysToSilver + ' hari!';
+        return {
+          trackObj: trackObj,
+          ritmeObj: ritmeObj,
+          chaptersCount: chaptersCount,
+          dailyXp: dailyXp,
+          dailyMinutes: dailyMinutes,
+          weeklyXp: weeklyXp,
+          daysToSilver: daysToSilver,
+          daysToGold: daysToGold,
+          estimatedWeeks: estimatedWeeks,
+          week1LeagueLabel: week1LeagueLabel,
+          checkedGoals: checkedGoals,
+          safeLevel: levelObj,
+          safeStyle: styleObj,
+          rakaSummary: rakaSummary,
+        };
+      }
+
+      function saveDraft(isCompleted) {
+        var a = buildAnalysis();
+        var payload = {
+          selectedTrack: a.trackObj.id,
+          track: a.trackObj.id,
+          trackLabel: a.trackObj.shortLabel,
+          grade: a.trackObj.grade,
+          chaptersCount: a.trackObj.chaptersCount,
+          proficiencyLevel: state.selectedLevel || a.safeLevel.id,
+          conceptLevel: state.selectedLevel || a.safeLevel.id,
+          proficiencyLabel: a.safeLevel.title,
+          learningGoals: state.selectedMotivations.slice(),
+          motivations: state.selectedMotivations.slice(),
+          learningGoalLabels: a.checkedGoals.map(function (g) { return g.short; }),
+          dailyMinutes: a.ritmeObj.minutes,
+          dailyXpTarget: a.ritmeObj.xp,
+          dailyTarget: a.ritmeObj.xp,
+          learningStyle: state.selectedLearningStyle || a.safeStyle.id,
+          learningStyleLabel: a.safeStyle.title,
+          primaryFeatureRecommendation: a.safeStyle.primaryFeature,
+          openingActionRecommendation: a.safeStyle.openingRecommendation,
+          recommendedStrategy: a.safeLevel.recommendedStrategy,
+          weeklyXpProjection: a.weeklyXp,
+          estimatedWeeks: a.estimatedWeeks,
+          daysToSilverLeague: a.daysToSilver,
+          daysToGoldLeague: a.daysToGold,
+          accountRole: state.selectedAccountRole || 'student',
+          completedAt: isCompleted ? new Date().toISOString() : null,
+          updatedAt: new Date().toISOString(),
+        };
+        try {
+          localStorage.setItem(DRAFT_KEY, JSON.stringify(payload));
+        } catch (e) {}
+        return payload;
+      }
+
+      var headerEl = document.getElementById('obHeader');
+      var headerInnerEl = document.getElementById('obHeaderInner');
+      var backBtn = document.getElementById('obBackBtn');
+      var progressWrap = document.getElementById('obProgressWrap');
+      var progressFill = document.getElementById('obProgressFill');
+      var stepLabel = document.getElementById('obStepLabel');
+      var analysisPill = document.getElementById('obAnalysisPill');
+      var headerSpacer = document.getElementById('obHeaderSpacer');
+      var bodyEl = document.getElementById('obBody');
+      var contentEl = document.getElementById('obContent');
+      var dockEl = document.getElementById('obDock');
+      var nextBtn = document.getElementById('obNextBtn');
+
+      function renderMascotSpeech(text, mood) {
+        var src = MASCOT_SRC[mood || 'coach'] || MASCOT_SRC.coach;
+        return (
+          '<div class="mascot-speech-row">' +
+            '<img class="mascot-mini" src="' + src + '" alt="Maskot Raka" width="72" height="72" decoding="async" />' +
+            '<div class="inline-bubble-wrap">' +
+              '<div class="inline-bubble-tail" aria-hidden="true"></div>' +
+              '<div class="inline-bubble"><p class="inline-bubble-text">' + esc(text) + '</p></div>' +
+            '</div>' +
+          '</div>'
+        );
+      }
+
+      function renderIndicator(selected, isMulti) {
+        return (
+          '<span class="indicator ' + (isMulti ? 'is-check' : 'is-radio') + '" aria-hidden="true">' +
+            (selected ? svgIcon('check', '#FFFFFF', 14) : '') +
+          '</span>'
+        );
+      }
+
+      function canContinue() {
+        var st = state.stage;
+        if (st === '2') return Boolean(state.selectedTrack);
+        if (st === '3') return Boolean(state.selectedLevel);
+        if (st === '4') return state.selectedMotivations.length > 0;
+        if (st === '5') return Boolean(state.selectedXP);
+        if (st === '6') return Boolean(state.selectedLearningStyle);
+        if (st === '7') return Boolean(state.selectedAccountRole);
+        return true;
+      }
+
+      function updateDockButton() {
+        var st = state.stage;
+        var ok = canContinue();
+        nextBtn.disabled = !ok;
+        nextBtn.classList.toggle('is-teacher', st === '7' && state.selectedAccountRole === 'teacher');
+
+        if (st === '1A') {
+          nextBtn.innerHTML = '<span>LANJUTKAN</span>';
+        } else if (st === '1B') {
+          nextBtn.innerHTML = '<span>SIAP, MULAI!</span>';
+        } else if (st === '4') {
+          var cnt = state.selectedMotivations.length;
+          nextBtn.innerHTML = '<span>' + (cnt ? 'LANJUTKAN (' + cnt + ' DIPILIH)' : 'PILIH MINIMAL 1 TARGET') + '</span>';
+        } else if (st === '5') {
+          nextBtn.innerHTML = '<span>AKU BERKOMITMEN</span>';
+        } else if (st === '7') {
+          if (state.selectedAccountRole === 'teacher') {
+            nextBtn.innerHTML = svgIcon('school', '#FFFFFF', 19) + '<span>LANJUT KE FORM DAFTAR GURU</span>';
+          } else {
+            nextBtn.innerHTML = svgIcon('analytics', '#FFFFFF', 19) + '<span>ANALISIS RUTE BELAJARKU</span>';
+          }
+        } else if (st === 'analysis') {
+          nextBtn.innerHTML = svgIcon('rocket', '#FFFFFF', 18) + '<span>BUAT AKUN PENDAKI &amp; SIMPAN RUTE</span>';
+        } else {
+          nextBtn.innerHTML = '<span>LANJUTKAN</span>';
+        }
+      }
+
+      function render() {
+        var st = state.stage;
+        if (['2', '3', '4', '5', '6', 'analysis'].indexOf(st) >= 0) {
+          saveDraft(st === 'analysis');
+        }
+
+        /* Header & Dock Visibility */
+        var isAnalyzing = st === 'analyzing';
+        var isAnalysis = st === 'analysis';
+        var isIntro = st === '1A' || st === '1B';
+
+        headerEl.classList.toggle('ob-hidden', isAnalyzing);
+        dockEl.classList.toggle('ob-hidden', isAnalyzing);
+        bodyEl.classList.toggle('is-centered', isIntro || isAnalyzing);
+
+        headerInnerEl.classList.toggle('is-analysis', isAnalysis);
+        progressWrap.classList.toggle('ob-hidden', isAnalysis);
+        stepLabel.classList.toggle('ob-hidden', isAnalysis);
+        analysisPill.classList.toggle('ob-hidden', !isAnalysis);
+        headerSpacer.classList.toggle('ob-hidden', !isAnalysis);
+
+        if (!isAnalysis && QUESTION_PROGRESS[st] !== undefined) {
+          progressFill.style.width = QUESTION_PROGRESS[st] + '%';
+          stepLabel.textContent = STEP_NUM_MAP[st] ? 'Pertanyaan ' + STEP_NUM_MAP[st] + '/6' : 'Mulai';
+        }
+
+        /* Replay entrance animation */
+        contentEl.style.animation = 'none';
+        void contentEl.offsetWidth;
+        contentEl.style.animation = '';
+
+        var html = '';
+
+        if (isIntro) {
+          var is1B = st === '1B';
+          html =
+            '<div class="intro-center">' +
+              '<div class="big-bubble">' +
+                '<p class="big-bubble-title">' +
+                  esc(
+                    is1B
+                      ? 'Jawab 5 pertanyaan singkat ini dulu yuk, supaya jalur pendakian dan materi Ekonomimu pas dengan targetmu!'
+                      : 'Halo Calon Pendaki! Aku Raka, pemandu ekspedisi Ekonomimu di EkoPuncak!'
+                  ) +
+                '</p>' +
+                '<div class="big-bubble-tail" aria-hidden="true"></div>' +
+              '</div>' +
+              '<div class="intro-mascot-wrap">' +
+                '<img class="intro-mascot-img" src="' + (is1B ? MASCOT_SRC.excited : MASCOT_SRC.waving) + '" alt="Maskot Raka EkoPuncak" width="168" height="168" decoding="async" />' +
+              '</div>' +
+              '<p class="intro-hint">' +
+                esc(
+                  is1B
+                    ? 'Cuma butuh sekitar 30 detik untuk merancang rute pribadimu.'
+                    : 'Setiap langkah belajarmu akan diukur adil mulai dari 0 XP di Basecamp sesuai kelasmu.'
+                ) +
+              '</p>' +
+            '</div>';
+        } else if (isAnalyzing) {
+          var tObj = getTrackObj();
+          var rObj = getRitmeObj();
+          var sObj = getStyleObj();
+          html =
+            '<div class="analyzing-box">' +
+              '<div class="analyzing-ring">' +
+                '<img src="' + MASCOT_SRC.celebrate + '" alt="Raka Merancang Rute" width="138" height="138" decoding="async" />' +
+              '</div>' +
+              '<div class="analyzing-badge">' + svgIcon('sparkles', '#059669', 14) + '<span>MERANCANG RUTE EKSPEDISIMU</span></div>' +
+              '<h1 class="analyzing-title">Menyusun peta pendakian &amp; strategi belajarmu...</h1>' +
+              '<p class="analyzing-sub">Menggabungkan pilihan Kelas ' + esc(tObj.grade) + ', target ' + esc(rObj.xp) + ' XP/hari, dan gaya belajar ' + esc(sObj.title) + '.</p>' +
+              '<div class="analyzing-bar-track"><div class="analyzing-bar-fill"></div></div>' +
+            '</div>';
+        } else if (st === '2') {
+          html = renderMascotSpeech('Jalur gunung Ekonomi mana yang ingin kamu taklukkan lebih dulu?', 'coach') +
+            '<div class="cards-stack">' +
+            TRACK_OPTIONS.map(function (opt) {
+              var active = state.selectedTrack === opt.id;
+              return (
+                '<button type="button" class="option-card' + (active ? ' is-selected' : '') + '" data-pick-track="' + esc(opt.id) + '" aria-pressed="' + active + '">' +
+                  '<span class="icon-badge" style="background:' + opt.iconBg + '">' + svgIcon(opt.icon, opt.iconColor, 22) + '</span>' +
+                  '<span class="option-main">' +
+                    '<div class="option-title">' + esc(opt.title) + '</div>' +
+                    '<div class="option-sub">' + esc(opt.sub) + '</div>' +
+                  '</span>' +
+                  renderIndicator(active, false) +
+                '</button>'
+              );
+            }).join('') +
+            '</div>';
+        } else if (st === '3') {
+          html = renderMascotSpeech('Sejauh mana pemahamanmu tentang materi Ekonomi & Akuntansi saat ini?', 'coach') +
+            '<div class="cards-stack">' +
+            LEVEL_OPTIONS.map(function (opt) {
+              var active = state.selectedLevel === opt.id;
+              return (
+                '<button type="button" class="option-card' + (active ? ' is-selected' : '') + '" data-pick-level="' + esc(opt.id) + '" aria-pressed="' + active + '">' +
+                  '<span class="icon-badge" style="background:' + opt.iconBg + '">' + svgIcon(opt.icon, opt.iconColor, 22) + '</span>' +
+                  '<span class="option-main">' +
+                    '<div class="option-title">' + esc(opt.title) + '</div>' +
+                    '<div class="option-sub">' + esc(opt.sub) + '</div>' +
+                  '</span>' +
+                  renderIndicator(active, false) +
+                '</button>'
+              );
+            }).join('') +
+            '</div>';
+        } else if (st === '4') {
+          html = renderMascotSpeech('Apa target utamamu belajar di EkoPuncak? (Boleh pilih lebih dari satu)', 'coach') +
+            '<div class="cards-stack">' +
+            MOTIVATION_OPTIONS.map(function (opt) {
+              var checked = state.selectedMotivations.indexOf(opt.id) >= 0;
+              return (
+                '<button type="button" class="option-card' + (checked ? ' is-selected' : '') + '" data-toggle-goal="' + esc(opt.id) + '" aria-pressed="' + checked + '">' +
+                  '<span class="icon-badge" style="background:' + opt.iconBg + '">' + svgIcon(opt.icon, opt.iconColor, 22) + '</span>' +
+                  '<span class="option-main">' +
+                    '<div class="option-title">' + esc(opt.label) + '</div>' +
+                  '</span>' +
+                  renderIndicator(checked, true) +
+                '</button>'
+              );
+            }).join('') +
+            '</div>';
+        } else if (st === '5') {
+          html = renderMascotSpeech('Konsistensi adalah kunci menuju Puncak! Ayo atur ritme pendakian harianmu.', 'excited') +
+            '<p class="section-prompt">Pilih target waktu &amp; komitmen XP harian:</p>' +
+            '<div class="cards-stack">' +
+            RITME_OPTIONS.map(function (opt) {
+              var active = state.selectedXP === opt.xp;
+              return (
+                '<button type="button" class="option-card' + (active ? ' is-selected' : '') + '" data-pick-xp="' + opt.xp + '" aria-pressed="' + active + '">' +
+                  '<span class="icon-badge" style="background:' + opt.iconBg + '">' + svgIcon(opt.icon, opt.iconColor, 22) + '</span>' +
+                  '<span class="option-main">' +
+                    '<div class="option-title-row">' +
+                      '<span class="option-title">' + esc(opt.timeLabel) + '</span>' +
+                      '<span class="ritme-pill">' + esc(opt.tagLabel) + '</span>' +
+                    '</div>' +
+                    '<div class="option-sub">' + esc(opt.sub) + '</div>' +
+                    '<div class="ritme-xp">Target harian: +' + opt.xp + ' XP / hari</div>' +
+                  '</span>' +
+                  renderIndicator(active, false) +
+                '</button>'
+              );
+            }).join('') +
+            '</div>';
+        } else if (st === '6') {
+          html = renderMascotSpeech('Bagaimana gaya belajar Ekonomi yang paling cocok buat kamu?', 'coach') +
+            '<div class="cards-stack">' +
+            LEARNING_STYLE_OPTIONS.map(function (opt) {
+              var active = state.selectedLearningStyle === opt.id;
+              return (
+                '<button type="button" class="option-card' + (active ? ' is-selected' : '') + '" data-pick-style="' + esc(opt.id) + '" aria-pressed="' + active + '">' +
+                  '<span class="icon-badge" style="background:' + opt.iconBg + '">' + svgIcon(opt.icon, opt.iconColor, 22) + '</span>' +
+                  '<span class="option-main">' +
+                    '<div class="option-title">' + esc(opt.title) + '</div>' +
+                    '<div class="option-sub">' + esc(opt.sub) + '</div>' +
+                  '</span>' +
+                  renderIndicator(active, false) +
+                '</button>'
+              );
+            }).join('') +
+            '</div>';
+        } else if (st === '7') {
+          html = renderMascotSpeech('Apakah Anda mendaftar sebagai Siswa atau Guru?', 'waving') +
+            '<div class="cards-stack">' +
+            ACCOUNT_ROLE_OPTIONS.map(function (opt) {
+              var active = state.selectedAccountRole === opt.id;
+              return (
+                '<button type="button" class="option-card is-role' + (active ? ' is-selected' : '') + '" data-pick-role="' + esc(opt.id) + '" aria-pressed="' + active + '">' +
+                  '<span class="icon-badge is-lg" style="background:' + opt.iconBg + '">' + svgIcon(opt.icon, opt.iconColor, 26) + '</span>' +
+                  '<span class="option-main">' +
+                    '<div class="option-title-row">' +
+                      '<span class="option-title is-lg">' + esc(opt.title) + '</span>' +
+                      '<span class="role-tag" style="background:' + opt.iconBg + ';color:' + opt.iconColor + '">' + esc(opt.tag) + '</span>' +
+                    '</div>' +
+                    '<div class="option-sub" style="margin-top:5px">' + esc(opt.sub) + '</div>' +
+                  '</span>' +
+                  renderIndicator(active, false) +
+                '</button>'
+              );
+            }).join('') +
+            '</div>';
+        } else if (isAnalysis) {
+          var a = buildAnalysis();
+          var goalsToShow = a.checkedGoals.length > 0 ? a.checkedGoals : [MOTIVATION_OPTIONS[0]];
+          html =
+            '<div class="analysis-stack">' +
+              renderMascotSpeech(a.rakaSummary, 'celebrate') +
+
+              '<div class="analysis-card">' +
+                '<div class="analysis-card-head">' +
+                  '<span class="analysis-badge">' + svgIcon('analytics', '#059669', 14) + '<span>PROYEKSI EKSPEDISI PERSONAL</span></span>' +
+                  '<span class="analysis-track-chip">' + esc(a.trackObj.compactLabel) + '</span>' +
+                '</div>' +
+                '<div class="analysis-title">Rencana ' + a.chaptersCount + ' Bab · ' + a.dailyMinutes + ' mnt/hari</div>' +
+                '<div class="metrics-row">' +
+                  '<div class="metric-tile" style="background:#ECFDF5;border-color:#A7F3D0">' +
+                    svgIcon('zap', '#059669', 16) +
+                    '<div class="metric-val" style="color:#047857">+' + formatNumberID(a.weeklyXp) + '</div>' +
+                    '<div class="metric-lbl">XP / Minggu</div>' +
+                    '<div class="metric-tiny">' + a.dailyXp + ' XP × 7 hari</div>' +
+                  '</div>' +
+                  '<div class="metric-tile" style="background:#EEF2FF;border-color:#C7D2FE">' +
+                    svgIcon('trophy', '#4F46E5', 16) +
+                    '<div class="metric-val" style="color:#4338CA">±' + a.daysToSilver + ' Hari</div>' +
+                    '<div class="metric-lbl">Liga Perak</div>' +
+                    '<div class="metric-tiny">Emas ±' + a.daysToGold + ' hari</div>' +
+                  '</div>' +
+                  '<div class="metric-tile" style="background:#FFFBEB;border-color:#FDE68A">' +
+                    svgIcon('flag', '#D97706', 16) +
+                    '<div class="metric-val" style="color:#B45309">±' + a.estimatedWeeks + ' Mgg</div>' +
+                    '<div class="metric-lbl">Tuntas Bab</div>' +
+                    '<div class="metric-tiny">' + a.chaptersCount + ' Bab penuh</div>' +
+                  '</div>' +
+                '</div>' +
+                '<div class="milestone-box">' +
+                  '<div class="milestone-heading">Peta Milestone Pencapaianmu</div>' +
+                  '<div class="milestone-track-wrap">' +
+                    '<div class="milestone-line-bg"></div>' +
+                    '<div class="milestone-line-fill"></div>' +
+                    '<div class="milestone-nodes">' +
+                      '<div class="milestone-col">' +
+                        '<div class="milestone-dot" style="background:#10B981;border-color:#ECFDF5">' + svgIcon('play', '#FFFFFF', 11) + '</div>' +
+                        '<div class="milestone-title">Start</div>' +
+                        '<div class="milestone-sub">0 XP · Perunggu</div>' +
+                      '</div>' +
+                      '<div class="milestone-col">' +
+                        '<div class="milestone-dot" style="background:#0EA5E9;border-color:#E0F2FE">' + svgIcon('trend', '#FFFFFF', 12) + '</div>' +
+                        '<div class="milestone-title">Minggu 1</div>' +
+                        '<div class="milestone-sub">+' + formatNumberID(a.weeklyXp) + ' XP</div>' +
+                        '<div class="milestone-tiny">' + esc(a.week1LeagueLabel) + '</div>' +
+                      '</div>' +
+                      '<div class="milestone-col">' +
+                        '<div class="milestone-dot" style="background:#6366F1;border-color:#EEF2FF">' + svgIcon('award', '#FFFFFF', 12) + '</div>' +
+                        '<div class="milestone-title">Target Puncak</div>' +
+                        '<div class="milestone-sub">Tuntas ' + a.chaptersCount + ' Bab</div>' +
+                        '<div class="milestone-tiny">±' + a.estimatedWeeks + ' minggu</div>' +
+                      '</div>' +
+                    '</div>' +
+                  '</div>' +
+                  '<div class="zero-bar">' +
+                    svgIcon('shield', '#059669', 16) +
+                    '<span>Dimulai bersih dari 0 XP (' + esc(a.trackObj.posRange) + ') · Target kelulusan Pos ≥ 80%</span>' +
+                  '</div>' +
+                '</div>' +
+              '</div>' +
+
+              '<div class="analysis-card">' +
+                '<div class="analysis-card-head">' +
+                  '<span class="analysis-badge" style="background:' + a.safeStyle.iconBg + ';color:' + a.safeStyle.iconColor + '">' +
+                    svgIcon(a.safeStyle.icon, a.safeStyle.iconColor, 14) +
+                    '<span>FITUR ANDALAN PEMBUKA · GAYA BELAJARMU</span>' +
+                  '</span>' +
+                '</div>' +
+                '<div class="analysis-title">' + esc(a.safeStyle.primaryFeature) + '</div>' +
+                '<div class="analysis-sub">Gaya belajar favorit: ' + esc(a.safeStyle.title) + ' (' + esc(a.safeStyle.badgeText) + ')</div>' +
+                '<div class="strategy-box">' + esc(a.safeStyle.openingRecommendation) + '</div>' +
+                '<div class="feature-pills-row">' +
+                  a.safeStyle.featurePills.map(function (pill) {
+                    return '<span class="feature-pill">' + svgIcon('checkCircle', '#059669', 13) + '<span>' + esc(pill) + '</span></span>';
+                  }).join('') +
+                '</div>' +
+              '</div>' +
+
+              '<div class="analysis-card">' +
+                '<div class="analysis-card-head">' +
+                  '<span class="analysis-badge" style="background:' + a.safeLevel.iconBg + ';color:' + a.safeLevel.iconColor + '">' +
+                    svgIcon(a.safeLevel.icon, a.safeLevel.iconColor, 14) +
+                    '<span>DIAGNOSIS LEVEL · ' + esc(a.safeLevel.badgeText.toUpperCase()) + '</span>' +
+                  '</span>' +
+                '</div>' +
+                '<div class="analysis-title">' + esc(a.safeLevel.diagnosisTitle) + '</div>' +
+                '<div class="analysis-sub">Profil pemahaman: ' + esc(a.safeLevel.title) + '</div>' +
+                '<div class="strategy-box">' + esc(a.safeLevel.recommendedStrategy) + '</div>' +
+                '<div class="steps-list">' +
+                  a.safeLevel.steps.map(function (stepTxt) {
+                    return '<div class="step-row"><span class="step-bullet">' + svgIcon('check', '#FFFFFF', 12) + '</span><span>' + esc(stepTxt) + '</span></div>';
+                  }).join('') +
+                '</div>' +
+              '</div>' +
+
+              '<div class="analysis-card">' +
+                '<div class="analysis-card-head">' +
+                  '<span class="analysis-badge" style="background:#EEF2FF;color:#4F46E5">' +
+                    svgIcon('compass', '#4F46E5', 14) +
+                    '<span>FOKUS TARGET UTAMAMU (' + a.checkedGoals.length + ')</span>' +
+                  '</span>' +
+                '</div>' +
+                '<div class="analysis-title">Target Prioritas yang Kamu Pilih</div>' +
+                '<div class="goals-list">' +
+                  goalsToShow.map(function (goal) {
+                    return (
+                      '<div class="goal-item">' +
+                        '<span class="goal-ico" style="background:' + goal.iconBg + '">' + svgIcon(goal.icon, goal.iconColor, 18) + '</span>' +
+                        '<div>' +
+                          '<div class="goal-title">' + esc(goal.short) + '</div>' +
+                          '<div class="goal-feat">Rekomendasi fitur: ' + esc(goal.recommendedFeature) + '</div>' +
+                        '</div>' +
+                      '</div>'
+                    );
+                  }).join('') +
+                '</div>' +
+              '</div>' +
+            '</div>';
+        }
+
+        contentEl.innerHTML = html;
+        bodyEl.scrollTop = 0;
+        updateDockButton();
+      }
+
+      function setStage(next) {
+        if (analyzeTimer) {
+          clearTimeout(analyzeTimer);
+          analyzeTimer = null;
+        }
+        state.stage = next;
+        render();
+        if (next === 'analyzing') {
+          analyzeTimer = setTimeout(function () {
+            analyzeTimer = null;
+            state.stage = 'analysis';
+            render();
+          }, 1200);
+        }
+      }
+
+      contentEl.addEventListener('click', function (e) {
+        var btn = e.target.closest('button[data-pick-track], button[data-pick-level], button[data-toggle-goal], button[data-pick-xp], button[data-pick-style], button[data-pick-role]');
+        if (!btn) return;
+        if (btn.dataset.pickTrack) {
+          state.selectedTrack = btn.dataset.pickTrack;
+          render();
+        } else if (btn.dataset.pickLevel) {
+          state.selectedLevel = btn.dataset.pickLevel;
+          render();
+        } else if (btn.dataset.toggleGoal) {
+          var gid = btn.dataset.toggleGoal;
+          var idx = state.selectedMotivations.indexOf(gid);
+          if (idx >= 0) state.selectedMotivations.splice(idx, 1);
+          else state.selectedMotivations.push(gid);
+          render();
+        } else if (btn.dataset.pickXp) {
+          state.selectedXP = Number(btn.dataset.pickXp) || 200;
+          render();
+        } else if (btn.dataset.pickStyle) {
+          state.selectedLearningStyle = btn.dataset.pickStyle;
+          render();
+        } else if (btn.dataset.pickRole) {
+          state.selectedAccountRole = btn.dataset.pickRole;
+          render();
+        }
+      });
+
+      backBtn.addEventListener('click', function () {
+        if (analyzeTimer) {
+          clearTimeout(analyzeTimer);
+          analyzeTimer = null;
+        }
+        var prevMap = {
+          '1B': '1A',
+          '2': '1B',
+          '3': '2',
+          '4': '3',
+          '5': '4',
+          '6': '5',
+          '7': '6',
+          analyzing: '7',
+          analysis: '7',
+        };
+        if (state.stage === '1A') {
+          window.location.href = '/welcome.html';
+          return;
+        }
+        if (prevMap[state.stage]) {
+          setStage(prevMap[state.stage]);
+        } else {
+          window.location.href = '/welcome.html';
+        }
+      });
+
+      nextBtn.addEventListener('click', function () {
+        if (!canContinue()) return;
+        var st = state.stage;
+        if (st === '1A') return setStage('1B');
+        if (st === '1B') return setStage('2');
+        if (st === '2') return setStage('3');
+        if (st === '3') return setStage('4');
+        if (st === '4') return setStage('5');
+        if (st === '5') return setStage('6');
+        if (st === '6') return setStage('7');
+        if (st === '7') {
+          if (state.selectedAccountRole === 'teacher') {
+            saveDraft(false);
+            window.location.href = '/login.html?mode=register&role=teacher&from=onboarding';
+            return;
+          }
+          saveDraft(true);
+          return setStage('analyzing');
+        }
+        if (st === 'analysis') {
+          saveDraft(true);
+          window.location.href = '/login.html?mode=register&role=student&from=onboarding';
+        }
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>

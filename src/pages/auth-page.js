@@ -51,10 +51,67 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     const params = new URLSearchParams(window.location.search || '');
     const modeQuery = (params.get('mode') || params.get('tab') || '').toLowerCase();
     const roleQuery = (params.get('role') || '').toLowerCase();
+    const fromQuery = (params.get('from') || '').toLowerCase();
+    const isDesktopApp = Boolean(window.EKOPUNCAK_DESKTOP && window.EKOPUNCAK_DESKTOP.isDesktop === true);
+    const DESKTOP_ONBOARDING_DRAFT_KEY = 'ekopuncak_onboarding_draft';
 
     /* Tepat 2 state deterministik terpisah: authMode ('login'|'register') & authRole ('student'|'teacher') */
     let authMode = modeQuery === 'register' ? 'register' : 'login';
     let authRole = roleQuery === 'teacher' ? 'teacher' : 'student';
+
+    let desktopOnboardingDraft = null;
+    if (isDesktopApp) {
+      try {
+        const rawDraft = localStorage.getItem(DESKTOP_ONBOARDING_DRAFT_KEY);
+        if (rawDraft) {
+          const parsedDraft = JSON.parse(rawDraft);
+          if (parsedDraft && typeof parsedDraft === 'object') {
+            desktopOnboardingDraft = parsedDraft;
+          }
+        }
+      } catch (e) {}
+    }
+
+    function buildDesktopOnboardingPrefs(grade, dailyTarget) {
+      if (!isDesktopApp) return null;
+      const g = [10, 11, 12].includes(Number(grade)) ? Number(grade) : 11;
+      const xp = [100, 200, 300, 500].includes(Number(dailyTarget)) ? Number(dailyTarget) : 200;
+      const derivedMinutes = xp === 100 ? 5 : xp === 300 ? 25 : xp === 500 ? 45 : 15;
+      if (desktopOnboardingDraft) {
+        const origXp = Number(desktopOnboardingDraft.dailyXpTarget || desktopOnboardingDraft.dailyTarget);
+        return {
+          ...desktopOnboardingDraft,
+          grade: g,
+          dailyXpTarget: xp,
+          dailyTarget: xp,
+          dailyMinutes: xp === origXp ? (Number(desktopOnboardingDraft.dailyMinutes) || derivedMinutes) : derivedMinutes,
+          learningStyle: desktopOnboardingDraft.learningStyle || 'visual_video',
+          learningStyleLabel: desktopOnboardingDraft.learningStyleLabel || 'Visual & Konsep Runtut',
+          recommendedStrategy: desktopOnboardingDraft.recommendedStrategy || '',
+          completedAt: desktopOnboardingDraft.completedAt || new Date().toISOString(),
+        };
+      }
+      return {
+        selectedTrack: `kelas${g}`,
+        track: `kelas${g}`,
+        grade: g,
+        proficiencyLevel: 'kurva',
+        learningGoals: [],
+        dailyMinutes: derivedMinutes,
+        dailyXpTarget: xp,
+        dailyTarget: xp,
+        learningStyle: 'visual_video',
+        learningStyleLabel: 'Visual & Konsep Runtut',
+        recommendedStrategy: '',
+        completedAt: new Date().toISOString(),
+      };
+    }
+
+    function clearDesktopOnboardingDraft() {
+      if (!isDesktopApp) return;
+      desktopOnboardingDraft = null;
+      try { localStorage.removeItem(DESKTOP_ONBOARDING_DRAFT_KEY); } catch (e) {}
+    }
 
     let isSubmitting = false;
     let isLaunching = false;
@@ -146,6 +203,105 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     const otpTimerText = document.getElementById('otpTimerText');
     const otpCountdownClock = document.getElementById('otpCountdownClock');
     const btnResendOtp = document.getElementById('btnResendOtp');
+
+    /* Elemen Khusus Desktop Native Mode */
+    const desktopAuthBackBtn = document.getElementById('desktopAuthBackBtn');
+    const desktopAuthHeaderSub = document.getElementById('desktopAuthHeaderSub');
+    const desktopOnboardingBanner = document.getElementById('desktopOnboardingBanner');
+
+    function syncDesktopAuthChrome() {
+      if (!isDesktopApp) return;
+      const rootEl = document.documentElement;
+      rootEl.setAttribute('data-desktop-auth-mode', authMode);
+      rootEl.setAttribute('data-desktop-auth-role', authRole);
+      rootEl.setAttribute('data-desktop-otp', otpMode ? '1' : '0');
+      if (desktopAuthHeaderSub) {
+        desktopAuthHeaderSub.textContent = otpMode
+          ? 'Verifikasi Keamanan Email (OTP 6 Digit)'
+          : authMode === 'register'
+            ? (authRole === 'teacher' ? 'Pendaftaran Akun Guru (NUPTK)' : 'Pendaftaran Pendaki Baru')
+            : (authRole === 'teacher' ? 'Masuk Portal Guru' : 'Masuk Akun Pendaki');
+      }
+    }
+
+    function renderDesktopOnboardingBanner() {
+      if (!isDesktopApp || !desktopOnboardingBanner) return;
+      if (!desktopOnboardingDraft) {
+        desktopOnboardingBanner.hidden = true;
+        desktopOnboardingBanner.textContent = '';
+        return;
+      }
+      const g = Number(regGradeInp?.value || desktopOnboardingDraft.grade) || 11;
+      const xp = Number(regTargetInp?.value || desktopOnboardingDraft.dailyXpTarget || desktopOnboardingDraft.dailyTarget) || 200;
+      const mins = xp === 100 ? 5 : xp === 300 ? 25 : xp === 500 ? 45 : 15;
+      const weeklyXpStr = String(xp * 7).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+      const trackLbl = String(desktopOnboardingDraft.trackLabel || `Kelas ${g}`);
+
+      desktopOnboardingBanner.textContent = '';
+      const ico = document.createElement('span');
+      ico.className = 'desktop-ob-ico';
+      ico.setAttribute('aria-hidden', 'true');
+      ico.textContent = '✓';
+
+      const body = document.createElement('div');
+      body.className = 'desktop-ob-body';
+
+      const title = document.createElement('div');
+      title.className = 'desktop-ob-title';
+      title.textContent = `Rute Siap: ${trackLbl} · ${xp} XP/hari`;
+      body.appendChild(title);
+
+      if (desktopOnboardingDraft.proficiencyLabel) {
+        const meta1 = document.createElement('div');
+        meta1.className = 'desktop-ob-meta';
+        meta1.textContent = `Level: ${desktopOnboardingDraft.proficiencyLabel}`;
+        body.appendChild(meta1);
+      }
+
+      if (desktopOnboardingDraft.learningStyleLabel) {
+        const meta2 = document.createElement('div');
+        meta2.className = 'desktop-ob-meta';
+        meta2.textContent = `Gaya Belajar: ${desktopOnboardingDraft.learningStyleLabel}`;
+        body.appendChild(meta2);
+      }
+
+      const sub = document.createElement('div');
+      sub.className = 'desktop-ob-sub';
+      const estWeeks = Number(desktopOnboardingDraft.estimatedWeeks) || 0;
+      sub.textContent = `Ritme ${mins} mnt/hari (±${weeklyXpStr} XP/mgg${estWeeks ? ` · Estimasi ±${estWeeks} minggu` : ''}).`;
+      body.appendChild(sub);
+
+      if (Array.isArray(desktopOnboardingDraft.learningGoalLabels) && desktopOnboardingDraft.learningGoalLabels.length > 0) {
+        const chips = document.createElement('div');
+        chips.className = 'desktop-ob-chips';
+        desktopOnboardingDraft.learningGoalLabels.forEach((lbl) => {
+          const chip = document.createElement('span');
+          chip.className = 'desktop-ob-chip';
+          chip.textContent = String(lbl || '');
+          chips.appendChild(chip);
+        });
+        body.appendChild(chips);
+      }
+
+      desktopOnboardingBanner.appendChild(ico);
+      desktopOnboardingBanner.appendChild(body);
+      desktopOnboardingBanner.hidden = false;
+    }
+
+    if (isDesktopApp && desktopAuthBackBtn) {
+      desktopAuthBackBtn.addEventListener('click', () => {
+        if (isLaunching || isVerifyingOtp) return;
+        if (otpMode) {
+          closeOtpPanel();
+          return;
+        }
+        if (authMode === 'register' && (fromQuery === 'onboarding' || Boolean(desktopOnboardingDraft))) {
+          window.location.href = authRole === 'teacher' ? '/onboarding.html?stage=7' : '/onboarding.html?stage=analysis';
+          return;
+        }
+        window.location.href = '/welcome.html';
+      });
+    }
 
     let signupAvatarCfg = EK.avatarStudio
       ? EK.avatarStudio.normalizeAvatarConfig({ id: '', name: 'Nadia Putri', avatarInitials: 'NP' }, 'Nadia Putri', { isRegistration: true })
@@ -311,12 +467,20 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         if (typeof history !== 'undefined' && typeof history.replaceState === 'function') {
           const nextParams = new URLSearchParams();
           if (isTeacher) nextParams.set('role', 'teacher');
-          if (!isLogin) nextParams.set('mode', 'register');
+          if (!isLogin) {
+            nextParams.set('mode', 'register');
+          } else if (isDesktopApp) {
+            nextParams.set('mode', 'login');
+          }
+          if (isDesktopApp && fromQuery === 'onboarding' && !isLogin) {
+            nextParams.set('from', 'onboarding');
+          }
           const qs = nextParams.toString();
           history.replaceState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
         }
       } catch (e) {}
 
+      syncDesktopAuthChrome();
       u.icons(authCard);
     }
 
@@ -568,32 +732,58 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     regConfirmInp?.addEventListener('input', () => validateConfirmField(false));
 
     /* 3. Interactive Grade Cards (Kelas 10 / 11 / 12) with Spring Pop */
+    function selectGradeCard(gradeVal, animate = true) {
+      const safe = ['10', '11', '12'].includes(String(gradeVal)) ? String(gradeVal) : '11';
+      if (regGradeInp) regGradeInp.value = safe;
+      let matchedCard = null;
+      document.querySelectorAll('[data-grade-card]').forEach((c) => {
+        const active = c.getAttribute('data-grade-card') === safe;
+        c.classList.toggle('active', active);
+        c.setAttribute('aria-pressed', active ? 'true' : 'false');
+        if (active) matchedCard = c;
+      });
+      if (animate && matchedCard) replayAnim(matchedCard, 'is-popping');
+      if (isDesktopApp) renderDesktopOnboardingBanner();
+    }
+
     document.querySelectorAll('[data-grade-card]').forEach((card) => {
       card.addEventListener('click', () => {
-        const gradeVal = card.getAttribute('data-grade-card') || '11';
-        if (regGradeInp) regGradeInp.value = gradeVal;
-        document.querySelectorAll('[data-grade-card]').forEach((c) => {
-          const active = c === card;
-          c.classList.toggle('active', active);
-          c.setAttribute('aria-pressed', active ? 'true' : 'false');
-        });
-        replayAnim(card, 'is-popping');
+        selectGradeCard(card.getAttribute('data-grade-card') || '11', true);
       });
     });
 
     /* 4. Interactive Daily Target Pills (100 / 200 / 300 / 500 XP) with Spring Bounce */
+    function selectTargetPill(targetVal, animate = true) {
+      const safe = ['100', '200', '300', '500'].includes(String(targetVal)) ? String(targetVal) : '200';
+      if (regTargetInp) regTargetInp.value = safe;
+      let matchedPill = null;
+      document.querySelectorAll('[data-target-pill]').forEach((p) => {
+        const active = p.getAttribute('data-target-pill') === safe;
+        p.classList.toggle('active', active);
+        p.setAttribute('aria-pressed', active ? 'true' : 'false');
+        if (active) matchedPill = p;
+      });
+      if (animate && matchedPill) replayAnim(matchedPill, 'is-popping');
+      if (isDesktopApp) renderDesktopOnboardingBanner();
+    }
+
     document.querySelectorAll('[data-target-pill]').forEach((pill) => {
       pill.addEventListener('click', () => {
-        const targetVal = pill.getAttribute('data-target-pill') || '200';
-        if (regTargetInp) regTargetInp.value = targetVal;
-        document.querySelectorAll('[data-target-pill]').forEach((p) => {
-          const active = p === pill;
-          p.classList.toggle('active', active);
-          p.setAttribute('aria-pressed', active ? 'true' : 'false');
-        });
-        replayAnim(pill, 'is-popping');
+        selectTargetPill(pill.getAttribute('data-target-pill') || '200', true);
       });
     });
+
+    /* Pra-isi pilihan Kelas & Target Harian dari hasil Onboarding Desktop */
+    if (isDesktopApp && desktopOnboardingDraft) {
+      if (desktopOnboardingDraft.grade) {
+        selectGradeCard(desktopOnboardingDraft.grade, false);
+      }
+      const draftXp = Number(desktopOnboardingDraft.dailyXpTarget || desktopOnboardingDraft.dailyTarget);
+      if (draftXp) {
+        selectTargetPill(draftXp, false);
+      }
+      renderDesktopOnboardingBanner();
+    }
 
     /* 5. Studio Avatar Pendaki (3 Mode: Inisial, Studio Karakter/Ikon, & Upload Foto) saat Pendaftaran */
     const syncSignupAvatarPreview = () => {
@@ -891,6 +1081,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         u.icons(otpVerifyPanel);
       }
 
+      syncDesktopAuthChrome();
       startOtpCountdown(60);
       if (otpBoxes[0] && typeof otpBoxes[0].focus === 'function') {
         otpBoxes[0].focus();
@@ -1047,6 +1238,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       });
 
       setTimeout(() => {
+        clearDesktopOnboardingDraft();
         launchSummitTransition(btnVerifyOtpSubmit, verifiedUser);
       }, 500);
     }
@@ -1361,6 +1553,8 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         submitBtn.innerHTML = '<span class="auth-btn-spinner" aria-hidden="true"></span><span>Mengirim Kode Verifikasi...</span>';
       }
 
+      const desktopOnboardingPrefs = isDesktopApp ? buildDesktopOnboardingPrefs(grade, dailyTarget) : null;
+
       const res = await EK.db.auth.signUp({
         name,
         school,
@@ -1374,7 +1568,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         avatarEmoji,
         avatarColor,
         avatarConfig: signupAvatarCfg,
-        onboardingPrefs: null,
+        onboardingPrefs: desktopOnboardingPrefs,
       });
       isSubmitting = false;
 
@@ -1416,7 +1610,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
             avatarColor,
             avatarConfig: signupAvatarCfg,
           },
-          onboardingPrefs: null,
+          onboardingPrefs: desktopOnboardingPrefs,
           fromTab: 'register',
           role: 'student',
         });
@@ -1433,9 +1627,10 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           avatarColor,
           avatarInitials,
           avatarConfig: signupAvatarCfg,
-          onboarding: null,
+          onboarding: desktopOnboardingPrefs,
         });
       }
+      clearDesktopOnboardingDraft();
 
       if (EK.audio && typeof EK.audio.summit === 'function') EK.audio.summit();
       u.toast(`Akun Pendaki "${name}" Berhasil Dibuat!`, {
@@ -1734,7 +1929,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     /* Theme Toggle on Login/Register Page (Light <-> Deep Navy Slate Dark Mode) */
     (function initAuthThemeToggle() {
       const rootEl = document.documentElement;
-      const btn = document.getElementById('authThemeToggle');
+      const toggleBtns = [document.getElementById('authThemeToggle'), document.getElementById('desktopThemeToggle')].filter(Boolean);
       function applyAuthTheme(theme, persist) {
         const resolved = theme === 'dark' ? 'dark' : 'light';
         rootEl.setAttribute('data-theme', resolved);
@@ -1742,21 +1937,21 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         if (rootEl.classList) rootEl.classList.toggle('dark', resolved === 'dark');
         const metaTheme = document.querySelector('meta[name="theme-color"]');
         if (metaTheme) metaTheme.setAttribute('content', resolved === 'dark' ? '#0B1120' : '#10B981');
-        if (btn) {
-          btn.setAttribute('aria-pressed', resolved === 'dark' ? 'true' : 'false');
-          btn.setAttribute('title', resolved === 'dark' ? 'Beralih ke Mode Terang' : 'Beralih ke Mode Gelap');
-        }
+        toggleBtns.forEach((b) => {
+          b.setAttribute('aria-pressed', resolved === 'dark' ? 'true' : 'false');
+          b.setAttribute('title', resolved === 'dark' ? 'Beralih ke Mode Terang' : 'Beralih ke Mode Gelap');
+        });
         if (persist) {
           try { localStorage.setItem('ekopuncak_theme', resolved); } catch (e) {}
         }
       }
       applyAuthTheme(rootEl.getAttribute('data-theme') === 'dark' ? 'dark' : 'light', false);
-      if (btn) {
-        btn.addEventListener('click', () => {
+      toggleBtns.forEach((b) => {
+        b.addEventListener('click', () => {
           const next = rootEl.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
           applyAuthTheme(next, true);
         });
-      }
+      });
     })();
 
     if (EK.i18n && typeof EK.i18n.applyDom === 'function') {

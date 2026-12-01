@@ -1,6 +1,6 @@
 {
   "name": "ekopuncak-desktop",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "EkoPuncak Desktop — Platform Gamifikasi & Kurikulum Ekonomi SMA (Kelas 10–12)",
   "main": "main.js",
   "author": "EkoPuncak Team",
@@ -30,6 +30,8 @@
     "files": [
       "main.js",
       "preload.js",
+      "welcome.html",
+      "onboarding.html",
       "offline.html",
       "build/icon.png",
       "web-dist/**/*"
@@ -38,7 +40,8 @@
       {
         "provider": "github",
         "owner": "Lutzvex",
-        "repo": "EkoPuncak"
+        "repo": "EkoPuncak",
+        "releaseType": "draft"
       }
     ],
     "win": {

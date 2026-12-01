@@ -275,11 +275,70 @@ html[data-sidebar-collapsed="true"] .sb-toggle-btn .ic-expand,
 .lb-mini-row.me { background: var(--green-50); border: 2px solid #A7F3D0; }
 .rank-no { width: 28px; text-align: center; font-family: var(--font-display); font-weight: 900; font-size: 16px; color: var(--muted); }
 .rank-no.r1 { color: var(--gold-d); } .rank-no.r2 { color: #64748B; } .rank-no.r3 { color: #B45309; }
-.trail-mini { display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 14px; border: 2px solid var(--line); transition: border-color .15s; }
+.split-wide > * { min-width: 0; }
+.dash-bottom-grid > * { min-width: 0; }
+.dash-mtn-card-head > :first-child { min-width: 0; flex: 1; }
+.card-link,
+.dash-open-map-link { white-space: nowrap; flex-shrink: 0; }
+.trail-mini {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  max-width: 100%;
+  padding: 14px;
+  border-radius: 14px;
+  border: 2px solid var(--line);
+  box-sizing: border-box;
+  overflow: hidden;
+  text-align: left;
+  transition: border-color .15s;
+}
 .trail-mini:hover { border-color: var(--c); }
-.pos-dots { display: flex; gap: 5px; }
-.pos-dots span { width: 18px; height: 8px; border-radius: 99px; background: #E9EDF2; }
+.trail-mini > .ic-box { flex-shrink: 0; }
+.trail-mini-body { flex: 1; min-width: 0; text-align: left; }
+.trail-mini-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+.trail-mini-title {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  overflow-wrap: break-word;
+}
+.trail-mini-pos-badge { flex-shrink: 0; white-space: nowrap; }
+.trail-mini-desc { text-align: left; overflow-wrap: break-word; }
+.trail-mini-progress-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+.pos-dots {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  gap: 4px;
+}
+.pos-dots span {
+  flex: 1 1 0;
+  min-width: 4px;
+  width: auto;
+  height: 8px;
+  border-radius: 99px;
+  background: #E9EDF2;
+}
 .pos-dots span.on { background: var(--c); }
+.trail-mini-pct { flex-shrink: 0; white-space: nowrap; }
+@media (max-width: 1360px) {
+  .dash-bottom-grid { grid-template-columns: minmax(0, 1fr); }
+}
 
 /* ---------- 15. Learning ---------- */
 .video-card { display: block; overflow: hidden; text-align: left; }

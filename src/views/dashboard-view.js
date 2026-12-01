@@ -303,9 +303,9 @@ EK.views = EK.views || {};
             </section>
 
             <!-- ============ MAIN ANALYTICS SPLIT (Mastery Bab Kelas Aktif + Quests) ============ -->
-            <section class="split-wide">
+            <section class="split-wide dash-main-split">
               <!-- Left column: Mastery per Bab Kelas Aktif + Grafik XP Mingguan -->
-              <div class="stack-6">
+              <div class="stack-6 min-w-0">
                 <div class="card card-pad ${eco.cls}">
                   <div class="card-head">
                     <div>
@@ -348,15 +348,15 @@ EK.views = EK.views || {};
                 </div>
 
                 <!-- Grafik Aktivitas XP 7 Hari + Jalur Gunung Ringkas -->
-                <div class="cols-2">
+                <div class="cols-2 dash-bottom-grid">
                   <!-- Column Chart XP dengan angka di atas bar (#F59E0B) -->
-                  <div class="card card-pad">
+                  <div class="card card-pad min-w-0">
                     <div class="card-head">
-                      <div>
+                      <div class="min-w-0 flex-1">
                         <div class="eyebrow">${u.esc(t('dash.weeklyStats'))}</div>
                         <h3 class="h-card c-ink mt-1">${u.esc(t('dash.weeklyXpTitle'))}</h3>
                       </div>
-                      <span class="badge t-gold"><i data-lucide="zap"></i>${u.num(baseXP.reduce((a, b) => a + b, 0), 0)} XP</span>
+                      <span class="badge t-gold shrink-0"><i data-lucide="zap"></i>${u.num(baseXP.reduce((a, b) => a + b, 0), 0)} XP</span>
                     </div>
                     <div class="colchart">
                       ${baseXP.map((val, i) => {
@@ -374,28 +374,28 @@ EK.views = EK.views || {};
                   </div>
 
                   <!-- Status Jalur Gunung Khusus Kelas Aktif -->
-                  <div class="card card-pad ${eco.cls}">
-                    <div class="card-head">
-                      <div>
+                  <div class="card card-pad min-w-0 ${eco.cls}">
+                    <div class="card-head dash-mtn-card-head">
+                      <div class="min-w-0 flex-1">
                         <div class="eyebrow">${u.esc(t('dash.checkpointMapEyebrow', { grade: myGrade }))}</div>
                         <h3 class="h-card c-ink mt-1">${u.esc(t('dash.mountainProgressTitle'))}</h3>
                       </div>
-                      <a href="#mountain" class="card-link">${u.esc(t('dash.openMap'))} <i data-lucide="chevron-right" class="ic-xs"></i></a>
+                      <a href="#mountain" class="card-link dash-open-map-link">${u.esc(t('dash.openMap'))} <i data-lucide="chevron-right" class="ic-xs"></i></a>
                     </div>
                     <div class="stack-4">
-                      <button data-go-mountain="${curTrail.id}" data-next-pos="${nextPosIdx}" class="trail-mini w-full text-left ${curTrail.tint}" style="border-color:var(--c);background:var(--cs)">
-                        <div class="ic-box sm solid"><i data-lucide="${curTrail.icon}"></i></div>
-                        <div class="min-w-0 flex-1">
-                          <div class="flex items-center justify-between gap-2">
-                            <span class="fw-9 t-sm c-ink">${u.esc(lc(curTrail.name))}</span>
-                            <span class="badge badge-solid">Pos ${curPos}/${maxPos}</span>
+                      <button type="button" data-go-mountain="${curTrail.id}" data-next-pos="${nextPosIdx}" class="trail-mini w-full ${curTrail.tint}" style="border-color:var(--c);background:var(--cs)">
+                        <div class="ic-box sm solid shrink-0"><i data-lucide="${curTrail.icon}"></i></div>
+                        <div class="trail-mini-body">
+                          <div class="trail-mini-head">
+                            <span class="fw-9 t-sm c-ink trail-mini-title">${u.esc(lc(curTrail.name))}</span>
+                            <span class="badge badge-solid trail-mini-pos-badge">Pos ${curPos}/${maxPos}</span>
                           </div>
-                          <div class="t-xs fw-7 c-muted mt-1">${u.esc(lc(curTrail.desc || curTrail.full || ''))}</div>
-                          <div class="flex items-center justify-between gap-2 mt-3">
-                            <div class="pos-dots" style="flex:1">
-                              ${Array.from({ length: maxPos }, (_, idx) => `<span style="flex:1;max-width:22px" class="${curPos >= idx + 1 ? 'on' : ''}"></span>`).join('')}
+                          <div class="t-xs fw-7 c-muted mt-1 trail-mini-desc">${u.esc(lc(curTrail.desc || curTrail.full || ''))}</div>
+                          <div class="trail-mini-progress-row mt-3">
+                            <div class="pos-dots">
+                              ${Array.from({ length: maxPos }, (_, idx) => `<span class="${curPos >= idx + 1 ? 'on' : ''}"></span>`).join('')}
                             </div>
-                            <span class="t-xs fw-8 c-tint">${prog ? prog.mountainPct : Math.round((curPos / maxPos) * 100)}%</span>
+                            <span class="t-xs fw-8 c-tint trail-mini-pct">${prog ? prog.mountainPct : Math.round((curPos / maxPos) * 100)}%</span>
                           </div>
                         </div>
                       </button>
@@ -417,7 +417,7 @@ EK.views = EK.views || {};
               </div>
 
               <!-- Right column: Misi Harian (Tersinkron Live) + Diagnosis Bab Lemah + Top 5 -->
-              <div class="stack-6">
+              <div class="stack-6 min-w-0">
                 <!-- Misi Harian Pendaki (Single Source of Truth dengan Pusat Challenge) -->
                 <div class="card card-pad">
                   <div class="card-head">
