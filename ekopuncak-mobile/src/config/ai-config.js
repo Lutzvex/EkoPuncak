@@ -219,6 +219,8 @@ export async function generateTutorReply({
   history = [],
   userName = 'Pendaki',
   userGrade = 11,
+  userRole = 'student',
+  teacherContext = null,
   activeChapter = null,
   languageCode = null,
   onboardingPrefs = null,
@@ -230,10 +232,11 @@ export async function generateTutorReply({
   skipCooldown = false,
 }) {
   await loadAiConfig();
+  const isTeacher = String(userRole || '').trim().toLowerCase() === 'teacher';
   const targetGrade = [10, 11, 12].includes(Number(userGrade)) ? Number(userGrade) : 11;
   const apiKey = String(cachedCfg.apiKey || DEFAULT_GEMINI_HYDROGEN_KEY).trim();
   const safePrompt = String(prompt || '').trim();
-  const ragDocs = retrieveCurriculumRagContext(safePrompt, activeChapter, targetGrade);
+  const ragDocs = isTeacher ? '' : retrieveCurriculumRagContext(safePrompt, activeChapter, targetGrade);
   const gradeFocus = GRADE_SYLLABUS_FOCUS[targetGrade] || GRADE_SYLLABUS_FOCUS[11];
   let activeLang = languageCode;
   if (!activeLang) {
@@ -295,21 +298,30 @@ export async function generateTutorReply({
         safePrompt
       ));
 
-  const systemPrompt = [
-    ADAPTIVE_SYSTEM_PROMPT,
-    langInstruction,
-    `Nama pengguna: ${userName}. Tingkat kelas aktif: ${gradeFocus}.`,
-    `Prioritaskan contoh kasus, rumus, istilah, dan latihan soal sesuai kurikulum Ekonomi Kelas ${targetGrade} SMA.`,
-    onboardingDirective,
-    !voiceMode && !isFollowUpTurn && activeChapter && Number(activeChapter.grade_level) === targetGrade
-      ? `Bab terakhir yang dibuka siswa: ${activeChapter.pos_label} Kelas ${activeChapter.grade_level} - ${activeChapter.title} (hanya referensi tambahan, utamakan topik yang sedang ditanyakan siswa).`
-      : '',
-    !voiceMode && !isFollowUpTurn && ragDocs
-      ? `Pengetahuan kurikulum Kelas ${targetGrade} relevan:\n${ragDocs}`
-      : '',
-  ]
-    .filter(Boolean)
-    .join('\n\n');
+  const systemPrompt = isTeacher
+    ? [
+        'Kamu adalah EkoTutor AI — Asisten Pendidik Ekonomi SMA (Kurikulum Merdeka Fase E Kelas 10 dan Fase F Kelas 11–12) yang profesional, lugas, dan sistematis.',
+        langInstruction,
+        `Nama pendidik: ${userName}.${teacherContext?.school ? ` Sekolah: ${teacherContext.school}.` : ''}`,
+        'Bantu menyusun kisi-kisi & soal HOTS (C4–C6), modul ajar 2 JP, LKPD, rubrik penilaian, strategi remedial/pengayaan, dan analisis kesulitan kelas secara siap pakai tanpa menyapa guru seperti siswa dan tanpa menyebut gamifikasi XP.',
+      ]
+        .filter(Boolean)
+        .join('\n\n')
+    : [
+        ADAPTIVE_SYSTEM_PROMPT,
+        langInstruction,
+        `Nama pengguna: ${userName}. Tingkat kelas aktif: ${gradeFocus}.`,
+        `Prioritaskan contoh kasus, rumus, istilah, dan latihan soal sesuai kurikulum Ekonomi Kelas ${targetGrade} SMA.`,
+        onboardingDirective,
+        !voiceMode && !isFollowUpTurn && activeChapter && Number(activeChapter.grade_level) === targetGrade
+          ? `Bab terakhir yang dibuka siswa: ${activeChapter.pos_label} Kelas ${activeChapter.grade_level} - ${activeChapter.title} (hanya referensi tambahan, utamakan topik yang sedang ditanyakan siswa).`
+          : '',
+        !voiceMode && !isFollowUpTurn && ragDocs
+          ? `Pengetahuan kurikulum Kelas ${targetGrade} relevan:\n${ragDocs}`
+          : '',
+      ]
+        .filter(Boolean)
+        .join('\n\n');
 
   // Hanya kirim curriculumContext jika pengguna melampirkan bab secara eksplisit (cegah hijack ke Bab 1 saat follow-up/suara)
   const resolvedCurriculumContext = curriculumContext || null;
@@ -350,8 +362,17 @@ export async function generateTutorReply({
         messages: proxyMessages,
         systemPrompt,
         temperature: cachedCfg.temperature,
-        maxTokens: voiceMode ? Math.max(1200, Number(cachedCfg.maxTokens) || 1200) : cachedCfg.maxTokens,
+        maxTokens: voiceMode
+          ? Math.max(1200, Number(cachedCfg.maxTokens) || 1200)
+          : isTeacher
+            ? Math.max(1600, Number(cachedCfg.maxTokens) || 1600)
+            : cachedCfg.maxTokens,
       };
+      if (isTeacher) {
+        proxyPayload.userRole = 'teacher';
+        proxyPayload.role = 'teacher';
+        if (teacherContext) proxyPayload.teacherContext = teacherContext;
+      }
       if (imageBase64) proxyPayload.imageBase64 = imageBase64;
       if (documentContext) proxyPayload.documentContext = documentContext;
       if (resolvedCurriculumContext) proxyPayload.curriculumContext = resolvedCurriculumContext;
@@ -435,6 +456,15 @@ export async function generateTutorReply({
         }
       }
     }
+  }
+
+  if (isTeacher) {
+    return {
+      ok: true,
+      source: 'teacher_offline_fallback',
+      answer:
+        'Koneksi ke server EkoTutor AI sedang terganggu. Mohon periksa jaringan internet Bapak/Ibu lalu kirim ulang permintaan perangkat ajar atau analisis kelas ini.',
+    };
   }
 
   return {

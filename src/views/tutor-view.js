@@ -9,8 +9,27 @@ EK.views = EK.views || {};
   const store = EK.store;
 
   const SESSIONS_STORAGE_KEY = 'ekopuncak_chat_sessions';
+  const SESSIONS_OWNER_KEY = 'ekopuncak_chat_sessions_owner';
   const MAX_DOC_CHARS = 12000;
   const MAX_RECORD_SEC = 45;
+
+  const TEACHER_QUICK_CHIP_KEYS = [
+    'tutor.teacherChip.1',
+    'tutor.teacherChip.2',
+    'tutor.teacherChip.3',
+    'tutor.teacherChip.4',
+    'tutor.teacherChip.5',
+    'tutor.teacherChip.6',
+  ];
+
+  const TEACHER_QUICK_CHIP_FALLBACKS = [
+    'Susun 5 soal HOTS C4–C5 beserta kisi-kisi & kunci untuk bab Permintaan, Penawaran & Elastisitas',
+    'Buat rubrik penilaian studi kasus akuntansi perusahaan jasa & dagang',
+    'Rancang modul ajar 2 JP Kurikulum Merdeka (Fase E/F) lengkap dengan LKPD',
+    'Strategi remedial untuk siswa yang lemah di bab neraca saldo & jurnal penyesuaian',
+    'Analisis kesalahan umum siswa pada soal hitungan Pendapatan Nasional & Inflasi beserta latihan pengayaan',
+    'Buat kisi-kisi ulangan harian Ekonomi SMA (C4–C6) beserta pedoman penskoran',
+  ];
 
   const QUICK_CHIPS_BY_GRADE = {
     10: [
@@ -83,10 +102,29 @@ EK.views = EK.views || {};
     return idx === 0 && !hasUserMsg && /Ada materi Ekonomi|EkoTutor|ingin kita bahas/i.test(String(m.text || ''));
   }
 
-  function loadAllSessions() {
+  function getActiveChatUid() {
+    const cur = store && typeof store.get === 'function' ? store.get() : null;
+    return String((cur && cur.user && cur.user.id) || '').trim();
+  }
+
+  function getScopedSessionsKey(uid = getActiveChatUid()) {
+    return uid ? `${SESSIONS_STORAGE_KEY}_${uid}` : SESSIONS_STORAGE_KEY;
+  }
+
+  function loadAllSessions(uid = getActiveChatUid()) {
+    const scopedKey = getScopedSessionsKey(uid);
     try {
-      const raw = JSON.parse(localStorage.getItem(SESSIONS_STORAGE_KEY) || '[]');
-      if (Array.isArray(raw) && raw.length > 0) return raw;
+      const scopedRaw = localStorage.getItem(scopedKey);
+      if (scopedRaw !== null) {
+        const parsed = JSON.parse(scopedRaw || '[]');
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      } else if (!uid || localStorage.getItem(SESSIONS_OWNER_KEY) === uid) {
+        const legacy = JSON.parse(localStorage.getItem(SESSIONS_STORAGE_KEY) || '[]');
+        if (Array.isArray(legacy) && legacy.length > 0) {
+          localStorage.setItem(scopedKey, JSON.stringify(legacy));
+          return legacy;
+        }
+      }
     } catch (e) {}
     const initial = [
       {
@@ -97,7 +135,7 @@ EK.views = EK.views || {};
         messages: [],
       },
     ];
-    saveAllSessions(initial);
+    saveAllSessions(initial, { uid });
     return initial;
   }
 
@@ -119,9 +157,11 @@ EK.views = EK.views || {};
     return null;
   }
 
-  function saveAllSessions(sessions, { immediateSession = null } = {}) {
+  function saveAllSessions(sessions, { immediateSession = null, uid = getActiveChatUid() } = {}) {
+    const scopedKey = getScopedSessionsKey(uid);
     try {
-      localStorage.setItem(SESSIONS_STORAGE_KEY, JSON.stringify(sessions));
+      localStorage.setItem(scopedKey, JSON.stringify(sessions));
+      if (uid) localStorage.setItem(SESSIONS_OWNER_KEY, uid);
     } catch (e) {}
     if (immediateSession && EK.crossSync && typeof EK.crossSync.upsertSingleChatSession === 'function') {
       EK.crossSync.upsertSingleChatSession(immediateSession).catch((err) => {
@@ -136,6 +176,63 @@ EK.views = EK.views || {};
         });
       }, immediateSession ? 1200 : 300);
     }
+  }
+
+  async function loadTeacherClassContext(S) {
+    const user = (S && S.user) || {};
+    const baseCtx = {
+      role: 'teacher',
+      name: String(user.name || '').trim(),
+      school: String(user.schoolName || user.school || '').trim(),
+      classCount: 0,
+      activeClasses: [],
+      totalStudents: null,
+      averageScore: null,
+      weakestChapters: [],
+      recentTopics: [],
+    };
+    const ts = EK.teacherService;
+    if (!user.id || !ts || typeof ts.listTeacherClasses !== 'function') return baseCtx;
+
+    try {
+      const classes = await ts.listTeacherClasses(user.id);
+      const classList = Array.isArray(classes) ? classes.filter((c) => c && !c.archived) : [];
+      baseCtx.classCount = classList.length;
+      baseCtx.activeClasses = classList
+        .slice(0, 8)
+        .map((c) => `${c.name || 'Kelas'}${c.grade ? ` (Kelas ${c.grade})` : ''}`);
+
+      if (typeof ts.listClassAssignments === 'function' && classList.length) {
+        const asgLists = await Promise.all(
+          classList.slice(0, 4).map((c) => ts.listClassAssignments(c.id).catch(() => []))
+        );
+        const flatAsgs = asgLists.flat().filter(Boolean);
+        baseCtx.recentTopics = Array.from(
+          new Set(flatAsgs.map((a) => String(a.title || a.chapter_title || '').trim()).filter(Boolean))
+        ).slice(0, 5);
+      }
+
+      if (typeof ts.getSchoolStudentsOverview === 'function') {
+        const overview = await ts.getSchoolStudentsOverview(null).catch(() => null);
+        const rows = Array.isArray(overview && overview.students)
+          ? overview.students
+          : Array.isArray(overview)
+            ? overview
+            : [];
+        if (rows.length) {
+          baseCtx.totalStudents = rows.length;
+          const scores = rows
+            .map((r) => Number(r.avg_score ?? r.mastery_pct ?? r.masteryPct))
+            .filter((n) => Number.isFinite(n) && n > 0);
+          if (scores.length) {
+            baseCtx.averageScore = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
+          }
+        }
+      }
+    } catch (err) {
+      console.warn('[EkoTutor Web] Gagal memuat ringkasan konteks kelas guru:', err && (err.message || err));
+    }
+    return baseCtx;
   }
 
   function makeAutoTitle(firstUserPrompt) {
@@ -159,14 +256,31 @@ EK.views = EK.views || {};
     return str.replace(/<table(\b[^>]*)>([\s\S]*?)<\/table>/gi, '<div class="md-table-wrap"><table$1>$2</table></div>');
   }
 
-  // Render Utama View `#tutor`
-  EK.views.tutor = function (root) {
+  // Render Utama View `#tutor` dan `#teacher-tutor`
+  EK.views.tutor = function (root, viewOpts = {}) {
     document.documentElement.classList.add('tutor-immersive-active');
     const getMyGrade = () =>
       typeof store.userGrade === 'function'
         ? store.userGrade()
         : Number(store.get().user.kelas || store.get().grade) || 11;
     const S = store.get();
+    const isTeacher = Boolean(
+      (viewOpts && viewOpts.portalRole === 'teacher') || (S && S.user && S.user.role === 'teacher')
+    );
+    const activeUid = getActiveChatUid();
+    let teacherContext = isTeacher
+      ? {
+          role: 'teacher',
+          name: String((S && S.user && S.user.name) || '').trim(),
+          school: String((S && S.user && (S.user.schoolName || S.user.school)) || '').trim(),
+          classCount: 0,
+          activeClasses: [],
+          totalStudents: null,
+          averageScore: null,
+          weakestChapters: [],
+          recentTopics: [],
+        }
+      : null;
 
     const getCtx = () => {
       const myGrade = getMyGrade();
@@ -195,11 +309,24 @@ EK.views = EK.views || {};
       };
     };
 
-    let sessions = loadAllSessions();
+    let sessions = loadAllSessions(activeUid);
     let activeSessionId = sessions[0].id;
     let drawerOpen = false;
     let workbenchOpen = false;
     let destroyed = false;
+
+    if (isTeacher) {
+      loadTeacherClassContext(S).then((ctxData) => {
+        if (destroyed || !ctxData) return;
+        teacherContext = ctxData;
+        const badgeEl = u.$('[data-teacher-ctx-pill]', root);
+        if (badgeEl && ctxData.classCount > 0) {
+          const tFn = (k, p) => (EK.t ? EK.t(k, p) : k);
+          badgeEl.textContent = tFn('tutor.teacherContextChip', { count: ctxData.classCount });
+          badgeEl.hidden = false;
+        }
+      });
+    }
 
     /* State Composer Modern EkoTutor (Lampiran, Mode Berpikir, Draft Teks) */
     let draftInputText = '';
@@ -677,11 +804,16 @@ EK.views = EK.views || {};
       const t = (k, p) => (EK.t ? EK.t(k, p) : k);
       const lc = (txt) => (EK.i18n && EK.i18n.localizeContent ? EK.i18n.localizeContent(txt) : txt);
       const rawQuickChips = QUICK_CHIPS_BY_GRADE[myGrade] || QUICK_CHIPS_BY_GRADE[11];
-      const QUICK_CHIPS = rawQuickChips.map((chipTxt, idx) => {
-        const key = `tutor.chip.g${myGrade}.${idx + 1}`;
-        const tr = EK.t ? EK.t(key) : key;
-        return tr && tr !== key ? tr : lc(chipTxt);
-      });
+      const QUICK_CHIPS = isTeacher
+        ? TEACHER_QUICK_CHIP_KEYS.map((key, idx) => {
+            const tr = EK.t ? EK.t(key) : key;
+            return tr && tr !== key ? tr : TEACHER_QUICK_CHIP_FALLBACKS[idx];
+          })
+        : rawQuickChips.map((chipTxt, idx) => {
+            const key = `tutor.chip.g${myGrade}.${idx + 1}`;
+            const tr = EK.t ? EK.t(key) : key;
+            return tr && tr !== key ? tr : lc(chipTxt);
+          });
       const rawCalcOpts = CALC_OPTIONS_BY_GRADE[myGrade] || CALC_OPTIONS_BY_GRADE[11];
       const gradeCalcOpts = rawCalcOpts.map((opt) => {
         const key = `tutor.calcOpt.${opt.id}`;
@@ -776,7 +908,16 @@ EK.views = EK.views || {};
                 </button>
                 <div class="tutor-topbar-title-group">
                   <span class="tutor-topbar-title">EkoTutor AI</span>
-                  <span class="tutor-grade-pill">${u.esc(t('common.gradeLabel', { grade: myGrade }))}</span>
+                  <span class="tutor-grade-pill">${u.esc(isTeacher ? t('tutor.teacherBadge') : t('common.gradeLabel', { grade: myGrade }))}</span>
+                  ${
+                    isTeacher
+                      ? `<span class="tutor-grade-pill" data-teacher-ctx-pill ${teacherContext && teacherContext.classCount > 0 ? '' : 'hidden'}>${
+                          teacherContext && teacherContext.classCount > 0
+                            ? u.esc(t('tutor.teacherContextChip', { count: teacherContext.classCount }))
+                            : ''
+                        }</span>`
+                      : ''
+                  }
                 </div>
               </div>
               <div class="tutor-topbar-right">
@@ -812,7 +953,7 @@ EK.views = EK.views || {};
                     data-chat-input
                     class="tutor-composer-input"
                     rows="1"
-                    placeholder="${u.esc(t('tutor.inputPlaceholder'))}"
+                    placeholder="${u.esc(isTeacher ? t('tutor.teacherPlaceholder') : t('tutor.inputPlaceholder'))}"
                     autocomplete="off"
                   ></textarea>
 
@@ -934,7 +1075,13 @@ EK.views = EK.views || {};
             ${isHotsMode ? '<span class="tutor-hots-pill">HOTS</span>' : ''}
           </div>
           <div class="tutor-bot-md md">
-            <div class="tutor-thinking-shimmer">${isHotsMode ? 'Raka sedang membedah soal HOTS...' : 'Raka sedang mengetik...'}</div>
+            <div class="tutor-thinking-shimmer">${
+              isTeacher
+                ? u.esc(t('tutor.teacherThinking'))
+                : isHotsMode
+                  ? 'Raka sedang membedah soal HOTS...'
+                  : 'Raka sedang mengetik...'
+            }</div>
           </div>
         </div>`;
 
@@ -968,12 +1115,12 @@ EK.views = EK.views || {};
           stream.innerHTML = `
             <div class="tutor-empty-hero">
               <div class="tutor-empty-mascot is-raka-circle">
-                ${renderRakaAvatarImg('tutor-empty-raka-img', 'Maskot Raka EkoTutor AI')}
+                ${renderRakaAvatarImg('tutor-empty-raka-img', isTeacher ? 'EkoTutor AI Asisten Pendidik' : 'Maskot Raka EkoTutor AI')}
               </div>
-              <h2 class="tutor-empty-title">${u.esc(t('tutor.welcomeTitle'))}</h2>
-              <p class="tutor-empty-sub">${u.esc(t('tutor.subtitle', { grade: myGrade }))}</p>
+              <h2 class="tutor-empty-title">${u.esc(isTeacher ? t('tutor.teacherWelcomeTitle') : t('tutor.welcomeTitle'))}</h2>
+              <p class="tutor-empty-sub">${u.esc(isTeacher ? t('tutor.teacherSubtitle') : t('tutor.subtitle', { grade: myGrade }))}</p>
               <div class="tutor-empty-grid">
-                ${QUICK_CHIPS.slice(0, 4)
+                ${QUICK_CHIPS.slice(0, isTeacher ? 6 : 4)
                   .map(
                     (c) => `
                   <button type="button" data-chip="${u.esc(c)}" class="tutor-prompt-card">
@@ -1247,6 +1394,8 @@ EK.views = EK.views || {};
                   prompt: cleanPrompt,
                   history: curSess.messages.slice(0, -1),
                   tutorContext: null,
+                  userRole: isTeacher ? 'teacher' : 'student',
+                  teacherContext: isTeacher ? teacherContext : null,
                   imageBase64: snapImage ? snapImage.dataUrl : null,
                   documentContext: snapDoc ? { filename: snapDoc.filename, text: snapDoc.text } : null,
                   curriculumContext: snapChapter
@@ -1285,8 +1434,10 @@ EK.views = EK.views || {};
           curSess.updatedAt = Date.now();
           saveAllSessions(sessions, { immediateSession: curSess });
           renderStream();
-          store.bump('tutorWeek');
-          store.addXP(10, false);
+          if (!isTeacher) {
+            store.bump('tutorWeek');
+            store.addXP(10, false);
+          }
         });
         return { ok: true, answer: finalAnswer };
       };
@@ -1339,6 +1490,8 @@ EK.views = EK.views || {};
                   prompt: userMsg.text,
                   history: priorHistory,
                   tutorContext: null,
+                  userRole: isTeacher ? 'teacher' : 'student',
+                  teacherContext: isTeacher ? teacherContext : null,
                   thinkingMode: useThinking,
                   voiceMode: false,
                   skipCooldown: true,
@@ -2279,7 +2432,12 @@ EK.views = EK.views || {};
       u.$('[data-gen-auto-quiz]', root)?.addEventListener('click', () => {
         toggleWorkbenchDrawer(false);
         const curCtx = getCtx();
-        sendPrompt(`Buat 1 soal latihan HOTS Ekonomi 5 opsi (A–E) lengkap dengan kunci jawaban & pembahasan untuk bab ${cleanChapterTitle(curCtx.title)}`);
+        const chName = cleanChapterTitle(curCtx.title);
+        sendPrompt(
+          isTeacher
+            ? `Susun 3 soal HOTS (C4–C5) 5 opsi (A–E) lengkap dengan kisi-kisi, kunci jawaban, pembahasan, dan rubrik penskoran untuk bab ${chName}`
+            : `Buat 1 soal latihan HOTS Ekonomi 5 opsi (A–E) lengkap dengan kunci jawaban & pembahasan untuk bab ${chName}`
+        );
       });
 
       u.$('[data-chat-form]', root).addEventListener('submit', (e) => {

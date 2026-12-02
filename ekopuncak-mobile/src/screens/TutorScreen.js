@@ -39,6 +39,11 @@ import { T } from '../i18n/LiveTranslatorContext';
 import { generateTutorReply, transcribeAudio } from '../config/ai-config';
 import { CHAPTERS, getChapterById } from '../data/curriculum-data';
 import {
+  getSchoolStudentsOverviewMobile,
+  listTeacherAssignments,
+  listTeacherClasses,
+} from '../utils/teacher-service';
+import {
   readLocalFileAsBase64,
   useEkoTutorVoice,
   VOICE_M4A_RECORDING,
@@ -116,6 +121,8 @@ export default function TutorScreen({ route }) {
   } = useSyncState();
 
   const { theme, isDark, languageCode, t, tr, fs } = useTheme();
+  const isTeacher = state?.user?.role === 'teacher';
+  const [teacherContext, setTeacherContext] = useState(null);
   const [input, setInput] = useState('');
   const [thinking, setThinking] = useState(false);
   const [syncingHistory, setSyncingHistory] = useState(false);
@@ -190,6 +197,74 @@ export default function TutorScreen({ route }) {
     handleSyncHistory(true);
   }, [handleSyncHistory, state?.user?.id]);
 
+  // Muat ringkasan konteks kelas guru secara ringan & aman (guard sesi login)
+  useEffect(() => {
+    let active = true;
+    if (!isTeacher || !state?.user?.id) {
+      setTeacherContext(null);
+      return () => {
+        active = false;
+      };
+    }
+    const baseCtx = {
+      role: 'teacher',
+      name: String(state.user.name || '').trim(),
+      school: String(state.user.schoolName || state.user.school || '').trim(),
+      classCount: 0,
+      activeClasses: [],
+      totalStudents: null,
+      averageScore: null,
+      weakestChapters: [],
+      recentTopics: [],
+    };
+    setTeacherContext(baseCtx);
+
+    (async () => {
+      try {
+        const [classes, assignments, schoolRes] = await Promise.all([
+          listTeacherClasses(state.user.id).catch(() => []),
+          listTeacherAssignments(state.user.id).catch(() => []),
+          getSchoolStudentsOverviewMobile(null).catch(() => null),
+        ]);
+        if (!active) return;
+        const activeList = (Array.isArray(classes) ? classes : []).filter((c) => c && !c.archived);
+        const recentTopics = Array.from(
+          new Set(
+            (Array.isArray(assignments) ? assignments : [])
+              .map((a) => String(a?.title || a?.chapter_title || '').trim())
+              .filter(Boolean)
+          )
+        ).slice(0, 5);
+        const studentRows = Array.isArray(schoolRes?.students)
+          ? schoolRes.students
+          : Array.isArray(schoolRes)
+            ? schoolRes
+            : [];
+        const scores = studentRows
+          .map((r) => Number(r?.avg_score ?? r?.mastery_pct ?? r?.masteryPct))
+          .filter((n) => Number.isFinite(n) && n > 0);
+        const averageScore = scores.length
+          ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length)
+          : null;
+
+        setTeacherContext({
+          ...baseCtx,
+          classCount: activeList.length,
+          activeClasses: activeList
+            .slice(0, 8)
+            .map((c) => `${c.name || 'Kelas'}${c.grade ? ` (Kelas ${c.grade})` : ''}`),
+          totalStudents: studentRows.length || null,
+          averageScore,
+          recentTopics,
+        });
+      } catch (e) {}
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [isTeacher, state?.user?.id, state?.user?.name, state?.user?.school, state?.user?.schoolName]);
+
   const sortedSessions = useMemo(
     () =>
       [...(Array.isArray(chatSessions) ? chatSessions : [])].sort(
@@ -212,7 +287,19 @@ export default function TutorScreen({ route }) {
     rawChapter && Number(rawChapter.grade_level) === Number(userGrade)
       ? rawChapter
       : gradeChapters[0] || CHAPTERS[0];
-  const quickChips = QUICK_CHIPS_BY_GRADE[userGrade] || QUICK_CHIPS_BY_GRADE[11];
+  const quickChips = useMemo(() => {
+    if (isTeacher) {
+      return [
+        t('tutor.teacherChip.1'),
+        t('tutor.teacherChip.2'),
+        t('tutor.teacherChip.3'),
+        t('tutor.teacherChip.4'),
+        t('tutor.teacherChip.5'),
+        t('tutor.teacherChip.6'),
+      ];
+    }
+    return QUICK_CHIPS_BY_GRADE[userGrade] || QUICK_CHIPS_BY_GRADE[11];
+  }, [isTeacher, t, userGrade]);
 
   const toggleDrawer = (open) => {
     const target = typeof open === 'boolean' ? open : !drawerOpen;
@@ -472,11 +559,13 @@ export default function TutorScreen({ route }) {
       const res = await generateTutorReply({
         prompt: clean,
         history: baseHistory,
-        userName: state?.user?.name || 'Pendaki',
+        userName: state?.user?.name || (isTeacher ? 'Pendidik' : 'Pendaki'),
         userGrade,
-        activeChapter: isVoiceCall ? null : activeChapter,
+        userRole: isTeacher ? 'teacher' : 'student',
+        teacherContext: isTeacher ? teacherContext : null,
+        activeChapter: isTeacher || isVoiceCall ? null : activeChapter,
         languageCode,
-        onboardingPrefs: state?.prefs?.onboarding || null,
+        onboardingPrefs: isTeacher ? null : state?.prefs?.onboarding || null,
         imageBase64: snapImage ? snapImage.dataUrl : null,
         documentContext: snapDoc ? { filename: snapDoc.filename, text: snapDoc.text } : null,
         curriculumContext: snapChapter
@@ -487,9 +576,10 @@ export default function TutorScreen({ route }) {
         skipCooldown: Boolean(sendOpts.skipCooldown || isVoiceCall),
       });
 
-      answerText = res?.answer || tr('Halo! Ada soal Ekonomi yang mau kita bahas?');
+      answerText =
+        res?.answer || (isTeacher ? t('tutor.teacherWelcomeTitle') : tr('Halo! Ada soal Ekonomi yang mau kita bahas?'));
       appendChatMessages(activeSession.id, [{ role: 'bot', text: answerText }]);
-      addXP(10);
+      if (!isTeacher) addXP(10);
     } catch (err) {
       appendChatMessages(activeSession.id, [{ role: 'bot', text: answerText }]);
     } finally {
@@ -598,7 +688,7 @@ export default function TutorScreen({ route }) {
       if (dictatePhase === 'recording') await cancelActiveRecording();
     },
     appendChatMessages,
-    addXP,
+    addXP: isTeacher ? undefined : addXP,
   });
 
   const handleGenerateHotsQuiz = (chapterObj = activeChapter) => {
@@ -607,7 +697,9 @@ export default function TutorScreen({ route }) {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     const cleanTitle = cleanChapterTitle(ch?.title || `Kelas ${userGrade}`);
     sendMessage(
-      `Buat 1 soal latihan HOTS Ekonomi (5 opsi pilihan ganda A–E) lengkap dengan kunci jawaban & pembahasan langkah demi langkah untuk ${ch?.pos_label || `Kelas ${userGrade}`} — ${cleanTitle}`
+      isTeacher
+        ? `Susun 3 soal HOTS (C4–C5) 5 opsi pilihan ganda (A–E) lengkap dengan kisi-kisi, kunci jawaban, pembahasan, dan rubrik penskoran untuk ${ch?.pos_label || `Kelas ${userGrade}`} — ${cleanTitle}`
+        : `Buat 1 soal latihan HOTS Ekonomi (5 opsi pilihan ganda A–E) lengkap dengan kunci jawaban & pembahasan langkah demi langkah untuk ${ch?.pos_label || `Kelas ${userGrade}`} — ${cleanTitle}`
     );
   };
 
@@ -655,11 +747,21 @@ export default function TutorScreen({ route }) {
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={[styles.headerTitle, { color: theme.text, fontSize: fs(15.5) }]} numberOfLines={1}>
-              Raka · EkoTutor AI ({t('common.gradeLabel', { grade: userGrade })})
+              {isTeacher
+                ? 'EkoTutor AI · Portal Guru'
+                : `Raka · EkoTutor AI (${t('common.gradeLabel', { grade: userGrade })})`}
             </Text>
-            <T style={[styles.headerSub, { color: theme.muted }]} numberOfLines={1}>
-              {`Mentor Ekonomi Khusus Kelas ${userGrade} · ${activeChapter?.pos_label || ''}`}
-            </T>
+            {isTeacher ? (
+              <Text style={[styles.headerSub, { color: theme.muted }]} numberOfLines={1}>
+                {teacherContext && teacherContext.classCount > 0
+                  ? `${t('tutor.teacherBadge')} · ${t('tutor.teacherContextChip', { count: teacherContext.classCount })}`
+                  : t('tutor.teacherBadge')}
+              </Text>
+            ) : (
+              <T style={[styles.headerSub, { color: theme.muted }]} numberOfLines={1}>
+                {`Mentor Ekonomi Khusus Kelas ${userGrade} · ${activeChapter?.pos_label || ''}`}
+              </T>
+            )}
           </View>
           <TouchableOpacity
             onPress={handleResetActiveChat}
@@ -762,10 +864,12 @@ export default function TutorScreen({ route }) {
             const isInitialWelcome =
               !isUser &&
               idx === 0 &&
-              /Ada materi Ekonomi|EkoTutor|ingin kita bahas/i.test(String(m.text || ''));
-            const welcomeBase = `Halo **${firstName}**! Aku **Raka**, mentor EkoTutor AI-mu. Ada materi Ekonomi, tabel akuntansi, atau soal hitungan yang ingin kita bedah hari ini?`;
+              /Ada materi Ekonomi|EkoTutor|ingin kita bahas|pendidik Ekonomi/i.test(String(m.text || ''));
+            const welcomeBase = isTeacher
+              ? t('tutor.teacherWelcomeMsg', { name: firstName })
+              : `Halo **${firstName}**! Aku **Raka**, mentor EkoTutor AI-mu. Ada materi Ekonomi, tabel akuntansi, atau soal hitungan yang ingin kita bedah hari ini?`;
             const rawBody = isInitialWelcome
-              ? (languageCode === 'id' ? welcomeBase : t('tutor.welcomeTitle'))
+              ? (isTeacher || languageCode === 'id' ? welcomeBase : t('tutor.welcomeTitle'))
               : String(m.text || '');
             const displayMsg = rawBody;
             const meta = isUser && m.meta && typeof m.meta === 'object' ? m.meta : null;
@@ -789,7 +893,7 @@ export default function TutorScreen({ route }) {
                 >
                   {!isUser ? (
                     <Text style={[styles.rakaSenderLbl, { color: isDark ? '#34D399' : '#047857' }]}>
-                      Raka · EkoTutor AI
+                      {isTeacher ? 'EkoTutor AI' : 'Raka · EkoTutor AI'}
                     </Text>
                   ) : null}
                   {meta ? (
@@ -841,13 +945,19 @@ export default function TutorScreen({ route }) {
                 <ActivityIndicator size="small" color="#10B981" />
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.rakaSenderLbl, { color: isDark ? '#34D399' : '#047857', marginBottom: 1 }]}>
-                    Raka · EkoTutor AI
+                    {isTeacher ? 'EkoTutor AI' : 'Raka · EkoTutor AI'}
                   </Text>
-                  <T style={{ color: theme.muted, fontWeight: '700', fontSize: 12.5 }}>
-                    {thinkingMode
-                      ? 'Raka sedang berpikir mendalam & menghitung langkah HOTS...'
-                      : 'Raka sedang berpikir & menyiapkan penjelasan...'}
-                  </T>
+                  {isTeacher ? (
+                    <Text style={{ color: theme.muted, fontWeight: '700', fontSize: 12.5 }}>
+                      {t('tutor.teacherThinking')}
+                    </Text>
+                  ) : (
+                    <T style={{ color: theme.muted, fontWeight: '700', fontSize: 12.5 }}>
+                      {thinkingMode
+                        ? 'Raka sedang berpikir mendalam & menghitung langkah HOTS...'
+                        : 'Raka sedang berpikir & menyiapkan penjelasan...'}
+                    </T>
+                  )}
                 </View>
               </View>
             </View>
@@ -940,7 +1050,7 @@ export default function TutorScreen({ route }) {
               multiline
               maxLength={2500}
               onFocus={() => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 120)}
-              placeholder={t('tutor.inputPlaceholder')}
+              placeholder={isTeacher ? t('tutor.teacherPlaceholder') : t('tutor.inputPlaceholder')}
               placeholderTextColor={theme.muted}
               style={[styles.composerInput, { color: theme.text }]}
             />

@@ -15,6 +15,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     room: 'nav.room',
     leaderboard: 'nav.leaderboard',
     settings: 'nav.settings',
+    'teacher-tutor': 'nav.teacherTutor',
   };
 
   const sidebar = {
@@ -188,6 +189,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           <a href="#teacher-dashboard" data-route="teacher-dashboard" data-tooltip="Dasbor &amp; Analitik" class="nav-link t-green"><span class="nav-ic"><i data-lucide="layout-dashboard"></i></span><span class="nav-text">Dasbor &amp; Analitik</span></a>
           <a href="#teacher-classes" data-route="teacher-classes" data-tooltip="Kelola Kelas" class="nav-link t-sky"><span class="nav-ic"><i data-lucide="school"></i></span><span class="nav-text">Kelola Kelas &amp; Rombel</span></a>
           <a href="#teacher-assignments" data-route="teacher-assignments" data-tooltip="Tugas &amp; Kuis" class="nav-link t-indigo"><span class="nav-ic"><i data-lucide="clipboard-list"></i></span><span class="nav-text">Tugas &amp; Ujian Kuis</span></a>
+          <a href="#teacher-tutor" data-route="teacher-tutor" data-tooltip="EkoTutor AI" class="nav-link t-green"><span class="nav-ic"><i data-lucide="sparkles"></i></span><span class="nav-text" data-i18n="nav.teacherTutor">EkoTutor AI</span></a>
           <a href="#teacher-grades" data-route="teacher-grades" data-tooltip="Rekap Nilai" class="nav-link t-gold"><span class="nav-ic"><i data-lucide="file-spreadsheet"></i></span><span class="nav-text">Rekap &amp; Ekspor Nilai</span></a>
           <a href="#teacher-announcements" data-route="teacher-announcements" data-tooltip="Pengumuman" class="nav-link t-violet"><span class="nav-ic"><i data-lucide="megaphone"></i></span><span class="nav-text">Materi &amp; Pengumuman</span></a>
           <div class="nav-label">Akun Pendidik</div>
@@ -202,12 +204,12 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           <a href="#teacher-dashboard" data-route="teacher-dashboard" class="t-green"><i data-lucide="layout-dashboard"></i><span>Dasbor</span></a>
           <a href="#teacher-classes" data-route="teacher-classes" class="t-sky"><i data-lucide="school"></i><span>Kelas</span></a>
           <a href="#teacher-assignments" data-route="teacher-assignments" class="t-indigo"><i data-lucide="clipboard-list"></i><span>Tugas</span></a>
+          <a href="#teacher-tutor" data-route="teacher-tutor" class="t-green"><i data-lucide="sparkles"></i><span data-i18n="nav.teacherTutorShort">EkoTutor</span></a>
           <a href="#teacher-grades" data-route="teacher-grades" class="t-gold"><i data-lucide="file-spreadsheet"></i><span>Nilai</span></a>
-          <a href="#teacher-announcements" data-route="teacher-announcements" class="t-violet"><i data-lucide="megaphone"></i><span>Info</span></a>
         `;
       }
 
-      if (!isTeacher && EK.i18n && typeof EK.i18n.applyDom === 'function') {
+      if (EK.i18n && typeof EK.i18n.applyDom === 'function') {
         EK.i18n.applyDom(u.$('#sidebar'));
         EK.i18n.applyDom(u.$('#bottomNav'));
       }

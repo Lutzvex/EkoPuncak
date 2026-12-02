@@ -5,6 +5,7 @@ window.EK = window.EkoPuncak;
 (function () {
   const EK = window.EK;
   const CHAT_LS_KEY = 'ekopuncak_chat_sessions';
+  const CHAT_LS_OWNER_KEY = 'ekopuncak_chat_sessions_owner';
   const listeners = new Set();
 
   let worldChannel = null;
@@ -12,24 +13,57 @@ window.EK = window.EkoPuncak;
   let refreshTimer = null;
   let suppressBroadcastUntil = 0;
 
+  function resolveLocalChatUid(explicitUid) {
+    if (explicitUid) return String(explicitUid).trim();
+    const S = EK.store && EK.store.get ? EK.store.get() : null;
+    return String((S && S.user && S.user.id) || '').trim();
+  }
+
+  function getScopedChatStorageKey(explicitUid) {
+    const uid = resolveLocalChatUid(explicitUid);
+    return uid ? `${CHAT_LS_KEY}_${uid}` : CHAT_LS_KEY;
+  }
+
   const emit = (type, detail = {}) => {
     listeners.forEach((fn) => {
       try { fn({ type, ...detail }); } catch (e) { console.error('[crossSync]', e); }
     });
   };
 
-  function readLocalChats() {
+  function readLocalChats(explicitUid) {
     try {
-      const list = JSON.parse(localStorage.getItem(CHAT_LS_KEY) || '[]');
-      return Array.isArray(list) ? list : [];
+      const uid = resolveLocalChatUid(explicitUid);
+      const scopedKey = getScopedChatStorageKey(uid);
+      const scopedRaw = localStorage.getItem(scopedKey);
+      if (scopedRaw !== null) {
+        const list = JSON.parse(scopedRaw || '[]');
+        return Array.isArray(list) ? list : [];
+      }
+      if (!uid) {
+        const legacy = JSON.parse(localStorage.getItem(CHAT_LS_KEY) || '[]');
+        return Array.isArray(legacy) ? legacy : [];
+      }
+      const owner = localStorage.getItem(CHAT_LS_OWNER_KEY);
+      if (owner === uid) {
+        const legacy = JSON.parse(localStorage.getItem(CHAT_LS_KEY) || '[]');
+        if (Array.isArray(legacy)) {
+          localStorage.setItem(scopedKey, JSON.stringify(legacy));
+          return legacy;
+        }
+      }
+      return [];
     } catch (e) {
       return [];
     }
   }
 
-  function writeLocalChats(list) {
+  function writeLocalChats(list, explicitUid) {
     try {
-      localStorage.setItem(CHAT_LS_KEY, JSON.stringify(Array.isArray(list) ? list : []));
+      const uid = resolveLocalChatUid(explicitUid);
+      const scopedKey = getScopedChatStorageKey(uid);
+      const cleanList = Array.isArray(list) ? list : [];
+      localStorage.setItem(scopedKey, JSON.stringify(cleanList));
+      if (uid) localStorage.setItem(CHAT_LS_OWNER_KEY, uid);
     } catch (e) {}
   }
 
@@ -99,7 +133,7 @@ window.EK = window.EkoPuncak;
     const store = EK.store;
     const S = store && store.get ? store.get() : null;
     const uid = await resolveCloudUserId();
-    if (!db || !uid) return readLocalChats();
+    if (!db || !uid) return readLocalChats(uid);
 
     let remoteRows = [];
     /* 1. Utama: baca dari public.ai_chat_sessions menggunakan UUID asli auth.getUser() */
@@ -141,9 +175,9 @@ window.EK = window.EkoPuncak;
       }
     }
 
-    if (!remoteRows.length) return readLocalChats();
-    const merged = mergeChatSessionLists(readLocalChats(), remoteRows);
-    writeLocalChats(merged);
+    if (!remoteRows.length) return readLocalChats(uid);
+    const merged = mergeChatSessionLists(readLocalChats(uid), remoteRows);
+    writeLocalChats(merged, uid);
     return merged;
   }
 

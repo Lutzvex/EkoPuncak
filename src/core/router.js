@@ -64,6 +64,12 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       teacherOnly: true,
       render: (el) => EK.views.teacherAssignments(el),
     },
+    'teacher-tutor': {
+      title: 'EkoTutor AI — Asisten Pendidik',
+      crumb: 'Portal Guru · Kisi-Kisi HOTS, Modul Ajar, Rubrik & Analisis Kelas',
+      teacherOnly: true,
+      render: (el) => EK.views.tutor(el, { portalRole: 'teacher' }),
+    },
     'teacher-grades': {
       title: 'Rekap & Ekspor Nilai — Portal Guru',
       crumb: 'Portal Guru · Matriks Ketuntasan KKTP & Ekspor CSV Excel',
@@ -141,6 +147,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       mountain: ['route.mountain.title', 'route.mountain.crumb'],
       'question-bank': ['route.questionBank.title', 'route.questionBank.crumb'],
       tutor: ['route.tutor.title', 'route.tutor.crumb'],
+      'teacher-tutor': ['route.teacherTutor.title', 'route.teacherTutor.crumb'],
       room: ['route.room.title', 'route.room.crumb'],
       leaderboard: ['route.leaderboard.title', 'route.leaderboard.crumb'],
       settings: ['route.settings.title', 'route.settings.crumb'],
@@ -220,6 +227,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         mountain: ['route.mountain.title', 'route.mountain.crumb'],
         'question-bank': ['route.questionBank.title', 'route.questionBank.crumb'],
         tutor: ['route.tutor.title', 'route.tutor.crumb'],
+        'teacher-tutor': ['route.teacherTutor.title', 'route.teacherTutor.crumb'],
         room: ['route.room.title', 'route.room.crumb'],
         leaderboard: ['route.leaderboard.title', 'route.leaderboard.crumb'],
         settings: ['route.settings.title', 'route.settings.crumb'],

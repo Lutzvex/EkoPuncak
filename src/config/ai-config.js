@@ -282,6 +282,11 @@ Gaya bicaramu cerdas, santai, jelas, langsung ke inti, dan luwes berbahasa Indon
       if (opts.imageBase64) proxyPayload.imageBase64 = opts.imageBase64;
       if (opts.documentContext) proxyPayload.documentContext = opts.documentContext;
       if (opts.curriculumContext) proxyPayload.curriculumContext = opts.curriculumContext;
+      if (opts.userRole) {
+        proxyPayload.userRole = opts.userRole;
+        proxyPayload.role = opts.userRole;
+      }
+      if (opts.teacherContext) proxyPayload.teacherContext = opts.teacherContext;
       if (opts.thinkingMode) proxyPayload.thinkingMode = true;
       if (opts.voiceMode) proxyPayload.voiceMode = true;
 
@@ -505,11 +510,13 @@ Gaya bicaramu cerdas, santai, jelas, langsung ke inti, dan luwes berbahasa Indon
     12: 'Kelas 12 SMA (Fase F2: Persamaan Dasar Akuntansi, Siklus Akuntansi Perusahaan Jasa, Siklus Akuntansi Perusahaan Dagang, HPP, Laporan Keuangan, Ekonomi Digital & Persiapan TKA/UTBK-SNBT)',
   };
 
-  // Fungsi utama yang dipanggil oleh `#tutor`:
+  // Fungsi utama yang dipanggil oleh `#tutor` dan `#teacher-tutor`:
   async function generateChatCompletion({
     prompt = '',
     history = [],
     tutorContext = null,
+    userRole = null,
+    teacherContext = null,
     imageBase64 = null,
     documentContext = null,
     curriculumContext = null,
@@ -519,7 +526,9 @@ Gaya bicaramu cerdas, santai, jelas, langsung ke inti, dan luwes berbahasa Indon
     skipCooldown = false,
   }) {
     const S = (EK.store && EK.store.get && EK.store.get()) || { user: { name: 'Teman', kelas: 11 }, grade: 11 };
-    const userName = (S.user && S.user.name) || 'Teman';
+    const resolvedRole = String(userRole || (S.user && S.user.role) || 'student').trim().toLowerCase();
+    const isTeacher = resolvedRole === 'teacher';
+    const userName = (S.user && S.user.name) || (isTeacher ? 'Pendidik' : 'Teman');
     const userGrade = (EK.store && typeof EK.store.userGrade === 'function')
       ? EK.store.userGrade()
       : (Number((S.user && S.user.kelas) || S.grade) || 11);
@@ -534,22 +543,32 @@ Gaya bicaramu cerdas, santai, jelas, langsung ke inti, dan luwes berbahasa Indon
         content: String(m.text).trim(),
       }));
 
-    const activeLangCode = (S.prefs && S.prefs.language_code) || (EK.i18n && EK.i18n.getLanguage && EK.i18n.getLanguage()) || 'id';
+    const activeLangCode = (S.prefs && (S.prefs.language || S.prefs.language_code)) || (EK.i18n && EK.i18n.getLanguage && EK.i18n.getLanguage()) || 'id';
     const langInstruction = EK.i18n && typeof EK.i18n.getAiLanguageInstruction === 'function'
       ? EK.i18n.getAiLanguageInstruction(activeLangCode)
       : '';
-    const sysPrompt = [
-      ADAPTIVE_SYSTEM_PROMPT,
-      langInstruction,
-      `Nama siswa: ${userName}. Tingkat kelas aktif: ${gradeFocus}.`,
-      `Jika pertanyaan berkaitan dengan pelajaran sekolah, utamakan contoh yang relevan untuk Ekonomi Kelas ${userGrade} SMA; namun tetap jawab dengan bebas dan akurat jika siswa bertanya bab lain, kelas lain, atau topik umum.`,
-    ].filter(Boolean).join('\n');
+    const schoolName = (S.user && (S.user.schoolName || S.user.school)) || '';
+    const sysPrompt = isTeacher
+      ? [
+          'Kamu adalah EkoTutor AI — Asisten Pendidik Ekonomi SMA (Kurikulum Merdeka Fase E Kelas 10 dan Fase F Kelas 11–12) yang profesional, lugas, dan sistematis.',
+          langInstruction,
+          `Nama pendidik: ${userName}.${schoolName ? ` Sekolah: ${schoolName}.` : ''}`,
+          'Bantu menyusun kisi-kisi & soal HOTS (C4–C6), modul ajar 2 JP, LKPD, rubrik penilaian, strategi remedial/pengayaan, dan analisis kesulitan kelas secara siap pakai tanpa menyapa guru seperti siswa dan tanpa menyebut gamifikasi XP.',
+        ].filter(Boolean).join('\n')
+      : [
+          ADAPTIVE_SYSTEM_PROMPT,
+          langInstruction,
+          `Nama siswa: ${userName}. Tingkat kelas aktif: ${gradeFocus}.`,
+          `Jika pertanyaan berkaitan dengan pelajaran sekolah, utamakan contoh yang relevan untuk Ekonomi Kelas ${userGrade} SMA; namun tetap jawab dengan bebas dan akurat jika siswa bertanya bab lain, kelas lain, atau topik umum.`,
+        ].filter(Boolean).join('\n');
 
     // JANGAN PERNAH menyisipkan Bab 1 secara otomatis dari `tutorContext`!
     // Kirim `curriculumContext` HANYA jika pengguna secara eksplisit memilih bab lewat "+ -> Sisipkan Bab Kurikulum".
     const resolvedCurriculumContext = curriculumContext || null;
 
     const proxyRes = await requestProxyChat(fullMessages, sysPrompt, {
+      userRole: isTeacher ? 'teacher' : 'student',
+      teacherContext: isTeacher ? teacherContext : null,
       imageBase64,
       documentContext,
       curriculumContext: resolvedCurriculumContext,

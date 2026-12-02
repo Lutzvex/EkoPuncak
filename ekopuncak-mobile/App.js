@@ -44,6 +44,7 @@ function TeacherTabs() {
     Siswa: t('mobile.teacherTabStudents'),
     Kelas: t('mobile.teacherTabClasses'),
     Tugas: t('mobile.teacherTabTasks'),
+    EkoTutor: t('nav.teacherTutorShort'),
     Profil: t('mobile.teacherTabProfile'),
   };
   return (
@@ -74,6 +75,7 @@ function TeacherTabs() {
             Siswa: focused ? 'people' : 'people-outline',
             Kelas: focused ? 'school' : 'school-outline',
             Tugas: focused ? 'clipboard' : 'clipboard-outline',
+            EkoTutor: focused ? 'sparkles' : 'sparkles-outline',
             Profil: focused ? 'person-circle' : 'person-circle-outline',
           };
           return (
@@ -100,6 +102,7 @@ function TeacherTabs() {
       <TeacherTab.Screen name="Siswa" component={TeacherSchoolStudentsScreen} />
       <TeacherTab.Screen name="Kelas" component={TeacherClassesScreen} />
       <TeacherTab.Screen name="Tugas" component={TeacherAssignmentsScreen} />
+      <TeacherTab.Screen name="EkoTutor" component={TutorScreen} />
       <TeacherTab.Screen name="Profil" component={TeacherProfileScreen} />
     </TeacherTab.Navigator>
   );

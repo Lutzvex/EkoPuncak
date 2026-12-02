@@ -55,6 +55,7 @@ const devWarn = (...args) => {
 const STATE_KEY = 'ekopuncak_mobile_state_v1';
 const userStateKey = (uid) => (uid ? `ekopuncak_mobile_state_${uid}` : STATE_KEY);
 const CHAT_KEY = 'ekopuncak_mobile_chats_v1';
+const userChatKey = (uid) => (uid ? `ekopuncak_mobile_chats_${uid}` : CHAT_KEY);
 const LEGACY_DEMO_IDS = new Set(['demo-raka-001', 'demo-raka-pratama']);
 const LEGACY_ROOM_CODES = new Set(['EKO-XII7', 'AKT-2026', 'MKR-112', 'KRV-10A', 'UTBK-EK']);
 
@@ -339,7 +340,7 @@ export function createZeroState(seedUser = {}) {
   };
 }
 
-function makeDefaultChat(firstName = 'Pendaki') {
+function makeDefaultChat(firstName = 'Pendaki', isTeacher = false) {
   return {
     id: `sess-${Date.now()}`,
     title: 'Percakapan Baru',
@@ -348,7 +349,9 @@ function makeDefaultChat(firstName = 'Pendaki') {
     messages: [
       {
         role: 'bot',
-        text: `Halo **${firstName}**! Ada materi Ekonomi atau soal hitungan yang ingin kita bahas bersama hari ini?`,
+        text: isTeacher
+          ? `Halo Bapak/Ibu **${firstName}**, saya asisten EkoTutor AI untuk pendidik Ekonomi SMA. Saya siap membantu menyusun soal HOTS (C4–C6) beserta kisi-kisi, modul ajar Kurikulum Merdeka, rubrik penilaian, maupun analisis kesulitan belajar kelas.`
+          : `Halo **${firstName}**! Ada materi Ekonomi atau soal hitungan yang ingin kita bahas bersama hari ini?`,
       },
     ],
   };
@@ -1371,7 +1374,7 @@ export function SyncStateProvider({ children }) {
           }
           chatSessionsRef.current = merged;
           setChatSessions(merged);
-          AsyncStorage.setItem(CHAT_KEY, JSON.stringify(merged)).catch(() => {});
+          AsyncStorage.setItem(userChatKey(uid), JSON.stringify(merged)).catch(() => {});
 
           const firstWithUserMsg = merged.find(
             (c) => Array.isArray(c.messages) && c.messages.some((m) => m && m.role === 'user')
@@ -2005,10 +2008,13 @@ export function SyncStateProvider({ children }) {
   );
 
   const signOut = useCallback(async () => {
+    const prevUid = stateRef.current?.user?.id;
     try {
       await supabase.auth.signOut();
     } catch (e) {}
-    await AsyncStorage.multiRemove([STATE_KEY, CHAT_KEY]);
+    const keysToRemove = [STATE_KEY, CHAT_KEY];
+    if (prevUid) keysToRemove.push(userChatKey(prevUid));
+    await AsyncStorage.multiRemove(keysToRemove);
     setState(null);
     setActiveRoom(null);
     setChatSessions([]);
@@ -3219,7 +3225,7 @@ export function SyncStateProvider({ children }) {
 
       chatSessionsRef.current = merged;
       setChatSessions(merged);
-      AsyncStorage.setItem(CHAT_KEY, JSON.stringify(merged)).catch(() => {});
+      AsyncStorage.setItem(userChatKey(uid), JSON.stringify(merged)).catch(() => {});
 
       if (autoSelectLatest && merged.length) {
         const curId = activeChatIdRef.current;
@@ -3302,21 +3308,24 @@ export function SyncStateProvider({ children }) {
   );
 
   const createNewChatSession = useCallback(() => {
-    const first = getPreferredFirstName(stateRef.current?.user?.name, 'Pendaki');
+    const isT = stateRef.current?.user?.role === 'teacher';
+    const uid = stateRef.current?.user?.id;
+    const first = getPreferredFirstName(stateRef.current?.user?.name, isT ? 'Pendidik' : 'Pendaki');
     const activeGrade = Number(stateRef.current?.user?.kelas || stateRef.current?.grade) || 11;
-    const s = { ...makeDefaultChat(first), grade: activeGrade };
+    const s = { ...makeDefaultChat(first, isT), grade: activeGrade };
     const next = [s, ...(Array.isArray(chatSessionsRef.current) ? chatSessionsRef.current : [])];
     chatSessionsRef.current = next;
     activeChatIdRef.current = s.id;
     setChatSessions(next);
     setActiveChatId(s.id);
-    AsyncStorage.setItem(CHAT_KEY, JSON.stringify(next)).catch(() => {});
+    AsyncStorage.setItem(userChatKey(uid), JSON.stringify(next)).catch(() => {});
     syncChatsToCloud(next, s);
     return s;
   }, [syncChatsToCloud]);
 
   const appendChatMessages = useCallback(
     (sessionId, newMessages, maybeTitle = null) => {
+      const uid = stateRef.current?.user?.id;
       const activeGrade = Number(stateRef.current?.user?.kelas || stateRef.current?.grade) || 11;
       let updatedSess = null;
       const prev = Array.isArray(chatSessionsRef.current) ? chatSessionsRef.current : [];
@@ -3333,7 +3342,7 @@ export function SyncStateProvider({ children }) {
       });
       chatSessionsRef.current = next;
       setChatSessions(next);
-      AsyncStorage.setItem(CHAT_KEY, JSON.stringify(next)).catch(() => {});
+      AsyncStorage.setItem(userChatKey(uid), JSON.stringify(next)).catch(() => {});
       syncChatsToCloud(next, updatedSess);
     },
     [syncChatsToCloud]
@@ -3341,8 +3350,10 @@ export function SyncStateProvider({ children }) {
 
   const resetChatSession = useCallback(
     (sessionId) => {
-      const first = getPreferredFirstName(stateRef.current?.user?.name, 'Pendaki');
-      const freshWelcome = makeDefaultChat(first).messages;
+      const isT = stateRef.current?.user?.role === 'teacher';
+      const uid = stateRef.current?.user?.id;
+      const first = getPreferredFirstName(stateRef.current?.user?.name, isT ? 'Pendidik' : 'Pendaki');
+      const freshWelcome = makeDefaultChat(first, isT).messages;
       let updatedSess = null;
       const prev = Array.isArray(chatSessionsRef.current) ? chatSessionsRef.current : [];
       const next = prev.map((s) => {
@@ -3357,7 +3368,7 @@ export function SyncStateProvider({ children }) {
       });
       chatSessionsRef.current = next;
       setChatSessions(next);
-      AsyncStorage.setItem(CHAT_KEY, JSON.stringify(next)).catch(() => {});
+      AsyncStorage.setItem(userChatKey(uid), JSON.stringify(next)).catch(() => {});
       if (updatedSess) syncChatsToCloud(next, updatedSess);
     },
     [syncChatsToCloud]
@@ -3365,6 +3376,7 @@ export function SyncStateProvider({ children }) {
 
   const togglePinChatSession = useCallback(
     (sessionId) => {
+      const uid = stateRef.current?.user?.id;
       let updatedSess = null;
       const prev = Array.isArray(chatSessionsRef.current) ? chatSessionsRef.current : [];
       const next = prev.map((s) => {
@@ -3374,7 +3386,7 @@ export function SyncStateProvider({ children }) {
       });
       chatSessionsRef.current = next;
       setChatSessions(next);
-      AsyncStorage.setItem(CHAT_KEY, JSON.stringify(next)).catch(() => {});
+      AsyncStorage.setItem(userChatKey(uid), JSON.stringify(next)).catch(() => {});
       syncChatsToCloud(next, updatedSess);
     },
     [syncChatsToCloud]
@@ -3382,11 +3394,13 @@ export function SyncStateProvider({ children }) {
 
   const deleteChatSession = useCallback(
     async (sessionId) => {
+      const isT = stateRef.current?.user?.role === 'teacher';
+      const stateUid = stateRef.current?.user?.id;
       const prev = Array.isArray(chatSessionsRef.current) ? chatSessionsRef.current : [];
       let next = prev.filter((s) => s.id !== sessionId);
       if (!next.length) {
-        const first = getPreferredFirstName(stateRef.current?.user?.name, 'Pendaki');
-        next = [makeDefaultChat(first)];
+        const first = getPreferredFirstName(stateRef.current?.user?.name, isT ? 'Pendidik' : 'Pendaki');
+        next = [makeDefaultChat(first, isT)];
       }
       chatSessionsRef.current = next;
       setChatSessions(next);
@@ -3394,7 +3408,7 @@ export function SyncStateProvider({ children }) {
         activeChatIdRef.current = next[0].id;
         setActiveChatId(next[0].id);
       }
-      AsyncStorage.setItem(CHAT_KEY, JSON.stringify(next)).catch(() => {});
+      AsyncStorage.setItem(userChatKey(stateUid), JSON.stringify(next)).catch(() => {});
       try {
         const uid = await resolveChatAuthUserId();
         if (!uid) return;
@@ -3699,11 +3713,22 @@ export function SyncStateProvider({ children }) {
     let mounted = true;
     (async () => {
       try {
-        const [savedStateStr, savedChatStr, sessionRes] = await Promise.all([
+        const [savedStateStr, sessionRes] = await Promise.all([
           AsyncStorage.getItem(STATE_KEY),
-          AsyncStorage.getItem(CHAT_KEY),
           supabase.auth.getSession(),
         ]);
+
+        const sbSession = sessionRes?.data?.session;
+        let parsedSavedState = null;
+        if (savedStateStr) {
+          try {
+            parsedSavedState = JSON.parse(savedStateStr);
+          } catch (e) {}
+        }
+        const bootUid = sbSession?.user?.id || parsedSavedState?.user?.id || '';
+        const savedChatStr =
+          (bootUid ? await AsyncStorage.getItem(userChatKey(bootUid)) : null) ||
+          (await AsyncStorage.getItem(CHAT_KEY));
 
         if (savedChatStr) {
           const parsedChats = JSON.parse(savedChatStr);
@@ -3713,9 +3738,8 @@ export function SyncStateProvider({ children }) {
           }
         }
 
-        const sbSession = sessionRes?.data?.session;
-        if (savedStateStr) {
-          const parsed = JSON.parse(savedStateStr);
+        if (savedStateStr && parsedSavedState) {
+          const parsed = parsedSavedState;
           if (mounted && parsed?.user?.id) {
             const authUid = sbSession?.user?.id || parsed.user.id;
             const authEmail = sbSession?.user?.email || parsed.user.email || '';
@@ -3821,8 +3845,9 @@ export function SyncStateProvider({ children }) {
     if (!uid) return undefined;
 
     if (!chatSessions.length) {
-      const first = getPreferredFirstName(state.user.name, 'Pendaki');
-      const init = [makeDefaultChat(first)];
+      const isT = state.user.role === 'teacher';
+      const first = getPreferredFirstName(state.user.name, isT ? 'Pendidik' : 'Pendaki');
+      const init = [makeDefaultChat(first, isT)];
       setChatSessions(init);
       setActiveChatId(init[0].id);
     }
