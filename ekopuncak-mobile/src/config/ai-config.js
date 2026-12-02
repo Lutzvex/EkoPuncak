@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CHAPTERS } from '../data/curriculum-data';
-import { getAiLanguageInstruction } from '../i18n/translations';
+import { getAiLanguageInstruction } from '../i18n/language-meta';
 import { supabase } from './supabase-mobile';
 
 const AI_STORAGE_KEY = 'ekopuncak_mobile_ai_cfg_v1';
@@ -9,20 +9,23 @@ const AI_STORAGE_KEY = 'ekopuncak_mobile_ai_cfg_v1';
 export const DEFAULT_GEMINI_HYDROGEN_KEY = '';
 export const EKOTUTOR_PROXY_URL = 'https://ekopuncak.vercel.app/api/ekotutor';
 export const EKOTUTOR_TRANSCRIBE_URL = 'https://ekopuncak.vercel.app/api/ekotutor-transcribe';
+export const EKOTUTOR_VOICE_URL = 'https://ekopuncak.vercel.app/api/ekotutor-voice';
 const CLIENT_COOLDOWN_MS = 2200;
 let lastProxyCallAt = 0;
 
-export const ADAPTIVE_SYSTEM_PROMPT = `Kamu adalah EkoTutor AI, asisten belajar dan teman diskusi Ekonomi SMA (Kelas 10, 11, dan 12) yang ramah, hangat, dan suportif di platform EkoPuncak.
+export const ADAPTIVE_SYSTEM_PROMPT = `Kamu adalah EkoTutor AI (Raka), asisten belajar dan teman diskusi Ekonomi SMA (Kelas 10, 11, dan 12) yang ramah, hangat, dan suportif di platform EkoPuncak.
 Gaya bicara:
-1. Jika pengguna menyapa atau mengobrol santai ("halo", "hi", "apa kabar", "lagi pusing nih", "makasih"), balas dengan hangat, bersahabat, dan ringkas 1–2 kalimat secara natural tanpa langsung memuntahkan materi pelajaran panjang.
-2. Jika pengguna bertanya definisi atau rumus singkat ("apa itu inflasi?", "rumus elastisitas?"), jawab inti konsep + rumus rapi secara jelas dalam 1–2 paragraf yang mudah dicerna siswa SMA.
-3. Jika pengguna meminta bedah hitungan, jurnal akuntansi, atau soal latihan HOTS UTBK/SNBT 5 opsi (A–E), uraikan langkah perhitungan, opsi jawaban, kunci, dan pembahasan secara runtut, terstruktur, dan bersih.
-4. Selalu perhatikan konteks bab aktif & riwayat percakapan agar nyambung untuk pertanyaan lanjutan, dan WAJIB jawab 100% dalam bahasa aplikasi yang sedang aktif. Jangan sertakan log debug atau tag teknis <think>.`;
+1. WAJIB jawab 100% dalam bahasa aplikasi yang aktif (default Bahasa Indonesia alami), kecuali pengguna secara eksplisit meminta jawaban dalam bahasa asing.
+2. Jika pengguna menyapa atau mengobrol santai ("halo", "hi", "apa kabar", "lagi pusing nih", "makasih"), balas dengan hangat, bersahabat, dan ringkas 1-2 kalimat secara natural tanpa langsung memuntahkan materi pelajaran panjang.
+3. Jika pengguna bertanya definisi atau rumus singkat ("apa itu inflasi?", "rumus elastisitas?"), jawab inti konsep + rumus rapi secara jelas dalam 1-2 paragraf yang mudah dicerna siswa SMA.
+4. Jika pengguna meminta bedah hitungan, jurnal akuntansi, atau soal latihan HOTS UTBK/SNBT 5 opsi (A-E), uraikan langkah perhitungan, opsi jawaban, kunci, dan pembahasan secara runtut, terstruktur, dan bersih.
+5. Selalu pertahankan konteks riwayat percakapan sebelumnya saat pengguna mengirim lanjutan singkat ("lebih detail lagi", "jelaskan contohnya", "lanjutkan"), jangan melompat ke materi default Bab 1. Jangan sertakan log debug atau tag teknis <think>.`;
 
 let cachedCfg = {
   apiKey: DEFAULT_GEMINI_HYDROGEN_KEY,
   proxyUrl: EKOTUTOR_PROXY_URL,
   transcribeUrl: EKOTUTOR_TRANSCRIBE_URL,
+  voiceUrl: EKOTUTOR_VOICE_URL,
   provider: 'auto',
   model: 'gemini-2.5-flash',
   temperature: 0.5,
@@ -115,7 +118,7 @@ function getPreferredNickName(fullName, fallback = 'Teman') {
   return parts[0];
 }
 
-function buildSmartAdaptiveFallback(prompt, userName = 'Pendaki', activeChapter = null, userGrade = 11) {
+function buildSmartAdaptiveFallback(prompt, userName = 'Pendaki', activeChapter = null, userGrade = 11, { voiceMode = false } = {}) {
   const raw = String(prompt || '').trim();
   const fuzzy = normalizeFuzzy(raw);
   const first = getPreferredNickName(userName, 'Teman');
@@ -124,14 +127,24 @@ function buildSmartAdaptiveFallback(prompt, userName = 'Pendaki', activeChapter 
   const defaultCh = (activeChapter && activeChapter.grade_level === targetGrade ? activeChapter : gradeChapters[0]) || CHAPTERS[0];
 
   /* 1. Casual greetings & conversation */
-  if (/^(halo|hai|hi|helo|pagi|siang|sore|malam|p|assalamualaikum|permisi)\b/.test(fuzzy) && fuzzy.split(' ').length <= 4) {
-    return `Halo **${first}**! 👋 Ada materi Ekonomi atau soal hitungan yang mau kita bedah bareng sekarang?`;
+  if (/^(halo|hai|hi|helo|tes|test|pagi|siang|sore|malam|p|assalamualaikum|permisi)\b/.test(fuzzy) && fuzzy.split(' ').length <= 4) {
+    return voiceMode
+      ? `Halo ${first}, suara kamu sudah terdengar jelas! Ada materi ekonomi atau soal yang mau kita bahas sekarang?`
+      : `Halo **${first}**! 👋 Ada materi Ekonomi atau soal hitungan yang mau kita bedah bareng sekarang?`;
   }
   if (/apa kabar|lagi apa|sedang apa|gimana kabarmu/.test(fuzzy)) {
-    return `Kabar baik, **${first}**! 😊 Aku lagi siap menemani belajarmu hari ini. Ada topik atau soal yang lagi bikin penasaran?`;
+    return voiceMode
+      ? `Kabar baik, ${first}! Aku siap menemani belajarmu hari ini. Mau bahas topik ekonomi apa nih?`
+      : `Kabar baik, **${first}**! 😊 Aku lagi siap menemani belajarmu hari ini. Ada topik atau soal yang lagi bikin penasaran?`;
   }
   if (/makasih|terima kasih|thx|thanks|mantap|oke sip/.test(fuzzy) && fuzzy.length < 35) {
-    return `Sama-sama, **${first}**! Semangat terus mengejar Puncak Ekonomi ⛰️✨`;
+    return voiceMode
+      ? `Sama-sama, ${first}! Kalau ada yang mau ditanyakan lagi, langsung bilang saja ya.`
+      : `Sama-sama, **${first}**! Semangat terus mengejar Puncak Ekonomi ⛰️✨`;
+  }
+
+  if (voiceMode) {
+    return `Siap ${first}, aku dengar kok. Ceritakan saja pertanyaan atau topik ekonomi yang mau kita obrolin sekarang.`;
   }
 
   /* 2. Formula numerical queries (PDB, Elastisitas, Kurs, Inflasi, PDA, HPP) */
@@ -258,39 +271,49 @@ export async function generateTutorReply({
       : '';
   })();
 
+  const normalizedHistory = (Array.isArray(history) ? history : [])
+    .filter((m) => m && String(m.text ?? m.content ?? '').trim())
+    .slice(-16)
+    .map((m) => ({
+      role: m.role === 'bot' || m.role === 'assistant' || m.role === 'model' ? 'assistant' : 'user',
+      content: String(m.text ?? m.content ?? '').trim(),
+    }));
+  const isFollowUpTurn =
+    normalizedHistory.length > 0 &&
+    (safePrompt.length <= 45 ||
+      /(?:lebih\s+detail|jelaskan\s+lagi|contoh(?:nya)?|maksudnya|lanjut(?:kan)?|kenapa|bagaimana|terus|ringkas)/i.test(
+        safePrompt
+      ));
+
   const systemPrompt = [
     ADAPTIVE_SYSTEM_PROMPT,
     langInstruction,
     `Nama pengguna: ${userName}. Tingkat kelas aktif: ${gradeFocus}.`,
     `Prioritaskan contoh kasus, rumus, istilah, dan latihan soal sesuai kurikulum Ekonomi Kelas ${targetGrade} SMA.`,
     onboardingDirective,
-    activeChapter && Number(activeChapter.grade_level) === targetGrade
-      ? `Bab aktif saat ini: ${activeChapter.pos_label} Kelas ${activeChapter.grade_level} - ${activeChapter.title}.`
+    !voiceMode && !isFollowUpTurn && activeChapter && Number(activeChapter.grade_level) === targetGrade
+      ? `Bab terakhir yang dibuka siswa: ${activeChapter.pos_label} Kelas ${activeChapter.grade_level} - ${activeChapter.title} (hanya referensi tambahan, utamakan topik yang sedang ditanyakan siswa).`
       : '',
-    ragDocs ? `Pengetahuan kurikulum Kelas ${targetGrade} relevan:\n${ragDocs}` : '',
+    !voiceMode && !isFollowUpTurn && ragDocs
+      ? `Pengetahuan kurikulum Kelas ${targetGrade} relevan:\n${ragDocs}`
+      : '',
   ]
     .filter(Boolean)
     .join('\n\n');
 
-  const resolvedCurriculumContext =
-    curriculumContext ||
-    (activeChapter
-      ? {
-          grade: activeChapter.grade_level || targetGrade,
-          chapterTitle: activeChapter.title || '',
-          summary: activeChapter.summary || activeChapter.subtopics_text || '',
-        }
-      : null);
+  // Hanya kirim curriculumContext jika pengguna melampirkan bab secara eksplisit (cegah hijack ke Bab 1 saat follow-up/suara)
+  const resolvedCurriculumContext = curriculumContext || null;
 
-  const cleanHistory = (Array.isArray(history) ? history : [])
-    .filter((m) => m && m.text && String(m.text).trim())
-    .slice(-10)
-    .map((m) => ({
-      role: m.role === 'bot' || m.role === 'assistant' ? 'model' : 'user',
-      parts: [{ text: String(m.text).trim() }],
-    }));
+  const cleanHistory = normalizedHistory.map((m) => ({
+    role: m.role === 'assistant' ? 'model' : 'user',
+    parts: [{ text: m.content }],
+  }));
 
-  const contents = safePrompt
+  const lastHist = normalizedHistory[normalizedHistory.length - 1];
+  const needAppendPrompt =
+    Boolean(safePrompt) && !(lastHist && lastHist.role === 'user' && lastHist.content === safePrompt);
+
+  const contents = needAppendPrompt
     ? [...cleanHistory, { role: 'user', parts: [{ text: safePrompt }] }]
     : [...cleanHistory];
 
@@ -298,7 +321,7 @@ export async function generateTutorReply({
   const proxyUrl = String(cachedCfg.proxyUrl || EKOTUTOR_PROXY_URL).trim();
   const now = Date.now();
   const allowBypassCooldown = Boolean(skipCooldown || voiceMode);
-  const proxyTimeoutMs = imageBase64 || thinkingMode || documentContext ? 18000 : 12000;
+  const proxyTimeoutMs = imageBase64 || thinkingMode || documentContext ? 18000 : voiceMode ? 16000 : 12000;
   if (proxyUrl && (allowBypassCooldown || !lastProxyCallAt || now - lastProxyCallAt >= CLIENT_COOLDOWN_MS)) {
     if (!allowBypassCooldown) lastProxyCallAt = now;
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -307,14 +330,8 @@ export async function generateTutorReply({
       const { data: sessData } = await supabase.auth.getSession();
       const accessToken = sessData?.session?.access_token || '';
       const proxyMessages = [
-        ...(Array.isArray(history) ? history : [])
-          .filter((m) => m && m.text && String(m.text).trim())
-          .slice(-10)
-          .map((m) => ({
-            role: m.role === 'bot' || m.role === 'assistant' ? 'assistant' : 'user',
-            content: String(m.text).trim(),
-          })),
-        ...(safePrompt ? [{ role: 'user', content: safePrompt }] : []),
+        ...normalizedHistory,
+        ...(needAppendPrompt ? [{ role: 'user', content: safePrompt }] : []),
       ];
       const headers = { 'Content-Type': 'application/json' };
       if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
@@ -323,7 +340,7 @@ export async function generateTutorReply({
         messages: proxyMessages,
         systemPrompt,
         temperature: cachedCfg.temperature,
-        maxTokens: cachedCfg.maxTokens,
+        maxTokens: voiceMode ? Math.max(1200, Number(cachedCfg.maxTokens) || 1200) : cachedCfg.maxTokens,
       };
       if (imageBase64) proxyPayload.imageBase64 = imageBase64;
       if (documentContext) proxyPayload.documentContext = documentContext;
@@ -413,7 +430,7 @@ export async function generateTutorReply({
   return {
     ok: true,
     source: 'adaptive_rag',
-    answer: stripArtifacts(buildSmartAdaptiveFallback(prompt, userName, activeChapter, targetGrade)),
+    answer: stripArtifacts(buildSmartAdaptiveFallback(prompt, userName, activeChapter, targetGrade, { voiceMode })),
   };
 }
 
@@ -466,6 +483,92 @@ export async function transcribeAudio({ audioBase64, mimeType = 'audio/m4a', tim
       error: isTimeout
         ? 'Transkripsi suara melebihi batas waktu. Coba rekam kalimat lebih singkat.'
         : 'Gagal terhubung ke layanan transkripsi suara. Periksa koneksi internetmu.',
+    };
+  } finally {
+    if (tId) clearTimeout(tId);
+  }
+}
+
+/**
+ * Endpoint 1-hop Mode Suara (`/api/ekotutor-voice`): transkripsi Groq Whisper (`id`)
+ * sekaligus balasan percakapan singkat dalam satu permintaan HTTP.
+ */
+export async function sendVoiceTurn({
+  audioBase64,
+  mimeType = 'audio/m4a',
+  history = [],
+  studentContext = null,
+  timeoutMs = 18000,
+} = {}) {
+  if (!audioBase64 || typeof audioBase64 !== 'string') {
+    return { ok: false, error: 'Rekaman suara kosong.' };
+  }
+  await loadAiConfig();
+  const endpoint = String(cachedCfg.voiceUrl || EKOTUTOR_VOICE_URL).trim();
+  if (!endpoint) {
+    return { ok: false, error: 'Endpoint Mode Suara belum tersedia.' };
+  }
+
+  const effTimeout = Math.max(6000, Math.min(25000, Number(timeoutMs) || 18000));
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const tId = ctrl ? setTimeout(() => ctrl.abort(), effTimeout) : null;
+
+  const cleanHistory = (Array.isArray(history) ? history : [])
+    .filter((m) => m && String(m.text ?? m.content ?? '').trim())
+    .slice(-8)
+    .map((m) => ({
+      role: m.role === 'bot' || m.role === 'assistant' || m.role === 'model' ? 'assistant' : 'user',
+      content: String(m.text ?? m.content ?? '').trim().slice(0, 600),
+    }));
+
+  try {
+    const { data: sessData } = await supabase.auth.getSession();
+    const accessToken = sessData?.session?.access_token || '';
+    const headers = { 'Content-Type': 'application/json' };
+    if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+
+    const res = await withTimeout(
+      fetch(endpoint, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          audioBase64,
+          mimeType,
+          history: cleanHistory,
+          studentContext,
+        }),
+        ...(ctrl ? { signal: ctrl.signal } : {}),
+      }),
+      effTimeout
+    );
+    const json = await res.json().catch(() => ({}));
+    if (res.ok && json?.ok) {
+      if (json.silent) {
+        return { ok: true, silent: true, transcript: '', reply: '' };
+      }
+      if (json.reply) {
+        return {
+          ok: true,
+          silent: false,
+          transcript: String(json.transcript || '').trim(),
+          reply: stripArtifacts(json.reply),
+          provider: json.provider || 'ekotutor_voice',
+          model: json.model || '',
+        };
+      }
+    }
+    return {
+      ok: false,
+      status: res.status,
+      error: json?.error || 'Koneksi suara sempat terganggu, kembali mendengarkan...',
+    };
+  } catch (e) {
+    const isTimeout = e && (e.name === 'AbortError' || e.message === 'TIMEOUT');
+    return {
+      ok: false,
+      error: isTimeout
+        ? 'Respon suara agak lambat, silakan coba bicara lagi.'
+        : 'Gagal terhubung ke Mode Suara. Periksa koneksi internetmu.',
     };
   } finally {
     if (tId) clearTimeout(tId);

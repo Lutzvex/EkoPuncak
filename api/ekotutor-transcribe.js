@@ -128,7 +128,7 @@ const MAX_BODY_BYTES = Math.floor(4.3 * 1024 * 1024); // Cukup menampung 3 MB ba
 const MIN_AUDIO_BYTES = 64;
 
 const WHISPER_ECON_PROMPT =
-  'Ekonomi SMA, EkoPuncak, elastisitas, permintaan, penawaran, PDB, PNB, inflasi, APBN, APBD, jurnal umum, jurnal penyesuaian, neraca saldo, laporan laba rugi, akuntansi.';
+  'Percakapan santai bahasa Indonesia antara siswa SMA dan tutor ekonomi.';
 
 const SILENT_AUDIO_ERROR =
   'Suara tidak terdeteksi. Pastikan mikrofon aktif dan tidak sedang mute.';
@@ -185,6 +185,11 @@ function analyzeWhisperTranscription(data) {
 
   if (!probe) {
     return { silent: true, text: '', reason: 'punctuation_only' };
+  }
+
+  const letterMatches = probe.match(/[a-z\u00C0-\u024F]/gi) || [];
+  if (letterMatches.length < 2) {
+    return { silent: true, text: '', reason: 'too_short', avgNoSpeechProb, avgLogprob };
   }
 
   // Filter 1: Probabilitas tidak ada suara tinggi (> 0.65)

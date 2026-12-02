@@ -704,8 +704,8 @@ export default function WelcomeOnboardingScreen({ navigation }) {
 
           <View style={styles.welcomeHeroStage}>
             <MountainSvgHero height={175} />
-            <View style={styles.welcomeMascotOverlay}>
-              <RakaMascot mood="waving" size={118} />
+            <View style={styles.welcomeMascotOverlay} pointerEvents="none">
+              <RakaMascot mood="waving" size={136} />
             </View>
           </View>
 
@@ -1538,8 +1538,8 @@ const styles = StyleSheet.create({
   },
   welcomeMascotOverlay: {
     position: 'absolute',
-    right: 12,
-    bottom: -14,
+    right: 8,
+    bottom: -16,
   },
   welcomeCopy: {
     alignItems: 'center',

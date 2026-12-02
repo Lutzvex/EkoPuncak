@@ -3144,26 +3144,21 @@ export function SyncStateProvider({ children }) {
   // EkoTutor AI Chat Sessions (2-Way Synced with Web via public.ai_chat_sessions)
   const resolveChatAuthUserId = useCallback(async () => {
     try {
-      const { data, error } = await supabase.auth.getUser();
-      if (error) {
-        console.warn('[EkoTutor Mobile Sync] supabase.auth.getUser() warning:', error.message || error);
-      }
-      if (data?.user?.id) return String(data.user.id);
-    } catch (err) {
-      console.warn('[EkoTutor Mobile Sync] supabase.auth.getUser() exception:', err?.message || err);
-    }
-    try {
       const { data: sessData } = await supabase.auth.getSession();
-      if (sessData?.session?.user?.id) return String(sessData.session.user.id);
-    } catch (e) {}
-    return String(stateRef.current?.user?.id || '');
+      const session = sessData?.session;
+      if (!session?.user?.id || !session?.access_token) {
+        return '';
+      }
+      return String(session.user.id);
+    } catch (e) {
+      return '';
+    }
   }, []);
 
   const pullChatSessionsFromCloud = useCallback(
     async ({ autoSelectLatest = true } = {}) => {
       const uid = await resolveChatAuthUserId();
       if (!uid) {
-        console.warn('[EkoTutor Mobile Sync] pullChatSessionsFromCloud dibatalkan: auth user_id kosong.');
         return chatSessionsRef.current;
       }
 
@@ -3241,7 +3236,6 @@ export function SyncStateProvider({ children }) {
       const S = stateRef.current;
       const uid = await resolveChatAuthUserId();
       if (!uid) {
-        console.warn('[EkoTutor Mobile Sync] syncChatsToCloud dibatalkan: auth user_id kosong.');
         return;
       }
       const activeGrade = Number(S?.user?.kelas || S?.grade) || 11;
@@ -3259,19 +3253,37 @@ export function SyncStateProvider({ children }) {
         }));
 
       try {
+        let upsertFailed = false;
         if (aiRows.length) {
           const { error } = await supabase.from(TABLES.aiChatSessions).upsert(aiRows, { onConflict: 'id' });
           if (error) {
+            upsertFailed = true;
             console.warn('[EkoTutor Mobile Sync] Gagal upsert public.ai_chat_sessions:', error.message || error);
           }
         }
-        try {
-          await supabase.channel('ekopuncak-sync-bus').send({
-            type: 'broadcast',
-            event: 'sync_pulse',
-            payload: { source: 'mobile', kind: 'chat_sessions', userId: uid, ts: Date.now() },
-          });
-        } catch (e) {}
+        if (!upsertFailed) {
+          try {
+            const pulsePayload = { source: 'mobile', kind: 'chat_sessions', userId: uid, ts: Date.now() };
+            const joinedBus =
+              typeof supabase.getChannels === 'function'
+                ? supabase
+                    .getChannels()
+                    .find((c) => c?.topic === 'realtime:ekopuncak-sync-bus' && c?.state === 'joined')
+                : null;
+            if (joinedBus) {
+              await joinedBus.send({ type: 'broadcast', event: 'sync_pulse', payload: pulsePayload });
+            } else {
+              const tempBus = supabase.channel('ekopuncak-sync-bus');
+              try {
+                if (typeof tempBus.httpSend === 'function') {
+                  await tempBus.httpSend('sync_pulse', pulsePayload);
+                }
+              } finally {
+                supabase.removeChannel(tempBus).catch(() => {});
+              }
+            }
+          } catch (e) {}
+        }
       } catch (err) {
         console.warn('[EkoTutor Mobile Sync] Exception upsert public.ai_chat_sessions:', err?.message || err);
       }
@@ -3375,12 +3387,19 @@ export function SyncStateProvider({ children }) {
       AsyncStorage.setItem(CHAT_KEY, JSON.stringify(next)).catch(() => {});
       try {
         const uid = await resolveChatAuthUserId();
-        const delQ = supabase.from(TABLES.aiChatSessions).delete().eq('id', String(sessionId));
-        const { error } = uid ? await delQ.eq('user_id', uid) : await delQ;
+        if (!uid) return;
+        const { error } = await supabase
+          .from(TABLES.aiChatSessions)
+          .delete()
+          .eq('id', String(sessionId))
+          .eq('user_id', uid);
         if (error) {
           console.warn('[EkoTutor Mobile Sync] Gagal hapus dari ai_chat_sessions:', error.message || error);
         }
-        await safeQuery(supabase.from(TABLES.chatSessions).delete().eq('id', String(sessionId)), {});
+        await safeQuery(
+          supabase.from(TABLES.chatSessions).delete().eq('id', String(sessionId)).eq('user_id', uid),
+          {}
+        );
       } catch (err) {
         console.warn('[EkoTutor Mobile Sync] Exception hapus sesi chat:', err?.message || err);
       }

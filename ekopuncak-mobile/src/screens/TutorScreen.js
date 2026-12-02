@@ -25,9 +25,7 @@ import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as DocumentPicker from 'expo-document-picker';
-import * as Speech from 'expo-speech';
 import {
-  RecordingPresets,
   requestRecordingPermissionsAsync,
   setAudioModeAsync,
   useAudioRecorder,
@@ -40,6 +38,11 @@ import { useTheme } from '../context/ThemeContext';
 import { T } from '../i18n/LiveTranslatorContext';
 import { generateTutorReply, transcribeAudio } from '../config/ai-config';
 import { CHAPTERS, getChapterById } from '../data/curriculum-data';
+import {
+  readLocalFileAsBase64,
+  useEkoTutorVoice,
+  VOICE_M4A_RECORDING,
+} from '../hooks/useEkoTutorVoice';
 import AvatarRenderer, { getPreferredFirstName } from '../components/AvatarRenderer';
 import CalculatorSheet from '../components/CalculatorSheet';
 import MarkdownText from '../components/MarkdownText';
@@ -47,27 +50,7 @@ import MarkdownText from '../components/MarkdownText';
 const RAKA_MASCOT_IMG = require('../../assets/raka-ekotutor-avatar.jpg');
 const MAX_DOC_CHARS = 12000;
 const MAX_RECORD_SEC = 45;
-
-/* Preset rekaman AAC/M4A ringkas (mono 22kHz 48kbps ≈ ~270 KB / 45 dtk, kompatibel penuh Groq Whisper) */
-const COMPACT_M4A_RECORDING = {
-  ...RecordingPresets.HIGH_QUALITY,
-  extension: '.m4a',
-  sampleRate: 22050,
-  numberOfChannels: 1,
-  bitRate: 48000,
-  android: {
-    extension: '.m4a',
-    outputFormat: 'mpeg4',
-    audioEncoder: 'aac',
-  },
-  ios: {
-    ...(RecordingPresets.HIGH_QUALITY?.ios || {}),
-    extension: '.m4a',
-    sampleRate: 22050,
-    numberOfChannels: 1,
-    bitRate: 48000,
-  },
-};
+const VOICE_WAVE_WEIGHTS = [0.45, 0.82, 1.0, 0.78, 0.48];
 
 const QUICK_CHIPS_BY_GRADE = {
   10: [
@@ -97,38 +80,6 @@ function cleanChapterTitle(rawTitle) {
   return String(rawTitle || '')
     .replace(/^\s*(?:Bab|Chapter|Kapitel|Chapitre|Capítulo)\s*\d+\s*[:.\-–—]\s*/i, '')
     .trim();
-}
-
-function cleanSpeechText(raw) {
-  return String(raw || '')
-    .replace(/```[\s\S]*?```/g, ' ')
-    .replace(/[*_`#>|]/g, ' ')
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-async function readLocalFileAsBase64(uri) {
-  if (!uri) return '';
-  try {
-    const f = new ExpoFile(uri);
-    if (typeof f.base64 === 'function') {
-      return await f.base64();
-    }
-  } catch (e) {}
-  // Fallback aman lintas platform via fetch + FileReader
-  const resp = await fetch(uri);
-  const blob = await resp.blob();
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const s = String(reader.result || '');
-      const idx = s.indexOf(',');
-      resolve(idx >= 0 ? s.slice(idx + 1) : s);
-    };
-    reader.onerror = () => reject(new Error('Gagal membaca file audio'));
-    reader.readAsDataURL(blob);
-  });
 }
 
 async function readLocalFileAsText(uri) {
@@ -182,47 +133,22 @@ export default function TutorScreen({ route }) {
   const [currPickerOpen, setCurrPickerOpen] = useState(false);
   const [currPickerGrade, setCurrPickerGrade] = useState(Number(userGrade) || 11);
 
-  /* State Dikte & Mode Suara */
-  const audioRecorder = useAudioRecorder(COMPACT_M4A_RECORDING);
+  /* State Dikte & Audio Recorder bersama */
+  const audioRecorder = useAudioRecorder(VOICE_M4A_RECORDING);
   const [dictatePhase, setDictatePhase] = useState('idle'); // 'idle' | 'recording' | 'transcribing'
   const [dictateSec, setDictateSec] = useState(0);
-  const [voiceOpen, setVoiceOpen] = useState(false);
-  const [voicePhase, setVoicePhase] = useState('idle'); // 'idle' | 'recording' | 'transcribing' | 'thinking' | 'speaking'
-  const [voiceSec, setVoiceSec] = useState(0);
-  const [voiceTranscript, setVoiceTranscript] = useState('');
-  const [voiceReply, setVoiceReply] = useState('');
 
   const drawerAnim = useRef(new Animated.Value(-310)).current;
-  const pulseAnim = useRef(new Animated.Value(1)).current;
   const scrollRef = useRef(null);
   const lastPrefillNonceRef = useRef(null);
   const lastSentAtRef = useRef(0);
   const recTimerRef = useRef(null);
   const activeRecTargetRef = useRef(null); // 'dictate' | 'voice' | null
-  const voiceCancelledRef = useRef(false);
 
-  /* Animasi cincin lembut untuk Mode Suara */
-  useEffect(() => {
-    if (!voiceOpen || voicePhase === 'idle') {
-      pulseAnim.setValue(1);
-      return undefined;
-    }
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulseAnim, { toValue: 1.14, duration: 750, useNativeDriver: true }),
-        Animated.timing(pulseAnim, { toValue: 0.96, duration: 750, useNativeDriver: true }),
-      ])
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [voiceOpen, voicePhase, pulseAnim]);
-
-  /* Bersihkan rekaman & TTS saat layar unmount */
+  /* Bersihkan timer rekaman dikte saat layar unmount */
   useEffect(() => {
     return () => {
-      voiceCancelledRef.current = true;
       clearInterval(recTimerRef.current);
-      try { Speech.stop(); } catch (e) {}
       try {
         if (audioRecorder?.isRecording) audioRecorder.stop();
       } catch (e) {}
@@ -490,7 +416,7 @@ export default function TutorScreen({ route }) {
     const snapThinking = isVoiceCall ? false : thinkingMode;
 
     const cleanRaw = String(rawText !== undefined ? rawText : input).trim().slice(0, 2500);
-    if ((!cleanRaw && !snapImage && !snapDoc) || !activeSession || thinking) return null;
+    if ((!cleanRaw && !snapImage && !snapDoc) || !activeSession || (thinking && !isVoiceCall)) return null;
 
     const nowTs = Date.now();
     if (!sendOpts.skipCooldown && lastSentAtRef.current && nowTs - lastSentAtRef.current < 2000) {
@@ -532,6 +458,12 @@ export default function TutorScreen({ route }) {
           }
         : undefined;
 
+    const baseHistory = Array.isArray(sendOpts.historyOverride)
+      ? sendOpts.historyOverride
+      : Array.isArray(activeSession.messages)
+        ? activeSession.messages
+        : [];
+
     appendChatMessages(activeSession.id, [{ role: 'user', text: clean, ...(msgMeta ? { meta: msgMeta } : {}) }], autoTitle);
     setThinking(true);
 
@@ -539,10 +471,10 @@ export default function TutorScreen({ route }) {
     try {
       const res = await generateTutorReply({
         prompt: clean,
-        history: activeSession.messages || [],
+        history: baseHistory,
         userName: state?.user?.name || 'Pendaki',
         userGrade,
-        activeChapter,
+        activeChapter: isVoiceCall ? null : activeChapter,
         languageCode,
         onboardingPrefs: state?.prefs?.onboarding || null,
         imageBase64: snapImage ? snapImage.dataUrl : null,
@@ -640,124 +572,34 @@ export default function TutorScreen({ route }) {
     }
   };
 
-  // MODE SUARA 2 ARAH (OVERLAY RAKA + WHISPER + EXPO-SPEECH)
-  const closeVoiceOverlay = async () => {
-    voiceCancelledRef.current = true;
-    clearInterval(recTimerRef.current);
-    recTimerRef.current = null;
-    activeRecTargetRef.current = null;
-    try { Speech.stop(); } catch (e) {}
-    try {
-      if (audioRecorder?.isRecording) await audioRecorder.stop();
-    } catch (e) {}
-    setVoiceOpen(false);
-    setVoicePhase('idle');
-    setVoiceSec(0);
-  };
-
-  const openVoiceOverlay = async () => {
-    if (dictatePhase === 'recording') await cancelActiveRecording();
-    voiceCancelledRef.current = false;
-    setVoiceTranscript('');
-    setVoiceReply('');
-    setVoicePhase('idle');
-    setVoiceSec(0);
-    setVoiceOpen(true);
-    Haptics.selectionAsync().catch(() => {});
-  };
-
-  const startVoiceRecording = async () => {
-    try { Speech.stop(); } catch (e) {}
-    voiceCancelledRef.current = false;
-    const granted = await ensureMicPermissionJustInTime();
-    if (!granted) return;
-
-    try {
-      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
-      await audioRecorder.prepareToRecordAsync();
-      audioRecorder.record();
-      activeRecTargetRef.current = 'voice';
-      setVoicePhase('recording');
-      setVoiceSec(0);
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-
-      let sec = 0;
-      clearInterval(recTimerRef.current);
-      recTimerRef.current = setInterval(() => {
-        sec += 1;
-        setVoiceSec(sec);
-        if (sec >= MAX_RECORD_SEC && activeRecTargetRef.current === 'voice') {
-          finishVoiceRecordingAndReply();
-        }
-      }, 1000);
-    } catch (err) {
-      setVoicePhase('idle');
-      Alert.alert('Gagal Merekam', 'Tidak dapat memulai perekaman suara. Coba ulangi.');
-    }
-  };
-
-  const finishVoiceRecordingAndReply = async () => {
-    clearInterval(recTimerRef.current);
-    recTimerRef.current = null;
-    activeRecTargetRef.current = null;
-    setVoicePhase('transcribing');
-
-    try {
-      await audioRecorder.stop();
-      await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
-      const uri = audioRecorder.uri;
-      if (voiceCancelledRef.current || !uri) {
-        setVoicePhase('idle');
-        return;
-      }
-
-      const audioBase64 = await readLocalFileAsBase64(uri);
-      const stt = await transcribeAudio({ audioBase64, mimeType: 'audio/m4a' });
-      if (voiceCancelledRef.current) return;
-
-      if (!stt?.ok || !stt.text) {
-        Alert.alert('Suara Belum Terdengar', stt?.error || 'Coba ucapkan pertanyaanmu sedikit lebih jelas ya.');
-        setVoicePhase('idle');
-        return;
-      }
-
-      setVoiceTranscript(stt.text);
-      setVoicePhase('thinking');
-
-      const reply = await sendMessage(stt.text, { voiceMode: true, skipCooldown: true });
-      if (voiceCancelledRef.current) return;
-
-      const spoken = cleanSpeechText(reply || 'Halo, ada yang ingin kamu tanyakan lagi?');
-      setVoiceReply(spoken);
-      setVoicePhase('speaking');
-
-      Speech.stop();
-      Speech.speak(spoken, {
-        language: 'id-ID',
-        rate: 0.98,
-        pitch: 1.0,
-        onDone: () => {
-          if (!voiceCancelledRef.current) setVoicePhase('idle');
-        },
-        onStopped: () => {
-          if (!voiceCancelledRef.current) setVoicePhase('idle');
-        },
-        onError: () => {
-          if (!voiceCancelledRef.current) setVoicePhase('idle');
-        },
-      });
-    } catch (err) {
-      if (!voiceCancelledRef.current) {
-        Alert.alert('Kendala Mode Suara', 'Gagal memproses percakapan suara. Periksa internet lalu coba lagi.');
-        setVoicePhase('idle');
-      }
-    }
-  };
-
-  const handleInterruptSpeech = () => {
-    try { Speech.stop(); } catch (e) {}
-    startVoiceRecording();
-  };
+  const {
+    voiceOpen,
+    voicePhase,
+    voiceSpeechDetected,
+    voiceTapToSendMode,
+    voiceTranscript,
+    voiceReply,
+    voiceStatusNote,
+    voiceStatusLabel,
+    pulseAnim,
+    voiceMeterAnim,
+    openVoiceOverlay,
+    closeVoiceOverlay,
+    handleTapRakaOrb,
+    handleToggleVoiceMute,
+  } = useEkoTutorVoice({
+    audioRecorder,
+    activeRecTargetRef,
+    activeSession,
+    userName: state?.user?.name || 'Pendaki',
+    userGrade,
+    ensureMicPermission: ensureMicPermissionJustInTime,
+    cancelDictationIfActive: async () => {
+      if (dictatePhase === 'recording') await cancelActiveRecording();
+    },
+    appendChatMessages,
+    addXP,
+  });
 
   const handleGenerateHotsQuiz = (chapterObj = activeChapter) => {
     const ch = chapterObj || activeChapter;
@@ -785,16 +627,23 @@ export default function TutorScreen({ route }) {
   const hasInputOrAttach = Boolean(input.trim() || attachedImage || attachedDoc || attachedChapter);
   const fmtTimer = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
-  const voiceStatusLabel =
-    voicePhase === 'recording'
-      ? `Sedang Merekam (${fmtTimer(voiceSec)})`
-      : voicePhase === 'transcribing'
-        ? 'Mengubah Suara ke Teks...'
-        : voicePhase === 'thinking'
-          ? 'EkoTutor Berpikir...'
-          : voicePhase === 'speaking'
-            ? 'EkoTutor Berbicara'
-            : 'Siap Mendengarkan';
+  const isLiveMeteringListening = voicePhase === 'listening' && !voiceTapToSendMode;
+  const voiceOuterScale = isLiveMeteringListening
+    ? voiceMeterAnim.interpolate({ inputRange: [0, 1], outputRange: [1.0, 1.34] })
+    : pulseAnim;
+  const voiceInnerScale = isLiveMeteringListening
+    ? voiceMeterAnim.interpolate({ inputRange: [0, 1], outputRange: [1.0, 1.16] })
+    : pulseAnim.interpolate({ inputRange: [0.96, 1.15], outputRange: [0.98, 1.08] });
+  const voiceAvatarScale = isLiveMeteringListening
+    ? voiceMeterAnim.interpolate({ inputRange: [0, 1], outputRange: [1.0, 1.06] })
+    : voicePhase === 'speaking' || (voicePhase === 'listening' && voiceTapToSendMode)
+      ? pulseAnim.interpolate({ inputRange: [0.96, 1.15], outputRange: [0.99, 1.04] })
+      : 1;
+  const voiceHaloOpacity = isLiveMeteringListening
+    ? voiceMeterAnim.interpolate({ inputRange: [0, 1], outputRange: [0.28, 0.9] })
+    : voicePhase === 'muted'
+      ? 0.2
+      : 0.68;
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]} {...panResponder.panHandlers}>
@@ -1349,85 +1198,187 @@ export default function TutorScreen({ route }) {
         </View>
       </Modal>
 
-      {/* Fullscreen Overlay Mode Suara 2 Arah (Deep Navy + Maskot Raka) */}
+      {/* Fullscreen Overlay Mode Suara Ultra-Minimalis */}
       <Modal visible={voiceOpen} animationType="fade" statusBarTranslucent onRequestClose={closeVoiceOverlay}>
-        <View style={[styles.voiceRoot, { paddingTop: topHeaderPad + 6, paddingBottom: bottomBarPad + 16 }]}>
-          <View style={styles.voiceTopBar}>
+        <View style={[styles.voiceRoot, { paddingTop: topHeaderPad + 12, paddingBottom: bottomBarPad + 24 }]}>
+          <View style={styles.voiceTopBarCenter}>
             <View style={styles.voiceBrandPill}>
               <Ionicons name="sparkles" size={14} color="#6EE7B7" />
-              <Text style={styles.voiceBrandTxt}>Mode Suara EkoTutor</Text>
+              <Text style={styles.voiceBrandTxt}>EkoTutor Suara</Text>
             </View>
-            <TouchableOpacity onPress={closeVoiceOverlay} style={styles.voiceCloseBtn} accessibilityLabel="Tutup Mode Suara">
-              <Ionicons name="close" size={22} color="#F8FAFC" />
-            </TouchableOpacity>
           </View>
 
           <View style={styles.voiceCenter}>
-            <View style={styles.voiceStage}>
+            <TouchableOpacity
+              activeOpacity={0.86}
+              onPress={handleTapRakaOrb}
+              disabled={voicePhase !== 'speaking' && voicePhase !== 'muted' && voicePhase !== 'listening'}
+              accessibilityLabel={
+                voicePhase === 'speaking'
+                  ? 'Ketuk lingkaran Raka untuk memotong pembicaraan'
+                  : 'Lingkaran status suara Raka'
+              }
+              style={styles.voiceStage}
+            >
               <Animated.View
                 style={[
                   styles.voiceRingOuter,
                   {
-                    transform: [{ scale: pulseAnim }],
+                    opacity: voiceHaloOpacity,
+                    transform: [{ scale: voiceOuterScale }],
                     borderColor:
-                      voicePhase === 'recording'
-                        ? 'rgba(239,68,68,0.62)'
-                        : voicePhase === 'thinking' || voicePhase === 'transcribing'
-                          ? 'rgba(99,102,241,0.6)'
-                          : 'rgba(16,185,129,0.55)',
+                      voicePhase === 'listening'
+                        ? voiceSpeechDetected
+                          ? 'rgba(52,211,153,0.92)'
+                          : voiceTapToSendMode
+                            ? 'rgba(52,211,153,0.78)'
+                            : 'rgba(16,185,129,0.52)'
+                        : voicePhase === 'thinking'
+                          ? 'rgba(129,140,248,0.78)'
+                          : voicePhase === 'speaking'
+                            ? 'rgba(251,191,36,0.85)'
+                            : 'rgba(148,163,184,0.3)',
+                    backgroundColor:
+                      voicePhase === 'listening' && (voiceSpeechDetected || voiceTapToSendMode)
+                        ? 'rgba(16,185,129,0.12)'
+                        : voicePhase === 'speaking'
+                          ? 'rgba(245,158,11,0.1)'
+                          : 'transparent',
                   },
                 ]}
               />
-              <View style={styles.voiceMascotWrap}>
+              <Animated.View
+                style={[
+                  styles.voiceRingInner,
+                  {
+                    transform: [{ scale: voiceInnerScale }],
+                    borderColor:
+                      voicePhase === 'speaking'
+                        ? 'rgba(251,191,36,0.55)'
+                        : voicePhase === 'thinking' || voicePhase === 'transcribing'
+                          ? 'rgba(129,140,248,0.55)'
+                          : voicePhase === 'muted'
+                            ? 'rgba(148,163,184,0.25)'
+                            : 'rgba(52,211,153,0.5)',
+                  },
+                ]}
+              />
+              <Animated.View
+                style={[
+                  styles.voiceMascotWrap,
+                  {
+                    transform: [{ scale: voiceAvatarScale }],
+                    borderColor:
+                      voicePhase === 'speaking'
+                        ? '#FBBF24'
+                        : voicePhase === 'thinking' || voicePhase === 'transcribing'
+                          ? '#818CF8'
+                          : voicePhase === 'muted'
+                            ? '#64748B'
+                            : '#34D399',
+                  },
+                ]}
+              >
                 <Image source={RAKA_MASCOT_IMG} style={styles.voiceMascotImg} resizeMode="cover" />
-              </View>
-            </View>
+              </Animated.View>
+            </TouchableOpacity>
 
-            <Text style={styles.voiceStatusTxt}>{voiceStatusLabel}</Text>
+            <View style={{ alignItems: 'center', gap: 8 }}>
+              <Text style={styles.voiceStatusTxt}>{voiceStatusLabel}</Text>
+
+              {/* 5 bar gelombang suara minimalis yang reaktif langsung terhadap metering mikrofon */}
+              <View style={styles.voiceWaveRow} pointerEvents="none">
+                {VOICE_WAVE_WEIGHTS.map((weight, idx) => {
+                  const barScaleY = isLiveMeteringListening
+                    ? voiceMeterAnim.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [0.22, 0.25 + weight * 0.95],
+                      })
+                    : voicePhase === 'speaking' || (voicePhase === 'listening' && voiceTapToSendMode)
+                      ? pulseAnim.interpolate({
+                          inputRange: [0.96, 1.15],
+                          outputRange: [0.28, 0.35 + weight * 0.68],
+                        })
+                      : 0.22;
+                  const barColor =
+                    voicePhase === 'speaking'
+                      ? '#FBBF24'
+                      : voicePhase === 'thinking'
+                        ? '#818CF8'
+                        : voicePhase === 'muted'
+                          ? '#475569'
+                          : '#34D399';
+                  return (
+                    <Animated.View
+                      key={idx}
+                      style={[
+                        styles.voiceWaveBar,
+                        {
+                          backgroundColor: barColor,
+                          transform: [{ scaleY: barScaleY }],
+                        },
+                      ]}
+                    />
+                  );
+                })}
+              </View>
+
+              {voicePhase === 'speaking' ? (
+                <Text style={styles.voiceSubHint}>Ketuk Raka untuk memotong pembicaraan</Text>
+              ) : voiceStatusNote ? (
+                <Text style={styles.voiceSubHint}>{voiceStatusNote}</Text>
+              ) : null}
+            </View>
 
             <View style={styles.voiceCaptionBox}>
               {voiceTranscript ? (
                 <Text style={styles.voiceQText} numberOfLines={3}>“{voiceTranscript}”</Text>
               ) : null}
               {voiceReply ? (
-                <ScrollView style={{ maxHeight: 130 }}>
+                <ScrollView style={{ maxHeight: 140 }}>
                   <Text style={styles.voiceAText}>{voiceReply}</Text>
                 </ScrollView>
               ) : (
                 <Text style={styles.voiceHintTxt}>
-                  Ketuk tombol mikrofon di bawah, tanyakan soal atau materi Ekonomi, lalu ketuk Selesai.
+                  Langsung ajak Raka bicara soal Ekonomi SMA.
                 </Text>
               )}
             </View>
           </View>
 
-          <View style={styles.voiceControls}>
-            {voicePhase === 'speaking' ? (
-              <TouchableOpacity onPress={handleInterruptSpeech} style={styles.voiceInterruptBtn} activeOpacity={0.85}>
-                <Ionicons name="stop-circle-outline" size={22} color="#FFFFFF" />
-                <Text style={styles.voiceBtnTxt}>Hentikan Suara &amp; Tanya Lagi</Text>
-              </TouchableOpacity>
-            ) : (
+          <View style={styles.voiceControlsDual}>
+            <View style={styles.voiceActionSlot}>
               <TouchableOpacity
-                onPress={voicePhase === 'recording' ? finishVoiceRecordingAndReply : startVoiceRecording}
+                onPress={handleToggleVoiceMute}
                 disabled={voicePhase === 'transcribing' || voicePhase === 'thinking'}
-                activeOpacity={0.85}
+                activeOpacity={0.84}
                 style={[
-                  styles.voiceMainBtn,
-                  voicePhase === 'recording' && styles.voiceMainBtnRec,
-                  (voicePhase === 'transcribing' || voicePhase === 'thinking') && { opacity: 0.55 },
+                  styles.voiceRoundBtn,
+                  voicePhase === 'muted' && styles.voiceRoundBtnMuted,
+                  (voicePhase === 'transcribing' || voicePhase === 'thinking') && { opacity: 0.45 },
                 ]}
+                accessibilityLabel={voicePhase === 'muted' ? 'Aktifkan mikrofon' : 'Bisukan mikrofon'}
               >
-                {voicePhase === 'transcribing' || voicePhase === 'thinking' ? (
-                  <ActivityIndicator color="#FFFFFF" />
-                ) : (
-                  <Ionicons name={voicePhase === 'recording' ? 'stop' : 'mic'} size={22} color="#FFFFFF" />
-                )}
-                <Text style={styles.voiceBtnTxt}>
-                  {voicePhase === 'recording' ? 'Selesai Bicara' : 'Mulai Bicara'}
-                </Text>
+                <Ionicons
+                  name={voicePhase === 'muted' ? 'mic-off' : 'mic'}
+                  size={27}
+                  color={voicePhase === 'muted' ? '#FCA5A5' : '#F8FAFC'}
+                />
               </TouchableOpacity>
-            )}
+              <Text style={styles.voiceRoundLbl}>{voicePhase === 'muted' ? 'Aktifkan' : 'Bisukan'}</Text>
+            </View>
+
+            <View style={styles.voiceActionSlot}>
+              <TouchableOpacity
+                onPress={closeVoiceOverlay}
+                activeOpacity={0.84}
+                style={styles.voiceRoundBtnClose}
+                accessibilityLabel="Tutup Mode Suara"
+              >
+                <Ionicons name="close" size={28} color="#FFFFFF" />
+              </TouchableOpacity>
+              <Text style={styles.voiceRoundLbl}>Tutup</Text>
+            </View>
           </View>
         </View>
       </Modal>
@@ -1862,105 +1813,133 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
 
-  /* Voice Mode Overlay (Deep Navy + Maskot Raka) */
+  /* Voice Mode Overlay (Deep Navy + Maskot Raka Ultra-Minimalis) */
   voiceRoot: {
     flex: 1,
     backgroundColor: '#0B1120',
-    paddingHorizontal: 20,
+    paddingHorizontal: 24,
     justifyContent: 'space-between',
   },
-  voiceTopBar: {
-    flexDirection: 'row',
+  voiceTopBarCenter: {
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
   },
   voiceBrandPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     paddingVertical: 6,
     borderRadius: 99,
-    backgroundColor: 'rgba(16,185,129,0.16)',
+    backgroundColor: 'rgba(16,185,129,0.14)',
     borderWidth: 1,
-    borderColor: 'rgba(52,211,153,0.4)',
+    borderColor: 'rgba(52,211,153,0.36)',
   },
   voiceBrandTxt: { color: '#6EE7B7', fontSize: 12.5, fontWeight: '800' },
-  voiceCloseBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(30,41,59,0.9)',
-    borderWidth: 1,
-    borderColor: 'rgba(148,163,184,0.35)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   voiceCenter: {
     alignItems: 'center',
-    gap: 18,
+    gap: 20,
   },
   voiceStage: {
-    width: 192,
-    height: 192,
+    width: 216,
+    height: 216,
     alignItems: 'center',
     justifyContent: 'center',
   },
   voiceRingOuter: {
     position: 'absolute',
-    width: 192,
-    height: 192,
-    borderRadius: 96,
-    borderWidth: 3,
+    width: 204,
+    height: 204,
+    borderRadius: 102,
+    borderWidth: 2.5,
+  },
+  voiceRingInner: {
+    position: 'absolute',
+    width: 176,
+    height: 176,
+    borderRadius: 88,
+    borderWidth: 2,
   },
   voiceMascotWrap: {
-    width: 150,
-    height: 150,
-    borderRadius: 75,
+    width: 152,
+    height: 152,
+    borderRadius: 76,
     overflow: 'hidden',
     borderWidth: 3,
     borderColor: '#34D399',
     backgroundColor: '#0F172A',
   },
   voiceMascotImg: { width: '100%', height: '100%' },
-  voiceStatusTxt: { color: '#6EE7B7', fontSize: 17, fontWeight: '900', letterSpacing: 0.3 },
+  voiceStatusTxt: {
+    color: '#F8FAFC',
+    fontSize: 16.5,
+    fontWeight: '800',
+    lineHeight: 23,
+    letterSpacing: 0.2,
+    textAlign: 'center',
+    paddingHorizontal: 10,
+  },
+  voiceWaveRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    height: 28,
+  },
+  voiceWaveBar: {
+    width: 4.5,
+    height: 26,
+    borderRadius: 99,
+  },
+  voiceSubHint: { color: '#94A3B8', fontSize: 12.5, fontWeight: '600', textAlign: 'center' },
   voiceCaptionBox: {
     width: '100%',
-    minHeight: 84,
-    padding: 14,
-    borderRadius: 16,
-    backgroundColor: 'rgba(15,23,42,0.85)',
+    minHeight: 76,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderRadius: 18,
+    backgroundColor: 'rgba(15,23,42,0.78)',
     borderWidth: 1,
-    borderColor: 'rgba(148,163,184,0.22)',
+    borderColor: 'rgba(148,163,184,0.18)',
     gap: 8,
   },
   voiceQText: { color: '#94A3B8', fontSize: 13, fontWeight: '700', fontStyle: 'italic', textAlign: 'center' },
   voiceAText: { color: '#F1F5F9', fontSize: 14.5, fontWeight: '600', lineHeight: 22, textAlign: 'center' },
   voiceHintTxt: { color: '#94A3B8', fontSize: 13, fontWeight: '600', lineHeight: 20, textAlign: 'center' },
-  voiceControls: { alignItems: 'center', paddingBottom: 6 },
-  voiceMainBtn: {
+  voiceControlsDual: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
-    paddingHorizontal: 28,
-    paddingVertical: 15,
-    borderRadius: 99,
-    backgroundColor: '#10B981',
-    minWidth: 220,
+    gap: 48,
+    paddingBottom: 6,
   },
-  voiceMainBtnRec: { backgroundColor: '#EF4444' },
-  voiceInterruptBtn: {
-    flexDirection: 'row',
+  voiceActionSlot: {
     alignItems: 'center',
-    justifyContent: 'center',
     gap: 8,
-    paddingHorizontal: 22,
-    paddingVertical: 14,
-    borderRadius: 99,
-    backgroundColor: '#D97706',
   },
-  voiceBtnTxt: { color: '#FFFFFF', fontSize: 14.5, fontWeight: '900' },
+  voiceRoundBtn: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: 'rgba(30,41,59,0.95)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(148,163,184,0.34)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  voiceRoundBtnMuted: {
+    backgroundColor: 'rgba(239,68,68,0.2)',
+    borderColor: 'rgba(248,113,113,0.55)',
+  },
+  voiceRoundBtnClose: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: '#EF4444',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  voiceRoundLbl: { color: '#CBD5E1', fontSize: 12, fontWeight: '700' },
 
   /* Existing Drawer & Quiz Sheet Styles */
   drawerBackdrop: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(15,23,42,0.45)', zIndex: 20 },

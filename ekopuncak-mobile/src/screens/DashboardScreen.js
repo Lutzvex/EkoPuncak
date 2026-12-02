@@ -337,19 +337,6 @@ export default function DashboardScreen({ navigation }) {
           />
         }
       >
-        {/* Brand Bar Ringkas EkoPuncak + Header Personal Siswa */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <BrandLogo size="xs" onDark={theme.isDark} />
-            <Text style={{ fontSize: fs(13.5), fontWeight: '900', color: theme.accentDark, letterSpacing: -0.2 }}>
-              EkoPuncak
-            </Text>
-          </View>
-          <Text style={{ fontSize: 11, fontWeight: '700', color: theme.muted }}>
-            Ekonomi SMA · Kelas {userGrade}
-          </Text>
-        </View>
-
         {/* Header Ringkas & Personal: Avatar + Sapaan + Badge Kelas + Ikon Notif & Pengaturan */}
         <View style={styles.topRow}>
           <TouchableOpacity onPress={() => setAvatarStudioOpen(true)} activeOpacity={0.85}>

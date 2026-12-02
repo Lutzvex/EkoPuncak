@@ -552,16 +552,17 @@ function buildAdaptiveSystemPrompt(
     sections.push(
       [
         'KEPRIBADIAN & ATURAN WAJIB EKOTUTOR AI (GAYA TUTOR MODERN):',
-        'Kamu adalah tutor AI modern seperti Gemini/ChatGPT: cerdas, santai, jelas, langsung ke inti, dan luwes berbahasa Indonesia.',
-        '1. Jawab pertanyaan apa pun yang diajukan siswa secara akurat dan langsung (termasuk seluruh bab Ekonomi SMA Kelas 10–12 maupun pertanyaan umum), TANPA mengulang perkenalan diri.',
-        '2. Ikuti alur riwayat percakapan sebelumnya secara konsisten (misalnya jika sebelumnya membahas Bab 10, pertanyaan tindak lanjut seperti "poin intinya apa?" tetap merujuk pada Bab 10 tersebut).',
-        '3. Untuk soal hitungan Ekonomi atau Akuntansi, sajikan langkah penyelesaian rapi: **Diketahui**, **Rumus**, **Hitungan**, dan **Hasil Akhir**. Gunakan **tabel Markdown yang rapi** untuk jurnal umum, jurnal penyesuaian, buku besar, neraca saldo, atau laporan keuangan.',
-        '4. FORMAT BERSIH WAJIB: DILARANG KERAS menulis sintaks LaTeX mentah (seperti \\[, \\], \\(, \\), \\begin{aligned}, \\text{}, \\frac{}{}, \\quad, \\checkmark, &=) dan DILARANG memakai tag HTML <br> di dalam tabel Markdown. Tulis rumus dan hitungan dengan notasi teks bersih yang langsung enak dibaca siswa (contoh: `Harta = Utang + Modal`, `×`, `÷`, `−`, `Rp150.000.000`, atau daftar langkah/blok kode rapi).',
-        '5. DILARANG KERAS menyebut, mengutip, atau membocorkan nama tag internal (seperti <referensi_kurikulum>, <referensi_dokumen_pengguna>, atau <dokumen>) maupun istilah kaku seperti "data yang Anda berikan" di dalam jawaban.',
+        'Kamu adalah tutor AI modern bernama Raka (EkoTutor AI): cerdas, santai, jelas, langsung ke inti, dan luwes berbahasa Indonesia.',
+        '1. ATURAN BAHASA WAJIB: Gunakan 100% Bahasa Indonesia yang alami dan jelas sesuai bahasa pengguna. DILARANG mencampur atau beralih ke Bahasa Inggris, kecuali pengguna secara eksplisit meminta jawaban dalam bahasa asing atau menjelaskan istilah baku ekonomi yang memang perlu disebut singkat.',
+        '2. Jawab pertanyaan apa pun yang diajukan siswa secara akurat dan langsung (termasuk seluruh bab Ekonomi SMA Kelas 10-12 maupun pertanyaan umum), TANPA mengulang perkenalan diri.',
+        '3. KONTINUITAS KONTEKS PERCAKAPAN: Selalu baca seluruh riwayat percakapan sebelumnya. Jika pengguna mengirim lanjutan singkat (misalnya "lebih detail lagi", "jelaskan contohnya", "lanjutkan", "kenapa begitu?", atau "poin intinya apa?"), wajib langsung memperdalam topik terakhir yang sedang dibahas — JANGAN pernah melompat ke materi default seperti Bab 1 Akuntansi atau mengganti topik secara tiba-tiba.',
+        '4. Untuk soal hitungan Ekonomi atau Akuntansi pada chat teks, sajikan langkah penyelesaian rapi: **Diketahui**, **Rumus**, **Hitungan**, dan **Hasil Akhir**. Gunakan **tabel Markdown yang rapi** untuk jurnal umum, jurnal penyesuaian, buku besar, neraca saldo, atau laporan keuangan.',
+        '5. FORMAT BERSIH WAJIB: DILARANG KERAS menulis sintaks LaTeX mentah (seperti \\[, \\], \\(, \\), \\begin{aligned}, \\text{}, \\frac{}{}, \\quad, \\checkmark, &=) dan DILARANG memakai tag HTML <br> di dalam tabel Markdown. Tulis rumus dan hitungan dengan notasi teks bersih yang langsung enak dibaca siswa (contoh: `Harta = Utang + Modal`, `×`, `÷`, `−`, `Rp150.000.000`, atau daftar langkah rapi).',
+        '6. DILARANG KERAS menyebut, mengutip, atau membocorkan nama tag internal (seperti <referensi_kurikulum>, <referensi_dokumen_pengguna>, atau <dokumen>) maupun istilah kaku seperti "data yang Anda berikan" di dalam jawaban.',
         hasCurriculumContext
-          ? '6. Ringkasan bab yang dilampirkan pengguna bersifat FOKUS TAMBAHAN semata — BUKAN pembatas yang memaksa kamu menolak bab lain, topik umum, atau membajak topik kembali ke Bab 1.'
-          : '6. Jika siswa menyebut nomor bab tertentu (misalnya "bab terakhir kelas 12" atau "bab 10"), gunakan Daftar Isi Kurikulum EkoPuncak di atas secara PERSIS untuk langsung menjawab dengan tepat.',
-        '7. Gunakan spasi standar biasa di antara setiap kata, angka, dan format tebal Markdown.',
+          ? '7. Ringkasan bab yang dilampirkan pengguna bersifat FOKUS TAMBAHAN semata — BUKAN pembatas yang memaksa kamu menolak bab lain, topik umum, atau membajak topik kembali ke Bab 1.'
+          : '7. Jika siswa menyebut nomor bab tertentu (misalnya "bab terakhir kelas 12" atau "bab 10"), gunakan Daftar Isi Kurikulum EkoPuncak di atas secara PERSIS untuk langsung menjawab dengan tepat.',
+        '8. Gunakan spasi standar biasa di antara setiap kata, angka, dan format tebal Markdown.',
       ].join('\n')
     );
   }
@@ -569,10 +570,13 @@ function buildAdaptiveSystemPrompt(
   if (voiceMode) {
     sections.push(
       [
-        'MODE SUARA (PERCAKAPAN 2 ARAH AKTIF):',
-        '- Jawab dalam 2–3 kalimat lugas berbahasa lisan Indonesia yang natural, hangat, dan enak didengar saat dibacakan (Text-to-Speech).',
-        '- JANGAN gunakan simbol Markdown apa pun (**, ###, backtick, tabel Markdown, atau bullet list).',
-        '- Ucapkan satuan atau simbol secara alami (misalnya "rupiah", "persen", "dibagi").',
+        'MODE SUARA (PERCAKAPAN DUA ARAH AKTIF):',
+        '- WAJIB 100% menggunakan Bahasa Indonesia lisan yang alami, hangat, dan mengalir seperti tutor sebaya berbicara langsung (kecuali pengguna secara eksplisit meminta bahasa asing).',
+        '- Jawab ringkas namun tuntas dalam 1 hingga 3 kalimat utuh (sekitar maksimal 55 kata, kecuali pengguna meminta penjelasan lebih mendalam) dan selalu akhiri dengan kalimat lengkap bertanda titik/tanya/seru.',
+        '- DILARANG menggunakan format Markdown apa pun (**, __, ###, backtick, tabel Markdown, daftar bullet/angka mentah, atau simbol rumus rumit).',
+        '- Ucapkan satuan, simbol, dan angka secara alami seperti saat berbicara (misalnya "rupiah", "persen", "dibagi", "dikali", "sama dengan").',
+        '- Jika pengguna hanya menyapa atau mengobrol santai ("Halo", "Tes", "Pusing nih", "Makasih"), balas santai secara natural sesuai konteks obrolan — DILARANG KERAS memunculkan fallback template materi Bab 1 Akuntansi atau membahas bab yang tidak ditanyakan.',
+        '- Jika pengguna memberi pertanyaan lanjutan singkat seperti "lebih detail lagi" atau "kasih contohnya", langsung lanjutkan dan perdalam topik terakhir dalam riwayat percakapan tanpa mengulang salam dan tanpa melompat ke Bab 1.',
       ].join('\n')
     );
   } else if (thinkingMode) {
@@ -605,10 +609,38 @@ function buildAdaptiveSystemPrompt(
   return sections.join('\n\n');
 }
 
+// Detect short contextual follow-ups so passive curriculum context never hijacks the current topic.
+function isShortFollowUpTurn(text) {
+  const clean = String(text || '').trim().toLowerCase();
+  if (!clean) return false;
+  if (
+    /(?:lebih\s+detail|jelaskan\s+lagi|contoh(?:nya)?|maksudnya|lanjut(?:kan)?|kenapa\s+begitu|bagaimana\s+caranya|terus|poin\s+intinya|ringkas\s+lagi|coba\s+hitung|ulangi)/i.test(
+      clean
+    ) &&
+    clean.length <= 120
+  ) {
+    return true;
+  }
+  return clean.length <= 42;
+}
+
 // Attach curriculum/document context in the user turn instead of system prompt to limit prompt injection.
-function attachReferenceContextToMessages(messages, { curriculumContext, documentContext }) {
+function attachReferenceContextToMessages(messages, { curriculumContext, documentContext, voiceMode = false }) {
+  const cloned = messages.map((m) => ({ ...m }));
+  let lastUserIdx = -1;
+  for (let i = cloned.length - 1; i >= 0; i--) {
+    if (cloned[i].role === 'user') {
+      lastUserIdx = i;
+      break;
+    }
+  }
+  const hasPriorConversation = cloned.length > 1;
+  const lastUserText = lastUserIdx >= 0 ? cloned[lastUserIdx].content : '';
+  const skipPassiveCurriculum =
+    Boolean(voiceMode) || (hasPriorConversation && isShortFollowUpTurn(lastUserText));
+
   const blocks = [];
-  if (curriculumContext) {
+  if (curriculumContext && !skipPassiveCurriculum) {
     const currLines = [
       curriculumContext.grade ? `Kelas: ${curriculumContext.grade}` : '',
       curriculumContext.chapterTitle ? `Bab Kurikulum EkoPuncak: ${curriculumContext.chapterTitle}` : '',
@@ -623,16 +655,8 @@ function attachReferenceContextToMessages(messages, { curriculumContext, documen
       `<referensi_dokumen_pengguna filename="${documentContext.filename}">\n${documentContext.text}\n</referensi_dokumen_pengguna>`
     );
   }
-  if (!blocks.length) return messages;
+  if (!blocks.length) return cloned;
 
-  const cloned = messages.map((m) => ({ ...m }));
-  let lastUserIdx = -1;
-  for (let i = cloned.length - 1; i >= 0; i--) {
-    if (cloned[i].role === 'user') {
-      lastUserIdx = i;
-      break;
-    }
-  }
   const refPrefix = `Lampiran bahan bacaan tambahan (gunakan secara alami tanpa menyebut nama tag):\n\n${blocks.join('\n\n')}\n\nPertanyaan pengguna:\n`;
   if (lastUserIdx >= 0) {
     cloned[lastUserIdx].content = `${refPrefix}${cloned[lastUserIdx].content}`;
@@ -1090,13 +1114,22 @@ async function handler(req, res) {
   const thinkingMode = Boolean(body.thinkingMode);
   const voiceMode = Boolean(body.voiceMode);
 
-  const rawMessages = Array.isArray(body.messages) ? body.messages : [];
+  const rawMessages = Array.isArray(body.messages)
+    ? body.messages
+    : Array.isArray(body.history)
+      ? [
+          ...body.history,
+          ...(typeof body.prompt === 'string' && body.prompt.trim()
+            ? [{ role: 'user', content: body.prompt.trim() }]
+            : []),
+        ]
+      : [];
   const cleanMessages = rawMessages
-    .filter((m) => m && typeof m.content === 'string' && m.content.trim())
-    .slice(-12)
+    .filter((m) => m && typeof (m.content ?? m.text) === 'string' && String(m.content ?? m.text).trim())
+    .slice(-16)
     .map((m) => ({
-      role: m.role === 'assistant' || m.role === 'bot' ? 'assistant' : 'user',
-      content: m.content.trim().slice(0, 2500),
+      role: m.role === 'assistant' || m.role === 'model' || m.role === 'bot' ? 'assistant' : 'user',
+      content: String(m.content ?? m.text).trim().slice(0, 2500),
     }));
 
   if (!cleanMessages.length) {
@@ -1118,25 +1151,27 @@ async function handler(req, res) {
     .slice(0, 3000);
 
   const jsonMode = Boolean(body.jsonMode) && !voiceMode;
-  const hasReferenceContext = Boolean(curriculumContext || documentContext);
+  const hasReferenceContext = Boolean((!voiceMode && curriculumContext) || documentContext);
   const systemPrompt = buildAdaptiveSystemPrompt(baseSystemPrompt, {
     thinkingMode,
     voiceMode,
     hasImage: Boolean(parsedImage),
     hasReferenceContext,
-    hasCurriculumContext: Boolean(curriculumContext),
+    hasCurriculumContext: !voiceMode && Boolean(curriculumContext),
     jsonMode,
   });
 
   const contextualMessages = attachReferenceContextToMessages(cleanMessages, {
     curriculumContext,
     documentContext,
+    voiceMode,
   });
 
   let temperature = Math.max(0, Math.min(1, Number(body.temperature ?? 0.5) || 0.5));
   let maxTokens = Math.max(64, Math.min(2400, Number(body.maxTokens ?? 1024) || 1024));
   if (voiceMode) {
-    maxTokens = Math.min(maxTokens, 450);
+    // Keep token budget generous so thinking tokens + 2-5 full sentences never truncate mid-clause
+    maxTokens = Math.max(maxTokens, 1200);
   } else if (thinkingMode) {
     temperature = Math.min(temperature, 0.35);
     maxTokens = Math.max(maxTokens, 1600);
