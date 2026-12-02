@@ -51,8 +51,8 @@ const FAQ_ITEMS = [
   },
   {
     id: 'faq-league',
-    q: 'Bagaimana cara naik Liga di Papan Peringkat Nasional?',
-    a: 'Akun baru dimulai dari Liga Perunggu (0 XP). Kumpulkan XP dari Video, PDF, Bank Soal HOTS, Ruang Belajar, dan Misi Harian untuk naik ke Liga Perak, Emas, Safir, hingga Zamrud.',
+    q: 'Bagaimana cara naik Liga dan sistem Season di Papan Peringkat Nasional?',
+    a: 'Terdapat 7 kasta Liga: Perunggu, Perak, Emas, Safir, Zamrud, Berlian, hingga Zenit berdasarkan XP Musim. Setiap tanggal 1 pukul 00:00 WIB terjadi soft reset ("Turun Kasta") untuk musim baru, sementara XP Total dan Level akunmu selalu permanen.',
   },
   {
     id: 'faq-hots',
@@ -71,6 +71,7 @@ export default function SettingsScreen({ navigation }) {
     state,
     userGrade,
     leagueInfo,
+    seasonState,
     updateProfile,
     changeUserGrade,
     setAvatarStudioOpen,
@@ -94,6 +95,7 @@ export default function SettingsScreen({ navigation }) {
     updateAccessibility,
     textScale,
     t,
+    localizeLeague,
     showToast,
   } = useTheme();
   const { tr } = useLiveTranslator();
@@ -379,9 +381,9 @@ export default function SettingsScreen({ navigation }) {
                 <T style={{ fontWeight: '900', fontSize: 14.5, color: theme.text }}>
                   Studio Avatar Pendaki (3 Mode)
                 </T>
-                <T style={{ fontWeight: '600', fontSize: 11.5, color: theme.muted, marginTop: 2 }}>
-                  {`${leagueInfo?.name || 'Liga Perunggu'} · ${user.xp || 0} XP · Inisial, Karakter, atau Foto`}
-                </T>
+                <Text style={{ fontWeight: '600', fontSize: 11.5, color: theme.muted, marginTop: 2 }} numberOfLines={2}>
+                  {`${localizeLeague(leagueInfo?.id || 'bronze', leagueInfo?.name || 'Liga Perunggu')} · ${Number(seasonState?.seasonXp ?? user.seasonXp ?? 0).toLocaleString('id-ID')} ${t('season.xpLabel')} · ${Number(user.xp || 0).toLocaleString('id-ID')} XP`}
+                </Text>
               </View>
               <LeagueRankEmblem tier={leagueInfo?.id || 'bronze'} size={40} showGlow={true} animate={false} />
             </TouchableOpacity>

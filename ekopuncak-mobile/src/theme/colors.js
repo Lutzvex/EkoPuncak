@@ -1,3 +1,5 @@
+import { LEAGUE_TIERS as SEASON_LEAGUE_TIERS, getTierBySeasonXp } from '../core/season-engine';
+
 export const COLORS = {
   green: '#10B981',
   greenDark: '#059669',
@@ -133,78 +135,7 @@ export const LEVEL_TITLES = [
   'Legenda Puncak',     // Lv 15+
 ];
 
-export const LEAGUE_TIERS = [
-  {
-    id: 'bronze',
-    order: 1,
-    emoji: '🥉',
-    name: 'Liga Perunggu',
-    label: 'Liga Perunggu (Bronze)',
-    minXP: 0,
-    maxXP: 499,
-    nextMinXP: 500,
-    color: '#B45309',
-    accent: '#D97706',
-    bg: '#FEF3C7',
-    border: '#FCD34D',
-  },
-  {
-    id: 'silver',
-    order: 2,
-    emoji: '🥈',
-    name: 'Liga Perak',
-    label: 'Liga Perak (Silver)',
-    minXP: 500,
-    maxXP: 1499,
-    nextMinXP: 1500,
-    color: '#475569',
-    accent: '#64748B',
-    bg: '#F1F5F9',
-    border: '#CBD5E1',
-  },
-  {
-    id: 'gold',
-    order: 3,
-    emoji: '🥇',
-    name: 'Liga Emas',
-    label: 'Liga Emas (Gold)',
-    minXP: 1500,
-    maxXP: 2999,
-    nextMinXP: 3000,
-    color: '#B45309',
-    accent: '#F59E0B',
-    bg: '#FEF3C7',
-    border: '#FDE68A',
-  },
-  {
-    id: 'sapphire',
-    order: 4,
-    emoji: '💎',
-    name: 'Liga Safir',
-    label: 'Liga Safir (Sapphire)',
-    minXP: 3000,
-    maxXP: 4999,
-    nextMinXP: 5000,
-    color: '#0369A1',
-    accent: '#0EA5E9',
-    bg: '#E0F2FE',
-    border: '#7DD3FC',
-  },
-  {
-    id: 'emerald',
-    order: 5,
-    emoji: '👑',
-    name: 'Liga Zamrud',
-    label: 'Liga Zamrud (Emerald)',
-    minXP: 5000,
-    maxXP: Infinity,
-    nextMinXP: null,
-    color: '#047857',
-    accent: '#10B981',
-    bg: '#ECFDF5',
-    border: '#6EE7B7',
-  },
-];
+export const LEAGUE_TIERS = SEASON_LEAGUE_TIERS;
 
 export function getLevelInfo(xp = 0) {
   const clean = Math.max(0, Number(xp) || 0);
@@ -223,17 +154,5 @@ export function getLevelInfo(xp = 0) {
 }
 
 export function getLeagueForXP(xp = 0) {
-  const clean = Math.max(0, Number(xp) || 0);
-  const tier =
-    LEAGUE_TIERS.find((t) => clean >= t.minXP && clean <= t.maxXP) ||
-    LEAGUE_TIERS[0];
-  const nextTier = LEAGUE_TIERS.find((t) => t.order === tier.order + 1) || null;
-  let pct = 100;
-  let xpToNext = 0;
-  if (nextTier) {
-    const span = Math.max(1, nextTier.minXP - tier.minXP);
-    pct = Math.max(0, Math.min(100, Math.round(((clean - tier.minXP) / span) * 100)));
-    xpToNext = Math.max(0, nextTier.minXP - clean);
-  }
-  return { ...tier, xp: clean, pct, nextTier, xpToNext };
+  return getTierBySeasonXp(xp);
 }

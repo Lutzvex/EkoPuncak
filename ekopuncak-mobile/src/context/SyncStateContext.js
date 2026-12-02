@@ -22,6 +22,14 @@ import {
 import { CHAPTERS, TRAILS } from '../data/curriculum-data';
 import { MOUNTAIN_BY_ID, calcStars } from '../data/mountains-expedition';
 import { getLeagueForXP, getLevelInfo } from '../theme/colors';
+import {
+  SEASON_CONFIG,
+  evaluateSeasonRollover,
+  getCurrentSeasonInfo,
+  getSoftResetTarget,
+  getTierBySeasonXp,
+  mergeSeasonHistories,
+} from '../core/season-engine';
 import { autoInitials, getPreferredFirstName, normalizeAvatarConfig } from '../components/AvatarRenderer';
 import {
   normalizeLangCode,
@@ -42,6 +50,7 @@ import {
   applyClaimQuestIdempotent,
   applyCompletedPostsToExpedition,
   applyQuestionAttemptIdempotent,
+  applyXpGainToState,
   createActionLock,
   mergeExpeditionProgress,
 } from '../utils/syncLogic';
@@ -97,7 +106,24 @@ export function mergeSyncState(local = {}, remote = {}) {
 
   const active_dates = Array.from(dateSet).sort();
   const streak = Math.max(targetStreak, computeStreakFromActiveDates(active_dates, today));
-  const league = getLeagueForXP(xp).id;
+  const curSeasonInfo = getCurrentSeasonInfo();
+  const lSeasonId = String(l.current_season_id || '').trim();
+  const rSeasonId = String(r.current_season_id || '').trim();
+  const lSeasonXp = l.season_xp !== undefined && l.season_xp !== null ? Math.max(0, Math.floor(Number(l.season_xp) || 0)) : null;
+  const rSeasonXp = r.season_xp !== undefined && r.season_xp !== null ? Math.max(0, Math.floor(Number(r.season_xp) || 0)) : null;
+  let season_xp = Math.min(xp, SEASON_CONFIG.legacyMigrationCapXp);
+  if (lSeasonId === curSeasonInfo.id && rSeasonId === curSeasonInfo.id) {
+    season_xp = Math.max(lSeasonXp || 0, rSeasonXp || 0);
+  } else if (rSeasonId === curSeasonInfo.id && rSeasonXp !== null) {
+    season_xp = rSeasonXp;
+  } else if (lSeasonId === curSeasonInfo.id && lSeasonXp !== null) {
+    season_xp = lSeasonXp;
+  } else if (lSeasonXp !== null || rSeasonXp !== null) {
+    season_xp = Math.max(lSeasonXp || 0, rSeasonXp || 0);
+  }
+  const current_season_id = curSeasonInfo.id;
+  const season_history = mergeSeasonHistories(l.season_history, r.season_history);
+  const league = getTierBySeasonXp(season_xp).id;
 
   const completed_posts = Array.from(
     new Set([
@@ -136,6 +162,9 @@ export function mergeSyncState(local = {}, remote = {}) {
 
   return {
     xp,
+    season_xp,
+    current_season_id,
+    season_history,
     daily_xp,
     streak,
     last_active_date: active_dates.length ? active_dates[active_dates.length - 1] : last_active_date,
@@ -193,21 +222,21 @@ function finalizeProgressDraft(draft, { recordActivity = true } = {}) {
   }
   const lastActive = nextDates.length ? nextDates[nextDates.length - 1] : (lastCandidate || null);
   const xpVal = Math.max(0, Number(draft.user.xp) || 0, Number(draft.user.xp_total) || 0);
-  const leagueTier = getLeagueForXP(xpVal).id;
 
   const normalized = {
     ...draft,
+    season: draft.season && typeof draft.season === 'object' ? { ...draft.season } : null,
     user: {
       ...draft.user,
       xp: xpVal,
       xp_total: xpVal,
-      leagueTier,
       active_dates: nextDates,
       streak,
       lastActive,
       last_active_date: lastActive,
     },
   };
+  evaluateSeasonRollover(normalized);
 
   const g = Number(normalized.user.kelas || normalized.grade) || 11;
   const uni = computeUnifiedGradeProgress(normalized, { grade: g, todayWib: today });
@@ -216,6 +245,7 @@ function finalizeProgressDraft(draft, { recordActivity = true } = {}) {
 }
 
 export function createZeroState(seedUser = {}) {
+  const curSeason = getCurrentSeasonInfo();
   const name = seedUser.name || seedUser.fullName || 'Pendaki Baru';
   const grade = Number(seedUser.kelas || seedUser.grade) || 11;
   const img = seedUser.avatarImage || seedUser.avatar_image || '';
@@ -262,11 +292,25 @@ export function createZeroState(seedUser = {}) {
       motto: seedUser.motto || 'Taklukkan kurva, raih puncak ekonomi!',
       xp: 0,
       xp_total: 0,
+      seasonXp: 0,
+      season_xp: 0,
+      currentSeasonId: curSeason.id,
+      current_season_id: curSeason.id,
+      leagueTier: 'bronze',
       streak: 0,
       active_dates: [],
       dailyTarget: Number(seedUser.dailyTarget) || 200,
       passingTarget: Number(seedUser.passingTarget) || 80,
       lastActive: null,
+    },
+    season: {
+      currentId: curSeason.id,
+      seasonNumber: curSeason.number,
+      seasonXp: 0,
+      currentTierId: 'bronze',
+      history: [],
+      pendingResetNotice: null,
+      updatedAt: new Date().toISOString(),
     },
     grade,
     activeChapterId: grade === 11 ? 'k11-1' : grade === 12 ? 'k12-1' : 'k10-1',
@@ -467,6 +511,8 @@ export function SyncStateProvider({ children }) {
   const lastTabPullRef = useRef(0);
   const missingOptionalTablesRef = useRef(new Set());
   const ussHasExpeditionColsRef = useRef(true);
+  const profHasSeasonColsRef = useRef(true);
+  const ussHasSeasonColsRef = useRef(true);
   const pendingCloudPushRef = useRef(false);
   const actionLockRef = useRef(createActionLock(2500));
   const lastSyncMetaRef = useRef({ ok: true, xp: 0, streak: 0, leagueId: 'bronze', leagueName: 'Liga Perunggu', conqueredCount: 0, error: null });
@@ -527,7 +573,7 @@ export function SyncStateProvider({ children }) {
 
       const SAuth = authUid === S.user.id ? S : { ...S, user: { ...S.user, id: authUid } };
       const uni = computeUnifiedGradeProgress(SAuth, { grade: SAuth.user.kelas || SAuth.grade });
-      const safeExtPatch = buildSafeProfileUpdatePayload(SAuth, true, uni);
+      const safeExtPatch = buildSafeProfileUpdatePayload(SAuth, true, uni, profHasSeasonColsRef.current);
       const isColErr = (e) =>
         Boolean(e && /column|PGRST204|42703|schema cache/i.test(String(e.message || e.code || '')));
 
@@ -543,8 +589,20 @@ export function SyncStateProvider({ children }) {
       error = resUpd.error;
       updatedRows = resUpd.data;
 
+      if (isColErr(error) && profHasSeasonColsRef.current) {
+        profHasSeasonColsRef.current = false;
+        const retryNoSeasonPatch = buildSafeProfileUpdatePayload(SAuth, true, uni, false);
+        resUpd = await supabase
+          .from(TABLES.profiles)
+          .update(retryNoSeasonPatch)
+          .eq('id', authUid)
+          .select('id');
+        error = resUpd.error;
+        updatedRows = resUpd.data;
+      }
+
       if (isColErr(error)) {
-        const safeBasePatch = buildSafeProfileUpdatePayload(SAuth, false, uni);
+        const safeBasePatch = buildSafeProfileUpdatePayload(SAuth, false, uni, false);
         resUpd = await supabase
           .from(TABLES.profiles)
           .update(safeBasePatch)
@@ -555,10 +613,19 @@ export function SyncStateProvider({ children }) {
       }
 
       if (!error && (!Array.isArray(updatedRows) || updatedRows.length === 0)) {
-        let resIns = await supabase.from(TABLES.profiles).insert({ id: authUid, ...safeExtPatch });
+        let resIns = await supabase
+          .from(TABLES.profiles)
+          .insert({ id: authUid, ...buildSafeProfileUpdatePayload(SAuth, true, uni, profHasSeasonColsRef.current) });
         error = resIns.error;
+        if (isColErr(error) && profHasSeasonColsRef.current) {
+          profHasSeasonColsRef.current = false;
+          resIns = await supabase
+            .from(TABLES.profiles)
+            .insert({ id: authUid, ...buildSafeProfileUpdatePayload(SAuth, true, uni, false) });
+          error = resIns.error;
+        }
         if (isColErr(error)) {
-          const safeBasePatch = buildSafeProfileUpdatePayload(SAuth, false, uni);
+          const safeBasePatch = buildSafeProfileUpdatePayload(SAuth, false, uni, false);
           resIns = await supabase.from(TABLES.profiles).insert({ id: authUid, ...safeBasePatch });
           error = resIns.error;
         }
@@ -571,13 +638,41 @@ export function SyncStateProvider({ children }) {
       /* Upsert 1 baris lengkap ke tabel terpadu public.user_sync_state (identik Web <-> Mobile) */
       let ussErr = null;
       try {
-        const ussRow = buildUserSyncStateRow(SAuth, uni, ussHasExpeditionColsRef.current);
+        const ussRow = buildUserSyncStateRow(
+          SAuth,
+          uni,
+          ussHasExpeditionColsRef.current,
+          ussHasSeasonColsRef.current
+        );
         if (ussRow) {
           let resUss = await supabase.from(TABLES.userSyncState).upsert(ussRow, { onConflict: 'user_id' });
-          if (resUss.error && /column|PGRST204|42703|mountain_expedition_progress|seen_question_ids/i.test(String(resUss.error.message || resUss.error.code))) {
-            ussHasExpeditionColsRef.current = false;
-            const ussCompat = buildUserSyncStateRow(SAuth, uni, false);
+          if (
+            resUss.error &&
+            /column|PGRST204|42703|season_xp|current_season_id|season_history|mountain_expedition_progress|seen_question_ids/i.test(
+              String(resUss.error.message || resUss.error.code)
+            )
+          ) {
+            const msg = String(resUss.error.message || '');
+            if (/season_xp|current_season_id|season_history/i.test(msg)) {
+              ussHasSeasonColsRef.current = false;
+            } else {
+              ussHasExpeditionColsRef.current = false;
+              ussHasSeasonColsRef.current = false;
+            }
+            const ussCompat = buildUserSyncStateRow(
+              SAuth,
+              uni,
+              ussHasExpeditionColsRef.current,
+              ussHasSeasonColsRef.current
+            );
             resUss = await supabase.from(TABLES.userSyncState).upsert(ussCompat, { onConflict: 'user_id' });
+            if (resUss.error && isColErr(resUss.error)) {
+              ussHasExpeditionColsRef.current = false;
+              ussHasSeasonColsRef.current = false;
+              resUss = await supabase
+                .from(TABLES.userSyncState)
+                .upsert(buildUserSyncStateRow(SAuth, uni, false, false), { onConflict: 'user_id' });
+            }
           }
           ussErr = resUss.error;
         }
@@ -786,6 +881,8 @@ export function SyncStateProvider({ children }) {
         const ullRow = libRes?.data?.[0] || null;
 
         if (!prof && !uss) {
+          const curSeasonXp = Number(stateRef.current?.season?.seasonXp ?? stateRef.current?.user?.seasonXp ?? stateRef.current?.user?.xp) || 0;
+          const curLeagueMeta = getTierBySeasonXp(curSeasonXp);
           if (cloudErrors.length) {
             const errTxt = cloudErrors[0];
             console.warn('[EkoPuncak Mobile Sync] Pull gagal:', errTxt);
@@ -793,9 +890,10 @@ export function SyncStateProvider({ children }) {
             lastSyncMetaRef.current = {
               ok: false,
               xp: Number(stateRef.current?.user?.xp) || 0,
+              seasonXp: curSeasonXp,
               streak: Number(stateRef.current?.user?.streak) || 0,
-              leagueId: getLeagueForXP(stateRef.current?.user?.xp || 0).id,
-              leagueName: getLeagueForXP(stateRef.current?.user?.xp || 0).name,
+              leagueId: curLeagueMeta.id,
+              leagueName: curLeagueMeta.name,
               conqueredCount: 0,
               error: errTxt,
             };
@@ -804,18 +902,20 @@ export function SyncStateProvider({ children }) {
             lastSyncMetaRef.current = {
               ok: true,
               xp: curXp,
+              seasonXp: curSeasonXp,
               streak: Number(stateRef.current?.user?.streak) || 0,
-              leagueId: getLeagueForXP(curXp).id,
-              leagueName: getLeagueForXP(curXp).name,
+              leagueId: curLeagueMeta.id,
+              leagueName: curLeagueMeta.name,
               conqueredCount: 0,
               error: null,
             };
           }
           if (seedFallback) {
-            stateRef.current = seedFallback;
-            setState(seedFallback);
-            await saveLocalState(seedFallback);
-            return seedFallback;
+            const normalizedSeed = finalizeProgressDraft(seedFallback, { recordActivity: false });
+            stateRef.current = normalizedSeed;
+            setState(normalizedSeed);
+            await saveLocalState(normalizedSeed);
+            return normalizedSeed;
           }
           return stateRef.current;
         }
@@ -1111,6 +1211,7 @@ export function SyncStateProvider({ children }) {
         delete mergedPrefs.badgesCount;
         delete mergedPrefs.canonicalSync;
         delete mergedPrefs.lastActiveDate;
+        delete mergedPrefs.season;
 
         const mergedActiveDates = Array.from(
           new Set([
@@ -1254,8 +1355,76 @@ export function SyncStateProvider({ children }) {
           mergedCounters.xpToday = Math.max(Number(mergedCounters.xpToday) || 0, mergedCore.daily_xp);
         }
 
+        // Merge Season XP, current_season_id, and season_history from cloud + local, then evaluate rollover
+        const curSeasonNow = getCurrentSeasonInfo();
+        const cloudSeasonCandidates = [];
+        const pushSeasonCand = (id, xp, history) => {
+          const cleanId = String(id || '').trim();
+          if (!cleanId) return;
+          cloudSeasonCandidates.push({
+            id: cleanId,
+            xp: Math.max(0, Math.floor(Number(xp) || 0)),
+            history: Array.isArray(history) ? history : [],
+          });
+        };
+        ussList.forEach((r) => {
+          if (!r) return;
+          pushSeasonCand(r.current_season_id, r.season_xp, r.season_history);
+          const stS = r.study_state?.season;
+          if (stS && typeof stS === 'object') pushSeasonCand(stS.currentId, stS.seasonXp, stS.history);
+          const csS = r.study_state?.canonicalSync;
+          if (csS && typeof csS === 'object') pushSeasonCand(csS.current_season_id, csS.season_xp, csS.season_history);
+        });
+        profList.forEach((r) => {
+          if (!r) return;
+          pushSeasonCand(r.current_season_id, r.season_xp, r.season_history);
+          const pS = r.preferences?.season;
+          if (pS && typeof pS === 'object') pushSeasonCand(pS.currentId, pS.seasonXp, pS.history);
+          const pjS = r.prefs_json?.canonicalSync;
+          if (pjS && typeof pjS === 'object') pushSeasonCand(pjS.current_season_id, pjS.season_xp, pjS.season_history);
+        });
+
+        const mergedSeasonHistory = cloudSeasonCandidates.reduce(
+          (acc, c) => mergeSeasonHistories(acc, c.history),
+          mergeSeasonHistories(base.season?.history, [])
+        );
+        const sameSeasonCloud = cloudSeasonCandidates.filter((c) => c.id === curSeasonNow.id);
+        const olderSeasonCloud = cloudSeasonCandidates.filter((c) => c.id && c.id !== curSeasonNow.id);
+        const localCurSeasonId = base.season && typeof base.season.currentId === 'string' ? base.season.currentId.trim() : '';
+        const localSeasonXp = Math.max(0, Math.floor(Number(base.season?.seasonXp) || 0));
+        const maxCloudSameSeasonXp = sameSeasonCloud.length
+          ? Math.max(...sameSeasonCloud.map((c) => c.xp))
+          : -1;
+
+        let nextSeasonDraft = base.season && typeof base.season === 'object' ? { ...base.season } : null;
+        if (sameSeasonCloud.length) {
+          nextSeasonDraft = {
+            ...(nextSeasonDraft || {}),
+            currentId: curSeasonNow.id,
+            seasonNumber: curSeasonNow.number,
+            seasonXp: localCurSeasonId === curSeasonNow.id ? Math.max(localSeasonXp, maxCloudSameSeasonXp) : maxCloudSameSeasonXp,
+            history: mergedSeasonHistory,
+            pendingResetNotice: nextSeasonDraft?.pendingResetNotice || null,
+          };
+        } else if (olderSeasonCloud.length && !mergedSeasonHistory.some((h) => h.seasonId === olderSeasonCloud[0].id)) {
+          const topOld = [...olderSeasonCloud].sort((a, b) => b.xp - a.xp)[0];
+          nextSeasonDraft = {
+            ...(nextSeasonDraft || {}),
+            currentId: topOld.id,
+            seasonXp: topOld.xp,
+            history: mergedSeasonHistory,
+            pendingResetNotice: nextSeasonDraft?.pendingResetNotice || null,
+          };
+        } else if (!cloudSeasonCandidates.length && localSeasonXp === 0 && finalXP > 0) {
+          // First hydration for legacy cloud account without season metadata yet
+          nextSeasonDraft = null;
+        } else if (nextSeasonDraft) {
+          nextSeasonDraft.history = mergedSeasonHistory;
+        }
+
         const rawNextState = {
           ...base,
+          season: nextSeasonDraft,
           prefs: mergedPrefs,
           grade: mergedGrade,
           chapters: mergedChapters,
@@ -1349,6 +1518,8 @@ export function SyncStateProvider({ children }) {
               profSafe.teacher_asn_type ?? prefs?.teacherMeta?.teacherAsnType ?? base.user?.teacherAsnType ?? null,
           },
         };
+        const rollPreview = evaluateSeasonRollover(rawNextState);
+        const seasonChangedByCloud = Boolean(rollPreview?.changed);
         const nextState = finalizeProgressDraft(rawNextState, { recordActivity: false });
         stateRef.current = nextState;
         setState(nextState);
@@ -1398,10 +1569,12 @@ export function SyncStateProvider({ children }) {
         const conqueredCount = Object.values(nextState.mountainExpeditionProgress?.mountains || {}).filter(
           (m) => Number(m?.stars) >= 1
         ).length;
-        const resolvedLeague = getLeagueForXP(nextState.user?.xp || 0);
+        const resolvedSeasonXp = Math.max(0, Number(nextState.season?.seasonXp ?? nextState.user?.seasonXp) || 0);
+        const resolvedLeague = getTierBySeasonXp(resolvedSeasonXp);
         lastSyncMetaRef.current = {
           ok: true,
           xp: Number(nextState.user?.xp) || 0,
+          seasonXp: resolvedSeasonXp,
           streak: Number(nextState.user?.streak) || 0,
           leagueId: resolvedLeague.id,
           leagueName: resolvedLeague.name,
@@ -1411,7 +1584,7 @@ export function SyncStateProvider({ children }) {
 
         /* Auto-heal & Auto-sync saat login/load sesi:
            1) Jika baris public.profiles belum ada atau belum lengkap (school/full_name/role guru kosong), upsert otomatis sekali.
-           2) Jika hasil merge Mobile lebih tinggi daripada Cloud, dorong balik ke Supabase. */
+           2) Jika hasil merge Mobile lebih tinggi daripada Cloud atau terjadi rollover/migrasi season, dorong balik ke Supabase. */
         const mergedXp = Number(nextState.user?.xp) || 0;
         const mergedStreak = Number(nextState.user?.streak) || 0;
         const mergedMtnCnt = Object.keys(nextState.mountainExpeditionProgress?.mountains || {}).length;
@@ -1424,6 +1597,8 @@ export function SyncStateProvider({ children }) {
           (nextState.user?.role === 'teacher' && prof.role !== 'teacher');
         if (
           profileIncomplete ||
+          seasonChangedByCloud ||
+          (maxCloudSameSeasonXp >= 0 && resolvedSeasonXp > maxCloudSameSeasonXp) ||
           mergedXp > cloudXP ||
           mergedXp > canonicalRowXp ||
           mergedStreak > cloudStreak ||
@@ -1454,20 +1629,24 @@ export function SyncStateProvider({ children }) {
         console.warn('[EkoPuncak Mobile Sync] hydrateFromCloud error:', errMsg);
         setSyncOnline(false);
         const curXp = Number(stateRef.current?.user?.xp) || 0;
+        const curSeasonXp = Number(stateRef.current?.season?.seasonXp ?? stateRef.current?.user?.seasonXp ?? curXp) || 0;
+        const curLeagueErr = getTierBySeasonXp(curSeasonXp);
         lastSyncMetaRef.current = {
           ok: false,
           xp: curXp,
+          seasonXp: curSeasonXp,
           streak: Number(stateRef.current?.user?.streak) || 0,
-          leagueId: getLeagueForXP(curXp).id,
-          leagueName: getLeagueForXP(curXp).name,
+          leagueId: curLeagueErr.id,
+          leagueName: curLeagueErr.name,
           conqueredCount: 0,
           error: errMsg,
         };
         if (seedFallback) {
-          stateRef.current = seedFallback;
-          setState(seedFallback);
-          await saveLocalState(seedFallback);
-          return seedFallback;
+          const normalizedSeed = finalizeProgressDraft(seedFallback, { recordActivity: false });
+          stateRef.current = normalizedSeed;
+          setState(normalizedSeed);
+          await saveLocalState(normalizedSeed);
+          return normalizedSeed;
         }
         return null;
       }
@@ -1482,6 +1661,7 @@ export function SyncStateProvider({ children }) {
 
   const refreshLeaderboard = useCallback(async (gradeOverride = null) => {
     const targetGrade = getCurrentGrade(gradeOverride);
+    const activeSeasonId = getCurrentSeasonInfo().id;
     try {
       let data = null;
       /* Prioritaskan RPC aman non-PII get_leaderboard_public (tanpa email/NIP/NUPTK) */
@@ -1496,13 +1676,28 @@ export function SyncStateProvider({ children }) {
       } catch (e) {}
 
       if (!Array.isArray(data)) {
-        const res = await supabase
-          .from(TABLES.profiles)
-          .select('id,full_name,school,grade,xp_total,streak_days,avatar_url,avatar_config')
-          .eq('grade', targetGrade)
-          .order('xp_total', { ascending: false })
-          .limit(200);
-        data = res.data;
+        if (profHasSeasonColsRef.current) {
+          const resSeason = await supabase
+            .from(TABLES.profiles)
+            .select('id,full_name,school,grade,xp_total,season_xp,current_season_id,streak_days,avatar_url,avatar_config')
+            .eq('grade', targetGrade)
+            .order('season_xp', { ascending: false })
+            .limit(200);
+          if (!resSeason.error && Array.isArray(resSeason.data)) {
+            data = resSeason.data;
+          } else if (resSeason.error && /column|PGRST204|42703|season_xp|current_season_id/i.test(String(resSeason.error.message || resSeason.error.code || ''))) {
+            profHasSeasonColsRef.current = false;
+          }
+        }
+        if (!Array.isArray(data)) {
+          const res = await supabase
+            .from(TABLES.profiles)
+            .select('id,full_name,school,grade,xp_total,streak_days,avatar_url,avatar_config')
+            .eq('grade', targetGrade)
+            .order('xp_total', { ascending: false })
+            .limit(200);
+          data = res.data;
+        }
       }
 
       if (!Array.isArray(data)) return;
@@ -1522,6 +1717,13 @@ export function SyncStateProvider({ children }) {
             (r.avatar_meta && typeof r.avatar_meta === 'object' ? r.avatar_meta : null) ||
             (prefs.avatar && typeof prefs.avatar === 'object' ? prefs.avatar : {});
           const xp = Math.max(0, Number(r.xp_total ?? r.xp) || 0);
+          const rowSeasonId = String(r.current_season_id || '').trim();
+          const hasSeasonCol = r.season_xp !== undefined && r.season_xp !== null;
+          const seasonXpVal = hasSeasonCol && (!rowSeasonId || rowSeasonId === activeSeasonId)
+            ? Math.max(0, Math.floor(Number(r.season_xp) || 0))
+            : hasSeasonCol && rowSeasonId && rowSeasonId !== activeSeasonId
+              ? getSoftResetTarget(Number(r.season_xp) || 0).resetStartXp
+              : Math.min(xp, SEASON_CONFIG.legacyMigrationCapXp);
           return {
             id: r.id,
             name: r.full_name || r.username || 'Pendaki',
@@ -1530,7 +1732,11 @@ export function SyncStateProvider({ children }) {
             grade: Number(r.grade) || targetGrade,
             xp,
             xp_total: xp,
-            streak: Number(r.streak) || 0,
+            seasonXp: seasonXpVal,
+            season_xp: seasonXpVal,
+            currentSeasonId: rowSeasonId || activeSeasonId,
+            leagueTier: getTierBySeasonXp(seasonXpVal).id,
+            streak: Number(r.streak_days ?? r.streak) || 0,
             summits: summitMap[r.id] || 0,
             avatarType: avMeta.avatarType || (r.avatar_url || r.avatar_image ? 'upload' : 'initial'),
             avatarUrl: r.avatar_url || r.avatar_image || avMeta.avatarUrl || avMeta.avatarImage || '',
@@ -1540,7 +1746,7 @@ export function SyncStateProvider({ children }) {
             avatarConfig: r.avatar_config || avMeta.avatarConfig || null,
           };
         })
-        .sort((a, b) => b.xp - a.xp || b.streak - a.streak);
+        .sort((a, b) => (b.seasonXp - a.seasonXp) || (b.xp - a.xp) || (b.streak - a.streak));
       setLeaderboard(list);
     } catch (e) {}
   }, [getCurrentGrade]);
@@ -2249,16 +2455,12 @@ export function SyncStateProvider({ children }) {
       if (!gain) return;
       updateState((prev) => {
         const today = todayKey();
-        const prevXP = Number(prev.user.xp) || 0;
-        const nextXP = prevXP + gain;
+        const xpApplied = applyXpGainToState(prev, gain);
         const isSameDay = prev.counters?.day === today;
         const draft = {
           ...prev,
-          user: {
-            ...prev.user,
-            xp: nextXP,
-            xp_total: nextXP,
-          },
+          season: xpApplied.season,
+          user: xpApplied.user,
           counters: {
             ...prev.counters,
             day: today,
@@ -2270,6 +2472,22 @@ export function SyncStateProvider({ children }) {
     },
     [updateState]
   );
+
+  const dismissSeasonResetNotice = useCallback(() => {
+    updateState(
+      (prev) => {
+        if (!prev?.season?.pendingResetNotice) return prev;
+        return {
+          ...prev,
+          season: {
+            ...prev.season,
+            pendingResetNotice: null,
+          },
+        };
+      },
+      { immediateCloud: false, silentCosmetics: true }
+    );
+  }, [updateState]);
 
   const recordCheckpointResult = useCallback(
     (trailId, nodeIndex, score, total, elapsedMs = null) => {
@@ -2288,7 +2506,7 @@ export function SyncStateProvider({ children }) {
           const nextPos = passed ? Math.min(maxP, Math.max(curT.pos || 0, nodeIndex)) : Math.max(0, curT.pos || 0);
           const reachedSummit = passed && nextPos >= maxP;
           const totalGain = xpGain + (reachedSummit ? 200 : 0);
-          const nextXP = (Number(prev.user.xp) || 0) + totalGain;
+          const xpApplied = applyXpGainToState(prev, totalGain);
           const today = todayKey();
           const isSameDay = prev.counters?.day === today;
           const chNode = trail.nodes?.[nodeIndex];
@@ -2317,11 +2535,8 @@ export function SyncStateProvider({ children }) {
                 best: nextBest,
               },
             },
-            user: {
-              ...prev.user,
-              xp: nextXP,
-              xp_total: nextXP,
-            },
+            season: xpApplied.season,
+            user: xpApplied.user,
             counters: {
               ...prev.counters,
               day: today,
@@ -2501,7 +2716,7 @@ export function SyncStateProvider({ children }) {
           const curT = prev.mountain?.[tid] || { pos: 0, attempts: 0, summits: 0, correct: 0, wrong: 0, best: null };
           const maxLegacy = tid === 'mikro' ? 12 : tid === 'akuntansi' ? 9 : 10;
           const totalPosDone = Object.values(nextMtns).reduce((s, item) => s + (Number(item?.completedPos) || 0), 0);
-          const nextXP = (Number(prev.user?.xp) || 0) + xpGain;
+          const xpApplied = applyXpGainToState(prev, xpGain);
           const today = todayKey();
           const isSameDay = prev.counters?.day === today;
 
@@ -2524,11 +2739,8 @@ export function SyncStateProvider({ children }) {
                 wrong: (Number(curT.wrong) || 0) + (safeTotal - safeScore),
               },
             },
-            user: {
-              ...prev.user,
-              xp: nextXP,
-              xp_total: nextXP,
-            },
+            season: xpApplied.season,
+            user: xpApplied.user,
             challenges: {
               ...(prev.challenges || { speedrunBest: { 10: 0, 11: 0, 12: 0 }, suddenDeathBest: { 10: 0, 11: 0, 12: 0 }, bossCleared: {} }),
               ...(passed && accuracyPct >= 80 && elapsedMs && Number(elapsedMs) > 0 && Number(elapsedMs) <= 90000
@@ -2564,7 +2776,7 @@ export function SyncStateProvider({ children }) {
           if (list.includes(videoId)) return prev;
           added = true;
           const nextVideos = [...list, videoId];
-          const nextXP = (Number(prev.user.xp) || 0) + 20;
+          const xpApplied = applyXpGainToState(prev, 20);
           const today = todayKey();
           const isSameDay = prev.counters?.day === today;
           const nextChapters = chapterId
@@ -2574,11 +2786,8 @@ export function SyncStateProvider({ children }) {
             ...prev,
             chapters: nextChapters,
             videosWatched: nextVideos,
-            user: {
-              ...prev.user,
-              xp: nextXP,
-              xp_total: nextXP,
-            },
+            season: xpApplied.season,
+            user: xpApplied.user,
             counters: {
               ...prev.counters,
               day: today,
@@ -2634,7 +2843,7 @@ export function SyncStateProvider({ children }) {
           if (list.includes(pdfId)) return prev;
           added = true;
           const nextPdfs = [...list, pdfId];
-          const nextXP = (Number(prev.user.xp) || 0) + 15;
+          const xpApplied = applyXpGainToState(prev, 15);
           const today = todayKey();
           const isSameDay = prev.counters?.day === today;
           const nextChapters = chapterId
@@ -2644,11 +2853,8 @@ export function SyncStateProvider({ children }) {
             ...prev,
             chapters: nextChapters,
             pdfsRead: nextPdfs,
-            user: {
-              ...prev.user,
-              xp: nextXP,
-              xp_total: nextXP,
-            },
+            season: xpApplied.season,
+            user: xpApplied.user,
             counters: {
               ...prev.counters,
               day: today,
@@ -2766,7 +2972,7 @@ export function SyncStateProvider({ children }) {
         const vKey = videoRole ? `${chapterId}:${videoRole}` : null;
         const alreadyWatched = vKey ? prev.videosWatched.includes(vKey) : true;
         const gain = (!alreadyRead ? 30 : 0) + (!alreadyWatched ? 35 : 0);
-        const nextXP = (Number(prev.user.xp) || 0) + gain;
+        const xpApplied = applyXpGainToState(prev, gain);
         const today = todayKey();
         const isSameDay = prev.counters?.day === today;
         const draft = {
@@ -2774,11 +2980,8 @@ export function SyncStateProvider({ children }) {
           chapters: { ...prev.chapters, [chapterId]: { ...prevCh, read: true } },
           videosWatched:
             vKey && !alreadyWatched ? [...prev.videosWatched, vKey] : prev.videosWatched,
-          user: {
-            ...prev.user,
-            xp: nextXP,
-            xp_total: nextXP,
-          },
+          season: xpApplied.season,
+          user: xpApplied.user,
           counters: {
             ...prev.counters,
             day: today,
@@ -2942,7 +3145,7 @@ export function SyncStateProvider({ children }) {
 
       updateState(
         (prev) => {
-          const nextXP = (Number(prev.user.xp) || 0) + totalXp;
+          const xpApplied = applyXpGainToState(prev, totalXp);
           const today = todayKey();
           const isSameDay = prev.counters?.day === today;
           const batchTotal = cloudRows.length;
@@ -2950,11 +3153,8 @@ export function SyncStateProvider({ children }) {
           const draft = {
             ...prev,
             questionAttempts: nextBag,
-            user: {
-              ...prev.user,
-              xp: nextXP,
-              xp_total: nextXP,
-            },
+            season: xpApplied.season,
+            user: xpApplied.user,
             counters: {
               ...prev.counters,
               day: today,
@@ -3096,18 +3296,15 @@ export function SyncStateProvider({ children }) {
 
       updateState(
         (prev) => {
-          const nextXP = (Number(prev.user.xp) || 0) + newlyAwardedXp;
+          const xpApplied = applyXpGainToState(prev, newlyAwardedXp);
           const today = todayKey();
           const isSameDay = prev.counters?.day === today;
           const draft = {
             ...prev,
             questionAttempts: nextBag,
             subchapterResults: { ...(prev.subchapterResults || {}), [subchapterCode]: resultSummary },
-            user: {
-              ...prev.user,
-              xp: nextXP,
-              xp_total: nextXP,
-            },
+            season: xpApplied.season,
+            user: xpApplied.user,
             counters: {
               ...prev.counters,
               day: today,
@@ -3665,15 +3862,12 @@ export function SyncStateProvider({ children }) {
           (prev) => {
             const today = todayKey();
             const isSameDay = prev.counters?.day === today;
-            const nextXP = (Number(prev.user.xp) || 0) + xpGain;
+            const xpApplied = applyXpGainToState(prev, xpGain);
             const draft = {
               ...prev,
               badges: won ? Array.from(new Set([...(prev.badges || []), 'juara-battle'])) : prev.badges,
-              user: {
-                ...prev.user,
-                xp: nextXP,
-                xp_total: nextXP,
-              },
+              season: xpApplied.season,
+              user: xpApplied.user,
               counters: {
                 ...prev.counters,
                 day: today,
@@ -3739,7 +3933,7 @@ export function SyncStateProvider({ children }) {
         }
 
         if (savedStateStr && parsedSavedState) {
-          const parsed = parsedSavedState;
+          const parsed = finalizeProgressDraft(parsedSavedState, { recordActivity: false });
           if (mounted && parsed?.user?.id) {
             const authUid = sbSession?.user?.id || parsed.user.id;
             const authEmail = sbSession?.user?.email || parsed.user.email || '';
@@ -3946,7 +4140,34 @@ export function SyncStateProvider({ children }) {
     return [10, 11, 12].includes(g) ? g : 11;
   }, [state?.user?.kelas, state?.grade]);
 
-  const leagueInfo = useMemo(() => getLeagueForXP(state?.user?.xp || 0), [state?.user?.xp]);
+  const seasonInfo = useMemo(
+    () => getCurrentSeasonInfo(),
+    [state?.season?.currentId, state?.season?.updatedAt]
+  );
+
+  const seasonState = useMemo(() => {
+    const raw = state?.season && typeof state.season === 'object' ? state.season : null;
+    const totalXp = Math.max(0, Math.floor(Number(state?.user?.xp_total ?? state?.user?.xp) || 0));
+    const hasExplicit = Boolean(
+      (raw && typeof raw.currentId === 'string' && raw.currentId.trim()) ||
+      state?.user?.seasonXp !== undefined ||
+      state?.user?.season_xp !== undefined
+    );
+    const seasonXp = hasExplicit
+      ? Math.max(0, Math.floor(Number(raw?.seasonXp ?? state?.user?.seasonXp ?? state?.user?.season_xp) || 0))
+      : Math.min(totalXp, SEASON_CONFIG.legacyMigrationCapXp);
+    const tier = getTierBySeasonXp(seasonXp);
+    return {
+      currentId: raw?.currentId || seasonInfo.id,
+      seasonNumber: Number(raw?.seasonNumber) || seasonInfo.number,
+      seasonXp,
+      currentTierId: tier.id,
+      history: mergeSeasonHistories(raw?.history, []),
+      pendingResetNotice: raw?.pendingResetNotice || null,
+    };
+  }, [state?.season, state?.user?.xp, state?.user?.xp_total, state?.user?.seasonXp, state?.user?.season_xp, seasonInfo.id, seasonInfo.number]);
+
+  const leagueInfo = useMemo(() => getTierBySeasonXp(seasonState.seasonXp), [seasonState.seasonXp]);
   const levelInfo = useMemo(() => getLevelInfo(state?.user?.xp || 0), [state?.user?.xp]);
   const unifiedProgress = useMemo(
     () => computeUnifiedGradeProgress(state, { grade: userGrade }),
@@ -3960,6 +4181,9 @@ export function SyncStateProvider({ children }) {
     syncOnline,
     leagueInfo,
     levelInfo,
+    seasonInfo,
+    seasonState,
+    dismissSeasonResetNotice,
     unifiedProgress,
     chapters: CHAPTERS,
     trails: TRAILS,

@@ -117,6 +117,8 @@ export default function DashboardScreen({ navigation }) {
     syncOnline,
     leagueInfo,
     levelInfo,
+    seasonInfo,
+    seasonState,
     unifiedProgress,
     chapters,
     trails,
@@ -317,6 +319,14 @@ export default function DashboardScreen({ navigation }) {
   const firstName = getPreferredFirstName(user.name, 'Pendaki');
   const xpTodayVal = Number(state?.counters?.xpToday) || 0;
   const dailyTargetVal = Math.max(1, Number(user.dailyTarget) || 200);
+  const mySeasonXp = Math.max(0, Number(seasonState?.seasonXp ?? user.seasonXp) || 0);
+  const myTotalXp = Math.max(0, Number(user.xp_total ?? user.xp) || 0);
+  const activeSeasonNum = Number(seasonInfo?.number) || 1;
+  const seasonDaysLeft = Math.max(0, Number(seasonInfo?.remainingDays) || 0);
+  const seasonHoursLeft = Math.max(1, Number(seasonInfo?.remainingHours) || 0);
+  const seasonBadgeText = seasonDaysLeft > 0
+    ? t('season.badge', { num: activeSeasonNum, days: seasonDaysLeft })
+    : t('season.badgeHours', { num: activeSeasonNum, hours: seasonHoursLeft });
   const videoPct = gradeVideos.length ? Math.min(100, Math.round((watchedGradeCount / gradeVideos.length) * 100)) : 0;
   const pdfPct = gradeTextbooks.length ? Math.min(100, Math.round((pdfReadGradeCount / gradeTextbooks.length) * 100)) : 0;
 
@@ -373,7 +383,7 @@ export default function DashboardScreen({ navigation }) {
           </View>
         </View>
 
-        {/* Hero Card Ekspedisi Modern (Gradien Hijau Zamrud + Emblem Liga + Progress XP + CTA Utama) */}
+        {/* Hero Card Ekspedisi Modern (Gradien Hijau Zamrud + Emblem 7 Liga + Season Aktif + Progress XP Musim + CTA Utama) */}
         <LinearGradient
           colors={['#059669', '#047857']}
           start={{ x: 0, y: 0 }}
@@ -386,24 +396,32 @@ export default function DashboardScreen({ navigation }) {
             style={styles.heroTopRow}
           >
             <View style={{ flex: 1, minWidth: 0 }}>
-              <View style={styles.heroEyebrowPill}>
-                <Ionicons name="sparkles" size={11} color="#D1FAE5" />
-                <Text style={styles.heroEyebrowTxt} numberOfLines={1}>
-                  {`Ekspedisi ${t('common.gradeLabel', { grade: userGrade })} · Lv.${levelInfo.level}`}
-                </Text>
+              <View style={styles.heroEyebrowRow}>
+                <View style={styles.heroEyebrowPill}>
+                  <Ionicons name="sparkles" size={11} color="#D1FAE5" />
+                  <Text style={styles.heroEyebrowTxt} numberOfLines={1}>
+                    {`Ekspedisi ${t('common.gradeLabel', { grade: userGrade })} · Lv.${levelInfo.level}`}
+                  </Text>
+                </View>
+                <View style={styles.heroSeasonPill}>
+                  <Ionicons name="calendar-outline" size={11} color="#FEF3C7" />
+                  <Text style={styles.heroSeasonTxt} numberOfLines={1}>
+                    {seasonBadgeText}
+                  </Text>
+                </View>
               </View>
               <Text style={styles.heroLeagueTitle} numberOfLines={1}>
                 {localizeLeague(leagueInfo.id, leagueInfo.name)}
               </Text>
-              <Text style={styles.heroXpLine}>
-                {`${Number(user.xp || 0).toLocaleString('id-ID')} XP`}
-                <Text style={styles.heroXpSub}>
-                  {` · ${unlockedBadgeCount}/${totalBadgeCount} lencana`}
-                </Text>
+              <Text style={styles.heroXpLine} numberOfLines={1}>
+                {`${mySeasonXp.toLocaleString('id-ID')} ${t('season.xpLabel')}`}
+              </Text>
+              <Text style={styles.heroTotalSub} numberOfLines={1}>
+                {`${t('season.totalXpLabel')}: ${myTotalXp.toLocaleString('id-ID')} XP · ${t('dash.badgesCount', { count: unlockedBadgeCount, total: totalBadgeCount })}`}
               </Text>
             </View>
             <View style={styles.heroEmblemWrap}>
-              <LeagueRankEmblem tier={leagueInfo.id} size={46} showGlow={true} animate={false} />
+              <LeagueRankEmblem tier={leagueInfo.id} size={50} showGlow={true} animate={false} />
             </View>
           </TouchableOpacity>
 
@@ -411,11 +429,14 @@ export default function DashboardScreen({ navigation }) {
             <View style={styles.heroProgTrack}>
               <View style={[styles.heroProgFill, { width: `${Math.max(4, leagueInfo.pct)}%` }]} />
             </View>
-            <T style={styles.heroNextHint} numberOfLines={1}>
+            <Text style={styles.heroNextHint} numberOfLines={1}>
               {leagueInfo.nextTier
-                ? `${Number(leagueInfo.xpToNext || 0).toLocaleString('id-ID')} XP lagi menuju ${localizeLeague(leagueInfo.nextTier.id, leagueInfo.nextTier.name)}`
-                : 'Kasta Tertinggi Liga Ekonomi Tercapai!'}
-            </T>
+                ? t('dash.xpToNextLeague', {
+                    xp: Number(leagueInfo.xpToNext || 0).toLocaleString('id-ID'),
+                    league: localizeLeague(leagueInfo.nextTier.id, leagueInfo.nextTier.name),
+                  })
+                : t('dash.topTierReached')}
+            </Text>
           </View>
 
           <TouchableOpacity
@@ -1504,6 +1525,13 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
   },
   heroTopRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  heroEyebrowRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 6,
+  },
   heroEyebrowPill: {
     alignSelf: 'flex-start',
     flexDirection: 'row',
@@ -1513,12 +1541,25 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: 99,
     backgroundColor: 'rgba(255,255,255,0.16)',
-    marginBottom: 6,
   },
   heroEyebrowTxt: { fontSize: 11, fontWeight: '700', color: '#ECFDF5' },
+  heroSeasonPill: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 99,
+    backgroundColor: 'rgba(15, 23, 42, 0.24)',
+    borderWidth: 1,
+    borderColor: 'rgba(254, 243, 199, 0.35)',
+  },
+  heroSeasonTxt: { fontSize: 10.5, fontWeight: '800', color: '#FEF3C7' },
   heroLeagueTitle: { fontSize: 20, fontWeight: '900', color: '#FFFFFF' },
   heroXpLine: { fontSize: 14, fontWeight: '800', color: '#FEF3C7', marginTop: 2 },
   heroXpSub: { fontSize: 12, fontWeight: '600', color: '#D1FAE5' },
+  heroTotalSub: { fontSize: 11.5, fontWeight: '600', color: '#D1FAE5', marginTop: 2 },
   heroEmblemWrap: {
     width: 58,
     height: 58,

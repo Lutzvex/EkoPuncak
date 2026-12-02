@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, getLeagueForXP, LEAGUE_TIERS, UI } from '../theme/colors';
+import { SEASON_CONFIG, getCurrentSeasonInfo, getTierById } from '../core/season-engine';
 import { useSyncState } from '../context/SyncStateContext';
 import { useTheme } from '../context/ThemeContext';
 import { T, useLiveTranslator } from '../i18n/LiveTranslatorContext';
@@ -38,7 +39,21 @@ const LEAGUE_ICONS = {
   gold: 'trophy-outline',
   sapphire: 'diamond-outline',
   emerald: 'ribbon-outline',
+  diamond: 'sparkles-outline',
+  zenith: 'flame-outline',
 };
+
+function resolveEntrySeasonXp(entry) {
+  if (!entry || typeof entry !== 'object') return 0;
+  if (entry.seasonXp !== undefined && entry.seasonXp !== null) {
+    return Math.max(0, Math.floor(Number(entry.seasonXp) || 0));
+  }
+  if (entry.season_xp !== undefined && entry.season_xp !== null) {
+    return Math.max(0, Math.floor(Number(entry.season_xp) || 0));
+  }
+  const fallbackTotal = Math.max(0, Math.floor(Number(entry.xp_total ?? entry.xp) || 0));
+  return Math.min(fallbackTotal, SEASON_CONFIG.legacyMigrationCapXp);
+}
 
 function formatXpDot(n) {
   return String(Math.max(0, Math.round(Number(n) || 0))).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
@@ -57,6 +72,9 @@ export default function LeaderboardScreen({ navigation }) {
     userGrade,
     leaderboard,
     leagueInfo,
+    seasonInfo,
+    seasonState,
+    dismissSeasonResetNotice,
     unifiedProgress,
     refreshLeaderboard,
     setAvatarStudioOpen,
@@ -78,6 +96,16 @@ export default function LeaderboardScreen({ navigation }) {
   const [badgeFilter, setBadgeFilter] = useState('all');
   const [scope, setScope] = useState('league');
   const [selectedTierId, setSelectedTierId] = useState(leagueInfo.id);
+  const [rulesModalOpen, setRulesModalOpen] = useState(false);
+  const [liveSeason, setLiveSeason] = useState(() => seasonInfo || getCurrentSeasonInfo());
+
+  useEffect(() => {
+    setLiveSeason(seasonInfo || getCurrentSeasonInfo());
+    const id = setInterval(() => {
+      setLiveSeason(getCurrentSeasonInfo());
+    }, 60000);
+    return () => clearInterval(id);
+  }, [seasonInfo]);
 
   /* Active Mini-Mode Modal State */
   const [arenaMode, setArenaMode] = useState(null); // null | { kind: 'speedrun'|'sudden'|'boss', pool, idx, correct, wrong, streak, scorePts, timeLeft, boss, finished, failedQ, failedPick }
@@ -116,6 +144,11 @@ export default function LeaderboardScreen({ navigation }) {
   }, [arenaMode?.kind, arenaMode?.finished, addXP, recordChallengeRun, userGrade]);
 
   const user = state?.user || {};
+  const myTotalXp = Math.max(0, Math.floor(Number(user?.xp_total ?? user?.xp) || 0));
+  const mySeasonXp = Math.max(0, Math.floor(Number(seasonState?.seasonXp ?? user?.seasonXp) || 0));
+  const activeSeason = liveSeason || seasonInfo || getCurrentSeasonInfo();
+  const seasonHistory = Array.isArray(seasonState?.history) ? seasonState.history : [];
+  const pendingResetNotice = seasonState?.pendingResetNotice || null;
   const metrics = useMemo(() => unifiedProgress?.metrics || getMetrics(state, userGrade), [unifiedProgress, state, userGrade]);
   const dailyQuests = useMemo(
     () => (unifiedProgress?.dailyQuests?.length ? unifiedProgress.dailyQuests : getDailyQuests(userGrade)),
@@ -149,18 +182,29 @@ export default function LeaderboardScreen({ navigation }) {
       id: myId,
       name: user?.name || 'Pendaki',
       school: user?.school || 'SMA Indonesia',
-      xp: Number(user?.xp_total ?? user?.xp) || 0,
+      xp: myTotalXp,
+      xp_total: myTotalXp,
+      seasonXp: mySeasonXp,
+      season_xp: mySeasonXp,
       grade: userGrade,
     };
-    const gradePeers = (Array.isArray(leaderboard) ? leaderboard : []).filter(
-      (e) => e && (e.id === myId || (Number(e.grade || e.kelas) || userGrade) === userGrade)
-    );
+    const gradePeers = (Array.isArray(leaderboard) ? leaderboard : [])
+      .filter((e) => e && (e.id === myId || (Number(e.grade || e.kelas) || userGrade) === userGrade))
+      .map((e) => ({
+        ...e,
+        seasonXp: resolveEntrySeasonXp(e),
+      }));
     const hasMe = gradePeers.some((e) => e.id === myId);
     const merged = hasMe
       ? gradePeers.map((e) => (e.id === myId ? { ...e, ...myEntry } : e))
       : [myEntry, ...gradePeers];
-    return merged.sort((a, b) => (Number(b.xp) || 0) - (Number(a.xp) || 0));
-  }, [leaderboard, user, userGrade]);
+    return merged.sort(
+      (a, b) =>
+        (resolveEntrySeasonXp(b) - resolveEntrySeasonXp(a)) ||
+        ((Number(b.xp) || 0) - (Number(a.xp) || 0)) ||
+        ((Number(b.streak) || 0) - (Number(a.streak) || 0))
+    );
+  }, [leaderboard, user, userGrade, myTotalXp, mySeasonXp]);
 
   const filtered = useMemo(() => {
     const myId = user?.id || 'me-local';
@@ -171,12 +215,13 @@ export default function LeaderboardScreen({ navigation }) {
       );
     }
     if (scope === 'league') {
-      return fullList.filter((e) => getLeagueForXP(e.xp || 0).id === selectedTierId);
+      return fullList.filter((e) => getLeagueForXP(resolveEntrySeasonXp(e)).id === selectedTierId);
     }
     return fullList;
   }, [fullList, scope, selectedTierId, user.id, user.school]);
 
-  const selectedTier = LEAGUE_TIERS.find((t) => t.id === selectedTierId) || leagueInfo;
+  const selectedTier = LEAGUE_TIERS.find((tierItem) => tierItem.id === selectedTierId) || leagueInfo;
+  const selectedResetTarget = getTierById(selectedTier.resetToId || 'bronze');
 
   const startSpeedrun = () => {
     const pool = buildGradeQuestionPool(userGrade, 40);
@@ -331,7 +376,7 @@ export default function LeaderboardScreen({ navigation }) {
             </Text>
           </View>
           <Text style={[styles.sub, { color: theme.muted }]} numberOfLines={1}>
-            {localizeLeague(leagueInfo.id, leagueInfo.name)} · {formatXpDot(user.xp || 0)} XP · {unlockedAchsCount}/{totalBadgesCount} {tr('Lencana')}
+            {localizeLeague(leagueInfo.id, leagueInfo.name)} · {formatXpDot(mySeasonXp)} {t('season.xpLabel')} · {unlockedAchsCount}/{totalBadgesCount} {tr('Lencana')}
           </Text>
         </View>
         <TouchableOpacity onPress={() => setAvatarStudioOpen(true)} style={[styles.headBtn, { backgroundColor: theme.elevated }]}>
@@ -563,13 +608,99 @@ export default function LeaderboardScreen({ navigation }) {
             )}
           </View>
         ) : (
-          /* TAB LIGA & PERINGKAT 5 KASTA */
+          /* TAB LIGA & PERINGKAT 7 KASTA + SISTEM SEASON */
           <View>
+            {/* Banner Season Aktif + Hitung Mundur + Aturan Turun Kasta */}
+            <View
+              style={[
+                styles.seasonBannerCard,
+                {
+                  backgroundColor: isDark ? '#111C33' : '#EEF2FF',
+                  borderColor: isDark ? 'rgba(99, 102, 241, 0.42)' : '#C7D2FE',
+                },
+              ]}
+            >
+              <View style={styles.seasonBannerTop}>
+                <View style={[styles.seasonLivePill, { backgroundColor: isDark ? 'rgba(99, 102, 241, 0.25)' : '#E0E7FF' }]}>
+                  <Ionicons name="calendar-outline" size={12} color={isDark ? '#A5B4FC' : '#4338CA'} />
+                  <Text style={[styles.seasonLiveTxt, { color: isDark ? '#C7D2FE' : '#3730A3' }]} numberOfLines={1}>
+                    {t('season.activeBanner', { num: activeSeason.number })}
+                  </Text>
+                </View>
+                <View style={styles.seasonCountdownWrap}>
+                  <Ionicons name="time-outline" size={13} color={isDark ? '#FCD34D' : '#B45309'} />
+                  <Text style={[styles.seasonCountdownTxt, { color: isDark ? '#FDE68A' : '#92400E' }]} numberOfLines={1}>
+                    {t('season.countdownLabel', {
+                      days: activeSeason.remainingDays,
+                      hours: activeSeason.remainingHours,
+                    })}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.seasonStatRow}>
+                <View
+                  style={[
+                    styles.seasonStatBox,
+                    { backgroundColor: isDark ? 'rgba(15, 23, 42, 0.65)' : '#FFFFFF', borderColor: theme.border },
+                  ]}
+                >
+                  <Text style={[styles.seasonStatLbl, { color: theme.muted }]} numberOfLines={1}>
+                    {t('season.xpLabel')}
+                  </Text>
+                  <Text style={[styles.seasonStatVal, { color: theme.text }]} numberOfLines={1}>
+                    {formatXpDot(mySeasonXp)} XP
+                  </Text>
+                </View>
+                <View
+                  style={[
+                    styles.seasonStatBox,
+                    { backgroundColor: isDark ? 'rgba(15, 23, 42, 0.65)' : '#FFFFFF', borderColor: theme.border },
+                  ]}
+                >
+                  <Text style={[styles.seasonStatLbl, { color: theme.muted }]} numberOfLines={1}>
+                    {t('season.totalXpLabel')}
+                  </Text>
+                  <Text style={[styles.seasonStatVal, { color: theme.text }]} numberOfLines={1}>
+                    {formatXpDot(myTotalXp)} XP
+                  </Text>
+                </View>
+              </View>
+
+              <TouchableOpacity
+                activeOpacity={0.84}
+                onPress={() => {
+                  Haptics.selectionAsync().catch(() => {});
+                  setRulesModalOpen(true);
+                }}
+                style={[
+                  styles.seasonRulesBtn,
+                  {
+                    backgroundColor: isDark ? 'rgba(79, 70, 229, 0.30)' : '#FFFFFF',
+                    borderColor: isDark ? 'rgba(129, 140, 248, 0.45)' : '#C7D2FE',
+                  },
+                ]}
+              >
+                <Ionicons name="information-circle-outline" size={16} color={isDark ? '#C7D2FE' : '#4338CA'} />
+                <Text style={[styles.seasonRulesBtnTxt, { color: isDark ? '#E0E7FF' : '#3730A3' }]} numberOfLines={1}>
+                  {t('season.rulesBtn')}
+                </Text>
+                <Ionicons name="chevron-forward" size={15} color={isDark ? '#A5B4FC' : '#4338CA'} />
+              </TouchableOpacity>
+            </View>
+
+            <Text style={[styles.secHeading, { color: theme.text, marginBottom: 10 }]}>
+              {t('lb.leaguesTitle')}
+            </Text>
+
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }} contentContainerStyle={{ paddingRight: 20 }}>
               {LEAGUE_TIERS.map((tier) => {
                 const active = scope === 'league' && selectedTierId === tier.id;
                 const isMine = leagueInfo.id === tier.id;
                 const isLocked = (tier.order || 0) > (leagueInfo.order || 1);
+                const activeBg = isDark ? (tier.darkBg || theme.elevated) : tier.bg;
+                const activeBorder = isDark ? (tier.darkBorder || tier.border) : tier.border;
+                const tierTitleColor = isDark ? (tier.darkColor || theme.text) : tier.color;
                 return (
                   <TouchableOpacity
                     key={tier.id}
@@ -577,8 +708,8 @@ export default function LeaderboardScreen({ navigation }) {
                     style={[
                       styles.tierPill,
                       { backgroundColor: theme.card, borderColor: theme.border },
-                      active && { backgroundColor: isDark ? theme.elevated : tier.bg, borderColor: tier.border },
-                      isLocked && { opacity: 0.74 },
+                      active && { backgroundColor: activeBg, borderColor: activeBorder },
+                      isLocked && { opacity: 0.78 },
                     ]}
                   >
                     <View style={{ marginBottom: 4 }}>
@@ -590,15 +721,17 @@ export default function LeaderboardScreen({ navigation }) {
                         locked={isLocked}
                       />
                     </View>
-                    <Text style={[styles.tierName, { color: isDark ? theme.text : tier.color, fontSize: fs(12) }]} numberOfLines={1}>
+                    <Text style={[styles.tierName, { color: tierTitleColor, fontSize: fs(12) }]} numberOfLines={1}>
                       {localizeLeague(tier.id, tier.name)}
                     </Text>
                     <Text style={[styles.tierRange, { color: theme.muted, fontSize: fs(10.5) }]}>
                       {tier.nextMinXP ? `${formatXpDot(tier.minXP)}–${formatXpDot(tier.maxXP)} XP` : `${formatXpDot(tier.minXP)}+ XP`}
                     </Text>
                     {isMine ? (
-                      <View style={styles.mineBadge}>
-                        <T style={{ fontSize: 9, fontWeight: '900', color: '#fff' }}>LIGA SAAT INI</T>
+                      <View style={[styles.mineBadge, { backgroundColor: tier.accent || COLORS.greenDark }]}>
+                        <Text style={{ fontSize: 9, fontWeight: '900', color: '#FFFFFF' }} numberOfLines={1}>
+                          {t('season.currentLeagueTag').toUpperCase()}
+                        </Text>
                       </View>
                     ) : isLocked ? (
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 4 }}>
@@ -649,19 +782,31 @@ export default function LeaderboardScreen({ navigation }) {
                     flexDirection: 'row',
                     alignItems: 'center',
                     gap: 12,
-                    backgroundColor: isDark ? theme.card : selectedTier.bg,
-                    borderColor: selectedTier.border,
+                    backgroundColor: isDark ? (selectedTier.darkBg || theme.card) : selectedTier.bg,
+                    borderColor: isDark ? (selectedTier.darkBorder || selectedTier.border) : selectedTier.border,
                   },
                 ]}
               >
                 <LeagueRankEmblem tier={selectedTier.id} size={68} showGlow={true} />
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={{ fontWeight: '900', fontSize: fs(14.5), color: isDark ? theme.text : selectedTier.color }} numberOfLines={2}>
+                  <Text
+                    style={{
+                      fontWeight: '900',
+                      fontSize: fs(14.5),
+                      color: isDark ? (selectedTier.darkColor || theme.text) : selectedTier.color,
+                    }}
+                    numberOfLines={2}
+                  >
                     {localizeLeague(selectedTier.id, selectedTier.name)} — {tr('Angkatan Kelas')} {userGrade}
                   </Text>
-                  <T style={{ fontWeight: '600', fontSize: 12, color: theme.textSecondary, marginTop: 4 }}>
-                    Posisi #1–#3 zona Promosi · Peringkat terbawah masuk zona Degradasi.
-                  </T>
+                  <Text style={{ fontWeight: '700', fontSize: 11.5, color: theme.textSecondary, marginTop: 4 }}>
+                    {selectedTier.nextMinXP
+                      ? `${formatXpDot(selectedTier.minXP)}–${formatXpDot(selectedTier.maxXP)} ${t('season.xpLabel')}`
+                      : `${formatXpDot(selectedTier.minXP)}+ ${t('season.xpLabel')}`}
+                  </Text>
+                  <Text style={{ fontWeight: '600', fontSize: 11, color: theme.muted, marginTop: 2 }} numberOfLines={2}>
+                    {`${t('season.colReset')}: ${localizeLeague(selectedResetTarget.id, selectedResetTarget.name)} (${formatXpDot(selectedTier.resetStartXp || 0)} XP)`}
+                  </Text>
                 </View>
               </View>
             )}
@@ -676,10 +821,13 @@ export default function LeaderboardScreen({ navigation }) {
               filtered.map((p, idx) => {
                 const rank = idx + 1;
                 const isMe = p.id === user.id;
-                const tInfo = getLeagueForXP(p.xp || 0);
-                const zoneBadge = rank <= 3
+                const entrySeasonXp = resolveEntrySeasonXp(p);
+                const tInfo = getLeagueForXP(entrySeasonXp);
+                const allowPromo = !(scope === 'league' && selectedTier.id === 'zenith');
+                const allowDemo = !(scope === 'league' && selectedTier.id === 'bronze');
+                const zoneBadge = allowPromo && rank <= 3
                   ? { icon: 'arrow-up', txt: tr('Promosi'), color: theme.accentDark, bg: theme.accentSoft }
-                  : idx >= filtered.length - 2 && filtered.length >= 6
+                  : allowDemo && idx >= filtered.length - 2 && filtered.length >= 6
                     ? { icon: 'arrow-down', txt: tr('Degradasi'), color: theme.danger, bg: theme.dangerSoft }
                     : { icon: 'shield-checkmark-outline', txt: tr('Aman'), color: theme.muted, bg: theme.elevated };
                 return (
@@ -705,7 +853,7 @@ export default function LeaderboardScreen({ navigation }) {
                       </View>
                     </View>
                     <View style={{ alignItems: 'flex-end' }}>
-                      <Text style={[styles.rowXp, { color: theme.text }]}>{p.xp || 0} XP</Text>
+                      <Text style={[styles.rowXp, { color: theme.text }]}>{formatXpDot(entrySeasonXp)} XP</Text>
                       <View style={[styles.zonePill, { backgroundColor: zoneBadge.bg, flexDirection: 'row', alignItems: 'center', gap: 3 }]}>
                         <Ionicons name={zoneBadge.icon} size={10} color={zoneBadge.color} />
                         <Text style={{ fontSize: 10, fontWeight: '800', color: zoneBadge.color }}>{zoneBadge.txt}</Text>
@@ -715,9 +863,256 @@ export default function LeaderboardScreen({ navigation }) {
                 );
               })
             )}
+
+            {/* Lencana Riwayat Season */}
+            <View style={[styles.seasonHistoryCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+              <View style={styles.rowBetween}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, flex: 1 }}>
+                  <Ionicons name="ribbon-outline" size={17} color={theme.indigo} />
+                  <Text style={[styles.secHeading, { color: theme.text }]} numberOfLines={1}>
+                    {t('season.historyTitle')}
+                  </Text>
+                </View>
+                <View style={[styles.historyCountPill, { backgroundColor: theme.indigoSoft }]}>
+                  <Text style={{ fontSize: 11, fontWeight: '800', color: theme.indigo }}>
+                    {seasonHistory.length}
+                  </Text>
+                </View>
+              </View>
+
+              {seasonHistory.length === 0 ? (
+                <Text style={[styles.historyEmptyTxt, { color: theme.muted }]}>
+                  {t('season.historyEmpty', { num: activeSeason.number })}
+                </Text>
+              ) : (
+                <View style={styles.historyGrid}>
+                  {seasonHistory.map((h) => {
+                    const hTier = getTierById(h.finalTierId || 'bronze');
+                    return (
+                      <View
+                        key={h.seasonId}
+                        style={[
+                          styles.historyBadgeItem,
+                          {
+                            backgroundColor: isDark ? (hTier.darkBg || theme.elevated) : hTier.bg,
+                            borderColor: isDark ? (hTier.darkBorder || hTier.border) : hTier.border,
+                          },
+                        ]}
+                      >
+                        <LeagueRankEmblem tier={hTier.id} size={36} showGlow={false} animate={false} />
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                          <Text style={[styles.historySeasonLbl, { color: theme.muted }]} numberOfLines={1}>
+                            {h.label || h.seasonId}
+                          </Text>
+                          <Text
+                            style={[
+                              styles.historyTierLbl,
+                              { color: isDark ? (hTier.darkColor || theme.text) : hTier.color },
+                            ]}
+                            numberOfLines={1}
+                          >
+                            {localizeLeague(hTier.id, hTier.name)}
+                          </Text>
+                          <Text style={[styles.historyXpLbl, { color: theme.textSecondary }]} numberOfLines={1}>
+                            {`${formatXpDot(h.finalSeasonXp || 0)} ${t('season.xpLabel')}`}
+                          </Text>
+                        </View>
+                      </View>
+                    );
+                  })}
+                </View>
+              )}
+            </View>
           </View>
         )}
       </ScrollView>
+
+      {/* MODAL ATURAN 7 KASTA & TURUN KASTA */}
+      <Modal
+        visible={rulesModalOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setRulesModalOpen(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.rulesSheet, { backgroundColor: theme.card, borderColor: theme.border }]}>
+            <View style={[styles.rulesSheetHead, { borderBottomColor: theme.border }]}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                <Ionicons name="trophy-outline" size={18} color={theme.indigo} />
+                <Text style={[styles.rulesSheetTitle, { color: theme.text }]} numberOfLines={2}>
+                  {t('season.rulesTitle')}
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setRulesModalOpen(false)}
+                style={[styles.headBtn, { backgroundColor: theme.elevated }]}
+                accessibilityLabel={t('common.close')}
+              >
+                <Ionicons name="close" size={20} color={theme.text} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView contentContainerStyle={{ padding: 16, gap: 10 }}>
+              <Text style={[styles.rulesIntroTxt, { color: theme.textSecondary }]}>
+                {t('season.rulesIntro')}
+              </Text>
+
+              <View style={[styles.rulesColHeader, { borderBottomColor: theme.border }]}>
+                <Text style={[styles.rulesColTxt, { color: theme.muted, flex: 1.2 }]}>{t('season.colTier')}</Text>
+                <Text style={[styles.rulesColTxt, { color: theme.muted, flex: 1.1, textAlign: 'right' }]}>{t('season.colReset')}</Text>
+              </View>
+
+              {LEAGUE_TIERS.map((tierItem) => {
+                const targetTier = getTierById(tierItem.resetToId || 'bronze');
+                const rangeStr = tierItem.nextMinXP
+                  ? `${formatXpDot(tierItem.minXP)}–${formatXpDot(tierItem.maxXP)} XP`
+                  : `${formatXpDot(tierItem.minXP)}+ XP`;
+                return (
+                  <View
+                    key={tierItem.id}
+                    style={[
+                      styles.rulesTierRow,
+                      {
+                        backgroundColor: isDark ? (tierItem.darkBg || theme.elevated) : tierItem.bg,
+                        borderColor: isDark ? (tierItem.darkBorder || tierItem.border) : tierItem.border,
+                      },
+                    ]}
+                  >
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1.25, minWidth: 0 }}>
+                      <LeagueRankEmblem tier={tierItem.id} size={32} showGlow={false} animate={false} />
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text
+                          style={{
+                            fontSize: 12.5,
+                            fontWeight: '900',
+                            color: isDark ? (tierItem.darkColor || theme.text) : tierItem.color,
+                          }}
+                          numberOfLines={1}
+                        >
+                          {localizeLeague(tierItem.id, tierItem.name)}
+                        </Text>
+                        <Text style={{ fontSize: 10.5, fontWeight: '700', color: theme.textSecondary }} numberOfLines={1}>
+                          {rangeStr}
+                        </Text>
+                      </View>
+                    </View>
+                    <Ionicons name="arrow-forward" size={14} color={theme.muted} style={{ marginHorizontal: 4 }} />
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 6, flex: 1.1, minWidth: 0 }}>
+                      <LeagueRankEmblem tier={targetTier.id} size={24} showGlow={false} animate={false} />
+                      <View style={{ alignItems: 'flex-end', minWidth: 0 }}>
+                        <Text style={{ fontSize: 11.5, fontWeight: '800', color: theme.text }} numberOfLines={1}>
+                          {localizeLeague(targetTier.id, targetTier.name)}
+                        </Text>
+                        <Text style={{ fontSize: 10, fontWeight: '700', color: theme.muted }} numberOfLines={1}>
+                          {`${formatXpDot(tierItem.resetStartXp || 0)} XP`}
+                        </Text>
+                      </View>
+                    </View>
+                  </View>
+                );
+              })}
+
+              <TactileButton
+                title={t('common.close')}
+                onPress={() => setRulesModalOpen(false)}
+                style={{ marginTop: 8 }}
+              />
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* MODAL NOTIFIKASI GANTI SEASON ("TURUN KASTA") SATU KALI */}
+      <Modal
+        visible={Boolean(pendingResetNotice)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => dismissSeasonResetNotice?.()}
+      >
+        {pendingResetNotice ? (() => {
+          const prevTier = getTierById(pendingResetNotice.prevTierId || 'bronze');
+          const nextTier = getTierById(pendingResetNotice.newTierId || 'bronze');
+          const prevName = localizeLeague(prevTier.id, prevTier.name);
+          const nextName = localizeLeague(nextTier.id, nextTier.name);
+          return (
+            <View style={styles.modalOverlayCenter}>
+              <View style={[styles.resetModalCard, { backgroundColor: theme.card, borderColor: nextTier.border }]}>
+                <View style={[styles.seasonLivePill, { backgroundColor: theme.indigoSoft, alignSelf: 'center' }]}>
+                  <Text style={[styles.seasonLiveTxt, { color: theme.indigo }]}>
+                    {t('season.resetModalKicker')}
+                  </Text>
+                </View>
+
+                <Text style={[styles.resetModalTitle, { color: theme.text }]}>
+                  {t('season.resetModalTitle', { season: pendingResetNotice.toSeasonLabel || activeSeason.name })}
+                </Text>
+
+                <View style={styles.resetTransitionRow}>
+                  <View style={[styles.resetSideBox, { backgroundColor: theme.elevated, borderColor: theme.border }]}>
+                    <LeagueRankEmblem tier={prevTier.id} size={56} showGlow={false} animate={false} />
+                    <Text style={[styles.resetSideSeason, { color: theme.muted }]} numberOfLines={1}>
+                      {pendingResetNotice.fromSeasonLabel || 'Season'}
+                    </Text>
+                    <Text style={[styles.resetSideTier, { color: theme.text }]} numberOfLines={1}>
+                      {prevName}
+                    </Text>
+                    <Text style={[styles.resetSideXp, { color: theme.muted }]} numberOfLines={1}>
+                      {`${formatXpDot(pendingResetNotice.prevSeasonXp || 0)} XP`}
+                    </Text>
+                  </View>
+
+                  <Ionicons name="arrow-forward" size={22} color={theme.indigo} />
+
+                  <View
+                    style={[
+                      styles.resetSideBox,
+                      {
+                        backgroundColor: isDark ? (nextTier.darkBg || theme.elevated) : nextTier.bg,
+                        borderColor: isDark ? (nextTier.darkBorder || nextTier.border) : nextTier.border,
+                      },
+                    ]}
+                  >
+                    <LeagueRankEmblem tier={nextTier.id} size={62} showGlow={true} animate={true} />
+                    <Text style={[styles.resetSideSeason, { color: theme.indigo }]} numberOfLines={1}>
+                      {pendingResetNotice.toSeasonLabel || activeSeason.name}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.resetSideTier,
+                        { color: isDark ? (nextTier.darkColor || theme.text) : nextTier.color },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {nextName}
+                    </Text>
+                    <Text style={[styles.resetSideXp, { color: theme.amberDark }]} numberOfLines={1}>
+                      {`${formatXpDot(pendingResetNotice.newSeasonXp || 0)} XP`}
+                    </Text>
+                  </View>
+                </View>
+
+                <Text style={[styles.resetModalBody, { color: theme.textSecondary }]}>
+                  {t('season.resetModalBody', {
+                    prevSeason: pendingResetNotice.fromSeasonLabel || 'Season',
+                    prevTier: prevName,
+                    prevXp: formatXpDot(pendingResetNotice.prevSeasonXp || 0),
+                    newTier: nextName,
+                    newXp: formatXpDot(pendingResetNotice.newSeasonXp || 0),
+                  })}
+                </Text>
+
+                <TactileButton
+                  title={t('season.resetModalCta')}
+                  onPress={() => {
+                    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+                    dismissSeasonResetNotice?.();
+                  }}
+                />
+              </View>
+            </View>
+          );
+        })() : null}
+      </Modal>
 
       {/* MODAL ARENA MINI-MODE (SPEEDRUN / SUDDEN DEATH / BOSS BATTLE) */}
       <Modal visible={Boolean(arenaMode)} animationType="slide" onRequestClose={() => { clearInterval(timerRef.current); setArenaMode(null); }}>
@@ -840,6 +1235,144 @@ const styles = StyleSheet.create({
   rowSchool: { fontSize: 11, fontWeight: '600', color: COLORS.muted },
   rowXp: { fontSize: 13.5, fontWeight: '900', color: COLORS.ink },
   zonePill: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 7, marginTop: 3 },
+  seasonBannerCard: {
+    borderRadius: 18,
+    padding: 14,
+    borderWidth: 1,
+    marginBottom: 14,
+    gap: 10,
+    ...UI.cardShadow,
+  },
+  seasonBannerTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  seasonLivePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 99,
+  },
+  seasonLiveTxt: { fontSize: 11, fontWeight: '900' },
+  seasonCountdownWrap: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  seasonCountdownTxt: { fontSize: 11.5, fontWeight: '800' },
+  seasonStatRow: { flexDirection: 'row', gap: 8 },
+  seasonStatBox: {
+    flex: 1,
+    borderRadius: 13,
+    borderWidth: 1,
+    paddingHorizontal: 11,
+    paddingVertical: 9,
+  },
+  seasonStatLbl: { fontSize: 10.5, fontWeight: '700' },
+  seasonStatVal: { fontSize: 15, fontWeight: '900', marginTop: 2 },
+  seasonRulesBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  seasonRulesBtnTxt: { flex: 1, fontSize: 12.5, fontWeight: '800' },
+  seasonHistoryCard: {
+    borderRadius: 18,
+    padding: 14,
+    borderWidth: 1,
+    marginTop: 8,
+    gap: 10,
+    ...UI.cardShadow,
+  },
+  historyCountPill: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 99 },
+  historyEmptyTxt: { fontSize: 12, fontWeight: '600', lineHeight: 18 },
+  historyGrid: { gap: 8 },
+  historyBadgeItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 10,
+  },
+  historySeasonLbl: { fontSize: 10.5, fontWeight: '800' },
+  historyTierLbl: { fontSize: 13, fontWeight: '900', marginTop: 1 },
+  historyXpLbl: { fontSize: 11, fontWeight: '700', marginTop: 1 },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.64)',
+    justifyContent: 'flex-end',
+  },
+  modalOverlayCenter: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.72)',
+    justifyContent: 'center',
+    padding: 18,
+  },
+  rulesSheet: {
+    maxHeight: '86%',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  rulesSheetHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+  },
+  rulesSheetTitle: { flex: 1, fontSize: 15, fontWeight: '900' },
+  rulesIntroTxt: { fontSize: 12.5, fontWeight: '600', lineHeight: 19 },
+  rulesColHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingBottom: 6,
+    borderBottomWidth: 1,
+  },
+  rulesColTxt: { fontSize: 11, fontWeight: '800' },
+  rulesTierRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 9,
+  },
+  resetModalCard: {
+    borderRadius: 24,
+    borderWidth: 2,
+    padding: 20,
+    gap: 14,
+  },
+  resetModalTitle: { fontSize: 19, fontWeight: '900', textAlign: 'center' },
+  resetTransitionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  resetSideBox: {
+    flex: 1,
+    alignItems: 'center',
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 12,
+    gap: 3,
+  },
+  resetSideSeason: { fontSize: 10.5, fontWeight: '800', marginTop: 4 },
+  resetSideTier: { fontSize: 13, fontWeight: '900', textAlign: 'center' },
+  resetSideXp: { fontSize: 11, fontWeight: '800' },
+  resetModalBody: { fontSize: 12.5, fontWeight: '600', lineHeight: 19, textAlign: 'center' },
   arenaOpt: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#FFFFFF', padding: 13, borderRadius: 14, borderWidth: 1.5, borderColor: COLORS.border },
   arenaKey: { width: 28, height: 28, borderRadius: 9, backgroundColor: COLORS.indigoSoft, alignItems: 'center', justifyContent: 'center' },
 });

@@ -644,12 +644,14 @@ const SCHOOL_LEAGUE_TIERS = {
   gold: { id: 'gold', name: 'Liga Emas', color: '#A16207', bg: '#FEF9C3', darkBg: 'rgba(234,179,8,0.24)', darkColor: '#FDE047' },
   sapphire: { id: 'sapphire', name: 'Liga Safir', color: '#0369A1', bg: '#E0F2FE', darkBg: 'rgba(14,165,233,0.22)', darkColor: '#7DD3FC' },
   emerald: { id: 'emerald', name: 'Liga Zamrud', color: '#047857', bg: '#ECFDF5', darkBg: 'rgba(16,185,129,0.22)', darkColor: '#6EE7B7' },
+  diamond: { id: 'diamond', name: 'Liga Berlian', color: '#0284C7', bg: '#E0F2FE', darkBg: 'rgba(56,189,248,0.22)', darkColor: '#BAE6FD' },
+  zenith: { id: 'zenith', name: 'Liga Zenit', color: '#7E22CE', bg: '#F3E8FF', darkBg: 'rgba(168,85,247,0.24)', darkColor: '#E9D5FF' },
 };
 
 export function getLeagueMetaForXp(xp) {
   const val = Math.max(0, Number(xp) || 0);
   const base = getLeagueForXP(val);
-  const key = base?.id && SCHOOL_LEAGUE_TIERS[base.id] ? base.id : val >= 5000 ? 'emerald' : val >= 3000 ? 'sapphire' : val >= 1500 ? 'gold' : val >= 500 ? 'silver' : 'bronze';
+  const key = base?.id && SCHOOL_LEAGUE_TIERS[base.id] ? base.id : 'bronze';
   return { ...SCHOOL_LEAGUE_TIERS[key], name: base?.name || SCHOOL_LEAGUE_TIERS[key].name };
 }
 

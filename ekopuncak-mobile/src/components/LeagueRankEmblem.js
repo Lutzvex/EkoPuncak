@@ -14,7 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { RANK_ASSETS, RANK_TIER_META, normalizeRankTier } from '../data/rank-assets';
 import { useTheme } from '../context/ThemeContext';
 
-// <LeagueRankEmblem /> — Komponen Global Emblem 5 Liga Ekonomi (React Native Expo SDK 58)
+// <LeagueRankEmblem /> — Komponen Global Emblem 7 Liga Ekonomi (Expo Go)
 export default function LeagueRankEmblem({
   tier = 'bronze',
   size = 48,
@@ -123,7 +123,7 @@ export default function LeagueRankEmblem({
           ]}
         />
       )}
-      {glowOn && !locked && tierKey === 'emerald' && size >= 56 && (
+      {glowOn && !locked && (tierKey === 'emerald' || tierKey === 'diamond' || tierKey === 'zenith') && size >= 56 && (
         <View
           pointerEvents="none"
           style={[
@@ -153,12 +153,16 @@ export default function LeagueRankEmblem({
  * Modal Selebrasi Naik Liga (Rank Up) — menampilkan emblem tier baru ukuran 120px
  */
 export function RankUpCelebrationModal({ visible, newTier, prevTierName, onClose }) {
-  const { theme, isDark } = useTheme();
+  const { theme, localizeLeague } = useTheme();
   if (!visible || !newTier) return null;
 
   const tierKey = normalizeRankTier(newTier.id || newTier.name || newTier);
   const meta = RANK_TIER_META[tierKey] || RANK_TIER_META.gold;
-  const titleName = (typeof newTier === 'object' && newTier.name) ? newTier.name : meta.name;
+  const rawTitle = (typeof newTier === 'object' && newTier.name) ? newTier.name : meta.name;
+  const titleName = typeof localizeLeague === 'function' ? localizeLeague(tierKey, rawTitle) : rawTitle;
+  const locPrevName = prevTierName && typeof localizeLeague === 'function'
+    ? localizeLeague(prevTierName, prevTierName)
+    : prevTierName;
 
   return (
     <Modal
@@ -197,8 +201,8 @@ export function RankUpCelebrationModal({ visible, newTier, prevTierName, onClose
             Naik ke {titleName}!
           </Text>
           <Text style={[styles.modalSub, { color: theme.textSecondary }]}>
-            {prevTierName
-              ? `Selamat! Kamu berhasil melampaui ${prevTierName} dan resmi memasuki divisi ${titleName}.`
+            {locPrevName
+              ? `Selamat! Kamu berhasil melampaui ${locPrevName} dan resmi memasuki divisi ${titleName}.`
               : `Selamat! Kamu resmi menembus divisi ${titleName}.`}
           </Text>
 

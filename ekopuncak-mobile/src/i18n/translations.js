@@ -158,7 +158,9 @@ export function localizeContent(text, code = 'id') {
 export function localizeLeague(idOrName, code = 'id', fallback = '') {
   const raw = String(idOrName || '').trim().toLowerCase();
   let normId = raw;
-  if (raw.includes('zamrud') || raw.includes('emerald')) normId = 'emerald';
+  if (raw.includes('zenit') || raw.includes('zenith')) normId = 'zenith';
+  else if (raw.includes('berlian') || raw.includes('diamond')) normId = 'diamond';
+  else if (raw.includes('zamrud') || raw.includes('emerald')) normId = 'emerald';
   else if (raw.includes('safir') || raw.includes('sapphire')) normId = 'sapphire';
   else if (raw.includes('emas') || raw.includes('gold')) normId = 'gold';
   else if (raw.includes('perak') || raw.includes('silver')) normId = 'silver';

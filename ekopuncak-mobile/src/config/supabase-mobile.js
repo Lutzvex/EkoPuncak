@@ -2,6 +2,12 @@ import './expo-runtime-shim';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
 import { getLeagueForXP, getLevelInfo } from '../theme/colors';
+import {
+  SEASON_CONFIG,
+  getCurrentSeasonInfo,
+  getTierBySeasonXp,
+  mergeSeasonHistories,
+} from '../core/season-engine';
 
 if (
   typeof globalThis.URL === 'undefined' ||
@@ -331,9 +337,40 @@ function extractCompletedPostsList(expProg) {
   return Array.from(new Set(posts));
 }
 
+export function extractSeasonSnapshot(stateObj, totalXpFallback = 0) {
+  const usr = stateObj?.user || {};
+  const rawSeason = stateObj?.season && typeof stateObj.season === 'object' ? stateObj.season : null;
+  const curInfo = getCurrentSeasonInfo();
+  const currentId = String(
+    rawSeason?.currentId ||
+    usr.currentSeasonId ||
+    usr.current_season_id ||
+    curInfo.id
+  ).trim() || curInfo.id;
+  const hasExplicitSeason = Boolean(
+    (rawSeason && typeof rawSeason.currentId === 'string' && rawSeason.currentId.trim()) ||
+    usr.seasonXp !== undefined ||
+    usr.season_xp !== undefined
+  );
+  const seasonXp = hasExplicitSeason
+    ? Math.max(0, Math.floor(Number(rawSeason?.seasonXp ?? usr.seasonXp ?? usr.season_xp) || 0))
+    : Math.min(Math.max(0, Math.floor(Number(totalXpFallback) || 0)), SEASON_CONFIG.legacyMigrationCapXp);
+  const history = mergeSeasonHistories(rawSeason?.history, []);
+  const tier = getTierBySeasonXp(seasonXp);
+  return {
+    currentId,
+    seasonNumber: Number(rawSeason?.seasonNumber) || curInfo.number,
+    seasonXp,
+    history,
+    tierId: tier.id,
+    tier,
+  };
+}
+
 export function buildCanonicalSyncPayload(stateObj, unifiedSnapshot = null) {
   const usr = stateObj?.user || {};
   const xpVal = Math.max(0, Number(usr.xp) || 0, Number(usr.xp_total) || 0);
+  const seasonSnap = extractSeasonSnapshot(stateObj, xpVal);
   const dailyXpVal = Math.max(0, Number(stateObj?.counters?.xpToday) || 0);
   const activeDates = Array.isArray(unifiedSnapshot?.activeDates)
     ? unifiedSnapshot.activeDates
@@ -354,11 +391,14 @@ export function buildCanonicalSyncPayload(stateObj, unifiedSnapshot = null) {
     : (Array.isArray(stateObj?.badges) ? Array.from(new Set(stateObj.badges)) : []);
   return {
     xp: xpVal,
+    season_xp: seasonSnap.seasonXp,
+    current_season_id: seasonSnap.currentId,
+    season_history: seasonSnap.history,
     daily_xp: dailyXpVal,
     streak: streakVal,
     last_active_date: lastActiveDate,
     active_dates: activeDates,
-    league: getLeagueForXP(xpVal).id,
+    league: seasonSnap.tierId,
     mountain_expedition_progress: expProg,
     completed_posts: extractCompletedPostsList(expProg),
     seen_question_ids: seenIds,
@@ -369,11 +409,18 @@ export function buildCanonicalSyncPayload(stateObj, unifiedSnapshot = null) {
   };
 }
 
-export function buildProfileRow(stateObj, includeExtended = true, unifiedSnapshot = null, includeSyncExtCols = true) {
+export function buildProfileRow(
+  stateObj,
+  includeExtended = true,
+  unifiedSnapshot = null,
+  includeSyncExtCols = true,
+  includeSeasonCols = true
+) {
   const usr = stateObj?.user || {};
   const xpVal = Math.max(0, Number(usr.xp) || 0, Number(usr.xp_total) || 0);
   const xpTodayVal = Math.max(0, Number(stateObj?.counters?.xpToday) || 0);
-  const league = getLeagueForXP(xpVal);
+  const seasonSnap = extractSeasonSnapshot(stateObj, xpVal);
+  const league = getLeagueForXP(seasonSnap.seasonXp);
   const lv = getLevelInfo(xpVal);
   const avCfg = usr.avatarConfig || null;
   const avImg =
@@ -457,7 +504,17 @@ export function buildProfileRow(stateObj, includeExtended = true, unifiedSnapsho
       ...mergedPrefs,
       leagueTier: league.id,
       lastActiveDate: canonicalSync.last_active_date,
+      season: {
+        currentId: seasonSnap.currentId,
+        seasonXp: seasonSnap.seasonXp,
+        history: seasonSnap.history,
+      },
     };
+    if (includeSeasonCols) {
+      row.season_xp = seasonSnap.seasonXp;
+      row.current_season_id = seasonSnap.currentId;
+      row.season_history = seasonSnap.history;
+    }
     if (includeSyncExtCols) {
       row.role = isTeacher ? 'teacher' : 'student';
       if (isTeacher) {
@@ -475,8 +532,13 @@ export function buildProfileRow(stateObj, includeExtended = true, unifiedSnapsho
 }
 
 // Payload UPDATE rutin yang aman terhadap RLS public.profiles:
-export function buildSafeProfileUpdatePayload(stateObj, includeExtended = true, unifiedProgress = null) {
-  const full = buildProfileRow(stateObj, includeExtended, unifiedProgress, false);
+export function buildSafeProfileUpdatePayload(
+  stateObj,
+  includeExtended = true,
+  unifiedProgress = null,
+  includeSeasonCols = true
+) {
+  const full = buildProfileRow(stateObj, includeExtended, unifiedProgress, false, includeSeasonCols);
   const {
     id: _omitId,
     role: _omitRole,
@@ -490,7 +552,12 @@ export function buildSafeProfileUpdatePayload(stateObj, includeExtended = true, 
   return safeFields;
 }
 
-export function buildUserSyncStateRow(stateObj, unifiedProgress = null, includeExpeditionCols = true) {
+export function buildUserSyncStateRow(
+  stateObj,
+  unifiedProgress = null,
+  includeExpeditionCols = true,
+  includeSeasonCols = true
+) {
   const usr = stateObj?.user || {};
   const uid = usr.id || '';
   if (!uid) return null;
@@ -585,6 +652,11 @@ export function buildUserSyncStateRow(stateObj, unifiedProgress = null, includeE
       completed_posts: canonicalSync.completed_posts,
       mountainExpeditionProgress: expProg,
       seenQuestionIds: seenIds,
+      season: {
+        currentId: canonicalSync.current_season_id,
+        seasonXp: canonicalSync.season_xp,
+        history: canonicalSync.season_history,
+      },
       canonicalSync,
     },
     updated_at: new Date().toISOString(),
@@ -592,6 +664,11 @@ export function buildUserSyncStateRow(stateObj, unifiedProgress = null, includeE
   if (includeExpeditionCols) {
     row.mountain_expedition_progress = expProg;
     row.seen_question_ids = seenIds;
+  }
+  if (includeSeasonCols) {
+    row.season_xp = canonicalSync.season_xp;
+    row.current_season_id = canonicalSync.current_season_id;
+    row.season_history = canonicalSync.season_history;
   }
   return row;
 }

@@ -1,4 +1,50 @@
 // Pure Sync, Offline-Merge & Anti-Duplication XP Engine
+import { evaluateSeasonRollover, getTierBySeasonXp } from '../core/season-engine.js';
+
+export function applyXpGainToState(prev, gainInput = 0, nowInput) {
+  const gain = Math.max(0, Math.floor(Number(gainInput) || 0));
+  const prevUser = prev && prev.user && typeof prev.user === 'object' ? prev.user : {};
+  const prevTotal = Math.max(0, Math.floor(Number(prevUser.xp_total ?? prevUser.xp) || 0));
+  const working = {
+    ...(prev || {}),
+    user: {
+      ...prevUser,
+      xp: prevTotal,
+      xp_total: prevTotal,
+    },
+    season: prev && prev.season && typeof prev.season === 'object' ? { ...prev.season } : null,
+  };
+  evaluateSeasonRollover(working, nowInput);
+
+  const nextTotal = prevTotal + gain;
+  const baseSeasonXp = Math.max(0, Math.floor(Number(working.season?.seasonXp) || 0));
+  const nextSeasonXp = baseSeasonXp + gain;
+  const tier = getTierBySeasonXp(nextSeasonXp);
+
+  working.user.xp = nextTotal;
+  working.user.xp_total = nextTotal;
+  working.user.seasonXp = nextSeasonXp;
+  working.user.season_xp = nextSeasonXp;
+  working.user.currentSeasonId = working.season.currentId;
+  working.user.current_season_id = working.season.currentId;
+  working.user.leagueTier = tier.id;
+
+  working.season = {
+    ...working.season,
+    seasonXp: nextSeasonXp,
+    currentTierId: tier.id,
+    updatedAt: new Date().toISOString(),
+  };
+
+  return {
+    gain,
+    nextTotal,
+    nextSeasonXp,
+    tier,
+    user: working.user,
+    season: working.season,
+  };
+}
 
 export function extractMountainsBag(prog) {
   if (!prog || typeof prog !== 'object') return {};
@@ -147,7 +193,7 @@ export function applyClaimQuestIdempotent(prev, { keys = [], xpReward = 50, toda
     return { changed: false, xpGain: 0, nextState: prev };
   }
   const gain = Math.max(0, Number(xpReward) || 0);
-  const nextXP = (Number(prev.user.xp) || 0) + gain;
+  const xpApplied = applyXpGainToState(prev, gain);
   const isSameDay = prev.counters?.day === today;
   const nextClaimed = { ...curMap };
   keys.forEach((k) => {
@@ -159,11 +205,8 @@ export function applyClaimQuestIdempotent(prev, { keys = [], xpReward = 50, toda
     nextState: {
       ...prev,
       claimedQuests: nextClaimed,
-      user: {
-        ...prev.user,
-        xp: nextXP,
-        xp_total: nextXP,
-      },
+      season: xpApplied.season,
+      user: xpApplied.user,
       counters: {
         ...(prev.counters || {}),
         day: today,
@@ -197,7 +240,7 @@ export function applyQuestionAttemptIdempotent(
     ts: nowMs,
   };
 
-  const nextXP = (Number(prev.user.xp) || 0) + xpGain;
+  const xpApplied = applyXpGainToState(prev, xpGain, nowMs);
   const isSameDay = prev.counters?.day === today;
   const prevStreak = isSameDay ? Number(prev.counters?.hotsStreakDay) || 0 : 0;
 
@@ -210,11 +253,8 @@ export function applyQuestionAttemptIdempotent(
         ...prevBag,
         [subchapterCode]: { ...prevSub, [key]: nextEntry },
       },
-      user: {
-        ...prev.user,
-        xp: nextXP,
-        xp_total: nextXP,
-      },
+      season: xpApplied.season,
+      user: xpApplied.user,
       counters: {
         ...(prev.counters || {}),
         day: today,
