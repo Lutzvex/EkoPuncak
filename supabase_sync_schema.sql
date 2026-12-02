@@ -6,6 +6,9 @@ alter table if exists public.profiles
   add column if not exists avatar_url text default '',
   add column if not exists avatar_config jsonb default '{}'::jsonb,
   add column if not exists xp_today bigint default 0,
+  add column if not exists season_xp integer not null default 0,
+  add column if not exists current_season_id text,
+  add column if not exists season_history jsonb not null default '[]'::jsonb,
   add column if not exists streak_days integer default 0,
   add column if not exists active_dates jsonb default '[]'::jsonb,
   add column if not exists preferences jsonb default '{}'::jsonb;
@@ -43,6 +46,9 @@ create table if not exists public.user_sync_state (
 );
 
 alter table if exists public.user_sync_state
+  add column if not exists season_xp integer not null default 0,
+  add column if not exists current_season_id text,
+  add column if not exists season_history jsonb not null default '[]'::jsonb,
   add column if not exists mountain_expedition_progress jsonb not null default '{}'::jsonb,
   add column if not exists seen_question_ids jsonb not null default '[]'::jsonb;
 

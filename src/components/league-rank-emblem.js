@@ -72,13 +72,41 @@ EK.components = EK.components || {};
       border: '#10B981',
       accent: '#059669',
     },
+    diamond: {
+      id: 'diamond',
+      name: 'Liga Berlian',
+      shortName: 'Berlian',
+      src: 'public/assets/ranks/rank_diamond.png',
+      glow: '#38BDF8',
+      glow2: '#F59E0B',
+      glowRgba: 'rgba(56, 189, 248, 0.54)',
+      bannerLight: 'linear-gradient(135deg, #F0F9FF 0%, #E0F2FE 48%, var(--bg-card, #FFFFFF) 100%)',
+      bannerDark: 'linear-gradient(135deg, rgba(14, 165, 233, 0.30) 0%, rgba(245, 158, 11, 0.14) 50%, var(--bg-card, #111827) 100%)',
+      border: '#38BDF8',
+      accent: '#0284C7',
+    },
+    zenith: {
+      id: 'zenith',
+      name: 'Liga Zenit',
+      shortName: 'Zenit',
+      src: 'public/assets/ranks/rank_zenith.png',
+      glow: '#A855F7',
+      glow2: '#F59E0B',
+      glowRgba: 'rgba(168, 85, 247, 0.56)',
+      bannerLight: 'linear-gradient(135deg, #FAF5FF 0%, #F3E8FF 48%, var(--bg-card, #FFFFFF) 100%)',
+      bannerDark: 'linear-gradient(135deg, rgba(147, 51, 234, 0.34) 0%, rgba(245, 158, 11, 0.16) 50%, var(--bg-card, #111827) 100%)',
+      border: '#A855F7',
+      accent: '#7E22CE',
+    },
   });
 
   function normalizeTier(tier) {
     if (tier && typeof tier === 'object') {
-      tier = tier.id || tier.leagueTier || tier.name || tier.label || 'bronze';
+      tier = tier.id || tier.slug || tier.leagueTier || tier.name || tier.label || 'bronze';
     }
     const s = String(tier || 'bronze').toLowerCase().trim();
+    if (s.includes('zenit') || s.includes('zenith')) return 'zenith';
+    if (s.includes('berlian') || s.includes('diamond')) return 'diamond';
     if (s.includes('zamrud') || s.includes('emerald')) return 'emerald';
     if (s.includes('safir') || s.includes('sapphire')) return 'sapphire';
     if (s.includes('emas') || s.includes('gold')) return 'gold';

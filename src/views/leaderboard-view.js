@@ -1,4 +1,4 @@
-// Module 6 — Pusat Challenge, Mini-Mode, 24 Lencana & Papan Peringkat 5 Kasta Liga
+// Module 6 — Pusat Challenge, Mini-Mode, 24 Lencana & Papan Peringkat 7 Kasta Liga Musiman
 window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 EK.views = EK.views || {};
 
@@ -354,13 +354,7 @@ EK.views = EK.views || {};
 
   EK.views.leaderboard = function (root) {
     const getMyGrade = () => (typeof store.userGrade === 'function' ? store.userGrade() : (Number(store.get().user.kelas || store.get().grade) || 11));
-    const tiers = (EK.appConfig && EK.appConfig.LEAGUE_TIERS) || [
-      { id: 'bronze', order: 1, emoji: '🥉', name: 'Liga Perunggu', label: 'Liga Perunggu (Bronze)', minXP: 0, maxXP: 499, nextMinXP: 500, nextId: 'silver', color: '#B45309', accent: '#D97706', bg: '#FEF3C7', border: '#FCD34D' },
-      { id: 'silver', order: 2, emoji: '🥈', name: 'Liga Perak', label: 'Liga Perak (Silver)', minXP: 500, maxXP: 1499, nextMinXP: 1500, nextId: 'gold', color: '#475569', accent: '#64748B', bg: '#F1F5F9', border: '#CBD5E1' },
-      { id: 'gold', order: 3, emoji: '🥇', name: 'Liga Emas', label: 'Liga Emas (Gold)', minXP: 1500, maxXP: 2999, nextMinXP: 3000, nextId: 'sapphire', color: '#B45309', accent: '#F59E0B', bg: '#FEF3C7', border: '#FDE68A' },
-      { id: 'sapphire', order: 4, emoji: '💎', name: 'Liga Safir', label: 'Liga Safir (Sapphire)', minXP: 3000, maxXP: 4999, nextMinXP: 5000, nextId: 'emerald', color: '#0369A1', accent: '#0EA5E9', bg: '#E0F2FE', border: '#7DD3FC' },
-      { id: 'emerald', order: 5, emoji: '👑', name: 'Liga Zamrud', label: 'Liga Zamrud (Emerald)', minXP: 5000, maxXP: Infinity, nextMinXP: null, nextId: null, color: '#047857', accent: '#10B981', bg: '#ECFDF5', border: '#6EE7B7' },
-    ];
+    const tiers = (EK.seasonEngine && EK.seasonEngine.LEAGUE_TIERS) || (EK.appConfig && EK.appConfig.LEAGUE_TIERS) || [];
 
     let chTab = 'quests'; // 'quests' | 'modes' | 'boss' | 'badges'
     let badgeFilter = 'all'; // 'all' | 'bronze' | 'silver' | 'gold' | 'unlocked'
@@ -371,9 +365,122 @@ EK.views = EK.views || {};
     let isLoadingCloud = false;
     let speedrunTop = [];
     let suddenTop = [];
+    let resetNoticeShown = false;
 
-    const xpOf = (e) => Math.max(0, Number(e.xp_total ?? e.xp) || 0);
+    const xpOf = (e) => {
+      if (!e) return 0;
+      if (e.seasonXp !== undefined && e.seasonXp !== null) return Math.max(0, Number(e.seasonXp) || 0);
+      if (e.season_xp !== undefined && e.season_xp !== null) return Math.max(0, Number(e.season_xp) || 0);
+      return Math.min(Math.max(0, Number(e.xp_total ?? e.xp) || 0), 14999);
+    };
     const tierOfEntry = (e) => store.league(xpOf(e));
+
+    const openSeasonRulesModal = () => {
+      const t = (k, p) => (EK.t ? EK.t(k, p) : k);
+      const rowsHtml = tiers.map((tr) => {
+        const locName = EK.i18n && EK.i18n.localizeLeague ? EK.i18n.localizeLeague(tr.id, tr.name) : tr.name;
+        const resetTarget = EK.seasonEngine ? EK.seasonEngine.getTierById(tr.resetToId) : tiers[0];
+        const locResetName = EK.i18n && EK.i18n.localizeLeague ? EK.i18n.localizeLeague(resetTarget.id, resetTarget.name) : resetTarget.name;
+        const rangeTxt = tr.maxXP === Infinity
+          ? `${u.num(tr.minXP, 0)}+ XP`
+          : `${u.num(tr.minXP, 0)}–${u.num(tr.maxXP, 0)} XP`;
+        return `
+          <tr>
+            <td>
+              <div class="flex items-center gap-2">
+                ${EK.rankEmblem ? EK.rankEmblem.render({ tier: tr, size: 32, showGlow: false, animate: false }) : ''}
+                <span class="fw-9 t-xs c-ink">${u.esc(locName)}</span>
+              </div>
+            </td>
+            <td class="t-xs fw-7 c-muted tabular">${u.esc(rangeTxt)}</td>
+            <td>
+              <div class="flex items-center gap-2">
+                ${EK.rankEmblem ? EK.rankEmblem.render({ tier: resetTarget, size: 24, showGlow: false, animate: false }) : ''}
+                <span class="t-xs fw-8 c-ink">${u.esc(locResetName)} <span class="c-muted fw-7">(${u.num(tr.resetStartXp || 0, 0)} XP)</span></span>
+              </div>
+            </td>
+          </tr>`;
+      }).join('');
+
+      u.modal({
+        size: 'lg',
+        dismissible: true,
+        html: `
+          <div class="modal-head">
+            <div class="flex items-center gap-2">
+              <div class="ic-box sm solid t-indigo"><i data-lucide="award"></i></div>
+              <h3 class="h-card c-ink">${u.esc(t('season.rulesTitle'))}</h3>
+            </div>
+            <button type="button" data-close class="icon-btn" aria-label="${u.esc(t('common.close'))}"><i data-lucide="x"></i></button>
+          </div>
+          <div class="modal-body stack-4">
+            <p class="t-sm fw-6 c-muted">${u.esc(t('season.rulesIntro'))}</p>
+            <div class="lb-scroll">
+              <table class="lb-table season-rules-table">
+                <thead>
+                  <tr>
+                    <th>${u.esc(t('season.colTier'))}</th>
+                    <th>${u.esc(t('season.colRange'))}</th>
+                    <th>${u.esc(t('season.colReset'))}</th>
+                  </tr>
+                </thead>
+                <tbody>${rowsHtml}</tbody>
+              </table>
+            </div>
+            <div class="flex justify-end">
+              <button type="button" data-close class="btn btn-primary">${u.esc(t('common.close'))}</button>
+            </div>
+          </div>`,
+      });
+    };
+
+    const maybeOpenSeasonResetModal = (notice) => {
+      if (!notice || resetNoticeShown) return;
+      resetNoticeShown = true;
+      const t = (k, p) => (EK.t ? EK.t(k, p) : k);
+      const prevTier = EK.seasonEngine ? EK.seasonEngine.getTierById(notice.prevTierId) : tiers[0];
+      const newTier = EK.seasonEngine ? EK.seasonEngine.getTierById(notice.newTierId) : tiers[0];
+      const prevTierName = EK.i18n && EK.i18n.localizeLeague ? EK.i18n.localizeLeague(prevTier.id, prevTier.name) : prevTier.name;
+      const newTierName = EK.i18n && EK.i18n.localizeLeague ? EK.i18n.localizeLeague(newTier.id, newTier.name) : newTier.name;
+      const dismiss = () => {
+        if (typeof store.dismissSeasonResetNotice === 'function') store.dismissSeasonResetNotice();
+      };
+      u.modal({
+        size: 'md',
+        dismissible: true,
+        onClose: dismiss,
+        html: `
+          <div class="modal-body text-center p-6 stack-4 season-reset-modal">
+            <span class="badge t-indigo mx-auto">${u.esc(t('season.resetModalKicker'))}</span>
+            <h2 class="h-page c-ink">${u.esc(t('season.resetModalTitle', { season: notice.toSeasonLabel || 'Season' }))}</h2>
+            <div class="season-reset-transition">
+              <div class="season-reset-side">
+                ${EK.rankEmblem ? EK.rankEmblem.render({ tier: prevTier, size: 72, showGlow: false, animate: false }) : ''}
+                <div class="fw-8 t-xs c-muted mt-1">${u.esc(notice.fromSeasonLabel || 'Season')}</div>
+                <div class="fw-9 t-sm c-ink">${u.esc(prevTierName)}</div>
+                <div class="t-xs fw-7 c-muted tabular">${u.num(notice.prevSeasonXp || 0, 0)} XP</div>
+              </div>
+              <div class="season-reset-arrow"><i data-lucide="arrow-right"></i></div>
+              <div class="season-reset-side">
+                ${EK.rankEmblem ? EK.rankEmblem.render({ tier: newTier, size: 84, showGlow: true, animate: true }) : ''}
+                <div class="fw-8 t-xs c-indigo mt-1">${u.esc(notice.toSeasonLabel || 'Season')}</div>
+                <div class="fw-9 t-sm c-ink">${u.esc(newTierName)}</div>
+                <div class="t-xs fw-7 c-gold tabular">${u.num(notice.newSeasonXp || 0, 0)} XP</div>
+              </div>
+            </div>
+            <p class="t-sm fw-6 c-muted">${u.esc(t('season.resetModalBody', {
+              prevSeason: notice.fromSeasonLabel || 'Season',
+              prevTier: prevTierName,
+              prevXp: u.num(notice.prevSeasonXp || 0, 0),
+              newTier: newTierName,
+              newXp: u.num(notice.newSeasonXp || 0, 0),
+            }))}</p>
+            <button type="button" data-close class="btn btn-primary btn-lg w-full">
+              <i data-lucide="mountain"></i><span>${u.esc(t('season.resetModalCta'))}</span>
+            </button>
+          </div>`,
+      });
+    };
 
     const bestSummitSec = (entry) => {
       const sm = entry.summit || {};
@@ -406,7 +513,7 @@ EK.views = EK.views || {};
     const computeZones = (list, tier) => {
       const n = list.length;
       if (!n || scopeTab !== 'league') return { hasZones: false, getZone: () => 'neutral' };
-      const promoCut = tier.id !== 'emerald' ? Math.min(n, Math.max(1, Math.min(5, Math.ceil(n * 0.3)))) : 0;
+      const promoCut = tier.id !== 'zenith' ? Math.min(n, Math.max(1, Math.min(5, Math.ceil(n * 0.3)))) : 0;
       const demoCut = (n >= 4 && tier.id !== 'bronze') ? Math.max(1, Math.min(3, Math.floor(n * 0.25))) : 0;
       const getZone = (idx) => {
         if (promoCut > 0 && idx < promoCut) return 'up';
@@ -446,8 +553,17 @@ EK.views = EK.views || {};
       const S = store.get();
       const myGrade = getMyGrade();
       const uni = typeof store.computeProgress === 'function' ? store.computeProgress() : null;
-      const myLeague = store.league(S.user.xp);
-      const viewLeague = tiers.find((t) => t.id === selectedTierId) || myLeague;
+      const seasonInfo = typeof store.seasonInfo === 'function'
+        ? store.seasonInfo()
+        : { id: 'S1-2026-12', number: 1, name: 'Season 1', remainingDays: 30, remainingHours: 0 };
+      const seasonState = typeof store.seasonState === 'function'
+        ? store.seasonState()
+        : { seasonXp: Math.min(Number(S.user.xp) || 0, 14999), history: [], pendingResetNotice: null };
+      const mySeasonXp = Math.max(0, Number(seasonState.seasonXp) || 0);
+      const seasonHistory = Array.isArray(seasonState.history) ? seasonState.history : [];
+      const myLeague = store.league(mySeasonXp);
+      const rawViewLeague = tiers.find((tr) => tr.id === selectedTierId) || myLeague;
+      const viewLeague = store.league(rawViewLeague.minXP);
       const allReal = store.entries().filter((e) => e.me || Number(e.kelas || e.grade) === myGrade);
 
       const countsByTier = {};
@@ -491,10 +607,10 @@ EK.views = EK.views || {};
       const stripEmojis = (txt) => String(txt || '').replace(/(?:[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]\uFE0F?\s*)/gu, '').trim();
 
       const rankSummary = myIdx >= 0
-        ? `#${myIdx + 1} / ${list.length} · ${t('common.gradeLabel', { grade: myGrade })} · ${scopeTab === 'league' ? viewLeague.name : scopeTab === 'school' ? u.esc(S.user.school) : t('common.gradeLabel', { grade: myGrade })} (${u.num(S.user.xp, 0)} XP · Streak ${activeStreak}d)`
+        ? `#${myIdx + 1} / ${list.length} · ${t('common.gradeLabel', { grade: myGrade })} · ${scopeTab === 'league' ? viewLeague.name : scopeTab === 'school' ? u.esc(S.user.school) : t('common.gradeLabel', { grade: myGrade })} (${u.num(mySeasonXp, 0)} ${t('season.xpLabel')} · ${t('season.totalXpLabel')}: ${u.num(S.user.xp, 0)} XP)`
         : myLeague.nextTier
-          ? `${myLeague.name} (${t('common.gradeLabel', { grade: myGrade })}) · ${u.num(S.user.xp, 0)} XP · +${myLeague.xpToNext} XP → ${myLeague.nextTier.name}`
-          : `${myLeague.name} — ${t('common.gradeLabel', { grade: myGrade })} (${u.num(S.user.xp, 0)} XP)`;
+          ? `${myLeague.name} (${t('common.gradeLabel', { grade: myGrade })}) · ${u.num(mySeasonXp, 0)} ${t('season.xpLabel')} · +${u.num(myLeague.xpToNext, 0)} XP → ${myLeague.nextTier.name}`
+          : `${myLeague.name} — ${t('common.gradeLabel', { grade: myGrade })} (${u.num(mySeasonXp, 0)} ${t('season.xpLabel')})`;
 
       const scopeRangeLabel = viewLeague.maxXP === Infinity
         ? `${u.num(viewLeague.minXP, 0)}+ XP`
@@ -540,7 +656,15 @@ EK.views = EK.views || {};
           </div>`;
       };
 
-      const tierIconMap = { bronze: 'shield', silver: 'shield-half', gold: 'award', sapphire: 'gem', emerald: 'crown' };
+      const tierIconMap = {
+        bronze: 'shield',
+        silver: 'shield-half',
+        gold: 'award',
+        sapphire: 'gem',
+        emerald: 'crown',
+        diamond: 'sparkles',
+        zenith: 'flame',
+      };
 
       root.innerHTML = `
         <div class="view-enter stack-6">
@@ -550,7 +674,7 @@ EK.views = EK.views || {};
               ${u.renderUserAvatar(S.user, 40)}
               <div class="min-w-0 flex-1">
                 <div class="fw-9 t-sm c-ink truncate">${u.esc(S.user.name || 'Pendaki')}</div>
-                <div class="t-xs fw-7 c-muted truncate">${u.esc(myLeague.name)} · ${u.esc(t('common.gradeLabel', { grade: myGrade }))} · ${u.num(S.user.xp, 0)} XP</div>
+                <div class="t-xs fw-7 c-muted truncate">${u.esc(myLeague.name)} · ${u.esc(t('common.gradeLabel', { grade: myGrade }))} · ${u.num(mySeasonXp, 0)} ${u.esc(t('season.xpLabel'))}</div>
               </div>
             </div>
             <div class="flex items-center gap-2 shrink-0">
@@ -559,16 +683,22 @@ EK.views = EK.views || {};
             </div>
           </div>
 
-          <!-- ============ BANNER 5 KASTA LIGA ANGKATAN ============ -->
+          <!-- Banner Season Aktif & 7 Kasta Liga -->
           <section class="card league league-hero-card league-hero-tier-${viewLeague.id}" style="border-color:${viewLeague.border}">
-            ${EK.rankEmblem ? EK.rankEmblem.render({ tier: viewLeague, size: 84, showGlow: true, className: 'league-hero-emblem' }) : ui.leagueShield(viewLeague)}
+            ${EK.rankEmblem ? EK.rankEmblem.render({ tier: viewLeague, size: 88, showGlow: true, className: 'league-hero-emblem' }) : ui.leagueShield(viewLeague)}
             <div class="min-w-0 flex-1">
               <div class="flex items-center flex-wrap gap-2">
                 <span class="badge badge-solid" style="background:${viewLeague.accent};color:#fff"><i data-lucide="${tierIconMap[viewLeague.id] || 'shield'}" class="ic-xs"></i><span>${u.esc(viewLeague.name.toUpperCase())} · ${u.esc(t('common.gradeLabel', { grade: myGrade }).toUpperCase())}</span></span>
-                <span class="badge badge-outline"><i data-lucide="clock"></i><b class="tabular" data-countdown="weekly">3h 12:00:00</b></span>
+                <span class="badge t-indigo"><i data-lucide="calendar" class="ic-xs"></i><span>${u.esc(t('season.activeBanner', { num: seasonInfo.number }))}</span></span>
+                <span class="badge badge-outline"><i data-lucide="clock" class="ic-xs"></i><b class="tabular">${u.esc(t('season.countdownLabel', { days: seasonInfo.remainingDays, hours: seasonInfo.remainingHours }))}</b></span>
               </div>
-              <h2 class="h-page c-ink mt-1">${u.esc(viewLeague.name)} — Angkatan Kelas ${myGrade}</h2>
+              <h2 class="h-page c-ink mt-1">${u.esc(viewLeague.name)} — ${u.esc(t('common.gradeLabel', { grade: myGrade }))}</h2>
               <p class="c-ink2 fw-6 mt-1">${rankSummary}</p>
+              <div class="flex items-center flex-wrap gap-2 mt-3">
+                <button type="button" data-open-season-rules class="btn btn-white btn-sm">
+                  <i data-lucide="info" class="ic-xs"></i><span>${u.esc(t('season.rulesBtn'))}</span>
+                </button>
+              </div>
             </div>
             <div class="flex flex-wrap gap-2 league-hero-actions">
               <button data-play-speedrun class="btn btn-gold btn-lg"><i data-lucide="zap"></i><span>${u.esc(t('lb.speedrunBtn'))}</span></button>
@@ -576,7 +706,7 @@ EK.views = EK.views || {};
             </div>
           </section>
 
-          <!-- ============ PUSAT CHALLENGE & MISI BERLAPIS KHUSUS KELAS AKTIF ============ -->
+          <!-- Pusat Challenge & Misi Berlapis Khusus Kelas Aktif -->
           <section class="card card-pad">
             <div class="flex items-center justify-between flex-wrap gap-3 mb-4">
               <div>
@@ -737,11 +867,14 @@ EK.views = EK.views || {};
             `}
           </section>
 
-          <!-- ============ NAVIGASI 5 KASTA LIGA ANGKATAN ============ -->
+          <!-- Navigasi 7 Kasta Liga Angkatan -->
           <section class="card card-pad-sm">
             <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
               <div class="eyebrow">${u.esc(t('lb.leaguesTitle'))} · ${u.esc(t('common.gradeLabel', { grade: myGrade }))}</div>
-              <span class="t-xs fw-7 c-muted"><b style="color:${myLeague.color}">${u.esc(myLeague.name)}</b> ${myLeague.nextTier ? `· +${u.num(myLeague.xpToNext, 0)} XP → ${u.esc(myLeague.nextTier.name)}` : ''}</span>
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="t-xs fw-7 c-muted"><b style="color:${myLeague.color}">${u.esc(myLeague.name)}</b> ${myLeague.nextTier ? `· +${u.num(myLeague.xpToNext, 0)} XP → ${u.esc(myLeague.nextTier.name)}` : ''}</span>
+                <button type="button" data-open-season-rules class="btn btn-white btn-sm" style="padding:4px 10px;font-size:11px"><i data-lucide="info" class="ic-xs"></i><span>${u.esc(t('season.rulesBtn'))}</span></button>
+              </div>
             </div>
             <div class="league-tiers">
               ${tiers.map((tr) => {
@@ -759,14 +892,14 @@ EK.views = EK.views || {};
                     <div class="t-xs fw-7 c-muted league-pill-range">${rangeTxt}</div>
                     <div class="flex items-center justify-center flex-wrap gap-1 mt-1">
                       <span class="badge badge-outline league-pill-count" style="font-size:10px">${countsByTier[tr.id] || 0}</span>
-                      ${isMine ? '<span class="badge t-green league-pill-mine" style="font-size:10px">Liga Saat Ini</span>' : isLocked ? '<span class="badge badge-outline league-pill-lock" style="font-size:10px;opacity:.75"><i data-lucide="lock" style="width:10px;height:10px"></i></span>' : ''}
+                      ${isMine ? `<span class="badge t-green league-pill-mine" style="font-size:10px">${u.esc(t('season.currentLeagueTag'))}</span>` : isLocked ? '<span class="badge badge-outline league-pill-lock" style="font-size:10px;opacity:.75"><i data-lucide="lock" style="width:10px;height:10px"></i></span>' : ''}
                     </div>
                   </button>`;
               }).join('')}
             </div>
           </section>
 
-          <!-- ============ PODIUM 3D + TABEL LEADERBOARD REAL-TIME ============ -->
+          <!-- Podium 3D + Tabel Leaderboard Real-Time -->
           <section class="split-wide">
             <div class="card card-pad">
               <div class="flex items-center justify-between flex-wrap gap-3 mb-4 pb-3" style="border-bottom:2px solid var(--line)">
@@ -787,7 +920,7 @@ EK.views = EK.views || {};
                   <h3 class="h-section c-ink mt-1">${activeScopeHeader}</h3>
                 </div>
                 <div class="seg">
-                  <button data-sort="xp" class="t-gold ${sortBy === 'xp' ? 'active' : ''}">Total XP</button>
+                  <button data-sort="xp" class="t-gold ${sortBy === 'xp' ? 'active' : ''}">${u.esc(t('season.xpLabel'))}</button>
                   <button data-sort="summit" class="t-green ${sortBy === 'summit' ? 'active' : ''}">Waktu Puncak</button>
                   <button data-sort="ach" class="t-indigo ${sortBy === 'ach' ? 'active' : ''}">Lencana</button>
                 </div>
@@ -795,9 +928,9 @@ EK.views = EK.views || {};
 
               ${scopeTab === 'league' ? `
                 <div class="flex items-center flex-wrap gap-2 mb-3">
-                  ${viewLeague.nextTier ? `<span class="badge t-green">⬆️ Zona Promosi (Naik ke ${viewLeague.nextTier.emoji} ${viewLeague.nextTier.name})</span>` : ''}
-                  <span class="badge badge-outline">🛡️ Zona Aman</span>
-                  ${viewLeague.id !== 'bronze' ? '<span class="badge t-red">⬇️ Zona Degradasi (Turun Liga)</span>' : ''}
+                  ${viewLeague.nextTier ? `<span class="badge t-green">Zona Promosi (${u.esc(viewLeague.nextTier.name)})</span>` : ''}
+                  <span class="badge badge-outline">Zona Aman</span>
+                  ${viewLeague.id !== 'bronze' ? '<span class="badge t-red">Zona Degradasi</span>' : ''}
                 </div>
               ` : ''}
 
@@ -811,7 +944,7 @@ EK.views = EK.views || {};
                       <th>Zona / Kelas</th>
                       <th>Streak</th>
                       <th>Waktu Puncak</th>
-                      <th class="text-right">Skor XP</th>
+                      <th class="text-right">${u.esc(t('season.xpLabel'))}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -890,6 +1023,35 @@ EK.views = EK.views || {};
               </div>
 
               <div class="card card-pad">
+                <div class="flex items-center justify-between gap-2 mb-3">
+                  <div>
+                    <div class="eyebrow">${u.esc(t('season.activeBanner', { num: seasonInfo.number }))}</div>
+                    <h3 class="h-card c-ink mt-1">${u.esc(t('season.historyTitle'))}</h3>
+                  </div>
+                  <span class="badge badge-outline">${seasonHistory.length}</span>
+                </div>
+                ${seasonHistory.length ? `
+                  <div class="season-history-grid">
+                    ${seasonHistory.map((h) => {
+                      const hTier = EK.seasonEngine ? EK.seasonEngine.getTierById(h.finalTierId) : tiers[0];
+                      const hTierName = EK.i18n && EK.i18n.localizeLeague ? EK.i18n.localizeLeague(hTier.id, hTier.name) : hTier.name;
+                      return `
+                        <div class="season-history-badge" style="border-color:${hTier.border}">
+                          ${EK.rankEmblem ? EK.rankEmblem.render({ tier: hTier, size: 38, showGlow: false, animate: false }) : ''}
+                          <div class="min-w-0 flex-1">
+                            <div class="fw-9 t-xs c-ink truncate">${u.esc(h.label || `Season ${h.seasonNumber}`)}</div>
+                            <div class="t-xs fw-8 truncate" style="color:${hTier.color}">${u.esc(hTierName)}</div>
+                            <div class="t-xs fw-7 c-muted tabular">${u.num(h.finalSeasonXp || 0, 0)} XP</div>
+                          </div>
+                        </div>`;
+                    }).join('')}
+                  </div>
+                ` : `
+                  <div class="well p-3 t-xs fw-6 c-muted">${u.esc(t('season.historyEmpty', { num: seasonInfo.number }))}</div>
+                `}
+              </div>
+
+              <div class="card card-pad">
                 <div class="eyebrow">Ringkasan Rekor Pribadi Kelas ${myGrade}</div>
                 <h3 class="h-card c-ink mt-1 mb-3">Catatan Arena Tantangan</h3>
                 <div class="stack-2">
@@ -908,11 +1070,15 @@ EK.views = EK.views || {};
       if (EK.i18n && typeof EK.i18n.applyDom === 'function') {
         EK.i18n.applyDom(root);
       }
+      if (seasonState && seasonState.pendingResetNotice) {
+        maybeOpenSeasonResetModal(seasonState.pendingResetNotice);
+      }
     };
 
     render();
     loadCloudData();
 
+    u.on(root, 'click', '[data-open-season-rules]', () => openSeasonRulesModal());
     u.on(root, 'click', '[data-refresh-lb]', () => loadCloudData());
     u.on(root, 'click', '[data-pick-tier]', (_, b) => { selectedTierId = b.dataset.pickTier; scopeTab = 'league'; render(); });
     u.on(root, 'click', '[data-scope-tab]', (_, b) => {

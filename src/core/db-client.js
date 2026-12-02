@@ -973,12 +973,44 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
   }
 
   const leagueTierId = (xpVal) => {
+    if (EK.seasonEngine && typeof EK.seasonEngine.getTierBySeasonXp === 'function') {
+      return EK.seasonEngine.getTierBySeasonXp(xpVal).id;
+    }
     const x = Math.max(0, Number(xpVal) || 0);
-    if (x >= 5000) return 'emerald';
-    if (x >= 3000) return 'sapphire';
-    if (x >= 1500) return 'gold';
-    if (x >= 500) return 'silver';
+    if (x >= 40000) return 'zenith';
+    if (x >= 25000) return 'diamond';
+    if (x >= 15000) return 'emerald';
+    if (x >= 8000) return 'sapphire';
+    if (x >= 4000) return 'gold';
+    if (x >= 1500) return 'silver';
     return 'bronze';
+  };
+
+  let profHasSeasonCols = true;
+  let ussHasSeasonCols = true;
+
+  const extractSeasonSnapshot = (S, xpVal) => {
+    const se = EK.seasonEngine;
+    const curInfo = se && typeof se.getCurrentSeasonInfo === 'function'
+      ? se.getCurrentSeasonInfo()
+      : { id: 'S1-2026-12', number: 1 };
+    const rawS = S && S.season && typeof S.season === 'object' ? S.season : {};
+    const curId = String(rawS.currentId || (S && S.user && (S.user.currentSeasonId || S.user.current_season_id)) || curInfo.id);
+    const hasExplicitSeasonXp =
+      rawS.seasonXp !== undefined && rawS.seasonXp !== null
+      || (S && S.user && (S.user.seasonXp !== undefined || S.user.season_xp !== undefined));
+    const seasonXp = hasExplicitSeasonXp
+      ? Math.max(0, Math.floor(Number(rawS.seasonXp ?? (S.user && (S.user.seasonXp ?? S.user.season_xp))) || 0))
+      : Math.min(Math.max(0, Math.floor(Number(xpVal) || 0)), 14999);
+    const history = se && typeof se.mergeSeasonHistories === 'function'
+      ? se.mergeSeasonHistories(rawS.history, [])
+      : (Array.isArray(rawS.history) ? rawS.history.slice(0, 24) : []);
+    return {
+      currentId: curId,
+      seasonXp,
+      history,
+      tierId: leagueTierId(seasonXp),
+    };
   };
 
   const resolveAvatarPhotoUrl = (S) => {
@@ -1032,13 +1064,17 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     const unlockedBadges = unified && Array.isArray(unified.unlockedBadges)
       ? Array.from(new Set([...(S.badges || []), ...unified.unlockedBadges]))
       : (Array.isArray(S.badges) ? Array.from(new Set(S.badges)) : []);
+    const seasonSnap = extractSeasonSnapshot(S, xpVal);
     return {
       xp: xpVal,
+      season_xp: seasonSnap.seasonXp,
+      current_season_id: seasonSnap.currentId,
+      season_history: seasonSnap.history,
       daily_xp: dailyXpVal,
       streak: streakVal,
       last_active_date: lastActiveDate,
       active_dates: activeDates,
-      league: leagueTierId(xpVal),
+      league: seasonSnap.tierId,
       mountain_expedition_progress: expProg,
       completed_posts: extractCompletedPostsList(expProg),
       seen_question_ids: seenIds,
@@ -1049,7 +1085,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     };
   };
 
-  const profileRow = (S, lv, includeExtendedCols = true, includeSyncExtCols = true) => {
+  const profileRow = (S, lv, includeExtendedCols = true, includeSyncExtCols = true, includeSeasonCols = profHasSeasonCols) => {
     const photoUrl = resolveAvatarPhotoUrl(S);
     const compactCfg = compactAvatarCfg(S.user.avatarConfig);
     const avatarMeta = {
@@ -1063,7 +1099,8 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     };
     const xpVal = Math.max(0, Number(S.user.xp) || 0, Number(S.user.xp_total) || 0);
     const xpTodayVal = Math.max(0, Number(S.counters && S.counters.xpToday) || 0);
-    const tierId = leagueTierId(xpVal);
+    const seasonSnap = extractSeasonSnapshot(S, xpVal);
+    const tierId = seasonSnap.tierId;
     const activeDates = EK.progressEngine && typeof EK.progressEngine.normalizeActiveDates === 'function'
       ? EK.progressEngine.normalizeActiveDates(S)
       : (Array.isArray(S.user.active_dates) ? S.user.active_dates : []);
@@ -1146,7 +1183,17 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         ...mergedPrefs,
         leagueTier: tierId,
         lastActiveDate: canonicalSync.last_active_date,
+        season: {
+          currentId: seasonSnap.currentId,
+          seasonXp: seasonSnap.seasonXp,
+          history: seasonSnap.history,
+        },
       };
+      if (includeSeasonCols) {
+        row.season_xp = seasonSnap.seasonXp;
+        row.current_season_id = seasonSnap.currentId;
+        row.season_history = seasonSnap.history;
+      }
       if (includeSyncExtCols) {
         row.role = isTeacher ? 'teacher' : 'student';
         if (isTeacher) {
@@ -1163,8 +1210,8 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     return row;
   };
 
-  const safeProfileUpdatePayload = (S, lv, includeExtendedCols = true) => {
-    const full = profileRow(S, lv, includeExtendedCols, false);
+  const safeProfileUpdatePayload = (S, lv, includeExtendedCols = true, includeSeasonCols = profHasSeasonCols) => {
+    const full = profileRow(S, lv, includeExtendedCols, false, includeSeasonCols);
     const {
       id: _omitId,
       role: _omitRole,
@@ -1179,7 +1226,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
   };
 
   // 1 baris utuh per user_id di tabel terpadu `public.user_sync_state`
-  const userSyncStateRow = (S, includeExpeditionCols = true) => {
+  const userSyncStateRow = (S, includeExpeditionCols = true, includeSeasonCols = ussHasSeasonCols) => {
     const uid = S.user.id || S.userId || '';
     if (!uid) return null;
     const photoUrl = resolveAvatarPhotoUrl(S);
@@ -1291,6 +1338,11 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         completed_posts: canonicalSync.completed_posts,
         mountainExpeditionProgress: expProg,
         seenQuestionIds: seenIds,
+        season: {
+          currentId: canonicalSync.current_season_id,
+          seasonXp: canonicalSync.season_xp,
+          history: canonicalSync.season_history,
+        },
         canonicalSync,
       },
       updated_at: new Date().toISOString(),
@@ -1298,6 +1350,11 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     if (includeExpeditionCols) {
       row.mountain_expedition_progress = expProg;
       row.seen_question_ids = seenIds;
+    }
+    if (includeSeasonCols) {
+      row.season_xp = canonicalSync.season_xp;
+      row.current_season_id = canonicalSync.current_season_id;
+      row.season_history = canonicalSync.season_history;
     }
     return row;
   };
@@ -1383,21 +1440,29 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
       if (sb && authUid) {
         try {
-          const safeExtPatch = safeProfileUpdatePayload(SAuth, lv, true);
+          const safeExtPatch = safeProfileUpdatePayload(SAuth, lv, true, profHasSeasonCols);
           let updRes = await sb.from(T.profiles).update(safeExtPatch).eq('id', authUid).select('id');
           let pErr = updRes.error;
           let updatedRows = updRes.data;
+          if (isSchemaColErr(pErr) && profHasSeasonCols) {
+            profHasSeasonCols = false;
+            const retryNoSeason = safeProfileUpdatePayload(SAuth, lv, true, false);
+            updRes = await sb.from(T.profiles).update(retryNoSeason).eq('id', authUid).select('id');
+            pErr = updRes.error;
+            updatedRows = updRes.data;
+          }
           if (isSchemaColErr(pErr)) {
-            const safeBasePatch = safeProfileUpdatePayload(SAuth, lv, false);
+            const safeBasePatch = safeProfileUpdatePayload(SAuth, lv, false, false);
             updRes = await sb.from(T.profiles).update(safeBasePatch).eq('id', authUid).select('id');
             pErr = updRes.error;
             updatedRows = updRes.data;
           }
           if (!pErr && (!Array.isArray(updatedRows) || updatedRows.length === 0)) {
-            let insRes = await sb.from(T.profiles).insert({ id: authUid, ...safeExtPatch });
+            let insRes = await sb.from(T.profiles).insert({ id: authUid, ...safeProfileUpdatePayload(SAuth, lv, true, profHasSeasonCols) });
             pErr = insRes.error;
             if (isSchemaColErr(pErr)) {
-              const safeBasePatch = safeProfileUpdatePayload(SAuth, lv, false);
+              profHasSeasonCols = false;
+              const safeBasePatch = safeProfileUpdatePayload(SAuth, lv, false, false);
               insRes = await sb.from(T.profiles).insert({ id: authUid, ...safeBasePatch });
               pErr = insRes.error;
             }
@@ -1424,20 +1489,31 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       /* Upsert 1 baris utuh ke tabel terpadu public.user_sync_state (Single Source of Truth Web <-> Mobile) */
       let ussRes = null;
       let ussErrMsg = '';
-      const ussRow = userSyncStateRow(SAuth, ussHasExpeditionCols);
+      const ussRow = userSyncStateRow(SAuth, ussHasExpeditionCols, ussHasSeasonCols);
       if (ussRow) {
         try {
           ussRes = await db.upsert(T.userSyncState || 'user_sync_state', ussRow, 'user_id');
         } catch (e) {
-          if (e && (e.code === 'PGRST204' || e.code === '42703' || /mountain_expedition_progress|seen_question_ids|column/i.test(String(e.message || '')))) {
-            ussHasExpeditionCols = false;
+          if (e && (e.code === 'PGRST204' || e.code === '42703' || /season_xp|current_season_id|season_history|mountain_expedition_progress|seen_question_ids|column/i.test(String(e.message || '')))) {
+            if (/season_xp|current_season_id|season_history/i.test(String(e.message || ''))) {
+              ussHasSeasonCols = false;
+            } else {
+              ussHasExpeditionCols = false;
+              ussHasSeasonCols = false;
+            }
             try {
-              const ussCompat = userSyncStateRow(SAuth, false);
+              const ussCompat = userSyncStateRow(SAuth, ussHasExpeditionCols, ussHasSeasonCols);
               ussRes = await db.upsert(T.userSyncState || 'user_sync_state', ussCompat, 'user_id');
             } catch (e2) {
-              ussErrMsg = (e2 && e2.message) || String(e2);
-              console.warn('[EkoPuncak Sync] Fallback upsert user_sync_state gagal:', ussErrMsg);
-              ussRes = null;
+              ussHasExpeditionCols = false;
+              ussHasSeasonCols = false;
+              try {
+                ussRes = await db.upsert(T.userSyncState || 'user_sync_state', userSyncStateRow(SAuth, false, false), 'user_id');
+              } catch (e3) {
+                ussErrMsg = (e3 && e3.message) || String(e3);
+                console.warn('[EkoPuncak Sync] Fallback upsert user_sync_state gagal:', ussErrMsg);
+                ussRes = null;
+              }
             }
           } else {
             ussErrMsg = (e && e.message) || String(e);
@@ -2109,6 +2185,10 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         }
       } catch (e) { /* abaikan jika mountain_progress belum dibuat */ }
 
+      const activeSeasonId =
+        EK.seasonEngine && typeof EK.seasonEngine.getCurrentSeasonInfo === 'function'
+          ? EK.seasonEngine.getCurrentSeasonInfo().id
+          : 'S1-2026-12';
       const mapped = rows
         .filter((r) => r && !isLegacyDemoIdentity(r.id, r.email))
         .map((r) => {
@@ -2118,6 +2198,13 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
             || (prefs.avatar && typeof prefs.avatar === 'object' ? prefs.avatar : {});
           const img = r.avatar_url || r.avatar_image || avMeta.avatarImage || '';
           const xpVal = Math.max(0, Number(r.xp_total ?? r.xp) || 0);
+          const rowSeasonId = String(r.current_season_id || '').trim();
+          const hasSeasonCol = r.season_xp !== undefined && r.season_xp !== null;
+          const seasonXpVal = hasSeasonCol && (!rowSeasonId || rowSeasonId === activeSeasonId)
+            ? Math.max(0, Math.floor(Number(r.season_xp) || 0))
+            : hasSeasonCol && rowSeasonId && rowSeasonId !== activeSeasonId && EK.seasonEngine
+              ? EK.seasonEngine.getSoftResetTarget(Number(r.season_xp) || 0).resetStartXp
+              : Math.min(xpVal, 14999);
           const summits = mMap[r.id] || {
             mikro: r.fastest_summit_sec || (r.best_mikro_ms ? r.best_mikro_ms / 1000 : null),
             makro: r.best_makro_ms ? r.best_makro_ms / 1000 : null,
@@ -2132,7 +2219,10 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
             kelas: +(r.grade || r.grade_level) || 11,
             xp: xpVal,
             xp_total: xpVal,
-            leagueTier: leagueTierId(xpVal),
+            seasonXp: seasonXpVal,
+            season_xp: seasonXpVal,
+            currentSeasonId: rowSeasonId || activeSeasonId,
+            leagueTier: leagueTierId(seasonXpVal),
             ach: Number(prefs.badgesCount ?? r.badge_count ?? r.total_summits ?? summitBadges) || 0,
             streak: Math.max(0, Number(r.streak_days ?? r.streak) || 0),
             avatarInitials: (avCfg && avCfg.initials) || avMeta.avatarInitials || r.avatar_initials || '',
@@ -2149,7 +2239,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
             cloud: true,
           };
         })
-        .sort((a, b) => (b.xp_total - a.xp_total) || (b.streak - a.streak));
+        .sort((a, b) => (b.seasonXp - a.seasonXp) || (b.xp_total - a.xp_total) || (b.streak - a.streak));
 
       cache.leaderboard = mapped;
       cache.ts = Date.now();

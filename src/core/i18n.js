@@ -319,7 +319,16 @@ window.EK = window.EkoPuncak;
   }
 
   function localizeLeague(leagueId, fallback) {
-    const key = `league.${String(leagueId || '').toLowerCase()}`;
+    const raw = String(leagueId || '').toLowerCase().trim();
+    let norm = raw;
+    if (raw.includes('zenit') || raw.includes('zenith')) norm = 'zenith';
+    else if (raw.includes('berlian') || raw.includes('diamond')) norm = 'diamond';
+    else if (raw.includes('zamrud') || raw.includes('emerald')) norm = 'emerald';
+    else if (raw.includes('safir') || raw.includes('sapphire')) norm = 'sapphire';
+    else if (raw.includes('emas') || raw.includes('gold')) norm = 'gold';
+    else if (raw.includes('perak') || raw.includes('silver')) norm = 'silver';
+    else if (raw.includes('perunggu') || raw.includes('bronze')) norm = 'bronze';
+    const key = `league.${norm}`;
     const val = lookupRaw(key, currentLang);
     return val !== key ? val : (fallback || '');
   }

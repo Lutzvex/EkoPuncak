@@ -80,7 +80,17 @@ EK.views = EK.views || {};
         const dayLabels = getWeekDayNames();
         const gradeBadgeLabel = t('common.gradeLabel', { grade: myGrade });
         const lv = store.level();
-        const myLeague = store.league();
+        const seasonInfo = typeof store.seasonInfo === 'function'
+          ? store.seasonInfo()
+          : { number: 1, name: 'Season 1', remainingDays: 30, remainingHours: 0 };
+        const seasonState = typeof store.seasonState === 'function'
+          ? store.seasonState()
+          : { seasonXp: Math.min(Number(S.user.xp) || 0, 14999), history: [] };
+        const seasonXp = Math.max(0, Number(seasonState.seasonXp) || 0);
+        const myLeague = store.league(seasonXp);
+        const seasonBadgeText = seasonInfo.remainingDays > 0
+          ? t('season.badge', { num: seasonInfo.number, days: seasonInfo.remainingDays })
+          : t('season.badgeHours', { num: seasonInfo.number, hours: Math.max(1, seasonInfo.remainingHours) });
         const gradeMastery = prog ? prog.classMasteryPct : store.gradeProgress(myGrade);
         const targetPass = Number(S.user.passingTarget) || 80;
 
@@ -118,8 +128,13 @@ EK.views = EK.views || {};
         const liveDailyQuests = prog && prog.dailyQuests && prog.dailyQuests.length ? prog.dailyQuests : [];
 
         /* Peringkat & Top 5 leaderboard dinamis khusus satu angkatan (user.grade) */
+        const entrySeasonXp = (e) => (
+          e && e.seasonXp !== undefined && e.seasonXp !== null
+            ? Math.max(0, Number(e.seasonXp) || 0)
+            : Math.min(Math.max(0, Number(e && (e.xp_total ?? e.xp)) || 0), 14999)
+        );
         const sortedEntries = store.entries().sort((a, b) => (
-          ((b.xp_total ?? b.xp) - (a.xp_total ?? a.xp)) || (b.streak - a.streak) || (a.me ? -1 : b.me ? 1 : 0)
+          (entrySeasonXp(b) - entrySeasonXp(a)) || ((b.xp_total ?? b.xp) - (a.xp_total ?? a.xp)) || (b.streak - a.streak) || (a.me ? -1 : b.me ? 1 : 0)
         ));
         const top5 = sortedEntries.slice(0, 5);
         const myRank = sortedEntries.findIndex((x) => x.me) + 1;
@@ -232,20 +247,23 @@ EK.views = EK.views || {};
               </div>
 
               <div class="card stat-card t-indigo dash-rank-card">
-                <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
                   <span class="stat-label">${u.esc(t('dash.statRank', { grade: myGrade }))}</span>
-                  <span class="badge dash-league-badge" style="background:${myLeague.bg};color:${myLeague.color};border:1.5px solid ${myLeague.border}">
-                    ${EK.rankEmblem ? EK.rankEmblem.render({ tier: myLeague, size: 24, showGlow: false, animate: false }) : '<i data-lucide="shield" class="ic-xs"></i>'}
-                    <span>${u.esc(myLeague.name)}</span>
-                  </span>
+                  <span class="badge t-sky" style="font-size:10.5px">${u.esc(seasonBadgeText)}</span>
                 </div>
                 <div class="flex items-center justify-between gap-2 mt-2">
-                  <div class="flex items-baseline gap-2 min-w-0">
-                    <div class="stat-value c-indigo">#${myRank} <span class="t-xs fw-7 c-muted">/ ${sortedEntries.length}</span></div>
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="badge dash-league-badge" style="background:${myLeague.bg};color:${myLeague.color};border:1.5px solid ${myLeague.border}">
+                        <span>${u.esc(myLeague.name)}</span>
+                      </span>
+                      <span class="t-xs fw-9 c-indigo tabular">#${myRank}/${sortedEntries.length}</span>
+                    </div>
+                    <div class="fw-9 t-md c-ink tabular mt-1">${u.num(seasonXp, 0)} <span class="t-xs fw-7 c-muted">${u.esc(t('season.xpLabel'))}</span></div>
+                    <div class="t-xs fw-7 c-muted tabular">${u.esc(t('season.totalXpLabel'))}: ${u.num(S.user.xp, 0)} XP</div>
                   </div>
-                  <div class="flex items-center gap-2 shrink-0">
-                    <span class="badge t-indigo">${u.esc(t('dash.summitsAndPos', { summits: curTrailSt.summits || 0, pos: curPos, maxPos }))}</span>
-                    ${EK.rankEmblem ? EK.rankEmblem.render({ tier: myLeague, size: 40, showGlow: true, animate: false, className: 'dash-rank-emblem' }) : ''}
+                  <div class="shrink-0">
+                    ${EK.rankEmblem ? EK.rankEmblem.render({ tier: myLeague, size: 50, showGlow: true, animate: false, className: 'dash-rank-emblem' }) : ''}
                   </div>
                 </div>
                 <div class="mt-3">

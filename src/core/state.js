@@ -378,6 +378,10 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         motto: seedUser.motto || 'Taklukkan kurva, raih puncak ekonomi!',
         xp: 0,
         xp_total: 0,
+        seasonXp: 0,
+        season_xp: 0,
+        currentSeasonId: (EK.seasonEngine && EK.seasonEngine.getCurrentSeasonInfo().id) || 'S1-2026-12',
+        current_season_id: (EK.seasonEngine && EK.seasonEngine.getCurrentSeasonInfo().id) || 'S1-2026-12',
         streak: 0,
         streak_days: 0,
         dailyTarget: Number(seedUser.dailyTarget) || 200,
@@ -437,6 +441,19 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       rooms: { custom: [] },
       questionAttempts: {},
       subchapterResults: {},
+      season: (() => {
+        const info = EK.seasonEngine && typeof EK.seasonEngine.getCurrentSeasonInfo === 'function'
+          ? EK.seasonEngine.getCurrentSeasonInfo()
+          : { id: 'S1-2026-12', number: 1 };
+        return {
+          currentId: info.id,
+          seasonNumber: info.number,
+          seasonXp: 0,
+          currentTierId: 'bronze',
+          history: [],
+          pendingResetNotice: null,
+        };
+      })(),
     };
   };
 
@@ -607,6 +624,9 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     raw.subchapterResults = raw.subchapterResults && typeof raw.subchapterResults === 'object' ? raw.subchapterResults : {};
     raw.activeChapterId = raw.activeChapterId || defaultChapterForGrade(raw.grade);
     raw.activeVideoRole = raw.activeVideoRole || 'primary';
+    if (EK.seasonEngine && typeof EK.seasonEngine.evaluateSeasonRollover === 'function') {
+      EK.seasonEngine.evaluateSeasonRollover(raw);
+    }
     return attachComputedProps(raw);
   }
 
@@ -1509,7 +1529,65 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       const localStreakBefore = Math.max(Number(S.user.streak) || 0, Number(S.user.streak_days) || 0);
       S.user.xp = Math.max(localXpBefore, cloudXp);
       S.user.xp_total = S.user.xp;
-      S.user.leagueTier = store.league(S.user.xp).id;
+
+      // Merge Season XP, current_season_id, and season_history from cloud + local, then evaluate rollover
+      let seasonChangedByCloud = false;
+      if (EK.seasonEngine && typeof EK.seasonEngine.evaluateSeasonRollover === 'function') {
+        const curSeason = EK.seasonEngine.getCurrentSeasonInfo();
+        const cloudStudySeason = uss && uss.study_state && uss.study_state.season && typeof uss.study_state.season === 'object'
+          ? uss.study_state.season
+          : null;
+        const cloudPrefSeason = p && p.preferences && p.preferences.season && typeof p.preferences.season === 'object'
+          ? p.preferences.season
+          : null;
+        const cloudSeasonCandidates = [
+          uss && uss.current_season_id ? { id: uss.current_season_id, xp: Number(uss.season_xp) || 0, history: uss.season_history } : null,
+          p && p.current_season_id ? { id: p.current_season_id, xp: Number(p.season_xp) || 0, history: p.season_history } : null,
+          cloudStudySeason && cloudStudySeason.currentId ? { id: cloudStudySeason.currentId, xp: Number(cloudStudySeason.seasonXp) || 0, history: cloudStudySeason.history } : null,
+          cloudCanonicalFromUss && cloudCanonicalFromUss.current_season_id ? { id: cloudCanonicalFromUss.current_season_id, xp: Number(cloudCanonicalFromUss.season_xp) || 0, history: cloudCanonicalFromUss.season_history } : null,
+          cloudPrefSeason && cloudPrefSeason.currentId ? { id: cloudPrefSeason.currentId, xp: Number(cloudPrefSeason.seasonXp) || 0, history: cloudPrefSeason.history } : null,
+        ].filter(Boolean);
+
+        const mergedHistory = cloudSeasonCandidates.reduce(
+          (acc, c) => EK.seasonEngine.mergeSeasonHistories(acc, c.history),
+          EK.seasonEngine.mergeSeasonHistories(S.season && S.season.history, [])
+        );
+
+        const sameSeasonCloud = cloudSeasonCandidates.filter((c) => c.id === curSeason.id);
+        const olderSeasonCloud = cloudSeasonCandidates.filter((c) => c.id && c.id !== curSeason.id);
+        const localCurId = S.season && S.season.currentId ? String(S.season.currentId) : '';
+        const localSeasonXp = Math.max(0, Math.floor(Number(S.season && S.season.seasonXp) || 0));
+
+        if (sameSeasonCloud.length) {
+          const maxCloudCurXp = Math.max(...sameSeasonCloud.map((c) => Math.max(0, Math.floor(c.xp))));
+          S.season = {
+            ...(S.season || {}),
+            currentId: curSeason.id,
+            seasonNumber: curSeason.number,
+            seasonXp: localCurId === curSeason.id ? Math.max(localSeasonXp, maxCloudCurXp) : maxCloudCurXp,
+            history: mergedHistory,
+          };
+        } else if (olderSeasonCloud.length && !mergedHistory.some((h) => h.seasonId === olderSeasonCloud[0].id)) {
+          const topOld = olderSeasonCloud.sort((a, b) => b.xp - a.xp)[0];
+          S.season = {
+            ...(S.season || {}),
+            currentId: topOld.id,
+            seasonXp: Math.max(0, Math.floor(topOld.xp)),
+            history: mergedHistory,
+          };
+        } else if (!cloudSeasonCandidates.length && localSeasonXp === 0 && S.user.xp > 0) {
+          // First hydration for legacy cloud account without season metadata yet
+          S.season = null;
+        } else if (S.season) {
+          S.season.history = mergedHistory;
+        }
+
+        const rollRes = EK.seasonEngine.evaluateSeasonRollover(S);
+        seasonChangedByCloud = Boolean(rollRes && rollRes.changed);
+        S.user.leagueTier = store.league(S.season.seasonXp).id;
+      } else {
+        S.user.leagueTier = store.league(S.user.xp).id;
+      }
 
       /* Gabungkan active_dates + last_active_date dari local + profiles + user_sync_state + tabel user_progress */
       const cloudLastActive = [
@@ -1761,6 +1839,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         (Number(S.user.streak) || 0) > cloudStreak ||
         (Number(S.user.streak) || 0) > ussStreakNow ||
         localMtnKeys > cloudMtnKeys ||
+        seasonChangedByCloud ||
         !uss;
       if (needsCloudHeal && EK.db && EK.db.sync && S.user && S.user.id) {
         if (typeof EK.db.sync.pushNow === 'function') {
@@ -1884,26 +1963,69 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       return { ok: false, mode: 'local' };
     },
 
-    // Level, 5 Kasta Liga & XP
-    league(xp = S.user.xp) {
-      const tiers = (EK.appConfig && EK.appConfig.LEAGUE_TIERS) || [
-        { id: 'bronze', order: 1, emoji: '🥉', name: 'Liga Perunggu', label: 'Liga Perunggu (Bronze)', minXP: 0, maxXP: 499, nextMinXP: 500, nextId: 'silver', color: '#B45309', accent: '#D97706', bg: '#FEF3C7', border: '#FCD34D', shieldFill: '#D97706', shieldStroke: '#92400E', shieldInner: '#F59E0B' },
-        { id: 'silver', order: 2, emoji: '🥈', name: 'Liga Perak', label: 'Liga Perak (Silver)', minXP: 500, maxXP: 1499, nextMinXP: 1500, nextId: 'gold', color: '#475569', accent: '#64748B', bg: '#F1F5F9', border: '#CBD5E1', shieldFill: '#94A3B8', shieldStroke: '#475569', shieldInner: '#CBD5E1' },
-        { id: 'gold', order: 3, emoji: '🥇', name: 'Liga Emas', label: 'Liga Emas (Gold)', minXP: 1500, maxXP: 2999, nextMinXP: 3000, nextId: 'sapphire', color: '#B45309', accent: '#F59E0B', bg: '#FEF3C7', border: '#FDE68A', shieldFill: '#F59E0B', shieldStroke: '#B45309', shieldInner: '#FBBF24' },
-        { id: 'sapphire', order: 4, emoji: '💎', name: 'Liga Safir', label: 'Liga Safir (Sapphire)', minXP: 3000, maxXP: 4999, nextMinXP: 5000, nextId: 'emerald', color: '#0369A1', accent: '#0EA5E9', bg: '#E0F2FE', border: '#7DD3FC', shieldFill: '#0EA5E9', shieldStroke: '#0369A1', shieldInner: '#38BDF8' },
-        { id: 'emerald', order: 5, emoji: '👑', name: 'Liga Zamrud', label: 'Liga Zamrud (Emerald)', minXP: 5000, maxXP: Infinity, nextMinXP: null, nextId: null, color: '#047857', accent: '#10B981', bg: '#ECFDF5', border: '#6EE7B7', shieldFill: '#10B981', shieldStroke: '#047857', shieldInner: '#34D399' },
-      ];
-      const safeXp = Math.max(0, Number(xp) || 0);
-      const cur = tiers.find((t) => safeXp >= t.minXP && safeXp <= t.maxXP) || tiers[0];
+    // Level permanen (Total XP) & 7 Kasta Liga Musiman (Season XP)
+    seasonInfo() {
+      if (EK.seasonEngine && typeof EK.seasonEngine.getCurrentSeasonInfo === 'function') {
+        return EK.seasonEngine.getCurrentSeasonInfo();
+      }
+      return {
+        id: 'S1-2026-12',
+        number: 1,
+        name: 'Season 1',
+        label: 'Season 1',
+        remainingDays: 0,
+        remainingHours: 0,
+        remainingMinutes: 0,
+        remainingSeconds: 0,
+        remainingMs: 0,
+      };
+    },
+
+    seasonState() {
+      if (EK.seasonEngine && typeof EK.seasonEngine.evaluateSeasonRollover === 'function') {
+        const res = EK.seasonEngine.evaluateSeasonRollover(S);
+        if (res && res.changed) {
+          store.save(true);
+          if (EK.db && EK.db.sync && S.user && S.user.id && typeof EK.db.sync.schedule === 'function') {
+            EK.db.sync.schedule(S);
+          }
+        }
+      }
+      return S.season || {
+        currentId: store.seasonInfo().id,
+        seasonNumber: store.seasonInfo().number,
+        seasonXp: 0,
+        currentTierId: 'bronze',
+        history: [],
+        pendingResetNotice: null,
+      };
+    },
+
+    dismissSeasonResetNotice() {
+      if (!S.season || !S.season.pendingResetNotice) return;
+      S.season.pendingResetNotice = null;
+      store.save(true);
+      store.emit('season', S.season);
+    },
+
+    league(xp) {
+      const resolvedXp = xp !== undefined && xp !== null
+        ? Math.max(0, Number(xp) || 0)
+        : Math.max(0, Number(store.seasonState().seasonXp) || 0);
+      if (EK.seasonEngine && typeof EK.seasonEngine.getTierBySeasonXp === 'function') {
+        return EK.seasonEngine.getTierBySeasonXp(resolvedXp);
+      }
+      const tiers = (EK.appConfig && EK.appConfig.LEAGUE_TIERS) || [];
+      const cur = tiers.find((t) => resolvedXp >= t.minXP && resolvedXp <= t.maxXP) || tiers[0] || { id: 'bronze', order: 1, name: 'Liga Perunggu', minXP: 0, maxXP: 1499 };
       const next = cur.nextId ? tiers.find((t) => t.id === cur.nextId) : null;
       const span = next ? Math.max(1, next.minXP - cur.minXP) : 1;
-      const pct = next ? Math.min(100, Math.round(((safeXp - cur.minXP) / span) * 100)) : 100;
-      const xpToNext = next ? Math.max(0, next.minXP - safeXp) : 0;
+      const pct = next ? Math.min(100, Math.round(((resolvedXp - cur.minXP) / span) * 100)) : 100;
+      const xpToNext = next ? Math.max(0, next.minXP - resolvedXp) : 0;
       const locName = EK.i18n && EK.i18n.localizeLeague ? EK.i18n.localizeLeague(cur.id, cur.name) : cur.name;
       const locNext = next
         ? { ...next, name: (EK.i18n && EK.i18n.localizeLeague ? EK.i18n.localizeLeague(next.id, next.name) : next.name) }
         : null;
-      return { ...cur, name: locName, label: locName, xp: safeXp, nextTier: locNext, xpToNext, pct };
+      return { ...cur, name: locName, label: locName, xp: resolvedXp, seasonXp: resolvedXp, nextTier: locNext, xpToNext, pct };
     },
 
     level(xp = S.user.xp) {
@@ -1926,16 +2048,25 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     addXP(n, anchor, reason) {
       if (!n || n <= 0) return;
       store.ensureCounters();
+      const curSeasonState = store.seasonState();
       const today = u.today();
       const before = store.level().level;
-      const beforeLeagueObj = store.league();
+      const beforeLeagueObj = store.league(curSeasonState.seasonXp);
       const beforeLeague = beforeLeagueObj.id;
       const prevXpToday = Number(S.counters.xpToday) || 0;
       const dailyTarget = Number(S.user.dailyTarget) || 200;
       const prevStreak = Number(S.user.streak) || 0;
+
+      // Permanent XP (drives Level) + Seasonal XP (drives 7-tier League & Season Leaderboard)
       S.user.xp = (Number(S.user.xp) || 0) + n;
       S.user.xp_total = S.user.xp;
-      const afterLeague = store.league(S.user.xp);
+      const nextSeasonXp = (Number(curSeasonState.seasonXp) || 0) + n;
+      curSeasonState.seasonXp = nextSeasonXp;
+      S.season = curSeasonState;
+      S.user.seasonXp = nextSeasonXp;
+      S.user.season_xp = nextSeasonXp;
+      const afterLeague = store.league(nextSeasonXp);
+      curSeasonState.currentTierId = afterLeague.id;
       S.user.leagueTier = afterLeague.id;
       S.counters.xpToday = prevXpToday + n;
       S.counters.xpHistory = S.counters.xpHistory || {};
@@ -2889,7 +3020,9 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     // Leaderboard (Murni Akun Asli)
     me() {
       const xpVal = Number(S.user.xp) || 0;
-      const lg = store.league(xpVal);
+      const sState = store.seasonState();
+      const seasonXpVal = Math.max(0, Number(sState.seasonXp) || 0);
+      const lg = store.league(seasonXpVal);
       const uni = store.computeProgress();
       return {
         id: S.user.id,
@@ -2899,6 +3032,9 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         school: S.user.school,
         xp: xpVal,
         xp_total: xpVal,
+        seasonXp: seasonXpVal,
+        season_xp: seasonXpVal,
+        currentSeasonId: sState.currentId,
         leagueTier: lg.id,
         ach: uni ? uni.unlockedBadgeCount : S.badges.length,
         streak: uni ? uni.streak : (Number(S.user.streak) || 0),

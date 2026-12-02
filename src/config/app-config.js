@@ -33,20 +33,22 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       summit: 200,
     },
 
-    /* Sistem 5 Kasta Liga Mingguan ala Duolingo (Berdasarkan XP Total Akun Asli) */
-    LEAGUE_TIERS: [
-      { id: 'bronze', order: 1, emoji: '🥉', name: 'Liga Perunggu', label: 'Liga Perunggu (Bronze)', minXP: 0, maxXP: 499, nextMinXP: 500, nextId: 'silver', color: '#B45309', accent: '#D97706', bg: '#FEF3C7', border: '#FCD34D', shieldFill: '#D97706', shieldStroke: '#92400E', shieldInner: '#F59E0B' },
-      { id: 'silver', order: 2, emoji: '🥈', name: 'Liga Perak', label: 'Liga Perak (Silver)', minXP: 500, maxXP: 1499, nextMinXP: 1500, nextId: 'gold', color: '#475569', accent: '#64748B', bg: '#F1F5F9', border: '#CBD5E1', shieldFill: '#94A3B8', shieldStroke: '#475569', shieldInner: '#CBD5E1' },
-      { id: 'gold', order: 3, emoji: '🥇', name: 'Liga Emas', label: 'Liga Emas (Gold)', minXP: 1500, maxXP: 2999, nextMinXP: 3000, nextId: 'sapphire', color: '#B45309', accent: '#F59E0B', bg: '#FEF3C7', border: '#FDE68A', shieldFill: '#F59E0B', shieldStroke: '#B45309', shieldInner: '#FBBF24' },
-      { id: 'sapphire', order: 4, emoji: '💎', name: 'Liga Safir', label: 'Liga Safir (Sapphire)', minXP: 3000, maxXP: 4999, nextMinXP: 5000, nextId: 'emerald', color: '#0369A1', accent: '#0EA5E9', bg: '#E0F2FE', border: '#7DD3FC', shieldFill: '#0EA5E9', shieldStroke: '#0369A1', shieldInner: '#38BDF8' },
-      { id: 'emerald', order: 5, emoji: '👑', name: 'Liga Zamrud', label: 'Liga Zamrud (Emerald)', minXP: 5000, maxXP: Infinity, nextMinXP: null, nextId: null, color: '#047857', accent: '#10B981', bg: '#ECFDF5', border: '#6EE7B7', shieldFill: '#10B981', shieldStroke: '#047857', shieldInner: '#34D399' },
+    /* Sistem 7 Kasta Liga Musiman berbasis Season XP (sumber tunggal dari season-engine.js) */
+    LEAGUE_TIERS: (EK.seasonEngine && EK.seasonEngine.LEAGUE_TIERS) || [
+      { id: 'bronze', slug: 'perunggu', order: 1, name: 'Liga Perunggu', label: 'Liga Perunggu', minXP: 0, maxXP: 1499, nextMinXP: 1500, nextId: 'silver', resetToId: 'bronze', resetStartXp: 0, icon: 'public/assets/ranks/rank_bronze.png', color: '#B45309', accent: '#D97706', bg: '#FEF3C7', border: '#FCD34D', shieldFill: '#D97706', shieldStroke: '#92400E', shieldInner: '#F59E0B' },
+      { id: 'silver', slug: 'perak', order: 2, name: 'Liga Perak', label: 'Liga Perak', minXP: 1500, maxXP: 3999, nextMinXP: 4000, nextId: 'gold', resetToId: 'bronze', resetStartXp: 0, icon: 'public/assets/ranks/rank_silver.png', color: '#475569', accent: '#64748B', bg: '#F1F5F9', border: '#CBD5E1', shieldFill: '#94A3B8', shieldStroke: '#475569', shieldInner: '#CBD5E1' },
+      { id: 'gold', slug: 'emas', order: 3, name: 'Liga Emas', label: 'Liga Emas', minXP: 4000, maxXP: 7999, nextMinXP: 8000, nextId: 'sapphire', resetToId: 'silver', resetStartXp: 1500, icon: 'public/assets/ranks/rank_gold.png', color: '#B45309', accent: '#F59E0B', bg: '#FEF3C7', border: '#FDE68A', shieldFill: '#F59E0B', shieldStroke: '#B45309', shieldInner: '#FBBF24' },
+      { id: 'sapphire', slug: 'safir', order: 4, name: 'Liga Safir', label: 'Liga Safir', minXP: 8000, maxXP: 14999, nextMinXP: 15000, nextId: 'emerald', resetToId: 'silver', resetStartXp: 1500, icon: 'public/assets/ranks/rank_sapphire.png', color: '#0369A1', accent: '#0EA5E9', bg: '#E0F2FE', border: '#7DD3FC', shieldFill: '#0EA5E9', shieldStroke: '#0369A1', shieldInner: '#38BDF8' },
+      { id: 'emerald', slug: 'zamrud', order: 5, name: 'Liga Zamrud', label: 'Liga Zamrud', minXP: 15000, maxXP: 24999, nextMinXP: 25000, nextId: 'diamond', resetToId: 'gold', resetStartXp: 4000, icon: 'public/assets/ranks/rank_emerald.png', color: '#047857', accent: '#10B981', bg: '#ECFDF5', border: '#6EE7B7', shieldFill: '#10B981', shieldStroke: '#047857', shieldInner: '#34D399' },
+      { id: 'diamond', slug: 'berlian', order: 6, name: 'Liga Berlian', label: 'Liga Berlian', minXP: 25000, maxXP: 39999, nextMinXP: 40000, nextId: 'zenith', resetToId: 'sapphire', resetStartXp: 8000, icon: 'public/assets/ranks/rank_diamond.png', color: '#0284C7', accent: '#38BDF8', bg: '#E0F2FE', border: '#38BDF8', shieldFill: '#38BDF8', shieldStroke: '#0284C7', shieldInner: '#7DD3FC' },
+      { id: 'zenith', slug: 'zenit', order: 7, name: 'Liga Zenit', label: 'Liga Zenit', minXP: 40000, maxXP: Infinity, nextMinXP: null, nextId: null, resetToId: 'emerald', resetStartXp: 15000, icon: 'public/assets/ranks/rank_zenith.png', color: '#7E22CE', accent: '#A855F7', bg: '#F3E8FF', border: '#C084FC', shieldFill: '#9333EA', shieldStroke: '#6B21A8', shieldInner: '#C084FC' },
     ],
     league: {
       name: 'Liga Pendaki Nasional',
-      season: 4,
+      season: (EK.seasonEngine && EK.seasonEngine.getCurrentSeasonInfo().number) || 1,
       promotionRatio: 0.3,
       demotionRatio: 0.25,
-      resetDay: 'Senin 00:00 WIB',
+      resetDay: 'Tanggal 1 pukul 00:00 WIB',
     },
 
     /* Pilihan di pendaftaran & pengaturan */
