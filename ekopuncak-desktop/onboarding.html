@@ -1,13 +1,56 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="google" content="notranslate" />
   <title>Pemetaan Jalur Pendakian — EkoPuncak</title>
   <link rel="icon" type="image/png" sizes="32x32" href="/assets/brand/favicon-32x32.png" />
+  <script>
+    (function () {
+      try {
+        var root = document.documentElement;
+        var KEY = 'ekopuncak_theme';
+        var saved = localStorage.getItem(KEY);
+        if (saved !== 'dark' && saved !== 'light') {
+          var legacy = saved === 'system' ? 'system' : (localStorage.getItem('ekopuncak_theme_mode') || localStorage.getItem('ep_theme') || localStorage.getItem('theme'));
+          if (!legacy) {
+            for (var j = 0; j < localStorage.length; j++) {
+              var k0 = localStorage.key(j);
+              if (k0 && k0.indexOf('ekopuncak_theme_') === 0) {
+                var v0 = localStorage.getItem(k0);
+                if (v0 === 'dark' || v0 === 'light' || v0 === 'system') { legacy = v0; break; }
+              }
+            }
+          }
+          if (legacy === 'dark' || legacy === 'light') {
+            saved = legacy;
+            localStorage.setItem(KEY, saved);
+          } else if (legacy === 'system') {
+            saved = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+            localStorage.setItem(KEY, saved);
+          } else {
+            saved = 'light';
+          }
+        }
+        try {
+          ['ekopuncak_theme_mode', 'ep_theme', 'theme'].forEach(function (k) { localStorage.removeItem(k); });
+          for (var i = localStorage.length - 1; i >= 0; i--) {
+            var lk = localStorage.key(i);
+            if (lk && lk.indexOf('ekopuncak_theme_') === 0) localStorage.removeItem(lk);
+          }
+        } catch (e) {}
+        var resolved = saved === 'dark' ? 'dark' : 'light';
+        root.setAttribute('data-theme', resolved);
+        root.setAttribute('data-theme-mode', resolved);
+        root.classList.toggle('dark', resolved === 'dark');
+        root.style.colorScheme = resolved;
+      } catch (e) {}
+    })();
+  </script>
   <style>
     :root {
+      color-scheme: light;
       --bg: #F8FAFC;
       --surface: #FFFFFF;
       --ink: #0F172A;
@@ -24,6 +67,116 @@
       --emerald-border: #A7F3D0;
       --indigo: #4F46E5;
       --indigo-soft: #EEF2FF;
+    }
+
+    html[data-theme="dark"],
+    html.dark {
+      color-scheme: dark;
+      --bg: #0B1120;
+      --surface: #162032;
+      --ink: #F8FAFC;
+      --ink-2: #E2E8F0;
+      --slate: #CBD5E1;
+      --slate-2: #CBD5E1;
+      --muted: #94A3B8;
+      --border: #2A374F;
+      --border-strong: #3B4C6B;
+      --emerald-soft: rgba(16, 185, 129, 0.16);
+      --emerald-border: rgba(52, 211, 153, 0.36);
+      --indigo: #A5B4FC;
+      --indigo-soft: rgba(99, 102, 241, 0.2);
+    }
+
+    html[data-theme="dark"] .ob-back-btn {
+      background: #1E293B;
+      color: #CBD5E1;
+      border-color: var(--border);
+    }
+
+    html[data-theme="dark"] .ob-back-btn:hover {
+      background: #273549;
+      color: #F8FAFC;
+    }
+
+    html[data-theme="dark"] .ob-analysis-pill,
+    html[data-theme="dark"] .analyzing-badge,
+    html[data-theme="dark"] .analysis-badge,
+    html[data-theme="dark"] .option-card.is-selected .ritme-xp,
+    html[data-theme="dark"] .milestone-sub {
+      color: #6EE7B7;
+    }
+
+    html[data-theme="dark"] .ritme-pill,
+    html[data-theme="dark"] .analysis-track-chip {
+      background: #1E293B;
+      color: #CBD5E1;
+    }
+
+    html[data-theme="dark"] .option-card.is-selected .ritme-pill {
+      background: var(--emerald);
+      color: #FFFFFF;
+    }
+
+    html[data-theme="dark"] .option-card:hover {
+      border-color: #475569;
+      box-shadow: 0 8px 20px -10px rgba(2, 6, 23, 0.65);
+    }
+
+    html[data-theme="dark"] .metric-tile.is-emerald {
+      background: rgba(16, 185, 129, 0.14) !important;
+      border-color: rgba(52, 211, 153, 0.35) !important;
+    }
+
+    html[data-theme="dark"] .metric-tile.is-emerald .metric-val {
+      color: #6EE7B7 !important;
+    }
+
+    html[data-theme="dark"] .metric-tile.is-indigo {
+      background: rgba(99, 102, 241, 0.16) !important;
+      border-color: rgba(129, 140, 248, 0.36) !important;
+    }
+
+    html[data-theme="dark"] .metric-tile.is-indigo .metric-val {
+      color: #A5B4FC !important;
+    }
+
+    html[data-theme="dark"] .metric-tile.is-amber {
+      background: rgba(245, 158, 11, 0.16) !important;
+      border-color: rgba(251, 191, 36, 0.36) !important;
+    }
+
+    html[data-theme="dark"] .metric-tile.is-amber .metric-val {
+      color: #FCD34D !important;
+    }
+
+    html[data-theme="dark"] .milestone-dot {
+      border-color: #162032 !important;
+    }
+
+    html[data-theme="dark"] .zero-bar {
+      background: rgba(16, 185, 129, 0.16);
+      color: #6EE7B7;
+    }
+
+    html[data-theme="dark"] .strategy-box {
+      background: rgba(16, 185, 129, 0.12);
+      color: #F8FAFC;
+    }
+
+    html[data-theme="dark"] .feature-pill {
+      color: #6EE7B7;
+    }
+
+    html[data-theme="dark"] .analysis-badge.is-indigo {
+      background: rgba(99, 102, 241, 0.2) !important;
+      color: #A5B4FC !important;
+    }
+
+    html[data-theme="dark"] .tactile-btn:disabled {
+      background: #1E293B;
+      border-color: #334155;
+      color: #64748B;
+      box-shadow: 0 3px 0 #0F172A;
     }
 
     *,
@@ -1738,19 +1891,19 @@
                 '</div>' +
                 '<div class="analysis-title">Rencana ' + a.chaptersCount + ' Bab · ' + a.dailyMinutes + ' mnt/hari</div>' +
                 '<div class="metrics-row">' +
-                  '<div class="metric-tile" style="background:#ECFDF5;border-color:#A7F3D0">' +
+                  '<div class="metric-tile is-emerald" style="background:#ECFDF5;border-color:#A7F3D0">' +
                     svgIcon('zap', '#059669', 16) +
                     '<div class="metric-val" style="color:#047857">+' + formatNumberID(a.weeklyXp) + '</div>' +
                     '<div class="metric-lbl">XP / Minggu</div>' +
                     '<div class="metric-tiny">' + a.dailyXp + ' XP × 7 hari</div>' +
                   '</div>' +
-                  '<div class="metric-tile" style="background:#EEF2FF;border-color:#C7D2FE">' +
+                  '<div class="metric-tile is-indigo" style="background:#EEF2FF;border-color:#C7D2FE">' +
                     svgIcon('trophy', '#4F46E5', 16) +
                     '<div class="metric-val" style="color:#4338CA">±' + a.daysToSilver + ' Hari</div>' +
                     '<div class="metric-lbl">Liga Perak</div>' +
                     '<div class="metric-tiny">Emas ±' + a.daysToGold + ' hari</div>' +
                   '</div>' +
-                  '<div class="metric-tile" style="background:#FFFBEB;border-color:#FDE68A">' +
+                  '<div class="metric-tile is-amber" style="background:#FFFBEB;border-color:#FDE68A">' +
                     svgIcon('flag', '#D97706', 16) +
                     '<div class="metric-val" style="color:#B45309">±' + a.estimatedWeeks + ' Mgg</div>' +
                     '<div class="metric-lbl">Tuntas Bab</div>' +
@@ -1825,7 +1978,7 @@
 
               '<div class="analysis-card">' +
                 '<div class="analysis-card-head">' +
-                  '<span class="analysis-badge" style="background:#EEF2FF;color:#4F46E5">' +
+                  '<span class="analysis-badge is-indigo" style="background:#EEF2FF;color:#4F46E5">' +
                     svgIcon('compass', '#4F46E5', 14) +
                     '<span>FOKUS TARGET UTAMAMU (' + a.checkedGoals.length + ')</span>' +
                   '</span>' +
@@ -1946,6 +2099,16 @@
           saveDraft(true);
           window.location.href = '/login.html?mode=register&role=student&from=onboarding';
         }
+      });
+
+      window.addEventListener('storage', function (e) {
+        if (!e || e.key !== 'ekopuncak_theme') return;
+        var next = e.newValue === 'dark' ? 'dark' : 'light';
+        var root = document.documentElement;
+        root.setAttribute('data-theme', next);
+        root.setAttribute('data-theme-mode', next);
+        root.classList.toggle('dark', next === 'dark');
+        root.style.colorScheme = next;
       });
 
       render();

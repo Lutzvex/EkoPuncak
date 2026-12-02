@@ -1,13 +1,56 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="google" content="notranslate" />
   <title>Selamat Datang — EkoPuncak</title>
   <link rel="icon" type="image/png" sizes="32x32" href="/assets/brand/favicon-32x32.png" />
+  <script>
+    (function () {
+      try {
+        var root = document.documentElement;
+        var KEY = 'ekopuncak_theme';
+        var saved = localStorage.getItem(KEY);
+        if (saved !== 'dark' && saved !== 'light') {
+          var legacy = saved === 'system' ? 'system' : (localStorage.getItem('ekopuncak_theme_mode') || localStorage.getItem('ep_theme') || localStorage.getItem('theme'));
+          if (!legacy) {
+            for (var j = 0; j < localStorage.length; j++) {
+              var k0 = localStorage.key(j);
+              if (k0 && k0.indexOf('ekopuncak_theme_') === 0) {
+                var v0 = localStorage.getItem(k0);
+                if (v0 === 'dark' || v0 === 'light' || v0 === 'system') { legacy = v0; break; }
+              }
+            }
+          }
+          if (legacy === 'dark' || legacy === 'light') {
+            saved = legacy;
+            localStorage.setItem(KEY, saved);
+          } else if (legacy === 'system') {
+            saved = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+            localStorage.setItem(KEY, saved);
+          } else {
+            saved = 'light';
+          }
+        }
+        try {
+          ['ekopuncak_theme_mode', 'ep_theme', 'theme'].forEach(function (k) { localStorage.removeItem(k); });
+          for (var i = localStorage.length - 1; i >= 0; i--) {
+            var lk = localStorage.key(i);
+            if (lk && lk.indexOf('ekopuncak_theme_') === 0) localStorage.removeItem(lk);
+          }
+        } catch (e) {}
+        var resolved = saved === 'dark' ? 'dark' : 'light';
+        root.setAttribute('data-theme', resolved);
+        root.setAttribute('data-theme-mode', resolved);
+        root.classList.toggle('dark', resolved === 'dark');
+        root.style.colorScheme = resolved;
+      } catch (e) {}
+    })();
+  </script>
   <style>
     :root {
+      color-scheme: light;
       --bg: #F8FAFC;
       --surface: #FFFFFF;
       --ink: #0F172A;
@@ -22,6 +65,63 @@
       --emerald-border: #A7F3D0;
       --amber: #F59E0B;
       --gold: #FBBF24;
+    }
+
+    html[data-theme="dark"],
+    html.dark {
+      color-scheme: dark;
+      --bg: #0B1120;
+      --surface: #162032;
+      --ink: #F8FAFC;
+      --slate: #CBD5E1;
+      --muted: #94A3B8;
+      --border: #2A374F;
+      --border-strong: #3B4C6B;
+      --emerald-soft: rgba(16, 185, 129, 0.16);
+      --emerald-border: rgba(52, 211, 153, 0.36);
+    }
+
+    html[data-theme="dark"] .welcome-pill {
+      color: #6EE7B7;
+    }
+
+    html[data-theme="dark"] .mountain-card {
+      border-color: rgba(52, 211, 153, 0.28);
+      background: linear-gradient(180deg, #0F1C2E 0%, #16243D 100%);
+      box-shadow: 0 18px 36px -12px rgba(2, 6, 23, 0.65);
+    }
+
+    html[data-theme="dark"] #mSky stop:first-child {
+      stop-color: #0F1C2E;
+    }
+
+    html[data-theme="dark"] #mSky stop:last-child {
+      stop-color: #16243D;
+    }
+
+    html[data-theme="dark"] .mountain-svg polygon[fill="#A7F3D0"] {
+      fill: #0F4C46;
+    }
+
+    html[data-theme="dark"] .mountain-svg polygon[fill="#BAE6FD"] {
+      fill: #173459;
+    }
+
+    html[data-theme="dark"] .feature-chip {
+      box-shadow: 0 4px 12px rgba(2, 6, 23, 0.35);
+    }
+
+    html[data-theme="dark"] .cta-secondary {
+      background: #1E293B;
+      color: #F8FAFC;
+      border-color: #334155;
+      box-shadow: 0 3px 0 #0F172A;
+    }
+
+    html[data-theme="dark"] .cta-secondary:hover {
+      background: #273549;
+      border-color: rgba(52, 211, 153, 0.45);
+      box-shadow: 0 3px 0 #0F172A;
     }
 
     *,
@@ -462,5 +562,16 @@
       </div>
     </section>
   </main>
+  <script>
+    window.addEventListener('storage', function (e) {
+      if (!e || e.key !== 'ekopuncak_theme') return;
+      var next = e.newValue === 'dark' ? 'dark' : 'light';
+      var root = document.documentElement;
+      root.setAttribute('data-theme', next);
+      root.setAttribute('data-theme-mode', next);
+      root.classList.toggle('dark', next === 'dark');
+      root.style.colorScheme = next;
+    });
+  </script>
 </body>
 </html>

@@ -17,7 +17,9 @@ EK.views = EK.views || {};
       if (disposed || (root.dataset.routeKey && root.dataset.routeKey !== 'teacher-profile')) return;
       const S = store.get();
       const user = S.user || {};
-      const curTheme = (S.prefs && S.prefs.theme_mode) || 'light';
+      const curTheme = typeof store.getThemeMode === 'function'
+        ? store.getThemeMode().resolved
+        : ((S.prefs && S.prefs.theme_mode) || 'light');
 
       root.innerHTML = `
         <div class="tp-shell stack-5" style="max-width:860px">
@@ -198,9 +200,14 @@ EK.views = EK.views || {};
       u.icons(root);
     };
 
+    const offTheme = typeof store.on === 'function'
+      ? store.on('theme', () => { if (!disposed) paint(); })
+      : null;
+
     paint();
     return () => {
       disposed = true;
+      if (typeof offTheme === 'function') offTheme();
     };
   };
 })();

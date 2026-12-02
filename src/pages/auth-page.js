@@ -1913,31 +1913,58 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       handleEmailConfirmRedirect,
     };
 
-    /* Theme Toggle on Login/Register Page (Light <-> Deep Navy Slate Dark Mode) */
+    // Theme toggle on login/register page (canonical ekopuncak_theme + cross-tab sync)
     (function initAuthThemeToggle() {
       const rootEl = document.documentElement;
+      const THEME_KEY = 'ekopuncak_theme';
       const toggleBtns = [document.getElementById('authThemeToggle'), document.getElementById('desktopThemeToggle')].filter(Boolean);
       function applyAuthTheme(theme, persist) {
         const resolved = theme === 'dark' ? 'dark' : 'light';
+        const isDark = resolved === 'dark';
         rootEl.setAttribute('data-theme', resolved);
         rootEl.setAttribute('data-theme-mode', resolved);
-        if (rootEl.classList) rootEl.classList.toggle('dark', resolved === 'dark');
+        if (rootEl.classList) rootEl.classList.toggle('dark', isDark);
+        rootEl.style.colorScheme = resolved;
+        if (document.body && document.body.classList) {
+          document.body.classList.toggle('dark-mode', isDark);
+        }
         const metaTheme = document.querySelector('meta[name="theme-color"]');
-        if (metaTheme) metaTheme.setAttribute('content', resolved === 'dark' ? '#0B1120' : '#10B981');
+        if (metaTheme) metaTheme.setAttribute('content', isDark ? '#0B1120' : '#10B981');
         toggleBtns.forEach((b) => {
-          b.setAttribute('aria-pressed', resolved === 'dark' ? 'true' : 'false');
-          b.setAttribute('title', resolved === 'dark' ? 'Beralih ke Mode Terang' : 'Beralih ke Mode Gelap');
+          b.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+          b.setAttribute('title', isDark ? 'Beralih ke Mode Terang' : 'Beralih ke Mode Gelap');
         });
         if (persist) {
-          try { localStorage.setItem('ekopuncak_theme', resolved); } catch (e) {}
+          try {
+            localStorage.setItem(THEME_KEY, resolved);
+            ['ekopuncak_theme_mode', 'ep_theme', 'theme'].forEach((k) => localStorage.removeItem(k));
+          } catch (e) {}
+          try {
+            const sess = EK.db && typeof EK.db.getSession === 'function' ? EK.db.getSession() : null;
+            if (sess && sess.user && sess.user.id && EK.store && typeof EK.store.setThemeMode === 'function') {
+              EK.store.setThemeMode(resolved);
+            }
+          } catch (e) {}
         }
       }
-      applyAuthTheme(rootEl.getAttribute('data-theme') === 'dark' ? 'dark' : 'light', false);
+      let initial = 'light';
+      try {
+        const saved = localStorage.getItem(THEME_KEY);
+        if (saved === 'dark' || saved === 'light') initial = saved;
+        else initial = rootEl.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+      } catch (e) {
+        initial = rootEl.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+      }
+      applyAuthTheme(initial, false);
       toggleBtns.forEach((b) => {
         b.addEventListener('click', () => {
           const next = rootEl.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
           applyAuthTheme(next, true);
         });
+      });
+      window.addEventListener('storage', (ev) => {
+        if (!ev || ev.key !== THEME_KEY) return;
+        applyAuthTheme(ev.newValue === 'dark' ? 'dark' : 'light', false);
       });
     })();
 

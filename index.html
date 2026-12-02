@@ -35,27 +35,48 @@
     (function () {
       try {
         var root = document.documentElement;
-        var saved = localStorage.getItem('ekopuncak_theme');
+        var KEY = 'ekopuncak_theme';
+        var saved = localStorage.getItem(KEY);
         if (saved !== 'dark' && saved !== 'light') {
-          try {
-            var rawSess = localStorage.getItem('ekopuncak-session-v1') || localStorage.getItem('ekopuncak_session');
-            if (rawSess) {
-              var parsed = JSON.parse(rawSess);
-              var uid = parsed && parsed.user && parsed.user.id ? String(parsed.user.id) : '';
-              if (uid) {
-                var accTheme = localStorage.getItem('ekopuncak_theme_' + uid);
-                if (accTheme === 'dark' || accTheme === 'light') saved = accTheme;
+          var legacy = saved === 'system' ? 'system' : null;
+          if (!legacy) {
+            try {
+              var rawSess = localStorage.getItem('ekopuncak-session-v1') || localStorage.getItem('ekopuncak_session');
+              if (rawSess) {
+                var parsed = JSON.parse(rawSess);
+                var uid = parsed && parsed.user && parsed.user.id ? String(parsed.user.id) : '';
+                if (uid) legacy = localStorage.getItem('ekopuncak_theme_' + uid);
               }
-            }
-          } catch (e) {}
+            } catch (e) {}
+          }
+          if (!legacy) {
+            legacy = localStorage.getItem('ekopuncak_theme_mode') || localStorage.getItem('ep_theme') || localStorage.getItem('theme');
+          }
+          if (legacy === 'dark' || legacy === 'light') {
+            saved = legacy;
+            localStorage.setItem(KEY, saved);
+          } else if (legacy === 'system') {
+            saved = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+            localStorage.setItem(KEY, saved);
+          } else {
+            saved = 'light';
+          }
         }
-        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-        var resolved = (saved === 'dark' || saved === 'light') ? saved : (prefersDark ? 'dark' : 'light');
+        try {
+          ['ekopuncak_theme_mode', 'ep_theme', 'theme'].forEach(function (k) { localStorage.removeItem(k); });
+          for (var i = localStorage.length - 1; i >= 0; i--) {
+            var lk = localStorage.key(i);
+            if (lk && lk.indexOf('ekopuncak_theme_') === 0) localStorage.removeItem(lk);
+          }
+        } catch (e) {}
+        var resolved = saved === 'dark' ? 'dark' : 'light';
+        var isDark = resolved === 'dark';
         root.setAttribute('data-theme', resolved);
         root.setAttribute('data-theme-mode', resolved);
-        root.classList.toggle('dark', resolved === 'dark');
+        root.classList.toggle('dark', isDark);
+        root.style.colorScheme = resolved;
         var metaTheme = document.querySelector('meta[name="theme-color"]');
-        if (metaTheme) metaTheme.setAttribute('content', resolved === 'dark' ? '#0B1120' : '#10B981');
+        if (metaTheme) metaTheme.setAttribute('content', isDark ? '#0B1120' : '#10B981');
 
         var a11y = JSON.parse(localStorage.getItem('ekopuncak_accessibility') || '{}');
         if (a11y.textSize) root.setAttribute('data-text-size', a11y.textSize);

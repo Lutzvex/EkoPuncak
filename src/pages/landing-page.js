@@ -156,49 +156,67 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     } catch (e) {}
   }
 
-  // A. Public Landing Page Dark Mode Controller (with App Theme Key Sync)
+  // A. Public Landing Page Theme Controller (canonical ekopuncak_theme + cross-tab sync)
   function initThemeToggle() {
     const root = document.documentElement;
     const btn = document.getElementById('lpThemeToggle');
+    const THEME_KEY = 'ekopuncak_theme';
 
     function getCurrentTheme() {
       return root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
     }
 
-    function syncAccountThemeIfLoggedIn(theme) {
+    function syncThemeToCloudIfLoggedIn(theme) {
       try {
-        const rawSess = localStorage.getItem('ekopuncak-session-v1') || localStorage.getItem('ekopuncak_session');
-        if (!rawSess) return;
-        const parsed = JSON.parse(rawSess);
-        const uid = parsed && parsed.user && parsed.user.id ? String(parsed.user.id) : '';
-        if (uid) {
-          localStorage.setItem('ekopuncak_theme_' + uid, theme);
+        if (!EK.db || typeof EK.db.getSession !== 'function') return;
+        const sess = EK.db.getSession();
+        const uid = sess && sess.user && sess.user.id ? String(sess.user.id) : '';
+        if (!uid) return;
+        if (EK.store && typeof EK.store.setThemeMode === 'function') {
+          EK.store.setThemeMode(theme);
+        } else if (EK.db.feedback && typeof EK.db.feedback.updateProfilePreferences === 'function') {
+          EK.db.feedback.updateProfilePreferences(uid, { theme_mode: theme }).catch(() => {});
         }
       } catch (e) {}
     }
 
     function applyTheme(theme, persist = true) {
       const resolved = theme === 'dark' ? 'dark' : 'light';
+      const isDark = resolved === 'dark';
       root.setAttribute('data-theme', resolved);
       root.setAttribute('data-theme-mode', resolved);
-      root.classList.toggle('dark', resolved === 'dark');
+      root.classList.toggle('dark', isDark);
+      root.style.colorScheme = resolved;
+      if (document.body && document.body.classList) {
+        document.body.classList.toggle('dark-mode', isDark);
+      }
 
       const metaTheme = document.querySelector('meta[name="theme-color"]');
-      if (metaTheme) metaTheme.setAttribute('content', resolved === 'dark' ? '#0B1120' : '#10B981');
+      if (metaTheme) metaTheme.setAttribute('content', isDark ? '#0B1120' : '#10B981');
 
       if (btn) {
-        const isDark = resolved === 'dark';
         btn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
         btn.setAttribute('title', isDark ? 'Beralih ke Mode Terang' : 'Beralih ke Mode Gelap');
       }
 
       if (persist) {
-        try { localStorage.setItem('ekopuncak_theme', resolved); } catch (e) {}
-        syncAccountThemeIfLoggedIn(resolved);
+        try {
+          localStorage.setItem(THEME_KEY, resolved);
+          ['ekopuncak_theme_mode', 'ep_theme', 'theme'].forEach((k) => localStorage.removeItem(k));
+        } catch (e) {}
+        syncThemeToCloudIfLoggedIn(resolved);
       }
     }
 
-    applyTheme(getCurrentTheme(), false);
+    let initial = 'light';
+    try {
+      const saved = localStorage.getItem(THEME_KEY);
+      if (saved === 'dark' || saved === 'light') initial = saved;
+      else initial = getCurrentTheme();
+    } catch (e) {
+      initial = getCurrentTheme();
+    }
+    applyTheme(initial, false);
 
     if (btn) {
       btn.addEventListener('click', () => {
@@ -207,21 +225,10 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       });
     }
 
-    /* Follow OS scheme dynamically only when user hasn't explicitly chosen a theme */
-    try {
-      if (window.matchMedia) {
-        const mq = window.matchMedia('(prefers-color-scheme: dark)');
-        const onChange = (ev) => {
-          let explicit = '';
-          try { explicit = localStorage.getItem('ekopuncak_theme') || ''; } catch (e) {}
-          if (explicit !== 'dark' && explicit !== 'light') {
-            applyTheme(ev.matches ? 'dark' : 'light', false);
-          }
-        };
-        if (typeof mq.addEventListener === 'function') mq.addEventListener('change', onChange);
-        else if (typeof mq.addListener === 'function') mq.addListener(onChange);
-      }
-    } catch (e) {}
+    window.addEventListener('storage', (ev) => {
+      if (!ev || ev.key !== THEME_KEY) return;
+      applyTheme(ev.newValue === 'dark' ? 'dark' : 'light', false);
+    });
   }
 
   // B. Single Global Scroll-Reveal Observer (IntersectionObserver)

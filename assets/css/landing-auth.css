@@ -3479,3 +3479,15 @@ html[data-theme="dark"] .auth-float-badge {
   border-color: #2A374F !important;
   color: #F8FAFC !important;
 }
+html[data-theme="dark"] .auth-demo-btn {
+  background: #1E293B !important;
+  color: #F8FAFC !important;
+  border-color: #334155 !important;
+  border-bottom-color: #0F172A !important;
+}
+html[data-theme="dark"] .auth-demo-btn:hover:not(:disabled):not(.auth-btn-launching) {
+  background: rgba(16, 185, 129, 0.16) !important;
+  border-color: #10B981 !important;
+  border-bottom-color: #059669 !important;
+  color: #6EE7B7 !important;
+}

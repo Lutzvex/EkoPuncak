@@ -5,17 +5,11 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
   function resetPublicSurfaceOnLogout() {
     try {
-      /* Bersihkan kunci global lama agar tema gelap / bahasa akun tidak pernah membocori login.html & index.html
-         (preferensi setiap akun tetap aman tersimpan di ekopuncak_theme_<uid>, ekopuncak_lang_<uid>, & Supabase) */
+      // Pertahankan ekopuncak_theme agar tema pilihan user tetap sinkron setelah logout
       localStorage.removeItem('ekopuncak_theme_mode');
+      localStorage.removeItem('ep_theme');
+      localStorage.removeItem('theme');
       localStorage.removeItem('ekopuncak_language_code');
-    } catch (e) {}
-    try {
-      if (typeof document !== 'undefined' && document.documentElement) {
-        document.documentElement.setAttribute('data-theme', 'light');
-        document.documentElement.setAttribute('data-theme-mode', 'light');
-        if (document.documentElement.classList) document.documentElement.classList.remove('dark');
-      }
     } catch (e) {}
   }
 
@@ -189,8 +183,18 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
               !String(p.full_name || '').trim() ||
               (S?.user?.role === 'teacher' && p.role !== 'teacher');
 
+            let localTheme = '';
+            try {
+              const savedT = localStorage.getItem('ekopuncak_theme');
+              if (savedT === 'dark' || savedT === 'light') localTheme = savedT;
+            } catch (e) {}
+            const profTheme = p?.preferences?.theme_mode || '';
+            const ussTheme = uss?.preferences?.theme_mode || '';
+            const themeMismatch = Boolean(localTheme && (profTheme !== localTheme || ussTheme !== localTheme));
+
             const needsPush =
               profileIncomplete ||
+              themeMismatch ||
               !uss ||
               !csUss ||
               localXp > ussXp ||

@@ -65,7 +65,9 @@ window.EK = window.EkoPuncak;
     function getMenuGroups(S, myGrade) {
       const prefs = S.prefs || {};
       const langMeta = EK.i18n ? EK.i18n.getLangMeta(prefs.language_code || 'id') : { flag: '🇮🇩', nativeName: 'Bahasa Indonesia' };
-      const themeShort = getThemeShortLabel(prefs.theme_mode || 'light');
+      const themeShort = getThemeShortLabel(
+        typeof store.getThemeMode === 'function' ? store.getThemeMode().resolved : (prefs.theme_mode || 'light')
+      );
       const pdfCount = Array.isArray(S.pdfsRead) ? S.pdfsRead.length : 0;
 
       return [
@@ -414,7 +416,9 @@ window.EK = window.EkoPuncak;
         }
 
         case 'appearance': {
-          const curTheme = prefs.theme_mode || 'light';
+          const curTheme = typeof store.getThemeMode === 'function'
+            ? store.getThemeMode().resolved
+            : (prefs.theme_mode || 'light');
           const cards = [
             { id: 'light', ico: 'sun', cls: 'is-light', title: t('theme.light'), desc: t('theme.lightDesc') },
             { id: 'dark', ico: 'moon', cls: 'is-dark', title: t('theme.dark'), desc: t('theme.darkDesc') },
@@ -1137,8 +1141,9 @@ window.EK = window.EkoPuncak;
       u.$$('[data-set-theme]', root).forEach((btn) =>
         btn.addEventListener('click', () => {
           const mode = btn.getAttribute('data-set-theme') || 'light';
-          store.setThemeMode(mode);
-          const lbl = mode === 'dark' ? t('theme.dark') : mode === 'system' ? t('theme.system') : t('theme.light');
+          const out = store.setThemeMode(mode);
+          const resolved = (out && out.resolved) || (mode === 'dark' ? 'dark' : 'light');
+          const lbl = resolved === 'dark' ? t('theme.dark') : t('theme.light');
           u.toast(t('theme.toastChanged', { theme: lbl }), { type: 'success' });
           render();
         })
@@ -1284,10 +1289,15 @@ window.EK = window.EkoPuncak;
       });
     }
 
+    const offTheme = typeof store.on === 'function'
+      ? store.on('theme', () => { if (!destroyed) render(); })
+      : null;
+
     render();
 
     return function cleanup() {
       destroyed = true;
+      if (typeof offTheme === 'function') offTheme();
     };
   };
 })();

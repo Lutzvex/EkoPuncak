@@ -1073,8 +1073,17 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     const syncedStreak = Math.max(0, unified ? Number(unified.streak) || 0 : 0, Number(S.user.streak) || 0, Number(S.user.streak_days) || 0);
     const canonicalSync = buildCanonicalSyncPayload(S, unified);
     const resolvedLang = (S.prefs && (S.prefs.language || S.prefs.language_code)) || 'id';
+    const canonicalThemeLs = (() => {
+      try {
+        const v = localStorage.getItem('ekopuncak_theme');
+        return v === 'dark' || v === 'light' ? v : '';
+      } catch (e) {
+        return '';
+      }
+    })();
+    const resolvedThemeMode = canonicalThemeLs || ((S.prefs && S.prefs.theme_mode === 'dark') ? 'dark' : 'light');
     const mergedPrefs = {
-      theme_mode: (S.prefs && S.prefs.theme_mode) || 'light',
+      theme_mode: resolvedThemeMode,
       language: resolvedLang,
       language_code: resolvedLang,
       defaultQbMode: (S.prefs && S.prefs.defaultQbMode) || 'latihan',
@@ -1216,7 +1225,13 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         challenges: S.challenges || {},
       },
       preferences: {
-        theme_mode: (S.prefs && S.prefs.theme_mode) || 'light',
+        theme_mode: (() => {
+          try {
+            const v = localStorage.getItem('ekopuncak_theme');
+            if (v === 'dark' || v === 'light') return v;
+          } catch (e) {}
+          return (S.prefs && S.prefs.theme_mode === 'dark') ? 'dark' : 'light';
+        })(),
         language: (S.prefs && (S.prefs.language || S.prefs.language_code)) || 'id',
         language_code: (S.prefs && (S.prefs.language || S.prefs.language_code)) || 'id',
         defaultQbMode: (S.prefs && S.prefs.defaultQbMode) || 'latihan',
@@ -1722,16 +1737,28 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     },
     async updateProfilePreferences(userId, preferencesObj) {
       if (!userId || !preferencesObj || !canWriteCloud()) return { ok: false };
+      const nowIso = new Date().toISOString();
+      let profileOk = false;
+      let lastErr = '';
       try {
         await db.update(T.profiles, {
           preferences: preferencesObj,
-          updated_at: new Date().toISOString(),
+          updated_at: nowIso,
         }, { id: userId });
-        return { ok: true };
+        profileOk = true;
       } catch (e) {
-        console.error('[EkoPuncak DB] Gagal update public.profiles.preferences:', e && (e.message || e));
-        return { ok: false, error: e && (e.message || String(e)) };
+        lastErr = e && (e.message || String(e));
+        console.error('[EkoPuncak DB] Gagal update public.profiles.preferences:', lastErr);
       }
+      try {
+        await db.update(T.userSyncState || 'user_sync_state', {
+          preferences: preferencesObj,
+          updated_at: nowIso,
+        }, { user_id: userId });
+      } catch (e) {
+        // user_sync_state row may not exist yet; pushNow will upsert it
+      }
+      return profileOk ? { ok: true } : { ok: false, error: lastErr };
     },
   };
 

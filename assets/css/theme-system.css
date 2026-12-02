@@ -1192,8 +1192,8 @@ html[dir="rtl"] .topbar-title { direction: rtl; }
   unicode-bidi: isolate;
 }
 
-/* 8. Public Pages Light Mode Lock (`index.html` & `login.html`) */
-html[data-page-scope="public"] {
+/* 8. Public Pages Light Mode Tokens (`index.html` & `login.html` saat Light Mode) */
+html[data-page-scope="public"]:not([data-theme="dark"]) {
   color-scheme: light;
   --bg-main: #F4F6F9;
   --bg-soft: #F8FAFC;
@@ -1206,6 +1206,28 @@ html[data-page-scope="public"] {
   --border-color: #E2E8F0;
   --border-strong: #CBD5E1;
   --input-bg: #FFFFFF;
+}
+
+/* Dark Mode contrast polish for dashboard tracks, progress dots, and teacher logout button */
+[data-theme="dark"] .target-line {
+  background: #1E293B;
+}
+[data-theme="dark"] .target-line .flag {
+  box-shadow: 0 0 0 2px #162032;
+}
+[data-theme="dark"] .week-dots span.today {
+  box-shadow: 0 0 0 2px #162032, 0 0 0 4px var(--orange);
+}
+[data-theme="dark"] .lb-mini-row.me {
+  border-color: rgba(52, 211, 153, 0.36);
+}
+[data-theme="dark"] .pos-dots span {
+  background: #2A374F;
+}
+[data-theme="dark"] #tpLogoutBtn {
+  background: rgba(239, 68, 68, 0.16) !important;
+  color: #FCA5A5 !important;
+  border-color: rgba(248, 113, 113, 0.4) !important;
 }
 
 /* 9. Cyrillic (`ru`) Typography & Overflow Guard */
