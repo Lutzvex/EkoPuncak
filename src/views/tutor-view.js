@@ -697,13 +697,13 @@ EK.views = EK.views || {};
           <aside class="tutor-drawer-left ${drawerOpen ? 'open' : ''}" data-tutor-sidebar aria-label="Riwayat Obrolan">
             <div class="tutor-drawer-head">
               <button type="button" data-new-chat-btn class="btn btn-primary btn-sm flex-1">
-                <i data-lucide="square-pen" class="ic-xs"></i><span>Obrolan Baru</span>
+                <i data-lucide="square-pen" class="ic-xs"></i><span>${u.esc(t('tutor.newChat'))}</span>
               </button>
-              <button type="button" data-close-history-drawer class="tutor-top-icon-btn" aria-label="Tutup Riwayat">
+              <button type="button" data-close-history-drawer class="tutor-top-icon-btn" aria-label="${u.esc(t('common.close'))}">
                 <i data-lucide="x"></i>
               </button>
             </div>
-            <div class="tutor-history-head">Semua Percakapan (${sessions.length})</div>
+            <div class="tutor-history-head">${u.esc(t('tutor.allChats'))} (${sessions.length})</div>
             <div class="tutor-history-list" data-history-list></div>
           </aside>
 
@@ -713,9 +713,9 @@ EK.views = EK.views || {};
             <div class="tutor-drawer-head">
               <div class="flex items-center gap-2 min-w-0">
                 <i data-lucide="calculator" class="ic-sm c-emerald"></i>
-                <span class="fw-9 t-md c-ink truncate">Alat Hitung &amp; Kuis</span>
+                <span class="fw-9 t-md c-ink truncate">${u.esc(t('tutor.calcAndQuiz'))}</span>
               </div>
-              <button type="button" data-close-workbench-sheet class="tutor-top-icon-btn" aria-label="Tutup Alat Hitung">
+              <button type="button" data-close-workbench-sheet class="tutor-top-icon-btn" aria-label="${u.esc(t('common.close'))}">
                 <i data-lucide="x"></i>
               </button>
             </div>
@@ -771,19 +771,19 @@ EK.views = EK.views || {};
                 <button type="button" data-toggle-history-drawer class="tutor-top-icon-btn" title="Riwayat Obrolan" aria-label="Buka Riwayat Obrolan">
                   <i data-lucide="panel-left"></i>
                 </button>
-                <button type="button" data-new-chat-btn class="tutor-top-icon-btn" title="Obrolan Baru" aria-label="Obrolan Baru">
+                <button type="button" data-new-chat-btn class="tutor-top-icon-btn" title="${u.esc(t('tutor.newChat'))}" aria-label="${u.esc(t('tutor.newChat'))}">
                   <i data-lucide="square-pen"></i>
                 </button>
                 <div class="tutor-topbar-title-group">
                   <span class="tutor-topbar-title">EkoTutor AI</span>
-                  <span class="tutor-grade-pill">Kelas ${myGrade}</span>
+                  <span class="tutor-grade-pill">${u.esc(t('common.gradeLabel', { grade: myGrade }))}</span>
                 </div>
               </div>
               <div class="tutor-topbar-right">
-                <button type="button" data-toggle-workbench-sheet class="tutor-top-pill-btn" title="Alat Hitung & Generator Kuis" aria-label="Buka Alat Hitung">
-                  <i data-lucide="calculator"></i><span>Alat Hitung</span>
+                <button type="button" data-toggle-workbench-sheet class="tutor-top-pill-btn" title="${u.esc(t('tutor.calcAndQuiz'))}" aria-label="${u.esc(t('tutor.calcAndQuiz'))}">
+                  <i data-lucide="calculator"></i><span>${u.esc(t('tutor.calcAndQuiz'))}</span>
                 </button>
-                <button type="button" data-clear-chat class="tutor-top-icon-btn" title="Reset Obrolan Aktif" aria-label="Reset Chat">
+                <button type="button" data-clear-chat class="tutor-top-icon-btn" title="${u.esc(t('tutor.resetChat'))}" aria-label="${u.esc(t('tutor.resetChat'))}">
                   <i data-lucide="rotate-ccw"></i>
                 </button>
               </div>
@@ -812,7 +812,7 @@ EK.views = EK.views || {};
                     data-chat-input
                     class="tutor-composer-input"
                     rows="1"
-                    placeholder="Tanya materi Ekonomi, tempel soal, atau kirim foto LKS..."
+                    placeholder="${u.esc(t('tutor.inputPlaceholder'))}"
                     autocomplete="off"
                   ></textarea>
 
@@ -848,21 +848,21 @@ EK.views = EK.views || {};
                         </div>
                       </div>
 
-                      <button type="button" class="tutor-think-chip ${thinkingMode ? 'active' : ''}" data-thinking-toggle aria-pressed="${thinkingMode ? 'true' : 'false'}" title="Aktifkan Mode Berpikir untuk bedah soal HOTS terstruktur">
-                        <span aria-hidden="true">🧠</span><span>Berpikir</span>
+                      <button type="button" class="tutor-think-chip ${thinkingMode ? 'active' : ''}" data-thinking-toggle aria-pressed="${thinkingMode ? 'true' : 'false'}" title="${u.esc(t('tutor.thinkingMode'))}">
+                        <span aria-hidden="true">🧠</span><span>${u.esc(t('tutor.thinkingMode'))}</span>
                       </button>
                     </div>
 
                     <div class="tutor-composer-right">
-                      <button type="button" class="tutor-icon-btn tutor-mic-btn" data-dictate-btn title="Dikte suara ke teks" aria-label="Dikte suara">
+                      <button type="button" class="tutor-icon-btn tutor-mic-btn" data-dictate-btn title="${u.esc(t('tutor.voiceMode'))}" aria-label="${u.esc(t('tutor.voiceMode'))}">
                         <i data-lucide="mic"></i>
                       </button>
 
                       <!-- 1 Tombol Aksi Utama Bulat: Gelombang Mode Suara (saat kosong) <-> Kirim ⬆ (saat ada teks/lampiran) -->
-                      <button type="button" class="tutor-primary-action-btn is-voice" data-voice-mode-btn title="Mode Suara 2 Arah dengan EkoTutor" aria-label="Buka Mode Suara">
+                      <button type="button" class="tutor-primary-action-btn is-voice" data-voice-mode-btn title="${u.esc(t('tutor.voiceMode'))}" aria-label="${u.esc(t('tutor.voiceMode'))}">
                         <i data-lucide="audio-lines"></i>
                       </button>
-                      <button type="submit" class="tutor-primary-action-btn is-send" data-send-btn title="Kirim Pesan" aria-label="Kirim Pesan" hidden>
+                      <button type="submit" class="tutor-primary-action-btn is-send" data-send-btn title="${u.esc(t('tutor.sendBtn'))}" aria-label="${u.esc(t('tutor.sendBtn'))}" hidden>
                         <i data-lucide="arrow-up"></i>
                       </button>
                     </div>
@@ -970,8 +970,8 @@ EK.views = EK.views || {};
               <div class="tutor-empty-mascot is-raka-circle">
                 ${renderRakaAvatarImg('tutor-empty-raka-img', 'Maskot Raka EkoTutor AI')}
               </div>
-              <h2 class="tutor-empty-title">Mau belajar Ekonomi apa hari ini?</h2>
-              <p class="tutor-empty-sub">Tanya konsep, bedah hitungan HOTS, unggah foto soal LKS, atau diskusi suara langsung untuk Kelas ${myGrade}.</p>
+              <h2 class="tutor-empty-title">${u.esc(t('tutor.welcomeTitle'))}</h2>
+              <p class="tutor-empty-sub">${u.esc(t('tutor.subtitle', { grade: myGrade }))}</p>
               <div class="tutor-empty-grid">
                 ${QUICK_CHIPS.slice(0, 4)
                   .map(

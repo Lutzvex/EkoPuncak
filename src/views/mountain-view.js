@@ -1011,6 +1011,7 @@ EK.views = EK.views || {};
 
     // RENDER 1: HALAMAN UTAMA PETA 10 LEVEL EKSPEDISI
     const renderWorldMap = () => {
+      const t = (k, p) => (EK.t ? EK.t(k, p) : k);
       const grade = getMyGrade();
       const prog = store.getExpeditionProgress();
       const summary = exp.summarizeExpedition(prog);
@@ -1053,7 +1054,7 @@ EK.views = EK.views || {};
                 ${renderAudioButtonsHtml(false)}
                 <button type="button" class="mtn-passport-btn" data-open-passport-gallery>
                   <i data-lucide="book-open" class="ic-sm"></i>
-                  <span>Lihat Paspor Puncak (${summary.conqueredCount}/${summary.totalMountains})</span>
+                  <span>${u.esc(t('mtn.passportBtn'))} (${summary.conqueredCount}/${summary.totalMountains})</span>
                 </button>
               </div>
             </div>
@@ -1090,10 +1091,10 @@ EK.views = EK.views || {};
             </div>
 
             <div class="mtn-exp-filters">
-              <button type="button" class="mtn-exp-filter-btn ${activeFilter === 'all' ? 'active' : ''}" data-exp-filter="all">Semua 10 Level + ★</button>
-              <button type="button" class="mtn-exp-filter-btn ${activeFilter === 'unlocked' ? 'active' : ''}" data-exp-filter="unlocked">Terbuka</button>
-              <button type="button" class="mtn-exp-filter-btn ${activeFilter === 'conquered' ? 'active' : ''}" data-exp-filter="conquered">Sudah Tuntas (${summary.conqueredCount})</button>
-              <button type="button" class="mtn-exp-filter-btn ${activeFilter === 'secret' ? 'active' : ''}" data-exp-filter="secret">Lv. ★ Mars</button>
+              <button type="button" class="mtn-exp-filter-btn ${activeFilter === 'all' ? 'active' : ''}" data-exp-filter="all">${u.esc(t('mtn.filterAll'))}</button>
+              <button type="button" class="mtn-exp-filter-btn ${activeFilter === 'unlocked' ? 'active' : ''}" data-exp-filter="unlocked">${u.esc(t('mtn.filterUnlocked'))}</button>
+              <button type="button" class="mtn-exp-filter-btn ${activeFilter === 'conquered' ? 'active' : ''}" data-exp-filter="conquered">${u.esc(t('mtn.filterConquered'))} (${summary.conqueredCount})</button>
+              <button type="button" class="mtn-exp-filter-btn ${activeFilter === 'secret' ? 'active' : ''}" data-exp-filter="secret">${u.esc(t('mtn.filterSecret'))}</button>
             </div>
           </section>
 
@@ -1168,7 +1169,7 @@ EK.views = EK.views || {};
                             <span>${u.esc(mtn.unlockAvatarRewardName)}</span>
                           </span>
                           <span class="badge ${entry.stars >= 1 ? 't-green' : 't-gold'}" style="font-size:11px">
-                            ${entry.stars >= 1 ? (mtn.isEndless ? `Gelombang ${entry.endlessWave || 1}` : 'Tuntas ✓') : (donePos > 0 ? `Lanjut Pos ${Math.min(mtn.postCount, donePos + 1)}` : 'Daki →')}
+                            ${entry.stars >= 1 ? (mtn.isEndless ? `Wave ${entry.endlessWave || 1}` : `${u.esc(t('mtn.conqueredLabel'))} ✓`) : (donePos > 0 ? `${u.esc(t('mtn.continueBtn'))} (${Math.min(mtn.postCount, donePos + 1)})` : `${u.esc(t('mtn.climbBtn'))} →`)}
                           </span>
                         </div>
                       </div>
@@ -1251,6 +1252,7 @@ EK.views = EK.views || {};
 
     // RENDER 2: HALAMAN DALAM GUNUNG (PETA POS + BUBBLE RAKA NON-BLOKIR)
     const renderInsideMountain = () => {
+      const t = (k, p) => (EK.t ? EK.t(k, p) : k);
       const mtn = exp.MOUNTAIN_BY_ID[activeMountainId];
       if (!mtn) {
         activeMountainId = null;
@@ -1302,13 +1304,13 @@ EK.views = EK.views || {};
           <div class="mtn-inside-topbar">
             <div class="flex items-center gap-3 flex-wrap">
               <button type="button" class="btn btn-white btn-sm" data-back-world>
-                <i data-lucide="arrow-left"></i><span>Peta 10 Level</span>
+                <i data-lucide="arrow-left"></i><span>${u.esc(t('mtn.backToMap'))}</span>
               </button>
               <div>
                 <div class="flex items-center gap-2 flex-wrap">
                   <span class="badge" style="background:${lv.accent};color:#fff">${u.esc(lv.code)}</span>
                   <span class="badge t-indigo">${u.esc(exp.formatElevation(mtn))}</span>
-                  <span class="badge t-green">Kelas ${grade} • ${stories ? stories.maxOxygenForLevel(mtn.level) : 4} O₂</span>
+                  <span class="badge t-green">${u.esc(t('common.gradeLabel', { grade }))} • ${stories ? stories.maxOxygenForLevel(mtn.level) : 4} O₂</span>
                 </div>
                 <h2 class="h-card c-ink mt-1" style="margin-bottom:0">${u.esc(mtn.name)} <span class="t-xs fw-6 c-muted">(${u.esc(mtn.country)})</span></h2>
               </div>

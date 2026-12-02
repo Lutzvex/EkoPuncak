@@ -45,6 +45,20 @@
         root.setAttribute('data-theme-mode', resolved);
         root.classList.toggle('dark', resolved === 'dark');
         root.style.colorScheme = resolved;
+        var savedLang = localStorage.getItem('ekopuncak_lang') || localStorage.getItem('ekopuncak_language_code') || '';
+        if (!savedLang) {
+          for (var li = 0; li < localStorage.length; li++) {
+            var lk2 = localStorage.key(li);
+            if (lk2 && lk2.indexOf('ekopuncak_lang_') === 0) {
+              var lv2 = localStorage.getItem(lk2);
+              if (lv2) { savedLang = lv2; break; }
+            }
+          }
+        }
+        var bootLang = savedLang || 'id';
+        root.lang = bootLang;
+        root.dir = bootLang === 'ar' ? 'rtl' : 'ltr';
+        root.setAttribute('data-lang', bootLang);
       } catch (e) {}
     })();
   </script>
@@ -1082,13 +1096,13 @@
         <div class="ob-progress-track" id="obProgressWrap">
           <div class="ob-progress-fill" id="obProgressFill"></div>
         </div>
-        <div class="ob-step-label" id="obStepLabel">Mulai</div>
+        <div class="ob-step-label" id="obStepLabel" data-i18n="desktop.obStartLabel">Mulai</div>
 
         <div class="ob-analysis-pill ob-hidden" id="obAnalysisPill">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z" />
           </svg>
-          <span>HASIL ANALISIS RUTE</span>
+          <span data-i18n="desktop.obAnalysisPill">HASIL ANALISIS RUTE</span>
         </div>
         <div class="ob-header-spacer ob-hidden" id="obHeaderSpacer"></div>
       </div>
@@ -1100,11 +1114,13 @@
 
     <footer class="ob-dock" id="obDock">
       <div class="ob-dock-inner">
-        <button type="button" class="tactile-btn" id="obNextBtn">LANJUTKAN</button>
+        <button type="button" class="tactile-btn" id="obNextBtn" data-i18n="desktop.obContinue">LANJUTKAN</button>
       </div>
     </footer>
   </div>
 
+  <script src="/src/i18n/dictionaries.js?v=1.0"></script>
+  <script src="/src/core/i18n.js?v=9.0"></script>
   <script>
     (function () {
       'use strict';
@@ -1668,6 +1684,10 @@
         return true;
       }
 
+      function tr(key, fallback) {
+        return window.EK && typeof window.EK.t === 'function' ? window.EK.t(key) : fallback;
+      }
+
       function updateDockButton() {
         var st = state.stage;
         var ok = canContinue();
@@ -1675,12 +1695,12 @@
         nextBtn.classList.toggle('is-teacher', st === '7' && state.selectedAccountRole === 'teacher');
 
         if (st === '1A') {
-          nextBtn.innerHTML = '<span>LANJUTKAN</span>';
+          nextBtn.innerHTML = '<span>' + esc(tr('desktop.obContinue', 'LANJUTKAN')) + '</span>';
         } else if (st === '1B') {
-          nextBtn.innerHTML = '<span>SIAP, MULAI!</span>';
+          nextBtn.innerHTML = '<span>' + esc(tr('desktop.obReadyStart', 'SIAP, MULAI!')) + '</span>';
         } else if (st === '4') {
           var cnt = state.selectedMotivations.length;
-          nextBtn.innerHTML = '<span>' + (cnt ? 'LANJUTKAN (' + cnt + ' DIPILIH)' : 'PILIH MINIMAL 1 TARGET') + '</span>';
+          nextBtn.innerHTML = '<span>' + (cnt ? esc(tr('desktop.obContinue', 'LANJUTKAN')) + ' (' + cnt + ')' : 'PILIH MINIMAL 1 TARGET') + '</span>';
         } else if (st === '5') {
           nextBtn.innerHTML = '<span>AKU BERKOMITMEN</span>';
         } else if (st === '7') {
@@ -1692,7 +1712,7 @@
         } else if (st === 'analysis') {
           nextBtn.innerHTML = svgIcon('rocket', '#FFFFFF', 18) + '<span>BUAT AKUN PENDAKI &amp; SIMPAN RUTE</span>';
         } else {
-          nextBtn.innerHTML = '<span>LANJUTKAN</span>';
+          nextBtn.innerHTML = '<span>' + esc(tr('desktop.obContinue', 'LANJUTKAN')) + '</span>';
         }
       }
 
@@ -1719,7 +1739,7 @@
 
         if (!isAnalysis && QUESTION_PROGRESS[st] !== undefined) {
           progressFill.style.width = QUESTION_PROGRESS[st] + '%';
-          stepLabel.textContent = STEP_NUM_MAP[st] ? 'Pertanyaan ' + STEP_NUM_MAP[st] + '/6' : 'Mulai';
+          stepLabel.textContent = STEP_NUM_MAP[st] ? STEP_NUM_MAP[st] + '/6' : tr('desktop.obStartLabel', 'Mulai');
         }
 
         /* Replay entrance animation */
@@ -2102,13 +2122,19 @@
       });
 
       window.addEventListener('storage', function (e) {
-        if (!e || e.key !== 'ekopuncak_theme') return;
-        var next = e.newValue === 'dark' ? 'dark' : 'light';
-        var root = document.documentElement;
-        root.setAttribute('data-theme', next);
-        root.setAttribute('data-theme-mode', next);
-        root.classList.toggle('dark', next === 'dark');
-        root.style.colorScheme = next;
+        if (!e) return;
+        if (e.key === 'ekopuncak_theme') {
+          var next = e.newValue === 'dark' ? 'dark' : 'light';
+          var root = document.documentElement;
+          root.setAttribute('data-theme', next);
+          root.setAttribute('data-theme-mode', next);
+          root.classList.toggle('dark', next === 'dark');
+          root.style.colorScheme = next;
+          return;
+        }
+        if (e.key === 'ekopuncak_lang') {
+          render();
+        }
       });
 
       render();

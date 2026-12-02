@@ -680,12 +680,6 @@ EK.views = EK.views || {};
       ws.errorMsg = '';
       syncPendingOptionFromAttempt();
       renderWorkspaceBody();
-
-      /* Prefetch 5 soal berikutnya (#N+1 s.d. #N+5) di latar belakang agar klik "Soal Berikutnya" 0ms instan! */
-      const curLang = getCurLang();
-      if (curLang !== 'id' && EK.liveTranslator && typeof EK.liveTranslator.prefetchUpcomingQuestions === 'function') {
-        EK.liveTranslator.prefetchUpcomingQuestions(ws.subMeta.code, targetIdx, curLang, 5).catch(() => {});
-      }
     }
 
     function syncPendingOptionFromAttempt() {
@@ -1565,9 +1559,8 @@ EK.views = EK.views || {};
         bodyEl.innerHTML = renderResultReviewScreen(ws);
         bindWorkspaceReportEvents(bodyEl);
         u.icons(bodyEl);
-        const curLang = getCurLang();
-        if (curLang !== 'id' && EK.liveTranslator && typeof EK.liveTranslator.translateSubtree === 'function') {
-          EK.liveTranslator.translateSubtree(bodyEl, curLang);
+        if (EK.i18n && typeof EK.i18n.applyDom === 'function') {
+          EK.i18n.applyDom(bodyEl);
         }
         return;
       }
@@ -1778,13 +1771,8 @@ EK.views = EK.views || {};
 
       bindWorkspaceEvents(bodyEl);
       u.icons(bodyEl);
-      const curLang = getCurLang();
-      if (EK.liveTranslator && typeof EK.liveTranslator.translateSubtree === 'function') {
-        const questionCardElement = u.$('.qb-question-card', bodyEl);
-        if (questionCardElement) {
-          EK.liveTranslator.translateSubtree(questionCardElement, curLang);
-        }
-        EK.liveTranslator.translateSubtree(bodyEl, curLang);
+      if (EK.i18n && typeof EK.i18n.applyDom === 'function') {
+        EK.i18n.applyDom(bodyEl);
       }
     }
 
@@ -2339,8 +2327,8 @@ EK.views = EK.views || {};
       });
 
       u.icons(root);
-      if (EK.liveTranslator && typeof EK.liveTranslator.translateSubtree === 'function') {
-        EK.liveTranslator.translateSubtree(root);
+      if (EK.i18n && typeof EK.i18n.applyDom === 'function') {
+        EK.i18n.applyDom(root);
       }
     }
 

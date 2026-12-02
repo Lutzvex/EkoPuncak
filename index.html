@@ -83,33 +83,20 @@
         if (a11y.highContrast) root.setAttribute('data-high-contrast', '1');
         if (a11y.reduceMotion) root.setAttribute('data-reduce-motion', '1');
 
-        /* Auto-Detect bahasa publik dari Timezone Wilayah & Bahasa Browser */
-        var tz = (Intl && Intl.DateTimeFormat ? Intl.DateTimeFormat().resolvedOptions().timeZone : '') || '';
-        var nav = (navigator.language || '').toLowerCase();
-        var pubLang = 'id';
-        if (/^Asia\/(Jakarta|Makassar|Jayapura|Pontianak)$/.test(tz) || nav === 'id' || nav.indexOf('id-') === 0) {
-          pubLang = 'id';
-        } else if (tz === 'Asia/Tokyo' || nav.indexOf('ja') === 0) {
-          pubLang = 'ja';
-        } else if (tz === 'Asia/Seoul' || nav.indexOf('ko') === 0) {
-          pubLang = 'ko';
-        } else if (/^Asia\/(Shanghai|Hong_Kong|Taipei|Macau)$/.test(tz) || nav.indexOf('zh') === 0) {
-          pubLang = 'zh';
-        } else if (/^(Europe\/Moscow|Europe\/Kaliningrad|Asia\/(Yekaterinburg|Novosibirsk|Vladivostok))$/.test(tz) || nav.indexOf('ru') === 0) {
-          pubLang = 'ru';
-        } else if (/^Europe\/(Berlin|Vienna|Zurich)$/.test(tz) || nav.indexOf('de') === 0) {
-          pubLang = 'de';
-        } else if (tz === 'Europe/Paris' || nav.indexOf('fr') === 0) {
-          pubLang = 'fr';
-        } else if (tz === 'Europe/Madrid' || nav.indexOf('es') === 0) {
-          pubLang = 'es-ES';
-        } else if (/^Asia\/(Riyadh|Dubai|Qatar|Kuwait)$/.test(tz) || nav.indexOf('ar') === 0) {
-          pubLang = 'ar';
-        } else if (nav.indexOf('en') === 0) {
-          pubLang = 'en-US';
+        var savedLang = localStorage.getItem('ekopuncak_lang') || localStorage.getItem('ekopuncak_language_code') || '';
+        if (!savedLang) {
+          for (var li = 0; li < localStorage.length; li++) {
+            var lk2 = localStorage.key(li);
+            if (lk2 && lk2.indexOf('ekopuncak_lang_') === 0) {
+              var lv2 = localStorage.getItem(lk2);
+              if (lv2) { savedLang = lv2; break; }
+            }
+          }
         }
+        var pubLang = savedLang || 'id';
         root.lang = pubLang;
-        if (pubLang === 'ar') root.dir = 'rtl';
+        root.dir = pubLang === 'ar' ? 'rtl' : 'ltr';
+        root.setAttribute('data-lang', pubLang);
       } catch (e) {}
     })();
   </script>
@@ -142,16 +129,16 @@
         <div class="lp-brand-logo"><img src="assets/brand/logo-192.png?v=2" alt="Logo EkoPuncak" class="eko-brand-logo-img" width="44" height="44" decoding="async" /></div>
         <div>
           <div class="lp-brand-name">EkoPuncak</div>
-          <div class="lp-brand-sub">Ekonomi SMA · Kelas 10–12</div>
+          <div class="lp-brand-sub" data-i18n="lp.brandSub">Ekonomi SMA · Kelas 10–12</div>
         </div>
       </a>
 
       <nav class="lp-links" aria-label="Navigasi Halaman Publik">
-        <a href="#fitur" class="lp-link" data-spy-link="fitur">Fitur 3 Pilar</a>
-        <a href="#kurikulum" class="lp-link" data-spy-link="kurikulum">Kurikulum Kelas 10–12</a>
-        <a href="#liga" class="lp-link" data-spy-link="liga">Liga Zamrud</a>
-        <a href="#download-app" class="lp-link" data-spy-link="download-app">Unduh Aplikasi</a>
-        <a href="#faq" class="lp-link" data-spy-link="faq">Tanya Jawab</a>
+        <a href="#fitur" class="lp-link" data-spy-link="fitur" data-i18n="lp.navFeatures">Fitur 3 Pilar</a>
+        <a href="#kurikulum" class="lp-link" data-spy-link="kurikulum" data-i18n="lp.navCurriculum">Kurikulum Kelas 10–12</a>
+        <a href="#liga" class="lp-link" data-spy-link="liga" data-i18n="lp.navLeague">Liga Zamrud</a>
+        <a href="#download-app" class="lp-link" data-spy-link="download-app" data-i18n="lp.navDownload">Unduh Aplikasi</a>
+        <a href="#faq" class="lp-link" data-spy-link="faq" data-i18n="lp.navFaq">Tanya Jawab</a>
       </nav>
 
       <div class="lp-actions">
@@ -173,13 +160,13 @@
         </button>
 
         <a href="login.html?role=teacher" class="btn btn-white btn-sm lp-nav-teacher-btn" aria-label="Portal Guru" title="Masuk ke Portal Guru EkoPuncak">
-          <i data-lucide="graduation-cap" class="ic-sm"></i> <span class="lp-hide-xs-lbl">Portal Guru</span>
+          <i data-lucide="graduation-cap" class="ic-sm"></i> <span class="lp-hide-xs-lbl" data-i18n="lp.portalGuru">Portal Guru</span>
         </a>
         <a href="login.html" class="btn btn-secondary btn-sm lp-nav-login-btn">
-          <i data-lucide="log-in" class="ic-sm lp-hide-xxs-ic"></i> <span>Masuk<span class="lp-hide-xs-lbl"> Akun</span></span>
+          <i data-lucide="log-in" class="ic-sm lp-hide-xxs-ic"></i> <span data-i18n="lp.login">Masuk Akun</span>
         </a>
         <a href="login.html?tab=register" class="btn btn-primary btn-sm lp-nav-reg-btn">
-          <i data-lucide="user-plus" class="ic-sm lp-hide-xxs-ic"></i> <span>Daftar<span class="lp-hide-xs-lbl"> Pendaki Baru</span></span>
+          <i data-lucide="user-plus" class="ic-sm lp-hide-xxs-ic"></i> <span data-i18n="lp.register">Daftar Pendaki Baru</span>
         </a>
       </div>
     </div>
@@ -212,7 +199,7 @@
     <div class="lp-hero-inner">
       <div>
         <div class="lp-eyebrow lp-hero-stagger lp-stagger-0">
-          <span>PLATFORM GAMIFIKASI &amp; EKSPEDISI EKONOMI SMA INDONESIA</span>
+          <span data-i18n="lp.heroEyebrow">PLATFORM GAMIFIKASI &amp; EKSPEDISI EKONOMI SMA INDONESIA</span>
         </div>
 
         <h1 class="lp-hero-title lp-hero-stagger lp-stagger-1">
@@ -225,13 +212,13 @@
 
         <div class="lp-cta-row lp-hero-stagger lp-stagger-3">
           <a href="login.html?tab=register" class="btn btn-primary btn-lg">
-            <i data-lucide="user-plus" class="ic-sm"></i>Daftar &amp; Mulai Mendaki
+            <i data-lucide="user-plus" class="ic-sm"></i><span data-i18n="lp.heroCtaRegister">Daftar &amp; Mulai Mendaki</span>
           </a>
           <a href="login.html" class="btn btn-indigo btn-lg">
-            <i data-lucide="log-in" class="ic-sm"></i> Masuk Akun Pendaki
+            <i data-lucide="log-in" class="ic-sm"></i><span data-i18n="lp.heroCtaLogin">Masuk Akun Pendaki</span>
           </a>
           <a href="#download-app" class="btn btn-secondary btn-lg lp-hero-dl-btn">
-            <i data-lucide="smartphone" class="ic-sm"></i> Unduh App (Android &amp; iOS)
+            <i data-lucide="smartphone" class="ic-sm"></i><span data-i18n="lp.heroCtaDownload">Unduh App (Android &amp; iOS)</span>
           </a>
         </div>
 
@@ -997,8 +984,8 @@
       </div>
 
       <div class="flex items-center gap-3 flex-wrap">
-        <a href="app.html#dashboard" class="btn btn-secondary btn-xs"><i data-lucide="layout-dashboard" class="ic-xs"></i> Buka App</a>
-        <a href="login.html" class="btn btn-secondary btn-xs"><i data-lucide="log-in" class="ic-xs"></i> Masuk Akun</a>
+        <a href="app.html#dashboard" class="btn btn-secondary btn-xs"><i data-lucide="layout-dashboard" class="ic-xs"></i> <span data-i18n="lp.openApp">Buka App</span></a>
+        <a href="login.html" class="btn btn-secondary btn-xs"><i data-lucide="log-in" class="ic-xs"></i> <span data-i18n="lp.login">Masuk Akun</span></a>
       </div>
     </div>
   </footer>
@@ -1015,8 +1002,8 @@
   <script src="src/config/ai-config.js?v=5.8"></script>
   <script src="src/config/audio-fx.js?v=5.8"></script>
   <script src="src/core/utils.js?v=5.8"></script>
-  <script src="src/core/i18n.js?v=6.1"></script>
-  <script src="src/core/live-translator.js?v=6.1"></script>
+  <script src="src/i18n/dictionaries.js?v=1.0"></script>
+  <script src="src/core/i18n.js?v=9.0"></script>
   <script src="src/core/db-client.js?v=5.8"></script>
   <script src="src/data/economics-curriculum-videos.js?v=6.2"></script>
   <script src="src/data/curriculum-kelas10.js?v=6.2"></script>

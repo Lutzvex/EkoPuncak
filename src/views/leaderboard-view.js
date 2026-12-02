@@ -905,8 +905,8 @@ EK.views = EK.views || {};
 
       u.icons(root);
       u.refreshCountdowns();
-      if (EK.liveTranslator && typeof EK.liveTranslator.translateSubtree === 'function') {
-        EK.liveTranslator.translateSubtree(root);
+      if (EK.i18n && typeof EK.i18n.applyDom === 'function') {
+        EK.i18n.applyDom(root);
       }
     };
 

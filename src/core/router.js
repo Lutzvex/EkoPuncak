@@ -175,8 +175,8 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           <button class="btn btn-primary mt-4" onclick="location.hash='#dashboard';location.reload()">Muat Ulang Beranda</button>
         </div>`;
     }
-    if (EK.liveTranslator && typeof EK.liveTranslator.translateSubtree === 'function') {
-      EK.liveTranslator.translateSubtree(document.body);
+    if (EK.i18n && typeof EK.i18n.applyDom === 'function') {
+      EK.i18n.applyDom(viewEl);
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -233,14 +233,9 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       /* Render ulang view aktif saat bahasa berubah (settings me-render ulang panelnya sendiri secara presisi) */
       if (key !== 'settings') {
         route();
-      } else if (EK.liveTranslator && typeof EK.liveTranslator.translateSubtree === 'function') {
-        EK.liveTranslator.translateSubtree(document.body);
       }
     });
 
-    if (EK.liveTranslator && typeof EK.liveTranslator.startObserver === 'function') {
-      EK.liveTranslator.startObserver();
-    }
     window.addEventListener('hashchange', route);
     route();
 

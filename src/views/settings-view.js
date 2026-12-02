@@ -503,6 +503,13 @@ window.EK = window.EkoPuncak;
                 </div>
               </div>
 
+              ${curLang !== 'id' ? `
+                <div class="well p-3 flex items-start gap-2" style="border-left:3px solid var(--emerald,#10B981)">
+                  <i data-lucide="info" class="ic-sm shrink-0" style="margin-top:2px;color:var(--emerald,#10B981)"></i>
+                  <span class="t-xs fw-7 c-muted" style="line-height:1.5">${u.esc(t('lang.curriculumNote'))}</span>
+                </div>
+              ` : ''}
+
               <div class="lang-search-wrap">
                 <span class="lang-search-ico"><i data-lucide="search" class="ic-sm"></i></span>
                 <input id="langSearchInput" type="search" class="lang-search-input" value="${u.esc(ui.langSearch)}" placeholder="${u.esc(t('lang.searchPlaceholder'))}" />
@@ -833,8 +840,8 @@ window.EK = window.EkoPuncak;
 
       u.icons(root);
       bindEvents(S, myGrade);
-      if (EK.liveTranslator && typeof EK.liveTranslator.translateSubtree === 'function') {
-        EK.liveTranslator.translateSubtree(root);
+      if (EK.i18n && typeof EK.i18n.applyDom === 'function') {
+        EK.i18n.applyDom(root);
       }
     }
 
@@ -1292,12 +1299,16 @@ window.EK = window.EkoPuncak;
     const offTheme = typeof store.on === 'function'
       ? store.on('theme', () => { if (!destroyed) render(); })
       : null;
+    const offLang = typeof store.on === 'function'
+      ? store.on('language', () => { if (!destroyed) render(); })
+      : null;
 
     render();
 
     return function cleanup() {
       destroyed = true;
       if (typeof offTheme === 'function') offTheme();
+      if (typeof offLang === 'function') offLang();
     };
   };
 })();

@@ -5,11 +5,15 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
   function resetPublicSurfaceOnLogout() {
     try {
-      // Pertahankan ekopuncak_theme agar tema pilihan user tetap sinkron setelah logout
+      // Pertahankan ekopuncak_theme dan ekopuncak_lang agar preferensi user tetap sinkron setelah logout
       localStorage.removeItem('ekopuncak_theme_mode');
       localStorage.removeItem('ep_theme');
       localStorage.removeItem('theme');
       localStorage.removeItem('ekopuncak_language_code');
+      for (let i = localStorage.length - 1; i >= 0; i -= 1) {
+        const k = localStorage.key(i);
+        if (k && k.indexOf('ekopuncak_lang_') === 0) localStorage.removeItem(k);
+      }
     } catch (e) {}
   }
 
@@ -192,9 +196,21 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
             const ussTheme = uss?.preferences?.theme_mode || '';
             const themeMismatch = Boolean(localTheme && (profTheme !== localTheme || ussTheme !== localTheme));
 
+            let localLang = '';
+            try {
+              const savedL = localStorage.getItem('ekopuncak_lang');
+              if (savedL) {
+                localLang = EK.i18n && typeof EK.i18n.normalizeCode === 'function' ? EK.i18n.normalizeCode(savedL) : savedL.trim();
+              }
+            } catch (e) {}
+            const profLang = p?.preferences?.language || p?.preferences?.language_code || '';
+            const ussLang = uss?.preferences?.language || uss?.preferences?.language_code || '';
+            const langMismatch = Boolean(localLang && (profLang !== localLang || ussLang !== localLang));
+
             const needsPush =
               profileIncomplete ||
               themeMismatch ||
+              langMismatch ||
               !uss ||
               !csUss ||
               localXp > ussXp ||

@@ -28,7 +28,9 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
   const CANONICAL_THEME_KEY = 'ekopuncak_theme';
   const THEME_ACCOUNT_PREFIX = 'ekopuncak_theme_';
   const LEGACY_THEME_KEYS = ['ekopuncak_theme_mode', 'ep_theme', 'theme'];
+  const CANONICAL_LANG_KEY = 'ekopuncak_lang';
   const LANG_ACCOUNT_PREFIX = 'ekopuncak_lang_';
+  const LEGACY_LANG_KEYS = ['ekopuncak_language_code'];
   const A11Y_LS_KEY = 'ekopuncak_accessibility';
 
   function isPublicPageScope() {
@@ -154,8 +156,70 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     return resolved;
   }
 
-  function getAccountLangKey(userId) {
-    return userId ? `${LANG_ACCOUNT_PREFIX}${String(userId)}` : '';
+  function getAccountLangKey() {
+    return CANONICAL_LANG_KEY;
+  }
+
+  function normalizeLangValue(code) {
+    if (!code || typeof code !== 'string') return '';
+    if (EK.i18n && typeof EK.i18n.normalizeCode === 'function') {
+      return EK.i18n.normalizeCode(code);
+    }
+    return code.trim();
+  }
+
+  function cleanupLegacyLangKeys() {
+    if (EK.i18n && typeof EK.i18n.cleanupLegacyLangKeys === 'function') {
+      EK.i18n.cleanupLegacyLangKeys();
+      return;
+    }
+    try {
+      LEGACY_LANG_KEYS.forEach((k) => localStorage.removeItem(k));
+      for (let i = localStorage.length - 1; i >= 0; i -= 1) {
+        const k = localStorage.key(i);
+        if (k && k.indexOf(LANG_ACCOUNT_PREFIX) === 0) {
+          localStorage.removeItem(k);
+        }
+      }
+    } catch (e) {}
+  }
+
+  function readCanonicalLangState(userId = '') {
+    if (EK.i18n && typeof EK.i18n.readCanonicalLangState === 'function') {
+      return EK.i18n.readCanonicalLangState(userId);
+    }
+    try {
+      const saved = normalizeLangValue(localStorage.getItem(CANONICAL_LANG_KEY));
+      if (saved) {
+        cleanupLegacyLangKeys();
+        return { code: saved, explicit: true };
+      }
+      let legacy = userId ? normalizeLangValue(localStorage.getItem(`${LANG_ACCOUNT_PREFIX}${String(userId)}`)) : '';
+      if (!legacy) {
+        for (let i = 0; i < LEGACY_LANG_KEYS.length; i += 1) {
+          const v = normalizeLangValue(localStorage.getItem(LEGACY_LANG_KEYS[i]));
+          if (v) { legacy = v; break; }
+        }
+      }
+      if (legacy) {
+        localStorage.setItem(CANONICAL_LANG_KEY, legacy);
+        cleanupLegacyLangKeys();
+        return { code: legacy, explicit: true };
+      }
+    } catch (e) {}
+    return { code: 'id', explicit: false };
+  }
+
+  function writeCanonicalLang(code) {
+    if (EK.i18n && typeof EK.i18n.writeCanonicalLang === 'function') {
+      return EK.i18n.writeCanonicalLang(code);
+    }
+    const resolved = normalizeLangValue(code) || 'id';
+    try {
+      localStorage.setItem(CANONICAL_LANG_KEY, resolved);
+      cleanupLegacyLangKeys();
+    } catch (e) {}
+    return resolved;
   }
 
   function readStandalonePref(key, fallback) {
@@ -177,37 +241,41 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     }
   }
 
-  const defaultPrefs = (userId = '') => ({
-    sound: true,
-    haptics: true,
-    expeditionSfx: true,
-    expeditionBgm: true,
-    showExpeditionStories: true,
-    mapAnim: true,
-    autoStopwatch: true,
-    streakFreeze: true,
-    tutorStyle: 'santai',
-    videoQuality: 'hd',
-    evalFocus: 'utbk',
-    defaultQbMode: 'latihan',
-    theme_mode: readCanonicalThemeState(userId).theme,
-    language_code: userId ? readStandalonePref(getAccountLangKey(userId), 'id') : 'id',
-    notifications: {
-      dailyStreak: true,
-      dailyQuests: true,
-      studyRoomInvites: true,
-      weeklyLeagueReport: true,
-    },
-    accessibility: readStandaloneJson(A11Y_LS_KEY, {
-      textSize: 'normal',
-      highContrast: false,
-      reduceMotion: false,
-    }),
-    privacy: {
-      showOnLeaderboard: true,
-    },
-    ...((EK.appConfig && (EK.appConfig.DEFAULT_PREFS || EK.appConfig.defaultPrefs)) || {}),
-  });
+  const defaultPrefs = (userId = '') => {
+    const initialLang = readCanonicalLangState(userId).code;
+    return {
+      sound: true,
+      haptics: true,
+      expeditionSfx: true,
+      expeditionBgm: true,
+      showExpeditionStories: true,
+      mapAnim: true,
+      autoStopwatch: true,
+      streakFreeze: true,
+      tutorStyle: 'santai',
+      videoQuality: 'hd',
+      evalFocus: 'utbk',
+      defaultQbMode: 'latihan',
+      theme_mode: readCanonicalThemeState(userId).theme,
+      language: initialLang,
+      language_code: initialLang,
+      notifications: {
+        dailyStreak: true,
+        dailyQuests: true,
+        studyRoomInvites: true,
+        weeklyLeagueReport: true,
+      },
+      accessibility: readStandaloneJson(A11Y_LS_KEY, {
+        textSize: 'normal',
+        highContrast: false,
+        reduceMotion: false,
+      }),
+      privacy: {
+        showOnLeaderboard: true,
+      },
+      ...((EK.appConfig && (EK.appConfig.DEFAULT_PREFS || EK.appConfig.defaultPrefs)) || {}),
+    };
+  };
 
   const defaultChapterForGrade = (g) => (Number(g) === 11 ? 'k11-1' : Number(g) === 12 ? 'k12-1' : 'k10-1');
 
@@ -590,8 +658,12 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
   function buildSyncPreferencesPayload(prefsObj) {
     const p = prefsObj || {};
-    const resolvedLang = p.language || p.language_code || 'id';
-    const canonical = readCanonicalThemeState(S && S.user && S.user.id);
+    const uid = S && S.user && S.user.id;
+    const canonicalLang = readCanonicalLangState(uid);
+    const resolvedLang = canonicalLang.explicit
+      ? canonicalLang.code
+      : (normalizeLangValue(p.language || p.language_code) || 'id');
+    const canonical = readCanonicalThemeState(uid);
     const resolvedTheme = canonical.explicit
       ? canonical.theme
       : (normalizeThemeValue(p.theme_mode) || 'light');
@@ -634,9 +706,13 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     const isPublic = isPublicPageScope();
     const uid = S && S.user && S.user.id ? String(S.user.id) : '';
     const canonical = readCanonicalThemeState(uid);
+    const canonicalLang = readCanonicalLangState(uid);
 
     if (isPublic) {
       applyThemeToDom(canonical.theme);
+      if (EK.i18n && typeof EK.i18n.applyLanguage === 'function' && EK.i18n.getLanguage() !== canonicalLang.code) {
+        EK.i18n.applyLanguage(canonicalLang.code, { persist: false, silent: true });
+      }
       return;
     }
 
@@ -646,12 +722,15 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     if (S && S.prefs && S.prefs.theme_mode !== resolvedTheme) {
       S.prefs.theme_mode = resolvedTheme;
     }
-    const langCode = prefs.language || prefs.language_code || 'id';
+    const langCode = canonicalLang.explicit
+      ? canonicalLang.code
+      : (normalizeLangValue(prefs.language || prefs.language_code) || 'id');
+    if (S && S.prefs) {
+      S.prefs.language = langCode;
+      S.prefs.language_code = langCode;
+    }
 
     try {
-      if (uid) {
-        localStorage.setItem(getAccountLangKey(uid), langCode);
-      }
       localStorage.setItem(A11Y_LS_KEY, JSON.stringify(a11y));
     } catch (e) {}
 
@@ -678,21 +757,36 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       }
     }
 
-    if (EK.i18n && typeof EK.i18n.setLanguage === 'function' && EK.i18n.getLanguage() !== langCode) {
-      EK.i18n.setLanguage(langCode, { silent: true, userId: uid });
+    if (EK.i18n && typeof EK.i18n.applyLanguage === 'function' && EK.i18n.getLanguage() !== langCode) {
+      EK.i18n.applyLanguage(langCode, { persist: false, silent: true });
     }
   }
 
-  // Sinkronkan tema lintas tab secara real-time saat ekopuncak_theme berubah di tab lain
+  // Sinkronkan tema & bahasa lintas tab secara real-time saat localStorage berubah di tab lain
   try {
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       window.addEventListener('storage', (ev) => {
-        if (!ev || ev.key !== CANONICAL_THEME_KEY) return;
-        const next = ev.newValue === 'dark' ? 'dark' : 'light';
-        if (S && S.prefs) S.prefs.theme_mode = next;
-        applyThemeToDom(next);
-        store.emit('theme', { mode: next, resolved: next });
-        store.emit('prefs', S && S.prefs);
+        if (!ev) return;
+        if (ev.key === CANONICAL_THEME_KEY) {
+          const next = ev.newValue === 'dark' ? 'dark' : 'light';
+          if (S && S.prefs) S.prefs.theme_mode = next;
+          applyThemeToDom(next);
+          store.emit('theme', { mode: next, resolved: next });
+          store.emit('prefs', S && S.prefs);
+          return;
+        }
+        if (ev.key === CANONICAL_LANG_KEY) {
+          const nextLang = normalizeLangValue(ev.newValue) || 'id';
+          if (S && S.prefs) {
+            S.prefs.language = nextLang;
+            S.prefs.language_code = nextLang;
+          }
+          const meta = EK.i18n && typeof EK.i18n.applyLanguage === 'function'
+            ? EK.i18n.applyLanguage(nextLang, { persist: false, silent: true })
+            : { code: nextLang, name: nextLang };
+          store.emit('language', meta);
+          store.emit('prefs', S && S.prefs);
+        }
       });
     }
   } catch (e) {}
@@ -984,11 +1078,14 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     },
 
     setLanguage(code) {
-      const uid = S && S.user && S.user.id ? String(S.user.id) : '';
-      const meta = EK.i18n && typeof EK.i18n.setLanguage === 'function'
-        ? EK.i18n.setLanguage(code, { userId: uid })
-        : { code: code || 'id', name: 'Bahasa Indonesia' };
+      const resolved = writeCanonicalLang(code);
+      const meta = EK.i18n && typeof EK.i18n.applyLanguage === 'function'
+        ? EK.i18n.applyLanguage(resolved, { persist: true })
+        : { code: resolved, name: resolved };
       store.updatePrefs({ language: meta.code, language_code: meta.code });
+      if (EK.db && EK.db.sync && typeof EK.db.sync.pushNow === 'function' && S.user && S.user.id) {
+        EK.db.sync.pushNow(S).catch(() => {});
+      }
       store.emit('language', meta);
       return meta;
     },
@@ -1102,6 +1199,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       if (sessionUser.dailyTarget) S.user.dailyTarget = Number(sessionUser.dailyTarget);
       if (sessionUser.passingTarget) S.user.passingTarget = Number(sessionUser.passingTarget);
       const canonicalTheme = readCanonicalThemeState(S.user.id);
+      const canonicalLang = readCanonicalLangState(S.user.id);
       if (sessionUser.prefs && typeof sessionUser.prefs === 'object') {
         S.prefs = { ...S.prefs, ...sessionUser.prefs };
       }
@@ -1111,9 +1209,14 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       } else {
         S.prefs.theme_mode = normalizeThemeValue(S.prefs.theme_mode) || 'light';
       }
-      if (S.user.id) {
-        const accLang = readStandalonePref(getAccountLangKey(S.user.id), '');
-        if (accLang) S.prefs.language_code = accLang;
+      // Pertahankan ekopuncak_lang lokal agar hydrate sesi tidak menimpa pilihan bahasa terakhir
+      if (canonicalLang.explicit) {
+        S.prefs.language = canonicalLang.code;
+        S.prefs.language_code = canonicalLang.code;
+      } else {
+        const fallbackLang = normalizeLangValue(S.prefs.language || S.prefs.language_code) || 'id';
+        S.prefs.language = fallbackLang;
+        S.prefs.language_code = fallbackLang;
       }
       syncMirroredUserFields(S.user);
       store.save(true);
@@ -1487,7 +1590,16 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         S.counters.xpToday = Math.max(Number(S.counters.xpToday) || 0, Number(uss.xp_today) || 0);
       }
       const prevLang = (S.prefs && (S.prefs.language || S.prefs.language_code)) || 'id';
-      const cloudLang = cloudPrefs.language || cloudPrefs.language_code || prevLang;
+      const canonicalLang = readCanonicalLangState(S.user && S.user.id);
+      const cloudLang = normalizeLangValue(cloudPrefs.language || cloudPrefs.language_code);
+      let finalLang = 'id';
+      if (canonicalLang.explicit) {
+        finalLang = canonicalLang.code;
+      } else if (cloudLang) {
+        finalLang = writeCanonicalLang(cloudLang);
+      } else {
+        finalLang = normalizeLangValue(prevLang) || 'id';
+      }
       const canonicalTheme = readCanonicalThemeState(S.user && S.user.id);
       const cloudTheme = normalizeThemeValue(cloudPrefs.theme_mode);
       let finalTheme = 'light';
@@ -1502,21 +1614,18 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         ...S.prefs,
         ...cloudPrefs,
         theme_mode: finalTheme,
-        language: cloudLang,
-        language_code: cloudLang,
+        language: finalLang,
+        language_code: finalLang,
         notifications: { ...(S.prefs.notifications || {}), ...(cloudPrefs.notifications || {}) },
         accessibility: { ...(S.prefs.accessibility || {}), ...(cloudPrefs.accessibility || {}) },
         privacy: { ...(S.prefs.privacy || {}), ...(cloudPrefs.privacy || {}) },
       };
       applyDomPrefs();
-      if (cloudLang && cloudLang !== prevLang && !isPublicPageScope()) {
-        const uid = S.user && S.user.id ? String(S.user.id) : '';
-        if (EK.i18n && typeof EK.i18n.setLanguage === 'function') {
-          EK.i18n.setLanguage(cloudLang, { userId: uid });
-        } else if (EK.liveTranslator && typeof EK.liveTranslator.setLanguage === 'function') {
-          EK.liveTranslator.setLanguage(cloudLang);
+      if (finalLang && finalLang !== prevLang && !isPublicPageScope()) {
+        if (EK.i18n && typeof EK.i18n.applyLanguage === 'function') {
+          EK.i18n.applyLanguage(finalLang, { persist: false });
         }
-        store.emit('language', { code: cloudLang });
+        store.emit('language', EK.i18n ? EK.i18n.getMeta(finalLang) : { code: finalLang });
       }
 
       if (Array.isArray(pulled.mountain)) {

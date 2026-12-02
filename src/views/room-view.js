@@ -634,6 +634,7 @@ EK.views = EK.views || {};
     };
 
     const renderLobby = () => {
+      const t = (k, p) => (EK.t ? EK.t(k, p) : k);
       const myGrade = getMyGrade();
       const gradeRooms = rooms.filter((r) => Number(r.grade_level || r.kelas) === myGrade);
       root.innerHTML = `
@@ -642,25 +643,25 @@ EK.views = EK.views || {};
             <div class="flex items-center justify-between flex-wrap gap-4">
               <div>
                 <div class="flex items-center gap-2 flex-wrap mb-1">
-                  <span class="badge badge-solid">🔒 Server: Study Room Kelas ${myGrade}</span>
-                  <span class="badge badge-outline">Belajar Bareng Real-Time · Quiz Battle &amp; Diskusi</span>
+                  <span class="badge badge-solid">🔒 ${u.esc(t('nav.room'))} · ${u.esc(t('common.gradeLabel', { grade: myGrade }))}</span>
+                  <span class="badge badge-outline">${u.esc(t('route.room.crumb'))}</span>
                 </div>
-                <h2 class="h-page c-ink mt-1">Lobby Study Room Kelas ${myGrade}</h2>
-                <p class="c-muted fw-6 mt-1">Ruang belajar khusus teman seangkatan Kelas ${myGrade}. Gabung memakai kode undangan atau buka room belajarmu sendiri.</p>
+                <h2 class="h-page c-ink mt-1">${u.esc(t('route.room.title'))} · ${u.esc(t('common.gradeLabel', { grade: myGrade }))}</h2>
+                <p class="c-muted fw-6 mt-1">${u.esc(t('room.emptyRooms'))}</p>
               </div>
               <div class="room-lobby-controls flex items-center gap-2 flex-wrap">
                 <form data-join-code-form class="room-join-form flex items-center gap-2 flex-wrap">
-                  <input data-join-code-input class="input room-join-input" style="height:44px;font-weight:800;text-transform:uppercase" placeholder="Masukkan Kode Room Kls ${myGrade}" />
+                  <input data-join-code-input class="input room-join-input" style="height:44px;font-weight:800;text-transform:uppercase" placeholder="${u.esc(t('room.joinCodePlaceholder'))}" />
                   <button type="submit" class="btn btn-white room-join-btn">
-                    <i data-lucide="log-in"></i><span>Gabung</span>
+                    <i data-lucide="log-in"></i><span>${u.esc(t('room.joinBtn'))}</span>
                   </button>
                 </form>
                 <div class="room-lobby-btn-row flex items-center gap-2">
-                  <button type="button" data-refresh-rooms class="btn btn-white" title="Segarkan daftar room aktif">
+                  <button type="button" data-refresh-rooms class="btn btn-white" title="${u.esc(t('room.refreshBtn'))}">
                     <i data-lucide="refresh-cw"></i>
                   </button>
                   <button type="button" data-create-room class="btn btn-primary room-create-btn flex-1">
-                    <i data-lucide="plus"></i><span>${u.esc(EK.t ? EK.t('room.createRoomBtn') : '+ Buat Study Room Baru')}</span>
+                    <i data-lucide="plus"></i><span>${u.esc(t('room.createRoomBtn'))}</span>
                   </button>
                 </div>
               </div>
@@ -669,20 +670,19 @@ EK.views = EK.views || {};
 
           <section class="stack-4">
             <div class="flex items-center justify-between flex-wrap gap-2">
-              <h3 class="h-section c-ink">${u.esc(EK.t ? EK.t('room.activeRoomsTitle', { grade: myGrade }) : `Daftar Study Room Aktif Kelas ${myGrade} (Real-Time)`)}</h3>
-              <span class="badge badge-outline">${u.esc(EK.t ? EK.t('room.activeRoomsCount', { count: gradeRooms.length }) : `${gradeRooms.length} room aktif`)}</span>
+              <h3 class="h-section c-ink">${u.esc(t('room.activeRoomsTitle', { grade: myGrade }))}</h3>
+              <span class="badge badge-outline">${u.esc(t('room.activeRoomsCount', { count: gradeRooms.length }))}</span>
             </div>
 
             ${isLoadingRooms ? `
               <div class="card card-pad text-center p-8">
-                <div class="t-md fw-8 c-ink">⏳ Memuat daftar Study Room Kelas ${myGrade}…</div>
-                <div class="t-xs fw-6 c-muted mt-1">Memeriksa ruang belajar yang sedang berlangsung di server Kelas ${myGrade}.</div>
+                <div class="t-md fw-8 c-ink">⏳ ${u.esc(t('room.activeRoomsTitle', { grade: myGrade }))}…</div>
               </div>
             ` : gradeRooms.length === 0 ? `
               <div class="card card-pad text-center p-8" style="border-style:dashed;background:var(--bg-card)">
                 <div class="ic-box lg mx-auto t-pink solid"><i data-lucide="users"></i></div>
                 <p class="fw-7 t-md c-ink mt-4" style="max-width:580px;margin-left:auto;margin-right:auto;line-height:1.6">
-                  ⛰️ Belum ada Study Room Kelas ${myGrade} yang aktif saat ini. Klik <b>+ Buat Study Room Baru</b> di kanan atas untuk membuka ruang belajar dan undang teman seangkatanmu!
+                  ⛰️ ${u.esc(t('room.emptyRooms'))}
                 </p>
               </div>
             ` : `
@@ -693,8 +693,8 @@ EK.views = EK.views || {};
                   return `
                     <div class="card room-card text-left card-hover ${u.gradeClass(r.kelas)}">
                       <div class="flex items-center justify-between gap-2">
-                        <span class="badge badge-solid">Kelas ${r.kelas} · ${u.esc(r.mode || 'Diskusi')}</span>
-                        <span class="live-dot">AKTIF</span>
+                        <span class="badge badge-solid">${u.esc(t('common.gradeLabel', { grade: r.kelas }))} · ${u.esc(r.mode || 'Diskusi')}</span>
+                        <span class="live-dot">${u.esc(t('common.active').toUpperCase())}</span>
                       </div>
                       <div class="flex items-start gap-3">
                         <div class="ic-box sm solid"><i data-lucide="${r.icon || 'users'}"></i></div>
@@ -705,9 +705,9 @@ EK.views = EK.views || {};
                         </div>
                       </div>
                       <div class="flex items-center justify-between pt-3 mt-auto" style="border-top:2px solid var(--line)">
-                        <span class="t-xs fw-8 c-tint">${mCount}/${r.cap || 10} siswa · Kode <b>${u.esc(r.code)}</b></span>
+                        <span class="t-xs fw-8 c-tint">${mCount}/${r.cap || 10} · <b>${u.esc(r.code)}</b></span>
                         <button type="button" data-join-room="${u.esc(r.code)}" class="btn btn-primary btn-sm">
-                          <i data-lucide="log-in"></i><span>Gabung</span>
+                          <i data-lucide="log-in"></i><span>${u.esc(t('room.joinBtn'))}</span>
                         </button>
                       </div>
                     </div>`;
@@ -721,6 +721,7 @@ EK.views = EK.views || {};
     };
 
     const renderActiveRoom = () => {
+      const t = (k, p) => (EK.t ? EK.t(k, p) : k);
       const room = activeRoom;
       const myGrade = getMyGrade();
       const members = Array.isArray(room.members) && room.members.length ? room.members : [room.host || S.user.name];
@@ -750,11 +751,11 @@ EK.views = EK.views || {};
       root.innerHTML = `
         <div class="view-enter stack-6 room-active-shell" data-active-rtab="${mobileRoomTab}">
           <!-- Sub-Tab Switcher Mobile (< 768px) agar 1 klik antar fitur Study Room -->
-          <div class="room-mobile-tabs" role="tablist" aria-label="Fitur Study Room">
-            <button type="button" class="room-mtab ${mobileRoomTab === 'quiz' ? 'active' : ''}" data-room-mtab="quiz"><i data-lucide="swords" class="ic-xs"></i><span>Quiz &amp; Misi</span></button>
-            <button type="button" class="room-mtab ${mobileRoomTab === 'chat' ? 'active' : ''}" data-room-mtab="chat"><i data-lucide="message-circle" class="ic-xs"></i><span>Chat Room</span></button>
-            <button type="button" class="room-mtab ${mobileRoomTab === 'timer' ? 'active' : ''}" data-room-mtab="timer"><i data-lucide="timer" class="ic-xs"></i><span>Timer 25:00</span></button>
-            <button type="button" class="room-mtab ${mobileRoomTab === 'materi' ? 'active' : ''}" data-room-mtab="materi"><i data-lucide="tv" class="ic-xs"></i><span>Materi</span></button>
+          <div class="room-mobile-tabs" role="tablist" aria-label="${u.esc(t('nav.room'))}">
+            <button type="button" class="room-mtab ${mobileRoomTab === 'quiz' ? 'active' : ''}" data-room-mtab="quiz"><i data-lucide="swords" class="ic-xs"></i><span>${u.esc(t('room.tabQuiz'))}</span></button>
+            <button type="button" class="room-mtab ${mobileRoomTab === 'chat' ? 'active' : ''}" data-room-mtab="chat"><i data-lucide="message-circle" class="ic-xs"></i><span>${u.esc(t('room.tabChat'))}</span></button>
+            <button type="button" class="room-mtab ${mobileRoomTab === 'timer' ? 'active' : ''}" data-room-mtab="timer"><i data-lucide="timer" class="ic-xs"></i><span>${u.esc(t('room.tabTimer'))}</span></button>
+            <button type="button" class="room-mtab ${mobileRoomTab === 'materi' ? 'active' : ''}" data-room-mtab="materi"><i data-lucide="tv" class="ic-xs"></i><span>${u.esc(t('room.tabMaterials'))}</span></button>
           </div>
 
           <section class="split-wide ${u.gradeClass(room.kelas)}">
@@ -779,7 +780,7 @@ EK.views = EK.views || {};
                       <i data-lucide="copy"></i><span>Salin Kode</span>
                     </button>
                     <button type="button" data-leave-room class="btn btn-danger">
-                      <span>${amHost ? '🚪 Keluar / Tutup Room' : '🚪 Keluar dari Room'}</span>
+                      <span>🚪 ${u.esc(t('room.leaveRoom'))}</span>
                     </button>
                   </div>
                 </div>
@@ -887,8 +888,8 @@ EK.views = EK.views || {};
               <div class="card card-pad" data-room-panel="quiz">
                 <div class="card-head">
                   <div>
-                    <div data-room-member-count class="eyebrow">Anggota Aktif (${members.length}/${cap})</div>
-                    <h3 class="h-card c-ink mt-1">Anggota Study Room</h3>
+                    <div data-room-member-count class="eyebrow">${u.esc(t('room.activeMembers'))} (${members.length}/${cap})</div>
+                    <h3 class="h-card c-ink mt-1">${u.esc(t('nav.room'))}</h3>
                   </div>
                   <button type="button" data-invite-friend class="btn btn-white btn-sm"><i data-lucide="share-2"></i>Bagikan Kode Undangan</button>
                 </div>
@@ -938,8 +939,8 @@ EK.views = EK.views || {};
       if (destroyed) return;
       if (!activeRoom) renderLobby();
       else renderActiveRoom();
-      if (EK.liveTranslator && typeof EK.liveTranslator.translateSubtree === 'function') {
-        EK.liveTranslator.translateSubtree(root);
+      if (EK.i18n && typeof EK.i18n.applyDom === 'function') {
+        EK.i18n.applyDom(root);
       }
     };
 

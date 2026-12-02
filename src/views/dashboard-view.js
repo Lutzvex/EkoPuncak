@@ -508,8 +508,8 @@ EK.views = EK.views || {};
         if (classSlot && EK.studentClassHub && typeof EK.studentClassHub.renderDashboardSlot === 'function') {
           EK.studentClassHub.renderDashboardSlot(classSlot);
         }
-        if (EK.liveTranslator && typeof EK.liveTranslator.translateSubtree === 'function') {
-          EK.liveTranslator.translateSubtree(root);
+        if (EK.i18n && typeof EK.i18n.applyDom === 'function') {
+          EK.i18n.applyDom(root);
         }
       } finally {
         isRendering = false;

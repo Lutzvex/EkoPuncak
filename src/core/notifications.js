@@ -145,32 +145,14 @@ window.EK = window.EkoPuncak;
     let deliveredVia = 'in_app';
     if (isBrowserSupported() && getPermission() === 'granted') {
       try {
-        const curLang = EK.i18n && typeof EK.i18n.getLanguage === 'function' ? EK.i18n.getLanguage() : 'id';
-        const fireNativeNotif = (tTitle, tBody) => {
-          try {
-            const n = new window.Notification(tTitle, {
-              body: tBody,
-              tag: tag || item.id,
-            });
-            n.onclick = () => {
-              try { window.focus(); } catch (e) {}
-              if (item.route && typeof EK.navigateTo === 'function') EK.navigateTo(item.route);
-            };
-          } catch (e) {}
+        const n = new window.Notification(item.title, {
+          body: item.body,
+          tag: tag || item.id,
+        });
+        n.onclick = () => {
+          try { window.focus(); } catch (e) {}
+          if (item.route && typeof EK.navigateTo === 'function') EK.navigateTo(item.route);
         };
-        if (curLang !== 'id' && EK.liveTranslator && typeof EK.liveTranslator.fetchTranslationBatch === 'function') {
-          const cachedT = EK.liveTranslator.getCached(item.title, curLang);
-          const cachedB = EK.liveTranslator.getCached(item.body, curLang);
-          if (cachedT && cachedB) {
-            fireNativeNotif(cachedT, cachedB);
-          } else {
-            EK.liveTranslator.fetchTranslationBatch([item.title, item.body], curLang)
-              .then(([trT, trB]) => fireNativeNotif(trT || item.title, trB || item.body))
-              .catch(() => fireNativeNotif(item.title, item.body));
-          }
-        } else {
-          fireNativeNotif(item.title, item.body);
-        }
         deliveredVia = 'browser';
       } catch (e) {
         deliveredVia = 'in_app';

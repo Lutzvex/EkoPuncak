@@ -1551,8 +1551,8 @@ window.EK = window.EkoPuncak;
       });
 
       container.querySelector('[data-st-save]')?.addEventListener('click', () => commitSave(!!opts.isModal));
-      if (EK.liveTranslator && typeof EK.liveTranslator.translateSubtree === 'function') {
-        EK.liveTranslator.translateSubtree(container);
+      if (EK.i18n && typeof EK.i18n.applyDom === 'function') {
+        EK.i18n.applyDom(container);
       }
     };
 
@@ -1592,8 +1592,8 @@ window.EK = window.EkoPuncak;
     EK.u.$('[data-st-header-save]', m.el)?.addEventListener('click', () => {
       hostEl.querySelector('[data-st-save]')?.click();
     });
-    if (EK.liveTranslator && typeof EK.liveTranslator.translateSubtree === 'function' && m.el) {
-      EK.liveTranslator.translateSubtree(m.el);
+    if (EK.i18n && typeof EK.i18n.applyDom === 'function' && m.el) {
+      EK.i18n.applyDom(m.el);
     }
 
     return m;

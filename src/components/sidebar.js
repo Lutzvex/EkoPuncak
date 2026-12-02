@@ -49,12 +49,12 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       const toggleBtn = u.$('#sidebarToggleBtn');
       if (toggleBtn) {
         toggleBtn.setAttribute('aria-expanded', isCol ? 'false' : 'true');
-        toggleBtn.setAttribute('title', isCol ? 'Buka Sidebar' : 'Tutup Sidebar');
+        toggleBtn.setAttribute('title', isCol ? t('sidebar.open') : t('sidebar.close'));
       }
       const openBtn = u.$('#sidebarOpen');
       if (openBtn) {
         openBtn.setAttribute('aria-expanded', isCol ? 'false' : 'true');
-        openBtn.setAttribute('title', 'Buka Sidebar');
+        openBtn.setAttribute('title', t('sidebar.open'));
       }
       if (!isCol) {
         this.hideFloatingTooltip();

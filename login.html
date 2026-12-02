@@ -104,33 +104,20 @@
           root.dataset.contrast = 'high';
         }
         if (a11y.reduceMotion) root.setAttribute('data-reduce-motion', 'true');
-        /* Auto-Detect bahasa publik dari Timezone Wilayah & Bahasa Browser (isolasi penuh dari akun) */
-        var tz = (Intl && Intl.DateTimeFormat ? Intl.DateTimeFormat().resolvedOptions().timeZone : '') || '';
-        var nav = (navigator.language || '').toLowerCase();
-        var pubLang = 'id';
-        if (/^Asia\/(Jakarta|Makassar|Jayapura|Pontianak)$/.test(tz) || nav === 'id' || nav.indexOf('id-') === 0) {
-          pubLang = 'id';
-        } else if (tz === 'Asia/Tokyo' || nav.indexOf('ja') === 0) {
-          pubLang = 'ja';
-        } else if (tz === 'Asia/Seoul' || nav.indexOf('ko') === 0) {
-          pubLang = 'ko';
-        } else if (/^Asia\/(Shanghai|Hong_Kong|Taipei|Macau)$/.test(tz) || nav.indexOf('zh') === 0) {
-          pubLang = 'zh';
-        } else if (/^(Europe\/Moscow|Europe\/Kaliningrad|Asia\/(Yekaterinburg|Novosibirsk|Vladivostok))$/.test(tz) || nav.indexOf('ru') === 0) {
-          pubLang = 'ru';
-        } else if (/^Europe\/(Berlin|Vienna|Zurich)$/.test(tz) || nav.indexOf('de') === 0) {
-          pubLang = 'de';
-        } else if (tz === 'Europe/Paris' || nav.indexOf('fr') === 0) {
-          pubLang = 'fr';
-        } else if (tz === 'Europe/Madrid' || nav.indexOf('es') === 0) {
-          pubLang = 'es-ES';
-        } else if (/^Asia\/(Riyadh|Dubai|Qatar|Kuwait)$/.test(tz) || nav.indexOf('ar') === 0) {
-          pubLang = 'ar';
-        } else if (nav.indexOf('en') === 0) {
-          pubLang = 'en-US';
+        var savedLang = localStorage.getItem('ekopuncak_lang') || localStorage.getItem('ekopuncak_language_code') || '';
+        if (!savedLang) {
+          for (var li = 0; li < localStorage.length; li++) {
+            var lk2 = localStorage.key(li);
+            if (lk2 && lk2.indexOf('ekopuncak_lang_') === 0) {
+              var lv2 = localStorage.getItem(lk2);
+              if (lv2) { savedLang = lv2; break; }
+            }
+          }
         }
+        var pubLang = savedLang || 'id';
         root.lang = pubLang;
-        if (pubLang === 'ar') root.dir = 'rtl';
+        root.dir = pubLang === 'ar' ? 'rtl' : 'ltr';
+        root.setAttribute('data-lang', pubLang);
       } catch (e) {}
     })();
   </script>
@@ -831,10 +818,10 @@
       <!-- Switchable Tabs with Sliding Pill Indicator -->
       <div class="auth-tabs" id="authTabs" role="tablist">
         <span class="auth-tab-indicator" aria-hidden="true"></span>
-        <button type="button" id="tabLoginBtn" class="auth-tab active" role="tab" aria-selected="true">
+        <button type="button" id="tabLoginBtn" class="auth-tab active" role="tab" aria-selected="true" data-i18n="auth.tabLogin">
           Masuk Akun
         </button>
-        <button type="button" id="tabRegBtn" class="auth-tab" role="tab" aria-selected="false">
+        <button type="button" id="tabRegBtn" class="auth-tab" role="tab" aria-selected="false" data-i18n="auth.tabRegister">
           Daftar Pendaki Baru
         </button>
       </div>
@@ -845,12 +832,12 @@
           <div id="teacherLoginBadge" class="auth-teacher-badge" hidden style="display:none">
             <i data-lucide="graduation-cap" class="ic-xs"></i> PORTAL GURU EKOPUNCAK
           </div>
-          <h2 class="auth-welcome-title" id="loginWelcomeTitle">Selamat Datang Kembali! <span class="auth-wave-hand" id="authWaveHand" aria-hidden="true">👋</span></h2>
-          <p class="auth-welcome-sub" id="loginWelcomeSub">Masuk untuk melanjutkan progres pendakian dan streak belajarmu.</p>
+          <h2 class="auth-welcome-title" id="loginWelcomeTitle"><span data-i18n="auth.welcomeTitle">Selamat Datang Kembali!</span> <span class="auth-wave-hand" id="authWaveHand" aria-hidden="true">👋</span></h2>
+          <p class="auth-welcome-sub" id="loginWelcomeSub" data-i18n="auth.welcomeSub">Masuk untuk melanjutkan progres pendakian dan streak belajarmu.</p>
         </div>
 
         <div class="auth-field">
-          <label class="auth-label" for="loginEmail" id="loginIdentifierLabel">Email Pendaki</label>
+          <label class="auth-label" for="loginEmail" id="loginIdentifierLabel" data-i18n="auth.emailLabel">Email Pendaki</label>
           <div class="auth-input-wrap">
             <span class="auth-input-ico"><i data-lucide="mail" class="ic-sm"></i></span>
             <input
@@ -864,7 +851,7 @@
         </div>
 
         <div class="auth-field">
-          <label class="auth-label" for="loginPassword">Kata Sandi</label>
+          <label class="auth-label" for="loginPassword" data-i18n="auth.passwordLabel">Kata Sandi</label>
           <div class="auth-input-wrap">
             <span class="auth-input-ico"><i data-lucide="lock" class="ic-sm"></i></span>
             <input
@@ -872,6 +859,7 @@
               class="input auth-input-with-ico auth-input-with-eye"
               type="password"
               placeholder="Masukkan kata sandi..."
+              data-i18n-placeholder="auth.passwordPlaceholder"
               required
             />
             <button
@@ -902,23 +890,23 @@
         </div>
 
         <button type="submit" id="loginSubmitBtn" class="btn btn-primary btn-lg w-full mt-2 auth-btn-shimmer" style="justify-content:center">
-          <i data-lucide="log-in" class="ic-sm"></i> Masuk &amp; Lanjut Mendaki
+          <i data-lucide="log-in" class="ic-sm"></i> <span data-i18n="auth.loginBtn">Masuk &amp; Lanjut Mendaki</span>
         </button>
 
         <!-- Pemisah Halus & Tautan Portal Guru (Tepat di Bawah Tombol Masuk — HANYA 1 Tampil sesuai authRole) -->
         <div id="loginTeacherSwitchWrap" class="auth-teacher-switch-bar">
           <button type="button" id="btnSwitchTeacherLogin" class="auth-teacher-switch-btn">
             <i data-lucide="graduation-cap" class="ic-xs"></i>
-            <span>Anda Guru Ekonomi? <strong>Masuk Portal Guru →</strong></span>
+            <strong data-i18n="auth.teacherPortalBtn">Masuk Portal Guru →</strong>
           </button>
           <button type="button" id="btnSwitchStudentLogin" class="auth-teacher-switch-btn is-back" hidden style="display:none">
             <i data-lucide="arrow-left" class="ic-xs"></i>
-            <span>Bukan Guru? <strong>Masuk sebagai Siswa</strong></span>
+            <strong data-i18n="auth.studentLoginBtn">Masuk sebagai Siswa</strong>
           </button>
         </div>
 
         <div class="auth-divider mt-4" style="margin-bottom:0">
-          <span id="loginFooterStudentLink">Belum punya akun? <button type="button" id="switchToRegLink" class="c-emerald fw-9" style="text-decoration:underline;cursor:pointer">Daftar Gratis di Sini</button></span>
+          <span id="loginFooterStudentLink"><span data-i18n="auth.noAccount">Belum punya akun?</span> <button type="button" id="switchToRegLink" class="c-emerald fw-9" style="text-decoration:underline;cursor:pointer" data-i18n="auth.registerFree">Daftar Gratis di Sini</button></span>
           <span id="loginFooterTeacherLink" hidden style="display:none">Belum punya akun guru? <button type="button" id="switchToTeacherRegLink" class="c-emerald fw-9" style="text-decoration:underline;cursor:pointer">Daftar Guru dengan NUPTK →</button></span>
         </div>
       </form>
@@ -934,7 +922,7 @@
 
         <!-- Baris 1 (Full Width): Nama Lengkap Siswa -->
         <div class="auth-field">
-          <label class="auth-label" for="regName">Nama Lengkap Siswa</label>
+          <label class="auth-label" for="regName" data-i18n="auth.fullNameLabel">Nama Lengkap Siswa</label>
           <div class="auth-input-wrap">
             <span class="auth-input-ico"><i data-lucide="user" class="ic-sm"></i></span>
             <input
@@ -949,7 +937,7 @@
 
         <!-- Baris 2 (Full Width): Asal Sekolah SMA / MA -->
         <div class="auth-field">
-          <label class="auth-label" for="regSchool">Asal Sekolah SMA / MA</label>
+          <label class="auth-label" for="regSchool" data-i18n="auth.schoolLabel">Asal Sekolah SMA / MA</label>
           <input
             id="regSchool"
             class="input"
@@ -961,7 +949,7 @@
 
         <!-- Baris 2 (Full Width / 1 Kolom): Email Aktif -->
         <div class="auth-field">
-          <label class="auth-label" for="regEmail">Email Aktif</label>
+          <label class="auth-label" for="regEmail" data-i18n="auth.activeEmailLabel">Email Aktif</label>
           <div class="auth-input-wrap">
             <span class="auth-input-ico"><i data-lucide="mail" class="ic-sm"></i></span>
             <input
@@ -1011,7 +999,7 @@
           </div>
 
           <div class="auth-field">
-            <label class="auth-label" for="regConfirmPassword">Konfirmasi Password</label>
+            <label class="auth-label" for="regConfirmPassword" data-i18n="auth.confirmPasswordLabel">Konfirmasi Password</label>
             <div class="auth-input-wrap">
               <span class="auth-input-ico"><i data-lucide="shield-check" class="ic-sm"></i></span>
               <input
@@ -1039,7 +1027,7 @@
 
         <!-- Pilihan Kelas Ekonomi (3 Kartu Visual Berjejer yang Bisa Diklik) -->
         <div class="auth-field">
-          <label class="auth-label">Pilihan Kelas Ekonomi</label>
+          <label class="auth-label" data-i18n="auth.gradeChoiceLabel">Pilihan Kelas Ekonomi</label>
           <input type="hidden" id="regGrade" value="11" />
           <div class="auth-grade-cards" role="radiogroup" aria-label="Pilihan Kelas Ekonomi">
             <button type="button" class="auth-grade-card grade-10" data-grade-card="10" aria-pressed="false">
@@ -1067,7 +1055,7 @@
 
         <!-- Target Belajar Harian (4 Tombol Pill Termasuk 500 XP) -->
         <div class="auth-field">
-          <label class="auth-label">Target Belajar Harian</label>
+          <label class="auth-label" data-i18n="auth.dailyGoalLabel">Target Belajar Harian</label>
           <input type="hidden" id="regTarget" value="200" />
           <div class="auth-target-pills" role="radiogroup" aria-label="Target Belajar Harian">
             <button type="button" class="auth-target-pill" data-target-pill="100" aria-pressed="false">
@@ -1127,7 +1115,7 @@
         </div>
 
         <!-- Tombol Utama 3D Tactile Ungu/Indigo -->
-        <button type="submit" id="regSubmitBtn" class="btn btn-indigo btn-lg w-full mt-2 auth-btn-shimmer" style="justify-content:center">
+        <button type="submit" id="regSubmitBtn" class="btn btn-indigo btn-lg w-full mt-2 auth-btn-shimmer" style="justify-content:center" data-i18n="auth.registerBtn">
           Daftar &amp; Kirim Kode Verifikasi
         </button>
 
@@ -1135,7 +1123,7 @@
         <div class="auth-teacher-switch-bar">
           <button type="button" id="btnSwitchTeacherReg" class="auth-teacher-switch-btn">
             <i data-lucide="graduation-cap" class="ic-xs"></i>
-            <span><strong>Daftar sebagai Guru (Pakai NUPTK) →</strong></span>
+            <strong data-i18n="auth.registerTeacherBtn">Daftar sebagai Guru (Pakai NUPTK) →</strong>
           </button>
         </div>
       </form>
@@ -1340,8 +1328,8 @@
   <script src="src/config/ai-config.js?v=5.8"></script>
   <script src="src/config/audio-fx.js?v=5.8"></script>
   <script src="src/core/utils.js?v=5.8"></script>
-  <script src="src/core/i18n.js?v=6.1"></script>
-  <script src="src/core/live-translator.js?v=6.1"></script>
+  <script src="src/i18n/dictionaries.js?v=1.0"></script>
+  <script src="src/core/i18n.js?v=9.0"></script>
   <script src="src/components/avatar-manifest.js?v=8.0"></script>
   <script src="src/components/avatar-vector-engine.js?v=8.0"></script>
   <script src="src/components/avatar-studio.js?v=9.8"></script>

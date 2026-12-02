@@ -1072,7 +1072,16 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       : null;
     const syncedStreak = Math.max(0, unified ? Number(unified.streak) || 0 : 0, Number(S.user.streak) || 0, Number(S.user.streak_days) || 0);
     const canonicalSync = buildCanonicalSyncPayload(S, unified);
-    const resolvedLang = (S.prefs && (S.prefs.language || S.prefs.language_code)) || 'id';
+    const canonicalLangLs = (() => {
+      try {
+        const v = localStorage.getItem('ekopuncak_lang');
+        if (!v) return '';
+        return EK.i18n && typeof EK.i18n.normalizeCode === 'function' ? EK.i18n.normalizeCode(v) : v.trim();
+      } catch (e) {
+        return '';
+      }
+    })();
+    const resolvedLang = canonicalLangLs || (S.prefs && (S.prefs.language || S.prefs.language_code)) || 'id';
     const canonicalThemeLs = (() => {
       try {
         const v = localStorage.getItem('ekopuncak_theme');
@@ -1232,8 +1241,26 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           } catch (e) {}
           return (S.prefs && S.prefs.theme_mode === 'dark') ? 'dark' : 'light';
         })(),
-        language: (S.prefs && (S.prefs.language || S.prefs.language_code)) || 'id',
-        language_code: (S.prefs && (S.prefs.language || S.prefs.language_code)) || 'id',
+        language: (() => {
+          try {
+            const v = localStorage.getItem('ekopuncak_lang');
+            if (v) {
+              const norm = EK.i18n && typeof EK.i18n.normalizeCode === 'function' ? EK.i18n.normalizeCode(v) : v.trim();
+              if (norm) return norm;
+            }
+          } catch (e) {}
+          return (S.prefs && (S.prefs.language || S.prefs.language_code)) || 'id';
+        })(),
+        language_code: (() => {
+          try {
+            const v = localStorage.getItem('ekopuncak_lang');
+            if (v) {
+              const norm = EK.i18n && typeof EK.i18n.normalizeCode === 'function' ? EK.i18n.normalizeCode(v) : v.trim();
+              if (norm) return norm;
+            }
+          } catch (e) {}
+          return (S.prefs && (S.prefs.language || S.prefs.language_code)) || 'id';
+        })(),
         defaultQbMode: (S.prefs && S.prefs.defaultQbMode) || 'latihan',
         sound: !S.prefs || S.prefs.sound !== false,
         haptics: !S.prefs || S.prefs.haptics !== false,

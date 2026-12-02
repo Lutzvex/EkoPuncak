@@ -306,8 +306,8 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       setHTML(h) {
         el.innerHTML = h;
         u.icons(el);
-        if (EK.liveTranslator && typeof EK.liveTranslator.translateSubtree === 'function') {
-          EK.liveTranslator.translateSubtree(el);
+        if (EK.i18n && typeof EK.i18n.applyDom === 'function') {
+          EK.i18n.applyDom(el);
         }
       },
       close() {
