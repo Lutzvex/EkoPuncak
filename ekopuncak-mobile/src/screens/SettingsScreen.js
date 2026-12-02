@@ -21,7 +21,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { COLORS, GRADE_THEME } from '../theme/colors';
 import { useSyncState } from '../context/SyncStateContext';
 import { useTheme } from '../context/ThemeContext';
-import { LANGUAGES, REGIONS } from '../i18n/translations';
+import { LANGUAGES, REGIONS, translate } from '../i18n/translations';
 import { T, useLiveTranslator } from '../i18n/LiveTranslatorContext';
 import { CHAPTERS } from '../data/curriculum-data';
 import LeagueRankEmblem from '../components/LeagueRankEmblem';
@@ -159,7 +159,7 @@ export default function SettingsScreen({ navigation }) {
           { id: 'learning', icon: 'locate-outline', label: t('settings.item.learning'), value: `${user.dailyTarget || 200} XP` },
           { id: 'notifications', icon: 'notifications-outline', label: t('settings.item.notifications'), value: '' },
           { id: 'privacy', icon: 'lock-closed-outline', label: t('settings.item.privacy'), value: '' },
-          { id: 'myclass', icon: 'school-outline', label: 'Kelas & Guru Saya', value: 'Kode 6 Digit' },
+          { id: 'myclass', icon: 'school-outline', label: t('mobile.myClassTitle'), value: t('mobile.myClassSub') },
         ],
       },
       {
@@ -267,7 +267,7 @@ export default function SettingsScreen({ navigation }) {
     await setLanguageCode(code);
     await updatePreferences({ language: code, language_code: code });
     const chosen = LANGUAGES.find((l) => l.code === code);
-    showToast(t('lang.toastChanged', { lang: chosen ? `${chosen.flag} ${chosen.nativeName}` : code }));
+    showToast(translate('lang.toastChanged', code, { lang: chosen ? `${chosen.flag} ${chosen.nativeName}` : code }));
   };
 
   const handleToggleNotif = async (key, val) => {
@@ -691,6 +691,26 @@ export default function SettingsScreen({ navigation }) {
             <Text style={{ fontSize: sFont(11.5), fontWeight: '600', color: theme.muted, paddingHorizontal: 4 }}>
               {t('lang.aiNote')}
             </Text>
+            {languageCode !== 'id' && (
+              <View
+                style={[
+                  styles.card,
+                  {
+                    backgroundColor: theme.indigoSoft,
+                    borderColor: theme.indigo,
+                    flexDirection: 'row',
+                    alignItems: 'flex-start',
+                    gap: 8,
+                    paddingVertical: 10,
+                  },
+                ]}
+              >
+                <Ionicons name="information-circle-outline" size={18} color={theme.indigo} style={{ marginTop: 1 }} />
+                <Text style={{ flex: 1, fontSize: sFont(11.5), fontWeight: '600', color: theme.textSecondary, lineHeight: 17 }}>
+                  {t('lang.curriculumNote')}
+                </Text>
+              </View>
+            )}
 
             {REGIONS.map((reg) => {
               const list = LANGUAGES.filter(
@@ -801,7 +821,7 @@ export default function SettingsScreen({ navigation }) {
           <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, gap: 12 }]}>
             <View style={styles.rowBetween}>
               <Text style={[styles.sectionTitle, { color: theme.text }]}>
-                {tr('Modul PDF Offline')} ({readIds.length})
+                {t('mobile.offlinePdfsTitle')} ({readIds.length})
               </Text>
               <TouchableOpacity
                 onPress={async () => {

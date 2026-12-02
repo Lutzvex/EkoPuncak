@@ -682,7 +682,7 @@ export default function TutorScreen({ route }) {
             style={[styles.actionPill, { backgroundColor: theme.elevated, borderColor: theme.border }]}
           >
             <Ionicons name="menu-outline" size={15} color={theme.text} />
-            <T style={[styles.actionPillTxt, { color: theme.text }]}>Riwayat</T>
+            <Text style={[styles.actionPillTxt, { color: theme.text }]}>{t('mobile.tutorHistory')}</Text>
             <View style={[styles.countChip, { backgroundColor: theme.indigoSoft }]}>
               <Text style={[styles.countChipTxt, { color: theme.indigo }]}>{sortedSessions.length}</Text>
             </View>
@@ -693,7 +693,7 @@ export default function TutorScreen({ route }) {
             style={[styles.actionPill, { backgroundColor: theme.accentSoft, borderColor: theme.accent }]}
           >
             <Ionicons name="add-circle-outline" size={15} color={theme.accentDark} />
-            <T style={[styles.actionPillTxt, { color: theme.accentDark }]}>Baru</T>
+            <Text style={[styles.actionPillTxt, { color: theme.accentDark }]}>{t('mobile.tutorNew')}</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -707,9 +707,9 @@ export default function TutorScreen({ route }) {
             ]}
           >
             <Ionicons name="sparkles-outline" size={14} color={isDark ? COLORS.amber : COLORS.amberDark} />
-            <T style={[styles.actionPillTxt, { color: isDark ? COLORS.amber : COLORS.amberDark }]}>
-              Kuis AI
-            </T>
+            <Text style={[styles.actionPillTxt, { color: isDark ? COLORS.amber : COLORS.amberDark }]}>
+              {t('mobile.tutorAiQuiz')}
+            </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -723,7 +723,7 @@ export default function TutorScreen({ route }) {
             ]}
           >
             <Ionicons name="calculator-outline" size={14} color={isDark ? '#93C5FD' : '#2563EB'} />
-            <T style={[styles.actionPillTxt, { color: isDark ? '#93C5FD' : '#2563EB' }]}>Kalkulator</T>
+            <Text style={[styles.actionPillTxt, { color: isDark ? '#93C5FD' : '#2563EB' }]}>{t('mobile.tutorCalc')}</Text>
           </TouchableOpacity>
         </ScrollView>
       </View>
@@ -764,8 +764,10 @@ export default function TutorScreen({ route }) {
               idx === 0 &&
               /Ada materi Ekonomi|EkoTutor|ingin kita bahas/i.test(String(m.text || ''));
             const welcomeBase = `Halo **${firstName}**! Aku **Raka**, mentor EkoTutor AI-mu. Ada materi Ekonomi, tabel akuntansi, atau soal hitungan yang ingin kita bedah hari ini?`;
-            const rawBody = isInitialWelcome ? welcomeBase : String(m.text || '');
-            const displayMsg = !isUser && languageCode !== 'id' ? tr(rawBody) : rawBody;
+            const rawBody = isInitialWelcome
+              ? (languageCode === 'id' ? welcomeBase : t('tutor.welcomeTitle'))
+              : String(m.text || '');
+            const displayMsg = rawBody;
             const meta = isUser && m.meta && typeof m.meta === 'object' ? m.meta : null;
 
             return (
@@ -938,7 +940,7 @@ export default function TutorScreen({ route }) {
               multiline
               maxLength={2500}
               onFocus={() => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 120)}
-              placeholder={tr('Tanya materi Ekonomi, soal hitungan, atau foto LKS...')}
+              placeholder={t('tutor.inputPlaceholder')}
               placeholderTextColor={theme.muted}
               style={[styles.composerInput, { color: theme.text }]}
             />
@@ -993,7 +995,7 @@ export default function TutorScreen({ route }) {
                       { color: thinkingMode ? (isDark ? '#6EE7B7' : '#047857') : theme.textSecondary },
                     ]}
                   >
-                    Berpikir
+                    {t('mobile.tutorThinkBtn')}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -1204,7 +1206,7 @@ export default function TutorScreen({ route }) {
           <View style={styles.voiceTopBarCenter}>
             <View style={styles.voiceBrandPill}>
               <Ionicons name="sparkles" size={14} color="#6EE7B7" />
-              <Text style={styles.voiceBrandTxt}>EkoTutor Suara</Text>
+              <Text style={styles.voiceBrandTxt}>{t('mobile.voiceBrand')}</Text>
             </View>
           </View>
 
@@ -1284,7 +1286,19 @@ export default function TutorScreen({ route }) {
             </TouchableOpacity>
 
             <View style={{ alignItems: 'center', gap: 8 }}>
-              <Text style={styles.voiceStatusTxt}>{voiceStatusLabel}</Text>
+              <Text style={styles.voiceStatusTxt}>
+                {voicePhase === 'listening'
+                  ? voiceTapToSendMode
+                    ? t('mobile.voiceTapToSend')
+                    : t('mobile.voiceListening')
+                  : voicePhase === 'muted'
+                    ? t('mobile.voiceMuted')
+                    : voicePhase === 'thinking'
+                      ? t('mobile.voiceThinking')
+                      : voicePhase === 'speaking'
+                        ? t('mobile.voiceSpeaking')
+                        : voiceStatusLabel}
+              </Text>
 
               {/* 5 bar gelombang suara minimalis yang reaktif langsung terhadap metering mikrofon */}
               <View style={styles.voiceWaveRow} pointerEvents="none">
@@ -1324,7 +1338,7 @@ export default function TutorScreen({ route }) {
               </View>
 
               {voicePhase === 'speaking' ? (
-                <Text style={styles.voiceSubHint}>Ketuk Raka untuk memotong pembicaraan</Text>
+                <Text style={styles.voiceSubHint}>{t('mobile.voiceInterruptHint')}</Text>
               ) : voiceStatusNote ? (
                 <Text style={styles.voiceSubHint}>{voiceStatusNote}</Text>
               ) : null}
@@ -1340,7 +1354,7 @@ export default function TutorScreen({ route }) {
                 </ScrollView>
               ) : (
                 <Text style={styles.voiceHintTxt}>
-                  Langsung ajak Raka bicara soal Ekonomi SMA.
+                  {t('mobile.voiceIdleHint')}
                 </Text>
               )}
             </View>
@@ -1357,7 +1371,7 @@ export default function TutorScreen({ route }) {
                   voicePhase === 'muted' && styles.voiceRoundBtnMuted,
                   (voicePhase === 'transcribing' || voicePhase === 'thinking') && { opacity: 0.45 },
                 ]}
-                accessibilityLabel={voicePhase === 'muted' ? 'Aktifkan mikrofon' : 'Bisukan mikrofon'}
+                accessibilityLabel={voicePhase === 'muted' ? t('mobile.voiceUnmute') : t('mobile.voiceMute')}
               >
                 <Ionicons
                   name={voicePhase === 'muted' ? 'mic-off' : 'mic'}
@@ -1365,7 +1379,9 @@ export default function TutorScreen({ route }) {
                   color={voicePhase === 'muted' ? '#FCA5A5' : '#F8FAFC'}
                 />
               </TouchableOpacity>
-              <Text style={styles.voiceRoundLbl}>{voicePhase === 'muted' ? 'Aktifkan' : 'Bisukan'}</Text>
+              <Text style={styles.voiceRoundLbl}>
+                {voicePhase === 'muted' ? t('mobile.voiceUnmute') : t('mobile.voiceMute')}
+              </Text>
             </View>
 
             <View style={styles.voiceActionSlot}>
@@ -1373,11 +1389,11 @@ export default function TutorScreen({ route }) {
                 onPress={closeVoiceOverlay}
                 activeOpacity={0.84}
                 style={styles.voiceRoundBtnClose}
-                accessibilityLabel="Tutup Mode Suara"
+                accessibilityLabel={t('mobile.voiceClose')}
               >
                 <Ionicons name="close" size={28} color="#FFFFFF" />
               </TouchableOpacity>
-              <Text style={styles.voiceRoundLbl}>Tutup</Text>
+              <Text style={styles.voiceRoundLbl}>{t('mobile.voiceClose')}</Text>
             </View>
           </View>
         </View>

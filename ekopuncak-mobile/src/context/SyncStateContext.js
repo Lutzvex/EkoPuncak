@@ -24,6 +24,11 @@ import { MOUNTAIN_BY_ID, calcStars } from '../data/mountains-expedition';
 import { getLeagueForXP, getLevelInfo } from '../theme/colors';
 import { autoInitials, getPreferredFirstName, normalizeAvatarConfig } from '../components/AvatarRenderer';
 import {
+  normalizeLangCode,
+  readCanonicalLangAsync,
+  writeCanonicalLangAsync,
+} from '../i18n/translations';
+import {
   addCalendarDays,
   appendActiveDate,
   computeChapterProgressDetail,
@@ -1051,16 +1056,21 @@ export function SyncStateProvider({ children }) {
 
         const cloudPrefsCol = profSafe.preferences && typeof profSafe.preferences === 'object' ? profSafe.preferences : {};
         const ussPrefs = uss?.preferences && typeof uss.preferences === 'object' ? uss.preferences : {};
-        const resolvedCloudLang =
+        const rawCloudLang =
           ussPrefs.language ||
           ussPrefs.language_code ||
           cloudPrefsCol.language ||
           cloudPrefsCol.language_code ||
           prefs.language ||
           prefs.language_code ||
-          base.prefs?.language ||
-          base.prefs?.language_code ||
-          'id';
+          '';
+        const localLangState = await readCanonicalLangAsync(AsyncStorage);
+        const resolvedCloudLang = localLangState.explicit
+          ? localLangState.code
+          : normalizeLangCode(rawCloudLang || base.prefs?.language || base.prefs?.language_code || 'id');
+        if (!localLangState.explicit && rawCloudLang) {
+          writeCanonicalLangAsync(AsyncStorage, resolvedCloudLang).catch(() => {});
+        }
         const mergedPrefs = {
           ...(base.prefs || {}),
           ...prefs,

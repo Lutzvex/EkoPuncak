@@ -16,7 +16,7 @@ import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
-import { T, useLiveTranslator, useTranslatedObject } from '../i18n/LiveTranslatorContext';
+import { T, useLiveTranslator } from '../i18n/LiveTranslatorContext';
 import { MOUNTAIN_ICONS } from '../data/mountain-manifest';
 import { calcStars } from '../data/mountains-expedition';
 import { playExpeditionSfx } from '../core/expedition-audio';
@@ -123,7 +123,7 @@ export default function QuizBattleModal({
   }, [visible, loading, timeLimitSec, timeLeft, done, oxygenDepleted, correctCount, questions.length, onFinish, comboBonusXp, maxCombo, wrongItems, oxygen]);
 
   const rawCurQ = questions[idx] || null;
-  const curQ = useTranslatedObject(rawCurQ, ['q', 'question_text', 'stem', 'opts', 'options', 'exp', 'explanation']);
+  const curQ = rawCurQ;
 
   const isMatrix = rawCurQ?.questionType === 'matrix_tf' || rawCurQ?.question_type === 'true_false_table';
   const qText = stripRawLatex(curQ?.question_text || curQ?.q || curQ?.stem || '');

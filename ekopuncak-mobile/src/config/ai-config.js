@@ -1,6 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CHAPTERS } from '../data/curriculum-data';
-import { getAiLanguageInstruction } from '../i18n/language-meta';
+import {
+  CANONICAL_LANG_KEY,
+  LEGACY_LANG_KEY,
+  getAiLanguageInstruction,
+  normalizeLangCode,
+} from '../i18n/language-meta';
 import { supabase } from './supabase-mobile';
 
 const AI_STORAGE_KEY = 'ekopuncak_mobile_ai_cfg_v1';
@@ -233,10 +238,15 @@ export async function generateTutorReply({
   let activeLang = languageCode;
   if (!activeLang) {
     try {
-      activeLang = (await AsyncStorage.getItem('ekopuncak_language_code')) || 'id';
+      const stored =
+        (await AsyncStorage.getItem(CANONICAL_LANG_KEY)) ||
+        (await AsyncStorage.getItem(LEGACY_LANG_KEY));
+      activeLang = normalizeLangCode(stored || 'id');
     } catch (e) {
       activeLang = 'id';
     }
+  } else {
+    activeLang = normalizeLangCode(activeLang);
   }
   const langInstruction = getAiLanguageInstruction(activeLang);
 

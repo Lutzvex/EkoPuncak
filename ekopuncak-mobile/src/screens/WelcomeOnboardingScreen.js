@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { COLORS } from '../theme/colors';
+import { useTheme } from '../context/ThemeContext';
 import { T } from '../i18n/LiveTranslatorContext';
 import MountainSvgHero from '../components/MountainSvgHero';
 import BrandLogo from '../components/BrandLogo';
@@ -426,6 +427,7 @@ function BouncyOptionCard({ selected, onPress, children, style }) {
 }
 
 export default function WelcomeOnboardingScreen({ navigation }) {
+  const { t } = useTheme();
   const insets = useSafeAreaInsets();
   const androidTop = Platform.OS === 'android' ? StatusBar.currentHeight || 28 : 0;
   const topHeaderPad = Math.max(insets.top, androidTop, 16) + 8;
@@ -699,7 +701,7 @@ export default function WelcomeOnboardingScreen({ navigation }) {
           ]}
         >
           <View style={styles.welcomeTopPill}>
-            <T style={styles.welcomeTopPillText}>EKSPEDISI EKONOMI SMA · KELAS 10–12</T>
+            <Text style={styles.welcomeTopPillText}>{t('desktop.welcomePill')}</Text>
           </View>
 
           <View style={styles.welcomeHeroStage}>
@@ -714,19 +716,17 @@ export default function WelcomeOnboardingScreen({ navigation }) {
               <BrandLogo size={42} />
               <T noTranslate style={styles.welcomeTitle}>EkoPuncak</T>
             </View>
-            <T style={styles.welcomeSubtitle}>
-              Taklukkan Ekonomi SMA Lewat Ekspedisi Puncak &amp; EkoTutor AI.
-            </T>
+            <Text style={styles.welcomeSubtitle}>{t('desktop.welcomeSub')}</Text>
 
             <View style={styles.welcomeFeatureChips}>
               <View style={styles.featureChip}>
-                <T style={styles.featureChipText}>31 Pos Puncak</T>
+                <Text style={styles.featureChipText}>{t('desktop.chipPeaks')}</Text>
               </View>
               <View style={styles.featureChip}>
                 <T noTranslate style={styles.featureChipText}>EkoTutor AI</T>
               </View>
               <View style={styles.featureChip}>
-                <T style={styles.featureChipText}>Liga Nasional</T>
+                <Text style={styles.featureChipText}>{t('desktop.chipLeague')}</Text>
               </View>
             </View>
           </View>
@@ -745,7 +745,7 @@ export default function WelcomeOnboardingScreen({ navigation }) {
               ]}
             >
               <Ionicons name="compass" size={20} color="#FFFFFF" />
-              <T style={styles.welcomePrimaryBtnText}>MULAI PENDAKIAN BARU</T>
+              <Text style={styles.welcomePrimaryBtnText}>{t('desktop.startNewClimb')}</Text>
             </Pressable>
 
             <Pressable
@@ -755,7 +755,7 @@ export default function WelcomeOnboardingScreen({ navigation }) {
                 pressed && { opacity: 0.88, transform: [{ scale: 0.99 }] },
               ]}
             >
-              <T style={styles.welcomeSecondaryBtnText}>SUDAH PUNYA AKUN? MASUK</T>
+              <Text style={styles.welcomeSecondaryBtnText}>{t('desktop.existingAccount')}</Text>
             </Pressable>
           </View>
         </Animated.View>
@@ -775,7 +775,7 @@ export default function WelcomeOnboardingScreen({ navigation }) {
           <View style={styles.progressTrackWrap}>
             <Animated.View style={[styles.progressFill, { width: progressWidth }]} />
           </View>
-          <T style={styles.stepPillText}>Mulai</T>
+          <Text style={styles.stepPillText}>{t('desktop.obStartLabel')}</Text>
         </View>
 
         <Animated.View style={[styles.introCenter, { transform: [{ translateY: stageSlide }] }]}>
@@ -801,7 +801,7 @@ export default function WelcomeOnboardingScreen({ navigation }) {
 
         <View style={[styles.bottomDock, { paddingBottom: bottomDockPad }]}>
           <TactileButton
-            title={is1B ? 'SIAP, MULAI!' : 'LANJUTKAN'}
+            title={is1B ? t('desktop.obReadyStart') : t('desktop.obContinue')}
             color="#10B981"
             borderBottomColor="#059669"
             size="lg"
@@ -883,7 +883,7 @@ export default function WelcomeOnboardingScreen({ navigation }) {
 
           <View style={styles.analysisHeaderBadge}>
             <Ionicons name="sparkles" size={14} color="#059669" />
-            <Text style={styles.analysisHeaderBadgeText}>HASIL ANALISIS RUTE</Text>
+            <Text style={styles.analysisHeaderBadgeText}>{t('desktop.obAnalysisPill')}</Text>
           </View>
 
           <View style={{ width: 38 }} />

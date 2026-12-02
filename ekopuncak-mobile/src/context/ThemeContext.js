@@ -1,50 +1,22 @@
-// Global Theme, Accessibility & i18n Context
+// Global Theme, Accessibility & 0ms Static i18n Context
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { Animated, StyleSheet, useColorScheme, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  CORE_UI_DICTS,
+  cleanupLegacyTranslatorCaches,
   getLangMeta,
   getLocalizedQuestion,
-  getSourceText,
-  SOURCE_ID,
+  localizeLeague,
+  localizeRankTitle,
+  lookupStaticByText,
+  normalizeLangCode,
+  readCanonicalLangAsync,
   translate,
+  writeCanonicalLangAsync,
 } from '../i18n/translations';
-import {
-  LiveTranslatorProvider,
-  T,
-  useLiveTranslator,
-} from '../i18n/LiveTranslatorContext';
-import { BADGES, CHAPTERS } from '../data/curriculum-data';
-import { HOTS_PACKAGES } from '../data/hots-question-bank';
-
-const PREWARM_TEXTS = (() => {
-  const bag = new Set();
-  const add = (s) => {
-    const clean = String(s || '').trim();
-    if (clean && clean.length >= 2 && clean.length <= 220) bag.add(clean);
-  };
-  (Array.isArray(CHAPTERS) ? CHAPTERS : []).forEach((ch) => {
-    add(ch.title);
-    add(ch.subtitle);
-  });
-  (Array.isArray(BADGES) ? BADGES : []).forEach((b) => {
-    add(b.name);
-    add(b.desc);
-  });
-  (Array.isArray(HOTS_PACKAGES) ? HOTS_PACKAGES : []).forEach((pkg) => {
-    add(pkg.title);
-    add(pkg.subtitle);
-    (pkg.chapters || []).forEach((c) => {
-      add(c.title);
-      (c.subchapters || []).forEach((sc) => add(sc.title));
-    });
-  });
-  return Array.from(bag);
-})();
+import { I18nProvider, T } from '../i18n/LiveTranslatorContext';
 
 const THEME_STORAGE_KEY = 'ekopuncak_theme_mode';
-const LANG_STORAGE_KEY = 'ekopuncak_language_code';
 const A11Y_STORAGE_KEY = 'ekopuncak_accessibility';
 
 export const LIGHT_PALETTE = {
@@ -113,186 +85,17 @@ const TEXT_SCALE_MAP = {
 
 const ThemeContext = createContext(null);
 
-function ThemeContextBridge({
-  themeMode,
-  setThemeMode,
-  resolvedDark,
-  theme,
-  languageCode,
-  setLanguageCode,
-  langMeta,
-  accessibility,
-  updateAccessibility,
-  textScale,
-  fs,
-  borderWidth,
-  setProtectedStrings,
-  showToast,
-  toastMsg,
-  toastAnim,
-  children,
-}) {
-  const {
-    tr,
-    translateAsync,
-    translateBatch,
-    prewarmLanguage,
-    prefetchQuestions,
-    cacheVersion,
-    isRTL,
-  } = useLiveTranslator();
-
-  const t = useCallback(
-    (key, params = {}) => {
-      if (languageCode === 'id') return getSourceText(key, params);
-      const coreDict = CORE_UI_DICTS[langMeta?.base];
-      if (coreDict && coreDict[key]) return translate(key, languageCode, params);
-      return tr(getSourceText(key, params));
-    },
-    [languageCode, langMeta?.base, tr]
-  );
-  const lc = useCallback(
-    (txt) => tr(String(txt ?? '')),
-    [tr]
-  );
-  const locLeague = useCallback(
-    (idOrName, fb = '') => {
-      const raw = String(idOrName || '').trim().toLowerCase();
-      let normId = raw;
-      if (raw.includes('zamrud') || raw.includes('emerald')) normId = 'emerald';
-      else if (raw.includes('safir') || raw.includes('sapphire')) normId = 'sapphire';
-      else if (raw.includes('emas') || raw.includes('gold')) normId = 'gold';
-      else if (raw.includes('perak') || raw.includes('silver')) normId = 'silver';
-      else if (raw.includes('perunggu') || raw.includes('bronze')) normId = 'bronze';
-      const k = `league.${normId}`;
-      if (SOURCE_ID[k]) return t(k);
-      if (fb) return tr(fb);
-      return t('league.bronze');
-    },
-    [t, tr]
-  );
-  const locRank = useCallback(
-    (lv, fb = '') => {
-      const idx = Math.max(1, Math.min(8, Math.floor((Math.max(1, Number(lv) || 1) - 1) / 2) + 1));
-      return t(`rank.${idx}`) || fb;
-    },
-    [t]
-  );
-  const locQuestion = useCallback(
-    (qObj) => getLocalizedQuestion(qObj, languageCode),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [languageCode, cacheVersion]
-  );
-
-  const value = useMemo(
-    () => ({
-      themeMode,
-      setThemeMode,
-      isDark: resolvedDark,
-      theme,
-      languageCode,
-      setLanguageCode,
-      langMeta,
-      isRTL,
-      accessibility,
-      updateAccessibility,
-      textScale,
-      fs,
-      borderWidth,
-      reduceMotion: Boolean(accessibility.reduceMotion),
-      setProtectedStrings,
-      t,
-      tr,
-      translateAsync,
-      translateBatch,
-      prewarmLanguage,
-      prefetchQuestions,
-      localizeContent: lc,
-      localizeLeague: locLeague,
-      localizeRankTitle: locRank,
-      getLocalizedQuestion: locQuestion,
-      showToast,
-    }),
-    [
-      themeMode,
-      setThemeMode,
-      resolvedDark,
-      theme,
-      languageCode,
-      setLanguageCode,
-      langMeta,
-      isRTL,
-      accessibility,
-      updateAccessibility,
-      textScale,
-      fs,
-      borderWidth,
-      setProtectedStrings,
-      t,
-      tr,
-      translateAsync,
-      translateBatch,
-      prewarmLanguage,
-      prefetchQuestions,
-      lc,
-      locLeague,
-      locRank,
-      locQuestion,
-      showToast,
-    ]
-  );
-
-  return (
-    <ThemeContext.Provider value={value}>
-      <View style={{ flex: 1 }}>
-        {children}
-        {Boolean(toastMsg) && (
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              styles.toastWrap,
-              {
-                opacity: toastAnim,
-                transform: [
-                  {
-                    translateY: toastAnim.interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [18, 0],
-                    }),
-                  },
-                ],
-              },
-            ]}
-          >
-            <View
-              style={[
-                styles.toastPill,
-                {
-                  backgroundColor: resolvedDark ? '#1E293B' : '#0F172A',
-                  borderColor: theme.accent,
-                },
-              ]}
-            >
-              <T style={styles.toastTxt}>{toastMsg}</T>
-            </View>
-          </Animated.View>
-        )}
-      </View>
-    </ThemeContext.Provider>
-  );
-}
-
 export function ThemeProvider({ children }) {
   const systemScheme = useColorScheme();
-  const [themeMode, setThemeModeState] = useState('light'); // 'light' | 'dark' | 'system'
+  const [themeMode, setThemeModeState] = useState('light');
   const [languageCode, setLanguageCodeState] = useState('id');
-  const [protectedStrings, setProtectedStrings] = useState([]);
   const [accessibility, setAccessibilityState] = useState({
     textSize: 'normal',
     highContrast: false,
     reduceMotion: false,
   });
 
+  const hasExplicitLocalLangRef = useRef(false);
   const [toastMsg, setToastMsg] = useState('');
   const toastAnim = useRef(new Animated.Value(0)).current;
   const toastTimerRef = useRef(null);
@@ -300,21 +103,25 @@ export function ThemeProvider({ children }) {
   useEffect(() => {
     (async () => {
       try {
-        const [savedTheme, savedLang, savedA11y] = await Promise.all([
+        const [savedTheme, langState, savedA11y] = await Promise.all([
           AsyncStorage.getItem(THEME_STORAGE_KEY),
-          AsyncStorage.getItem(LANG_STORAGE_KEY),
+          readCanonicalLangAsync(AsyncStorage),
           AsyncStorage.getItem(A11Y_STORAGE_KEY),
         ]);
         if (savedTheme && ['light', 'dark', 'system'].includes(savedTheme)) {
           setThemeModeState(savedTheme);
         }
-        if (savedLang) setLanguageCodeState(savedLang);
+        if (langState?.code) {
+          hasExplicitLocalLangRef.current = Boolean(langState.explicit);
+          setLanguageCodeState(langState.code);
+        }
         if (savedA11y) {
           const parsed = JSON.parse(savedA11y);
           if (parsed && typeof parsed === 'object') {
             setAccessibilityState((prev) => ({ ...prev, ...parsed }));
           }
         }
+        cleanupLegacyTranslatorCaches(AsyncStorage).catch(() => {});
       } catch (e) {}
     })();
   }, []);
@@ -349,11 +156,19 @@ export function ThemeProvider({ children }) {
   }, []);
 
   const setLanguageCode = useCallback(async (code) => {
-    const meta = getLangMeta(code);
-    setLanguageCodeState(meta.code);
-    try {
-      await AsyncStorage.setItem(LANG_STORAGE_KEY, meta.code);
-    } catch (e) {}
+    const norm = normalizeLangCode(code);
+    hasExplicitLocalLangRef.current = true;
+    setLanguageCodeState(norm);
+    await writeCanonicalLangAsync(AsyncStorage, norm);
+  }, []);
+
+  // Only adopt cloud language on a fresh install where no explicit local ekopuncak_lang exists yet
+  const syncLanguageFromCloud = useCallback(async (cloudLang) => {
+    if (!cloudLang || hasExplicitLocalLangRef.current) return;
+    const norm = normalizeLangCode(cloudLang);
+    hasExplicitLocalLangRef.current = true;
+    setLanguageCodeState(norm);
+    await writeCanonicalLangAsync(AsyncStorage, norm);
   }, []);
 
   const updateAccessibility = useCallback(async (patch = {}) => {
@@ -378,38 +193,126 @@ export function ThemeProvider({ children }) {
   }, [resolvedDark, accessibility.highContrast]);
 
   const langMeta = useMemo(() => getLangMeta(languageCode), [languageCode]);
+  const isRTL = Boolean(langMeta?.rtl);
   const textScale = TEXT_SCALE_MAP[accessibility.textSize] || 1;
   const fs = useCallback((baseSize) => Math.round((Number(baseSize) || 14) * textScale), [textScale]);
   const borderWidth = accessibility.highContrast ? 2.5 : 1.5;
 
+  const t = useCallback(
+    (key, params = {}) => translate(key, languageCode, params),
+    [languageCode]
+  );
+
+  const tr = useCallback(
+    (text) => lookupStaticByText(String(text ?? ''), languageCode),
+    [languageCode]
+  );
+
+  const locLeague = useCallback(
+    (idOrName, fb = '') => localizeLeague(idOrName, languageCode, fb),
+    [languageCode]
+  );
+
+  const locRank = useCallback(
+    (lv, fb = '') => localizeRankTitle(lv, languageCode, fb),
+    [languageCode]
+  );
+
+  const locQuestion = useCallback((qObj) => getLocalizedQuestion(qObj), []);
+
+  // No-op kept for backward compatibility with callers that previously registered protected names
+  const setProtectedStrings = useCallback(() => {}, []);
+
+  const value = useMemo(
+    () => ({
+      themeMode,
+      setThemeMode,
+      isDark: resolvedDark,
+      theme,
+      languageCode,
+      setLanguageCode,
+      syncLanguageFromCloud,
+      langMeta,
+      isRTL,
+      accessibility,
+      updateAccessibility,
+      textScale,
+      fs,
+      borderWidth,
+      reduceMotion: Boolean(accessibility.reduceMotion),
+      setProtectedStrings,
+      t,
+      tr,
+      localizeContent: tr,
+      localizeLeague: locLeague,
+      localizeRankTitle: locRank,
+      getLocalizedQuestion: locQuestion,
+      showToast,
+    }),
+    [
+      themeMode,
+      setThemeMode,
+      resolvedDark,
+      theme,
+      languageCode,
+      setLanguageCode,
+      syncLanguageFromCloud,
+      langMeta,
+      isRTL,
+      accessibility,
+      updateAccessibility,
+      textScale,
+      fs,
+      borderWidth,
+      setProtectedStrings,
+      t,
+      tr,
+      locLeague,
+      locRank,
+      locQuestion,
+      showToast,
+    ]
+  );
+
   return (
-    <LiveTranslatorProvider
-      languageCode={languageCode}
-      protectedStrings={protectedStrings}
-      prewarmTexts={PREWARM_TEXTS}
-      textScale={textScale}
-    >
-      <ThemeContextBridge
-        themeMode={themeMode}
-        setThemeMode={setThemeMode}
-        resolvedDark={resolvedDark}
-        theme={theme}
-        languageCode={languageCode}
-        setLanguageCode={setLanguageCode}
-        langMeta={langMeta}
-        accessibility={accessibility}
-        updateAccessibility={updateAccessibility}
-        textScale={textScale}
-        fs={fs}
-        borderWidth={borderWidth}
-        setProtectedStrings={setProtectedStrings}
-        showToast={showToast}
-        toastMsg={toastMsg}
-        toastAnim={toastAnim}
-      >
-        {children}
-      </ThemeContextBridge>
-    </LiveTranslatorProvider>
+    <I18nProvider languageCode={languageCode} textScale={textScale}>
+      <ThemeContext.Provider value={value}>
+        <View style={{ flex: 1 }}>
+          {children}
+          {Boolean(toastMsg) && (
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                styles.toastWrap,
+                {
+                  opacity: toastAnim,
+                  transform: [
+                    {
+                      translateY: toastAnim.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [18, 0],
+                      }),
+                    },
+                  ],
+                },
+              ]}
+            >
+              <View
+                style={[
+                  styles.toastPill,
+                  {
+                    backgroundColor: resolvedDark ? '#1E293B' : '#0F172A',
+                    borderColor: theme.accent,
+                  },
+                ]}
+              >
+                <T style={styles.toastTxt}>{toastMsg}</T>
+              </View>
+            </Animated.View>
+          )}
+        </View>
+      </ThemeContext.Provider>
+    </I18nProvider>
   );
 }
 
@@ -423,12 +326,22 @@ export function useTheme() {
       theme: LIGHT_PALETTE,
       languageCode: 'id',
       setLanguageCode: () => {},
+      syncLanguageFromCloud: () => {},
       langMeta: getLangMeta('id'),
       isRTL: false,
       accessibility: { textSize: 'normal', highContrast: false, reduceMotion: false },
       updateAccessibility: () => {},
       textScale: 1,
+      fs: (s) => Math.round(Number(s) || 14),
+      borderWidth: 1.5,
+      reduceMotion: false,
+      setProtectedStrings: () => {},
       t: (k, p) => translate(k, 'id', p),
+      tr: (txt) => String(txt ?? ''),
+      localizeContent: (txt) => String(txt ?? ''),
+      localizeLeague: (id, fb) => localizeLeague(id, 'id', fb),
+      localizeRankTitle: (lv, fb) => localizeRankTitle(lv, 'id', fb),
+      getLocalizedQuestion: (q) => q,
       showToast: () => {},
     };
   }

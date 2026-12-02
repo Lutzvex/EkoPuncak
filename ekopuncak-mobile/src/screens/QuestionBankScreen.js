@@ -18,8 +18,7 @@ import Svg, { Circle } from 'react-native-svg';
 import { COLORS, toSmartTitleCase, UI } from '../theme/colors';
 import { useSyncState } from '../context/SyncStateContext';
 import { useTheme } from '../context/ThemeContext';
-import { localizeQuestionAsync, prefetchUpcomingQuestions } from '../i18n/translations';
-import { T, useTranslatedObject, useTranslatedText } from '../i18n/LiveTranslatorContext';
+import { T } from '../i18n/LiveTranslatorContext';
 import TactileButton from '../components/TactileButton';
 import AvatarRenderer from '../components/AvatarRenderer';
 import QuestionMediaRenderer from '../components/QuestionMediaRenderer';
@@ -373,62 +372,22 @@ export default function QuestionBankScreen({ navigation }) {
     };
   }, [allowedPackages, attemptsBag, subStats, sourceFilter]);
 
-  /* Dual-Layer 0ms instant question loader + LiveTranslator AsyncStorage Cache + 5-Question Prefetch */
-  useEffect(() => {
-    /* Bersihkan cache soal terjemahan lama setiap kali bahasa aplikasi diganti agar 100% soal + opsi A-E langsung diterjemahkan ulang */
-    if (!isMixedTryout) setLoadedItems({});
-  }, [languageCode, isMixedTryout]);
-
-  const loadQuestionAt = useCallback(
-    (subCode, idx, forcedItem = null) => {
-      const origItem = forcedItem || getMergedInstantQuestion(subCode, idx);
-      if (!origItem) return;
-      const targetLang = languageCode;
-      const syncLoc = targetLang && targetLang !== 'id' ? getLocalizedQuestion(origItem) : origItem;
-      setLoadedItems((prev) => ({ ...prev, [idx]: syncLoc }));
-      if (targetLang && targetLang !== 'id') {
-        if (syncLoc?._translatedLang !== targetLang && origItem.question_type !== 'true_false_table') {
-          localizeQuestionAsync(origItem, targetLang)
-            .then((trItem) => {
-              if (trItem && trItem.stem) {
-                setLoadedItems((prev) => ({ ...prev, [idx]: { ...origItem, ...trItem } }));
-              }
-            })
-            .catch(() => {});
-        }
-        if (!forcedItem) {
-          const totalQuestions = SUBCHAPTER_MAP.get(subCode)?.questionCount || 24;
-          prefetchUpcomingQuestions(subCode, idx, targetLang, {
-            getInstantQuestion: getMergedInstantQuestion,
-            totalQuestions,
-            count: 5,
-          }).catch(() => {});
-        }
-      }
-    },
-    [getLocalizedQuestion, languageCode]
-  );
+  // Instant 0ms HOTS question loader (official Indonesian curriculum text kept intact without runtime translation)
+  const loadQuestionAt = useCallback((subCode, idx, forcedItem = null) => {
+    const origItem = forcedItem || getMergedInstantQuestion(subCode, idx);
+    if (!origItem) return;
+    setLoadedItems((prev) => ({ ...prev, [idx]: origItem }));
+  }, []);
 
   const rawActiveQ = useMemo(() => {
     if (screenMode !== 'workspace' || !wsSub) return null;
     const cached = loadedItems[qIndex];
-    if (cached && (isMixedTryout || !languageCode || languageCode === 'id' || cached._translatedLang === languageCode || cached.question_type === 'true_false_table')) {
-      return cached;
-    }
+    if (cached) return cached;
     return getMergedInstantQuestion(wsSub.code, qIndex);
-  }, [screenMode, wsSub, loadedItems, qIndex, languageCode, isMixedTryout]);
+  }, [screenMode, wsSub, loadedItems, qIndex]);
 
-  useEffect(() => {
-    if (screenMode === 'workspace' && wsSub && languageCode && languageCode !== 'id') {
-      const cached = loadedItems[qIndex];
-      if (!cached || cached._translatedLang !== languageCode) {
-        loadQuestionAt(wsSub.code, qIndex, {});
-      }
-    }
-  }, [screenMode, wsSub, qIndex, languageCode, loadQuestionAt]);
-
-  const liveActiveQ = useTranslatedObject(rawActiveQ, ['stem', 'opts', 'formulaHint', 'explanation']);
-  const translatedSubTitle = useTranslatedText(wsSub?.title || '');
+  const liveActiveQ = rawActiveQ;
+  const translatedSubTitle = wsSub?.title || '';
 
   const openMixedTryout = useCallback(
     (count = 15) => {

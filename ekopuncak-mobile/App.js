@@ -37,8 +37,15 @@ const TeacherTab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
 
 function TeacherTabs() {
-  const { theme } = useTheme();
+  const { theme, t } = useTheme();
   const insets = useSafeAreaInsets();
+  const teacherTabLabels = {
+    Ringkasan: t('mobile.teacherTabOverview'),
+    Siswa: t('mobile.teacherTabStudents'),
+    Kelas: t('mobile.teacherTabClasses'),
+    Tugas: t('mobile.teacherTabTasks'),
+    Profil: t('mobile.teacherTabProfile'),
+  };
   return (
     <TeacherTab.Navigator
       screenOptions={({ route }) => ({
@@ -58,7 +65,7 @@ function TeacherTabs() {
         tabBarItemStyle: styles.tabItem,
         tabBarLabel: ({ focused, color }) => (
           <Text style={[styles.tabLabel, { color, fontWeight: focused ? '700' : '600' }]} numberOfLines={1}>
-            {route.name}
+            {teacherTabLabels[route.name] || route.name}
           </Text>
         ),
         tabBarIcon: ({ color, focused }) => {
@@ -185,7 +192,7 @@ function RootNavigator() {
     setAvatarStudioOpen,
     updateProfile,
   } = useSyncState();
-  const { theme, setThemeMode, setLanguageCode, updateAccessibility, setProtectedStrings, tr } = useTheme();
+  const { theme, setThemeMode, syncLanguageFromCloud, updateAccessibility, t } = useTheme();
   const [rankUpInfo, setRankUpInfo] = useState(null);
   const prevLeagueRef = useRef(null);
 
@@ -204,23 +211,17 @@ function RootNavigator() {
     prevLeagueRef.current = { userId: uid, order: leagueInfo.order || 1, name: leagueInfo.name };
   }, [booting, state?.user?.id, leagueInfo]);
 
-  /* Lindungi nama, sekolah, & email pengguna agar tidak pernah ikut diterjemahkan */
-  useEffect(() => {
-    const u = state?.user;
-    setProtectedStrings([u?.name, u?.school, u?.email].filter(Boolean));
-  }, [state?.user?.name, state?.user?.school, state?.user?.email, setProtectedStrings]);
-
   /* Sinkronkan preferensi cloud (theme_mode, language / language_code, accessibility) ke ThemeContext */
   useEffect(() => {
     const p = state?.prefs;
     if (!p) return;
     if (p.theme_mode) setThemeMode(p.theme_mode);
     const cloudLang = p.language || p.language_code;
-    if (cloudLang) setLanguageCode(cloudLang);
+    if (cloudLang) syncLanguageFromCloud(cloudLang);
     if (p.accessibility && typeof p.accessibility === 'object') {
       updateAccessibility(p.accessibility);
     }
-  }, [state?.prefs?.theme_mode, state?.prefs?.language, state?.prefs?.language_code, state?.prefs?.accessibility?.textSize, state?.prefs?.accessibility?.highContrast, state?.prefs?.accessibility?.reduceMotion]);
+  }, [state?.prefs?.theme_mode, state?.prefs?.language, state?.prefs?.language_code, state?.prefs?.accessibility?.textSize, state?.prefs?.accessibility?.highContrast, state?.prefs?.accessibility?.reduceMotion, setThemeMode, syncLanguageFromCloud, updateAccessibility]);
 
   if (booting) {
     return (
@@ -228,7 +229,7 @@ function RootNavigator() {
         <StatusBar style={theme.statusBarStyle} />
         <BrandLogo size="xl" onDark={theme.isDark} style={{ marginBottom: 6 }} />
         <ActivityIndicator size="large" color={theme.accent} />
-        <Text style={[styles.bootTxt, { color: theme.muted }]}>{tr('Menyiapkan EkoPuncak...')}</Text>
+        <Text style={[styles.bootTxt, { color: theme.muted }]}>{t('mobile.booting')}</Text>
       </View>
     );
   }
