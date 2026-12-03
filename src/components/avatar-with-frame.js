@@ -52,13 +52,18 @@ window.EK = window.EkoPuncak;
 
     const borderUrl = borderId && cos ? cos.getBorderAsset(borderId) : '';
     const borderMeta = borderId && cos ? cos.getCosmeticById(borderId) : null;
+    const borderLoc = borderMeta && cos && typeof cos.localizeCosmetic === 'function' ? cos.localizeCosmetic(borderMeta) : null;
     const showBadge = !isTeacher && opts.showBadge !== false;
     const badgeUrl = showBadge && badgeId && cos ? cos.getBadgeAsset(badgeId) : '';
     const badgeMeta = showBadge && badgeId && cos ? cos.getCosmeticById(badgeId) : null;
+    const badgeLoc = badgeMeta && cos && typeof cos.localizeCosmetic === 'function' ? cos.localizeCosmetic(badgeMeta) : null;
 
     const hasBorder = Boolean(borderUrl);
-    /* 78% inset + 14% rounded-square fills all 8 ornate border PNG openings edge-to-edge without corner gaps or outer leaks */
-    const innerPx = hasBorder ? Math.max(16, Math.round(px * 0.78)) : px;
+    const innerRatio = hasBorder && cos && typeof cos.getBorderInnerRatio === 'function'
+      ? cos.getBorderInnerRatio(borderId)
+      : 0.78;
+    const innerPctStr = `${Math.round(innerRatio * 100)}%`;
+    const innerPx = hasBorder ? Math.max(16, Math.round(px * innerRatio)) : px;
 
     let innerHtml = '';
     if (EK.avatarStudio && typeof EK.avatarStudio.renderUserAvatar === 'function') {
@@ -73,14 +78,23 @@ window.EK = window.EkoPuncak;
     }
 
     const extraCls = opts.extraClass ? ` ${esc(opts.extraClass)}` : '';
+    const borderDisplayName = (borderLoc && borderLoc.name) || (borderMeta && borderMeta.name) || 'Border Avatar';
+    const badgeDisplayName = (badgeLoc && badgeLoc.name) || (badgeMeta && badgeMeta.name) || 'Badge';
+    const badgeTitleText = EK.t && typeof EK.t === 'function'
+      ? (() => {
+          const val = EK.t('cosmetic.achievementPrefix', { name: badgeDisplayName });
+          return val && val !== 'cosmetic.achievementPrefix' ? val : `Pencapaian: ${badgeDisplayName}`;
+        })()
+      : `Pencapaian: ${badgeDisplayName}`;
+
     const borderLayer = hasBorder
-      ? `<img src="${esc(borderUrl)}" alt="${esc((borderMeta && borderMeta.name) || 'Border Avatar')}" class="avf-border-img" draggable="false" decoding="async" />`
+      ? `<img src="${esc(borderUrl)}" alt="${esc(borderDisplayName)}" class="avf-border-img" draggable="false" decoding="async" />`
       : '';
 
     const badgePx = Math.max(14, Math.min(44, Math.round(px * (px >= 72 ? 0.34 : 0.4))));
     const badgeLayer = badgeUrl
-      ? `<span class="avf-badge-wrap" style="width:${badgePx}px;height:${badgePx}px" title="Pencapaian: ${esc((badgeMeta && badgeMeta.name) || 'Badge')}" data-badge-tooltip="${esc((badgeMeta && badgeMeta.name) || 'Badge')}" data-badge-id="${esc(badgeId)}">
-           <img src="${esc(badgeUrl)}" alt="${esc((badgeMeta && badgeMeta.name) || 'Badge Pencapaian')}" class="avf-badge-img" draggable="false" decoding="async" />
+      ? `<span class="avf-badge-wrap" style="width:${badgePx}px;height:${badgePx}px" title="${esc(badgeTitleText)}" data-badge-tooltip="${esc(badgeDisplayName)}" data-badge-id="${esc(badgeId)}">
+           <img src="${esc(badgeUrl)}" alt="${esc(badgeDisplayName)}" class="avf-badge-img" draggable="false" decoding="async" />
          </span>`
       : '';
 
@@ -90,7 +104,7 @@ window.EK = window.EkoPuncak;
         ${borderId ? `data-border-id="${esc(borderId)}"` : ''}
         ${badgeId ? `data-badge-id="${esc(badgeId)}"` : ''}
         style="width:${px}px;height:${px}px">
-        <span class="avf-inner ${hasBorder ? 'is-framed' : 'is-round'}" style="width:${hasBorder ? '78%' : '100%'};height:${hasBorder ? '78%' : '100%'};border-radius:${hasBorder ? '14%' : '50%'}">
+        <span class="avf-inner ${hasBorder ? 'is-framed' : 'is-round'}" style="width:${hasBorder ? innerPctStr : '100%'};height:${hasBorder ? innerPctStr : '100%'};border-radius:${hasBorder ? '14%' : '50%'}">
           ${innerHtml}
         </span>
         ${borderLayer}
@@ -108,8 +122,16 @@ window.EK = window.EkoPuncak;
     const url = cos.getBadgeAsset(badgeId);
     const meta = cos.getCosmeticById(badgeId);
     if (!url) return '';
+    const loc = meta && typeof cos.localizeCosmetic === 'function' ? cos.localizeCosmetic(meta) : null;
+    const badgeDisplayName = (loc && loc.name) || (meta && meta.name) || 'Badge';
+    const badgeTitleText = EK.t && typeof EK.t === 'function'
+      ? (() => {
+          const val = EK.t('cosmetic.achievementPrefix', { name: badgeDisplayName });
+          return val && val !== 'cosmetic.achievementPrefix' ? val : `Pencapaian: ${badgeDisplayName}`;
+        })()
+      : `Pencapaian: ${badgeDisplayName}`;
     const px = Math.max(14, Number(sizePx) || 18);
-    return `<span class="avf-inline-badge" style="width:${px}px;height:${px}px" title="Pencapaian: ${esc((meta && meta.name) || 'Badge')}"><img src="${esc(url)}" alt="${esc((meta && meta.name) || 'Badge')}" class="avf-badge-img" draggable="false" decoding="async" /></span>`;
+    return `<span class="avf-inline-badge" style="width:${px}px;height:${px}px" title="${esc(badgeTitleText)}"><img src="${esc(url)}" alt="${esc(badgeDisplayName)}" class="avf-badge-img" draggable="false" decoding="async" /></span>`;
   }
 
   const api = Object.freeze({

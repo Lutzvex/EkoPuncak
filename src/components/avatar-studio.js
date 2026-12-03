@@ -946,8 +946,15 @@ window.EK = window.EkoPuncak;
         : { unlockedIds: [], progressById: {} };
       const unlockedSet = new Set(cosEval.unlockedIds || []);
       const unlockedCount = unlockedSet.size;
+      const totalCosCount = cosApi ? cosApi.COSMETIC_ITEMS.length : 18;
+      const locCos = (item) =>
+        item && cosApi && typeof cosApi.localizeCosmetic === 'function'
+          ? cosApi.localizeCosmetic(item, EK.t)
+          : { name: item ? item.name : '', shortName: item ? item.shortName : '', requirement: item ? item.requirement : '' };
       const activeBorderMeta = allowCosmetics && draft.equipped_border ? cosApi.getCosmeticById(draft.equipped_border) : null;
       const activeBadgeMeta = allowCosmetics && draft.equipped_badge ? cosApi.getCosmeticById(draft.equipped_badge) : null;
+      const activeBorderName = activeBorderMeta ? locCos(activeBorderMeta).name : tr('cosmetic.noneBorder', 'Tanpa Border');
+      const activeBadgeName = activeBadgeMeta ? locCos(activeBadgeMeta).name : tr('cosmetic.noneBadge', 'Tanpa Badge');
       const mtnUnlockedForCostumes = getUnlockedMountainRewards();
       const visibleCostumes = isTeacherUser ? vec.COSTUME_STYLES.filter((x) => !x.mountainId) : vec.COSTUME_STYLES;
 
@@ -955,8 +962,11 @@ window.EK = window.EkoPuncak;
         if (!cosApi) return '';
         const isBorderTab = kind === 'borders';
         const equippedId = isBorderTab ? draft.equipped_border : draft.equipped_badge;
-        const noneLabel = isBorderTab ? 'Tanpa Border' : 'Tanpa Badge';
+        const noneLabel = isBorderTab ? tr('cosmetic.noneBorder', 'Tanpa Border') : tr('cosmetic.noneBadge', 'Tanpa Badge');
         const attrName = isBorderTab ? 'data-st-equip-border' : 'data-st-equip-badge';
+        const equippedLabel = tr('cosmetic.equipped', 'Terpasang');
+        const defaultLabel = tr('cosmetic.default', 'Default');
+        const unlockedEquipLabel = tr('cosmetic.unlockedEquip', 'Terbuka · Pasang');
 
         return `
           <div class="av-studio-card p-4 stack-4">
@@ -974,14 +984,13 @@ window.EK = window.EkoPuncak;
                 }
               </div>
               <div class="min-w-0 flex-1 stack-1">
-                <div class="t-xs fw-8 c-emerald">LIVE PREVIEW · ${unlockedCount}/${cosApi.COSMETIC_ITEMS.length} TERBUKA</div>
-                <div class="h-card c-ink">${isBorderTab ? 'Border Avatar (Bingkai Profil)' : 'Badge Pencapaian Khusus'}</div>
+                <div class="t-xs fw-8 c-emerald">${esc(tr('cosmetic.livePreviewCount', `LIVE PREVIEW · ${unlockedCount}/${totalCosCount} TERBUKA`, { unlocked: unlockedCount, total: totalCosCount }))}</div>
+                <div class="h-card c-ink">${esc(isBorderTab ? tr('cosmetic.borderHeading', 'Border Avatar (Bingkai Profil)') : tr('cosmetic.badgeHeading', 'Badge Pencapaian Khusus'))}</div>
                 <div class="t-xs fw-6 c-muted">
-                  Border aktif: <b class="c-ink">${esc(activeBorderMeta ? activeBorderMeta.name : 'Tanpa Border')}</b> ·
-                  Badge aktif: <b class="c-ink">${esc(activeBadgeMeta ? activeBadgeMeta.name : 'Tanpa Badge')}</b>
+                  ${esc(tr('cosmetic.activeSummary', `Border aktif: ${activeBorderName} · Badge aktif: ${activeBadgeName}`, { border: activeBorderName, badge: activeBadgeName }))}
                 </div>
                 <div class="t-xs fw-6 c-muted">
-                  Cocok dipakai pada semua mode avatar (Inisial, Karakter, maupun Upload Foto).
+                  ${esc(tr('cosmetic.allModesHint', 'Cocok dipakai pada semua mode avatar (Inisial, Karakter, maupun Upload Foto).'))}
                 </div>
               </div>
             </div>
@@ -993,7 +1002,7 @@ window.EK = window.EkoPuncak;
                   <span class="avf-none-glyph" aria-hidden="true">∅</span>
                 </div>
                 <div class="avf-cosmetic-name">${esc(noneLabel)}</div>
-                <div class="avf-cosmetic-status is-open">${!equippedId ? '✓ Terpasang' : 'Default'}</div>
+                <div class="avf-cosmetic-status is-open">${!equippedId ? `✓ ${esc(equippedLabel)}` : esc(defaultLabel)}</div>
               </button>
 
               ${cosApi.COSMETIC_ITEMS.map((item) => {
@@ -1001,23 +1010,27 @@ window.EK = window.EkoPuncak;
                 const unlocked = Boolean(prog.unlocked);
                 const isEquipped = equippedId === item.id;
                 const imgUrl = isBorderTab ? cosApi.getBorderAsset(item.id) : cosApi.getBadgeAsset(item.id);
+                const loc = locCos(item);
+                const dispName = loc.name || item.name;
+                const dispReq = loc.requirement || item.requirement;
                 return `
                   <button type="button"
                     class="avf-cosmetic-card ${unlocked ? 'unlocked' : 'locked'} ${isEquipped ? 'active' : ''}"
                     ${attrName}="${esc(item.id)}"
                     data-st-cos-locked="${unlocked ? '0' : '1'}"
-                    data-st-cos-req="${esc(item.requirement)}"
-                    title="${esc(item.name)} — ${esc(item.requirement)}">
+                    data-st-cos-name="${esc(dispName)}"
+                    data-st-cos-req="${esc(dispReq)}"
+                    title="${esc(dispName)} — ${esc(dispReq)}">
                     <div class="avf-cosmetic-thumb">
-                      <img src="${esc(imgUrl)}" alt="${esc(item.name)}" class="avf-cosmetic-img" loading="lazy" decoding="async" />
-                      ${!unlocked ? `<span class="avf-lock-pill" aria-label="Terkunci"><i data-lucide="lock" class="ic-xs"></i></span>` : ''}
-                      ${isEquipped ? `<span class="avf-check-pill" aria-label="Terpasang">✓</span>` : ''}
+                      <img src="${esc(imgUrl)}" alt="${esc(dispName)}" class="avf-cosmetic-img" loading="lazy" decoding="async" />
+                      ${!unlocked ? `<span class="avf-lock-pill" aria-label="${esc(tr('cosmetic.lockedTitle', `${dispName} Terkunci`, { name: dispName }))}"><i data-lucide="lock" class="ic-xs"></i></span>` : ''}
+                      ${isEquipped ? `<span class="avf-check-pill" aria-label="${esc(equippedLabel)}">✓</span>` : ''}
                     </div>
-                    <div class="avf-cosmetic-name">${esc(item.name)}</div>
+                    <div class="avf-cosmetic-name">${esc(dispName)}</div>
                     ${
                       unlocked
-                        ? `<div class="avf-cosmetic-status is-open">${isEquipped ? '✓ Terpasang' : 'Terbuka · Pasang'}</div>`
-                        : `<div class="avf-cosmetic-req">${esc(prog.progressText || item.requirement)}</div>
+                        ? `<div class="avf-cosmetic-status is-open">${isEquipped ? `✓ ${esc(equippedLabel)}` : esc(unlockedEquipLabel)}</div>`
+                        : `<div class="avf-cosmetic-req">${esc(prog.progressText || dispReq)}</div>
                            <div class="avf-cosmetic-prog-track"><div class="avf-cosmetic-prog-fill" style="width:${Math.max(4, Math.min(100, Number(prog.pct) || 0))}%"></div></div>`
                     }
                   </button>`;
@@ -1042,7 +1055,7 @@ window.EK = window.EkoPuncak;
               }</div>
               ${
                 activeBorderMeta || activeBadgeMeta
-                  ? `<div class="t-xs fw-7 c-emerald truncate">${esc([activeBorderMeta?.shortName, activeBadgeMeta?.shortName].filter(Boolean).join(' · '))}</div>`
+                  ? `<div class="t-xs fw-7 c-emerald truncate">${esc([activeBorderMeta ? activeBorderName : '', activeBadgeMeta ? activeBadgeName : ''].filter(Boolean).join(' · '))}</div>`
                   : ''
               }
             </div>
@@ -1063,12 +1076,12 @@ window.EK = window.EkoPuncak;
               allowCosmetics
                 ? `
                   <button type="button" class="av-mode-tab ${mainMode === 'borders' ? 'active' : ''}" data-st-mode="borders">
-                    <i data-lucide="frame" class="ic-sm"></i><span>Border Avatar</span>
-                    <span class="avf-tab-cnt">${unlockedCount}/8</span>
+                    <i data-lucide="frame" class="ic-sm"></i><span>${esc(tr('cosmetic.tabBorders', 'Border Avatar'))}</span>
+                    <span class="avf-tab-cnt">${unlockedCount}/${totalCosCount}</span>
                   </button>
                   <button type="button" class="av-mode-tab ${mainMode === 'badges' ? 'active' : ''}" data-st-mode="badges">
-                    <i data-lucide="award" class="ic-sm"></i><span>Badge Pencapaian</span>
-                    <span class="avf-tab-cnt">${unlockedCount}/8</span>
+                    <i data-lucide="award" class="ic-sm"></i><span>${esc(tr('cosmetic.tabBadges', 'Badge Pencapaian'))}</span>
+                    <span class="avf-tab-cnt">${unlockedCount}/${totalCosCount}</span>
                   </button>`
                 : ''
             }
@@ -1336,8 +1349,9 @@ window.EK = window.EkoPuncak;
           const val = b.getAttribute('data-st-equip-border') || '';
           const isLocked = b.getAttribute('data-st-cos-locked') === '1';
           if (val && isLocked) {
+            const cname = b.getAttribute('data-st-cos-name') || tr('cosmetic.tabBorders', 'Border Avatar');
             const req = b.getAttribute('data-st-cos-req') || 'Selesaikan pencapaian terkait untuk membuka border ini.';
-            if (EK.u && EK.u.toast) EK.u.toast('Border Masih Terkunci 🔒', { type: 'info', sub: req });
+            if (EK.u && EK.u.toast) EK.u.toast(tr('cosmetic.lockedTitle', `${cname} Terkunci`, { name: cname }), { type: 'info', sub: req });
             return;
           }
           draft.equipped_border = val || null;
@@ -1349,8 +1363,9 @@ window.EK = window.EkoPuncak;
           const val = b.getAttribute('data-st-equip-badge') || '';
           const isLocked = b.getAttribute('data-st-cos-locked') === '1';
           if (val && isLocked) {
+            const cname = b.getAttribute('data-st-cos-name') || tr('cosmetic.tabBadges', 'Badge Pencapaian');
             const req = b.getAttribute('data-st-cos-req') || 'Selesaikan pencapaian terkait untuk membuka badge ini.';
-            if (EK.u && EK.u.toast) EK.u.toast('Badge Masih Terkunci 🔒', { type: 'info', sub: req });
+            if (EK.u && EK.u.toast) EK.u.toast(tr('cosmetic.lockedTitle', `${cname} Terkunci`, { name: cname }), { type: 'info', sub: req });
             return;
           }
           draft.equipped_badge = val || null;

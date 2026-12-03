@@ -1906,15 +1906,29 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         S.user.avatarConfig = {};
       }
       S.user.avatarConfig.unlocked_cosmetics = res.unlockedIds;
-      if (!silent && Array.isArray(res.newlyUnlocked) && res.newlyUnlocked.length > 0) {
+      if (!silent && S.user.role !== 'teacher' && Array.isArray(res.newlyUnlocked) && res.newlyUnlocked.length > 0) {
         if (EK.audio && typeof EK.audio.summit === 'function') {
           try { EK.audio.summit(); } catch (e) {}
         }
         res.newlyUnlocked.forEach((item) => {
           if (u && typeof u.toast === 'function') {
-            u.toast('Pencapaian Baru Terbuka!', {
+            const loc = typeof cosApi.localizeCosmetic === 'function' ? cosApi.localizeCosmetic(item, EK.t) : null;
+            const itemName = (loc && loc.name) || item.name;
+            const toastTitle = EK.t && typeof EK.t === 'function'
+              ? (() => {
+                  const val = EK.t('cosmetic.unlockToastTitle');
+                  return val && val !== 'cosmetic.unlockToastTitle' ? val : 'Pencapaian Baru Terbuka!';
+                })()
+              : 'Pencapaian Baru Terbuka!';
+            const toastSub = EK.t && typeof EK.t === 'function'
+              ? (() => {
+                  const val = EK.t('cosmetic.unlockToastSub', { name: itemName });
+                  return val && val !== 'cosmetic.unlockToastSub' ? val : `Border & Badge ${itemName} kini tersedia di Studio Avatar.`;
+                })()
+              : `Border & Badge ${itemName} kini tersedia di Studio Avatar.`;
+            u.toast(toastTitle, {
               type: 'success',
-              sub: `Border & Badge ${item.name} kini tersedia di Studio Avatar.`,
+              sub: toastSub,
             });
           }
         });

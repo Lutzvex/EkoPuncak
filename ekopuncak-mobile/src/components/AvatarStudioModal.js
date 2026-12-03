@@ -34,6 +34,7 @@ import {
   getBadgeAsset,
   getBorderAsset,
   getCosmeticById,
+  localizeCosmetic,
 } from '../data/avatarCosmetics';
 import { MOUNTAINS, summarizeExpedition } from '../data/mountains-expedition';
 import EkoAvatarCanvas, {
@@ -259,7 +260,14 @@ export default function AvatarStudioModal({
   onSave,
   onClose,
 }) {
-  const { theme } = useTheme();
+  const { theme, t } = useTheme();
+  const tCos = (key, fb, params) => {
+    if (typeof t === 'function') {
+      const val = t(key, params);
+      if (val && val !== key) return val;
+    }
+    return fb;
+  };
   const syncCtx = useSyncState();
   const appState = syncCtx?.state || null;
   const { tr } = useLiveTranslator();
@@ -538,13 +546,25 @@ export default function AvatarStudioModal({
       : { user: { ...(user || {}), avatarConfig: draft } }
   );
   const unlockedCosCount = (cosEvalLive.unlockedIds || []).length;
+  const totalCosCount = COSMETIC_ITEMS.length;
   const activeBorderMeta = draft.equipped_border ? getCosmeticById(draft.equipped_border) : null;
   const activeBadgeMeta = draft.equipped_badge ? getCosmeticById(draft.equipped_badge) : null;
+  const activeBorderName = activeBorderMeta
+    ? localizeCosmetic(activeBorderMeta, t).name
+    : tCos('cosmetic.noneBorder', 'Tanpa Border');
+  const activeBadgeName = activeBadgeMeta
+    ? localizeCosmetic(activeBadgeMeta, t).name
+    : tCos('cosmetic.noneBadge', 'Tanpa Badge');
 
   const renderCosmeticsTab = (kind) => {
     const isBorder = kind === 'borders';
     const equippedId = isBorder ? draft.equipped_border : draft.equipped_badge;
-    const noneLabel = isBorder ? 'Tanpa Border' : 'Tanpa Badge';
+    const noneLabel = isBorder
+      ? tCos('cosmetic.noneBorder', 'Tanpa Border')
+      : tCos('cosmetic.noneBadge', 'Tanpa Badge');
+    const equippedLabel = tCos('cosmetic.equipped', 'Terpasang');
+    const defaultLabel = tCos('cosmetic.default', 'Default');
+    const unlockedEquipLabel = tCos('cosmetic.unlockedEquip', 'Terbuka · Pasang');
 
     return (
       <View style={{ padding: 16, gap: 14 }}>
@@ -558,18 +578,27 @@ export default function AvatarStudioModal({
             animated
           />
           <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-            <Text style={styles.cosEyebrow}>LIVE PREVIEW · {unlockedCosCount}/8 TERBUKA</Text>
+            <Text style={styles.cosEyebrow}>
+              {tCos('cosmetic.livePreviewCount', `LIVE PREVIEW · ${unlockedCosCount}/${totalCosCount} TERBUKA`, {
+                unlocked: unlockedCosCount,
+                total: totalCosCount,
+              })}
+            </Text>
             <Text style={[styles.cosHeading, { color: theme.text }]}>
-              {isBorder ? 'Border Avatar' : 'Badge Pencapaian'}
+              {isBorder
+                ? tCos('cosmetic.tabBorders', 'Border Avatar')
+                : tCos('cosmetic.tabBadges', 'Badge Pencapaian')}
             </Text>
             <Text style={[styles.cosMeta, { color: theme.muted }]} numberOfLines={2}>
-              Border: {activeBorderMeta ? activeBorderMeta.name : 'Tanpa Border'} · Badge:{' '}
-              {activeBadgeMeta ? activeBadgeMeta.name : 'Tanpa Badge'}
+              {tCos('cosmetic.activeSummary', `Border aktif: ${activeBorderName} · Badge aktif: ${activeBadgeName}`, {
+                border: activeBorderName,
+                badge: activeBadgeName,
+              })}
             </Text>
           </View>
         </View>
 
-        {/* Grid 9 Kartu (Default + 8 Item) */}
+        {/* Grid Kartu Kosmetik (Default + 18 Item) */}
         <View style={styles.cosGrid}>
           {/* Opsi Default */}
           <TouchableOpacity
@@ -596,7 +625,7 @@ export default function AvatarStudioModal({
               {noneLabel}
             </Text>
             <Text style={[styles.cosOpenLbl, { color: '#059669' }]}>
-              {!equippedId ? '✓ Terpasang' : 'Default'}
+              {!equippedId ? `✓ ${equippedLabel}` : defaultLabel}
             </Text>
           </TouchableOpacity>
 
@@ -605,6 +634,9 @@ export default function AvatarStudioModal({
             const unlocked = Boolean(prog.unlocked);
             const active = equippedId === item.id;
             const imgSrc = isBorder ? getBorderAsset(item.id) : getBadgeAsset(item.id);
+            const loc = localizeCosmetic(item, t);
+            const dispName = loc.name || item.name;
+            const dispReq = loc.requirement || item.requirement;
 
             return (
               <TouchableOpacity
@@ -613,7 +645,10 @@ export default function AvatarStudioModal({
                 onPress={() => {
                   Haptics.selectionAsync().catch(() => {});
                   if (!unlocked) {
-                    Alert.alert(`${item.name} Terkunci 🔒`, item.requirement);
+                    Alert.alert(
+                      tCos('cosmetic.lockedTitle', `${dispName} Terkunci`, { name: dispName }),
+                      dispReq
+                    );
                     return;
                   }
                   setDraft((d) => ({
@@ -653,16 +688,16 @@ export default function AvatarStudioModal({
                   ) : null}
                 </View>
                 <Text style={[styles.cosCardTitle, { color: theme.text }]} numberOfLines={2}>
-                  {item.name}
+                  {dispName}
                 </Text>
                 {unlocked ? (
                   <Text style={[styles.cosOpenLbl, { color: theme.isDark ? '#6EE7B7' : '#059669' }]}>
-                    {active ? '✓ Terpasang' : 'Terbuka · Pasang'}
+                    {active ? `✓ ${equippedLabel}` : unlockedEquipLabel}
                   </Text>
                 ) : (
                   <View style={{ width: '100%', gap: 4 }}>
                     <Text style={[styles.cosReqTxt, { color: theme.muted }]} numberOfLines={2}>
-                      {prog.progressText || item.requirement}
+                      {prog.progressText || dispReq}
                     </Text>
                     <View style={[styles.cosProgTrack, { backgroundColor: theme.elevated }]}>
                       <View
@@ -1095,8 +1130,8 @@ export default function AvatarStudioModal({
               { id: 'upload', label: 'Upload Foto', prefix: '', icon: 'image-outline' },
               ...(!isTeacherUser
                 ? [
-                    { id: 'borders', label: `Border (${unlockedCosCount}/8)`, prefix: '', icon: 'scan-outline' },
-                    { id: 'badges', label: `Badge (${unlockedCosCount}/8)`, prefix: '', icon: 'ribbon-outline' },
+                    { id: 'borders', label: `${tCos('cosmetic.tabBorders', 'Border Avatar')} (${unlockedCosCount}/${totalCosCount})`, prefix: '', icon: 'scan-outline' },
+                    { id: 'badges', label: `${tCos('cosmetic.tabBadges', 'Badge Pencapaian')} (${unlockedCosCount}/${totalCosCount})`, prefix: '', icon: 'ribbon-outline' },
                   ]
                 : []),
             ].map((tab) => {

@@ -9,9 +9,12 @@ import {
   extractEquippedCosmetics,
   getBadgeAsset,
   getBorderAsset,
+  getBorderInnerRatio,
   getCosmeticById,
+  localizeCosmetic,
   sanitizeCosmeticId,
 } from '../data/avatarCosmetics';
+import { useTheme } from '../context/ThemeContext';
 
 export const INITIAL_THEMES = [
   { id: 's-emerald', label: 'Hijau Zamrud', colors: ['#059669', '#059669'], bg: '#059669' },
@@ -195,6 +198,8 @@ export default function AvatarRenderer({
   onBadgePress,
   style,
 }) {
+  const themeCtx = useTheme();
+  const t = themeCtx?.t;
   const cfg = normalizeAvatarConfig(user || {});
   const px = Math.max(16, Number(size) || 40);
   const isTeacher = user?.role === 'teacher';
@@ -294,9 +299,13 @@ export default function AvatarRenderer({
   }
 
   const hasBorder = Boolean(borderSrc);
-  const innerSize = hasBorder ? Math.max(16, Math.round(px * 0.78)) : px;
+  const innerRatio = hasBorder ? getBorderInnerRatio(resolvedBorderId) : 1;
+  const innerSize = hasBorder ? Math.max(16, Math.round(px * innerRatio)) : px;
   const badgeSize = Math.max(14, Math.min(42, Math.round(px * (px >= 72 ? 0.34 : 0.4))));
   const badgeOffset = -Math.max(2, Math.round(px * 0.05));
+  const badgeLoc = badgeMeta ? localizeCosmetic(badgeMeta, t) : null;
+  const badgeName = badgeLoc?.name || badgeMeta?.name || 'Badge';
+  const badgeReq = badgeLoc?.requirement || badgeMeta?.requirement || '';
 
   const handleBadgeTap = () => {
     if (typeof onBadgePress === 'function') {
@@ -304,7 +313,7 @@ export default function AvatarRenderer({
       return;
     }
     if (badgeMeta) {
-      Alert.alert(`Badge ${badgeMeta.name}`, badgeMeta.requirement);
+      Alert.alert(badgeName, badgeReq);
     }
   };
 
@@ -324,7 +333,7 @@ export default function AvatarRenderer({
         <TouchableOpacity
           activeOpacity={0.85}
           onPress={handleBadgeTap}
-          accessibilityLabel={badgeMeta ? `Badge ${badgeMeta.name}` : 'Badge Pencapaian'}
+          accessibilityLabel={badgeMeta ? `Badge ${badgeName}` : 'Badge Pencapaian'}
           style={[
             styles.badgeWrap,
             {

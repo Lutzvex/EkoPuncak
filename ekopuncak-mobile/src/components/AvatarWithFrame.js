@@ -6,8 +6,10 @@ import {
   extractEquippedCosmetics,
   getBadgeAsset,
   getCosmeticById,
+  localizeCosmetic,
   sanitizeCosmeticId,
 } from '../data/avatarCosmetics';
+import { useTheme } from '../context/ThemeContext';
 
 export const AVATAR_FRAME_SIZES = Object.freeze({
   xs: 28,
@@ -54,6 +56,8 @@ export default function AvatarWithFrame({
 }
 
 export function BadgeInline({ user, badgeId, size = 18, style }) {
+  const themeCtx = useTheme();
+  const t = themeCtx?.t;
   const resolvedId =
     badgeId !== undefined
       ? sanitizeCosmeticId(badgeId)
@@ -61,12 +65,13 @@ export function BadgeInline({ user, badgeId, size = 18, style }) {
   const src = resolvedId ? getBadgeAsset(resolvedId) : null;
   const meta = resolvedId ? getCosmeticById(resolvedId) : null;
   if (!src) return null;
+  const loc = meta ? localizeCosmetic(meta, t) : null;
 
   return (
     <TouchableOpacity
       activeOpacity={0.8}
       onPress={() => {
-        if (meta) Alert.alert(`Badge ${meta.name}`, meta.requirement);
+        if (meta) Alert.alert(loc?.name || meta.name, loc?.requirement || meta.requirement);
       }}
       style={[{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }, style]}
     >

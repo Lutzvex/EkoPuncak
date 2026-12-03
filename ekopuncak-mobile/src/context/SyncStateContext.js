@@ -755,13 +755,13 @@ export function SyncStateProvider({ children }) {
               },
             };
           }
-          if (!silentCosmetics && hasHydratedRef.current && cosRes.newlyUnlocked.length > 0) {
+          if (!silentCosmetics && next.user.role !== 'teacher' && hasHydratedRef.current && cosRes.newlyUnlocked.length > 0) {
             const first = cosRes.newlyUnlocked[0];
-            const extra = cosRes.newlyUnlocked.length > 1 ? ` (+${cosRes.newlyUnlocked.length - 1} lainnya)` : '';
+            const extra = cosRes.newlyUnlocked.length > 1 ? ` (+${cosRes.newlyUnlocked.length - 1})` : '';
             setTimeout(() => {
               Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
               Alert.alert(
-                'Pencapaian Baru Terbuka! 🎉',
+                'Pencapaian Baru Terbuka!',
                 `Border & Badge ${first.name}${extra} kini tersedia di Studio Avatar.`
               );
             }, 250);

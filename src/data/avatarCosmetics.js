@@ -7,6 +7,7 @@ window.EK = window.EkoPuncak;
 
   const BORDER_BASE_PATH = 'assets/avatar-borders/';
   const BADGE_BASE_PATH = 'assets/avatar-badges/';
+  const DEFAULT_INNER_RATIO = 0.78;
 
   const TEACHER_AUTO_UNLOCK_IDS = Object.freeze([
     'penakluk_puncak',
@@ -21,6 +22,7 @@ window.EK = window.EkoPuncak;
       name: 'Penakluk Puncak',
       shortName: 'Penakluk Puncak',
       accent: '#059669',
+      innerRatio: 0.78,
       borderFile: '01_Border_Penakluk_Puncak.png',
       badgeFile: '01_Badge_Penakluk_Puncak.png',
       requirement: 'Selesaikan minimal 1 gunung penuh hingga Puncak di mode Naik Gunung.',
@@ -33,6 +35,7 @@ window.EK = window.EkoPuncak;
       name: 'Penjaga Api Streak',
       shortName: 'Api Streak',
       accent: '#EA580C',
+      innerRatio: 0.78,
       borderFile: '02_Border_Api_Streak.png',
       badgeFile: '02_Badge_Api_Streak.png',
       requirement: 'Capai streak belajar minimal 7 hari beruntun.',
@@ -45,6 +48,7 @@ window.EK = window.EkoPuncak;
       name: 'Pakar Soal HOTS',
       shortName: 'Pakar HOTS',
       accent: '#2563EB',
+      innerRatio: 0.78,
       borderFile: '03_Border_Pakar_HOTS.png',
       badgeFile: '03_Badge_Pakar_HOTS.png',
       requirement: 'Selesaikan minimal 25 soal Bank Soal HOTS dengan akurasi ≥ 80%.',
@@ -57,6 +61,7 @@ window.EK = window.EkoPuncak;
       name: 'Kilat Speedrun',
       shortName: 'Kilat Speedrun',
       accent: '#0891B2',
+      innerRatio: 0.78,
       borderFile: '04_Border_Kilat_Speedrun.png',
       badgeFile: '04_Badge_Kilat_Speedrun.png',
       requirement: 'Tuntaskan pos tryout/gunung ≤ 90 detik dengan skor ≥ 80%.',
@@ -69,6 +74,7 @@ window.EK = window.EkoPuncak;
       name: 'Juara Quiz Battle',
       shortName: 'Juara Battle',
       accent: '#DC2626',
+      innerRatio: 0.78,
       borderFile: '05_Border_Juara_Quiz_Battle.png',
       badgeFile: '05_Badge_Juara_Quiz_Battle.png',
       requirement: 'Menang minimal 1 kali di Quiz Battle Live / Ruang Belajar.',
@@ -81,6 +87,7 @@ window.EK = window.EkoPuncak;
       name: 'Cendekiawan Ekonomi',
       shortName: 'Cendekiawan',
       accent: '#047857',
+      innerRatio: 0.78,
       borderFile: '06_Border_Cendekiawan_Ekonomi.png',
       badgeFile: '06_Badge_Cendekiawan_Ekonomi.png',
       requirement: 'Tuntaskan bacaan/modul minimal 5 bab Buku Paket & Materi.',
@@ -93,6 +100,7 @@ window.EK = window.EkoPuncak;
       name: 'Akurasi Sempurna',
       shortName: 'Akurasi 100%',
       accent: '#7C3AED',
+      innerRatio: 0.78,
       borderFile: '07_Border_Akurasi_Sempurna.png',
       badgeFile: '07_Badge_Akurasi_Sempurna.png',
       requirement: 'Raih nilai sempurna 100% pada satu sesi Pos Gunung / Tryout / Kuis.',
@@ -105,11 +113,142 @@ window.EK = window.EkoPuncak;
       name: 'Legenda Liga Zamrud',
       shortName: 'Liga Zamrud',
       accent: '#10B981',
+      innerRatio: 0.78,
       borderFile: '08_Border_Legenda_Zamrud.png',
       badgeFile: '08_Badge_Legenda_Zamrud.png',
       requirement: 'Tembus kasta Liga Zamrud atau kumpulkan minimal 2.500 XP.',
       target: 2500,
       unit: 'XP',
+    }),
+    Object.freeze({
+      id: 'penguasa_berlian',
+      order: 9,
+      name: 'Penguasa Berlian',
+      shortName: 'Liga Berlian',
+      accent: '#0284C7',
+      innerRatio: 0.78,
+      borderFile: '09_Border_Penguasa_Berlian.png',
+      badgeFile: '09_Badge_Penguasa_Berlian.png',
+      requirement: 'Tembus kasta Liga Berlian (minimal 25.000 Season XP).',
+      target: 25000,
+      unit: 'Season XP',
+    }),
+    Object.freeze({
+      id: 'mahkota_zenit',
+      order: 10,
+      name: 'Mahkota Zenit',
+      shortName: 'Liga Zenit',
+      accent: '#9333EA',
+      innerRatio: 0.68,
+      borderFile: '10_Border_Mahkota_Zenit.png',
+      badgeFile: '10_Badge_Mahkota_Zenit.png',
+      requirement: 'Tembus kasta tertinggi Liga Zenit (minimal 40.000 Season XP).',
+      target: 40000,
+      unit: 'Season XP',
+    }),
+    Object.freeze({
+      id: 'puncak_everest',
+      order: 11,
+      name: 'Puncak Everest',
+      shortName: 'Everest',
+      accent: '#0EA5E9',
+      innerRatio: 0.78,
+      borderFile: '11_Border_Puncak_Everest.png',
+      badgeFile: '11_Badge_Puncak_Everest.png',
+      requirement: 'Taklukkan puncak Gunung Everest di mode Naik Gunung.',
+      target: 1,
+      unit: 'Puncak',
+    }),
+    Object.freeze({
+      id: 'olympus_mons',
+      order: 12,
+      name: 'Olympus Mons',
+      shortName: 'Olympus Mons',
+      accent: '#DC2626',
+      innerRatio: 0.78,
+      borderFile: '12_Border_Olympus_Mons.png',
+      badgeFile: '12_Badge_Olympus_Mons.png',
+      requirement: 'Taklukkan puncak Olympus Mons di mode Naik Gunung.',
+      target: 1,
+      unit: 'Puncak',
+    }),
+    Object.freeze({
+      id: 'juara_season',
+      order: 13,
+      name: 'Juara Season',
+      shortName: 'Juara Season',
+      accent: '#D97706',
+      innerRatio: 0.78,
+      borderFile: '13_Border_Juara_Season.png',
+      badgeFile: '13_Badge_Juara_Season.png',
+      requirement: 'Tuntaskan minimal 1 Season penuh dengan Lencana Riwayat Season.',
+      target: 1,
+      unit: 'Season',
+    }),
+    Object.freeze({
+      id: 'maestro_840_hots',
+      order: 14,
+      name: 'Maestro 840 HOTS',
+      shortName: 'Maestro HOTS',
+      accent: '#1D4ED8',
+      innerRatio: 0.78,
+      borderFile: '14_Border_Maestro_840_HOTS.png',
+      badgeFile: '14_Badge_Maestro_840_HOTS.png',
+      requirement: 'Selesaikan minimal 250 soal Bank Soal HOTS dengan akurasi ≥ 80%.',
+      target: 250,
+      unit: 'Soal HOTS',
+    }),
+    Object.freeze({
+      id: 'raja_ekspedisi',
+      order: 15,
+      name: 'Raja Ekspedisi',
+      shortName: 'Raja Ekspedisi',
+      accent: '#059669',
+      innerRatio: 0.66,
+      borderFile: '15_Border_Raja_Ekspedisi.png',
+      badgeFile: '15_Badge_Raja_Ekspedisi.png',
+      requirement: 'Raih 3 bintang penuh pada minimal 10 gunung di mode Naik Gunung.',
+      target: 10,
+      unit: 'Gunung 3★',
+    }),
+    Object.freeze({
+      id: 'jawara_utbk',
+      order: 16,
+      name: 'Jawara UTBK-SNBT',
+      shortName: 'Jawara UTBK',
+      accent: '#0D9488',
+      innerRatio: 0.76,
+      borderFile: '16_Border_Jawara_UTBK.png',
+      badgeFile: '16_Badge_Jawara_UTBK.png',
+      requirement: 'Tuntaskan Simulasi Tryout / Paket UTBK-SNBT dengan skor ≥ 80%.',
+      target: 80,
+      unit: '% Skor',
+    }),
+    Object.freeze({
+      id: 'veteran_musim',
+      order: 17,
+      name: 'Veteran Musim',
+      shortName: 'Veteran Musim',
+      accent: '#CA8A04',
+      innerRatio: 0.74,
+      borderFile: '17_Border_Veteran_Musim.png',
+      badgeFile: '17_Badge_Veteran_Musim.png',
+      requirement: 'Tuntaskan minimal 3 Season kompetisi di Riwayat Season.',
+      target: 3,
+      unit: 'Season',
+    }),
+    Object.freeze({
+      id: 'bintang_ruang_belajar',
+      order: 18,
+      name: 'Bintang Ruang Belajar',
+      shortName: 'Bintang Ruang',
+      accent: '#0891B2',
+      innerRatio: 0.74,
+      borderFile: '18_Border_Bintang_Ruang_Belajar.png',
+      badgeFile: '18_Badge_Bintang_Ruang_Belajar.png',
+      requirement: 'Capai streak belajar 30 hari beruntun atau menangkan 3 sesi Ruang Belajar.',
+      target: 30,
+      unit: 'Hari / Sesi',
     }),
   ]);
 
@@ -135,9 +274,55 @@ window.EK = window.EkoPuncak;
     return item ? `${BADGE_BASE_PATH}${item.badgeFile}` : '';
   }
 
+  function getBorderInnerRatio(id) {
+    const item = getCosmeticById(id);
+    const ratio = item ? Number(item.innerRatio) : DEFAULT_INNER_RATIO;
+    return Number.isFinite(ratio) && ratio >= 0.5 && ratio <= 0.9 ? ratio : DEFAULT_INNER_RATIO;
+  }
+
   function sanitizeCosmeticId(id) {
     const key = String(id || '').trim();
     return key && COSMETIC_BY_ID[key] ? key : null;
+  }
+
+  function localizeCosmetic(itemOrId, translateFn) {
+    const item = typeof itemOrId === 'string' ? getCosmeticById(itemOrId) : itemOrId;
+    if (!item) return { name: '', shortName: '', requirement: '' };
+    const tFn = typeof translateFn === 'function'
+      ? translateFn
+      : EK.t && typeof EK.t === 'function'
+        ? EK.t
+        : null;
+    const lookup = (key, fb) => {
+      if (!tFn) return fb;
+      try {
+        const val = tFn(key);
+        return val && val !== key ? val : fb;
+      } catch (e) {
+        return fb;
+      }
+    };
+    const name = lookup(`cosmetic.${item.id}.name`, item.name);
+    const requirement = lookup(`cosmetic.${item.id}.req`, item.requirement);
+    return {
+      name,
+      shortName: name,
+      requirement,
+    };
+  }
+
+  function normalizeLeagueTierKey(raw) {
+    if (raw && typeof raw === 'object') {
+      raw = raw.id || raw.slug || raw.leagueTier || raw.finalTierId || raw.tierId || raw.name || '';
+    }
+    const s = String(raw || '').toLowerCase().trim();
+    if (s.includes('zenit') || s.includes('zenith')) return 'zenith';
+    if (s.includes('berlian') || s.includes('diamond')) return 'diamond';
+    if (s.includes('zamrud') || s.includes('emerald')) return 'emerald';
+    if (s.includes('safir') || s.includes('sapphire')) return 'sapphire';
+    if (s.includes('emas') || s.includes('gold')) return 'gold';
+    if (s.includes('perak') || s.includes('silver')) return 'silver';
+    return 'bronze';
   }
 
   function extractEquippedCosmetics(userOrCfg) {
@@ -176,10 +361,13 @@ window.EK = window.EkoPuncak;
     const usr = (S && S.user) || {};
     const isTeacher = usr.role === 'teacher';
 
-    // 1. Gunung selesai hingga puncak
+    // 1. Gunung selesai hingga puncak, gunung 3 bintang, Everest & Olympus Mons
     const expProg = S.mountainExpeditionProgress || usr.mountain_expedition_progress || {};
     const mtnBag = expProg && expProg.mountains && typeof expProg.mountains === 'object' ? expProg.mountains : expProg;
     let conqueredMountains = 0;
+    let fullStarMountains = 0;
+    let conqueredEverest = false;
+    let conqueredOlympus = false;
     let speedrunWin = false;
     let bestSessionPct = 0;
 
@@ -188,8 +376,15 @@ window.EK = window.EkoPuncak;
         if (k === 'unlockedRewards' || k === 'seenStories' || k === 'mountains' || !m || typeof m !== 'object') return;
         const stars = Number(m.stars) || 0;
         const pos = Array.isArray(m.completedPos) ? m.completedPos.length : Number(m.completedPos) || 0;
-        if (stars >= 1 || Boolean(m.conqueredAt) || pos >= 3) {
+        const isConquered = stars >= 1 || Boolean(m.conqueredAt) || pos >= 3;
+        if (isConquered) {
           conqueredMountains += 1;
+          const normKey = String(k || '').toLowerCase().trim();
+          if (normKey === 'everest') conqueredEverest = true;
+          if (normKey === 'olympus_mons') conqueredOlympus = true;
+        }
+        if (stars >= 3) {
+          fullStarMountains += 1;
         }
         const bestMs = Number(m.bestTimeMs) || 0;
         if (bestMs > 0 && bestMs <= 90000 && stars >= 2) {
@@ -220,30 +415,39 @@ window.EK = window.EkoPuncak;
     // 2. Streak belajar
     const streak = Math.max(0, Number(usr.streak) || 0, Number(usr.streak_days) || 0);
 
-    // 3. Bank Soal HOTS (jumlah soal & akurasi)
+    // 3. Bank Soal HOTS & Tryout attempts
     const qa = S.questionAttempts && typeof S.questionAttempts === 'object' ? S.questionAttempts : {};
     let hotsAnswered = 0;
     let hotsCorrect = 0;
-    Object.values(qa).forEach((grp) => {
+    let tryoutAnswered = 0;
+    let tryoutCorrect = 0;
+    Object.entries(qa).forEach(([subCode, grp]) => {
       if (!grp || typeof grp !== 'object') return;
+      const subUpper = String(subCode || '').toUpperCase();
+      const isUtbkSub = subUpper.includes('UTBK') || subUpper.startsWith('TRYOUT');
       Object.values(grp).forEach((item) => {
         if (!item || typeof item !== 'object') return;
         hotsAnswered += 1;
-        if (item.isCorrect === true || item.correct === true) hotsCorrect += 1;
+        const ok = item.isCorrect === true || item.correct === true;
+        if (ok) hotsCorrect += 1;
+        if (item.mode === 'tryout' || isUtbkSub) {
+          tryoutAnswered += 1;
+          if (ok) tryoutCorrect += 1;
+        }
       });
     });
     const hotsAccuracy = hotsAnswered > 0 ? Math.round((hotsCorrect / hotsAnswered) * 100) : 0;
+    const tryoutAttemptAcc = tryoutAnswered > 0 ? Math.round((tryoutCorrect / tryoutAnswered) * 100) : 0;
 
-    // 4. Kilat Speedrun (cek juga tantangan speedrun & flag khusus)
+    // 4. Kilat Speedrun
     const ch = S.challenges && typeof S.challenges === 'object' ? S.challenges : {};
     if (ch.speedrunFastWin) speedrunWin = true;
     const srBest = ch.speedrunBest && typeof ch.speedrunBest === 'object' ? Object.values(ch.speedrunBest) : [];
     if (srBest.some((v) => Number(v) >= 5)) {
-      // Menuntaskan minimal 5 soal benar dalam mode Speedrun Hitungan
       speedrunWin = true;
     }
 
-    // 5. Juara Quiz Battle
+    // 5. Juara Quiz Battle & Ruang Belajar
     const badgesList = Array.isArray(S.badges) ? S.badges : [];
     const counters = S.counters && typeof S.counters === 'object' ? S.counters : {};
     const battleWins = Math.max(
@@ -251,6 +455,13 @@ window.EK = window.EkoPuncak;
       Number(counters.battleWins) || 0,
       Number(counters.battleWeek) || 0,
       Number(ch.quizBattleWins) || 0
+    );
+    const customRoomsCount = S.rooms && Array.isArray(S.rooms.custom) ? S.rooms.custom.length : 0;
+    const roomActivityCount = Math.max(
+      battleWins,
+      Number(counters.roomSessions) || 0,
+      Number(counters.pomodoroDone) || 0,
+      customRoomsCount
     );
 
     // 6. Cendekiawan Ekonomi (minimal 5 bab Buku Paket / Materi tuntas)
@@ -269,33 +480,93 @@ window.EK = window.EkoPuncak;
         completedChapterKeys.add(`ch:${cid}`);
       }
     });
-    const booksCompleted = Math.max(pdfsRead.length, masteredChapters, Math.min(completedChapterKeys.size, pdfsRead.length + masteredChapters));
+    const booksCompleted = Math.max(
+      pdfsRead.length,
+      masteredChapters,
+      Math.min(completedChapterKeys.size, pdfsRead.length + masteredChapters)
+    );
 
-    // 7. Akurasi Sempurna (100% pada satu sesi Pos Gunung / Tryout / Kuis)
+    // 7. Akurasi Sempurna & Simulasi UTBK-SNBT / Tryout
     const subRes = S.subchapterResults && typeof S.subchapterResults === 'object' ? S.subchapterResults : {};
-    Object.values(subRes).forEach((rec) => {
+    let utbkBestPct = Number(counters.utbkTryoutBestPct) || 0;
+    Object.entries(subRes).forEach(([code, rec]) => {
       if (!rec || typeof rec !== 'object') return;
-      const sc = Number(rec.bestScore ?? rec.score ?? rec.accuracy) || 0;
+      const sc = Number(rec.bestScorePercent ?? rec.scorePercent ?? rec.bestScore ?? rec.score ?? rec.accuracy) || 0;
       if (sc > bestSessionPct) bestSessionPct = sc;
+      const codeUp = String(code || '').toUpperCase();
+      const pkgUp = String(rec.packageCode || rec.package_code || '').toUpperCase();
+      if (rec.mode === 'tryout' || codeUp.includes('UTBK') || codeUp.startsWith('TRYOUT') || pkgUp.includes('UTBK')) {
+        if (sc > utbkBestPct) utbkBestPct = sc;
+      }
     });
+    if (tryoutAnswered >= 15 && tryoutAttemptAcc > utbkBestPct) {
+      utbkBestPct = tryoutAttemptAcc;
+    }
     if (Number(counters.perfectScoreCount) >= 1) bestSessionPct = 100;
     bestSessionPct = Math.min(100, Math.round(bestSessionPct));
+    utbkBestPct = Math.min(100, Math.round(utbkBestPct));
 
-    // 8. Legenda Liga Zamrud (Liga Zamrud / XP >= 2.500)
+    // 8. Total XP & Season XP / Riwayat Season (7 Kasta Liga)
     const xp = Math.max(0, Number(usr.xp) || 0, Number(usr.xp_total) || 0);
+    const seasonObj = S.season && typeof S.season === 'object' ? S.season : {};
+    const seasonHistory = Array.isArray(seasonObj.history)
+      ? seasonObj.history
+      : Array.isArray(usr.season_history)
+        ? usr.season_history
+        : Array.isArray(usr.seasonHistory)
+          ? usr.seasonHistory
+          : [];
+    const seasonHistoryCount = seasonHistory.length;
+
+    let bestSeasonXp = Math.max(
+      0,
+      Number(seasonObj.seasonXp) || 0,
+      Number(seasonObj.xp) || 0,
+      Number(usr.seasonXp) || 0,
+      Number(usr.season_xp) || 0
+    );
+    const tierOrder = { bronze: 1, silver: 2, gold: 3, sapphire: 4, emerald: 5, diamond: 6, zenith: 7 };
+    let peakTierRank = Math.max(
+      tierOrder[normalizeLeagueTierKey(seasonObj.currentTierId)] || 1,
+      tierOrder[normalizeLeagueTierKey(usr.leagueTier)] || 1
+    );
+    if (bestSeasonXp >= 40000) peakTierRank = Math.max(peakTierRank, 7);
+    else if (bestSeasonXp >= 25000) peakTierRank = Math.max(peakTierRank, 6);
+
+    seasonHistory.forEach((entry) => {
+      if (!entry || typeof entry !== 'object') return;
+      const hXp = Math.max(0, Number(entry.finalXp ?? entry.seasonXp ?? entry.xp) || 0);
+      if (hXp > bestSeasonXp) bestSeasonXp = hXp;
+      const hTier = normalizeLeagueTierKey(entry.finalTierId || entry.tierId || entry.tier || entry.leagueTier);
+      peakTierRank = Math.max(peakTierRank, tierOrder[hTier] || 1);
+      if (hXp >= 40000) peakTierRank = Math.max(peakTierRank, 7);
+      else if (hXp >= 25000) peakTierRank = Math.max(peakTierRank, 6);
+    });
+
+    const reachedDiamond = peakTierRank >= 6 || bestSeasonXp >= 25000;
+    const reachedZenith = peakTierRank >= 7 || bestSeasonXp >= 40000;
 
     return {
       isTeacher,
       conqueredMountains,
+      fullStarMountains,
+      conqueredEverest,
+      conqueredOlympus,
       streak,
       hotsAnswered,
       hotsCorrect,
       hotsAccuracy,
       speedrunWin,
       battleWins,
+      roomActivityCount,
       booksCompleted,
       bestSessionPct,
+      utbkBestPct,
       xp,
+      bestSeasonXp,
+      reachedDiamond,
+      reachedZenith,
+      seasonHistoryCount,
     };
   }
 
@@ -404,6 +675,116 @@ window.EK = window.EkoPuncak;
             : `${m.xp.toLocaleString('id-ID')}/2.500 XP`,
         };
       },
+      penguasa_berlian: () => {
+        const earned = !m.isTeacher && m.reachedDiamond;
+        const cur = Math.min(25000, m.bestSeasonXp);
+        return {
+          earned,
+          current: earned ? 25000 : cur,
+          target: 25000,
+          pct: earned ? 100 : Math.round((cur / 25000) * 100),
+          progressText: `${m.bestSeasonXp.toLocaleString('id-ID')}/25.000 Season XP`,
+        };
+      },
+      mahkota_zenit: () => {
+        const earned = !m.isTeacher && m.reachedZenith;
+        const cur = Math.min(40000, m.bestSeasonXp);
+        return {
+          earned,
+          current: earned ? 40000 : cur,
+          target: 40000,
+          pct: earned ? 100 : Math.round((cur / 40000) * 100),
+          progressText: `${m.bestSeasonXp.toLocaleString('id-ID')}/40.000 Season XP`,
+        };
+      },
+      puncak_everest: () => {
+        const earned = !m.isTeacher && m.conqueredEverest;
+        return {
+          earned,
+          current: earned ? 1 : 0,
+          target: 1,
+          pct: earned ? 100 : 0,
+          progressText: earned ? '1/1 Everest Tuntas' : '0/1 Puncak Everest',
+        };
+      },
+      olympus_mons: () => {
+        const earned = !m.isTeacher && m.conqueredOlympus;
+        return {
+          earned,
+          current: earned ? 1 : 0,
+          target: 1,
+          pct: earned ? 100 : 0,
+          progressText: earned ? '1/1 Olympus Mons Tuntas' : '0/1 Puncak Olympus Mons',
+        };
+      },
+      juara_season: () => {
+        const earned = !m.isTeacher && m.seasonHistoryCount >= 1;
+        const cur = Math.min(1, m.seasonHistoryCount);
+        return {
+          earned,
+          current: cur,
+          target: 1,
+          pct: earned ? 100 : 0,
+          progressText: `${cur}/1 Riwayat Season`,
+        };
+      },
+      maestro_840_hots: () => {
+        const earned = !m.isTeacher && m.hotsAnswered >= 250 && m.hotsAccuracy >= 80;
+        const cur = Math.min(250, m.hotsAnswered);
+        const pct = earned ? 100 : Math.min(95, Math.round((cur / 250) * 100));
+        return {
+          earned,
+          current: cur,
+          target: 250,
+          pct,
+          progressText: `${m.hotsAnswered}/250 Soal HOTS · ${m.hotsAccuracy}% akurat`,
+        };
+      },
+      raja_ekspedisi: () => {
+        const earned = !m.isTeacher && m.fullStarMountains >= 10;
+        const cur = Math.min(10, m.fullStarMountains);
+        return {
+          earned,
+          current: cur,
+          target: 10,
+          pct: earned ? 100 : Math.round((cur / 10) * 100),
+          progressText: `${m.fullStarMountains}/10 Gunung 3★`,
+        };
+      },
+      jawara_utbk: () => {
+        const earned = !m.isTeacher && m.utbkBestPct >= 80;
+        const cur = Math.min(80, m.utbkBestPct);
+        return {
+          earned,
+          current: cur,
+          target: 80,
+          pct: earned ? 100 : Math.round((cur / 80) * 100),
+          progressText: `Skor UTBK ${m.utbkBestPct}%/80%`,
+        };
+      },
+      veteran_musim: () => {
+        const earned = !m.isTeacher && m.seasonHistoryCount >= 3;
+        const cur = Math.min(3, m.seasonHistoryCount);
+        return {
+          earned,
+          current: cur,
+          target: 3,
+          pct: earned ? 100 : Math.round((cur / 3) * 100),
+          progressText: `${m.seasonHistoryCount}/3 Riwayat Season`,
+        };
+      },
+      bintang_ruang_belajar: () => {
+        const earned = !m.isTeacher && (m.streak >= 30 || m.roomActivityCount >= 3);
+        const streakPct = Math.round((Math.min(30, m.streak) / 30) * 100);
+        const roomPct = Math.round((Math.min(3, m.roomActivityCount) / 3) * 100);
+        return {
+          earned,
+          current: Math.max(Math.min(30, m.streak), Math.min(3, m.roomActivityCount)),
+          target: 30,
+          pct: earned ? 100 : Math.max(streakPct, roomPct),
+          progressText: `${m.streak}/30 Hari · ${m.roomActivityCount}/3 Ruang Belajar`,
+        };
+      },
     };
 
     const newlyUnlocked = [];
@@ -413,7 +794,7 @@ window.EK = window.EkoPuncak;
       const isAutoTeacher = m.isTeacher && TEACHER_AUTO_UNLOCK_IDS.includes(item.id);
       const unlocked = wasUnlocked || res.earned;
       if (unlocked) unlockedSet.add(item.id);
-      if (unlocked && !wasUnlocked && !isAutoTeacher) {
+      if (unlocked && !wasUnlocked && !isAutoTeacher && !m.isTeacher) {
         newlyUnlocked.push(item);
       }
       progressById[item.id] = {
@@ -435,12 +816,15 @@ window.EK = window.EkoPuncak;
   EK.avatarCosmetics = Object.freeze({
     BORDER_BASE_PATH,
     BADGE_BASE_PATH,
+    DEFAULT_INNER_RATIO,
     TEACHER_AUTO_UNLOCK_IDS,
     COSMETIC_ITEMS,
     COSMETIC_BY_ID,
     getCosmeticById,
     getBorderAsset,
     getBadgeAsset,
+    getBorderInnerRatio,
+    localizeCosmetic,
     sanitizeCosmeticId,
     extractEquippedCosmetics,
     evaluateCosmetics,
