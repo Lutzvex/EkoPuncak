@@ -4,6 +4,28 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 (function () {
   const EK = window.EK;
 
+  const t = (k, p) => (EK.t ? EK.t(k, p) : k);
+  const getCurLang = () => (EK.store && EK.store.get().prefs && EK.store.get().prefs.language_code) || (EK.i18n && EK.i18n.getLanguage ? EK.i18n.getLanguage() : 'id');
+  const lc = (txt, id) => {
+    const lang = getCurLang();
+    if (!txt || lang === 'id') return txt || '';
+    if (EK.contentTranslator && typeof EK.contentTranslator.getText === 'function') {
+      return EK.contentTranslator.getText(id || null, txt, { lang });
+    }
+    return EK.i18n && EK.i18n.localizeContent ? EK.i18n.localizeContent(txt, id || null, { lang }) : txt;
+  };
+  const locPhase = (g) => (EK.i18n && EK.i18n.localizePhase ? EK.i18n.localizePhase(g) : (Number(g) === 10 ? 'Fase E' : Number(g) === 11 ? 'Fase F1' : 'Fase F2'));
+
+  function getTranslatedDoc(rawDoc, { showOriginal = false, autoQueue = true } = {}) {
+    if (!rawDoc) return rawDoc;
+    const lang = getCurLang();
+    if (showOriginal || lang === 'id') return rawDoc;
+    if (EK.contentTranslator && typeof EK.contentTranslator.translatePdfDocument === 'function') {
+      return EK.contentTranslator.translatePdfDocument(rawDoc, { lang, showOriginal: false, autoQueue });
+    }
+    return rawDoc;
+  }
+
   const GRADE_ACCENT = {
     10: { hex: '#0EA5E9', rgb: [0.055, 0.647, 0.914], dark: '#0284C7', label: 'Kelas 10 · Fase E' },
     11: { hex: '#6366F1', rgb: [0.388, 0.400, 0.945], dark: '#4F46E5', label: 'Kelas 11 · Fase F1' },
@@ -302,8 +324,9 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
   // Pure-JS Binary PDF 1.4 Generator (tanpa dependensi eksternal / 100% offline-ready).
   function generatePdfBytes(chapter, docType) {
-    const doc = buildDocument(chapter, docType);
-    if (!doc) return new Uint8Array(0);
+    const rawDoc = buildDocument(chapter, docType);
+    if (!rawDoc) return new Uint8Array(0);
+    const doc = getTranslatedDoc(rawDoc, { showOriginal: false, autoQueue: false });
 
     const W = 595;
     const H = 842;
@@ -538,7 +561,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         </div>`;
     }
     if (blk.kind === 'case') {
-      return `<div class="pdf-case-box"><strong>Studi Kasus:</strong> ${esc(blk.text)}</div>`;
+      return `<div class="pdf-case-box"><strong>${esc(lc('Studi Kasus:', 'pdf:caseLbl'))}</strong> ${esc(blk.text)}</div>`;
     }
     if (blk.kind === 'question') {
       return `
@@ -563,19 +586,31 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       : chapterId;
     if (!ch || !u || !u.modal) return null;
 
-    const doc = buildDocument(ch, docType);
-    if (!doc) return null;
+    const rawDoc = buildDocument(ch, docType);
+    if (!rawDoc) return null;
 
     let pageIdx = 0;
     let zoom = 100;
     let isFullscreen = false;
+    let showOriginal = false;
+    let modalClosed = false;
+    let ctTimer = null;
+    let unsubCt = null;
 
     const m = u.modal({
       size: 'xl',
       dismissible: true,
       wrapClass: 'modal-wrap-fullscreen modal-wrap-pdf',
       modalClass: 'modal-pdf-reader',
-      html: `<div class="pdf-reader-shell ${u.gradeClass ? u.gradeClass(doc.grade) : ''}" data-pdf-reader-root></div>`,
+      onClose: () => {
+        modalClosed = true;
+        clearTimeout(ctTimer);
+        if (typeof unsubCt === 'function') {
+          try { unsubCt(); } catch (e) {}
+          unsubCt = null;
+        }
+      },
+      html: `<div class="pdf-reader-shell ${u.gradeClass ? u.gradeClass(rawDoc.grade) : ''}" data-pdf-reader-root></div>`,
     });
 
     if (m && m.el) m.el.classList.add('modal-pdf-reader');
@@ -588,8 +623,15 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     };
 
     const paint = () => {
+      if (modalClosed) return;
+      const curLang = getCurLang();
+      const doc = getTranslatedDoc(rawDoc, { showOriginal, autoQueue: true });
       const pg = doc.pages[pageIdx] || doc.pages[0];
       const isRead = store && store.isPdfRead ? store.isPdfRead(doc.id) : false;
+      const gradeChip = t('common.gradeLabel', { grade: doc.grade });
+      const toggleOrigHtml = curLang !== 'id'
+        ? `${doc._translating && !showOriginal ? `<span class="badge badge-slate" style="font-size:10.5px">${u.esc(t('common.translating'))}</span>` : ''}<button type="button" data-pdf-toggle-orig class="btn ${showOriginal ? 'btn-amber' : 'btn-white'} btn-sm tb-slim-btn"><i data-lucide="languages" class="ic-xs"></i><span>${u.esc(showOriginal ? t('common.translatedView') : t('common.originalId'))}</span></button>`
+        : '';
 
       host.innerHTML = `
         <div class="tb-reader-slim-bar" style="background:var(--bg-soft)">
@@ -597,36 +639,37 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
             <div class="ic-box sm solid tb-reader-slim-ic" style="background:${doc.accent.hex}"><i data-lucide="file-text"></i></div>
             <div class="tb-reader-slim-meta">
               <h3 class="tb-reader-slim-title" title="${u.esc(doc.title)}">${u.esc(doc.title)}</h3>
-              <span class="tb-reader-slim-sub">Kelas ${doc.grade} · Hal. ${pageIdx + 1}/${doc.pages.length} · ${u.esc(doc.badge)}</span>
+              <span class="tb-reader-slim-sub">${u.esc(gradeChip)} (${u.esc(locPhase(doc.grade))}) · ${u.esc(t('common.pageShort'))}. ${pageIdx + 1}/${doc.pages.length} · ${u.esc(doc.badge)}</span>
             </div>
           </div>
           <div class="tb-reader-slim-actions">
+            ${toggleOrigHtml}
             <button type="button" data-pdf-mark-read class="btn ${isRead ? 'btn-white' : 'btn-primary'} btn-sm tb-slim-btn">
               <i data-lucide="circle-check" class="ic-xs"></i>
-              <span>${isRead ? 'Sudah Dibaca' : 'Tandai Selesai (+15 XP)'}</span>
+              <span>${u.esc(isRead ? t('learn.pdfAlreadyRead') : t('learn.markPdfDone'))}</span>
             </button>
-            <button type="button" data-pdf-toggle-fs class="btn btn-white btn-sm tb-slim-btn tb-slim-desk-only" title="${isFullscreen ? 'Keluar Layar Penuh' : 'Layar Penuh'}">
+            <button type="button" data-pdf-toggle-fs class="btn btn-white btn-sm tb-slim-btn tb-slim-desk-only" title="${u.esc(isFullscreen ? t('common.exitFullscreen') : t('common.fullscreen'))}">
               <i data-lucide="${isFullscreen ? 'minimize-2' : 'maximize-2'}" class="ic-xs"></i>
-              <span>${isFullscreen ? 'Normal' : 'Layar Penuh'}</span>
+              <span>${u.esc(isFullscreen ? t('common.normal') : t('common.fullscreen'))}</span>
             </button>
             <button type="button" data-pdf-download class="btn btn-tint btn-sm tb-slim-btn">
-              <i data-lucide="download" class="ic-xs"></i><span>Unduh PDF</span>
+              <i data-lucide="download" class="ic-xs"></i><span>${u.esc(t('common.downloadPdf'))}</span>
             </button>
-            <button type="button" data-close class="icon-btn tb-reader-close-btn" aria-label="Tutup pembaca PDF"><i data-lucide="x"></i></button>
+            <button type="button" data-close class="icon-btn tb-reader-close-btn" aria-label="${u.esc(t('common.close'))}"><i data-lucide="x"></i></button>
           </div>
         </div>
 
         <div class="pdf-reader-toolbar">
           <div class="flex items-center gap-1 flex-wrap">
             <button type="button" data-pdf-prev class="btn btn-white btn-sm tb-mini-btn" ${pageIdx === 0 ? 'disabled' : ''}>
-              <i data-lucide="chevron-left" class="ic-xs"></i><span>Seb.</span>
+              <i data-lucide="chevron-left" class="ic-xs"></i><span>${u.esc(t('common.back'))}</span>
             </button>
             ${doc.pages.map((_, idx) => `
               <button type="button" data-pdf-page="${idx}" class="btn ${idx === pageIdx ? 'btn-tint' : 'btn-white'} btn-sm tb-mini-btn">
-                Hal ${idx + 1}
+                ${u.esc(t('common.pageShort'))} ${idx + 1}
               </button>`).join('')}
             <button type="button" data-pdf-next class="btn btn-white btn-sm tb-mini-btn" ${pageIdx >= doc.pages.length - 1 ? 'disabled' : ''}>
-              <span>Ber.</span><i data-lucide="chevron-right" class="ic-xs"></i>
+              <span>${u.esc(t('common.open'))}</span><i data-lucide="chevron-right" class="ic-xs"></i>
             </button>
           </div>
           <div class="flex items-center gap-1">
@@ -639,7 +682,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         <div class="modal-body pdf-stage pdf-reader-stage">
           <div class="pdf-sheet" style="font-size:${zoom}%">
             <div class="pdf-sheet-head" style="background:linear-gradient(135deg,${doc.accent.hex},${doc.accent.dark})">
-              <div class="pdf-sheet-kicker">EKOPUNCAK DIGITAL MODULE · ${u.esc(pg.sectionTag)}</div>
+              <div class="pdf-sheet-kicker">EKOPUNCAK · ${u.esc(pg.sectionTag)}</div>
               <h2 class="pdf-sheet-title">${u.esc(pg.heading)}</h2>
               ${pg.subtitle ? `<p class="pdf-sheet-sub">${u.esc(pg.subtitle)}</p>` : ''}
             </div>
@@ -647,8 +690,8 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
               ${pg.blocks.map((b) => renderBlockHtml(b, u.esc)).join('')}
             </div>
             <div class="pdf-sheet-foot">
-              <span>© EkoPuncak — Modul Ekonomi SMA (${u.esc(doc.fileName)})</span>
-              <span>Halaman ${pageIdx + 1} / ${doc.pages.length}</span>
+              <span>© EkoPuncak (${u.esc(doc.fileName)})</span>
+              <span>${u.esc(t('common.pageShort'))} ${pageIdx + 1} / ${doc.pages.length}</span>
             </div>
           </div>
         </div>`;
@@ -656,6 +699,10 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       syncFsState();
       u.icons(host);
 
+      u.$('[data-pdf-toggle-orig]', host)?.addEventListener('click', () => {
+        showOriginal = !showOriginal;
+        paint();
+      });
       u.$('[data-pdf-prev]', host)?.addEventListener('click', () => {
         if (pageIdx > 0) { pageIdx--; paint(); }
       });
@@ -679,7 +726,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         if (store && typeof store.markPdfRead === 'function') {
           const added = store.markPdfRead(doc.id, ch.id, ev.currentTarget);
           if (!added) {
-            u.toast('PDF ini sudah ditandai selesai dibaca!', { type: 'info' });
+            u.toast(t('learn.pdfAlreadyRead'), { type: 'info' });
           } else if (typeof opts.onRead === 'function') {
             opts.onRead(doc.id);
           }
@@ -687,6 +734,16 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         }
       });
     };
+
+    if (EK.contentTranslator && typeof EK.contentTranslator.onUpdate === 'function') {
+      unsubCt = EK.contentTranslator.onUpdate((detail) => {
+        if (modalClosed || !detail || !detail.count) return;
+        clearTimeout(ctTimer);
+        ctTimer = setTimeout(() => {
+          if (!modalClosed && !showOriginal) paint();
+        }, 120);
+      });
+    }
 
     paint();
     return m;
@@ -784,10 +841,12 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     const paint = () => {
       const isRead = store && store.isPdfRead ? store.isPdfRead(item.id) : false;
       const viewerSrc = buildEmbedSrc(activeUrl);
+      const dispTitle = lc(item.title, `tb:${item.id}:t`);
+      const dispBadge = item.badge ? lc(item.badge, `tb:${item.id}:b`) : t('common.gradeLabel', { grade });
       const compactMetaParts = [
-        item.badge || `Kelas ${grade}`,
-        item.bookPageRange ? item.bookPageRange : `${item.pageCount} hlm`,
-        item.pageCount ? `${item.pageCount} hlm` : '',
+        dispBadge,
+        item.bookPageRange ? item.bookPageRange : `${item.pageCount} ${t('common.pagesShort')}`,
+        item.pageCount ? `${item.pageCount} ${t('common.pagesShort')}` : '',
         item.sizeLabel || '',
       ].filter((v, idx, arr) => Boolean(v) && arr.indexOf(v) === idx);
 
@@ -796,7 +855,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           <div class="tb-reader-slim-left">
             <div class="ic-box sm solid tb-reader-slim-ic" style="background:${accent.hex}"><i data-lucide="book-open"></i></div>
             <div class="tb-reader-slim-meta">
-              <h3 class="tb-reader-slim-title" title="${u.esc(item.title)}">${u.esc(item.title)}</h3>
+              <h3 class="tb-reader-slim-title" title="${u.esc(dispTitle)}">${u.esc(dispTitle)}</h3>
               <span class="tb-reader-slim-sub">${u.esc(compactMetaParts.join(' · '))}</span>
             </div>
           </div>
@@ -804,21 +863,21 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           <div class="tb-reader-slim-actions">
             <button type="button" data-tb-mark-read class="btn ${isRead ? 'btn-white' : 'btn-primary'} btn-sm tb-slim-btn tb-slim-read-btn">
               <i data-lucide="circle-check" class="ic-xs"></i>
-              <span>${isRead ? 'Sudah Dibaca ✓' : 'Tandai Selesai (+15 XP)'}</span>
+              <span>${u.esc(isRead ? t('learn.pdfAlreadyRead') : t('learn.markPdfDone'))}</span>
             </button>
-            <button type="button" data-tb-toggle-fs class="btn btn-white btn-sm tb-slim-btn tb-slim-desk-only" title="${isFullscreen ? 'Keluar Layar Penuh' : 'Layar Penuh'}">
+            <button type="button" data-tb-toggle-fs class="btn btn-white btn-sm tb-slim-btn tb-slim-desk-only" title="${u.esc(isFullscreen ? t('common.exitFullscreen') : t('common.fullscreen'))}">
               <i data-lucide="${isFullscreen ? 'minimize-2' : 'maximize-2'}" class="ic-xs"></i>
-              <span>${isFullscreen ? 'Normal' : 'Layar Penuh'}</span>
+              <span>${u.esc(isFullscreen ? t('common.normal') : t('common.fullscreen'))}</span>
             </button>
-            <a href="${u.esc(activeUrl)}" target="_blank" rel="noopener noreferrer" data-tb-newtab class="btn btn-white btn-sm tb-slim-btn" title="Buka di Tab Baru">
+            <a href="${u.esc(activeUrl)}" target="_blank" rel="noopener noreferrer" data-tb-newtab class="btn btn-white btn-sm tb-slim-btn" title="${u.esc(t('common.openNewTab'))}">
               <i data-lucide="external-link" class="ic-xs"></i>
-              <span class="tb-slim-lbl-wide">Buka Tab Baru</span>
+              <span class="tb-slim-lbl-wide">${u.esc(t('common.openNewTab'))}</span>
             </a>
-            <button type="button" data-tb-download class="btn btn-tint btn-sm tb-slim-btn" title="Unduh ${u.esc(item.fileName || 'PDF')}">
+            <button type="button" data-tb-download class="btn btn-tint btn-sm tb-slim-btn" title="${u.esc(t('common.download'))} ${u.esc(item.fileName || 'PDF')}">
               <i data-lucide="download" class="ic-xs"></i>
-              <span class="tb-slim-lbl-wide">Unduh PDF</span>
+              <span class="tb-slim-lbl-wide">${u.esc(t('common.downloadPdf'))}</span>
             </button>
-            <button type="button" data-close class="icon-btn tb-reader-close-btn" aria-label="Tutup pembaca PDF"><i data-lucide="x"></i></button>
+            <button type="button" data-close class="icon-btn tb-reader-close-btn" aria-label="${u.esc(t('common.close'))}"><i data-lucide="x"></i></button>
           </div>
         </div>
 
@@ -827,22 +886,22 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
             data-tb-iframe
             class="tb-reader-iframe ${showFallbackCard ? 'is-hidden' : ''}"
             src="${u.esc(viewerSrc)}"
-            title="${u.esc(item.title)}"
+            title="${u.esc(dispTitle)}"
           ></iframe>
           <div class="tb-reader-fallback-panel ${showFallbackCard ? '' : 'is-hidden'}" data-tb-fallback-panel>
             <div class="tb-reader-fallback-card">
               <div class="ic-box lg solid" style="background:${accent.hex};margin:0 auto 12px"><i data-lucide="file-text"></i></div>
-              <h4 class="h-card c-ink">${u.esc(item.title)}</h4>
-              <p class="t-xs fw-6 c-muted mt-1">${u.esc(compactMetaParts.join(' · '))} · Browser mobile ini membutuhkan viewer PDF bawaan perangkat untuk menampilkan dokumen secara penuh.</p>
+              <h4 class="h-card c-ink">${u.esc(dispTitle)}</h4>
+              <p class="t-xs fw-6 c-muted mt-1">${u.esc(compactMetaParts.join(' · '))}</p>
               <div class="tb-reader-fallback-cta">
                 <a href="${u.esc(activeUrl)}" target="_blank" rel="noopener noreferrer" data-tb-open-browser class="btn btn-primary w-full">
-                  <i data-lucide="external-link"></i><span>Buka PDF di Viewer Browser</span>
+                  <i data-lucide="external-link"></i><span>${u.esc(t('common.openNewTab'))}</span>
                 </a>
                 <button type="button" data-tb-download class="btn btn-white w-full">
-                  <i data-lucide="download"></i><span>Unduh PDF (${u.esc(item.sizeLabel || 'PDF')})</span>
+                  <i data-lucide="download"></i><span>${u.esc(t('common.downloadPdf'))} (${u.esc(item.sizeLabel || 'PDF')})</span>
                 </button>
                 <button type="button" data-tb-retry-iframe class="btn btn-ghost btn-sm w-full">
-                  <span>Coba Pratinjau di Layar Ini</span>
+                  <span>${u.esc(t('common.retry'))}</span>
                 </button>
               </div>
             </div>

@@ -20,50 +20,57 @@ EK.views = EK.views || {};
   }
 
   function formatConquestDate(isoStr) {
-    if (!isoStr) return 'Baru Ditaklukkan';
+    const t = (k, p) => (EK.t ? EK.t(k, p) : k);
+    if (!isoStr) return t('mtn.conqueredLabel');
+    if (EK.i18n && typeof EK.i18n.formatDate === 'function') {
+      const formatted = EK.i18n.formatDate(isoStr);
+      if (formatted) return formatted;
+    }
     try {
       const dt = new Date(isoStr);
-      if (Number.isNaN(dt.getTime())) return 'Baru Ditaklukkan';
-      return dt.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+      if (Number.isNaN(dt.getTime())) return t('mtn.conqueredLabel');
+      const lang = (EK.i18n && EK.i18n.getLanguage && EK.i18n.getLanguage()) || 'id';
+      return dt.toLocaleDateString(lang, { day: 'numeric', month: 'short', year: 'numeric' });
     } catch (e) {
-      return 'Baru Ditaklukkan';
+      return t('mtn.conqueredLabel');
     }
   }
 
   function renderSourceLineHtml(q) {
     if (!q) return '';
+    const t = (k, p) => (EK.t ? EK.t(k, p) : k);
     const stCanonical = q.sourceType || '';
     const stLegacy = q.source_type || 'ai_generated';
     const diffStars = Number(q.difficulty) || Math.min(5, Math.max(1, Math.ceil((Number(q.difficulty_level) || 2) / 2)));
-    const label = q.sourceLabel || q.source_label || q.source_name || 'Bank Soal Ekonomi SMA';
+    const label = q.sourceLabel || q.source_label || q.source_name || t('nav.questionBank');
     const safeLink = q.source_url && u && typeof u.safeUrl === 'function' ? u.safeUrl(q.source_url) : '';
     const linkHtml = safeLink
-      ? `<a href="${u.esc(safeLink)}" target="_blank" rel="noopener noreferrer" class="mtn-source-link"><i data-lucide="external-link" class="ic-xs"></i><span>Referensi</span></a>`
+      ? `<a href="${u.esc(safeLink)}" target="_blank" rel="noopener noreferrer" class="mtn-source-link"><i data-lucide="external-link" class="ic-xs"></i><span>${u.esc(t('common.openSource'))}</span></a>`
       : '';
 
     if (stCanonical === 'buku_paket' || stLegacy === 'textbook') {
       return `
         <div class="mtn-source-line official" data-question-source="buku_paket">
-          <span class="flex items-center gap-2"><i data-lucide="book-open" class="ic-sm"></i><span>Buku Paket: ${u.esc(label)}</span></span>
+          <span class="flex items-center gap-2"><i data-lucide="book-open" class="ic-sm"></i><span>${u.esc(t('qb.sourceTextbook'))}: ${u.esc(label)}</span></span>
           ${linkHtml}
         </div>`;
     }
     if (stCanonical === 'arsip_internet' || stLegacy === 'official_archive' || stLegacy === 'internet_archive') {
       return `
         <div class="mtn-source-line official" data-question-source="arsip_internet">
-          <span class="flex items-center gap-2"><i data-lucide="file-text" class="ic-sm"></i><span>Sumber: ${u.esc(label)}</span></span>
+          <span class="flex items-center gap-2"><i data-lucide="file-text" class="ic-sm"></i><span>${u.esc(t('common.source'))}: ${u.esc(label)}</span></span>
           ${linkHtml}
         </div>`;
     }
     if (stLegacy === 'parametric_dynamic') {
       return `
         <div class="mtn-source-line parametric" data-question-source="adaptif_ai">
-          <span class="flex items-center gap-2"><i data-lucide="calculator" class="ic-sm"></i><span>${u.esc(label)} • Kesulitan ${diffStars}/5</span></span>
+          <span class="flex items-center gap-2"><i data-lucide="calculator" class="ic-sm"></i><span>${u.esc(label)} • ${diffStars}/5</span></span>
         </div>`;
     }
     return `
       <div class="mtn-source-line ai" data-question-source="adaptif_ai">
-        <span class="flex items-center gap-2"><i data-lucide="sparkles" class="ic-sm"></i><span>${u.esc(label)} • Kesulitan ${diffStars}/5</span></span>
+        <span class="flex items-center gap-2"><i data-lucide="sparkles" class="ic-sm"></i><span>${u.esc(label)} • ${diffStars}/5</span></span>
       </div>`;
   }
 
@@ -93,8 +100,27 @@ EK.views = EK.views || {};
     const stories = EK.expeditionStories;
     const audio = EK.expeditionAudio;
 
+    const t = (k, p) => (EK.t ? EK.t(k, p) : k);
+    const getCurLang = () => (store.get().prefs && store.get().prefs.language_code) || (EK.i18n && EK.i18n.getLanguage ? EK.i18n.getLanguage() : 'id');
+    const lc = (txt, id) => {
+      const lang = getCurLang();
+      if (!txt || lang === 'id') return txt || '';
+      if (EK.contentTranslator && typeof EK.contentTranslator.getText === 'function') {
+        return EK.contentTranslator.getText(id || null, txt, { lang });
+      }
+      return EK.i18n && EK.i18n.localizeContent ? EK.i18n.localizeContent(txt, id || null, { lang }) : txt;
+    };
+    const trQ = (qObj, showOrig = false) => {
+      const lang = getCurLang();
+      if (!qObj || lang === 'id' || showOrig) return qObj;
+      if (EK.contentTranslator && typeof EK.contentTranslator.translateQuestion === 'function') {
+        return EK.contentTranslator.translateQuestion(qObj, { lang, showOriginal: false });
+      }
+      return qObj;
+    };
+
     if (!exp || !manifest || !hybrid) {
-      root.innerHTML = `<div class="card card-pad"><p class="fw-7 c-muted">Memuat modul Ekspedisi Naik Gunung…</p></div>`;
+      root.innerHTML = `<div class="card card-pad"><p class="fw-7 c-muted">${u.esc(t('common.translating'))}</p></div>`;
       return;
     }
 
@@ -236,17 +262,17 @@ EK.views = EK.views || {};
           <div class="mtn-story-box" data-story-modal-body>
             <div class="mtn-story-head">
               <div>
-                <span class="badge t-green">${u.esc(badge || 'Cerita Ekspedisi')}</span>
-                <h3 class="h-card c-ink mt-1" style="margin-bottom:0">${u.esc(title || 'Catatan Raka')}</h3>
+                <span class="badge t-green">${u.esc(lc(badge || 'Cerita Ekspedisi', `mtn:sb:${badge}`))}</span>
+                <h3 class="h-card c-ink mt-1" style="margin-bottom:0">${u.esc(lc(title || 'Catatan Raka', `mtn:st:${title}`))}</h3>
               </div>
               <button type="button" class="btn btn-white btn-sm" data-story-skip data-close-modal>
-                <span>Lewati (Skip)</span>
+                <span>${u.esc(t('common.skip'))}</span>
                 <i data-lucide="skip-forward" class="ic-xs"></i>
               </button>
             </div>
 
             <div class="mtn-story-stage">
-              ${lines.map((ln) => {
+              ${lines.map((ln, li) => {
                 const isUser = ln.speaker === 'user';
                 const rakaMood = ln.pose === 'pose_celebrate'
                   ? 'happy'
@@ -258,13 +284,13 @@ EK.views = EK.views || {};
                 const av = isUser
                   ? renderAvatarHtml(userObj, 56, { pose: ln.pose || 'pose_ready' })
                   : renderOfficialRakaHtml(56, rakaMood);
-                const speakerName = isUser ? (u.nickName ? u.nickName(userObj.name, 'Kamu') : (userObj.name || 'Kamu').split(' ')[0]) : 'Raka • Pemandu';
+                const speakerName = isUser ? (u.nickName ? u.nickName(userObj.name, t('common.you')) : (userObj.name || t('common.you')).split(' ')[0]) : 'Raka';
                 return `
                   <div class="mtn-story-line ${isUser ? 'is-user' : 'is-raka'}">
                     <div style="flex-shrink:0">${av}</div>
                     <div class="mtn-story-bubble">
                       <div class="t-xs fw-9 mb-1" style="color:${isUser ? '#4F46E5' : '#059669'}">${u.esc(speakerName)}</div>
-                      <div>${u.esc(ln.text)}</div>
+                      <div>${u.esc(lc(ln.text, `mtn:sl:${title}:${li}`))}</div>
                     </div>
                   </div>`;
               }).join('')}
@@ -272,14 +298,14 @@ EK.views = EK.views || {};
 
             ${fact ? `
               <div class="card card-pad-sm" style="border-color:rgba(16,185,129,0.4);background:rgba(16,185,129,0.06)">
-                <div class="t-xs fw-9" style="color:#059669">FAKTA UNIK &amp; KAITAN EKONOMI</div>
-                <p class="t-xs fw-7 c-ink mt-1" style="margin-bottom:4px;line-height:1.5">${u.esc(fact)}</p>
-                ${econLink ? `<p class="t-xs fw-6 c-muted" style="margin:0;line-height:1.45">${u.esc(econLink)}</p>` : ''}
+                <div class="t-xs fw-9" style="color:#059669">${u.esc(lc('FAKTA UNIK & KAITAN EKONOMI', 'mtn:factLbl'))}</div>
+                <p class="t-xs fw-7 c-ink mt-1" style="margin-bottom:4px;line-height:1.5">${u.esc(lc(fact, `mtn:fact:${title}`))}</p>
+                ${econLink ? `<p class="t-xs fw-6 c-muted" style="margin:0;line-height:1.45">${u.esc(lc(econLink, `mtn:econ:${title}`))}</p>` : ''}
               </div>` : ''}
 
             <div class="flex justify-end">
               <button type="button" class="btn btn-primary" data-story-continue>
-                <span>${u.esc(ctaLabel)}</span>
+                <span>${u.esc(lc(ctaLabel, `mtn:cta:${ctaLabel}`))}</span>
                 <i data-lucide="arrow-right"></i>
               </button>
             </div>
@@ -331,8 +357,8 @@ EK.views = EK.views || {};
         html: `
           <div class="stack-4" data-passport-celebration>
             <div class="flex items-center justify-between gap-2">
-              <span class="badge t-gold"><i data-lucide="award" class="ic-xs"></i><span>PASPOR PUNCAK RESMI EKOPUNCAK</span></span>
-              <button type="button" class="icon-btn" data-close-modal aria-label="Tutup Paspor Puncak"><i data-lucide="x"></i></button>
+              <span class="badge t-gold"><i data-lucide="award" class="ic-xs"></i><span>${u.esc(t('mtn.passportBtn').toUpperCase())}</span></span>
+              <button type="button" class="icon-btn" data-close-modal aria-label="${u.esc(t('common.close'))}"><i data-lucide="x"></i></button>
             </div>
 
             <div class="mtn-passport-hero">
@@ -344,26 +370,26 @@ EK.views = EK.views || {};
                   <div class="flex items-center gap-3 flex-wrap">
                     <div style="flex-shrink:0">${renderAvatarHtml(userObj, 82, { pose: 'pose_celebrate' })}</div>
                     <div class="mtn-passport-stamp">
-                      <div class="t-xs fw-9" style="letter-spacing:0.08em;color:#FDE68A">STEMPEL PUNCAK</div>
+                      <div class="t-xs fw-9" style="letter-spacing:0.08em;color:#FDE68A">${u.esc(t('mtn.conqueredLabel').toUpperCase())}</div>
                       <div class="h-card" style="color:#FFFFFF;margin:2px 0">${u.esc(mountain.name)}</div>
-                      <div class="t-xs fw-8" style="color:#A7F3D0">${u.esc(mountain.country)} • ${u.esc(exp.formatElevation(mountain))}</div>
+                      <div class="t-xs fw-8" style="color:#A7F3D0">${u.esc(lc(mountain.country, `mtn:m:${mountain.id}:c`))} • ${u.esc(exp.formatElevation(mountain))}</div>
                       <div class="mt-1">${renderStarIndicator(starsEarned, iconStars)}</div>
-                      <div class="t-xs fw-7 mt-1" style="color:#CBD5E1">Takluk: ${u.esc(dateStr)}</div>
+                      <div class="t-xs fw-7 mt-1" style="color:#CBD5E1">${u.esc(dateStr)}</div>
                     </div>
                   </div>
 
                   ${mStory && mStory.fact ? `
                     <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:rgba(15,23,42,0.72);border:1px solid rgba(255,255,255,0.18);font-size:12.5px;line-height:1.5;color:#E2E8F0">
                       ${renderOfficialRakaHtml(44, 'happy')}
-                      <div><b style="color:#6EE7B7">Raka • Fakta Puncak:</b> ${u.esc(mStory.fact)}</div>
+                      <div><b style="color:#6EE7B7">Raka:</b> ${u.esc(lc(mStory.fact, `mtn:mfact:${mountain.id}`))}</div>
                     </div>` : ''}
 
                   <div style="display:flex;align-items:center;gap:12px;padding:12px;border-radius:14px;background:rgba(245,158,11,0.18);border:1.5px solid rgba(251,191,36,0.65)">
-                    <img src="${u.esc(iconChest)}" alt="Peti Hadiah" style="width:46px;height:46px;object-fit:contain;flex-shrink:0" />
+                    <img src="${u.esc(iconChest)}" alt="Reward" style="width:46px;height:46px;object-fit:contain;flex-shrink:0" />
                     ${rewardImg ? `<img src="${u.esc(rewardImg)}" alt="${u.esc(mountain.unlockAvatarRewardName)}" class="mtn-reward-icon-tile" style="width:52px;height:52px;padding:4px" />` : ''}
                     <div>
-                      <div class="t-xs fw-9" style="color:#FDE68A">${resultInfo && resultInfo.conqueredNow ? 'HADIAH STUDIO AVATAR TERBUKA!' : 'KOLEKSI HADIAH GUNUNG INI'}</div>
-                      <div class="fw-9" style="color:#FFFFFF;font-size:15px">${u.esc(mountain.unlockAvatarRewardName)}</div>
+                      <div class="t-xs fw-9" style="color:#FDE68A">${u.esc(t('mtn.statRewards').toUpperCase())}</div>
+                      <div class="fw-9" style="color:#FFFFFF;font-size:15px">${u.esc(lc(mountain.unlockAvatarRewardName, `mtn:m:${mountain.id}:rew`))}</div>
                     </div>
                   </div>
                 </div>
@@ -372,10 +398,10 @@ EK.views = EK.views || {};
 
             <div class="flex items-center justify-between flex-wrap gap-2">
               <button type="button" class="btn btn-white" data-open-passport-book>
-                <i data-lucide="book-open"></i><span>Buka Buku Paspor Puncak</span>
+                <i data-lucide="book-open"></i><span>${u.esc(t('mtn.passportBtn'))}</span>
               </button>
               <button type="button" class="btn btn-primary" data-close-modal>
-                <i data-lucide="compass"></i><span>Lanjut ke Peta Ekspedisi</span>
+                <i data-lucide="compass"></i><span>${u.esc(t('mtn.backToMap'))}</span>
               </button>
             </div>
           </div>`,
@@ -408,11 +434,11 @@ EK.views = EK.views || {};
               <div class="flex items-center gap-3">
                 ${renderAvatarHtml(userObj, 52, { pose: 'pose_celebrate' })}
                 <div>
-                  <div class="t-xs fw-9 c-green">BUKU KOLEKSI STEMPEL PENDAKIAN</div>
-                  <h3 class="h-card c-ink" style="margin:0">Paspor Puncak (${summary.conqueredCount}/${summary.totalMountains}) • ${summary.totalStars}/${summary.maxStars} ★</h3>
+                  <div class="t-xs fw-9 c-green">${u.esc(t('mtn.passportBtn').toUpperCase())}</div>
+                  <h3 class="h-card c-ink" style="margin:0">${u.esc(t('mtn.passportBtn'))} (${summary.conqueredCount}/${summary.totalMountains}) • ${summary.totalStars}/${summary.maxStars} ★</h3>
                 </div>
               </div>
-              <button type="button" class="icon-btn" data-close-modal aria-label="Tutup Buku Paspor"><i data-lucide="x"></i></button>
+              <button type="button" class="icon-btn" data-close-modal aria-label="${u.esc(t('common.close'))}"><i data-lucide="x"></i></button>
             </div>
 
             <div class="mtn-passport-grid">
@@ -427,17 +453,17 @@ EK.views = EK.views || {};
                       <span class="t-xs fw-8" style="color:${stamped ? '#FDE68A' : 'var(--muted)'}">${u.esc(exp.formatElevation(mtn))}</span>
                     </div>
                     <div class="fw-9" style="font-size:13px;line-height:1.25;color:${stamped ? '#FFFFFF' : 'var(--ink)'}">${u.esc(mtn.name)}</div>
-                    <div class="t-xs fw-6" style="color:${stamped ? '#CBD5E1' : 'var(--muted)'}">${u.esc(mtn.country)}</div>
+                    <div class="t-xs fw-6" style="color:${stamped ? '#CBD5E1' : 'var(--muted)'}">${u.esc(lc(mtn.country, `mtn:m:${mtn.id}:c`))}</div>
                     ${stamped
                       ? `<div class="flex items-center justify-between gap-1 mt-1">
                            ${renderStarIndicator(entry.stars, iconStars)}
                            <span class="t-xs fw-7" style="color:#A7F3D0">${u.esc(formatConquestDate(entry.conqueredAt))}</span>
                          </div>
                          <div class="flex items-center gap-1 mt-1" style="font-size:11px;font-weight:800;color:#FDE68A">
-                           <img src="${u.esc(iconChest)}" alt="Hadiah" style="width:15px;height:15px;object-fit:contain" />
-                           <span>${u.esc(mtn.unlockAvatarRewardName)}</span>
+                           <img src="${u.esc(iconChest)}" alt="Reward" style="width:15px;height:15px;object-fit:contain" />
+                           <span>${u.esc(lc(mtn.unlockAvatarRewardName, `mtn:m:${mtn.id}:rew`))}</span>
                          </div>`
-                      : `<div class="t-xs fw-8 mt-1" style="color:var(--muted)">Belum Ditaklukkan</div>`}
+                      : `<div class="t-xs fw-8 mt-1" style="color:var(--muted)">${u.esc(t('mtn.notConqueredYet'))}</div>`}
                   </div>`;
               }).join('')}
             </div>
@@ -486,12 +512,22 @@ EK.views = EK.views || {};
       let finalResult = null;
       let answeredIds = [];
       let loading = true;
+      let showOriginalQ = false;
+      let quizModalClosed = false;
+      let quizCtTimer = null;
+      let unsubQuizCt = null;
 
       const m = u.modal({
         id: 'mountain-expedition-quiz-modal',
         size: 'lg',
         dismissible: true,
         onClose: () => {
+          quizModalClosed = true;
+          clearTimeout(quizCtTimer);
+          if (typeof unsubQuizCt === 'function') {
+            try { unsubQuizCt(); } catch (e) {}
+            unsubQuizCt = null;
+          }
           stopStopwatch();
           updateStopwatchDom();
         },
@@ -504,18 +540,17 @@ EK.views = EK.views || {};
         return `
           <div class="mtn-wrong-review" data-wrong-review-box>
             <div class="flex items-center justify-between flex-wrap gap-2">
-              <div class="fw-9" style="color:#6D28D9;font-size:13.5px">Daftar Soal yang Perlu Dibedah (${wrongItems.length} Soal)</div>
-              <span class="badge t-indigo">Pembahasan Interaktif</span>
+              <div class="fw-9" style="color:#6D28D9;font-size:13.5px">${u.esc(t('qb.wrong'))} (${wrongItems.length})</div>
+              <span class="badge t-indigo">${u.esc(t('common.solutionHeading'))}</span>
             </div>
             ${wrongItems.slice(0, 4).map((wi, idx) => {
-              const qObj = wi.question;
+              const qObj = trQ(wi.question, showOriginalQ);
               const qTxt = String(qObj.prompt || qObj.question_text || '');
               if (qObj.questionType === 'matrix_tf' && wi.matrixEval) {
                 return `
                   <div class="mtn-wrong-item">
                     <div class="fw-8 c-ink">${idx + 1}. ${u.esc(qTxt.slice(0, 140))}${qTxt.length > 140 ? '…' : ''}</div>
-                    <div class="t-xs fw-7 mt-1" style="color:#BE123C">Matriks Benar/Salah: ${wi.matrixEval.correctCount}/${wi.matrixEval.totalCount} pernyataan tepat</div>
-                    <div class="t-xs fw-8" style="color:#047857">Syarat lulus soal: seluruh pernyataan harus tepat.</div>
+                    <div class="t-xs fw-7 mt-1" style="color:#BE123C">${u.esc(t('common.trueLabel'))}/${u.esc(t('common.falseLabel'))}: ${wi.matrixEval.correctCount}/${wi.matrixEval.totalCount}</div>
                   </div>`;
               }
               const opts = qObj.options || qObj.opts || [];
@@ -523,13 +558,13 @@ EK.views = EK.views || {};
               return `
                 <div class="mtn-wrong-item">
                   <div class="fw-8 c-ink">${idx + 1}. ${u.esc(qTxt.slice(0, 140))}${qTxt.length > 140 ? '…' : ''}</div>
-                  <div class="t-xs fw-7 mt-1" style="color:#BE123C">Jawabanmu: ${KEYS[wi.pickedIndex] || '?'}. ${u.esc(opts[wi.pickedIndex] || '-')}</div>
-                  <div class="t-xs fw-8" style="color:#047857">Kunci Benar: ${KEYS[expIdx] || '?'}. ${u.esc(opts[expIdx] || '-')}</div>
+                  <div class="t-xs fw-7 mt-1" style="color:#BE123C">${u.esc(t('common.yourAnswer'))}: ${KEYS[wi.pickedIndex] || '?'}. ${u.esc(opts[wi.pickedIndex] || '-')}</div>
+                  <div class="t-xs fw-8" style="color:#047857">${u.esc(t('common.answerKeyLabel'))}: ${KEYS[expIdx] || '?'}. ${u.esc(opts[expIdx] || '-')}</div>
                 </div>`;
             }).join('')}
             <button type="button" class="btn btn-indigo" data-bedah-ekotutor style="width:100%;justify-content:center">
               <i data-lucide="bot"></i>
-              <span>Bedah Soal Salah bareng EkoTutor AI</span>
+              <span>${u.esc(t('mtn.reviewWrongWithTutor'))}</span>
             </button>
           </div>`;
       };
@@ -577,21 +612,21 @@ EK.views = EK.views || {};
           mRoot.innerHTML = `
             <div class="stack-4 text-center" style="padding:10px 6px" data-oxygen-depleted-screen>
               <div style="display:flex;justify-content:flex-end">
-                <button type="button" class="icon-btn" data-close-modal aria-label="Tutup"><i data-lucide="x"></i></button>
+                <button type="button" class="icon-btn" data-close-modal aria-label="${u.esc(t('common.close'))}"><i data-lucide="x"></i></button>
               </div>
               <div style="display:flex;justify-content:center">${renderAvatarHtml(userObj, 88, { pose: 'pose_think' })}</div>
               <div>
-                <span class="badge t-rose mb-2">OKSIGEN HABIS (0/${maxOxygen} TABUNG)</span>
-                <h3 class="h-section c-ink">Oksigen Habis — Turun ke Pos Sebelumnya untuk Isi Ulang</h3>
-                <p class="t-sm c-muted mt-1">Tenang, tidak ada hukuman waktu tunggu! Tarik napas sejenak, pelajari kekeliruanmu, lalu coba lagi Pos ini dengan soal anti-berulang.</p>
+                <span class="badge t-rose mb-2">O₂ 0/${maxOxygen}</span>
+                <h3 class="h-section c-ink">${u.esc(t('mtn.oxygenEmptyTitle'))}</h3>
+                <p class="t-sm c-muted mt-1">${u.esc(t('mtn.oxygenEmptySub'))}</p>
               </div>
               ${renderWrongReviewBlock()}
               <div class="flex items-center justify-center gap-2 flex-wrap mt-2">
                 <button type="button" class="btn btn-primary" data-retry-pos>
-                  <i data-lucide="rotate-ccw"></i><span>Coba Lagi Pos Ini</span>
+                  <i data-lucide="rotate-ccw"></i><span>${u.esc(t('common.retry'))}</span>
                 </button>
                 <button type="button" class="btn btn-white" data-close-modal>
-                  <span>Kembali ke Peta Pos</span>
+                  <span>${u.esc(t('mtn.backToMap'))}</span>
                 </button>
               </div>
             </div>`;
@@ -619,26 +654,26 @@ EK.views = EK.views || {};
           mRoot.innerHTML = `
             <div class="stack-4 text-center" style="padding:10px 6px" data-pos-summary-screen>
               <div style="display:flex;justify-content:flex-end">
-                <button type="button" class="icon-btn" data-close-modal aria-label="Tutup"><i data-lucide="x"></i></button>
+                <button type="button" class="icon-btn" data-close-modal aria-label="${u.esc(t('common.close'))}"><i data-lucide="x"></i></button>
               </div>
               <div style="display:flex;justify-content:center">${renderAvatarHtml(userObj, 92, { pose: passed ? 'pose_celebrate' : 'pose_think' })}</div>
               <div>
-                <div class="badge ${passed ? 't-green' : 't-rose'} mb-2">${passed ? (finalResult.isSummitPass ? 'PUNCAK DITAKLUKKAN!' : 'POS BERHASIL DITAKLUKKAN!') : 'BELUM LULUS POS (MIN. 60%)'}</div>
-                <h3 class="h-section c-ink">${u.esc(posNode.title)}</h3>
-                <p class="t-sm c-muted mt-1">Skor: <b>${score}/${questions.length}</b> (${finalResult.accuracyPct}%) • Sisa Oksigen: <b>${oxygen}/${maxOxygen}</b>${maxCombo >= 2 ? ` • Combo Terbaik: <b>×${maxCombo}</b> (+${comboBonusXp} XP)` : ''}</p>
+                <div class="badge ${passed ? 't-green' : 't-rose'} mb-2">${u.esc(passed ? t('mtn.conqueredLabel').toUpperCase() : t('qb.predRetry').toUpperCase())}</div>
+                <h3 class="h-section c-ink">${u.esc(lc(posNode.title, `mtn:pos:${mountain.id}:${posNode.index}:t`))}</h3>
+                <p class="t-sm c-muted mt-1">${u.esc(t('qb.scoreLabel'))}: <b>${score}/${questions.length}</b> (${finalResult.accuracyPct}%) • O₂: <b>${oxygen}/${maxOxygen}</b>${maxCombo >= 2 ? ` • Combo <b>×${maxCombo}</b> (+${comboBonusXp} XP)` : ''}</p>
               </div>
 
               <div class="flex items-center justify-center gap-3 flex-wrap">
                 <div class="card card-pad-sm" style="min-width:124px">
-                  <div class="t-xs fw-7 c-muted">Bintang Pos</div>
+                  <div class="t-xs fw-7 c-muted">${u.esc(t('mtn.statStars'))}</div>
                   <div class="mt-1">${renderStarIndicator(finalResult.posStars, iconStarsUrl)}</div>
                 </div>
                 <div class="card card-pad-sm" style="min-width:124px">
-                  <div class="t-xs fw-7 c-muted">Total XP</div>
+                  <div class="t-xs fw-7 c-muted">${u.esc(t('qb.xpEarned'))}</div>
                   <div class="h-card c-green mt-1">+${finalResult.xpGain} XP</div>
                 </div>
                 <div class="card card-pad-sm" style="min-width:124px">
-                  <div class="t-xs fw-7 c-muted">Waktu Speedrun</div>
+                  <div class="t-xs fw-7 c-muted">${u.esc(t('mtn.bestRecord'))}</div>
                   <div class="h-card c-ink mt-1">${u.esc(u.fmtStopwatch(swElapsedMs))}</div>
                 </div>
               </div>
@@ -646,11 +681,11 @@ EK.views = EK.views || {};
               ${finalResult.conqueredNow && finalResult.rewardName ? `
                 <div class="card card-pad-sm mtn-victory-reward-card">
                   <div class="flex items-center justify-center gap-3 flex-wrap">
-                    <img src="${u.esc(iconChestUrl)}" alt="Hadiah" style="width:46px;height:46px;object-fit:contain" />
+                    <img src="${u.esc(iconChestUrl)}" alt="Reward" style="width:46px;height:46px;object-fit:contain" />
                     ${rewardImgUrl ? `<img src="${u.esc(rewardImgUrl)}" alt="${u.esc(finalResult.rewardName)}" class="mtn-reward-icon-tile" style="width:54px;height:54px;padding:4px" />` : ''}
                     <div style="text-align:left">
-                      <div class="t-xs fw-8 mtn-victory-reward-eyebrow">HADIAH AVATAR BARU TERBUKA!</div>
-                      <div class="h-card mtn-victory-reward-name">${u.esc(finalResult.rewardName)}</div>
+                      <div class="t-xs fw-8 mtn-victory-reward-eyebrow">${u.esc(t('mtn.statRewards').toUpperCase())}</div>
+                      <div class="h-card mtn-victory-reward-name">${u.esc(lc(finalResult.rewardName, `mtn:m:${mountain.id}:rew`))}</div>
                     </div>
                   </div>
                 </div>` : ''}
@@ -659,10 +694,10 @@ EK.views = EK.views || {};
 
               <div class="flex items-center justify-center gap-2 flex-wrap mt-2">
                 <button type="button" class="btn btn-white" data-retry-pos>
-                  <i data-lucide="rotate-ccw"></i><span>Ulangi Pos (Soal Baru)</span>
+                  <i data-lucide="rotate-ccw"></i><span>${u.esc(t('common.retry'))}</span>
                 </button>
                 <button type="button" class="btn btn-primary" data-done-pos>
-                  <i data-lucide="flag"></i><span>${finalResult.isSummitPass ? 'Buka Paspor Puncak!' : (passed ? 'Lanjutkan Ekspedisi' : 'Kembali ke Jalur')}</span>
+                  <i data-lucide="flag"></i><span>${u.esc(finalResult.isSummitPass ? t('mtn.passportBtn') : t('common.finish'))}</span>
                 </button>
               </div>
             </div>`;
@@ -688,12 +723,12 @@ EK.views = EK.views || {};
                 if (isStoriesEnabled() && mStory && !seenSummits.includes(mountain.id)) {
                   store.markExpeditionStorySeen('summits', mountain.id);
                   openStoryDialogModal({
-                    badge: `Puncak ${mountain.name} Ditaklukkan!`,
-                    title: `Selebrasi Raka di ${exp.formatElevation(mountain)}`,
+                    badge: `${mountain.name}`,
+                    title: `Raka · ${exp.formatElevation(mountain)}`,
                     lines: mStory.summitLines,
                     fact: mStory.fact,
                     econLink: mStory.econLink,
-                    ctaLabel: 'Buka Stempel Paspor Puncak!',
+                    ctaLabel: t('mtn.passportBtn'),
                     onComplete: () => openSummitPassportCelebrationModal(mountain, finalResult),
                   });
                 } else {
@@ -705,8 +740,10 @@ EK.views = EK.views || {};
           return;
         }
 
-        const q = questions[qIdx];
-        if (!q) return;
+        const rawQ = questions[qIdx];
+        if (!rawQ) return;
+        const curLang = getCurLang();
+        const q = trQ(rawQ, showOriginalQ);
         const pctProg = Math.round(((qIdx + 1) / Math.max(1, questions.length)) * 100);
         const isMatrix = q.questionType === 'matrix_tf' || q.question_type === 'true_false_table';
         const answered = isMatrix ? Boolean(currentEval && currentEval.isValid) : selectedOpt !== null;
@@ -725,6 +762,9 @@ EK.views = EK.views || {};
           ? q.solution.map((step) => `<div>${u.esc(step)}</div>`).join('')
           : u.esc(q.solution || q.explanation || '');
         const optsList = q.options || q.opts || [];
+        const origToggleHtml = curLang !== 'id'
+          ? `${q._translating && !showOriginalQ ? `<span class="badge badge-slate" style="font-size:10.5px">${u.esc(t('common.translating'))}</span>` : ''}<button type="button" class="btn btn-xs ${showOriginalQ ? 'btn-amber' : 'btn-white'}" data-mtn-toggle-orig><i data-lucide="languages" class="ic-xs"></i><span>${u.esc(showOriginalQ ? t('common.translatedView') : t('common.originalId'))}</span></button>`
+          : '';
 
         mRoot.innerHTML = `
           <div class="stack-4">
@@ -732,41 +772,42 @@ EK.views = EK.views || {};
               <div class="flex items-center gap-2">
                 <img src="${u.esc(posNode.type === 'summit' ? iconFlagUrl : manifest.iconUrl('icon_checkpoint'))}" alt="Pos" style="width:30px;height:30px;object-fit:contain" />
                 <div>
-                  <div class="t-xs fw-8 c-muted">${u.esc(mountain.name)} • Kelas ${grade} • Lv.${mountain.difficultyTier}</div>
-                  <h3 class="h-card c-ink" style="margin:0">${u.esc(posNode.label)} — Soal ${qIdx + 1}/${questions.length}</h3>
+                  <div class="t-xs fw-8 c-muted">${u.esc(mountain.name)} • ${u.esc(t('common.gradeLabel', { grade }))} • Lv.${mountain.difficultyTier}</div>
+                  <h3 class="h-card c-ink" style="margin:0">${u.esc(lc(posNode.label, `mtn:pos:${mountain.id}:${posNode.index}:l`))} — ${qIdx + 1}/${questions.length}</h3>
                 </div>
               </div>
               <div class="flex items-center gap-2 flex-wrap">
-                <button type="button" class="mtn-audio-btn ${isSfxOn() ? 'is-on' : ''}" data-quiz-toggle-sfx aria-label="Toggle SFX Kuis">
+                ${origToggleHtml}
+                <button type="button" class="mtn-audio-btn ${isSfxOn() ? 'is-on' : ''}" data-quiz-toggle-sfx aria-label="SFX">
                   <i data-lucide="${isSfxOn() ? 'volume-2' : 'volume-x'}" class="ic-xs"></i>
                   <span>SFX</span>
                 </button>
-                <button type="button" class="mtn-audio-btn ${isBgmOn() ? 'is-on' : ''}" data-quiz-toggle-bgm aria-label="Toggle BGM Kuis">
+                <button type="button" class="mtn-audio-btn ${isBgmOn() ? 'is-on' : ''}" data-quiz-toggle-bgm aria-label="BGM">
                   <i data-lucide="music" class="ic-xs"></i>
                   <span>BGM</span>
                 </button>
                 ${diffStarsHtml}
                 <span class="badge t-indigo">${u.esc(q.bloom_level || 'C3')}</span>
-                <span class="badge t-green">Skor: ${score}/${qIdx + (answered ? 1 : 0)}</span>
-                <button type="button" class="icon-btn" data-close-modal aria-label="Tutup kuis"><i data-lucide="x"></i></button>
+                <span class="badge t-green">${u.esc(t('qb.scoreLabel'))}: ${score}/${qIdx + (answered ? 1 : 0)}</span>
+                <button type="button" class="icon-btn" data-close-modal aria-label="${u.esc(t('common.close'))}"><i data-lucide="x"></i></button>
               </div>
             </div>
 
             <!-- HUD Oksigen & Combo XP -->
             <div class="mtn-quiz-hud" data-oxygen-hud>
-              <div class="mtn-oxygen-bar" aria-label="Oksigen tersisa ${oxygen} dari ${maxOxygen}">
-                <span class="t-xs fw-9 c-muted" style="margin-right:4px">OKSIGEN:</span>
+              <div class="mtn-oxygen-bar" aria-label="O₂ ${oxygen}/${maxOxygen}">
+                <span class="t-xs fw-9 c-muted" style="margin-right:4px">${u.esc(t('mtn.oxygenLabel'))}</span>
                 ${Array.from({ length: maxOxygen }).map((_, i) => {
                   const filled = i < oxygen;
                   const crit = filled && oxygen === 1;
-                  return `<span class="mtn-o2-tank ${filled ? (crit ? 'critical' : '') : 'empty'}" title="Tabung Oksigen ${i + 1}">O₂</span>`;
+                  return `<span class="mtn-o2-tank ${filled ? (crit ? 'critical' : '') : 'empty'}" title="O₂ ${i + 1}">O₂</span>`;
                 }).join('')}
                 <span class="t-xs fw-9 c-ink" style="margin-left:4px">${oxygen}/${maxOxygen}</span>
               </div>
               <div class="flex items-center gap-2">
                 ${combo >= 2
                   ? `<span class="mtn-combo-badge" data-combo-badge>🔥 Combo ×${combo} (+${comboBonusXp} XP)</span>`
-                  : `<span class="t-xs fw-8 c-muted">Jawab benar beruntun untuk Combo XP</span>`}
+                  : `<span class="t-xs fw-8 c-muted">${u.esc(t('mtn.comboHint'))}</span>`}
               </div>
             </div>
 
@@ -813,21 +854,39 @@ EK.views = EK.views || {};
               <div class="card card-pad-sm" style="border-width:2px;border-color:${isCorrect ? '#10B981' : '#F43F5E'};background:${isCorrect ? 'rgba(16,185,129,0.08)' : 'rgba(244,63,94,0.08)'}">
                 <div class="fw-9" style="color:${isCorrect ? '#047857' : '#BE123C'}">
                   ${isCorrect
-                    ? (combo >= 2 ? `✓ Jawaban Benar! 🔥 Combo ×${combo} (+${(combo - 1) * 10} Bonus XP)` : '✓ Jawaban Benar!')
+                    ? (combo >= 2 ? `✓ ${u.esc(t('qb.correct'))} 🔥 Combo ×${combo} (+${(combo - 1) * 10} XP)` : `✓ ${u.esc(t('qb.correct'))}`)
                     : (isMatrix && currentEval
-                        ? `✕ Kurang Tepat (-1 Oksigen) — ${currentEval.correctCount}/${currentEval.totalCount} pernyataan tepat`
-                        : `✕ Kurang Tepat (-1 Oksigen) — Kunci: ${KEYS[expectedIdx]}`)}
+                        ? `✕ ${u.esc(t('qb.wrong'))} (-1 O₂) — ${currentEval.correctCount}/${currentEval.totalCount}`
+                        : `✕ ${u.esc(t('qb.wrong'))} (-1 O₂) — ${u.esc(t('common.answerKeyLabel'))}: ${KEYS[expectedIdx]}`)}
                 </div>
                 <div class="t-sm fw-6 c-ink mt-1" style="line-height:1.55;margin-bottom:0;white-space:pre-line">${solutionHtml}</div>
               </div>
               <div class="flex justify-end">
                 <button type="button" class="btn btn-primary" data-next-q>
-                  <span>${oxygen <= 0 ? 'Lihat Status Oksigen' : (qIdx + 1 >= questions.length ? 'Lihat Hasil & Bintang Pos' : 'Soal Berikutnya')}</span>
+                  <span>${u.esc(oxygen <= 0 ? 'O₂' : (qIdx + 1 >= questions.length ? t('qb.finishAndView') : t('qb.nextQuestion')))}</span>
                   <i data-lucide="arrow-right"></i>
                 </button>
               </div>` : ''}
           </div>`;
         u.icons(mRoot);
+
+        const origBtn = u.$('[data-mtn-toggle-orig]', mRoot);
+        if (origBtn) {
+          origBtn.addEventListener('click', () => {
+            showOriginalQ = !showOriginalQ;
+            renderQuiz();
+
+      if (EK.contentTranslator && typeof EK.contentTranslator.onUpdate === 'function') {
+        unsubQuizCt = EK.contentTranslator.onUpdate((detail) => {
+          if (quizModalClosed || loading || showOriginalQ || !detail || !detail.count) return;
+          clearTimeout(quizCtTimer);
+          quizCtTimer = setTimeout(() => {
+            if (!quizModalClosed && !loading && !showOriginalQ) renderQuiz();
+          }, 120);
+        });
+      }
+          });
+        }
 
         const qSfxBtn = u.$('[data-quiz-toggle-sfx]', mRoot);
         if (qSfxBtn) {
@@ -836,6 +895,16 @@ EK.views = EK.views || {};
             store.updatePrefs({ expeditionSfx: next });
             if (next && audio) audio.playSfx('step_pos');
             renderQuiz();
+
+      if (EK.contentTranslator && typeof EK.contentTranslator.onUpdate === 'function') {
+        unsubQuizCt = EK.contentTranslator.onUpdate((detail) => {
+          if (quizModalClosed || loading || showOriginalQ || !detail || !detail.count) return;
+          clearTimeout(quizCtTimer);
+          quizCtTimer = setTimeout(() => {
+            if (!quizModalClosed && !loading && !showOriginalQ) renderQuiz();
+          }, 120);
+        });
+      }
             render();
           });
         }
@@ -853,6 +922,16 @@ EK.views = EK.views || {};
               }
             }
             renderQuiz();
+
+      if (EK.contentTranslator && typeof EK.contentTranslator.onUpdate === 'function') {
+        unsubQuizCt = EK.contentTranslator.onUpdate((detail) => {
+          if (quizModalClosed || loading || showOriginalQ || !detail || !detail.count) return;
+          clearTimeout(quizCtTimer);
+          quizCtTimer = setTimeout(() => {
+            if (!quizModalClosed && !loading && !showOriginalQ) renderQuiz();
+          }, 120);
+        });
+      }
             render();
           });
         }
@@ -879,6 +958,16 @@ EK.views = EK.views || {};
             }
           }
           renderQuiz();
+
+      if (EK.contentTranslator && typeof EK.contentTranslator.onUpdate === 'function') {
+        unsubQuizCt = EK.contentTranslator.onUpdate((detail) => {
+          if (quizModalClosed || loading || showOriginalQ || !detail || !detail.count) return;
+          clearTimeout(quizCtTimer);
+          quizCtTimer = setTimeout(() => {
+            if (!quizModalClosed && !loading && !showOriginalQ) renderQuiz();
+          }, 120);
+        });
+      }
         };
 
         if (!answered) {
@@ -890,6 +979,16 @@ EK.views = EK.views || {};
                 if (Number.isNaN(rIdx)) return;
                 matrixSelections[rIdx] = vStr === 'true';
                 renderQuiz();
+
+      if (EK.contentTranslator && typeof EK.contentTranslator.onUpdate === 'function') {
+        unsubQuizCt = EK.contentTranslator.onUpdate((detail) => {
+          if (quizModalClosed || loading || showOriginalQ || !detail || !detail.count) return;
+          clearTimeout(quizCtTimer);
+          quizCtTimer = setTimeout(() => {
+            if (!quizModalClosed && !loading && !showOriginalQ) renderQuiz();
+          }, 120);
+        });
+      }
               });
             });
             const confirmBtn = u.$('[data-tf-confirm]', mRoot);
@@ -930,6 +1029,16 @@ EK.views = EK.views || {};
                 }
                 oxygenDepleted = true;
                 renderQuiz();
+
+      if (EK.contentTranslator && typeof EK.contentTranslator.onUpdate === 'function') {
+        unsubQuizCt = EK.contentTranslator.onUpdate((detail) => {
+          if (quizModalClosed || loading || showOriginalQ || !detail || !detail.count) return;
+          clearTimeout(quizCtTimer);
+          quizCtTimer = setTimeout(() => {
+            if (!quizModalClosed && !loading && !showOriginalQ) renderQuiz();
+          }, 120);
+        });
+      }
                 return;
               }
               if (qIdx + 1 >= questions.length) {
@@ -958,6 +1067,16 @@ EK.views = EK.views || {};
                   setTimeout(() => { celebrateVictory = false; }, 3500);
                 }
                 renderQuiz();
+
+      if (EK.contentTranslator && typeof EK.contentTranslator.onUpdate === 'function') {
+        unsubQuizCt = EK.contentTranslator.onUpdate((detail) => {
+          if (quizModalClosed || loading || showOriginalQ || !detail || !detail.count) return;
+          clearTimeout(quizCtTimer);
+          quizCtTimer = setTimeout(() => {
+            if (!quizModalClosed && !loading && !showOriginalQ) renderQuiz();
+          }, 120);
+        });
+      }
                 render();
               } else {
                 qIdx += 1;
@@ -965,6 +1084,16 @@ EK.views = EK.views || {};
                 matrixSelections = [];
                 currentEval = null;
                 renderQuiz();
+
+      if (EK.contentTranslator && typeof EK.contentTranslator.onUpdate === 'function') {
+        unsubQuizCt = EK.contentTranslator.onUpdate((detail) => {
+          if (quizModalClosed || loading || showOriginalQ || !detail || !detail.count) return;
+          clearTimeout(quizCtTimer);
+          quizCtTimer = setTimeout(() => {
+            if (!quizModalClosed && !loading && !showOriginalQ) renderQuiz();
+          }, 120);
+        });
+      }
               }
             });
           }
@@ -972,6 +1101,16 @@ EK.views = EK.views || {};
       };
 
       renderQuiz();
+
+      if (EK.contentTranslator && typeof EK.contentTranslator.onUpdate === 'function') {
+        unsubQuizCt = EK.contentTranslator.onUpdate((detail) => {
+          if (quizModalClosed || loading || showOriginalQ || !detail || !detail.count) return;
+          clearTimeout(quizCtTimer);
+          quizCtTimer = setTimeout(() => {
+            if (!quizModalClosed && !loading && !showOriginalQ) renderQuiz();
+          }, 120);
+        });
+      }
 
       try {
         if (qEngine && typeof qEngine.drawMountainQuestions === 'function') {
@@ -1007,6 +1146,16 @@ EK.views = EK.views || {};
       }
       loading = false;
       renderQuiz();
+
+      if (EK.contentTranslator && typeof EK.contentTranslator.onUpdate === 'function') {
+        unsubQuizCt = EK.contentTranslator.onUpdate((detail) => {
+          if (quizModalClosed || loading || showOriginalQ || !detail || !detail.count) return;
+          clearTimeout(quizCtTimer);
+          quizCtTimer = setTimeout(() => {
+            if (!quizModalClosed && !loading && !showOriginalQ) renderQuiz();
+          }, 120);
+        });
+      }
     };
 
     // RENDER 1: HALAMAN UTAMA PETA 10 LEVEL EKSPEDISI

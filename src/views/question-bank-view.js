@@ -1635,9 +1635,9 @@ EK.views = EK.views || {};
       const typeMeta = bank.QUESTION_TYPES[qItem.type] || bank.QUESTION_TYPES.kasus;
       const diffMeta = (bank.DIFFICULTY_LEVELS && bank.DIFFICULTY_LEVELS[qItem.difficulty || ws.subMeta.difficulty]) || { label: 'HOTS Menengah', i18nKey: 'qb.diffMedium', dotCls: 'is-amber', badgeCls: 'badge-amber' };
       const typeLabel = qItem.question_type === 'true_false_table'
-        ? ${t('common.trueLabel')} / `r
+        ? `${t('common.trueLabel')} / ${t('common.falseLabel')}`
         : qItem.question_type === 'multi_select'
-          ? (t('qb.typeMulti') !== 'qb.typeMulti' ? t('qb.typeMulti') : 'Pilihan Ganda Kompleks')
+          ? (t('qb.typeKompleks') !== 'qb.typeKompleks' ? t('qb.typeKompleks') : 'Pilihan Ganda Kompleks')
           : (typeMeta.i18nKey ? t(typeMeta.i18nKey) : typeMeta.label);
       const diffLabel = diffMeta.i18nKey ? t(diffMeta.i18nKey) : diffMeta.label;
       const pendingAns = ws.pendingOption;
@@ -1663,15 +1663,15 @@ EK.views = EK.views || {};
       const isMultiQ = qItem.question_type === 'multi_select';
 
       const mediaHtml = qRenderer && typeof qRenderer.renderQuestionMedia === 'function'
-        ? qRenderer.renderQuestionMedia((normQ && normQ.media) || qItem.stimulus_media)
-        : (mediaRenderer ? mediaRenderer.renderMediaList(qItem.stimulus_media) : '');
+        ? qRenderer.renderQuestionMedia((normQ && normQ.media) || dispQ.stimulus_media)
+        : (mediaRenderer ? mediaRenderer.renderMediaList(dispQ.stimulus_media) : '');
       const starsHtml = qRenderer && typeof qRenderer.renderDifficultyStars === 'function'
         ? qRenderer.renderDifficultyStars((normQ && normQ.difficulty) || 3)
         : `<span class="badge ${diffMeta.badgeCls}"><i class="diff-dot ${diffMeta.dotCls || 'is-amber'}"></i><span>${u.esc(diffLabel)}</span></span>`;
       const srcBadgeHtml = qRenderer && typeof qRenderer.renderSourceBadge === 'function'
-        ? qRenderer.renderSourceBadge(normQ || qItem)
+        ? qRenderer.renderSourceBadge(normQ || dispQ)
         : '';
-      const mediaBadgesHtml = interactionPanel ? interactionPanel.renderMediaBadges(qItem, 4) : '';
+      const mediaBadgesHtml = interactionPanel ? interactionPanel.renderMediaBadges(dispQ, 4) : '';
       const sourceBarHtml = interactionPanel ? interactionPanel.renderSourceAttribution(dispQ) : '';
 
       let interactionHtml = '';
@@ -1684,7 +1684,7 @@ EK.views = EK.views || {};
           mode: ws.mode,
         });
       } else if (isMatrixQ && qRenderer && typeof qRenderer.renderMatrixTrueFalse === 'function') {
-        interactionHtml = qRenderer.renderMatrixTrueFalse(normQ || qItem, {
+        interactionHtml = qRenderer.renderMatrixTrueFalse(normQ || dispQ, {
           mode: revealed ? 'review' : 'attempt',
           selections: Array.isArray(pendingAns) ? pendingAns : [],
           evaluation: evalObj,
@@ -1692,7 +1692,7 @@ EK.views = EK.views || {};
           showConfirm: false,
         });
       } else if (qRenderer && typeof qRenderer.renderPgOptions === 'function') {
-        interactionHtml = qRenderer.renderPgOptions(normQ || qItem, {
+        interactionHtml = qRenderer.renderPgOptions(normQ || dispQ, {
           mode: revealed ? 'review' : 'attempt',
           selectedIndex: pendingAns,
           pickAttr: 'data-qb-pick',
@@ -1715,7 +1715,7 @@ EK.views = EK.views || {};
             ${retryQueue ? `
               <div class="qb-retry-banner mb-3 inline-flex items-center gap-2">
                 <i data-lucide="repeat" class="ic-xs"></i>
-                <span><b>Mode Latih Ulang Soal Salah</b> · Soal ke-${Math.max(1, retryPos + 1)} dari ${retryQueue.length}</span>
+                <span><b>${u.esc(t('qb.retryWrong'))}</b> · ${Math.max(1, retryPos + 1)} / ${retryQueue.length}</span>
               </div>
             ` : ''}
 
@@ -1738,7 +1738,7 @@ EK.views = EK.views || {};
             </div>
 
             <!-- Teks Soal + Media Visual Tepat di Bawah Teks Soal -->
-            <div class="qb-stem">${formatRichText((normQ && normQ.prompt) || qItem.stem)}</div>
+            <div class="qb-stem">${formatRichText((normQ && normQ.prompt) || dispQ.stem || qItem.stem)}</div>
 
             ${mediaHtml}
 
@@ -1750,9 +1750,9 @@ EK.views = EK.views || {};
             ${revealed && qRenderer && typeof qRenderer.renderSolutionToggleBlock === 'function' ? `
               <div class="mt-3">
                 <div class="qb-ws-verdict ${isOkNow ? 'is-ok' : 'is-err'} mb-2">
-                  <strong>${u.esc(isOkNow ? '✓ Jawabanmu Tepat! (+15 XP)' : (isMatrixQ && evalObj && evalObj.summary ? `✕ ${evalObj.summary}` : `✕ Kurang Tepat — Kunci: ${LETTERS[qItem.correctIndex] || '-'}`))}</strong>
+                  <strong>${u.esc(isOkNow ? `✓ ${t('qb.correct')} (+15 XP)` : (isMatrixQ && evalObj && evalObj.summary ? `✕ ${lc(evalObj.summary)}` : `✕ ${t('qb.wrong')} — ${t('common.answerKeyLabel')}: ${LETTERS[qItem.correctIndex] || '-'}`))}</strong>
                 </div>
-                ${qRenderer.renderSolutionToggleBlock(normQ || qItem, {
+                ${qRenderer.renderSolutionToggleBlock(normQ || dispQ, {
                   expanded: wsSolOpen,
                   toggleAttr: 'data-qb-toggle-ws-sol',
                   toggleValue: String(ws.qIndex),

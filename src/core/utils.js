@@ -587,6 +587,8 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
   // Sequential Quiz Runner (GO Expert x Duolingo 3D)
   u.quiz = (el, questions, opts = {}) => {
+    const t = (k, p) => (EK.t ? EK.t(k, p) : k);
+    const lc = (txt, id) => (EK.i18n && EK.i18n.localizeContent ? EK.i18n.localizeContent(txt, id || null) : txt);
     const qs = questions.map(u.prepQ);
     const xpPer = opts.xpPer ?? 25;
     const KEYS = ['A', 'B', 'C', 'D', 'E'];
@@ -597,20 +599,19 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       el.innerHTML = `
         <div class="flex items-center justify-between gap-2 mb-3">
           <div class="flex items-center gap-2">
-            <span class="badge t-indigo"><i data-lucide="list-checks"></i>Soal ${idx + 1} dari ${qs.length}</span>
-            <span class="badge badge-outline">Pilihan Ganda A–E</span>
+            <span class="badge t-indigo"><i data-lucide="list-checks"></i>${idx + 1} / ${qs.length}</span>
           </div>
-          <span class="badge t-gold"><i data-lucide="zap"></i>+${xpPer} XP / soal</span>
+          <span class="badge t-gold"><i data-lucide="zap"></i>+${xpPer} XP</span>
         </div>
         <div class="prog sm mb-5"><span style="width:${((idx + 0.15) / qs.length) * 100}%"></span></div>
         <div class="q-card mb-4">
-          <p class="q-text">${q.q}</p>
+          <p class="q-text">${u.esc(q.q)}</p>
         </div>
         <div class="stack-3" data-opts>
           ${q.opts.map((o, i) => `
             <button class="opt" data-i="${i}">
               <span class="key">${KEYS[i]}</span>
-              <span class="flex-1">${o}</span>
+              <span class="flex-1">${u.esc(o)}</span>
             </button>`).join('')}
         </div>
         <div class="fb mt-4"></div>`;
@@ -631,25 +632,27 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       opts.onAnswer && opts.onAnswer(ok, q, btn);
 
       const last = idx === qs.length - 1;
-      const steps = u.expSteps(q.exp, q.opts[q.a]);
+      const steps = Array.isArray(q.solution) && q.solution.length
+        ? q.solution.map((s) => u.esc(s))
+        : (q.exp || q.explanation ? [u.esc(q.exp || q.explanation)] : [u.esc(lc('Evaluasi hubungan antarvariabel ekonomi sesuai teori.', 'quiz:fallbackExp'))]);
       u.$('.fb', el).innerHTML = `
         <div class="feedback ${ok ? 'ok' : 'bad'}">
           <div class="feedback-title">
             <span class="fb-ic"><i data-lucide="${ok ? 'circle-check' : 'circle-x'}"></i></span>
             <div>
-              <div>${ok ? 'Tepat Sekali! Analisis Ekonomi Kamu Akurat' : 'Belum Tepat — Mari Bedah Konsepnya'}</div>
-              <div class="t-xs fw-7 c-muted">Kunci Jawaban: <b>${KEYS[q.a]}. ${q.opts[q.a]}</b></div>
+              <div>${u.esc(ok ? t('qb.correct') : t('qb.wrong'))}</div>
+              <div class="t-xs fw-7 c-muted">${u.esc(t('common.answerKeyLabel'))}: <b>${KEYS[q.a]}. ${u.esc(q.opts[q.a])}</b></div>
             </div>
           </div>
           <div class="card card-pad-sm mt-3" style="background:var(--bg-card)">
-            <div class="eyebrow mb-2">Step-by-Step Pembahasan</div>
+            <div class="eyebrow mb-2">${u.esc(t('common.solutionHeading'))}</div>
             <div class="steps">
               ${steps.map((s) => `<div class="step"><div class="step-body">${s}</div></div>`).join('')}
             </div>
           </div>
           <div class="flex justify-end mt-4">
             <button class="btn ${ok ? 'btn-primary' : 'btn-sky'} next">
-              <span>${last ? 'Lihat Hasil Evaluasi' : 'Soal Berikutnya'}</span>
+              <span>${u.esc(last ? t('qb.finishAndView') : t('qb.nextQuestion'))}</span>
               <i data-lucide="arrow-right"></i>
             </button>
           </div>
@@ -666,9 +669,9 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
             <i data-lucide="${pct >= 67 ? 'trophy' : 'target'}"></i>
           </div>
           <div class="display t-3xl fw-9 c-ink mt-3">${score} / ${qs.length} <span class="t-lg c-muted">(${pct}%)</span></div>
-          <p class="c-muted fw-6 mt-1">${pct === 100 ? 'Sempurna! Penguasaan materi kamu sudah setara standar lulus puncak.' : pct >= 67 ? 'Bagus! Tinggal sedikit latihan lagi untuk mencapai 100%.' : 'Jangan menyerah — ulas kembali rangkuman materi dan rumus lalu coba lagi.'}</p>
+          <p class="c-muted fw-6 mt-1">${u.esc(pct >= 80 ? t('qb.predMasterSub') : pct >= 67 ? t('qb.predGoodSub') : t('qb.predRetrySub'))}</p>
           <div class="flex justify-center flex-wrap gap-3 mt-5">
-            <button class="btn btn-white retry"><i data-lucide="rotate-ccw"></i>Kerjakan Ulang</button>
+            <button class="btn btn-white retry"><i data-lucide="rotate-ccw"></i>${u.esc(t('common.retry'))}</button>
             ${opts.extraButton || ''}
           </div>
         </div>`;
