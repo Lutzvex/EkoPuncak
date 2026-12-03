@@ -56,7 +56,7 @@ export default function LearningScreen({ navigation, route }) {
     saveVideoNote,
     markPdfRead,
   } = useSyncState();
-  const { theme, tr } = useTheme();
+  const { theme, t, tr } = useTheme();
 
   const initialTab = route?.params?.initialTab === 'pdfs' ? 'pdfs' : 'curriculum';
   const [mainTab, setMainTab] = useState(initialTab); // 'curriculum' | 'pdfs'
@@ -299,21 +299,27 @@ export default function LearningScreen({ navigation, route }) {
           </TouchableOpacity>
         ) : null}
         <View style={{ flex: 1, minWidth: 0 }}>
-          <T style={[styles.headerTitle, { color: theme.text }]}>Belajar & Materi</T>
+          <Text style={[styles.headerTitle, { color: theme.text }]}>{t('nav.learning')}</Text>
           <Text style={[styles.headerSub, { color: theme.muted }]} numberOfLines={1}>
-            {`Kelas ${userGrade} (${gTheme.phase || 'SMA'}) · ${tbReadCount}/${allGradeTextbooks.length} PDF Dibaca · ${unifiedProgress?.classMasteryPct ?? 0}% Tuntas`}
+            {t('learn.pdfReadSummary', {
+              grade: userGrade,
+              phase: gTheme.phase || 'SMA',
+              read: tbReadCount,
+              total: allGradeTextbooks.length,
+              pct: unifiedProgress?.classMasteryPct ?? 0,
+            })}
           </Text>
         </View>
         <View style={[styles.gradePill, { backgroundColor: gTheme.soft }]}>
-          <Text style={{ fontSize: 11, fontWeight: '900', color: gTheme.dark }}>{`Kelas ${userGrade}`}</Text>
+          <Text style={{ fontSize: 11, fontWeight: '900', color: gTheme.dark }}>{t('common.gradeLabel', { grade: userGrade })}</Text>
         </View>
       </View>
 
       {/* 2 Tab Utama Bersih & Fokus */}
       <View style={[styles.topTabBar, { backgroundColor: theme.card, borderBottomColor: theme.border }]}>
         {[
-          { id: 'curriculum', icon: 'play-circle-outline', label: `Kurikulum & Video · Kelas ${userGrade}` },
-          { id: 'pdfs', icon: 'book-outline', label: `Buku Paket & Rangkuman (${allGradeTextbooks.length})` },
+          { id: 'curriculum', icon: 'play-circle-outline', label: `${t('learn.tabCurriculum')} · ${t('common.gradeLabel', { grade: userGrade })}` },
+          { id: 'pdfs', icon: 'book-outline', label: `${t('learn.tabPdfs')} (${allGradeTextbooks.length})` },
         ].map((tb) => {
           const active = mainTab === tb.id;
           return (

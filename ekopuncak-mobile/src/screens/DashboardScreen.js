@@ -52,6 +52,7 @@ import {
 
 const GRADE_ECOSYSTEM_META = {
   10: {
+    phaseCode: 'E',
     badge: 'Kelas 10 · Fase E',
     trail: 'mikro',
     maxPos: 12,
@@ -64,6 +65,7 @@ const GRADE_ECOSYSTEM_META = {
     ],
   },
   11: {
+    phaseCode: 'F1',
     badge: 'Kelas 11 · Fase F1',
     trail: 'makro',
     maxPos: 10,
@@ -76,6 +78,7 @@ const GRADE_ECOSYSTEM_META = {
     ],
   },
   12: {
+    phaseCode: 'F2',
     badge: 'Kelas 12 · Fase F2',
     trail: 'akuntansi',
     maxPos: 9,
@@ -354,13 +357,13 @@ export default function DashboardScreen({ navigation }) {
           </TouchableOpacity>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={[styles.greeting, { color: theme.text, fontSize: fs(17.5) }]} numberOfLines={1}>
-              {`${tr('Halo')}, ${firstName}!`}
+              {t('dash.helloName', { name: firstName })}
             </Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 3 }}>
               <View style={[styles.gradeLockedPill, { backgroundColor: theme.isDark ? theme.accentSoft : '#ECFDF5', borderColor: theme.isDark ? 'rgba(52,211,153,0.35)' : '#A7F3D0' }]}>
-                <T style={[styles.gradeLockedTxt, { color: theme.isDark ? '#6EE7B7' : '#047857' }]} numberOfLines={1}>
-                  {gMeta.badge}
-                </T>
+                <Text style={[styles.gradeLockedTxt, { color: theme.isDark ? '#6EE7B7' : '#047857' }]} numberOfLines={1}>
+                  {t('dash.gradePhase', { grade: userGrade, phase: gMeta.phaseCode || 'E' })}
+                </Text>
               </View>
             </View>
           </View>
@@ -400,7 +403,7 @@ export default function DashboardScreen({ navigation }) {
                 <View style={styles.heroEyebrowPill}>
                   <Ionicons name="sparkles" size={11} color="#D1FAE5" />
                   <Text style={styles.heroEyebrowTxt} numberOfLines={1}>
-                    {`Ekspedisi ${t('common.gradeLabel', { grade: userGrade })} · Lv.${levelInfo.level}`}
+                    {t('dash.expeditionBadge', { grade: userGrade, level: levelInfo.level })}
                   </Text>
                 </View>
                 <View style={styles.heroSeasonPill}>
@@ -445,7 +448,7 @@ export default function DashboardScreen({ navigation }) {
             style={styles.heroCtaBtn}
           >
             <Ionicons name="trail-sign" size={16} color="#047857" />
-            <Text style={styles.heroCtaTxt}>{tr('Lanjut Mendaki →')}</Text>
+            <Text style={styles.heroCtaTxt}>{`${t('dash.continueClimb')} →`}</Text>
           </TouchableOpacity>
         </LinearGradient>
 
@@ -460,12 +463,12 @@ export default function DashboardScreen({ navigation }) {
                 <Ionicons name="flame" size={17} color="#F97316" />
               </View>
               <View>
-                <T style={[styles.cardSectionTitle, { color: theme.text }]}>
-                  {`${streakCount} hari beruntun`}
-                </T>
-                <T style={{ fontSize: 11.5, fontWeight: '600', color: theme.muted }}>
-                  Rentetan Belajar Mingguan
-                </T>
+                <Text style={[styles.cardSectionTitle, { color: theme.text }]}>
+                  {`${streakCount} ${t('dash.daysInRow')}`}
+                </Text>
+                <Text style={{ fontSize: 11.5, fontWeight: '600', color: theme.muted }}>
+                  {t('dash.weeklyStreakSub')}
+                </Text>
               </View>
             </View>
             <View style={styles.weekDotsRow}>
@@ -493,7 +496,7 @@ export default function DashboardScreen({ navigation }) {
             <View style={styles.rowBetweenTight}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <Ionicons name="sunny-outline" size={15} color="#D97706" />
-                <T style={{ fontSize: 12.5, fontWeight: '700', color: theme.text }}>Target XP Harian</T>
+                <Text style={{ fontSize: 12.5, fontWeight: '700', color: theme.text }}>{t('dash.dailyXpTarget')}</Text>
               </View>
               <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#D97706' }}>
                 {`${xpTodayVal}/${dailyTargetVal} XP (${dailyPct}%)`}
@@ -508,22 +511,26 @@ export default function DashboardScreen({ navigation }) {
         {/* Peta Progres Singkat Kelas Aktif (Title Case Bersih, Anti ALL CAPS) */}
         <View style={[styles.surfaceCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
           <View style={styles.rowBetweenTight}>
-            <T style={[styles.gradeMapBadge, { color: theme.accentDark }]}>
-              {`Peta Progres Kelas ${userGrade} · ${masteredChaptersCount}/${totalChaptersCount} Bab Tuntas`}
-            </T>
+            <Text style={[styles.gradeMapBadge, { color: theme.accentDark }]}>
+              {t('dash.progressMapTitle', { grade: userGrade, done: masteredChaptersCount, total: totalChaptersCount })}
+            </Text>
             <View style={[styles.softPillBadge, { backgroundColor: theme.accentSoft }]}>
               <Text style={{ fontSize: 11, fontWeight: '800', color: theme.accentDark }}>
                 {`${masteryPct}%`}
               </Text>
             </View>
           </View>
-          <T style={[styles.gradeMapTitle, { color: theme.text }]} numberOfLines={2}>
+          <Text style={[styles.gradeMapTitle, { color: theme.text }]} numberOfLines={2}>
             {nextActiveChapter
               ? (unifiedProgress?.allChaptersMastered
-                  ? `Semua Bab Kelas ${userGrade} Tuntas! Siap Ujian Puncak`
-                  : `Lanjut Bab ${nextActiveChapter.no}: ${nextChapterCleanTitle} (${nextActiveDetail?.progress ?? 0}%)`)
+                  ? t('dash.allChaptersDone', { grade: userGrade })
+                  : t('dash.continueChapter', {
+                      no: nextActiveChapter.no,
+                      title: nextChapterCleanTitle,
+                      pct: nextActiveDetail?.progress ?? 0,
+                    }))
               : gMeta.mapTitle}
-          </T>
+          </Text>
           <View style={styles.pillarGrid}>
             {gMeta.pillars.map((pText, idx) => (
               <View key={idx} style={[styles.pillarItem, { backgroundColor: theme.elevated }]}>
@@ -538,7 +545,7 @@ export default function DashboardScreen({ navigation }) {
         <View style={styles.statsGrid}>
           <View style={[styles.statCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <View style={styles.statTopRow}>
-              <T style={[styles.statLabel, { color: theme.muted }]} numberOfLines={1}>Target Hari Ini</T>
+              <Text style={[styles.statLabel, { color: theme.muted }]} numberOfLines={1}>{t('dash.todayTarget')}</Text>
               <View style={[styles.statIconWrap, { backgroundColor: theme.isDark ? 'rgba(16,185,129,0.16)' : '#ECFDF5' }]}>
                 <Ionicons name="flag-outline" size={15} color="#059669" />
               </View>
@@ -554,7 +561,7 @@ export default function DashboardScreen({ navigation }) {
 
           <View style={[styles.statCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <View style={styles.statTopRow}>
-              <T style={[styles.statLabel, { color: theme.muted }]} numberOfLines={1}>Video Ditonton</T>
+              <Text style={[styles.statLabel, { color: theme.muted }]} numberOfLines={1}>{t('dash.videosWatched')}</Text>
               <View style={[styles.statIconWrap, { backgroundColor: theme.isDark ? 'rgba(37,99,235,0.18)' : '#EFF6FF' }]}>
                 <Ionicons name="play-circle-outline" size={16} color="#2563EB" />
               </View>
@@ -565,12 +572,12 @@ export default function DashboardScreen({ navigation }) {
             <View style={[styles.miniBarTrack, { backgroundColor: theme.elevated }]}>
               <View style={[styles.miniBarFill, { width: `${videoPct}%`, backgroundColor: '#2563EB' }]} />
             </View>
-            <Text style={[styles.statSub, { color: theme.muted }]}>+20 XP / video</Text>
+            <Text style={[styles.statSub, { color: theme.muted }]}>+20 XP / {t('common.video').toLowerCase()}</Text>
           </View>
 
           <View style={[styles.statCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <View style={styles.statTopRow}>
-              <T style={[styles.statLabel, { color: theme.muted }]} numberOfLines={1}>Buku Paket PDF</T>
+              <Text style={[styles.statLabel, { color: theme.muted }]} numberOfLines={1}>{t('dash.textbookPdf')}</Text>
               <View style={[styles.statIconWrap, { backgroundColor: theme.isDark ? 'rgba(245,158,11,0.18)' : '#FEF3C7' }]}>
                 <Ionicons name="book-outline" size={15} color="#D97706" />
               </View>
@@ -586,7 +593,7 @@ export default function DashboardScreen({ navigation }) {
 
           <View style={[styles.statCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <View style={styles.statTopRow}>
-              <T style={[styles.statLabel, { color: theme.muted }]} numberOfLines={1}>Penguasaan Kelas</T>
+              <Text style={[styles.statLabel, { color: theme.muted }]} numberOfLines={1}>{t('dash.classMasteryShort')}</Text>
               <View style={[styles.statIconWrap, { backgroundColor: theme.isDark ? 'rgba(124,58,237,0.18)' : '#F5F3FF' }]}>
                 <Ionicons name="ribbon-outline" size={15} color="#7C3AED" />
               </View>
@@ -595,7 +602,7 @@ export default function DashboardScreen({ navigation }) {
             <View style={[styles.miniBarTrack, { backgroundColor: theme.elevated }]}>
               <View style={[styles.miniBarFill, { width: `${masteryPct}%`, backgroundColor: '#7C3AED' }]} />
             </View>
-            <Text style={[styles.statSub, { color: theme.muted }]}>{curTrailPos}/{maxPos} Pos tuntas</Text>
+            <Text style={[styles.statSub, { color: theme.muted }]}>{t('dash.posCompleted', { done: curTrailPos, total: maxPos })}</Text>
           </View>
         </View>
 
@@ -610,10 +617,10 @@ export default function DashboardScreen({ navigation }) {
               <Ionicons name="trail-sign-outline" size={20} color="#059669" />
             </View>
             <Text style={[styles.quickActionTitle, { color: theme.text }]} numberOfLines={1}>
-              {`Pos ${nextPosIndex}`}
+              {t('dash.posLabel', { num: nextPosIndex })}
             </Text>
             <Text style={[styles.quickActionSub, { color: theme.muted }]} numberOfLines={1}>
-              {`${curTrailPos}/${maxPos} Pos`}
+              {t('dash.posCount', { done: curTrailPos, total: maxPos })}
             </Text>
           </TouchableOpacity>
 
@@ -629,7 +636,7 @@ export default function DashboardScreen({ navigation }) {
               {t('nav.questionBankShort')}
             </Text>
             <Text style={[styles.quickActionSub, { color: theme.muted }]} numberOfLines={1}>
-              Latihan HOTS
+              {t('dash.hotsDrillShort')}
             </Text>
           </TouchableOpacity>
 
@@ -645,7 +652,7 @@ export default function DashboardScreen({ navigation }) {
               {t('nav.leagueShort')}
             </Text>
             <Text style={[styles.quickActionSub, { color: theme.muted }]} numberOfLines={1}>
-              Misi & Peringkat
+              {t('dash.missionsRankShort')}
             </Text>
           </TouchableOpacity>
         </View>
@@ -654,27 +661,27 @@ export default function DashboardScreen({ navigation }) {
         <View style={styles.sectionHeader}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <T style={[styles.sectionTitle, { color: theme.text }]}>
-                {`Belajar & Materi · Kelas ${userGrade}`}
-              </T>
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>
+                {`${t('nav.learning')} · ${t('common.gradeLabel', { grade: userGrade })}`}
+              </Text>
               <Text style={{ fontSize: 11.5, fontWeight: '600', color: theme.muted, marginTop: 2 }}>
-                {`${gradeChapters.length} Bab · ${gradeVideos.length} Video · ${gradeTextbooks.length} PDF`}
+                {t('learn.chapterMetaCounts', { chapters: gradeChapters.length, videos: gradeVideos.length, pdfs: gradeTextbooks.length })}
               </Text>
             </View>
             <TouchableOpacity
               onPress={() => navigation.navigate('Learning', { initialTab: libTab === 'pdfs' ? 'pdfs' : 'curriculum' })}
               style={[styles.fullScreenPill, { backgroundColor: theme.accentSoft }]}
             >
-              <Text style={{ fontSize: 11.5, fontWeight: '800', color: theme.accentDark }}>Layar Penuh</Text>
+              <Text style={{ fontSize: 11.5, fontWeight: '800', color: theme.accentDark }}>{t('dash.fullScreen')}</Text>
               <Ionicons name="open-outline" size={12} color={theme.accentDark} />
             </TouchableOpacity>
           </View>
 
           <View style={[styles.segmentedTrack, { backgroundColor: theme.bgSoft, borderColor: theme.border }]}>
             {[
-              { id: 'videos', label: 'Kurikulum' },
-              { id: 'pdfs', label: 'Buku Paket' },
-              { id: 'bookmarks', label: 'Tersimpan' },
+              { id: 'videos', label: t('learn.tabCurShort') },
+              { id: 'pdfs', label: t('learn.tabBookShort') },
+              { id: 'bookmarks', label: t('learn.tabSavedShort') },
             ].map((tb) => {
               const isAct = libTab === tb.id;
               return (
@@ -689,7 +696,7 @@ export default function DashboardScreen({ navigation }) {
                     ],
                   ]}
                 >
-                  <T
+                  <Text
                     style={[
                       styles.segmentedTabTxt,
                       { color: isAct ? theme.accentDark : theme.muted },
@@ -698,7 +705,7 @@ export default function DashboardScreen({ navigation }) {
                     numberOfLines={1}
                   >
                     {tb.label}
-                  </T>
+                  </Text>
                 </TouchableOpacity>
               );
             })}
@@ -709,7 +716,11 @@ export default function DashboardScreen({ navigation }) {
             <TextInput
               value={searchQuery}
               onChangeText={setSearchQuery}
-              placeholder={tr(libTab === 'pdfs' ? `Cari buku paket atau ringkasan Kelas ${userGrade}...` : `Cari bab, video, atau konsep Kelas ${userGrade}...`)}
+              placeholder={
+                libTab === 'pdfs'
+                  ? t('learn.searchPdfsPlaceholder', { grade: userGrade })
+                  : t('learn.searchVideosPlaceholder', { grade: userGrade })
+              }
               placeholderTextColor={theme.faint}
               style={[styles.searchInput, { color: theme.text }]}
             />
@@ -749,7 +760,7 @@ export default function DashboardScreen({ navigation }) {
                       </View>
                       <View style={[styles.chPctPill, { backgroundColor: mastered ? '#DCFCE7' : theme.elevated }]}>
                         <Text style={{ fontWeight: '800', fontSize: 10.5, color: mastered ? '#15803D' : theme.muted }}>
-                          {mastered ? 'Tuntas ✓' : `${chPct}%`}
+                          {mastered ? `${t('learn.doneShort')} ✓` : `${chPct}%`}
                         </Text>
                       </View>
                       <View style={{ flex: 1 }} />

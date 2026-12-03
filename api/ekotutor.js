@@ -1,6 +1,6 @@
 // Server-side EkoTutor AI proxy (Vercel serverless function).
 // Reads API keys from server env vars, enforces CORS allowlist, Supabase JWT auth,
-// rate limiting, payload/magic-byte validation, and Gemini -> Groq fallback routing.
+// rate limiting, payload/magic-byte validation, and fast Groq -> Gemini fallback within <8.5s budget.
 
 const https = require('node:https');
 
@@ -122,7 +122,12 @@ const EXTRA_ALLOWED_ORIGINS = String(process.env.ALLOWED_ORIGINS || '')
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX_REQUESTS = Math.max(5, Number(process.env.AI_RATE_LIMIT_PER_MIN) || 20);
 const RATE_MIN_GAP_MS = Math.max(500, Number(process.env.AI_MIN_COOLDOWN_MS) || 1800);
-const UPSTREAM_TIMEOUT_MS = Math.max(4000, Math.min(25000, Number(process.env.AI_TIMEOUT_MS) || 14000));
+const TOTAL_REQUEST_BUDGET_MS = 8500;
+const PRIMARY_PROVIDER_TIMEOUT_MS = 4200;
+const FALLBACK_PROVIDER_TIMEOUT_MS = 3800;
+const AUTH_FETCH_TIMEOUT_MS = 2200;
+const AUTH_FALLBACK_TIMEOUT_MS = 1800;
+const UPSTREAM_TIMEOUT_MS = Math.max(3500, Math.min(TOTAL_REQUEST_BUDGET_MS, Number(process.env.AI_TIMEOUT_MS) || TOTAL_REQUEST_BUDGET_MS));
 
 const MAX_BODY_BYTES = Math.floor(3.5 * 1024 * 1024); // 3.5 MB batas aman Vercel
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MB setelah decode
@@ -254,7 +259,7 @@ async function verifySupabaseJwt(authInput) {
   let dataObj = null;
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 8000);
+  const timer = setTimeout(() => controller.abort(), AUTH_FETCH_TIMEOUT_MS);
   try {
     let res;
     try {
@@ -269,7 +274,7 @@ async function verifySupabaseJwt(authInput) {
         `[EkoTutor Auth] fetch_retry_https host=${host} code=${code} cause=${causeMsg}`
       );
       try {
-        const fbRes = await httpsGetJsonFallback(authUrl, authHeaders, 6500);
+        const fbRes = await httpsGetJsonFallback(authUrl, authHeaders, AUTH_FALLBACK_TIMEOUT_MS);
         status = fbRes.status;
         ok = fbRes.ok;
         try {
@@ -786,15 +791,17 @@ function attachReferenceContextToMessages(
   return cloned;
 }
 
-async function callGroq({ groqKey, messages, systemPrompt, temperature, maxTokens, jsonMode, image, signal }) {
+async function callGroq({ groqKey, messages, systemPrompt, temperature, maxTokens, jsonMode, image, voiceMode, deadline, providerTimeoutMs }) {
   const isVision = Boolean(image);
   const primaryModel = isVision
-    ? cleanEnv(process.env.GROQ_VISION_MODEL) || 'qwen/qwen3.8-27b'
-    : cleanEnv(process.env.GROQ_TEXT_MODEL) || cleanEnv(process.env.GROQ_MODEL) || 'openai/gpt-oss-120b';
+    ? cleanEnv(process.env.GROQ_VISION_MODEL) || 'meta-llama/llama-4-scout-17b-16e-instruct'
+    : voiceMode
+      ? cleanEnv(process.env.GROQ_VOICE_MODEL) || 'llama-3.3-70b-versatile'
+      : cleanEnv(process.env.GROQ_TEXT_MODEL) || cleanEnv(process.env.GROQ_MODEL) || 'llama-3.3-70b-versatile';
 
   const candidateModels = isVision
     ? [primaryModel]
-    : Array.from(new Set([primaryModel, 'openai/gpt-oss-20b']));
+    : Array.from(new Set([primaryModel, 'llama-3.1-8b-instant']));
 
   let lastUserIdx = -1;
   for (let i = messages.length - 1; i >= 0; i--) {
@@ -820,11 +827,17 @@ async function callGroq({ groqKey, messages, systemPrompt, temperature, maxToken
     return { role: m.role, content: m.content };
   });
 
-  let lastStatus = 502;
+  const providerDeadline = Math.min(deadline, Date.now() + (providerTimeoutMs || PRIMARY_PROVIDER_TIMEOUT_MS));
+  let lastStatus = 503;
   let lastErrorMsg = 'Layanan AI sedang sibuk. Coba beberapa saat lagi.';
+  let lastReason = 'groq_failed';
 
   for (const model of candidateModels) {
-    if (signal && signal.aborted) break;
+    const remainMs = providerDeadline - Date.now();
+    if (remainMs <= 350) {
+      lastReason = 'groq_timeout';
+      break;
+    }
 
     const payload = {
       model,
@@ -833,52 +846,67 @@ async function callGroq({ groqKey, messages, systemPrompt, temperature, maxToken
       max_tokens: maxTokens,
     };
 
-    // Hanya aktifkan response_format json_object saat jsonMode & tidak meminta array root / vision
     if (jsonMode && !isVision && /json/i.test(systemPrompt) && !/json\s+array/i.test(systemPrompt)) {
       payload.response_format = { type: 'json_object' };
     }
 
-    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${groqKey}`,
-      },
-      body: JSON.stringify(payload),
-      signal,
-    });
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), remainMs);
+    try {
+      const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${groqKey}`,
+        },
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      });
 
-    if (!res.ok) {
-      let upstreamMsg = '';
-      try {
-        const errJson = await res.json();
-        upstreamMsg = String(errJson?.error?.message || errJson?.message || '').slice(0, 140);
-      } catch (e) {}
-      lastStatus = res.status === 429 ? 429 : 502;
-      lastErrorMsg = upstreamMsg
-        ? `Groq (${model}) mengembalikan HTTP ${res.status}: ${upstreamMsg}`
-        : `Groq (${model}) gagal merespons (HTTP ${res.status}).`;
-      // Jika 400/404/429/5xx, lanjut coba model cadangan Groq berikutnya
-      continue;
-    }
+      if (!res.ok) {
+        let upstreamMsg = '';
+        try {
+          const errJson = await res.json();
+          upstreamMsg = redactSensitiveTokens(errJson?.error?.message || errJson?.message || '');
+        } catch (e) {}
+        console.error(
+          `[EkoTutor Groq] model=${model} status=${res.status}${upstreamMsg ? ` msg=${upstreamMsg}` : ''}`
+        );
+        lastStatus = res.status === 429 ? 429 : 503;
+        lastReason = `groq_http_${res.status}`;
+        lastErrorMsg = 'Layanan AI sedang sibuk. Coba beberapa saat lagi.';
+        continue;
+      }
 
-    const data = await res.json();
-    const text = data?.choices?.[0]?.message?.content || '';
-    if (text) {
-      return {
-        ok: true,
-        text: stripArtifacts(text),
-        provider: isVision ? 'groq_vision' : 'groq_proxy',
-        model,
-      };
+      const data = await res.json();
+      const text = data?.choices?.[0]?.message?.content || '';
+      if (text) {
+        return {
+          ok: true,
+          text: stripArtifacts(text),
+          provider: isVision ? 'groq_vision' : 'groq_proxy',
+          model,
+        };
+      }
+      lastStatus = 503;
+      lastReason = 'groq_empty_reply';
+      lastErrorMsg = 'Respons AI kosong.';
+    } catch (err) {
+      const isAbort = err && err.name === 'AbortError';
+      const safeErr = redactSensitiveTokens(err && (err.message || err.name || 'NetworkError'));
+      console.error(`[EkoTutor Groq] model=${model} ${isAbort ? 'timeout' : `exception=${safeErr}`}`);
+      lastStatus = 503;
+      lastReason = isAbort ? 'groq_timeout' : 'groq_network_error';
+      if (isAbort) break;
+    } finally {
+      clearTimeout(timer);
     }
-    lastStatus = 502;
-    lastErrorMsg = `Respons AI dari ${model} kosong.`;
   }
 
   return {
     ok: false,
     status: lastStatus,
+    reason: lastReason,
     error: lastErrorMsg,
   };
 }
@@ -938,11 +966,15 @@ function buildGeminiContents(messages, image) {
   return normalized;
 }
 
-function resolveGeminiThinkingLevel({ thinkingMode, voiceMode, hasImage, hasDocument }) {
-  if (voiceMode) return 'low';
-  if (thinkingMode) return 'high';
-  if (hasImage || hasDocument) return 'medium';
-  return 'low';
+function buildGeminiGenerationConfig(model, { maxTokens, jsonMode, isVision }) {
+  const generationConfig = {
+    maxOutputTokens: maxTokens,
+  };
+  if (/gemini-2\.5/i.test(model)) {
+    generationConfig.thinkingConfig = { thinkingBudget: 0 };
+  }
+  if (jsonMode && !isVision) generationConfig.responseMimeType = 'application/json';
+  return generationConfig;
 }
 
 function extractGeminiResponseText(data) {
@@ -966,41 +998,33 @@ async function callGemini({
   maxTokens,
   jsonMode,
   image,
-  thinkingMode,
-  voiceMode,
-  hasDocument,
-  signal,
+  deadline,
+  providerTimeoutMs,
 }) {
   const isVision = Boolean(image);
-  const primaryModel = cleanEnv(process.env.GEMINI_PRIMARY_MODEL) || 'gemini-3.8-flash';
-  const fallbackModel = cleanEnv(process.env.GEMINI_FALLBACK_MODEL) || 'gemini-3.5-flash-lite';
-  const models = Array.from(new Set([primaryModel, fallbackModel].filter(Boolean)));
+  const primaryModel = cleanEnv(process.env.GEMINI_PRIMARY_MODEL) || 'gemini-2.5-flash';
+  const fallbackModel = cleanEnv(process.env.GEMINI_FALLBACK_MODEL) || 'gemini-2.5-flash-lite';
+  const models = Array.from(new Set([primaryModel, fallbackModel, 'gemini-2.5-flash'].filter(Boolean)));
 
   const contents = buildGeminiContents(messages, image);
-  const thinkingLevel = resolveGeminiThinkingLevel({
-    thinkingMode,
-    voiceMode,
-    hasImage: isVision,
-    hasDocument,
-  });
+  const providerDeadline = Math.min(deadline, Date.now() + (providerTimeoutMs || FALLBACK_PROVIDER_TIMEOUT_MS));
 
-  // PENTING: JANGAN kirim `temperature`, `top_p`, atau `top_k` ke keluarga Gemini 3.6+/3.8
-  const generationConfig = {
-    maxOutputTokens: maxTokens,
-    thinkingConfig: {
-      thinkingLevel,
-    },
-  };
-  if (jsonMode && !isVision) generationConfig.responseMimeType = 'application/json';
-
-  let lastStatus = 502;
+  let lastStatus = 503;
   let lastErrorMsg = 'Layanan Gemini AI sedang sibuk. Coba beberapa saat lagi.';
+  let lastReason = 'gemini_failed';
 
   for (const model of models) {
-    if (signal && signal.aborted) break;
-    // WAJIB lewat REST v1beta tanpa query ?key=... — auth dikirim di header `x-goog-api-key`
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    const remainMs = providerDeadline - Date.now();
+    if (remainMs <= 350) {
+      lastReason = 'gemini_timeout';
+      break;
+    }
 
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    const generationConfig = buildGeminiGenerationConfig(model, { maxTokens, jsonMode, isVision });
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), remainMs);
     try {
       const res = await fetch(url, {
         method: 'POST',
@@ -1013,7 +1037,7 @@ async function callGemini({
           contents,
           generationConfig,
         }),
-        signal,
+        signal: controller.signal,
       });
 
       if (!res.ok) {
@@ -1025,10 +1049,9 @@ async function callGemini({
         console.error(
           `[EkoTutor Gemini] model=${model} status=${res.status}${upstreamMsg ? ` msg=${upstreamMsg}` : ''}`
         );
-        lastStatus = res.status === 429 ? 429 : res.status >= 500 ? res.status : 502;
-        lastErrorMsg = upstreamMsg
-          ? `Gemini (${model}) mengembalikan HTTP ${res.status}: ${upstreamMsg}`
-          : `Gemini (${model}) gagal merespons (HTTP ${res.status}).`;
+        lastStatus = res.status === 429 ? 429 : 503;
+        lastReason = `gemini_http_${res.status}`;
+        lastErrorMsg = 'Layanan AI sedang sibuk. Coba beberapa saat lagi.';
         continue;
       }
 
@@ -1043,25 +1066,30 @@ async function callGemini({
         };
       }
       console.error(`[EkoTutor Gemini] model=${model} status=200 msg=Respons kosong tanpa kandidat teks`);
-      lastStatus = 502;
-      lastErrorMsg = `Respons AI dari ${model} kosong.`;
+      lastStatus = 503;
+      lastReason = 'gemini_empty_reply';
+      lastErrorMsg = 'Respons AI kosong.';
     } catch (err) {
-      if (err && err.name === 'AbortError') throw err;
+      const isAbort = err && err.name === 'AbortError';
       const safeErr = redactSensitiveTokens(err && (err.message || err.name || 'NetworkError'));
-      console.error(`[EkoTutor Gemini] model=${model} exception=${safeErr}`);
-      lastStatus = 502;
-      lastErrorMsg = `Gagal menghubungi layanan Gemini (${model}).`;
+      console.error(`[EkoTutor Gemini] model=${model} ${isAbort ? 'timeout' : `exception=${safeErr}`}`);
+      lastStatus = 503;
+      lastReason = isAbort ? 'gemini_timeout' : 'gemini_network_error';
+      if (isAbort) break;
+    } finally {
+      clearTimeout(timer);
     }
   }
 
   return {
     ok: false,
     status: lastStatus,
+    reason: lastReason,
     error: lastErrorMsg,
   };
 }
 
-// Sequential provider fallback: Gemini primary -> Gemini lite -> Groq.
+// Fastest-first provider routing with strict per-provider AbortController and <8.5s total budget.
 async function callUpstreamLlm({
   messages,
   systemPrompt,
@@ -1069,10 +1097,8 @@ async function callUpstreamLlm({
   maxTokens,
   jsonMode,
   image,
-  thinkingMode,
   voiceMode,
-  hasDocument,
-  timeoutMs,
+  deadline,
 }) {
   const geminiKey = cleanEnv(process.env.GEMINI_API_KEY);
   const groqKey = cleanEnv(process.env.GROQ_API_KEY);
@@ -1081,79 +1107,75 @@ async function callUpstreamLlm({
     return {
       ok: false,
       status: 503,
+      reason: 'missing_api_keys',
       error: 'API Key EkoTutor AI belum dikonfigurasi di Environment Variable server Vercel.',
     };
   }
 
-  const effectiveTimeout = Math.max(4000, Math.min(25000, Number(timeoutMs) || UPSTREAM_TIMEOUT_MS));
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), effectiveTimeout);
+  const effectiveDeadline = Math.min(deadline || (Date.now() + TOTAL_REQUEST_BUDGET_MS), Date.now() + UPSTREAM_TIMEOUT_MS);
+  const isVision = Boolean(image);
+  const failures = [];
 
-  try {
-    let primaryErr = null;
-    if (geminiKey) {
-      try {
-        const geminiRes = await callGemini({
-          geminiKey,
-          messages,
-          systemPrompt,
-          maxTokens,
-          jsonMode,
-          image,
-          thinkingMode,
-          voiceMode,
-          hasDocument,
-          signal: controller.signal,
-        });
-        if (geminiRes.ok) return geminiRes;
-        primaryErr = geminiRes;
-      } catch (err) {
-        if (err && err.name === 'AbortError') throw err;
-        primaryErr = { ok: false, status: 502, error: 'Gagal menghubungi layanan Gemini AI.' };
-      }
+  const providerOrder = isVision
+    ? [
+        ...(geminiKey ? [{ name: 'gemini', timeoutMs: PRIMARY_PROVIDER_TIMEOUT_MS }] : []),
+        ...(groqKey ? [{ name: 'groq', timeoutMs: FALLBACK_PROVIDER_TIMEOUT_MS }] : []),
+      ]
+    : [
+        ...(groqKey ? [{ name: 'groq', timeoutMs: PRIMARY_PROVIDER_TIMEOUT_MS }] : []),
+        ...(geminiKey ? [{ name: 'gemini', timeoutMs: FALLBACK_PROVIDER_TIMEOUT_MS }] : []),
+      ];
+
+  for (let i = 0; i < providerOrder.length; i += 1) {
+    const step = providerOrder[i];
+    const remaining = effectiveDeadline - Date.now();
+    if (remaining <= 400) {
+      failures.push(`${step.name}:budget_exhausted`);
+      break;
     }
 
-    if (groqKey && !controller.signal.aborted) {
-      if (primaryErr) {
-        console.error(
-          `[EkoTutor] Gemini gagal (status=${primaryErr.status || 502}) — beralih ke fallback Groq`
-        );
-      }
-      try {
-        const groqRes = await callGroq({
-          groqKey,
-          messages,
-          systemPrompt,
-          temperature,
-          maxTokens,
-          jsonMode,
-          image,
-          signal: controller.signal,
-        });
-        if (groqRes.ok) return groqRes;
-        return groqRes;
-      } catch (err) {
-        if (err && err.name === 'AbortError') throw err;
-        return primaryErr || { ok: false, status: 502, error: 'Gagal menghubungi layanan Groq AI.' };
-      }
-    }
+    const res =
+      step.name === 'groq'
+        ? await callGroq({
+            groqKey,
+            messages,
+            systemPrompt,
+            temperature,
+            maxTokens,
+            jsonMode,
+            image,
+            voiceMode,
+            deadline: effectiveDeadline,
+            providerTimeoutMs: Math.min(step.timeoutMs, remaining),
+          })
+        : await callGemini({
+            geminiKey,
+            messages,
+            systemPrompt,
+            maxTokens,
+            jsonMode,
+            image,
+            deadline: effectiveDeadline,
+            providerTimeoutMs: Math.min(step.timeoutMs, remaining),
+          });
 
-    return primaryErr || { ok: false, status: 502, error: 'Gagal menghubungi layanan EkoTutor AI.' };
-  } catch (err) {
-    if (err && err.name === 'AbortError') {
-      return {
-        ok: false,
-        status: 504,
-        error: 'Koneksi ke EkoTutor AI melebihi batas waktu. Coba kirim ulang pertanyaanmu.',
-      };
-    }
-    return { ok: false, status: 502, error: 'Gagal menghubungi layanan EkoTutor AI.' };
-  } finally {
-    clearTimeout(timer);
+    if (res.ok && res.text) return res;
+    failures.push(`${step.name}:${res.reason || res.status || 'failed'}`);
   }
+
+  console.error(`[EkoTutor] all_providers_failed chain=${failures.join(',')}`);
+  return {
+    ok: false,
+    status: 503,
+    code: 'UPSTREAM_UNAVAILABLE',
+    reason: failures.join(','),
+    error: 'Layanan EkoTutor AI sedang padat atau lambat merespons. Coba kirim ulang sebentar lagi.',
+  };
 }
 
 async function handler(req, res) {
+  const requestStartedAt = Date.now();
+  const requestDeadline = requestStartedAt + TOTAL_REQUEST_BUDGET_MS;
   const { originAllowed, hasOrigin } = applySecurityAndCorsHeaders(req, res);
 
   if (hasOrigin && !originAllowed) {
@@ -1308,16 +1330,13 @@ async function handler(req, res) {
   let temperature = Math.max(0, Math.min(1, Number(body.temperature ?? 0.5) || 0.5));
   let maxTokens = Math.max(64, Math.min(2400, Number(body.maxTokens ?? 1024) || 1024));
   if (voiceMode) {
-    // Keep token budget generous so thinking tokens + 2-5 full sentences never truncate mid-clause
-    maxTokens = Math.max(maxTokens, 1200);
+    maxTokens = Math.min(maxTokens, 360);
   } else if (thinkingMode) {
     temperature = Math.min(temperature, 0.35);
-    maxTokens = Math.max(maxTokens, 1600);
+    maxTokens = Math.max(maxTokens, 1400);
   } else if (isTeacher) {
-    maxTokens = Math.max(maxTokens, 1600);
+    maxTokens = Math.max(maxTokens, 1400);
   }
-
-  const timeoutMs = parsedImage || thinkingMode ? Math.max(UPSTREAM_TIMEOUT_MS, 18000) : UPSTREAM_TIMEOUT_MS;
 
   const result = await callUpstreamLlm({
     messages: contextualMessages,
@@ -1326,21 +1345,24 @@ async function handler(req, res) {
     maxTokens,
     jsonMode,
     image: parsedImage,
-    thinkingMode,
     voiceMode,
-    hasDocument: Boolean(documentContext),
-    timeoutMs,
+    deadline: requestDeadline,
   });
 
   if (!result.ok) {
+    const outStatus = result.status || 503;
     console.error(
-      `[EkoTutor] provider=${result.provider || 'none'} model=${result.model || 'none'} status=${result.status || 502}`
+      `[EkoTutor] provider=${result.provider || 'none'} model=${result.model || 'none'} status=${outStatus} elapsedMs=${Date.now() - requestStartedAt}`
     );
-    return res.status(result.status || 502).json({ ok: false, error: result.error });
+    return res.status(outStatus).json({
+      ok: false,
+      error: result.error || 'Layanan EkoTutor AI sedang sibuk. Coba kirim ulang sebentar lagi.',
+      ...(result.code ? { code: result.code } : {}),
+    });
   }
 
   console.log(
-    `[EkoTutor] provider=${result.provider || 'unknown'} model=${result.model || 'unknown'} status=200`
+    `[EkoTutor] provider=${result.provider || 'unknown'} model=${result.model || 'unknown'} status=200 elapsedMs=${Date.now() - requestStartedAt}`
   );
 
   return res.status(200).json({

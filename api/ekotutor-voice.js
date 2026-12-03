@@ -127,8 +127,14 @@ const EXTRA_ALLOWED_ORIGINS = String(process.env.ALLOWED_ORIGINS || '')
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX_REQUESTS = Math.max(8, Number(process.env.AI_VOICE_RATE_LIMIT_PER_MIN) || 30);
 const RATE_MIN_GAP_MS = Math.max(300, Number(process.env.AI_VOICE_MIN_COOLDOWN_MS) || 600);
-const TRANSCRIBE_TIMEOUT_MS = 10_000;
-const LLM_TIMEOUT_MS = 11_000;
+const TOTAL_VOICE_BUDGET_MS = 8500;
+const TRANSCRIBE_TIMEOUT_MS = 4000;
+const PRIMARY_LLM_TIMEOUT_MS = 4200;
+const FALLBACK_LLM_TIMEOUT_MS = 3800;
+const AUTH_FETCH_TIMEOUT_MS = 2000;
+const AUTH_FALLBACK_TIMEOUT_MS = 1500;
+const MIN_AUDIO_DURATION_SEC = 0.4;
+const MIN_AUDIO_DURATION_MS = 400;
 
 const MAX_AUDIO_BYTES = 3 * 1024 * 1024; // 3 MB decoded
 const MAX_BODY_BYTES = Math.floor(4.3 * 1024 * 1024);
@@ -140,6 +146,9 @@ const WHISPER_VOICE_PROMPT =
 
 const ALWAYS_HALLUCINATION_RE =
   /(?:terima kasih (?:sudah|telah) (?:menonton|menyaksikan)|jangan lupa (?:like|subscribe|komen)|^subscribe(?: ya)?$|subtitles?\s+by|amara\.org|^amara$|thanks for watching|thank you for watching|mohon maaf lahir dan batin|sampai jumpa di video (?:selanjutnya|berikutnya))/i;
+
+const STANDALONE_HALLUCINATION_RE =
+  /^(?:terima kasih(?: banyak)?|thank you(?: (?:very|so) much)?|thanks|subtitles? by.*|amara(?:\.org)?|sampai jumpa)$/i;
 
 const SUSPICIOUS_HALLUCINATION_RE =
   /^(?:terima kasih(?: banyak)?|makasih(?: banyak)?|thank you|thanks|sampai jumpa(?: lagi)?|selamat (?:tinggal|datang)|oke|ok|ya|hmm+|uh+|um+|bye)$/i;
@@ -274,7 +283,7 @@ async function verifySupabaseJwt(authInput) {
   let dataObj = null;
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 8000);
+  const timer = setTimeout(() => controller.abort(), AUTH_FETCH_TIMEOUT_MS);
   try {
     let res;
     try {
@@ -289,7 +298,7 @@ async function verifySupabaseJwt(authInput) {
         `[EkoTutor Voice Auth] fetch_retry_https host=${host} code=${code} cause=${causeMsg}`
       );
       try {
-        const fbRes = await httpsGetJsonFallback(authUrl, authHeaders, 6500);
+        const fbRes = await httpsGetJsonFallback(authUrl, authHeaders, AUTH_FALLBACK_TIMEOUT_MS);
         status = fbRes.status;
         ok = fbRes.ok;
         try {
@@ -450,8 +459,8 @@ function analyzeWhisperTranscript(data) {
     return { silent: true, text: '', reason: 'too_short' };
   }
 
-  if (ALWAYS_HALLUCINATION_RE.test(probe)) {
-    return { silent: true, text: '', reason: 'youtube_hallucination' };
+  if (ALWAYS_HALLUCINATION_RE.test(probe) || STANDALONE_HALLUCINATION_RE.test(probe)) {
+    return { silent: true, text: '', reason: 'whisper_hallucination' };
   }
 
   const hasSegmentsField = Array.isArray(data?.segments);
@@ -466,6 +475,10 @@ function analyzeWhisperTranscript(data) {
   let avgNoSpeechProb = 0;
   let avgLogprob = 0;
   let duration = Number(data?.duration) || 0;
+
+  if (duration > 0 && duration < MIN_AUDIO_DURATION_SEC) {
+    return { silent: true, text: '', reason: 'audio_too_short', duration };
+  }
 
   if (validSegments.length > 0) {
     let sumNoSpeech = 0;
@@ -535,10 +548,23 @@ function sanitizeStudentContext(rawCtx) {
   return { name, grade };
 }
 
-function buildVoiceSystemPrompt(studentContext) {
+function buildVoiceSystemPrompt(studentContext, isTeacher = false) {
   const ctxLines = [];
-  if (studentContext?.name) ctxLines.push(`Nama panggilan siswa: ${studentContext.name}.`);
-  if (studentContext?.grade) ctxLines.push(`Kelas aktif siswa: Kelas ${studentContext.grade} SMA.`);
+  if (studentContext?.name) {
+    ctxLines.push(isTeacher ? `Nama pendidik: ${studentContext.name}.` : `Nama panggilan siswa: ${studentContext.name}.`);
+  }
+  if (!isTeacher && studentContext?.grade) ctxLines.push(`Kelas aktif siswa: Kelas ${studentContext.grade} SMA.`);
+
+  if (isTeacher) {
+    return [
+      'Kamu adalah EkoTutor AI, asisten pendidik Ekonomi SMA di EkoPuncak yang berbicara langsung dalam mode suara.',
+      'ATURAN WAJIB MODE SUARA PENDIDIK:',
+      '1. Gunakan 100% Bahasa Indonesia lisan yang profesional, lugas, dan setara sebagai mitra kerja pendidik (sapa Bapak/Ibu). DILARANG memperlakukan guru seperti siswa atau menyebut XP.',
+      '2. Jawab ringkas, jelas, dan tuntas dalam 1 hingga 3 kalimat utuh (sekitar maksimal 60 kata) tanpa format Markdown, tabel, atau simbol LaTeX.',
+      '3. Ucapkan angka, rumus, dan satuan secara lisan serta selalu ikuti riwayat percakapan sebelumnya.',
+      ...ctxLines,
+    ].join('\n');
+  }
 
   return [
     'Kamu adalah Raka, tutor sekaligus teman diskusi Ekonomi SMA di EkoPuncak yang berbicara langsung dalam mode suara.',
@@ -602,15 +628,24 @@ async function transcribeWithGroqWhisper({ groqKey, decoded, signal }) {
   return { ok: true, data };
 }
 
-async function callGroqFastVoice({ groqKey, messages, systemPrompt, signal }) {
+async function callGroqFastVoice({ groqKey, messages, systemPrompt, deadline, providerTimeoutMs }) {
   const primary = cleanEnv(process.env.GROQ_VOICE_MODEL) || 'llama-3.3-70b-versatile';
   const models = Array.from(new Set([primary, 'llama-3.1-8b-instant']));
+  const providerDeadline = Math.min(deadline, Date.now() + (providerTimeoutMs || PRIMARY_LLM_TIMEOUT_MS));
 
-  let lastStatus = 502;
+  let lastStatus = 503;
   let lastError = 'Layanan AI suara sedang sibuk.';
+  let lastReason = 'groq_voice_failed';
 
   for (const model of models) {
-    if (signal && signal.aborted) break;
+    const remainMs = providerDeadline - Date.now();
+    if (remainMs <= 350) {
+      lastReason = 'groq_voice_timeout';
+      break;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), remainMs);
     try {
       const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',
@@ -624,7 +659,7 @@ async function callGroqFastVoice({ groqKey, messages, systemPrompt, signal }) {
           temperature: 0.55,
           max_tokens: 320,
         }),
-        signal,
+        signal: controller.signal,
       });
 
       if (!res.ok) {
@@ -636,7 +671,8 @@ async function callGroqFastVoice({ groqKey, messages, systemPrompt, signal }) {
         console.error(
           `[EkoTutor Voice Groq] model=${model} status=${res.status}${upstreamMsg ? ` msg=${upstreamMsg}` : ''}`
         );
-        lastStatus = res.status === 429 ? 429 : 502;
+        lastStatus = res.status === 429 ? 429 : 503;
+        lastReason = `groq_http_${res.status}`;
         lastError = 'Layanan AI suara sedang sibuk.';
         continue;
       }
@@ -647,15 +683,20 @@ async function callGroqFastVoice({ groqKey, messages, systemPrompt, signal }) {
       if (reply) {
         return { ok: true, reply, provider: 'groq_voice', model };
       }
+      lastReason = 'groq_empty_reply';
     } catch (err) {
-      if (err && err.name === 'AbortError') throw err;
+      const isAbort = err && err.name === 'AbortError';
       const safeErr = redactSensitiveTokens(err && (err.message || err.name || 'NetworkError'));
-      console.error(`[EkoTutor Voice Groq] model=${model} exception=${safeErr}`);
-      lastStatus = 502;
+      console.error(`[EkoTutor Voice Groq] model=${model} ${isAbort ? 'timeout' : `exception=${safeErr}`}`);
+      lastStatus = 503;
+      lastReason = isAbort ? 'groq_voice_timeout' : 'groq_network_error';
+      if (isAbort) break;
+    } finally {
+      clearTimeout(timer);
     }
   }
 
-  return { ok: false, status: lastStatus, error: lastError };
+  return { ok: false, status: lastStatus, reason: lastReason, error: lastError };
 }
 
 function buildGeminiVoiceContents(messages) {
@@ -686,39 +727,40 @@ function extractGeminiText(data) {
   return chosen.map((p) => p.text).join('').trim();
 }
 
-async function callGeminiFastVoice({ geminiKey, messages, systemPrompt, signal }) {
+async function callGeminiFastVoice({ geminiKey, messages, systemPrompt, deadline, providerTimeoutMs }) {
   const models = Array.from(
     new Set(
       [
         cleanEnv(process.env.GEMINI_VOICE_MODEL),
         'gemini-2.5-flash',
         cleanEnv(process.env.GEMINI_FALLBACK_MODEL) || 'gemini-2.5-flash-lite',
-        cleanEnv(process.env.GEMINI_PRIMARY_MODEL) || 'gemini-3.8-flash',
       ].filter(Boolean)
     )
   );
   const contents = buildGeminiVoiceContents(messages);
   if (!contents.length) {
-    return { ok: false, status: 400, error: 'Percakapan suara kosong.' };
+    return { ok: false, status: 400, reason: 'empty_contents', error: 'Percakapan suara kosong.' };
   }
 
-  let lastStatus = 502;
+  const providerDeadline = Math.min(deadline, Date.now() + (providerTimeoutMs || FALLBACK_LLM_TIMEOUT_MS));
+  let lastStatus = 503;
   let lastError = 'Layanan Gemini suara sedang sibuk.';
+  let lastReason = 'gemini_voice_failed';
 
   for (const model of models) {
-    if (signal && signal.aborted) break;
+    const remainMs = providerDeadline - Date.now();
+    if (remainMs <= 350) {
+      lastReason = 'gemini_voice_timeout';
+      break;
+    }
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-    const isGemini25 = /gemini-2\.5/i.test(model);
-    const generationConfig = isGemini25
-      ? {
-          maxOutputTokens: 360,
-          thinkingConfig: { thinkingBudget: 0 },
-        }
-      : {
-          maxOutputTokens: 600,
-          thinkingConfig: { thinkingLevel: 'low' },
-        };
+    const generationConfig = {
+      maxOutputTokens: 360,
+      thinkingConfig: { thinkingBudget: 0 },
+    };
 
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), remainMs);
     try {
       const res = await fetch(url, {
         method: 'POST',
@@ -731,7 +773,7 @@ async function callGeminiFastVoice({ geminiKey, messages, systemPrompt, signal }
           contents,
           generationConfig,
         }),
-        signal,
+        signal: controller.signal,
       });
 
       if (!res.ok) {
@@ -743,7 +785,8 @@ async function callGeminiFastVoice({ geminiKey, messages, systemPrompt, signal }
         console.error(
           `[EkoTutor Voice Gemini] model=${model} status=${res.status}${upstreamMsg ? ` msg=${upstreamMsg}` : ''}`
         );
-        lastStatus = res.status === 429 ? 429 : 502;
+        lastStatus = res.status === 429 ? 429 : 503;
+        lastReason = `gemini_http_${res.status}`;
         continue;
       }
 
@@ -752,18 +795,25 @@ async function callGeminiFastVoice({ geminiKey, messages, systemPrompt, signal }
       if (reply) {
         return { ok: true, reply, provider: 'gemini_voice', model };
       }
+      lastReason = 'gemini_empty_reply';
     } catch (err) {
-      if (err && err.name === 'AbortError') throw err;
+      const isAbort = err && err.name === 'AbortError';
       const safeErr = redactSensitiveTokens(err && (err.message || err.name || 'NetworkError'));
-      console.error(`[EkoTutor Voice Gemini] model=${model} exception=${safeErr}`);
-      lastStatus = 502;
+      console.error(`[EkoTutor Voice Gemini] model=${model} ${isAbort ? 'timeout' : `exception=${safeErr}`}`);
+      lastStatus = 503;
+      lastReason = isAbort ? 'gemini_voice_timeout' : 'gemini_network_error';
+      if (isAbort) break;
+    } finally {
+      clearTimeout(timer);
     }
   }
 
-  return { ok: false, status: lastStatus, error: lastError };
+  return { ok: false, status: lastStatus, reason: lastReason, error: lastError };
 }
 
 async function handler(req, res) {
+  const requestStartedAt = Date.now();
+  const requestDeadline = requestStartedAt + TOTAL_VOICE_BUDGET_MS;
   const { originAllowed, hasOrigin } = applySecurityAndCorsHeaders(req, res);
 
   if (hasOrigin && !originAllowed) {
@@ -822,6 +872,16 @@ async function handler(req, res) {
     return res.status(400).json({ ok: false, error: 'Body permintaan wajib berupa objek JSON.' });
   }
 
+  const clientDurationMs = Number(body.durationMs) || 0;
+  if (clientDurationMs > 0 && clientDurationMs < MIN_AUDIO_DURATION_MS) {
+    return res.status(200).json({
+      ok: true,
+      silent: true,
+      transcript: '',
+      reply: '',
+    });
+  }
+
   const decoded = validateAndDecodeAudio(body.audioBase64, body.mimeType);
   if (!decoded.ok) {
     return res.status(decoded.status || 400).json({ ok: false, error: decoded.error });
@@ -832,13 +892,24 @@ async function handler(req, res) {
   if (!groqKey) {
     return res.status(503).json({
       ok: false,
+      code: 'UPSTREAM_UNAVAILABLE',
       error: 'Layanan suara belum dikonfigurasi di server Vercel (GROQ_API_KEY).',
     });
   }
 
-  // Tahap 1: Transkripsi cepat Groq Whisper (terkunci ke Bahasa Indonesia)
+  // Tahap 1: Transkripsi cepat Groq Whisper (terkunci ke Bahasa Indonesia, maks 4000ms)
+  const sttBudget = Math.min(TRANSCRIBE_TIMEOUT_MS, Math.max(0, requestDeadline - Date.now() - 1200));
+  if (sttBudget <= 400) {
+    console.error(`[EkoTutor Voice] stt_budget_exhausted elapsedMs=${Date.now() - requestStartedAt}`);
+    return res.status(503).json({
+      ok: false,
+      code: 'UPSTREAM_UNAVAILABLE',
+      error: 'Layanan suara sedang sibuk. Coba bicara lagi sebentar lagi.',
+    });
+  }
+
   const sttController = new AbortController();
-  const sttTimer = setTimeout(() => sttController.abort(), TRANSCRIBE_TIMEOUT_MS);
+  const sttTimer = setTimeout(() => sttController.abort(), sttBudget);
   let whisperData;
   try {
     const sttRes = await transcribeWithGroqWhisper({
@@ -847,14 +918,25 @@ async function handler(req, res) {
       signal: sttController.signal,
     });
     if (!sttRes.ok) {
-      return res.status(sttRes.status || 502).json({ ok: false, error: sttRes.error });
+      const outStatus = sttRes.status === 429 ? 429 : 503;
+      console.error(`[EkoTutor Voice] stt_failed status=${outStatus} elapsedMs=${Date.now() - requestStartedAt}`);
+      return res.status(outStatus).json({
+        ok: false,
+        code: 'UPSTREAM_UNAVAILABLE',
+        error: sttRes.error || 'Layanan transkripsi suara sedang sibuk.',
+      });
     }
     whisperData = sttRes.data;
   } catch (err) {
-    if (err && err.name === 'AbortError') {
-      return res.status(504).json({ ok: false, error: 'Transkripsi suara melebihi batas waktu.' });
-    }
-    return res.status(502).json({ ok: false, error: 'Gagal menghubungi layanan transkripsi suara.' });
+    const isAbort = err && err.name === 'AbortError';
+    console.error(`[EkoTutor Voice] stt_exception reason=${isAbort ? 'timeout' : 'network'} elapsedMs=${Date.now() - requestStartedAt}`);
+    return res.status(503).json({
+      ok: false,
+      code: 'UPSTREAM_UNAVAILABLE',
+      error: isAbort
+        ? 'Transkripsi suara terlalu lambat merespons. Coba ucapkan lebih singkat.'
+        : 'Gagal menghubungi layanan transkripsi suara. Coba lagi sebentar lagi.',
+    });
   } finally {
     clearTimeout(sttTimer);
   }
@@ -869,56 +951,69 @@ async function handler(req, res) {
     });
   }
 
-  // Tahap 2: Jawaban ngobrol instan (Groq sub-detik -> fallback Gemini Flash)
+  // Tahap 2: Jawaban ngobrol instan (Groq primary -> Gemini Flash thinkingBudget=0 fallback, total < 8.5s)
   const history = sanitizeVoiceHistory(body.history);
   const studentContext = sanitizeStudentContext(body.studentContext);
-  const systemPrompt = buildVoiceSystemPrompt(studentContext);
+  const rawRole = String(body.userRole || body.role || '').trim().toLowerCase();
+  const isTeacher = rawRole === 'teacher';
+  const systemPrompt = buildVoiceSystemPrompt(studentContext, isTeacher);
   const lastHist = history[history.length - 1];
   const needAppend = !(lastHist && lastHist.role === 'user' && lastHist.content === verdict.text);
   const messages = needAppend ? [...history, { role: 'user', content: verdict.text }] : history;
 
-  const llmController = new AbortController();
-  const llmTimer = setTimeout(() => llmController.abort(), LLM_TIMEOUT_MS);
-  try {
-    let llmRes = await callGroqFastVoice({
-      groqKey,
+  const remainingForLlm = requestDeadline - Date.now();
+  if (remainingForLlm <= 450) {
+    console.error(`[EkoTutor Voice] llm_budget_exhausted elapsedMs=${Date.now() - requestStartedAt}`);
+    return res.status(503).json({
+      ok: false,
+      code: 'UPSTREAM_UNAVAILABLE',
+      error: 'Layanan suara sedang padat. Coba ulangi pertanyaanmu sebentar lagi.',
+    });
+  }
+
+  const groqBudget = geminiKey
+    ? Math.min(PRIMARY_LLM_TIMEOUT_MS, Math.max(1800, Math.floor(remainingForLlm * 0.6)))
+    : Math.min(PRIMARY_LLM_TIMEOUT_MS, remainingForLlm);
+
+  let llmRes = await callGroqFastVoice({
+    groqKey,
+    messages,
+    systemPrompt,
+    deadline: requestDeadline,
+    providerTimeoutMs: groqBudget,
+  });
+
+  const remainingForFallback = requestDeadline - Date.now();
+  if (!llmRes.ok && geminiKey && remainingForFallback > 450) {
+    llmRes = await callGeminiFastVoice({
+      geminiKey,
       messages,
       systemPrompt,
-      signal: llmController.signal,
+      deadline: requestDeadline,
+      providerTimeoutMs: Math.min(FALLBACK_LLM_TIMEOUT_MS, remainingForFallback),
     });
-
-    if (!llmRes.ok && geminiKey && !llmController.signal.aborted) {
-      llmRes = await callGeminiFastVoice({
-        geminiKey,
-        messages,
-        systemPrompt,
-        signal: llmController.signal,
-      });
-    }
-
-    if (!llmRes.ok || !llmRes.reply) {
-      return res.status(llmRes.status || 502).json({
-        ok: false,
-        error: llmRes.error || 'Gagal menyiapkan balasan suara EkoTutor AI.',
-      });
-    }
-
-    return res.status(200).json({
-      ok: true,
-      silent: false,
-      transcript: verdict.text,
-      reply: llmRes.reply,
-      provider: llmRes.provider,
-      model: llmRes.model,
-    });
-  } catch (err) {
-    if (err && err.name === 'AbortError') {
-      return res.status(504).json({ ok: false, error: 'Balasan suara melebihi batas waktu.' });
-    }
-    return res.status(502).json({ ok: false, error: 'Gagal menghubungi layanan EkoTutor AI.' });
-  } finally {
-    clearTimeout(llmTimer);
   }
+
+  if (!llmRes.ok || !llmRes.reply) {
+    const outStatus = llmRes.status === 429 ? 429 : 503;
+    console.error(
+      `[EkoTutor Voice] llm_failed reason=${llmRes.reason || 'unknown'} status=${outStatus} elapsedMs=${Date.now() - requestStartedAt}`
+    );
+    return res.status(outStatus).json({
+      ok: false,
+      code: 'UPSTREAM_UNAVAILABLE',
+      error: llmRes.error || 'Layanan EkoTutor AI suara sedang sibuk. Coba bicara lagi sebentar lagi.',
+    });
+  }
+
+  return res.status(200).json({
+    ok: true,
+    silent: false,
+    transcript: verdict.text,
+    reply: llmRes.reply,
+    provider: llmRes.provider,
+    model: llmRes.model,
+  });
 }
 
 handler.config = {

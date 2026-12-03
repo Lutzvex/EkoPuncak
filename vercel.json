@@ -3,6 +3,11 @@
   "name": "ekopuncak",
   "cleanUrls": false,
   "trailingSlash": false,
+  "functions": {
+    "api/*.js": {
+      "maxDuration": 25
+    }
+  },
   "headers": [
     {
       "source": "/(.*)",

@@ -208,7 +208,16 @@ window.EK = window.EkoPuncak;
 
   function getMeta(code = currentLang) {
     const resolved = normalizeCode(code) || 'id';
-    return LANG_MAP.get(resolved) || LANGUAGES[0];
+    const baseMeta = LANG_MAP.get(resolved) || LANGUAGES[0];
+    return {
+      ...baseMeta,
+      label: baseMeta.label || baseMeta.name,
+      dir: baseMeta.rtl ? 'rtl' : 'ltr',
+    };
+  }
+
+  function getLangMeta(code = currentLang) {
+    return getMeta(code);
   }
 
   function interpolate(text, params) {
@@ -216,8 +225,11 @@ window.EK = window.EkoPuncak;
     return String(text).replace(/\{(\w+)\}/g, (_, name) => (params[name] !== undefined && params[name] !== null ? String(params[name]) : `{${name}}`));
   }
 
-  function lookupRaw(key, langCode = currentLang) {
-    if (!key) return '';
+  function lookupRaw(rawKey, langCode = currentLang) {
+    if (!rawKey) return '';
+    const key = /^lang\.region\./i.test(String(rawKey))
+      ? `region.${String(rawKey).slice('lang.region.'.length).toLowerCase()}`
+      : String(rawKey);
     const resolved = normalizeCode(langCode) || 'id';
     const meta = getMeta(resolved);
     const dicts = getDicts();
@@ -423,12 +435,14 @@ window.EK = window.EkoPuncak;
     cleanupLegacyLangKeys,
     getLanguage: () => currentLang,
     getMeta,
+    getLangMeta,
     t,
     applyDom,
     applyLanguage,
     setLanguage: applyLanguage,
     localizeRankTitle,
     localizeLeague,
+    localizeContent: (txt) => (txt === null || txt === undefined ? '' : String(txt)),
     getLocalizedQuestion,
     localizeQuestionAsync,
     getAiLanguageInstruction,

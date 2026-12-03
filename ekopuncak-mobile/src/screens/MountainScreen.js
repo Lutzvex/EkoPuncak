@@ -111,7 +111,7 @@ export default function MountainScreen({ navigation }) {
     refreshAllFromCloud,
     refreshOnTabFocus,
   } = useSyncState();
-  const { theme, isDark, reduceMotion } = useTheme();
+  const { theme, isDark, reduceMotion, t } = useTheme();
   const insets = useSafeAreaInsets();
   const androidTop = Platform.OS === 'android' ? (StatusBar.currentHeight || 28) : 0;
   const topHeaderPad = Math.max(insets.top, androidTop, 20) + 8;
@@ -988,16 +988,16 @@ export default function MountainScreen({ navigation }) {
         <View style={styles.heroCard}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
             <View style={styles.heroBadgeEmerald}>
-              <Text style={styles.heroBadgeEmeraldTxt}>10 LEVEL • {summary.totalMountains} GUNUNG</Text>
+              <Text style={styles.heroBadgeEmeraldTxt}>{t('mtn.heroBadge', { count: summary.totalMountains })}</Text>
             </View>
             {renderAudioPills(1, false)}
           </View>
 
           <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.heroTitle}>Ekspedisi Naik Gunung</Text>
+              <Text style={styles.heroTitle}>{t('mtn.heroTitle')}</Text>
               <Text style={styles.heroSub}>
-                Kelas {userGrade} • Daki 148 mdpl → 8.848 mdpl hingga Olympus Mons Mars dengan 840 soal terkurasi anti-berulang!
+                {t('mtn.heroSub', { grade: userGrade })}
               </Text>
             </View>
             <Image
@@ -1019,7 +1019,7 @@ export default function MountainScreen({ navigation }) {
           >
             <Ionicons name="book-outline" size={16} color="#FEF3C7" />
             <Text style={styles.passportHeaderBtnTxt}>
-              Lihat Paspor Puncak ({summary.conqueredCount}/{summary.totalMountains})
+              {t('mtn.viewPassport', { done: summary.conqueredCount, total: summary.totalMountains })}
             </Text>
             <Ionicons name="chevron-forward" size={15} color="#FDE68A" />
           </TouchableOpacity>
@@ -1031,7 +1031,7 @@ export default function MountainScreen({ navigation }) {
                 <Text style={styles.statVal}>
                   {summary.conqueredCount}/{summary.totalMountains}
                 </Text>
-                <Text style={styles.statLbl}>Gunung Tuntas</Text>
+                <Text style={styles.statLbl}>{t('mtn.statConquered')}</Text>
               </View>
             </View>
             <View style={styles.statTile}>
@@ -1040,7 +1040,7 @@ export default function MountainScreen({ navigation }) {
                 <Text style={styles.statVal}>
                   {summary.totalStars}/{summary.maxStars} ★
                 </Text>
-                <Text style={styles.statLbl}>Total Bintang</Text>
+                <Text style={styles.statLbl}>{t('mtn.statStars')}</Text>
               </View>
             </View>
             <View style={styles.statTile}>
@@ -1049,26 +1049,26 @@ export default function MountainScreen({ navigation }) {
                 <Text style={styles.statVal}>
                   {summary.maxElevation > 0
                     ? `${summary.maxElevation.toLocaleString('id-ID')} m`
-                    : '0 mdpl'}
+                    : '0 m'}
                 </Text>
-                <Text style={styles.statLbl}>Puncak Tertinggi</Text>
+                <Text style={styles.statLbl}>{t('mtn.statHighest')}</Text>
               </View>
             </View>
             <View style={styles.statTile}>
               <Image source={MOUNTAIN_ICONS.icon_chest} style={styles.statIcon} resizeMode="contain" />
               <View>
-                <Text style={styles.statVal}>{summary.unlockedRewards.length} Item</Text>
-                <Text style={styles.statLbl}>Hadiah Avatar</Text>
+                <Text style={styles.statVal}>{t('mtn.itemsUnit', { count: summary.unlockedRewards.length })}</Text>
+                <Text style={styles.statLbl}>{t('mtn.statRewards')}</Text>
               </View>
             </View>
           </View>
 
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
             {[
-              { id: 'all', label: 'Semua 10 Level + ★' },
-              { id: 'unlocked', label: 'Terbuka' },
-              { id: 'conquered', label: `Tuntas (${summary.conqueredCount})` },
-              { id: 'secret', label: 'Lv. ★ Mars' },
+              { id: 'all', label: t('mtn.filterAll10') },
+              { id: 'unlocked', label: t('mtn.filterUnlocked') },
+              { id: 'conquered', label: t('mtn.filterConqueredCount', { count: summary.conqueredCount }) },
+              { id: 'secret', label: t('mtn.filterMars') },
             ].map((f) => {
               const act = filterMode === f.id;
               return (
@@ -1117,7 +1117,7 @@ export default function MountainScreen({ navigation }) {
                   style={[styles.lvSub, { color: lv.isSecret ? '#FECDD3' : theme.muted }]}
                   numberOfLines={2}
                 >
-                  {lv.bloomLabel} • {lv.questionsPerPos} Soal • {maxOxygenForLevel(lv.level)} O₂
+                  {lv.bloomLabel} • {t('mtn.questionsPerPos', { count: lv.questionsPerPos })} • {maxOxygenForLevel(lv.level)} O₂
                 </Text>
               </View>
             </View>
@@ -1146,10 +1146,10 @@ export default function MountainScreen({ navigation }) {
                   ? 'Taklukkan Mount Everest (≥1★) untuk membuka Mars!'
                   : `Taklukkan ${prevMtn ? prevMtn.name : 'gunung sebelumnya'} (≥1★)`;
                 const statusBadgeLabel = isLocked
-                  ? 'Terkunci'
+                  ? t('mtn.lockedLabel')
                   : isConquered
-                  ? 'Tuntas ★'
-                  : 'Terbuka';
+                  ? t('mtn.badgeConquered')
+                  : t('mtn.filterUnlocked');
                 const statusBadgeColor = isLocked
                   ? '#475569'
                   : isConquered
@@ -1168,7 +1168,7 @@ export default function MountainScreen({ navigation }) {
                             () => {}
                           );
                         }
-                        Alert.alert('Gunung Masih Terkunci', lockHint);
+                        Alert.alert(t('mtn.lockedAlertTitle'), lockHint);
                         return;
                       }
                       if (hapticsOn) Haptics.selectionAsync().catch(() => {});
@@ -1225,7 +1225,7 @@ export default function MountainScreen({ navigation }) {
                           </Text>
                           <View style={styles.mtnCardFootRow}>
                             <Text style={styles.posCountTxt}>
-                              {donePos}/{mtn.postCount} Pos
+                              {t('mtn.posProgress', { done: donePos, total: mtn.postCount })}
                             </Text>
                             <View
                               style={[
@@ -1240,7 +1240,7 @@ export default function MountainScreen({ navigation }) {
                               ]}
                             >
                               <Text style={[styles.ctaBadgeTxt, isLocked && { color: '#E2E8F0' }]}>
-                                {isLocked ? 'Terkunci' : isConquered ? 'Tuntas ✓' : 'Daki →'}
+                                {isLocked ? t('mtn.lockedLabel') : isConquered ? t('mtn.btnDoneShort') : t('mtn.btnClimbShort')}
                               </Text>
                             </View>
                           </View>

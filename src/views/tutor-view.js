@@ -354,6 +354,21 @@ EK.views = EK.views || {};
 
     /* State Mode Suara 2 Arah & Pilihan Perangkat Mikrofon */
     const MIC_SILENCE_RMS_THRESHOLD = 0.006;
+    const MIN_VOICE_RECORD_MS = 400;
+    const POST_TTS_COOLDOWN_MS = 400;
+    const WHISPER_HALLUCINATION_RE =
+      /^(?:terima kasih(?:\s+banyak|\s+(?:sudah|telah)\s+(?:menonton|menyaksikan))?|thank you(?:\s+(?:very|so)\s+much|\s+for\s+watching)?|thanks(?:\s+for\s+watching)?|subtitles?\s+by.*|amara(?:\.org)?|jangan lupa (?:like|subscribe|komen).*|subscribe(?: ya)?|sampai jumpa(?: di video (?:selanjutnya|berikutnya))?)$/i;
+    const isWhisperHallucinationText = (rawText) => {
+      const probe = String(rawText || '')
+        .toLowerCase()
+        .replace(/[\u00A0\u2000-\u200B\u202F\u3000]/g, ' ')
+        .replace(/[.,!?;:'"…\-–—()\[\]{}/\\*_~`]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (!probe || probe.length < 2) return true;
+      return WHISPER_HALLUCINATION_RE.test(probe);
+    };
+
     let selectedMicId = '';
     let audioInputDevices = [];
     let voiceOverlayOpen = false;
@@ -366,11 +381,16 @@ EK.views = EK.views || {};
     let voiceStream = null;
     let voiceRecTimer = null;
     let voiceRecSec = 0;
+    let voiceRecStartedAt = 0;
     let voiceAudioCtx = null;
     let voiceSilenceRaf = null;
     let voicePeakRms = 0;
     let voiceAudioMeasured = false;
     let voiceCancelFlag = false;
+    let voiceRequestSeq = 0;
+    let voiceAbortCtrl = null;
+    let voiceCooldownTimer = null;
+    let voiceCooldownUntil = 0;
 
     let syncComposerUi = () => {};
     let triggerRegenerateMsg = null;
@@ -614,8 +634,22 @@ EK.views = EK.views || {};
       voiceStream = null;
     };
 
+    const cancelInFlightVoiceRequest = () => {
+      voiceRequestSeq += 1;
+      if (voiceAbortCtrl) {
+        try { voiceAbortCtrl.abort(); } catch (e) {}
+        voiceAbortCtrl = null;
+      }
+      if (voiceCooldownTimer) {
+        clearTimeout(voiceCooldownTimer);
+        voiceCooldownTimer = null;
+      }
+      voiceCooldownUntil = 0;
+    };
+
     const closeVoiceOverlayCleanup = () => {
       voiceCancelFlag = true;
+      cancelInFlightVoiceRequest();
       stopVoiceRecordingCleanup();
       stopTtsWeb();
       voiceOverlayOpen = false;
@@ -1731,7 +1765,7 @@ EK.views = EK.views || {};
               EK.ai && typeof EK.ai.transcribeAudio === 'function'
                 ? await EK.ai.transcribeAudio({ audioBase64, mimeType: finalMime })
                 : { ok: false, error: 'Layanan transkripsi tidak tersedia.' };
-            if (!dictateState.cancelled && res && res.ok && res.text) {
+            if (!dictateState.cancelled && res && res.ok && res.text && !isWhisperHallucinationText(res.text)) {
               const prev = (input ? input.value : draftInputText).trim();
               const nextVal = prev ? `${prev} ${res.text}` : res.text;
               draftInputText = nextVal;
@@ -1984,16 +2018,33 @@ EK.views = EK.views || {};
           } catch (e) {}
         });
         u.$('[data-voice-interrupt]', ov)?.addEventListener('click', () => {
+          cancelInFlightVoiceRequest();
           stopTtsWeb();
           voicePhase = 'idle';
           renderVoiceOverlayDom();
-          startVoiceTurnRecording();
+          voiceCooldownTimer = setTimeout(() => {
+            voiceCooldownTimer = null;
+            if (!voiceCancelFlag && voiceOverlayOpen && voicePhase === 'idle') {
+              startVoiceTurnRecording();
+            }
+          }, POST_TTS_COOLDOWN_MS);
         });
         u.$('[data-voice-toggle]', ov)?.addEventListener('click', () => {
           if (voicePhase === 'recording') {
             if (voiceMediaRec && voiceMediaRec.state !== 'inactive') voiceMediaRec.stop();
           } else if (voicePhase === 'idle') {
-            startVoiceTurnRecording();
+            const waitMs = Math.max(0, voiceCooldownUntil - Date.now());
+            if (waitMs > 0) {
+              if (voiceCooldownTimer) clearTimeout(voiceCooldownTimer);
+              voiceCooldownTimer = setTimeout(() => {
+                voiceCooldownTimer = null;
+                if (!voiceCancelFlag && voiceOverlayOpen && voicePhase === 'idle') {
+                  startVoiceTurnRecording();
+                }
+              }, waitMs);
+            } else {
+              startVoiceTurnRecording();
+            }
           }
         });
       };
@@ -2013,6 +2064,7 @@ EK.views = EK.views || {};
           u.toast?.('Browser ini belum mendukung rekaman audio untuk Mode Suara.', { type: 'error' });
           return;
         }
+        cancelInFlightVoiceRequest();
         stopTtsWeb();
         stopVoiceRecordingCleanup();
         voiceCancelFlag = false;
@@ -2042,6 +2094,7 @@ EK.views = EK.views || {};
         voiceMediaRec = mr;
         voicePhase = 'recording';
         voiceRecSec = 0;
+        voiceRecStartedAt = Date.now();
         voicePeakRms = 0;
         voiceAudioMeasured = false;
         renderVoiceOverlayDom();
@@ -2094,8 +2147,17 @@ EK.views = EK.views || {};
           const finalMime = mr.mimeType || mimeType || 'audio/webm';
           const capturedPeakRms = voicePeakRms;
           const wasMeasured = voiceAudioMeasured;
+          const recordedMs = voiceRecStartedAt ? Date.now() - voiceRecStartedAt : 0;
+          voiceRecStartedAt = 0;
           stopVoiceRecordingCleanup();
           if (voiceCancelFlag || !voiceOverlayOpen || !chunks.length) return;
+
+          if (recordedMs > 0 && recordedMs < MIN_VOICE_RECORD_MS) {
+            voiceNoticeMsg = 'Rekaman suara terlalu singkat. Ucapkan pertanyaanmu sedikit lebih lama.';
+            voicePhase = 'idle';
+            renderVoiceOverlayDom();
+            return;
+          }
 
           if (wasMeasured && capturedPeakRms < MIC_SILENCE_RMS_THRESHOLD) {
             voiceNoticeMsg =
@@ -2105,57 +2167,102 @@ EK.views = EK.views || {};
             return;
           }
 
-          voicePhase = 'transcribing';
+          const reqId = ++voiceRequestSeq;
+          if (voiceAbortCtrl) {
+            try { voiceAbortCtrl.abort(); } catch (e) {}
+          }
+          const reqCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+          voiceAbortCtrl = reqCtrl;
+          voicePhase = 'thinking';
           renderVoiceOverlayDom();
 
           try {
             const blob = new Blob(chunks, { type: finalMime });
             const audioBase64 = await blobToBase64(blob);
-            const stt =
-              EK.ai && typeof EK.ai.transcribeAudio === 'function'
-                ? await EK.ai.transcribeAudio({ audioBase64, mimeType: finalMime })
-                : { ok: false, error: 'Layanan transkripsi tidak tersedia.' };
-            if (voiceCancelFlag || !voiceOverlayOpen) return;
+            if (reqId !== voiceRequestSeq || voiceCancelFlag || !voiceOverlayOpen || destroyed) return;
 
-            if (!stt || !stt.ok || stt.silent || !stt.text) {
-              voiceNoticeMsg =
-                stt?.error || 'Suara tidak terdeteksi. Pastikan mikrofon aktif dan tidak sedang mute.';
+            const curSess = getActiveSession();
+            const curState = (store && typeof store.get === 'function' ? store.get() : {}) || {};
+            const studentCtx = {
+              name: String((curState.user && curState.user.name) || '').trim().split(' ')[0] || '',
+              grade: getMyGrade(),
+            };
+
+            let voiceRes = null;
+            if (EK.ai && typeof EK.ai.requestVoiceTurn === 'function') {
+              voiceRes = await EK.ai.requestVoiceTurn({
+                audioBase64,
+                mimeType: finalMime,
+                durationMs: recordedMs,
+                history: curSess.messages || [],
+                studentContext: studentCtx,
+                userRole: isTeacher ? 'teacher' : 'student',
+                timeoutMs: 12000,
+                signal: reqCtrl ? reqCtrl.signal : null,
+              });
+            } else {
+              voiceRes = { ok: false, error: 'Layanan Mode Suara tidak tersedia.' };
+            }
+
+            if (reqId !== voiceRequestSeq || voiceCancelFlag || !voiceOverlayOpen || destroyed) return;
+
+            if (!voiceRes || !voiceRes.ok) {
+              if (voiceRes && voiceRes.aborted) return;
+              voiceNoticeMsg = voiceRes?.error || 'Server EkoTutor AI sedang sibuk. Coba bicara lagi sebentar lagi.';
               voicePhase = 'idle';
               renderVoiceOverlayDom();
               return;
+            }
+
+            const cleanTranscript = String(voiceRes.transcript || '').trim();
+            const cleanReply = String(voiceRes.reply || '').trim();
+            if (voiceRes.silent || !cleanTranscript || isWhisperHallucinationText(cleanTranscript) || !cleanReply) {
+              voiceNoticeMsg = 'Suara tidak terdeteksi jelas. Coba ucapkan pertanyaanmu lagi.';
+              voicePhase = 'idle';
+              renderVoiceOverlayDom();
+              return;
+            }
+
+            const userMsgCount = (curSess.messages || []).filter((m) => m.role === 'user').length;
+            if (userMsgCount === 0 || curSess.title === 'Percakapan Baru') {
+              curSess.title = makeAutoTitle(cleanTranscript);
+            }
+            curSess.messages.push({ role: 'user', text: cleanTranscript, meta: { voiceMode: true } });
+            curSess.messages.push({ role: 'bot', text: cleanReply });
+            curSess.grade = getMyGrade();
+            curSess.updatedAt = Date.now();
+            saveAllSessions(sessions, { immediateSession: curSess });
+            renderHistoryList();
+            renderStream();
+            if (!isTeacher) {
+              store.bump('tutorWeek');
+              store.addXP(10, false);
             }
 
             voiceNoticeMsg = '';
-            voiceTranscript = stt.text;
-            voicePhase = 'thinking';
-            renderVoiceOverlayDom();
-
-            const replyRes = await sendPrompt(stt.text, { voiceMode: true, skipCooldown: true });
-            if (voiceCancelFlag || !voiceOverlayOpen) return;
-
-            if (!replyRes || !replyRes.ok || !replyRes.answer) {
-              voiceReplyText = replyRes?.error || 'Server EkoTutor AI gagal merespons.';
-              voicePhase = 'idle';
-              renderVoiceOverlayDom();
-              return;
-            }
-
-            voiceReplyText = replyRes.answer;
+            voiceTranscript = cleanTranscript;
+            voiceReplyText = cleanReply;
             voicePhase = 'speaking';
             renderVoiceOverlayDom();
 
             speakWebIndonesian(voiceReplyText, () => {
-              if (!voiceCancelFlag && voiceOverlayOpen) {
+              if (reqId !== voiceRequestSeq || voiceCancelFlag || !voiceOverlayOpen || destroyed) return;
+              voiceCooldownUntil = Date.now() + POST_TTS_COOLDOWN_MS;
+              if (voiceCooldownTimer) clearTimeout(voiceCooldownTimer);
+              voiceCooldownTimer = setTimeout(() => {
+                voiceCooldownTimer = null;
+                if (reqId !== voiceRequestSeq || voiceCancelFlag || !voiceOverlayOpen || destroyed) return;
                 voicePhase = 'idle';
                 renderVoiceOverlayDom();
-              }
+              }, POST_TTS_COOLDOWN_MS);
             });
           } catch (e) {
-            if (!voiceCancelFlag && voiceOverlayOpen) {
-              voiceNoticeMsg = 'Gagal memproses percakapan suara. Coba ulangi beberapa saat lagi.';
-              voicePhase = 'idle';
-              renderVoiceOverlayDom();
-            }
+            if (reqId !== voiceRequestSeq || voiceCancelFlag || !voiceOverlayOpen || destroyed) return;
+            voiceNoticeMsg = 'Gagal memproses percakapan suara. Coba ulangi beberapa saat lagi.';
+            voicePhase = 'idle';
+            renderVoiceOverlayDom();
+          } finally {
+            if (voiceAbortCtrl === reqCtrl) voiceAbortCtrl = null;
           }
         };
 

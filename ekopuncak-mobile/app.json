@@ -17,7 +17,8 @@
       "infoPlist": {
         "NSPhotoLibraryUsageDescription": "EkoPuncak memerlukan akses galeri foto untuk memilih foto profil Pendaki dan mengunggah foto soal Ekonomi ke EkoTutor AI.",
         "NSCameraUsageDescription": "EkoPuncak memerlukan akses kamera untuk memotret soal Ekonomi yang ingin dibahas bersama EkoTutor AI atau mengambil foto avatar Pendaki.",
-        "NSMicrophoneUsageDescription": "EkoPuncak memerlukan akses mikrofon untuk fitur Dikte Suara dan Mode Suara 2 Arah bersama EkoTutor AI."
+        "NSMicrophoneUsageDescription": "EkoPuncak memerlukan akses mikrofon untuk fitur Dikte Suara dan Mode Suara 2 Arah bersama EkoTutor AI.",
+        "NSSpeechRecognitionUsageDescription": "EkoPuncak memerlukan pengenalan suara langsung untuk percakapan hands-free bersama EkoTutor AI."
       }
     },
     "android": {
@@ -63,7 +64,17 @@
         }
       ],
       "expo-web-browser",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Izinkan EkoPuncak mengakses mikrofon untuk Mode Suara Live bersama EkoTutor AI.",
+          "speechRecognitionPermission": "Izinkan EkoPuncak mengenali suara secara langsung untuk percakapan 2 arah bersama EkoTutor AI.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox"
+          ]
+        }
+      ]
     ],
     "extra": {
       "eas": {

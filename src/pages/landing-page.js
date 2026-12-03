@@ -755,7 +755,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       });
     }
 
-    // 3. Live Global Leaderboard Preview + Smart Liga Zamrud Fallback
+    // 3. Live Global Leaderboard Preview + Smart Liga Zenit Fallback
     const lbRoot = document.getElementById('lpLeaderboardPreview');
 
     function renderLeaderboardFallback() {
@@ -764,7 +764,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         <div class="lp-lb-preview-banner">
           <img
             src="${MASCOT_ASSETS.celebrate}"
-            alt="Raka EkoPuncak merayakan prestasi Liga Zamrud"
+            alt="Raka EkoPuncak merayakan prestasi Liga Zenit"
             width="68"
             height="68"
             loading="lazy"
@@ -774,21 +774,23 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           />
           <div class="min-w-0 flex-1">
             <div class="flex items-center justify-between gap-2 flex-wrap">
-              <span class="fw-9 t-sm c-ink">Jadilah Pendaki #1 Pekan Ini di Liga Zamrud!</span>
+              <span class="fw-9 t-sm c-ink">Jadilah Pendaki #1 Pekan Ini di Liga Zenit!</span>
               <span class="lp-lb-sample-tag">Contoh Klasemen Pekan Ini</span>
             </div>
             <p class="t-xs fw-6 c-sub mt-1 leading-snug">
-              Kumpulkan XP dari Pos Gunung, latihan bab, &amp; Quiz Battle untuk menembus 5 Kasta Liga Nasional.
+              Kumpulkan XP dari Pos Gunung, latihan bab, &amp; Quiz Battle untuk menembus 7 Kasta Liga Nasional.
             </p>
           </div>
         </div>
 
-        <div class="lp-league-tiers" aria-label="5 Kasta Liga EkoPuncak">
+        <div class="lp-league-tiers" aria-label="7 Kasta Liga EkoPuncak">
           <span class="lp-league-tier-pill">🥉 Perunggu</span>
           <span class="lp-league-tier-pill">🥈 Perak</span>
           <span class="lp-league-tier-pill">🥇 Emas</span>
           <span class="lp-league-tier-pill">💎 Safir</span>
-          <span class="lp-league-tier-pill is-zamrud">👑 Zamrud</span>
+          <span class="lp-league-tier-pill is-zamrud">💚 Zamrud</span>
+          <span class="lp-league-tier-pill is-berlian">💠 Berlian</span>
+          <span class="lp-league-tier-pill is-zenit">👑 Zenit</span>
         </div>
 
         ${PREVIEW_LEADERBOARD.map((r, i) => `

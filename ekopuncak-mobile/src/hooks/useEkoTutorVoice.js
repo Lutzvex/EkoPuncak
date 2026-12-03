@@ -1,8 +1,6 @@
-// Decoupled voice conversation hook for EkoTutor Voice Mode.
-// Runs 100% inside Expo Go using expo-audio + hybrid Auto-VAD / tap-Raka capture,
-// 1-hop /api/ekotutor-voice, and local Google Neural id-ID speech via expo-speech.
-// For EAS production builds, swapping the input capture adapter to live
-// expo-speech-recognition only requires updating startListeningTurn/finishListeningTurn here.
+// Dual-mode voice conversation hook for EkoTutor Voice Mode.
+// Uses native live hands-free expo-speech-recognition -> /api/ekotutor (voiceMode: true) in EAS/APK builds,
+// and falls back safely to expo-audio + /api/ekotutor-voice inside Expo Go without crashing.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated } from 'react-native';
@@ -10,15 +8,17 @@ import * as Haptics from 'expo-haptics';
 import * as Speech from 'expo-speech';
 import { AudioQuality, IOSOutputFormat, setAudioModeAsync } from 'expo-audio';
 import { File as ExpoFile } from 'expo-file-system';
-import { sendVoiceTurn } from '../config/ai-config';
+import { requestLiveVoiceReply, sendVoiceTurn } from '../config/ai-config';
 import { createAdaptiveVadState, stepAdaptiveVad, VAD_CONFIG } from '../utils/adaptive-vad';
+import { getSpeechRecognitionModule } from '../utils/speech-recognition-loader';
 import { getPreferredFirstName } from '../components/AvatarRenderer';
 
-const POST_TTS_RESUME_DELAY_MS = 250;
+const POST_TTS_RESUME_DELAY_MS = 350;
 const TAP_MODE_MAX_RECORD_MS = 45000;
-const MIN_MANUAL_TAP_MS = 320;
+const MIN_MANUAL_TAP_MS = 400;
+const NO_SPEECH_RESTART_DELAY_MS = 450;
 
-// Preset rekaman suara ringan 16kHz 32kbps mono (upload cepat) dengan metering di root
+// Preset rekaman suara ringan 16kHz 32kbps mono (upload cepat) untuk fallback Expo Go
 export const VOICE_M4A_RECORDING = {
   isMeteringEnabled: true,
   extension: '.m4a',
@@ -109,16 +109,24 @@ export function useEkoTutorVoice({
   activeSession,
   userName,
   userGrade,
+  userRole = 'student',
+  teacherContext = null,
+  languageCode = 'id',
   ensureMicPermission,
   cancelDictationIfActive,
   appendChatMessages,
   addXP,
 }) {
+  const speechModRef = useRef(getSpeechRecognitionModule());
+  const [liveFallbackForced, setLiveFallbackForced] = useState(false);
+  const useLiveSpeech = Boolean(speechModRef.current) && !liveFallbackForced;
+
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [voicePhase, setVoicePhase] = useState('idle'); // 'idle' | 'listening' | 'muted' | 'thinking' | 'speaking'
   const [voiceSpeechDetected, setVoiceSpeechDetected] = useState(false);
   const [voiceTapToSendMode, setVoiceTapToSendMode] = useState(false);
   const [voiceTranscript, setVoiceTranscript] = useState('');
+  const [voiceIsInterim, setVoiceIsInterim] = useState(false);
   const [voiceReply, setVoiceReply] = useState('');
   const [voiceStatusNote, setVoiceStatusNote] = useState('');
 
@@ -132,21 +140,43 @@ export function useEkoTutorVoice({
   const voiceCancelledRef = useRef(false);
   const voiceMutedRef = useRef(false);
   const voiceTurnIdRef = useRef(0);
+  const voiceAbortRef = useRef(null);
+  const interimTranscriptRef = useRef('');
+  const hasSubmittedTurnRef = useRef(false);
+  const liveListeningActiveRef = useRef(false);
   const vadStateRef = useRef(createAdaptiveVadState());
   const voiceHistoryRef = useRef([]);
   const activeSessionRef = useRef(activeSession);
   const userNameRef = useRef(userName);
   const userGradeRef = useRef(userGrade);
+  const userRoleRef = useRef(userRole);
+  const teacherContextRef = useRef(teacherContext);
+  const languageCodeRef = useRef(languageCode);
+  const useLiveSpeechRef = useRef(useLiveSpeech);
   const startTurnRef = useRef(null);
   const finishTurnRef = useRef(null);
+  const submitLiveTranscriptRef = useRef(null);
 
   activeSessionRef.current = activeSession;
   userNameRef.current = userName;
   userGradeRef.current = userGrade;
+  userRoleRef.current = userRole;
+  teacherContextRef.current = teacherContext;
+  languageCodeRef.current = languageCode;
+  useLiveSpeechRef.current = useLiveSpeech;
 
   useEffect(() => {
     voiceHistoryRef.current = Array.isArray(activeSession?.messages) ? activeSession.messages : [];
   }, [activeSession?.id, activeSession?.messages]);
+
+  const cancelInFlightRequest = useCallback(() => {
+    if (voiceAbortRef.current) {
+      try {
+        voiceAbortRef.current.abort();
+      } catch (e) {}
+      voiceAbortRef.current = null;
+    }
+  }, []);
 
   const cleanupTtsPlayback = useCallback(() => {
     clearTimeout(ttsWatchdogRef.current);
@@ -158,11 +188,25 @@ export function useEkoTutorVoice({
     } catch (e) {}
   }, []);
 
+  const stopLiveRecognition = useCallback((shouldAbort = false) => {
+    const mod = speechModRef.current;
+    liveListeningActiveRef.current = false;
+    if (!mod) return;
+    try {
+      if (shouldAbort && typeof mod.abort === 'function') {
+        mod.abort();
+      } else if (typeof mod.stop === 'function') {
+        mod.stop();
+      }
+    } catch (e) {}
+  }, []);
+
   const stopRecordingCapture = useCallback(async () => {
     clearInterval(vadIntervalRef.current);
     vadIntervalRef.current = null;
     clearTimeout(tapMaxTimerRef.current);
     tapMaxTimerRef.current = null;
+    stopLiveRecognition(true);
     if (activeRecTargetRef.current === 'voice') {
       activeRecTargetRef.current = null;
     }
@@ -171,9 +215,9 @@ export function useEkoTutorVoice({
         await audioRecorder.stop();
       }
     } catch (e) {}
-  }, [audioRecorder, activeRecTargetRef]);
+  }, [audioRecorder, activeRecTargetRef, stopLiveRecognition]);
 
-  // Animasi denyut lembut untuk mode rekam stuck-metering (-160 dB), berpikir, dan berbicara
+  // Animasi denyut lembut untuk mode berpikir, berbicara, dan mode ketuk-untuk-kirim
   useEffect(() => {
     if (!voiceOpen || voicePhase === 'idle' || voicePhase === 'muted') {
       pulseAnim.setValue(1);
@@ -203,12 +247,14 @@ export function useEkoTutorVoice({
       voiceTurnIdRef.current += 1;
       clearInterval(vadIntervalRef.current);
       clearTimeout(tapMaxTimerRef.current);
+      cancelInFlightRequest();
       cleanupTtsPlayback();
+      stopLiveRecognition(true);
       try {
         if (audioRecorder?.isRecording) audioRecorder.stop();
       } catch (e) {}
     };
-  }, [audioRecorder, cleanupTtsPlayback]);
+  }, [audioRecorder, cancelInFlightRequest, cleanupTtsPlayback, stopLiveRecognition]);
 
   // Pilih voice Bahasa Indonesia lokal terbaik (prioritas Google Neural / Enhanced id-ID)
   const resolveBestIndonesianVoice = useCallback(async () => {
@@ -245,6 +291,40 @@ export function useEkoTutorVoice({
     }, delayMs);
   }, []);
 
+  const persistTurnToSession = useCallback(
+    (transcriptText, replyText) => {
+      if (!transcriptText) return;
+      setVoiceTranscript(transcriptText);
+      setVoiceIsInterim(false);
+      const sess = activeSessionRef.current;
+      const baseHist = Array.isArray(voiceHistoryRef.current) ? voiceHistoryRef.current : [];
+      voiceHistoryRef.current = [
+        ...baseHist,
+        { role: 'user', text: transcriptText },
+        { role: 'bot', text: replyText },
+      ];
+      if (sess?.id) {
+        const userMsgCount = (sess.messages || []).filter((m) => m.role === 'user').length;
+        const autoTitle =
+          userMsgCount === 0 || sess.title === 'Percakapan Baru'
+            ? transcriptText.length > 30
+              ? `${transcriptText.slice(0, 30)}…`
+              : transcriptText
+            : null;
+        appendChatMessages(
+          sess.id,
+          [
+            { role: 'user', text: transcriptText, meta: { voiceMode: true } },
+            { role: 'bot', text: replyText },
+          ],
+          autoTitle
+        );
+        if (typeof addXP === 'function') addXP(10);
+      }
+    },
+    [addXP, appendChatMessages]
+  );
+
   const speakVoiceReply = useCallback(
     async (spokenText, turnId) => {
       cleanupTtsPlayback();
@@ -253,10 +333,11 @@ export function useEkoTutorVoice({
 
       setVoiceReply(spokenText);
       setVoiceTapToSendMode(false);
+      setVoiceIsInterim(false);
       setVoicePhase('speaking');
       setVoiceStatusNote('');
 
-      // Pastikan rekaman berhenti total dan audio keluar lewat speaker utama sebelum berbicara
+      // Pastikan audio diarahkan ke speaker utama sebelum TTS dimulai
       await configureSpeakerAudioMode();
       if (voiceCancelledRef.current || voiceTurnIdRef.current !== turnId) return;
 
@@ -278,7 +359,7 @@ export function useEkoTutorVoice({
           setVoicePhase('muted');
           return;
         }
-        // Jeda 250ms agar gema speaker tidak masuk mikrofon sebelum merekam giliran berikutnya
+        // Jeda 350ms anti-gema speaker sebelum membuka pendengaran giliran berikutnya
         scheduleNextListeningTurn(turnId, POST_TTS_RESUME_DELAY_MS);
       };
 
@@ -299,13 +380,255 @@ export function useEkoTutorVoice({
     [cleanupTtsPlayback, stopRecordingCapture, resolveBestIndonesianVoice, scheduleNextListeningTurn]
   );
 
-  // Adapter input suara Expo Go (Auto-VAD bila metering nyata > -155 dB; ketuk Raka bila stuck -160 dB)
+  // Kirim transkrip live langsung ke /api/ekotutor (voiceMode: true) tanpa upload audio/Whisper
+  const submitLiveTranscript = useCallback(
+    async (rawTranscript, turnId) => {
+      const cleanTranscript = String(rawTranscript || '').trim();
+      if (voiceCancelledRef.current || voiceTurnIdRef.current !== turnId) return;
+      stopLiveRecognition(false);
+      voiceMeterAnim.setValue(0);
+      setVoiceSpeechDetected(false);
+
+      if (cleanTranscript.length < 2) {
+        setVoiceIsInterim(false);
+        scheduleNextListeningTurn(turnId, NO_SPEECH_RESTART_DELAY_MS);
+        return;
+      }
+
+      setVoiceTranscript(cleanTranscript);
+      setVoiceIsInterim(false);
+      setVoicePhase('thinking');
+      setVoiceStatusNote('');
+
+      cancelInFlightRequest();
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      voiceAbortRef.current = ctrl;
+
+      try {
+        const res = await requestLiveVoiceReply({
+          transcript: cleanTranscript,
+          history: (voiceHistoryRef.current || []).slice(-8),
+          userName: getPreferredFirstName(userNameRef.current, 'Teman'),
+          userGrade: Number(userGradeRef.current) || 11,
+          userRole: userRoleRef.current || 'student',
+          teacherContext: teacherContextRef.current || null,
+          languageCode: languageCodeRef.current || 'id',
+          timeoutMs: 12000,
+          signal: ctrl ? ctrl.signal : null,
+        });
+
+        if (voiceAbortRef.current === ctrl) voiceAbortRef.current = null;
+        if (voiceCancelledRef.current || voiceTurnIdRef.current !== turnId || res?.aborted) return;
+
+        if (!res?.ok || !res.reply) {
+          const msg = res?.error || 'Server EkoTutor AI sedang sibuk. Coba bicara lagi sebentar ya.';
+          setVoiceStatusNote(msg);
+          if (res?.status === 401) {
+            voiceMutedRef.current = true;
+            setVoicePhase('muted');
+            return;
+          }
+          setVoicePhase('listening');
+          scheduleNextListeningTurn(turnId, 1400);
+          return;
+        }
+
+        const replyText = cleanSpeechText(res.reply);
+        if (!replyText) {
+          setVoiceStatusNote('Jawaban tidak terbaca. Silakan ulangi pertanyaanmu.');
+          setVoicePhase('listening');
+          scheduleNextListeningTurn(turnId, 1100);
+          return;
+        }
+
+        persistTurnToSession(cleanTranscript, replyText);
+        await speakVoiceReply(replyText, turnId);
+      } catch (err) {
+        if (voiceAbortRef.current === ctrl) voiceAbortRef.current = null;
+        if (!voiceCancelledRef.current && voiceTurnIdRef.current === turnId) {
+          setVoiceStatusNote('Koneksi sempat terganggu. Kembali mendengarkan...');
+          setVoicePhase('listening');
+          scheduleNextListeningTurn(turnId, 1300);
+        }
+      }
+    },
+    [cancelInFlightRequest, persistTurnToSession, scheduleNextListeningTurn, speakVoiceReply, stopLiveRecognition, voiceMeterAnim]
+  );
+
+  submitLiveTranscriptRef.current = submitLiveTranscript;
+
+  // Listener native expo-speech-recognition (hanya aktif saat modul native tersedia & overlay terbuka)
+  useEffect(() => {
+    const mod = speechModRef.current;
+    if (!mod || !voiceOpen || !useLiveSpeech) return undefined;
+
+    const subs = [];
+    const safeSub = (eventName, handler) => {
+      try {
+        const sub = mod.addListener(eventName, handler);
+        if (sub && typeof sub.remove === 'function') subs.push(sub);
+      } catch (e) {}
+    };
+
+    safeSub('start', () => {
+      if (voiceCancelledRef.current || voiceMutedRef.current) return;
+      liveListeningActiveRef.current = true;
+      interimTranscriptRef.current = '';
+      hasSubmittedTurnRef.current = false;
+      setVoicePhase('listening');
+      setVoiceSpeechDetected(false);
+      setVoiceTapToSendMode(false);
+      setVoiceIsInterim(false);
+    });
+
+    safeSub('volumechange', (ev) => {
+      if (!liveListeningActiveRef.current || voiceCancelledRef.current || voiceMutedRef.current) return;
+      const raw = typeof ev?.value === 'number' && Number.isFinite(ev.value) ? ev.value : -2;
+      const norm = Math.max(0, Math.min(1, (raw + 2) / 12));
+      Animated.timing(voiceMeterAnim, {
+        toValue: norm,
+        duration: 90,
+        useNativeDriver: true,
+      }).start();
+    });
+
+    safeSub('result', (ev) => {
+      if (voiceCancelledRef.current || voiceMutedRef.current || hasSubmittedTurnRef.current) return;
+      const first = Array.isArray(ev?.results) ? ev.results[0] : null;
+      const text = String(first?.transcript || '').trim();
+      if (text) {
+        interimTranscriptRef.current = text;
+        setVoiceTranscript(text);
+        setVoiceSpeechDetected(true);
+        setVoiceStatusNote('');
+        setVoiceIsInterim(!ev?.isFinal);
+      }
+      if (ev?.isFinal && text.length >= 2) {
+        hasSubmittedTurnRef.current = true;
+        liveListeningActiveRef.current = false;
+        const turnId = voiceTurnIdRef.current;
+        submitLiveTranscriptRef.current?.(text, turnId);
+      }
+    });
+
+    safeSub('end', () => {
+      liveListeningActiveRef.current = false;
+      voiceMeterAnim.setValue(0);
+      if (voiceCancelledRef.current || voiceMutedRef.current || hasSubmittedTurnRef.current) return;
+      const turnId = voiceTurnIdRef.current;
+      const pending = interimTranscriptRef.current.trim();
+      if (pending.length >= 2) {
+        hasSubmittedTurnRef.current = true;
+        submitLiveTranscriptRef.current?.(pending, turnId);
+      } else {
+        setVoiceSpeechDetected(false);
+        setVoiceIsInterim(false);
+        scheduleNextListeningTurn(turnId, NO_SPEECH_RESTART_DELAY_MS);
+      }
+    });
+
+    safeSub('error', (ev) => {
+      liveListeningActiveRef.current = false;
+      voiceMeterAnim.setValue(0);
+      if (voiceCancelledRef.current || voiceMutedRef.current) return;
+      const code = String(ev?.error || '').toLowerCase();
+      const turnId = voiceTurnIdRef.current;
+
+      if (code === 'aborted') return;
+
+      if (code === 'no-speech' || code === 'speech-timeout' || code === 'nomatch') {
+        const pending = interimTranscriptRef.current.trim();
+        if (!hasSubmittedTurnRef.current && pending.length >= 2) {
+          hasSubmittedTurnRef.current = true;
+          submitLiveTranscriptRef.current?.(pending, turnId);
+          return;
+        }
+        setVoiceSpeechDetected(false);
+        setVoiceIsInterim(false);
+        scheduleNextListeningTurn(turnId, NO_SPEECH_RESTART_DELAY_MS);
+        return;
+      }
+
+      if (code === 'not-allowed') {
+        setVoiceStatusNote('Izin mikrofon atau pengenalan suara belum aktif. Aktifkan di Pengaturan perangkat.');
+        voiceMutedRef.current = true;
+        setVoicePhase('muted');
+        return;
+      }
+
+      if (code === 'service-not-allowed' || code === 'language-not-supported') {
+        // Beralih otomatis ke mode rekam fallback jika layanan Google Speech tidak tersedia di perangkat
+        setLiveFallbackForced(true);
+        setVoiceStatusNote('Beralih ke mode rekam suara otomatis...');
+        scheduleNextListeningTurn(turnId, 400);
+        return;
+      }
+
+      if (code === 'busy' || code === 'too-many-requests') {
+        scheduleNextListeningTurn(turnId, 950);
+        return;
+      }
+
+      setVoiceStatusNote('Pengenalan suara terganggu sejenak, mencoba mendengarkan lagi...');
+      scheduleNextListeningTurn(turnId, 1100);
+    });
+
+    return () => {
+      subs.forEach((s) => {
+        try {
+          s.remove();
+        } catch (e) {}
+      });
+    };
+  }, [scheduleNextListeningTurn, useLiveSpeech, voiceMeterAnim, voiceOpen]);
+
+  // Mulai giliran dengar: Live Hands-Free di APK/EAS, atau fallback expo-audio di Expo Go
   const startListeningTurn = useCallback(async () => {
     if (voiceCancelledRef.current || voiceMutedRef.current) return;
     cleanupTtsPlayback();
     await stopRecordingCapture();
     if (voiceCancelledRef.current || voiceMutedRef.current) return;
 
+    const mod = speechModRef.current;
+    if (mod && useLiveSpeechRef.current) {
+      try {
+        const perm = await mod.requestPermissionsAsync();
+        if (!perm?.granted) {
+          if (!voiceCancelledRef.current) {
+            setVoiceStatusNote('Izin mikrofon dan pengenalan suara diperlukan untuk Mode Suara Live.');
+            voiceMutedRef.current = true;
+            setVoicePhase('muted');
+          }
+          return;
+        }
+        if (voiceCancelledRef.current || voiceMutedRef.current) return;
+
+        const turnId = voiceTurnIdRef.current + 1;
+        voiceTurnIdRef.current = turnId;
+        interimTranscriptRef.current = '';
+        hasSubmittedTurnRef.current = false;
+        voiceMeterAnim.setValue(0);
+        setVoicePhase('listening');
+        setVoiceSpeechDetected(false);
+        setVoiceTapToSendMode(false);
+        setVoiceIsInterim(false);
+
+        mod.start({
+          lang: 'id-ID',
+          interimResults: true,
+          continuous: false,
+          addsPunctuation: true,
+          volumeChangeEventOptions: { enabled: true, intervalMillis: 120 },
+        });
+        return;
+      } catch (err) {
+        // Jika start native gagal di perangkat tertentu, fallback mulus ke expo-audio
+        setLiveFallbackForced(true);
+        useLiveSpeechRef.current = false;
+      }
+    }
+
+    // Fallback Expo Go (expo-audio + Auto-VAD / ketuk Raka -> /api/ekotutor-voice)
     const granted = await ensureMicPermission();
     if (!granted || voiceCancelledRef.current) {
       setVoicePhase('muted');
@@ -335,10 +658,10 @@ export function useEkoTutorVoice({
       setVoicePhase('listening');
       setVoiceSpeechDetected(false);
       setVoiceTapToSendMode(false);
+      setVoiceIsInterim(false);
 
       let pollingBusy = false;
       clearInterval(vadIntervalRef.current);
-      // Satu pembaca metering setiap 120ms agar MediaRecorder.getMaxAmplitude() Android tidak ter-reset ganda
       vadIntervalRef.current = setInterval(async () => {
         if (pollingBusy) return;
         if (
@@ -377,7 +700,6 @@ export function useEkoTutorVoice({
           const step = stepAdaptiveVad(vadStateRef.current, db, now);
 
           if (step.action === 'switch_tap_mode') {
-            // Metering stuck di -160 dB selama ~1,5 detik: hentikan polling VAD, aktifkan denyut lembut & ketuk Raka
             clearInterval(vadIntervalRef.current);
             vadIntervalRef.current = null;
             voiceMeterAnim.setValue(0);
@@ -443,6 +765,7 @@ export function useEkoTutorVoice({
       activeRecTargetRef.current = null;
 
       const vadSnap = { ...vadStateRef.current };
+      const recordedDurationMs = Math.max(0, Date.now() - (vadSnap.startedAt || Date.now()));
       await stopRecordingCapture();
       await configureSpeakerAudioMode();
       if (voiceCancelledRef.current || voiceTurnIdRef.current !== turnId) return;
@@ -457,17 +780,28 @@ export function useEkoTutorVoice({
           : 0;
       const effectiveSpeechMs = Math.max(vadSnap.totalSpeechMs || 0, spokenSpanMs);
       if (!forceManualTap && (!vadSnap.hasSpoken || effectiveSpeechMs < VAD_CONFIG.minValidSpeechMs)) {
-        scheduleNextListeningTurn(turnId, 160);
+        scheduleNextListeningTurn(turnId, 200);
+        return;
+      }
+
+      if (recordedDurationMs < MIN_MANUAL_TAP_MS) {
+        setVoiceStatusNote('Rekaman terlalu singkat. Coba bicara sedikit lebih lama ya.');
+        scheduleNextListeningTurn(turnId, 650);
         return;
       }
 
       setVoicePhase('thinking');
       setVoiceStatusNote('');
 
+      cancelInFlightRequest();
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      voiceAbortRef.current = ctrl;
+
       try {
         const uri = audioRecorder.uri;
         if (!uri) {
-          scheduleNextListeningTurn(turnId, 240);
+          setVoiceStatusNote('Rekaman audio tidak ditemukan. Kembali mendengarkan...');
+          scheduleNextListeningTurn(turnId, 600);
           return;
         }
 
@@ -477,74 +811,66 @@ export function useEkoTutorVoice({
         const voiceRes = await sendVoiceTurn({
           audioBase64,
           mimeType: 'audio/m4a',
+          durationMs: recordedDurationMs,
           history: (voiceHistoryRef.current || []).slice(-8),
           studentContext: {
             name: getPreferredFirstName(userNameRef.current, 'Teman'),
             grade: Number(userGradeRef.current) || 11,
           },
+          userRole: userRoleRef.current || 'student',
+          teacherContext: teacherContextRef.current || null,
+          languageCode: languageCodeRef.current || 'id',
+          timeoutMs: 12000,
+          signal: ctrl ? ctrl.signal : null,
         });
-        if (voiceCancelledRef.current || voiceTurnIdRef.current !== turnId) return;
+
+        if (voiceAbortRef.current === ctrl) voiceAbortRef.current = null;
+        if (voiceCancelledRef.current || voiceTurnIdRef.current !== turnId || voiceRes?.aborted) return;
 
         if (voiceRes?.ok && voiceRes.silent) {
-          scheduleNextListeningTurn(turnId, 200);
+          setVoiceStatusNote('Suara belum terdengar jelas. Silakan bicara lebih dekat ke mikrofon.');
+          setVoicePhase('listening');
+          scheduleNextListeningTurn(turnId, 750);
           return;
         }
 
         if (!voiceRes?.ok || !voiceRes.reply) {
-          setVoiceStatusNote(voiceRes?.error || 'Koneksi sempat terganggu, kembali merekam...');
-          scheduleNextListeningTurn(turnId, 850);
+          setVoiceStatusNote(voiceRes?.error || 'Koneksi sempat terganggu, kembali mendengarkan...');
+          if (voiceRes?.status === 401) {
+            voiceMutedRef.current = true;
+            setVoicePhase('muted');
+            return;
+          }
+          setVoicePhase('listening');
+          scheduleNextListeningTurn(turnId, 1300);
           return;
         }
 
         const transcriptText = String(voiceRes.transcript || '').trim();
         const replyText = cleanSpeechText(voiceRes.reply);
         if (!replyText) {
-          scheduleNextListeningTurn(turnId, 200);
+          setVoiceStatusNote('Jawaban tidak terbaca. Silakan coba bicara lagi.');
+          setVoicePhase('listening');
+          scheduleNextListeningTurn(turnId, 900);
           return;
         }
 
-        if (transcriptText) {
-          setVoiceTranscript(transcriptText);
-          const sess = activeSessionRef.current;
-          const baseHist = Array.isArray(voiceHistoryRef.current) ? voiceHistoryRef.current : [];
-          voiceHistoryRef.current = [
-            ...baseHist,
-            { role: 'user', text: transcriptText },
-            { role: 'bot', text: replyText },
-          ];
-          if (sess?.id) {
-            const userMsgCount = (sess.messages || []).filter((m) => m.role === 'user').length;
-            const autoTitle =
-              userMsgCount === 0 || sess.title === 'Percakapan Baru'
-                ? transcriptText.length > 30
-                  ? `${transcriptText.slice(0, 30)}…`
-                  : transcriptText
-                : null;
-            appendChatMessages(
-              sess.id,
-              [
-                { role: 'user', text: transcriptText, meta: { voiceMode: true } },
-                { role: 'bot', text: replyText },
-              ],
-              autoTitle
-            );
-            addXP(10);
-          }
-        }
-
+        persistTurnToSession(transcriptText, replyText);
         await speakVoiceReply(replyText, turnId);
       } catch (err) {
+        if (voiceAbortRef.current === ctrl) voiceAbortRef.current = null;
         if (!voiceCancelledRef.current && voiceTurnIdRef.current === turnId) {
-          setVoiceStatusNote('Koneksi sempat terganggu, kembali merekam...');
-          scheduleNextListeningTurn(turnId, 850);
+          setVoiceStatusNote('Koneksi sempat terganggu, kembali mendengarkan...');
+          setVoicePhase('listening');
+          scheduleNextListeningTurn(turnId, 1200);
         }
       }
     },
     [
       activeRecTargetRef,
-      addXP,
-      appendChatMessages,
       audioRecorder,
+      cancelInFlightRequest,
+      persistTurnToSession,
       scheduleNextListeningTurn,
       speakVoiceReply,
       stopRecordingCapture,
@@ -557,13 +883,31 @@ export function useEkoTutorVoice({
 
   const openVoiceOverlay = useCallback(async () => {
     await cancelDictationIfActive?.();
-    const granted = await ensureMicPermission();
-    if (!granted) return;
+
+    const mod = speechModRef.current;
+    if (mod && useLiveSpeechRef.current) {
+      try {
+        const perm = await mod.requestPermissionsAsync();
+        if (!perm?.granted) {
+          setVoiceStatusNote('Izin mikrofon dan pengenalan suara diperlukan untuk Mode Suara.');
+          return;
+        }
+      } catch (e) {
+        const granted = await ensureMicPermission();
+        if (!granted) return;
+      }
+    } else {
+      const granted = await ensureMicPermission();
+      if (!granted) return;
+    }
 
     voiceCancelledRef.current = false;
     voiceMutedRef.current = false;
+    interimTranscriptRef.current = '';
+    hasSubmittedTurnRef.current = false;
     voiceMeterAnim.setValue(0);
     setVoiceTranscript('');
+    setVoiceIsInterim(false);
     setVoiceReply('');
     setVoiceStatusNote('');
     setVoiceSpeechDetected(false);
@@ -572,7 +916,6 @@ export function useEkoTutorVoice({
     setVoiceOpen(true);
     Haptics.selectionAsync().catch(() => {});
 
-    // Muat daftar voice lokal id-ID sekali di awal agar balasan suara keluar instan
     resolveBestIndonesianVoice().catch(() => {});
 
     setTimeout(() => {
@@ -586,6 +929,9 @@ export function useEkoTutorVoice({
     voiceCancelledRef.current = true;
     voiceMutedRef.current = false;
     voiceTurnIdRef.current += 1;
+    interimTranscriptRef.current = '';
+    hasSubmittedTurnRef.current = false;
+    cancelInFlightRequest();
     cleanupTtsPlayback();
     await stopRecordingCapture();
     await configureSpeakerAudioMode();
@@ -594,8 +940,9 @@ export function useEkoTutorVoice({
     setVoicePhase('idle');
     setVoiceSpeechDetected(false);
     setVoiceTapToSendMode(false);
+    setVoiceIsInterim(false);
     setVoiceStatusNote('');
-  }, [cleanupTtsPlayback, stopRecordingCapture, voiceMeterAnim]);
+  }, [cancelInFlightRequest, cleanupTtsPlayback, stopRecordingCapture, voiceMeterAnim]);
 
   const handleToggleVoiceMute = useCallback(async () => {
     if (voiceCancelledRef.current) return;
@@ -608,14 +955,17 @@ export function useEkoTutorVoice({
     }
     voiceMutedRef.current = true;
     voiceTurnIdRef.current += 1;
+    interimTranscriptRef.current = '';
+    cancelInFlightRequest();
     cleanupTtsPlayback();
     await stopRecordingCapture();
     await configureSpeakerAudioMode();
     voiceMeterAnim.setValue(0);
     setVoiceSpeechDetected(false);
     setVoiceTapToSendMode(false);
+    setVoiceIsInterim(false);
     setVoicePhase('muted');
-  }, [cleanupTtsPlayback, startListeningTurn, stopRecordingCapture, voiceMeterAnim, voicePhase]);
+  }, [cancelInFlightRequest, cleanupTtsPlayback, startListeningTurn, stopRecordingCapture, voiceMeterAnim, voicePhase]);
 
   const handleTapRakaOrb = useCallback(() => {
     if (voiceCancelledRef.current) return;
@@ -623,6 +973,7 @@ export function useEkoTutorVoice({
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
       voiceMutedRef.current = false;
       voiceTurnIdRef.current += 1;
+      cancelInFlightRequest();
       cleanupTtsPlayback();
       setVoiceStatusNote('');
       startListeningTurn();
@@ -633,13 +984,21 @@ export function useEkoTutorVoice({
       return;
     }
     if (voicePhase === 'listening') {
+      if (useLiveSpeechRef.current && speechModRef.current) {
+        const pending = interimTranscriptRef.current.trim();
+        if (pending.length >= 2) {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+          stopLiveRecognition(false);
+        }
+        return;
+      }
       const elapsed = Date.now() - (vadStateRef.current?.startedAt || 0);
       if (elapsed >= MIN_MANUAL_TAP_MS) {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
         finishListeningTurn(voiceTurnIdRef.current, { forceManualTap: true });
       }
     }
-  }, [cleanupTtsPlayback, finishListeningTurn, handleToggleVoiceMute, startListeningTurn, voicePhase]);
+  }, [cancelInFlightRequest, cleanupTtsPlayback, finishListeningTurn, handleToggleVoiceMute, startListeningTurn, stopLiveRecognition, voicePhase]);
 
   const voiceStatusLabel =
     voicePhase === 'listening'
@@ -657,6 +1016,8 @@ export function useEkoTutorVoice({
   return {
     voiceOpen,
     voicePhase,
+    voiceLiveMode: useLiveSpeech,
+    voiceIsInterim,
     voiceSpeechDetected,
     voiceTapToSendMode,
     voiceTranscript,

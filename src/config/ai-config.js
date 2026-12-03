@@ -14,6 +14,9 @@ window.EK = window.EkoPuncak;
   const TRANSCRIBE_ENDPOINT = IS_DESKTOP_APP
     ? `${DESKTOP_API_ORIGIN}/api/ekotutor-transcribe`
     : '/api/ekotutor-transcribe';
+  const VOICE_ENDPOINT = IS_DESKTOP_APP
+    ? `${DESKTOP_API_ORIGIN}/api/ekotutor-voice`
+    : '/api/ekotutor-voice';
   const CLIENT_COOLDOWN_MS = 2200;
   let lastRequestAt = 0;
 
@@ -33,9 +36,10 @@ Gaya bicaramu cerdas, santai, jelas, langsung ke inti, dan luwes berbahasa Indon
     apiKey: DEFAULT_API_KEY,
     proxyEndpoint: PROXY_ENDPOINT,
     transcribeEndpoint: TRANSCRIBE_ENDPOINT,
-    geminiModel: 'gemini-3.8-flash',
+    voiceEndpoint: VOICE_ENDPOINT,
+    geminiModel: 'gemini-2.5-flash',
     openaiEndpoint: 'https://api.groq.com/openai/v1/chat/completions',
-    openaiModel: 'openai/gpt-oss-120b',
+    openaiModel: 'llama-3.3-70b-versatile',
     temperature: 0.5,
     maxTokens: 1024,
   });
@@ -55,6 +59,9 @@ Gaya bicaramu cerdas, santai, jelas, langsung ke inti, dan luwes berbahasa Indon
         }
         if (!/^https:\/\//i.test(String(merged.transcribeEndpoint || '').trim())) {
           merged.transcribeEndpoint = TRANSCRIBE_ENDPOINT;
+        }
+        if (!/^https:\/\//i.test(String(merged.voiceEndpoint || '').trim())) {
+          merged.voiceEndpoint = VOICE_ENDPOINT;
         }
       }
       return merged;
@@ -223,7 +230,7 @@ Gaya bicaramu cerdas, santai, jelas, langsung ke inti, dan luwes berbahasa Indon
   async function requestProxyChat(cleanMessages, systemPrompt, opts = {}) {
     const cfg = currentConfig;
     const hasHeavyPayload = Boolean(opts.imageBase64 || opts.documentContext || opts.thinkingMode);
-    const timeoutMs = Math.max(1200, Number(opts.timeoutMs) || (hasHeavyPayload ? 20000 : 15000));
+    const timeoutMs = Math.max(1200, Number(opts.timeoutMs) || (hasHeavyPayload ? 15000 : 12000));
     const maxTokens = Number(opts.maxTokens) || cfg.maxTokens;
     const temperature = opts.temperature !== undefined ? opts.temperature : cfg.temperature;
     const jsonMode = Boolean(opts.jsonMode);
@@ -264,6 +271,14 @@ Gaya bicaramu cerdas, santai, jelas, langsung ke inti, dan luwes berbahasa Indon
     }
 
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const extSignal = opts.signal || null;
+    const onExtAbort = () => {
+      if (ctrl) ctrl.abort();
+    };
+    if (extSignal) {
+      if (extSignal.aborted && ctrl) ctrl.abort();
+      else extSignal.addEventListener('abort', onExtAbort, { once: true });
+    }
     const tId = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
 
     try {
@@ -341,6 +356,7 @@ Gaya bicaramu cerdas, santai, jelas, langsung ke inti, dan luwes berbahasa Indon
       };
     } finally {
       if (tId) clearTimeout(tId);
+      if (extSignal) extSignal.removeEventListener('abort', onExtAbort);
     }
   }
 
@@ -524,6 +540,7 @@ Gaya bicaramu cerdas, santai, jelas, langsung ke inti, dan luwes berbahasa Indon
     voiceMode = false,
     timeoutMs = null,
     skipCooldown = false,
+    signal = null,
   }) {
     const S = (EK.store && EK.store.get && EK.store.get()) || { user: { name: 'Teman', kelas: 11 }, grade: 11 };
     const resolvedRole = String(userRole || (S.user && S.user.role) || 'student').trim().toLowerCase();
@@ -575,6 +592,7 @@ Gaya bicaramu cerdas, santai, jelas, langsung ke inti, dan luwes berbahasa Indon
       thinkingMode: Boolean(thinkingMode),
       voiceMode: Boolean(voiceMode),
       ...(timeoutMs ? { timeoutMs } : {}),
+      ...(signal ? { signal } : {}),
       skipCooldown: Boolean(skipCooldown || voiceMode),
     });
 
@@ -595,11 +613,136 @@ Gaya bicaramu cerdas, santai, jelas, langsung ke inti, dan luwes berbahasa Indon
     };
   }
 
+  async function requestVoiceTurn({
+    audioBase64,
+    mimeType = 'audio/webm',
+    durationMs = 0,
+    history = [],
+    studentContext = null,
+    userRole = null,
+    timeoutMs = 12000,
+    signal = null,
+  } = {}) {
+    if (!audioBase64 || typeof audioBase64 !== 'string') {
+      return { ok: false, silent: true, error: 'Rekaman suara kosong.' };
+    }
+    if (durationMs > 0 && durationMs < 400) {
+      return { ok: true, silent: true, transcript: '', reply: '' };
+    }
+    const endpoint = String(currentConfig.voiceEndpoint || VOICE_ENDPOINT).trim();
+    const canCall =
+      endpoint &&
+      typeof window !== 'undefined' &&
+      window.location &&
+      (/^https?:/i.test(window.location.protocol) || (IS_DESKTOP_APP && /^https:\/\//i.test(endpoint)));
+    if (!canCall) {
+      return { ok: false, error: 'Mode suara memerlukan server HTTP aktif.' };
+    }
+
+    const authBearer = await getValidAccessToken();
+    if (!authBearer) {
+      return {
+        ok: false,
+        status: 401,
+        error: 'Sesi login Supabase tidak aktif — silakan keluar lalu login ulang di halaman Login.',
+      };
+    }
+
+    const cleanHistory = (Array.isArray(history) ? history : [])
+      .filter((m) => m && (m.text || m.content) && !m.isError)
+      .slice(-8)
+      .map((m) => ({
+        role: m.role === 'bot' || m.role === 'assistant' ? 'assistant' : 'user',
+        content: String(m.text || m.content || '').trim().slice(0, 600),
+      }));
+
+    const effTimeout = Math.max(4000, Math.min(15000, Number(timeoutMs) || 12000));
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const onExtAbort = () => {
+      if (ctrl) ctrl.abort();
+    };
+    if (signal) {
+      if (signal.aborted) {
+        return { ok: false, aborted: true, error: 'Permintaan suara dibatalkan.' };
+      }
+      signal.addEventListener('abort', onExtAbort, { once: true });
+    }
+    const tId = ctrl ? setTimeout(() => ctrl.abort(), effTimeout) : null;
+
+    try {
+      const payload = {
+        audioBase64,
+        mimeType,
+        durationMs: Math.round(Number(durationMs) || 0),
+        history: cleanHistory,
+      };
+      if (studentContext) payload.studentContext = studentContext;
+      if (userRole) {
+        payload.userRole = userRole;
+        payload.role = userRole;
+      }
+
+      const res = await withTimeout(
+        fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${authBearer}`,
+          },
+          body: JSON.stringify(payload),
+          ...(ctrl ? { signal: ctrl.signal } : {}),
+        }),
+        effTimeout
+      );
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data && data.ok) {
+        if (data.silent || !data.transcript) {
+          return { ok: true, silent: true, transcript: '', reply: '' };
+        }
+        return {
+          ok: true,
+          silent: false,
+          transcript: String(data.transcript || '').trim(),
+          reply: stripTechnicalArtifacts(data.reply || ''),
+          provider: data.provider || 'ekotutor_voice',
+          model: data.model || '',
+        };
+      }
+      if (res.status === 401) {
+        return {
+          ok: false,
+          status: 401,
+          error: 'Sesi login Supabase tidak aktif — silakan keluar lalu login ulang di halaman Login.',
+        };
+      }
+      return {
+        ok: false,
+        status: res.status || 503,
+        error: data?.error || `Layanan suara sedang sibuk (HTTP ${res.status || 503}). Coba bicara lagi sebentar lagi.`,
+      };
+    } catch (e) {
+      if (signal && signal.aborted) {
+        return { ok: false, aborted: true, error: 'Permintaan suara dibatalkan.' };
+      }
+      const isTimeout = e && (e.name === 'AbortError' || e.message === 'TIMEOUT');
+      return {
+        ok: false,
+        status: isTimeout ? 503 : 0,
+        error: isTimeout
+          ? 'Layanan suara lambat merespons. Coba ucapkan lebih singkat dan ulangi.'
+          : 'Gagal terhubung ke server suara EkoTutor AI. Periksa koneksi internetmu.',
+      };
+    } finally {
+      if (tId) clearTimeout(tId);
+      if (signal) signal.removeEventListener('abort', onExtAbort);
+    }
+  }
+
   /**
    * Transkripsi rekaman audio (Mode Dikte / Mode Suara) via `/api/ekotutor-transcribe`
    * dengan header Authorization token sesi Supabase user yang sedang login (auto-refresh).
    */
-  async function transcribeAudio({ audioBase64, mimeType = 'audio/webm', timeoutMs = 16000 } = {}) {
+  async function transcribeAudio({ audioBase64, mimeType = 'audio/webm', timeoutMs = 12000, signal = null } = {}) {
     if (!audioBase64 || typeof audioBase64 !== 'string') {
       return { ok: false, error: 'Rekaman suara kosong.' };
     }
@@ -627,8 +770,16 @@ Gaya bicaramu cerdas, santai, jelas, langsung ke inti, dan luwes berbahasa Indon
       Authorization: `Bearer ${authBearer}`,
     };
 
-    const effTimeout = Math.max(4000, Math.min(20000, Number(timeoutMs) || 16000));
+    const effTimeout = Math.max(4000, Math.min(15000, Number(timeoutMs) || 12000));
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const extSignal = signal || null;
+    const onExtAbort = () => {
+      if (ctrl) ctrl.abort();
+    };
+    if (extSignal) {
+      if (extSignal.aborted && ctrl) ctrl.abort();
+      else extSignal.addEventListener('abort', onExtAbort, { once: true });
+    }
     const tId = ctrl ? setTimeout(() => ctrl.abort(), effTimeout) : null;
 
     try {
@@ -668,6 +819,7 @@ Gaya bicaramu cerdas, santai, jelas, langsung ke inti, dan luwes berbahasa Indon
       };
     } finally {
       if (tId) clearTimeout(tId);
+      if (extSignal) extSignal.removeEventListener('abort', onExtAbort);
     }
   }
 
@@ -727,5 +879,6 @@ Gaya bicaramu cerdas, santai, jelas, langsung ke inti, dan luwes berbahasa Indon
     getValidAccessToken,
     generateChatCompletion,
     transcribeAudio,
+    requestVoiceTurn,
   };
 })();

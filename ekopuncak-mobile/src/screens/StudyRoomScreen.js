@@ -39,7 +39,7 @@ export default function StudyRoomScreen() {
     sendRoomMessage,
     contributeRoomBattlePoints,
   } = useSyncState();
-  const { theme, isDark } = useTheme();
+  const { theme, isDark, t } = useTheme();
   const { tr } = useLiveTranslator();
   const insets = useSafeAreaInsets();
   const androidTop = Platform.OS === 'android' ? (StatusBar.currentHeight || 28) : 0;
@@ -187,12 +187,12 @@ export default function StudyRoomScreen() {
                 <Text style={[styles.liveTxt, { color: theme.danger }]}>LIVE · {activeRoom.code}</Text>
               </View>
               <TouchableOpacity onPress={leaveActiveRoom} style={[styles.leaveBtn, { backgroundColor: theme.dangerSoft }]}>
-                <T style={{ fontWeight: '800', fontSize: 12, color: theme.danger }}>Keluar Room</T>
+                <Text style={{ fontWeight: '800', fontSize: 12, color: theme.danger }}>{t('room.leaveRoom')}</Text>
               </TouchableOpacity>
             </View>
             <Text style={[styles.roomTitle, { color: theme.text }]}>{activeRoom.name}</Text>
             <Text style={[styles.roomSub, { color: theme.muted }]}>
-              {tr('Topik')}: {activeRoom.topic} · {tr('Kelas')} {activeRoom.grade}
+              {t('room.topicLabel')}: {activeRoom.topic} · {t('common.gradeLabel', { grade: activeRoom.grade })}
             </Text>
 
             {/* Misi Tim */}
@@ -200,9 +200,9 @@ export default function StudyRoomScreen() {
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                   <Ionicons name="flag-outline" size={14} color={theme.accentDark} />
-                  <T style={{ fontSize: 12, fontWeight: '800', color: theme.text }}>
-                    Misi Tim Kolaboratif
-                  </T>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: theme.text }}>
+                    {t('room.teamMission')}
+                  </Text>
                 </View>
                 <Text style={{ fontSize: 12, fontWeight: '900', color: theme.accentDark }}>
                   {activeRoom.teamPoints || 0} / {activeRoom.teamTarget || 500} pts
@@ -217,33 +217,33 @@ export default function StudyRoomScreen() {
           {/* Timer Fokus Pomodoro 25:00 & Quiz Battle */}
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <View style={[styles.card, { flex: 1, alignItems: 'center', backgroundColor: theme.card, borderColor: theme.border }]}>
-              <T style={{ fontSize: 11, fontWeight: '800', color: theme.muted }}>TIMER FOKUS</T>
+              <Text style={{ fontSize: 11, fontWeight: '800', color: theme.muted }}>{t('room.focusTimer')}</Text>
               <Text style={[styles.pomoClock, { color: theme.text }]}>{fmtTimer}</Text>
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
                 <TouchableOpacity
                   onPress={() => broadcastTimer(timerSec, !timerRunning)}
                   style={[styles.pomoBtn, { backgroundColor: COLORS.green }]}
                 >
-                  <T style={{ color: '#fff', fontWeight: '800', fontSize: 11.5 }}>
-                    {timerRunning ? 'Jeda' : 'Mulai'}
-                  </T>
+                  <Text style={{ color: '#fff', fontWeight: '800', fontSize: 11.5 }}>
+                    {timerRunning ? t('room.pauseBtn') : t('common.start')}
+                  </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   onPress={() => broadcastTimer(25 * 60, false)}
                   style={[styles.pomoBtn, { backgroundColor: theme.elevated, borderWidth: 1, borderColor: theme.border }]}
                 >
-                  <T style={{ color: theme.text, fontWeight: '800', fontSize: 11.5 }}>Reset</T>
+                  <Text style={{ color: theme.text, fontWeight: '800', fontSize: 11.5 }}>{t('common.reset')}</Text>
                 </TouchableOpacity>
               </View>
             </View>
 
             <View style={[styles.card, { flex: 1, justifyContent: 'space-between', backgroundColor: theme.card, borderColor: theme.border }]}>
-              <T style={{ fontSize: 11, fontWeight: '800', color: theme.muted }}>QUIZ BATTLE TIM</T>
-              <T style={{ fontSize: 12, fontWeight: '700', color: theme.textSecondary, marginVertical: 4 }}>
-                Sumbang +25 pts misi per jawaban benar!
-              </T>
+              <Text style={{ fontSize: 11, fontWeight: '800', color: theme.muted }}>{t('room.teamBattle')}</Text>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: theme.textSecondary, marginVertical: 4 }}>
+                {t('room.teamBattleDesc')}
+              </Text>
               <TactileButton
-                title={tr('Main Battle')}
+                title={t('room.playBattleBtn')}
                 size="sm"
                 color={COLORS.pink}
                 borderBottomColor={COLORS.pinkDark}
@@ -255,7 +255,7 @@ export default function StudyRoomScreen() {
           {/* Members */}
           <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <Text style={{ fontSize: 13, fontWeight: '900', color: theme.text, marginBottom: 8 }}>
-              {tr('Anggota Aktif')} ({activeRoom.members.length}/{activeRoom.maxMembers})
+              {t('room.activeMembers')} ({activeRoom.members.length}/{activeRoom.maxMembers})
             </Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
               {activeRoom.members.map((mName, i) => (
@@ -271,9 +271,9 @@ export default function StudyRoomScreen() {
           <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 }}>
               <Ionicons name="chatbubbles-outline" size={15} color={theme.indigo} />
-              <T style={{ fontSize: 13, fontWeight: '800', color: theme.text }}>
-                Obrolan Ruang Belajar
-              </T>
+              <Text style={{ fontSize: 13, fontWeight: '800', color: theme.text }}>
+                {t('room.groupChatTitle')}
+              </Text>
             </View>
             <View style={{ gap: 8, maxHeight: 280 }}>
               <ScrollView nestedScrollEnabled contentContainerStyle={{ gap: 8 }}>
@@ -312,7 +312,7 @@ export default function StudyRoomScreen() {
                 value={chatText}
                 onChangeText={setChatText}
                 onFocus={() => setTimeout(() => roomScrollRef.current?.scrollToEnd({ animated: true }), 140)}
-                placeholder={tr('Kirim pesan ke anggota room...')}
+                placeholder={t('room.chatPlaceholder')}
                 placeholderTextColor={theme.muted}
                 style={[styles.chatInp, { flex: 1, backgroundColor: theme.inputBg, borderColor: theme.border, color: theme.text }]}
                 onSubmitEditing={() => {
@@ -363,15 +363,15 @@ export default function StudyRoomScreen() {
           >
             <Ionicons name="people" size={13} color={theme.accentDark} />
             <Text style={[styles.serverBadgeTxt, { color: theme.accentDark }]}>
-              {tr('Ruang Belajar')} · {tr('Kelas')} {userGrade}
+              {`${t('nav.room')} · ${t('common.gradeLabel', { grade: userGrade })}`}
             </Text>
           </View>
           <Text style={[styles.pageTitle, { color: theme.text }]}>
-            {tr('Ruang Belajar')} · {tr('Kelas')} {userGrade}
+            {`${t('nav.room')} · ${t('common.gradeLabel', { grade: userGrade })}`}
           </Text>
-          <T style={[styles.pageSub, { color: theme.muted }]}>
-            Belajar bareng dan adu cepat kuis bersama teman seangkatan
-          </T>
+          <Text style={[styles.pageSub, { color: theme.muted }]}>
+            {t('room.subtitle')}
+          </Text>
         </View>
 
         {/* Join & Create Controls */}
@@ -380,7 +380,7 @@ export default function StudyRoomScreen() {
             <TextInput
               value={joinCode}
               onChangeText={setJoinCode}
-              placeholder={`${tr('Kode Ruang Kelas')} ${userGrade} (EKO-AB12)`}
+              placeholder={t('room.joinCodePlaceholder')}
               placeholderTextColor={theme.muted}
               autoCapitalize="characters"
               style={[
@@ -388,19 +388,19 @@ export default function StudyRoomScreen() {
                 { flex: 1, fontWeight: '700', backgroundColor: theme.inputBg, borderColor: theme.border, color: theme.text },
               ]}
             />
-            <TactileButton title={tr('Gabung')} size="sm" onPress={handleJoinCode} />
+            <TactileButton title={t('room.joinShort')} size="sm" onPress={handleJoinCode} />
           </View>
 
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
             <TactileButton
-              title={tr('+ Buat Ruang Belajar Baru')}
+              title={t('room.createRoomBtn')}
               onPress={() => setCreateOpen(true)}
               style={{ flex: 1 }}
             />
             <TouchableOpacity
               onPress={() => refreshLobbyRooms(userGrade)}
               style={[styles.refreshBtn, { backgroundColor: theme.elevated, borderColor: theme.border }]}
-              accessibilityLabel="Segarkan daftar ruang"
+              accessibilityLabel={t('room.refreshBtn')}
             >
               <Ionicons name="refresh" size={20} color={theme.text} />
             </TouchableOpacity>
@@ -414,43 +414,43 @@ export default function StudyRoomScreen() {
               <View style={[styles.emptyIconRing, { backgroundColor: theme.accentSoft }]}>
                 <Ionicons name="people-outline" size={34} color={theme.accentDark} />
               </View>
-              <T style={{ fontWeight: '800', fontSize: 16, color: theme.text, marginTop: 12, textAlign: 'center' }}>
-                Belum Ada Ruang Belajar Aktif
-              </T>
-              <T style={{ fontWeight: '500', fontSize: 12.5, color: theme.muted, textAlign: 'center', marginTop: 4, lineHeight: 18 }}>
-                {`Mulai sesi belajar kolaboratif bersama teman seangkatan Kelas ${userGrade} sekarang!`}
-              </T>
+              <Text style={{ fontWeight: '800', fontSize: 16, color: theme.text, marginTop: 12, textAlign: 'center' }}>
+                {t('room.emptyTitle')}
+              </Text>
+              <Text style={{ fontWeight: '500', fontSize: 12.5, color: theme.muted, textAlign: 'center', marginTop: 4, lineHeight: 18 }}>
+                {t('room.emptyGradeSub', { grade: userGrade })}
+              </Text>
             </View>
 
             {/* Panduan Ringkas 3 Langkah */}
             <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, gap: 12 }]}>
-              <T style={{ fontSize: 13.5, fontWeight: '800', color: theme.text }}>
-                Cara Mulai Belajar Bareng
-              </T>
+              <Text style={{ fontSize: 13.5, fontWeight: '800', color: theme.text }}>
+                {t('room.guideTitle')}
+              </Text>
               {[
                 {
                   num: '1',
                   icon: 'add-circle-outline',
                   tintBg: isDark ? 'rgba(16,185,129,0.18)' : '#ECFDF5',
                   tintFg: '#059669',
-                  title: 'Buat Ruang',
-                  desc: 'Pilih nama ruang dan topik materi Ekonomi yang ingin dibahas.',
+                  title: t('room.guideStep1Title'),
+                  desc: t('room.guideStep1Desc'),
                 },
                 {
                   num: '2',
                   icon: 'share-social-outline',
                   tintBg: isDark ? 'rgba(37,99,235,0.18)' : '#EFF6FF',
                   tintFg: '#2563EB',
-                  title: 'Bagikan Kode 6 Digit',
-                  desc: 'Kirim kode unik ruangmu ke teman seangkatan untuk bergabung.',
+                  title: t('room.guideStep2Title'),
+                  desc: t('room.guideStep2Desc'),
                 },
                 {
                   num: '3',
                   icon: 'trophy-outline',
                   tintBg: isDark ? 'rgba(245,158,11,0.18)' : '#FEF3C7',
                   tintFg: '#D97706',
-                  title: 'Adu Kuis Bareng',
-                  desc: 'Nyalakan timer fokus dan kumpulkan poin tim lewat Adu Kuis.',
+                  title: t('room.guideStep3Title'),
+                  desc: t('room.guideStep3Desc'),
                 },
               ].map((step) => (
                 <View key={step.num} style={styles.guideStepRow}>
@@ -458,12 +458,12 @@ export default function StudyRoomScreen() {
                     <Ionicons name={step.icon} size={18} color={step.tintFg} />
                   </View>
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <T style={{ fontSize: 13, fontWeight: '800', color: theme.text }}>
-                      {`${step.num}. ${step.title}`}
-                    </T>
-                    <T style={{ fontSize: 11.5, fontWeight: '500', color: theme.muted, marginTop: 2, lineHeight: 16 }}>
+                    <Text style={{ fontSize: 13, fontWeight: '800', color: theme.text }}>
+                      {step.title}
+                    </Text>
+                    <Text style={{ fontSize: 11.5, fontWeight: '500', color: theme.muted, marginTop: 2, lineHeight: 16 }}>
                       {step.desc}
-                    </T>
+                    </Text>
                   </View>
                 </View>
               ))}
@@ -474,21 +474,21 @@ export default function StudyRoomScreen() {
             <View key={rm.code} style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                 <View style={[styles.liveBadge, { backgroundColor: theme.dangerSoft }]}>
-                  <Text style={[styles.liveTxt, { color: theme.danger }]}>LIVE · Kls {rm.grade} · {rm.code}</Text>
+                  <Text style={[styles.liveTxt, { color: theme.danger }]}>LIVE · {t('common.gradeShort', { grade: rm.grade })} · {rm.code}</Text>
                 </View>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                   <Ionicons name="people-outline" size={13} color={theme.muted} />
                   <Text style={{ fontSize: 12, fontWeight: '700', color: theme.muted }}>
-                    {rm.members.length}/{rm.maxMembers} {tr('siswa')}
+                    {rm.members.length}/{rm.maxMembers} {t('room.studentsWord')}
                   </Text>
                 </View>
               </View>
               <Text style={[styles.roomTitle, { color: theme.text }]}>{rm.name}</Text>
               <Text style={[styles.roomSub, { color: theme.muted }]}>
-                Host: {rm.host} · {tr('Topik')}: {rm.topic}
+                Host: {rm.host} · {t('room.topicLabel')}: {rm.topic}
               </Text>
               <TactileButton
-                title={tr('Masuk Ruang Belajar')}
+                title={t('room.enterRoomBtn')}
                 onPress={async () => {
                   const res = await joinRoomByCode(rm.code);
                   if (!res.ok) Alert.alert(tr('Gagal Masuk'), res.error || tr('Tidak dapat bergabung ke ruang.'));
@@ -507,9 +507,9 @@ export default function StudyRoomScreen() {
       <Modal visible={createOpen} transparent animationType="fade" onRequestClose={() => setCreateOpen(false)}>
         <View style={styles.modalBackdrop}>
           <View style={[styles.modalBox, { backgroundColor: theme.card, borderColor: theme.border, borderWidth: 1 }]}>
-            <T style={{ fontSize: 17, fontWeight: '800', color: theme.text }}>
-              Buat Ruang Belajar Baru
-            </T>
+            <Text style={{ fontSize: 17, fontWeight: '800', color: theme.text }}>
+              {t('room.createModalTitle')}
+            </Text>
             <View
               style={[
                 styles.serverBadge,
@@ -526,20 +526,20 @@ export default function StudyRoomScreen() {
             >
               <Ionicons name="people" size={12} color={theme.accentDark} />
               <Text style={[styles.serverBadgeTxt, { color: theme.accentDark }]}>
-                {tr('Ruang Belajar')} · {tr('Kelas')} {userGrade}
+                {`${t('nav.room')} · ${t('common.gradeLabel', { grade: userGrade })}`}
               </Text>
             </View>
             <TextInput
               value={newName}
               onChangeText={setNewName}
-              placeholder={`${tr('Nama Ruang')} (${tr('Kelas')} ${userGrade})`}
+              placeholder={t('room.roomNamePlaceholder', { grade: userGrade })}
               placeholderTextColor={theme.muted}
               style={[styles.chatInp, { marginTop: 10, backgroundColor: theme.inputBg, borderColor: theme.border, color: theme.text }]}
             />
             <TextInput
               value={newTopic}
               onChangeText={setNewTopic}
-              placeholder={tr('Topik Bahasan')}
+              placeholder={t('room.topicPlaceholder')}
               placeholderTextColor={theme.muted}
               style={[styles.chatInp, { marginTop: 8, backgroundColor: theme.inputBg, borderColor: theme.border, color: theme.text }]}
             />
@@ -548,9 +548,9 @@ export default function StudyRoomScreen() {
                 onPress={() => setCreateOpen(false)}
                 style={[styles.gradeChip, { flex: 1, alignItems: 'center', borderColor: theme.border }]}
               >
-                <T style={{ fontWeight: '700', color: theme.muted }}>Batal</T>
+                <Text style={{ fontWeight: '700', color: theme.muted }}>{t('common.cancel')}</Text>
               </TouchableOpacity>
-              <TactileButton title={tr('Buka Ruang')} onPress={handleCreate} style={{ flex: 1 }} size="sm" />
+              <TactileButton title={t('room.openRoomBtn')} onPress={handleCreate} style={{ flex: 1 }} size="sm" />
             </View>
           </View>
         </View>

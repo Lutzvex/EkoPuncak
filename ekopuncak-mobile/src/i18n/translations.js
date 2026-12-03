@@ -130,7 +130,11 @@ export function getSourceText(key, params = {}) {
 export function translate(key, code = 'id', params = {}) {
   const norm = normalizeLangCode(code);
   const dict = DICTS[norm] || SOURCE_ID;
-  const template = dict[key] ?? SOURCE_ID[key] ?? String(key ?? '');
+  const rawKey = String(key ?? '');
+  const resolvedKey = rawKey.startsWith('lang.region.')
+    ? `region.${rawKey.slice('lang.region.'.length)}`
+    : rawKey;
+  const template = dict[resolvedKey] ?? SOURCE_ID[resolvedKey] ?? rawKey;
   return interpolate(template, params);
 }
 

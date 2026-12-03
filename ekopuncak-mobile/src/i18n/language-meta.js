@@ -5,10 +5,10 @@ export const CANONICAL_LANG_KEY = 'ekopuncak_lang';
 export const LEGACY_LANG_KEY = 'ekopuncak_language_code';
 
 export const REGIONS = [
-  { id: 'asia', labelKey: 'lang.region.asia', fallback: 'Asia' },
-  { id: 'europe', labelKey: 'lang.region.europe', fallback: 'Eropa' },
-  { id: 'americas', labelKey: 'lang.region.americas', fallback: 'Amerika Utara & Selatan' },
-  { id: 'oceania', labelKey: 'lang.region.oceania', fallback: 'Oseania' },
+  { id: 'asia', labelKey: 'region.asia', fallback: 'Asia' },
+  { id: 'europe', labelKey: 'region.europe', fallback: 'Eropa' },
+  { id: 'americas', labelKey: 'region.americas', fallback: 'Amerika Utara & Selatan' },
+  { id: 'oceania', labelKey: 'region.oceania', fallback: 'Oseania' },
 ];
 
 export const LANGUAGES = [

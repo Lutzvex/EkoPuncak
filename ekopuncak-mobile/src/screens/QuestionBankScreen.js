@@ -69,27 +69,27 @@ function isAnswerReady(qItem, ans) {
   return ans !== null && ans !== undefined && !Number.isNaN(Number(ans));
 }
 
-function getGradeFilterOptions(g) {
+function getGradeFilterOptions(g, t = (k) => k) {
   const br = getGradeSourceBreakdown(g);
   if (g === 10) {
     return [
-      { id: 'all', label: `Semua Paket Kelas 10 (EKO-X01 · ${br.all} Soal)` },
-      { id: 'accounting_quant', label: 'Kasus Hitungan & Kurva Mikro' },
+      { id: 'all', label: t('qb.filterAll10', { count: br.all }) },
+      { id: 'accounting_quant', label: t('qb.filterQuant10') },
     ];
   }
   if (g === 11) {
     return [
-      { id: 'all', label: `Semua Paket Kelas 11 (EKO-XI02 · ${br.all} Soal)` },
-      { id: 'accounting_quant', label: 'Kasus Hitungan Makro & Fiskal' },
+      { id: 'all', label: t('qb.filterAll11', { count: br.all }) },
+      { id: 'accounting_quant', label: t('qb.filterQuant11') },
     ];
   }
   const xiiTotal = PACKAGE_MAP.get('EKO-XII03')?.totalQuestions || 529;
   const utbkTotal = PACKAGE_MAP.get('UTBK-HOTS')?.totalQuestions || 183;
   return [
-    { id: 'all', label: `Semua Paket Kelas 12 & UTBK (${br.all} Soal)` },
-    { id: 'curriculum', label: `Kurikulum Kls 12 + Ekonomi Internasional (EKO-XII03 · ${xiiTotal} Soal)` },
-    { id: 'utbk', label: `Intensif TKA & UTBK-SNBT (UTBK-HOTS · ${utbkTotal} Soal)` },
-    { id: 'accounting_quant', label: 'Kasus Akuntansi & Hitungan' },
+    { id: 'all', label: t('qb.filterAll12', { count: br.all }) },
+    { id: 'curriculum', label: t('qb.filterCur12', { count: xiiTotal }) },
+    { id: 'utbk', label: t('qb.filterUtbk12', { count: utbkTotal }) },
+    { id: 'accounting_quant', label: t('qb.filterQuant12') },
   ];
 }
 
@@ -110,7 +110,7 @@ function getScorePredicate(scorePct, t = (k) => k) {
       border: '#6EE7B7',
       badgeBg: '#D1FAE5',
       badgeTxt: '#065F46',
-      sub: 'Luar biasa! Pemahaman analitis HOTS-mu di sub-bab ini sudah sangat matang.',
+      sub: t('qb.predMasterSub'),
     };
   }
   if (s >= 60) {
@@ -121,7 +121,7 @@ function getScorePredicate(scorePct, t = (k) => k) {
       border: '#FCD34D',
       badgeBg: '#FEF3C7',
       badgeTxt: '#92400E',
-      sub: 'Sudah di jalur yang tepat! Bedah ulang soal yang keliru untuk tembus >=80%.',
+      sub: t('qb.predGoodSub'),
     };
   }
   return {
@@ -131,7 +131,7 @@ function getScorePredicate(scorePct, t = (k) => k) {
     border: '#FDA4AF',
     badgeBg: '#FFE4E6',
     badgeTxt: '#BE123C',
-    sub: 'Jangan menyerah! Pelajari pembahasan langkah demi langkah lalu latih ulang soal yang salah.',
+    sub: t('qb.predRetrySub'),
   };
 }
 
@@ -184,7 +184,7 @@ export default function QuestionBankScreen({ navigation }) {
     },
     [orderedSubchapters]
   );
-  const gradeFilterOptions = useMemo(() => getGradeFilterOptions(activeGrade), [activeGrade]);
+  const gradeFilterOptions = useMemo(() => getGradeFilterOptions(activeGrade, t), [activeGrade, t]);
 
   const [filterId, setFilterId] = useState('all');
   const [difficultyFilter, setDifficultyFilter] = useState('all'); // 'all' | 'lots' | 'mots' | 'hots' | '1'..'5'
@@ -1617,10 +1617,10 @@ export default function QuestionBankScreen({ navigation }) {
                   onPress={() => setConfirmFinishModal({ open: false, unanswered: 0, flagged: 0, extraItem: null })}
                   style={[styles.cancelModalBtn, { backgroundColor: theme.elevated }]}
                 >
-                  <T style={{ fontWeight: '900', fontSize: 12.5, color: theme.text }}>Kembali Mengerjakan</T>
+                  <Text style={{ fontWeight: '900', fontSize: 12.5, color: theme.text }}>{t('qb.backToWork')}</Text>
                 </TouchableOpacity>
                 <TactileButton
-                  title={tr('Ya, Selesaikan & Simpan')}
+                  title={t('mobile.qbFinishConfirm')}
                   color={COLORS.green}
                   borderBottomColor={COLORS.greenDark}
                   size="sm"
@@ -1638,11 +1638,25 @@ export default function QuestionBankScreen({ navigation }) {
   // MAIN LIST / RECAP VIEW (840 Soal Terkurasi · Filter Kelas, Sumber, Format & Bintang)
   const activeFilterObj = gradeFilterOptions.find((f) => f.id === filterId) || gradeFilterOptions[0];
   const gradePillTxt = activeGrade === 12
-    ? 'Kelas 12 · Akuntansi, Ekonomi Internasional & UTBK (280 Soal)'
+    ? t('qb.gradeDesc12')
     : activeGrade === 11
-      ? 'Kelas 11 · Makroekonomi, APBN & Pasar Global (280 Soal)'
-      : 'Kelas 10 · Mikroekonomi, Pasar & Lembaga Keuangan (280 Soal)';
-  const shortPkgLabel = filterId === 'all' ? 'Semua Paket' : tr(activeFilterObj.label).split('(')[0].trim();
+      ? t('qb.gradeDesc11')
+      : t('qb.gradeDesc10');
+  const shortPkgLabel = filterId === 'all' ? t('qb.allPackages') : String(activeFilterObj.label || '').split('(')[0].trim();
+
+  const formatLabelById = {
+    all: t('qb.formatAll'),
+    pg: t('qb.formatPg'),
+    table: t('qb.formatTable'),
+    visual: t('qb.formatChart'),
+    matrix_tf: t('qb.formatMatrix'),
+  };
+  const sourceLabelById = {
+    all: t('qb.all'),
+    textbook: t('qb.sourceTextbook'),
+    internet_archive: t('qb.sourceArchive'),
+    ai_generated: t('qb.sourceAi'),
+  };
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
@@ -1663,19 +1677,19 @@ export default function QuestionBankScreen({ navigation }) {
                 <Ionicons name="library-outline" size={18} color="#059669" />
               </View>
               <Text style={[styles.pageTitle, { color: theme.text, marginTop: 0, fontSize: fs(18.5), flexShrink: 1 }]} numberOfLines={1}>
-                {tr('Bank Soal')} · {tr('Kelas')} {activeGrade}
+                {`${t('nav.questionBankShort')} · ${t('common.gradeLabel', { grade: activeGrade })}`}
               </Text>
             </View>
             <View style={[styles.globalProgressPill, { backgroundColor: theme.accentSoft, borderColor: theme.isDark ? 'rgba(52,211,153,0.35)' : '#A7F3D0' }]}>
               <Text style={[styles.globalProgressTxt, { color: theme.accentDark, fontSize: fs(11.5) }]} numberOfLines={1}>
-                {globalStats.attempted}/{globalStats.total} {tr('Selesai')}
+                {`${globalStats.attempted}/${globalStats.total} ${t('qb.doneWord')}`}
               </Text>
             </View>
           </View>
 
-          <T style={[styles.pageSub, { color: theme.muted }]} numberOfLines={2}>
+          <Text style={[styles.pageSub, { color: theme.muted }]} numberOfLines={2}>
             {gradePillTxt}
-          </T>
+          </Text>
 
           {/* Pemilih Kelas 10 / 11 / 12 (Total 840 Soal Unik) */}
           <View style={styles.gradeSwitcherRow}>
@@ -1697,7 +1711,7 @@ export default function QuestionBankScreen({ navigation }) {
                   ]}
                 >
                   <Text style={{ fontSize: 12, fontWeight: '800', color: active ? '#FFFFFF' : theme.textSecondary }}>
-                    Kelas {g}
+                    {t('common.gradeLabel', { grade: g })}
                   </Text>
                 </TouchableOpacity>
               );
@@ -1742,7 +1756,7 @@ export default function QuestionBankScreen({ navigation }) {
                     ]}
                   >
                     <Text style={{ fontSize: 11.5, fontWeight: '700', color: active ? '#FFFFFF' : theme.textSecondary }}>
-                      {d.label}
+                      {d.id === 'all' ? t('qb.allLevels') : d.label}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -1752,7 +1766,7 @@ export default function QuestionBankScreen({ navigation }) {
 
           {/* Baris Filter 2: Format Soal (Semua · PG · Tabel · Grafik & Diagram · Matriks B/S) */}
           <View style={[styles.sourceBarWrap, { borderTopColor: theme.border }]}>
-            <Text style={[styles.sourceLabelTxt, { color: theme.muted }]}>Format Soal</Text>
+            <Text style={[styles.sourceLabelTxt, { color: theme.muted }]}>{t('qb.formatLabel')}</Text>
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -1781,7 +1795,7 @@ export default function QuestionBankScreen({ navigation }) {
                   >
                     <Ionicons name={ff.icon} size={12} color={active ? '#FFFFFF' : theme.muted} />
                     <Text style={{ fontSize: 11.5, fontWeight: '700', color: active ? '#FFFFFF' : theme.textSecondary }}>
-                      {ff.label}
+                      {formatLabelById[ff.id] || ff.label}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -1791,7 +1805,7 @@ export default function QuestionBankScreen({ navigation }) {
 
           {/* Baris Filter 3: Sumber Soal (Semua · Buku Paket · Arsip Internet · Adaptif AI) */}
           <View style={[styles.sourceBarWrap, { borderTopColor: theme.border }]}>
-            <Text style={[styles.sourceLabelTxt, { color: theme.muted }]}>Sumber Soal</Text>
+            <Text style={[styles.sourceLabelTxt, { color: theme.muted }]}>{t('qb.sourceLabel')}</Text>
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -1828,7 +1842,7 @@ export default function QuestionBankScreen({ navigation }) {
                         color: active ? theme.accentDark : theme.textSecondary,
                       }}
                     >
-                      {sf.short}
+                      {sourceLabelById[sf.id] || sf.short}
                     </Text>
                     <Text
                       style={{
@@ -1869,8 +1883,8 @@ export default function QuestionBankScreen({ navigation }) {
             <View style={[styles.hubIconCircle, { backgroundColor: theme.isDark ? 'rgba(16,185,129,0.18)' : '#ECFDF5' }]}>
               <Ionicons name="book-outline" size={19} color="#059669" />
             </View>
-            <T style={[styles.hubTitle, { color: theme.text }]}>Latihan Sub-Bab</T>
-            <T style={[styles.hubSub, { color: theme.muted }]}>Latihan per kode materi & pembahasan instan</T>
+            <Text style={[styles.hubTitle, { color: theme.text }]}>{t('qb.hubDrillTitle')}</Text>
+            <Text style={[styles.hubSub, { color: theme.muted }]}>{t('qb.drillSubShort')}</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -1883,8 +1897,8 @@ export default function QuestionBankScreen({ navigation }) {
             <View style={[styles.hubIconCircle, { backgroundColor: theme.isDark ? 'rgba(245,158,11,0.18)' : '#FEF3C7' }]}>
               <Ionicons name="timer-outline" size={19} color="#D97706" />
             </View>
-            <T style={[styles.hubTitle, { color: theme.text }]}>Simulasi Ujian</T>
-            <T style={[styles.hubSub, { color: theme.muted }]}>Timer hitung mundur ketat & review GO Expert</T>
+            <Text style={[styles.hubTitle, { color: theme.text }]}>{t('qb.examSimTitle')}</Text>
+            <Text style={[styles.hubSub, { color: theme.muted }]}>{t('qb.examSimSub')}</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -1903,11 +1917,11 @@ export default function QuestionBankScreen({ navigation }) {
             <View style={[styles.hubIconCircle, { backgroundColor: theme.isDark ? 'rgba(37,99,235,0.18)' : '#EFF6FF' }]}>
               <Ionicons name="bar-chart-outline" size={19} color="#2563EB" />
             </View>
-            <T style={[styles.hubTitle, { color: theme.text }]}>Rekap & Kelemahan</T>
+            <Text style={[styles.hubTitle, { color: theme.text }]}>{t('qb.recapShortTitle')}</Text>
             <Text style={[styles.hubSub, { color: theme.muted }]}>
               {globalStats.wrong > 0
-                ? `${globalStats.wrong} ${tr('soal salah siap diulang')}`
-                : `${tr('Akurasi')} ${globalStats.acc}% · +${globalStats.xpEarned} XP`}
+                ? t('qb.wrongReadyRetry', { count: globalStats.wrong })
+                : t('qb.accuracyXp', { acc: globalStats.acc, xp: globalStats.xpEarned })}
             </Text>
           </TouchableOpacity>
         </ScrollView>
@@ -1916,27 +1930,27 @@ export default function QuestionBankScreen({ navigation }) {
           <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <View style={styles.rowBetween}>
               <Text style={[styles.sectionH, { color: theme.text }]}>
-                {recapPkgCode ? `${tr('Rekap Hasil')} · ${recapPkgCode}` : tr('Rekap & Evaluasi Kelemahan')}
+                {recapPkgCode ? `${t('qb.hubRecapTitle')} · ${recapPkgCode}` : t('qb.hubRecapTitle')}
               </Text>
               <TouchableOpacity onPress={() => setScreenMode('list')} style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
                 <Ionicons name="arrow-back-outline" size={14} color={theme.indigo} />
-                <T style={{ fontWeight: '900', color: theme.indigo, fontSize: 13 }}>Kembali</T>
+                <Text style={{ fontWeight: '900', color: theme.indigo, fontSize: 13 }}>{t('common.back')}</Text>
               </TouchableOpacity>
             </View>
 
             <View style={styles.statsRow2}>
               <View style={[styles.miniMetric, { backgroundColor: theme.elevated, borderColor: theme.border }]}>
-                <T style={[styles.miniK, { color: theme.muted }]}>Dikerjakan</T>
+                <Text style={[styles.miniK, { color: theme.muted }]}>{t('qb.attemptedLabel')}</Text>
                 <Text style={[styles.miniV, { color: theme.text }]}>{globalStats.attempted}/{globalStats.total}</Text>
               </View>
               <View style={[styles.miniMetric, { backgroundColor: theme.elevated, borderColor: theme.border }]}>
-                <T style={[styles.miniK, { color: theme.muted }]}>Akurasi & XP</T>
+                <Text style={[styles.miniK, { color: theme.muted }]}>{t('qb.accuracyXpLabel')}</Text>
                 <Text style={[styles.miniV, { color: theme.text }]}>{globalStats.acc}% (+{globalStats.xpEarned} XP)</Text>
               </View>
             </View>
 
             <Text style={[styles.sectionH, { color: theme.text, marginTop: 14, marginBottom: 8 }]}>
-              {tr('Daftar Soal Salah')} ({globalStats.wrongList.length})
+              {t('mobile.qbWrongList')} ({globalStats.wrongList.length})
             </Text>
             {globalStats.wrongList.length === 0 ? (
               <T style={{ fontSize: 13, color: theme.muted, fontWeight: '600' }}>
@@ -2006,12 +2020,12 @@ export default function QuestionBankScreen({ navigation }) {
                       </View>
                       <View style={[styles.totalPill, { backgroundColor: theme.elevated }]}>
                         <Text style={[styles.totalPillTxt, { color: theme.textSecondary }]}>
-                          {totalDisplay} {tr('Soal HOTS')}
+                          {t('qb.hotsQuestionsUnit', { count: totalDisplay })}
                         </Text>
                       </View>
                       <View style={styles.progPill}>
                         <Text style={styles.progPillTxt}>
-                          {tr('Pengerjaan Soal')}: {pkgAtt}/{totalDisplay}
+                          {t('qb.progressWork')}: {pkgAtt}/{totalDisplay}
                         </Text>
                       </View>
                     </View>
@@ -2037,7 +2051,7 @@ export default function QuestionBankScreen({ navigation }) {
                         }}
                         style={[styles.recapMiniBtn, { backgroundColor: theme.elevated }]}
                       >
-                        <T style={[styles.recapMiniBtnTxt, { color: theme.text }]}>Lihat Hasil / Rekap</T>
+                        <Text style={[styles.recapMiniBtnTxt, { color: theme.text }]}>{t('qb.viewRecap')}</Text>
                       </TouchableOpacity>
                     </View>
                   </TouchableOpacity>
@@ -2069,7 +2083,7 @@ export default function QuestionBankScreen({ navigation }) {
                                 <Text style={[styles.chapCode, { color: theme.indigo }]}>{t('common.chapterWord')} {ch.code}</Text>
                                 <T style={[styles.chapTitle, { color: theme.text }]}>{ch.title}</T>
                                 <Text style={[styles.chapMeta, { color: theme.muted }]}>
-                                  {tr('Jumlah Sub-Bab')}: {ch.subchapters.length} | {tr('Pengerjaan Soal')}: {chAtt}/{chTot}
+                                  {t('qb.subchaptersCount')} {ch.subchapters.length} | {t('qb.progressWork')}: {chAtt}/{chTot}
                                 </Text>
                               </View>
                               <Ionicons
@@ -2115,11 +2129,12 @@ export default function QuestionBankScreen({ navigation }) {
                                             <QuestionMediaBadges badges={sc.mediaBadges} maxCount={3} />
                                           ) : null}
                                           <Text style={[styles.subProgTxt, { color: theme.muted }]}>
-                                            {tr('Pengerjaan Soal')}:{' '}
+                                            {t('qb.progressWork')}:{' '}
                                             <Text style={{ fontWeight: '900', color: done ? theme.accentDark : '#EA580C' }}>
                                               {st.attempted}
                                             </Text>
                                             /{visibleTot}
+                                            {done ? ` · ${t('qb.completedWord')}` : ''}
                                           </Text>
                                           {hasSaved && (
                                             <View
@@ -2155,12 +2170,12 @@ export default function QuestionBankScreen({ navigation }) {
                                             style={[styles.subResultBtn, { backgroundColor: theme.elevated, borderColor: theme.border, flexDirection: 'row', alignItems: 'center', gap: 4 }]}
                                           >
                                             <Ionicons name="bar-chart-outline" size={11} color={theme.text} />
-                                            <T style={[styles.subResultBtnTxt, { color: theme.text }]}>Lihat Hasil</T>
+                                            <Text style={[styles.subResultBtnTxt, { color: theme.text }]}>{t('qb.viewResultBtn')}</Text>
                                           </TouchableOpacity>
                                         )}
                                         <View style={[styles.countBox, { backgroundColor: theme.elevated }]}>
                                           <Text style={[styles.countBig, { color: theme.text }]}>{visibleTot}</Text>
-                                          <T style={[styles.countLbl, { color: theme.muted }]}>SOAL</T>
+                                          <Text style={[styles.countLbl, { color: theme.muted }]}>{t('qb.questionsUnit')}</Text>
                                         </View>
                                       </View>
                                     </TouchableOpacity>

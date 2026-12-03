@@ -372,11 +372,11 @@ export default function LeaderboardScreen({ navigation }) {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
             <Ionicons name="trophy-outline" size={18} color={theme.accentDark} />
             <Text style={[styles.title, { color: theme.text }]} numberOfLines={1}>
-              {tr('Tantangan & Liga')} · {tr('Kelas')} {userGrade}
+              {`${t('lb.headerTitle')} · ${t('common.gradeLabel', { grade: userGrade })}`}
             </Text>
           </View>
           <Text style={[styles.sub, { color: theme.muted }]} numberOfLines={1}>
-            {localizeLeague(leagueInfo.id, leagueInfo.name)} · {formatXpDot(mySeasonXp)} {t('season.xpLabel')} · {unlockedAchsCount}/{totalBadgesCount} {tr('Lencana')}
+            {localizeLeague(leagueInfo.id, leagueInfo.name)} · {formatXpDot(mySeasonXp)} {t('season.xpLabel')} · {unlockedAchsCount}/{totalBadgesCount} {t('lb.badgesWord')}
           </Text>
         </View>
         <TouchableOpacity onPress={() => setAvatarStudioOpen(true)} style={[styles.headBtn, { backgroundColor: theme.elevated }]}>
@@ -398,9 +398,9 @@ export default function LeaderboardScreen({ navigation }) {
           ]}
         >
           <Ionicons name="flash-outline" size={15} color={mainTab === 'challenge' ? '#FFFFFF' : theme.textSecondary} />
-          <T style={[styles.mainSwitchTxt, { color: theme.textSecondary }, mainTab === 'challenge' && { color: '#FFFFFF' }]}>
-            Misi & Tantangan
-          </T>
+          <Text style={[styles.mainSwitchTxt, { color: theme.textSecondary }, mainTab === 'challenge' && { color: '#FFFFFF' }]}>
+            {t('lb.tabMissionsChallenge')}
+          </Text>
         </TouchableOpacity>
         <TouchableOpacity
           onPress={() => setMainTab('league')}
@@ -412,7 +412,7 @@ export default function LeaderboardScreen({ navigation }) {
         >
           <Ionicons name="trophy-outline" size={15} color={mainTab === 'league' ? '#FFFFFF' : theme.textSecondary} />
           <Text style={[styles.mainSwitchTxt, { color: theme.textSecondary }, mainTab === 'league' && { color: '#FFFFFF' }]}>
-            {tr('Liga & Peringkat')}
+            {t('lb.tabLeagueRank')}
           </Text>
         </TouchableOpacity>
       </View>
@@ -426,10 +426,10 @@ export default function LeaderboardScreen({ navigation }) {
               contentContainerStyle={{ paddingRight: 20, gap: 8 }}
             >
               {[
-                { id: 'quests', label: `${tr('Misi')} (${dailyQuests.length + weeklyQuests.length})` },
-                { id: 'modes', label: tr('Uji Cepat & 1 Nyawa') },
-                { id: 'boss', label: `${tr('Ujian Bos Bab')} (${bosses.length})` },
-                { id: 'badges', label: `${tr('Lencana')} (${unlockedAchsCount}/${totalBadgesCount})` },
+                { id: 'quests', label: t('lb.subMissions', { count: dailyQuests.length + weeklyQuests.length }) },
+                { id: 'modes', label: t('lb.tabModes') },
+                { id: 'boss', label: t('lb.subBossCount', { count: bosses.length }) },
+                { id: 'badges', label: t('lb.subBadgesCount', { done: unlockedAchsCount, total: totalBadgesCount }) },
               ].map((tabItem) => (
                 <TouchableOpacity
                   key={tabItem.id}
@@ -736,7 +736,7 @@ export default function LeaderboardScreen({ navigation }) {
                     ) : isLocked ? (
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 4 }}>
                         <Ionicons name="lock-closed" size={10} color={theme.muted} />
-                        <T style={{ fontSize: 9.5, fontWeight: '800', color: theme.muted }}>Terkunci</T>
+                        <Text style={{ fontSize: 9.5, fontWeight: '800', color: theme.muted }}>{t('mtn.lockedLabel')}</Text>
                       </View>
                     ) : null}
                   </TouchableOpacity>
@@ -746,9 +746,9 @@ export default function LeaderboardScreen({ navigation }) {
 
             <View style={styles.scopeBar}>
               {[
-                { id: 'league', icon: 'trophy-outline', label: tr('Liga Kelasku') },
-                { id: 'school', icon: 'school-outline', label: `${tr('Sekolah')} (Kls ${userGrade})` },
-                { id: 'global', icon: 'globe-outline', label: `${tr('Nasional')} Kls ${userGrade}` },
+                { id: 'league', icon: 'trophy-outline', label: t('lb.scopeMyLeague') },
+                { id: 'school', icon: 'school-outline', label: t('lb.scopeSchool', { grade: t('common.gradeShort', { grade: userGrade }) }) },
+                { id: 'global', icon: 'globe-outline', label: t('lb.scopeNational', { grade: t('common.gradeShort', { grade: userGrade }) }) },
               ].map((s) => (
                 <TouchableOpacity
                   key={s.id}
@@ -797,7 +797,7 @@ export default function LeaderboardScreen({ navigation }) {
                     }}
                     numberOfLines={2}
                   >
-                    {localizeLeague(selectedTier.id, selectedTier.name)} — {tr('Angkatan Kelas')} {userGrade}
+                    {localizeLeague(selectedTier.id, selectedTier.name)} — {t('lb.cohortGrade', { grade: userGrade })}
                   </Text>
                   <Text style={{ fontWeight: '700', fontSize: 11.5, color: theme.textSecondary, marginTop: 4 }}>
                     {selectedTier.nextMinXP
@@ -813,9 +813,9 @@ export default function LeaderboardScreen({ navigation }) {
 
             {filtered.length === 0 ? (
               <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
-                <T style={{ fontWeight: '800', fontSize: 14, color: theme.muted }}>
-                  Belum ada pendaki lain di kasta/filter ini.
-                </T>
+                <Text style={{ fontWeight: '800', fontSize: 14, color: theme.muted }}>
+                  {t('lb.emptyTier')}
+                </Text>
               </View>
             ) : (
               filtered.map((p, idx) => {
@@ -826,10 +826,10 @@ export default function LeaderboardScreen({ navigation }) {
                 const allowPromo = !(scope === 'league' && selectedTier.id === 'zenith');
                 const allowDemo = !(scope === 'league' && selectedTier.id === 'bronze');
                 const zoneBadge = allowPromo && rank <= 3
-                  ? { icon: 'arrow-up', txt: tr('Promosi'), color: theme.accentDark, bg: theme.accentSoft }
+                  ? { icon: 'arrow-up', txt: t('lb.zonePromo'), color: theme.accentDark, bg: theme.accentSoft }
                   : allowDemo && idx >= filtered.length - 2 && filtered.length >= 6
-                    ? { icon: 'arrow-down', txt: tr('Degradasi'), color: theme.danger, bg: theme.dangerSoft }
-                    : { icon: 'shield-checkmark-outline', txt: tr('Aman'), color: theme.muted, bg: theme.elevated };
+                    ? { icon: 'arrow-down', txt: t('lb.zoneDemo'), color: theme.danger, bg: theme.dangerSoft }
+                    : { icon: 'shield-checkmark-outline', txt: t('lb.zoneSafe'), color: theme.muted, bg: theme.elevated };
                 return (
                   <View
                     key={p.id || idx}
@@ -843,7 +843,7 @@ export default function LeaderboardScreen({ navigation }) {
                     <AvatarRenderer user={p} size={40} celebrate={rank === 1 && isMe} />
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <Text style={[styles.rowName, { color: theme.text, fontSize: fs(13.5) }]} numberOfLines={1}>
-                        {p.name} {isMe ? `(${tr('Kamu')})` : ''}
+                        {p.name} {isMe ? `(${t('lb.youTag')})` : ''}
                       </Text>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
                         <LeagueRankEmblem tier={tInfo.id} size={22} showGlow={false} animate={false} />

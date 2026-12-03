@@ -75,7 +75,7 @@ function resolveAssignmentQuestionsMobile(asg) {
 }
 
 function StudentAssignmentQuizModal({ assignment, studentId, onClose, onSubmitted }) {
-  const { theme } = useTheme();
+  const { theme, t } = useTheme();
   const questions = resolveAssignmentQuestionsMobile(assignment);
   const [idx, setIdx] = useState(0);
   const [answers, setAnswers] = useState({});
@@ -230,7 +230,7 @@ function StudentAssignmentQuizModal({ assignment, studentId, onClose, onSubmitte
 }
 
 export function StudentClassBannerCard({ studentId }) {
-  const { theme } = useTheme();
+  const { theme, t } = useTheme();
   const [feed, setFeed] = useState({ classes: [], assignments: [], submissions: [], announcements: [] });
   const [joinCode, setJoinCode] = useState('');
   const [joining, setJoining] = useState(false);
@@ -274,22 +274,22 @@ export function StudentClassBannerCard({ studentId }) {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <View style={styles.softIco}><Ionicons name="school-outline" size={18} color="#059669" /></View>
           <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 13.5, fontWeight: '800', color: theme.text }}>Gabung Kelas Guru (Kode 6 Digit)</Text>
-            <Text style={{ fontSize: 11.5, color: theme.muted }}>Terima tugas HOTS &amp; pengumuman langsung dari guru Ekonomimu</Text>
+            <Text style={{ fontSize: 13.5, fontWeight: '800', color: theme.text }}>{t('class.joinTitle')}</Text>
+            <Text style={{ fontSize: 11.5, color: theme.muted }}>{t('class.joinSub')}</Text>
           </View>
         </View>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <TextInput
             value={joinCode}
             onChangeText={(v) => setJoinCode(v.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 6))}
-            placeholder="Kode (EKO24A)"
+            placeholder={t('class.codePlaceholder')}
             placeholderTextColor={theme.faint}
             autoCapitalize="characters"
             maxLength={6}
             style={[styles.codeInput, { backgroundColor: theme.inputBg, borderColor: theme.border, color: theme.text }]}
           />
           <TouchableOpacity disabled={joining} onPress={handleJoin} style={styles.joinBtn}>
-            <Text style={styles.joinBtnTxt}>{joining ? '…' : 'Gabung'}</Text>
+            <Text style={styles.joinBtnTxt}>{joining ? '…' : t('class.joinBtn')}</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -312,7 +312,7 @@ export function StudentClassBannerCard({ studentId }) {
           />
           <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
             <Text style={{ fontSize: 10.5, fontWeight: '800', color: '#059669' }} numberOfLines={1}>
-              TUGAS &amp; PENGUMUMAN GURU · {cls.name}
+              {t('class.teacherBannerPrefix')} · {cls.name}
             </Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
               <Text style={{ fontSize: 13.5, fontWeight: '800', color: theme.text }} numberOfLines={1}>
@@ -370,7 +370,7 @@ export function StudentClassBannerCard({ studentId }) {
 }
 
 export function StudentClassSettingsSection({ studentId }) {
-  const { theme } = useTheme();
+  const { theme, t } = useTheme();
   const [classes, setClasses] = useState([]);
   const [code, setCode] = useState('');
   const [joining, setJoining] = useState(false);

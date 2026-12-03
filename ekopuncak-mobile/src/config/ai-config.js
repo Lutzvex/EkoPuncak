@@ -214,6 +214,78 @@ const withTimeout = (promise, ms = 12000) =>
     new Promise((_, rej) => setTimeout(() => rej(new Error('TIMEOUT')), ms)),
   ]);
 
+export async function getValidAccessToken(forceRefresh = false) {
+  try {
+    let session = null;
+    if (!forceRefresh && typeof supabase?.auth?.getSession === 'function') {
+      const { data } = await supabase.auth.getSession();
+      session = data?.session || null;
+    }
+
+    const nowSec = Math.floor(Date.now() / 1000);
+    const expSec = Number(session?.expires_at || 0);
+    const needsRefresh =
+      forceRefresh ||
+      !session?.access_token ||
+      (expSec > 0 && expSec - nowSec <= 90);
+
+    if (needsRefresh && typeof supabase?.auth?.refreshSession === 'function') {
+      try {
+        const { data: refData } = await supabase.auth.refreshSession();
+        if (refData?.session?.access_token) {
+          return String(refData.session.access_token).trim();
+        }
+      } catch (e) {}
+    }
+
+    return String(session?.access_token || '').trim();
+  } catch (e) {
+    return '';
+  }
+}
+
+async function fetchJsonWithFreshAuth(url, payload, { timeoutMs = 12000, signal = null } = {}) {
+  const effTimeout = Math.max(4000, Math.min(25000, Number(timeoutMs) || 12000));
+  const runOnce = async (token) => {
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const onExtAbort = () => {
+      if (ctrl) ctrl.abort();
+    };
+    if (signal) {
+      if (signal.aborted && ctrl) ctrl.abort();
+      else signal.addEventListener('abort', onExtAbort, { once: true });
+    }
+    const tId = ctrl ? setTimeout(() => ctrl.abort(), effTimeout) : null;
+    try {
+      const headers = { 'Content-Type': 'application/json' };
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const res = await withTimeout(
+        fetch(url, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(payload),
+          ...(ctrl ? { signal: ctrl.signal } : {}),
+        }),
+        effTimeout
+      );
+      return res;
+    } finally {
+      if (tId) clearTimeout(tId);
+      if (signal) signal.removeEventListener('abort', onExtAbort);
+    }
+  };
+
+  let token = await getValidAccessToken(false);
+  let res = await runOnce(token);
+  if (res && res.status === 401 && !(signal && signal.aborted)) {
+    const refreshed = await getValidAccessToken(true);
+    if (refreshed && refreshed !== token) {
+      res = await runOnce(refreshed);
+    }
+  }
+  return res;
+}
+
 export async function generateTutorReply({
   prompt = '',
   history = [],
@@ -339,31 +411,25 @@ export async function generateTutorReply({
     ? [...cleanHistory, { role: 'user', parts: [{ text: safePrompt }] }]
     : [...cleanHistory];
 
-  /* 1. Jalur Utama Produksi: Server-Side Proxy Vercel (API key aman di server + Bearer JWT) */
+  /* 1. Jalur Utama Produksi: Server-Side Proxy Vercel (API key aman di server + Bearer JWT auto-refresh) */
   const proxyUrl = String(cachedCfg.proxyUrl || EKOTUTOR_PROXY_URL).trim();
   const now = Date.now();
   const allowBypassCooldown = Boolean(skipCooldown || voiceMode);
-  const proxyTimeoutMs = imageBase64 || thinkingMode || documentContext ? 18000 : voiceMode ? 16000 : 12000;
+  const proxyTimeoutMs = imageBase64 || thinkingMode || documentContext ? 18000 : voiceMode ? 12000 : 12000;
   if (proxyUrl && (allowBypassCooldown || !lastProxyCallAt || now - lastProxyCallAt >= CLIENT_COOLDOWN_MS)) {
     if (!allowBypassCooldown) lastProxyCallAt = now;
-    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const tId = ctrl ? setTimeout(() => ctrl.abort(), proxyTimeoutMs) : null;
     try {
-      const { data: sessData } = await supabase.auth.getSession();
-      const accessToken = sessData?.session?.access_token || '';
       const proxyMessages = [
         ...normalizedHistory,
         ...(needAppendPrompt ? [{ role: 'user', content: safePrompt }] : []),
       ];
-      const headers = { 'Content-Type': 'application/json' };
-      if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
 
       const proxyPayload = {
         messages: proxyMessages,
         systemPrompt,
         temperature: cachedCfg.temperature,
         maxTokens: voiceMode
-          ? Math.max(1200, Number(cachedCfg.maxTokens) || 1200)
+          ? 360
           : isTeacher
             ? Math.max(1600, Number(cachedCfg.maxTokens) || 1600)
             : cachedCfg.maxTokens,
@@ -379,15 +445,7 @@ export async function generateTutorReply({
       if (thinkingMode) proxyPayload.thinkingMode = true;
       if (voiceMode) proxyPayload.voiceMode = true;
 
-      const res = await withTimeout(
-        fetch(proxyUrl, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify(proxyPayload),
-          ...(ctrl ? { signal: ctrl.signal } : {}),
-        }),
-        proxyTimeoutMs
-      );
+      const res = await fetchJsonWithFreshAuth(proxyUrl, proxyPayload, { timeoutMs: proxyTimeoutMs });
       if (res.ok) {
         const json = await res.json();
         if (json?.ok && json?.text) {
@@ -403,8 +461,6 @@ export async function generateTutorReply({
       }
     } catch (e) {
       /* Fallback senyap ke BYOK (jika ada) atau Adaptive RAG lokal */
-    } finally {
-      if (tId) clearTimeout(tId);
     }
   }
 
@@ -476,9 +532,9 @@ export async function generateTutorReply({
 
 /**
  * Transkripsi rekaman audio (Mode Dikte / Mode Suara) via `/api/ekotutor-transcribe`
- * dengan header Authorization token sesi Supabase user yang sedang login.
+ * dengan header Authorization token sesi Supabase user yang sedang login (auto-refresh).
  */
-export async function transcribeAudio({ audioBase64, mimeType = 'audio/m4a', timeoutMs = 16000 } = {}) {
+export async function transcribeAudio({ audioBase64, mimeType = 'audio/m4a', timeoutMs = 12000, signal = null } = {}) {
   if (!audioBase64 || typeof audioBase64 !== 'string') {
     return { ok: false, error: 'Rekaman suara kosong.' };
   }
@@ -488,57 +544,202 @@ export async function transcribeAudio({ audioBase64, mimeType = 'audio/m4a', tim
     return { ok: false, error: 'Endpoint transkripsi suara belum tersedia.' };
   }
 
-  const effTimeout = Math.max(4000, Math.min(20000, Number(timeoutMs) || 16000));
-  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const tId = ctrl ? setTimeout(() => ctrl.abort(), effTimeout) : null;
-
   try {
-    const { data: sessData } = await supabase.auth.getSession();
-    const accessToken = sessData?.session?.access_token || '';
-    const headers = { 'Content-Type': 'application/json' };
-    if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
-
-    const res = await withTimeout(
-      fetch(endpoint, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ audioBase64, mimeType }),
-        ...(ctrl ? { signal: ctrl.signal } : {}),
-      }),
-      effTimeout
+    const res = await fetchJsonWithFreshAuth(
+      endpoint,
+      { audioBase64, mimeType },
+      { timeoutMs: Number(timeoutMs) || 12000, signal }
     );
     const json = await res.json().catch(() => ({}));
     if (res.ok && json?.ok && json?.text) {
       return { ok: true, text: String(json.text).trim() };
     }
+    if (res.status === 401) {
+      return {
+        ok: false,
+        status: 401,
+        code: 'AUTH_REQUIRED',
+        error: 'Sesi login perlu diperbarui. Silakan keluar lalu masuk kembali.',
+      };
+    }
     return {
       ok: false,
       status: res.status,
+      silent: Boolean(json?.silent),
       error: json?.error || 'Suara tidak terdengar jelas. Coba rekam ulang ya.',
     };
   } catch (e) {
+    if (signal && signal.aborted) {
+      return { ok: false, aborted: true, error: '' };
+    }
     const isTimeout = e && (e.name === 'AbortError' || e.message === 'TIMEOUT');
     return {
       ok: false,
+      timeout: isTimeout,
       error: isTimeout
         ? 'Transkripsi suara melebihi batas waktu. Coba rekam kalimat lebih singkat.'
         : 'Gagal terhubung ke layanan transkripsi suara. Periksa koneksi internetmu.',
     };
-  } finally {
-    if (tId) clearTimeout(tId);
   }
 }
 
 /**
- * Endpoint 1-hop Mode Suara (`/api/ekotutor-voice`): transkripsi Groq Whisper (`id`)
- * sekaligus balasan percakapan singkat dalam satu permintaan HTTP.
+ * Jalur Live Hands-Free (`expo-speech-recognition` -> `/api/ekotutor` dengan `voiceMode: true`):
+ * nol upload audio dan nol Whisper, memakai mekanisme auth Bearer yang sama dengan chat teks.
+ */
+export async function requestLiveVoiceReply({
+  transcript = '',
+  history = [],
+  userName = 'Pendaki',
+  userGrade = 11,
+  userRole = 'student',
+  teacherContext = null,
+  languageCode = null,
+  timeoutMs = 12000,
+  signal = null,
+} = {}) {
+  const cleanTranscript = String(transcript || '').trim();
+  if (cleanTranscript.length < 2) {
+    return { ok: true, silent: true, reply: '' };
+  }
+
+  await loadAiConfig();
+  const proxyUrl = String(cachedCfg.proxyUrl || EKOTUTOR_PROXY_URL).trim();
+  if (!proxyUrl) {
+    return { ok: false, error: 'Endpoint EkoTutor AI belum tersedia.' };
+  }
+
+  const isTeacher = String(userRole || '').trim().toLowerCase() === 'teacher';
+  const targetGrade = [10, 11, 12].includes(Number(userGrade)) ? Number(userGrade) : 11;
+  const gradeFocus = GRADE_SYLLABUS_FOCUS[targetGrade] || GRADE_SYLLABUS_FOCUS[11];
+
+  let activeLang = languageCode;
+  if (!activeLang) {
+    try {
+      const stored =
+        (await AsyncStorage.getItem(CANONICAL_LANG_KEY)) ||
+        (await AsyncStorage.getItem(LEGACY_LANG_KEY));
+      activeLang = normalizeLangCode(stored || 'id');
+    } catch (e) {
+      activeLang = 'id';
+    }
+  } else {
+    activeLang = normalizeLangCode(activeLang);
+  }
+  const langInstruction = getAiLanguageInstruction(activeLang);
+
+  const systemPrompt = isTeacher
+    ? [
+        'Kamu adalah EkoTutor AI (Raka) dalam Mode Suara untuk Guru Ekonomi SMA. Jawab langsung, hangat, ringkas 2 sampai 4 kalimat percakapan lisan tanpa markdown, bintang, atau daftar bernomor panjang.',
+        langInstruction,
+        `Nama pendidik: ${userName}.${teacherContext?.school ? ` Sekolah: ${teacherContext.school}.` : ''}`,
+      ]
+        .filter(Boolean)
+        .join('\n\n')
+    : [
+        'Kamu adalah Raka (EkoTutor AI) dalam Mode Suara langsung. Jawab hangat, ramah, jelas, dan ringkas dalam 2 sampai 4 kalimat percakapan lisan yang enak didengar tanpa markdown, bintang, atau simbol teknis.',
+        langInstruction,
+        `Nama siswa: ${userName}. Tingkat kelas aktif: ${gradeFocus}.`,
+      ]
+        .filter(Boolean)
+        .join('\n\n');
+
+  const cleanHistory = (Array.isArray(history) ? history : [])
+    .filter((m) => m && String(m.text ?? m.content ?? '').trim())
+    .slice(-8)
+    .map((m) => ({
+      role: m.role === 'bot' || m.role === 'assistant' || m.role === 'model' ? 'assistant' : 'user',
+      content: String(m.text ?? m.content ?? '').trim().slice(0, 600),
+    }));
+
+  const lastHist = cleanHistory[cleanHistory.length - 1];
+  const needAppend = !(lastHist && lastHist.role === 'user' && lastHist.content === cleanTranscript);
+  const messages = needAppend
+    ? [...cleanHistory, { role: 'user', content: cleanTranscript }]
+    : cleanHistory;
+
+  const payload = {
+    messages,
+    systemPrompt,
+    temperature: 0.45,
+    maxTokens: 360,
+    voiceMode: true,
+    profile: { name: userName, grade: targetGrade },
+  };
+  if (isTeacher) {
+    payload.userRole = 'teacher';
+    payload.role = 'teacher';
+    if (teacherContext) payload.teacherContext = teacherContext;
+  }
+
+  try {
+    const res = await fetchJsonWithFreshAuth(proxyUrl, payload, {
+      timeoutMs: Number(timeoutMs) || 12000,
+      signal,
+    });
+    const json = await res.json().catch(() => ({}));
+    if (res.ok && json?.ok && json?.text) {
+      return {
+        ok: true,
+        silent: false,
+        reply: stripArtifacts(json.text),
+        provider: json.provider || 'ekotutor_proxy',
+        model: json.model || '',
+      };
+    }
+    if (res.status === 401) {
+      return {
+        ok: false,
+        status: 401,
+        code: 'AUTH_REQUIRED',
+        error: 'Sesi login perlu diperbarui. Silakan keluar lalu masuk kembali.',
+      };
+    }
+    if (res.status === 429) {
+      return {
+        ok: false,
+        status: 429,
+        code: 'RATE_LIMITED',
+        error: json?.error || 'Terlalu cepat bertanya. Tunggu sebentar lalu bicara lagi.',
+      };
+    }
+    return {
+      ok: false,
+      status: res.status,
+      code: json?.code || 'UPSTREAM_UNAVAILABLE',
+      error: json?.error || 'Server EkoTutor AI sedang sibuk. Coba bicara lagi sebentar ya.',
+    };
+  } catch (e) {
+    if (signal && signal.aborted) {
+      return { ok: false, aborted: true, error: '' };
+    }
+    const isTimeout = e && (e.name === 'AbortError' || e.message === 'TIMEOUT');
+    return {
+      ok: false,
+      timeout: isTimeout,
+      code: isTimeout ? 'TIMEOUT' : 'NETWORK_ERROR',
+      error: isTimeout
+        ? 'Respon EkoTutor agak lambat. Coba bicara lagi ya.'
+        : 'Koneksi internet terganggu. Periksa jaringan lalu coba lagi.',
+    };
+  }
+}
+
+/**
+ * Endpoint 1-hop Mode Suara fallback Expo Go (`/api/ekotutor-voice`): transkripsi Groq Whisper
+ * sekaligus balasan percakapan singkat dalam satu permintaan HTTP dengan Bearer JWT auto-refresh.
  */
 export async function sendVoiceTurn({
   audioBase64,
   mimeType = 'audio/m4a',
+  durationMs = 0,
   history = [],
   studentContext = null,
-  timeoutMs = 18000,
+  userRole = 'student',
+  teacherContext = null,
+  languageCode = null,
+  timeoutMs = 12000,
+  signal = null,
 } = {}) {
   if (!audioBase64 || typeof audioBase64 !== 'string') {
     return { ok: false, error: 'Rekaman suara kosong.' };
@@ -549,10 +750,6 @@ export async function sendVoiceTurn({
     return { ok: false, error: 'Endpoint Mode Suara belum tersedia.' };
   }
 
-  const effTimeout = Math.max(6000, Math.min(25000, Number(timeoutMs) || 18000));
-  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const tId = ctrl ? setTimeout(() => ctrl.abort(), effTimeout) : null;
-
   const cleanHistory = (Array.isArray(history) ? history : [])
     .filter((m) => m && String(m.text ?? m.content ?? '').trim())
     .slice(-8)
@@ -561,26 +758,26 @@ export async function sendVoiceTurn({
       content: String(m.text ?? m.content ?? '').trim().slice(0, 600),
     }));
 
-  try {
-    const { data: sessData } = await supabase.auth.getSession();
-    const accessToken = sessData?.session?.access_token || '';
-    const headers = { 'Content-Type': 'application/json' };
-    if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+  const isTeacher = String(userRole || '').trim().toLowerCase() === 'teacher';
+  const payload = {
+    audioBase64,
+    mimeType,
+    durationMs: Math.max(0, Math.round(Number(durationMs) || 0)),
+    history: cleanHistory,
+    studentContext,
+    ...(languageCode ? { lang: normalizeLangCode(languageCode) } : {}),
+  };
+  if (isTeacher) {
+    payload.userRole = 'teacher';
+    payload.role = 'teacher';
+    if (teacherContext) payload.teacherContext = teacherContext;
+  }
 
-    const res = await withTimeout(
-      fetch(endpoint, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          audioBase64,
-          mimeType,
-          history: cleanHistory,
-          studentContext,
-        }),
-        ...(ctrl ? { signal: ctrl.signal } : {}),
-      }),
-      effTimeout
-    );
+  try {
+    const res = await fetchJsonWithFreshAuth(endpoint, payload, {
+      timeoutMs: Number(timeoutMs) || 12000,
+      signal,
+    });
     const json = await res.json().catch(() => ({}));
     if (res.ok && json?.ok) {
       if (json.silent) {
@@ -597,21 +794,41 @@ export async function sendVoiceTurn({
         };
       }
     }
+    if (res.status === 401) {
+      return {
+        ok: false,
+        status: 401,
+        code: 'AUTH_REQUIRED',
+        error: 'Sesi login perlu diperbarui. Silakan keluar lalu masuk kembali.',
+      };
+    }
+    if (res.status === 429) {
+      return {
+        ok: false,
+        status: 429,
+        code: 'RATE_LIMITED',
+        error: json?.error || 'Terlalu banyak permintaan suara. Tunggu sebentar ya.',
+      };
+    }
     return {
       ok: false,
       status: res.status,
-      error: json?.error || 'Koneksi suara sempat terganggu, kembali mendengarkan...',
+      code: json?.code || 'UPSTREAM_UNAVAILABLE',
+      error: json?.error || 'Server Mode Suara sedang sibuk. Coba bicara lagi sebentar ya.',
     };
   } catch (e) {
+    if (signal && signal.aborted) {
+      return { ok: false, aborted: true, error: '' };
+    }
     const isTimeout = e && (e.name === 'AbortError' || e.message === 'TIMEOUT');
     return {
       ok: false,
+      timeout: isTimeout,
+      code: isTimeout ? 'TIMEOUT' : 'NETWORK_ERROR',
       error: isTimeout
         ? 'Respon suara agak lambat, silakan coba bicara lagi.'
         : 'Gagal terhubung ke Mode Suara. Periksa koneksi internetmu.',
     };
-  } finally {
-    if (tId) clearTimeout(tId);
   }
 }
 
@@ -708,23 +925,16 @@ export async function generateStructuredJson(userPrompt, systemPrompt, opts = {}
 
     if (proxyUrl) {
       try {
-        const { data: sessData } = await supabase.auth.getSession();
-        const accessToken = sessData?.session?.access_token || '';
-        const headers = { 'Content-Type': 'application/json' };
-        if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
-        const resProxy = await withTimeout(
-          fetch(proxyUrl, {
-            method: 'POST',
-            headers,
-            body: JSON.stringify({
-              messages: [{ role: 'user', content: String(userPrompt || '').trim() }],
-              systemPrompt,
-              temperature: opts.temperature !== undefined ? opts.temperature : 0.5,
-              maxTokens: Number(opts.maxTokens) || 1100,
-              jsonMode: true,
-            }),
-          }),
-          timeoutMs
+        const resProxy = await fetchJsonWithFreshAuth(
+          proxyUrl,
+          {
+            messages: [{ role: 'user', content: String(userPrompt || '').trim() }],
+            systemPrompt,
+            temperature: opts.temperature !== undefined ? opts.temperature : 0.5,
+            maxTokens: Number(opts.maxTokens) || 1100,
+            jsonMode: true,
+          },
+          { timeoutMs }
         );
         if (resProxy.ok) {
           const pData = await resProxy.json();

@@ -378,9 +378,9 @@ export default function SettingsScreen({ navigation }) {
             >
               <AvatarRenderer user={user} size={60} />
               <View style={{ flex: 1 }}>
-                <T style={{ fontWeight: '900', fontSize: 14.5, color: theme.text }}>
-                  Studio Avatar Pendaki (3 Mode)
-                </T>
+                <Text style={{ fontWeight: '900', fontSize: 14.5, color: theme.text }}>
+                  {t('avatar.studioTitle')}
+                </Text>
                 <Text style={{ fontWeight: '600', fontSize: 11.5, color: theme.muted, marginTop: 2 }} numberOfLines={2}>
                   {`${localizeLeague(leagueInfo?.id || 'bronze', leagueInfo?.name || 'Liga Perunggu')} · ${Number(seasonState?.seasonXp ?? user.seasonXp ?? 0).toLocaleString('id-ID')} ${t('season.xpLabel')} · ${Number(user.xp || 0).toLocaleString('id-ID')} XP`}
                 </Text>
@@ -389,25 +389,25 @@ export default function SettingsScreen({ navigation }) {
             </TouchableOpacity>
 
             <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              <T style={[styles.label, { color: theme.muted }]}>Nama Lengkap</T>
+              <Text style={[styles.label, { color: theme.muted }]}>{t('settings.fullName')}</Text>
               <TextInput value={name} onChangeText={setName} style={[styles.input, { backgroundColor: theme.inputBg, borderColor: theme.border, color: theme.text }]} />
 
-              <T style={[styles.label, { color: theme.muted }]}>Asal Sekolah SMA / MA</T>
+              <Text style={[styles.label, { color: theme.muted }]}>{t('auth.schoolLabel')}</Text>
               <TouchableOpacity
                 onPress={() => setSchoolPickerOpen(true)}
                 style={[styles.schoolBtn, { backgroundColor: theme.inputBg, borderColor: theme.border }]}
               >
                 <Ionicons name="school" size={18} color={theme.indigo} />
                 <Text style={{ flex: 1, fontWeight: '700', color: theme.text }} numberOfLines={1}>
-                  {school || tr('Pilih Sekolah...')}
+                  {school || t('settings.schoolPlaceholder')}
                 </Text>
                 <Ionicons name="chevron-down" size={18} color={theme.muted} />
               </TouchableOpacity>
 
-              <T style={[styles.label, { color: theme.muted }]}>Email Akun</T>
+              <Text style={[styles.label, { color: theme.muted }]}>{t('settings.accountEmail')}</Text>
               <TextInput value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" style={[styles.input, { backgroundColor: theme.inputBg, borderColor: theme.border, color: theme.text }]} />
 
-              <T style={[styles.label, { color: theme.muted }]}>Motto Belajar</T>
+              <Text style={[styles.label, { color: theme.muted }]}>{t('settings.studyMotto')}</Text>
               <TextInput value={motto} onChangeText={setMotto} style={[styles.input, { backgroundColor: theme.inputBg, borderColor: theme.border, color: theme.text }]} />
 
               <TactileButton title={t('common.save')} onPress={handleSaveProfile} style={{ marginTop: 16 }} />
@@ -423,9 +423,9 @@ export default function SettingsScreen({ navigation }) {
           <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, gap: 10 }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Ionicons name="school-outline" size={20} color={theme.accentDark} />
-              <T style={{ fontSize: 15, fontWeight: '900', color: theme.text, flex: 1 }}>
-                Ubah Tingkat Kelas / Naik Kelas
-              </T>
+              <Text style={{ fontSize: 15, fontWeight: '900', color: theme.text, flex: 1 }}>
+                {t('settings.gradeChangeTitle')}
+              </Text>
             </View>
             <Text style={{ fontSize: sFont(12), fontWeight: '600', color: theme.muted, lineHeight: 18 }}>
               {tr('Ekosistem materi, video, gunung, Bank Soal HOTS, Ruang Belajar, dan Liga saat ini terkunci ke')}{' '}
@@ -452,9 +452,9 @@ export default function SettingsScreen({ navigation }) {
                       size={15}
                       color={active ? theme.accentDark : theme.indigo}
                     />
-                    <T style={{ fontSize: 11, fontWeight: '900', color: active ? theme.accentDark : theme.indigo }}>
-                      {active ? 'Aktif' : 'Pindah'}
-                    </T>
+                    <Text style={{ fontSize: 11, fontWeight: '900', color: active ? theme.accentDark : theme.indigo }}>
+                      {active ? t('common.active') : t('settings.switchShort')}
+                    </Text>
                   </View>
                 </TouchableOpacity>
               );
@@ -466,7 +466,7 @@ export default function SettingsScreen({ navigation }) {
         return (
           <View style={{ gap: 12 }}>
             <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              <T style={[styles.sectionTitle, { color: theme.text }]}>Target Harian XP (100–500 XP)</T>
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('settings.dailyTargetRange')}</Text>
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
                 {[100, 200, 300, 500].map((xp) => {
                   const active = Number(dailyTarget) === xp;
@@ -476,7 +476,7 @@ export default function SettingsScreen({ navigation }) {
                       onPress={() => {
                         setDailyTarget(xp);
                         updateProfile({ dailyTarget: xp });
-                        showToast(`${tr('Target Harian')}: ${xp} XP`);
+                        showToast(`${t('dash.dailyXpTarget')}: ${xp} XP`);
                       }}
                       style={[
                         styles.pillBtn,
@@ -489,11 +489,11 @@ export default function SettingsScreen({ navigation }) {
                 })}
               </View>
 
-              <T style={[styles.sectionTitle, { color: theme.text, marginTop: 16 }]}>Mode Default Bank Soal HOTS</T>
+              <Text style={[styles.sectionTitle, { color: theme.text, marginTop: 16 }]}>{t('settings.defaultQbMode')}</Text>
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
                 {[
-                  { id: 'latihan', icon: 'book-outline', label: 'Mode Latihan' },
-                  { id: 'tryout', icon: 'timer-outline', label: 'Mode Tryout' },
+                  { id: 'latihan', icon: 'book-outline', label: t('qb.practiceMode') },
+                  { id: 'tryout', icon: 'timer-outline', label: t('qb.tryoutMode') },
                 ].map((m) => {
                   const active = (prefs.defaultQbMode || 'latihan') === m.id;
                   return (
@@ -514,7 +514,7 @@ export default function SettingsScreen({ navigation }) {
                       ]}
                     >
                       <Ionicons name={m.icon} size={15} color={active ? theme.indigo : theme.muted} />
-                      <T style={{ fontWeight: '800', fontSize: 12.5, color: active ? theme.indigo : theme.text }}>{m.label}</T>
+                      <Text style={{ fontWeight: '800', fontSize: 12.5, color: active ? theme.indigo : theme.text }}>{m.label}</Text>
                     </TouchableOpacity>
                   );
                 })}
@@ -597,7 +597,7 @@ export default function SettingsScreen({ navigation }) {
             </View>
 
             <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, gap: 10 }]}>
-              <T style={[styles.sectionTitle, { color: theme.text }]}>Ekspor Laporan Belajar</T>
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('settings.exportReportTitle')}</Text>
               <TactileButton
                 title={t('privacy.downloadPdf')}
                 color={COLORS.indigo}
@@ -605,7 +605,7 @@ export default function SettingsScreen({ navigation }) {
                 onPress={async () => {
                   const firstCh = CHAPTERS.find((c) => c.grade_level === userGrade) || CHAPTERS[0];
                   if (firstCh) await downloadAndSharePdf(firstCh.id, 'modul').catch(() => {});
-                  showToast(tr('Laporan Belajar (.pdf) disiapkan!'));
+                  showToast(t('common.saved'));
                 }}
               />
             </View>
@@ -615,10 +615,10 @@ export default function SettingsScreen({ navigation }) {
                 <Ionicons name="warning-outline" size={18} color={theme.danger} />
                 <Text style={[styles.sectionTitle, { color: theme.danger }]}>{t('privacy.dangerZone')}</Text>
               </View>
-              <TactileButton title={tr('Reset Pos Gunung')} color={COLORS.amber} borderBottomColor={COLORS.amberDark} onPress={handleResetMountain} />
-              <TactileButton title={tr('Reset Progres ke Nol')} color="#64748B" borderBottomColor="#475569" onPress={handleResetZero} />
+              <TactileButton title={t('settings.resetMountainBtn')} color={COLORS.amber} borderBottomColor={COLORS.amberDark} onPress={handleResetMountain} />
+              <TactileButton title={t('settings.resetZeroBtn')} color="#64748B" borderBottomColor="#475569" onPress={handleResetZero} />
               <TactileButton
-                title={tr('Hapus Akun Permanen')}
+                title={t('settings.deleteAccountBtn')}
                 color={COLORS.red}
                 borderBottomColor={COLORS.redDark}
                 onPress={() => {
@@ -837,9 +837,9 @@ export default function SettingsScreen({ navigation }) {
               </TouchableOpacity>
             </View>
             {readIds.length === 0 ? (
-              <T style={{ fontSize: 12.5, fontWeight: '600', color: theme.muted, lineHeight: 19 }}>
-                Belum ada modul PDF yang tersimpan offline. Baca atau unduh modul PDF dari Beranda untuk menyimpannya.
-              </T>
+              <Text style={{ fontSize: 12.5, fontWeight: '600', color: theme.muted, lineHeight: 19 }}>
+                {t('settings.offlineEmpty')}
+              </Text>
             ) : (
               readIds.map((pid) => (
                 <View key={pid} style={[styles.choiceRow, { backgroundColor: theme.elevated, borderColor: theme.border }]}>
@@ -881,7 +881,7 @@ export default function SettingsScreen({ navigation }) {
       case 'feedback':
         return (
           <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, gap: 12 }]}>
-            <T style={[styles.sectionTitle, { color: theme.text }]}>Kategori Masukan</T>
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('settings.feedbackCategoryTitle')}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {[
                 { id: 'saran', icon: 'bulb-outline', label: 'Saran Fitur' },
@@ -912,7 +912,7 @@ export default function SettingsScreen({ navigation }) {
               })}
             </View>
 
-            <T style={[styles.sectionTitle, { color: theme.text }]}>Penilaian</T>
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('settings.feedbackRatingTitle')}</Text>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               {[1, 2, 3, 4, 5].map((st) => (
                 <TouchableOpacity
@@ -939,12 +939,12 @@ export default function SettingsScreen({ navigation }) {
               onChangeText={setFbMessage}
               multiline
               numberOfLines={4}
-              placeholder={tr('Tuliskan saran fitur atau kendala yang kamu temui...')}
+              placeholder={t('settings.feedbackPlaceholder')}
               placeholderTextColor={theme.muted}
               style={[styles.textArea, { backgroundColor: theme.inputBg, borderColor: theme.border, color: theme.text }]}
             />
             <TactileButton
-              title={fbSending ? tr('Mengirim...') : t('feedback.submit')}
+              title={fbSending ? t('settings.sending') : t('feedback.submit')}
               disabled={fbSending}
               onPress={handleSubmitFeedback}
             />

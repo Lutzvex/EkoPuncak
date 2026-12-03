@@ -665,6 +665,7 @@ export default function TutorScreen({ route }) {
   const {
     voiceOpen,
     voicePhase,
+    voiceIsInterim,
     voiceSpeechDetected,
     voiceTapToSendMode,
     voiceTranscript,
@@ -683,6 +684,9 @@ export default function TutorScreen({ route }) {
     activeSession,
     userName: state?.user?.name || 'Pendaki',
     userGrade,
+    userRole: isTeacher ? 'teacher' : 'student',
+    teacherContext,
+    languageCode,
     ensureMicPermission: ensureMicPermissionJustInTime,
     cancelDictationIfActive: async () => {
       if (dictatePhase === 'recording') await cancelActiveRecording();
@@ -748,7 +752,7 @@ export default function TutorScreen({ route }) {
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={[styles.headerTitle, { color: theme.text, fontSize: fs(15.5) }]} numberOfLines={1}>
               {isTeacher
-                ? 'EkoTutor AI · Portal Guru'
+                ? t('tutor.teacherHeaderTitle')
                 : `Raka · EkoTutor AI (${t('common.gradeLabel', { grade: userGrade })})`}
             </Text>
             {isTeacher ? (
@@ -758,18 +762,18 @@ export default function TutorScreen({ route }) {
                   : t('tutor.teacherBadge')}
               </Text>
             ) : (
-              <T style={[styles.headerSub, { color: theme.muted }]} numberOfLines={1}>
-                {`Mentor Ekonomi Khusus Kelas ${userGrade} · ${activeChapter?.pos_label || ''}`}
-              </T>
+              <Text style={[styles.headerSub, { color: theme.muted }]} numberOfLines={1}>
+                {t('tutor.subtitle', { grade: userGrade })}
+              </Text>
             )}
           </View>
           <TouchableOpacity
             onPress={handleResetActiveChat}
             style={[styles.resetIconBtn, { backgroundColor: theme.elevated, borderColor: theme.border }]}
-            accessibilityLabel={tr('Atur Ulang Obrolan')}
+            accessibilityLabel={t('tutor.resetChat')}
           >
             <Ionicons name="refresh-outline" size={15} color={theme.textSecondary} />
-            <T style={[styles.resetBtnTxt, { color: theme.textSecondary }]}>Atur Ulang</T>
+            <Text style={[styles.resetBtnTxt, { color: theme.textSecondary }]}>{t('common.reset')}</Text>
           </TouchableOpacity>
         </View>
 
@@ -914,12 +918,12 @@ export default function TutorScreen({ route }) {
                         ) : null}
                         {meta.thinkingMode ? (
                           <View style={styles.msgMetaChip}>
-                            <Text style={styles.msgMetaChipTxt}>🧠 Berpikir HOTS</Text>
+                            <Text style={styles.msgMetaChipTxt}>🧠 {t('tutor.chipHotsThink')}</Text>
                           </View>
                         ) : null}
                         {meta.voiceMode ? (
                           <View style={styles.msgMetaChip}>
-                            <Text style={styles.msgMetaChipTxt}>🎙️ Mode Suara</Text>
+                            <Text style={styles.msgMetaChipTxt}>🎙️ {t('tutor.voiceMode')}</Text>
                           </View>
                         ) : null}
                       </View>
@@ -952,11 +956,9 @@ export default function TutorScreen({ route }) {
                       {t('tutor.teacherThinking')}
                     </Text>
                   ) : (
-                    <T style={{ color: theme.muted, fontWeight: '700', fontSize: 12.5 }}>
-                      {thinkingMode
-                        ? 'Raka sedang berpikir mendalam & menghitung langkah HOTS...'
-                        : 'Raka sedang berpikir & menyiapkan penjelasan...'}
-                    </T>
+                    <Text style={{ color: theme.muted, fontWeight: '700', fontSize: 12.5 }}>
+                      {thinkingMode ? t('tutor.thinkingDeep') : t('tutor.thinkingNormal')}
+                    </Text>
                   )}
                 </View>
               </View>
@@ -1032,12 +1034,12 @@ export default function TutorScreen({ route }) {
                 <View style={styles.recDot} />
                 <Text style={styles.dictateBannerTxt} numberOfLines={1}>
                   {dictatePhase === 'recording'
-                    ? `Mendengarkan (${fmtTimer(dictateSec)})...`
-                    : 'Mengubah suara ke teks...'}
+                    ? t('tutor.dictateListening', { time: fmtTimer(dictateSec) })
+                    : t('tutor.dictateTranscribing')}
                 </Text>
                 {dictatePhase === 'recording' && (
                   <TouchableOpacity onPress={cancelActiveRecording} style={{ paddingHorizontal: 6 }}>
-                    <Text style={styles.dictateCancelTxt}>Batal</Text>
+                    <Text style={styles.dictateCancelTxt}>{t('common.cancel')}</Text>
                   </TouchableOpacity>
                 )}
               </View>
@@ -1171,7 +1173,7 @@ export default function TutorScreen({ route }) {
           >
             <View style={[styles.quizHead, { borderBottomColor: theme.border }]}>
               <Text style={{ fontSize: 15.5, fontWeight: '900', color: theme.text, flex: 1 }}>
-                Lampirkan ke EkoTutor AI
+                {t('tutor.attachSheetTitle')}
               </Text>
               <TouchableOpacity onPress={() => setPlusSheetOpen(false)} style={{ padding: 4 }}>
                 <Ionicons name="close" size={22} color={theme.muted} />
@@ -1186,9 +1188,9 @@ export default function TutorScreen({ route }) {
                 <Ionicons name="image-outline" size={20} color="#10B981" />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.plusOptionTitle, { color: theme.text }]}>Foto Soal / Gambar</Text>
+                <Text style={[styles.plusOptionTitle, { color: theme.text }]}>{t('tutor.attachPhotoTitle')}</Text>
                 <Text style={[styles.plusOptionSub, { color: theme.muted }]}>
-                  Pilih galeri atau ambil foto LKS, tabel akuntansi &amp; kurva
+                  {t('tutor.attachPhotoSub')}
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color={theme.muted} />
@@ -1202,9 +1204,9 @@ export default function TutorScreen({ route }) {
                 <Ionicons name="document-text-outline" size={20} color="#6366F1" />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.plusOptionTitle, { color: theme.text }]}>Unggah File Materi (PDF / TXT)</Text>
+                <Text style={[styles.plusOptionTitle, { color: theme.text }]}>{t('tutor.attachDocTitle')}</Text>
                 <Text style={[styles.plusOptionSub, { color: theme.muted }]}>
-                  Baca catatan teks (.txt / .md) hingga 12.000 karakter
+                  {t('tutor.attachDocSub')}
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color={theme.muted} />
@@ -1222,9 +1224,9 @@ export default function TutorScreen({ route }) {
                 <Ionicons name="book-outline" size={20} color="#F59E0B" />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.plusOptionTitle, { color: theme.text }]}>Sisipkan Bab Kurikulum</Text>
+                <Text style={[styles.plusOptionTitle, { color: theme.text }]}>{t('tutor.attachChapterTitle')}</Text>
                 <Text style={[styles.plusOptionSub, { color: theme.muted }]}>
-                  Pilih bab Ekonomi Kelas 10, 11, atau 12 sebagai konteks
+                  {t('tutor.attachChapterSub')}
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color={theme.muted} />
@@ -1239,9 +1241,9 @@ export default function TutorScreen({ route }) {
           <View style={[styles.quizSheet, { backgroundColor: isDark ? '#0F172A' : theme.card, paddingBottom: bottomBarPad + 8 }]}>
             <View style={[styles.quizHead, { borderBottomColor: theme.border }]}>
               <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 16, fontWeight: '900', color: theme.text }}>Sisipkan Bab Kurikulum</Text>
+                <Text style={{ fontSize: 16, fontWeight: '900', color: theme.text }}>{t('tutor.attachChapterTitle')}</Text>
                 <Text style={{ fontSize: 11.5, fontWeight: '600', color: theme.muted, marginTop: 2 }}>
-                  EkoTutor langsung fokus ke materi &amp; rumus bab pilihanmu
+                  {t('tutor.chapterFocusSub')}
                 </Text>
               </View>
               <TouchableOpacity onPress={() => setCurrPickerOpen(false)} style={{ padding: 4 }}>
@@ -1265,7 +1267,7 @@ export default function TutorScreen({ route }) {
                     ]}
                   >
                     <Text style={{ fontSize: 12.5, fontWeight: '800', color: active ? '#FFFFFF' : theme.textSecondary }}>
-                      Kelas {g}
+                      {t('common.gradeLabel', { grade: g })}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -1456,17 +1458,22 @@ export default function TutorScreen({ route }) {
 
             <View style={styles.voiceCaptionBox}>
               {voiceTranscript ? (
-                <Text style={styles.voiceQText} numberOfLines={3}>“{voiceTranscript}”</Text>
+                <Text
+                  style={[styles.voiceQText, voiceIsInterim && { opacity: 0.78, fontStyle: 'italic' }]}
+                  numberOfLines={3}
+                >
+                  “{voiceTranscript}{voiceIsInterim ? '…' : ''}”
+                </Text>
               ) : null}
               {voiceReply ? (
                 <ScrollView style={{ maxHeight: 140 }}>
                   <Text style={styles.voiceAText}>{voiceReply}</Text>
                 </ScrollView>
-              ) : (
+              ) : !voiceTranscript ? (
                 <Text style={styles.voiceHintTxt}>
                   {t('mobile.voiceIdleHint')}
                 </Text>
-              )}
+              ) : null}
             </View>
           </View>
 
@@ -1524,12 +1531,12 @@ export default function TutorScreen({ route }) {
               style={[styles.newChatBtn, { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }]}
             >
               <Ionicons name="create-outline" size={16} color="#fff" />
-              <T style={styles.newChatTxt}>Percakapan baru</T>
+              <Text style={styles.newChatTxt}>{t('tutor.newChat')}</Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => handleSyncHistory(false)}
               style={[styles.drawerIconBtn, { backgroundColor: theme.elevated, borderColor: theme.border }]}
-              accessibilityLabel={tr('Segarkan Riwayat')}
+              accessibilityLabel={t('room.refreshBtn')}
             >
               {syncingHistory ? (
                 <ActivityIndicator size="small" color={theme.indigo} />
@@ -1543,9 +1550,9 @@ export default function TutorScreen({ route }) {
           </View>
 
           <View style={styles.drawerSubHead}>
-            <T style={[styles.drawerSection, { color: theme.muted, paddingVertical: 0, paddingHorizontal: 0 }]}>
-              Semua Percakapan ({sortedSessions.length})
-            </T>
+            <Text style={[styles.drawerSection, { color: theme.muted, paddingVertical: 0, paddingHorizontal: 0 }]}>
+              {t('tutor.allConversationsCount', { count: sortedSessions.length })}
+            </Text>
           </View>
 
           <ScrollView style={{ flex: 1, paddingHorizontal: 10 }} contentContainerStyle={{ paddingBottom: bottomBarPad }}>
