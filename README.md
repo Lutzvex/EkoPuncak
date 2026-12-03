@@ -8,16 +8,17 @@ EkoPuncak adalah platform belajar Ekonomi SMA (Kelas 10–12) berbasis kurikulum
 
 ## Fitur Utama
 
-- **Bank Soal HOTS (480 Soal):** Soal pilihan ganda 5 opsi (A–E) mencakup seluruh bab Ekonomi Kelas 10, 11, dan 12 lengkap dengan pembahasan langkah demi langkah.
-- **Mode Naik Gunung:** Jalur latihan berjenjang per bab dengan sistem pos pendakian, pencatat waktu, dan pemantauan target ketuntasan belajar.
+- **Bank Soal HOTS (840 Soal):** 840 soal terkurasi (280 soal per kelas untuk Kelas 10, 11, dan 12) dalam format pilihan ganda 5 opsi (A–E), matriks Benar/Salah, tabel data, serta grafik/diagram interaktif lengkap dengan pembahasan langkah demi langkah.
+- **Mode Naik Gunung:** Jalur latihan berjenjang per bab dengan sistem pos pendakian, pencatat waktu, dan pemantauan target ketuntasan belajar tanpa pengulangan soal.
 - **Materi & Video Pembelajaran:** Ringkasan konsep per jenjang kelas, tautan buku teks resmi, dan integrasi video pembelajaran YouTube.
-- **EkoTutor AI:** Asisten belajar Ekonomi dan Akuntansi berbasis serverless API (`/api/ekotutor` dan `/api/ekotutor-transcribe`) yang mendukung tanya-jawab teks, analisis gambar soal, input suara, serta kalkulator rumus ekonomi.
-- **Ruang Belajar & Liga:** Ruang belajar kolaboratif menggunakan kode ruang (Pomodoro dan kuis bersama), papan peringkat 5 kasta liga, serta misi harian.
+- **EkoTutor AI (Siswa & Portal Guru):** Asisten belajar Ekonomi dan Akuntansi berbasis serverless API (`/api/ekotutor`, `/api/ekotutor-transcribe`, dan `/api/ekotutor-voice`) yang mendukung tanya-jawab teks, analisis gambar soal, mode suara, kalkulator rumus ekonomi, serta asisten khusus pedagogi dan evaluasi kelas di Portal Guru.
+- **7 Kasta Liga & Sistem Season 30 Hari:** Ruang belajar kolaboratif menggunakan kode ruang (Pomodoro dan kuis bersama), misi harian, serta papan peringkat 7 kasta liga (Perunggu, Perak, Emas, Safir, Zamrud, Berlian, hingga Zenit) dengan mekanisme soft reset bulanan ("Turun Kasta") sementara XP Total dan Level akun tetap permanen.
+- **Lokalisasi Instan 27 Bahasa & Dark/Light Mode:** Sistem i18n statis 0ms untuk 27 bahasa dengan paritas penuh lintas Web, Desktop, dan Mobile, serta preferensi tema Gelap/Terang tersinkronisasi tanpa kilatan tema saat perpindahan halaman.
 - **Sinkronisasi Lintas Perangkat:** Penyimpanan akun dan progres pada Supabase PostgreSQL (Auth + RLS) yang berbagi data antara klien Web, Desktop, dan Mobile, dengan fallback lokal saat koneksi terputus.
 
 ## Arsitektur & Struktur Repositori
 
-Frontend web dibangun menggunakan HTML/CSS/JavaScript modular tanpa bundler (`index.html`, `login.html`, `app.html`, `privacy.html`) bersama service worker (`sw.js`) dan dua endpoint serverless Vercel di `api/`. Klien Desktop membungkus aplikasi web yang sama ke dalam Electron melalui `ekopuncak-desktop/scripts/sync-web.mjs` ditambah alur welcome, onboarding, dan login khusus desktop. Klien Mobile berada secara terpisah di `ekopuncak-mobile/` menggunakan Expo.
+Frontend web dibangun menggunakan HTML/CSS/JavaScript modular tanpa bundler (`index.html`, `login.html`, `app.html`, `privacy.html`) bersama service worker (`sw.js`) dan tiga endpoint serverless Vercel di `api/`. Klien Desktop membungkus aplikasi web yang sama ke dalam Electron melalui `ekopuncak-desktop/scripts/sync-web.mjs` ditambah alur welcome, onboarding, dan login khusus desktop. Klien Mobile berada secara terpisah di `ekopuncak-mobile/` menggunakan Expo.
 
 ```text
 .
@@ -29,25 +30,28 @@ Frontend web dibangun menggunakan HTML/CSS/JavaScript modular tanpa bundler (`in
 ├── manifest.webmanifest                 # Manifest aplikasi web
 ├── vercel.json                          # Rewrites dan security headers Vercel
 ├── api/
-│   ├── ekotutor.js                      # Endpoint chat/vision EkoTutor AI (Groq & Gemini)
-│   └── ekotutor-transcribe.js           # Endpoint transkripsi audio EkoTutor
+│   ├── ekotutor.js                      # Endpoint chat/vision EkoTutor AI siswa & guru (Groq & Gemini)
+│   ├── ekotutor-transcribe.js           # Endpoint transkripsi audio EkoTutor
+│   └── ekotutor-voice.js                # Endpoint mode suara 1-hop EkoTutor
 ├── assets/                              # CSS (assets/css/), audio, avatar, brand, gambar, mascot, vendor
-├── public/                              # Aset statis publik (ikon kasta liga, dll.)
+├── public/                              # Aset statis publik (ikon 7 kasta liga, media soal, PDF buku paket)
 ├── src/
 │   ├── components/                      # Komponen UI (sidebar, topbar, modal kuis, toast, ilustrasi)
 │   ├── config/                          # Konfigurasi Supabase, aplikasi, audio, dan tautan unduhan
-│   ├── core/                            # State store, hash router, auth guard, dan klien DB hybrid
-│   ├── data/                            # Kurikulum Kelas 10–12, dataset video, bank soal, data komunitas
+│   ├── core/                            # State store, hash router, auth guard, i18n, season-engine, klien DB
+│   ├── data/                            # Kurikulum Kelas 10–12, video, Bank Soal 840 soal, data komunitas
+│   ├── i18n/                            # Kamus statis 27 bahasa
 │   ├── pages/                           # Controller halaman landing dan autentikasi
 │   ├── utils/                           # Utilitas bersama
-│   └── views/                           # Tampilan utama (#dashboard, #learning, #mountain, #tutor, #room, #leaderboard, #settings)
+│   └── views/                           # Tampilan siswa (#dashboard..#settings) dan Portal Guru (views/teacher/)
 ├── database/
 │   ├── schema.sql                       # Skema utama tabel PostgreSQL Supabase
 │   └── seed.sql                         # Data awal papan peringkat dan ruang belajar
 ├── supabase/
 │   └── migrations/
 │       ├── seed_economics_videos.sql    # Migrasi & seeder bab kurikulum serta daftar video
-│       └── 20261130_security_hardening_rls.sql  # Penguatan kebijakan Row Level Security (RLS)
+│       ├── 20261130_security_hardening_rls.sql  # Penguatan kebijakan Row Level Security (RLS)
+│       └── 20261202_rank_season_system.sql      # Skema XP Musim & 7 kasta liga (Season 30 hari)
 ├── supabase_*.sql                       # Skrip SQL tambahan (sinkronisasi, bank soal HOTS/hybrid, portal guru)
 ├── scripts/
 │   ├── dev-server.mjs                   # Server pengembangan lokal (file statis + routing /api/*)
@@ -148,7 +152,8 @@ Jalankan file SQL melalui Supabase SQL Editor dengan urutan berikut:
 2. `supabase_sync_schema.sql` — penyesuaian tabel/kolom sinkronisasi lintas perangkat.
 3. `supabase/migrations/seed_economics_videos.sql` — mengisi daftar bab kurikulum dan video pembelajaran.
 4. `supabase/migrations/20261130_security_hardening_rls.sql` — menerapkan kebijakan Row Level Security (RLS).
-5. *(Opsional)* `database/seed.sql`, `supabase_hots_rich_questions.sql`, `supabase_mountain_hybrid_questions.sql`, dan `supabase_teacher_portal.sql` sesuai kebutuhan data awal dan fitur bank soal/portal guru.
+5. `supabase/migrations/20261202_rank_season_system.sql` — menyiapkan kolom XP Musim dan sistem 7 kasta liga (Season 30 hari).
+6. *(Opsional)* `database/seed.sql`, `supabase_hots_rich_questions.sql`, `supabase_mountain_hybrid_questions.sql`, dan `supabase_teacher_portal.sql` sesuai kebutuhan data awal dan fitur bank soal/portal guru.
 
 ### Skrip Pengecekan & Pengujian
 

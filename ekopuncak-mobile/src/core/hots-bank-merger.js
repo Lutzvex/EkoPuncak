@@ -1,4 +1,4 @@
-// Unified 3-Source Curated Question Bank Merger (480 Soal)
+// Unified 3-Source Curated Question Bank Merger (840 Soal)
 import {
   HOTS_PACKAGES,
   SUBCHAPTER_MAP,
@@ -293,7 +293,7 @@ function adaptCuratedUniversalItem(raw, forcedSource = null) {
   return adapted;
 }
 
-/* 1. Kumpulkan seluruh 480 soal statis terkurasi (160 per kelas) */
+/* 1. Kumpulkan seluruh 840 soal statis terkurasi (280 per kelas) */
 const validCuratedUniversal = [
   ...(Array.isArray(CURATED_BANK_KELAS10) ? CURATED_BANK_KELAS10 : []),
   ...(Array.isArray(CURATED_BANK_KELAS11) ? CURATED_BANK_KELAS11 : []),

@@ -9,9 +9,9 @@ window.EK = window.EkoPuncak;
   EK.views = EK.views || {};
 
   const GRADE_OPTIONS = [
-    { grade: 10, icon: 'book-open', badge: 'Kelas 10 · Fase E', desc: '12 Bab · 40 Video · 36 PDF · Gunung Mikro (12 Pos) · Bank Soal EKO-X01 (420 Soal)' },
-    { grade: 11, icon: 'landmark', badge: 'Kelas 11 · Fase F1', desc: '10 Bab · 37 Video · 30 PDF · Gunung Makro (10 Pos) · Bank Soal EKO-XI02 (440 Soal)' },
-    { grade: 12, icon: 'scale', badge: 'Kelas 12 · Fase F2', desc: '9 Bab · 36 Video · 27 PDF · Gunung Akuntansi (9 Pos) · Bank Soal EKO-XII03 + UTBK (660 Soal)' },
+    { grade: 10, icon: 'book-open', badge: 'Kelas 10 · Fase E', desc: '12 Bab · 40 Video · 36 PDF · Gunung Mikro (12 Pos) · Bank Soal EKO-X01 (280 Soal)' },
+    { grade: 11, icon: 'landmark', badge: 'Kelas 11 · Fase F1', desc: '10 Bab · 37 Video · 30 PDF · Gunung Makro (10 Pos) · Bank Soal EKO-XI02 (280 Soal)' },
+    { grade: 12, icon: 'scale', badge: 'Kelas 12 · Fase F2', desc: '9 Bab · 36 Video · 27 PDF · Gunung Akuntansi (9 Pos) · Bank Soal EKO-XII03 + UTBK (280 Soal)' },
   ];
 
   const FAQ_ITEMS = [
@@ -761,7 +761,7 @@ window.EK = window.EkoPuncak;
                 </div>
                 <div>
                   <h4>Ucapan Terima Kasih</h4>
-                  <p>Terima kasih kepada seluruh pendidik Ekonomi SMA Indonesia, komunitas pelajar, serta kontributor konten kurikulum yang telah membantu menyusun 31 Bab, 113 Video Pembelajaran, 93 Modul PDF, dan 1.520 Soal HOTS terstruktur.</p>
+                  <p>Terima kasih kepada seluruh pendidik Ekonomi SMA Indonesia, komunitas pelajar, serta kontributor konten kurikulum yang telah membantu menyusun 31 Bab, 113 Video Pembelajaran, 93 Modul PDF, dan 840 Soal HOTS terstruktur.</p>
                 </div>
                 <div class="flex flex-wrap gap-2 pt-1">
                   <span class="badge badge-emerald">EkoPuncak v2.0</span>

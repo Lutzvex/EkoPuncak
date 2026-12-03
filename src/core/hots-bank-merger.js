@@ -127,7 +127,7 @@ EK.core = EK.core || {};
     };
   }
 
-  /* 1. Kumpulkan 100% Bank Soal Statis Terkurasi (480 Soal Unik — Nol Kloningan Parametrik) */
+  /* 1. Kumpulkan 100% Bank Soal Statis Terkurasi (840 Soal Unik — Nol Kloningan Parametrik) */
   const SEED_CHAPTER_TO_SUB = Object.freeze({
     'k10-kelangkaan': '10.01.01',
     'k10-pasar': '10.02.03',
@@ -368,7 +368,7 @@ EK.core = EK.core || {};
     RICH_BY_SUB.set(sc, combined);
   });
 
-  /* 2. Perbarui katalog PACKAGES, SUBCHAPTER_MAP, & totalQuestions = 100% 480 Soal Statis Terkurasi (baseCount = 0) */
+  /* 2. Perbarui katalog PACKAGES, SUBCHAPTER_MAP, & totalQuestions = 100% 840 Soal Statis Terkurasi (baseCount = 0) */
   const SUB_META_EXTRA = new Map();
 
   hb.PACKAGES.forEach((pkg) => {

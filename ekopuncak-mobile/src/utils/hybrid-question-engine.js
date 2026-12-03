@@ -1743,7 +1743,7 @@ export const PARAMETRIC_DISABLED = true;
 export function getMixPlan(difficultyLevel, totalCount) {
   const d = Math.max(1, Math.min(10, Number(difficultyLevel) || 1));
   const n = Math.max(5, Math.min(7, Number(totalCount) || (d <= 3 ? 5 : d <= 7 ? 6 : 7)));
-  // Parametrik dinonaktifkan (0) — 100% menggunakan pool 480 soal statis terkurasi
+  // Parametrik dinonaktifkan (0) — 100% menggunakan pool 840 soal statis terkurasi
   return { total: n, archive: n, parametric: 0, ai: 0 };
 }
 

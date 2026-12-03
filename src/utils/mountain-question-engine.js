@@ -494,7 +494,7 @@
       history.seenConceptKeys = history.seenConceptKeys.slice(-keepNewestConcepts);
     }
 
-    /* Tier 5 Dinonaktifkan: 100% menggunakan pool 480 soal statis terkurasi (160/kelas)
+    /* Tier 5 Dinonaktifkan: 100% menggunakan pool 840 soal statis terkurasi (280/kelas)
        tanpa generator parametrik ganti angka agar nol kloningan soal. */
 
     const finalBatch = shuffleCopy(picked).slice(0, targetCount);

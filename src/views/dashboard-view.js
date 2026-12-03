@@ -18,7 +18,7 @@ EK.views = EK.views || {};
       trail: 'mikro',
       maxPos: 12,
       headline: 'Peta Progres Ekonomi Kelas 10 — Mikroekonomi, Pasar & Lembaga Keuangan',
-      summary: '12 Bab · 40 Video (3 Kategori) · 6 PDF Buku Paket Resmi + 12 Cheat Sheet · 420 Soal HOTS · Gunung Mikro (12 Pos)',
+      summary: '12 Bab · 40 Video (3 Kategori) · 6 PDF Buku Paket Resmi + 12 Cheat Sheet · 280 Soal HOTS · Gunung Mikro (12 Pos)',
       pillars: [
         { icon: 'compass', title: 'Konsep Dasar & Biaya Peluang', desc: 'Kelangkaan, skala prioritas, kurva PPC & sistem ekonomi' },
         { icon: 'trending-up', title: 'Permintaan, Penawaran & Elastisitas', desc: 'Keseimbangan pasar, pajak/subsidi & koefisien elastisitas' },
@@ -33,7 +33,7 @@ EK.views = EK.views || {};
       trail: 'makro',
       maxPos: 10,
       headline: 'Peta Progres Ekonomi Kelas 11 — Makroekonomi, Moneter, APBN & Pasar Global',
-      summary: '10 Bab · 37 Video (3 Kategori) · 9 PDF Buku Paket Resmi + 10 Cheat Sheet · 440 Soal HOTS · Gunung Makro (10 Pos)',
+      summary: '10 Bab · 37 Video (3 Kategori) · 9 PDF Buku Paket Resmi + 10 Cheat Sheet · 280 Soal HOTS · Gunung Makro (10 Pos)',
       pillars: [
         { icon: 'pie-chart', title: 'Pendapatan Nasional & Pertumbuhan', desc: 'PDB/PNB, pendapatan per kapita, Gini rasio & ketenagakerjaan' },
         { icon: 'activity', title: 'Indeks Harga & Dinamika Inflasi', desc: 'Indeks Laspeyres/Paasche, MV=PT & demand-pull vs cost-push' },
@@ -48,7 +48,7 @@ EK.views = EK.views || {};
       trail: 'akuntansi',
       maxPos: 9,
       headline: 'Peta Progres Ekonomi Kelas 12 — Ekonomi Internasional, Siklus Akuntansi & UTBK',
-      summary: '10 Bab · 40 Video (3 Kategori) · 6 PDF Buku Paket Resmi + 10 Cheat Sheet · 660 Soal HOTS + UTBK · Puncak Akuntansi (9 Pos)',
+      summary: '10 Bab · 40 Video (3 Kategori) · 6 PDF Buku Paket Resmi + 10 Cheat Sheet · 280 Soal HOTS + UTBK · Puncak Akuntansi (9 Pos)',
       pillars: [
         { icon: 'scale', title: 'Sistem Informasi & PDA (H = U + M)', desc: 'Pemakai informasi, prinsip entitas, saldo normal & tabel PDA' },
         { icon: 'book-open', title: 'Siklus Akuntansi Perusahaan Jasa', desc: 'Jurnal umum, buku besar, AJP, worksheet 10 kolom & penutup' },

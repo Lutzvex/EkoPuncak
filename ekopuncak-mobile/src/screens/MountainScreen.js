@@ -997,7 +997,7 @@ export default function MountainScreen({ navigation }) {
             <View style={{ flex: 1 }}>
               <Text style={styles.heroTitle}>Ekspedisi Naik Gunung</Text>
               <Text style={styles.heroSub}>
-                Kelas {userGrade} • Daki 148 mdpl → 8.848 mdpl hingga Olympus Mons Mars dengan 480 soal terkurasi anti-berulang!
+                Kelas {userGrade} • Daki 148 mdpl → 8.848 mdpl hingga Olympus Mons Mars dengan 840 soal terkurasi anti-berulang!
               </Text>
             </View>
             <Image

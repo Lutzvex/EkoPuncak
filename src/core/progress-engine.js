@@ -10,7 +10,7 @@ window.EK = window.EkoPuncak;
 
   /* Pemetaan akurat 100% antara 31 Bab Kurikulum <-> 92 Sub-Bab Bank Soal HOTS */
   const CHAPTER_HOTS_MAP = Object.freeze({
-    /* Kelas 10 (12 Bab -> EKO-X01: 420 soal) */
+    /* Kelas 10 (12 Bab -> EKO-X01: 280 soal) */
     'k10-1':  ['10.01.01', '10.01.02', '10.01.04'],
     'k10-2':  ['10.01.03', '10.01.05'],
     'k10-3':  ['10.03.03', '10.03.05'],
@@ -24,7 +24,7 @@ window.EK = window.EkoPuncak;
     'k10-11': ['10.06.03'],
     'k10-12': ['10.07.01', '10.07.02', '10.07.03'],
 
-    /* Kelas 11 (10 Bab -> EKO-XI02: 440 soal) */
+    /* Kelas 11 (10 Bab -> EKO-XI02: 280 soal) */
     'k11-1':  ['11.01.01', '11.01.02', '11.01.04'],
     'k11-2':  ['11.01.03'],
     'k11-3':  ['11.01.05'],
@@ -36,7 +36,7 @@ window.EK = window.EkoPuncak;
     'k11-9':  ['11.04.02', '11.04.03'],
     'k11-10': ['11.04.05', '11.06.01', '11.06.02', '11.06.03'],
 
-    /* Kelas 12 (10 Bab -> EKO-XII03 + UTBK-HOTS: 660 soal) */
+    /* Kelas 12 (10 Bab -> EKO-XII03 + UTBK-HOTS: 280 soal) */
     'k12-1':  ['12.01.03'],
     'k12-2':  ['12.01.01', 'UTBK.03.01'],
     'k12-3':  ['12.01.02', '12.01.04'],

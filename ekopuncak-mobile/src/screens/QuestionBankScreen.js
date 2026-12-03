@@ -1635,13 +1635,13 @@ export default function QuestionBankScreen({ navigation }) {
     );
   }
 
-  // MAIN LIST / RECAP VIEW (480 Soal Terkurasi · Filter Kelas, Sumber, Format & Bintang)
+  // MAIN LIST / RECAP VIEW (840 Soal Terkurasi · Filter Kelas, Sumber, Format & Bintang)
   const activeFilterObj = gradeFilterOptions.find((f) => f.id === filterId) || gradeFilterOptions[0];
   const gradePillTxt = activeGrade === 12
-    ? 'Kelas 12 · Akuntansi, Ekonomi Internasional & UTBK (160 Soal)'
+    ? 'Kelas 12 · Akuntansi, Ekonomi Internasional & UTBK (280 Soal)'
     : activeGrade === 11
-      ? 'Kelas 11 · Makroekonomi, APBN & Pasar Global (160 Soal)'
-      : 'Kelas 10 · Mikroekonomi, Pasar & Lembaga Keuangan (160 Soal)';
+      ? 'Kelas 11 · Makroekonomi, APBN & Pasar Global (280 Soal)'
+      : 'Kelas 10 · Mikroekonomi, Pasar & Lembaga Keuangan (280 Soal)';
   const shortPkgLabel = filterId === 'all' ? 'Semua Paket' : tr(activeFilterObj.label).split('(')[0].trim();
 
   return (
@@ -1677,7 +1677,7 @@ export default function QuestionBankScreen({ navigation }) {
             {gradePillTxt}
           </T>
 
-          {/* Pemilih Kelas 10 / 11 / 12 (Total 480 Soal Unik) */}
+          {/* Pemilih Kelas 10 / 11 / 12 (Total 840 Soal Unik) */}
           <View style={styles.gradeSwitcherRow}>
             {[10, 11, 12].map((g) => {
               const active = activeGrade === g;

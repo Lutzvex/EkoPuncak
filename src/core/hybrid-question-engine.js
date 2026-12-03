@@ -1923,7 +1923,7 @@ window.EK = window.EkoPuncak;
     const d = Math.max(1, Math.min(10, Number(difficultyLevel) || 1));
     const plan = getMixPlan(d, count);
 
-    /* Prioritas utama: delegasikan ke MountainQuestionEngine (480 soal statis unik, anti-repeat ketat) */
+    /* Prioritas utama: delegasikan ke MountainQuestionEngine (840 soal statis unik, anti-repeat ketat) */
     if (EK.mountainQuestionEngine && typeof EK.mountainQuestionEngine.drawMountainQuestions === 'function') {
       const drawn = EK.mountainQuestionEngine.drawMountainQuestions({
         grade: g,
