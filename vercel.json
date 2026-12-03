@@ -1,14 +1,10 @@
 {
   "version": 2,
-  "name": "ekopuncak",
   "cleanUrls": false,
   "trailingSlash": false,
   "functions": {
     "api/*.js": {
       "maxDuration": 25
-    },
-    "api/translate.js": {
-      "maxDuration": 15
     }
   },
   "headers": [
