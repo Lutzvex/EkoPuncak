@@ -325,9 +325,18 @@ window.EK = window.EkoPuncak;
   }
 
   function localizeRankTitle(level, fallback) {
-    const key = `rank.${Number(level) || 1}`;
+    const tierIdx = Math.max(1, Math.min(8, Math.floor((Math.max(1, Number(level) || 1) - 1) / 2) + 1));
+    const key = `rank.${tierIdx}`;
     const val = lookupRaw(key, currentLang);
     return val !== key ? val : (fallback || lookupRaw('rank.1', currentLang));
+  }
+
+  function localizePhase(gradeOrPhase) {
+    const raw = String(gradeOrPhase ?? '').trim().toUpperCase();
+    if (raw === '10' || raw === 'E' || raw === 'FASE E' || raw === 'PHASE E') return t('common.phaseE');
+    if (raw === '11' || raw === 'F1' || raw === 'FASE F1' || raw === 'PHASE F1') return t('common.phaseF1');
+    if (raw === '12' || raw === 'F2' || raw === 'FASE F2' || raw === 'PHASE F2') return t('common.phaseF2');
+    return `${t('common.phaseWord')} ${raw}`.trim();
   }
 
   function localizeLeague(leagueId, fallback) {
@@ -345,13 +354,25 @@ window.EK = window.EkoPuncak;
     return val !== key ? val : (fallback || '');
   }
 
-  function getLocalizedQuestion(qObj) {
-    // Curriculum HOTS questions, options, and explanations stay in original Indonesian
+  function localizeContent(txt, itemId = null, opts = {}) {
+    const str = txt === null || txt === undefined ? '' : String(txt);
+    if (!str || currentLang === 'id') return str;
+    if (EK.contentTranslator && typeof EK.contentTranslator.getText === 'function') {
+      return EK.contentTranslator.getText(itemId, str, { lang: currentLang, ...opts });
+    }
+    return str;
+  }
+
+  function getLocalizedQuestion(qObj, opts = {}) {
+    if (!qObj || currentLang === 'id' || opts.showOriginal) return qObj;
+    if (EK.contentTranslator && typeof EK.contentTranslator.translateQuestion === 'function') {
+      return EK.contentTranslator.translateQuestion(qObj, { lang: currentLang, ...opts });
+    }
     return qObj;
   }
 
-  function localizeQuestionAsync(qObj) {
-    return Promise.resolve(qObj);
+  function localizeQuestionAsync(qObj, opts = {}) {
+    return Promise.resolve(getLocalizedQuestion(qObj, opts));
   }
 
   function getAiLanguageInstruction(code = currentLang) {
@@ -441,8 +462,9 @@ window.EK = window.EkoPuncak;
     applyLanguage,
     setLanguage: applyLanguage,
     localizeRankTitle,
+    localizePhase,
     localizeLeague,
-    localizeContent: (txt) => (txt === null || txt === undefined ? '' : String(txt)),
+    localizeContent,
     getLocalizedQuestion,
     localizeQuestionAsync,
     getAiLanguageInstruction,

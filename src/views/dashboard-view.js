@@ -420,7 +420,7 @@ EK.views = EK.views || {};
                             <i data-lucide="${curTrailSt.best ? 'timer' : 'flag'}" class="ic-xs"></i>
                             <span>${curTrailSt.best ? `${u.esc(t('mtn.bestRecord'))}: <b>${u.fmtStopwatch(curTrailSt.best)}</b>` : `${u.esc(t('mtn.summitsLabel'))}: <b>${curTrailSt.summits}×</b>`}</span>
                           </span>
-                          <span class="badge badge-emerald tabular" data-dash-total-mountains>🏔️ ${expSummary.conqueredCount}/${expSummary.totalMountains} Gunung</span>
+                          <span class="badge badge-emerald tabular" data-dash-total-mountains>${expSummary.conqueredCount}/${expSummary.totalMountains} ${u.esc(t('nav.mountainShort'))}</span>
                         </div>
                         <button data-go-mountain="${curTrail.id}" data-next-pos="${nextPosIdx}" class="btn btn-tint btn-sm">
                           <i data-lucide="mountain"></i><span>${curPos >= maxPos ? u.esc(t('dash.repeatClimb')) : u.esc(t('dash.climbToPos', { pos: nextPosIdx }))}</span>
@@ -455,7 +455,7 @@ EK.views = EK.views || {};
                           <div class="flex items-center gap-2 mt-2">
                             <div class="prog xs gold flex-1"><span style="width:${q.pct}%"></span></div>
                             <span class="t-xs fw-8 c-muted tabular">${q.val}/${q.target}</span>
-                            ${q.done && !q.claimed ? `<button type="button" data-dash-claim-quest="${q.id}" data-quest-xp="${q.xp}" class="btn btn-primary btn-xs">Klaim</button>` : q.claimed ? '<span class="badge t-green">✓</span>' : ''}
+                            ${q.done && !q.claimed ? `<button type="button" data-dash-claim-quest="${q.id}" data-quest-xp="${q.xp}" class="btn btn-primary btn-xs">${u.esc(t('common.claim'))}</button>` : q.claimed ? '<span class="badge t-green">✓</span>' : ''}
                           </div>
                         </div>
                       </div>`).join('')}
@@ -484,7 +484,7 @@ EK.views = EK.views || {};
                             <span class="badge">${u.esc(t('common.gradeLabel', { grade: ch.kelas }))} · ${ch.no}</span>
                             <span class="t-xs fw-8 c-tint">${pct}%</span>
                           </div>
-                          <div class="fw-8 t-sm c-ink mt-2">${u.esc(ch.title)}</div>
+                          <div class="fw-8 t-sm c-ink mt-2">${u.esc(lc(ch.title))}</div>
                           <div class="flex items-center gap-2 mt-3">
                             <button data-open-chapter="${ch.id}" class="btn btn-tint btn-sm flex-1"><i data-lucide="book-open"></i>${u.esc(t('dash.openMaterial'))}</button>
                             <button data-ask-tutor="Jelaskan materi ${u.esc(ch.title)} beserta contoh soalnya" class="btn btn-white btn-sm"><i data-lucide="bot"></i>${u.esc(t('common.askAi'))}</button>
@@ -547,6 +547,9 @@ EK.views = EK.views || {};
     const unsubSubRes = store.on('subchapterResults', render);
     const unsubLb = store.on('leaderboard', render);
     const unsubLang = store.on('language', render);
+    const unsubContentTr = EK.contentTranslator && typeof EK.contentTranslator.onUpdate === 'function'
+      ? EK.contentTranslator.onUpdate((ev) => { if (ev && ev.count > 0) render(); })
+      : () => {};
     const unsubRt = (EK.db && EK.db.realtime && typeof EK.db.realtime.subscribeProfilesAndMountain === 'function')
       ? EK.db.realtime.subscribeProfilesAndMountain(({ table }) => {
           if (table === 'profiles' && EK.db && EK.db.community) {
@@ -588,6 +591,7 @@ EK.views = EK.views || {};
       unsubSubRes();
       unsubLb();
       unsubLang();
+      try { unsubContentTr(); } catch (e) {}
       try { unsubRt(); } catch (e) {}
     };
   };

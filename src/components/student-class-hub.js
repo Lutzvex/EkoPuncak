@@ -204,6 +204,7 @@ window.EK = window.EkoPuncak;
       return;
     }
 
+    const t = (k, p) => (EK.t ? EK.t(k, p) : k);
     const feed = await ts.loadStudentClassFeed(user.id);
     if (!feed.classes.length) {
       slotEl.innerHTML = `
@@ -211,13 +212,13 @@ window.EK = window.EkoPuncak;
           <div class="flex items-center gap-3 min-w-0">
             <span class="ico-box emerald"><i data-lucide="graduation-cap" class="ic-sm"></i></span>
             <div class="min-w-0">
-              <div class="fw-8 t-sm c-ink">Terhubung ke Kelas Gurumu?</div>
-              <div class="t-xs fw-6 c-muted">Masukkan kode kelas 6 digit dari guru Ekonomimu untuk menerima tugas &amp; pengumuman.</div>
+              <div class="fw-8 t-sm c-ink">${u.esc(t('settings.myclassDashTitle'))}</div>
+              <div class="t-xs fw-6 c-muted">${u.esc(t('settings.myclassDashSub'))}</div>
             </div>
           </div>
           <form id="stuDashJoinForm" class="flex items-center gap-2">
-            <input id="stuDashJoinCode" class="input" maxlength="6" placeholder="Kode 6 digit (EKO24A)" style="width:170px;height:36px;text-transform:uppercase;font-weight:800;letter-spacing:0.06em" />
-            <button type="submit" class="btn btn-primary btn-sm">Gabung</button>
+            <input id="stuDashJoinCode" class="input" maxlength="6" placeholder="${u.esc(t('settings.myclassPlaceholder'))}" style="width:170px;height:36px;text-transform:uppercase;font-weight:800;letter-spacing:0.06em" />
+            <button type="submit" class="btn btn-primary btn-sm">${u.esc(t('common.join'))}</button>
           </form>
         </div>`;
 
@@ -257,9 +258,9 @@ window.EK = window.EkoPuncak;
                 : ''
             }
             <div class="min-w-0">
-              <div class="t-xs fw-8 c-emerald">TUGAS &amp; PENGUMUMAN GURU · ${u.esc(primaryCls.name)}</div>
+              <div class="t-xs fw-8 c-emerald">${u.esc(t('settings.item.myclass').toUpperCase())} · ${u.esc(primaryCls.name)}</div>
               <div class="flex items-center gap-2 flex-wrap">
-                <div class="fw-8 t-sm c-ink truncate" data-no-translate="true">${u.esc(primaryCls.teacher_name || 'Guru Ekonomi')}</div>
+                <div class="fw-8 t-sm c-ink truncate" data-no-translate="true">${u.esc(primaryCls.teacher_name || t('common.teacher'))}</div>
                 ${
                   ts && typeof ts.renderVerificationBadgeHtml === 'function'
                     ? ts.renderVerificationBadgeHtml(
@@ -274,7 +275,7 @@ window.EK = window.EkoPuncak;
               </div>
             </div>
           </div>
-          <span class="badge badge-emerald">${pendingAsg.length} Tugas Menunggu</span>
+          <span class="badge badge-emerald">${u.esc(t('settings.myclassPending', { count: pendingAsg.length }))}</span>
         </div>
 
         ${
@@ -289,18 +290,18 @@ window.EK = window.EkoPuncak;
                          <div class="min-w-0 flex-1">
                            <div class="fw-8 t-sm c-ink truncate">${u.esc(a.title)}</div>
                            <div class="t-xs fw-6 c-muted">
-                             ${u.esc(a.class_name)} · KKTP ${a.kktp_score ?? 80} · ${a.duration_minutes || 45} mnt
-                             ${sub ? ` · <strong class="c-emerald">Skor: ${Math.round(Number(sub.score) || 0)}</strong>` : ''}
+                             ${u.esc(a.class_name)} · KKTP ${a.kktp_score ?? 80} · ${a.duration_minutes || 45} ${u.esc(t('common.minutesShort'))}
+                             ${sub ? ` · <strong class="c-emerald">${u.esc(t('qb.scoreLabel'))}: ${Math.round(Number(sub.score) || 0)}</strong>` : ''}
                            </div>
                          </div>
                          <button type="button" class="btn ${sub ? 'btn-secondary' : 'btn-primary'} btn-xs" data-do-asg="${u.esc(a.id)}">
-                           ${sub ? 'Ulangi Tugas' : 'Kerjakan Tugas →'}
+                           ${u.esc(sub ? t('settings.myclassRedoTask') : t('settings.myclassDoTask'))}
                          </button>
                        </div>`;
                    })
                    .join('')}
                </div>`
-            : '<div class="t-xs fw-6 c-muted">Belum ada tugas baru dari gurumu.</div>'
+            : `<div class="t-xs fw-6 c-muted">${u.esc(t('settings.myclassNoTask'))}</div>`
         }
 
         ${
@@ -311,14 +312,14 @@ window.EK = window.EkoPuncak;
                      (an) => `
                        <div class="flex items-start justify-between gap-2">
                          <div class="min-w-0 flex-1">
-                           <div class="t-xs fw-8 c-ink">📢 ${u.esc(an.title)}</div>
+                           <div class="t-xs fw-8 c-ink">${u.esc(an.title)}</div>
                            ${an.body ? `<div class="t-xs fw-6 c-muted">${u.esc(an.body)}</div>` : ''}
                          </div>
                          ${
                            (() => {
                              const safeAttach = u.safeUrl ? u.safeUrl(an.attachment_url, { allowDataImage: true, allowDataPdf: true }) : '';
                              return safeAttach
-                               ? `<a href="${u.esc(safeAttach)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-xs">Unduh Lampiran</a>`
+                               ? `<a href="${u.esc(safeAttach)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-xs">${u.esc(t('settings.myclassDownloadAtt'))}</a>`
                                : '';
                            })()
                          }
@@ -350,17 +351,18 @@ window.EK = window.EkoPuncak;
     const user = store.get().user || {};
     if (!user.id || user.role === 'teacher') return;
 
+    const t = (k, p) => (EK.t ? EK.t(k, p) : k);
     const joined = await ts.listStudentJoinedClasses(user.id);
     containerEl.innerHTML = `
       <div class="card p-5 stack-4">
         <div>
-          <h3 class="h-card c-ink flex items-center gap-2"><i data-lucide="graduation-cap" class="ic-sm c-emerald"></i> Kelas &amp; Guru Saya</h3>
-          <p class="t-xs fw-6 c-muted mt-1">Masukkan kode 6 digit dari guru Ekonomimu untuk terhubung ke rombel sekolah.</p>
+          <h3 class="h-card c-ink flex items-center gap-2"><i data-lucide="graduation-cap" class="ic-sm c-emerald"></i> ${u.esc(t('settings.item.myclass'))}</h3>
+          <p class="t-xs fw-6 c-muted mt-1">${u.esc(t('settings.myclassSub'))}</p>
         </div>
 
         <form id="stuSetJoinForm" class="flex items-center gap-2 flex-wrap">
-          <input id="stuSetJoinCode" class="input" maxlength="6" placeholder="Masukkan kode 6 digit (mis. EKO24A)" style="max-width:260px;text-transform:uppercase;font-weight:800;letter-spacing:0.06em" required />
-          <button type="submit" class="btn btn-primary btn-sm">Gabung Kelas</button>
+          <input id="stuSetJoinCode" class="input" maxlength="6" placeholder="${u.esc(t('settings.myclassPlaceholder'))}" style="max-width:260px;text-transform:uppercase;font-weight:800;letter-spacing:0.06em" required />
+          <button type="submit" class="btn btn-primary btn-sm">${u.esc(t('settings.myclassJoinBtn'))}</button>
         </form>
 
         ${
@@ -386,7 +388,7 @@ window.EK = window.EkoPuncak;
                              : ''
                          }
                          <div class="min-w-0 flex-1">
-                           <div class="fw-8 t-sm c-ink">${u.esc(c.name)} <span class="tp-grade-chip">Kelas ${c.grade}</span></div>
+                           <div class="fw-8 t-sm c-ink">${u.esc(c.name)} <span class="tp-grade-chip">${u.esc(t('common.gradeLabel', { grade: c.grade }))}</span></div>
                            <div class="flex items-center gap-2 flex-wrap mt-1">
                              <span class="t-xs fw-6 c-muted" data-no-translate="true">${u.esc(c.teacher_name)} · ${u.esc(c.teacher_school || '')}</span>
                              ${
@@ -407,7 +409,7 @@ window.EK = window.EkoPuncak;
                    )
                    .join('')}
                </div>`
-            : '<div class="t-xs fw-6 c-muted">Kamu belum tergabung ke kelas guru mana pun.</div>'
+            : `<div class="t-xs fw-6 c-muted">${u.esc(t('settings.myclassEmpty'))}</div>`
         }
       </div>`;
 

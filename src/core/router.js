@@ -147,10 +147,16 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       mountain: ['route.mountain.title', 'route.mountain.crumb'],
       'question-bank': ['route.questionBank.title', 'route.questionBank.crumb'],
       tutor: ['route.tutor.title', 'route.tutor.crumb'],
-      'teacher-tutor': ['route.teacherTutor.title', 'route.teacherTutor.crumb'],
       room: ['route.room.title', 'route.room.crumb'],
       leaderboard: ['route.leaderboard.title', 'route.leaderboard.crumb'],
       settings: ['route.settings.title', 'route.settings.crumb'],
+      'teacher-dashboard': ['route.teacherDash.title', 'route.teacherDash.crumb'],
+      'teacher-classes': ['route.teacherClasses.title', 'route.teacherClasses.crumb'],
+      'teacher-assignments': ['route.teacherAssignments.title', 'route.teacherAssignments.crumb'],
+      'teacher-tutor': ['route.teacherTutor.title', 'route.teacherTutor.crumb'],
+      'teacher-grades': ['route.teacherGrades.title', 'route.teacherGrades.crumb'],
+      'teacher-announcements': ['route.teacherAnnouncements.title', 'route.teacherAnnouncements.crumb'],
+      'teacher-profile': ['route.teacherProfile.title', 'route.teacherProfile.crumb'],
     };
     const myGrade = typeof store.userGrade === 'function' ? store.userGrade() : (Number(store.get().user.kelas || store.get().grade) || 11);
     const titleEl = u.$('#pageTitle');
@@ -227,10 +233,16 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         mountain: ['route.mountain.title', 'route.mountain.crumb'],
         'question-bank': ['route.questionBank.title', 'route.questionBank.crumb'],
         tutor: ['route.tutor.title', 'route.tutor.crumb'],
-        'teacher-tutor': ['route.teacherTutor.title', 'route.teacherTutor.crumb'],
         room: ['route.room.title', 'route.room.crumb'],
         leaderboard: ['route.leaderboard.title', 'route.leaderboard.crumb'],
         settings: ['route.settings.title', 'route.settings.crumb'],
+        'teacher-dashboard': ['route.teacherDash.title', 'route.teacherDash.crumb'],
+        'teacher-classes': ['route.teacherClasses.title', 'route.teacherClasses.crumb'],
+        'teacher-assignments': ['route.teacherAssignments.title', 'route.teacherAssignments.crumb'],
+        'teacher-tutor': ['route.teacherTutor.title', 'route.teacherTutor.crumb'],
+        'teacher-grades': ['route.teacherGrades.title', 'route.teacherGrades.crumb'],
+        'teacher-announcements': ['route.teacherAnnouncements.title', 'route.teacherAnnouncements.crumb'],
+        'teacher-profile': ['route.teacherProfile.title', 'route.teacherProfile.crumb'],
       };
       if (map[key]) {
         const te = u.$('#pageTitle');

@@ -617,10 +617,10 @@ EK.views = EK.views || {};
         : `${u.num(viewLeague.minXP, 0)}–${u.num(viewLeague.maxXP, 0)} XP`;
 
       const activeScopeHeader = scopeTab === 'league'
-        ? `${viewLeague.name} — Angkatan Kelas ${myGrade} (${scopeRangeLabel})`
+        ? `${viewLeague.name} — ${t('common.gradeLabel', { grade: myGrade })} (${scopeRangeLabel})`
         : scopeTab === 'school'
           ? `${u.esc(S.user.school)} (${t('common.gradeLabel', { grade: myGrade })})`
-          : `${t('lb.climberRankTitle')} — Angkatan Kelas ${myGrade}`;
+          : `${t('lb.climberRankTitle')} — ${t('common.gradeLabel', { grade: myGrade })}`;
 
       const renderQuestCard = (q, tone) => {
         const val = typeof q.value === 'number' ? Math.min(q.target, q.value) : Math.min(q.target, Number(metrics[q.metric] || 0));
@@ -904,33 +904,33 @@ EK.views = EK.views || {};
             <div class="card card-pad">
               <div class="flex items-center justify-between flex-wrap gap-3 mb-4 pb-3" style="border-bottom:2px solid var(--line)">
                 <div class="seg">
-                  <button type="button" data-scope-tab="league" class="t-gold ${scopeTab === 'league' ? 'active' : ''}">🏆 Liga Kelasku</button>
-                  <button type="button" data-scope-tab="school" class="t-sky ${scopeTab === 'school' ? 'active' : ''}">🏫 Satu Sekolah (Kelas ${myGrade})</button>
-                  <button type="button" data-scope-tab="national" class="t-green ${scopeTab === 'national' ? 'active' : ''}">🇮🇩 Nasional Kelas ${myGrade}</button>
+                  <button type="button" data-scope-tab="league" class="t-gold ${scopeTab === 'league' ? 'active' : ''}">${u.esc(t('lb.scopeLeague'))}</button>
+                  <button type="button" data-scope-tab="school" class="t-sky ${scopeTab === 'school' ? 'active' : ''}">${u.esc(t('lb.scopeSchool'))} (${u.esc(t('common.gradeLabel', { grade: myGrade }))})</button>
+                  <button type="button" data-scope-tab="national" class="t-green ${scopeTab === 'national' ? 'active' : ''}">${u.esc(t('lb.scopeNational'))} · ${u.esc(t('common.gradeLabel', { grade: myGrade }))}</button>
                 </div>
                 <div class="flex items-center gap-2 flex-wrap">
-                  ${isLoadingCloud ? '<span class="badge t-sky">⏳ Memperbarui…</span>' : `<span class="badge badge-outline">${list.length} pendaki Kls ${myGrade}</span>`}
-                  <button type="button" data-refresh-lb class="btn btn-white btn-sm" title="Segarkan peringkat terbaru"><i data-lucide="refresh-cw"></i></button>
+                  ${isLoadingCloud ? `<span class="badge t-sky">${u.esc(t('common.translating').replace(/…$/, ''))}…</span>` : `<span class="badge badge-outline">${list.length} · ${u.esc(t('common.gradeShort', { grade: myGrade }))}</span>`}
+                  <button type="button" data-refresh-lb class="btn btn-white btn-sm" title="${u.esc(t('room.refreshBtn'))}"><i data-lucide="refresh-cw"></i></button>
                 </div>
               </div>
 
               <div class="flex items-center justify-between flex-wrap gap-3 mb-3">
                 <div>
-                  <div class="eyebrow">Peringkat Pendaki Terdaftar · Khusus Kelas ${myGrade}</div>
+                  <div class="eyebrow">${u.esc(t('lb.climberRankTitle'))} · ${u.esc(t('common.gradeLabel', { grade: myGrade }))}</div>
                   <h3 class="h-section c-ink mt-1">${activeScopeHeader}</h3>
                 </div>
                 <div class="seg">
                   <button data-sort="xp" class="t-gold ${sortBy === 'xp' ? 'active' : ''}">${u.esc(t('season.xpLabel'))}</button>
-                  <button data-sort="summit" class="t-green ${sortBy === 'summit' ? 'active' : ''}">Waktu Puncak</button>
-                  <button data-sort="ach" class="t-indigo ${sortBy === 'ach' ? 'active' : ''}">Lencana</button>
+                  <button data-sort="summit" class="t-green ${sortBy === 'summit' ? 'active' : ''}">${u.esc(t('lb.sortSummit'))}</button>
+                  <button data-sort="ach" class="t-indigo ${sortBy === 'ach' ? 'active' : ''}">${u.esc(t('lb.sortBadges'))}</button>
                 </div>
               </div>
 
               ${scopeTab === 'league' ? `
                 <div class="flex items-center flex-wrap gap-2 mb-3">
-                  ${viewLeague.nextTier ? `<span class="badge t-green">Zona Promosi (${u.esc(viewLeague.nextTier.name)})</span>` : ''}
-                  <span class="badge badge-outline">Zona Aman</span>
-                  ${viewLeague.id !== 'bronze' ? '<span class="badge t-red">Zona Degradasi</span>' : ''}
+                  ${viewLeague.nextTier ? `<span class="badge t-green">${u.esc(t('lb.zonePromo'))} (${u.esc(viewLeague.nextTier.name)})</span>` : ''}
+                  <span class="badge badge-outline">${u.esc(t('lb.zoneSafe'))}</span>
+                  ${viewLeague.id !== 'bronze' ? `<span class="badge t-red">${u.esc(t('lb.zoneDemo'))}</span>` : ''}
                 </div>
               ` : ''}
 
@@ -939,11 +939,11 @@ EK.views = EK.views || {};
                   <thead>
                     <tr>
                       <th style="width:58px">#</th>
-                      <th>Siswa Pendaki</th>
-                      <th>Kasta Liga</th>
-                      <th>Zona / Kelas</th>
+                      <th>${u.esc(t('lb.colClimber'))}</th>
+                      <th>${u.esc(t('lb.colLeague'))}</th>
+                      <th>${u.esc(t('lb.colZone'))}</th>
                       <th>Streak</th>
-                      <th>Waktu Puncak</th>
+                      <th>${u.esc(t('lb.sortSummit'))}</th>
                       <th class="text-right">${u.esc(t('season.xpLabel'))}</th>
                     </tr>
                   </thead>
@@ -951,8 +951,7 @@ EK.views = EK.views || {};
                     ${list.length === 0 ? `
                       <tr>
                         <td colspan="7" class="text-center" style="padding:36px 20px">
-                          <div class="fw-8 t-md c-ink">🏆 Belum ada pendaki yang mencapai liga ini. Jadilah yang pertama menembus kasta ini!</div>
-                          <div class="t-xs fw-6 c-muted mt-2">Kumpulkan XP dari Misi Harian, Video, PDF, Bank Soal HOTS, dan Naik Gunung untuk promosi!</div>
+                          <div class="fw-8 t-md c-ink">${u.esc(t('lb.emptyLeague'))}</div>
                         </td>
                       </tr>
                     ` : list.map((e, i) => {
@@ -962,14 +961,14 @@ EK.views = EK.views || {};
                       const rowCls = z === 'up' ? 'zone-up' : z === 'down' ? 'zone-down' : z === 'safe' ? 'zone-safe' : '';
                       let sepRow = '';
                       if (zones.hasZones) {
-                        if (i === 0 && zones.promoCut > 0) sepRow = `<tr class="zone-sep"><td colspan="7" class="c-green">⬆️ ZONA PROMOSI · NAIK LIGA (${viewLeague.nextTier ? viewLeague.nextTier.name : ''}) ⬆️</td></tr>`;
-                        else if (i === zones.promoCut && i < zones.demoStart) sepRow = `<tr class="zone-sep"><td colspan="7" class="c-muted">🛡️ ZONA AMAN</td></tr>`;
-                        else if (i === zones.demoStart && zones.demoCut > 0) sepRow = `<tr class="zone-sep"><td colspan="7" class="c-red">⬇️ ZONA DEGRADASI · TURUN LIGA ⬇️</td></tr>`;
+                        if (i === 0 && zones.promoCut > 0) sepRow = `<tr class="zone-sep"><td colspan="7" class="c-green">${u.esc(t('lb.zonePromo').toUpperCase())} (${viewLeague.nextTier ? u.esc(viewLeague.nextTier.name) : ''})</td></tr>`;
+                        else if (i === zones.promoCut && i < zones.demoStart) sepRow = `<tr class="zone-sep"><td colspan="7" class="c-muted">${u.esc(t('lb.zoneSafe').toUpperCase())}</td></tr>`;
+                        else if (i === zones.demoStart && zones.demoCut > 0) sepRow = `<tr class="zone-sep"><td colspan="7" class="c-red">${u.esc(t('lb.zoneDemo').toUpperCase())}</td></tr>`;
                       }
-                      const zonePill = z === 'up' ? '<span class="badge t-green">⬆️ Promosi</span>'
-                        : z === 'down' ? '<span class="badge t-red">⬇️ Degradasi</span>'
-                          : z === 'safe' ? '<span class="badge badge-outline">🛡️ Aman</span>'
-                            : `<span class="badge ${u.gradeClass(e.kelas)}">Kelas ${e.kelas}</span>`;
+                      const zonePill = z === 'up' ? `<span class="badge t-green">${u.esc(t('lb.zonePromo'))}</span>`
+                        : z === 'down' ? `<span class="badge t-red">${u.esc(t('lb.zoneDemo'))}</span>`
+                          : z === 'safe' ? `<span class="badge badge-outline">${u.esc(t('lb.zoneSafe'))}</span>`
+                            : `<span class="badge ${u.gradeClass(e.kelas)}">${u.esc(t('common.gradeLabel', { grade: e.kelas }))}</span>`;
                       return `
                         ${sepRow}
                         <tr class="${e.me ? 'me' : ''} ${rowCls}">
@@ -978,8 +977,8 @@ EK.views = EK.views || {};
                             <div class="flex items-center gap-3">
                               ${u.renderUserAvatar(e, 36)}
                               <div class="min-w-0">
-                                <div class="fw-8 c-ink truncate"><span data-no-translate="true">${u.esc(e.name)}</span> ${e.me ? '<span class="badge t-green">Kamu</span>' : ''}</div>
-                                <div class="t-xs fw-6 c-muted truncate"><span data-no-translate="true">${u.esc(e.school)}</span> · <span>Kelas ${e.kelas}</span></div>
+                                <div class="fw-8 c-ink truncate"><span data-no-translate="true">${u.esc(e.name)}</span> ${e.me ? `<span class="badge t-green">${u.esc(t('common.you'))}</span>` : ''}</div>
+                                <div class="t-xs fw-6 c-muted truncate"><span data-no-translate="true">${u.esc(e.school)}</span> · <span>${u.esc(t('common.gradeLabel', { grade: e.kelas }))}</span></div>
                               </div>
                             </div>
                           </td>
@@ -990,7 +989,7 @@ EK.views = EK.views || {};
                             </span>
                           </td>
                           <td>${zonePill}</td>
-                          <td><span class="fw-8 c-orange tabular" data-no-translate="true" dir="ltr">${e.streak}h</span></td>
+                          <td><span class="fw-8 c-orange tabular" data-no-translate="true" dir="ltr">${e.streak}</span></td>
                           <td><span class="fw-8 c-green tabular" data-no-translate="true" dir="ltr">${isFinite(bt) ? u.fmtSec(bt) : '—'}</span></td>
                           <td class="text-right"><span class="display fw-9 t-md c-gold tabular" data-no-translate="true" dir="ltr">${u.num(xpOf(e), 0)} XP</span></td>
                         </tr>`;
@@ -1002,8 +1001,8 @@ EK.views = EK.views || {};
 
             <div class="stack-5">
               <div class="card card-pad">
-                <div class="eyebrow">Podium Kehormatan</div>
-                <h3 class="h-card c-ink mt-1 mb-4">Top 3 Pendaki (${scopeTab === 'league' ? viewLeague.name : scopeTab === 'school' ? 'Sekolah' : 'Nasional'})</h3>
+                <div class="eyebrow">${u.esc(t('lb.podiumEyebrow'))}</div>
+                <h3 class="h-card c-ink mt-1 mb-4">Top 3 (${scopeTab === 'league' ? u.esc(viewLeague.name) : scopeTab === 'school' ? u.esc(t('lb.scopeSchool')) : u.esc(t('lb.scopeNational'))})</h3>
                 ${top3.length ? `
                   <div class="podium">
                     ${[1, 0, 2].map((idx) => {
@@ -1019,7 +1018,7 @@ EK.views = EK.views || {};
                         </div>`;
                     }).join('')}
                   </div>
-                ` : `<div class="well p-4 text-center t-xs fw-7 c-muted">🏆 Podium masih menanti pendaki pertama di kasta ini.</div>`}
+                ` : `<div class="well p-4 text-center t-xs fw-7 c-muted">${u.esc(t('lb.emptyLeague'))}</div>`}
               </div>
 
               <div class="card card-pad">
@@ -1052,13 +1051,13 @@ EK.views = EK.views || {};
               </div>
 
               <div class="card card-pad">
-                <div class="eyebrow">Ringkasan Rekor Pribadi Kelas ${myGrade}</div>
-                <h3 class="h-card c-ink mt-1 mb-3">Catatan Arena Tantangan</h3>
+                <div class="eyebrow">${u.esc(t('lb.recordsEyebrow', { grade: myGrade }))}</div>
+                <h3 class="h-card c-ink mt-1 mb-3">${u.esc(t('lb.recordsTitle'))}</h3>
                 <div class="stack-2">
-                  <div class="well p-3 flex justify-between items-center"><span class="t-xs fw-8 c-ink">Rekor Uji Cepat 3 Menit</span><span class="badge t-gold">${metrics.speedrunBest || 0} benar</span></div>
-                  <div class="well p-3 flex justify-between items-center"><span class="t-xs fw-8 c-ink">Rentetan Tantangan 1 Nyawa</span><span class="badge t-red" data-no-translate="true" dir="ltr">${metrics.suddenDeathBest || 0}</span></div>
-                  <div class="well p-3 flex justify-between items-center"><span class="t-xs fw-8 c-ink">Trofi Ujian Bos Bab</span><span class="badge t-indigo" data-no-translate="true" dir="ltr">${bossClearedCount}/${bosses.length}</span></div>
-                  <div class="well p-3 flex justify-between items-center"><span class="t-xs fw-8 c-ink">Lencana Kelas ${myGrade}</span><span class="badge t-green" data-no-translate="true" dir="ltr">${unlockedBadgeCount}/${totalBadgeCount}</span></div>
+                  <div class="well p-3 flex justify-between items-center"><span class="t-xs fw-8 c-ink">${u.esc(t('lb.speedrunBtn'))}</span><span class="badge t-gold">${metrics.speedrunBest || 0}</span></div>
+                  <div class="well p-3 flex justify-between items-center"><span class="t-xs fw-8 c-ink">${u.esc(t('lb.suddenDeathBtn'))}</span><span class="badge t-red" data-no-translate="true" dir="ltr">${metrics.suddenDeathBest || 0}</span></div>
+                  <div class="well p-3 flex justify-between items-center"><span class="t-xs fw-8 c-ink">${u.esc(t('lb.tabBoss'))}</span><span class="badge t-indigo" data-no-translate="true" dir="ltr">${bossClearedCount}/${bosses.length}</span></div>
+                  <div class="well p-3 flex justify-between items-center"><span class="t-xs fw-8 c-ink">${u.esc(t('lb.sortBadges'))} · ${u.esc(t('common.gradeLabel', { grade: myGrade }))}</span><span class="badge t-green" data-no-translate="true" dir="ltr">${unlockedBadgeCount}/${totalBadgeCount}</span></div>
                 </div>
               </div>
             </div>

@@ -258,6 +258,7 @@ EK.views = EK.views || {};
           irtScore: null,
           reviewFilter: 'all',
           expandedExps: new Set(),
+          showOriginalIds: new Set(),
           retryWrongQueue: null,
           secondsLeft: remainingSec,
           secondsTotal: Number(saved.secondsTotal) || activeIndices.length * 90,
@@ -537,6 +538,7 @@ EK.views = EK.views || {};
         irtScore: null,
         reviewFilter: 'all',
         expandedExps: new Set(),
+        showOriginalIds: new Set(),
         retryWrongQueue: null,
         secondsLeft: totalSec,
         secondsTotal: totalSec,
@@ -617,6 +619,7 @@ EK.views = EK.views || {};
         irtScore: savedResult && savedResult.irtScore ? savedResult.irtScore : null,
         reviewFilter: 'all', // 'all' | 'wrong' | 'correct'
         expandedExps: new Set(),
+        showOriginalIds: new Set(),
         retryWrongQueue,
         secondsLeft: totalSec,
         secondsTotal: totalSec,
@@ -652,8 +655,25 @@ EK.views = EK.views || {};
       }, 1000);
     }
 
-    const lc = (txt) => (EK.i18n && EK.i18n.localizeContent ? EK.i18n.localizeContent(txt) : txt);
     const getCurLang = () => (store.get().prefs && store.get().prefs.language_code) || (EK.i18n && EK.i18n.getLanguage ? EK.i18n.getLanguage() : 'id');
+    const ctText = (id, txt) => {
+      const lang = getCurLang();
+      if (lang === 'id' || !txt) return txt || '';
+      if (EK.contentTranslator && typeof EK.contentTranslator.getText === 'function') {
+        return EK.contentTranslator.getText(id, txt, { lang });
+      }
+      return EK.i18n && EK.i18n.localizeContent ? EK.i18n.localizeContent(txt, lang, id) : txt;
+    };
+    const lc = (txt, id) => ctText(id || '', txt);
+    const getTranslatedQuestion = (rawQ, showOrig = false) => {
+      if (!rawQ) return rawQ;
+      const lang = getCurLang();
+      if (lang === 'id' || showOrig) return rawQ;
+      if (EK.contentTranslator && typeof EK.contentTranslator.translateQuestion === 'function') {
+        return EK.contentTranslator.translateQuestion(rawQ, { lang, showOriginal: false });
+      }
+      return rawQ;
+    };
 
     function getQuestionSync(subCode, idx) {
       const ws = uiState.ws;
@@ -1047,8 +1067,8 @@ EK.views = EK.views || {};
                       </span>
                       ${pkgMediaHtml}
                     </div>
-                    <h2 class="qb-pkg-title">${u.esc(lc(pkg.title))}</h2>
-                    <p class="qb-pkg-sub">${u.esc(lc(pkg.subtitle))}</p>
+                    <h2 class="qb-pkg-title">${u.esc(lc(pkg.title, `qb:pkg:${pkg.code}:t`))}</h2>
+                    <p class="qb-pkg-sub">${u.esc(lc(pkg.subtitle, `qb:pkg:${pkg.code}:s`))}</p>
                     <div class="qb-pkg-bar-wrap">
                       <div class="prog xs ${pkg.tone}"><span style="width:${pPct}%"></span></div>
                       <span class="t-xs fw-8 c-muted tabular">${u.esc(t('qb.completedPct', { pct: pPct }))}</span>
@@ -1072,7 +1092,7 @@ EK.views = EK.views || {};
                           <button type="button" class="qb-chap-head" data-qb-toggle-ch="${ch.code}" aria-expanded="${chOpen}">
                             <div class="qb-chap-info">
                               <span class="qb-chap-code">${u.esc(t('common.chapterWord'))} ${u.esc(ch.code)}</span>
-                              <strong class="qb-chap-title">${u.esc(lc(ch.title))}</strong>
+                              <strong class="qb-chap-title">${u.esc(lc(ch.title, `qb:ch:${ch.code}`))}</strong>
                               <span class="qb-chap-meta">${u.esc(t('qb.subchaptersCount'))} ${ch.subchapters.length} &nbsp;|&nbsp; ${u.esc(t('qb.progressWork'))}: <b class="${cStat.attempted >= cStat.total ? 'c-green' : 'c-amber'}">${cStat.attempted}</b>/${cStat.total}</span>
                             </div>
                             <span class="qb-chap-chevron"><i data-lucide="chevron-down" class="ic-sm"></i></span>
@@ -1096,13 +1116,13 @@ EK.views = EK.views || {};
                                   <div class="qb-sub-row" role="button" tabindex="0" data-qb-open-sub="${sc.code}">
                                     <div class="qb-sub-left">
                                       <div class="qb-sub-title">
-                                        <span class="qb-sub-code" data-no-translate="true" dir="ltr">(${u.esc(sc.code)})</span> - <span>${u.esc(lc(sc.title))}</span>
+                                        <span class="qb-sub-code" data-no-translate="true" dir="ltr">(${u.esc(sc.code)})</span> - <span>${u.esc(lc(sc.title, `qb:sub:${sc.code}`))}</span>
                                       </div>
                                       <div class="qb-sub-progress flex items-center gap-2 flex-wrap">
                                         <span class="badge ${diffMeta.badgeCls}" style="font-size:10.5px;padding:2px 8px"><i class="diff-dot ${diffMeta.dotCls || 'is-amber'}"></i><span>${u.esc(diffLabel)}</span></span>
                                         ${subMediaHtml}
                                         <span>${u.esc(t('qb.progressWork'))} : <span class="qb-cnt-num ${isDone ? 'is-done' : 'is-pending'}">${sStat.attempted}</span>/${scVisibleTotal}</span>
-                                        ${hasSavedProgress ? `<span class="qb-score-mini ${Number(subRes?.scorePercent ?? 0) >= 80 ? 'is-high' : Number(subRes?.scorePercent ?? 0) >= 60 ? 'is-mid' : 'is-low'}">Skor ${scoreLabel}</span>` : ''}
+                                        ${hasSavedProgress ? `<span class="qb-score-mini ${Number(subRes?.scorePercent ?? 0) >= 80 ? 'is-high' : Number(subRes?.scorePercent ?? 0) >= 60 ? 'is-mid' : 'is-low'}">${u.esc(t('qb.scoreLabel'))} ${scoreLabel}</span>` : ''}
                                         ${sStat.flagged ? `<span class="qb-flag-mini inline-flex items-center gap-1"><i data-lucide="flag" class="ic-xs"></i>${sStat.flagged}</span>` : ''}
                                       </div>
                                     </div>
@@ -1203,7 +1223,7 @@ EK.views = EK.views || {};
                   ${weakSubchapters.slice(0, 12).map((w) => `
                     <div class="qb-weak-item">
                       <div class="flex justify-between gap-2 t-sm fw-8">
-                        <span class="truncate">(${u.esc(w.sc.code)}) ${u.esc(w.sc.title)}</span>
+                        <span class="truncate">(${u.esc(w.sc.code)}) ${u.esc(lc(w.sc.title, `qb:sub:${w.sc.code}`))}</span>
                         <span class="${w.acc >= 75 ? 'c-green' : 'c-amber'} shrink-0 tabular">${w.acc}%</span>
                       </div>
                       <div class="prog xs ${w.acc >= 75 ? 'green' : 'amber'} mt-2"><span style="width:${w.acc}%"></span></div>
@@ -1348,16 +1368,25 @@ EK.views = EK.views || {};
           }).join('')}
         </div>`;
 
+      const curLang = getCurLang();
+      if (!ws.showOriginalIds) ws.showOriginalIds = new Set();
+
       const rowsHtml = visibleItems.length
         ? visibleItems.map((it) => {
             const { num, qItem, chosen, isBlank, isOk, evalRes } = it;
             const isExpanded = Boolean(ws.expandedExps && ws.expandedExps.has(num));
-            const normQ = qItem && qSchema
-              ? qSchema.normalizeQuestion(qItem, { grade: ws.subMeta.grade || getMyGrade() })
-              : qItem;
+            const origKey = `${ws.subMeta.code}:${num}`;
+            const isOrig = ws.showOriginalIds.has(origKey);
+            const dispQ = getTranslatedQuestion(qItem, isOrig);
+            const normQ = dispQ && qSchema
+              ? qSchema.normalizeQuestion(dispQ, { grade: ws.subMeta.grade || getMyGrade() })
+              : dispQ;
+            const origToggleHtml = curLang !== 'id'
+              ? `${dispQ && dispQ._translating && !isOrig ? `<span class="badge badge-slate" style="font-size:10.5px">${u.esc(t('common.translating'))}</span>` : ''}<button type="button" class="btn btn-xs ${isOrig ? 'btn-amber' : 'btn-white'}" data-qb-toggle-orig="${u.esc(origKey)}"><i data-lucide="languages" class="ic-xs"></i><span>${u.esc(isOrig ? t('common.translatedView') : t('common.originalId'))}</span></button>`
+              : '';
 
             if (normQ && qRenderer && typeof qRenderer.renderGoExpertQuestionCard === 'function' && (qItem.question_type || 'mcq') !== 'multi_select') {
-              const askTutorBtn = `
+              const askTutorBtn = `${origToggleHtml}
                 <button type="button" class="btn btn-xs btn-indigo" data-qb-tutor-idx="${num}">
                   <i data-lucide="bot" class="ic-xs"></i><span>${u.esc(t('qb.askTutor'))}</span>
                 </button>`;
@@ -1381,8 +1410,8 @@ EK.views = EK.views || {};
             /* Fallback aman untuk multi_select kompleks */
             const chosenLetter = formatAnsSummary(qItem, chosen, isBlank);
             const keyLetter = formatKeySummary(qItem);
-            const stemText = qItem ? qItem.stem : '';
-            const sourceBarHtml = qItem && interactionPanel ? interactionPanel.renderSourceAttribution(qItem) : '';
+            const stemText = dispQ ? (dispQ.stem || dispQ.prompt || '') : '';
+            const sourceBarHtml = dispQ && interactionPanel ? interactionPanel.renderSourceAttribution(dispQ) : '';
             return `
               <div class="qb-rev-item ${isBlank ? 'is-blank' : isOk ? 'is-ok' : 'is-err'}" id="qbRevCard-${num}" data-qb-rev-row="${num}">
                 <div class="qb-rev-head">
@@ -1392,18 +1421,19 @@ EK.views = EK.views || {};
                     <span class="badge ${isBlank ? 'badge-slate' : isOk ? 'badge-emerald' : 'badge-rose'}">
                       ${isBlank ? u.esc(t('qb.unanswered')) : isOk ? '✓ ' + u.esc(t('qb.correct')) : '✕ ' + u.esc(t('qb.wrong'))}
                     </span>
-                    ${it.flagged ? '<span class="badge badge-amber"><i data-lucide="flag" class="ic-xs"></i><span>Ragu</span></span>' : ''}
+                    ${it.flagged ? `<span class="badge badge-amber"><i data-lucide="flag" class="ic-xs"></i><span>${u.esc(t('common.flagUnsure'))}</span></span>` : ''}
                   </div>
                   <div class="qb-rev-ans-pair">
-                    <span class="qb-ans-chip ${isBlank ? 'is-blank' : isOk ? 'is-ok' : 'is-err'}">Jawaban Kamu: <b>${u.esc(chosenLetter)}</b></span>
-                    <span class="qb-ans-chip is-key">Kunci: <b>${u.esc(keyLetter)}</b></span>
+                    ${origToggleHtml}
+                    <span class="qb-ans-chip ${isBlank ? 'is-blank' : isOk ? 'is-ok' : 'is-err'}">${u.esc(t('common.yourAnswer'))}: <b>${u.esc(chosenLetter)}</b></span>
+                    <span class="qb-ans-chip is-key">${u.esc(t('common.answerKeyLabel'))}: <b>${u.esc(keyLetter)}</b></span>
                   </div>
                 </div>
-                ${qItem ? `
+                ${dispQ ? `
                   <p class="qb-rev-snippet">${formatRichText(stemText)}</p>
-                  ${normQ && qRenderer ? qRenderer.renderQuestionMedia(normQ.media || qItem.stimulus_media) : ''}
+                  ${normQ && qRenderer ? qRenderer.renderQuestionMedia(normQ.media || dispQ.stimulus_media) : ''}
                   ${sourceBarHtml}
-                  ${qRenderer ? qRenderer.renderSolutionToggleBlock(normQ || qItem, {
+                  ${qRenderer ? qRenderer.renderSolutionToggleBlock(normQ || dispQ, {
                     expanded: isExpanded,
                     toggleAttr: 'data-qb-toggle-exp',
                     toggleValue: String(num),
@@ -1442,7 +1472,7 @@ EK.views = EK.views || {};
                 </svg>
                 <div class="qb-ring-center">
                   <strong class="qb-ring-pct tabular">${scorePct}%</strong>
-                  <span class="qb-ring-lbl">SKOR AKHIR</span>
+                  <span class="qb-ring-lbl">${u.esc(t('qb.finalScore'))}</span>
                 </div>
               </div>
             </div>
@@ -1460,13 +1490,13 @@ EK.views = EK.views || {};
               <h2 class="h-section c-ink mt-2">
                 ${ws.timedOut ? 'Waktu Ujian Habis — Hasil Tersimpan!' : `Hasil Pengerjaan (${u.esc(ws.subMeta.code)})`}
               </h2>
-              <div class="t-sm fw-8 c-ink2 mt-1">${u.esc(ws.subMeta.title)}</div>
+              <div class="t-sm fw-8 c-ink2 mt-1">${u.esc(lc(ws.subMeta.title, `qb:sub:${ws.subMeta.code}`))}</div>
               <p class="t-xs fw-6 c-muted mt-1">${pred.sub}</p>
             </div>
 
             ${ws.irtScore !== null && ws.irtScore !== undefined ? `
               <div class="qb-irt-badge shrink-0">
-                <span>SKOR IRT ESTIMASI</span>
+                <span>${u.esc(t('qb.irtEstimate'))}</span>
                 <strong>${ws.irtScore}</strong>
               </div>
             ` : ''}
@@ -1506,7 +1536,7 @@ EK.views = EK.views || {};
               <div class="flex items-center gap-2 flex-wrap">
                 <button type="button" class="btn btn-xs btn-secondary" data-qb-rev-toggle-all-sol="${allExpanded ? 'close' : 'open'}">
                   <i data-lucide="${allExpanded ? 'eye-off' : 'eye'}" class="ic-xs"></i>
-                  <span>${allExpanded ? 'Tutup Semua Solusi' : 'Buka Semua Solusi'}</span>
+                  <span>${u.esc(allExpanded ? t('qb.closeAllSol') : t('qb.openAllSol'))}</span>
                 </button>
                 <div class="qb-rev-tabs" role="tablist" aria-label="Filter Tinjauan Soal">
                   <button type="button" class="qb-rev-tab ${activeFilter === 'all' ? 'is-active' : ''}" data-qb-rev-filter="all">
@@ -1536,7 +1566,7 @@ EK.views = EK.views || {};
                 </button>
               ` : `
                 <button type="button" class="btn btn-secondary btn-md" data-qb-restart-sub>
-                  <i data-lucide="rotate-ccw" class="ic-sm"></i><span>Kerjakan Ulang Sub-Bab Ini</span>
+                  <i data-lucide="rotate-ccw" class="ic-sm"></i><span>${u.esc(t('qb.retrySubchapter'))}</span>
                 </button>
               `}
               <button type="button" class="btn btn-white btn-md" data-qb-back-list>
@@ -1605,9 +1635,9 @@ EK.views = EK.views || {};
       const typeMeta = bank.QUESTION_TYPES[qItem.type] || bank.QUESTION_TYPES.kasus;
       const diffMeta = (bank.DIFFICULTY_LEVELS && bank.DIFFICULTY_LEVELS[qItem.difficulty || ws.subMeta.difficulty]) || { label: 'HOTS Menengah', i18nKey: 'qb.diffMedium', dotCls: 'is-amber', badgeCls: 'badge-amber' };
       const typeLabel = qItem.question_type === 'true_false_table'
-        ? 'Tabel Benar/Salah'
+        ? ${t('common.trueLabel')} / `r
         : qItem.question_type === 'multi_select'
-          ? 'Pilihan Ganda Kompleks'
+          ? (t('qb.typeMulti') !== 'qb.typeMulti' ? t('qb.typeMulti') : 'Pilihan Ganda Kompleks')
           : (typeMeta.i18nKey ? t(typeMeta.i18nKey) : typeMeta.label);
       const diffLabel = diffMeta.i18nKey ? t(diffMeta.i18nKey) : diffMeta.label;
       const pendingAns = ws.pendingOption;
@@ -1621,9 +1651,14 @@ EK.views = EK.views || {};
             return a && a.selected !== null && a.selected !== undefined && Number(a.selected) >= 0;
           }).length;
 
+      if (!ws.showOriginalIds) ws.showOriginalIds = new Set();
+      const curLang = getCurLang();
+      const wsOrigKey = `${ws.subMeta.code}:${ws.qIndex}`;
+      const wsIsOrig = ws.showOriginalIds.has(wsOrigKey);
+      const dispQ = getTranslatedQuestion(qItem, wsIsOrig) || qItem;
       const normQ = qSchema
-        ? qSchema.normalizeQuestion(qItem, { grade: ws.subMeta.grade || getMyGrade() })
-        : qItem;
+        ? qSchema.normalizeQuestion(dispQ, { grade: ws.subMeta.grade || getMyGrade() })
+        : dispQ;
       const isMatrixQ = qItem.question_type === 'true_false_table' || (normQ && normQ.questionType === 'matrix_tf');
       const isMultiQ = qItem.question_type === 'multi_select';
 
@@ -1637,12 +1672,12 @@ EK.views = EK.views || {};
         ? qRenderer.renderSourceBadge(normQ || qItem)
         : '';
       const mediaBadgesHtml = interactionPanel ? interactionPanel.renderMediaBadges(qItem, 4) : '';
-      const sourceBarHtml = interactionPanel ? interactionPanel.renderSourceAttribution(qItem) : '';
+      const sourceBarHtml = interactionPanel ? interactionPanel.renderSourceAttribution(dispQ) : '';
 
       let interactionHtml = '';
       if (isMultiQ && interactionPanel) {
         interactionHtml = interactionPanel.renderInteractionPanel({
-          qItem,
+          qItem: dispQ,
           answer: pendingAns,
           checked: revealed,
           evaluation: evalObj,
@@ -1664,7 +1699,7 @@ EK.views = EK.views || {};
         });
       } else if (interactionPanel) {
         interactionHtml = interactionPanel.renderInteractionPanel({
-          qItem,
+          qItem: dispQ,
           answer: pendingAns,
           checked: revealed,
           evaluation: evalObj,
@@ -1694,9 +1729,10 @@ EK.views = EK.views || {};
                 ${mediaBadgesHtml}
               </div>
               <div class="qr-go-head-right">
+                ${curLang !== 'id' ? `${dispQ._translating && !wsIsOrig ? `<span class="badge badge-slate" style="font-size:10.5px">${u.esc(t('common.translating'))}</span>` : ''}<button type="button" class="btn btn-xs ${wsIsOrig ? 'btn-amber' : 'btn-white'}" data-qb-toggle-orig="${u.esc(wsOrigKey)}"><i data-lucide="languages" class="ic-xs"></i><span>${u.esc(wsIsOrig ? t('common.translatedView') : t('common.originalId'))}</span></button>` : ''}
                 <button type="button" class="qr-ragu-check ${isFlagged ? 'is-checked' : ''}" data-qb-flag role="checkbox" aria-checked="${isFlagged ? 'true' : 'false'}">
                   <span class="qr-ragu-box" aria-hidden="true">${isFlagged ? '✓' : ''}</span>
-                  <span>Ragu</span>
+                  <span>${u.esc(t('common.flagUnsure'))}</span>
                 </button>
               </div>
             </div>
@@ -1734,7 +1770,7 @@ EK.views = EK.views || {};
                   </button>
                 ` : !isLastQuestion ? `
                   <button type="button" class="btn btn-indigo btn-sm" data-qb-submit-exam>
-                    <i data-lucide="flag" class="ic-xs"></i><span>Kumpulkan &amp; Analisis Skor</span>
+                    <i data-lucide="flag" class="ic-xs"></i><span>${u.esc(t('common.submitExam'))}</span>
                   </button>
                 ` : ''}
 
@@ -1755,14 +1791,14 @@ EK.views = EK.views || {};
           <div class="qb-ws-main">${questionHtml}</div>
           <aside class="qb-ws-grid-card card">
             <div class="flex items-center justify-between mb-2">
-              <strong class="t-sm c-ink">Navigasi Nomor (1–${total})</strong>
+              <strong class="t-sm c-ink">${u.esc(t('common.numberNav'))} (1–${total})</strong>
               <span class="t-xs fw-8 c-muted tabular">${u.esc(t('qb.doneCount', { done: answeredCountNow, total }))}</span>
             </div>
             <div class="qb-num-grid">${gridHtml}</div>
             <div class="qb-legend">
               <span><i class="dot ok"></i>${u.esc(t('qb.correct'))}</span>
               <span><i class="dot err"></i>${u.esc(t('qb.wrong'))}</span>
-              <span><i class="dot flag"></i>Ragu</span>
+              <span><i class="dot flag"></i>${u.esc(t('common.flagUnsure'))}</span>
               <span><i class="dot idle"></i>${u.esc(t('qb.unanswered'))}</span>
             </div>
             <button type="button" class="btn btn-primary btn-sm qb-finish-sidebar-btn qb-btn-finish-3d" data-qb-finish-sidebar>
@@ -1785,10 +1821,10 @@ EK.views = EK.views || {};
       return `
         <div class="qb-workspace">
           <div class="qb-ws-topbar card card-pad-sm">
-            <button type="button" class="btn btn-secondary btn-sm" data-qb-back-list>← Daftar Paket</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-qb-back-list>${u.esc(t('qb.backToPackages'))}</button>
             <div class="min-w-0 flex-1">
               <div class="t-xs fw-9 c-indigo" data-no-translate="true" dir="ltr">(${u.esc(ws.subMeta.code)}) · ${u.esc(ws.subMeta.packageCode)}</div>
-              <h2 class="t-md fw-9 c-ink truncate">${u.esc(lc(ws.subMeta.title))}</h2>
+              <h2 class="t-md fw-9 c-ink truncate">${u.esc(lc(ws.subMeta.title, `qb:sub:${ws.subMeta.code}`))}</h2>
             </div>
             <div class="qb-mode-switch" role="group" aria-label="Mode Pengerjaan">
               <button type="button" class="${!isTryout ? 'active' : ''}" data-qb-switch-mode="latihan">${u.esc(t('qb.practiceMode'))}</button>
@@ -1813,6 +1849,7 @@ EK.views = EK.views || {};
         })
       );
       u.$('[data-qb-retry-load]', mount)?.addEventListener('click', loadCurrentQuestion);
+      bindOrigToggles(mount);
       u.$('[data-qb-flag]', mount)?.addEventListener('click', () => {
         store.toggleQuestionFlag(uiState.ws.subMeta.code, uiState.ws.qIndex);
         renderWorkspaceBody();
@@ -1960,7 +1997,24 @@ EK.views = EK.views || {};
       });
     }
 
+    function bindOrigToggles(mount) {
+      u.$$('[data-qb-toggle-orig]', mount).forEach((btn) =>
+        btn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const ws = uiState.ws;
+          if (!ws) return;
+          if (!ws.showOriginalIds) ws.showOriginalIds = new Set();
+          const key = btn.getAttribute('data-qb-toggle-orig');
+          if (ws.showOriginalIds.has(key)) ws.showOriginalIds.delete(key);
+          else ws.showOriginalIds.add(key);
+          renderWorkspaceBody();
+        })
+      );
+    }
+
     function bindWorkspaceReportEvents(mount) {
+      bindOrigToggles(mount);
       u.$$('[data-qb-rev-filter]', mount).forEach((btn) =>
         btn.addEventListener('click', () => {
           uiState.ws.reviewFilter = btn.getAttribute('data-qb-rev-filter') || 'all';
@@ -2071,7 +2125,7 @@ EK.views = EK.views || {};
             ${allSubs.slice(0, 12).map((sc) => `
               <button type="button" class="qb-try-pick" data-qb-start-tryout="${u.esc(sc.code)}">
                 <b>(${u.esc(sc.code)}) · ${sc.questionCount} Soal</b>
-                <span>${u.esc(sc.title)}</span>
+                <span>${u.esc(lc(sc.title, `qb:sub:${sc.code}`))}</span>
               </button>
             `).join('')}
           </div>
@@ -2156,19 +2210,19 @@ EK.views = EK.views || {};
             const br = computeScopedSourceBreakdown(myGrade);
             return `
               <div class="card card-pad-sm qb-source-filter-bar flex items-center justify-between flex-wrap gap-2">
-                <span class="t-xs fw-9 c-muted uppercase">SUMBER SOAL:</span>
+                <span class="t-xs fw-9 c-muted uppercase">${u.esc(t('common.source'))}:</span>
                 <div class="flex items-center flex-wrap gap-2">
                   <button type="button" data-qb-source="all" class="btn ${uiState.sourceFilter === 'all' ? 'btn-primary' : 'btn-white'} btn-sm">
-                    <i data-lucide="layers" class="ic-xs"></i><span>Semua Sumber</span><span class="qb-src-cnt tabular">${br.all}</span>
+                    <i data-lucide="layers" class="ic-xs"></i><span>${u.esc(t('qb.sourceAll'))}</span><span class="qb-src-cnt tabular">${br.all}</span>
                   </button>
                   <button type="button" data-qb-source="textbook" class="btn ${uiState.sourceFilter === 'textbook' ? 'btn-primary' : 'btn-white'} btn-sm">
-                    <i data-lucide="book-open" class="ic-xs"></i><span>Buku Paket</span><span class="qb-src-cnt tabular">${br.textbook}</span>
+                    <i data-lucide="book-open" class="ic-xs"></i><span>${u.esc(t('qb.sourceTextbook'))}</span><span class="qb-src-cnt tabular">${br.textbook}</span>
                   </button>
                   <button type="button" data-qb-source="internet_archive" class="btn ${uiState.sourceFilter === 'internet_archive' ? 'btn-primary' : 'btn-white'} btn-sm">
-                    <i data-lucide="globe" class="ic-xs"></i><span>Arsip Internet</span><span class="qb-src-cnt tabular">${br.internet_archive}</span>
+                    <i data-lucide="globe" class="ic-xs"></i><span>${u.esc(t('qb.sourceArchive'))}</span><span class="qb-src-cnt tabular">${br.internet_archive}</span>
                   </button>
                   <button type="button" data-qb-source="ai_generated" class="btn ${uiState.sourceFilter === 'ai_generated' ? 'btn-primary' : 'btn-white'} btn-sm">
-                    <i data-lucide="sparkles" class="ic-xs"></i><span>Soal AI</span><span class="qb-src-cnt tabular">${br.ai_generated}</span>
+                    <i data-lucide="sparkles" class="ic-xs"></i><span>${u.esc(t('qb.sourceAi'))}</span><span class="qb-src-cnt tabular">${br.ai_generated}</span>
                   </button>
                 </div>
               </div>
@@ -2366,6 +2420,21 @@ EK.views = EK.views || {};
       if (!destroyed) render();
     });
 
+    let ctTimer = null;
+    const unsubCt = EK.contentTranslator && typeof EK.contentTranslator.onUpdate === 'function'
+      ? EK.contentTranslator.onUpdate((detail) => {
+          if (destroyed || !detail || !detail.count) return;
+          clearTimeout(ctTimer);
+          ctTimer = setTimeout(() => {
+            if (destroyed) return;
+            const active = document.activeElement;
+            if (active && root.contains(active) && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) return;
+            if (uiState.screen === 'workspace' && uiState.ws) renderWorkspaceBody();
+            else render();
+          }, 120);
+        })
+      : () => {};
+
     let _inProgressRender = false;
     const onProgressUpdated = () => {
       if (destroyed || _inProgressRender || uiState.screen === 'workspace') return;
@@ -2398,6 +2467,8 @@ EK.views = EK.views || {};
       try { unsubRes(); } catch (e) {}
       try { unsubGrade(); } catch (e) {}
       try { unsubLang(); } catch (e) {}
+      try { unsubCt(); } catch (e) {}
+      clearTimeout(ctTimer);
     };
   };
 })();

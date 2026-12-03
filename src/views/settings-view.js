@@ -76,7 +76,7 @@ window.EK = window.EkoPuncak;
           title: t('settings.group.account'),
           items: [
             { id: 'profile', icon: 'user', label: t('settings.item.profile'), value: (S.user.name || '').split(' ')[0] || '' },
-            { id: 'myclass', icon: 'school', label: 'Kelas & Guru Saya', value: 'Kode 6 Digit' },
+            { id: 'myclass', icon: 'school', label: t('settings.item.myclass'), value: t('settings.myclassValue') },
             { id: 'grade', icon: 'graduation-cap', label: t('settings.item.grade'), value: t('common.gradeLabel', { grade: myGrade }) },
             { id: 'learning', icon: 'target', label: t('settings.item.learning'), value: `${S.user.dailyTarget || 200} XP` },
             { id: 'notifications', icon: 'bell', label: t('settings.item.notifications'), value: '' },
@@ -133,6 +133,8 @@ window.EK = window.EkoPuncak;
         case 'profile': {
           const lv = store.level();
           const curLg = store.league();
+          const locRank = EK.i18n && EK.i18n.localizeRankTitle ? EK.i18n.localizeRankTitle(lv.level, lv.title) : lv.title;
+          const locLeague = EK.i18n && EK.i18n.localizeLeague ? EK.i18n.localizeLeague(curLg.id, curLg.name) : curLg.name;
           return `
             <div class="set-detail-card" data-panel-id="profile">
               <div class="set-detail-head">
@@ -142,38 +144,38 @@ window.EK = window.EkoPuncak;
                     <span>${u.esc(t('settings.item.profile'))}</span>
                     <span class="badge badge-outline set-rank-pill" style="background:${curLg.bg};color:${curLg.color};border-color:${curLg.border}">
                       ${EK.rankEmblem ? EK.rankEmblem.render({ tier: curLg, size: 22, showGlow: false, animate: false }) : ''}
-                      <span>${u.esc(curLg.name)}</span>
+                      <span>${u.esc(locLeague)}</span>
                     </span>
                   </div>
-                  <div class="set-detail-sub">${u.esc(S.user.name)} · Lv.${lv.level} (${u.esc(lv.title)}) · ${u.num(S.user.xp, 0)} XP</div>
+                  <div class="set-detail-sub">${u.esc(S.user.name)} · Lv.${lv.level} (${u.esc(locRank)}) · ${u.num(S.user.xp, 0)} XP</div>
                 </div>
                 ${EK.rankEmblem ? EK.rankEmblem.render({ tier: curLg, size: 42, showGlow: true, animate: false, className: 'set-hero-rank-emblem' }) : ''}
                 <button type="button" id="btnExpandAvatarStudio" class="btn btn-white btn-xs shrink-0"><i data-lucide="maximize-2" class="ic-xs"></i><span>${u.esc(t('avatar.fullScreenStudio'))}</span></button>
               </div>
 
               <div class="well p-4">
-                <div class="t-xs fw-9 c-muted uppercase mb-2">STUDIO AVATAR</div>
+                <div class="t-xs fw-9 c-muted uppercase mb-2">${u.esc(t('settings.avatarStudioLabel'))}</div>
                 <div id="settingsAvatarStudioHost"></div>
               </div>
 
               <form id="profileForm" class="stack-4">
                 <div class="cols-2" style="gap:12px">
                   <div>
-                    <label class="t-xs fw-8 c-muted block mb-1" for="inpFullName">Nama Lengkap</label>
+                    <label class="t-xs fw-8 c-muted block mb-1" for="inpFullName">${u.esc(t('settings.fullName'))}</label>
                     <input id="inpFullName" class="input" type="text" value="${u.esc(S.user.name)}" required />
                   </div>
                   <div>
-                    <label class="t-xs fw-8 c-muted block mb-1" for="inpSchool">Asal Sekolah SMA / MA</label>
+                    <label class="t-xs fw-8 c-muted block mb-1" for="inpSchool">${u.esc(t('settings.schoolOrigin'))}</label>
                     <input id="inpSchool" class="input" type="text" value="${u.esc(S.user.school)}" required />
                   </div>
                 </div>
                 <div class="cols-2" style="gap:12px">
                   <div>
-                    <label class="t-xs fw-8 c-muted block mb-1" for="inpEmail">Email Akun</label>
+                    <label class="t-xs fw-8 c-muted block mb-1" for="inpEmail">${u.esc(t('settings.accountEmail'))}</label>
                     <input id="inpEmail" class="input" type="email" value="${u.esc(S.user.email || '')}" />
                   </div>
                   <div>
-                    <label class="t-xs fw-8 c-muted block mb-1" for="inpMotto">Motto Belajar</label>
+                    <label class="t-xs fw-8 c-muted block mb-1" for="inpMotto">${u.esc(t('settings.studyMotto'))}</label>
                     <input id="inpMotto" class="input" type="text" value="${u.esc(S.user.motto || '')}" />
                   </div>
                 </div>
@@ -196,13 +198,15 @@ window.EK = window.EkoPuncak;
         }
 
         case 'grade': {
+          const lc = (txt, key) => (EK.i18n && EK.i18n.localizeContent ? EK.i18n.localizeContent(txt, key) : txt);
+          const locPhase = (g) => (EK.i18n && EK.i18n.localizePhase ? EK.i18n.localizePhase(g) : (g === 10 ? t('common.phaseE') : g === 11 ? t('common.phaseF1') : t('common.phaseF2')));
           return `
             <div class="set-detail-card" data-panel-id="grade" id="gradeUpgradeCard">
               <div class="set-detail-head">
                 <span class="set-detail-ico"><i data-lucide="graduation-cap" class="ic-md"></i></span>
                 <div class="min-w-0 flex-1">
                   <div class="set-detail-title">${u.esc(t('settings.item.grade'))}</div>
-                  <div class="set-detail-sub">Ekosistem kurikulum, gunung, Bank Soal HOTS, Study Room &amp; Liga terkunci per tingkat kelas</div>
+                  <div class="set-detail-sub">${u.esc(t('settings.gradeSub'))}</div>
                 </div>
                 <span class="badge ${u.gradeBadge(myGrade)}">${u.esc(t('common.gradeLabel', { grade: myGrade }))}</span>
               </div>
@@ -210,13 +214,14 @@ window.EK = window.EkoPuncak;
               <div class="stack-3" id="gradeUpgradeOptions">
                 ${GRADE_OPTIONS.map((gOpt) => {
                   const isCurrent = gOpt.grade === myGrade;
+                  const gBadge = `${t('common.gradeLabel', { grade: gOpt.grade })} · ${locPhase(gOpt.grade)}`;
                   return `
                     <button type="button" class="choice ${isCurrent ? 'active' : ''}" data-change-grade="${gOpt.grade}" style="text-align:left;width:100%">
                       <div class="flex items-center justify-between gap-2 w-full">
-                        <span class="choice-title inline-flex items-center gap-2"><i data-lucide="${gOpt.icon}" class="ic-sm"></i><span>${u.esc(gOpt.badge)}</span></span>
+                        <span class="choice-title inline-flex items-center gap-2"><i data-lucide="${gOpt.icon}" class="ic-sm"></i><span>${u.esc(gBadge)}</span></span>
                         <span class="badge ${isCurrent ? 'badge-emerald' : 'badge-outline'}">${isCurrent ? t('settings.activeGrade') : t('settings.switchGrade', { grade: gOpt.grade })}</span>
                       </div>
-                      <div class="choice-sub">${u.esc(gOpt.desc)}</div>
+                      <div class="choice-sub">${u.esc(lc(gOpt.desc, `set:gopt:${gOpt.grade}`))}</div>
                     </button>`;
                 }).join('')}
               </div>
@@ -225,46 +230,47 @@ window.EK = window.EkoPuncak;
         }
 
         case 'learning': {
+          const lc = (txt, key) => (EK.i18n && EK.i18n.localizeContent ? EK.i18n.localizeContent(txt, key) : txt);
           return `
             <div class="set-detail-card" data-panel-id="learning">
               <div class="set-detail-head">
                 <span class="set-detail-ico"><i data-lucide="target" class="ic-md"></i></span>
                 <div class="min-w-0 flex-1">
                   <div class="set-detail-title">${u.esc(t('settings.item.learning'))}</div>
-                  <div class="set-detail-sub">Atur target harian XP, mode latihan default Bank Soal, dan efek audio/haptic</div>
+                  <div class="set-detail-sub">${u.esc(t('settings.learningSub'))}</div>
                 </div>
                 <button id="testAudioBtn" type="button" class="btn btn-amber btn-xs shrink-0"><i data-lucide="volume-2" class="ic-xs"></i><span>${u.esc(t('settings.testAudio'))}</span></button>
               </div>
 
               <div>
-                <div class="t-xs fw-9 c-muted uppercase mb-2">Target Harian XP (100–500 XP)</div>
+                <div class="t-xs fw-9 c-muted uppercase mb-2">${u.esc(t('settings.dailyXpHeader'))}</div>
                 <div class="cols-2" style="gap:10px">
                   ${dailyTargets.map((dt) => `
                     <button type="button" class="choice ${(S.user.dailyTarget || 200) === dt.xp ? 'active' : ''}" data-daily-xp="${dt.xp}" style="text-align:left">
-                      <div class="choice-title">${u.esc(dt.label)}</div>
-                      <div class="choice-sub">${u.esc(dt.desc)}</div>
+                      <div class="choice-title">${u.esc(lc(dt.label, `set:dtl:${dt.xp}`))}</div>
+                      <div class="choice-sub">${u.esc(lc(dt.desc, `set:dtd:${dt.xp}`))}</div>
                     </button>
                   `).join('')}
                 </div>
               </div>
 
               <div>
-                <div class="t-xs fw-9 c-muted uppercase mb-2">Mode Default Bank Soal HOTS</div>
+                <div class="t-xs fw-9 c-muted uppercase mb-2">${u.esc(t('settings.qbDefaultHeader'))}</div>
                 <div class="cols-2" style="gap:10px">
                   <button type="button" class="choice ${(prefs.defaultQbMode || 'latihan') === 'latihan' ? 'active' : ''}" data-qb-default="latihan" style="text-align:left">
                     <div class="choice-title inline-flex items-center gap-2"><i data-lucide="book-open" class="ic-sm"></i><span>${u.esc(t('qb.practiceMode'))}</span></div>
-                    <div class="choice-sub">Kunci jawaban &amp; pembahasan instan tiap nomor</div>
+                    <div class="choice-sub">${u.esc(t('settings.qbPracticeSub'))}</div>
                   </button>
                   <button type="button" class="choice ${prefs.defaultQbMode === 'tryout' ? 'active' : ''}" data-qb-default="tryout" style="text-align:left">
                     <div class="choice-title inline-flex items-center gap-2"><i data-lucide="timer" class="ic-sm"></i><span>${u.esc(t('qb.tryoutMode'))}</span></div>
-                    <div class="choice-sub">Simulasi ujian berwaktu &amp; estimasi skor IRT</div>
+                    <div class="choice-sub">${u.esc(t('settings.qbTryoutSub'))}</div>
                   </button>
                 </div>
               </div>
 
               <div class="well p-4">
                 <div class="flex items-center justify-between mb-2">
-                  <span class="t-sm fw-8 c-ink">Target Lulus Penguasaan Bab</span>
+                  <span class="t-sm fw-8 c-ink">${u.esc(t('settings.passingTargetLabel'))}</span>
                   <span class="badge badge-emerald tabular" id="passingValBadge">${S.user.passingTarget || 80}%</span>
                 </div>
                 <input id="passingSlider" class="range" type="range" min="60" max="95" step="5" value="${S.user.passingTarget || 80}" />
@@ -273,43 +279,43 @@ window.EK = window.EkoPuncak;
               <div class="set-toggle-list">
                 <div class="set-toggle-row">
                   <div>
-                    <div class="set-toggle-title">Efek Suara Interaktif</div>
-                    <div class="set-toggle-sub">Bunyi klik tombol 3D, jawaban benar/salah, dan selebrasi puncak</div>
+                    <div class="set-toggle-title">${u.esc(t('settings.soundFx'))}</div>
+                    <div class="set-toggle-sub">${u.esc(t('settings.soundFxSub'))}</div>
                   </div>
                   <button type="button" class="set-switch ${prefs.sound !== false ? 'on' : ''}" data-pref-toggle="sound" role="switch" aria-checked="${prefs.sound !== false}"></button>
                 </div>
                 <div class="set-toggle-row">
                   <div>
-                    <div class="set-toggle-title">Umpan Balik Getar (Haptics)</div>
-                    <div class="set-toggle-sub">Getaran halus saat menjawab soal dan menuntaskan misi</div>
+                    <div class="set-toggle-title">${u.esc(t('settings.haptics'))}</div>
+                    <div class="set-toggle-sub">${u.esc(t('settings.hapticsSub'))}</div>
                   </div>
                   <button type="button" class="set-switch ${prefs.haptics !== false ? 'on' : ''}" data-pref-toggle="haptics" role="switch" aria-checked="${prefs.haptics !== false}"></button>
                 </div>
                 <div class="set-toggle-row">
                   <div>
-                    <div class="set-toggle-title">Tampilkan Cerita Ekspedisi</div>
-                    <div class="set-toggle-sub">Dialog singkat Maskot Raka saat membuka Level baru &amp; menaklukkan Puncak</div>
+                    <div class="set-toggle-title">${u.esc(t('settings.expStories'))}</div>
+                    <div class="set-toggle-sub">${u.esc(t('settings.expStoriesSub'))}</div>
                   </div>
                   <button type="button" class="set-switch ${prefs.showExpeditionStories !== false ? 'on' : ''}" data-pref-toggle="showExpeditionStories" role="switch" aria-checked="${prefs.showExpeditionStories !== false}"></button>
                 </div>
                 <div class="set-toggle-row">
                   <div>
-                    <div class="set-toggle-title">Efek Suara (SFX) Naik Gunung</div>
-                    <div class="set-toggle-sub">Nada jawaban benar/salah, Combo beruntun, langkah Pos, dan fanfare puncak</div>
+                    <div class="set-toggle-title">${u.esc(t('settings.expSfx'))}</div>
+                    <div class="set-toggle-sub">${u.esc(t('settings.expSfxSub'))}</div>
                   </div>
                   <button type="button" class="set-switch ${prefs.expeditionSfx !== false ? 'on' : ''}" data-pref-toggle="expeditionSfx" role="switch" aria-checked="${prefs.expeditionSfx !== false}"></button>
                 </div>
                 <div class="set-toggle-row">
                   <div>
-                    <div class="set-toggle-title">Musik Latar (BGM) 3 Zona Ketinggian</div>
-                    <div class="set-toggle-sub">Musik ambient halus (22%) yang menyesuaikan zona gunung saat mendaki</div>
+                    <div class="set-toggle-title">${u.esc(t('settings.expBgm'))}</div>
+                    <div class="set-toggle-sub">${u.esc(t('settings.expBgmSub'))}</div>
                   </div>
                   <button type="button" class="set-switch ${prefs.expeditionBgm !== false ? 'on' : ''}" data-pref-toggle="expeditionBgm" role="switch" aria-checked="${prefs.expeditionBgm !== false}"></button>
                 </div>
                 <div class="set-toggle-row">
                   <div>
-                    <div class="set-toggle-title">Proteksi Streak Freeze Otomatis</div>
-                    <div class="set-toggle-sub">Lindungi rentetan belajar harianmu jika terlewat 1 hari</div>
+                    <div class="set-toggle-title">${u.esc(t('settings.streakFreeze'))}</div>
+                    <div class="set-toggle-sub">${u.esc(t('settings.streakFreezeSub'))}</div>
                   </div>
                   <button type="button" class="set-switch ${prefs.streakFreeze !== false ? 'on' : ''}" data-pref-toggle="streakFreeze" role="switch" aria-checked="${prefs.streakFreeze !== false}"></button>
                 </div>
@@ -376,7 +382,7 @@ window.EK = window.EkoPuncak;
                 <span class="set-detail-ico"><i data-lucide="lock" class="ic-md"></i></span>
                 <div>
                   <div class="set-detail-title">${u.esc(t('settings.item.privacy'))}</div>
-                  <div class="set-detail-sub">Kontrol visibilitas profil, ekspor laporan belajar, dan pengaturan data akun</div>
+                  <div class="set-detail-sub">${u.esc(t('settings.privacySub'))}</div>
                 </div>
               </div>
 
@@ -391,8 +397,8 @@ window.EK = window.EkoPuncak;
               </div>
 
               <div class="well p-4 stack-3">
-                <div class="t-xs fw-9 c-muted uppercase">Ekspor Laporan Belajar</div>
-                <p class="t-xs fw-6 c-muted">Unduh ringkasan lengkap penguasaan bab, skor Bank Soal HOTS, pencapaian pos gunung, dan koleksi lencanamu.</p>
+                <div class="t-xs fw-9 c-muted uppercase">${u.esc(t('settings.exportReportTitle'))}</div>
+                <p class="t-xs fw-6 c-muted">${u.esc(t('settings.exportReportSub'))}</p>
                 <div class="flex flex-wrap gap-2">
                   <button id="btnExportReport" type="button" class="btn btn-indigo btn-sm"><i data-lucide="download" class="ic-sm"></i><span>${u.esc(t('privacy.downloadJson'))}</span></button>
                   <button id="btnExportPdfReport" type="button" class="btn btn-primary btn-sm"><i data-lucide="file-text" class="ic-sm"></i><span>${u.esc(t('privacy.downloadPdf'))}</span></button>
@@ -402,13 +408,13 @@ window.EK = window.EkoPuncak;
               <div class="danger-zone stack-3">
                 <div class="flex items-center justify-between gap-2 flex-wrap">
                   <span class="fw-9 t-sm c-red inline-flex items-center gap-1"><i data-lucide="triangle-alert" class="ic-sm"></i><span>${u.esc(t('privacy.dangerZone'))}</span></span>
-                  <span class="badge t-red">Tindakan Sensitif</span>
+                  <span class="badge t-red">${u.esc(t('settings.sensitiveAction'))}</span>
                 </div>
-                <p class="t-xs fw-6 c-muted">Tindakan di bawah memengaruhi progres pendakian atau menghapus akunmu secara permanen.</p>
+                <p class="t-xs fw-6 c-muted">${u.esc(t('settings.dangerZoneSub'))}</p>
                 <div class="flex flex-wrap gap-2">
-                  <button id="btnResetMountain" type="button" class="btn btn-amber btn-sm"><i data-lucide="mountain" class="ic-sm"></i><span>Reset Pos Gunung</span></button>
-                  <button id="btnResetProgressZero" type="button" class="btn btn-secondary btn-sm"><i data-lucide="rotate-ccw" class="ic-sm"></i><span>Reset Progres ke Nol</span></button>
-                  <button id="btnDeleteAccount" type="button" class="btn btn-danger btn-sm"><i data-lucide="trash-2" class="ic-sm"></i><span>Hapus Akun Permanen</span></button>
+                  <button id="btnResetMountain" type="button" class="btn btn-amber btn-sm"><i data-lucide="mountain" class="ic-sm"></i><span>${u.esc(t('settings.resetMountainBtn'))}</span></button>
+                  <button id="btnResetProgressZero" type="button" class="btn btn-secondary btn-sm"><i data-lucide="rotate-ccw" class="ic-sm"></i><span>${u.esc(t('settings.resetZeroBtn'))}</span></button>
+                  <button id="btnDeleteAccount" type="button" class="btn btn-danger btn-sm"><i data-lucide="trash-2" class="ic-sm"></i><span>${u.esc(t('settings.deleteAccountBtn'))}</span></button>
                 </div>
               </div>
             </div>
@@ -430,7 +436,7 @@ window.EK = window.EkoPuncak;
                 <span class="set-detail-ico"><i data-lucide="contrast" class="ic-md"></i></span>
                 <div>
                   <div class="set-detail-title">${u.esc(t('settings.item.appearance'))}</div>
-                  <div class="set-detail-sub">Terapkan tema ke seluruh halaman, Bank Soal HOTS, Study Room, dan EkoTutor AI</div>
+                  <div class="set-detail-sub">${u.esc(t('settings.appearanceSub'))}</div>
                 </div>
               </div>
 
@@ -516,7 +522,7 @@ window.EK = window.EkoPuncak;
               </div>
 
               <div class="stack-4" id="langRegionsHost">
-                ${regionsHtml || '<div class="well p-4 text-center t-sm fw-7 c-muted">Bahasa tidak ditemukan. Coba kata kunci lain.</div>'}
+                ${regionsHtml || `<div class="well p-4 text-center t-sm fw-7 c-muted">${u.esc(t('settings.langNotFound'))}</div>`}
               </div>
             </div>
           `;
@@ -534,7 +540,7 @@ window.EK = window.EkoPuncak;
                 <span class="set-detail-ico"><i data-lucide="accessibility" class="ic-md"></i></span>
                 <div>
                   <div class="set-detail-title">${u.esc(t('settings.item.accessibility'))}</div>
-                  <div class="set-detail-sub">Sesuaikan kenyamanan baca, kontras warna, dan animasi antarmuka secara langsung</div>
+                  <div class="set-detail-sub">${u.esc(t('settings.a11ySub'))}</div>
                 </div>
               </div>
 
@@ -582,7 +588,7 @@ window.EK = window.EkoPuncak;
                 <span class="set-detail-ico"><i data-lucide="download" class="ic-md"></i></span>
                 <div class="min-w-0 flex-1">
                   <div class="set-detail-title">${u.esc(t('settings.item.offline'))}</div>
-                  <div class="set-detail-sub">Modul PDF Kelas ${myGrade} yang siap dibaca kapan saja tanpa koneksi</div>
+                  <div class="set-detail-sub">${u.esc(t('settings.offlineSub', { grade: myGrade }))}</div>
                 </div>
                 <button id="btnClearOfflineCache" type="button" class="btn btn-secondary btn-xs shrink-0"><i data-lucide="eraser" class="ic-xs"></i><span>${u.esc(t('offline.clearCache'))}</span></button>
               </div>
@@ -593,16 +599,16 @@ window.EK = window.EkoPuncak;
                     <div class="well p-3 flex items-center justify-between gap-3">
                       <div class="min-w-0 flex-1">
                         <div class="t-sm fw-8 c-ink truncate inline-flex items-center gap-2"><i data-lucide="file-text" class="ic-xs shrink-0"></i><span class="truncate">${u.esc(pdf.title)}</span></div>
-                        <div class="t-xs fw-7 c-muted">${u.esc(pdf.chapterTitle || `Kelas ${myGrade}`)} · Tersedia Offline</div>
+                        <div class="t-xs fw-7 c-muted">${u.esc(pdf.chapterTitle || t('common.gradeLabel', { grade: myGrade }))} · ${u.esc(t('settings.offlineAvailable'))}</div>
                       </div>
-                      <button type="button" class="btn btn-xs btn-indigo shrink-0" data-open-offline-pdf="${u.esc(pdf.chapterId)}" data-pdf-type="${u.esc(pdf.docType || 'modul')}">Buka PDF</button>
+                      <button type="button" class="btn btn-xs btn-indigo shrink-0" data-open-offline-pdf="${u.esc(pdf.chapterId)}" data-pdf-type="${u.esc(pdf.docType || 'modul')}">${u.esc(t('settings.offlineOpenPdf'))}</button>
                     </div>
                   `).join('')}
                 </div>
               ` : `
                 <div class="well p-5 text-center stack-2">
-                  <div class="t-md fw-9 c-ink">Belum Ada Modul PDF Offline</div>
-                  <p class="t-xs fw-6 c-muted">Buka menu Belajar &amp; Video AI lalu baca atau unduh modul PDF Kelas ${myGrade} agar tersimpan untuk akses offline cepat.</p>
+                  <div class="t-md fw-9 c-ink">${u.esc(t('settings.offlineEmptyTitle'))}</div>
+                  <p class="t-xs fw-6 c-muted">${u.esc(t('settings.offlineEmptySub', { grade: myGrade }))}</p>
                 </div>
               `}
             </div>
@@ -610,13 +616,14 @@ window.EK = window.EkoPuncak;
         }
 
         case 'help': {
+          const lc = (txt, key) => (EK.i18n && EK.i18n.localizeContent ? EK.i18n.localizeContent(txt, key) : txt);
           return `
             <div class="set-detail-card" data-panel-id="help">
               <div class="set-detail-head">
                 <span class="set-detail-ico"><i data-lucide="circle-help" class="ic-md"></i></span>
                 <div>
                   <div class="set-detail-title">${u.esc(t('settings.item.help'))}</div>
-                  <div class="set-detail-sub">Panduan cepat Naik Gunung, Liga Ekonomi, Bank Soal HOTS, dan EkoTutor AI</div>
+                  <div class="set-detail-sub">${u.esc(t('settings.helpSub'))}</div>
                 </div>
               </div>
               <div class="stack-2">
@@ -625,10 +632,10 @@ window.EK = window.EkoPuncak;
                   return `
                     <div class="faq-item">
                       <button type="button" class="faq-q" data-faq-toggle="${item.id}" aria-expanded="${open}">
-                        <span>${u.esc(item.q)}</span>
+                        <span>${u.esc(lc(item.q, `faq:q:${item.id}`))}</span>
                         <span>${open ? '−' : '+'}</span>
                       </button>
-                      ${open ? `<div class="faq-a">${u.esc(item.a)}</div>` : ''}
+                      ${open ? `<div class="faq-a">${u.esc(lc(item.a, `faq:a:${item.id}`))}</div>` : ''}
                     </div>`;
                 }).join('')}
               </div>
@@ -643,28 +650,28 @@ window.EK = window.EkoPuncak;
                 <span class="set-detail-ico"><i data-lucide="message-square-text" class="ic-md"></i></span>
                 <div>
                   <div class="set-detail-title">${u.esc(t('settings.item.feedback'))}</div>
-                  <div class="set-detail-sub">Bantu kami meningkatkan kualitas materi Ekonomi, Bank Soal HOTS, dan kenyamanan aplikasi</div>
+                  <div class="set-detail-sub">${u.esc(t('settings.feedbackSub'))}</div>
                 </div>
               </div>
               <form id="feedbackForm" class="stack-4">
                 <div>
-                  <label class="t-xs fw-9 c-muted uppercase block mb-2">Kategori Masukan</label>
+                  <label class="t-xs fw-9 c-muted uppercase block mb-2">${u.esc(t('settings.feedbackCatLabel'))}</label>
                   <div class="flex flex-wrap gap-2">
                     ${[
-                      { id: 'saran', icon: 'lightbulb', label: 'Saran Fitur' },
-                      { id: 'bug', icon: 'bug', label: 'Laporan Bug' },
-                      { id: 'konten', icon: 'book-open', label: 'Materi & Soal' },
-                      { id: 'lainnya', icon: 'sparkles', label: 'Lainnya' },
+                      { id: 'saran', icon: 'lightbulb', label: t('settings.feedbackCatIdea') },
+                      { id: 'bug', icon: 'bug', label: t('settings.feedbackCatBug') },
+                      { id: 'konten', icon: 'book-open', label: t('settings.feedbackCatContent') },
+                      { id: 'lainnya', icon: 'sparkles', label: t('settings.feedbackCatOther') },
                     ].map((cat) => `
                       <button type="button" class="btn btn-xs ${ui.feedbackCategory === cat.id ? 'btn-primary' : 'btn-white'}" data-fb-cat="${cat.id}">
-                        <i data-lucide="${cat.icon}" class="ic-xs"></i><span>${cat.label}</span>
+                        <i data-lucide="${cat.icon}" class="ic-xs"></i><span>${u.esc(cat.label)}</span>
                       </button>
                     `).join('')}
                   </div>
                 </div>
 
                 <div>
-                  <label class="t-xs fw-9 c-muted uppercase block mb-2">Penilaian Pengalaman Belajar</label>
+                  <label class="t-xs fw-9 c-muted uppercase block mb-2">${u.esc(t('settings.feedbackRatingLabel'))}</label>
                   <div class="flex gap-2">
                     ${[1, 2, 3, 4, 5].map((star) => `
                       <button type="button" class="btn btn-xs ${ui.feedbackRating >= star ? 'btn-amber' : 'btn-white'}" data-fb-star="${star}">
@@ -675,8 +682,8 @@ window.EK = window.EkoPuncak;
                 </div>
 
                 <div>
-                  <label class="t-xs fw-9 c-muted uppercase block mb-1" for="fbMessageInput">Pesan Saran atau Laporan</label>
-                  <textarea id="fbMessageInput" class="input" rows="4" placeholder="Tuliskan masukan, ide fitur baru, atau kendala yang kamu temui..." required></textarea>
+                  <label class="t-xs fw-9 c-muted uppercase block mb-1" for="fbMessageInput">${u.esc(t('settings.feedbackMsgLabel'))}</label>
+                  <textarea id="fbMessageInput" class="input" rows="4" placeholder="${u.esc(t('settings.feedbackMsgPlaceholder'))}" required></textarea>
                 </div>
 
                 <div class="flex justify-end">
@@ -819,7 +826,7 @@ window.EK = window.EkoPuncak;
                 <button id="btnLogoutAccount" type="button" class="set-logout-btn">
                   <i data-lucide="log-out" class="ic-sm"></i><span>${u.esc(t('settings.logout'))}</span>
                 </button>
-                <div class="set-signed-email"><span>Masuk sebagai</span> <span data-no-translate="true" dir="ltr">${u.esc(userEmail)}</span></div>
+                <div class="set-signed-email"><span>${u.esc(t('common.signedInAs'))}</span> <span data-no-translate="true" dir="ltr">${u.esc(userEmail)}</span></div>
                 <div class="set-legal-links">
                   <button type="button" data-open-panel="terms">${u.esc(t('settings.footerTerms'))}</button>
                   <span>·</span>
@@ -1283,9 +1290,9 @@ window.EK = window.EkoPuncak;
       u.$('#btnLogoutAccount', root)?.addEventListener('click', async () => {
         const ok = EK.toast && EK.toast.confirm
           ? await EK.toast.confirm({
-              title: 'Keluar dari Akun EkoPuncak?',
-              message: 'Progres terakhirmu sudah tersimpan aman. Kamu akan diarahkan ke halaman masuk.',
-              confirmText: 'Ya, Keluar',
+              title: t('settings.logoutConfirmTitle'),
+              message: t('settings.logoutConfirmMsg'),
+              confirmText: t('settings.logoutConfirmBtn'),
               cancelText: t('common.cancel'),
               danger: true,
             })
@@ -1302,6 +1309,9 @@ window.EK = window.EkoPuncak;
     const offLang = typeof store.on === 'function'
       ? store.on('language', () => { if (!destroyed) render(); })
       : null;
+    const offContentTr = EK.contentTranslator && typeof EK.contentTranslator.onUpdate === 'function'
+      ? EK.contentTranslator.onUpdate(() => { if (!destroyed && ['grade', 'learning', 'help'].includes(ui.activePanel)) render(); })
+      : null;
 
     render();
 
@@ -1309,6 +1319,7 @@ window.EK = window.EkoPuncak;
       destroyed = true;
       if (typeof offTheme === 'function') offTheme();
       if (typeof offLang === 'function') offLang();
+      if (typeof offContentTr === 'function') offContentTr();
     };
   };
 })();

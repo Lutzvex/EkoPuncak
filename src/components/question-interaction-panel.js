@@ -30,13 +30,22 @@ EK.components = EK.components || {};
       .join('');
   }
 
+  function tr(key, fallback) {
+    if (EK && typeof EK.t === 'function') {
+      const v = EK.t(key);
+      if (v && v !== key) return v;
+    }
+    return fallback;
+  }
+
   // Baris Atribusi Sumber WAJIB tepat di bawah teks soal (sebelum opsi / tabel Benar-Salah):
   function renderSourceAttribution(qItem) {
     if (!qItem || typeof qItem !== 'object') return '';
     const srcType = qItem.source_type || 'ai_generated';
+    const srcWord = esc(tr('common.source', 'Sumber'));
 
     if (srcType === 'internet_archive') {
-      const name = esc(qItem.source_name || 'Arsip Ujian Ekonomi');
+      const name = esc(qItem.source_name || tr('qb.sourceArchive', 'Arsip Ujian Ekonomi'));
       const detail = esc(qItem.source_detail || '');
       const url = String(qItem.source_url || '').trim();
       const validUrl = /^https:\/\/[^\s]+$/i.test(url) ? url : '';
@@ -45,12 +54,12 @@ EK.components = EK.components || {};
           <div class="qb-source-bar-left">
             <i data-lucide="globe"></i>
             <span class="qb-source-bar-text">
-              <strong>Sumber:</strong> ${name}${detail ? ` — ${detail}` : ''}
+              <strong>${srcWord}:</strong> ${name}${detail ? ` — ${detail}` : ''}
             </span>
           </div>
           ${validUrl ? `
-            <a class="qb-source-ext-link" href="${esc(validUrl)}" target="_blank" rel="noopener noreferrer" data-qb-source-link title="Buka halaman rujukan sumber di tab baru">
-              <span>Buka Sumber</span>
+            <a class="qb-source-ext-link" href="${esc(validUrl)}" target="_blank" rel="noopener noreferrer" data-qb-source-link>
+              <span>${esc(tr('common.openSource', 'Buka Sumber'))}</span>
               <i data-lucide="external-link"></i>
             </a>
           ` : ''}
@@ -59,14 +68,14 @@ EK.components = EK.components || {};
     }
 
     if (srcType === 'textbook') {
-      const name = esc(qItem.source_name || 'Buku Paket Ekonomi Kemendikbudristek');
+      const name = esc(qItem.source_name || tr('qb.sourceTextbook', 'Buku Paket Ekonomi Kemendikbudristek'));
       const detail = esc(qItem.source_detail || '');
       return `
         <div class="qb-source-bar is-textbook" data-qb-source-type="textbook">
           <div class="qb-source-bar-left">
             <i data-lucide="book-open"></i>
             <span class="qb-source-bar-text">
-              <strong>Sumber:</strong> ${name}${detail ? ` (${detail})` : ''}
+              <strong>${srcWord}:</strong> ${name}${detail ? ` (${detail})` : ''}
             </span>
           </div>
         </div>
@@ -77,7 +86,7 @@ EK.components = EK.components || {};
       <div class="qb-source-bar is-ai" data-qb-source-type="ai_generated">
         <div class="qb-source-bar-left">
           <i data-lucide="sparkles"></i>
-          <span class="qb-source-bar-text">Sumber: Soal Adaptif EkoTutor AI</span>
+          <span class="qb-source-bar-text">${srcWord}: ${esc(tr('qb.sourceAi', 'Soal Adaptif EkoTutor AI'))}</span>
         </div>
       </div>
     `;

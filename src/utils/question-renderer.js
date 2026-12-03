@@ -18,6 +18,14 @@
 })(typeof window !== 'undefined' ? window : globalThis, function (schema) {
   'use strict';
 
+  function tr(key, fallback) {
+    if (typeof window !== 'undefined' && window.EK && typeof window.EK.t === 'function') {
+      const val = window.EK.t(key);
+      if (val && val !== key) return val;
+    }
+    return fallback;
+  }
+
   function esc(val) {
     return String(val ?? '')
       .replace(/&/g, '&amp;')
@@ -95,7 +103,7 @@
 
     return `
       <figure class="qr-media-card is-table" data-qr-media="table">
-        ${renderHeaderHtml(media.title, 'Tabel Data')}
+        ${renderHeaderHtml(media.title, tr('common.dataTable', 'Tabel Data'))}
         <div class="qr-table-wrap">
           <table class="qr-table">${headHtml}${bodyHtml}</table>
         </div>
@@ -507,12 +515,12 @@
     const q = normalizeQuestionSafe(question);
     const st = (q && (q.sourceType || q.source_type)) || 'adaptif_ai';
     if (st === 'buku_paket' || st === 'textbook') {
-      return '<span class="qr-src-badge is-book">Buku Paket</span>';
+      return `<span class="qr-src-badge is-book">${esc(tr('qb.sourceTextbook', 'Buku Paket'))}</span>`;
     }
     if (st === 'arsip_internet' || st === 'internet_archive' || st === 'official_archive') {
-      return '<span class="qr-src-badge is-archive">Arsip Internet</span>';
+      return `<span class="qr-src-badge is-archive">${esc(tr('qb.sourceArchive', 'Arsip Internet'))}</span>`;
     }
-    return '<span class="qr-src-badge is-ai">Adaptif AI</span>';
+    return `<span class="qr-src-badge is-ai">${esc(tr('qb.sourceAi', 'Adaptif AI'))}</span>`;
   }
 
   // Merender 5 kartu opsi Pilihan Ganda (A–E) ala GO Expert:
@@ -566,7 +574,7 @@
           }
 
           const pickedPill = isPicked
-            ? `<span class="qr-pg-picked-tag ${isKey ? 'is-ok' : 'is-err'}">${isKey ? 'Jawabanmu ✓' : 'Jawabanmu'}</span>`
+            ? `<span class="qr-pg-picked-tag ${isKey ? 'is-ok' : 'is-err'}">${esc(tr('common.yourAnswer', 'Jawabanmu'))}${isKey ? ' ✓' : ''}</span>`
             : '';
 
           return `
@@ -696,9 +704,9 @@
           <table class="qr-tf-table">
             <thead>
               <tr>
-                <th>Pernyataan</th>
-                <th class="qr-tf-col">Benar</th>
-                <th class="qr-tf-col">Salah</th>
+                <th>${esc(tr('common.statement', 'Pernyataan'))}</th>
+                <th class="qr-tf-col">${esc(tr('common.trueLabel', 'Benar'))}</th>
+                <th class="qr-tf-col">${esc(tr('common.falseLabel', 'Salah'))}</th>
               </tr>
             </thead>
             <tbody>${rowsHtml}</tbody>
@@ -707,9 +715,9 @@
         ${
           isAttempt && showConfirm
             ? `<div class="qr-tf-footer">
-                 <span class="t-xs fw-7 c-muted">Pilih Benar atau Salah untuk semua ${stmts.length} pernyataan.</span>
+                 <span class="t-xs fw-7 c-muted">${esc(tr('common.trueLabel', 'Benar'))} / ${esc(tr('common.falseLabel', 'Salah'))} (${stmts.length})</span>
                  <button type="button" class="btn btn-primary" data-tf-confirm ${allChosen ? '' : 'disabled'}>
-                   <i data-lucide="check-circle-2"></i><span>Konfirmasi Jawaban</span>
+                   <i data-lucide="check-circle-2"></i><span>${esc(tr('common.confirmAnswer', 'Konfirmasi Jawaban'))}</span>
                  </button>
                </div>`
             : ''
@@ -763,14 +771,14 @@
 
     const pgKeyLineHtml =
       !isMatrix && opts[keyIdx]
-        ? `<div class="qr-sol-key-box"><b>Kunci Jawaban (${LETTERS[keyIdx] || keyIdx + 1}):</b> ${formatCleanMultiline(opts[keyIdx])}</div>`
+        ? `<div class="qr-sol-key-box"><b>${esc(tr('common.answerKeyLabel', 'Kunci Jawaban'))} (${LETTERS[keyIdx] || keyIdx + 1}):</b> ${formatCleanMultiline(opts[keyIdx])}</div>`
         : '';
 
     return `
       <div class="qr-sol-block ${expanded ? 'is-open' : ''}">
         <div class="qr-sol-trigger-row">
           <button type="button" class="qr-sol-toggle-btn ${expanded ? 'is-open' : ''}" ${toggleAttr}="${esc(toggleValue)}" aria-expanded="${expanded ? 'true' : 'false'}">
-            <span>${expanded ? 'Sembunyikan Solusi' : 'Tampilkan Solusi'}</span>
+            <span>${esc(expanded ? tr('common.hideSolution', 'Sembunyikan Solusi') : tr('common.showSolution', 'Tampilkan Solusi'))}</span>
             <i data-lucide="${expanded ? 'chevron-up' : 'chevron-down'}" class="ic-sm"></i>
           </button>
           ${extraActionsHtml}
@@ -778,8 +786,8 @@
         ${
           expanded
             ? `<div class="qr-sol-panel">
-                 <div class="qr-sol-heading">Solusi :</div>
-                 ${q.formulaHint ? `<div class="qr-sol-formula"><b>Rumus / Prinsip Kunci:</b> ${formatCleanMultiline(q.formulaHint)}</div>` : ''}
+                 <div class="qr-sol-heading">${esc(tr('common.solutionHeading', 'Solusi :'))}</div>
+                 ${q.formulaHint ? `<div class="qr-sol-formula"><b>${esc(tr('common.formulaHintLabel', 'Rumus / Prinsip Kunci:'))}</b> ${formatCleanMultiline(q.formulaHint)}</div>` : ''}
                  ${solStepsHtml}
                  ${matrixBreakdownHtml}
                  ${pgKeyLineHtml}
@@ -821,12 +829,12 @@
 
     const statusBadgeHtml =
       mode === 'teacher_key'
-        ? `<span class="qr-status-pill is-key">Kunci Guru</span>`
+        ? `<span class="qr-status-pill is-key">${esc(tr('common.answerKeyLabel', 'Kunci Guru'))}</span>`
         : isBlank
-          ? `<span class="qr-status-pill is-blank">Belum Dijawab</span>`
+          ? `<span class="qr-status-pill is-blank">${esc(tr('qb.unanswered', 'Belum Dijawab'))}</span>`
           : isOk
-            ? `<span class="qr-status-pill is-ok">✓ Benar</span>`
-            : `<span class="qr-status-pill is-err">✕ Salah</span>`;
+            ? `<span class="qr-status-pill is-ok">✓ ${esc(tr('common.trueLabel', 'Benar'))}</span>`
+            : `<span class="qr-status-pill is-err">✕ ${esc(tr('common.falseLabel', 'Salah'))}</span>`;
 
     const interactionHtml = isMatrix
       ? renderMatrixTrueFalse(q, {
