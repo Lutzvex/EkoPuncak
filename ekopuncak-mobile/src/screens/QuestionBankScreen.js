@@ -18,7 +18,8 @@ import Svg, { Circle } from 'react-native-svg';
 import { COLORS, toSmartTitleCase, UI } from '../theme/colors';
 import { useSyncState } from '../context/SyncStateContext';
 import { useTheme } from '../context/ThemeContext';
-import { T } from '../i18n/LiveTranslatorContext';
+import { T, useContentTranslationTick } from '../i18n/LiveTranslatorContext';
+import { translateQuestionObject } from '../i18n/content-translator';
 import TactileButton from '../components/TactileButton';
 import AvatarRenderer from '../components/AvatarRenderer';
 import QuestionMediaRenderer from '../components/QuestionMediaRenderer';
@@ -145,6 +146,8 @@ export default function QuestionBankScreen({ navigation }) {
     completeSubchapterSession,
   } = useSyncState();
   const { theme, isDark, languageCode, t, tr, fs, getLocalizedQuestion, localizeContent } = useTheme();
+  const _trTick = useContentTranslationTick();
+  const [showOriginalId, setShowOriginalId] = useState(false);
   const insets = useSafeAreaInsets();
   const { width: screenW } = useWindowDimensions();
   const isTablet = screenW >= 768;
@@ -848,7 +851,10 @@ export default function QuestionBankScreen({ navigation }) {
 
   // WORKSPACE VIEW (Latihan / Tryout / Halaman Hasil & Review Lengkap)
   if (screenMode === 'workspace' && wsSub) {
-    const qItem = liveActiveQ || loadedItems[qIndex] || getMergedInstantQuestion(wsSub.code, qIndex);
+    const rawQItem = liveActiveQ || loadedItems[qIndex] || getMergedInstantQuestion(wsSub.code, qIndex);
+    const qItem = rawQItem
+      ? translateQuestionObject(rawQItem, { lang: languageCode, showOriginal: showOriginalId, autoQueue: true })
+      : null;
     const subAttempts = isMixedTryout ? {} : (attemptsBag[wsSub.code] || {});
     const curAtt = subAttempts[String(qIndex)];
     const isFlagged = Boolean(curAtt?.flagged);
@@ -1025,28 +1031,54 @@ export default function QuestionBankScreen({ navigation }) {
                   Cek koreksi ✓ / × di tiap opsi & matriks Benar/Salah, lalu buka Solusi langkah demi langkah.
                 </T>
               </View>
-              <TouchableOpacity
-                onPress={() => {
-                  Haptics.selectionAsync().catch(() => {});
-                  setAllSolutionsOpen((prev) => !(prev === true));
-                }}
-                style={[
-                  styles.solAllBtn,
-                  {
-                    backgroundColor: allSolutionsOpen ? theme.accentSoft : theme.elevated,
-                    borderColor: allSolutionsOpen ? '#10B981' : theme.border,
-                  },
-                ]}
-              >
-                <Ionicons
-                  name={allSolutionsOpen ? 'eye-off-outline' : 'bulb-outline'}
-                  size={13}
-                  color={allSolutionsOpen ? '#047857' : theme.text}
-                />
-                <Text style={{ fontSize: 11, fontWeight: '800', color: allSolutionsOpen ? '#047857' : theme.text }}>
-                  {allSolutionsOpen ? 'Tutup Semua' : 'Buka Semua'}
-                </Text>
-              </TouchableOpacity>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                {languageCode !== 'id' && (
+                  <TouchableOpacity
+                    onPress={() => {
+                      Haptics.selectionAsync().catch(() => {});
+                      setShowOriginalId((prev) => !prev);
+                    }}
+                    style={[
+                      styles.solAllBtn,
+                      {
+                        backgroundColor: showOriginalId ? theme.indigoSoft : theme.elevated,
+                        borderColor: showOriginalId ? theme.indigo : theme.border,
+                      },
+                    ]}
+                  >
+                    <Ionicons
+                      name={showOriginalId ? 'language' : 'globe-outline'}
+                      size={13}
+                      color={showOriginalId ? theme.indigo : theme.text}
+                    />
+                    <Text style={{ fontSize: 11, fontWeight: '800', color: showOriginalId ? theme.indigo : theme.text }}>
+                      {showOriginalId ? t('common.translatedView') : t('common.originalId')}
+                    </Text>
+                  </TouchableOpacity>
+                )}
+                <TouchableOpacity
+                  onPress={() => {
+                    Haptics.selectionAsync().catch(() => {});
+                    setAllSolutionsOpen((prev) => !(prev === true));
+                  }}
+                  style={[
+                    styles.solAllBtn,
+                    {
+                      backgroundColor: allSolutionsOpen ? theme.accentSoft : theme.elevated,
+                      borderColor: allSolutionsOpen ? '#10B981' : theme.border,
+                    },
+                  ]}
+                >
+                  <Ionicons
+                    name={allSolutionsOpen ? 'eye-off-outline' : 'bulb-outline'}
+                    size={13}
+                    color={allSolutionsOpen ? '#047857' : theme.text}
+                  />
+                  <Text style={{ fontSize: 11, fontWeight: '800', color: allSolutionsOpen ? '#047857' : theme.text }}>
+                    {allSolutionsOpen ? 'Tutup Semua' : 'Buka Semua'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
             </View>
 
             <View style={[styles.revTabBar, { backgroundColor: theme.elevated }]}>
@@ -1084,7 +1116,10 @@ export default function QuestionBankScreen({ navigation }) {
             ) : (
               visibleRows.map((row) => {
                 const { num, it, chosen, ev, isBlank, isOk } = row;
-                const qMedia = getMediaArray(it);
+                const dispIt = it
+                  ? translateQuestionObject(it, { lang: languageCode, showOriginal: showOriginalId, autoQueue: true })
+                  : null;
+                const qMedia = getMediaArray(dispIt);
                 return (
                   <View
                     key={num}
@@ -1118,18 +1153,18 @@ export default function QuestionBankScreen({ navigation }) {
                       </View>
                     </View>
 
-                    {it && (
+                    {dispIt && (
                       <>
                         <Text style={[styles.revSnippet, { color: theme.text, fontSize: fs(13.5), lineHeight: fs(20), marginBottom: 8 }]}>
-                          {stripRawLatex(it.stem)}
+                          {stripRawLatex(dispIt.stem)}
                         </Text>
 
                         {qMedia.length > 0 ? <QuestionMediaRenderer media={qMedia} /> : null}
-                        <QuestionSourceBar item={it} />
+                        <QuestionSourceBar item={dispIt} />
 
                         {/* Review Interaktif ala GO Expert: check/cross pada PG & blok hijau/merah pada Matriks B/S */}
                         <QuestionInteractionPanel
-                          item={it}
+                          item={dispIt}
                           answer={chosen}
                           checked={true}
                           evaluation={ev}
@@ -1137,11 +1172,11 @@ export default function QuestionBankScreen({ navigation }) {
                         />
 
                         {/* Collapsible "Tampilkan Solusi" -> "Solusi :" bersih tanpa LaTeX */}
-                        <SolutionToggleBlock item={it} forcedOpen={allSolutionsOpen} />
+                        <SolutionToggleBlock item={dispIt} forcedOpen={allSolutionsOpen} />
 
                         <View style={styles.revActionRow}>
                           <TouchableOpacity
-                            onPress={() => askTutorAboutQuestion(it, chosen)}
+                            onPress={() => askTutorAboutQuestion(dispIt, chosen)}
                             style={[styles.askTutorMini, { flexDirection: 'row', alignItems: 'center', gap: 5 }]}
                           >
                             <Ionicons name="chatbubble-ellipses-outline" size={13} color={COLORS.indigoDark} />
@@ -1320,26 +1355,56 @@ export default function QuestionBankScreen({ navigation }) {
                   </View>
                 </View>
 
-                <TouchableOpacity
-                  onPress={() => {
-                    Haptics.selectionAsync().catch(() => {});
-                    toggleQuestionFlag(wsSub.code, qIndex);
-                  }}
-                  style={[
-                    styles.flagBtn,
-                    { backgroundColor: theme.elevated, flexDirection: 'row', alignItems: 'center', gap: 4 },
-                    isFlagged && styles.flagBtnActive,
-                  ]}
-                >
-                  <Ionicons
-                    name={isFlagged ? 'flag' : 'flag-outline'}
-                    size={13}
-                    color={isFlagged ? '#B45309' : theme.text}
-                  />
-                  <T style={[styles.flagBtnTxt, { color: isFlagged ? '#92400E' : theme.text }]}>
-                    {isFlagged ? 'Ragu-ragu' : 'Ragu'}
-                  </T>
-                </TouchableOpacity>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  {languageCode !== 'id' && (
+                    <TouchableOpacity
+                      onPress={() => {
+                        Haptics.selectionAsync().catch(() => {});
+                        setShowOriginalId((prev) => !prev);
+                      }}
+                      style={[
+                        styles.flagBtn,
+                        {
+                          backgroundColor: showOriginalId ? theme.indigoSoft : theme.elevated,
+                          borderColor: showOriginalId ? theme.indigo : theme.border,
+                          borderWidth: 1,
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 4,
+                        },
+                      ]}
+                    >
+                      <Ionicons
+                        name={showOriginalId ? 'language' : 'globe-outline'}
+                        size={13}
+                        color={showOriginalId ? theme.indigo : theme.text}
+                      />
+                      <Text style={[styles.flagBtnTxt, { color: showOriginalId ? theme.indigo : theme.text }]}>
+                        {showOriginalId ? t('common.translatedView') : t('common.originalId')}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                  <TouchableOpacity
+                    onPress={() => {
+                      Haptics.selectionAsync().catch(() => {});
+                      toggleQuestionFlag(wsSub.code, qIndex);
+                    }}
+                    style={[
+                      styles.flagBtn,
+                      { backgroundColor: theme.elevated, flexDirection: 'row', alignItems: 'center', gap: 4 },
+                      isFlagged && styles.flagBtnActive,
+                    ]}
+                  >
+                    <Ionicons
+                      name={isFlagged ? 'flag' : 'flag-outline'}
+                      size={13}
+                      color={isFlagged ? '#B45309' : theme.text}
+                    />
+                    <T style={[styles.flagBtnTxt, { color: isFlagged ? '#92400E' : theme.text }]}>
+                      {isFlagged ? 'Ragu-ragu' : 'Ragu'}
+                    </T>
+                  </TouchableOpacity>
+                </View>
               </View>
 
               <View style={{ marginTop: 6, marginBottom: 4 }}>

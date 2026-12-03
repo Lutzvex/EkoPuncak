@@ -1,7 +1,7 @@
 // Pure 0ms static i18n React Context and <T> component for EkoPuncak Mobile.
 // Keeps safe Expo Go RTL text direction (writingDirection) without forcing native layout reload.
 
-import React, { createContext, useCallback, useContext, useMemo } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import {
   getLangMeta,
@@ -9,6 +9,10 @@ import {
   normalizeLangCode,
   translate,
 } from './translations';
+import {
+  setActiveTranslationLang,
+  subscribeContentTranslations,
+} from './content-translator';
 
 const I18nContext = createContext({
   languageCode: 'id',
@@ -23,6 +27,10 @@ export function I18nProvider({ languageCode = 'id', textScale = 1, children }) {
   const normLang = normalizeLangCode(languageCode);
   const langMeta = useMemo(() => getLangMeta(normLang), [normLang]);
   const isRTL = Boolean(langMeta?.rtl);
+
+  useEffect(() => {
+    setActiveTranslationLang(normLang);
+  }, [normLang]);
 
   const t = useCallback(
     (key, params) => translate(key, normLang, params),
@@ -60,6 +68,22 @@ export const useLiveTranslator = useI18n;
 
 export function useT() {
   return useContext(I18nContext).t;
+}
+
+export function useContentTranslationTick() {
+  const { languageCode } = useI18n();
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    if (languageCode === 'id') return undefined;
+    return subscribeContentTranslations((detail) => {
+      if (!detail || !detail.lang || detail.lang === languageCode) {
+        setTick((prev) => (prev + 1) % 1000000);
+      }
+    });
+  }, [languageCode]);
+
+  return languageCode === 'id' ? 0 : tick;
 }
 
 function scaleTextStyle(style, textScale, isRTL) {

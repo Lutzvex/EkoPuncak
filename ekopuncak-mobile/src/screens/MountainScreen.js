@@ -21,6 +21,8 @@ import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { useSyncState } from '../context/SyncStateContext';
 import { useTheme } from '../context/ThemeContext';
+import { useContentTranslationTick } from '../i18n/LiveTranslatorContext';
+import { getDynamicText, translateQuestionObject } from '../i18n/content-translator';
 import {
   EXPEDITION_LEVELS,
   LEVEL_BY_NUM,
@@ -111,7 +113,8 @@ export default function MountainScreen({ navigation }) {
     refreshAllFromCloud,
     refreshOnTabFocus,
   } = useSyncState();
-  const { theme, isDark, reduceMotion, t } = useTheme();
+  const { theme, isDark, languageCode, reduceMotion, t } = useTheme();
+  const trTick = useContentTranslationTick();
   const insets = useSafeAreaInsets();
   const androidTop = Platform.OS === 'android' ? (StatusBar.currentHeight || 28) : 0;
   const topHeaderPad = Math.max(insets.top, androidTop, 20) + 8;
@@ -536,9 +539,14 @@ export default function MountainScreen({ navigation }) {
       ? AVATAR_ASSETS[activeMountain.unlockAvatarRewardId]
       : null;
     const rawPosTip = getPosBubbleTip(activeMountain.id, nextFrontierIdx);
-    const posTip = String(rawPosTip || '')
+    const posTipClean = String(rawPosTip || '')
       .replace(/^(?:Raka\s*:\s*|Tips\s+Raka\s*:\s*)+/gi, '')
       .trim();
+    const posTip = getDynamicText(
+      `mtn:${activeMountain.id}:p${nextFrontierIdx}:tip`,
+      posTipClean,
+      { lang: languageCode, autoQueue: true }
+    );
     const maxO2 = maxOxygenForLevel(activeMountain.level);
     const qPerPos = getQuestionsCountForMountain(activeMountain);
     const allPosCleared = completedPos >= activeMountain.postCount && activeEntry.stars >= 1;
@@ -898,7 +906,7 @@ export default function MountainScreen({ navigation }) {
           loading={quizLoading}
           title={`${activeMountain.name} • ${quizPosNode?.label || 'Pos'}`}
           subtitle={`Kelas ${userGrade} • Lv.${activeMountain.difficultyTier} (${activeMountain.bloomRange})`}
-          questions={quizQuestions}
+          questions={quizQuestions.map((q) => translateQuestionObject(q, { lang: languageCode, autoQueue: true }))}
           maxOxygen={maxO2}
           hapticsEnabled={hapticsOn}
           showAudioControls
@@ -923,7 +931,30 @@ export default function MountainScreen({ navigation }) {
         {/* Modal Cerita Progresif Raka */}
         <ExpeditionStoryModal
           visible={Boolean(storyModal)}
-          story={storyModal?.story}
+          story={
+            storyModal?.story
+              ? {
+                  ...storyModal.story,
+                  badge: storyModal.story.badge
+                    ? getDynamicText(`mtn:${activeMountain.id}:st:badge`, storyModal.story.badge, { lang: languageCode, autoQueue: true })
+                    : storyModal.story.badge,
+                  title: storyModal.story.title
+                    ? getDynamicText(`mtn:${activeMountain.id}:st:title`, storyModal.story.title, { lang: languageCode, autoQueue: true })
+                    : storyModal.story.title,
+                  lines: Array.isArray(storyModal.story.lines)
+                    ? storyModal.story.lines.map((ln, li) =>
+                        getDynamicText(`mtn:${activeMountain.id}:st:l${li}`, ln, { lang: languageCode, autoQueue: true })
+                      )
+                    : storyModal.story.lines,
+                  fact: storyModal.story.fact
+                    ? getDynamicText(`mtn:${activeMountain.id}:st:fact`, storyModal.story.fact, { lang: languageCode, autoQueue: true })
+                    : storyModal.story.fact,
+                  econLink: storyModal.story.econLink
+                    ? getDynamicText(`mtn:${activeMountain.id}:st:econ`, storyModal.story.econLink, { lang: languageCode, autoQueue: true })
+                    : storyModal.story.econLink,
+                }
+              : storyModal?.story
+          }
           user={state?.user}
           ctaLabel={storyModal?.ctaLabel || 'Lanjut Mendaki!'}
           onClose={() => {

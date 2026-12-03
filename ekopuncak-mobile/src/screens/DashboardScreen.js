@@ -22,7 +22,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { COLORS, GRADE_THEME, UI } from '../theme/colors';
 import { useSyncState } from '../context/SyncStateContext';
 import { useTheme } from '../context/ThemeContext';
-import { T } from '../i18n/LiveTranslatorContext';
+import { T, useContentTranslationTick } from '../i18n/LiveTranslatorContext';
+import { translateChapterMetaObject, translatePdfDocObject } from '../i18n/content-translator';
 import AvatarRenderer, { getPreferredFirstName } from '../components/AvatarRenderer';
 import BrandLogo from '../components/BrandLogo';
 import LeagueRankEmblem from '../components/LeagueRankEmblem';
@@ -135,7 +136,8 @@ export default function DashboardScreen({ navigation }) {
     refreshOnTabFocus,
     addXP,
   } = useSyncState();
-  const { theme, t, tr, fs, borderWidth, localizeContent, localizeLeague } = useTheme();
+  const { theme, languageCode, t, tr, fs, borderWidth, localizeContent, localizeLeague } = useTheme();
+  const trTick = useContentTranslationTick();
   const [refreshing, setRefreshing] = useState(false);
   const [syncToast, setSyncToast] = useState(null);
   const syncToastTimerRef = useRef(null);
@@ -209,8 +211,11 @@ export default function DashboardScreen({ navigation }) {
   const gTheme = GRADE_THEME[userGrade] || GRADE_THEME[11];
 
   const gradeChapters = useMemo(
-    () => chapters.filter((c) => Number(c.grade_level || c.kelas) === userGrade),
-    [chapters, userGrade]
+    () =>
+      chapters
+        .filter((c) => Number(c.grade_level || c.kelas) === userGrade)
+        .map((c) => translateChapterMetaObject(c, { lang: languageCode, autoQueue: true })),
+    [chapters, userGrade, languageCode, trTick]
   );
 
   const gradeVideos = useMemo(
@@ -275,7 +280,10 @@ export default function DashboardScreen({ navigation }) {
   const masteryPct = unifiedProgress?.classMasteryPct ?? 0;
   const masteredChaptersCount = unifiedProgress?.masteredChaptersCount ?? 0;
   const totalChaptersCount = unifiedProgress?.totalChapters ?? gradeChapters.length;
-  const nextActiveChapter = unifiedProgress?.nextActiveChapter || gradeChapters[0] || null;
+  const rawNextChapter = unifiedProgress?.nextActiveChapter || gradeChapters[0] || null;
+  const nextActiveChapter = rawNextChapter
+    ? translateChapterMetaObject(rawNextChapter, { lang: languageCode, autoQueue: true })
+    : null;
   const nextActiveDetail = unifiedProgress?.nextActiveChapterDetail || null;
   const streakCount = unifiedProgress?.streak ?? (user.streak || 0);
   const weekCalendar = unifiedProgress?.weekCalendar || [];
@@ -313,8 +321,9 @@ export default function DashboardScreen({ navigation }) {
 
   const activePdfDoc = useMemo(() => {
     if (!pdfModal) return null;
-    return buildPdfDocument(pdfModal.chapter, pdfModal.type);
-  }, [pdfModal]);
+    const doc = buildPdfDocument(pdfModal.chapter, pdfModal.type);
+    return translatePdfDocObject(doc, { lang: languageCode, autoQueue: true });
+  }, [pdfModal, languageCode, trTick]);
 
   const nextChapterCleanTitle = nextActiveChapter
     ? stripChapterPrefix(nextActiveChapter.title)

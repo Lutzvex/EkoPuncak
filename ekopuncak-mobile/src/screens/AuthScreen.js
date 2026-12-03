@@ -76,7 +76,7 @@ function formatNumberID(num) {
 
 export default function AuthScreen({ navigation, route }) {
   const { signIn, signUp, verifySignupOtp, resendSignupOtp } = useSyncState();
-  const { theme, isDark, showToast } = useTheme();
+  const { theme, isDark, showToast, t } = useTheme();
   const { tr } = useLiveTranslator();
   const insets = useSafeAreaInsets();
   const params = route?.params || {};
@@ -1578,7 +1578,9 @@ export default function AuthScreen({ navigation, route }) {
                       >
                         Kls {g}
                       </Text>
-                      <Text style={[styles.gradePhase, { color: theme.muted }]}>{th.phase}</Text>
+                      <Text style={[styles.gradePhase, { color: theme.muted }]}>
+                        {t(g === 10 ? 'common.phaseE' : g === 11 ? 'common.phaseF1' : 'common.phaseF2')}
+                      </Text>
                       <Text style={[styles.gradePos, { color: theme.faint }]}>{th.posLabel}</Text>
                     </TouchableOpacity>
                   );

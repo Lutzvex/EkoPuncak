@@ -35,7 +35,8 @@ import {
   openTextbookPdfInBrowser,
 } from '../utils/pdf-generator';
 import { COLORS, GRADE_THEME } from '../theme/colors';
-import { T } from '../i18n/LiveTranslatorContext';
+import { T, useContentTranslationTick } from '../i18n/LiveTranslatorContext';
+import { translateChapterMetaObject, translatePdfDocObject } from '../i18n/content-translator';
 import TactileButton from '../components/TactileButton';
 
 export default function LearningScreen({ navigation, route }) {
@@ -56,7 +57,8 @@ export default function LearningScreen({ navigation, route }) {
     saveVideoNote,
     markPdfRead,
   } = useSyncState();
-  const { theme, t, tr } = useTheme();
+  const { theme, languageCode, t, tr } = useTheme();
+  const trTick = useContentTranslationTick();
 
   const initialTab = route?.params?.initialTab === 'pdfs' ? 'pdfs' : 'curriculum';
   const [mainTab, setMainTab] = useState(initialTab); // 'curriculum' | 'pdfs'
@@ -85,8 +87,11 @@ export default function LearningScreen({ navigation, route }) {
   };
 
   const gradeChapters = useMemo(
-    () => CHAPTERS.filter((c) => Number(c.kelas || c.grade_level) === userGrade),
-    [userGrade]
+    () =>
+      CHAPTERS
+        .filter((c) => Number(c.kelas || c.grade_level) === userGrade)
+        .map((c) => translateChapterMetaObject(c, { lang: languageCode, autoQueue: true })),
+    [userGrade, languageCode, trTick]
   );
   const gradeVideos = useMemo(() => gradeChapters.flatMap((c) => c.videos || []), [gradeChapters]);
   const bookmarkedGradeVideos = useMemo(
@@ -140,8 +145,14 @@ export default function LearningScreen({ navigation, route }) {
   }, [readerChapter, selectedVidId]);
 
   const activeCheatSheetDoc = useMemo(
-    () => (cheatSheetModal ? buildPdfDocument(cheatSheetModal, 'cheatsheet') : null),
-    [cheatSheetModal]
+    () =>
+      cheatSheetModal
+        ? translatePdfDocObject(buildPdfDocument(cheatSheetModal, 'cheatsheet'), {
+            lang: languageCode,
+            autoQueue: true,
+          })
+        : null,
+    [cheatSheetModal, languageCode, trTick]
   );
 
   const openChapterModal = (ch, vidId = null) => {
@@ -305,7 +316,7 @@ export default function LearningScreen({ navigation, route }) {
           <Text style={[styles.headerSub, { color: theme.muted }]} numberOfLines={1}>
             {t('learn.pdfReadSummary', {
               grade: userGrade,
-              phase: gTheme.phase || 'SMA',
+              phase: t(userGrade === 10 ? 'common.phaseE' : userGrade === 11 ? 'common.phaseF1' : 'common.phaseF2'),
               read: tbReadCount,
               total: allGradeTextbooks.length,
               pct: unifiedProgress?.classMasteryPct ?? 0,

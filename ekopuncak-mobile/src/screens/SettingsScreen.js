@@ -38,9 +38,9 @@ import TactileButton from '../components/TactileButton';
 import SchoolPickerModal from '../components/SchoolPickerModal';
 
 const GRADE_OPTIONS = [
-  { grade: 10, badge: 'Kelas 10 · Fase E', desc: '12 Bab · 40 Video · 36 PDF · Gunung Mikro (12 Pos) · EKO-X01 (280 Soal)' },
-  { grade: 11, badge: 'Kelas 11 · Fase F1', desc: '10 Bab · 37 Video · 30 PDF · Gunung Makro (10 Pos) · EKO-XI02 (280 Soal)' },
-  { grade: 12, badge: 'Kelas 12 · Fase F2', desc: '9 Bab · 36 Video · 27 PDF · Gunung Akuntansi (9 Pos) · EKO-XII03 + UTBK (280 Soal)' },
+  { grade: 10, phase: 'E', badge: 'Kelas 10 · Fase E', desc: '12 Bab · 40 Video · 36 PDF · Gunung Mikro (12 Pos) · EKO-X01 (280 Soal)' },
+  { grade: 11, phase: 'F1', badge: 'Kelas 11 · Fase F1', desc: '10 Bab · 37 Video · 30 PDF · Gunung Makro (10 Pos) · EKO-XI02 (280 Soal)' },
+  { grade: 12, phase: 'F2', badge: 'Kelas 12 · Fase F2', desc: '9 Bab · 36 Video · 27 PDF · Gunung Akuntansi (9 Pos) · EKO-XII03 + UTBK (280 Soal)' },
 ];
 
 const FAQ_ITEMS = [
@@ -239,9 +239,10 @@ export default function SettingsScreen({ navigation }) {
       return;
     }
     const targetMeta = GRADE_OPTIONS.find((g) => g.grade === targetGrade) || GRADE_OPTIONS[1];
+    const targetBadge = t('dash.gradePhase', { grade: targetMeta.grade, phase: targetMeta.phase });
     Alert.alert(
       tr('Konfirmasi Ubah Tingkat Kelas'),
-      `${tr('Pindahkan seluruh ekosistem belajar ke')} ${targetMeta.badge}?\n\n${tr('Total XP dan lencanamu tetap aman.')}`,
+      `${tr('Pindahkan seluruh ekosistem belajar ke')} ${targetBadge}?\n\n${tr('Total XP dan lencanamu tetap aman.')}`,
       [
         { text: t('common.cancel'), style: 'cancel' },
         {
@@ -443,7 +444,9 @@ export default function SettingsScreen({ navigation }) {
                   ]}
                 >
                   <View style={{ flex: 1 }}>
-                    <T style={{ fontWeight: '900', fontSize: 13.5, color: theme.text }}>{gOpt.badge}</T>
+                    <Text style={{ fontWeight: '900', fontSize: 13.5, color: theme.text }}>
+                      {t('dash.gradePhase', { grade: gOpt.grade, phase: gOpt.phase })}
+                    </Text>
                     <T style={{ fontSize: 11, fontWeight: '600', color: theme.muted, marginTop: 2 }}>{gOpt.desc}</T>
                   </View>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
