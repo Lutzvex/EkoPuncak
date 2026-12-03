@@ -81,20 +81,21 @@ html[data-sidebar-collapsed="true"] .sb-toggle-btn .ic-expand,
 #main-content {
   flex: 1 1 0%;
   min-width: 0;
-  width: 100%;
+  width: auto;
+  max-width: 100%;
   margin-left: var(--sidebar-w, 260px);
   display: flex;
   flex-direction: column;
   transition: margin-left 220ms cubic-bezier(0.4, 0, 0.2, 1);
 }
-.topbar { position: sticky; top: 0; z-index: 30; background: var(--surface); border-bottom: 2px solid var(--line); }
-.topbar-in { height: 72px; padding: 0 32px; display: flex; align-items: center; gap: 16px; }
+.topbar { position: sticky; top: 0; z-index: 35; background: var(--surface); border-bottom: 2px solid var(--line); }
+.topbar-in { height: 72px; padding: 0 32px; display: flex; align-items: center; gap: 16px; min-width: 0; }
 .topbar-title { min-width: 0; }
-.topbar-title .crumb { font-size: 12px; font-weight: 700; color: var(--faint); }
+.topbar-title .crumb { font-size: 12px; font-weight: 700; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .topbar-title h1 { font-family: var(--font-display); font-size: 21px; font-weight: 900; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.icon-btn { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--muted); border: 2px solid var(--line); background: #fff; }
+.icon-btn { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--muted); border: 2px solid var(--line); background: #fff; flex-shrink: 0; }
 .icon-btn:hover { background: var(--bg-soft); color: var(--ink); }
-.view { flex: 1; width: 100%; max-width: 1360px; margin: 0 auto; padding: 32px 32px 64px; transition: max-width 220ms cubic-bezier(0.4, 0, 0.2, 1); }
+.view { position: relative; z-index: 1; flex: 1; width: 100%; max-width: 1360px; margin: 0 auto; padding: 28px 32px 64px; min-width: 0; transition: max-width 220ms cubic-bezier(0.4, 0, 0.2, 1); }
 .only-mobile { display: none !important; }
 
 /* Floating Tooltip untuk Collapsed Mini-Rail (76px) */
@@ -344,10 +345,10 @@ html[data-sidebar-collapsed="true"] .sb-toggle-btn .ic-expand,
 .video-card:hover .play { transform: translate(-50%, -50%) scale(1.08); }
 .video-thumb .dur { position: absolute; right: 10px; bottom: 10px; padding: 3px 8px; border-radius: 8px; background: rgba(15, 23, 42, .78); color: #fff; font-size: 12px; font-weight: 800; }
 .video-thumb .watched { position: absolute; left: 10px; top: 10px; }
-.chapter-card { display: flex; flex-direction: column; text-align: left; overflow: hidden; }
+.chapter-card { display: flex; flex-direction: column; text-align: left; overflow: hidden; min-width: 0; }
 .chapter-band { height: 8px; background: var(--c); }
-.chapter-body { padding: 20px; display: flex; flex-direction: column; gap: 12px; flex: 1; }
-.chapter-meta { display: flex; align-items: center; gap: 14px; font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.chapter-body { padding: 20px; display: flex; flex-direction: column; gap: 12px; flex: 1; min-width: 0; }
+.chapter-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; font-size: 12.5px; font-weight: 700; color: var(--muted); }
 .chapter-meta span { display: inline-flex; align-items: center; gap: 5px; }
 .chapter-meta svg { width: 15px; height: 15px; }
 .reader h3 { font-family: var(--font-display); font-weight: 900; font-size: 19px; margin: 28px 0 8px; color: var(--ink); }
@@ -1474,6 +1475,7 @@ body.no-map-anim .climber { transition: none !important; }
 @media (max-width: 1023px) {
   html, body, #app, #app-shell, .app, .main, #main-content {
     overflow-x: hidden;
+    overflow-x: clip;
     max-width: 100vw;
   }
   .sidebar,
@@ -1515,6 +1517,7 @@ body.no-map-anim .climber { transition: none !important; }
   /* 1. Global Mobile Layout: Slide-Over Drawer tetap dapat dibuka via #sidebarOpen + Bottom Nav 64px */
   html, body, #app, #app-shell, .app, .main, #main-content {
     overflow-x: hidden;
+    overflow-x: clip;
     max-width: 100vw;
   }
   #sidebar, #sidebarBackdrop, #sidebarOpen {
@@ -2222,14 +2225,29 @@ body.no-map-anim .climber { transition: none !important; }
   display: flex;
   flex-direction: column;
   gap: 16px;
+  min-width: 0;
+  position: relative;
+  z-index: 1;
 }
 
 .qb-topbar-card {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 16px 20px;
   flex-wrap: wrap;
+  padding: 20px 22px;
+  position: relative;
+  z-index: 1;
+  margin-top: 0;
+}
+
+.qb-hero-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px 8px;
+  min-width: 0;
 }
 
 .qb-page-title {
@@ -2238,14 +2256,17 @@ body.no-map-anim .climber { transition: none !important; }
   font-size: 1.5rem;
   font-weight: 900;
   color: var(--ink);
-  line-height: 1.2;
+  line-height: 1.25;
+  overflow-wrap: break-word;
 }
 
 .qb-filter-box {
   display: flex;
   flex-direction: column;
   gap: 5px;
-  min-width: 250px;
+  min-width: 240px;
+  flex: 0 1 320px;
+  max-width: 100%;
 }
 
 .qb-select {
@@ -2296,6 +2317,11 @@ body.no-map-anim .climber { transition: none !important; }
   display: grid;
   place-items: center;
   flex-shrink: 0;
+}
+
+.qb-hub-copy {
+  min-width: 0;
+  flex: 1 1 0%;
 }
 
 .qb-hub-copy strong {
@@ -2394,9 +2420,10 @@ body.no-map-anim .climber { transition: none !important; }
 .qb-pkg-badges {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px 8px;
   flex-wrap: wrap;
-  margin-bottom: 8px;
+  margin-bottom: 10px;
+  min-width: 0;
 }
 
 .qb-code-pill {
@@ -2675,6 +2702,7 @@ body.no-map-anim .climber { transition: none !important; }
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
+  padding: 14px 18px;
 }
 
 .qb-mode-switch {
@@ -4355,14 +4383,86 @@ body.no-map-anim .climber { transition: none !important; }
 }
 .tb-slice-card {
   transition: transform .15s ease, border-color .15s ease;
+  min-width: 0;
+  overflow: hidden;
 }
-.modal.modal-textbook-reader {
-  width: min(1140px, 96vw) !important;
-  max-width: 1140px !important;
-  max-height: 92vh !important;
+.tb-slice-title,
+.tb-slice-sub {
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+.tb-card-actions {
   display: flex;
   flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+.tb-card-primary-btn {
+  width: 100%;
+  min-width: 0;
+  justify-content: center;
+  white-space: nowrap;
+}
+.tb-card-sub-actions {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+.tb-card-sub-actions.is-duo {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.tb-card-sub-actions.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+.tb-card-sec-btn {
+  width: 100%;
+  min-width: 0;
+  justify-content: center;
+  padding-left: 10px;
+  padding-right: 10px;
+  white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tb-card-sec-btn span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 1180px) and (min-width: 769px) {
+  .tb-slice-card {
+    padding: 18px;
+  }
+}
+
+/* Redesigned Spacious PDF Reader Modal (94vh + Single Slim Header + Fullscreen Toggle) */
+.modal-wrap.modal-wrap-pdf {
+  padding: 16px;
+}
+.modal-wrap.modal-wrap-pdf.is-pdf-fullscreen {
+  padding: 0 !important;
+}
+.modal.modal-textbook-reader,
+.modal.modal-pdf-reader {
+  width: min(1200px, 96vw) !important;
+  max-width: 1200px !important;
+  height: 94vh !important;
+  max-height: 94vh !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  border-radius: 18px;
+}
+.modal.modal-textbook-reader.is-pdf-fullscreen,
+.modal.modal-pdf-reader.is-pdf-fullscreen {
+  width: 100vw !important;
+  max-width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  border-radius: 0 !important;
+  border: 0 !important;
 }
 .tb-reader-shell,
 .pdf-reader-shell {
@@ -4370,76 +4470,105 @@ body.no-map-anim .climber { transition: none !important; }
   flex-direction: column;
   width: 100%;
   height: 100%;
-  max-height: 92vh;
   min-height: 0;
   overflow: hidden;
 }
-/* Desktop (> 768px): 1 baris horizontal rapi [Ikon] [Badges+Judul] [Tombol Aksi] [X di kanan ujung] */
-.tb-reader-head {
+.tb-reader-slim-bar {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
+  padding: 8px 14px;
+  min-height: 52px;
+  border-bottom: 1.5px solid var(--line);
   flex-shrink: 0;
 }
-.tb-reader-head-row1,
-.tb-reader-head-row2 {
-  display: contents;
-}
-.tb-reader-desk-ic {
-  order: 1;
-  flex-shrink: 0;
-}
-.tb-reader-title-col {
-  order: 2;
-  flex: 1 1 0%;
-  min-width: 0;
-}
-.tb-reader-desk-badges {
+.tb-reader-slim-left {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 0%;
 }
-.tb-reader-title {
-  margin: 4px 0 0;
+.tb-reader-slim-ic {
+  width: 32px !important;
+  height: 32px !important;
+  border-radius: 9px !important;
+  flex-shrink: 0;
+}
+.tb-reader-slim-ic svg {
+  width: 16px !important;
+  height: 16px !important;
+}
+.tb-reader-slim-meta {
+  min-width: 0;
+  flex: 1 1 0%;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.tb-reader-slim-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.tb-reader-meta-line {
-  display: none;
+.tb-reader-slim-sub {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.tb-reader-head-actions {
-  order: 3;
+.tb-reader-slim-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   flex-shrink: 0;
+}
+.tb-slim-btn {
+  min-height: 34px !important;
+  padding: 5px 11px !important;
+  font-size: 12px !important;
+  border-radius: 10px !important;
+  border-bottom-width: 3px !important;
+  white-space: nowrap;
+  gap: 5px;
+}
+.tb-mini-btn {
+  min-height: 30px !important;
+  padding: 4px 9px !important;
+  font-size: 11.5px !important;
+  border-radius: 8px !important;
+  border-bottom-width: 2px !important;
 }
 .tb-reader-close-btn {
-  order: 4;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
   flex-shrink: 0;
 }
-.tb-meta-pill {
-  display: inline-flex;
+.pdf-reader-toolbar {
+  display: flex;
   align-items: center;
-  padding: 2px 7px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 800;
-  white-space: nowrap;
-}
-.tb-meta-pill.is-read {
-  background: var(--green-s, #DCFCE7);
-  color: var(--green-t, #047857);
-}
-.tb-meta-pill.is-xp {
-  background: var(--gold-s, #FEF3C7);
-  color: var(--gold-t, #B45309);
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 14px;
+  background: var(--bg-soft, #F8FAFC);
+  border-bottom: 1.5px solid var(--line);
+  flex-shrink: 0;
 }
 .tb-reader-stage {
   flex: 1 1 0%;
   min-height: 0;
+  width: 100%;
   display: flex;
   flex-direction: column;
   background: #1E293B;
@@ -4454,9 +4583,9 @@ body.no-map-anim .climber { transition: none !important; }
 }
 .tb-reader-iframe {
   flex: 1 1 0%;
+  min-height: 0;
   width: 100%;
-  height: 66vh;
-  min-height: 440px;
+  height: 100%;
   border: 0;
   background: #FFFFFF;
   display: block;
@@ -4467,7 +4596,7 @@ body.no-map-anim .climber { transition: none !important; }
 }
 .tb-reader-fallback-panel {
   flex: 1 1 0%;
-  min-height: 55vh;
+  min-height: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -4491,34 +4620,20 @@ body.no-map-anim .climber { transition: none !important; }
   gap: 10px;
   margin-top: 16px;
 }
-.tb-reader-fallback-bar {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 8px 18px;
-  background: var(--bg-soft, #F8FAFC);
-  border-top: 1px solid var(--line, #E2E8F0);
-}
-.tb-reader-foot {
-  flex-shrink: 0;
-}
-.tb-reader-foot-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.tb-foot-lbl-mob {
-  display: none;
+
+@media (max-width: 980px) {
+  .tb-slim-lbl-wide {
+    display: none;
+  }
 }
 
 @media (max-width: 768px) {
   .tb-banner-actions {
     width: 100%;
     min-width: 0;
+  }
+  .modal-wrap.modal-wrap-pdf {
+    padding: 0 !important;
   }
   .modal.modal-textbook-reader,
   .modal.modal-pdf-reader {
@@ -4528,104 +4643,34 @@ body.no-map-anim .climber { transition: none !important; }
     max-height: 100dvh !important;
     border-radius: 0 !important;
     border: 0 !important;
-    display: flex !important;
-    flex-direction: column !important;
-    overflow: hidden !important;
   }
-  .tb-reader-shell,
-  .pdf-reader-shell {
-    height: 100% !important;
-    max-height: 100dvh !important;
-    min-height: 0 !important;
+  .tb-reader-slim-bar {
+    flex-wrap: wrap;
+    padding: 8px 10px;
+    gap: 8px;
   }
-  /* Header Modal Ringkas 2 Baris di Mobile */
-  .tb-reader-head {
-    display: flex !important;
-    flex-direction: column !important;
-    align-items: stretch !important;
-    gap: 8px !important;
-    padding: 10px 12px !important;
-    flex-shrink: 0 !important;
+  .tb-reader-slim-left {
+    width: calc(100% - 44px);
+    flex: 1 1 auto;
   }
-  .tb-reader-head-row1 {
-    display: flex !important;
-    align-items: flex-start !important;
-    justify-content: space-between !important;
-    gap: 10px !important;
-    width: 100%;
-  }
-  .tb-reader-desk-ic,
-  .tb-reader-desk-badges {
+  .tb-reader-slim-ic,
+  .tb-slim-desk-only {
     display: none !important;
   }
-  .tb-reader-title-col {
-    order: 0 !important;
+  .tb-reader-slim-actions {
+    width: 100%;
+    justify-content: flex-end;
+    flex-wrap: nowrap;
+  }
+  .tb-slim-read-btn {
     flex: 1 1 0%;
     min-width: 0;
-  }
-  .tb-reader-title {
-    font-size: 14px !important;
-    font-weight: 700 !important;
-    line-height: 1.3 !important;
-    margin: 0 !important;
-    white-space: normal !important;
-    display: -webkit-box !important;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-  .tb-reader-close-btn {
-    order: 1 !important;
-    flex-shrink: 0 !important;
-    width: 36px !important;
-    height: 36px !important;
-    min-width: 36px !important;
-    min-height: 36px !important;
-    padding: 0 !important;
-    border-radius: 10px !important;
-  }
-  .tb-reader-head-row2 {
-    display: flex !important;
-    flex-direction: column !important;
-    gap: 7px !important;
-    width: 100%;
-  }
-  .tb-reader-meta-line {
-    display: flex !important;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 6px;
-    font-size: 11.5px;
-    font-weight: 700;
-    color: var(--muted);
-    line-height: 1.3;
-  }
-  .tb-reader-head-actions {
-    order: 0 !important;
-    display: flex !important;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-  }
-  .tb-reader-act-btn {
-    flex: 1 1 0%;
     justify-content: center;
-    padding: 8px 12px !important;
-    font-size: 12px !important;
-    white-space: nowrap !important;
-    min-height: 36px !important;
   }
-  .tb-reader-act-btn svg {
-    width: 14px !important;
-    height: 14px !important;
-    flex-shrink: 0;
-  }
-  /* Toolbar Cheat Sheet Reader ringkas */
   .pdf-reader-toolbar {
-    padding: 8px 12px !important;
+    padding: 6px 10px !important;
     gap: 6px !important;
   }
-  /* Area Pratinjau PDF Wajib Lega (flex: 1; min-height: 55vh) */
   .tb-reader-stage {
     flex: 1 1 0% !important;
     min-height: 0 !important;
@@ -4634,52 +4679,7 @@ body.no-map-anim .climber { transition: none !important; }
     flex: 1 1 0% !important;
     width: 100% !important;
     height: 100% !important;
-    min-height: 55vh !important;
-  }
-  .tb-reader-fallback-bar {
-    padding: 6px 12px;
-    gap: 6px;
-    justify-content: center;
-  }
-  .tb-fallback-bar-meta {
-    display: none !important;
-  }
-  /* Footer Modal Ringkas 1 Baris di Atas Safe Area */
-  .tb-reader-foot {
-    flex-shrink: 0 !important;
-    padding: 10px 12px max(12px, env(safe-area-inset-bottom)) !important;
-    flex-wrap: nowrap !important;
-  }
-  .tb-reader-foot-note {
-    display: none !important;
-  }
-  .tb-reader-foot-actions {
-    display: flex !important;
-    flex-wrap: nowrap !important;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-  }
-  .tb-foot-read-btn {
-    flex: 1 1 0%;
-    min-width: 0;
-    justify-content: center;
-    padding: 9px 10px !important;
-    font-size: 12.5px !important;
-    white-space: nowrap !important;
-  }
-  .tb-foot-dl-btn {
-    flex-shrink: 0;
-    justify-content: center;
-    padding: 9px 12px !important;
-    font-size: 12.5px !important;
-    white-space: nowrap !important;
-  }
-  .tb-foot-lbl-desk {
-    display: none !important;
-  }
-  .tb-foot-lbl-mob {
-    display: inline !important;
+    min-height: 0 !important;
   }
 }
 

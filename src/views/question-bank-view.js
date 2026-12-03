@@ -408,7 +408,10 @@ EK.views = EK.views || {};
         total += (srcFilter === 'all' && !isSubScoped) ? (p.computedTotal || p.totalQuestions || st.total) : st.total;
       });
       const acc = attempted > 0 ? Math.round((correct / attempted) * 100) : 0;
-      return { attempted, correct, wrong, total, acc, xpEarned: correct * 15 };
+      const masteryPct = total > 0 && correct > 0
+        ? Math.max(1, Math.min(100, Math.round((correct / total) * 100)))
+        : 0;
+      return { attempted, correct, wrong, total, acc, masteryPct, xpEarned: correct * 15 };
     }
 
     function getOrderedGradeSubchapters() {
@@ -1781,7 +1784,7 @@ EK.views = EK.views || {};
       const isTryout = ws.mode === 'tryout';
       return `
         <div class="qb-workspace">
-          <div class="qb-ws-topbar card card-sm">
+          <div class="qb-ws-topbar card card-pad-sm">
             <button type="button" class="btn btn-secondary btn-sm" data-qb-back-list>← Daftar Paket</button>
             <div class="min-w-0 flex-1">
               <div class="t-xs fw-9 c-indigo" data-no-translate="true" dir="ltr">(${u.esc(ws.subMeta.code)}) · ${u.esc(ws.subMeta.packageCode)}</div>
@@ -2111,21 +2114,20 @@ EK.views = EK.views || {};
       }
 
       const g = computeGlobalStats();
-      const uni = typeof store.computeProgress === 'function' ? store.computeProgress() : null;
       const gradeBadgeLabel = myGrade === 12
         ? 'Kelas 12 · Akuntansi, Ekonomi Internasional & UTBK'
         : myGrade === 11
           ? 'Kelas 11 · Makroekonomi & Moneter'
           : 'Kelas 10 · Mikroekonomi & Pasar';
       root.innerHTML = `
-        <div class="qb-page">
+        <div class="qb-page view-enter">
           <!-- Header & Dropdown Filter Paket Khusus Kelas Aktif -->
-          <div class="qb-topbar-card card card-sm">
+          <div class="qb-topbar-card card card-pad-sm">
             <div class="min-w-0 flex-1">
-              <div class="flex items-center gap-2 flex-wrap">
+              <div class="qb-hero-badges flex items-center gap-2 flex-wrap">
                 <span class="badge badge-emerald">${gradeBadgeLabel}</span>
                 <span class="badge badge-slate tabular" data-qb-attempted-pill>${g.attempted}/${g.total} Soal Dikerjakan</span>
-                ${uni ? `<span class="badge t-indigo tabular" data-qb-unified-mastery>${uni.classMasteryPct}% Penguasaan · ${uni.masteredChaptersCount}/${uni.totalChapters} Bab Tuntas</span>` : ''}
+                <span class="badge t-indigo tabular" data-qb-unified-mastery>${g.masteryPct}% Penguasaan · ${g.attempted > 0 ? `${g.acc}% Akurasi` : `${g.correct}/${g.total} Benar`}</span>
               </div>
               <h1 class="qb-page-title mt-2">Bank Soal HOTS Ekonomi Kelas ${myGrade}</h1>
               <p class="t-sm fw-6 c-muted">Latihan bertingkat C4–C6 khusus Kelas ${myGrade} (Kasus, Kurva, Hitungan, Sebab–Akibat &amp; Kompleks)</p>

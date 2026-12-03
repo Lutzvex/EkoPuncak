@@ -360,12 +360,16 @@ export default function QuestionBankScreen({ navigation }) {
     wrongList.sort((a, b) => b.ts - a.ts);
     subBreakdown.sort((a, b) => a.acc - b.acc || b.wrong - a.wrong);
     const acc = attempted > 0 ? Math.round((correct / attempted) * 100) : 0;
+    const masteryPct = total > 0 && correct > 0
+      ? Math.max(1, Math.min(100, Math.round((correct / total) * 100)))
+      : 0;
     return {
       attempted,
       correct,
       wrong,
       total,
       acc,
+      masteryPct,
       xpEarned: correct * 15,
       wrongList,
       subBreakdown,

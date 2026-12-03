@@ -568,70 +568,74 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
     let pageIdx = 0;
     let zoom = 100;
+    let isFullscreen = false;
 
     const m = u.modal({
-      size: 'lg',
+      size: 'xl',
       dismissible: true,
       wrapClass: 'modal-wrap-fullscreen modal-wrap-pdf',
       modalClass: 'modal-pdf-reader',
       html: `<div class="pdf-reader-shell ${u.gradeClass ? u.gradeClass(doc.grade) : ''}" data-pdf-reader-root></div>`,
     });
 
+    if (m && m.el) m.el.classList.add('modal-pdf-reader');
     const host = u.$('[data-pdf-reader-root]', m.el);
+    const wrapEl = m && m.el ? m.el.closest('.modal-wrap') : null;
+
+    const syncFsState = () => {
+      if (m && m.el) m.el.classList.toggle('is-pdf-fullscreen', isFullscreen);
+      if (wrapEl) wrapEl.classList.toggle('is-pdf-fullscreen', isFullscreen);
+    };
 
     const paint = () => {
       const pg = doc.pages[pageIdx] || doc.pages[0];
       const isRead = store && store.isPdfRead ? store.isPdfRead(doc.id) : false;
 
       host.innerHTML = `
-        <div class="modal-head tb-reader-head" style="background:var(--bg-soft)">
-          <div class="tb-reader-head-row1">
-            <div class="ic-box sm solid tb-reader-desk-ic" style="background:${doc.accent.hex}"><i data-lucide="file-text"></i></div>
-            <div class="tb-reader-title-col">
-              <div class="tb-reader-desk-badges">
-                <span class="badge badge-solid">${u.esc(doc.badge)}</span>
-                <span class="badge t-indigo">${u.esc(doc.accent.label)}</span>
-                ${isRead ? '<span class="badge t-green">✓ Selesai Dibaca</span>' : '<span class="badge t-gold">+15 XP</span>'}
-              </div>
-              <h3 class="h-card c-ink tb-reader-title" title="${u.esc(doc.title)}">${u.esc(doc.title)}</h3>
+        <div class="tb-reader-slim-bar" style="background:var(--bg-soft)">
+          <div class="tb-reader-slim-left">
+            <div class="ic-box sm solid tb-reader-slim-ic" style="background:${doc.accent.hex}"><i data-lucide="file-text"></i></div>
+            <div class="tb-reader-slim-meta">
+              <h3 class="tb-reader-slim-title" title="${u.esc(doc.title)}">${u.esc(doc.title)}</h3>
+              <span class="tb-reader-slim-sub">Kelas ${doc.grade} · Hal. ${pageIdx + 1}/${doc.pages.length} · ${u.esc(doc.badge)}</span>
             </div>
+          </div>
+          <div class="tb-reader-slim-actions">
+            <button type="button" data-pdf-mark-read class="btn ${isRead ? 'btn-white' : 'btn-primary'} btn-sm tb-slim-btn">
+              <i data-lucide="circle-check" class="ic-xs"></i>
+              <span>${isRead ? 'Sudah Dibaca' : 'Tandai Selesai (+15 XP)'}</span>
+            </button>
+            <button type="button" data-pdf-toggle-fs class="btn btn-white btn-sm tb-slim-btn tb-slim-desk-only" title="${isFullscreen ? 'Keluar Layar Penuh' : 'Layar Penuh'}">
+              <i data-lucide="${isFullscreen ? 'minimize-2' : 'maximize-2'}" class="ic-xs"></i>
+              <span>${isFullscreen ? 'Normal' : 'Layar Penuh'}</span>
+            </button>
+            <button type="button" data-pdf-download class="btn btn-tint btn-sm tb-slim-btn">
+              <i data-lucide="download" class="ic-xs"></i><span>Unduh PDF</span>
+            </button>
             <button type="button" data-close class="icon-btn tb-reader-close-btn" aria-label="Tutup pembaca PDF"><i data-lucide="x"></i></button>
           </div>
-          <div class="tb-reader-head-row2">
-            <div class="tb-reader-meta-line">
-              <span>Kelas ${doc.grade} · Hal. ${pageIdx + 1}/${doc.pages.length} · ${u.esc(doc.badge)}</span>
-              ${isRead ? '<span class="tb-meta-pill is-read">✓ Dibaca</span>' : '<span class="tb-meta-pill is-xp">+15 XP</span>'}
-            </div>
-            <div class="tb-reader-head-actions">
-              <button type="button" data-pdf-download class="btn btn-tint btn-sm tb-reader-act-btn">
-                <i data-lucide="download"></i><span>Unduh PDF</span>
-              </button>
-            </div>
-          </div>
         </div>
 
-        <!-- Toolbar Halaman & Zoom -->
-        <div class="pdf-reader-toolbar px-6 py-3 flex items-center justify-between flex-wrap gap-2" style="background:#F8FAFC;border-bottom:2px solid var(--line);flex-shrink:0">
-          <div class="flex items-center gap-2 flex-wrap">
-            <button type="button" data-pdf-prev class="btn btn-white btn-sm" ${pageIdx === 0 ? 'disabled' : ''}>
-              <i data-lucide="chevron-left"></i><span>Seb.</span>
+        <div class="pdf-reader-toolbar">
+          <div class="flex items-center gap-1 flex-wrap">
+            <button type="button" data-pdf-prev class="btn btn-white btn-sm tb-mini-btn" ${pageIdx === 0 ? 'disabled' : ''}>
+              <i data-lucide="chevron-left" class="ic-xs"></i><span>Seb.</span>
             </button>
             ${doc.pages.map((_, idx) => `
-              <button type="button" data-pdf-page="${idx}" class="btn ${idx === pageIdx ? 'btn-tint' : 'btn-white'} btn-sm">
+              <button type="button" data-pdf-page="${idx}" class="btn ${idx === pageIdx ? 'btn-tint' : 'btn-white'} btn-sm tb-mini-btn">
                 Hal ${idx + 1}
               </button>`).join('')}
-            <button type="button" data-pdf-next class="btn btn-white btn-sm" ${pageIdx >= doc.pages.length - 1 ? 'disabled' : ''}>
-              <span>Ber.</span><i data-lucide="chevron-right"></i>
+            <button type="button" data-pdf-next class="btn btn-white btn-sm tb-mini-btn" ${pageIdx >= doc.pages.length - 1 ? 'disabled' : ''}>
+              <span>Ber.</span><i data-lucide="chevron-right" class="ic-xs"></i>
             </button>
           </div>
-          <div class="flex items-center gap-2">
-            <button type="button" data-pdf-zoom="90" class="btn ${zoom === 90 ? 'btn-tint' : 'btn-white'} btn-sm">90%</button>
-            <button type="button" data-pdf-zoom="100" class="btn ${zoom === 100 ? 'btn-tint' : 'btn-white'} btn-sm">100%</button>
-            <button type="button" data-pdf-zoom="112" class="btn ${zoom === 112 ? 'btn-tint' : 'btn-white'} btn-sm">112%</button>
+          <div class="flex items-center gap-1">
+            <button type="button" data-pdf-zoom="90" class="btn ${zoom === 90 ? 'btn-tint' : 'btn-white'} btn-sm tb-mini-btn">90%</button>
+            <button type="button" data-pdf-zoom="100" class="btn ${zoom === 100 ? 'btn-tint' : 'btn-white'} btn-sm tb-mini-btn">100%</button>
+            <button type="button" data-pdf-zoom="112" class="btn ${zoom === 112 ? 'btn-tint' : 'btn-white'} btn-sm tb-mini-btn">112%</button>
           </div>
         </div>
 
-        <!-- Kanvas Kertas A4 Pembaca PDF Dalam Aplikasi -->
         <div class="modal-body pdf-stage pdf-reader-stage">
           <div class="pdf-sheet" style="font-size:${zoom}%">
             <div class="pdf-sheet-head" style="background:linear-gradient(135deg,${doc.accent.hex},${doc.accent.dark})">
@@ -647,24 +651,9 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
               <span>Halaman ${pageIdx + 1} / ${doc.pages.length}</span>
             </div>
           </div>
-        </div>
-
-        <!-- Footer Aksi Selesai Dibaca (+15 XP) -->
-        <div class="modal-foot tb-reader-foot justify-between flex-wrap gap-2">
-          <div class="t-xs fw-7 c-muted tb-reader-foot-note">
-            Halaman <b>${pageIdx + 1}</b> dari <b>${doc.pages.length}</b> · Dapat diunduh sebagai file <code>.pdf</code> resmi untuk belajar offline.
-          </div>
-          <div class="tb-reader-foot-actions">
-            <button type="button" data-pdf-mark-read class="btn ${isRead ? 'btn-white' : 'btn-primary'} btn-sm tb-foot-read-btn">
-              <i data-lucide="circle-check"></i>
-              <span>${isRead ? '✓ Sudah Dibaca (+15 XP)' : 'Tandai Selesai Dibaca'}</span>
-            </button>
-            <button type="button" data-pdf-download class="btn btn-white btn-sm tb-foot-dl-btn">
-              <i data-lucide="file-down"></i><span>Unduh PDF</span>
-            </button>
-          </div>
         </div>`;
 
+      syncFsState();
       u.icons(host);
 
       u.$('[data-pdf-prev]', host)?.addEventListener('click', () => {
@@ -678,6 +667,10 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       });
       u.$$('[data-pdf-zoom]', host).forEach((b) => {
         b.addEventListener('click', () => { zoom = Number(b.dataset.pdfZoom) || 100; paint(); });
+      });
+      u.$('[data-pdf-toggle-fs]', host)?.addEventListener('click', () => {
+        isFullscreen = !isFullscreen;
+        paint();
       });
       u.$$('[data-pdf-download]', host).forEach((b) => {
         b.addEventListener('click', () => downloadPdf(ch, doc.type));
@@ -769,6 +762,8 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
     if (m && m.el) m.el.classList.add('modal-textbook-reader', 'modal-pdf-reader');
     const host = u.$('[data-tb-reader-root]', m.el);
+    const wrapEl = m && m.el ? m.el.closest('.modal-wrap') : null;
+    let isFullscreen = false;
 
     let showFallbackCard = false;
     try {
@@ -779,46 +774,51 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       }
     } catch (e) {}
 
+    const buildEmbedSrc = (url) => `${url}#view=FitH&toolbar=1&navpanes=0`;
+
+    const syncFsState = () => {
+      if (m && m.el) m.el.classList.toggle('is-pdf-fullscreen', isFullscreen);
+      if (wrapEl) wrapEl.classList.toggle('is-pdf-fullscreen', isFullscreen);
+    };
+
     const paint = () => {
       const isRead = store && store.isPdfRead ? store.isPdfRead(item.id) : false;
-      const viewerSrc = `${activeUrl}#view=FitH`;
+      const viewerSrc = buildEmbedSrc(activeUrl);
       const compactMetaParts = [
-        `Kelas ${grade}`,
+        item.badge || `Kelas ${grade}`,
         item.bookPageRange ? item.bookPageRange : `${item.pageCount} hlm`,
+        item.pageCount ? `${item.pageCount} hlm` : '',
         item.sizeLabel || '',
-      ].filter(Boolean);
+      ].filter((v, idx, arr) => Boolean(v) && arr.indexOf(v) === idx);
 
       host.innerHTML = `
-        <div class="modal-head tb-reader-head" style="background:var(--bg-soft)">
-          <!-- Baris 1 (Mobile) / Kiri (Desktop): Judul ringkas + Tombol Tutup X terkunci di pojok kanan atas -->
-          <div class="tb-reader-head-row1">
-            <div class="ic-box sm solid tb-reader-desk-ic" style="background:${accent.hex}"><i data-lucide="book-open"></i></div>
-            <div class="tb-reader-title-col">
-              <div class="tb-reader-desk-badges">
-                <span class="badge badge-solid">${u.esc(item.badge || 'Buku Paket')}</span>
-                <span class="badge t-indigo">${u.esc(accent.label)}</span>
-                <span class="badge badge-outline">${u.esc(item.bookPageRange || '')} · ${item.pageCount} hlm · ${u.esc(item.sizeLabel || '')}</span>
-                ${isRead ? '<span class="badge t-green"><i data-lucide="circle-check" class="ic-xs"></i> Sudah Dibaca</span>' : '<span class="badge t-gold">+15 XP</span>'}
-              </div>
-              <h3 class="h-card c-ink tb-reader-title" title="${u.esc(item.title)}">${u.esc(item.title)}</h3>
+        <div class="tb-reader-slim-bar" style="background:var(--bg-soft)">
+          <div class="tb-reader-slim-left">
+            <div class="ic-box sm solid tb-reader-slim-ic" style="background:${accent.hex}"><i data-lucide="book-open"></i></div>
+            <div class="tb-reader-slim-meta">
+              <h3 class="tb-reader-slim-title" title="${u.esc(item.title)}">${u.esc(item.title)}</h3>
+              <span class="tb-reader-slim-sub">${u.esc(compactMetaParts.join(' · '))}</span>
             </div>
-            <button type="button" data-close class="icon-btn tb-reader-close-btn" aria-label="Tutup pembaca PDF"><i data-lucide="x"></i></button>
           </div>
 
-          <!-- Baris 2 (Mobile) / Kanan (Desktop): Metadata singkat + 2 tombol aksi kompak sejajar -->
-          <div class="tb-reader-head-row2">
-            <div class="tb-reader-meta-line">
-              <span>${u.esc(compactMetaParts.join(' · '))}</span>
-              ${isRead ? '<span class="tb-meta-pill is-read">✓ Dibaca</span>' : '<span class="tb-meta-pill is-xp">+15 XP</span>'}
-            </div>
-            <div class="tb-reader-head-actions">
-              <a href="${u.esc(activeUrl)}" target="_blank" rel="noopener noreferrer" data-tb-newtab class="btn btn-white btn-sm tb-reader-act-btn">
-                <i data-lucide="external-link"></i><span>Buka di Tab Baru</span>
-              </a>
-              <button type="button" data-tb-download class="btn btn-tint btn-sm tb-reader-act-btn">
-                <i data-lucide="download"></i><span>Unduh PDF</span>
-              </button>
-            </div>
+          <div class="tb-reader-slim-actions">
+            <button type="button" data-tb-mark-read class="btn ${isRead ? 'btn-white' : 'btn-primary'} btn-sm tb-slim-btn tb-slim-read-btn">
+              <i data-lucide="circle-check" class="ic-xs"></i>
+              <span>${isRead ? 'Sudah Dibaca ✓' : 'Tandai Selesai (+15 XP)'}</span>
+            </button>
+            <button type="button" data-tb-toggle-fs class="btn btn-white btn-sm tb-slim-btn tb-slim-desk-only" title="${isFullscreen ? 'Keluar Layar Penuh' : 'Layar Penuh'}">
+              <i data-lucide="${isFullscreen ? 'minimize-2' : 'maximize-2'}" class="ic-xs"></i>
+              <span>${isFullscreen ? 'Normal' : 'Layar Penuh'}</span>
+            </button>
+            <a href="${u.esc(activeUrl)}" target="_blank" rel="noopener noreferrer" data-tb-newtab class="btn btn-white btn-sm tb-slim-btn" title="Buka di Tab Baru">
+              <i data-lucide="external-link" class="ic-xs"></i>
+              <span class="tb-slim-lbl-wide">Buka Tab Baru</span>
+            </a>
+            <button type="button" data-tb-download class="btn btn-tint btn-sm tb-slim-btn" title="Unduh ${u.esc(item.fileName || 'PDF')}">
+              <i data-lucide="download" class="ic-xs"></i>
+              <span class="tb-slim-lbl-wide">Unduh PDF</span>
+            </button>
+            <button type="button" data-close class="icon-btn tb-reader-close-btn" aria-label="Tutup pembaca PDF"><i data-lucide="x"></i></button>
           </div>
         </div>
 
@@ -847,30 +847,9 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
               </div>
             </div>
           </div>
-          <div class="tb-reader-fallback-bar">
-            <span class="t-xs fw-7 c-muted tb-fallback-bar-meta">Kemendikbudristek Kurikulum Merdeka · ${u.esc(item.bookPageRange || '')} (${item.pageCount} halaman · ${u.esc(item.sizeLabel || '')})</span>
-            <a href="${u.esc(activeUrl)}" target="_blank" rel="noopener noreferrer" data-tb-open-browser class="t-xs fw-8 c-tint">Tidak tampil di browser ini? Buka PDF di Viewer Browser →</a>
-          </div>
-        </div>
-
-        <div class="modal-foot tb-reader-foot justify-between flex-wrap gap-2">
-          <div class="t-xs fw-7 c-muted tb-reader-foot-note">
-            ${u.esc(item.subtitle || 'Buku Paket Ekonomi Resmi Kemendikbudristek Kurikulum Merdeka.')}
-          </div>
-          <div class="tb-reader-foot-actions">
-            <button type="button" data-tb-mark-read class="btn ${isRead ? 'btn-white' : 'btn-primary'} btn-sm tb-foot-read-btn">
-              <i data-lucide="circle-check"></i>
-              <span class="tb-foot-lbl-desk">${isRead ? 'Sudah Dibaca (+15 XP Diterima)' : 'Tandai Selesai Dibaca (+15 XP)'}</span>
-              <span class="tb-foot-lbl-mob" aria-hidden="true">${isRead ? 'Sudah Dibaca ✓' : 'Tandai Selesai Dibaca'}</span>
-            </button>
-            <button type="button" data-tb-download class="btn btn-white btn-sm tb-foot-dl-btn">
-              <i data-lucide="file-down"></i>
-              <span class="tb-foot-lbl-desk">Unduh PDF (${u.esc(item.sizeLabel || '')})</span>
-              <span class="tb-foot-lbl-mob" aria-hidden="true">Unduh PDF</span>
-            </button>
-          </div>
         </div>`;
 
+      syncFsState();
       u.icons(host);
 
       const iframeEl = u.$('[data-tb-iframe]', host);
@@ -882,6 +861,10 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       }
       u.$('[data-tb-retry-iframe]', host)?.addEventListener('click', () => {
         showFallbackCard = false;
+        paint();
+      });
+      u.$('[data-tb-toggle-fs]', host)?.addEventListener('click', () => {
+        isFullscreen = !isFullscreen;
         paint();
       });
       u.$$('[data-tb-download]', host).forEach((b) => {
@@ -907,7 +890,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       if (resolved && resolved !== activeUrl) {
         activeUrl = resolved;
         const iframe = u.$('[data-tb-iframe]', host);
-        if (iframe) iframe.src = `${activeUrl}#view=FitH`;
+        if (iframe) iframe.src = buildEmbedSrc(activeUrl);
         u.$$('[data-tb-newtab], [data-tb-open-browser]', host).forEach((a) => { a.href = activeUrl; });
       }
     }).catch(() => {});

@@ -349,8 +349,8 @@ EK.views = EK.views || {};
                                 <button data-open-chapter="${ch.id}" class="fw-8 t-base c-ink truncate" style="text-align:left">${u.esc(lc(ch.title))}</button>
                                 ${statusBadge}
                               </div>
-                              <div class="flex items-center gap-2">
-                                <span class="t-xs fw-7 c-muted" title="Video (30%) · PDF (15%) · Pos/Kuis (25%) · HOTS (30%)">${comp ? `Vid ${comp.video.done}/${comp.video.total} · PDF ${comp.pdf.done}/${comp.pdf.total} · HOTS ${comp.hots.solved}/${comp.hots.total}` : ''}</span>
+                              <div class="flex items-center gap-2 flex-wrap">
+                                <span class="t-xs fw-7 c-muted" title="Video (40%) · PDF (25%) · Bacaan (10%) · Kuis Bab (25%)">${comp ? `Vid ${comp.video.done}/${comp.video.total} · PDF ${comp.pdf.done}/${comp.pdf.total} · Kuis ${comp.quizPos && comp.quizPos.quizScore != null ? `${comp.quizPos.quizScore}/${comp.quizPos.quizTotal}` : `0/${(comp.quizPos && comp.quizPos.quizTotal) || 3}`}` : ''}</span>
                                 <button data-open-chapter="${ch.id}" class="btn btn-white btn-sm">${u.esc(t('common.study'))}</button>
                               </div>
                             </div>

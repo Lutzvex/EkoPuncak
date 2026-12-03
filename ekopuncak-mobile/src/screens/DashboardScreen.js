@@ -899,33 +899,35 @@ export default function DashboardScreen({ navigation }) {
                   <Text style={{ fontSize: 11, fontWeight: '700', color: gTheme.dark, marginTop: 2 }}>
                     {`${tb.bookPageRange} · ${tb.pageCount} hlm · ${tb.sizeLabel}`}
                   </Text>
-                  <View style={{ flexDirection: 'row', gap: 6, marginTop: 10 }}>
+                  <View style={{ gap: 7, marginTop: 10 }}>
                     <TouchableOpacity
                       onPress={() => setTextbookModal(tb)}
-                      style={[styles.pdfActBtn, { backgroundColor: gTheme.color, flex: 1, flexDirection: 'row', gap: 5 }]}
+                      style={[styles.pdfActBtn, { backgroundColor: gTheme.color, width: '100%', flexDirection: 'row', gap: 5 }]}
                     >
                       <Ionicons name="book-outline" size={13} color="#FFFFFF" />
-                      <T style={{ fontSize: 11.5, fontWeight: '900', color: '#FFFFFF' }}>Baca Bab Ini</T>
+                      <T style={{ fontSize: 12, fontWeight: '900', color: '#FFFFFF' }}>Baca Bab Ini</T>
                     </TouchableOpacity>
-                    <TouchableOpacity
-                      onPress={async () => {
-                        const res = await downloadAndShareTextbookPdf(tb);
-                        if (!res.ok) Alert.alert('Unduh PDF', res.error || 'Gagal mengunduh PDF.');
-                      }}
-                      style={[styles.pdfActBtn, { backgroundColor: theme.elevated, flexDirection: 'row', gap: 4 }]}
-                    >
-                      <Ionicons name="download-outline" size={13} color={theme.text} />
-                      <T style={{ fontSize: 11.5, fontWeight: '800', color: theme.text }}>Unduh</T>
-                    </TouchableOpacity>
-                    {ch ? (
+                    <View style={{ flexDirection: 'row', gap: 8 }}>
                       <TouchableOpacity
-                        onPress={() => setPdfModal({ chapter: ch, type: 'cheatsheet' })}
-                        style={[styles.pdfActBtn, { backgroundColor: theme.amberSoft, flexDirection: 'row', gap: 4 }]}
+                        onPress={async () => {
+                          const res = await downloadAndShareTextbookPdf(tb);
+                          if (!res.ok) Alert.alert('Unduh PDF', res.error || 'Gagal mengunduh PDF.');
+                        }}
+                        style={[styles.pdfActBtn, { backgroundColor: theme.elevated, flex: 1, flexDirection: 'row', gap: 4 }]}
                       >
-                        <Ionicons name="flash-outline" size={12} color="#B45309" />
-                        <T style={{ fontSize: 11, fontWeight: '800', color: '#B45309' }}>Cheat Sheet</T>
+                        <Ionicons name="download-outline" size={13} color={theme.text} />
+                        <T style={{ fontSize: 11.5, fontWeight: '800', color: theme.text }} numberOfLines={1}>Unduh</T>
                       </TouchableOpacity>
-                    ) : null}
+                      {ch ? (
+                        <TouchableOpacity
+                          onPress={() => setPdfModal({ chapter: ch, type: 'cheatsheet' })}
+                          style={[styles.pdfActBtn, { backgroundColor: theme.amberSoft, flex: 1, flexDirection: 'row', gap: 4 }]}
+                        >
+                          <Ionicons name="flash-outline" size={12} color="#B45309" />
+                          <T style={{ fontSize: 11.5, fontWeight: '800', color: '#B45309' }} numberOfLines={1}>Cheat Sheet</T>
+                        </TouchableOpacity>
+                      ) : null}
+                    </View>
                   </View>
                 </View>
               );

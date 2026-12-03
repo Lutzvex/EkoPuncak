@@ -115,6 +115,18 @@ html, body, .card, .sidebar, .topbar, .bottom-nav, .modal, .well, .input, select
   box-shadow: var(--shadow-card);
 }
 
+[data-theme="dark"] .tb-reader-slim-bar,
+[data-theme="dark"] .pdf-reader-toolbar {
+  background: var(--bg-card) !important;
+  border-color: var(--border-color) !important;
+}
+[data-theme="dark"] .tb-reader-slim-title {
+  color: var(--text-primary) !important;
+}
+[data-theme="dark"] .tb-reader-slim-sub {
+  color: var(--text-secondary) !important;
+}
+
 [data-theme="dark"] .qb-pkg-head:hover,
 [data-theme="dark"] .qb-chap-head:hover {
   background: var(--bg-elevated) !important;

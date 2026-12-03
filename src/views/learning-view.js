@@ -93,9 +93,8 @@ EK.views = EK.views || {};
       const csDone = isPdfDone(csId);
       const readPdfsCount = (tbDone ? 1 : 0) + (csDone ? 1 : 0);
       const totalChDocs = (mappedTb ? 1 : 0) + 1;
-      const hotsSolved = comp ? comp.hots.solved : 0;
-      const hotsTotal = comp ? comp.hots.total : 0;
-      const posOrQuizPassed = comp ? comp.quizPos.passed : false;
+      const quizPassed = comp ? Boolean(comp.quizPos && comp.quizPos.quizPassed) : false;
+      const readDone = Boolean(st.read);
 
       root.innerHTML = `
         <div class="view-enter stack-6 ${gCls}">
@@ -126,11 +125,11 @@ EK.views = EK.views || {};
                   ${subtopics.map((stItem) => `<span class="tag"><i data-lucide="check" class="ic-xs"></i> ${u.esc(stItem)}</span>`).join('')}
                 </div>
               </div>
-              <div class="flex items-center gap-4">
+              <div class="flex items-center gap-4 shrink-0" data-ch-prog-summary>
                 ${ui.ring(pct, 78, 8, ch.kelas === 10 ? '#0EA5E9' : ch.kelas === 11 ? '#6366F1' : '#10B981')}
                 <div>
                   <div class="eyebrow">Penguasaan Bab</div>
-                  <div class="fw-8 t-sm c-ink mt-1">${st.read ? '✓ Materi dibaca' : '○ Materi belum selesai'}</div>
+                  <div class="fw-8 t-sm c-ink mt-1">${readDone ? '✓ Materi dibaca' : '○ Materi belum selesai'}</div>
                   <div class="fw-7 t-xs c-muted mt-1">Video: <b>${watchedCount}/${chVideos.length} ditonton</b></div>
                   <div class="fw-7 t-xs c-muted mt-1">Buku &amp; Rangkuman: <b>${readPdfsCount}/${totalChDocs} dibaca</b></div>
                   <div class="fw-7 t-xs c-muted mt-1">Kuis: <b>${st.quiz != null ? `${st.quiz}/${ch.quiz.length}` : 'Belum dikerjakan'}</b></div>
@@ -346,25 +345,25 @@ EK.views = EK.views || {};
 
             <!-- Sidebar Kanan: Checklist Progres & Pintasan AI Tutor -->
             <div class="stack-5">
-              <div class="card card-pad">
+              <div class="card card-pad" data-ch-checklist-box>
                 <div class="eyebrow">Target Tuntas Bab (≥ 80% = Tuntas)</div>
                 <h3 class="h-card c-ink mt-1 mb-3">Checklist Penguasaan (4 Komponen)</h3>
                 <ul class="checklist">
                   <li>
                     <span class="check-dot ${watchedCount >= chVideos.length && chVideos.length ? 'on' : ''}"><i data-lucide="check"></i></span>
-                    <span>Video Materi 30% (${watchedCount}/${chVideos.length} · +20 XP/video)</span>
+                    <span>Video Materi 40% (${watchedCount}/${chVideos.length} · +20 XP/video)</span>
                   </li>
                   <li>
                     <span class="check-dot ${readPdfsCount >= totalChDocs ? 'on' : ''}"><i data-lucide="check"></i></span>
-                    <span>Buku Paket &amp; Cheat Sheet 15% (${readPdfsCount}/${totalChDocs} · +15 XP)</span>
+                    <span>Buku Paket &amp; Cheat Sheet 25% (${readPdfsCount}/${totalChDocs} · +15 XP)</span>
                   </li>
                   <li>
-                    <span class="check-dot ${posOrQuizPassed ? 'on' : ''}"><i data-lucide="check"></i></span>
-                    <span>Kuis Bab / Pos Gunung 25% (${st.quiz != null ? `${st.quiz}/${ch.quiz.length}` : posOrQuizPassed ? 'Pos Lulus' : 'Belum lulus'})</span>
+                    <span class="check-dot ${readDone ? 'on' : ''}"><i data-lucide="check"></i></span>
+                    <span>Bacaan Artikel Materi 10% (${readDone ? 'Selesai' : 'Belum dibaca'})</span>
                   </li>
                   <li>
-                    <span class="check-dot ${hotsTotal > 0 && hotsSolved >= hotsTotal ? 'on' : ''}"><i data-lucide="check"></i></span>
-                    <span>Bank Soal HOTS Bab 30% (${hotsSolved}/${hotsTotal} soal)</span>
+                    <span class="check-dot ${quizPassed ? 'on' : ''}"><i data-lucide="check"></i></span>
+                    <span>Kuis Evaluasi Bab 25% (${st.quiz != null ? `${st.quiz}/${ch.quiz.length}` : 'Belum dikerjakan'})</span>
                   </li>
                 </ul>
               </div>
@@ -404,6 +403,7 @@ EK.views = EK.views || {};
 
     const renderTextbookCard = (tb) => {
       const done = isPdfDone(tb.id);
+      const hasCheat = Boolean(tb.primaryChapterId);
       return `
         <div class="card card-pad card-hover tb-slice-card flex flex-col gap-3" style="${done ? 'border-color:#10B981' : ''}">
           <div class="flex items-center justify-between gap-2 flex-wrap">
@@ -412,22 +412,24 @@ EK.views = EK.views || {};
               ? '<span class="badge t-green"><i data-lucide="circle-check" class="ic-xs"></i>Sudah Dibaca</span>'
               : `<span class="badge badge-outline">${u.esc(tb.sizeLabel)}</span>`}
           </div>
-          <div>
+          <div class="min-w-0">
             <div class="t-xs fw-8 c-tint">${u.esc(tb.bookPageRange)} · ${tb.pageCount} hlm · ${u.esc(tb.sizeLabel)}</div>
-            <h4 class="h-card c-ink mt-1">${u.esc(tb.title)}</h4>
-            <p class="t-xs fw-6 c-muted mt-1">${u.esc(tb.subtitle)}</p>
+            <h4 class="h-card c-ink mt-1 tb-slice-title">${u.esc(tb.title)}</h4>
+            <p class="t-xs fw-6 c-muted mt-1 tb-slice-sub">${u.esc(tb.subtitle)}</p>
           </div>
-          <div class="flex items-center gap-2 flex-wrap mt-auto pt-2">
-            <button type="button" data-open-textbook="${tb.id}" class="btn btn-tint btn-sm flex-1">
+          <div class="tb-card-actions mt-auto pt-2">
+            <button type="button" data-open-textbook="${tb.id}" class="btn btn-tint btn-sm tb-card-primary-btn">
               <i data-lucide="book-open" class="ic-xs"></i><span>Baca Bab Ini</span>
             </button>
-            <button type="button" data-dl-textbook="${tb.id}" class="btn btn-white btn-sm" title="Unduh ${u.esc(tb.fileName)}">
-              <i data-lucide="download" class="ic-xs"></i><span>Unduh</span>
-            </button>
-            ${tb.primaryChapterId ? `
-              <button type="button" data-open-pdf="${tb.primaryChapterId}" data-pdf-type="cheatsheet" class="btn btn-white btn-sm" title="Buka Rangkuman Cheat Sheet">
-                <i data-lucide="zap" class="ic-xs"></i><span>Cheat Sheet</span>
-              </button>` : ''}
+            <div class="tb-card-sub-actions ${hasCheat ? 'is-duo' : 'is-single'}">
+              <button type="button" data-dl-textbook="${tb.id}" class="btn btn-white btn-sm tb-card-sec-btn" title="Unduh ${u.esc(tb.fileName)}">
+                <i data-lucide="download" class="ic-xs"></i><span>Unduh</span>
+              </button>
+              ${hasCheat ? `
+                <button type="button" data-open-pdf="${tb.primaryChapterId}" data-pdf-type="cheatsheet" class="btn btn-white btn-sm tb-card-sec-btn" title="Buka Rangkuman Cheat Sheet">
+                  <i data-lucide="zap" class="ic-xs"></i><span>Cheat Sheet</span>
+                </button>` : ''}
+            </div>
           </div>
         </div>`;
     };
@@ -935,8 +937,67 @@ EK.views = EK.views || {};
       location.hash = '#tutor';
     });
 
+    const syncOpenChapterProgressDom = () => {
+      if (!openChapterId) return;
+      const ch = EK.data.chapters.find((c) => c.id === openChapterId);
+      if (!ch) return;
+      const prog = typeof store.computeProgress === 'function' ? store.computeProgress() : null;
+      const chDet = prog && prog.chaptersById ? prog.chaptersById[ch.id] : null;
+      const pct = chDet ? chDet.progress : store.chapterProgress(ch.id);
+      const comp = chDet ? chDet.components : null;
+      const st = store.chapter(ch.id);
+      const chVideos = Array.isArray(ch.videos) ? ch.videos : [];
+      const watchedCount = comp ? comp.video.done : 0;
+      const mappedTb = getChapterTextbook(ch);
+      const tbDone = mappedTb ? isPdfDone(mappedTb.id) : false;
+      const csDone = isPdfDone(`${ch.id}-cheatsheet`);
+      const readPdfsCount = (tbDone ? 1 : 0) + (csDone ? 1 : 0);
+      const totalChDocs = (mappedTb ? 1 : 0) + 1;
+      const readDone = Boolean(st.read);
+      const quizPassed = comp ? Boolean(comp.quizPos && comp.quizPos.quizPassed) : false;
+
+      const summaryEl = u.$('[data-ch-prog-summary]', root);
+      if (summaryEl) {
+        summaryEl.innerHTML = `
+          ${ui.ring(pct, 78, 8, ch.kelas === 10 ? '#0EA5E9' : ch.kelas === 11 ? '#6366F1' : '#10B981')}
+          <div>
+            <div class="eyebrow">Penguasaan Bab</div>
+            <div class="fw-8 t-sm c-ink mt-1">${readDone ? '✓ Materi dibaca' : '○ Materi belum selesai'}</div>
+            <div class="fw-7 t-xs c-muted mt-1">Video: <b>${watchedCount}/${chVideos.length} ditonton</b></div>
+            <div class="fw-7 t-xs c-muted mt-1">Buku &amp; Rangkuman: <b>${readPdfsCount}/${totalChDocs} dibaca</b></div>
+            <div class="fw-7 t-xs c-muted mt-1">Kuis: <b>${st.quiz != null ? `${st.quiz}/${ch.quiz.length}` : 'Belum dikerjakan'}</b></div>
+          </div>`;
+      }
+      const checkEl = u.$('[data-ch-checklist-box]', root);
+      if (checkEl) {
+        checkEl.innerHTML = `
+          <div class="eyebrow">Target Tuntas Bab (≥ 80% = Tuntas)</div>
+          <h3 class="h-card c-ink mt-1 mb-3">Checklist Penguasaan (4 Komponen)</h3>
+          <ul class="checklist">
+            <li>
+              <span class="check-dot ${watchedCount >= chVideos.length && chVideos.length ? 'on' : ''}"><i data-lucide="check"></i></span>
+              <span>Video Materi 40% (${watchedCount}/${chVideos.length} · +20 XP/video)</span>
+            </li>
+            <li>
+              <span class="check-dot ${readPdfsCount >= totalChDocs ? 'on' : ''}"><i data-lucide="check"></i></span>
+              <span>Buku Paket &amp; Cheat Sheet 25% (${readPdfsCount}/${totalChDocs} · +15 XP)</span>
+            </li>
+            <li>
+              <span class="check-dot ${readDone ? 'on' : ''}"><i data-lucide="check"></i></span>
+              <span>Bacaan Artikel Materi 10% (${readDone ? 'Selesai' : 'Belum dibaca'})</span>
+            </li>
+            <li>
+              <span class="check-dot ${quizPassed ? 'on' : ''}"><i data-lucide="check"></i></span>
+              <span>Kuis Evaluasi Bab 25% (${st.quiz != null ? `${st.quiz}/${ch.quiz.length}` : 'Belum dikerjakan'})</span>
+            </li>
+          </ul>`;
+        u.icons(checkEl);
+      }
+    };
+
     const onProgressUpdated = () => {
       if (!openChapterId) render();
+      else syncOpenChapterProgressDom();
     };
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       window.addEventListener('eko:progress-updated', onProgressUpdated);

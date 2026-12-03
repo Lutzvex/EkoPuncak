@@ -222,7 +222,7 @@ window.EK = window.EkoPuncak;
     return { done: Math.min(totalPdfs, done), total: totalPdfs };
   }
 
-  /** Hitung progres Kuis Bab / Pos Naik Gunung (bobot 25%) */
+  /** Hitung progres Kuis Evaluasi Bab secara murni dari pengerjaan kuis bab (bobot 25%) */
   function computeChapterQuizPos(ch, userState, trail, trailState) {
     const chSt = (userState && userState.chapters && userState.chapters[ch.id]) || {};
     const quizTotal = Math.max(1, Array.isArray(ch.quiz) ? ch.quiz.length : 3);
@@ -247,9 +247,9 @@ window.EK = window.EkoPuncak;
     }
     const currentTrailPos = Math.max(0, Number(trailState && trailState.pos) || 0);
     const posPassed = posIndex > 0 && currentTrailPos >= posIndex;
-    const quizPassed = quizRatio >= 0.8;
-    const passed = posPassed || quizPassed;
-    const score = passed ? 25 : quizRatio * 25;
+    const quizPassed = chSt.quiz != null && quizRatio >= 0.8;
+    const passed = quizPassed;
+    const score = quizPassed ? 25 : quizRatio * 25;
 
     return {
       posIndex,
@@ -307,8 +307,9 @@ window.EK = window.EkoPuncak;
   }
 
   /**
-   * Hitung progres 1 Bab (0% – 100%) dari 4 komponen bobot nyata:
-   *   Video (30%) + PDF (15%) + Kuis/Pos Gunung (25%) + Bank Soal HOTS (30%) = 100%
+   * Hitung progres 1 Bab di Belajar & Materi (0% - 100%) murni dari aksi nyata bab ini:
+   *   Video Materi (40%) + PDF Buku Paket & Cheat Sheet (25%) + Bacaan Artikel (10%) + Kuis Bab (25%) = 100%
+   *   (Terpisah ketat dari status Pos Naik Gunung dan Bank Soal HOTS agar tidak muncul angka 25% otomatis).
    */
   function computeChapterProgressDetail(ch, userState, ctx = {}) {
     if (!ch) return null;
@@ -319,25 +320,34 @@ window.EK = window.EkoPuncak;
     const trail = ctx.trail || trails.find((t) => t.id === trailId) || null;
     const trailState = (S.mountain && S.mountain[trailId]) || { pos: 0, summits: 0, best: null };
     const hotsBank = ctx.hotsBank || (EK.data && EK.data.hotsBank) || null;
+    const chSt = (S.chapters && S.chapters[ch.id]) || {};
 
     const vid = countChapterVideosWatched(ch, S.videosWatched);
     const pdf = countChapterPdfsRead(ch, S.pdfsRead);
     const qp = computeChapterQuizPos(ch, S, trail, trailState);
     const hots = computeChapterHots(ch, S, hotsBank);
 
-    const videoScore = vid.total > 0 ? (vid.done / vid.total) * 30 : 0;
-    const pdfScore = pdf.total > 0 ? (pdf.done / pdf.total) * 15 : 0;
-    const quizPosScore = qp.score;
-    const hotsScore = hots.score;
+    const videoWeight = vid.total > 0 ? 40 : 0;
+    const pdfWeight = pdf.total > 0 ? 25 : 0;
+    const readWeight = 10;
+    const quizWeight = 25;
+    const totalWeight = Math.max(1, videoWeight + pdfWeight + readWeight + quizWeight);
 
-    const rawProgress = Math.max(0, Math.min(100, videoScore + pdfScore + quizPosScore + hotsScore));
+    const videoScore = vid.total > 0 ? (vid.done / vid.total) * videoWeight : 0;
+    const pdfScore = pdf.total > 0 ? (pdf.done / pdf.total) * pdfWeight : 0;
+    const readDone = Boolean(chSt.read);
+    const readScore = readDone ? readWeight : 0;
+    const quizScore = qp.score;
+
+    const weightedSum = videoScore + pdfScore + readScore + quizScore;
+    const rawProgress = Math.max(0, Math.min(100, (weightedSum / totalWeight) * 100));
     const progress = rawProgress > 0 ? Math.max(1, Math.min(100, Math.round(rawProgress))) : 0;
 
     const allCoreDone =
       (vid.total === 0 || vid.done >= vid.total) &&
       (pdf.total === 0 || pdf.done >= pdf.total) &&
-      qp.passed &&
-      (hots.total === 0 || hots.solved >= hots.total);
+      readDone &&
+      qp.quizPassed;
     const isMastered = progress >= 80 || allCoreDone;
 
     return {
@@ -353,8 +363,9 @@ window.EK = window.EkoPuncak;
       isMastered,
       chapterRef: ch,
       components: {
-        video: { done: vid.done, total: vid.total, score: videoScore, max: 30 },
-        pdf: { done: pdf.done, total: pdf.total, score: pdfScore, max: 15 },
+        video: { done: vid.done, total: vid.total, score: videoScore, max: videoWeight },
+        pdf: { done: pdf.done, total: pdf.total, score: pdfScore, max: pdfWeight },
+        read: { done: readDone ? 1 : 0, total: 1, score: readScore, max: readWeight },
         quizPos: qp,
         hots,
       },
@@ -425,7 +436,13 @@ window.EK = window.EkoPuncak;
     const masteredChapters = chapters.filter((c) => c.isMastered);
     const masteredChaptersCount = masteredChapters.length;
     const classMasteryPct = totalChapters > 0
-      ? (sumRawProgress > 0 ? Math.max(1, Math.min(100, Math.round(sumProgress / totalChapters))) : 0)
+      ? (sumRawProgress > 0 ? Math.max(1, Math.min(100, Math.round(sumRawProgress / totalChapters))) : 0)
+      : 0;
+    const hotsAccuracyPct = hotsAttemptedGrade > 0
+      ? Math.round((hotsCorrectGrade / hotsAttemptedGrade) * 100)
+      : 0;
+    const hotsMasteryPct = hotsTotalGrade > 0 && hotsCorrectGrade > 0
+      ? Math.max(1, Math.min(100, Math.round((hotsCorrectGrade / hotsTotalGrade) * 100)))
       : 0;
 
     /* 2. Rekomendasi Bab Berikutnya (Bab pertama yang progress < 80%) */
@@ -581,6 +598,8 @@ window.EK = window.EkoPuncak;
       hotsAttemptedGrade,
       hotsCorrectGrade,
       hotsTotalGrade,
+      hotsAccuracyPct,
+      hotsMasteryPct,
 
       /* Lencana (24 per Kelas) */
       achievements,

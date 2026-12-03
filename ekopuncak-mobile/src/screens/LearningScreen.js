@@ -238,30 +238,32 @@ export default function LearningScreen({ navigation, route }) {
           {tb.subtitle}
         </T>
 
-        <View style={styles.btnRow}>
+        <View style={{ gap: 8, marginTop: 8 }}>
           <TouchableOpacity
             onPress={() => setTextbookModal(tb)}
-            style={[styles.actBtn, { backgroundColor: gTheme.color, flex: 1 }]}
+            style={[styles.actBtn, { backgroundColor: gTheme.color, width: '100%' }]}
           >
             <Ionicons name="book-outline" size={14} color="#FFFFFF" />
             <T style={styles.actBtnWhite}>Baca Bab Ini</T>
           </TouchableOpacity>
-          <TouchableOpacity
-            onPress={() => handleDownloadTextbook(tb)}
-            style={[styles.actBtn, { backgroundColor: theme.elevated, borderColor: theme.border, borderWidth: 1 }]}
-          >
-            <Ionicons name="download-outline" size={14} color={theme.text} />
-            <T style={[styles.actBtnDark, { color: theme.text }]}>Unduh</T>
-          </TouchableOpacity>
-          {linkedChapter ? (
+          <View style={styles.btnRow}>
             <TouchableOpacity
-              onPress={() => setCheatSheetModal(linkedChapter)}
-              style={[styles.actBtn, { backgroundColor: theme.amberSoft, borderColor: '#FDE68A', borderWidth: 1 }]}
+              onPress={() => handleDownloadTextbook(tb)}
+              style={[styles.actBtn, { backgroundColor: theme.elevated, borderColor: theme.border, borderWidth: 1, flex: 1 }]}
             >
-              <Ionicons name="flash-outline" size={13} color="#B45309" />
-              <T style={[styles.actBtnDark, { color: '#B45309' }]}>Cheat Sheet</T>
+              <Ionicons name="download-outline" size={14} color={theme.text} />
+              <T style={[styles.actBtnDark, { color: theme.text }]} numberOfLines={1}>Unduh</T>
             </TouchableOpacity>
-          ) : null}
+            {linkedChapter ? (
+              <TouchableOpacity
+                onPress={() => setCheatSheetModal(linkedChapter)}
+                style={[styles.actBtn, { backgroundColor: theme.amberSoft, borderColor: '#FDE68A', borderWidth: 1, flex: 1 }]}
+              >
+                <Ionicons name="flash-outline" size={13} color="#B45309" />
+                <T style={[styles.actBtnDark, { color: '#B45309' }]} numberOfLines={1}>Cheat Sheet</T>
+              </TouchableOpacity>
+            ) : null}
+          </View>
         </View>
       </View>
     );
