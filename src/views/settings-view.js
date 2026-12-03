@@ -955,6 +955,9 @@ window.EK = window.EkoPuncak;
             return;
           }
           const meta = GRADE_OPTIONS.find((g) => g.grade === targetGrade) || GRADE_OPTIONS[1];
+          const lc = (txt, key) => (EK.i18n && EK.i18n.localizeContent ? EK.i18n.localizeContent(txt, key) : txt);
+          const locPhase = (g) => (EK.i18n && EK.i18n.localizePhase ? EK.i18n.localizePhase(g) : (g === 10 ? t('common.phaseE') : g === 11 ? t('common.phaseF1') : t('common.phaseF2')));
+          const targetBadge = `${t('common.gradeLabel', { grade: targetGrade })} · ${locPhase(targetGrade)}`;
           const m = u.modal({
             size: 'sm',
             html: `
@@ -965,8 +968,8 @@ window.EK = window.EkoPuncak;
               </div>
               <div class="modal-body stack-3">
                 <div class="well p-3">
-                  <div class="fw-9 t-sm c-ink">Kelas ${myGrade} SMA → ${meta.badge}</div>
-                  <div class="t-xs fw-7 c-muted mt-1">${u.esc(meta.desc)}</div>
+                  <div class="fw-9 t-sm c-ink">${u.esc(t('common.gradeLabel', { grade: myGrade }))} → ${u.esc(targetBadge)}</div>
+                  <div class="t-xs fw-7 c-muted mt-1">${u.esc(lc(meta.desc, `set:gopt:${targetGrade}`))}</div>
                 </div>
                 <p class="t-sm fw-6 c-muted">Seluruh kurikulum, gunung, Bank Soal HOTS, Study Room, dan Liga akan disesuaikan ke <b>Kelas ${targetGrade} SMA</b>. Total XP dan lencanamu tetap aman.</p>
               </div>

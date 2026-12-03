@@ -156,7 +156,7 @@ EK.views = EK.views || {};
               ${ui.heroMountainArt()}
               <div class="relative" style="z-index:1">
                 <div class="flex items-center flex-wrap gap-2 mb-3">
-                  <span class="badge t-green badge-solid"><i data-lucide="mountain-snow"></i>LEVEL ${lv.level} · ${u.esc(lv.title.toUpperCase())}</span>
+                  <span class="badge t-green badge-solid"><i data-lucide="mountain-snow"></i>LEVEL ${lv.level} · ${u.esc((EK.i18n && EK.i18n.localizeRankTitle ? EK.i18n.localizeRankTitle(lv.level, lv.title) : lv.title).toUpperCase())}</span>
                   <span class="badge badge-solid ${eco.cls}">${u.esc(gradeBadgeLabel)}</span>
                   <span class="badge badge-outline" data-no-translate="true">${u.esc(S.user.school)}</span>
                 </div>
