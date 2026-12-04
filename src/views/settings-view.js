@@ -15,32 +15,38 @@ window.EK = window.EkoPuncak;
   ];
 
   const FAQ_ITEMS = [
-    {
-      id: 'faq-mountain',
-      q: 'Bagaimana cara menaklukkan Pos di Peta Naik Gunung?',
-      a: 'Setiap Pos mewakili satu bab Ekonomi sesuai tingkat kelasmu. Buka Pos aktif, pelajari materi atau langsung ikuti kuis 5 opsi (A–E). Raih skor minimal 60% untuk membuka Pos berikutnya dan dapatkan bonus XP serta rekor waktu Puncak!',
-    },
-    {
-      id: 'faq-league',
-      q: 'Bagaimana sistem promosi di 5 Liga Ekonomi?',
-      a: 'Semua akun baru mulai dari Liga Perunggu (0 XP). Kumpulkan XP dari menonton video, membaca PDF, menyelesaikan Bank Soal HOTS, Quiz Battle, dan Misi Harian untuk naik ke Liga Perak (500 XP), Emas (1.500 XP), Safir (3.000 XP), hingga Liga Zamrud (5.000+ XP).',
-    },
-    {
-      id: 'faq-hots',
-      q: 'Apa bedanya Mode Latihan dan Mode Tryout di Bank Soal HOTS?',
-      a: 'Mode Latihan menampilkan kunci jawaban, rumus kunci, dan pembahasan langkah demi langkah langsung setelah kamu menekan Periksa Jawaban. Mode Tryout dilengkapi timer hitung mundur dan estimasi skor IRT, lalu menampilkan tinjauan penuh saat sesi diselesaikan.',
-    },
-    {
-      id: 'faq-tutor',
-      q: 'Apakah EkoTutor AI bisa menjawab dalam bahasa asing dan membaca soal HOTS?',
-      a: 'Ya! Klik tombol "Tanya Soal Ini ke EkoTutor AI" pada pembahasan soal mana pun untuk langsung membedah alur hitungannya. Saat kamu mengganti bahasa aplikasi di Pengaturan → Bahasa, EkoTutor AI juga otomatis merespons dalam bahasa pilihanmu.',
-    },
-    {
-      id: 'faq-sync',
-      q: 'Apakah progres dan tema tersimpan saat berpindah antara Web dan Aplikasi HP?',
-      a: 'Ya. Profil, XP, progres soal HOTS, tema gelap/terang, bahasa, notifikasi, dan pengaturan aksesibilitas tersinkron otomatis dua arah ke akunmu di semua perangkat.',
-    },
+    { id: 'faq-mountain', qKey: 'help.faq.1.q', aKey: 'help.faq.1.a' },
+    { id: 'faq-league', qKey: 'help.faq.2.q', aKey: 'help.faq.2.a' },
+    { id: 'faq-hots', qKey: 'help.faq.3.q', aKey: 'help.faq.3.a' },
+    { id: 'faq-tutor', qKey: 'help.faq.4.q', aKey: 'help.faq.4.a' },
+    { id: 'faq-translate', qKey: 'help.faq.5.q', aKey: 'help.faq.5.a' },
+    { id: 'faq-sync', qKey: 'help.faq.6.q', aKey: 'help.faq.6.a' },
   ];
+
+  function mapSecurityErr(code, t) {
+    switch (code) {
+      case 'CURRENT_PASSWORD_REQUIRED': return t('accountSec.errCurrentPasswordRequired');
+      case 'WRONG_CURRENT_PASSWORD': return t('accountSec.errWrongCurrentPassword');
+      case 'PASSWORD_MIN_LENGTH': return t('accountSec.errPasswordMinLength');
+      case 'PASSWORD_MISMATCH': return t('accountSec.errPasswordMismatch');
+      case 'PASSWORD_SAME': return t('accountSec.errPasswordSame');
+      case 'INVALID_EMAIL': return t('accountSec.errInvalidEmail');
+      case 'SAME_EMAIL': return t('accountSec.errSameEmail');
+      case 'EMAIL_TAKEN': return t('accountSec.errEmailTaken');
+      case 'RATE_LIMITED': return t('accountSec.errRateLimit');
+      case 'SESSION_EXPIRED': return t('accountSec.errSessionExpired');
+      default: return t('accountSec.errGeneric');
+    }
+  }
+
+  function mapFeedbackErr(res, t) {
+    const code = res && res.code;
+    if (code === 'MIN_LENGTH') return t('feedback.errMinLength');
+    if (code === 'MAX_LENGTH') return t('feedback.errMaxLength');
+    if (code === 'RATE_LIMITED' || (res && res.status === 429)) return t('feedback.errRateLimit');
+    if (code === 'UNAUTHORIZED' || (res && res.status === 401)) return t('feedback.errAuth');
+    return t('feedback.errFailed');
+  }
 
   EK.views.settings = function renderSettings(root) {
     const store = EK.store;
@@ -52,9 +58,34 @@ window.EK = window.EkoPuncak;
       mobileView: 'list', // 'list' | 'detail'
       langSearch: '',
       openFaq: new Set(['faq-mountain']),
-      feedbackCategory: 'saran',
+      feedbackCategory: 'feature',
       feedbackRating: 5,
+      feedbackMessage: '',
+      feedbackBusy: false,
+      feedbackStatus: null,
+      secLoaded: false,
+      secInfo: {
+        isCloudSession: true,
+        isGoogleOnly: false,
+        isOAuthOnly: false,
+        email: '',
+        pendingNewEmail: '',
+      },
+      pwdBusy: false,
+      pwdStatus: null,
+      emailBusy: false,
+      emailStatus: null,
     };
+
+    function refreshSecurityInfo() {
+      if (!EK.db || !EK.db.auth || typeof EK.db.auth.getSecurityInfo !== 'function') return;
+      EK.db.auth.getSecurityInfo().then((info) => {
+        if (destroyed || !info) return;
+        ui.secInfo = info;
+        ui.secLoaded = true;
+        if (ui.activePanel === 'profile') render();
+      }).catch(() => {});
+    }
 
     function getThemeShortLabel(mode) {
       if (mode === 'dark') return t('theme.darkShort');
@@ -171,8 +202,9 @@ window.EK = window.EkoPuncak;
                 </div>
                 <div class="cols-2" style="gap:12px">
                   <div>
-                    <label class="t-xs fw-8 c-muted block mb-1" for="inpEmail">${u.esc(t('settings.accountEmail'))}</label>
-                    <input id="inpEmail" class="input" type="email" value="${u.esc(S.user.email || '')}" />
+                    <label class="t-xs fw-8 c-muted block mb-1" for="inpEmail">${u.esc(t('accountSec.currentEmailLabel'))}</label>
+                    <input id="inpEmail" class="input" type="email" value="${u.esc(ui.secInfo.email || S.user.email || '')}" readonly style="opacity:0.82;cursor:not-allowed" data-no-translate="true" />
+                    <div class="t-xs fw-6 c-muted mt-1">${u.esc(t('accountSec.emailEditHint'))}</div>
                   </div>
                   <div>
                     <label class="t-xs fw-8 c-muted block mb-1" for="inpMotto">${u.esc(t('settings.studyMotto'))}</label>
@@ -185,6 +217,103 @@ window.EK = window.EkoPuncak;
                   </button>
                 </div>
               </form>
+
+              <div class="well p-4 stack-4" id="accountSecuritySection">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                  <div class="flex items-center gap-2">
+                    <i data-lucide="shield-check" class="ic-md c-emerald"></i>
+                    <div>
+                      <div class="t-sm fw-9 c-ink">${u.esc(t('accountSec.title'))}</div>
+                      <div class="t-xs fw-6 c-muted">${u.esc(t('accountSec.subtitle'))}</div>
+                    </div>
+                  </div>
+                  ${ui.secInfo.isGoogleOnly ? `<span class="badge badge-indigo"><i data-lucide="shield" class="ic-xs"></i><span>${u.esc(t('accountSec.oauthGoogleBadge'))}</span></span>` : ''}
+                </div>
+
+                ${ui.secInfo.isOAuthOnly ? `
+                  <div class="well p-3 t-xs fw-7 c-ink" style="border-left:3px solid var(--indigo,#6366F1)">
+                    ${u.esc(t('accountSec.oauthGoogleNotice'))}
+                  </div>
+                ` : ''}
+
+                ${ui.secInfo.pendingNewEmail ? `
+                  <div class="well p-3 t-xs fw-7 c-ink" style="border-left:3px solid var(--amber,#D97706)">
+                    ${u.esc(t('accountSec.pendingEmailNotice', { email: ui.secInfo.pendingNewEmail }))}
+                  </div>
+                ` : ''}
+
+                <form id="changePasswordForm" class="stack-3" autocomplete="off">
+                  <div class="t-xs fw-9 c-muted uppercase">${u.esc(ui.secInfo.isOAuthOnly ? t('accountSec.setPasswordTitle') : t('accountSec.changePasswordTitle'))}</div>
+                  ${!ui.secInfo.isOAuthOnly ? `
+                    <div>
+                      <label class="t-xs fw-8 c-muted block mb-1" for="inpCurPwd">${u.esc(t('accountSec.currentPasswordLabel'))}</label>
+                      <div class="flex gap-2">
+                        <input id="inpCurPwd" class="input flex-1" type="password" autocomplete="current-password" placeholder="${u.esc(t('accountSec.currentPasswordPlaceholder'))}" required />
+                        <button type="button" class="btn btn-white btn-xs shrink-0" data-toggle-pwd="inpCurPwd">${u.esc(t('accountSec.showPassword'))}</button>
+                      </div>
+                    </div>
+                  ` : ''}
+                  <div class="cols-2" style="gap:10px">
+                    <div>
+                      <label class="t-xs fw-8 c-muted block mb-1" for="inpNewPwd">${u.esc(t('accountSec.newPasswordLabel'))}</label>
+                      <div class="flex gap-2">
+                        <input id="inpNewPwd" class="input flex-1" type="password" autocomplete="new-password" minlength="8" placeholder="${u.esc(t('accountSec.newPasswordPlaceholder'))}" required />
+                        <button type="button" class="btn btn-white btn-xs shrink-0" data-toggle-pwd="inpNewPwd">${u.esc(t('accountSec.showPassword'))}</button>
+                      </div>
+                    </div>
+                    <div>
+                      <label class="t-xs fw-8 c-muted block mb-1" for="inpConfirmPwd">${u.esc(t('accountSec.confirmPasswordLabel'))}</label>
+                      <div class="flex gap-2">
+                        <input id="inpConfirmPwd" class="input flex-1" type="password" autocomplete="new-password" minlength="8" placeholder="${u.esc(t('accountSec.confirmPasswordPlaceholder'))}" required />
+                        <button type="button" class="btn btn-white btn-xs shrink-0" data-toggle-pwd="inpConfirmPwd">${u.esc(t('accountSec.showPassword'))}</button>
+                      </div>
+                    </div>
+                  </div>
+                  ${ui.pwdStatus ? `
+                    <div class="t-xs fw-7 p-2" style="border-radius:10px;background:${ui.pwdStatus.type === 'success' ? 'rgba(16,185,129,0.12)' : 'rgba(239,68,68,0.12)'};color:${ui.pwdStatus.type === 'success' ? '#047857' : '#DC2626'}">
+                      ${u.esc(ui.pwdStatus.text)}
+                    </div>
+                  ` : ''}
+                  <div class="flex justify-end">
+                    <button type="submit" id="btnSavePassword" class="btn btn-primary btn-sm" ${ui.pwdBusy ? 'disabled' : ''}>
+                      <i data-lucide="key-round" class="ic-sm"></i>
+                      <span>${u.esc(ui.pwdBusy ? t('accountSec.updatingBtn') : (ui.secInfo.isOAuthOnly ? t('accountSec.setPasswordBtn') : t('accountSec.savePasswordBtn')))}</span>
+                    </button>
+                  </div>
+                </form>
+
+                <hr style="border:0;border-top:1px solid var(--line,#E2E8F0);margin:2px 0" />
+
+                <form id="changeEmailForm" class="stack-3" autocomplete="off">
+                  <div class="t-xs fw-9 c-muted uppercase">${u.esc(t('accountSec.changeEmailTitle'))}</div>
+                  <div class="${ui.secInfo.isOAuthOnly ? '' : 'cols-2'}" style="gap:10px">
+                    <div>
+                      <label class="t-xs fw-8 c-muted block mb-1" for="inpNewEmail">${u.esc(t('accountSec.newEmailLabel'))}</label>
+                      <input id="inpNewEmail" class="input" type="email" autocomplete="email" placeholder="${u.esc(t('accountSec.newEmailPlaceholder'))}" required />
+                    </div>
+                    ${!ui.secInfo.isOAuthOnly ? `
+                      <div>
+                        <label class="t-xs fw-8 c-muted block mb-1" for="inpEmailVerifyPwd">${u.esc(t('accountSec.confirmPasswordForEmail'))}</label>
+                        <div class="flex gap-2">
+                          <input id="inpEmailVerifyPwd" class="input flex-1" type="password" autocomplete="current-password" placeholder="${u.esc(t('accountSec.currentPasswordPlaceholder'))}" required />
+                          <button type="button" class="btn btn-white btn-xs shrink-0" data-toggle-pwd="inpEmailVerifyPwd">${u.esc(t('accountSec.showPassword'))}</button>
+                        </div>
+                      </div>
+                    ` : ''}
+                  </div>
+                  ${ui.emailStatus ? `
+                    <div class="t-xs fw-7 p-2" style="border-radius:10px;background:${ui.emailStatus.type === 'success' ? 'rgba(16,185,129,0.12)' : 'rgba(239,68,68,0.12)'};color:${ui.emailStatus.type === 'success' ? '#047857' : '#DC2626'}">
+                      ${u.esc(ui.emailStatus.text)}
+                    </div>
+                  ` : ''}
+                  <div class="flex justify-end">
+                    <button type="submit" id="btnSaveEmail" class="btn btn-indigo btn-sm" ${ui.emailBusy ? 'disabled' : ''}>
+                      <i data-lucide="mail" class="ic-sm"></i>
+                      <span>${u.esc(ui.emailBusy ? t('accountSec.updatingBtn') : t('accountSec.saveEmailBtn'))}</span>
+                    </button>
+                  </div>
+                </form>
+              </div>
             </div>
           `;
         }
@@ -609,7 +738,6 @@ window.EK = window.EkoPuncak;
         }
 
         case 'help': {
-          const lc = (txt, key) => (EK.i18n && EK.i18n.localizeContent ? EK.i18n.localizeContent(txt, key) : txt);
           return `
             <div class="set-detail-card" data-panel-id="help">
               <div class="set-detail-head">
@@ -625,10 +753,10 @@ window.EK = window.EkoPuncak;
                   return `
                     <div class="faq-item">
                       <button type="button" class="faq-q" data-faq-toggle="${item.id}" aria-expanded="${open}">
-                        <span>${u.esc(lc(item.q, `faq:q:${item.id}`))}</span>
+                        <span>${u.esc(t(item.qKey))}</span>
                         <span>${open ? '−' : '+'}</span>
                       </button>
-                      ${open ? `<div class="faq-a">${u.esc(lc(item.a, `faq:a:${item.id}`))}</div>` : ''}
+                      ${open ? `<div class="faq-a">${u.esc(t(item.aKey))}</div>` : ''}
                     </div>`;
                 }).join('')}
               </div>
@@ -637,6 +765,7 @@ window.EK = window.EkoPuncak;
         }
 
         case 'feedback': {
+          const msgLen = ui.feedbackMessage.trim().length;
           return `
             <div class="set-detail-card" data-panel-id="feedback">
               <div class="set-detail-head">
@@ -651,10 +780,10 @@ window.EK = window.EkoPuncak;
                   <label class="t-xs fw-9 c-muted uppercase block mb-2">${u.esc(t('settings.feedbackCatLabel'))}</label>
                   <div class="flex flex-wrap gap-2">
                     ${[
-                      { id: 'saran', icon: 'lightbulb', label: t('settings.feedbackCatIdea') },
+                      { id: 'feature', icon: 'lightbulb', label: t('settings.feedbackCatIdea') },
                       { id: 'bug', icon: 'bug', label: t('settings.feedbackCatBug') },
-                      { id: 'konten', icon: 'book-open', label: t('settings.feedbackCatContent') },
-                      { id: 'lainnya', icon: 'sparkles', label: t('settings.feedbackCatOther') },
+                      { id: 'content', icon: 'book-open', label: t('settings.feedbackCatContent') },
+                      { id: 'other', icon: 'sparkles', label: t('settings.feedbackCatOther') },
                     ].map((cat) => `
                       <button type="button" class="btn btn-xs ${ui.feedbackCategory === cat.id ? 'btn-primary' : 'btn-white'}" data-fb-cat="${cat.id}">
                         <i data-lucide="${cat.icon}" class="ic-xs"></i><span>${u.esc(cat.label)}</span>
@@ -675,12 +804,24 @@ window.EK = window.EkoPuncak;
                 </div>
 
                 <div>
-                  <label class="t-xs fw-9 c-muted uppercase block mb-1" for="fbMessageInput">${u.esc(t('settings.feedbackMsgLabel'))}</label>
-                  <textarea id="fbMessageInput" class="input" rows="4" placeholder="${u.esc(t('settings.feedbackMsgPlaceholder'))}" required></textarea>
+                  <div class="flex items-center justify-between gap-2 mb-1">
+                    <label class="t-xs fw-9 c-muted uppercase" for="fbMessageInput">${u.esc(t('settings.feedbackMsgLabel'))}</label>
+                    <span id="fbCharCounter" class="t-xs fw-7 ${msgLen > 2000 ? 'c-red' : 'c-muted'}">${u.esc(t('feedback.charCount', { count: msgLen }))}</span>
+                  </div>
+                  <textarea id="fbMessageInput" class="input" rows="4" maxlength="2000" placeholder="${u.esc(t('settings.feedbackMsgPlaceholder'))}" required>${u.esc(ui.feedbackMessage)}</textarea>
                 </div>
 
+                ${ui.feedbackStatus ? `
+                  <div class="t-xs fw-7 p-2" style="border-radius:10px;background:${ui.feedbackStatus.type === 'success' ? 'rgba(16,185,129,0.12)' : 'rgba(239,68,68,0.12)'};color:${ui.feedbackStatus.type === 'success' ? '#047857' : '#DC2626'}">
+                    ${u.esc(ui.feedbackStatus.text)}
+                  </div>
+                ` : ''}
+
                 <div class="flex justify-end">
-                  <button type="submit" id="btnSubmitFeedback" class="btn btn-primary btn-sm"><i data-lucide="send" class="ic-sm"></i><span>${u.esc(t('feedback.submit'))}</span></button>
+                  <button type="submit" id="btnSubmitFeedback" class="btn btn-primary btn-sm" ${ui.feedbackBusy ? 'disabled' : ''}>
+                    <i data-lucide="send" class="ic-sm"></i>
+                    <span>${u.esc(ui.feedbackBusy ? t('settings.sending') : t('feedback.submit'))}</span>
+                  </button>
                 </div>
               </form>
             </div>
@@ -928,15 +1069,122 @@ window.EK = window.EkoPuncak;
           e.preventDefault();
           const name = u.$('#inpFullName', root)?.value.trim() || S.user.name;
           const school = u.$('#inpSchool', root)?.value.trim() || S.user.school;
-          const email = u.$('#inpEmail', root)?.value.trim() || S.user.email;
           const motto = u.$('#inpMotto', root)?.value.trim() || '';
           const avatarInitials = (S.user.avatarInitials || u.initials(name)).slice(0, 2).toUpperCase();
           if (school && EK.schools && !EK.schools.isKnown(school)) {
-            EK.schools.addCustom(school, { createdBy: email });
+            EK.schools.addCustom(school, { createdBy: S.user.email });
           }
-          store.updateProfile({ name, school, email, kelas: myGrade, avatarInitials, motto });
+          store.updateProfile({ name, school, kelas: myGrade, avatarInitials, motto });
           if (EK.audio) EK.audio.correct();
           u.toast(t('common.saved'), { type: 'success', sub: `${name} · ${school}` });
+          render();
+        });
+
+        u.$$('[data-toggle-pwd]', root).forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const targetId = btn.getAttribute('data-toggle-pwd');
+            const inp = targetId ? u.$(`#${targetId}`, root) : null;
+            if (!inp) return;
+            const revealing = inp.type === 'password';
+            inp.type = revealing ? 'text' : 'password';
+            btn.textContent = revealing ? t('accountSec.hidePassword') : t('accountSec.showPassword');
+          });
+        });
+
+        u.$('#changePasswordForm', root)?.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          if (ui.pwdBusy) return;
+          const curPwd = u.$('#inpCurPwd', root)?.value || '';
+          const newPwd = u.$('#inpNewPwd', root)?.value || '';
+          const confirmPwd = u.$('#inpConfirmPwd', root)?.value || '';
+
+          if (!ui.secInfo.isOAuthOnly && !curPwd) {
+            ui.pwdStatus = { type: 'error', text: t('accountSec.errCurrentPasswordRequired') };
+            render();
+            return;
+          }
+          if (newPwd.length < 8) {
+            ui.pwdStatus = { type: 'error', text: t('accountSec.errPasswordMinLength') };
+            render();
+            return;
+          }
+          if (newPwd !== confirmPwd) {
+            ui.pwdStatus = { type: 'error', text: t('accountSec.errPasswordMismatch') };
+            render();
+            return;
+          }
+
+          ui.pwdBusy = true;
+          ui.pwdStatus = null;
+          render();
+
+          const res = EK.db && EK.db.auth && typeof EK.db.auth.changePassword === 'function'
+            ? await EK.db.auth.changePassword({ currentPassword: curPwd, newPassword: newPwd, confirmPassword: confirmPwd })
+            : { ok: false, code: 'GENERIC' };
+
+          ui.pwdBusy = false;
+          if (res && res.ok) {
+            const msg = res.wasOAuthSet ? t('accountSec.passwordSetSuccess') : t('accountSec.passwordUpdatedSuccess');
+            ui.pwdStatus = { type: 'success', text: msg };
+            if (EK.audio) EK.audio.correct();
+            u.toast(msg, { type: 'success' });
+            refreshSecurityInfo();
+          } else {
+            const errTxt = mapSecurityErr(res && res.code, t);
+            ui.pwdStatus = { type: 'error', text: errTxt };
+            u.toast(errTxt, { type: 'error' });
+          }
+          render();
+        });
+
+        u.$('#changeEmailForm', root)?.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          if (ui.emailBusy) return;
+          const newEmail = (u.$('#inpNewEmail', root)?.value || '').trim().toLowerCase();
+          const curPwd = u.$('#inpEmailVerifyPwd', root)?.value || '';
+          const currentEmail = String(ui.secInfo.email || S.user.email || '').trim().toLowerCase();
+
+          if (!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(newEmail)) {
+            ui.emailStatus = { type: 'error', text: t('accountSec.errInvalidEmail') };
+            render();
+            return;
+          }
+          if (newEmail === currentEmail) {
+            ui.emailStatus = { type: 'error', text: t('accountSec.errSameEmail') };
+            render();
+            return;
+          }
+          if (!ui.secInfo.isOAuthOnly && !curPwd) {
+            ui.emailStatus = { type: 'error', text: t('accountSec.errCurrentPasswordRequired') };
+            render();
+            return;
+          }
+
+          ui.emailBusy = true;
+          ui.emailStatus = null;
+          render();
+
+          const res = EK.db && EK.db.auth && typeof EK.db.auth.changeEmail === 'function'
+            ? await EK.db.auth.changeEmail({ newEmail, currentPassword: curPwd })
+            : { ok: false, code: 'GENERIC' };
+
+          ui.emailBusy = false;
+          if (res && res.ok) {
+            const msg = res.immediate
+              ? t('accountSec.emailUpdatedImmediate', { email: res.email || newEmail })
+              : t('accountSec.emailChangeSent', { email: res.pendingEmail || newEmail });
+            ui.emailStatus = { type: 'success', text: msg };
+            if (!res.immediate) {
+              ui.secInfo = { ...ui.secInfo, pendingNewEmail: res.pendingEmail || newEmail };
+            }
+            if (EK.audio) EK.audio.correct();
+            u.toast(msg, { type: 'success' });
+            refreshSecurityInfo();
+          } else {
+            const errTxt = mapSecurityErr(res && res.code, t);
+            ui.emailStatus = { type: 'error', text: errTxt };
+            u.toast(errTxt, { type: 'error' });
+          }
           render();
         });
       }
@@ -1252,36 +1500,78 @@ window.EK = window.EkoPuncak;
         })
       );
 
-      /* 11. Feedback Form -> Supabase `feedback` */
+      /* 11. Feedback Form -> POST /api/feedback (Resend + arsip Supabase) */
       u.$$('[data-fb-cat]', root).forEach((btn) =>
         btn.addEventListener('click', () => {
-          ui.feedbackCategory = btn.getAttribute('data-fb-cat') || 'saran';
+          const msgEl = u.$('#fbMessageInput', root);
+          if (msgEl) ui.feedbackMessage = msgEl.value;
+          ui.feedbackCategory = btn.getAttribute('data-fb-cat') || 'feature';
           render();
         })
       );
       u.$$('[data-fb-star]', root).forEach((btn) =>
         btn.addEventListener('click', () => {
+          const msgEl = u.$('#fbMessageInput', root);
+          if (msgEl) ui.feedbackMessage = msgEl.value;
           ui.feedbackRating = Number(btn.getAttribute('data-fb-star')) || 5;
           render();
         })
       );
+      u.$('#fbMessageInput', root)?.addEventListener('input', (e) => {
+        ui.feedbackMessage = e.target.value || '';
+        const counter = u.$('#fbCharCounter', root);
+        if (counter) {
+          const len = ui.feedbackMessage.trim().length;
+          counter.textContent = t('feedback.charCount', { count: len });
+        }
+      });
       u.$('#feedbackForm', root)?.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (ui.feedbackBusy) return;
         const msgEl = u.$('#fbMessageInput', root);
-        const message = msgEl ? msgEl.value.trim() : '';
-        if (!message) return;
-        const submitBtn = u.$('#btnSubmitFeedback', root);
-        if (submitBtn) submitBtn.disabled = true;
+        const message = (msgEl ? msgEl.value : ui.feedbackMessage).trim();
+        ui.feedbackMessage = msgEl ? msgEl.value : ui.feedbackMessage;
+
+        if (message.length < 10) {
+          const errTxt = t('feedback.errMinLength');
+          ui.feedbackStatus = { type: 'error', text: errTxt };
+          u.toast(errTxt, { type: 'error' });
+          render();
+          return;
+        }
+        if (message.length > 2000) {
+          const errTxt = t('feedback.errMaxLength');
+          ui.feedbackStatus = { type: 'error', text: errTxt };
+          u.toast(errTxt, { type: 'error' });
+          render();
+          return;
+        }
+
+        ui.feedbackBusy = true;
+        ui.feedbackStatus = null;
+        render();
+
         const res = await store.submitFeedback({
           category: ui.feedbackCategory,
           rating: ui.feedbackRating,
           message,
+          currentView: 'settings:feedback',
         });
-        if (submitBtn) submitBtn.disabled = false;
+
+        ui.feedbackBusy = false;
         if (res && res.ok) {
-          if (msgEl) msgEl.value = '';
+          ui.feedbackMessage = '';
+          ui.feedbackCategory = 'feature';
+          ui.feedbackRating = 5;
+          ui.feedbackStatus = { type: 'success', text: t('feedback.sent') };
+          if (EK.audio) EK.audio.correct();
           u.toast(t('feedback.sent'), { type: 'success' });
+        } else {
+          const errTxt = mapFeedbackErr(res, t);
+          ui.feedbackStatus = { type: 'error', text: errTxt };
+          u.toast(errTxt, { type: 'error' });
         }
+        render();
       });
 
       /* Footer Logout */
@@ -1307,16 +1597,21 @@ window.EK = window.EkoPuncak;
     const offLang = typeof store.on === 'function'
       ? store.on('language', () => { if (!destroyed) render(); })
       : null;
+    const offProfile = typeof store.on === 'function'
+      ? store.on('profile', () => { if (!destroyed && ui.activePanel === 'profile') render(); })
+      : null;
     const offContentTr = EK.contentTranslator && typeof EK.contentTranslator.onUpdate === 'function'
-      ? EK.contentTranslator.onUpdate(() => { if (!destroyed && ['grade', 'learning', 'help'].includes(ui.activePanel)) render(); })
+      ? EK.contentTranslator.onUpdate(() => { if (!destroyed && ['grade', 'learning'].includes(ui.activePanel)) render(); })
       : null;
 
     render();
+    refreshSecurityInfo();
 
     return function cleanup() {
       destroyed = true;
       if (typeof offTheme === 'function') offTheme();
       if (typeof offLang === 'function') offLang();
+      if (typeof offProfile === 'function') offProfile();
       if (typeof offContentTr === 'function') offContentTr();
     };
   };

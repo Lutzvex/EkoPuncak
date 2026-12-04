@@ -34,6 +34,8 @@ import {
   sendTestNotification,
 } from '../utils/notifications';
 import AvatarRenderer, { getPreferredFirstName } from '../components/AvatarRenderer';
+import AccountSecurityCard from '../components/AccountSecurityCard';
+import { WidgetSettingsPanel } from '../components/WidgetShowcase';
 import TactileButton from '../components/TactileButton';
 import SchoolPickerModal from '../components/SchoolPickerModal';
 
@@ -44,27 +46,22 @@ const GRADE_OPTIONS = [
 ];
 
 const FAQ_ITEMS = [
-  {
-    id: 'faq-mountain',
-    q: 'Bagaimana cara menaklukkan Pos di Peta Naik Gunung?',
-    a: 'Setiap Pos mewakili satu bab Ekonomi sesuai kelasmu. Selesaikan kuis 5 opsi (A–E) dengan skor minimal 60% untuk membuka Pos selanjutnya dan meraih XP.',
-  },
-  {
-    id: 'faq-league',
-    q: 'Bagaimana cara naik Liga dan sistem Season di Papan Peringkat Nasional?',
-    a: 'Terdapat 7 kasta Liga: Perunggu, Perak, Emas, Safir, Zamrud, Berlian, hingga Zenit berdasarkan XP Musim. Setiap tanggal 1 pukul 00:00 WIB terjadi soft reset ("Turun Kasta") untuk musim baru, sementara XP Total dan Level akunmu selalu permanen.',
-  },
-  {
-    id: 'faq-hots',
-    q: 'Apa beda Mode Latihan dan Tryout di Bank Soal HOTS?',
-    a: 'Mode Latihan memberi pembahasan langkah demi langkah langsung per nomor, sedangkan Mode Tryout dilengkapi timer hitung mundur & analisis skor IRT.',
-  },
-  {
-    id: 'faq-tutor',
-    q: 'Apakah EkoTutor AI mengikuti bahasa yang kupilih?',
-    a: 'Ya! Saat kamu mengganti bahasa di Pengaturan → Bahasa, EkoTutor AI otomatis merespons menggunakan bahasa pilihanmu.',
-  },
+  { id: 'faq-mountain', qKey: 'help.faq.1.q', aKey: 'help.faq.1.a' },
+  { id: 'faq-league', qKey: 'help.faq.2.q', aKey: 'help.faq.2.a' },
+  { id: 'faq-hots', qKey: 'help.faq.3.q', aKey: 'help.faq.3.a' },
+  { id: 'faq-tutor', qKey: 'help.faq.4.q', aKey: 'help.faq.4.a' },
+  { id: 'faq-translate', qKey: 'help.faq.5.q', aKey: 'help.faq.5.a' },
+  { id: 'faq-sync', qKey: 'help.faq.6.q', aKey: 'help.faq.6.a' },
 ];
+
+function mapMobileFeedbackErr(res, t) {
+  const code = res?.code;
+  if (code === 'MIN_LENGTH') return t('feedback.errMinLength');
+  if (code === 'MAX_LENGTH') return t('feedback.errMaxLength');
+  if (code === 'RATE_LIMITED' || res?.status === 429) return t('feedback.errRateLimit');
+  if (code === 'UNAUTHORIZED' || res?.status === 401) return t('feedback.errAuth');
+  return t('feedback.errFailed');
+}
 
 export default function SettingsScreen({ navigation }) {
   const {
@@ -132,10 +129,11 @@ export default function SettingsScreen({ navigation }) {
   const [openFaq, setOpenFaq] = useState({ 'faq-mountain': true });
 
   /* Feedback Form */
-  const [fbCategory, setFbCategory] = useState('saran');
+  const [fbCategory, setFbCategory] = useState('feature');
   const [fbRating, setFbRating] = useState(5);
   const [fbMessage, setFbMessage] = useState('');
   const [fbSending, setFbSending] = useState(false);
+  const [fbStatus, setFbStatus] = useState(null);
 
   /* Delete Confirmation Modal */
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
@@ -172,6 +170,7 @@ export default function SettingsScreen({ navigation }) {
           { id: 'language', icon: 'globe-outline', label: t('settings.item.language'), value: `${langMeta.flag} ${langMeta.nativeName}` },
           { id: 'accessibility', icon: 'accessibility-outline', label: t('settings.item.accessibility'), value: t(`a11y.${accessibility.textSize || 'normal'}`) },
           { id: 'offline', icon: 'download-outline', label: t('settings.item.offline'), value: `${pdfCount} PDF` },
+          { id: 'widget', icon: 'apps-outline', label: t('settings.item.widget'), value: t('settings.widgetValue') },
         ],
       },
       {
@@ -226,7 +225,6 @@ export default function SettingsScreen({ navigation }) {
     updateProfile({
       name: name.trim(),
       school: school.trim() || 'SMA Indonesia',
-      email: email.trim() || user.email,
       dailyTarget: Number(dailyTarget) || 200,
       motto: motto.trim(),
     });
@@ -298,16 +296,40 @@ export default function SettingsScreen({ navigation }) {
   };
 
   const handleSubmitFeedback = async () => {
-    if (!fbMessage.trim()) {
-      Alert.alert('Pesan Kosong', 'Tuliskan saran atau laporan terlebih dahulu.');
+    if (fbSending) return;
+    const clean = fbMessage.trim();
+    if (clean.length < 10) {
+      const errTxt = t('feedback.errMinLength');
+      setFbStatus({ type: 'error', text: errTxt });
+      showToast(errTxt);
+      return;
+    }
+    if (clean.length > 2000) {
+      const errTxt = t('feedback.errMaxLength');
+      setFbStatus({ type: 'error', text: errTxt });
+      showToast(errTxt);
       return;
     }
     setFbSending(true);
-    const res = await submitFeedback({ category: fbCategory, rating: fbRating, message: fbMessage.trim() });
+    setFbStatus(null);
+    const res = await submitFeedback({
+      category: fbCategory,
+      rating: fbRating,
+      message: clean,
+      currentView: 'settings:feedback',
+    });
     setFbSending(false);
     if (res?.ok) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       setFbMessage('');
+      setFbCategory('feature');
+      setFbRating(5);
+      setFbStatus({ type: 'success', text: t('feedback.sent') });
       showToast(t('feedback.sent'));
+    } else {
+      const errTxt = mapMobileFeedbackErr(res, t);
+      setFbStatus({ type: 'error', text: errTxt });
+      showToast(errTxt);
     }
   };
 
@@ -405,14 +427,23 @@ export default function SettingsScreen({ navigation }) {
                 <Ionicons name="chevron-down" size={18} color={theme.muted} />
               </TouchableOpacity>
 
-              <Text style={[styles.label, { color: theme.muted }]}>{t('settings.accountEmail')}</Text>
-              <TextInput value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" style={[styles.input, { backgroundColor: theme.inputBg, borderColor: theme.border, color: theme.text }]} />
+              <Text style={[styles.label, { color: theme.muted }]}>{t('accountSec.currentEmailLabel')}</Text>
+              <TextInput
+                value={email}
+                editable={false}
+                style={[styles.input, { backgroundColor: theme.inputBg, borderColor: theme.border, color: theme.muted, opacity: 0.85 }]}
+              />
+              <Text style={{ fontSize: 11, fontWeight: '600', color: theme.muted, marginTop: 4 }}>
+                {t('accountSec.emailEditHint')}
+              </Text>
 
               <Text style={[styles.label, { color: theme.muted }]}>{t('settings.studyMotto')}</Text>
               <TextInput value={motto} onChangeText={setMotto} style={[styles.input, { backgroundColor: theme.inputBg, borderColor: theme.border, color: theme.text }]} />
 
               <TactileButton title={t('common.save')} onPress={handleSaveProfile} style={{ marginTop: 16 }} />
             </View>
+
+            <AccountSecurityCard />
           </View>
         );
 
@@ -836,9 +867,18 @@ export default function SettingsScreen({ navigation }) {
         );
       }
 
+      case 'widget':
+        return <WidgetSettingsPanel />;
+
       case 'help':
         return (
           <View style={{ gap: 10 }}>
+            <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, gap: 4 }]}>
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('settings.item.help')}</Text>
+              <Text style={{ fontSize: sFont(12), fontWeight: '600', color: theme.muted, lineHeight: 18 }}>
+                {t('settings.helpSub')}
+              </Text>
+            </View>
             {FAQ_ITEMS.map((item) => {
               const open = Boolean(openFaq[item.id]);
               return (
@@ -847,13 +887,13 @@ export default function SettingsScreen({ navigation }) {
                     onPress={() => setOpenFaq((prev) => ({ ...prev, [item.id]: !prev[item.id] }))}
                     style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 14, gap: 10 }}
                   >
-                    <T style={{ flex: 1, fontWeight: '800', fontSize: 13.5, color: theme.text }}>{item.q}</T>
+                    <Text style={{ flex: 1, fontWeight: '800', fontSize: sFont(13.5), color: theme.text }}>{t(item.qKey)}</Text>
                     <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={theme.muted} />
                   </TouchableOpacity>
                   {open && (
-                    <T style={{ paddingHorizontal: 14, paddingBottom: 14, fontSize: 12.5, fontWeight: '600', color: theme.muted, lineHeight: 19 }}>
-                      {item.a}
-                    </T>
+                    <Text style={{ paddingHorizontal: 14, paddingBottom: 14, fontSize: sFont(12.5), fontWeight: '600', color: theme.muted, lineHeight: 20 }}>
+                      {t(item.aKey)}
+                    </Text>
                   )}
                 </View>
               );
@@ -861,16 +901,17 @@ export default function SettingsScreen({ navigation }) {
           </View>
         );
 
-      case 'feedback':
+      case 'feedback': {
+        const fbLen = fbMessage.trim().length;
         return (
           <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, gap: 12 }]}>
             <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('settings.feedbackCategoryTitle')}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {[
-                { id: 'saran', icon: 'bulb-outline', label: 'Saran Fitur' },
-                { id: 'bug', icon: 'bug-outline', label: 'Laporan Bug' },
-                { id: 'konten', icon: 'library-outline', label: 'Materi & Soal' },
-                { id: 'lainnya', icon: 'sparkles-outline', label: 'Lainnya' },
+                { id: 'feature', icon: 'bulb-outline', label: t('settings.feedbackCatIdea') },
+                { id: 'bug', icon: 'bug-outline', label: t('settings.feedbackCatBug') },
+                { id: 'content', icon: 'library-outline', label: t('settings.feedbackCatContent') },
+                { id: 'other', icon: 'sparkles-outline', label: t('settings.feedbackCatOther') },
               ].map((c) => {
                 const active = fbCategory === c.id;
                 return (
@@ -889,7 +930,7 @@ export default function SettingsScreen({ navigation }) {
                     ]}
                   >
                     <Ionicons name={c.icon} size={14} color={active ? theme.accentDark : theme.muted} />
-                    <T style={{ fontWeight: '800', fontSize: 12, color: active ? theme.accentDark : theme.text }}>{c.label}</T>
+                    <Text style={{ fontWeight: '800', fontSize: 12, color: active ? theme.accentDark : theme.text }}>{c.label}</Text>
                   </TouchableOpacity>
                 );
               })}
@@ -917,15 +958,42 @@ export default function SettingsScreen({ navigation }) {
               ))}
             </View>
 
+            <View style={styles.rowBetween}>
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('settings.feedbackMsgLabel')}</Text>
+              <Text style={{ fontSize: 11, fontWeight: '700', color: fbLen > 2000 ? theme.danger : theme.muted }}>
+                {t('feedback.charCount', { count: fbLen })}
+              </Text>
+            </View>
+
             <TextInput
               value={fbMessage}
-              onChangeText={setFbMessage}
+              onChangeText={(val) => {
+                setFbMessage(val);
+                if (fbStatus) setFbStatus(null);
+              }}
               multiline
+              maxLength={2000}
               numberOfLines={4}
               placeholder={t('settings.feedbackPlaceholder')}
               placeholderTextColor={theme.muted}
               style={[styles.textArea, { backgroundColor: theme.inputBg, borderColor: theme.border, color: theme.text }]}
             />
+
+            {fbStatus && (
+              <View
+                style={{
+                  borderRadius: 10,
+                  paddingHorizontal: 11,
+                  paddingVertical: 8,
+                  backgroundColor: fbStatus.type === 'success' ? 'rgba(16,185,129,0.12)' : 'rgba(239,68,68,0.12)',
+                }}
+              >
+                <Text style={{ fontSize: 12, fontWeight: '700', color: fbStatus.type === 'success' ? '#047857' : '#DC2626' }}>
+                  {fbStatus.text}
+                </Text>
+              </View>
+            )}
+
             <TactileButton
               title={fbSending ? t('settings.sending') : t('feedback.submit')}
               disabled={fbSending}
@@ -933,6 +1001,7 @@ export default function SettingsScreen({ navigation }) {
             />
           </View>
         );
+      }
 
       case 'terms':
         return (

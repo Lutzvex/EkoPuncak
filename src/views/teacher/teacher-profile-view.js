@@ -6,12 +6,51 @@ EK.views = EK.views || {};
 (function () {
   const EK = window.EK;
 
+  function mapTeacherSecErr(code, t) {
+    switch (code) {
+      case 'CURRENT_PASSWORD_REQUIRED': return t('accountSec.errCurrentPasswordRequired');
+      case 'WRONG_CURRENT_PASSWORD': return t('accountSec.errWrongCurrentPassword');
+      case 'PASSWORD_MIN_LENGTH': return t('accountSec.errPasswordMinLength');
+      case 'PASSWORD_MISMATCH': return t('accountSec.errPasswordMismatch');
+      case 'PASSWORD_SAME': return t('accountSec.errPasswordSame');
+      case 'INVALID_EMAIL': return t('accountSec.errInvalidEmail');
+      case 'SAME_EMAIL': return t('accountSec.errSameEmail');
+      case 'EMAIL_TAKEN': return t('accountSec.errEmailTaken');
+      case 'RATE_LIMITED': return t('accountSec.errRateLimit');
+      case 'SESSION_EXPIRED': return t('accountSec.errSessionExpired');
+      default: return t('accountSec.errGeneric');
+    }
+  }
+
   EK.views.teacherProfile = function renderTeacherProfile(root) {
     const u = EK.u;
     const store = EK.store;
     const ts = EK.teacherService;
+    const t = (k, p) => (EK.t ? EK.t(k, p) : k);
 
     let disposed = false;
+    const secUi = {
+      info: {
+        isCloudSession: true,
+        isGoogleOnly: false,
+        isOAuthOnly: false,
+        email: '',
+        pendingNewEmail: '',
+      },
+      pwdBusy: false,
+      pwdStatus: null,
+      emailBusy: false,
+      emailStatus: null,
+    };
+
+    const loadSecurityInfo = () => {
+      if (!EK.db || !EK.db.auth || typeof EK.db.auth.getSecurityInfo !== 'function') return;
+      EK.db.auth.getSecurityInfo().then((info) => {
+        if (disposed || !info) return;
+        secUi.info = info;
+        paint();
+      }).catch(() => {});
+    };
 
     const paint = () => {
       if (disposed || (root.dataset.routeKey && root.dataset.routeKey !== 'teacher-profile')) return;
@@ -88,6 +127,109 @@ EK.views = EK.views || {};
               <div class="flex justify-end">
                 <button type="submit" class="btn btn-primary btn-sm">
                   <i data-lucide="save" class="ic-xs"></i> Simpan Perubahan Profil
+                </button>
+              </div>
+            </form>
+          </section>
+
+          <!-- Keamanan Akun Guru (Ganti Email & Ganti Password) -->
+          <section class="card p-5 stack-4" id="tpAccountSecuritySection">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-2">
+                <i data-lucide="shield-check" class="ic-md c-emerald"></i>
+                <div>
+                  <h3 class="h-card c-ink">${u.esc(t('accountSec.title'))}</h3>
+                  <div class="t-xs fw-6 c-muted">${u.esc(t('accountSec.subtitle'))}</div>
+                </div>
+              </div>
+              ${secUi.info.isGoogleOnly ? `<span class="badge badge-indigo"><i data-lucide="shield" class="ic-xs"></i><span>${u.esc(t('accountSec.oauthGoogleBadge'))}</span></span>` : ''}
+            </div>
+
+            <div class="well p-3 flex items-center justify-between gap-2 flex-wrap">
+              <span class="t-xs fw-8 c-muted">${u.esc(t('accountSec.currentEmailLabel'))}</span>
+              <span class="t-sm fw-8 c-ink" data-no-translate="true" dir="ltr">${u.esc(secUi.info.email || user.email || '-')}</span>
+            </div>
+
+            ${secUi.info.isOAuthOnly ? `
+              <div class="well p-3 t-xs fw-7 c-ink" style="border-left:3px solid var(--indigo,#6366F1)">
+                ${u.esc(t('accountSec.oauthGoogleNotice'))}
+              </div>
+            ` : ''}
+
+            ${secUi.info.pendingNewEmail ? `
+              <div class="well p-3 t-xs fw-7 c-ink" style="border-left:3px solid var(--amber,#D97706)">
+                ${u.esc(t('accountSec.pendingEmailNotice', { email: secUi.info.pendingNewEmail }))}
+              </div>
+            ` : ''}
+
+            <form id="tpChangePasswordForm" class="stack-3" autocomplete="off">
+              <div class="t-xs fw-9 c-muted uppercase">${u.esc(secUi.info.isOAuthOnly ? t('accountSec.setPasswordTitle') : t('accountSec.changePasswordTitle'))}</div>
+              ${!secUi.info.isOAuthOnly ? `
+                <div>
+                  <label class="auth-label" for="tpCurPwd">${u.esc(t('accountSec.currentPasswordLabel'))}</label>
+                  <div class="flex gap-2">
+                    <input id="tpCurPwd" class="input flex-1" type="password" autocomplete="current-password" placeholder="${u.esc(t('accountSec.currentPasswordPlaceholder'))}" required />
+                    <button type="button" class="btn btn-white btn-xs shrink-0" data-tp-toggle-pwd="tpCurPwd">${u.esc(t('accountSec.showPassword'))}</button>
+                  </div>
+                </div>
+              ` : ''}
+              <div class="grid-2 gap-3">
+                <div>
+                  <label class="auth-label" for="tpNewPwd">${u.esc(t('accountSec.newPasswordLabel'))}</label>
+                  <div class="flex gap-2">
+                    <input id="tpNewPwd" class="input flex-1" type="password" autocomplete="new-password" minlength="8" placeholder="${u.esc(t('accountSec.newPasswordPlaceholder'))}" required />
+                    <button type="button" class="btn btn-white btn-xs shrink-0" data-tp-toggle-pwd="tpNewPwd">${u.esc(t('accountSec.showPassword'))}</button>
+                  </div>
+                </div>
+                <div>
+                  <label class="auth-label" for="tpConfirmPwd">${u.esc(t('accountSec.confirmPasswordLabel'))}</label>
+                  <div class="flex gap-2">
+                    <input id="tpConfirmPwd" class="input flex-1" type="password" autocomplete="new-password" minlength="8" placeholder="${u.esc(t('accountSec.confirmPasswordPlaceholder'))}" required />
+                    <button type="button" class="btn btn-white btn-xs shrink-0" data-tp-toggle-pwd="tpConfirmPwd">${u.esc(t('accountSec.showPassword'))}</button>
+                  </div>
+                </div>
+              </div>
+              ${secUi.pwdStatus ? `
+                <div class="t-xs fw-7 p-2" style="border-radius:10px;background:${secUi.pwdStatus.type === 'success' ? 'rgba(16,185,129,0.12)' : 'rgba(239,68,68,0.12)'};color:${secUi.pwdStatus.type === 'success' ? '#047857' : '#DC2626'}">
+                  ${u.esc(secUi.pwdStatus.text)}
+                </div>
+              ` : ''}
+              <div class="flex justify-end">
+                <button type="submit" id="tpSavePwdBtn" class="btn btn-primary btn-sm" ${secUi.pwdBusy ? 'disabled' : ''}>
+                  <i data-lucide="key-round" class="ic-xs"></i>
+                  <span>${u.esc(secUi.pwdBusy ? t('accountSec.updatingBtn') : (secUi.info.isOAuthOnly ? t('accountSec.setPasswordBtn') : t('accountSec.savePasswordBtn')))}</span>
+                </button>
+              </div>
+            </form>
+
+            <hr style="border:0;border-top:1px solid var(--line,#E2E8F0);margin:2px 0" />
+
+            <form id="tpChangeEmailForm" class="stack-3" autocomplete="off">
+              <div class="t-xs fw-9 c-muted uppercase">${u.esc(t('accountSec.changeEmailTitle'))}</div>
+              <div class="${secUi.info.isOAuthOnly ? '' : 'grid-2'} gap-3">
+                <div>
+                  <label class="auth-label" for="tpNewEmail">${u.esc(t('accountSec.newEmailLabel'))}</label>
+                  <input id="tpNewEmail" class="input" type="email" autocomplete="email" placeholder="${u.esc(t('accountSec.newEmailPlaceholder'))}" required />
+                </div>
+                ${!secUi.info.isOAuthOnly ? `
+                  <div>
+                    <label class="auth-label" for="tpEmailPwd">${u.esc(t('accountSec.confirmPasswordForEmail'))}</label>
+                    <div class="flex gap-2">
+                      <input id="tpEmailPwd" class="input flex-1" type="password" autocomplete="current-password" placeholder="${u.esc(t('accountSec.currentPasswordPlaceholder'))}" required />
+                      <button type="button" class="btn btn-white btn-xs shrink-0" data-tp-toggle-pwd="tpEmailPwd">${u.esc(t('accountSec.showPassword'))}</button>
+                    </div>
+                  </div>
+                ` : ''}
+              </div>
+              ${secUi.emailStatus ? `
+                <div class="t-xs fw-7 p-2" style="border-radius:10px;background:${secUi.emailStatus.type === 'success' ? 'rgba(16,185,129,0.12)' : 'rgba(239,68,68,0.12)'};color:${secUi.emailStatus.type === 'success' ? '#047857' : '#DC2626'}">
+                  ${u.esc(secUi.emailStatus.text)}
+                </div>
+              ` : ''}
+              <div class="flex justify-end">
+                <button type="submit" id="tpSaveEmailBtn" class="btn btn-indigo btn-sm" ${secUi.emailBusy ? 'disabled' : ''}>
+                  <i data-lucide="mail" class="ic-xs"></i>
+                  <span>${u.esc(secUi.emailBusy ? t('accountSec.updatingBtn') : t('accountSec.saveEmailBtn'))}</span>
                 </button>
               </div>
             </form>
@@ -183,6 +325,112 @@ EK.views = EK.views || {};
         paint();
       });
 
+      u.$$('[data-tp-toggle-pwd]', root).forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const targetId = btn.getAttribute('data-tp-toggle-pwd');
+          const inp = targetId ? u.$(`#${targetId}`, root) : null;
+          if (!inp) return;
+          const revealing = inp.type === 'password';
+          inp.type = revealing ? 'text' : 'password';
+          btn.textContent = revealing ? t('accountSec.hidePassword') : t('accountSec.showPassword');
+        });
+      });
+
+      u.$('#tpChangePasswordForm', root)?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (secUi.pwdBusy) return;
+        const curPwd = u.$('#tpCurPwd', root)?.value || '';
+        const newPwd = u.$('#tpNewPwd', root)?.value || '';
+        const confirmPwd = u.$('#tpConfirmPwd', root)?.value || '';
+
+        if (!secUi.info.isOAuthOnly && !curPwd) {
+          secUi.pwdStatus = { type: 'error', text: t('accountSec.errCurrentPasswordRequired') };
+          paint();
+          return;
+        }
+        if (newPwd.length < 8) {
+          secUi.pwdStatus = { type: 'error', text: t('accountSec.errPasswordMinLength') };
+          paint();
+          return;
+        }
+        if (newPwd !== confirmPwd) {
+          secUi.pwdStatus = { type: 'error', text: t('accountSec.errPasswordMismatch') };
+          paint();
+          return;
+        }
+
+        secUi.pwdBusy = true;
+        secUi.pwdStatus = null;
+        paint();
+
+        const res = EK.db && EK.db.auth && typeof EK.db.auth.changePassword === 'function'
+          ? await EK.db.auth.changePassword({ currentPassword: curPwd, newPassword: newPwd, confirmPassword: confirmPwd })
+          : { ok: false, code: 'GENERIC' };
+
+        secUi.pwdBusy = false;
+        if (res && res.ok) {
+          const msg = res.wasOAuthSet ? t('accountSec.passwordSetSuccess') : t('accountSec.passwordUpdatedSuccess');
+          secUi.pwdStatus = { type: 'success', text: msg };
+          u.toast(msg, { type: 'success' });
+          loadSecurityInfo();
+        } else {
+          const errTxt = mapTeacherSecErr(res && res.code, t);
+          secUi.pwdStatus = { type: 'error', text: errTxt };
+          u.toast(errTxt, { type: 'error' });
+        }
+        paint();
+      });
+
+      u.$('#tpChangeEmailForm', root)?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (secUi.emailBusy) return;
+        const newEmail = (u.$('#tpNewEmail', root)?.value || '').trim().toLowerCase();
+        const curPwd = u.$('#tpEmailPwd', root)?.value || '';
+        const currentEmail = String(secUi.info.email || store.get().user.email || '').trim().toLowerCase();
+
+        if (!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(newEmail)) {
+          secUi.emailStatus = { type: 'error', text: t('accountSec.errInvalidEmail') };
+          paint();
+          return;
+        }
+        if (newEmail === currentEmail) {
+          secUi.emailStatus = { type: 'error', text: t('accountSec.errSameEmail') };
+          paint();
+          return;
+        }
+        if (!secUi.info.isOAuthOnly && !curPwd) {
+          secUi.emailStatus = { type: 'error', text: t('accountSec.errCurrentPasswordRequired') };
+          paint();
+          return;
+        }
+
+        secUi.emailBusy = true;
+        secUi.emailStatus = null;
+        paint();
+
+        const res = EK.db && EK.db.auth && typeof EK.db.auth.changeEmail === 'function'
+          ? await EK.db.auth.changeEmail({ newEmail, currentPassword: curPwd })
+          : { ok: false, code: 'GENERIC' };
+
+        secUi.emailBusy = false;
+        if (res && res.ok) {
+          const msg = res.immediate
+            ? t('accountSec.emailUpdatedImmediate', { email: res.email || newEmail })
+            : t('accountSec.emailChangeSent', { email: res.pendingEmail || newEmail });
+          secUi.emailStatus = { type: 'success', text: msg };
+          if (!res.immediate) {
+            secUi.info = { ...secUi.info, pendingNewEmail: res.pendingEmail || newEmail };
+          }
+          u.toast(msg, { type: 'success' });
+          loadSecurityInfo();
+        } else {
+          const errTxt = mapTeacherSecErr(res && res.code, t);
+          secUi.emailStatus = { type: 'error', text: errTxt };
+          u.toast(errTxt, { type: 'error' });
+        }
+        paint();
+      });
+
       u.$$('[data-tp-theme]', root).forEach((btn) => {
         btn.addEventListener('click', () => {
           const mode = btn.getAttribute('data-tp-theme');
@@ -203,11 +451,16 @@ EK.views = EK.views || {};
     const offTheme = typeof store.on === 'function'
       ? store.on('theme', () => { if (!disposed) paint(); })
       : null;
+    const offProfile = typeof store.on === 'function'
+      ? store.on('profile', () => { if (!disposed) paint(); })
+      : null;
 
     paint();
+    loadSecurityInfo();
     return () => {
       disposed = true;
       if (typeof offTheme === 'function') offTheme();
+      if (typeof offProfile === 'function') offProfile();
     };
   };
 })();

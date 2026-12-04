@@ -2,6 +2,7 @@
   "expo": {
     "name": "EkoPuncak",
     "slug": "ekopuncak-mobile",
+    "scheme": "ekopuncak",
     "version": "1.0.0",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
@@ -72,6 +73,49 @@
           "speechRecognitionPermission": "Izinkan EkoPuncak mengenali suara secara langsung untuk percakapan 2 arah bersama EkoTutor AI.",
           "androidSpeechServicePackages": [
             "com.google.android.googlequicksearchbox"
+          ]
+        }
+      ],
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "EkoPuncakSmall",
+              "label": "EkoPuncak Raka (2×2)",
+              "description": "Pantau Streak harianmu bersama Maskot Raka di Layar Utama.",
+              "minWidth": "110dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "previewImage": "./assets/widget/widget_small_semangat.jpg",
+              "updatePeriodMillis": 1800000
+            },
+            {
+              "name": "EkoPuncakMedium",
+              "label": "EkoPuncak Raka (4×2)",
+              "description": "Streak harian, sapaan Raka dinamis, dan tombol cepat ke Pos Gunung.",
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "previewImage": "./assets/widget/widget_wide_semangat.jpg",
+              "updatePeriodMillis": 1800000
+            },
+            {
+              "name": "EkoPuncakLarge",
+              "label": "EkoPuncak Raka (4×4)",
+              "description": "Hero Raka, progress bar XP harian live, Pos Gunung aktif, dan pintasan Bank Soal HOTS.",
+              "minWidth": "250dp",
+              "minHeight": "250dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 4,
+              "resizeMode": "horizontal|vertical",
+              "previewImage": "./assets/widget/widget_wide_aman.jpg",
+              "updatePeriodMillis": 1800000
+            }
           ]
         }
       ]

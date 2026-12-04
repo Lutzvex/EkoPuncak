@@ -54,6 +54,8 @@ import {
   createActionLock,
   mergeExpeditionProgress,
 } from '../utils/syncLogic';
+import { buildWidgetSnapshotFromState } from '../widgets/widgetStorage';
+import { refreshAllEkoPuncakWidgets } from '../widgets/widgetTaskHandler';
 
 const devWarn = (...args) => {
   if (typeof __DEV__ !== 'undefined' && __DEV__) {
@@ -547,6 +549,10 @@ export function SyncStateProvider({ children }) {
       if (uid) {
         await AsyncStorage.setItem(userStateKey(uid), payload);
       }
+      if (nextState?.user?.id) {
+        const snap = buildWidgetSnapshotFromState(nextState);
+        refreshAllEkoPuncakWidgets(snap).catch(() => {});
+      }
     } catch (e) {}
   }, []);
 
@@ -787,15 +793,25 @@ export function SyncStateProvider({ children }) {
       try {
         let authUid = userId;
         let authEmail = emailFallback;
+        let verifiedAuthEmail = '';
         try {
           const { data: sessData } = await supabase.auth.getSession();
           if (sessData?.session?.user) {
             if (!authUid) authUid = sessData.session.user.id;
-            if (!authEmail) authEmail = sessData.session.user.email || '';
+            const sessEmail = String(sessData.session.user.email || '').trim().toLowerCase();
+            if (sessEmail) {
+              verifiedAuthEmail = sessEmail;
+              if (!authEmail) authEmail = sessEmail;
+            }
+          }
+          const { data: userData } = await supabase.auth.getUser();
+          if (userData?.user?.email) {
+            verifiedAuthEmail = String(userData.user.email).trim().toLowerCase();
+            authEmail = verifiedAuthEmail;
           }
         } catch (e) {}
 
-        const cleanEmail = String(authEmail || seedFallback?.user?.email || stateRef.current?.user?.email || '').trim().toLowerCase();
+        const cleanEmail = String(verifiedAuthEmail || authEmail || seedFallback?.user?.email || stateRef.current?.user?.email || '').trim().toLowerCase();
 
         /* Tarik SEMUA baris matching (user_id / id DAN email) dari kedua tabel utama: profiles & user_sync_state */
         const profList = [];
@@ -1457,7 +1473,7 @@ export function SyncStateProvider({ children }) {
             ...base.user,
             id: effectiveUid,
             name: cloudName,
-            email: profSafe.email || uss?.email || base.user.email || cleanEmail,
+            email: verifiedAuthEmail || profSafe.email || uss?.email || base.user.email || cleanEmail,
             school: profSafe.school || uss?.school || base.user.school,
             kelas: mergedGrade,
             xp: finalXP,
@@ -1523,6 +1539,26 @@ export function SyncStateProvider({ children }) {
         const nextState = finalizeProgressDraft(rawNextState, { recordActivity: false });
         stateRef.current = nextState;
         setState(nextState);
+
+        if (verifiedAuthEmail && effectiveUid) {
+          const profEm = String(profSafe.email || '').trim().toLowerCase();
+          const ussEm = String(uss?.email || '').trim().toLowerCase();
+          if ((prof && profEm !== verifiedAuthEmail) || (uss && ussEm !== verifiedAuthEmail)) {
+            const nowIso = new Date().toISOString();
+            supabase
+              .from(TABLES.profiles)
+              .update({ email: verifiedAuthEmail, updated_at: nowIso })
+              .eq('id', effectiveUid)
+              .then(() => {})
+              .catch(() => {});
+            supabase
+              .from(TABLES.userSyncState)
+              .update({ email: verifiedAuthEmail, updated_at: nowIso })
+              .eq('user_id', effectiveUid)
+              .then(() => {})
+              .catch(() => {});
+          }
+        }
         await saveLocalState(nextState);
 
         /* Merge chat sessions from ai_chat_sessions + legacy chat_sessions + prefs_json compat */
@@ -2421,32 +2457,314 @@ export function SyncStateProvider({ children }) {
     return { ok: true };
   }, []);
 
-  const submitFeedback = useCallback(
-    async ({ category = 'saran', rating = 5, message = '' } = {}) => {
-      const cleanMsg = String(message || '').trim();
-      if (!cleanMsg) return { ok: false, error: 'Pesan tidak boleh kosong.' };
-      const usr = stateRef.current?.user || {};
-      const row = {
-        id: `fb-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
-        user_id: usr.id || null,
-        full_name: usr.name || 'Pendaki',
-        email: usr.email || '',
-        grade_level: getCurrentGrade(),
-        category: String(category || 'saran'),
-        rating: Math.max(1, Math.min(5, Number(rating) || 5)),
-        message: cleanMsg.slice(0, 2000),
-        platform: 'mobile',
-        app_version: '2.0',
-        created_at: new Date().toISOString(),
-      };
+  const syncVerifiedEmailToCloud = useCallback(
+    async (userId, verifiedEmail) => {
+      const uid = String(userId || stateRef.current?.user?.id || '').trim();
+      const cleanEmail = String(verifiedEmail || '').trim().toLowerCase();
+      if (!uid || !cleanEmail) return { ok: false };
+
+      setState((prev) => {
+        if (!prev || !prev.user) return prev;
+        if (String(prev.user.email || '').trim().toLowerCase() === cleanEmail) return prev;
+        const next = { ...prev, user: { ...prev.user, email: cleanEmail } };
+        stateRef.current = next;
+        saveLocalState(next);
+        return next;
+      });
+
+      const curUser = stateRef.current?.user;
+      if (curUser?.role === 'teacher' && (curUser.nuptk || curUser.nip)) {
+        registerLocalIdentity({ nuptk: curUser.nuptk, nip: curUser.nip, email: cleanEmail }).catch(() => {});
+      }
+
+      const nowIso = new Date().toISOString();
       try {
-        await supabase.from(TABLES.feedback).insert(row);
-        return { ok: true, synced: true, row };
-      } catch (e) {
-        return { ok: true, synced: false, row };
+        await supabase.from(TABLES.profiles).update({ email: cleanEmail, updated_at: nowIso }).eq('id', uid);
+      } catch (e) {}
+      try {
+        await supabase.from(TABLES.userSyncState).update({ email: cleanEmail, updated_at: nowIso }).eq('user_id', uid);
+      } catch (e) {}
+      return { ok: true, email: cleanEmail };
+    },
+    [saveLocalState]
+  );
+
+  const getAccountSecurityInfo = useCallback(async () => {
+    let authUser = null;
+    try {
+      const { data: uData } = await supabase.auth.getUser();
+      if (uData?.user?.id) authUser = uData.user;
+    } catch (e) {}
+    if (!authUser) {
+      try {
+        const { data: sData } = await supabase.auth.getSession();
+        if (sData?.session?.user?.id) authUser = sData.session.user;
+      } catch (e) {}
+    }
+
+    const providerSet = new Set();
+    if (authUser?.app_metadata) {
+      if (typeof authUser.app_metadata.provider === 'string' && authUser.app_metadata.provider.trim()) {
+        providerSet.add(authUser.app_metadata.provider.trim().toLowerCase());
+      }
+      if (Array.isArray(authUser.app_metadata.providers)) {
+        authUser.app_metadata.providers.forEach((p) => {
+          if (typeof p === 'string' && p.trim()) providerSet.add(p.trim().toLowerCase());
+        });
+      }
+    }
+    if (Array.isArray(authUser?.identities)) {
+      authUser.identities.forEach((ident) => {
+        if (ident && typeof ident.provider === 'string' && ident.provider.trim()) {
+          providerSet.add(ident.provider.trim().toLowerCase());
+        }
+      });
+    }
+
+    const providers = Array.from(providerSet);
+    const hasEmailProvider = providers.length ? providers.includes('email') : true;
+    const isGoogleOnly = providers.includes('google') && !providers.includes('email');
+    const isOAuthOnly = providers.length > 0 && !providers.includes('email');
+    const primaryProvider = isGoogleOnly
+      ? 'google'
+      : providers.includes('email')
+        ? 'email'
+        : providers[0] || 'email';
+    const verifiedEmail = String(authUser?.email || stateRef.current?.user?.email || '').trim().toLowerCase();
+    const pendingNewEmail = String(authUser?.new_email || '').trim().toLowerCase();
+
+    if (authUser?.id && authUser?.email) {
+      const localEmail = String(stateRef.current?.user?.email || '').trim().toLowerCase();
+      if (localEmail && localEmail !== verifiedEmail) {
+        syncVerifiedEmailToCloud(authUser.id, verifiedEmail).catch(() => {});
+      }
+    }
+
+    return {
+      isCloudSession: Boolean(authUser?.id),
+      userId: authUser?.id || stateRef.current?.user?.id || '',
+      email: verifiedEmail,
+      pendingNewEmail,
+      providers,
+      primaryProvider,
+      hasEmailProvider,
+      isGoogleOnly,
+      isOAuthOnly,
+    };
+  }, [syncVerifiedEmailToCloud]);
+
+  const changePassword = useCallback(
+    async ({ currentPassword = '', newPassword = '', confirmPassword = '' } = {}) => {
+      const curPwd = String(currentPassword || '');
+      const nextPwd = String(newPassword || '');
+      const confPwd = String(confirmPassword || '');
+
+      const info = await getAccountSecurityInfo();
+      if (!info.isCloudSession || !info.email) {
+        return { ok: false, code: 'SESSION_EXPIRED' };
+      }
+      if (!info.isOAuthOnly && !curPwd) {
+        return { ok: false, code: 'CURRENT_PASSWORD_REQUIRED' };
+      }
+      if (nextPwd.length < 8) {
+        return { ok: false, code: 'PASSWORD_MIN_LENGTH' };
+      }
+      if (nextPwd !== confPwd) {
+        return { ok: false, code: 'PASSWORD_MISMATCH' };
+      }
+      if (!info.isOAuthOnly && curPwd === nextPwd) {
+        return { ok: false, code: 'PASSWORD_SAME' };
+      }
+
+      if (!info.isOAuthOnly) {
+        const { error: verifyErr } = await supabase.auth.signInWithPassword({
+          email: info.email,
+          password: curPwd,
+        });
+        if (verifyErr) {
+          const em = String(verifyErr.message || '');
+          if (/rate limit|too many/i.test(em)) {
+            return { ok: false, code: 'RATE_LIMITED' };
+          }
+          return { ok: false, code: 'WRONG_CURRENT_PASSWORD' };
+        }
+      }
+
+      const { error: updErr } = await supabase.auth.updateUser({ password: nextPwd });
+      if (updErr) {
+        const em = String(updErr.message || '');
+        if (/same_password|different from the old password/i.test(em)) {
+          return { ok: false, code: 'PASSWORD_SAME' };
+        }
+        if (/weak_password|Password should be at least/i.test(em)) {
+          return { ok: false, code: 'PASSWORD_MIN_LENGTH' };
+        }
+        if (/rate limit|too many/i.test(em)) {
+          return { ok: false, code: 'RATE_LIMITED' };
+        }
+        if (/session|jwt|unauthorized|not authenticated/i.test(em)) {
+          return { ok: false, code: 'SESSION_EXPIRED' };
+        }
+        return { ok: false, code: 'GENERIC', detail: em };
+      }
+
+      return { ok: true, wasOAuthSet: info.isOAuthOnly };
+    },
+    [getAccountSecurityInfo]
+  );
+
+  const changeEmail = useCallback(
+    async ({ newEmail = '', currentPassword = '' } = {}) => {
+      const cleanNew = String(newEmail || '').trim().toLowerCase();
+      const curPwd = String(currentPassword || '');
+      const emailRe = /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i;
+
+      if (!emailRe.test(cleanNew)) {
+        return { ok: false, code: 'INVALID_EMAIL' };
+      }
+
+      const info = await getAccountSecurityInfo();
+      if (!info.isCloudSession || !info.email) {
+        return { ok: false, code: 'SESSION_EXPIRED' };
+      }
+      if (cleanNew === info.email) {
+        return { ok: false, code: 'SAME_EMAIL' };
+      }
+
+      if (!info.isOAuthOnly) {
+        if (!curPwd) {
+          return { ok: false, code: 'CURRENT_PASSWORD_REQUIRED' };
+        }
+        const { error: verifyErr } = await supabase.auth.signInWithPassword({
+          email: info.email,
+          password: curPwd,
+        });
+        if (verifyErr) {
+          const em = String(verifyErr.message || '');
+          if (/rate limit|too many/i.test(em)) {
+            return { ok: false, code: 'RATE_LIMITED' };
+          }
+          return { ok: false, code: 'WRONG_CURRENT_PASSWORD' };
+        }
+      }
+
+      const { data, error } = await supabase.auth.updateUser({ email: cleanNew });
+      if (error) {
+        const em = String(error.message || '');
+        if (/already registered|already been registered|email_exists|duplicate|already in use/i.test(em)) {
+          return { ok: false, code: 'EMAIL_TAKEN' };
+        }
+        if (/valid email|invalid email|Unable to validate email/i.test(em)) {
+          return { ok: false, code: 'INVALID_EMAIL' };
+        }
+        if (/rate limit|too many|over_email_send_rate_limit|only request this after/i.test(em)) {
+          return { ok: false, code: 'RATE_LIMITED' };
+        }
+        if (/session|jwt|unauthorized|not authenticated/i.test(em)) {
+          return { ok: false, code: 'SESSION_EXPIRED' };
+        }
+        return { ok: false, code: 'GENERIC', detail: em };
+      }
+
+      const updatedUser = data?.user || null;
+      const appliedImmediately = Boolean(
+        updatedUser &&
+          String(updatedUser.email || '').trim().toLowerCase() === cleanNew &&
+          !updatedUser.new_email
+      );
+      if (appliedImmediately) {
+        await syncVerifiedEmailToCloud(updatedUser.id || info.userId, cleanNew);
+        return { ok: true, immediate: true, email: cleanNew };
+      }
+
+      return { ok: true, immediate: false, pendingEmail: cleanNew };
+    },
+    [getAccountSecurityInfo, syncVerifiedEmailToCloud]
+  );
+
+  const submitFeedback = useCallback(
+    async ({ category = 'feature', rating = 5, message = '', currentView = 'settings' } = {}) => {
+      const cleanMsg = String(message || '').trim();
+      if (cleanMsg.length < 10) {
+        return { ok: false, code: 'MIN_LENGTH', error: 'Pesan masukan minimal 10 karakter.' };
+      }
+      if (cleanMsg.length > 2000) {
+        return { ok: false, code: 'MAX_LENGTH', error: 'Pesan masukan maksimal 2000 karakter.' };
+      }
+
+      const catMap = {
+        feature: 'feature',
+        saran: 'feature',
+        bug: 'bug',
+        content: 'content',
+        konten: 'content',
+        other: 'other',
+        lainnya: 'other',
+      };
+      const canonicalCat = catMap[String(category || '').trim().toLowerCase()] || 'other';
+      const intRating = Math.max(1, Math.min(5, Math.round(Number(rating) || 5)));
+
+      let accessToken = '';
+      try {
+        const { data: sData } = await supabase.auth.getSession();
+        let sess = sData?.session;
+        if (sess?.access_token) {
+          const expMs = Number(sess.expires_at || 0) * 1000;
+          if (expMs && expMs - Date.now() < 60_000) {
+            const { data: refData } = await supabase.auth.refreshSession().catch(() => ({ data: null }));
+            if (refData?.session?.access_token) sess = refData.session;
+          }
+          accessToken = sess.access_token;
+        }
+      } catch (e) {}
+
+      if (!accessToken) {
+        return { ok: false, status: 401, code: 'UNAUTHORIZED', error: 'Sesi masuk tidak valid.' };
+      }
+
+      try {
+        const res = await fetch('https://ekopuncak.vercel.app/api/feedback', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify({
+            category: canonicalCat,
+            rating: intRating,
+            message: cleanMsg,
+            platform: 'mobile',
+            appVersion: '2.0',
+            currentView: String(currentView || 'settings').slice(0, 80),
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data?.ok) {
+          return {
+            ok: false,
+            status: res.status,
+            code: data?.code || (res.status === 429 ? 'RATE_LIMITED' : res.status === 401 ? 'UNAUTHORIZED' : 'FAILED'),
+            retryAfterSec: data?.retryAfterSec || 0,
+            error: data?.error || 'Gagal mengirim masukan.',
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          id: data.id || null,
+          archived: Boolean(data.archived),
+          message: data.message || '',
+        };
+      } catch (err) {
+        return {
+          ok: false,
+          status: 0,
+          code: 'NETWORK_ERROR',
+          error: (err && err.message) || 'Koneksi terputus.',
+        };
       }
     },
-    [getCurrentGrade]
+    []
   );
 
   const addXP = useCallback(
@@ -3967,7 +4285,10 @@ export function SyncStateProvider({ children }) {
     let authSub = null;
     try {
       const { data: subData } = supabase.auth.onAuthStateChange((event, session) => {
-        if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && session?.user?.id) {
+        if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') && session?.user?.id) {
+          if (session.user.email) {
+            syncVerifiedEmailToCloud(session.user.id, session.user.email).catch(() => {});
+          }
           hydrateFromCloud(session.user.id, session.user.email || '');
         } else if (event === 'SIGNED_OUT') {
           hasHydratedRef.current = false;
@@ -3980,7 +4301,7 @@ export function SyncStateProvider({ children }) {
       mounted = false;
       try { authSub?.unsubscribe?.(); } catch (e) {}
     };
-  }, [hydrateFromCloud, refreshLeaderboard, refreshLobbyRooms]);
+  }, [hydrateFromCloud, refreshLeaderboard, refreshLobbyRooms, syncVerifiedEmailToCloud]);
 
   /* Refresh manual (Pull-to-Refresh) & otomatis dari Supabase dengan status hasil eksplisit */
   const refreshAllFromCloud = useCallback(async () => {
@@ -4208,6 +4529,9 @@ export function SyncStateProvider({ children }) {
     updatePreferences,
     resetMountainProgress,
     clearOfflineCache,
+    getAccountSecurityInfo,
+    changePassword,
+    changeEmail,
     submitFeedback,
     addXP,
     recordCheckpointResult,

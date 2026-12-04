@@ -19,6 +19,7 @@ import { UI } from '../../theme/colors';
 import { useSyncState } from '../../context/SyncStateContext';
 import { useTheme } from '../../context/ThemeContext';
 import TeacherAvatar, { TeacherAvatarModal } from '../../components/TeacherAvatar';
+import AccountSecurityCard from '../../components/AccountSecurityCard';
 import BrandLogo from '../../components/BrandLogo';
 import {
   TeacherPendingBanner,
@@ -208,6 +209,9 @@ export default function TeacherProfileScreen() {
             <Text style={styles.saveBtnTxt}>{saving ? 'Menyimpan…' : 'Simpan Perubahan'}</Text>
           </TouchableOpacity>
         </View>
+
+        {/* Keamanan Akun Guru (Ganti Email & Ganti Password) */}
+        <AccountSecurityCard />
 
         {/* Tema & Keluar */}
         <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>

@@ -1144,21 +1144,35 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       return { ok: true };
     },
 
-    async submitFeedback({ category = 'saran', rating = 5, message = '' } = {}) {
+    syncVerifiedEmail(verifiedEmail, targetUserId = '') {
+      const cleanEmail = String(verifiedEmail || '').trim().toLowerCase();
+      if (!cleanEmail) return false;
+      if (targetUserId && S.user && S.user.id && S.user.id !== targetUserId) return false;
+      if (String((S.user && S.user.email) || '').trim().toLowerCase() === cleanEmail) return false;
+      S.user.email = cleanEmail;
+      store.save(true);
+      store.emit('profile', S.user);
+      return true;
+    },
+
+    async submitFeedback({ category = 'feature', rating = 5, message = '', currentView = '' } = {}) {
+      const isDesktop = Boolean(
+        (typeof window !== 'undefined' && window.EKOPUNCAK_DESKTOP && window.EKOPUNCAK_DESKTOP.isDesktop) ||
+        (typeof window !== 'undefined' && window.location && window.location.protocol === 'app:')
+      );
+      const activeView = currentView || (typeof location !== 'undefined' ? String(location.hash || '').replace(/^#/, '') : '') || 'settings';
       const payload = {
-        userId: S.user.id || '',
-        fullName: S.user.name || 'Pendaki',
-        email: S.user.email || '',
-        grade: store.userGrade(),
         category,
         rating,
         message,
-        platform: 'web',
+        platform: isDesktop ? 'desktop' : 'web',
+        appVersion: '2.0',
+        currentView: activeView,
       };
       if (EK.db && EK.db.feedback && typeof EK.db.feedback.submit === 'function') {
         return EK.db.feedback.submit(payload);
       }
-      return { ok: true, synced: false };
+      return { ok: false, code: 'UNAVAILABLE', error: 'Layanan masukan belum siap.' };
     },
 
     hydrateFromSession(sessionUser) {

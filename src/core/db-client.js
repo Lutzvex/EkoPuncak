@@ -51,6 +51,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
   // Client init
   let client = null;
+  let authEmailSyncAttached = false;
   const initClient = () => {
     if (client) return client;
     try {
@@ -59,6 +60,22 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'ekopuncak-sb-auth' },
         });
         status.transport = 'supabase-js';
+        if (!authEmailSyncAttached && client.auth && typeof client.auth.onAuthStateChange === 'function') {
+          authEmailSyncAttached = true;
+          try {
+            client.auth.onAuthStateChange((event, session) => {
+              if (
+                (event === 'USER_UPDATED' || event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') &&
+                session &&
+                session.user &&
+                session.user.id &&
+                session.user.email
+              ) {
+                syncVerifiedEmailToProfile(session.user.id, session.user.email, session.access_token).catch(() => {});
+              }
+            });
+          } catch (e) {}
+        }
       } else {
         status.transport = 'rest';
       }
@@ -667,7 +684,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       const search = String(loc.search || '');
       return /(?:^|[#&])(access_token|refresh_token|error_description)=/i.test(hash)
         || /(?:^|[?&])(code|token_hash)=/i.test(search)
-        || /(?:^|[#&])type=(signup|email|magiclink|recovery)/i.test(hash);
+        || /(?:^|[#&])type=(signup|email|email_change|magiclink|recovery)/i.test(hash);
     },
 
     /**
@@ -759,7 +776,8 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       }
 
       const cleanEmail = String(verifiedUser.email || '').trim().toLowerCase();
-      const mergedProfile = profileFromMeta(verifiedUser, {});
+      const prevSess = getSession();
+      const mergedProfile = profileFromMeta(verifiedUser, (prevSess && prevSess.profile) || {});
       const uObj = toSessionUser(verifiedUser.id, cleanEmail, mergedProfile);
       const s = setSession({
         userId: verifiedUser.id,
@@ -771,6 +789,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         user: uObj,
         isNew: cbType === 'signup' || cbType === 'email',
       });
+      await syncVerifiedEmailToProfile(verifiedUser.id, cleanEmail, verifiedToken).catch(() => {});
       cleanUrl();
 
       return {
@@ -854,6 +873,315 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       clearSession();
     },
 
+    async syncVerifiedEmail(userId, verifiedEmail, freshAccessToken = '') {
+      return syncVerifiedEmailToProfile(userId, verifiedEmail, freshAccessToken);
+    },
+
+    async getSecurityInfo() {
+      initClient();
+      const sess = getSession();
+      let authUser = null;
+      let freshToken = '';
+
+      if (client && client.auth) {
+        try {
+          const { data: uData } = await withTimeout(client.auth.getUser(), 5000);
+          if (uData && uData.user && uData.user.id) {
+            authUser = uData.user;
+          }
+        } catch (e) {}
+        try {
+          const { data: sData } = await withTimeout(client.auth.getSession(), 4000);
+          if (sData && sData.session) {
+            freshToken = sData.session.access_token || '';
+            if (!authUser && sData.session.user && sData.session.user.id) {
+              authUser = sData.session.user;
+            }
+          }
+        } catch (e) {}
+      } else if (sess && sess.accessToken) {
+        freshToken = sess.accessToken;
+        try {
+          const res = await withTimeout(fetch(`${CFG.SUPABASE_URL}/auth/v1/user`, {
+            method: 'GET',
+            headers: { apikey: CFG.SUPABASE_ANON_KEY, Authorization: `Bearer ${sess.accessToken}` },
+          }), 5000);
+          if (res && res.ok) {
+            const json = await res.json().catch(() => null);
+            if (json && json.id) authUser = json;
+          }
+        } catch (e) {}
+      }
+
+      const providerSet = new Set();
+      if (authUser && authUser.app_metadata) {
+        if (typeof authUser.app_metadata.provider === 'string' && authUser.app_metadata.provider.trim()) {
+          providerSet.add(authUser.app_metadata.provider.trim().toLowerCase());
+        }
+        if (Array.isArray(authUser.app_metadata.providers)) {
+          authUser.app_metadata.providers.forEach((p) => {
+            if (typeof p === 'string' && p.trim()) providerSet.add(p.trim().toLowerCase());
+          });
+        }
+      }
+      if (authUser && Array.isArray(authUser.identities)) {
+        authUser.identities.forEach((ident) => {
+          if (ident && typeof ident.provider === 'string' && ident.provider.trim()) {
+            providerSet.add(ident.provider.trim().toLowerCase());
+          }
+        });
+      }
+
+      const providers = Array.from(providerSet);
+      const hasEmailProvider = providers.length ? providers.includes('email') : true;
+      const isGoogleOnly = providers.includes('google') && !providers.includes('email');
+      const isOAuthOnly = providers.length > 0 && !providers.includes('email');
+      const primaryProvider = isGoogleOnly
+        ? 'google'
+        : (providers.includes('email') ? 'email' : (providers[0] || 'email'));
+      const verifiedEmail = String(
+        (authUser && authUser.email) || (sess && sess.user && sess.user.email) || (sess && sess.email) || ''
+      ).trim().toLowerCase();
+      const pendingNewEmail = String((authUser && authUser.new_email) || '').trim().toLowerCase();
+
+      if (authUser && authUser.id && authUser.email) {
+        const cachedEmail = String((sess && sess.user && sess.user.email) || '').trim().toLowerCase();
+        const storeEmail = String((EK.store && typeof EK.store.get === 'function' && EK.store.get().user && EK.store.get().user.email) || '').trim().toLowerCase();
+        if ((cachedEmail && cachedEmail !== verifiedEmail) || (storeEmail && storeEmail !== verifiedEmail)) {
+          syncVerifiedEmailToProfile(authUser.id, verifiedEmail, freshToken).catch(() => {});
+        }
+      }
+
+      return {
+        isCloudSession: Boolean(authUser && authUser.id),
+        userId: (authUser && authUser.id) || (sess && sess.user && sess.user.id) || '',
+        email: verifiedEmail,
+        pendingNewEmail,
+        providers,
+        primaryProvider,
+        hasEmailProvider,
+        isGoogleOnly,
+        isOAuthOnly,
+      };
+    },
+
+    async changePassword({ currentPassword = '', newPassword = '', confirmPassword = '' } = {}) {
+      initClient();
+      const curPwd = String(currentPassword || '');
+      const nextPwd = String(newPassword || '');
+      const confPwd = String(confirmPassword || '');
+
+      const info = await auth.getSecurityInfo();
+
+      if (!info.isOAuthOnly && !curPwd) {
+        return { ok: false, code: 'CURRENT_PASSWORD_REQUIRED' };
+      }
+      if (nextPwd.length < 8) {
+        return { ok: false, code: 'PASSWORD_MIN_LENGTH' };
+      }
+      if (nextPwd !== confPwd) {
+        return { ok: false, code: 'PASSWORD_MISMATCH' };
+      }
+      if (!info.isOAuthOnly && curPwd === nextPwd) {
+        return { ok: false, code: 'PASSWORD_SAME' };
+      }
+
+      if (info.isCloudSession) {
+        if (!info.email) {
+          return { ok: false, code: 'SESSION_EXPIRED' };
+        }
+        if (!info.isOAuthOnly) {
+          try {
+            await cloudSignIn(info.email, curPwd);
+          } catch (err) {
+            const em = String((err && err.message) || '');
+            if (/Invalid login credentials|invalid_credentials/i.test(em)) {
+              return { ok: false, code: 'WRONG_CURRENT_PASSWORD' };
+            }
+            if (/rate limit|too many/i.test(em)) {
+              return { ok: false, code: 'RATE_LIMITED' };
+            }
+            return { ok: false, code: 'WRONG_CURRENT_PASSWORD' };
+          }
+        }
+
+        try {
+          if (client && client.auth && typeof client.auth.updateUser === 'function') {
+            const { error } = await withTimeout(client.auth.updateUser({ password: nextPwd }), 10000);
+            if (error) throw error;
+          } else {
+            const tok = await accessToken();
+            if (!tok || tok === CFG.SUPABASE_ANON_KEY) {
+              return { ok: false, code: 'SESSION_EXPIRED' };
+            }
+            const res = await withTimeout(fetch(`${CFG.SUPABASE_URL}/auth/v1/user`, {
+              method: 'PUT',
+              headers: {
+                apikey: CFG.SUPABASE_ANON_KEY,
+                Authorization: `Bearer ${tok}`,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({ password: nextPwd }),
+            }), 10000);
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              throw Object.assign(new Error(json.msg || json.message || res.statusText), { code: json.error_code || json.code });
+            }
+          }
+        } catch (err) {
+          const em = String((err && err.message) || '');
+          if (/same_password|different from the old password/i.test(em)) {
+            return { ok: false, code: 'PASSWORD_SAME' };
+          }
+          if (/weak_password|Password should be at least/i.test(em)) {
+            return { ok: false, code: 'PASSWORD_MIN_LENGTH' };
+          }
+          if (/rate limit|too many/i.test(em)) {
+            return { ok: false, code: 'RATE_LIMITED' };
+          }
+          if (/session|jwt|unauthorized|not authenticated/i.test(em)) {
+            return { ok: false, code: 'SESSION_EXPIRED' };
+          }
+          return { ok: false, code: 'GENERIC', detail: em };
+        }
+
+        try {
+          const accs = localAccounts();
+          if (info.email && accs[info.email]) {
+            await saveLocalAccount({
+              userId: info.userId || accs[info.email].userId,
+              email: info.email,
+              password: nextPwd,
+              profile: accs[info.email].profile || {},
+            });
+          }
+        } catch (e) {}
+
+        return { ok: true, wasOAuthSet: info.isOAuthOnly };
+      }
+
+      const sess = getSession();
+      const localEmail = String((sess && sess.email) || (sess && sess.user && sess.user.email) || '').trim().toLowerCase();
+      if (!localEmail) {
+        return { ok: false, code: 'SESSION_EXPIRED' };
+      }
+      const checked = await checkLocalAccount(localEmail, curPwd);
+      if (!checked) {
+        return { ok: false, code: 'WRONG_CURRENT_PASSWORD' };
+      }
+      await saveLocalAccount({
+        userId: checked.userId,
+        email: localEmail,
+        password: nextPwd,
+        profile: checked.profile || {},
+      });
+      return { ok: true, localOnly: true };
+    },
+
+    async changeEmail({ newEmail = '', currentPassword = '' } = {}) {
+      initClient();
+      const cleanNew = String(newEmail || '').trim().toLowerCase();
+      const curPwd = String(currentPassword || '');
+      const emailRe = /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i;
+
+      if (!emailRe.test(cleanNew)) {
+        return { ok: false, code: 'INVALID_EMAIL' };
+      }
+
+      const info = await auth.getSecurityInfo();
+      if (!info.isCloudSession || !info.email) {
+        return { ok: false, code: 'SESSION_EXPIRED' };
+      }
+      if (cleanNew === info.email) {
+        return { ok: false, code: 'SAME_EMAIL' };
+      }
+      if (!info.isOAuthOnly) {
+        if (!curPwd) {
+          return { ok: false, code: 'CURRENT_PASSWORD_REQUIRED' };
+        }
+        try {
+          await cloudSignIn(info.email, curPwd);
+        } catch (err) {
+          const em = String((err && err.message) || '');
+          if (/rate limit|too many/i.test(em)) {
+            return { ok: false, code: 'RATE_LIMITED' };
+          }
+          return { ok: false, code: 'WRONG_CURRENT_PASSWORD' };
+        }
+      }
+
+      const isDesktopEnv = Boolean(
+        (typeof window !== 'undefined' && window.EKOPUNCAK_DESKTOP && window.EKOPUNCAK_DESKTOP.isDesktop) ||
+        (typeof window !== 'undefined' && window.location && window.location.protocol === 'app:')
+      );
+      const redirectOrigin =
+        !isDesktopEnv &&
+        typeof window !== 'undefined' &&
+        window.location &&
+        (window.location.protocol === 'https:' || window.location.protocol === 'http:')
+          ? window.location.origin
+          : 'https://ekopuncak.vercel.app';
+      const emailRedirectTo = `${redirectOrigin}/app.html`;
+
+      let updatedUser = null;
+      try {
+        if (client && client.auth && typeof client.auth.updateUser === 'function') {
+          const { data, error } = await withTimeout(
+            client.auth.updateUser({ email: cleanNew }, { emailRedirectTo }),
+            10000
+          );
+          if (error) throw error;
+          updatedUser = data && data.user ? data.user : null;
+        } else {
+          const tok = await accessToken();
+          if (!tok || tok === CFG.SUPABASE_ANON_KEY) {
+            return { ok: false, code: 'SESSION_EXPIRED' };
+          }
+          const res = await withTimeout(fetch(`${CFG.SUPABASE_URL}/auth/v1/user`, {
+            method: 'PUT',
+            headers: {
+              apikey: CFG.SUPABASE_ANON_KEY,
+              Authorization: `Bearer ${tok}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ email: cleanNew }),
+          }), 10000);
+          const json = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            throw Object.assign(new Error(json.msg || json.message || res.statusText), { code: json.error_code || json.code });
+          }
+          updatedUser = json;
+        }
+      } catch (err) {
+        const em = String((err && err.message) || '');
+        if (/already registered|already been registered|email_exists|duplicate|already in use/i.test(em)) {
+          return { ok: false, code: 'EMAIL_TAKEN' };
+        }
+        if (/valid email|invalid email|Unable to validate email/i.test(em)) {
+          return { ok: false, code: 'INVALID_EMAIL' };
+        }
+        if (/rate limit|too many|over_email_send_rate_limit|only request this after/i.test(em)) {
+          return { ok: false, code: 'RATE_LIMITED' };
+        }
+        if (/session|jwt|unauthorized|not authenticated/i.test(em)) {
+          return { ok: false, code: 'SESSION_EXPIRED' };
+        }
+        return { ok: false, code: 'GENERIC', detail: em };
+      }
+
+      const appliedImmediately = Boolean(
+        updatedUser &&
+        String(updatedUser.email || '').trim().toLowerCase() === cleanNew &&
+        !updatedUser.new_email
+      );
+      if (appliedImmediately) {
+        await syncVerifiedEmailToProfile(updatedUser.id || info.userId, cleanNew).catch(() => {});
+        return { ok: true, immediate: true, email: cleanNew };
+      }
+
+      return { ok: true, immediate: false, pendingEmail: cleanNew };
+    },
+
     async deleteAccount(userId, email) {
       initClient();
       clearTimeout(syncTimer);
@@ -887,6 +1215,68 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       return { ok: true };
     },
   };
+
+  async function syncVerifiedEmailToProfile(userId, verifiedEmail, freshAccessToken = '') {
+    const uid = String(userId || '').trim();
+    const cleanEmail = String(verifiedEmail || '').trim().toLowerCase();
+    if (!uid || !cleanEmail) return { ok: false };
+
+    const sess = getSession();
+    const oldEmail = String((sess && sess.user && sess.user.email) || (sess && sess.email) || '').trim().toLowerCase();
+    if (sess && sess.user && (!sess.user.id || sess.user.id === uid)) {
+      if (oldEmail !== cleanEmail || (freshAccessToken && sess.accessToken !== freshAccessToken)) {
+        setSession({
+          ...sess,
+          email: cleanEmail,
+          ...(freshAccessToken ? { accessToken: freshAccessToken } : {}),
+          profile: sess.profile ? { ...sess.profile, email: cleanEmail } : sess.profile,
+          user: { ...sess.user, email: cleanEmail },
+        });
+      }
+    }
+
+    if (oldEmail && oldEmail !== cleanEmail) {
+      try {
+        const accs = localAccounts();
+        if (accs[oldEmail] && (!accs[oldEmail].userId || accs[oldEmail].userId === uid)) {
+          accs[cleanEmail] = { ...accs[oldEmail], email: cleanEmail };
+          delete accs[oldEmail];
+          writeLocalAccounts(accs);
+        }
+      } catch (e) {}
+    }
+
+    if (EK.store && typeof EK.store.syncVerifiedEmail === 'function') {
+      EK.store.syncVerifiedEmail(cleanEmail, uid);
+    }
+
+    if (EK.teacherService && typeof EK.teacherService.registerLocalIdentity === 'function') {
+      try {
+        const curUser = EK.store && typeof EK.store.get === 'function' ? EK.store.get().user : (sess && sess.user);
+        if (curUser && curUser.role === 'teacher' && (curUser.nuptk || curUser.nip)) {
+          EK.teacherService.registerLocalIdentity({
+            nuptk: curUser.nuptk || '',
+            nip: curUser.nip || '',
+            email: cleanEmail,
+            profile: curUser,
+          });
+        }
+      } catch (e) {}
+    }
+
+    if (!canWriteCloud()) return { ok: true, cloud: false };
+
+    const nowIso = new Date().toISOString();
+    let cloudOk = false;
+    try {
+      await db.update(T.profiles, { email: cleanEmail, updated_at: nowIso }, { id: uid });
+      cloudOk = true;
+    } catch (e) {}
+    try {
+      await db.update(T.userSyncState || 'user_sync_state', { email: cleanEmail, updated_at: nowIso }, { user_id: uid });
+    } catch (e) {}
+    return { ok: true, cloud: cloudOk, email: cleanEmail };
+  }
 
   // Sinkronisasi data
   const GRADE_BY_TRAIL = { mikro: 10, makro: 11, akuntansi: 12 };
@@ -1807,35 +2197,113 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     },
   };
 
-  // Saran, Masukan & Laporan Bug (public.feedback)
-  const feedbackCloud = {
-    async submit({ userId = '', fullName = 'Pendaki', email = '', grade = 11, category = 'saran', rating = 5, message = '', platform = 'web' } = {}) {
-      const cleanMsg = String(message || '').trim();
-      if (!cleanMsg) return { ok: false, error: 'Pesan tidak boleh kosong.' };
-      const row = {
-        id: `fb-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
-        user_id: userId || null,
-        full_name: String(fullName || 'Pendaki').slice(0, 120),
-        email: String(email || '').slice(0, 160),
-        grade_level: [10, 11, 12].includes(Number(grade)) ? Number(grade) : 11,
-        category: String(category || 'saran').slice(0, 40),
-        rating: Math.max(1, Math.min(5, Number(rating) || 5)),
-        message: cleanMsg.slice(0, 2000),
-        platform: platform || 'web',
-        app_version: '2.0',
-        created_at: new Date().toISOString(),
-      };
+  // Saran, Masukan & Laporan Bug (/api/feedback -> Resend + arsip Supabase)
+  const FEEDBACK_CATEGORY_MAP = Object.freeze({
+    feature: 'feature',
+    saran: 'feature',
+    bug: 'bug',
+    content: 'content',
+    konten: 'content',
+    other: 'other',
+    lainnya: 'other',
+  });
+
+  async function resolveFreshAuthBearerToken() {
+    initClient();
+    if (client && client.auth && typeof client.auth.getSession === 'function') {
       try {
-        const list = JSON.parse(localStorage.getItem('ekopuncak_feedback_log') || '[]');
-        list.unshift(row);
-        localStorage.setItem('ekopuncak_feedback_log', JSON.stringify(list.slice(0, 30)));
+        const { data } = await withTimeout(client.auth.getSession(), 4000);
+        let session = data && data.session;
+        if (session && session.access_token) {
+          const expMs = Number(session.expires_at || 0) * 1000;
+          if (expMs && expMs - Date.now() < 60_000 && typeof client.auth.refreshSession === 'function') {
+            try {
+              const { data: refData } = await withTimeout(client.auth.refreshSession(), 5000);
+              if (refData && refData.session && refData.session.access_token) {
+                session = refData.session;
+              }
+            } catch (e) {}
+          }
+          return session.access_token;
+        }
       } catch (e) {}
-      if (!canWriteCloud()) return { ok: true, synced: false, row };
+    }
+    const s = getSession();
+    const tok = s && s.accessToken ? String(s.accessToken).trim() : '';
+    return tok && tok !== CFG.SUPABASE_ANON_KEY ? tok : '';
+  }
+
+  const feedbackCloud = {
+    async submit({ category = 'feature', rating = 5, message = '', platform = '', appVersion = '2.0', currentView = 'settings' } = {}) {
+      const cleanMsg = String(message || '').trim();
+      if (cleanMsg.length < 10) {
+        return { ok: false, code: 'MIN_LENGTH', error: 'Pesan masukan minimal 10 karakter.' };
+      }
+      if (cleanMsg.length > 2000) {
+        return { ok: false, code: 'MAX_LENGTH', error: 'Pesan masukan maksimal 2000 karakter.' };
+      }
+
+      const canonicalCat = FEEDBACK_CATEGORY_MAP[String(category || '').trim().toLowerCase()] || 'other';
+      const intRating = Math.max(1, Math.min(5, Math.round(Number(rating) || 5)));
+      const isDesktop = Boolean(
+        (typeof window !== 'undefined' && window.EKOPUNCAK_DESKTOP && window.EKOPUNCAK_DESKTOP.isDesktop) ||
+        (typeof window !== 'undefined' && window.location && window.location.protocol === 'app:')
+      );
+      const resolvedPlatform = ['web', 'desktop', 'mobile'].includes(String(platform || '').toLowerCase())
+        ? String(platform).toLowerCase()
+        : (isDesktop ? 'desktop' : 'web');
+      const endpoint = isDesktop
+        ? 'https://ekopuncak.vercel.app/api/feedback'
+        : '/api/feedback';
+
+      const token = await resolveFreshAuthBearerToken();
+      if (!token) {
+        return { ok: false, status: 401, code: 'UNAUTHORIZED', error: 'Sesi masuk tidak valid.' };
+      }
+
       try {
-        await db.insert(T.feedback || 'feedback', row);
-        return { ok: true, synced: true, row };
-      } catch (e) {
-        return { ok: true, synced: false, row };
+        const res = await withTimeout(
+          fetch(endpoint, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({
+              category: canonicalCat,
+              rating: intRating,
+              message: cleanMsg,
+              platform: resolvedPlatform,
+              appVersion: String(appVersion || '2.0').slice(0, 32),
+              currentView: String(currentView || 'settings').slice(0, 80),
+            }),
+          }),
+          15000
+        );
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          return {
+            ok: false,
+            status: res.status,
+            code: data.code || (res.status === 429 ? 'RATE_LIMITED' : res.status === 401 ? 'UNAUTHORIZED' : 'FAILED'),
+            retryAfterSec: data.retryAfterSec || 0,
+            error: data.error || 'Gagal mengirim masukan.',
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          id: data.id || null,
+          archived: Boolean(data.archived),
+          message: data.message || '',
+        };
+      } catch (err) {
+        return {
+          ok: false,
+          status: 0,
+          code: 'NETWORK_ERROR',
+          error: (err && err.message) || 'Koneksi terputus.',
+        };
       }
     },
     async updateProfilePreferences(userId, preferencesObj) {

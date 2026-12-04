@@ -113,7 +113,16 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         const uid = (sess && sess.user && sess.user.id) || (storeState && storeState.user && storeState.user.id) || '';
         const email = (sess && sess.user && sess.user.email) || (storeState && storeState.user && storeState.user.email) || '';
         if (uid && (pingRes.ok || (EK.db.canWriteCloud && EK.db.canWriteCloud()))) {
-          const pulled = await EK.db.sync.pullUser(uid, email);
+          let verifiedAuthEmail = '';
+          if (EK.db.auth && typeof EK.db.auth.getSecurityInfo === 'function') {
+            try {
+              const sec = await EK.db.auth.getSecurityInfo();
+              if (sec && sec.isCloudSession && sec.email) {
+                verifiedAuthEmail = sec.email;
+              }
+            } catch (e) {}
+          }
+          const pulled = await EK.db.sync.pullUser(uid, verifiedAuthEmail || email);
           if (pulled && (pulled.profile || pulled.userSyncState) && EK.store && typeof EK.store.hydrateFromCloud === 'function') {
             EK.store.hydrateFromCloud(pulled);
             /* Segera perbarui cache sesi localStorage agar status verification_status terbaru ('verified') tidak basi saat reload */
@@ -121,6 +130,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
               const cp = pulled.profile;
               const nextSessUser = {
                 ...sess.user,
+                ...(verifiedAuthEmail ? { email: verifiedAuthEmail } : {}),
                 ...(cp.full_name ? { name: cp.full_name, full_name: cp.full_name } : {}),
                 ...(cp.school ? { school: cp.school, schoolName: cp.school } : {}),
                 ...(cp.role ? { role: cp.role } : {}),
@@ -134,7 +144,19 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
                   ? { teacherAsnType: cp.teacher_asn_type, teacher_asn_type: cp.teacher_asn_type }
                   : {}),
               };
-              EK.db.saveSession({ ...sess, user: nextSessUser });
+              EK.db.saveSession({
+                ...sess,
+                ...(verifiedAuthEmail ? { email: verifiedAuthEmail } : {}),
+                user: nextSessUser,
+              });
+            }
+          }
+          if (verifiedAuthEmail && EK.db.auth && typeof EK.db.auth.syncVerifiedEmail === 'function') {
+            const profEmail = String((pulled && pulled.profile && pulled.profile.email) || '').trim().toLowerCase();
+            const ussEmail = String((pulled && pulled.userSyncState && pulled.userSyncState.email) || '').trim().toLowerCase();
+            const localEmailNow = String((EK.store && EK.store.get && EK.store.get().user && EK.store.get().user.email) || '').trim().toLowerCase();
+            if (profEmail !== verifiedAuthEmail || ussEmail !== verifiedAuthEmail || localEmailNow !== verifiedAuthEmail) {
+              await EK.db.auth.syncVerifiedEmail(uid, verifiedAuthEmail).catch(() => {});
             }
           }
           this.cloudProfileHydrated = true;
