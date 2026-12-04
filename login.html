@@ -127,11 +127,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="assets/css/core-theme.css?v=9.2" />
+  <link rel="stylesheet" href="assets/css/core-theme.css?v=9.4" />
   <link rel="stylesheet" href="assets/css/components-3d.css?v=9.1" />
-  <link rel="stylesheet" href="assets/css/app-views.css?v=9.1" />
-  <link rel="stylesheet" href="assets/css/landing-auth.css?v=9.7" />
-  <link rel="stylesheet" href="assets/css/theme-system.css?v=9.9" />
+  <link rel="stylesheet" href="assets/css/app-views.css?v=9.4" />
+  <link rel="stylesheet" href="assets/css/landing-auth.css?v=9.8" />
+  <link rel="stylesheet" href="assets/css/theme-system.css?v=10.2" />
 <!-- Dark mode overrides for auth page -->
   <style id="loginDarkFix">
     /* Secondary buttons */
@@ -600,8 +600,9 @@
           <i data-lucide="sun" class="ic-sm auth-theme-ic-sun"></i>
           <i data-lucide="moon" class="ic-sm auth-theme-ic-moon"></i>
         </button>
-        <a href="index.html" class="btn btn-secondary btn-sm lp-back-landing-btn">
-          ← Kembali ke Beranda
+        <a href="index.html" class="btn btn-secondary btn-sm lp-back-landing-btn" aria-label="Kembali ke Beranda">
+          <span class="lp-back-full">← Kembali ke Beranda</span>
+          <span class="lp-back-short" aria-hidden="true">← Beranda</span>
         </a>
         <a href="/welcome.html" class="btn btn-secondary btn-sm lp-back-welcome-btn">
           ← Kembali
@@ -1332,7 +1333,7 @@
   <script src="src/core/i18n.js?v=9.1"></script>
   <script src="src/components/avatar-manifest.js?v=8.0"></script>
   <script src="src/components/avatar-vector-engine.js?v=8.0"></script>
-  <script src="src/components/avatar-studio.js?v=10.0"></script>
+  <script src="src/components/avatar-studio.js?v=10.3"></script>
   <script src="src/components/teacher-avatar.js?v=9.8"></script>
   <script src="src/core/teacher-identity-validator.js?v=9.4"></script>
   <script src="src/core/db-client.js?v=10.1"></script>

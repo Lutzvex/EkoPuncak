@@ -48,14 +48,14 @@
 
 /* 2. Base */
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; overflow-x: hidden; overflow-x: clip; max-width: 100vw; }
+html { -webkit-text-size-adjust: 100%; overflow-x: clip; max-width: 100%; }
 body {
   margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink);
   font-family: var(--font); font-size: calc(15px * var(--font-scale, 1)); line-height: 1.55;
-  overflow-x: hidden; overflow-x: clip; max-width: 100vw;
+  overflow-x: clip; max-width: 100%;
   -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
 }
-#app, #app-shell { overflow-x: hidden; overflow-x: clip; max-width: 100vw; }
+#app, #app-shell { overflow-x: clip; max-width: 100%; }
 h1, h2, h3, h4, h5, p { margin: 0; }
 a { color: inherit; text-decoration: none; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
@@ -222,12 +222,15 @@ i[data-lucide].ic-fallback { border-radius: 6px; background: currentColor; opaci
 }
 @media (max-width: 768px) {
   .cols-2, .cols-3 { grid-template-columns: 1fr; }
-  .cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .cols-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .span-2 { grid-column: auto; }
   .h-page { font-size: 22px; }
   .h-section { font-size: 18px; }
   .card-pad { padding: 16px; }
+}
+@media (max-width: 640px) {
+  .cols-4 { grid-template-columns: 1fr; gap: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }

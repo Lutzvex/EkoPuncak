@@ -276,7 +276,7 @@ EK.views = EK.views || {};
 
                               <div>
                                 <label class="auth-label">Lampiran Gambar Soal (URL atau Unggah File Opsional)</label>
-                                <div class="flex gap-2">
+                                <div class="flex gap-2 flex-wrap">
                                   <input id="tpCqImgUrl" class="input flex-1" type="text" value="${u.esc(cqImageUrl)}" placeholder="https://... (opsional)" />
                                   <input id="tpCqImgFile" type="file" accept="image/jpeg,image/png,image/webp" style="display:none" />
                                   <button type="button" id="tpCqImgUploadBtn" class="btn btn-secondary btn-sm">Unggah Gambar</button>
@@ -303,8 +303,8 @@ EK.views = EK.views || {};
                                        ${cqStatements
                                          .map(
                                            (st, idx) => `
-                                             <div class="flex items-center gap-2">
-                                               <input class="input flex-1" style="height:36px;font-size:13px" data-cq-st-txt="${idx}" value="${u.esc(st.text)}" placeholder="Pernyataan ${idx + 1}..." />
+                                             <div class="flex items-center gap-2 flex-wrap">
+                                               <input class="input flex-1" style="height:36px;font-size:13px;min-width:160px" data-cq-st-txt="${idx}" value="${u.esc(st.text)}" placeholder="Pernyataan ${idx + 1}..." />
                                                <select class="input" style="width:110px;height:36px;padding:4px 8px;font-size:12.5px" data-cq-st-val="${idx}">
                                                  <option value="true" ${st.is_true ? 'selected' : ''}>Benar</option>
                                                  <option value="false" ${!st.is_true ? 'selected' : ''}>Salah</option>

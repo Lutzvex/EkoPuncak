@@ -1,4 +1,4 @@
-// Konfigurasi Link Unduhan Aplikasi Terpusat (Android & Apple)
+// Konfigurasi Link Unduhan Aplikasi Terpusat (Web, Desktop, Android & Apple)
 (function (root) {
   'use strict';
 
@@ -8,16 +8,16 @@
     androidApkUrl: 'https://github.com/Lutzvex/EkoPuncak/releases/download/v1.0.0/EkoPuncak-v1.0.0.apk.apk',
     androidFileSize: '~138 MB · Android 8.0+ (HP & Tablet)',
     iosStoreOrTestFlightUrl: '',
-    supportedDevices: 'Mendukung Android, iPhone, iPad, serta Desktop (Windows, macOS, Linux)',
+    supportedDevices: 'Mendukung Web, Desktop (Windows, macOS, Linux), Android, iPhone & iPad',
 
-    /* Konfigurasi Rilis Desktop (Tag terpisah v1.1.0 agar tidak bentrok dengan APK v1.0.0) */
-    desktopVersion: 'v1.1.0',
+    /* Konfigurasi Rilis Desktop v1.2.0 (Windows x64, macOS Apple Silicon/Intel, Linux AppImage) */
+    desktopVersion: 'v1.2.0',
     desktopUpdatedAt: 'Desember 2026',
-    windowsUrl: 'https://github.com/Lutzvex/EkoPuncak/releases/download/v1.1.0/EkoPuncak-Setup-Windows.exe',
-    macArm64Url: 'https://github.com/Lutzvex/EkoPuncak/releases/download/v1.1.0/EkoPuncak-macOS-arm64.dmg',
-    macX64Url: 'https://github.com/Lutzvex/EkoPuncak/releases/download/v1.1.0/EkoPuncak-macOS-x64.dmg',
-    linuxUrl: 'https://github.com/Lutzvex/EkoPuncak/releases/download/v1.1.0/EkoPuncak-Linux.AppImage',
-    releasesPageUrl: 'https://github.com/Lutzvex/EkoPuncak/releases/tag/v1.1.0',
+    windowsUrl: 'https://github.com/Lutzvex/EkoPuncak/releases/download/v1.2.0/EkoPuncak-Setup-Windows.exe',
+    macArm64Url: 'https://github.com/Lutzvex/EkoPuncak/releases/download/v1.2.0/EkoPuncak-macOS-arm64.dmg',
+    macX64Url: 'https://github.com/Lutzvex/EkoPuncak/releases/download/v1.2.0/EkoPuncak-macOS-x64.dmg',
+    linuxUrl: 'https://github.com/Lutzvex/EkoPuncak/releases/download/v1.2.0/EkoPuncak-Linux.AppImage',
+    releasesPageUrl: 'https://github.com/Lutzvex/EkoPuncak/releases/tag/v1.2.0',
   });
 
   if (root && typeof root === 'object') {

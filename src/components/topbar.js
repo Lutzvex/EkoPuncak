@@ -36,7 +36,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         }
         const mGradeWrap = u.$('#mobileGradeWrap');
         if (mGradeWrap) {
-          mGradeWrap.innerHTML = `<span class="mobile-grade-pill" style="background:#ECFDF5;color:#047857;border:1px solid #A7F3D0">${u.esc(t('common.teacher'))}</span>`;
+          mGradeWrap.innerHTML = `<span class="mobile-grade-pill mobile-grade-locked" style="background:#ECFDF5;color:#047857;border-color:#A7F3D0">${u.esc(t('common.teacher'))}</span>`;
         }
         const topStats = u.$('#topStats');
         if (topStats) {

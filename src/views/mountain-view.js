@@ -363,7 +363,7 @@ EK.views = EK.views || {};
 
             <div class="mtn-passport-hero">
               <img src="${u.esc(manifest.cardUrl(mountain.cardImageKey))}" alt="${u.esc(mountain.name)}" class="mtn-passport-bg" />
-              <div style="position:relative;z-index:2;display:grid;grid-template-columns:minmax(0,180px) 1fr;gap:18px;align-items:center">
+              <div class="mtn-passport-hero-grid">
                 <img src="${u.esc(manifest.cardUrl(mountain.cardImageKey))}" alt="${u.esc(mountain.name)}" style="width:100%;aspect-ratio:420/660;object-fit:cover;border-radius:16px;border:2px solid rgba(251,191,36,0.7);box-shadow:0 12px 26px rgba(0,0,0,0.45)" />
 
                 <div class="stack-3">
@@ -1134,7 +1134,7 @@ EK.views = EK.views || {};
           <!-- Hero Ekspedisi 10 Level + Tombol Paspor Puncak + Toggle Audio SFX/BGM -->
           <section class="mtn-exp-hero">
             <div class="flex items-start justify-between flex-wrap gap-3">
-              <div style="flex:1;min-width:240px">
+              <div style="flex:1;min-width:0">
                 <div class="flex items-center gap-2 flex-wrap mb-2">
                   <span class="badge" style="background:rgba(16,185,129,0.22);color:#A7F3D0;border:1px solid rgba(52,211,153,0.45)">${u.esc(t('mtn.heroKicker', { total: summary.totalMountains }))}</span>
                   <span class="badge" style="background:rgba(255,255,255,0.12);color:#E0F2FE;border:1px solid rgba(255,255,255,0.2)">${u.esc(t('mtn.activeBankBadge', { grade }))}</span>

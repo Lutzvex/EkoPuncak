@@ -1051,7 +1051,7 @@ window.EK = window.EkoPuncak;
       };
 
       container.innerHTML = `
-        <div class="av-studio-wrap stack-4">
+        <div class="av-studio-wrap ${opts.isModal ? 'av-is-modal' : ''} stack-4">
           <!-- Pratinjau Avatar Sticky (Mobile Web) -->
           <div class="av-sticky-preview-bar">
             <div class="av-sticky-preview-ring">${renderUserAvatar(pUser, 72)}</div>
@@ -1110,7 +1110,7 @@ window.EK = window.EkoPuncak;
                   <div class="av-studio-card p-4">
                     <div class="flex items-center gap-4 flex-wrap">
                       <div class="av-big-ring">${renderUserAvatar({ ...pUser, avatarType: 'initial' }, 96)}</div>
-                      <div class="flex-1" style="min-width:220px">
+                      <div class="flex-1 min-w-0">
                         <label class="t-xs fw-8 c-muted">${esc(tr('avatar.customInitial', 'INISIAL KUSTOM (1–2 HURUF)'))}</label>
                         <div class="flex items-center gap-2 mt-1">
                           <input type="text" id="stIniInput" class="input" maxlength="2" value="${esc(draft.initials)}" placeholder="EP" style="max-width:96px;text-align:center;font-weight:900;text-transform:uppercase;font-size:18px" />

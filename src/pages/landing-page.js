@@ -160,6 +160,8 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
   function initThemeToggle() {
     const root = document.documentElement;
     const btn = document.getElementById('lpThemeToggle');
+    const drawerBtn = document.getElementById('lpDrawerThemeToggle');
+    const drawerLbl = document.getElementById('lpDrawerThemeLabel');
     const THEME_KEY = 'ekopuncak_theme';
 
     function getCurrentTheme() {
@@ -198,6 +200,12 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         btn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
         btn.setAttribute('title', isDark ? 'Beralih ke Mode Terang' : 'Beralih ke Mode Gelap');
       }
+      if (drawerBtn) {
+        drawerBtn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+      }
+      if (drawerLbl) {
+        drawerLbl.textContent = isDark ? 'Beralih ke Mode Terang' : 'Beralih ke Mode Gelap';
+      }
 
       if (persist) {
         try {
@@ -218,17 +226,113 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     }
     applyTheme(initial, false);
 
+    function handleToggle() {
+      const next = getCurrentTheme() === 'dark' ? 'light' : 'dark';
+      applyTheme(next, true);
+    }
+
     if (btn) {
-      btn.addEventListener('click', () => {
-        const next = getCurrentTheme() === 'dark' ? 'light' : 'dark';
-        applyTheme(next, true);
-      });
+      btn.addEventListener('click', handleToggle);
+    }
+    if (drawerBtn) {
+      drawerBtn.addEventListener('click', handleToggle);
     }
 
     window.addEventListener('storage', (ev) => {
       if (!ev || ev.key !== THEME_KEY) return;
       applyTheme(ev.newValue === 'dark' ? 'dark' : 'light', false);
     });
+  }
+
+  // A2. Responsive Hamburger Menu Drawer (<= 1120px)
+  function initMobileDrawer() {
+    const toggleBtn = document.getElementById('lpMenuToggle');
+    const drawer = document.getElementById('lpMobileDrawer');
+    const backdrop = document.getElementById('lpDrawerBackdrop');
+    const closeBtn = document.getElementById('lpDrawerClose');
+    if (!toggleBtn || !drawer || !backdrop) return;
+
+    let isOpen = false;
+    let closeTimer = null;
+
+    function openDrawer() {
+      if (isOpen) return;
+      isOpen = true;
+      if (closeTimer) {
+        clearTimeout(closeTimer);
+        closeTimer = null;
+      }
+      drawer.hidden = false;
+      backdrop.hidden = false;
+      drawer.setAttribute('aria-hidden', 'false');
+      toggleBtn.setAttribute('aria-expanded', 'true');
+      toggleBtn.classList.add('is-open');
+      document.body.classList.add('lp-drawer-open');
+      requestAnimationFrame(() => {
+        drawer.classList.add('is-open');
+        backdrop.classList.add('is-open');
+      });
+    }
+
+    function closeDrawer(immediate = false) {
+      if (!isOpen && drawer.hidden) return;
+      isOpen = false;
+      drawer.classList.remove('is-open');
+      backdrop.classList.remove('is-open');
+      drawer.setAttribute('aria-hidden', 'true');
+      toggleBtn.setAttribute('aria-expanded', 'false');
+      toggleBtn.classList.remove('is-open');
+      document.body.classList.remove('lp-drawer-open');
+      if (closeTimer) {
+        clearTimeout(closeTimer);
+        closeTimer = null;
+      }
+      if (immediate) {
+        drawer.hidden = true;
+        backdrop.hidden = true;
+      } else {
+        closeTimer = setTimeout(() => {
+          if (!isOpen) {
+            drawer.hidden = true;
+            backdrop.hidden = true;
+          }
+        }, 240);
+      }
+    }
+
+    toggleBtn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      if (isOpen) closeDrawer();
+      else openDrawer();
+    });
+
+    if (closeBtn) {
+      closeBtn.addEventListener('click', () => closeDrawer());
+    }
+
+    backdrop.addEventListener('click', () => closeDrawer());
+
+    drawer.querySelectorAll('[data-lp-drawer-close]').forEach((el) => {
+      el.addEventListener('click', () => closeDrawer());
+    });
+
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape' && isOpen) {
+        closeDrawer();
+      }
+    });
+
+    document.addEventListener('click', (ev) => {
+      if (!isOpen) return;
+      if (drawer.contains(ev.target) || toggleBtn.contains(ev.target)) return;
+      closeDrawer();
+    });
+
+    window.addEventListener('resize', () => {
+      if (isOpen && window.innerWidth > 1120) {
+        closeDrawer(true);
+      }
+    }, { passive: true });
   }
 
   // B. Single Global Scroll-Reveal Observer (IntersectionObserver)
@@ -393,6 +497,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     const expandedGrades = { 10: false, 11: false, 12: false };
 
     initThemeToggle();
+    initMobileDrawer();
     attachMascotFallbacks(document);
     preloadCelebrateMascot();
 
@@ -491,9 +596,9 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         </div>
 
         <div class="lp-mini-trail">
-          <div class="flex items-center justify-between gap-2 t-xs fw-8 c-sub mb-3">
-            <span>Jalur Pendakian Ekonomi SMA</span>
-            <span class="c-emerald">${u.esc(item.name)}</span>
+          <div class="lp-mini-trail-head t-xs fw-8 c-sub mb-3">
+            <span class="lp-mini-trail-pill">Jalur Pendakian Ekonomi SMA</span>
+            <span class="lp-mini-trail-pos c-emerald">${u.esc(item.name)}</span>
           </div>
           <div class="lp-mini-nodes-wrap">
             <div class="lp-mini-track" aria-hidden="true">
@@ -764,7 +869,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         <div class="lp-lb-preview-banner">
           <img
             src="${MASCOT_ASSETS.celebrate}"
-            alt="Raka EkoPuncak merayakan prestasi Liga Zenit"
+            alt="Raka EkoPuncak merayakan prestasi 7 Kasta Liga"
             width="68"
             height="68"
             loading="lazy"
@@ -774,23 +879,13 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           />
           <div class="min-w-0 flex-1">
             <div class="flex items-center justify-between gap-2 flex-wrap">
-              <span class="fw-9 t-sm c-ink">Jadilah Pendaki #1 Pekan Ini di Liga Zenit!</span>
-              <span class="lp-lb-sample-tag">Contoh Klasemen Pekan Ini</span>
+              <span class="fw-9 t-sm c-ink">Jadilah Pendaki #1 Season Ini hingga Liga Zenit!</span>
+              <span class="lp-lb-sample-tag">Contoh Klasemen Season</span>
             </div>
             <p class="t-xs fw-6 c-sub mt-1 leading-snug">
-              Kumpulkan XP dari Pos Gunung, latihan bab, &amp; Quiz Battle untuk menembus 7 Kasta Liga Nasional.
+              Kumpulkan XP Musim dari 27 Gunung Ekspedisi, latihan bab, &amp; Quiz Battle untuk menembus 7 Kasta Liga Nasional.
             </p>
           </div>
-        </div>
-
-        <div class="lp-league-tiers" aria-label="7 Kasta Liga EkoPuncak">
-          <span class="lp-league-tier-pill">🥉 Perunggu</span>
-          <span class="lp-league-tier-pill">🥈 Perak</span>
-          <span class="lp-league-tier-pill">🥇 Emas</span>
-          <span class="lp-league-tier-pill">💎 Safir</span>
-          <span class="lp-league-tier-pill is-zamrud">💚 Zamrud</span>
-          <span class="lp-league-tier-pill is-berlian">💠 Berlian</span>
-          <span class="lp-league-tier-pill is-zenit">👑 Zenit</span>
         </div>
 
         ${PREVIEW_LEADERBOARD.map((r, i) => `

@@ -241,10 +241,10 @@ EK.views = EK.views || {};
               <div class="fw-8 t-sm c-ink">Tampilan Aplikasi</div>
               <div class="t-xs fw-6 c-muted">Pilih tema terang atau gelap yang nyaman di mata.</div>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
               <button type="button" class="btn btn-sm ${curTheme === 'light' ? 'btn-primary' : 'btn-secondary'}" data-tp-theme="light">Terang</button>
               <button type="button" class="btn btn-sm ${curTheme === 'dark' ? 'btn-primary' : 'btn-secondary'}" data-tp-theme="dark">Gelap</button>
-              <button type="button" id="tpLogoutBtn" class="btn btn-sm" style="background:#FEF2F2;color:#DC2626;border:1px solid #FECACA;margin-left:8px">
+              <button type="button" id="tpLogoutBtn" class="btn btn-sm tp-profile-logout-btn" style="background:#FEF2F2;color:#DC2626;border:1px solid #FECACA">
                 <i data-lucide="log-out" class="ic-xs"></i> Keluar Akun
               </button>
             </div>

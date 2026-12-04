@@ -794,7 +794,7 @@ window.EK = window.EkoPuncak;
 
                 <div>
                   <label class="t-xs fw-9 c-muted uppercase block mb-2">${u.esc(t('settings.feedbackRatingLabel'))}</label>
-                  <div class="flex gap-2">
+                  <div class="flex gap-2 flex-wrap">
                     ${[1, 2, 3, 4, 5].map((star) => `
                       <button type="button" class="btn btn-xs ${ui.feedbackRating >= star ? 'btn-amber' : 'btn-white'}" data-fb-star="${star}">
                         ★ ${star}

@@ -85,7 +85,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     },
 
     toggle() {
-      const isMobileViewport = typeof window !== 'undefined' && Number(window.innerWidth) > 0 && window.innerWidth < 1024;
+      const isMobileViewport = typeof window !== 'undefined' && Number(window.innerWidth) > 0 && window.innerWidth <= 1024;
       if (isMobileViewport) {
         const sb = u.$('#sidebar');
         if (sb && sb.classList && sb.classList.contains('open')) {
@@ -133,7 +133,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
     showFloatingTooltip(targetEl) {
       if (!targetEl || !this.isCollapsed()) return;
-      if (typeof window !== 'undefined' && Number(window.innerWidth) > 0 && window.innerWidth < 1024) return;
+      if (typeof window !== 'undefined' && Number(window.innerWidth) > 0 && window.innerWidth <= 1024) return;
       const label = targetEl.getAttribute('data-tooltip') || targetEl.getAttribute('title') || '';
       if (!label || typeof document === 'undefined' || !document.body) return;
       let tipEl = u.$('#sidebarFloatingTooltip');
@@ -387,7 +387,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         openBtn.dataset.boundOpen = '1';
         openBtn.addEventListener('click', (e) => {
           e.preventDefault();
-          const isMobileViewport = typeof window !== 'undefined' && Number(window.innerWidth) > 0 && window.innerWidth < 1024;
+          const isMobileViewport = typeof window !== 'undefined' && Number(window.innerWidth) > 0 && window.innerWidth <= 1024;
           if (isMobileViewport) {
             const sb = u.$('#sidebar');
             if (sb && sb.classList && sb.classList.contains('open')) {
@@ -419,6 +419,18 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       if (backdropEl && !backdropEl.dataset.boundBackdrop) {
         backdropEl.dataset.boundBackdrop = '1';
         backdropEl.addEventListener('click', () => this.closeMobile());
+      }
+
+      if (typeof document !== 'undefined' && !document.documentElement.dataset.boundSidebarEsc) {
+        document.documentElement.dataset.boundSidebarEsc = '1';
+        document.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Escape') {
+            const sb = u.$('#sidebar');
+            if (sb && sb.classList && sb.classList.contains('open')) {
+              this.closeMobile();
+            }
+          }
+        });
       }
 
       /* Klik menu di Sidebar: otomatis tutup Slide-Over Drawer pada Tablet/Mobile & pasang Hover Tooltip */

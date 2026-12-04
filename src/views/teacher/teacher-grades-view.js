@@ -86,7 +86,7 @@ EK.views = EK.views || {};
             </div>
           </div>
 
-          <section class="tp-kpi-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+          <section class="tp-kpi-grid tp-kpi-grid-3">
             <div class="tp-kpi-card">
               <div class="tp-kpi-top">
                 <span class="tp-kpi-label">Siswa Tuntas (≥ KKTP ${avgKktp})</span>
@@ -116,7 +116,7 @@ EK.views = EK.views || {};
           <section class="card p-5 stack-3">
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <h3 class="h-card c-ink">Matriks Nilai ${clsObj ? `— ${u.esc(clsObj.name)}` : ''}</h3>
-              <div class="flex items-center gap-2">
+              <div class="flex items-center gap-2 flex-wrap">
                 <span class="tp-status-pill pass">Tuntas ≥ KKTP</span>
                 <span class="tp-status-pill remedial">Remedial &lt; KKTP</span>
                 <span class="tp-status-pill muted">Belum Mengumpulkan</span>
