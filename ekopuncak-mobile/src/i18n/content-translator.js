@@ -7,17 +7,31 @@ import { getValidAccessToken } from '../config/ai-config';
 import { normalizeLangCode } from './language-meta';
 
 export const TRANSLATE_ENDPOINT = 'https://ekopuncak.vercel.app/api/translate';
-const CACHE_VERSION = 'v2';
-const STORAGE_PREFIX = 'ekopuncak_ct_v2_';
-const MAX_ENTRIES_PER_LANG = 2200;
+const CACHE_VERSION = 'v3';
+const STORAGE_PREFIX = 'ekopuncak_ct_v3_';
+const LEGACY_PREFIXES = ['ekopuncak_ct_v1_', 'ekopuncak_ct_v2_'];
+const MAX_ENTRIES_PER_LANG = 3000;
 const MAX_BATCH_ITEMS = 15;
-const MAX_BATCH_CHARS = 9500;
+const MAX_BATCH_CHARS = 3800;
 const MAX_CONCURRENT_BATCHES = 2;
 const DRAIN_DEBOUNCE_MS = 25;
-const BATCH_GAP_MS = 120;
+const BATCH_GAP_MS = 100;
 const CLIENT_TIMEOUT_MS = 8500;
-const FAIL_COOLDOWN_MS = 12_000;
-const AUTH_RETRY_COOLDOWN_MS = 2500;
+const FAIL_COOLDOWN_MS = 10_000;
+const AUTH_RETRY_COOLDOWN_MS = 2000;
+
+let legacyPurged = false;
+const warnThrottle = new Map();
+
+function warnThrottled(tag, msg) {
+  const now = Date.now();
+  const prev = warnThrottle.get(tag) || 0;
+  if (now - prev < 4000) return;
+  warnThrottle.set(tag, now);
+  if (typeof console !== 'undefined' && typeof console.warn === 'function') {
+    console.warn(`[ContentTranslator] ${msg}`);
+  }
+}
 
 const langCaches = new Map();
 const hydratedLangs = new Set();
@@ -48,11 +62,16 @@ function buildCacheKey(lang, itemId, text) {
   return `${CACHE_VERSION}:${lang}:${safeId}`;
 }
 
+const BRAND_OR_CODE_SKIP_RE = /^(?:EkoPuncak|EkoTutor(?:\s+AI)?|Kemendikbudristek|YouTube|PDF|HOTS|LOTS|MOTS|SNBT|UTBK(?:-SNBT)?|TKA|IRT|XP|SFX|BGM(?:\s+\d+%)?|RTK|RTP|OJK|APBN|APBD|PDB|PNB|HPP|SHU|PPh|PBB|IHK|BEP|POAC|FIFO|LIFO|BUMN|BUMD|BUMS|QRIS|BI-RTGS|IPO|BEI|AI|A|B|C|D|E|O₂|O2|v\d+(?:\.\d+)*)$/i;
+
 export function isTranslatableText(raw) {
   const s = String(raw ?? '').trim();
   if (s.length < 2) return false;
-  if (/^[\s\d.,%+\-−×÷=<>≤≥≠()/Rp$€£¥:–—•·★☆✓✕?!#°]+(?:\s*(?:XP|KB|MB|ms|mdpl))?$/i.test(s)) return false;
-  if (/^(?:EKO-[A-Z0-9-]+|UTBK-[A-Z0-9-]+|Q\d+|P\d+|D\d+|S\d+|E\d+|Pos\s*\d+|Lv\.?\s*\d+)$/i.test(s)) return false;
+  if (BRAND_OR_CODE_SKIP_RE.test(s)) return false;
+  if (/^(?:https?:\/\/|mailto:|www\.)\S+$/i.test(s)) return false;
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)) return false;
+  if (/^[\s\d.,%+\-−×÷=<>≤≥≠()/Rp$€£¥:–—•·★☆✓✕×?!#°…|]+(?:\s*(?:XP|KB|MB|GB|ms|mdpl|pts|jt|rb|M|T|PDF))?$/i.test(s)) return false;
+  if (/^(?:\(?\d{2}\.\d{2}\.\d{2}\)?|EKO-[A-Z0-9-]+|UTBK-[A-Z0-9-]+|ISBN[\s\d-]+|No\.?\s*\d+(?:\/\d+)?|Q\d+|P\d+|D\d+|S\d+|E\d+|Pos\s*\d+|Lv\.?\s*\d+|Level\s*\d+(?:\s*→\s*\d+)?)$/i.test(s)) return false;
   return /[A-Za-zÀ-ÿ]/.test(s);
 }
 
@@ -103,6 +122,14 @@ export async function preloadLangCache(code) {
 
   const p = (async () => {
     try {
+      if (!legacyPurged && typeof AsyncStorage.getAllKeys === 'function') {
+        legacyPurged = true;
+        const allKeys = await AsyncStorage.getAllKeys().catch(() => []);
+        const oldKeys = (allKeys || []).filter((k) => LEGACY_PREFIXES.some((pre) => k.indexOf(pre) === 0));
+        if (oldKeys.length && typeof AsyncStorage.multiRemove === 'function') {
+          await AsyncStorage.multiRemove(oldKeys).catch(() => {});
+        }
+      }
       const raw = await AsyncStorage.getItem(`${STORAGE_PREFIX}${norm}`);
       if (raw) {
         const obj = JSON.parse(raw);
@@ -198,7 +225,10 @@ async function getRefreshedMobileToken() {
 async function sendBatch(lang, batchItems) {
   if (!batchItems.length || typeof fetch !== 'function') return { ok: false, reason: 'disabled' };
   let token = await getValidAccessToken(false);
-  if (!token) return { ok: false, reason: 'no_auth' };
+  if (!token) {
+    warnThrottled('no_auth', `No Supabase JWT available yet for targetLang=${lang} (items=${batchItems.length})`);
+    return { ok: false, reason: 'no_auth' };
+  }
 
   try {
     let res = await postTranslateRequest(lang, batchItems, token);
@@ -219,11 +249,13 @@ async function sendBatch(lang, batchItems) {
 
     if (!res.ok) {
       const retryAfter = Number(res.headers && typeof res.headers.get === 'function' ? res.headers.get('retry-after') : 0) || 0;
+      warnThrottled(`http_${res.status}`, `POST ${TRANSLATE_ENDPOINT} failed status=${res.status} lang=${lang} items=${batchItems.length}`);
       return { ok: false, status: res.status, retryAfter, reason: `http_${res.status}` };
     }
 
     const data = await res.json().catch(() => null);
     if (!data || !data.ok || !data.translations || typeof data.translations !== 'object') {
+      warnThrottled('bad_json', `Invalid JSON payload from ${TRANSLATE_ENDPOINT} for lang=${lang}`);
       return { ok: false, reason: 'bad_json' };
     }
 
@@ -244,6 +276,8 @@ async function sendBatch(lang, batchItems) {
     }
     return { ok: updatedCount > 0, updatedCount, untranslatedSet };
   } catch (e) {
+    const msg = e && e.name === 'AbortError' ? 'timeout' : (e && e.message) || 'network_error';
+    warnThrottled('network', `Request to ${TRANSLATE_ENDPOINT} failed (${msg}) for lang=${lang}`);
     return { ok: false, reason: 'network' };
   }
 }
@@ -440,6 +474,37 @@ export function getDynamicText(itemId, originalText, { lang = activeLangRef, sho
   return orig;
 }
 
+function transformChartObj(srcObj, keyPrefix, trField) {
+  if (!srcObj || typeof srcObj !== 'object') return srcObj;
+  const obj = { ...srcObj };
+  ['xLabel', 'yLabel', 'policyLabel', 'instrument', 'channel', 'impact', 'note', 'title'].forEach((f) => {
+    if (obj[f]) obj[f] = trField(`${keyPrefix}:${f}`, obj[f]);
+  });
+  if (Array.isArray(obj.labels)) obj.labels = obj.labels.map((l, li) => trField(`${keyPrefix}:l${li}`, l));
+  if (Array.isArray(obj.steps)) obj.steps = obj.steps.map((st, si) => trField(`${keyPrefix}:st${si}`, st));
+  if (Array.isArray(obj.bars)) obj.bars = obj.bars.map((b, bi) => (b && b.label ? { ...b, label: trField(`${keyPrefix}:b${bi}`, b.label) } : b));
+  if (Array.isArray(obj.series)) obj.series = obj.series.map((s, si) => (s && s.name ? { ...s, name: trField(`${keyPrefix}:s${si}`, s.name) } : s));
+  if (Array.isArray(obj.slices)) obj.slices = obj.slices.map((s, si) => (s && s.label ? { ...s, label: trField(`${keyPrefix}:p${si}`, s.label) } : s));
+  if (Array.isArray(obj.curves)) obj.curves = obj.curves.map((cv, ci) => (cv && cv.name ? { ...cv, name: trField(`${keyPrefix}:cv${ci}`, cv.name) } : cv));
+  if (Array.isArray(obj.nodes)) {
+    obj.nodes = obj.nodes.map((nd, ni) => (
+      nd && typeof nd === 'object'
+        ? {
+            ...nd,
+            label: nd.label ? trField(`${keyPrefix}:nl${ni}`, nd.label) : nd.label,
+            sub: nd.sub ? trField(`${keyPrefix}:ns${ni}`, nd.sub) : nd.sub,
+          }
+        : nd
+    ));
+  }
+  if (Array.isArray(obj.edges)) {
+    obj.edges = obj.edges.map((ed, ei) => (
+      ed && typeof ed === 'object' && ed.label ? { ...ed, label: trField(`${keyPrefix}:el${ei}`, ed.label) } : ed
+    ));
+  }
+  return obj;
+}
+
 function transformMedia(mediaInput, prefix, lang, queueOut) {
   if (!mediaInput) return mediaInput;
   const isArr = Array.isArray(mediaInput);
@@ -457,6 +522,7 @@ function transformMedia(mediaInput, prefix, lang, queueOut) {
     const mp = `${prefix}:m${mi}`;
     if (next.title) next.title = trField(`${mp}:title`, next.title);
     if (next.caption) next.caption = trField(`${mp}:cap`, next.caption);
+    if (next.alt) next.alt = trField(`${mp}:alt`, next.alt);
     if (Array.isArray(next.headers)) {
       next.headers = next.headers.map((h, hi) => trField(`${mp}:h${hi}`, h));
     }
@@ -466,25 +532,10 @@ function transformMedia(mediaInput, prefix, lang, queueOut) {
       ));
     }
     if (next.data && typeof next.data === 'object') {
-      const d = { ...next.data };
-      ['xLabel', 'yLabel', 'policyLabel', 'instrument', 'channel', 'impact', 'note'].forEach((f) => {
-        if (d[f]) d[f] = trField(`${mp}:d:${f}`, d[f]);
-      });
-      if (Array.isArray(d.labels)) d.labels = d.labels.map((l, li) => trField(`${mp}:dl${li}`, l));
-      if (Array.isArray(d.steps)) d.steps = d.steps.map((st, si) => trField(`${mp}:ds${si}`, st));
-      next.data = d;
+      next.data = transformChartObj(next.data, `${mp}:d`, trField);
     }
     if (next.config && typeof next.config === 'object') {
-      const cfg = { ...next.config };
-      ['xLabel', 'yLabel', 'policyLabel', 'note'].forEach((f) => {
-        if (cfg[f]) cfg[f] = trField(`${mp}:c:${f}`, cfg[f]);
-      });
-      if (Array.isArray(cfg.labels)) cfg.labels = cfg.labels.map((l, li) => trField(`${mp}:cl${li}`, l));
-      if (Array.isArray(cfg.bars)) cfg.bars = cfg.bars.map((b, bi) => (b && b.label ? { ...b, label: trField(`${mp}:cb${bi}`, b.label) } : b));
-      if (Array.isArray(cfg.series)) cfg.series = cfg.series.map((s, si) => (s && s.name ? { ...s, name: trField(`${mp}:cs${si}`, s.name) } : s));
-      if (Array.isArray(cfg.slices)) cfg.slices = cfg.slices.map((s, si) => (s && s.label ? { ...s, label: trField(`${mp}:cp${si}`, s.label) } : s));
-      if (Array.isArray(cfg.curves)) cfg.curves = cfg.curves.map((cv, ci) => (cv && cv.name ? { ...cv, name: trField(`${mp}:cc${ci}`, cv.name) } : cv));
-      next.config = cfg;
+      next.config = transformChartObj(next.config, `${mp}:c`, trField);
     }
     if (Array.isArray(next.nodes)) {
       next.nodes = next.nodes.map((nd, ni) => (
@@ -542,6 +593,13 @@ export function translateQuestionObject(qObj, { lang = activeLangRef, showOrigin
   }
 
   if (qObj.formulaHint) next.formulaHint = tr('fh', qObj.formulaHint);
+  if (qObj.sourceLabel) next.sourceLabel = tr('srcl', qObj.sourceLabel);
+  if (qObj.source_label) next.source_label = tr('srcl', qObj.source_label);
+  if (qObj.source_name) next.source_name = tr('srcn', qObj.source_name);
+  if (qObj.source_detail) next.source_detail = tr('srcd', qObj.source_detail);
+  if (qObj.chapter) next.chapter = tr('chap', qObj.chapter);
+  if (qObj.topic) next.topic = tr('top', qObj.topic);
+  if (qObj.tag) next.tag = tr('tag', qObj.tag);
   if (Array.isArray(qObj.solution)) {
     next.solution = qObj.solution.map((step, si) => tr(`s${si}`, step));
   } else if (typeof qObj.solution === 'string' && qObj.solution) {
@@ -549,6 +607,7 @@ export function translateQuestionObject(qObj, { lang = activeLangRef, showOrigin
   }
   if (typeof qObj.explanation === 'string' && qObj.explanation) next.explanation = tr('exp', qObj.explanation);
   if (typeof qObj.exp === 'string' && qObj.exp) next.exp = tr('exp', qObj.exp);
+  if (Array.isArray(qObj.steps)) next.steps = qObj.steps.map((st, si) => tr(`st${si}`, st));
   if (Array.isArray(qObj.statements)) {
     next.statements = qObj.statements.map((st, si) => (
       st && typeof st === 'object'
@@ -596,6 +655,7 @@ export function translateChapterMetaObject(ch, { lang = activeLangRef, autoQueue
     summary: ch.summary ? tr('sum', ch.summary) : ch.summary,
   };
   if (Array.isArray(ch.subtopics)) next.subtopics = ch.subtopics.map((s, i) => tr(`st${i}`, s));
+  if (Array.isArray(ch.tags)) next.tags = ch.tags.map((s, i) => tr(`tg${i}`, s));
   if (Array.isArray(ch.videos)) {
     next.videos = ch.videos.map((v, i) => {
       if (!v || typeof v !== 'object') return v;
@@ -604,6 +664,8 @@ export function translateChapterMetaObject(ch, { lang = activeLangRef, autoQueue
         ...v,
         title: v.title ? tr(`vid_${vidKey}_t`, v.title) : v.title,
         focus: v.focus ? tr(`vid_${vidKey}_f`, v.focus) : v.focus,
+        categoryLabel: v.categoryLabel ? tr(`vid_${vidKey}_cl`, v.categoryLabel) : v.categoryLabel,
+        categoryPill: v.categoryPill ? tr(`vid_${vidKey}_cp`, v.categoryPill) : v.categoryPill,
       };
     });
   }
@@ -656,6 +718,7 @@ export function translateChapterFullObject(ch, { lang = activeLangRef, showOrigi
       q: ch.example.q ? tr('exq', ch.example.q) : ch.example.q,
       steps: Array.isArray(ch.example.steps) ? ch.example.steps.map((st, i) => tr(`exs${i}`, st)) : ch.example.steps,
       a: ch.example.a ? tr('exa', ch.example.a) : ch.example.a,
+      answer: ch.example.answer ? tr('exans', ch.example.answer) : ch.example.answer,
     };
   }
   if (autoQueue && toQueue.length) queueTranslationItems(toQueue, norm);
@@ -724,6 +787,37 @@ export function translatePdfDocObject(doc, { lang = activeLangRef, showOriginal 
           })
         : pg.sections,
     })),
+  };
+  if (autoQueue && toQueue.length) queueTranslationItems(toQueue, norm);
+  return next;
+}
+
+export function translateStoryObject(story, { prefix = 'story', lang = activeLangRef, autoQueue = true } = {}) {
+  if (!story || typeof story !== 'object') return story;
+  const norm = normalizeLangCode(lang);
+  if (norm === 'id') return story;
+  const toQueue = [];
+  const tr = (sub, val) => {
+    if (typeof val !== 'string' || !isTranslatableText(val)) return val;
+    const k = `${prefix}:${sub}`;
+    if (autoQueue) toQueue.push({ key: k, text: val });
+    return getCachedTranslation(k, val, norm);
+  };
+  const next = {
+    ...story,
+    badge: story.badge ? tr('badge', story.badge) : story.badge,
+    title: story.title ? tr('title', story.title) : story.title,
+    fact: story.fact ? tr('fact', story.fact) : story.fact,
+    econLink: story.econLink ? tr('econ', story.econLink) : story.econLink,
+    lines: Array.isArray(story.lines)
+      ? story.lines.map((ln, li) => {
+          if (typeof ln === 'string') return tr(`l${li}`, ln);
+          if (ln && typeof ln === 'object') {
+            return { ...ln, text: ln.text ? tr(`l${li}`, ln.text) : ln.text };
+          }
+          return ln;
+        })
+      : story.lines,
   };
   if (autoQueue && toQueue.length) queueTranslationItems(toQueue, norm);
   return next;

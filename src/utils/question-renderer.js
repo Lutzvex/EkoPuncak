@@ -202,7 +202,7 @@
         <text x="52" y="218" text-anchor="end" class="qr-svg-small">0</text>
       </svg>`;
 
-    const badge = isSupplyShift || isDemandShift ? 'Pergeseran Kurva' : 'Kurva Pasar';
+    const badge = isSupplyShift || isDemandShift ? tr('common.marketCurve', 'Kurva Pasar') : tr('common.marketCurve', 'Kurva Pasar');
     return `
       <figure class="qr-media-card is-chart" data-qr-media="curve_supply_demand">
         ${renderHeaderHtml(media.title, badge)}
@@ -272,7 +272,7 @@
 
     return `
       <figure class="qr-media-card is-chart" data-qr-media="chart_line">
-        ${renderHeaderHtml(media.title, 'Grafik Garis')}
+        ${renderHeaderHtml(media.title, tr('common.lineChart', 'Grafik Garis'))}
         <div class="qr-svg-stage">${svg}</div>
         ${renderCaptionHtml(media.caption)}
       </figure>`;
@@ -317,7 +317,7 @@
 
     return `
       <figure class="qr-media-card is-chart" data-qr-media="chart_bar">
-        ${renderHeaderHtml(media.title, 'Grafik Batang')}
+        ${renderHeaderHtml(media.title, tr('common.barChart', 'Grafik Batang'))}
         <div class="qr-svg-stage">${svg}</div>
         ${renderCaptionHtml(media.caption)}
       </figure>`;
@@ -415,7 +415,7 @@
 
     return `
       <figure class="qr-media-card is-diagram" data-qr-media="diagram_flow">
-        ${renderHeaderHtml(media.title, 'Diagram Alur')}
+        ${renderHeaderHtml(media.title, tr('common.flowDiagram', 'Diagram Alur'))}
         <div class="qr-svg-stage">${svg}</div>
         ${renderCaptionHtml(media.caption)}
       </figure>`;
@@ -761,7 +761,7 @@
                  const ans = typeof st.answer === 'boolean' ? st.answer : Boolean(st.isTrue);
                  return `
                    <div class="qr-sol-matrix-item">
-                     <span class="qr-sol-matrix-tag ${ans ? 'is-true' : 'is-false'}">(${idx + 1}) ${ans ? 'Benar' : 'Salah'}</span>
+                     <span class="qr-sol-matrix-tag ${ans ? 'is-true' : 'is-false'}">(${idx + 1}) ${esc(ans ? tr('common.trueLabel', 'Benar') : tr('common.falseLabel', 'Salah'))}</span>
                      <span class="qr-sol-matrix-desc">${formatCleanMultiline(st.explanation || st.text)}</span>
                    </div>`;
                })
@@ -883,7 +883,7 @@
 
         ${mediaHtml}
 
-        ${sourceLabel ? `<div class="qr-go-source-line">Sumber: ${esc(sourceLabel)}</div>` : ''}
+        ${sourceLabel ? `<div class="qr-go-source-line">${esc(tr('common.source', 'Sumber'))}: ${esc(sourceLabel)}</div>` : ''}
 
         <div class="qr-go-interaction">${interactionHtml}</div>
 

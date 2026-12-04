@@ -8,6 +8,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
   u.$ = (s, r = document) => r.querySelector(s);
   u.$$ = (s, r = document) => Array.from(r.querySelectorAll(s));
   u.esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  u.escapeHtml = u.esc;
   /**
    * Sanitasi URL agar tidak pernah mengeksekusi skema berbahaya (javascript:, vbscript:, data:text/html, data:image/svg+xml).
    * Hanya mengizinkan https://, http://, path relatif aman, serta (opsional) data:image/(jpeg|jpg|png|webp) atau data:application/pdf.
@@ -308,6 +309,9 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         u.icons(el);
         if (EK.i18n && typeof EK.i18n.applyDom === 'function') {
           EK.i18n.applyDom(el);
+        }
+        if (EK.contentTranslator && typeof EK.contentTranslator.translateActiveViewDom === 'function') {
+          EK.contentTranslator.translateActiveViewDom(el);
         }
       },
       close() {
@@ -711,4 +715,9 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
   };
 
   EK.u = u;
+  EK.utils = Object.assign(EK.utils || {}, {
+    esc: u.esc,
+    escapeHtml: u.esc,
+    safeUrl: u.safeUrl,
+  });
 })();

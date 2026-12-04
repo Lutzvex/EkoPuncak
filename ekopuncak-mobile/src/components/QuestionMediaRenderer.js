@@ -13,12 +13,14 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Line, Path, Rect, Circle, Polygon, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '../context/ThemeContext';
+import { useContentTranslationTick } from '../i18n/LiveTranslatorContext';
+import { getDynamicText } from '../i18n/content-translator';
 import { resolveQuestionMediaAsset } from '../../assets/question-media/manifest';
 import { stripRawLatex } from '../utils/question-text-cleaner';
 
 const BAR_PALETTE = ['#10B981', '#0EA5E9', '#6366F1', '#F59E0B', '#EC4899', '#14B8A6'];
 
-function SupplyDemandChart({ cfg = {}, isDark }) {
+function SupplyDemandChart({ cfg = {}, isDark, trDyn }) {
   const axisCol = isDark ? '#94A3B8' : '#64748B';
   const gridCol = isDark ? 'rgba(148,163,184,0.18)' : 'rgba(148,163,184,0.28)';
   const textCol = isDark ? '#E2E8F0' : '#334155';
@@ -29,10 +31,11 @@ function SupplyDemandChart({ cfg = {}, isDark }) {
     .trim()
     .toLowerCase();
   const shift = rawShift === 'ceiling' || rawShift === 'floor' ? '' : rawShift;
-  const xLabel = cfg.xLabel || 'Kuantitas (Q)';
-  const yLabel = cfg.yLabel || 'Harga (P)';
+  const xLabel = cfg.xLabel || trDyn('media:sd:x', 'Kuantitas (Q)');
+  const yLabel = cfg.yLabel || trDyn('media:sd:y', 'Harga (P)');
   const eq1Label = cfg.eq1Label || 'E1';
   const eq2Label = cfg.eq2Label || 'E2';
+  const taxLbl = trDyn('media:sd:tax', 'Pajak');
 
   return (
     <View>
@@ -51,7 +54,7 @@ function SupplyDemandChart({ cfg = {}, isDark }) {
         {cfg.taxBox && shift === 'supply_left' ? (
           <>
             <Rect x={70} y={104} width={155} height={38} fill="rgba(245,158,11,0.22)" stroke="#F59E0B" strokeWidth={1} strokeDasharray="3,2" />
-            <SvgText x={148} y={126} textAnchor="middle" fill="#D97706" fontSize={11} fontWeight="700">Pajak</SvgText>
+            <SvgText x={148} y={126} textAnchor="middle" fill="#D97706" fontSize={11} fontWeight="700">{taxLbl}</SvgText>
           </>
         ) : null}
 
@@ -347,7 +350,7 @@ function PieChartSvg({ cfg = {}, isDark }) {
   );
 }
 
-function LorenzChartSvg({ cfg = {}, isDark }) {
+function LorenzChartSvg({ cfg = {}, isDark, trDyn }) {
   const curves = Array.isArray(cfg.curves) ? cfg.curves : [];
   const axisCol = isDark ? '#94A3B8' : '#64748B';
   const gridCol = isDark ? 'rgba(148,163,184,0.18)' : 'rgba(148,163,184,0.28)';
@@ -391,15 +394,15 @@ function LorenzChartSvg({ cfg = {}, isDark }) {
         );
       })}
       <Line x1={290} y1={38} x2={316} y2={38} stroke={axisCol} strokeWidth={2} strokeDasharray="5,3" />
-      <SvgText x={324} y={42} fill={axisCol} fontSize={11.5}>Garis 45° (Gini = 0)</SvgText>
+      <SvgText x={324} y={42} fill={axisCol} fontSize={11.5}>{trDyn('media:lorenz:line45', 'Garis 45° (Gini = 0)')}</SvgText>
       <SvgText x={left + size / 2} y={bottom + 34} textAnchor="middle" fill={axisCol} fontSize={11.5} fontWeight="700">
-        {cfg.xLabel || 'Kumulatif Penduduk (%)'}
+        {cfg.xLabel || trDyn('media:lorenz:x', 'Kumulatif Penduduk (%)')}
       </SvgText>
     </Svg>
   );
 }
 
-function DiagramSvg({ item, isDark }) {
+function DiagramSvg({ item, isDark, trDyn }) {
   const axisCol = isDark ? '#94A3B8' : '#64748B';
   const textCol = isDark ? '#F1F5F9' : '#0F172A';
   const subCol = isDark ? '#CBD5E1' : '#475569';
@@ -419,45 +422,46 @@ function DiagramSvg({ item, isDark }) {
 
   // Konversi skema universal `steps` atau `instrument/channel/impact` menjadi nodes rapi
   if (!nodes.length && Array.isArray(data.steps) && data.steps.length) {
+    const stageWord = trDyn('media:dg:stage', 'Tahap');
     nodes = data.steps.map((st, idx) =>
       typeof st === 'string'
-        ? { id: `st-${idx}`, label: stripRawLatex(st), sub: `Tahap ${idx + 1}` }
+        ? { id: `st-${idx}`, label: stripRawLatex(st), sub: `${stageWord} ${idx + 1}` }
         : { id: st.id || `st-${idx}`, label: stripRawLatex(st.label || st.title || ''), sub: stripRawLatex(st.sub || '') }
     );
   } else if (!nodes.length && (data.instrument || data.channel || data.impact)) {
     nodes = [
-      data.instrument ? { id: 'inst', label: stripRawLatex(data.instrument), sub: 'Instrumen' } : null,
-      data.channel ? { id: 'chan', label: stripRawLatex(data.channel), sub: 'Transmisi' } : null,
-      data.impact ? { id: 'imp', label: stripRawLatex(data.impact), sub: 'Dampak' } : null,
+      data.instrument ? { id: 'inst', label: stripRawLatex(data.instrument), sub: trDyn('media:dg:inst', 'Instrumen') } : null,
+      data.channel ? { id: 'chan', label: stripRawLatex(data.channel), sub: trDyn('media:dg:chan', 'Transmisi') } : null,
+      data.impact ? { id: 'imp', label: stripRawLatex(data.impact), sub: trDyn('media:dg:imp', 'Dampak') } : null,
     ].filter(Boolean);
   }
 
   if (diagramKind === 'circular_flow') {
     const byId = Object.fromEntries(nodes.map((n) => [n.id, n]));
-    const rtk = byId.rtk || nodes[0] || { label: 'RTK', sub: 'Konsumen' };
-    const rtp = byId.rtp || nodes[1] || { label: 'RTP', sub: 'Produsen' };
-    const gov = byId.gov || nodes[2] || { label: 'Pemerintah', sub: 'Fiskal' };
-    const mln = byId.mln || nodes[3] || { label: 'Luar Negeri', sub: 'Ekspor/Impor' };
+    const rtk = byId.rtk || nodes[0] || { label: 'RTK', sub: trDyn('media:cf:rtk', 'Konsumen') };
+    const rtp = byId.rtp || nodes[1] || { label: 'RTP', sub: trDyn('media:cf:rtp', 'Produsen') };
+    const gov = byId.gov || nodes[2] || { label: trDyn('media:cf:gov', 'Pemerintah'), sub: trDyn('media:cf:govsub', 'Fiskal') };
+    const mln = byId.mln || nodes[3] || { label: trDyn('media:cf:mln', 'Luar Negeri'), sub: trDyn('media:cf:mlnsub', 'Ekspor/Impor') };
 
     return (
       <Svg width="100%" height={206} viewBox="0 0 560 250">
         <Path d="M 150 96 Q 280 28 408 96" fill="none" stroke="#0EA5E9" strokeWidth={2.4} />
         <Polygon points="410,96 398,90 403,101" fill="#0EA5E9" />
         <SvgText x={280} y={42} textAnchor="middle" fill="#0284C7" fontSize={11.5} fontWeight="700">
-          {edges[0]?.label || '(1) Faktor Produksi & Belanja'}
+          {edges[0]?.label || trDyn('media:cf:e1', '(1) Faktor Produksi & Belanja')}
         </SvgText>
 
         <Path d="M 408 154 Q 280 218 150 154" fill="none" stroke="#10B981" strokeWidth={2.4} />
         <Polygon points="148,154 160,151 155,162" fill="#10B981" />
         <SvgText x={280} y={204} textAnchor="middle" fill="#059669" fontSize={11.5} fontWeight="700">
-          {edges[1]?.label || '(2) Balas Jasa & Barang/Jasa'}
+          {edges[1]?.label || trDyn('media:cf:e2', '(2) Balas Jasa & Barang/Jasa')}
         </SvgText>
 
         <Line x1={224} y1={125} x2={152} y2={125} stroke="#6366F1" strokeWidth={2} strokeDasharray="4,3" />
         <Line x1={336} y1={125} x2={406} y2={125} stroke="#6366F1" strokeWidth={2} strokeDasharray="4,3" />
         <Line x1={472} y1={156} x2={472} y2={196} stroke="#F59E0B" strokeWidth={2.2} />
         <SvgText x={260} y={236} textAnchor="middle" fill="#D97706" fontSize={11} fontWeight="700">
-          {edges[3]?.label || '(4) Ekspor Barang ↔ Devisa Masuk'}
+          {edges[3]?.label || trDyn('media:cf:e4', '(4) Ekspor Barang ↔ Devisa Masuk')}
         </SvgText>
 
         <Rect x={14} y={96} width={136} height={58} rx={12} fill="rgba(14,165,233,0.16)" stroke="#0EA5E9" strokeWidth={2} />
@@ -550,7 +554,9 @@ function DiagramSvg({ item, isDark }) {
 }
 
 export default function QuestionMediaRenderer({ media = [] }) {
-  const { theme, isDark } = useTheme();
+  const { theme, isDark, t, languageCode } = useTheme();
+  useContentTranslationTick();
+  const trDyn = (key, raw) => getDynamicText(key, raw, { lang: languageCode, autoQueue: true });
   const { width: screenW } = useWindowDimensions();
   const colors = {
     card: theme?.card || '#FFFFFF',
@@ -580,15 +586,15 @@ export default function QuestionMediaRenderer({ media = [] }) {
               <Pressable
                 onPress={() => {
                   setZoomedIn(false);
-                  setZoomItem({ assetSrc, caption: item.caption || item.alt || 'Gambar Soal' });
+                  setZoomItem({ assetSrc, caption: item.caption || item.alt || trDyn('media:img:title', 'Gambar Soal') });
                 }}
                 style={styles.imgPress}
-                accessibilityLabel={`Perbesar gambar ${item.alt || ''}`}
+                accessibilityLabel={item.alt || trDyn('media:img:zoom', 'Ketuk untuk Perbesar')}
               >
                 <Image source={assetSrc} style={styles.stimImg} resizeMode="contain" />
                 <View style={styles.zoomPill}>
                   <Ionicons name="search-outline" size={14} color="#FFFFFF" />
-                  <Text style={styles.zoomPillText}>Ketuk untuk Perbesar</Text>
+                  <Text style={styles.zoomPillText}>{trDyn('media:img:zoom', 'Ketuk untuk Perbesar')}</Text>
                 </View>
               </Pressable>
               {item.caption ? (
@@ -611,7 +617,7 @@ export default function QuestionMediaRenderer({ media = [] }) {
             >
               {item.title ? (
                 <View style={[styles.mediaHead, { borderBottomColor: colors.border }]}>
-                  <Text style={[styles.kindPill, { backgroundColor: isDark ? 'rgba(14,165,233,0.18)' : '#E0F2FE', color: '#0284C7' }]}>TABEL</Text>
+                  <Text style={[styles.kindPill, { backgroundColor: isDark ? 'rgba(14,165,233,0.18)' : '#E0F2FE', color: '#0284C7' }]}>{t('common.dataTable')}</Text>
                   <Text style={[styles.mediaTitle, { color: colors.text }]} numberOfLines={2}>{stripRawLatex(item.title)}</Text>
                 </View>
               ) : null}
@@ -685,12 +691,12 @@ export default function QuestionMediaRenderer({ media = [] }) {
             <View key={`sd-${idx}`} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
               {item.title ? (
                 <View style={[styles.mediaHead, { borderBottomColor: colors.border }]}>
-                  <Text style={[styles.kindPill, { backgroundColor: isDark ? 'rgba(16,185,129,0.18)' : '#D1FAE5', color: '#059669' }]}>KURVA</Text>
+                  <Text style={[styles.kindPill, { backgroundColor: isDark ? 'rgba(16,185,129,0.18)' : '#D1FAE5', color: '#059669' }]}>{t('common.marketCurve')}</Text>
                   <Text style={[styles.mediaTitle, { color: colors.text }]} numberOfLines={2}>{stripRawLatex(item.title)}</Text>
                 </View>
               ) : null}
               <View style={styles.svgPad}>
-                <SupplyDemandChart cfg={cfg} isDark={isDark} />
+                <SupplyDemandChart cfg={cfg} isDark={isDark} trDyn={trDyn} />
               </View>
               {item.caption ? <Text style={[styles.caption, { color: colors.textMuted }]}>{stripRawLatex(item.caption)}</Text> : null}
             </View>
@@ -704,7 +710,9 @@ export default function QuestionMediaRenderer({ media = [] }) {
             <View key={`chv-${idx}`} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
               {item.title ? (
                 <View style={[styles.mediaHead, { borderBottomColor: colors.border }]}>
-                  <Text style={[styles.kindPill, { backgroundColor: isDark ? 'rgba(16,185,129,0.18)' : '#D1FAE5', color: '#059669' }]}>GRAFIK</Text>
+                  <Text style={[styles.kindPill, { backgroundColor: isDark ? 'rgba(16,185,129,0.18)' : '#D1FAE5', color: '#059669' }]}>
+                    {item.type === 'chart_bar' ? t('common.barChart') : t('common.lineChart')}
+                  </Text>
                   <Text style={[styles.mediaTitle, { color: colors.text }]} numberOfLines={2}>{stripRawLatex(item.title)}</Text>
                 </View>
               ) : null}
@@ -712,7 +720,7 @@ export default function QuestionMediaRenderer({ media = [] }) {
                 {item.type === 'chart_bar' ? (
                   <BarChartSvg cfg={cfg} isDark={isDark} />
                 ) : isLorenz ? (
-                  <LorenzChartSvg cfg={cfg} isDark={isDark} />
+                  <LorenzChartSvg cfg={cfg} isDark={isDark} trDyn={trDyn} />
                 ) : (
                   <LineChartSvg cfg={cfg} isDark={isDark} />
                 )}
@@ -732,16 +740,18 @@ export default function QuestionMediaRenderer({ media = [] }) {
             >
               {item.title ? (
                 <View style={[styles.mediaHead, { borderBottomColor: colors.border }]}>
-                  <Text style={[styles.kindPill, { backgroundColor: isDark ? 'rgba(16,185,129,0.18)' : '#D1FAE5', color: '#059669' }]}>GRAFIK</Text>
+                  <Text style={[styles.kindPill, { backgroundColor: isDark ? 'rgba(16,185,129,0.18)' : '#D1FAE5', color: '#059669' }]}>
+                    {kind === 'line' ? t('common.lineChart') : kind === 'supply_demand' ? t('common.marketCurve') : t('common.barChart')}
+                  </Text>
                   <Text style={[styles.mediaTitle, { color: colors.text }]} numberOfLines={2}>{stripRawLatex(item.title)}</Text>
                 </View>
               ) : null}
               <View style={styles.svgPad}>
-                {kind === 'supply_demand' ? <SupplyDemandChart cfg={cfg} isDark={isDark} /> : null}
+                {kind === 'supply_demand' ? <SupplyDemandChart cfg={cfg} isDark={isDark} trDyn={trDyn} /> : null}
                 {kind === 'bar' ? <BarChartSvg cfg={cfg} isDark={isDark} /> : null}
                 {kind === 'line' ? <LineChartSvg cfg={cfg} isDark={isDark} /> : null}
                 {kind === 'pie' ? <PieChartSvg cfg={cfg} isDark={isDark} /> : null}
-                {kind === 'lorenz' ? <LorenzChartSvg cfg={cfg} isDark={isDark} /> : null}
+                {kind === 'lorenz' ? <LorenzChartSvg cfg={cfg} isDark={isDark} trDyn={trDyn} /> : null}
               </View>
             </View>
           );
@@ -755,12 +765,12 @@ export default function QuestionMediaRenderer({ media = [] }) {
             >
               {item.title ? (
                 <View style={[styles.mediaHead, { borderBottomColor: colors.border }]}>
-                  <Text style={[styles.kindPill, { backgroundColor: isDark ? 'rgba(99,102,241,0.18)' : '#E0E7FF', color: '#4F46E5' }]}>DIAGRAM</Text>
+                  <Text style={[styles.kindPill, { backgroundColor: isDark ? 'rgba(99,102,241,0.18)' : '#E0E7FF', color: '#4F46E5' }]}>{t('common.flowDiagram')}</Text>
                   <Text style={[styles.mediaTitle, { color: colors.text }]} numberOfLines={2}>{stripRawLatex(item.title)}</Text>
                 </View>
               ) : null}
               <View style={styles.svgPad}>
-                <DiagramSvg item={item} isDark={isDark} />
+                <DiagramSvg item={item} isDark={isDark} trDyn={trDyn} />
               </View>
               {item.caption ? <Text style={[styles.caption, { color: colors.textMuted }]}>{stripRawLatex(item.caption)}</Text> : null}
             </View>
@@ -779,7 +789,7 @@ export default function QuestionMediaRenderer({ media = [] }) {
       >
         <View style={styles.lbOverlay}>
           <View style={styles.lbTopBar}>
-            <Text style={styles.lbTitle} numberOfLines={2}>{zoomItem?.caption || 'Pratinjau Gambar'}</Text>
+            <Text style={styles.lbTitle} numberOfLines={2}>{zoomItem?.caption || trDyn('media:img:preview', 'Pratinjau Gambar')}</Text>
             <View style={styles.lbBtnRow}>
               <Pressable onPress={() => setZoomedIn((z) => !z)} style={styles.lbActionBtn}>
                 <Ionicons name={zoomedIn ? 'contract-outline' : 'expand-outline'} size={16} color="#FFFFFF" />

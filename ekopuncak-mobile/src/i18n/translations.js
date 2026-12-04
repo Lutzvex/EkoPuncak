@@ -127,6 +127,48 @@ export function getSourceText(key, params = {}) {
   return interpolate(SOURCE_ID[key] ?? String(key ?? ''), params);
 }
 
+const TARGET_VALUE_SET_CACHE = new Map();
+const KNOWN_UI_OUTPUTS = new Map();
+
+function getTargetValueSet(norm) {
+  let set = TARGET_VALUE_SET_CACHE.get(norm);
+  if (set) return set;
+  set = new Set();
+  const dict = DICTS[norm];
+  if (dict && typeof dict === 'object') {
+    Object.values(dict).forEach((v) => {
+      if (typeof v !== 'string') return;
+      const trimmed = v.trim();
+      if (trimmed && !/\{[a-zA-Z0-9_]+\}/.test(trimmed)) set.add(trimmed);
+    });
+  }
+  TARGET_VALUE_SET_CACHE.set(norm, set);
+  return set;
+}
+
+function recordUiOutput(norm, text) {
+  if (norm === 'id' || !text) return;
+  const trimmed = String(text).trim();
+  if (!trimmed || trimmed.length > 260) return;
+  let set = KNOWN_UI_OUTPUTS.get(norm);
+  if (!set) {
+    set = new Set();
+    KNOWN_UI_OUTPUTS.set(norm, set);
+  }
+  if (set.size > 3000) set.clear();
+  set.add(trimmed);
+}
+
+export function isKnownTargetUiText(text, code = 'id') {
+  const norm = normalizeLangCode(code);
+  if (norm === 'id') return true;
+  const trimmed = String(text ?? '').trim();
+  if (!trimmed) return true;
+  if (getTargetValueSet(norm).has(trimmed)) return true;
+  const dyn = KNOWN_UI_OUTPUTS.get(norm);
+  return Boolean(dyn && dyn.has(trimmed));
+}
+
 export function translate(key, code = 'id', params = {}) {
   const norm = normalizeLangCode(code);
   const dict = DICTS[norm] || SOURCE_ID;
@@ -135,7 +177,11 @@ export function translate(key, code = 'id', params = {}) {
     ? `region.${rawKey.slice('lang.region.'.length)}`
     : rawKey;
   const template = dict[resolvedKey] ?? SOURCE_ID[resolvedKey] ?? rawKey;
-  return interpolate(template, params);
+  const out = interpolate(template, params);
+  if (norm !== 'id' && dict[resolvedKey] !== undefined) {
+    recordUiOutput(norm, out);
+  }
+  return out;
 }
 
 export const t = translate;

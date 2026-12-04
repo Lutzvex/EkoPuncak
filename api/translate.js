@@ -22,8 +22,8 @@ const EXTRA_ALLOWED_ORIGINS = String(process.env.ALLOWED_ORIGINS || '')
 const TOTAL_REQUEST_BUDGET_MS = 7400;
 const PRIMARY_GROQ_TIMEOUT_MS = 3800;
 const FALLBACK_GEMINI_TIMEOUT_MS = 3400;
-const AUTH_FETCH_TIMEOUT_MS = 1800;
-const AUTH_FALLBACK_TIMEOUT_MS = 1500;
+const AUTH_FETCH_TIMEOUT_MS = 2200;
+const AUTH_FALLBACK_TIMEOUT_MS = 1800;
 
 const MAX_BODY_BYTES = 64 * 1024;
 const MAX_ITEMS_PER_BATCH = 15;
@@ -31,9 +31,9 @@ const MAX_ITEM_TEXT_CHARS = 2400;
 const MAX_KEY_CHARS = 128;
 
 const RATE_WINDOW_MS = 60_000;
-const RATE_MAX_REQUESTS = Math.max(20, Number(process.env.TRANSLATE_RATE_LIMIT_PER_MIN) || 60);
+const RATE_MAX_REQUESTS = Math.max(20, Number(process.env.TRANSLATE_RATE_LIMIT_PER_MIN) || 90);
 const RATE_BURST_WINDOW_MS = 1000;
-const RATE_BURST_MAX = Math.max(4, Number(process.env.TRANSLATE_BURST_MAX) || 8);
+const RATE_BURST_MAX = Math.max(4, Number(process.env.TRANSLATE_BURST_MAX) || 10);
 
 const rateBuckets = new Map();
 const tokenUserCache = new Map();
@@ -252,11 +252,19 @@ async function verifySupabaseJwt(authInput) {
       : getHeaderCaseInsensitive(authInput, 'authorization');
   const trimmedHeader = String(rawHeader || '').trim();
   const m = trimmedHeader.match(/^Bearer\s+([A-Za-z0-9._-]+)$/i);
-  if (!m) return null;
+  if (!m) {
+    console.error(`[Translate Auth] verify_failed reason=missing_bearer hasHeader=${Boolean(trimmedHeader)}`);
+    return null;
+  }
 
   const token = m[1];
   const { url: cleanSupabaseUrl, anonKey: cleanAnonKey } = getSupabaseEnv();
-  if (!cleanSupabaseUrl || !cleanAnonKey) return null;
+  if (!cleanSupabaseUrl || !cleanAnonKey) {
+    console.error(
+      `[Translate Auth] verify_failed reason=missing_env hasUrl=${Boolean(cleanSupabaseUrl)} hasAnonKey=${Boolean(cleanAnonKey)}`
+    );
+    return null;
+  }
 
   const cacheKey = `${cleanSupabaseUrl}|${token.slice(-32)}`;
   const cached = tokenUserCache.get(cacheKey);
@@ -265,12 +273,14 @@ async function verifySupabaseJwt(authInput) {
   }
 
   const authUrl = new URL('/auth/v1/user', cleanSupabaseUrl).toString();
+  const host = new URL(authUrl).hostname;
   const authHeaders = {
     Authorization: `Bearer ${token}`,
     apikey: cleanAnonKey,
     Accept: 'application/json',
   };
 
+  let status = 0;
   let ok = false;
   let dataObj = null;
 
@@ -287,6 +297,7 @@ async function verifySupabaseJwt(authInput) {
     } catch (fetchErr) {
       try {
         const fbRes = await httpsGetJsonFallback(authUrl, authHeaders, AUTH_FALLBACK_TIMEOUT_MS);
+        status = fbRes.status;
         ok = fbRes.ok;
         try {
           dataObj = JSON.parse(fbRes.text || '{}');
@@ -294,11 +305,17 @@ async function verifySupabaseJwt(authInput) {
           dataObj = null;
         }
       } catch (httpsErr) {
+        const reason =
+          (httpsErr && httpsErr.code === 'ETIMEDOUT') || (fetchErr && fetchErr.name === 'AbortError')
+            ? 'supabase_timeout'
+            : 'supabase_fetch_error';
+        console.error(`[Translate Auth] verify_failed reason=${reason} host=${host}`);
         return null;
       }
     }
 
     if (res) {
+      status = res.status;
       ok = Boolean(res.ok);
       try {
         if (typeof res.json === 'function') {
@@ -314,9 +331,20 @@ async function verifySupabaseJwt(authInput) {
     clearTimeout(timer);
   }
 
-  if (!ok) return null;
+  if (!ok) {
+    const errHint = redactSensitiveTokens(
+      dataObj?.error_code || dataObj?.code || dataObj?.msg || dataObj?.message || ''
+    );
+    console.error(
+      `[Translate Auth] verify_failed reason=supabase_status_${status} host=${host}${errHint ? ` detail=${errHint}` : ''}`
+    );
+    return null;
+  }
   const uid = dataObj && dataObj.id ? String(dataObj.id) : null;
-  if (!uid) return null;
+  if (!uid) {
+    console.error(`[Translate Auth] verify_failed reason=supabase_missing_uid host=${host}`);
+    return null;
+  }
 
   if (tokenUserCache.size > 1000) tokenUserCache.clear();
   tokenUserCache.set(cacheKey, { userId: uid, exp: Date.now() + 120_000 });
@@ -507,64 +535,81 @@ async function callGroqTranslate({ groqKey, systemPrompt, userPayloadJson, maxTo
 }
 
 async function callGeminiTranslate({ geminiKey, systemPrompt, userPayloadJson, maxTokens, deadline }) {
-  const remainMs = Math.min(FALLBACK_GEMINI_TIMEOUT_MS, deadline - Date.now());
-  if (remainMs <= 300) {
-    return { ok: false, reason: 'gemini_budget_exhausted' };
-  }
+  const primaryModel = cleanEnv(process.env.GEMINI_TRANSLATE_MODEL) || cleanEnv(process.env.GEMINI_PRIMARY_MODEL) || 'gemini-2.5-flash';
+  const fallbackModel = cleanEnv(process.env.GEMINI_FALLBACK_MODEL) || 'gemini-2.5-flash-lite';
+  const models = Array.from(new Set([primaryModel, fallbackModel].filter(Boolean)));
 
-  const model = cleanEnv(process.env.GEMINI_TRANSLATE_MODEL) || cleanEnv(process.env.GEMINI_PRIMARY_MODEL) || 'gemini-2.5-flash';
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-  const generationConfig = {
-    temperature: 0.1,
-    maxOutputTokens: maxTokens,
-    responseMimeType: 'application/json',
-  };
-  if (/gemini-2\.5/i.test(model)) {
-    generationConfig.thinkingConfig = { thinkingBudget: 0 };
-  }
+  let lastReason = 'gemini_failed';
+  let lastStatus = 503;
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), remainMs);
-
-  try {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': geminiKey,
-      },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt }] },
-        contents: [{ role: 'user', parts: [{ text: userPayloadJson }] }],
-        generationConfig,
-      }),
-      signal: controller.signal,
-    });
-
-    if (!res.ok) {
-      let msg = '';
-      try {
-        const errObj = await res.json();
-        msg = redactSensitiveTokens(errObj?.error?.message || errObj?.message || '');
-      } catch (e) {}
-      console.error(`[Translate Gemini] model=${model} status=${res.status}${msg ? ` msg=${msg}` : ''}`);
-      return { ok: false, status: res.status === 429 ? 429 : 503, reason: `gemini_http_${res.status}` };
+  for (const model of models) {
+    const remainMs = Math.min(FALLBACK_GEMINI_TIMEOUT_MS, deadline - Date.now());
+    if (remainMs <= 300) {
+      lastReason = 'gemini_budget_exhausted';
+      break;
     }
 
-    const data = await res.json();
-    const rawText = extractGeminiText(data);
-    const parsed = parseJsonObjectSafe(rawText);
-    if (!parsed) {
-      return { ok: false, status: 503, reason: 'gemini_invalid_json' };
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    const generationConfig = {
+      temperature: 0.1,
+      maxOutputTokens: maxTokens,
+      responseMimeType: 'application/json',
+    };
+    if (/gemini-2\.5/i.test(model)) {
+      generationConfig.thinkingConfig = { thinkingBudget: 0 };
     }
-    return { ok: true, parsed, provider: 'gemini_translate', model };
-  } catch (err) {
-    const isAbort = Boolean(err && err.name === 'AbortError');
-    console.error(`[Translate Gemini] ${isAbort ? 'timeout' : redactSensitiveTokens(err && err.message)}`);
-    return { ok: false, status: 503, reason: isAbort ? 'gemini_timeout' : 'gemini_network_error' };
-  } finally {
-    clearTimeout(timer);
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), remainMs);
+
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': geminiKey,
+        },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ role: 'user', parts: [{ text: userPayloadJson }] }],
+          generationConfig,
+        }),
+        signal: controller.signal,
+      });
+
+      if (!res.ok) {
+        let msg = '';
+        try {
+          const errObj = await res.json();
+          msg = redactSensitiveTokens(errObj?.error?.message || errObj?.message || '');
+        } catch (e) {}
+        console.error(`[Translate Gemini] model=${model} status=${res.status}${msg ? ` msg=${msg}` : ''}`);
+        lastStatus = res.status === 429 ? 429 : 503;
+        lastReason = `gemini_http_${res.status}`;
+        continue;
+      }
+
+      const data = await res.json();
+      const rawText = extractGeminiText(data);
+      const parsed = parseJsonObjectSafe(rawText);
+      if (!parsed) {
+        lastStatus = 503;
+        lastReason = 'gemini_invalid_json';
+        continue;
+      }
+      return { ok: true, parsed, provider: 'gemini_translate', model };
+    } catch (err) {
+      const isAbort = Boolean(err && err.name === 'AbortError');
+      console.error(`[Translate Gemini] model=${model} ${isAbort ? 'timeout' : redactSensitiveTokens(err && err.message)}`);
+      lastStatus = 503;
+      lastReason = isAbort ? 'gemini_timeout' : 'gemini_network_error';
+      if (isAbort) break;
+    } finally {
+      clearTimeout(timer);
+    }
   }
+
+  return { ok: false, status: lastStatus, reason: lastReason };
 }
 
 async function handler(req, res) {
@@ -718,7 +763,7 @@ async function handler(req, res) {
 
   const systemPrompt = buildTranslationSystemPrompt(target.name);
   const userPayloadJson = JSON.stringify({ translations: payloadObj });
-  const estTokens = Math.max(512, Math.min(3200, Math.ceil(totalInputChars * 0.85) + 320));
+  const estTokens = Math.max(768, Math.min(4096, Math.ceil(totalInputChars * 1.35) + 512));
 
   const extractValidatedTranslations = (parsedObj) => {
     const rawMap =
@@ -736,9 +781,17 @@ async function handler(req, res) {
         translations[item.key] = item.text;
         continue;
       }
-      const candidate = rawMap && typeof rawMap[uid] === 'string'
+      const numIdx = uid.startsWith('k') ? uid.slice(1) : uid;
+      let candidate = rawMap && typeof rawMap[uid] === 'string'
         ? cleanTranslatedString(rawMap[uid])
-        : (rawMap && typeof rawMap[item.key] === 'string' ? cleanTranslatedString(rawMap[item.key]) : '');
+        : (rawMap && typeof rawMap[item.key] === 'string'
+            ? cleanTranslatedString(rawMap[item.key])
+            : (rawMap && typeof rawMap[numIdx] === 'string' ? cleanTranslatedString(rawMap[numIdx]) : ''));
+
+      // Preserve Rupiah prefix "Rp" if model replaced it with "IDR" before numeric amounts
+      if (candidate && /Rp/i.test(item.text) && !/Rp/i.test(candidate) && /\bIDR\s*(?=\d)/i.test(candidate)) {
+        candidate = candidate.replace(/\bIDR\s*(?=\d)/gi, 'Rp');
+      }
 
       if (candidate && preservesCriticalNumbers(item.text, candidate)) {
         translations[item.key] = candidate;
@@ -807,12 +860,17 @@ async function handler(req, res) {
     });
   }
 
+  const elapsedMs = Date.now() - startedAt;
+  console.log(
+    `[Translate] provider=${llmRes.provider} model=${llmRes.model} target=${target.code} translated=${validated.translatedCount}/${cleanItems.length} elapsedMs=${elapsedMs}`
+  );
+
   return res.status(200).json({
     ok: true,
     targetLang: target.code,
     provider: llmRes.provider,
     model: llmRes.model,
-    elapsedMs: Date.now() - startedAt,
+    elapsedMs,
     translations: validated.translations,
     ...(validated.untranslatedKeys.length ? { untranslatedKeys: validated.untranslatedKeys } : {}),
   });

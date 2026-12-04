@@ -22,7 +22,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSyncState } from '../context/SyncStateContext';
 import { useTheme } from '../context/ThemeContext';
 import { useContentTranslationTick } from '../i18n/LiveTranslatorContext';
-import { getDynamicText, translateQuestionObject } from '../i18n/content-translator';
+import { getDynamicText, translateQuestionObject, translateStoryObject } from '../i18n/content-translator';
 import {
   EXPEDITION_LEVELS,
   LEVEL_BY_NUM,
@@ -929,7 +929,9 @@ export default function MountainScreen({ navigation }) {
           onToggleBgm={() => handleToggleBgm(activeMountain.level)}
           finishBanner={finishRewardBanner}
           finishPrimaryLabel={
-            lastPosResult?.isSummitPass && lastPosResult?.passed ? 'Buka Paspor Puncak!' : null
+            lastPosResult?.isSummitPass && lastPosResult?.passed
+              ? getDynamicText('mtn:openPassport', 'Buka Paspor Puncak!', { lang: languageCode, autoQueue: true })
+              : null
           }
           onPrimaryFinish={handlePrimaryCloseQuiz}
           onFinish={handleFinishPosQuiz}
@@ -946,30 +948,15 @@ export default function MountainScreen({ navigation }) {
           visible={Boolean(storyModal)}
           story={
             storyModal?.story
-              ? {
-                  ...storyModal.story,
-                  badge: storyModal.story.badge
-                    ? getDynamicText(`mtn:${activeMountain.id}:st:badge`, storyModal.story.badge, { lang: languageCode, autoQueue: true })
-                    : storyModal.story.badge,
-                  title: storyModal.story.title
-                    ? getDynamicText(`mtn:${activeMountain.id}:st:title`, storyModal.story.title, { lang: languageCode, autoQueue: true })
-                    : storyModal.story.title,
-                  lines: Array.isArray(storyModal.story.lines)
-                    ? storyModal.story.lines.map((ln, li) =>
-                        getDynamicText(`mtn:${activeMountain.id}:st:l${li}`, ln, { lang: languageCode, autoQueue: true })
-                      )
-                    : storyModal.story.lines,
-                  fact: storyModal.story.fact
-                    ? getDynamicText(`mtn:${activeMountain.id}:st:fact`, storyModal.story.fact, { lang: languageCode, autoQueue: true })
-                    : storyModal.story.fact,
-                  econLink: storyModal.story.econLink
-                    ? getDynamicText(`mtn:${activeMountain.id}:st:econ`, storyModal.story.econLink, { lang: languageCode, autoQueue: true })
-                    : storyModal.story.econLink,
-                }
+              ? translateStoryObject(storyModal.story, {
+                  prefix: `mtn:${activeMountain.id}:st`,
+                  lang: languageCode,
+                  autoQueue: true,
+                })
               : storyModal?.story
           }
           user={state?.user}
-          ctaLabel={storyModal?.ctaLabel || 'Lanjut Mendaki!'}
+          ctaLabel={getDynamicText('mtn:storyCta', storyModal?.ctaLabel || 'Lanjut Mendaki!', { lang: languageCode, autoQueue: true })}
           onClose={() => {
             const after = storyModal?.onAfter;
             setStoryModal(null);

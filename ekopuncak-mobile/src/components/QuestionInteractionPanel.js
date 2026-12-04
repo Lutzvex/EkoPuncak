@@ -179,7 +179,7 @@ export function QuestionSourceBar({ item }) {
 }
 
 export function SolutionToggleBlock({ item, defaultOpen = false, forcedOpen = null }) {
-  const { theme, isDark, fs, t } = useTheme();
+  const { theme, isDark, fs, t, tr } = useTheme();
   const [open, setOpen] = useState(Boolean(defaultOpen));
 
   useEffect(() => {
@@ -289,7 +289,7 @@ export function SolutionToggleBlock({ item, defaultOpen = false, forcedOpen = nu
             </View>
           ) : (
             <Text style={[styles.solBody, { color: theme?.muted || '#64748B', fontSize: fs(13) }]}>
-              Tinjau kembali konsep dan hubungan variabel ekonomi pada soal di atas.
+              {tr('Tinjau kembali konsep dan hubungan variabel ekonomi pada soal di atas.')}
             </Text>
           )}
         </View>

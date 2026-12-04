@@ -1087,7 +1087,9 @@ export const BASE_DICTS = {
     "avatar.fontModern": "Tebal Modern",
     "avatar.fontRounded": "Bulat Santai",
     "avatar.fontSerif": "Klasik Akademik",
-    "avatar.fontMono": "Teknis Tegas"
+    "avatar.fontMono": "Teknis Tegas",
+    "error.viewLoadFailed": "Terjadi Kendala Memuat Tampilan",
+    "error.reloadHome": "Muat Ulang Beranda"
   },
   "en": {
     "nav.section.learn": "Learn",
@@ -2174,7 +2176,9 @@ export const BASE_DICTS = {
     "avatar.fontModern": "Modern Bold",
     "avatar.fontRounded": "Friendly Round",
     "avatar.fontSerif": "Academic Classic",
-    "avatar.fontMono": "Sharp Tech"
+    "avatar.fontMono": "Sharp Tech",
+    "error.viewLoadFailed": "Unable to Load View",
+    "error.reloadHome": "Reload Home"
   },
   "ms": {
     "nav.section.learn": "Belajar",
@@ -3261,7 +3265,9 @@ export const BASE_DICTS = {
     "avatar.fontModern": "Tebal Moden",
     "avatar.fontRounded": "Bulat Santai",
     "avatar.fontSerif": "Klasik Akademik",
-    "avatar.fontMono": "Teknis Tegas"
+    "avatar.fontMono": "Teknis Tegas",
+    "error.viewLoadFailed": "Berlaku Masalah Memuatkan Paparan",
+    "error.reloadHome": "Muat Semula Laman Utama"
   },
   "ja": {
     "nav.section.learn": "学習",
@@ -4348,7 +4354,9 @@ export const BASE_DICTS = {
     "avatar.fontModern": "モダン太字",
     "avatar.fontRounded": "丸ゴシック",
     "avatar.fontSerif": "クラシック明朝",
-    "avatar.fontMono": "シャープ等幅"
+    "avatar.fontMono": "シャープ等幅",
+    "error.viewLoadFailed": "画面の読み込み中にエラーが発生しました",
+    "error.reloadHome": "ホームを再読み込み"
   },
   "ko": {
     "nav.section.learn": "학습",
@@ -5435,7 +5443,9 @@ export const BASE_DICTS = {
     "avatar.fontModern": "모던 볼드",
     "avatar.fontRounded": "둥근 스타일",
     "avatar.fontSerif": "아카데믹 세리프",
-    "avatar.fontMono": "테크 모노"
+    "avatar.fontMono": "테크 모노",
+    "error.viewLoadFailed": "화면을 불러오는 중 문제가 발생했습니다",
+    "error.reloadHome": "홈 새로고침"
   },
   "zh": {
     "nav.section.learn": "学习",
@@ -6522,7 +6532,9 @@ export const BASE_DICTS = {
     "avatar.fontModern": "现代粗体",
     "avatar.fontRounded": "圆润轻松",
     "avatar.fontSerif": "经典学术",
-    "avatar.fontMono": "科技等宽"
+    "avatar.fontMono": "科技等宽",
+    "error.viewLoadFailed": "加载视图时遇到问题",
+    "error.reloadHome": "重新加载首页"
   },
   "th": {
     "nav.section.learn": "การเรียนรู้",
@@ -7609,7 +7621,9 @@ export const BASE_DICTS = {
     "avatar.fontModern": "หนาโมเดิร์น",
     "avatar.fontRounded": "มนสบายตา",
     "avatar.fontSerif": "คลาสสิกวิชาการ",
-    "avatar.fontMono": "เทคคมชัด"
+    "avatar.fontMono": "เทคคมชัด",
+    "error.viewLoadFailed": "เกิดปัญหาในการโหลดหน้าจอ",
+    "error.reloadHome": "โหลดหน้าแรกใหม่"
   },
   "vi": {
     "nav.section.learn": "Học tập",
@@ -8696,7 +8710,9 @@ export const BASE_DICTS = {
     "avatar.fontModern": "Đậm Hiện đại",
     "avatar.fontRounded": "Bo tròn Thân thiện",
     "avatar.fontSerif": "Cổ điển Học thuật",
-    "avatar.fontMono": "Kỹ thuật Sắc nét"
+    "avatar.fontMono": "Kỹ thuật Sắc nét",
+    "error.viewLoadFailed": "Đã xảy ra sự cố khi tải giao diện",
+    "error.reloadHome": "Tải lại Trang chủ"
   },
   "tl": {
     "nav.section.learn": "Pag-aaral",
@@ -9783,7 +9799,9 @@ export const BASE_DICTS = {
     "avatar.fontModern": "Makapal Moderno",
     "avatar.fontRounded": "Bilog Kaswal",
     "avatar.fontSerif": "Klasikong Akademiko",
-    "avatar.fontMono": "Teknikal Matatag"
+    "avatar.fontMono": "Teknikal Matatag",
+    "error.viewLoadFailed": "Nagkaroon ng Problema sa Pag-load ng View",
+    "error.reloadHome": "I-reload ang Home"
   },
   "hi": {
     "nav.section.learn": "सीखें",
@@ -10870,7 +10888,9 @@ export const BASE_DICTS = {
     "avatar.fontModern": "आधुनिक बोल्ड",
     "avatar.fontRounded": "गोल सहज",
     "avatar.fontSerif": "क्लासिक शैक्षणिक",
-    "avatar.fontMono": "तीक्ष्ण तकनीकी"
+    "avatar.fontMono": "तीक्ष्ण तकनीकी",
+    "error.viewLoadFailed": "दृश्य लोड करने में समस्या आई",
+    "error.reloadHome": "होम पुनः लोड करें"
   },
   "ar": {
     "nav.section.learn": "التعلّم",
@@ -11957,7 +11977,9 @@ export const BASE_DICTS = {
     "avatar.fontModern": "عريض عصري",
     "avatar.fontRounded": "دائري مريح",
     "avatar.fontSerif": "أكاديمي كلاسيكي",
-    "avatar.fontMono": "تقني دقيق"
+    "avatar.fontMono": "تقني دقيق",
+    "error.viewLoadFailed": "حدثت مشكلة أثناء تحميل العرض",
+    "error.reloadHome": "إعادة تحميل الرئيسية"
   },
   "de": {
     "nav.section.learn": "Lernen",
@@ -13044,7 +13066,9 @@ export const BASE_DICTS = {
     "avatar.fontModern": "Modern Fett",
     "avatar.fontRounded": "Rund Locker",
     "avatar.fontSerif": "Klassisch Akademisch",
-    "avatar.fontMono": "Technisch Klar"
+    "avatar.fontMono": "Technisch Klar",
+    "error.viewLoadFailed": "Ansicht konnte nicht geladen werden",
+    "error.reloadHome": "Startseite neu laden"
   },
   "fr": {
     "nav.section.learn": "Apprendre",
@@ -14131,7 +14155,9 @@ export const BASE_DICTS = {
     "avatar.fontModern": "Gras Moderne",
     "avatar.fontRounded": "Rond Léger",
     "avatar.fontSerif": "Classique Académique",
-    "avatar.fontMono": "Technique Net"
+    "avatar.fontMono": "Technique Net",
+    "error.viewLoadFailed": "Impossible de charger la vue",
+    "error.reloadHome": "Recharger l’accueil"
   },
   "es": {
     "nav.section.learn": "Aprender",
@@ -15218,7 +15244,9 @@ export const BASE_DICTS = {
     "avatar.fontModern": "Negrita Moderna",
     "avatar.fontRounded": "Redondeada Suave",
     "avatar.fontSerif": "Clásica Académica",
-    "avatar.fontMono": "Técnica Firme"
+    "avatar.fontMono": "Técnica Firme",
+    "error.viewLoadFailed": "Error al cargar la vista",
+    "error.reloadHome": "Recargar inicio"
   },
   "it": {
     "nav.section.learn": "Studio",
@@ -16305,7 +16333,9 @@ export const BASE_DICTS = {
     "avatar.fontModern": "Grassetto Moderno",
     "avatar.fontRounded": "Tondo Morbido",
     "avatar.fontSerif": "Classico Accademico",
-    "avatar.fontMono": "Tecnico Netto"
+    "avatar.fontMono": "Tecnico Netto",
+    "error.viewLoadFailed": "Impossibile caricare la vista",
+    "error.reloadHome": "Ricarica Home"
   },
   "nl": {
     "nav.section.learn": "Leren",
@@ -17392,7 +17422,9 @@ export const BASE_DICTS = {
     "avatar.fontModern": "Modern Vet",
     "avatar.fontRounded": "Rond Vriendelijk",
     "avatar.fontSerif": "Klassiek Academisch",
-    "avatar.fontMono": "Strak Technisch"
+    "avatar.fontMono": "Strak Technisch",
+    "error.viewLoadFailed": "Weergave kan niet worden geladen",
+    "error.reloadHome": "Startpagina opnieuw laden"
   },
   "pt": {
     "nav.section.learn": "Estudar",
@@ -18479,7 +18511,9 @@ export const BASE_DICTS = {
     "avatar.fontModern": "Negrito Moderno",
     "avatar.fontRounded": "Redondo Suave",
     "avatar.fontSerif": "Clássico Académico",
-    "avatar.fontMono": "Técnico Preciso"
+    "avatar.fontMono": "Técnico Preciso",
+    "error.viewLoadFailed": "Não foi possível carregar a visualização",
+    "error.reloadHome": "Recarregar início"
   },
   "pl": {
     "nav.section.learn": "Nauka",
@@ -19566,7 +19600,9 @@ export const BASE_DICTS = {
     "avatar.fontModern": "Nowoczesny Pogrubiony",
     "avatar.fontRounded": "Zaokrąglony",
     "avatar.fontSerif": "Klasyczny Akademicki",
-    "avatar.fontMono": "Techniczny"
+    "avatar.fontMono": "Techniczny",
+    "error.viewLoadFailed": "Nie udało się załadować widoku",
+    "error.reloadHome": "Odśwież stronę główną"
   },
   "tr": {
     "nav.section.learn": "Öğren",
@@ -20653,7 +20689,9 @@ export const BASE_DICTS = {
     "avatar.fontModern": "Modern Kalın",
     "avatar.fontRounded": "Yuvarlak Rahat",
     "avatar.fontSerif": "Klasik Akademik",
-    "avatar.fontMono": "Keskin Teknik"
+    "avatar.fontMono": "Keskin Teknik",
+    "error.viewLoadFailed": "Görünüm Yüklenirken Sorun Oluştu",
+    "error.reloadHome": "Ana Sayfayı Yenile"
   },
   "ru": {
     "nav.section.learn": "Обучение",
@@ -21740,7 +21778,9 @@ export const BASE_DICTS = {
     "avatar.fontModern": "Современный жирный",
     "avatar.fontRounded": "Округлый",
     "avatar.fontSerif": "Классический",
-    "avatar.fontMono": "Технический"
+    "avatar.fontMono": "Технический",
+    "error.viewLoadFailed": "Не удалось загрузить экран",
+    "error.reloadHome": "Перезагрузить главную"
   },
   "mi": {
     "nav.section.learn": "Ako",
@@ -22827,7 +22867,9 @@ export const BASE_DICTS = {
     "avatar.fontModern": "Mātotoru Hou",
     "avatar.fontRounded": "Porotaka Mārie",
     "avatar.fontSerif": "Tawhito Mātauranga",
-    "avatar.fontMono": "Hangarau Mārama"
+    "avatar.fontMono": "Hangarau Mārama",
+    "error.viewLoadFailed": "He Raru ki te Uta i te Tirohanga",
+    "error.reloadHome": "Uta Anō i te Kāinga"
   }
 };
 

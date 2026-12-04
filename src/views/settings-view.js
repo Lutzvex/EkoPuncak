@@ -509,13 +509,6 @@ window.EK = window.EkoPuncak;
                 </div>
               </div>
 
-              ${curLang !== 'id' ? `
-                <div class="well p-3 flex items-start gap-2" style="border-left:3px solid var(--emerald,#10B981)">
-                  <i data-lucide="info" class="ic-sm shrink-0" style="margin-top:2px;color:var(--emerald,#10B981)"></i>
-                  <span class="t-xs fw-7 c-muted" style="line-height:1.5">${u.esc(t('lang.curriculumNote'))}</span>
-                </div>
-              ` : ''}
-
               <div class="lang-search-wrap">
                 <span class="lang-search-ico"><i data-lucide="search" class="ic-sm"></i></span>
                 <input id="langSearchInput" type="search" class="lang-search-input" value="${u.esc(ui.langSearch)}" placeholder="${u.esc(t('lang.searchPlaceholder'))}" />
@@ -849,6 +842,9 @@ window.EK = window.EkoPuncak;
       bindEvents(S, myGrade);
       if (EK.i18n && typeof EK.i18n.applyDom === 'function') {
         EK.i18n.applyDom(root);
+      }
+      if (EK.contentTranslator && typeof EK.contentTranslator.translateActiveViewDom === 'function') {
+        EK.contentTranslator.translateActiveViewDom(root);
       }
     }
 
@@ -1192,7 +1188,7 @@ window.EK = window.EkoPuncak;
               </div>
             </div>`;
         }).filter(Boolean).join('');
-        host.innerHTML = nextHtml || '<div class="well p-4 text-center t-sm fw-7 c-muted">Bahasa tidak ditemukan.</div>';
+        host.innerHTML = nextHtml || `<div class="well p-4 text-center t-sm fw-7 c-muted">${u.esc(t('settings.langNotFound'))}</div>`;
         bindLanguageClicks(host);
       });
 
@@ -1204,7 +1200,6 @@ window.EK = window.EkoPuncak;
             const meta = store.setLanguage(code);
             u.toast(t('lang.toastChanged', { lang: `${meta.flag || ''} ${meta.name || code}`.trim() }), {
               type: 'success',
-              sub: t('lang.aiNote'),
             });
             render();
           })

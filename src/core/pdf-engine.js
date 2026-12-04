@@ -680,7 +680,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         </div>
 
         <div class="modal-body pdf-stage pdf-reader-stage">
-          <div class="pdf-sheet" style="font-size:${zoom}%">
+          <div class="pdf-sheet" style="font-size:${zoom}%"${showOriginal ? ' data-no-translate="true"' : ''}>
             <div class="pdf-sheet-head" style="background:linear-gradient(135deg,${doc.accent.hex},${doc.accent.dark})">
               <div class="pdf-sheet-kicker">EKOPUNCAK · ${u.esc(pg.sectionTag)}</div>
               <h2 class="pdf-sheet-title">${u.esc(pg.heading)}</h2>
@@ -698,6 +698,9 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
       syncFsState();
       u.icons(host);
+      if (EK.contentTranslator && typeof EK.contentTranslator.translateActiveViewDom === 'function') {
+        EK.contentTranslator.translateActiveViewDom(host);
+      }
 
       u.$('[data-pdf-toggle-orig]', host)?.addEventListener('click', () => {
         showOriginal = !showOriginal;
@@ -910,6 +913,9 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
       syncFsState();
       u.icons(host);
+      if (EK.contentTranslator && typeof EK.contentTranslator.translateActiveViewDom === 'function') {
+        EK.contentTranslator.translateActiveViewDom(host);
+      }
 
       const iframeEl = u.$('[data-tb-iframe]', host);
       if (iframeEl) {

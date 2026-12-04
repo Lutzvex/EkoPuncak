@@ -662,7 +662,7 @@ EK.views = EK.views || {};
       if (EK.contentTranslator && typeof EK.contentTranslator.getText === 'function') {
         return EK.contentTranslator.getText(id, txt, { lang });
       }
-      return EK.i18n && EK.i18n.localizeContent ? EK.i18n.localizeContent(txt, lang, id) : txt;
+      return EK.i18n && EK.i18n.localizeContent ? EK.i18n.localizeContent(txt, id, { lang }) : txt;
     };
     const lc = (txt, id) => ctText(id || '', txt);
     const getTranslatedQuestion = (rawQ, showOrig = false) => {
@@ -1595,6 +1595,9 @@ EK.views = EK.views || {};
         if (EK.i18n && typeof EK.i18n.applyDom === 'function') {
           EK.i18n.applyDom(bodyEl);
         }
+        if (EK.contentTranslator && typeof EK.contentTranslator.translateActiveViewDom === 'function') {
+          EK.contentTranslator.translateActiveViewDom(bodyEl);
+        }
         return;
       }
 
@@ -1711,7 +1714,7 @@ EK.views = EK.views || {};
       const wsSolOpen = revealed && !ws.latihanSolExpanded.has(`hide:${ws.qIndex}`);
 
       const questionHtml = `
-          <div class="qb-question-card card">
+          <div class="qb-question-card card"${wsIsOrig ? ' data-no-translate="true"' : ''}>
             ${retryQueue ? `
               <div class="qb-retry-banner mb-3 inline-flex items-center gap-2">
                 <i data-lucide="repeat" class="ic-xs"></i>
@@ -1812,6 +1815,9 @@ EK.views = EK.views || {};
       u.icons(bodyEl);
       if (EK.i18n && typeof EK.i18n.applyDom === 'function') {
         EK.i18n.applyDom(bodyEl);
+      }
+      if (EK.contentTranslator && typeof EK.contentTranslator.translateActiveViewDom === 'function') {
+        EK.contentTranslator.translateActiveViewDom(bodyEl);
       }
     }
 
@@ -2381,6 +2387,9 @@ EK.views = EK.views || {};
       u.icons(root);
       if (EK.i18n && typeof EK.i18n.applyDom === 'function') {
         EK.i18n.applyDom(root);
+      }
+      if (EK.contentTranslator && typeof EK.contentTranslator.translateActiveViewDom === 'function') {
+        EK.contentTranslator.translateActiveViewDom(root);
       }
     }
 

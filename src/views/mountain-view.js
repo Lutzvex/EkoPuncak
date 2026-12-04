@@ -194,13 +194,13 @@ EK.views = EK.views || {};
       const clsExtra = isLightSurface ? 'light-surface' : '';
       return `
         <div class="mtn-audio-bar">
-          <button type="button" class="mtn-audio-pill ${clsExtra} ${sfxOn ? 'on' : ''}" data-toggle-exp-sfx aria-pressed="${sfxOn}" title="${u.escapeHtml(EK.t(sfxOn ? 'mtn.sfxOn' : 'mtn.sfxOff'))}">
+          <button type="button" class="mtn-audio-pill ${clsExtra} ${sfxOn ? 'on' : ''}" data-toggle-exp-sfx aria-pressed="${sfxOn}" title="${u.esc(t(sfxOn ? 'mtn.sfxOn' : 'mtn.sfxOff'))}">
             <i data-lucide="${sfxOn ? 'volume-2' : 'volume-x'}" class="ic-xs"></i>
-            <span>${u.escapeHtml(EK.t(sfxOn ? 'mtn.sfxOn' : 'mtn.sfxOff'))}</span>
+            <span>${u.esc(t(sfxOn ? 'mtn.sfxOn' : 'mtn.sfxOff'))}</span>
           </button>
-          <button type="button" class="mtn-audio-pill ${clsExtra} ${bgmOn ? 'on' : ''}" data-toggle-exp-bgm aria-pressed="${bgmOn}" title="${u.escapeHtml(bgmOn ? 'BGM 22%' : EK.t('mtn.bgmOff'))}">
+          <button type="button" class="mtn-audio-pill ${clsExtra} ${bgmOn ? 'on' : ''}" data-toggle-exp-bgm aria-pressed="${bgmOn}" title="${u.esc(bgmOn ? 'BGM 22%' : t('mtn.bgmOff'))}">
             <i data-lucide="${bgmOn ? 'music' : 'music-2'}" class="ic-xs"></i>
-            <span>${u.escapeHtml(bgmOn ? 'BGM 22%' : EK.t('mtn.bgmOff'))}</span>
+            <span>${u.esc(bgmOn ? 'BGM 22%' : t('mtn.bgmOff'))}</span>
           </button>
         </div>`;
     };
@@ -603,6 +603,9 @@ EK.views = EK.views || {};
               <p class="t-sm c-muted">Memilih campuran soal anti-berulang sesuai Kelas ${grade} • Lv.${mountain.difficultyTier} (${u.esc(mountain.bloomRange)}).</p>
             </div>`;
           u.icons(mRoot);
+        if (EK.contentTranslator && typeof EK.contentTranslator.translateActiveViewDom === 'function') {
+          EK.contentTranslator.translateActiveViewDom(mRoot);
+        }
           return;
         }
 
@@ -631,6 +634,9 @@ EK.views = EK.views || {};
               </div>
             </div>`;
           u.icons(mRoot);
+        if (EK.contentTranslator && typeof EK.contentTranslator.translateActiveViewDom === 'function') {
+          EK.contentTranslator.translateActiveViewDom(mRoot);
+        }
           bindBedahTutorBtn();
           const retryBtn = u.$('[data-retry-pos]', mRoot);
           if (retryBtn) {
@@ -702,6 +708,9 @@ EK.views = EK.views || {};
               </div>
             </div>`;
           u.icons(mRoot);
+        if (EK.contentTranslator && typeof EK.contentTranslator.translateActiveViewDom === 'function') {
+          EK.contentTranslator.translateActiveViewDom(mRoot);
+        }
           bindBedahTutorBtn();
 
           const retryBtn = u.$('[data-retry-pos]', mRoot);
@@ -816,7 +825,7 @@ EK.views = EK.views || {};
             </div>
 
             <!-- Kotak Stimulus Media + Teks Soal + Baris Sumber Soal -->
-            <div class="card card-pad stack-3" style="border-width:2px">
+            <div class="card card-pad stack-3" style="border-width:2px"${showOriginalQ ? ' data-no-translate="true"' : ''}>
               ${mediaHtml}
               <p class="fw-7 c-ink" style="font-size:15.5px;line-height:1.65;margin:0;white-space:pre-line">${u.esc(promptText)}</p>
               ${renderSourceLineHtml(q)}
@@ -825,12 +834,12 @@ EK.views = EK.views || {};
             <!-- Area Jawaban: Matriks Benar/Salah ATAU Pilihan Ganda A–E -->
             ${
               isMatrix && qRenderer && typeof qRenderer.renderMatrixTrueFalse === 'function'
-                ? qRenderer.renderMatrixTrueFalse(q, {
+                ? `<div${showOriginalQ ? ' data-no-translate="true"' : ''}>${qRenderer.renderMatrixTrueFalse(q, {
                     selections: matrixSelections,
                     evaluation: currentEval,
                     disabled: answered,
-                  })
-                : `<div class="stack-2">
+                  })}</div>`
+                : `<div class="stack-2"${showOriginalQ ? ' data-no-translate="true"' : ''}>
                     ${optsList.map((optText, idx) => {
                       let cls = 'btn btn-white';
                       let extraStyle = 'justify-content:flex-start;text-align:left;padding:12px 14px;height:auto;white-space:normal;line-height:1.45';
@@ -869,6 +878,9 @@ EK.views = EK.views || {};
               </div>` : ''}
           </div>`;
         u.icons(mRoot);
+        if (EK.contentTranslator && typeof EK.contentTranslator.translateActiveViewDom === 'function') {
+          EK.contentTranslator.translateActiveViewDom(mRoot);
+        }
 
         const origBtn = u.$('[data-mtn-toggle-orig]', mRoot);
         if (origBtn) {
@@ -1582,6 +1594,9 @@ EK.views = EK.views || {};
       if (destroyed) return;
       if (activeMountainId) renderInsideMountain();
       else renderWorldMap();
+      if (EK.contentTranslator && typeof EK.contentTranslator.translateActiveViewDom === 'function') {
+        EK.contentTranslator.translateActiveViewDom(root);
+      }
     };
 
     render();

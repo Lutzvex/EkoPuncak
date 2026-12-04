@@ -181,15 +181,20 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       cleanupView = cfg.render(viewEl) || null;
     } catch (err) {
       console.error('Render error:', err);
+      const errHeading = EK.t ? t('error.viewLoadFailed') : 'Terjadi Kendala Memuat Tampilan';
+      const reloadLabel = EK.t ? t('error.reloadHome') : 'Muat Ulang Beranda';
       viewEl.innerHTML = `
         <div class="card error-card">
-          <h3 class="h-section c-ink">Terjadi Kendala Memuat Tampilan</h3>
+          <h3 class="h-section c-ink">${u.esc(errHeading)}</h3>
           <p class="c-muted fw-6 mt-2">${u.esc(err.message || String(err))}</p>
-          <button class="btn btn-primary mt-4" onclick="location.hash='#dashboard';location.reload()">Muat Ulang Beranda</button>
+          <button class="btn btn-primary mt-4" onclick="location.hash='#dashboard';location.reload()">${u.esc(reloadLabel)}</button>
         </div>`;
     }
     if (EK.i18n && typeof EK.i18n.applyDom === 'function') {
       EK.i18n.applyDom(viewEl);
+    }
+    if (EK.contentTranslator && typeof EK.contentTranslator.translateActiveViewDom === 'function') {
+      EK.contentTranslator.translateActiveViewDom(viewEl);
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -253,6 +258,8 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       /* Render ulang view aktif saat bahasa berubah (settings me-render ulang panelnya sendiri secara presisi) */
       if (key !== 'settings') {
         route();
+      } else if (EK.contentTranslator && typeof EK.contentTranslator.translateActiveViewDom === 'function') {
+        EK.contentTranslator.translateActiveViewDom(u.$('#view'));
       }
     });
 
@@ -270,6 +277,9 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         renderChrome();
         if (EK.contentTranslator && typeof EK.contentTranslator.flushPending === 'function') {
           EK.contentTranslator.flushPending();
+        }
+        if (EK.contentTranslator && typeof EK.contentTranslator.translateActiveViewDom === 'function') {
+          EK.contentTranslator.translateActiveViewDom();
         }
         const afterRole = store.get()?.user?.role || '';
         const afterVer = store.get()?.user?.verificationStatus || store.get()?.user?.verification_status || '';

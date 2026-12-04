@@ -82,6 +82,57 @@ window.EK = window.EkoPuncak;
   };
 
   const listeners = new Set();
+  const knownUiOutputsByLang = new Map();
+  const staticValueSetByLang = new Map();
+
+  function getStaticTargetSet(langCode = currentLang) {
+    const resolved = normalizeCode(langCode) || 'id';
+    if (resolved === 'id') return new Set();
+    let cached = staticValueSetByLang.get(resolved);
+    if (cached) return cached;
+    cached = new Set();
+    const dicts = getDicts();
+    const d = dicts[resolved];
+    if (d && typeof d === 'object') {
+      Object.values(d).forEach((v) => {
+        if (typeof v === 'string') {
+          const s = v.trim();
+          if (s) cached.add(s);
+        }
+      });
+    }
+    staticValueSetByLang.set(resolved, cached);
+    return cached;
+  }
+
+  function recordUiOutput(val, langCode = currentLang) {
+    if (!val || langCode === 'id') return;
+    const trimmed = String(val).trim();
+    if (!trimmed) return;
+    let set = knownUiOutputsByLang.get(langCode);
+    if (!set) {
+      set = new Set();
+      knownUiOutputsByLang.set(langCode, set);
+    }
+    if (set.size > 2500) {
+      const first = set.values().next().value;
+      if (first !== undefined) set.delete(first);
+    }
+    set.add(trimmed);
+  }
+
+  function isKnownUiOutput(raw, langCode = currentLang) {
+    const resolved = normalizeCode(langCode) || 'id';
+    if (resolved === 'id') return false;
+    const s = String(raw || '').trim();
+    if (!s) return false;
+    const stripped = s.replace(/[:;.,!?•·\-–—]+$/, '').trim();
+    const staticSet = getStaticTargetSet(resolved);
+    if (staticSet.has(s) || (stripped && staticSet.has(stripped))) return true;
+    const dynSet = knownUiOutputsByLang.get(resolved);
+    if (dynSet && (dynSet.has(s) || (stripped && dynSet.has(stripped)))) return true;
+    return false;
+  }
 
   function getDicts() {
     return (EK && EK.i18nDicts) || {};
@@ -251,7 +302,11 @@ window.EK = window.EkoPuncak;
   }
 
   function t(key, params) {
-    return interpolate(lookupRaw(key, currentLang), params);
+    const out = interpolate(lookupRaw(key, currentLang), params);
+    if (currentLang !== 'id' && out && out !== key) {
+      recordUiOutput(out, currentLang);
+    }
+    return out;
   }
 
   function applyDocumentAttributes(code) {
@@ -458,6 +513,8 @@ window.EK = window.EkoPuncak;
     getMeta,
     getLangMeta,
     t,
+    getStaticTargetSet,
+    isKnownUiOutput,
     applyDom,
     applyLanguage,
     setLanguage: applyLanguage,

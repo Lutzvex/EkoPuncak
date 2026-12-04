@@ -12,6 +12,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
+import { getDynamicText } from '../i18n/content-translator';
+import { useContentTranslationTick } from '../i18n/LiveTranslatorContext';
 import { MOUNTAIN_CARDS, MOUNTAIN_ICONS } from '../data/mountain-manifest';
 import {
   MOUNTAINS,
@@ -25,14 +27,14 @@ import AvatarRenderer, { getPreferredFirstName } from './AvatarRenderer';
 import RakaMascot from './RakaMascot';
 import TactileButton from './TactileButton';
 
-function formatConquestDate(isoStr) {
-  if (!isoStr) return 'Baru Ditaklukkan';
+function formatConquestDate(isoStr, langCode = 'id', fallbackLabel = 'Baru Ditaklukkan') {
+  if (!isoStr) return fallbackLabel;
   try {
     const dt = new Date(isoStr);
-    if (Number.isNaN(dt.getTime())) return 'Baru Ditaklukkan';
-    return dt.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+    if (Number.isNaN(dt.getTime())) return fallbackLabel;
+    return dt.toLocaleDateString(langCode || 'id', { day: 'numeric', month: 'short', year: 'numeric' });
   } catch (e) {
-    return 'Baru Ditaklukkan';
+    return fallbackLabel;
   }
 }
 
@@ -63,7 +65,9 @@ export function ExpeditionStoryModal({
   ctaLabel = 'Lanjut Mendaki!',
   onClose,
 }) {
-  const { theme, isDark } = useTheme();
+  const { theme, isDark, languageCode, t } = useTheme();
+  useContentTranslationTick();
+  const trDyn = (key, txt) => getDynamicText(key, txt, { lang: languageCode, autoQueue: true });
   const insets = useSafeAreaInsets();
   if (!visible || !story) return null;
 
@@ -85,7 +89,7 @@ export function ExpeditionStoryModal({
           <View style={[styles.dialogHead, { borderBottomColor: theme.border }]}>
             <View style={{ flex: 1 }}>
               <View style={styles.storyBadge}>
-                <Text style={styles.storyBadgeTxt}>{story.badge || 'Cerita Ekspedisi'}</Text>
+                <Text style={styles.storyBadgeTxt}>{story.badge || trDyn('exp:storyBadge', 'Cerita Ekspedisi')}</Text>
               </View>
               <Text style={[styles.dialogTitle, { color: theme.text }]}>{story.title}</Text>
             </View>
@@ -93,7 +97,7 @@ export function ExpeditionStoryModal({
               onPress={onClose}
               style={[styles.skipBtn, { backgroundColor: theme.elevated, borderColor: theme.border }]}
             >
-              <Text style={[styles.skipBtnTxt, { color: theme.text }]}>Lewati (Skip)</Text>
+              <Text style={[styles.skipBtnTxt, { color: theme.text }]}>{trDyn('exp:skip', 'Lewati (Skip)')}</Text>
               <Ionicons name="play-skip-forward" size={13} color={theme.text} />
             </TouchableOpacity>
           </View>
@@ -136,9 +140,9 @@ export function ExpeditionStoryModal({
                     ]}
                   >
                     <Text style={[styles.speakerName, { color: isUser ? '#4F46E5' : '#059669' }]}>
-                      {isUser ? firstName : 'Raka • Pemandu'}
+                      {isUser ? firstName : trDyn('exp:rakaGuide', 'Raka • Pemandu')}
                     </Text>
-                    <Text style={[styles.bubbleTxt, { color: theme.text }]}>{ln.text}</Text>
+                    <Text style={[styles.bubbleTxt, { color: theme.text }]}>{typeof ln === 'string' ? ln : ln.text}</Text>
                   </View>
                 </View>
               );
@@ -154,7 +158,7 @@ export function ExpeditionStoryModal({
                   },
                 ]}
               >
-                <Text style={styles.factEyebrow}>FAKTA UNIK &amp; KAITAN EKONOMI</Text>
+                <Text style={styles.factEyebrow}>{trDyn('exp:factEyebrow', 'FAKTA UNIK & KAITAN EKONOMI').toUpperCase()}</Text>
                 <Text style={[styles.factTxt, { color: theme.text }]}>{story.fact}</Text>
                 {Boolean(story.econLink) && (
                   <Text style={[styles.factSub, { color: theme.muted }]}>{story.econLink}</Text>
@@ -179,14 +183,16 @@ export function SummitPassportModal({
   onOpenBook,
   onClose,
 }) {
-  const { theme } = useTheme();
+  const { theme, languageCode, t } = useTheme();
+  useContentTranslationTick();
+  const trDyn = (key, txt) => getDynamicText(key, txt, { lang: languageCode, autoQueue: true });
   const insets = useSafeAreaInsets();
   if (!visible || !mountain) return null;
 
   const mStory = getMountainStory(mountain.id);
   const rewardAsset = mountain.unlockAvatarRewardId ? AVATAR_ASSETS[mountain.unlockAvatarRewardId] : null;
   const stars = Number(resultInfo?.mountainStars || resultInfo?.posStars) || 1;
-  const dateStr = formatConquestDate(resultInfo?.conqueredAt);
+  const dateStr = formatConquestDate(resultInfo?.conqueredAt, languageCode, t('mtn.conqueredLabel'));
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
@@ -194,7 +200,7 @@ export function SummitPassportModal({
         <View style={styles.fullHead}>
           <View style={styles.goldPill}>
             <Ionicons name="ribbon" size={14} color="#FDE68A" />
-            <Text style={styles.goldPillTxt}>PASPOR PUNCAK RESMI</Text>
+            <Text style={styles.goldPillTxt}>{trDyn('exp:passportOfficial', 'PASPOR PUNCAK RESMI').toUpperCase()}</Text>
           </View>
           <TouchableOpacity onPress={onClose} style={styles.darkCloseBtn}>
             <Ionicons name="close" size={22} color="#FFFFFF" />

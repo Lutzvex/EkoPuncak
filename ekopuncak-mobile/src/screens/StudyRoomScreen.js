@@ -20,7 +20,8 @@ import { useTheme } from '../context/ThemeContext';
 import { CHAPTERS, MOUNTAIN_BANK } from '../data/curriculum-data';
 import { supabase } from '../config/supabase-mobile';
 import { sendInstantNotification } from '../utils/notifications';
-import { T, useLiveTranslator } from '../i18n/LiveTranslatorContext';
+import { T, useContentTranslationTick, useLiveTranslator } from '../i18n/LiveTranslatorContext';
+import { getDynamicText } from '../i18n/content-translator';
 import AvatarRenderer from '../components/AvatarRenderer';
 import TactileButton from '../components/TactileButton';
 import QuizBattleModal from '../components/QuizBattleModal';
@@ -39,8 +40,9 @@ export default function StudyRoomScreen() {
     sendRoomMessage,
     contributeRoomBattlePoints,
   } = useSyncState();
-  const { theme, isDark, t } = useTheme();
+  const { theme, isDark, languageCode, t } = useTheme();
   const { tr } = useLiveTranslator();
+  useContentTranslationTick();
   const insets = useSafeAreaInsets();
   const androidTop = Platform.OS === 'android' ? (StatusBar.currentHeight || 28) : 0;
   const topPad = Math.max(insets.top, androidTop, 20) + 8;
@@ -192,7 +194,7 @@ export default function StudyRoomScreen() {
             </View>
             <Text style={[styles.roomTitle, { color: theme.text }]}>{activeRoom.name}</Text>
             <Text style={[styles.roomSub, { color: theme.muted }]}>
-              {t('room.topicLabel')}: {activeRoom.topic} · {t('common.gradeLabel', { grade: activeRoom.grade })}
+              {t('room.topicLabel')}: {getDynamicText(`room:top:${activeRoom.code}`, activeRoom.topic, { lang: languageCode, autoQueue: true })} · {t('common.gradeLabel', { grade: activeRoom.grade })}
             </Text>
 
             {/* Misi Tim */}

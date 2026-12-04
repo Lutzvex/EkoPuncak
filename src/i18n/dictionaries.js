@@ -1092,7 +1092,9 @@ window.EK = window.EkoPuncak;
     "avatar.fontModern": "Tebal Modern",
     "avatar.fontRounded": "Bulat Santai",
     "avatar.fontSerif": "Klasik Akademik",
-    "avatar.fontMono": "Teknis Tegas"
+    "avatar.fontMono": "Teknis Tegas",
+    "error.viewLoadFailed": "Terjadi Kendala Memuat Tampilan",
+    "error.reloadHome": "Muat Ulang Beranda"
   };
 
   BASE_DICTS["en"] = {
@@ -2180,7 +2182,9 @@ window.EK = window.EkoPuncak;
     "avatar.fontModern": "Modern Bold",
     "avatar.fontRounded": "Friendly Round",
     "avatar.fontSerif": "Academic Classic",
-    "avatar.fontMono": "Sharp Tech"
+    "avatar.fontMono": "Sharp Tech",
+    "error.viewLoadFailed": "Unable to Load View",
+    "error.reloadHome": "Reload Home"
   };
 
   BASE_DICTS["ms"] = {
@@ -3268,7 +3272,9 @@ window.EK = window.EkoPuncak;
     "avatar.fontModern": "Tebal Moden",
     "avatar.fontRounded": "Bulat Santai",
     "avatar.fontSerif": "Klasik Akademik",
-    "avatar.fontMono": "Teknis Tegas"
+    "avatar.fontMono": "Teknis Tegas",
+    "error.viewLoadFailed": "Berlaku Masalah Memuatkan Paparan",
+    "error.reloadHome": "Muat Semula Laman Utama"
   };
 
   BASE_DICTS["ja"] = {
@@ -4356,7 +4362,9 @@ window.EK = window.EkoPuncak;
     "avatar.fontModern": "モダン太字",
     "avatar.fontRounded": "丸ゴシック",
     "avatar.fontSerif": "クラシック明朝",
-    "avatar.fontMono": "シャープ等幅"
+    "avatar.fontMono": "シャープ等幅",
+    "error.viewLoadFailed": "画面の読み込み中にエラーが発生しました",
+    "error.reloadHome": "ホームを再読み込み"
   };
 
   BASE_DICTS["ko"] = {
@@ -5444,7 +5452,9 @@ window.EK = window.EkoPuncak;
     "avatar.fontModern": "모던 볼드",
     "avatar.fontRounded": "둥근 스타일",
     "avatar.fontSerif": "아카데믹 세리프",
-    "avatar.fontMono": "테크 모노"
+    "avatar.fontMono": "테크 모노",
+    "error.viewLoadFailed": "화면을 불러오는 중 문제가 발생했습니다",
+    "error.reloadHome": "홈 새로고침"
   };
 
   BASE_DICTS["zh"] = {
@@ -6532,7 +6542,9 @@ window.EK = window.EkoPuncak;
     "avatar.fontModern": "现代粗体",
     "avatar.fontRounded": "圆润轻松",
     "avatar.fontSerif": "经典学术",
-    "avatar.fontMono": "科技等宽"
+    "avatar.fontMono": "科技等宽",
+    "error.viewLoadFailed": "加载视图时遇到问题",
+    "error.reloadHome": "重新加载首页"
   };
 
   BASE_DICTS["th"] = {
@@ -7620,7 +7632,9 @@ window.EK = window.EkoPuncak;
     "avatar.fontModern": "หนาโมเดิร์น",
     "avatar.fontRounded": "มนสบายตา",
     "avatar.fontSerif": "คลาสสิกวิชาการ",
-    "avatar.fontMono": "เทคคมชัด"
+    "avatar.fontMono": "เทคคมชัด",
+    "error.viewLoadFailed": "เกิดปัญหาในการโหลดหน้าจอ",
+    "error.reloadHome": "โหลดหน้าแรกใหม่"
   };
 
   BASE_DICTS["vi"] = {
@@ -8708,7 +8722,9 @@ window.EK = window.EkoPuncak;
     "avatar.fontModern": "Đậm Hiện đại",
     "avatar.fontRounded": "Bo tròn Thân thiện",
     "avatar.fontSerif": "Cổ điển Học thuật",
-    "avatar.fontMono": "Kỹ thuật Sắc nét"
+    "avatar.fontMono": "Kỹ thuật Sắc nét",
+    "error.viewLoadFailed": "Đã xảy ra sự cố khi tải giao diện",
+    "error.reloadHome": "Tải lại Trang chủ"
   };
 
   BASE_DICTS["tl"] = {
@@ -9796,7 +9812,9 @@ window.EK = window.EkoPuncak;
     "avatar.fontModern": "Makapal Moderno",
     "avatar.fontRounded": "Bilog Kaswal",
     "avatar.fontSerif": "Klasikong Akademiko",
-    "avatar.fontMono": "Teknikal Matatag"
+    "avatar.fontMono": "Teknikal Matatag",
+    "error.viewLoadFailed": "Nagkaroon ng Problema sa Pag-load ng View",
+    "error.reloadHome": "I-reload ang Home"
   };
 
   BASE_DICTS["hi"] = {
@@ -10884,7 +10902,9 @@ window.EK = window.EkoPuncak;
     "avatar.fontModern": "आधुनिक बोल्ड",
     "avatar.fontRounded": "गोल सहज",
     "avatar.fontSerif": "क्लासिक शैक्षणिक",
-    "avatar.fontMono": "तीक्ष्ण तकनीकी"
+    "avatar.fontMono": "तीक्ष्ण तकनीकी",
+    "error.viewLoadFailed": "दृश्य लोड करने में समस्या आई",
+    "error.reloadHome": "होम पुनः लोड करें"
   };
 
   BASE_DICTS["ar"] = {
@@ -11972,7 +11992,9 @@ window.EK = window.EkoPuncak;
     "avatar.fontModern": "عريض عصري",
     "avatar.fontRounded": "دائري مريح",
     "avatar.fontSerif": "أكاديمي كلاسيكي",
-    "avatar.fontMono": "تقني دقيق"
+    "avatar.fontMono": "تقني دقيق",
+    "error.viewLoadFailed": "حدثت مشكلة أثناء تحميل العرض",
+    "error.reloadHome": "إعادة تحميل الرئيسية"
   };
 
   BASE_DICTS["de"] = {
@@ -13060,7 +13082,9 @@ window.EK = window.EkoPuncak;
     "avatar.fontModern": "Modern Fett",
     "avatar.fontRounded": "Rund Locker",
     "avatar.fontSerif": "Klassisch Akademisch",
-    "avatar.fontMono": "Technisch Klar"
+    "avatar.fontMono": "Technisch Klar",
+    "error.viewLoadFailed": "Ansicht konnte nicht geladen werden",
+    "error.reloadHome": "Startseite neu laden"
   };
 
   BASE_DICTS["fr"] = {
@@ -14148,7 +14172,9 @@ window.EK = window.EkoPuncak;
     "avatar.fontModern": "Gras Moderne",
     "avatar.fontRounded": "Rond Léger",
     "avatar.fontSerif": "Classique Académique",
-    "avatar.fontMono": "Technique Net"
+    "avatar.fontMono": "Technique Net",
+    "error.viewLoadFailed": "Impossible de charger la vue",
+    "error.reloadHome": "Recharger l’accueil"
   };
 
   BASE_DICTS["es"] = {
@@ -15236,7 +15262,9 @@ window.EK = window.EkoPuncak;
     "avatar.fontModern": "Negrita Moderna",
     "avatar.fontRounded": "Redondeada Suave",
     "avatar.fontSerif": "Clásica Académica",
-    "avatar.fontMono": "Técnica Firme"
+    "avatar.fontMono": "Técnica Firme",
+    "error.viewLoadFailed": "Error al cargar la vista",
+    "error.reloadHome": "Recargar inicio"
   };
 
   BASE_DICTS["it"] = {
@@ -16324,7 +16352,9 @@ window.EK = window.EkoPuncak;
     "avatar.fontModern": "Grassetto Moderno",
     "avatar.fontRounded": "Tondo Morbido",
     "avatar.fontSerif": "Classico Accademico",
-    "avatar.fontMono": "Tecnico Netto"
+    "avatar.fontMono": "Tecnico Netto",
+    "error.viewLoadFailed": "Impossibile caricare la vista",
+    "error.reloadHome": "Ricarica Home"
   };
 
   BASE_DICTS["nl"] = {
@@ -17412,7 +17442,9 @@ window.EK = window.EkoPuncak;
     "avatar.fontModern": "Modern Vet",
     "avatar.fontRounded": "Rond Vriendelijk",
     "avatar.fontSerif": "Klassiek Academisch",
-    "avatar.fontMono": "Strak Technisch"
+    "avatar.fontMono": "Strak Technisch",
+    "error.viewLoadFailed": "Weergave kan niet worden geladen",
+    "error.reloadHome": "Startpagina opnieuw laden"
   };
 
   BASE_DICTS["pt"] = {
@@ -18500,7 +18532,9 @@ window.EK = window.EkoPuncak;
     "avatar.fontModern": "Negrito Moderno",
     "avatar.fontRounded": "Redondo Suave",
     "avatar.fontSerif": "Clássico Académico",
-    "avatar.fontMono": "Técnico Preciso"
+    "avatar.fontMono": "Técnico Preciso",
+    "error.viewLoadFailed": "Não foi possível carregar a visualização",
+    "error.reloadHome": "Recarregar início"
   };
 
   BASE_DICTS["pl"] = {
@@ -19588,7 +19622,9 @@ window.EK = window.EkoPuncak;
     "avatar.fontModern": "Nowoczesny Pogrubiony",
     "avatar.fontRounded": "Zaokrąglony",
     "avatar.fontSerif": "Klasyczny Akademicki",
-    "avatar.fontMono": "Techniczny"
+    "avatar.fontMono": "Techniczny",
+    "error.viewLoadFailed": "Nie udało się załadować widoku",
+    "error.reloadHome": "Odśwież stronę główną"
   };
 
   BASE_DICTS["tr"] = {
@@ -20676,7 +20712,9 @@ window.EK = window.EkoPuncak;
     "avatar.fontModern": "Modern Kalın",
     "avatar.fontRounded": "Yuvarlak Rahat",
     "avatar.fontSerif": "Klasik Akademik",
-    "avatar.fontMono": "Keskin Teknik"
+    "avatar.fontMono": "Keskin Teknik",
+    "error.viewLoadFailed": "Görünüm Yüklenirken Sorun Oluştu",
+    "error.reloadHome": "Ana Sayfayı Yenile"
   };
 
   BASE_DICTS["ru"] = {
@@ -21764,7 +21802,9 @@ window.EK = window.EkoPuncak;
     "avatar.fontModern": "Современный жирный",
     "avatar.fontRounded": "Округлый",
     "avatar.fontSerif": "Классический",
-    "avatar.fontMono": "Технический"
+    "avatar.fontMono": "Технический",
+    "error.viewLoadFailed": "Не удалось загрузить экран",
+    "error.reloadHome": "Перезагрузить главную"
   };
 
   BASE_DICTS["mi"] = {
@@ -22852,7 +22892,9 @@ window.EK = window.EkoPuncak;
     "avatar.fontModern": "Mātotoru Hou",
     "avatar.fontRounded": "Porotaka Mārie",
     "avatar.fontSerif": "Tawhito Mātauranga",
-    "avatar.fontMono": "Hangarau Mārama"
+    "avatar.fontMono": "Hangarau Mārama",
+    "error.viewLoadFailed": "He Raru ki te Uta i te Tirohanga",
+    "error.reloadHome": "Uta Anō i te Kāinga"
   };
 
   const VARIANT_OVERRIDES = {

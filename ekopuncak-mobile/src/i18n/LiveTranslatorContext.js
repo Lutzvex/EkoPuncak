@@ -5,11 +5,13 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { StyleSheet, Text } from 'react-native';
 import {
   getLangMeta,
+  isKnownTargetUiText,
   lookupStaticByText,
   normalizeLangCode,
   translate,
 } from './translations';
 import {
+  getDynamicText,
   setActiveTranslationLang,
   subscribeContentTranslations,
 } from './content-translator';
@@ -41,7 +43,14 @@ export function I18nProvider({ languageCode = 'id', textScale = 1, children }) {
   );
 
   const tr = useCallback(
-    (text) => lookupStaticByText(text, normLang),
+    (text) => {
+      const raw = String(text ?? '');
+      if (!raw || normLang === 'id') return raw;
+      const staticHit = lookupStaticByText(raw, normLang);
+      if (staticHit !== raw) return staticHit;
+      if (isKnownTargetUiText(raw, normLang)) return raw;
+      return getDynamicText('ui:tr', raw, { lang: normLang, autoQueue: true });
+    },
     [normLang]
   );
 
@@ -121,6 +130,7 @@ function resolveStaticChildren(children, languageCode, tr) {
 
 export function T({ children, i18nKey, params, style, noTranslate = false, ...rest }) {
   const { languageCode, isRTL, textScale, t, tr } = useI18n();
+  useContentTranslationTick();
   const resolvedStyle = scaleTextStyle(style, textScale, isRTL);
 
   if (i18nKey) {

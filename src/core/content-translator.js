@@ -1,23 +1,25 @@
-// Permanent-cache on-demand content translator for Web & Desktop (src/core/content-translator.js).
-// Returns 0ms passthrough for Indonesian, 0ms localStorage hit for cached non-ID items,
+// Permanent-cache on-demand content translator and targeted DOM sweep for Web & Desktop.
+// Returns 0ms passthrough/restore for Indonesian, 0ms localStorage hit for cached non-ID items,
 // and lightweight non-blocking batched calls to /api/translate on cache misses.
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 
 (function () {
   const EK = window.EK;
-  const CACHE_VERSION = 'v2';
-  const STORAGE_PREFIX = 'ekopuncak_ct_v2_';
-  const LEGACY_STORAGE_PREFIX = 'ekopuncak_ct_v1_';
-  const MAX_ENTRIES_PER_LANG = 2200;
+  const CACHE_VERSION = 'v3';
+  const STORAGE_PREFIX = 'ekopuncak_ct_v3_';
+  const LEGACY_STORAGE_PREFIXES = ['ekopuncak_ct_v1_', 'ekopuncak_ct_v2_'];
+  const MAX_ENTRIES_PER_LANG = 3000;
   const MAX_BATCH_ITEMS = 15;
-  const MAX_BATCH_CHARS = 9500;
+  const MAX_BATCH_CHARS = 3800;
   const MAX_CONCURRENT_BATCHES = 2;
   const DRAIN_DEBOUNCE_MS = 25;
-  const BATCH_GAP_MS = 120;
+  const DOM_DEBOUNCE_MS = 45;
+  const BATCH_GAP_MS = 100;
   const CLIENT_TIMEOUT_MS = 8500;
-  const FAIL_COOLDOWN_MS = 12_000;
-  const AUTH_RETRY_COOLDOWN_MS = 2500;
+  const FAIL_COOLDOWN_MS = 10_000;
+  const AUTH_RETRY_COOLDOWN_MS = 2000;
+  const MAX_AUTH_RETRIES = 4;
 
   const DESKTOP_API_ORIGIN = 'https://ekopuncak.vercel.app';
   const IS_DESKTOP_APP = Boolean(
@@ -28,29 +30,68 @@ window.EK = window.EkoPuncak;
     ? `${DESKTOP_API_ORIGIN}/api/translate`
     : '/api/translate';
 
-  // Clean up legacy v1 cache once so previously cached untranslated fallbacks are purged
+  // Purge legacy v1/v2 caches so stale or partial entries never pollute v3
   try {
     if (typeof localStorage !== 'undefined') {
       for (let i = localStorage.length - 1; i >= 0; i -= 1) {
         const k = localStorage.key(i);
-        if (k && k.indexOf(LEGACY_STORAGE_PREFIX) === 0) {
+        if (k && LEGACY_STORAGE_PREFIXES.some((p) => k.indexOf(p) === 0)) {
           localStorage.removeItem(k);
         }
       }
     }
   } catch (e) {}
 
-  // Per-language in-memory caches: lang -> Map(cacheKey -> translatedText)
   const langCaches = new Map();
+  const translatedOutputsByLang = new Map();
   const inFlightKeys = new Set();
   const failedAt = new Map();
-  const pendingQueue = new Map(); // lang -> Map(cacheKey -> { cacheKey, text })
+  const pendingQueue = new Map();
   const drainTimers = new Map();
   const activeWorkersByLang = new Map();
   const listeners = new Set();
+  const warnThrottle = new Map();
+
+  // Targeted DOM sweep state
+  const domNodeMeta = new WeakMap(); // TextNode -> { origText, origTrim, leadWs, trailWs, appliedLang, cacheKey }
+  const domNodesByKey = new Map(); // cacheKey -> Set<TextNode>
+  const trackedDomNodes = new Set(); // live TextNodes modified by DOM sweep (pruned when disconnected)
+  let domSweepTimer = null;
+  let pendingDomRoots = new Set();
+  let isApplyingDom = false;
   let activePendingCount = 0;
   let authRetryTimer = null;
+  let authRetryCount = 0;
   let inflightRefreshPromise = null;
+  let observersAttached = false;
+
+  const SKIP_TAGS = new Set([
+    'SCRIPT', 'STYLE', 'NOSCRIPT', 'CODE', 'PRE', 'KBD', 'SAMP',
+    'INPUT', 'TEXTAREA', 'SELECT', 'OPTION', 'IFRAME', 'CANVAS',
+    'AUDIO', 'VIDEO', 'TEMPLATE', 'HEAD', 'TITLE', 'META', 'LINK',
+  ]);
+
+  const BRAND_OR_CODE_SKIP_RE = /^(?:EkoPuncak|EkoTutor(?:\s+AI)?|Kemendikbudristek|YouTube|PDF|HOTS|LOTS|MOTS|SNBT|UTBK(?:-SNBT)?|TKA|IRT|XP|SFX|BGM(?:\s+\d+%)?|RTK|RTP|OJK|APBN|APBD|PDB|PNB|HPP|SHU|PPh|PBB|IHK|BEP|POAC|FIFO|LIFO|BUMN|BUMD|BUMS|QRIS|BI-RTGS|IPO|BEI|AI|A|B|C|D|E|O₂|O2|v\d+(?:\.\d+)*)$/i;
+
+  const NON_LATIN_SCRIPT_RE = {
+    ja: /[\u3040-\u30FF\u4E00-\u9FFF]/,
+    ko: /[\uAC00-\uD7AF\u1100-\u11FF]/,
+    zh: /[\u4E00-\u9FFF]/,
+    th: /[\u0E00-\u0E7F]/,
+    hi: /[\u0900-\u097F]/,
+    ar: /[\u0600-\u06FF]/,
+    ru: /[\u0400-\u04FF]/,
+  };
+
+  function warnThrottled(tag, msg) {
+    const now = Date.now();
+    const prev = warnThrottle.get(tag) || 0;
+    if (now - prev < 4000) return;
+    warnThrottle.set(tag, now);
+    if (typeof console !== 'undefined' && typeof console.warn === 'function') {
+      console.warn(`[ContentTranslator] ${msg}`);
+    }
+  }
 
   function hashText(str) {
     let h = 2166136261;
@@ -85,10 +126,29 @@ window.EK = window.EkoPuncak;
   function isTranslatableText(raw) {
     const s = String(raw ?? '').trim();
     if (s.length < 2) return false;
-    // Skip pure numbers, XP counters, currency figures, percentages, years, and short codes
-    if (/^[\s\d.,%+\-−×÷=<>≤≥≠()/Rp$€£¥:–—•·★☆✓✕?!#°]+(?:\s*(?:XP|KB|MB|ms|mdpl))?$/i.test(s)) return false;
-    if (/^(?:EKO-[A-Z0-9-]+|UTBK-[A-Z0-9-]+|Q\d+|P\d+|D\d+|S\d+|E\d+|Pos\s*\d+|Lv\.?\s*\d+)$/i.test(s)) return false;
+    if (BRAND_OR_CODE_SKIP_RE.test(s)) return false;
+    // Skip URLs and emails
+    if (/^(?:https?:\/\/|mailto:|www\.)\S+$/i.test(s)) return false;
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)) return false;
+    // Skip pure numbers, XP counters, currency figures, percentages, timers, fractions, and symbols
+    if (/^[\s\d.,%+\-−×÷=<>≤≥≠()/Rp$€£¥:–—•·★☆✓✕×?!#°…|]+(?:\s*(?:XP|KB|MB|GB|ms|mdpl|pts|jt|rb|M|T|PDF))?$/i.test(s)) return false;
+    // Skip syllabus/question/level codes
+    if (/^(?:\(?\d{2}\.\d{2}\.\d{2}\)?|EKO-[A-Z0-9-]+|UTBK-[A-Z0-9-]+|ISBN[\s\d-]+|No\.?\s*\d+(?:\/\d+)?|Q\d+|P\d+|D\d+|S\d+|E\d+|Pos\s*\d+|Lv\.?\s*\d+|Level\s*\d+(?:\s*→\s*\d+)?)$/i.test(s)) return false;
     return /[A-Za-zÀ-ÿ]/.test(s);
+  }
+
+  function recordTranslatedOutput(lang, text) {
+    if (!text || lang === 'id') return;
+    let set = translatedOutputsByLang.get(lang);
+    if (!set) {
+      set = new Set();
+      translatedOutputsByLang.set(lang, set);
+    }
+    if (set.size > MAX_ENTRIES_PER_LANG * 2) {
+      const first = set.values().next().value;
+      if (first !== undefined) set.delete(first);
+    }
+    set.add(String(text).trim());
   }
 
   function getLangCache(lang) {
@@ -96,12 +156,15 @@ window.EK = window.EkoPuncak;
     if (map) return map;
     map = new Map();
     try {
-      const raw = localStorage.getItem(`${STORAGE_PREFIX}${lang}`);
+      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(`${STORAGE_PREFIX}${lang}`) : null;
       if (raw) {
         const obj = JSON.parse(raw);
         if (obj && typeof obj === 'object') {
           Object.entries(obj).forEach(([k, v]) => {
-            if (typeof v === 'string' && v) map.set(k, v);
+            if (typeof v === 'string' && v) {
+              map.set(k, v);
+              recordTranslatedOutput(lang, v);
+            }
           });
         }
       }
@@ -112,7 +175,7 @@ window.EK = window.EkoPuncak;
 
   function persistLangCache(lang) {
     const map = langCaches.get(lang);
-    if (!map) return;
+    if (!map || typeof localStorage === 'undefined') return;
     while (map.size > MAX_ENTRIES_PER_LANG) {
       const oldest = map.keys().next().value;
       if (oldest === undefined) break;
@@ -125,7 +188,6 @@ window.EK = window.EkoPuncak;
       });
       localStorage.setItem(`${STORAGE_PREFIX}${lang}`, JSON.stringify(obj));
     } catch (e) {
-      // Trim aggressively if localStorage quota is tight
       try {
         const keys = Array.from(map.keys());
         const dropCount = Math.ceil(keys.length * 0.35);
@@ -143,7 +205,10 @@ window.EK = window.EkoPuncak;
     if (norm === 'id' || !orig || !isTranslatableText(orig)) return orig;
     const cache = getLangCache(norm);
     const ck = buildCacheKey(norm, itemId, orig);
-    return cache.has(ck) ? cache.get(ck) : orig;
+    if (cache.has(ck)) return cache.get(ck);
+    const domCk = buildCacheKey(norm, `dom:${hashText(orig.trim())}`, orig.trim());
+    if (cache.has(domCk)) return cache.get(domCk);
+    return orig;
   }
 
   function hasCached(itemId, originalText, lang = getActiveLang()) {
@@ -151,41 +216,128 @@ window.EK = window.EkoPuncak;
     const orig = originalText === null || originalText === undefined ? '' : String(originalText);
     if (norm === 'id' || !orig || !isTranslatableText(orig)) return true;
     const cache = getLangCache(norm);
-    return cache.has(buildCacheKey(norm, itemId, orig));
+    if (cache.has(buildCacheKey(norm, itemId, orig))) return true;
+    return cache.has(buildCacheKey(norm, `dom:${hashText(orig.trim())}`, orig.trim()));
+  }
+
+  function decodeJwtExp(token) {
+    try {
+      const parts = String(token || '').split('.');
+      if (parts.length !== 3) return 0;
+      const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+      const pad = b64.length % 4 === 0 ? '' : '='.repeat(4 - (b64.length % 4));
+      const raw = typeof atob === 'function'
+        ? atob(b64 + pad)
+        : (typeof Buffer !== 'undefined' ? Buffer.from(b64 + pad, 'base64').toString('utf8') : '');
+      if (!raw) return 0;
+      const payload = JSON.parse(raw);
+      return Number(payload && payload.exp) || 0;
+    } catch (e) {
+      return 0;
+    }
+  }
+
+  function isJwtExpired(token, skewSec = 30) {
+    const exp = decodeJwtExp(token);
+    if (!exp) return false;
+    return exp - Math.floor(Date.now() / 1000) <= skewSec;
+  }
+
+  function readStoredSbAuthRecord() {
+    try {
+      if (typeof localStorage === 'undefined') return null;
+      const raw = localStorage.getItem('ekopuncak-sb-auth');
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return null;
+      const sess = parsed.currentSession && typeof parsed.currentSession === 'object' ? parsed.currentSession : parsed;
+      return {
+        raw: parsed,
+        accessToken: String(sess.access_token || '').trim(),
+        refreshToken: String(sess.refresh_token || '').trim(),
+        expiresAt: Number(sess.expires_at || 0),
+      };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async function refreshSupabaseTokenViaRest(refreshToken) {
+    if (!refreshToken || typeof fetch !== 'function') return '';
+    const cfg = EK.SUPABASE_CONFIG;
+    const baseUrl = cfg && cfg.SUPABASE_URL ? String(cfg.SUPABASE_URL).replace(/\/+$/, '') : '';
+    const anonKey = cfg && cfg.SUPABASE_ANON_KEY ? String(cfg.SUPABASE_ANON_KEY) : '';
+    if (!baseUrl || !anonKey) return '';
+    try {
+      const res = await fetch(`${baseUrl}/auth/v1/token?grant_type=refresh_token`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: anonKey,
+        },
+        body: JSON.stringify({ refresh_token: refreshToken }),
+      });
+      if (!res.ok) return '';
+      const data = await res.json().catch(() => null);
+      const nextTok = data && data.access_token ? String(data.access_token).trim() : '';
+      if (!nextTok) return '';
+      try {
+        if (typeof localStorage !== 'undefined') {
+          const prev = readStoredSbAuthRecord();
+          const merged = {
+            ...(prev && prev.raw ? prev.raw : {}),
+            access_token: nextTok,
+            refresh_token: data.refresh_token || refreshToken,
+            expires_at: data.expires_at || (Math.floor(Date.now() / 1000) + (Number(data.expires_in) || 3600)),
+          };
+          localStorage.setItem('ekopuncak-sb-auth', JSON.stringify(merged));
+        }
+      } catch (e) {}
+      return nextTok;
+    } catch (e) {
+      return '';
+    }
   }
 
   function readStoredSupabaseToken() {
-    try {
-      if (typeof localStorage !== 'undefined') {
-        const raw = localStorage.getItem('ekopuncak-sb-auth');
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          const tok =
-            (parsed && parsed.access_token) ||
-            (parsed && parsed.currentSession && parsed.currentSession.access_token) ||
-            '';
-          const exp = Number(
-            (parsed && parsed.expires_at) ||
-              (parsed && parsed.currentSession && parsed.currentSession.expires_at) ||
-              0
-          );
-          const nowSec = Math.floor(Date.now() / 1000);
-          if (tok && (!exp || exp - nowSec > 10)) {
-            return String(tok);
-          }
-        }
-      }
-    } catch (e) {}
+    const nowSec = Math.floor(Date.now() / 1000);
+    const rec = readStoredSbAuthRecord();
+    if (rec && rec.accessToken) {
+      const expOk = (!rec.expiresAt || rec.expiresAt - nowSec > 20) && !isJwtExpired(rec.accessToken, 20);
+      if (expOk) return rec.accessToken;
+    }
     try {
       const dbSess = EK.db && typeof EK.db.getSession === 'function' ? EK.db.getSession() : EK.session;
-      if (dbSess && dbSess.accessToken) return String(dbSess.accessToken);
+      const sessTok = dbSess && dbSess.accessToken ? String(dbSess.accessToken).trim() : '';
+      if (sessTok && !isJwtExpired(sessTok, 20)) return sessTok;
     } catch (e) {}
     return '';
   }
 
+  async function waitForSupabaseClientBrief(maxMs = 900) {
+    let sbClient = EK.db && typeof EK.db.getClient === 'function' ? EK.db.getClient() : null;
+    if (sbClient && sbClient.auth) return sbClient;
+    const deadline = Date.now() + maxMs;
+    while (Date.now() < deadline) {
+      await delay(120);
+      sbClient = EK.db && typeof EK.db.getClient === 'function' ? EK.db.getClient() : null;
+      if (sbClient && sbClient.auth) return sbClient;
+    }
+    return null;
+  }
+
+  // Matches src/config/ai-config.js getValidAccessToken() with resilient boot & REST refresh fallback.
   async function getAuthBearer(forceRefresh = false) {
     try {
-      const sbClient = EK.db && typeof EK.db.getClient === 'function' ? EK.db.getClient() : null;
+      let sbClient = EK.db && typeof EK.db.getClient === 'function' ? EK.db.getClient() : null;
+      if (!sbClient && !forceRefresh) {
+        const fastStored = readStoredSupabaseToken();
+        if (fastStored) return fastStored;
+        sbClient = await waitForSupabaseClientBrief(900);
+      } else if (!sbClient && forceRefresh) {
+        sbClient = await waitForSupabaseClientBrief(600);
+      }
+
       if (sbClient && sbClient.auth) {
         let session = null;
         if (!forceRefresh && typeof sbClient.auth.getSession === 'function') {
@@ -195,7 +347,12 @@ window.EK = window.EkoPuncak;
         const nowSec = Math.floor(Date.now() / 1000);
         const expSec = Number((session && session.expires_at) || 0);
         const needsRefresh =
-          forceRefresh || !session || !session.access_token || (expSec > 0 && expSec - nowSec <= 60);
+          forceRefresh ||
+          !session ||
+          !session.access_token ||
+          (expSec > 0 && expSec - nowSec <= 60) ||
+          isJwtExpired(session && session.access_token, 45);
+
         if (needsRefresh && typeof sbClient.auth.refreshSession === 'function') {
           try {
             if (!inflightRefreshPromise) {
@@ -205,18 +362,25 @@ window.EK = window.EkoPuncak;
             }
             const { data: refData } = await inflightRefreshPromise;
             if (refData && refData.session && refData.session.access_token) {
-              return refData.session.access_token;
+              return String(refData.session.access_token).trim();
             }
           } catch (e) {}
         }
-        if (session && session.access_token) {
-          return session.access_token;
+        if (session && session.access_token && !isJwtExpired(session.access_token, 10)) {
+          return String(session.access_token).trim();
         }
       }
     } catch (e) {}
 
     if (!forceRefresh) {
-      return readStoredSupabaseToken();
+      const stored = readStoredSupabaseToken();
+      if (stored) return stored;
+    }
+
+    const rec = readStoredSbAuthRecord();
+    if (rec && rec.refreshToken) {
+      const refreshed = await refreshSupabaseTokenViaRest(rec.refreshToken);
+      if (refreshed) return refreshed;
     }
     return '';
   }
@@ -247,6 +411,36 @@ window.EK = window.EkoPuncak;
     return () => listeners.delete(fn);
   }
 
+  function applyDomUpdatesForKeys(lang, updatedKeys) {
+    if (!updatedKeys || !updatedKeys.length || getActiveLang() !== lang) return;
+    const cache = getLangCache(lang);
+    isApplyingDom = true;
+    try {
+      for (let i = 0; i < updatedKeys.length; i += 1) {
+        const ck = updatedKeys[i];
+        const trVal = cache.get(ck);
+        if (!trVal) continue;
+        const nodes = domNodesByKey.get(ck);
+        if (!nodes || !nodes.size) continue;
+        nodes.forEach((node) => {
+          if (!node || node.isConnected === false) {
+            nodes.delete(node);
+            trackedDomNodes.delete(node);
+            return;
+          }
+          const meta = domNodeMeta.get(node);
+          if (!meta) return;
+          node.nodeValue = `${meta.leadWs}${trVal}${meta.trailWs}`;
+          meta.appliedLang = lang;
+          trackedDomNodes.add(node);
+        });
+        if (!nodes.size) domNodesByKey.delete(ck);
+      }
+    } finally {
+      isApplyingDom = false;
+    }
+  }
+
   async function postTranslateRequest(lang, batchItems, token) {
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timer = ctrl ? setTimeout(() => ctrl.abort(), CLIENT_TIMEOUT_MS) : null;
@@ -269,9 +463,16 @@ window.EK = window.EkoPuncak;
   }
 
   async function sendBatch(lang, batchItems) {
-    if (!batchItems.length || !canCallTranslateApi()) return { ok: false, reason: 'disabled' };
+    if (!batchItems.length) return { ok: false, reason: 'empty' };
+    if (!canCallTranslateApi()) {
+      warnThrottled('disabled', `API disabled for protocol=${(window.location && window.location.protocol) || 'unknown'}`);
+      return { ok: false, reason: 'disabled' };
+    }
     let token = await getAuthBearer(false);
-    if (!token) return { ok: false, reason: 'no_auth' };
+    if (!token) {
+      warnThrottled('no_auth', `No valid Supabase JWT available yet for targetLang=${lang} (items=${batchItems.length}). Will retry when auth is ready.`);
+      return { ok: false, reason: 'no_auth' };
+    }
 
     try {
       let res = await postTranslateRequest(lang, batchItems, token);
@@ -292,14 +493,25 @@ window.EK = window.EkoPuncak;
 
       if (!res.ok) {
         const retryAfter = Number(res.headers && typeof res.headers.get === 'function' ? res.headers.get('retry-after') : 0) || 0;
+        let errDetail = '';
+        try {
+          const errJson = await res.json();
+          errDetail = errJson && errJson.error ? ` (${String(errJson.error).slice(0, 120)})` : '';
+        } catch (e) {}
+        warnThrottled(
+          `http_${res.status}`,
+          `POST ${TRANSLATE_ENDPOINT} failed status=${res.status} lang=${lang} items=${batchItems.length}${errDetail}`
+        );
         return { ok: false, status: res.status, retryAfter, reason: `http_${res.status}` };
       }
 
       const data = await res.json().catch(() => null);
       if (!data || !data.ok || !data.translations || typeof data.translations !== 'object') {
+        warnThrottled('bad_json', `Invalid JSON payload returned by ${TRANSLATE_ENDPOINT} for lang=${lang}`);
         return { ok: false, reason: 'bad_json' };
       }
 
+      authRetryCount = 0;
       const untranslatedSet = new Set(Array.isArray(data.untranslatedKeys) ? data.untranslatedKeys : []);
       const cache = getLangCache(lang);
       const updatedKeys = [];
@@ -307,17 +519,24 @@ window.EK = window.EkoPuncak;
         if (untranslatedSet.has(it.cacheKey)) return;
         const trVal = data.translations[it.cacheKey];
         if (typeof trVal === 'string' && trVal.trim()) {
-          cache.set(it.cacheKey, trVal.trim());
+          const clean = trVal.trim();
+          cache.set(it.cacheKey, clean);
+          recordTranslatedOutput(lang, clean);
           updatedKeys.push(it.cacheKey);
         }
       });
 
       if (updatedKeys.length > 0) {
         persistLangCache(lang);
+        applyDomUpdatesForKeys(lang, updatedKeys);
         notifyListeners({ lang, count: updatedKeys.length, keys: updatedKeys });
+      } else if (untranslatedSet.size > 0) {
+        warnThrottled('all_untranslated', `Server returned 0 validated translations for lang=${lang} (items=${batchItems.length})`);
       }
       return { ok: updatedKeys.length > 0, updatedCount: updatedKeys.length, untranslatedSet };
     } catch (e) {
+      const msg = e && e.name === 'AbortError' ? 'timeout' : (e && e.message) || 'network_error';
+      warnThrottled('network', `Request to ${TRANSLATE_ENDPOINT} failed (${msg}) for lang=${lang}`);
       return { ok: false, reason: 'network' };
     }
   }
@@ -337,6 +556,7 @@ window.EK = window.EkoPuncak;
       if (cache.has(ck)) {
         qMap.delete(ck);
         inFlightKeys.delete(ck);
+        applyDomUpdatesForKeys(lang, [ck]);
         continue;
       }
       const len = entry.text.length;
@@ -361,13 +581,16 @@ window.EK = window.EkoPuncak;
   }
 
   function scheduleAuthRetry(lang) {
-    if (authRetryTimer) return;
+    if (authRetryTimer || authRetryCount >= MAX_AUTH_RETRIES) return;
+    authRetryCount += 1;
+    const waitMs = AUTH_RETRY_COOLDOWN_MS * authRetryCount;
     authRetryTimer = setTimeout(() => {
       authRetryTimer = null;
       if (getActiveLang() !== lang) return;
       failedAt.clear();
       notifyListeners({ lang, retryReady: true });
-    }, AUTH_RETRY_COOLDOWN_MS);
+      translateActiveViewDom();
+    }, waitMs);
   }
 
   function startLangWorkers(lang) {
@@ -422,7 +645,7 @@ window.EK = window.EkoPuncak;
 
         if (!res.ok) {
           consecutiveFails += 1;
-          if (res.reason === 'no_auth') {
+          if (res.reason === 'no_auth' || res.status === 401) {
             releaseQueuedLang(lang, now - (FAIL_COOLDOWN_MS - AUTH_RETRY_COOLDOWN_MS));
             scheduleAuthRetry(lang);
             break;
@@ -489,6 +712,7 @@ window.EK = window.EkoPuncak;
 
   function flushPending() {
     failedAt.clear();
+    authRetryCount = 0;
     const lang = getActiveLang();
     if (lang === 'id') return;
     const qMap = pendingQueue.get(lang);
@@ -497,6 +721,7 @@ window.EK = window.EkoPuncak;
     } else {
       notifyListeners({ lang, retryReady: true });
     }
+    scheduleDomTranslate();
   }
 
   function isTranslating() {
@@ -516,7 +741,316 @@ window.EK = window.EkoPuncak;
     return orig;
   }
 
-  // Media translation helper (translates titles, captions, headers, and text labels while keeping numbers intact)
+  // Targeted DOM translation sweep for #view / #view-container and active modals in #modalRoot.
+  function getDefaultSweepRoots() {
+    if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return [];
+    const roots = [];
+    const viewContainer = document.getElementById('view-container');
+    const viewMain = document.getElementById('view');
+    const modalRoot = document.getElementById('modalRoot');
+    if (viewContainer) roots.push(viewContainer);
+    if (viewMain && viewMain !== viewContainer) roots.push(viewMain);
+    if (modalRoot) roots.push(modalRoot);
+    return roots;
+  }
+
+  function hasNoTranslateAncestor(el, stopRoot) {
+    let cur = el;
+    while (cur && cur !== stopRoot) {
+      if (cur.nodeType === 1) {
+        const tag = String(cur.tagName || '').toUpperCase();
+        if (SKIP_TAGS.has(tag)) return true;
+        if (typeof cur.getAttribute === 'function') {
+          if (cur.getAttribute('data-no-translate') === 'true') return true;
+          if (cur.getAttribute('data-i18n')) return true;
+          if (cur.getAttribute('aria-hidden') === 'true') return true;
+          if (tag === 'I' && cur.getAttribute('data-lucide')) return true;
+        }
+        const cls = typeof cur.className === 'string' ? cur.className : (cur.className && cur.className.baseVal) || '';
+        if (/\blucide\b/.test(cls)) return true;
+        if (tag === 'SVG') {
+          // Allow SVG <text>/<tspan> inside data charts/diagrams; skip pure UI icon SVGs
+          const parentTag = String((el && el.tagName) || '').toUpperCase();
+          if (parentTag !== 'TEXT' && parentTag !== 'TSPAN') return true;
+        }
+      }
+      cur = cur.parentNode;
+    }
+    if (stopRoot && stopRoot.nodeType === 1 && typeof stopRoot.getAttribute === 'function') {
+      if (stopRoot.getAttribute('data-no-translate') === 'true') return true;
+    }
+    return false;
+  }
+
+  function isAlreadyKnownTargetOutput(trimmed, lang) {
+    if (!trimmed || lang === 'id') return false;
+    if (EK.i18n && typeof EK.i18n.isKnownUiOutput === 'function' && EK.i18n.isKnownUiOutput(trimmed, lang)) {
+      return true;
+    }
+    const trSet = translatedOutputsByLang.get(lang);
+    if (trSet && trSet.has(trimmed)) return true;
+
+    // Check compound UI labels joined by middot/bullet/pipe where every text segment is already known UI output
+    if (/[·•|]/.test(trimmed)) {
+      const segs = trimmed.split(/\s*[·•|]\s*/).filter(Boolean);
+      if (segs.length > 1 && segs.every((seg) => !isTranslatableText(seg) || (EK.i18n && EK.i18n.isKnownUiOutput && EK.i18n.isKnownUiOutput(seg, lang)) || (trSet && trSet.has(seg)))) {
+        return true;
+      }
+    }
+
+    // For non-Latin scripts, skip text that is already in the target script with no Indonesian phrases
+    const scriptRe = NON_LATIN_SCRIPT_RE[lang];
+    if (scriptRe && scriptRe.test(trimmed)) {
+      const latinWords = trimmed.match(/[A-Za-zÀ-ÿ]{3,}/g) || [];
+      if (latinWords.length === 0) return true;
+      const nonAcronymLatin = latinWords.filter((w) => !/^(?:XP|PDF|HOTS|LOTS|MOTS|UTBK|SNBT|TKA|OJK|APBN|APBD|PDB|PNB|HPP|SHU|PPh|PBB|IHK|BEP|RTK|RTP|Rp|AI|IRT|BGM|SFX|ISBN|YouTube|EkoPuncak|EkoTutor|Kemendikbudristek)$/i.test(w));
+      if (nonAcronymLatin.length === 0) return true;
+    }
+    return false;
+  }
+
+  function collectTextNodes(rootEl, out = []) {
+    if (!rootEl) return out;
+    const stack = [rootEl];
+    while (stack.length) {
+      const cur = stack.pop();
+      if (!cur) continue;
+      if (cur.nodeType === 3) {
+        out.push(cur);
+        continue;
+      }
+      if (cur.nodeType === 1) {
+        const tag = String(cur.tagName || '').toUpperCase();
+        if (SKIP_TAGS.has(tag)) continue;
+        if (typeof cur.getAttribute === 'function') {
+          if (cur.getAttribute('data-no-translate') === 'true') continue;
+          if (cur.getAttribute('data-i18n')) continue;
+          if (cur.getAttribute('aria-hidden') === 'true') continue;
+          if (tag === 'I' && cur.getAttribute('data-lucide')) continue;
+        }
+        const cls = typeof cur.className === 'string' ? cur.className : (cur.className && cur.className.baseVal) || '';
+        if (/\blucide\b/.test(cls)) continue;
+      }
+      const children = cur.childNodes;
+      if (children && children.length) {
+        for (let i = children.length - 1; i >= 0; i -= 1) {
+          stack.push(children[i]);
+        }
+      }
+    }
+    return out;
+  }
+
+  function restoreActiveViewDom(targetRoot = null) {
+    const roots = targetRoot ? [targetRoot] : getDefaultSweepRoots();
+    let restored = 0;
+    isApplyingDom = true;
+    try {
+      trackedDomNodes.forEach((node) => {
+        if (!node || node.isConnected === false) {
+          trackedDomNodes.delete(node);
+          return;
+        }
+        const meta = domNodeMeta.get(node);
+        if (meta && node.nodeValue !== meta.origText) {
+          node.nodeValue = meta.origText;
+          meta.appliedLang = 'id';
+          restored += 1;
+        }
+      });
+      roots.forEach((r) => {
+        const nodes = collectTextNodes(r);
+        for (let i = 0; i < nodes.length; i += 1) {
+          const node = nodes[i];
+          const meta = domNodeMeta.get(node);
+          if (meta && node.nodeValue !== meta.origText) {
+            node.nodeValue = meta.origText;
+            meta.appliedLang = 'id';
+            restored += 1;
+          }
+        }
+      });
+    } finally {
+      isApplyingDom = false;
+    }
+    return { restored, lang: 'id' };
+  }
+
+  function translateActiveViewDom(targetRoot = null, { lang = getActiveLang() } = {}) {
+    const norm = normalizeLang(lang);
+    if (norm === 'id') {
+      return restoreActiveViewDom(targetRoot);
+    }
+    const roots = targetRoot ? (Array.isArray(targetRoot) ? targetRoot : [targetRoot]) : getDefaultSweepRoots();
+    if (!roots.length) return { scanned: 0, cachedHits: 0, queued: 0, lang: norm };
+
+    const cache = getLangCache(norm);
+    const toQueue = [];
+    let scanned = 0;
+    let cachedHits = 0;
+
+    isApplyingDom = true;
+    try {
+      for (let ri = 0; ri < roots.length; ri += 1) {
+        const rootEl = roots[ri];
+        if (!rootEl) continue;
+        const nodes = collectTextNodes(rootEl);
+        for (let i = 0; i < nodes.length; i += 1) {
+          const node = nodes[i];
+          if (!node || typeof node.nodeValue !== 'string') continue;
+          if (node.parentNode && hasNoTranslateAncestor(node.parentNode, rootEl)) continue;
+
+          const curVal = node.nodeValue;
+          const curTrim = curVal.trim();
+          if (!curTrim) continue;
+
+          let meta = domNodeMeta.get(node);
+          if (meta) {
+            if (meta.appliedLang === norm) continue;
+            // If caller re-wrote the node with new text, treat it as fresh source text
+            const expectedPrev = meta.appliedLang === 'id'
+              ? meta.origText
+              : `${meta.leadWs}${getCached(null, meta.origTrim, meta.appliedLang)}${meta.trailWs}`;
+            if (curVal !== meta.origText && curVal !== expectedPrev) {
+              meta = null;
+            }
+          }
+
+          if (!meta) {
+            if (!isTranslatableText(curTrim)) continue;
+            if (isAlreadyKnownTargetOutput(curTrim, norm)) continue;
+            const leadMatch = curVal.match(/^\s*/);
+            const trailMatch = curVal.match(/\s*$/);
+            meta = {
+              origText: curVal,
+              origTrim: curTrim,
+              leadWs: leadMatch ? leadMatch[0] : '',
+              trailWs: trailMatch ? trailMatch[0] : '',
+              appliedLang: 'id',
+              cacheKey: '',
+            };
+            domNodeMeta.set(node, meta);
+          }
+
+          scanned += 1;
+          const itemKey = `dom:${hashText(meta.origTrim)}`;
+          const ck = buildCacheKey(norm, itemKey, meta.origTrim);
+          meta.cacheKey = ck;
+
+          if (cache.has(ck)) {
+            const trVal = cache.get(ck);
+            node.nodeValue = `${meta.leadWs}${trVal}${meta.trailWs}`;
+            meta.appliedLang = norm;
+            trackedDomNodes.add(node);
+            cachedHits += 1;
+          } else {
+            let bucket = domNodesByKey.get(ck);
+            if (!bucket) {
+              bucket = new Set();
+              domNodesByKey.set(ck, bucket);
+            }
+            bucket.add(node);
+            trackedDomNodes.add(node);
+            toQueue.push({ key: itemKey, text: meta.origTrim });
+          }
+        }
+      }
+    } finally {
+      isApplyingDom = false;
+    }
+
+    const queued = toQueue.length ? queueItems(toQueue, norm) : 0;
+    return { scanned, cachedHits, queued, lang: norm };
+  }
+
+  function scheduleDomTranslate(targetRoot = null) {
+    if (targetRoot) pendingDomRoots.add(targetRoot);
+    clearTimeout(domSweepTimer);
+    domSweepTimer = setTimeout(() => {
+      const roots = pendingDomRoots.size ? Array.from(pendingDomRoots) : null;
+      pendingDomRoots = new Set();
+      translateActiveViewDom(roots);
+    }, DOM_DEBOUNCE_MS);
+  }
+
+  function attachDomObservers() {
+    if (observersAttached) return;
+    if (typeof document === 'undefined' || typeof MutationObserver !== 'function') return;
+    const roots = getDefaultSweepRoots();
+    if (!roots.length) return;
+    observersAttached = true;
+
+    const obs = new MutationObserver((mutations) => {
+      if (isApplyingDom) return;
+      if (getActiveLang() === 'id') return;
+      let hasRelevant = false;
+      for (let i = 0; i < mutations.length; i += 1) {
+        const m = mutations[i];
+        if (m.type === 'childList' && m.addedNodes && m.addedNodes.length > 0) {
+          hasRelevant = true;
+          break;
+        }
+        if (m.type === 'characterData') {
+          hasRelevant = true;
+          break;
+        }
+      }
+      if (hasRelevant) {
+        scheduleDomTranslate();
+      }
+    });
+
+    roots.forEach((r) => {
+      try {
+        obs.observe(r, { childList: true, subtree: true, characterData: true });
+      } catch (e) {}
+    });
+  }
+
+  // Media translation helper (translates titles, captions, headers, chart labels, and diagram labels while keeping numbers intact)
+  function transformChartObj(srcObj, keyPrefix, trField) {
+    if (!srcObj || typeof srcObj !== 'object') return srcObj;
+    const obj = { ...srcObj };
+    ['xLabel', 'yLabel', 'policyLabel', 'instrument', 'channel', 'impact', 'note', 'title'].forEach((f) => {
+      if (obj[f]) obj[f] = trField(`${keyPrefix}:${f}`, obj[f]);
+    });
+    if (Array.isArray(obj.labels)) {
+      obj.labels = obj.labels.map((l, li) => trField(`${keyPrefix}:l${li}`, l));
+    }
+    if (Array.isArray(obj.steps)) {
+      obj.steps = obj.steps.map((st, si) => trField(`${keyPrefix}:st${si}`, st));
+    }
+    if (Array.isArray(obj.bars)) {
+      obj.bars = obj.bars.map((b, bi) => (b && b.label ? { ...b, label: trField(`${keyPrefix}:b${bi}`, b.label) } : b));
+    }
+    if (Array.isArray(obj.series)) {
+      obj.series = obj.series.map((s, si) => (s && s.name ? { ...s, name: trField(`${keyPrefix}:s${si}`, s.name) } : s));
+    }
+    if (Array.isArray(obj.slices)) {
+      obj.slices = obj.slices.map((s, si) => (s && s.label ? { ...s, label: trField(`${keyPrefix}:p${si}`, s.label) } : s));
+    }
+    if (Array.isArray(obj.curves)) {
+      obj.curves = obj.curves.map((cv, ci) => (cv && cv.name ? { ...cv, name: trField(`${keyPrefix}:cv${ci}`, cv.name) } : cv));
+    }
+    if (Array.isArray(obj.nodes)) {
+      obj.nodes = obj.nodes.map((nd, ni) => (
+        nd && typeof nd === 'object'
+          ? {
+              ...nd,
+              label: nd.label ? trField(`${keyPrefix}:nl${ni}`, nd.label) : nd.label,
+              sub: nd.sub ? trField(`${keyPrefix}:ns${ni}`, nd.sub) : nd.sub,
+            }
+          : nd
+      ));
+    }
+    if (Array.isArray(obj.edges)) {
+      obj.edges = obj.edges.map((ed, ei) => (
+        ed && typeof ed === 'object' && ed.label ? { ...ed, label: trField(`${keyPrefix}:el${ei}`, ed.label) } : ed
+      ));
+    }
+    return obj;
+  }
+
   function collectAndTransformMedia(mediaInput, prefix, lang, queueOut, applyOnly) {
     if (!mediaInput) return mediaInput;
     const isArr = Array.isArray(mediaInput);
@@ -546,39 +1080,10 @@ window.EK = window.EkoPuncak;
         });
       }
       if (next.data && typeof next.data === 'object') {
-        const d = { ...next.data };
-        ['xLabel', 'yLabel', 'policyLabel', 'instrument', 'channel', 'impact', 'note'].forEach((f) => {
-          if (d[f]) d[f] = trField(`${mp}:d:${f}`, d[f]);
-        });
-        if (Array.isArray(d.labels)) {
-          d.labels = d.labels.map((l, li) => trField(`${mp}:dl${li}`, l));
-        }
-        if (Array.isArray(d.steps)) {
-          d.steps = d.steps.map((st, si) => trField(`${mp}:ds${si}`, st));
-        }
-        next.data = d;
+        next.data = transformChartObj(next.data, `${mp}:d`, trField);
       }
       if (next.config && typeof next.config === 'object') {
-        const cfg = { ...next.config };
-        ['xLabel', 'yLabel', 'policyLabel', 'note'].forEach((f) => {
-          if (cfg[f]) cfg[f] = trField(`${mp}:c:${f}`, cfg[f]);
-        });
-        if (Array.isArray(cfg.labels)) {
-          cfg.labels = cfg.labels.map((l, li) => trField(`${mp}:cl${li}`, l));
-        }
-        if (Array.isArray(cfg.bars)) {
-          cfg.bars = cfg.bars.map((b, bi) => (b && b.label ? { ...b, label: trField(`${mp}:cb${bi}`, b.label) } : b));
-        }
-        if (Array.isArray(cfg.series)) {
-          cfg.series = cfg.series.map((s, si) => (s && s.name ? { ...s, name: trField(`${mp}:cs${si}`, s.name) } : s));
-        }
-        if (Array.isArray(cfg.slices)) {
-          cfg.slices = cfg.slices.map((s, si) => (s && s.label ? { ...s, label: trField(`${mp}:cp${si}`, s.label) } : s));
-        }
-        if (Array.isArray(cfg.curves)) {
-          cfg.curves = cfg.curves.map((cv, ci) => (cv && cv.name ? { ...cv, name: trField(`${mp}:cc${ci}`, cv.name) } : cv));
-        }
-        next.config = cfg;
+        next.config = transformChartObj(next.config, `${mp}:c`, trField);
       }
       if (Array.isArray(next.nodes)) {
         next.nodes = next.nodes.map((nd, ni) => {
@@ -635,9 +1140,14 @@ window.EK = window.EkoPuncak;
       if (Array.isArray(qObj.opts)) next.opts = trOpts;
     }
 
-    if (qObj.formulaHint) {
-      next.formulaHint = tr('fh', qObj.formulaHint);
-    }
+    if (qObj.formulaHint) next.formulaHint = tr('fh', qObj.formulaHint);
+    if (qObj.sourceLabel) next.sourceLabel = tr('srcl', qObj.sourceLabel);
+    if (qObj.source_label) next.source_label = tr('srcl', qObj.source_label);
+    if (qObj.source_name) next.source_name = tr('srcn', qObj.source_name);
+    if (qObj.source_detail) next.source_detail = tr('srcd', qObj.source_detail);
+    if (qObj.chapter) next.chapter = tr('chap', qObj.chapter);
+    if (qObj.topic) next.topic = tr('top', qObj.topic);
+    if (qObj.tag) next.tag = tr('tag', qObj.tag);
 
     if (Array.isArray(qObj.solution)) {
       next.solution = qObj.solution.map((step, si) => tr(`s${si}`, step));
@@ -718,6 +1228,8 @@ window.EK = window.EkoPuncak;
           ...v,
           title: v.title ? tr(`vid_${vidKey}_t`, v.title) : v.title,
           focus: v.focus ? tr(`vid_${vidKey}_f`, v.focus) : v.focus,
+          categoryLabel: v.categoryLabel ? tr(`vid_${vidKey}_cl`, v.categoryLabel) : v.categoryLabel,
+          categoryPill: v.categoryPill ? tr(`vid_${vidKey}_cp`, v.categoryPill) : v.categoryPill,
         };
       });
     }
@@ -837,10 +1349,12 @@ window.EK = window.EkoPuncak;
     if (lang) {
       const norm = normalizeLang(lang);
       langCaches.delete(norm);
+      translatedOutputsByLang.delete(norm);
       try { localStorage.removeItem(`${STORAGE_PREFIX}${norm}`); } catch (e) {}
       return;
     }
     langCaches.clear();
+    translatedOutputsByLang.clear();
     try {
       for (let i = localStorage.length - 1; i >= 0; i -= 1) {
         const k = localStorage.key(i);
@@ -853,9 +1367,15 @@ window.EK = window.EkoPuncak;
     EK.i18n.onChange((meta) => {
       const nextLang = normalizeLang(meta && meta.code ? meta.code : getActiveLang());
       failedAt.clear();
+      authRetryCount = 0;
       pendingQueue.forEach((_, qLang) => {
         if (qLang !== nextLang) releaseQueuedLang(qLang);
       });
+      if (nextLang === 'id') {
+        restoreActiveViewDom();
+      } else {
+        scheduleDomTranslate();
+      }
     });
   }
 
@@ -864,6 +1384,13 @@ window.EK = window.EkoPuncak;
       window.addEventListener('online', () => {
         flushPending();
       });
+    }
+    if (typeof document !== 'undefined') {
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', attachDomObservers, { once: true });
+      } else {
+        attachDomObservers();
+      }
     }
   } catch (e) {}
 
@@ -878,6 +1405,9 @@ window.EK = window.EkoPuncak;
     flushPending,
     isTranslating,
     onUpdate,
+    translateActiveViewDom,
+    restoreActiveViewDom,
+    scheduleDomTranslate,
     translateQuestion,
     translateChapterMeta,
     translateChapterFull,

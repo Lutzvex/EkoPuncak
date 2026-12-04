@@ -16,7 +16,8 @@ import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
-import { T, useLiveTranslator } from '../i18n/LiveTranslatorContext';
+import { T, useContentTranslationTick, useLiveTranslator } from '../i18n/LiveTranslatorContext';
+import { getDynamicText, translateQuestionObject } from '../i18n/content-translator';
 import { MOUNTAIN_ICONS } from '../data/mountain-manifest';
 import { calcStars } from '../data/mountains-expedition';
 import { playExpeditionSfx } from '../core/expedition-audio';
@@ -54,8 +55,9 @@ export default function QuizBattleModal({
   onClose,
   finishBanner = null,
 }) {
-  const { theme, isDark } = useTheme();
+  const { theme, isDark, languageCode, t } = useTheme();
   const { tr } = useLiveTranslator();
+  useContentTranslationTick();
   const { width: screenW } = useWindowDimensions();
   const isTablet = screenW >= 768;
   const insets = useSafeAreaInsets();
@@ -123,9 +125,11 @@ export default function QuizBattleModal({
   }, [visible, loading, timeLimitSec, timeLeft, done, oxygenDepleted, correctCount, questions.length, onFinish, comboBonusXp, maxCombo, wrongItems, oxygen]);
 
   const rawCurQ = questions[idx] || null;
-  const curQ = rawCurQ;
+  const curQ = rawCurQ
+    ? translateQuestionObject(rawCurQ, { lang: languageCode, autoQueue: true })
+    : null;
 
-  const isMatrix = rawCurQ?.questionType === 'matrix_tf' || rawCurQ?.question_type === 'true_false_table';
+  const isMatrix = curQ?.questionType === 'matrix_tf' || curQ?.question_type === 'true_false_table';
   const qText = stripRawLatex(curQ?.question_text || curQ?.q || curQ?.stem || '');
   const qOpts = Array.isArray(curQ?.options) ? curQ.options : (Array.isArray(curQ?.opts) ? curQ.opts : []);
   const qAnswerIdx = curQ?.answerIndex !== undefined
@@ -135,10 +139,10 @@ export default function QuizBattleModal({
       : curQ?.correctIndex !== undefined
         ? Number(curQ.correctIndex)
         : Number(curQ?.a);
-  const qMedia = getMediaArray(rawCurQ);
-  const sourceType = rawCurQ?.source_type || (rawCurQ?.sourceType === 'buku_paket' ? 'textbook' : rawCurQ?.sourceType === 'arsip_internet' ? 'internet_archive' : 'ai_generated');
-  const sourceLabel = rawCurQ?.source_label || rawCurQ?.sourceLabel || rawCurQ?.source_name || '';
-  const sourceUrl = rawCurQ?.source_url || null;
+  const qMedia = getMediaArray(curQ);
+  const sourceType = curQ?.source_type || (curQ?.sourceType === 'buku_paket' ? 'textbook' : curQ?.sourceType === 'arsip_internet' ? 'internet_archive' : 'ai_generated');
+  const sourceLabel = curQ?.source_label || curQ?.sourceLabel || curQ?.source_name || '';
+  const sourceUrl = curQ?.source_url || null;
   const hasOxygen = maxOxygen > 0;
 
   const isAnswered = isMatrix ? Boolean(matrixEval) : picked !== null;
@@ -243,7 +247,7 @@ export default function QuizBattleModal({
           <View style={styles.sourceLeft}>
             <Ionicons name="book-outline" size={15} color={isDark ? '#A7F3D0' : '#065F46'} />
             <Text style={[styles.sourceTxt, { color: isDark ? '#A7F3D0' : '#065F46' }]}>
-              Buku Paket: {sourceLabel || 'Buku Ekonomi SMA Kemendikbudristek'}
+              {t('qb.sourceTextbook')}: {sourceLabel || t('qb.sourceTextbook')}
             </Text>
           </View>
         </View>
@@ -264,7 +268,7 @@ export default function QuizBattleModal({
           <View style={styles.sourceLeft}>
             <Ionicons name="globe-outline" size={15} color={isDark ? '#BFDBFE' : '#1E40AF'} />
             <Text style={[styles.sourceTxt, { color: isDark ? '#BFDBFE' : '#1E40AF' }]}>
-              Arsip Internet: {sourceLabel || 'Arsip Resmi UTBK / OSN Ekonomi'}
+              {t('qb.sourceArchive')}: {sourceLabel || t('qb.sourceArchive')}
             </Text>
           </View>
           {Boolean(sourceUrl) && /^https:\/\//i.test(String(sourceUrl)) && (
@@ -272,7 +276,7 @@ export default function QuizBattleModal({
               onPress={() => Linking.openURL(sourceUrl).catch(() => {})}
               style={styles.sourceLinkBtn}
             >
-              <Text style={[styles.sourceLinkTxt, { color: isDark ? '#93C5FD' : '#1D4ED8' }]}>Sumber</Text>
+              <Text style={[styles.sourceLinkTxt, { color: isDark ? '#93C5FD' : '#1D4ED8' }]}>{t('common.openSource')}</Text>
               <Ionicons name="open-outline" size={13} color={isDark ? '#93C5FD' : '#1D4ED8'} />
             </TouchableOpacity>
           )}
@@ -293,7 +297,7 @@ export default function QuizBattleModal({
         <View style={styles.sourceLeft}>
           <Ionicons name="sparkles-outline" size={15} color={isDark ? '#DDD6FE' : '#5B21B6'} />
           <Text style={[styles.sourceTxt, { color: isDark ? '#DDD6FE' : '#5B21B6' }]}>
-            Adaptif AI: {sourceLabel || 'Studi Kasus Ekonomi Terkurasi'}
+            {t('qb.sourceAi')}: {sourceLabel || t('qb.sourceAi')}
           </Text>
         </View>
       </View>

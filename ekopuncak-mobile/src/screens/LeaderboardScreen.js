@@ -18,7 +18,7 @@ import { SEASON_CONFIG, getCurrentSeasonInfo, getTierById } from '../core/season
 import { useSyncState } from '../context/SyncStateContext';
 import { useTheme } from '../context/ThemeContext';
 import { T, useContentTranslationTick, useLiveTranslator } from '../i18n/LiveTranslatorContext';
-import { getDynamicText } from '../i18n/content-translator';
+import { getDynamicText, translateQuestionObject } from '../i18n/content-translator';
 import { sendInstantNotification } from '../utils/notifications';
 import AvatarRenderer from '../components/AvatarRenderer';
 import LeagueRankEmblem from '../components/LeagueRankEmblem';
@@ -1148,7 +1148,7 @@ export default function LeaderboardScreen({ navigation }) {
                 <Text style={{ fontSize: 15, fontWeight: '900', color: theme.text, flex: 1 }}>
                   {arenaMode.kind === 'speedrun' ? `${tr('Uji Cepat')} · ${fmtMMSS(arenaMode.timeLeft)}`
                     : arenaMode.kind === 'sudden' ? `${tr('1 Nyawa')} · ${arenaMode.streak} (x${streakMultiplier(arenaMode.streak)})`
-                      : `${arenaMode.boss.bossName} (${Math.min(arenaMode.idx + 1, arenaMode.boss.questionCount)}/${arenaMode.boss.questionCount})`}
+                      : `${getDynamicText(`boss:${arenaMode.boss.id || 'b'}:name`, arenaMode.boss.bossName, { lang: languageCode, autoQueue: true })} (${Math.min(arenaMode.idx + 1, arenaMode.boss.questionCount)}/${arenaMode.boss.questionCount})`}
                 </Text>
                 <TouchableOpacity onPress={() => { clearInterval(timerRef.current); setArenaMode(null); }} style={[styles.headBtn, { backgroundColor: theme.elevated }]}>
                   <Ionicons name="close" size={20} color={theme.text} />
@@ -1159,7 +1159,7 @@ export default function LeaderboardScreen({ navigation }) {
                 <View style={[styles.modeCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
                   <Text style={{ fontSize: 18, fontWeight: '900', color: theme.text, textAlign: 'center' }}>
                     {arenaMode.kind === 'boss'
-                      ? (arenaMode.won ? `${arenaMode.boss.trophy} ${tr('TERBUKA!')}` : `${tr('Skor')} ${arenaMode.correct}/${arenaMode.boss.questionCount}`)
+                      ? (arenaMode.won ? `${getDynamicText(`boss:${arenaMode.boss.id || 'b'}:trophy`, arenaMode.boss.trophy, { lang: languageCode, autoQueue: true })} ${tr('TERBUKA!')}` : `${tr('Skor')} ${arenaMode.correct}/${arenaMode.boss.questionCount}`)
                       : arenaMode.kind === 'sudden'
                         ? `${tr('Gugur di Rentetan')} ${arenaMode.streak}!`
                         : `${tr('Uji Cepat Selesai')}: ${arenaMode.correct} ${tr('Benar')}!`}
@@ -1167,18 +1167,22 @@ export default function LeaderboardScreen({ navigation }) {
                   <Text style={{ fontSize: 13, fontWeight: '700', color: theme.accentDark, textAlign: 'center', marginTop: 6 }}>
                     {tr('Bonus Hadiah')}: +{arenaMode.xpGain || 0} XP
                   </Text>
-                  {arenaMode.failedQ && (
-                    <View style={{ backgroundColor: theme.dangerSoft, padding: 12, borderRadius: 12, marginTop: 12 }}>
-                      <Text style={{ fontSize: 12, fontWeight: '800', color: theme.danger }}>
-                        {tr('Kunci Benar')}: {KEYS[arenaMode.failedQ.a]}. {arenaMode.failedQ.opts[arenaMode.failedQ.a]}
-                      </Text>
-                      <Text style={{ fontSize: 11.5, color: theme.textSecondary, marginTop: 4 }}>{arenaMode.failedQ.exp}</Text>
-                    </View>
-                  )}
+                  {arenaMode.failedQ && (() => {
+                    const dispFailed = translateQuestionObject(arenaMode.failedQ, { lang: languageCode, autoQueue: true }) || arenaMode.failedQ;
+                    return (
+                      <View style={{ backgroundColor: theme.dangerSoft, padding: 12, borderRadius: 12, marginTop: 12 }}>
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: theme.danger }}>
+                          {tr('Kunci Benar')}: {KEYS[dispFailed.a]}. {(dispFailed.opts || [])[dispFailed.a]}
+                        </Text>
+                        <Text style={{ fontSize: 11.5, color: theme.textSecondary, marginTop: 4 }}>{dispFailed.exp}</Text>
+                      </View>
+                    );
+                  })()}
                   <TactileButton title={tr('Tutup Arena')} onPress={() => setArenaMode(null)} style={{ marginTop: 14 }} />
                 </View>
               ) : (() => {
-                const curQ = arenaMode.pool[arenaMode.idx % arenaMode.pool.length];
+                const rawCurQ = arenaMode.pool[arenaMode.idx % arenaMode.pool.length];
+                const curQ = translateQuestionObject(rawCurQ, { lang: languageCode, autoQueue: true }) || rawCurQ;
                 return (
                   <View style={{ gap: 10 }}>
                     <View style={[styles.modeCard, { backgroundColor: theme.card, borderColor: theme.border }]}>

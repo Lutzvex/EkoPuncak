@@ -317,7 +317,7 @@ EK.views = EK.views || {};
               </section>
 
               <!-- Artikel Materi Lengkap -->
-              <article class="card card-pad reader">
+              <article class="card card-pad reader"${showOriginalChapter ? ' data-no-translate="true"' : ''}>
                 ${ch.sections.map((s, i) => `
                   <h3>${i + 1}. ${u.esc(s.h)}</h3>
                   ${s._plainTranslated ? `<p>${u.esc(s.p).replace(/\n/g, '<br>')}</p>` : `<p>${s.p}</p>`}`).join('')}
@@ -426,6 +426,9 @@ EK.views = EK.views || {};
         </div>`;
 
       u.icons(root);
+      if (EK.contentTranslator && typeof EK.contentTranslator.translateActiveViewDom === 'function') {
+        EK.contentTranslator.translateActiveViewDom(root);
+      }
       const toggleOrigBtn = u.$('[data-learn-toggle-orig]', root);
       if (toggleOrigBtn) {
         toggleOrigBtn.addEventListener('click', () => {
@@ -847,6 +850,9 @@ EK.views = EK.views || {};
       u.icons(root);
       if (EK.i18n && typeof EK.i18n.applyDom === 'function') {
         EK.i18n.applyDom(root);
+      }
+      if (EK.contentTranslator && typeof EK.contentTranslator.translateActiveViewDom === 'function') {
+        EK.contentTranslator.translateActiveViewDom(root);
       }
 
       const sInput = u.$('[data-search-ch]', root);

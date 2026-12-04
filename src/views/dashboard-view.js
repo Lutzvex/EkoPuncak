@@ -529,7 +529,7 @@ EK.views = EK.views || {};
                         <span class="rank-no ${i < 3 ? 'r' + (i + 1) : ''}">${i + 1}</span>
                         ${u.renderUserAvatar(e, 'sm')}
                         <div class="min-w-0 flex-1">
-                          <div class="fw-8 t-sm c-ink truncate">${u.esc(e.name)} ${e.me ? '<span class="badge t-green">★</span>' : ''}</div>
+                          <div class="fw-8 t-sm c-ink truncate"><span data-no-translate="true">${u.esc(e.name)}</span> ${e.me ? '<span class="badge t-green">★</span>' : ''}</div>
                           <div class="t-xs fw-6 c-muted truncate" data-no-translate="true">${u.esc(e.school)}</div>
                         </div>
                         <span class="display fw-9 t-sm c-gold tabular" data-no-translate="true" dir="ltr">${u.num(e.xp, 0)} XP</span>
@@ -548,6 +548,9 @@ EK.views = EK.views || {};
         }
         if (EK.i18n && typeof EK.i18n.applyDom === 'function') {
           EK.i18n.applyDom(root);
+        }
+        if (EK.contentTranslator && typeof EK.contentTranslator.translateActiveViewDom === 'function') {
+          EK.contentTranslator.translateActiveViewDom(root);
         }
       } finally {
         isRendering = false;

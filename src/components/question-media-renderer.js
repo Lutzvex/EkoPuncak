@@ -6,6 +6,14 @@ EK.components = EK.components || {};
 (function () {
   const EK = window.EK;
 
+  function tr(key, fallback) {
+    if (EK && typeof EK.t === 'function') {
+      const v = EK.t(key);
+      if (v && v !== key) return v;
+    }
+    return fallback;
+  }
+
   function esc(str) {
     if (EK.utils && typeof EK.utils.escapeHtml === 'function') {
       return EK.utils.escapeHtml(String(str ?? ''));
@@ -108,7 +116,7 @@ EK.components = EK.components || {};
 
     return `
       <div class="qb-media-card is-table">
-        ${item.title ? `<div class="qb-media-head"><span class="qb-media-kind">TABEL DATA</span><span class="qb-media-title">${esc(item.title)}</span></div>` : ''}
+        ${item.title ? `<div class="qb-media-head"><span class="qb-media-kind">${esc(tr('common.dataTable', 'Tabel Data').toUpperCase())}</span><span class="qb-media-title">${esc(item.title)}</span></div>` : ''}
         <div class="qb-table-scroll">
           <table class="qb-data-table">
             ${headers.length ? `
@@ -446,9 +454,17 @@ EK.components = EK.components || {};
     else if (kind === 'lorenz') svgHtml = renderLorenzSvg(cfg);
     else svgHtml = renderBarSvg(cfg);
 
+    const kindLabel = kind === 'bar'
+      ? tr('common.barChart', 'Grafik Batang')
+      : kind === 'line'
+        ? tr('common.lineChart', 'Grafik Garis')
+        : kind === 'supply_demand'
+          ? tr('common.marketCurve', 'Kurva Pasar')
+          : tr('qb.formatChart', 'Grafik & Kurva');
+
     return `
       <div class="qb-media-card is-chart">
-        ${item.title ? `<div class="qb-media-head"><span class="qb-media-kind">GRAFIK &amp; KURVA</span><span class="qb-media-title">${esc(item.title)}</span></div>` : ''}
+        ${item.title ? `<div class="qb-media-head"><span class="qb-media-kind">${esc(kindLabel.toUpperCase())}</span><span class="qb-media-title">${esc(item.title)}</span></div>` : ''}
         <div class="qb-chart-wrap">${svgHtml}</div>
       </div>
     `;
@@ -547,7 +563,7 @@ EK.components = EK.components || {};
     const svgHtml = kind === 'circular_flow' ? renderCircularFlowSvg(item) : renderStepFlowSvg(item);
     return `
       <div class="qb-media-card is-diagram">
-        ${item.title ? `<div class="qb-media-head"><span class="qb-media-kind">DIAGRAM ALUR</span><span class="qb-media-title">${esc(item.title)}</span></div>` : ''}
+        ${item.title ? `<div class="qb-media-head"><span class="qb-media-kind">${esc(tr('common.flowDiagram', 'Diagram Alur').toUpperCase())}</span><span class="qb-media-title">${esc(item.title)}</span></div>` : ''}
         <div class="qb-chart-wrap">${svgHtml}</div>
       </div>
     `;

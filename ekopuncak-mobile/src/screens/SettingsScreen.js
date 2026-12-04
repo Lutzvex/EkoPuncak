@@ -696,26 +696,6 @@ export default function SettingsScreen({ navigation }) {
             <Text style={{ fontSize: sFont(11.5), fontWeight: '600', color: theme.muted, paddingHorizontal: 4 }}>
               {t('lang.aiNote')}
             </Text>
-            {languageCode !== 'id' && (
-              <View
-                style={[
-                  styles.card,
-                  {
-                    backgroundColor: theme.indigoSoft,
-                    borderColor: theme.indigo,
-                    flexDirection: 'row',
-                    alignItems: 'flex-start',
-                    gap: 8,
-                    paddingVertical: 10,
-                  },
-                ]}
-              >
-                <Ionicons name="information-circle-outline" size={18} color={theme.indigo} style={{ marginTop: 1 }} />
-                <Text style={{ flex: 1, fontSize: sFont(11.5), fontWeight: '600', color: theme.textSecondary, lineHeight: 17 }}>
-                  {t('lang.curriculumNote')}
-                </Text>
-              </View>
-            )}
 
             {REGIONS.map((reg) => {
               const list = LANGUAGES.filter(

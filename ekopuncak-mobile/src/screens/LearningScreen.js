@@ -702,7 +702,7 @@ export default function LearningScreen({ navigation, route }) {
                 <View style={isTablet ? { flexDirection: 'row', flexWrap: 'wrap', gap: 12 } : { gap: 10 }}>
                   {visibleChapters.map((ch) => {
                     const csDone = isPdfRead(`${ch.id}-cheatsheet`);
-                    const shortT = String(ch.title || '').replace(/^(?:Bab|Chapter)\s+\d+\s*:\s*/i, '').trim();
+                    const shortT = String(ch.title || '').replace(/^(?:Bab|Chapter|Kapitel|Chapitre|Capítulo)\s+\d+\s*[:.\-–—]\s*/i, '').trim() || ch.title;
                     return (
                       <View
                         key={`cs-${ch.id}`}
@@ -1064,6 +1064,51 @@ export default function LearningScreen({ navigation, route }) {
                 </View>
               ))}
             </View>
+
+            {(activeReaderChapter?.keyPoints || []).length > 0 ? (
+              <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                <Text style={[styles.sectionHead, { color: theme.text }]}>{t('learn.keyPointsTitle')}</Text>
+                {activeReaderChapter.keyPoints.map((kp, idx) => (
+                  <Text key={idx} style={{ fontSize: 12.5, color: theme.textSecondary, lineHeight: 19, marginTop: 4 }}>
+                    {`✓ ${kp}`}
+                  </Text>
+                ))}
+              </View>
+            ) : null}
+
+            {(activeReaderChapter?.formulas || []).length > 0 ? (
+              <View style={[styles.card, { backgroundColor: theme.indigoSoft, borderColor: theme.indigo }]}>
+                <Text style={[styles.sectionHead, { color: theme.indigo }]}>{t('learn.formulasTitle')}</Text>
+                {activeReaderChapter.formulas.map((f, idx) => (
+                  <View key={idx} style={{ marginTop: 6 }}>
+                    <Text style={{ fontWeight: '800', fontSize: 12, color: theme.indigo }}>{f.name}</Text>
+                    <Text style={{ fontWeight: '900', fontSize: 13, color: theme.text, marginTop: 2 }}>{f.f}</Text>
+                    {f.note ? <Text style={{ fontSize: 11.5, color: theme.muted, marginTop: 2 }}>{f.note}</Text> : null}
+                  </View>
+                ))}
+              </View>
+            ) : null}
+
+            {activeReaderChapter?.example ? (
+              <View style={[styles.card, { backgroundColor: theme.card, borderColor: gTheme.color }]}>
+                <Text style={[styles.sectionHead, { color: gTheme.dark }]}>{t('learn.exampleTitle')}</Text>
+                <Text style={{ fontWeight: '700', fontSize: 12.5, color: theme.text, lineHeight: 19, marginTop: 4 }}>
+                  {activeReaderChapter.example.q}
+                </Text>
+                {(activeReaderChapter.example.steps || []).map((st, idx) => (
+                  <Text key={idx} style={{ fontSize: 12, color: theme.textSecondary, lineHeight: 18, marginTop: 4 }}>
+                    {`${idx + 1}. ${st}`}
+                  </Text>
+                ))}
+                {activeReaderChapter.example.a ? (
+                  <View style={{ backgroundColor: '#ECFDF5', padding: 10, borderRadius: 10, borderWidth: 1, borderColor: '#A7F3D0', marginTop: 8 }}>
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#065F46' }}>
+                      {`${t('learn.finalResultLabel')} ${activeReaderChapter.example.a}`}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
 
             <TactileButton
               title={t('learn.markArticleDone')}

@@ -394,7 +394,9 @@ export default function QuestionBankScreen({ navigation }) {
   }, [screenMode, wsSub, loadedItems, qIndex]);
 
   const liveActiveQ = rawActiveQ;
-  const translatedSubTitle = wsSub?.title || '';
+  const translatedSubTitle = wsSub
+    ? getDynamicText(`qb:sub:${wsSub.code}:t`, wsSub.title, { lang: languageCode, autoQueue: true })
+    : '';
 
   const openMixedTryout = useCallback(
     (count = 15) => {
@@ -1075,7 +1077,7 @@ export default function QuestionBankScreen({ navigation }) {
                     color={allSolutionsOpen ? '#047857' : theme.text}
                   />
                   <Text style={{ fontSize: 11, fontWeight: '800', color: allSolutionsOpen ? '#047857' : theme.text }}>
-                    {allSolutionsOpen ? 'Tutup Semua' : 'Buka Semua'}
+                    {allSolutionsOpen ? tr('Tutup Semua') : tr('Buka Semua')}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -1825,7 +1827,7 @@ export default function QuestionBankScreen({ navigation }) {
                     ]}
                   >
                     <Text style={{ fontSize: 11.5, fontWeight: '700', color: active ? '#FFFFFF' : theme.textSecondary }}>
-                      {d.id === 'all' ? t('qb.allLevels') : d.label}
+                      {d.id === 'all' ? t('qb.allLevels') : tr(d.label)}
                     </Text>
                   </TouchableOpacity>
                 );
