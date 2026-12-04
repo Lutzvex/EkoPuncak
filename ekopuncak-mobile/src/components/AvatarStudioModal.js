@@ -31,6 +31,7 @@ import AvatarWithFrame from './AvatarWithFrame';
 import {
   COSMETIC_ITEMS,
   evaluateCosmetics,
+  reconcileCosmetics,
   getBadgeAsset,
   getBorderAsset,
   getCosmeticById,
@@ -321,11 +322,20 @@ export default function AvatarStudioModal({
   useEffect(() => {
     if (!visible) return;
     const norm = normalizeAvatarConfig(user || {});
-    setDraft(
-      isTeacherUser
-        ? { ...norm, equipped_border: null, equipped_badge: null, unlocked_cosmetics: [] }
-        : norm
-    );
+    if (isTeacherUser) {
+      setDraft({ ...norm, equipped_border: null, equipped_badge: null, unlocked_cosmetics: [] });
+    } else {
+      const evalSrc = appState
+        ? { ...appState, user: { ...(appState.user || {}), ...(user || {}), avatarConfig: norm } }
+        : { user: { ...(user || {}), avatarConfig: norm } };
+      const rec = reconcileCosmetics(evalSrc);
+      setDraft({
+        ...norm,
+        equipped_border: rec.equipped_border,
+        equipped_badge: rec.equipped_badge,
+        unlocked_cosmetics: rec.unlockedIds,
+      });
+    }
     setMainMode(
       norm.type === 'upload'
         ? 'upload'
@@ -427,9 +437,7 @@ export default function AvatarStudioModal({
       ? { ...appState, user: { ...(appState.user || {}), ...(user || {}), avatarConfig: draft } }
       : { user: { ...(user || {}), avatarConfig: draft } };
     const cosEval = isTeacherUser ? { unlockedIds: [] } : evaluateCosmetics(evalSource);
-    const mergedUnlocked = isTeacherUser
-      ? []
-      : Array.from(new Set([...(draft.unlocked_cosmetics || []), ...(cosEval.unlockedIds || [])]));
+    const mergedUnlocked = isTeacherUser ? [] : (cosEval.unlockedIds || []);
     const safeBorder = !isTeacherUser && draft.equipped_border && mergedUnlocked.includes(draft.equipped_border) ? draft.equipped_border : null;
     const safeBadge = !isTeacherUser && draft.equipped_badge && mergedUnlocked.includes(draft.equipped_badge) ? draft.equipped_badge : null;
 

@@ -180,7 +180,7 @@ EK.views = EK.views || {};
 
           <div class="split">
             <div class="stack-6">
-              <!-- ============ RUANG TONTON 3–4 VIDEO TERKATEGORI + BOOKMARK + CATATAN + EKOTUTOR ============ -->
+              <!-- Ruang Tonton 3-4 Video Terkategori + Bookmark + Catatan + EkoTutor -->
               ${curVid ? `
               <section class="card card-pad">
                 <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
@@ -269,7 +269,7 @@ EK.views = EK.views || {};
                 </div>
               </section>` : ''}
 
-              <!-- ============ BUKU PAKET RESMI (PDF BAB) & CHEAT SHEET BAB INI ============ -->
+              <!-- Buku Paket Resmi (PDF Bab) & Cheat Sheet Bab Ini -->
               <section class="card card-pad">
                 <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
                   <div>
@@ -702,7 +702,7 @@ EK.views = EK.views || {};
           </div>
 
           ${tab === 'curriculum' ? `
-            <!-- ============ KURIKULUM & VIDEO KHUSUS 1 KELAS AKTIF ============ -->
+            <!-- Kurikulum & Video Khusus 1 Kelas Aktif -->
             <section class="stack-4 ${u.gradeClass(myGrade)}">
               <div class="card card-pad" style="border-color:var(--c);border-bottom-width:5px;background:linear-gradient(180deg,var(--cs) 0%,var(--bg-card) 75%)">
                 <div class="flex items-center justify-between flex-wrap gap-4">

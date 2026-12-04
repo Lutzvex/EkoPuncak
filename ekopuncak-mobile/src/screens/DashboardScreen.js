@@ -1295,7 +1295,7 @@ export default function DashboardScreen({ navigation }) {
               ))}
               {(activeReaderChapter?.keyPoints || []).length > 0 && (
                 <View style={{ marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: theme.border }}>
-                  <Text style={{ fontWeight: '800', fontSize: 12.5, color: theme.text, marginBottom: 4 }}>{t('learn.keyPoints')}</Text>
+                  <Text style={{ fontWeight: '800', fontSize: 12.5, color: theme.text, marginBottom: 4 }}>{t('learn.keyPointsTitle')}</Text>
                   {activeReaderChapter.keyPoints.map((kp, i) => (
                     <Text key={i} style={[styles.modalBodyTxt, { color: theme.textSecondary }]}>{`• ${kp}`}</Text>
                   ))}
@@ -1316,7 +1316,7 @@ export default function DashboardScreen({ navigation }) {
 
             {activeReaderChapter?.example && (
               <View style={[styles.modalBox, { backgroundColor: theme.card, borderColor: theme.border }]}>
-                <Text style={[styles.modalBoxTitle, { color: theme.text }]}>{t('learn.workedExample')}</Text>
+                <Text style={[styles.modalBoxTitle, { color: theme.text }]}>{t('learn.exampleTitle')}</Text>
                 {activeReaderChapter.example.q ? (
                   <Text style={[styles.modalBodyTxt, { color: theme.text, fontWeight: '700', marginBottom: 6 }]}>{activeReaderChapter.example.q}</Text>
                 ) : null}
@@ -1326,7 +1326,7 @@ export default function DashboardScreen({ navigation }) {
                 {activeReaderChapter.example.answer ? (
                   <View style={{ marginTop: 8, backgroundColor: theme.accentSoft, padding: 10, borderRadius: 10 }}>
                     <Text style={{ fontSize: 12.5, fontWeight: '800', color: theme.accentDark }}>
-                      {`${t('learn.finalAnswer')}: ${activeReaderChapter.example.answer}`}
+                      {`${t('learn.finalResultLabel')} ${activeReaderChapter.example.answer}`}
                     </Text>
                   </View>
                 ) : null}

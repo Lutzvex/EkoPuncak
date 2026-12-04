@@ -1192,7 +1192,7 @@ EK.views = EK.views || {};
             </div>
           </section>
 
-          <!-- 10 Seksi Level Berurutan + Lv.★ Puncak Rahasia -->
+          <!-- 10 Seksi Level Berurutan + Lv.Bonus Puncak Rahasia -->
           ${filteredLevels.length ? filteredLevels.map(({ lv, list }) => {
             const bloomKey = BLOOM_KEY_BY_LEVEL[lv.level];
             const bloomDisp = bloomKey ? t(bloomKey) : lcMtn(lv.bloomLabel, `mtn:lv:${lv.level}:bl`);

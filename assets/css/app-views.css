@@ -5320,7 +5320,7 @@ body.no-map-anim .climber { transition: none !important; }
 }
 
 
-/* 5 Liga Ekonomi — Global <LeagueRankEmblem /> & Banner Gradients (Light/Dark) */
+/* 7 Kasta Liga Ekonomi — Global <LeagueRankEmblem /> & Banner Gradients (Light/Dark) */
 .rank-emblem-wrap {
   position: relative;
   display: inline-flex;
@@ -5403,7 +5403,7 @@ html[data-reduce-motion="true"] .rank-up-aura {
   }
 }
 
-/* Banner Hero 5 Liga Ekonomi — Gradien Halus per Tier (Light & Dark Mode) */
+/* Banner Hero 7 Kasta Liga Ekonomi — Gradien Halus per Tier (Light & Dark Mode) */
 .card.league-hero-card {
   gap: 18px;
   overflow: visible;

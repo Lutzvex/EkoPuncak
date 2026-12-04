@@ -18,6 +18,7 @@ window.EK = window.EkoPuncak;
     ? `${DESKTOP_API_ORIGIN}/api/ekotutor-voice`
     : '/api/ekotutor-voice';
   const CLIENT_COOLDOWN_MS = 2200;
+  const CLIENT_CHAT_MAX_TIMEOUT_MS = 28000;
   let lastRequestAt = 0;
 
   const ADAPTIVE_SYSTEM_PROMPT = `Kamu adalah EkoTutor AI, tutor belajar Ekonomi SMA (Kelas 10, 11, dan 12) modern di platform EkoPuncak.
@@ -91,11 +92,15 @@ Gaya bicaramu cerdas, santai, jelas, langsung ke inti, dan luwes berbahasa Indon
       .trim();
   }
 
-  const withTimeout = (promise, ms = 10000) =>
-    Promise.race([
-      promise,
-      new Promise((_, rej) => setTimeout(() => rej(new Error('TIMEOUT')), ms)),
-    ]);
+  const withTimeout = (promise, ms = 10000) => {
+    let tid = null;
+    const timer = new Promise((_, rej) => {
+      tid = setTimeout(() => rej(new Error('TIMEOUT')), ms);
+    });
+    return Promise.race([promise, timer]).finally(() => {
+      if (tid) clearTimeout(tid);
+    });
+  };
 
   /**
    * Membersihkan markdown code fence (```json ... ```), tag <think>, dan koma berlebih
@@ -230,10 +235,21 @@ Gaya bicaramu cerdas, santai, jelas, langsung ke inti, dan luwes berbahasa Indon
   async function requestProxyChat(cleanMessages, systemPrompt, opts = {}) {
     const cfg = currentConfig;
     const hasHeavyPayload = Boolean(opts.imageBase64 || opts.documentContext || opts.thinkingMode);
-    const timeoutMs = Math.max(1200, Number(opts.timeoutMs) || (hasHeavyPayload ? 15000 : 12000));
+    const timeoutMs = Math.max(
+      1200,
+      Math.min(
+        CLIENT_CHAT_MAX_TIMEOUT_MS,
+        Number(opts.timeoutMs) || (hasHeavyPayload ? CLIENT_CHAT_MAX_TIMEOUT_MS : 22000)
+      )
+    );
     const maxTokens = Number(opts.maxTokens) || cfg.maxTokens;
     const temperature = opts.temperature !== undefined ? opts.temperature : cfg.temperature;
     const jsonMode = Boolean(opts.jsonMode);
+    const extSignal = opts.signal || null;
+
+    if (extSignal && extSignal.aborted) {
+      return { ok: false, aborted: true, status: 0, error: '' };
+    }
 
     const proxyUrl = String(cfg.proxyEndpoint || PROXY_ENDPOINT).trim();
     const canUseProxy =
@@ -262,6 +278,9 @@ Gaya bicaramu cerdas, santai, jelas, langsung ke inti, dan luwes berbahasa Indon
     if (!opts.skipCooldown) lastRequestAt = now;
 
     const authBearer = await getValidAccessToken();
+    if (extSignal && extSignal.aborted) {
+      return { ok: false, aborted: true, status: 0, error: '' };
+    }
     if (!authBearer) {
       return {
         ok: false,
@@ -271,7 +290,7 @@ Gaya bicaramu cerdas, santai, jelas, langsung ke inti, dan luwes berbahasa Indon
     }
 
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const extSignal = opts.signal || null;
+    let timedOut = false;
     const onExtAbort = () => {
       if (ctrl) ctrl.abort();
     };
@@ -279,7 +298,12 @@ Gaya bicaramu cerdas, santai, jelas, langsung ke inti, dan luwes berbahasa Indon
       if (extSignal.aborted && ctrl) ctrl.abort();
       else extSignal.addEventListener('abort', onExtAbort, { once: true });
     }
-    const tId = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+    const tId = ctrl
+      ? setTimeout(() => {
+          timedOut = true;
+          ctrl.abort();
+        }, timeoutMs)
+      : null;
 
     try {
       const headers = {
@@ -315,6 +339,10 @@ Gaya bicaramu cerdas, santai, jelas, langsung ke inti, dan luwes berbahasa Indon
         timeoutMs
       );
 
+      if (extSignal && extSignal.aborted && !timedOut) {
+        return { ok: false, aborted: true, status: 0, error: '' };
+      }
+
       const pData = await resProxy.json().catch(() => ({}));
       if (resProxy.ok && pData && pData.ok && pData.text) {
         return {
@@ -346,9 +374,13 @@ Gaya bicaramu cerdas, santai, jelas, langsung ke inti, dan luwes berbahasa Indon
         error: `Server AI gagal merespons (HTTP ${resProxy.status || 502}): ${pData?.error || resProxy.statusText || 'Terjadi kendala pada layanan AI.'}`,
       };
     } catch (e) {
-      const isTimeout = e && (e.name === 'AbortError' || e.message === 'TIMEOUT');
+      if (extSignal && extSignal.aborted && !timedOut) {
+        return { ok: false, aborted: true, status: 0, error: '' };
+      }
+      const isTimeout = timedOut || (e && (e.name === 'AbortError' || e.message === 'TIMEOUT'));
       return {
         ok: false,
+        timeout: isTimeout,
         status: isTimeout ? 504 : 0,
         error: isTimeout
           ? 'Koneksi ke server EkoTutor AI melebihi batas waktu. Coba kirim ulang pertanyaanmu.'
@@ -553,7 +585,7 @@ Gaya bicaramu cerdas, santai, jelas, langsung ke inti, dan luwes berbahasa Indon
 
     const safePrompt = String(prompt || '').trim();
     const fullMessages = (safePrompt ? [...history, { role: 'user', text: safePrompt }] : [...history])
-      .filter((m) => m && m.text && String(m.text).trim() && !m.isError)
+      .filter((m) => m && m.text && String(m.text).trim() && !m.isError && !m.isStopped)
       .slice(-12)
       .map((m) => ({
         role: m.role === 'bot' || m.role === 'assistant' ? 'assistant' : 'user',
@@ -583,6 +615,13 @@ Gaya bicaramu cerdas, santai, jelas, langsung ke inti, dan luwes berbahasa Indon
     // Kirim `curriculumContext` HANYA jika pengguna secara eksplisit memilih bab lewat "+ -> Sisipkan Bab Kurikulum".
     const resolvedCurriculumContext = curriculumContext || null;
 
+    const effChatTimeout = Math.max(
+      1200,
+      Math.min(
+        CLIENT_CHAT_MAX_TIMEOUT_MS,
+        Number(timeoutMs) || (thinkingMode || imageBase64 || documentContext ? CLIENT_CHAT_MAX_TIMEOUT_MS : 22000)
+      )
+    );
     const proxyRes = await requestProxyChat(fullMessages, sysPrompt, {
       userRole: isTeacher ? 'teacher' : 'student',
       teacherContext: isTeacher ? teacherContext : null,
@@ -591,7 +630,7 @@ Gaya bicaramu cerdas, santai, jelas, langsung ke inti, dan luwes berbahasa Indon
       curriculumContext: resolvedCurriculumContext,
       thinkingMode: Boolean(thinkingMode),
       voiceMode: Boolean(voiceMode),
-      ...(timeoutMs ? { timeoutMs } : {}),
+      timeoutMs: effChatTimeout,
       ...(signal ? { signal } : {}),
       skipCooldown: Boolean(skipCooldown || voiceMode),
     });
@@ -607,8 +646,12 @@ Gaya bicaramu cerdas, santai, jelas, langsung ke inti, dan luwes berbahasa Indon
 
     return {
       ok: false,
+      aborted: Boolean(proxyRes.aborted),
+      timeout: Boolean(proxyRes.timeout),
       status: proxyRes.status || 502,
-      error: proxyRes.error || 'Server EkoTutor AI gagal merespons. Coba beberapa saat lagi.',
+      error: proxyRes.aborted
+        ? ''
+        : proxyRes.error || 'Server EkoTutor AI gagal merespons. Coba beberapa saat lagi.',
       answer: '',
     };
   }

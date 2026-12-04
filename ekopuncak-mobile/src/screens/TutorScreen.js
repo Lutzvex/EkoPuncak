@@ -3,11 +3,13 @@ import {
   ActivityIndicator,
   Alert,
   Animated,
+  Clipboard,
   Image,
   Keyboard,
   KeyboardAvoidingView,
   Linking,
   Modal,
+  NativeModules,
   PanResponder,
   Platform,
   Pressable,
@@ -56,7 +58,32 @@ import MarkdownText from '../components/MarkdownText';
 const RAKA_MASCOT_IMG = require('../../assets/raka-ekotutor-avatar.jpg');
 const MAX_DOC_CHARS = 12000;
 const MAX_RECORD_SEC = 45;
+const CLIENT_CHAT_TIMEOUT_MS = 28000;
 const VOICE_WAVE_WEIGHTS = [0.45, 0.82, 1.0, 0.78, 0.48];
+
+async function copyTextToClipboardSafe(text) {
+  const str = String(text || '');
+  if (!str) return false;
+  try {
+    if (NativeModules && NativeModules.ExpoClipboard && typeof NativeModules.ExpoClipboard.setStringAsync === 'function') {
+      await NativeModules.ExpoClipboard.setStringAsync(str);
+      return true;
+    }
+  } catch (e) {}
+  try {
+    if (Clipboard && typeof Clipboard.setString === 'function') {
+      Clipboard.setString(str);
+      return true;
+    }
+  } catch (e) {}
+  try {
+    if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(str);
+      return true;
+    }
+  } catch (e) {}
+  return false;
+}
 
 const QUICK_CHIPS_BY_GRADE = {
   10: [
@@ -114,6 +141,7 @@ export default function TutorScreen({ route }) {
     setActiveChatId,
     createNewChatSession,
     appendChatMessages,
+    replaceChatMessages,
     resetChatSession,
     togglePinChatSession,
     deleteChatSession,
@@ -126,7 +154,11 @@ export default function TutorScreen({ route }) {
   const isTeacher = state?.user?.role === 'teacher';
   const [teacherContext, setTeacherContext] = useState(null);
   const [input, setInput] = useState('');
-  const [thinking, setThinking] = useState(false);
+  const [thinkingThreadId, setThinkingThreadId] = useState(null);
+  const [thinkingIsDeep, setThinkingIsDeep] = useState(false);
+  const [editingMsgIdx, setEditingMsgIdx] = useState(null);
+  const [editingDraft, setEditingDraft] = useState('');
+  const [toastMsg, setToastMsg] = useState('');
   const [syncingHistory, setSyncingHistory] = useState(false);
   const [calcOpen, setCalcOpen] = useState(false);
   const [quizGenOpen, setQuizGenOpen] = useState(false);
@@ -152,12 +184,67 @@ export default function TutorScreen({ route }) {
   const lastPrefillNonceRef = useRef(null);
   const lastSentAtRef = useRef(0);
   const recTimerRef = useRef(null);
+  const toastTimerRef = useRef(null);
   const activeRecTargetRef = useRef(null); // 'dictate' | 'voice' | null
+  const activeReqIdRef = useRef(0);
+  const activeReqThreadRef = useRef(null);
+  const activeAbortCtrlRef = useRef(null);
+  const activeTimeoutRef = useRef(null);
+  const isMountedRef = useRef(true);
+  const msgAttachmentCacheRef = useRef(new Map());
 
-  /* Bersihkan timer rekaman dikte saat layar unmount */
+  const showFloatingToast = useCallback((msg) => {
+    clearTimeout(toastTimerRef.current);
+    setToastMsg(String(msg || ''));
+    toastTimerRef.current = setTimeout(() => {
+      if (isMountedRef.current) setToastMsg('');
+    }, 2000);
+  }, []);
+
+  const cancelInFlightChat = useCallback(
+    ({ showStoppedNotice = false, targetThreadId = null } = {}) => {
+      const hadInFlight = Boolean(activeAbortCtrlRef.current || activeReqThreadRef.current);
+      const prevThreadId = activeReqThreadRef.current;
+      activeReqIdRef.current += 1;
+      clearTimeout(activeTimeoutRef.current);
+      activeTimeoutRef.current = null;
+      if (activeAbortCtrlRef.current) {
+        const ctrl = activeAbortCtrlRef.current;
+        activeAbortCtrlRef.current = null;
+        try { ctrl.abort(); } catch (e) {}
+      }
+      activeReqThreadRef.current = null;
+      if (isMountedRef.current) {
+        setThinkingThreadId(null);
+        setThinkingIsDeep(false);
+      }
+      if (showStoppedNotice && hadInFlight) {
+        const resolvedId = targetThreadId || prevThreadId;
+        const stillExists =
+          resolvedId &&
+          Array.isArray(chatSessions) &&
+          chatSessions.some((s) => s && s.id === resolvedId);
+        if (stillExists) {
+          appendChatMessages(resolvedId, [{ role: 'bot', isStopped: true, text: t('tutor.responseStopped') }]);
+        }
+      }
+    },
+    [appendChatMessages, chatSessions, t]
+  );
+
+  /* Bersihkan timer rekaman dikte & request chat saat layar unmount */
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
+      isMountedRef.current = false;
       clearInterval(recTimerRef.current);
+      clearTimeout(toastTimerRef.current);
+      clearTimeout(activeTimeoutRef.current);
+      activeReqIdRef.current += 1;
+      if (activeAbortCtrlRef.current) {
+        try { activeAbortCtrlRef.current.abort(); } catch (e) {}
+        activeAbortCtrlRef.current = null;
+      }
       try {
         if (audioRecorder?.isRecording) audioRecorder.stop();
       } catch (e) {}
@@ -276,6 +363,9 @@ export default function TutorScreen({ route }) {
   );
 
   const activeSession = sortedSessions.find((s) => s.id === activeChatId) || sortedSessions[0];
+  const isThinkingInActiveThread = Boolean(
+    thinkingThreadId && activeSession?.id && thinkingThreadId === activeSession.id
+  );
   const rawChapter = getChapterById(state?.activeChapterId);
   const gradeChapters = useMemo(
     () =>
@@ -324,6 +414,9 @@ export default function TutorScreen({ route }) {
 
   const handleNewChat = () => {
     Haptics.selectionAsync().catch(() => {});
+    cancelInFlightChat({ showStoppedNotice: false });
+    setEditingMsgIdx(null);
+    setEditingDraft('');
     createNewChatSession();
     toggleDrawer(false);
   };
@@ -340,12 +433,34 @@ export default function TutorScreen({ route }) {
           text: tr('Atur Ulang'),
           style: 'destructive',
           onPress: () => {
+            cancelInFlightChat({ showStoppedNotice: false });
+            setEditingMsgIdx(null);
+            setEditingDraft('');
             resetChatSession?.(activeSession.id);
             toggleDrawer(false);
           },
         },
       ]
     );
+  };
+
+  const handleCopyUserPrompt = async (text) => {
+    const ok = await copyTextToClipboardSafe(text);
+    if (ok) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      showFloatingToast(t('tutor.copiedToast'));
+    }
+  };
+
+  const handleStartEditUserMsg = (idx, origText) => {
+    Haptics.selectionAsync().catch(() => {});
+    setEditingMsgIdx(idx);
+    setEditingDraft(String(origText || ''));
+  };
+
+  const handleCancelEditUserMsg = () => {
+    setEditingMsgIdx(null);
+    setEditingDraft('');
   };
 
   const panResponder = useRef(
@@ -361,7 +476,7 @@ export default function TutorScreen({ route }) {
 
   useEffect(() => {
     setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
-  }, [activeSession?.messages?.length, thinking]);
+  }, [activeSession?.messages?.length, isThinkingInActiveThread]);
 
   // HELPER IZIN JUST-IN-TIME
   const showPermissionDeniedAlert = (titleTxt, bodyTxt) => {
@@ -503,7 +618,107 @@ export default function TutorScreen({ route }) {
     }
   };
 
-  // KIRIM PESAN (TEXT, VISION, DOKUMEN, KURIKULUM, BERPIKIR, SUARA)
+  // KIRIM PESAN (TEXT, VISION, DOKUMEN, KURIKULUM, BERPIKIR, SUARA) + ABORT & THREAD GUARD
+  const executeAiReplyForThread = async ({
+    reqThreadId,
+    cleanPrompt,
+    baseHistory,
+    imageBase64 = null,
+    documentContext = null,
+    curriculumContext = null,
+    useThinking = false,
+    isVoiceCall = false,
+    skipCooldown = false,
+    awardXp = true,
+  }) => {
+    const reqId = ++activeReqIdRef.current;
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    let clientGuardTimedOut = false;
+
+    activeAbortCtrlRef.current = ctrl;
+    activeReqThreadRef.current = reqThreadId;
+    setThinkingThreadId(reqThreadId);
+    setThinkingIsDeep(Boolean(useThinking));
+
+    clearTimeout(activeTimeoutRef.current);
+    activeTimeoutRef.current = setTimeout(() => {
+      if (reqId !== activeReqIdRef.current) return;
+      clientGuardTimedOut = true;
+      try { ctrl?.abort(); } catch (e) {}
+    }, CLIENT_CHAT_TIMEOUT_MS + 300);
+
+    let answerText = '';
+    try {
+      const res = await generateTutorReply({
+        prompt: cleanPrompt,
+        history: baseHistory,
+        userName: state?.user?.name || (isTeacher ? 'Pendidik' : 'Pendaki'),
+        userGrade,
+        userRole: isTeacher ? 'teacher' : 'student',
+        teacherContext: isTeacher ? teacherContext : null,
+        activeChapter: isTeacher || isVoiceCall ? null : activeChapter,
+        languageCode,
+        onboardingPrefs: isTeacher ? null : state?.prefs?.onboarding || null,
+        imageBase64,
+        documentContext,
+        curriculumContext,
+        thinkingMode: Boolean(useThinking),
+        voiceMode: Boolean(isVoiceCall),
+        skipCooldown: Boolean(skipCooldown || isVoiceCall),
+        timeoutMs: CLIENT_CHAT_TIMEOUT_MS,
+        signal: ctrl ? ctrl.signal : null,
+      });
+
+      if (!isMountedRef.current || reqId !== activeReqIdRef.current) {
+        return null;
+      }
+
+      if (res?.aborted && !clientGuardTimedOut) {
+        return null;
+      }
+
+      if (res?.timeout || clientGuardTimedOut || (!res?.ok && !res?.answer)) {
+        const errTxt =
+          res?.timeout || clientGuardTimedOut
+            ? t('tutor.timeoutError')
+            : res?.error || 'Maaf, koneksi EkoTutor AI sedang terganggu. Coba kirim ulang pertanyaanmu sebentar lagi ya!';
+        appendChatMessages(reqThreadId, [{ role: 'bot', isError: true, text: errTxt }]);
+        return null;
+      }
+
+      answerText =
+        res?.answer || (isTeacher ? t('tutor.teacherWelcomeTitle') : tr('Halo! Ada soal Ekonomi yang mau kita bahas?'));
+      appendChatMessages(reqThreadId, [
+        { role: 'bot', text: answerText, ...(useThinking ? { meta: { thinkingMode: true } } : {}) },
+      ]);
+      if (awardXp && !isTeacher) addXP(10);
+      return answerText;
+    } catch (err) {
+      if (!isMountedRef.current || reqId !== activeReqIdRef.current) {
+        return null;
+      }
+      if (ctrl && ctrl.signal.aborted && !clientGuardTimedOut) {
+        return null;
+      }
+      const errTxt = clientGuardTimedOut
+        ? t('tutor.timeoutError')
+        : 'Maaf, koneksi EkoTutor AI sedang terganggu. Coba kirim ulang pertanyaanmu sebentar lagi ya!';
+      appendChatMessages(reqThreadId, [{ role: 'bot', isError: true, text: errTxt }]);
+      return null;
+    } finally {
+      if (reqId === activeReqIdRef.current) {
+        clearTimeout(activeTimeoutRef.current);
+        activeTimeoutRef.current = null;
+        if (activeAbortCtrlRef.current === ctrl) activeAbortCtrlRef.current = null;
+        activeReqThreadRef.current = null;
+        if (isMountedRef.current) {
+          setThinkingThreadId(null);
+          setThinkingIsDeep(false);
+        }
+      }
+    }
+  };
+
   const sendMessage = async (rawText, sendOpts = {}) => {
     const isVoiceCall = Boolean(sendOpts.voiceMode);
     const snapImage = isVoiceCall ? null : attachedImage;
@@ -512,7 +727,9 @@ export default function TutorScreen({ route }) {
     const snapThinking = isVoiceCall ? false : thinkingMode;
 
     const cleanRaw = String(rawText !== undefined ? rawText : input).trim().slice(0, 2500);
-    if ((!cleanRaw && !snapImage && !snapDoc) || !activeSession || (thinking && !isVoiceCall)) return null;
+    if ((!cleanRaw && !snapImage && !snapDoc) || !activeSession || (isThinkingInActiveThread && !isVoiceCall)) {
+      return null;
+    }
 
     const nowTs = Date.now();
     if (!sendOpts.skipCooldown && lastSentAtRef.current && nowTs - lastSentAtRef.current < 2000) {
@@ -527,6 +744,8 @@ export default function TutorScreen({ route }) {
         : `Tolong ringkas poin utama dari file ${snapDoc.filename}.`);
 
     lastSentAtRef.current = nowTs;
+    setEditingMsgIdx(null);
+    setEditingDraft('');
     if (!isVoiceCall) {
       setInput('');
       setAttachedImage(null);
@@ -535,6 +754,7 @@ export default function TutorScreen({ route }) {
     }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
 
+    const reqThreadId = activeSession.id;
     const userMsgCount = (activeSession.messages || []).filter((m) => m.role === 'user').length;
     const autoTitle =
       userMsgCount === 0 || activeSession.title === 'Percakapan Baru'
@@ -543,6 +763,7 @@ export default function TutorScreen({ route }) {
           : clean
         : null;
 
+    const msgClientId = `u-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const msgMeta =
       snapImage || snapDoc || snapChapter || snapThinking || isVoiceCall
         ? {
@@ -554,47 +775,102 @@ export default function TutorScreen({ route }) {
           }
         : undefined;
 
+    if (snapImage || snapDoc || snapChapter) {
+      msgAttachmentCacheRef.current.set(msgClientId, {
+        imageDataUrl: snapImage ? snapImage.dataUrl : null,
+        docContext: snapDoc ? { filename: snapDoc.filename, text: snapDoc.text } : null,
+        curriculumContext: snapChapter
+          ? { grade: snapChapter.grade, chapterTitle: snapChapter.chapterTitle, summary: snapChapter.summary }
+          : null,
+      });
+    }
+
     const baseHistory = Array.isArray(sendOpts.historyOverride)
       ? sendOpts.historyOverride
       : Array.isArray(activeSession.messages)
         ? activeSession.messages
         : [];
 
-    appendChatMessages(activeSession.id, [{ role: 'user', text: clean, ...(msgMeta ? { meta: msgMeta } : {}) }], autoTitle);
-    setThinking(true);
+    appendChatMessages(
+      reqThreadId,
+      [{ clientId: msgClientId, role: 'user', text: clean, ...(msgMeta ? { meta: msgMeta } : {}) }],
+      autoTitle
+    );
 
-    let answerText = 'Maaf, koneksi EkoTutor AI sedang terganggu. Coba kirim ulang pertanyaanmu sebentar lagi ya!';
-    try {
-      const res = await generateTutorReply({
-        prompt: clean,
-        history: baseHistory,
-        userName: state?.user?.name || (isTeacher ? 'Pendidik' : 'Pendaki'),
-        userGrade,
-        userRole: isTeacher ? 'teacher' : 'student',
-        teacherContext: isTeacher ? teacherContext : null,
-        activeChapter: isTeacher || isVoiceCall ? null : activeChapter,
-        languageCode,
-        onboardingPrefs: isTeacher ? null : state?.prefs?.onboarding || null,
-        imageBase64: snapImage ? snapImage.dataUrl : null,
-        documentContext: snapDoc ? { filename: snapDoc.filename, text: snapDoc.text } : null,
-        curriculumContext: snapChapter
-          ? { grade: snapChapter.grade, chapterTitle: snapChapter.chapterTitle, summary: snapChapter.summary }
-          : null,
-        thinkingMode: snapThinking,
-        voiceMode: isVoiceCall,
-        skipCooldown: Boolean(sendOpts.skipCooldown || isVoiceCall),
-      });
+    return executeAiReplyForThread({
+      reqThreadId,
+      cleanPrompt: clean,
+      baseHistory,
+      imageBase64: snapImage ? snapImage.dataUrl : null,
+      documentContext: snapDoc ? { filename: snapDoc.filename, text: snapDoc.text } : null,
+      curriculumContext: snapChapter
+        ? { grade: snapChapter.grade, chapterTitle: snapChapter.chapterTitle, summary: snapChapter.summary }
+        : null,
+      useThinking: snapThinking,
+      isVoiceCall,
+      skipCooldown: Boolean(sendOpts.skipCooldown || isVoiceCall),
+      awardXp: true,
+    });
+  };
 
-      answerText =
-        res?.answer || (isTeacher ? t('tutor.teacherWelcomeTitle') : tr('Halo! Ada soal Ekonomi yang mau kita bahas?'));
-      appendChatMessages(activeSession.id, [{ role: 'bot', text: answerText }]);
-      if (!isTeacher) addXP(10);
-    } catch (err) {
-      appendChatMessages(activeSession.id, [{ role: 'bot', text: answerText }]);
-    } finally {
-      setThinking(false);
+  const handleSaveEditUserMsg = async (targetIdx) => {
+    if (!activeSession || !Array.isArray(activeSession.messages)) return;
+    const origMsg = activeSession.messages[targetIdx];
+    if (!origMsg || origMsg.role !== 'user') return;
+
+    const cleanEdited = String(editingDraft || '').trim().slice(0, 2500);
+    const cached = origMsg.clientId ? msgAttachmentCacheRef.current.get(origMsg.clientId) : null;
+    const preservedImg = cached?.imageDataUrl || origMsg.meta?.imageThumb || null;
+    const preservedDoc = cached?.docContext || null;
+    const preservedCurr = cached?.curriculumContext || null;
+
+    if (!cleanEdited && !preservedImg && !preservedDoc) {
+      showFloatingToast(t('tutor.editPlaceholder'));
+      return;
     }
-    return answerText;
+
+    const finalText =
+      cleanEdited ||
+      (preservedImg
+        ? 'Tolong baca dan jelaskan foto soal Ekonomi ini langkah demi langkah.'
+        : `Tolong ringkas poin utama dari file ${preservedDoc.filename}.`);
+
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    cancelInFlightChat({ showStoppedNotice: false });
+
+    const reqThreadId = activeSession.id;
+    const priorMsgs = activeSession.messages.slice(0, targetIdx);
+    const updatedUserMsg = {
+      ...origMsg,
+      text: finalText,
+      ...(origMsg.meta ? { meta: { ...origMsg.meta } } : {}),
+    };
+    const truncatedMsgs = [...priorMsgs, updatedUserMsg];
+    const firstUserIdx = truncatedMsgs.findIndex((m) => m && m.role === 'user');
+    const nextTitle =
+      firstUserIdx === targetIdx
+        ? finalText.length > 30
+          ? `${finalText.slice(0, 30)}…`
+          : finalText
+        : null;
+
+    setEditingMsgIdx(null);
+    setEditingDraft('');
+    replaceChatMessages?.(reqThreadId, truncatedMsgs, nextTitle);
+
+    const useThinking = Boolean((origMsg.meta && origMsg.meta.thinkingMode) || thinkingMode);
+    await executeAiReplyForThread({
+      reqThreadId,
+      cleanPrompt: finalText,
+      baseHistory: priorMsgs,
+      imageBase64: preservedImg,
+      documentContext: preservedDoc,
+      curriculumContext: preservedCurr,
+      useThinking,
+      isVoiceCall: false,
+      skipCooldown: true,
+      awardXp: false,
+    });
   };
 
   // MODE DIKTE (AAC/M4A -> GROQ WHISPER -> INPUT)
@@ -719,7 +995,7 @@ export default function TutorScreen({ route }) {
   useEffect(() => {
     const prefill = route?.params?.prefillPrompt;
     const nonce = route?.params?.nonce || prefill;
-    if (prefill && nonce && lastPrefillNonceRef.current !== nonce && activeSession && !thinking) {
+    if (prefill && nonce && lastPrefillNonceRef.current !== nonce && activeSession && !isThinkingInActiveThread) {
       lastPrefillNonceRef.current = nonce;
       sendMessage(prefill);
     }
@@ -877,7 +1153,8 @@ export default function TutorScreen({ route }) {
             const isInitialWelcome =
               !isUser &&
               idx === 0 &&
-              /Ada materi Ekonomi|EkoTutor|ingin kita bahas|pendidik Ekonomi/i.test(String(m.text || ''));
+              (m.isWelcome ||
+                /Ada materi Ekonomi|EkoTutor|ingin kita bahas|pendidik Ekonomi/i.test(String(m.text || '')));
             const welcomeBase = isTeacher
               ? t('tutor.teacherWelcomeMsg', { name: firstName })
               : `Halo **${firstName}**! Aku **Raka**, mentor EkoTutor AI-mu. Ada materi Ekonomi, tabel akuntansi, atau soal hitungan yang ingin kita bedah hari ini?`;
@@ -887,61 +1164,200 @@ export default function TutorScreen({ route }) {
             const displayMsg = rawBody;
             const meta = isUser && m.meta && typeof m.meta === 'object' ? m.meta : null;
 
-            return (
-              <View key={idx} style={[styles.msgRow, isTablet && { maxWidth: '80%' }, isUser && styles.msgRowUser]}>
-                {!isUser ? (
-                  <View style={styles.rakaAvatarRing}>
-                    <Image source={RAKA_MASCOT_IMG} style={styles.rakaMsgAvatar} resizeMode="cover" />
+            if (!isUser && m.isStopped) {
+              return (
+                <View key={idx} style={[styles.msgRow, isTablet && { maxWidth: '80%' }]}>
+                  <View
+                    style={[
+                      styles.stoppedIconBadge,
+                      {
+                        backgroundColor: isDark ? '#1E293B' : '#E2E8F0',
+                      },
+                    ]}
+                  >
+                    <Ionicons name="stop" size={14} color={isDark ? '#CBD5E1' : '#475569'} />
                   </View>
-                ) : (
-                  <AvatarRenderer user={state?.user} size={34} />
-                )}
-                <View
-                  style={[
-                    styles.bubble,
-                    isUser
-                      ? styles.bubbleUser
-                      : [styles.bubbleBot, { backgroundColor: theme.card, borderColor: theme.border }],
-                  ]}
-                >
-                  {!isUser ? (
-                    <Text style={[styles.rakaSenderLbl, { color: isDark ? '#34D399' : '#047857' }]}>
-                      {isTeacher ? 'EkoTutor AI' : 'Raka · EkoTutor AI'}
+                  <View
+                    style={[
+                      styles.stoppedBubble,
+                      {
+                        backgroundColor: isDark ? 'rgba(30,41,59,0.85)' : '#F1F5F9',
+                        borderColor: isDark ? 'rgba(148,163,184,0.28)' : '#CBD5E1',
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.stoppedBubbleTxt, { color: isDark ? '#CBD5E1' : '#475569' }]}>
+                      {t('tutor.responseStopped')}
                     </Text>
-                  ) : null}
-                  {meta ? (
-                    <View style={styles.msgMetaWrap}>
-                      {meta.imageThumb ? (
-                        <Image source={{ uri: meta.imageThumb }} style={styles.msgThumbImg} resizeMode="cover" />
-                      ) : null}
-                      <View style={styles.msgMetaChips}>
-                        {meta.docName ? (
-                          <View style={styles.msgMetaChip}>
-                            <Text style={styles.msgMetaChipTxt} numberOfLines={1}>📄 {meta.docName}</Text>
-                          </View>
-                        ) : null}
-                        {meta.chapterLabel ? (
-                          <View style={styles.msgMetaChip}>
-                            <Text style={styles.msgMetaChipTxt} numberOfLines={1}>📚 {meta.chapterLabel}</Text>
-                          </View>
-                        ) : null}
-                        {meta.thinkingMode ? (
-                          <View style={styles.msgMetaChip}>
-                            <Text style={styles.msgMetaChipTxt}>🧠 {t('tutor.chipHotsThink')}</Text>
-                          </View>
-                        ) : null}
-                        {meta.voiceMode ? (
-                          <View style={styles.msgMetaChip}>
-                            <Text style={styles.msgMetaChipTxt}>🎙️ {t('tutor.voiceMode')}</Text>
-                          </View>
-                        ) : null}
-                      </View>
-                    </View>
-                  ) : null}
+                  </View>
+                </View>
+              );
+            }
 
+            if (!isUser && m.isError) {
+              return (
+                <View key={idx} style={[styles.msgRow, isTablet && { maxWidth: '80%' }]}>
+                  <View style={styles.errorIconBadge}>
+                    <Ionicons name="alert-circle" size={18} color="#FFFFFF" />
+                  </View>
+                  <View
+                    style={[
+                      styles.errorBubble,
+                      {
+                        backgroundColor: isDark ? 'rgba(239,68,68,0.16)' : '#FEF2F2',
+                        borderColor: isDark ? 'rgba(248,113,113,0.35)' : '#FECACA',
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.errorBubbleTxt, { color: isDark ? '#FECACA' : '#991B1B' }]}>
+                      {displayMsg}
+                    </Text>
+                  </View>
+                </View>
+              );
+            }
+
+            if (isUser && editingMsgIdx === idx) {
+              return (
+                <View key={idx} style={[styles.editRowWrap, isTablet && { maxWidth: '85%' }]}>
+                  <View
+                    style={[
+                      styles.editCard,
+                      {
+                        backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                        borderColor: '#10B981',
+                      },
+                    ]}
+                  >
+                    {meta ? (
+                      <View style={styles.msgMetaWrap}>
+                        {meta.imageThumb ? (
+                          <Image source={{ uri: meta.imageThumb }} style={styles.msgThumbImg} resizeMode="cover" />
+                        ) : null}
+                        <View style={styles.msgMetaChips}>
+                          {meta.docName ? (
+                            <View style={[styles.msgMetaChip, { backgroundColor: isDark ? 'rgba(148,163,184,0.2)' : '#E2E8F0' }]}>
+                              <Text style={[styles.msgMetaChipTxt, { color: theme.text }]} numberOfLines={1}>📄 {meta.docName}</Text>
+                            </View>
+                          ) : null}
+                          {meta.chapterLabel ? (
+                            <View style={[styles.msgMetaChip, { backgroundColor: isDark ? 'rgba(148,163,184,0.2)' : '#E2E8F0' }]}>
+                              <Text style={[styles.msgMetaChipTxt, { color: theme.text }]} numberOfLines={1}>📚 {meta.chapterLabel}</Text>
+                            </View>
+                          ) : null}
+                        </View>
+                      </View>
+                    ) : null}
+                    <TextInput
+                      value={editingDraft}
+                      onChangeText={setEditingDraft}
+                      multiline
+                      autoFocus
+                      maxLength={2500}
+                      placeholder={t('tutor.editPlaceholder')}
+                      placeholderTextColor={theme.muted}
+                      style={[styles.editInput, { color: theme.text }]}
+                    />
+                    <View style={styles.editBtnRow}>
+                      <TouchableOpacity
+                        onPress={handleCancelEditUserMsg}
+                        style={[styles.editCancelBtn, { backgroundColor: isDark ? '#334155' : '#E2E8F0' }]}
+                      >
+                        <Text style={[styles.editCancelTxt, { color: isDark ? '#E2E8F0' : '#334155' }]}>
+                          {t('common.cancel')}
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => handleSaveEditUserMsg(idx)}
+                        style={styles.editSaveBtn}
+                      >
+                        <Text style={styles.editSaveTxt}>{t('tutor.saveAndSend')}</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                </View>
+              );
+            }
+
+            if (isUser) {
+              return (
+                <View key={idx} style={[styles.userMsgBlock, isTablet && { maxWidth: '80%' }]}>
+                  <View style={[styles.msgRow, styles.msgRowUser, { maxWidth: '100%' }]}>
+                    <AvatarRenderer user={state?.user} size={34} />
+                    <View style={[styles.bubble, styles.bubbleUser]}>
+                      {meta ? (
+                        <View style={styles.msgMetaWrap}>
+                          {meta.imageThumb ? (
+                            <Image source={{ uri: meta.imageThumb }} style={styles.msgThumbImg} resizeMode="cover" />
+                          ) : null}
+                          <View style={styles.msgMetaChips}>
+                            {meta.docName ? (
+                              <View style={styles.msgMetaChip}>
+                                <Text style={styles.msgMetaChipTxt} numberOfLines={1}>📄 {meta.docName}</Text>
+                              </View>
+                            ) : null}
+                            {meta.chapterLabel ? (
+                              <View style={styles.msgMetaChip}>
+                                <Text style={styles.msgMetaChipTxt} numberOfLines={1}>📚 {meta.chapterLabel}</Text>
+                              </View>
+                            ) : null}
+                            {meta.thinkingMode ? (
+                              <View style={styles.msgMetaChip}>
+                                <Text style={styles.msgMetaChipTxt}>🧠 {t('tutor.chipHotsThink')}</Text>
+                              </View>
+                            ) : null}
+                            {meta.voiceMode ? (
+                              <View style={styles.msgMetaChip}>
+                                <Text style={styles.msgMetaChipTxt}>🎙️ {t('tutor.voiceMode')}</Text>
+                              </View>
+                            ) : null}
+                          </View>
+                        </View>
+                      ) : null}
+                      <MarkdownText
+                        style={[styles.bubbleTxt, { color: '#FFFFFF' }]}
+                        boldStyle={{ fontWeight: '700', color: '#FFFFFF' }}
+                      >
+                        {displayMsg}
+                      </MarkdownText>
+                    </View>
+                  </View>
+                  <View style={styles.userActionRow}>
+                    <TouchableOpacity
+                      onPress={() => handleCopyUserPrompt(displayMsg)}
+                      hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                      style={styles.userActionBtn}
+                      accessibilityLabel={t('tutor.copyBtn')}
+                    >
+                      <Ionicons name="copy-outline" size={13.5} color={theme.muted} />
+                      <Text style={[styles.userActionTxt, { color: theme.muted }]}>{t('tutor.copyBtn')}</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => handleStartEditUserMsg(idx, displayMsg)}
+                      hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                      style={styles.userActionBtn}
+                      accessibilityLabel={t('tutor.editPrompt')}
+                    >
+                      <Ionicons name="pencil-outline" size={13.5} color={theme.muted} />
+                      <Text style={[styles.userActionTxt, { color: theme.muted }]}>{t('tutor.editBtn')}</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              );
+            }
+
+            return (
+              <View key={idx} style={[styles.msgRow, isTablet && { maxWidth: '80%' }]}>
+                <View style={styles.rakaAvatarRing}>
+                  <Image source={RAKA_MASCOT_IMG} style={styles.rakaMsgAvatar} resizeMode="cover" />
+                </View>
+                <View style={[styles.bubble, styles.bubbleBot, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                  <Text style={[styles.rakaSenderLbl, { color: isDark ? '#34D399' : '#047857' }]}>
+                    {isTeacher ? 'EkoTutor AI' : 'Raka · EkoTutor AI'}
+                  </Text>
                   <MarkdownText
-                    style={[styles.bubbleTxt, { color: isUser ? '#FFFFFF' : theme.text }]}
-                    boldStyle={{ fontWeight: '700', color: isUser ? '#FFFFFF' : theme.text }}
+                    style={[styles.bubbleTxt, { color: theme.text }]}
+                    boldStyle={{ fontWeight: '700', color: theme.text }}
                   >
                     {displayMsg}
                   </MarkdownText>
@@ -949,7 +1365,7 @@ export default function TutorScreen({ route }) {
               </View>
             );
           })}
-          {thinking && (
+          {isThinkingInActiveThread && (
             <View style={[styles.msgRow, isTablet && { maxWidth: '80%' }]}>
               <View style={styles.rakaAvatarRing}>
                 <Image source={RAKA_MASCOT_IMG} style={styles.rakaMsgAvatar} resizeMode="cover" />
@@ -966,7 +1382,7 @@ export default function TutorScreen({ route }) {
                     </Text>
                   ) : (
                     <Text style={{ color: theme.muted, fontWeight: '700', fontSize: 12.5 }}>
-                      {thinkingMode ? t('tutor.thinkingDeep') : t('tutor.thinkingNormal')}
+                      {thinkingIsDeep ? t('tutor.thinkingDeep') : t('tutor.thinkingNormal')}
                     </Text>
                   )}
                 </View>
@@ -974,6 +1390,15 @@ export default function TutorScreen({ route }) {
             </View>
           )}
         </ScrollView>
+
+        {Boolean(toastMsg) && (
+          <View pointerEvents="none" style={styles.floatingToastWrap}>
+            <View style={[styles.floatingToastPill, { backgroundColor: isDark ? '#1E293B' : '#0F172A' }]}>
+              <Ionicons name="checkmark-circle" size={15} color="#34D399" />
+              <Text style={styles.floatingToastTxt}>{toastMsg}</Text>
+            </View>
+          </View>
+        )}
 
         {/* COMPOSER KAPSUL MODERN (Lampiran, Menu +, Berpikir, Dikte & Mode Suara / Kirim) */}
         <View
@@ -1148,13 +1573,32 @@ export default function TutorScreen({ route }) {
                   )}
                 </TouchableOpacity>
 
-                {/* 2. Tombol Mode Suara vs Tombol Kirim */}
-                {hasInputOrAttach ? (
+                {/* 2. Tombol Hentikan Respons (saat AI berpikir) vs Kirim vs Mode Suara */}
+                {isThinkingInActiveThread ? (
+                  <TouchableOpacity
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+                      cancelInFlightChat({ showStoppedNotice: true, targetThreadId: activeSession?.id });
+                    }}
+                    style={[
+                      styles.stopCircleBtn,
+                      { backgroundColor: isDark ? '#F8FAFC' : '#0F172A' },
+                    ]}
+                    accessibilityLabel={t('tutor.stopResponse')}
+                    accessibilityRole="button"
+                  >
+                    <View
+                      style={[
+                        styles.stopSquareGlyph,
+                        { backgroundColor: isDark ? '#0F172A' : '#FFFFFF' },
+                      ]}
+                    />
+                  </TouchableOpacity>
+                ) : hasInputOrAttach ? (
                   <TouchableOpacity
                     onPress={() => sendMessage(input)}
-                    disabled={thinking}
-                    style={[styles.primaryCircleBtn, thinking && { opacity: 0.6 }]}
-                    accessibilityLabel="Kirim pertanyaan"
+                    style={styles.primaryCircleBtn}
+                    accessibilityLabel={t('tutor.sendBtn')}
                   >
                     <Ionicons name="arrow-up" size={20} color="#FFFFFF" />
                   </TouchableOpacity>
@@ -1162,7 +1606,7 @@ export default function TutorScreen({ route }) {
                   <TouchableOpacity
                     onPress={openVoiceOverlay}
                     style={styles.primaryCircleBtn}
-                    accessibilityLabel="Mode Suara 2 Arah"
+                    accessibilityLabel={t('tutor.voiceMode')}
                   >
                     <Ionicons name="pulse" size={20} color="#FFFFFF" />
                   </TouchableOpacity>
@@ -1572,7 +2016,12 @@ export default function TutorScreen({ route }) {
                 <TouchableOpacity
                   key={sess.id}
                   onPress={() => {
-                    setActiveChatId(sess.id);
+                    if (sess.id !== activeSession?.id) {
+                      cancelInFlightChat({ showStoppedNotice: false });
+                      setEditingMsgIdx(null);
+                      setEditingDraft('');
+                      setActiveChatId(sess.id);
+                    }
                     toggleDrawer(false);
                   }}
                   style={[styles.sessRow, active && { backgroundColor: theme.accentSoft, borderColor: theme.accent, borderWidth: 1 }]}
@@ -1597,7 +2046,19 @@ export default function TutorScreen({ route }) {
                       color={sess.pinned ? COLORS.amberDark : theme.muted}
                     />
                   </TouchableOpacity>
-                  <TouchableOpacity onPress={() => deleteChatSession(sess.id)} style={{ padding: 4 }}>
+                  <TouchableOpacity
+                    onPress={() => {
+                      if (sess.id === activeSession?.id || sess.id === activeReqThreadRef.current) {
+                        cancelInFlightChat({ showStoppedNotice: false });
+                      }
+                      if (sess.id === activeSession?.id) {
+                        setEditingMsgIdx(null);
+                        setEditingDraft('');
+                      }
+                      deleteChatSession(sess.id);
+                    }}
+                    style={{ padding: 4 }}
+                  >
                     <Ionicons name="trash-outline" size={16} color={COLORS.red} />
                   </TouchableOpacity>
                 </TouchableOpacity>
@@ -1823,6 +2284,40 @@ const styles = StyleSheet.create({
   msgMetaChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 5 },
   msgMetaChip: { backgroundColor: 'rgba(255,255,255,0.2)', paddingHorizontal: 8, paddingVertical: 2.5, borderRadius: 99 },
   msgMetaChipTxt: { color: '#FFFFFF', fontSize: 10.5, fontWeight: '800' },
+  userMsgBlock: { alignSelf: 'flex-end', alignItems: 'flex-end', maxWidth: '88%', gap: 4 },
+  userActionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 10, paddingRight: 42 },
+  userActionBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 6, paddingVertical: 3, borderRadius: 8 },
+  userActionTxt: { fontSize: 11.5, fontWeight: '700' },
+  editRowWrap: { alignSelf: 'flex-end', width: '92%' },
+  editCard: { borderRadius: 16, borderWidth: 1.5, padding: 12, gap: 10 },
+  editInput: { minHeight: 52, maxHeight: 160, fontSize: 14, fontWeight: '600', lineHeight: 20, padding: 0 },
+  editBtnRow: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
+  editCancelBtn: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 99 },
+  editCancelTxt: { fontSize: 12.5, fontWeight: '800' },
+  editSaveBtn: { backgroundColor: '#059669', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 99 },
+  editSaveTxt: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '800' },
+  stoppedIconBadge: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  stoppedBubble: { paddingHorizontal: 13, paddingVertical: 9, borderRadius: 14, borderWidth: 1, flexShrink: 1 },
+  stoppedBubbleTxt: { fontSize: 12.5, fontWeight: '700', fontStyle: 'italic' },
+  errorIconBadge: { width: 32, height: 32, borderRadius: 16, backgroundColor: '#EF4444', alignItems: 'center', justifyContent: 'center' },
+  errorBubble: { paddingHorizontal: 13, paddingVertical: 10, borderRadius: 14, borderWidth: 1, flexShrink: 1 },
+  errorBubbleTxt: { fontSize: 12.5, fontWeight: '700', lineHeight: 18 },
+  floatingToastWrap: { position: 'absolute', bottom: 96, left: 0, right: 0, alignItems: 'center', zIndex: 25 },
+  floatingToastPill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 99, ...UI.subtleShadow },
+  floatingToastTxt: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '700' },
+  stopCircleBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...UI.subtleShadow,
+  },
+  stopSquareGlyph: {
+    width: 12,
+    height: 12,
+    borderRadius: 2.5,
+  },
 
   /* Modern Capsule Composer */
   composerOuter: {

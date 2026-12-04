@@ -547,6 +547,17 @@ window.EK = window.EkoPuncak;
     let draft = normalizeAvatarConfig(baseUser, userName, { isRegistration: isReg, userId: ownerUserId });
     if (isTeacherUser) {
       draft = { ...draft, equipped_border: null, equipped_badge: null, unlocked_cosmetics: [] };
+    } else if (!isReg && EK.avatarCosmetics && typeof EK.avatarCosmetics.reconcileCosmetics === 'function') {
+      const initEvalSource = store && typeof store.get === 'function'
+        ? { ...store.get(), user: { ...(store.get().user || {}), ...baseUser, avatarConfig: draft } }
+        : { user: { ...baseUser, avatarConfig: draft } };
+      const initRec = EK.avatarCosmetics.reconcileCosmetics(initEvalSource);
+      draft = {
+        ...draft,
+        equipped_border: initRec.equipped_border,
+        equipped_badge: initRec.equipped_badge,
+        unlocked_cosmetics: initRec.unlockedIds,
+      };
     }
     let mainMode =
       opts.initialMode ||
@@ -627,11 +638,11 @@ window.EK = window.EkoPuncak;
       }
 
       const cosApi = EK.avatarCosmetics || null;
-      const evalSource = store && typeof store.get === 'function' ? store.get() : { user: { ...baseUser, avatarConfig: draft } };
+      const evalSource = store && typeof store.get === 'function'
+        ? { ...store.get(), user: { ...(store.get().user || {}), ...baseUser, avatarConfig: draft } }
+        : { user: { ...baseUser, avatarConfig: draft } };
       const cosEval = !isTeacherUser && cosApi ? cosApi.evaluateCosmetics(evalSource) : { unlockedIds: [] };
-      const mergedUnlocked = isTeacherUser
-        ? []
-        : Array.from(new Set([...(draft.unlocked_cosmetics || []), ...(cosEval.unlockedIds || [])]));
+      const mergedUnlocked = isTeacherUser ? [] : (cosEval.unlockedIds || []);
       const safeBorder = !isTeacherUser && draft.equipped_border && mergedUnlocked.includes(draft.equipped_border) ? draft.equipped_border : null;
       const safeBadge = !isTeacherUser && draft.equipped_badge && mergedUnlocked.includes(draft.equipped_badge) ? draft.equipped_badge : null;
 

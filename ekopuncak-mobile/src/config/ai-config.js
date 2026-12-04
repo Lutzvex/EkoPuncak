@@ -16,6 +16,7 @@ export const EKOTUTOR_PROXY_URL = 'https://ekopuncak.vercel.app/api/ekotutor';
 export const EKOTUTOR_TRANSCRIBE_URL = 'https://ekopuncak.vercel.app/api/ekotutor-transcribe';
 export const EKOTUTOR_VOICE_URL = 'https://ekopuncak.vercel.app/api/ekotutor-voice';
 const CLIENT_COOLDOWN_MS = 2200;
+const CLIENT_CHAT_MAX_TIMEOUT_MS = 28000;
 let lastProxyCallAt = 0;
 
 export const ADAPTIVE_SYSTEM_PROMPT = `Kamu adalah EkoTutor AI (Raka), asisten belajar dan teman diskusi Ekonomi SMA (Kelas 10, 11, dan 12) yang ramah, hangat, dan suportif di platform EkoPuncak.
@@ -208,11 +209,19 @@ function buildSmartAdaptiveFallback(prompt, userName = 'Pendaki', activeChapter 
   return `Siap **${first}**! Coba ceritakan soal atau konsep ekonomi Kelas ${targetGrade} yang lagi kamu pelajari biar langsung kita bahas tuntas.`;
 }
 
-const withTimeout = (promise, ms = 12000) =>
-  Promise.race([
-    promise,
-    new Promise((_, rej) => setTimeout(() => rej(new Error('TIMEOUT')), ms)),
-  ]);
+const withTimeout = (promise, ms = 12000) => {
+  let tid = null;
+  const timer = new Promise((_, rej) => {
+    tid = setTimeout(() => {
+      const err = new Error('TIMEOUT');
+      err.timeout = true;
+      rej(err);
+    }, ms);
+  });
+  return Promise.race([promise, timer]).finally(() => {
+    if (tid) clearTimeout(tid);
+  });
+};
 
 export async function getValidAccessToken(forceRefresh = false) {
   try {
@@ -245,9 +254,16 @@ export async function getValidAccessToken(forceRefresh = false) {
 }
 
 async function fetchJsonWithFreshAuth(url, payload, { timeoutMs = 12000, signal = null } = {}) {
-  const effTimeout = Math.max(4000, Math.min(25000, Number(timeoutMs) || 12000));
+  const effTimeout = Math.max(4000, Math.min(CLIENT_CHAT_MAX_TIMEOUT_MS, Number(timeoutMs) || 12000));
+  if (signal && signal.aborted) {
+    const abortErr = new Error('ABORTED');
+    abortErr.name = 'AbortError';
+    abortErr.aborted = true;
+    throw abortErr;
+  }
   const runOnce = async (token) => {
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    let timedOut = false;
     const onExtAbort = () => {
       if (ctrl) ctrl.abort();
     };
@@ -255,7 +271,12 @@ async function fetchJsonWithFreshAuth(url, payload, { timeoutMs = 12000, signal 
       if (signal.aborted && ctrl) ctrl.abort();
       else signal.addEventListener('abort', onExtAbort, { once: true });
     }
-    const tId = ctrl ? setTimeout(() => ctrl.abort(), effTimeout) : null;
+    const tId = ctrl
+      ? setTimeout(() => {
+          timedOut = true;
+          ctrl.abort();
+        }, effTimeout)
+      : null;
     try {
       const headers = { 'Content-Type': 'application/json' };
       if (token) headers.Authorization = `Bearer ${token}`;
@@ -269,6 +290,20 @@ async function fetchJsonWithFreshAuth(url, payload, { timeoutMs = 12000, signal 
         effTimeout
       );
       return res;
+    } catch (err) {
+      if (signal && signal.aborted && !timedOut) {
+        const abortErr = new Error('ABORTED');
+        abortErr.name = 'AbortError';
+        abortErr.aborted = true;
+        throw abortErr;
+      }
+      if (timedOut || (err && (err.timeout || err.message === 'TIMEOUT' || err.name === 'AbortError'))) {
+        const timeoutErr = new Error('TIMEOUT');
+        timeoutErr.name = 'AbortError';
+        timeoutErr.timeout = true;
+        throw timeoutErr;
+      }
+      throw err;
     } finally {
       if (tId) clearTimeout(tId);
       if (signal) signal.removeEventListener('abort', onExtAbort);
@@ -276,10 +311,16 @@ async function fetchJsonWithFreshAuth(url, payload, { timeoutMs = 12000, signal 
   };
 
   let token = await getValidAccessToken(false);
+  if (signal && signal.aborted) {
+    const abortErr = new Error('ABORTED');
+    abortErr.name = 'AbortError';
+    abortErr.aborted = true;
+    throw abortErr;
+  }
   let res = await runOnce(token);
   if (res && res.status === 401 && !(signal && signal.aborted)) {
     const refreshed = await getValidAccessToken(true);
-    if (refreshed && refreshed !== token) {
+    if (refreshed && refreshed !== token && !(signal && signal.aborted)) {
       res = await runOnce(refreshed);
     }
   }
@@ -302,7 +343,12 @@ export async function generateTutorReply({
   thinkingMode = false,
   voiceMode = false,
   skipCooldown = false,
+  timeoutMs = null,
+  signal = null,
 }) {
+  if (signal && signal.aborted) {
+    return { ok: false, aborted: true, answer: '' };
+  }
   await loadAiConfig();
   const isTeacher = String(userRole || '').trim().toLowerCase() === 'teacher';
   const targetGrade = [10, 11, 12].includes(Number(userGrade)) ? Number(userGrade) : 11;
@@ -357,7 +403,7 @@ export async function generateTutorReply({
   })();
 
   const normalizedHistory = (Array.isArray(history) ? history : [])
-    .filter((m) => m && String(m.text ?? m.content ?? '').trim())
+    .filter((m) => m && !m.isError && !m.isStopped && String(m.text ?? m.content ?? '').trim())
     .slice(-16)
     .map((m) => ({
       role: m.role === 'bot' || m.role === 'assistant' || m.role === 'model' ? 'assistant' : 'user',
@@ -415,7 +461,13 @@ export async function generateTutorReply({
   const proxyUrl = String(cachedCfg.proxyUrl || EKOTUTOR_PROXY_URL).trim();
   const now = Date.now();
   const allowBypassCooldown = Boolean(skipCooldown || voiceMode);
-  const proxyTimeoutMs = imageBase64 || thinkingMode || documentContext ? 18000 : voiceMode ? 12000 : 12000;
+  const proxyTimeoutMs = Math.max(
+    4000,
+    Math.min(
+      CLIENT_CHAT_MAX_TIMEOUT_MS,
+      Number(timeoutMs) || (imageBase64 || thinkingMode || documentContext ? CLIENT_CHAT_MAX_TIMEOUT_MS : voiceMode ? 12000 : 22000)
+    )
+  );
   if (proxyUrl && (allowBypassCooldown || !lastProxyCallAt || now - lastProxyCallAt >= CLIENT_COOLDOWN_MS)) {
     if (!allowBypassCooldown) lastProxyCallAt = now;
     try {
@@ -445,7 +497,10 @@ export async function generateTutorReply({
       if (thinkingMode) proxyPayload.thinkingMode = true;
       if (voiceMode) proxyPayload.voiceMode = true;
 
-      const res = await fetchJsonWithFreshAuth(proxyUrl, proxyPayload, { timeoutMs: proxyTimeoutMs });
+      const res = await fetchJsonWithFreshAuth(proxyUrl, proxyPayload, { timeoutMs: proxyTimeoutMs, signal });
+      if (signal && signal.aborted) {
+        return { ok: false, aborted: true, answer: '' };
+      }
       if (res.ok) {
         const json = await res.json();
         if (json?.ok && json?.text) {
@@ -460,8 +515,24 @@ export async function generateTutorReply({
         };
       }
     } catch (e) {
+      if ((signal && signal.aborted) || (e && e.aborted)) {
+        return { ok: false, aborted: true, answer: '' };
+      }
+      if (e && (e.timeout || e.message === 'TIMEOUT' || e.name === 'AbortError')) {
+        return {
+          ok: false,
+          timeout: true,
+          status: 504,
+          error: 'Koneksi ke server EkoTutor AI melebihi batas waktu. Coba kirim ulang pertanyaanmu.',
+          answer: '',
+        };
+      }
       /* Fallback senyap ke BYOK (jika ada) atau Adaptive RAG lokal */
     }
+  }
+
+  if (signal && signal.aborted) {
+    return { ok: false, aborted: true, answer: '' };
   }
 
   if (apiKey) {

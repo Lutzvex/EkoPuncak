@@ -116,9 +116,9 @@ window.EK = window.EkoPuncak;
       innerRatio: 0.78,
       borderFile: '08_Border_Legenda_Zamrud.png',
       badgeFile: '08_Badge_Legenda_Zamrud.png',
-      requirement: 'Tembus kasta Liga Zamrud atau kumpulkan minimal 2.500 XP.',
-      target: 2500,
-      unit: 'XP',
+      requirement: 'Tembus kasta Liga Zamrud (minimal 15.000 Season XP).',
+      target: 15000,
+      unit: 'Season XP',
     }),
     Object.freeze({
       id: 'penguasa_berlian',
@@ -251,6 +251,16 @@ window.EK = window.EkoPuncak;
       unit: 'Hari / Sesi',
     }),
   ]);
+
+  const EMERALD_MIN_SEASON_XP = 15000;
+  const DIAMOND_MIN_SEASON_XP = 25000;
+  const ZENITH_MIN_SEASON_XP = 40000;
+  const STRICT_RECONCILED_IDS = Object.freeze([
+    'legenda_zamrud',
+    'penguasa_berlian',
+    'mahkota_zenit',
+  ]);
+  const STRICT_RECONCILED_SET = new Set(STRICT_RECONCILED_IDS);
 
   const COSMETIC_BY_ID = Object.freeze(
     COSMETIC_ITEMS.reduce((acc, item) => {
@@ -506,7 +516,7 @@ window.EK = window.EkoPuncak;
     bestSessionPct = Math.min(100, Math.round(bestSessionPct));
     utbkBestPct = Math.min(100, Math.round(utbkBestPct));
 
-    // 8. Total XP & Season XP / Riwayat Season (7 Kasta Liga)
+    // 8. Total XP & Season XP / Riwayat Season (7 Kasta Liga — murni berdasarkan Season XP numerik)
     const xp = Math.max(0, Number(usr.xp) || 0, Number(usr.xp_total) || 0);
     const seasonObj = S.season && typeof S.season === 'object' ? S.season : {};
     const seasonHistory = Array.isArray(seasonObj.history)
@@ -518,33 +528,27 @@ window.EK = window.EkoPuncak;
           : [];
     const seasonHistoryCount = seasonHistory.length;
 
-    let bestSeasonXp = Math.max(
+    const currentSeasonXp = Math.max(
       0,
-      Number(seasonObj.seasonXp) || 0,
-      Number(seasonObj.xp) || 0,
-      Number(usr.seasonXp) || 0,
-      Number(usr.season_xp) || 0
+      Math.floor(Number(seasonObj.seasonXp) || 0),
+      Math.floor(Number(seasonObj.xp) || 0),
+      Math.floor(Number(usr.seasonXp) || 0),
+      Math.floor(Number(usr.season_xp) || 0)
     );
-    const tierOrder = { bronze: 1, silver: 2, gold: 3, sapphire: 4, emerald: 5, diamond: 6, zenith: 7 };
-    let peakTierRank = Math.max(
-      tierOrder[normalizeLeagueTierKey(seasonObj.currentTierId)] || 1,
-      tierOrder[normalizeLeagueTierKey(usr.leagueTier)] || 1
-    );
-    if (bestSeasonXp >= 40000) peakTierRank = Math.max(peakTierRank, 7);
-    else if (bestSeasonXp >= 25000) peakTierRank = Math.max(peakTierRank, 6);
+    let bestSeasonXp = currentSeasonXp;
 
     seasonHistory.forEach((entry) => {
       if (!entry || typeof entry !== 'object') return;
-      const hXp = Math.max(0, Number(entry.finalXp ?? entry.seasonXp ?? entry.xp) || 0);
+      const hXp = Math.max(
+        0,
+        Math.floor(Number(entry.finalSeasonXp ?? entry.final_season_xp ?? entry.finalXp ?? entry.seasonXp ?? entry.xp) || 0)
+      );
       if (hXp > bestSeasonXp) bestSeasonXp = hXp;
-      const hTier = normalizeLeagueTierKey(entry.finalTierId || entry.tierId || entry.tier || entry.leagueTier);
-      peakTierRank = Math.max(peakTierRank, tierOrder[hTier] || 1);
-      if (hXp >= 40000) peakTierRank = Math.max(peakTierRank, 7);
-      else if (hXp >= 25000) peakTierRank = Math.max(peakTierRank, 6);
     });
 
-    const reachedDiamond = peakTierRank >= 6 || bestSeasonXp >= 25000;
-    const reachedZenith = peakTierRank >= 7 || bestSeasonXp >= 40000;
+    const reachedEmerald = bestSeasonXp >= EMERALD_MIN_SEASON_XP;
+    const reachedDiamond = bestSeasonXp >= DIAMOND_MIN_SEASON_XP;
+    const reachedZenith = bestSeasonXp >= ZENITH_MIN_SEASON_XP;
 
     return {
       isTeacher,
@@ -563,7 +567,9 @@ window.EK = window.EkoPuncak;
       bestSessionPct,
       utbkBestPct,
       xp,
+      currentSeasonXp,
       bestSeasonXp,
+      reachedEmerald,
       reachedDiamond,
       reachedZenith,
       seasonHistoryCount,
@@ -663,16 +669,14 @@ window.EK = window.EkoPuncak;
         };
       },
       legenda_zamrud: () => {
-        const earned = m.xp >= 2500 || m.isTeacher;
-        const cur = Math.min(2500, m.xp);
+        const earned = !m.isTeacher && m.reachedEmerald;
+        const cur = Math.min(EMERALD_MIN_SEASON_XP, m.bestSeasonXp);
         return {
           earned,
-          current: cur,
-          target: 2500,
-          pct: earned ? 100 : Math.round((cur / 2500) * 100),
-          progressText: m.isTeacher
-            ? 'Terbuka otomatis (Portal Guru)'
-            : `${m.xp.toLocaleString('id-ID')}/2.500 XP`,
+          current: earned ? EMERALD_MIN_SEASON_XP : cur,
+          target: EMERALD_MIN_SEASON_XP,
+          pct: earned ? 100 : Math.round((cur / EMERALD_MIN_SEASON_XP) * 100),
+          progressText: `${m.bestSeasonXp.toLocaleString('id-ID')}/15.000 Season XP`,
         };
       },
       penguasa_berlian: () => {
@@ -788,12 +792,19 @@ window.EK = window.EkoPuncak;
     };
 
     const newlyUnlocked = [];
+    const revokedIds = [];
     COSMETIC_ITEMS.forEach((item) => {
       const res = checks[item.id]();
       const wasUnlocked = prevSet.has(item.id);
       const isAutoTeacher = m.isTeacher && TEACHER_AUTO_UNLOCK_IDS.includes(item.id);
-      const unlocked = wasUnlocked || res.earned;
-      if (unlocked) unlockedSet.add(item.id);
+      const isStrictReconciled = STRICT_RECONCILED_SET.has(item.id);
+      const unlocked = isStrictReconciled ? Boolean(res.earned) : (wasUnlocked || res.earned);
+      if (unlocked) {
+        unlockedSet.add(item.id);
+      } else {
+        unlockedSet.delete(item.id);
+        if (wasUnlocked) revokedIds.push(item.id);
+      }
       if (unlocked && !wasUnlocked && !isAutoTeacher && !m.isTeacher) {
         newlyUnlocked.push(item);
       }
@@ -808,8 +819,47 @@ window.EK = window.EkoPuncak;
     return {
       unlockedIds,
       newlyUnlocked,
+      revokedIds,
       progressById,
       metrics: m,
+    };
+  }
+
+  function reconcileCosmetics(stateOrUser) {
+    const isFullState = Boolean(
+      stateOrUser && typeof stateOrUser === 'object' && ('user' in stateOrUser || 'mountainExpeditionProgress' in stateOrUser)
+    );
+    const usr = isFullState ? (stateOrUser.user || {}) : (stateOrUser || {});
+    const prev = extractEquippedCosmetics(usr);
+    const evalRes = evaluateCosmetics(stateOrUser);
+    const validSet = new Set(evalRes.unlockedIds);
+
+    const nextBorder = usr.role === 'teacher'
+      ? null
+      : (prev.equipped_border && validSet.has(prev.equipped_border) ? prev.equipped_border : null);
+    const nextBadge = usr.role === 'teacher'
+      ? null
+      : (prev.equipped_badge && validSet.has(prev.equipped_badge) ? prev.equipped_badge : null);
+    const nextUnlocked = usr.role === 'teacher' ? [] : evalRes.unlockedIds;
+
+    const unequippedBorder = prev.equipped_border !== nextBorder;
+    const unequippedBadge = prev.equipped_badge !== nextBadge;
+    const unlockedChanged =
+      prev.unlocked_cosmetics.length !== nextUnlocked.length ||
+      prev.unlocked_cosmetics.some((id, idx) => nextUnlocked[idx] !== id);
+    const changed = unlockedChanged || unequippedBorder || unequippedBadge;
+
+    return {
+      changed,
+      unlockedIds: nextUnlocked,
+      newlyUnlocked: evalRes.newlyUnlocked,
+      revokedIds: evalRes.revokedIds,
+      equipped_border: nextBorder,
+      equipped_badge: nextBadge,
+      unequippedBorder,
+      unequippedBadge,
+      progressById: evalRes.progressById,
+      metrics: evalRes.metrics,
     };
   }
 
@@ -818,6 +868,7 @@ window.EK = window.EkoPuncak;
     BADGE_BASE_PATH,
     DEFAULT_INNER_RATIO,
     TEACHER_AUTO_UNLOCK_IDS,
+    STRICT_RECONCILED_IDS,
     COSMETIC_ITEMS,
     COSMETIC_BY_ID,
     getCosmeticById,
@@ -828,5 +879,12 @@ window.EK = window.EkoPuncak;
     sanitizeCosmeticId,
     extractEquippedCosmetics,
     evaluateCosmetics,
+    reconcileCosmetics,
   });
+
+  if (EK.store && typeof EK.store.reconcileCosmetics === 'function') {
+    try {
+      EK.store.reconcileCosmetics({ silent: true, persist: true, pushIfChanged: false });
+    } catch (e) {}
+  }
 })();

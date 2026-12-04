@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { Alert, AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
-import { evaluateCosmetics } from '../data/avatarCosmetics';
+import { evaluateCosmetics, reconcileCosmetics } from '../data/avatarCosmetics';
 import {
   buildProfileRow,
   buildSafeProfileUpdatePayload,
@@ -240,6 +240,23 @@ function finalizeProgressDraft(draft, { recordActivity = true } = {}) {
   };
   evaluateSeasonRollover(normalized);
 
+  const cosRec = reconcileCosmetics(normalized);
+  if (normalized.user) {
+    normalized.user = {
+      ...normalized.user,
+      avatarConfig: {
+        ...(normalized.user.avatarConfig && typeof normalized.user.avatarConfig === 'object'
+          ? normalized.user.avatarConfig
+          : {}),
+        unlocked_cosmetics: cosRec.unlockedIds,
+        equipped_border: cosRec.equipped_border,
+        equipped_badge: cosRec.equipped_badge,
+      },
+    };
+    if ('equipped_border' in normalized.user) normalized.user.equipped_border = cosRec.equipped_border;
+    if ('equipped_badge' in normalized.user) normalized.user.equipped_badge = cosRec.equipped_badge;
+  }
+
   const g = Number(normalized.user.kelas || normalized.grade) || 11;
   const uni = computeUnifiedGradeProgress(normalized, { grade: g, todayWib: today });
   normalized.badges = Array.from(new Set([...(normalized.badges || []), ...(uni.unlockedBadges || [])]));
@@ -395,12 +412,41 @@ function makeDefaultChat(firstName = 'Pendaki', isTeacher = false) {
     messages: [
       {
         role: 'bot',
+        isWelcome: true,
         text: isTeacher
           ? `Halo Bapak/Ibu **${firstName}**, saya asisten EkoTutor AI untuk pendidik Ekonomi SMA. Saya siap membantu menyusun soal HOTS (C4–C6) beserta kisi-kisi, modul ajar Kurikulum Merdeka, rubrik penilaian, maupun analisis kesulitan belajar kelas.`
           : `Halo **${firstName}**! Ada materi Ekonomi atau soal hitungan yang ingin kita bahas bersama hari ini?`,
       },
     ],
   };
+}
+
+function isWelcomeOnlyChatMessage(m, idx) {
+  if (!m || m.role !== 'bot') return false;
+  if (m.isWelcome) return true;
+  return (
+    idx === 0 &&
+    /Ada materi Ekonomi|EkoTutor|ingin kita bahas|pendidik Ekonomi/i.test(String(m.text || ''))
+  );
+}
+
+export function isEmptyChatSession(sess) {
+  if (!sess || !Array.isArray(sess.messages) || sess.messages.length === 0) return true;
+  if (sess.messages.some((m) => m && m.role === 'user')) return false;
+  return sess.messages.every((m, idx) => isWelcomeOnlyChatMessage(m, idx));
+}
+
+export function dedupeEmptyChatSessions(list, preferredActiveId = null) {
+  const arr = Array.isArray(list) ? list.filter(Boolean) : [];
+  const unpinnedEmpties = arr.filter((s) => !s.pinned && isEmptyChatSession(s));
+  if (unpinnedEmpties.length <= 1) return arr;
+  const keep =
+    unpinnedEmpties.find((s) => s.id === preferredActiveId) ||
+    unpinnedEmpties.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
+  return arr.filter((s) => {
+    if (!s.pinned && isEmptyChatSession(s)) return s.id === keep.id;
+    return true;
+  });
 }
 
 const toTsMs = (val) => {
@@ -745,11 +791,8 @@ export function SyncStateProvider({ children }) {
         if (!prev) return prev;
         let next = typeof updater === 'function' ? updater(prev) : { ...prev, ...updater };
         if (next && next.user) {
-          const cosRes = evaluateCosmetics(next);
-          const prevUnl = Array.isArray(next.user.avatarConfig?.unlocked_cosmetics)
-            ? next.user.avatarConfig.unlocked_cosmetics
-            : [];
-          if (cosRes.unlockedIds.length !== prevUnl.length || cosRes.newlyUnlocked.length > 0) {
+          const cosRes = reconcileCosmetics(next);
+          if (cosRes.changed || cosRes.newlyUnlocked.length > 0) {
             next = {
               ...next,
               user: {
@@ -757,6 +800,8 @@ export function SyncStateProvider({ children }) {
                 avatarConfig: {
                   ...(next.user.avatarConfig && typeof next.user.avatarConfig === 'object' ? next.user.avatarConfig : {}),
                   unlocked_cosmetics: cosRes.unlockedIds,
+                  equipped_border: cosRes.equipped_border,
+                  equipped_badge: cosRes.equipped_badge,
                 },
               },
             };
@@ -1536,6 +1581,8 @@ export function SyncStateProvider({ children }) {
         };
         const rollPreview = evaluateSeasonRollover(rawNextState);
         const seasonChangedByCloud = Boolean(rollPreview?.changed);
+        const cosPreview = reconcileCosmetics(rawNextState);
+        const cosmeticsReconciled = Boolean(cosPreview?.changed);
         const nextState = finalizeProgressDraft(rawNextState, { recordActivity: false });
         stateRef.current = nextState;
         setState(nextState);
@@ -1568,7 +1615,7 @@ export function SyncStateProvider({ children }) {
         ];
         if (remoteChats.length) {
           const prevList = Array.isArray(chatSessionsRef.current) ? chatSessionsRef.current : [];
-          let merged = mergeChatLists(prevList, remoteChats);
+          let merged = dedupeEmptyChatSessions(mergeChatLists(prevList, remoteChats), activeChatIdRef.current);
           const hasRealRemote = merged.some(
             (c) => Array.isArray(c.messages) && c.messages.some((m) => m && m.role === 'user')
           );
@@ -1634,6 +1681,7 @@ export function SyncStateProvider({ children }) {
         if (
           profileIncomplete ||
           seasonChangedByCloud ||
+          cosmeticsReconciled ||
           (maxCloudSameSeasonXp >= 0 && resolvedSeasonXp > maxCloudSameSeasonXp) ||
           mergedXp > cloudXP ||
           mergedXp > canonicalRowXp ||
@@ -3827,8 +3875,40 @@ export function SyncStateProvider({ children }) {
     const uid = stateRef.current?.user?.id;
     const first = getPreferredFirstName(stateRef.current?.user?.name, isT ? 'Pendidik' : 'Pendaki');
     const activeGrade = Number(stateRef.current?.user?.kelas || stateRef.current?.grade) || 11;
+    const prev = Array.isArray(chatSessionsRef.current) ? chatSessionsRef.current : [];
+    const curSess = prev.find((item) => item && item.id === activeChatIdRef.current);
+
+    if (curSess && isEmptyChatSession(curSess)) {
+      const cleaned = dedupeEmptyChatSessions(prev, curSess.id).map((item) =>
+        item.id === curSess.id ? { ...item, updatedAt: Date.now() } : item
+      );
+      chatSessionsRef.current = cleaned;
+      activeChatIdRef.current = curSess.id;
+      setChatSessions(cleaned);
+      setActiveChatId(curSess.id);
+      if (cleaned.length !== prev.length) {
+        AsyncStorage.setItem(userChatKey(uid), JSON.stringify(cleaned)).catch(() => {});
+      }
+      return curSess;
+    }
+
+    const existingEmpty = prev.find((item) => item && !item.pinned && isEmptyChatSession(item));
+    if (existingEmpty) {
+      const reused = { ...existingEmpty, updatedAt: Date.now() };
+      const cleaned = dedupeEmptyChatSessions(
+        prev.map((item) => (item.id === existingEmpty.id ? reused : item)),
+        reused.id
+      );
+      chatSessionsRef.current = cleaned;
+      activeChatIdRef.current = reused.id;
+      setChatSessions(cleaned);
+      setActiveChatId(reused.id);
+      AsyncStorage.setItem(userChatKey(uid), JSON.stringify(cleaned)).catch(() => {});
+      return reused;
+    }
+
     const s = { ...makeDefaultChat(first, isT), grade: activeGrade };
-    const next = [s, ...(Array.isArray(chatSessionsRef.current) ? chatSessionsRef.current : [])];
+    const next = [s, ...prev];
     chatSessionsRef.current = next;
     activeChatIdRef.current = s.id;
     setChatSessions(next);
@@ -3859,6 +3939,32 @@ export function SyncStateProvider({ children }) {
       setChatSessions(next);
       AsyncStorage.setItem(userChatKey(uid), JSON.stringify(next)).catch(() => {});
       syncChatsToCloud(next, updatedSess);
+    },
+    [syncChatsToCloud]
+  );
+
+  const replaceChatMessages = useCallback(
+    (sessionId, nextMessages, maybeTitle = null) => {
+      const uid = stateRef.current?.user?.id;
+      const activeGrade = Number(stateRef.current?.user?.kelas || stateRef.current?.grade) || 11;
+      let updatedSess = null;
+      const prev = Array.isArray(chatSessionsRef.current) ? chatSessionsRef.current : [];
+      const next = prev.map((s) => {
+        if (s.id !== sessionId) return s;
+        updatedSess = {
+          ...s,
+          grade: [10, 11, 12].includes(Number(s.grade)) ? Number(s.grade) : activeGrade,
+          title: maybeTitle || s.title,
+          updatedAt: Date.now(),
+          messages: Array.isArray(nextMessages) ? nextMessages : [],
+        };
+        return updatedSess;
+      });
+      chatSessionsRef.current = next;
+      setChatSessions(next);
+      AsyncStorage.setItem(userChatKey(uid), JSON.stringify(next)).catch(() => {});
+      if (updatedSess) syncChatsToCloud(next, updatedSess);
+      return updatedSess;
     },
     [syncChatsToCloud]
   );
@@ -4243,8 +4349,10 @@ export function SyncStateProvider({ children }) {
           (await AsyncStorage.getItem(CHAT_KEY));
 
         if (savedChatStr) {
-          const parsedChats = JSON.parse(savedChatStr);
+          const parsedChats = dedupeEmptyChatSessions(JSON.parse(savedChatStr));
           if (Array.isArray(parsedChats) && parsedChats.length) {
+            chatSessionsRef.current = parsedChats;
+            activeChatIdRef.current = parsedChats[0].id;
             setChatSessions(parsedChats);
             setActiveChatId(parsedChats[0].id);
           }
@@ -4553,6 +4661,7 @@ export function SyncStateProvider({ children }) {
     completeSubchapterSession,
     createNewChatSession,
     appendChatMessages,
+    replaceChatMessages,
     resetChatSession,
     togglePinChatSession,
     deleteChatSession,

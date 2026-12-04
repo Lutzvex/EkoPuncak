@@ -168,10 +168,10 @@ EK.views = EK.views || {};
 
         root.innerHTML = `
           <div class="view-enter stack-6">
-            <!-- ============ SLOT RINGAN TUGAS & PENGUMUMAN GURU / GABUNG KELAS ============ -->
+            <!-- Slot Ringan Tugas & Pengumuman Guru / Gabung Kelas -->
             <div id="studentClassHubSlot"></div>
 
-            <!-- ============ HERO BANNER KHUSUS KELAS AKTIF ============ -->
+            <!-- Hero Banner Khusus Kelas Aktif -->
             <section class="card hero">
               ${ui.heroMountainArt()}
               <div class="relative" style="z-index:1">
@@ -206,7 +206,7 @@ EK.views = EK.views || {};
               </div>
             </section>
 
-            <!-- ============ 4 STAT CARDS (Streak, XP, Target Lulus Kelas, Puncak Kelas) ============ -->
+            <!-- 4 Stat Cards (Streak, XP, Target Lulus Kelas, Puncak Kelas) -->
             <section class="cols-4 stagger">
               <div class="card stat-card t-orange">
                 <div class="flex items-center justify-between">
@@ -299,7 +299,7 @@ EK.views = EK.views || {};
               </div>
             </section>
 
-            <!-- ============ PETA PROGRES MENDALAM KHUSUS 1 KELAS AKTIF ============ -->
+            <!-- Peta Progres Mendalam Khusus 1 Kelas Aktif -->
             <section class="card card-pad ${eco.cls}" style="border-color:var(--c);background:linear-gradient(180deg,var(--cs) 0%,var(--bg-card) 42%)">
               <div class="flex items-start justify-between flex-wrap gap-4">
                 <div class="flex items-start gap-3">
@@ -337,7 +337,7 @@ EK.views = EK.views || {};
               </div>
             </section>
 
-            <!-- ============ MAIN ANALYTICS SPLIT (Mastery Bab Kelas Aktif + Quests) ============ -->
+            <!-- Main Analytics Split (Mastery Bab Kelas Aktif + Quests) -->
             <section class="split-wide dash-main-split">
               <!-- Left column: Mastery per Bab Kelas Aktif + Grafik XP Mingguan -->
               <div class="stack-6 min-w-0">

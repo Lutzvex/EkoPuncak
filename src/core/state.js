@@ -1834,11 +1834,13 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
       syncMirroredUserFields(S.user);
       store.evaluateAchievements(true);
+      const cosRec = store.reconcileCosmetics({ silent: true, persist: false, pushIfChanged: false });
+      const cosmeticsReconciled = Boolean(cosRec && cosRec.changed);
       store.save(true);
       store.notifyProgressChanged('cloud_sync');
 
-      /* Auto-heal: jika progres lokal Web lebih tinggi daripada Cloud (mis. XP/Streak/Gunung belum sempat ter-push),
-         langsung dorong hasil merge ke Supabase agar Mobile segera menerima data identik! */
+      /* Auto-heal: jika progres lokal Web lebih tinggi daripada Cloud (mis. XP/Streak/Gunung belum sempat ter-push)
+         atau kosmetik perlu direkonsiliasi (mis. migrasi 5 Liga -> 7 Liga), langsung dorong hasil merge ke Supabase! */
       const cloudExpObj = (uss && (uss.mountain_expedition_progress || (uss.study_state && uss.study_state.mountainExpeditionProgress))) ||
         (cloudLib && cloudLib.mountainExpeditionProgress) || {};
       const cloudMtnKeys = cloudExpObj && cloudExpObj.mountains ? Object.keys(cloudExpObj.mountains).length : 0;
@@ -1854,6 +1856,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         (Number(S.user.streak) || 0) > ussStreakNow ||
         localMtnKeys > cloudMtnKeys ||
         seasonChangedByCloud ||
+        cosmeticsReconciled ||
         !uss;
       if (needsCloudHeal && EK.db && EK.db.sync && S.user && S.user.id) {
         if (typeof EK.db.sync.pushNow === 'function') {
@@ -1912,14 +1915,31 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       return unified;
     },
 
-    evaluateCosmetics({ silent = false } = {}) {
+    reconcileCosmetics({ silent = true, persist = true, pushIfChanged = false } = {}) {
       const cosApi = EK.avatarCosmetics;
-      if (!cosApi || typeof cosApi.evaluateCosmetics !== 'function') return [];
-      const res = cosApi.evaluateCosmetics(S);
+      if (!cosApi || typeof cosApi.reconcileCosmetics !== 'function') {
+        return { changed: false, unlockedIds: [], newlyUnlocked: [], revokedIds: [], unequippedBorder: false, unequippedBadge: false };
+      }
+      const res = cosApi.reconcileCosmetics(S);
       if (!S.user.avatarConfig || typeof S.user.avatarConfig !== 'object') {
         S.user.avatarConfig = {};
       }
       S.user.avatarConfig.unlocked_cosmetics = res.unlockedIds;
+      S.user.avatarConfig.equipped_border = res.equipped_border;
+      S.user.avatarConfig.equipped_badge = res.equipped_badge;
+      if ('equipped_border' in S.user) S.user.equipped_border = res.equipped_border;
+      if ('equipped_badge' in S.user) S.user.equipped_badge = res.equipped_badge;
+
+      if (res.changed && persist) {
+        store.save(true);
+      }
+      if (res.changed && pushIfChanged && EK.db && EK.db.sync && S.user && S.user.id) {
+        if (typeof EK.db.sync.pushNow === 'function') {
+          EK.db.sync.pushNow(S).catch(() => {});
+        } else if (typeof EK.db.sync.schedule === 'function') {
+          EK.db.sync.schedule(S);
+        }
+      }
       if (!silent && S.user.role !== 'teacher' && Array.isArray(res.newlyUnlocked) && res.newlyUnlocked.length > 0) {
         if (EK.audio && typeof EK.audio.summit === 'function') {
           try { EK.audio.summit(); } catch (e) {}
@@ -1947,6 +1967,11 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           }
         });
       }
+      return res;
+    },
+
+    evaluateCosmetics({ silent = false } = {}) {
+      const res = store.reconcileCosmetics({ silent, persist: false, pushIfChanged: false });
       return res.newlyUnlocked || [];
     },
 

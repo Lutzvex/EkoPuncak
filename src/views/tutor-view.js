@@ -12,6 +12,7 @@ EK.views = EK.views || {};
   const SESSIONS_OWNER_KEY = 'ekopuncak_chat_sessions_owner';
   const MAX_DOC_CHARS = 12000;
   const MAX_RECORD_SEC = 45;
+  const CLIENT_CHAT_TIMEOUT_MS = 28000;
 
   const TEACHER_QUICK_CHIP_KEYS = [
     'tutor.teacherChip.1',
@@ -100,6 +101,51 @@ EK.views = EK.views || {};
     if (!m || m.role !== 'bot') return false;
     if (m.isWelcome) return true;
     return idx === 0 && !hasUserMsg && /Ada materi Ekonomi|EkoTutor|ingin kita bahas/i.test(String(m.text || ''));
+  }
+
+  function isEmptyChatSession(sess) {
+    if (!sess || !Array.isArray(sess.messages) || sess.messages.length === 0) return true;
+    const hasUserMsg = sess.messages.some((m) => m && m.role === 'user');
+    if (hasUserMsg) return false;
+    return sess.messages.every((m, idx) => isLegacyWelcomeMsg(m, idx, false));
+  }
+
+  function dedupeEmptySessions(list, preferredActiveId = null) {
+    const arr = Array.isArray(list) ? list.filter(Boolean) : [];
+    const unpinnedEmpties = arr.filter((s) => !s.pinned && isEmptyChatSession(s));
+    if (unpinnedEmpties.length <= 1) return arr;
+    const keepEmpty =
+      unpinnedEmpties.find((s) => s.id === preferredActiveId) ||
+      unpinnedEmpties.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
+    return arr.filter((s) => {
+      if (!s.pinned && isEmptyChatSession(s)) return s.id === keepEmpty.id;
+      return true;
+    });
+  }
+
+  async function copyToClipboardWeb(text) {
+    const str = String(text || '');
+    if (!str) return false;
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(str);
+        return true;
+      }
+    } catch (e) {}
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = str;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return Boolean(ok);
+    } catch (e) {
+      return false;
+    }
   }
 
   function getActiveChatUid() {
@@ -309,11 +355,37 @@ EK.views = EK.views || {};
       };
     };
 
-    let sessions = loadAllSessions(activeUid);
+    let sessions = dedupeEmptySessions(loadAllSessions(activeUid));
+    if (!sessions.length) {
+      sessions = [
+        {
+          id: `sess-${Date.now()}`,
+          title: 'Percakapan Baru',
+          pinned: false,
+          updatedAt: Date.now(),
+          messages: [],
+        },
+      ];
+    }
     let activeSessionId = sessions[0].id;
     let drawerOpen = false;
     let workbenchOpen = false;
     let destroyed = false;
+
+    let activeRequestId = 0;
+    let activeRequestThreadId = null;
+    let activeRequestAbortCtrl = null;
+    let activeRequestTimeoutId = null;
+    let activeRequestThinkingMode = false;
+    let activeStreamTimerId = null;
+    let activeStreamingFlag = false;
+    let isSendingPrompt = false;
+    let lastSentPromptAt = 0;
+    let editingRawIdx = -1;
+    let editingDraftText = '';
+    const msgAttachmentCache = new Map();
+    let renderStreamRef = () => {};
+    let renderHistoryRef = () => {};
 
     if (isTeacher) {
       loadTeacherClassContext(S).then((ctxData) => {
@@ -394,7 +466,65 @@ EK.views = EK.views || {};
 
     let syncComposerUi = () => {};
     let triggerRegenerateMsg = null;
+    let triggerSaveEditMsg = null;
     let speakingMsgIdx = -1;
+
+    const getT = (k, p) => {
+      const val = EK.t ? EK.t(k, p) : k;
+      return val || k;
+    };
+
+    const isGeneratingForActiveThread = () =>
+      Boolean(isSendingPrompt && activeRequestThreadId && activeRequestThreadId === activeSessionId);
+
+    const cancelActiveChatRequest = ({ showStoppedNotice = false, targetSessionId = null } = {}) => {
+      const wasRunning = Boolean(isSendingPrompt || activeRequestAbortCtrl || activeStreamTimerId);
+      const prevThreadId = activeRequestThreadId;
+      activeRequestId += 1;
+      if (activeRequestTimeoutId) {
+        clearTimeout(activeRequestTimeoutId);
+        activeRequestTimeoutId = null;
+      }
+      if (activeStreamTimerId) {
+        clearTimeout(activeStreamTimerId);
+        activeStreamTimerId = null;
+      }
+      if (activeRequestAbortCtrl) {
+        const ctrl = activeRequestAbortCtrl;
+        activeRequestAbortCtrl = null;
+        try { ctrl.abort(); } catch (e) {}
+      }
+      activeRequestThreadId = null;
+      activeRequestThinkingMode = false;
+      activeStreamingFlag = false;
+      isSendingPrompt = false;
+
+      if (showStoppedNotice && wasRunning) {
+        const targetId = targetSessionId || prevThreadId || activeSessionId;
+        const targetSess = sessions.find((s) => s.id === targetId);
+        if (targetSess) {
+          targetSess.messages = Array.isArray(targetSess.messages) ? targetSess.messages : [];
+          targetSess.messages.push({
+            role: 'bot',
+            isStopped: true,
+            text: getT('tutor.responseStopped'),
+          });
+          targetSess.updatedAt = Date.now();
+          saveAllSessions(sessions, { immediateSession: targetSess });
+        }
+        if (!destroyed) {
+          renderStreamRef();
+          syncComposerUi();
+          const inp = u.$('[data-chat-input]', root);
+          if (inp) {
+            inp.disabled = false;
+            inp.focus();
+          }
+        }
+      } else if (!destroyed) {
+        syncComposerUi();
+      }
+    };
 
     const computeAnalyserRms = (analyser, floatArr, byteArr) => {
       let sumSq = 0;
@@ -1033,12 +1163,15 @@ EK.views = EK.views || {};
                         <i data-lucide="mic"></i>
                       </button>
 
-                      <!-- 1 Tombol Aksi Utama Bulat: Gelombang Mode Suara (saat kosong) <-> Kirim ⬆ (saat ada teks/lampiran) -->
+                      <!-- 1 Tombol Aksi Utama Bulat: Gelombang Mode Suara (saat kosong) <-> Kirim (saat ada teks/lampiran) <-> Hentikan (saat AI merespons) -->
                       <button type="button" class="tutor-primary-action-btn is-voice" data-voice-mode-btn title="${u.esc(t('tutor.voiceMode'))}" aria-label="${u.esc(t('tutor.voiceMode'))}">
                         <i data-lucide="audio-lines"></i>
                       </button>
                       <button type="submit" class="tutor-primary-action-btn is-send" data-send-btn title="${u.esc(t('tutor.sendBtn'))}" aria-label="${u.esc(t('tutor.sendBtn'))}" hidden>
                         <i data-lucide="arrow-up"></i>
+                      </button>
+                      <button type="button" class="tutor-primary-action-btn is-stop" data-stop-btn title="${u.esc(t('tutor.stopResponse'))}" aria-label="${u.esc(t('tutor.stopResponse'))}" hidden>
+                        <span class="tutor-stop-square" aria-hidden="true"></span>
                       </button>
                     </div>
                   </div>
@@ -1143,9 +1276,14 @@ EK.views = EK.views || {};
         const curSess = getActiveSession();
         const rawMsgs = Array.isArray(curSess.messages) ? curSess.messages : [];
         const hasUserMsg = rawMsgs.some((m) => m && m.role === 'user');
-        const visibleMsgs = rawMsgs.filter((m, idx) => !isLegacyWelcomeMsg(m, idx, hasUserMsg));
+        const visibleEntries = [];
+        rawMsgs.forEach((m, rawIdx) => {
+          if (!isLegacyWelcomeMsg(m, rawIdx, hasUserMsg)) {
+            visibleEntries.push({ m, rawIdx });
+          }
+        });
 
-        if (!visibleMsgs.length) {
+        if (!visibleEntries.length && !isGeneratingForActiveThread()) {
           stream.innerHTML = `
             <div class="tutor-empty-hero">
               <div class="tutor-empty-mascot is-raka-circle">
@@ -1169,15 +1307,47 @@ EK.views = EK.views || {};
           return;
         }
 
-        stream.innerHTML = visibleMsgs
-          .map((m, idx) => {
+        const rowsHtml = visibleEntries
+          .map(({ m, rawIdx }, idx) => {
             if (m.role === 'user') {
               const attachHtml = renderUserAttachmentsHtml(m.meta);
+              if (editingRawIdx === rawIdx) {
+                return `
+                  <div class="tutor-row-user is-editing" data-user-raw="${rawIdx}">
+                    <div class="tutor-edit-card">
+                      ${attachHtml}
+                      <textarea class="tutor-edit-textarea" data-edit-textarea rows="2" placeholder="${u.esc(t('tutor.editPlaceholder'))}">${u.esc(editingDraftText)}</textarea>
+                      <div class="tutor-edit-actions">
+                        <button type="button" class="tutor-edit-btn is-cancel" data-edit-cancel>${u.esc(t('common.cancel'))}</button>
+                        <button type="button" class="tutor-edit-btn is-save" data-edit-save="${rawIdx}">${u.esc(t('tutor.saveAndSend'))}</button>
+                      </div>
+                    </div>
+                  </div>`;
+              }
               return `
-                <div class="tutor-row-user">
-                  <div class="tutor-bubble-user">
-                    ${attachHtml}
-                    <div class="tutor-user-text">${u.esc(m.text)}</div>
+                <div class="tutor-row-user" data-user-raw="${rawIdx}">
+                  <div class="tutor-user-col">
+                    <div class="tutor-bubble-user">
+                      ${attachHtml}
+                      <div class="tutor-user-text">${u.esc(m.text)}</div>
+                    </div>
+                    <div class="tutor-user-actions">
+                      <button type="button" class="tutor-act-btn" data-copy-user-msg="${rawIdx}" title="${u.esc(t('tutor.copyBtn'))}" aria-label="${u.esc(t('tutor.copyBtn'))}">
+                        <i data-lucide="copy" class="ic-xs"></i><span>${u.esc(t('tutor.copyBtn'))}</span>
+                      </button>
+                      <button type="button" class="tutor-act-btn" data-edit-user-msg="${rawIdx}" title="${u.esc(t('tutor.editPrompt'))}" aria-label="${u.esc(t('tutor.editPrompt'))}">
+                        <i data-lucide="pencil" class="ic-xs"></i><span>${u.esc(t('tutor.editBtn'))}</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>`;
+            }
+            if (m.isStopped) {
+              return `
+                <div class="tutor-row-bot is-stopped-row">
+                  <div class="tutor-bot-avatar is-stopped"><i data-lucide="square"></i></div>
+                  <div class="tutor-bot-editorial">
+                    <div class="tutor-stopped-note">${u.esc(t('tutor.responseStopped'))}</div>
                   </div>
                 </div>`;
             }
@@ -1222,14 +1392,34 @@ EK.views = EK.views || {};
           })
           .join('');
 
+        const thinkingRowHtml =
+          isGeneratingForActiveThread() && !activeStreamingFlag
+            ? `<div class="tutor-row-bot" data-live-thinking-row>${renderBotThinkingHtml(activeRequestThinkingMode)}</div>`
+            : '';
+
+        stream.innerHTML = rowsHtml + thinkingRowHtml;
         u.icons(stream);
-        scrollChatToBottom();
+        if (editingRawIdx >= 0) {
+          const editTa = u.$('[data-edit-textarea]', stream);
+          if (editTa) {
+            editTa.style.height = 'auto';
+            editTa.style.height = `${Math.min(200, Math.max(54, editTa.scrollHeight))}px`;
+            editTa.focus();
+            editTa.setSelectionRange(editTa.value.length, editTa.value.length);
+          }
+        } else {
+          scrollChatToBottom();
+        }
       };
+
+      renderStreamRef = renderStream;
+      renderHistoryRef = renderHistoryList;
 
       syncComposerUi = () => {
         const attachBar = u.$('[data-attach-bar]', root);
         const sendBtn = u.$('[data-send-btn]', root);
         const voiceBtn = u.$('[data-voice-mode-btn]', root);
+        const stopBtn = u.$('[data-stop-btn]', root);
         const thinkBtn = u.$('[data-thinking-toggle]', root);
         const micBtn = u.$('[data-dictate-btn]', root);
         const dictStatus = u.$('[data-dictate-status]', root);
@@ -1307,24 +1497,35 @@ EK.views = EK.views || {};
           }
         }
 
+        const isGenerating = isGeneratingForActiveThread();
         const curText = input ? input.value : draftInputText;
         const hasInputOrAttach = Boolean((curText && curText.trim()) || attachedImage || attachedDoc || attachedChapter);
-        if (sendBtn) sendBtn.hidden = !hasInputOrAttach;
-        if (voiceBtn) voiceBtn.hidden = hasInputOrAttach;
+        if (stopBtn) stopBtn.hidden = !isGenerating;
+        if (sendBtn) sendBtn.hidden = isGenerating || !hasInputOrAttach;
+        if (voiceBtn) voiceBtn.hidden = isGenerating || hasInputOrAttach;
 
         if (input) {
+          input.disabled = false;
           input.style.height = 'auto';
           input.style.height = `${Math.min(144, Math.max(26, input.scrollHeight))}px`;
         }
       };
 
-      const animateStreamingEditorial = (targetEl, fullText, onComplete) => {
+      const animateStreamingEditorial = (targetEl, fullText, { reqId, reqThreadId }, onComplete) => {
+        if (activeStreamTimerId) {
+          clearTimeout(activeStreamTimerId);
+          activeStreamTimerId = null;
+        }
+        const isStillValid = () =>
+          !destroyed && reqId === activeRequestId && activeSessionId === reqThreadId;
+
+        if (!isStillValid()) return;
         const tokens = String(fullText || '').split(/(?<=\s)/);
         if (tokens.length <= 4) {
           const shouldScroll = isNearBottom();
           targetEl.innerHTML = renderSafeMarkdown(fullText);
           if (shouldScroll) scrollChatToBottom({ onlyIfNear: true });
-          if (onComplete) onComplete();
+          if (onComplete && isStillValid()) onComplete();
           return;
         }
 
@@ -1332,15 +1533,16 @@ EK.views = EK.views || {};
         const stepSize = Math.max(3, Math.ceil(tokens.length / 26));
 
         const tick = () => {
-          if (destroyed) return;
+          activeStreamTimerId = null;
+          if (!isStillValid()) return;
           const shouldScroll = isNearBottom();
           currentIdx = Math.min(tokens.length, currentIdx + stepSize);
           targetEl.innerHTML = renderSafeMarkdown(tokens.slice(0, currentIdx).join(''));
           if (shouldScroll) scrollChatToBottom({ onlyIfNear: true });
 
           if (currentIdx < tokens.length) {
-            setTimeout(tick, 18);
-          } else if (onComplete) {
+            activeStreamTimerId = setTimeout(tick, 18);
+          } else if (onComplete && isStillValid()) {
             onComplete();
           }
         };
@@ -1348,8 +1550,160 @@ EK.views = EK.views || {};
         tick();
       };
 
-      let isSendingPrompt = false;
-      let lastSentPromptAt = 0;
+      const runChatCompletionForThread = async ({
+        targetSess,
+        promptText,
+        historyMsgs,
+        imageBase64 = null,
+        documentContext = null,
+        curriculumContext = null,
+        useThinking = false,
+        isVoiceCall = false,
+        skipCooldown = false,
+        awardXp = true,
+      }) => {
+        const reqThreadId = targetSess.id;
+        const reqId = ++activeRequestId;
+        const abortCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        let clientGuardTimedOut = false;
+
+        activeRequestAbortCtrl = abortCtrl;
+        activeRequestThreadId = reqThreadId;
+        activeRequestThinkingMode = Boolean(useThinking);
+        activeStreamingFlag = false;
+        isSendingPrompt = true;
+
+        if (activeRequestTimeoutId) clearTimeout(activeRequestTimeoutId);
+        activeRequestTimeoutId = setTimeout(() => {
+          if (reqId !== activeRequestId) return;
+          clientGuardTimedOut = true;
+          if (abortCtrl) {
+            try { abortCtrl.abort(); } catch (e) {}
+          }
+        }, CLIENT_CHAT_TIMEOUT_MS + 300);
+
+        syncComposerUi();
+        renderHistoryList();
+        renderStream();
+
+        let genRes = null;
+        try {
+          genRes =
+            EK.ai && typeof EK.ai.generateChatCompletion === 'function'
+              ? await EK.ai.generateChatCompletion({
+                  prompt: promptText,
+                  history: historyMsgs,
+                  tutorContext: null,
+                  userRole: isTeacher ? 'teacher' : 'student',
+                  teacherContext: isTeacher ? teacherContext : null,
+                  imageBase64,
+                  documentContext,
+                  curriculumContext,
+                  thinkingMode: Boolean(useThinking),
+                  voiceMode: Boolean(isVoiceCall),
+                  timeoutMs: CLIENT_CHAT_TIMEOUT_MS,
+                  signal: abortCtrl ? abortCtrl.signal : null,
+                  skipCooldown: Boolean(skipCooldown || isVoiceCall),
+                })
+              : { ok: false, error: 'Modul EkoTutor AI (`ai-config.js`) belum dimuat.' };
+        } catch (err) {
+          if (abortCtrl && abortCtrl.signal.aborted && !clientGuardTimedOut) {
+            genRes = { ok: false, aborted: true, error: '' };
+          } else {
+            genRes = {
+              ok: false,
+              timeout: clientGuardTimedOut,
+              error: clientGuardTimedOut
+                ? t('tutor.timeoutError')
+                : err?.message || 'Gagal menghubungi server EkoTutor AI.',
+            };
+          }
+        } finally {
+          if (reqId === activeRequestId && activeRequestTimeoutId) {
+            clearTimeout(activeRequestTimeoutId);
+            activeRequestTimeoutId = null;
+          }
+        }
+
+        if (destroyed || reqId !== activeRequestId || activeSessionId !== reqThreadId) {
+          return null;
+        }
+        const liveSess = sessions.find((s) => s.id === reqThreadId);
+        if (!liveSess) {
+          isSendingPrompt = false;
+          activeRequestAbortCtrl = null;
+          activeRequestThreadId = null;
+          syncComposerUi();
+          return null;
+        }
+
+        if (genRes && genRes.aborted && !clientGuardTimedOut) {
+          isSendingPrompt = false;
+          activeRequestAbortCtrl = null;
+          activeRequestThreadId = null;
+          syncComposerUi();
+          return null;
+        }
+
+        if (!genRes || !genRes.ok || !genRes.answer) {
+          isSendingPrompt = false;
+          activeRequestAbortCtrl = null;
+          activeRequestThreadId = null;
+          activeRequestThinkingMode = false;
+          const errMsg =
+            genRes?.timeout || clientGuardTimedOut
+              ? t('tutor.timeoutError')
+              : genRes?.error || 'Server EkoTutor AI gagal merespons. Coba kirim ulang sebentar lagi.';
+          liveSess.messages.push({ role: 'bot', isError: true, text: errMsg });
+          liveSess.updatedAt = Date.now();
+          saveAllSessions(sessions, { immediateSession: liveSess });
+          renderStream();
+          syncComposerUi();
+          return { ok: false, error: errMsg };
+        }
+
+        const finalAnswer = genRes.answer;
+        const liveRowEl = u.$('[data-live-thinking-row]', stream);
+        const mdTargetEl = liveRowEl ? u.$('.tutor-bot-md', liveRowEl) : null;
+        const ringWrapEl = liveRowEl ? u.$('.tutor-avatar-ring-wrap', liveRowEl) : null;
+        if (ringWrapEl) ringWrapEl.classList.remove('is-thinking');
+
+        const commitBotReply = () => {
+          if (destroyed || reqId !== activeRequestId || activeSessionId !== reqThreadId) return;
+          const commitSess = sessions.find((s) => s.id === reqThreadId);
+          isSendingPrompt = false;
+          activeRequestAbortCtrl = null;
+          activeRequestThreadId = null;
+          activeRequestThinkingMode = false;
+          activeStreamingFlag = false;
+          if (!commitSess) {
+            syncComposerUi();
+            return;
+          }
+          commitSess.messages.push({
+            role: 'bot',
+            text: finalAnswer,
+            ...(useThinking ? { meta: { thinkingMode: true } } : {}),
+          });
+          commitSess.grade = getMyGrade();
+          commitSess.updatedAt = Date.now();
+          saveAllSessions(sessions, { immediateSession: commitSess });
+          renderStream();
+          syncComposerUi();
+          if (awardXp && !isTeacher) {
+            store.bump('tutorWeek');
+            store.addXP(10, false);
+          }
+        };
+
+        if (mdTargetEl) {
+          activeStreamingFlag = true;
+          animateStreamingEditorial(mdTargetEl, finalAnswer, { reqId, reqThreadId }, commitBotReply);
+        } else {
+          commitBotReply();
+        }
+        return { ok: true, answer: finalAnswer };
+      };
 
       const sendPrompt = async (text, sendOpts = {}) => {
         const isVoiceCall = Boolean(sendOpts.voiceMode);
@@ -1375,8 +1729,9 @@ EK.views = EK.views || {};
             ? 'Tolong baca dan jelaskan foto soal Ekonomi ini langkah demi langkah.'
             : `Tolong ringkas dan jelaskan poin utama dari file ${snapDoc.filename}.`);
 
-        isSendingPrompt = true;
         lastSentPromptAt = nowTs;
+        editingRawIdx = -1;
+        editingDraftText = '';
         if (!isVoiceCall) {
           draftInputText = '';
           if (input) input.value = '';
@@ -1384,7 +1739,6 @@ EK.views = EK.views || {};
           attachedDoc = null;
           attachedChapter = null;
           plusMenuOpen = false;
-          syncComposerUi();
         }
 
         const curSess = getActiveSession();
@@ -1393,6 +1747,7 @@ EK.views = EK.views || {};
           curSess.title = makeAutoTitle(cleanPrompt);
         }
 
+        const msgClientId = `u-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
         const msgMeta =
           snapImage || snapDoc || snapChapter || snapThinking || isVoiceCall
             ? {
@@ -1404,77 +1759,103 @@ EK.views = EK.views || {};
               }
             : null;
 
-        curSess.messages.push({ role: 'user', text: cleanPrompt, ...(msgMeta ? { meta: msgMeta } : {}) });
+        if (snapImage || snapDoc || snapChapter) {
+          msgAttachmentCache.set(msgClientId, {
+            imageDataUrl: snapImage ? snapImage.dataUrl : null,
+            docContext: snapDoc ? { filename: snapDoc.filename, text: snapDoc.text } : null,
+            curriculumContext: snapChapter
+              ? { grade: snapChapter.grade, chapterTitle: snapChapter.chapterTitle, summary: snapChapter.summary }
+              : null,
+          });
+        }
+
+        curSess.messages.push({
+          clientId: msgClientId,
+          role: 'user',
+          text: cleanPrompt,
+          ...(msgMeta ? { meta: msgMeta } : {}),
+        });
         curSess.grade = getMyGrade();
         curSess.updatedAt = Date.now();
         saveAllSessions(sessions, { immediateSession: curSess });
-        renderHistoryList();
-        renderStream();
 
-        const botRowEl = document.createElement('div');
-        botRowEl.className = 'tutor-row-bot';
-        botRowEl.innerHTML = renderBotThinkingHtml(snapThinking);
-        stream.appendChild(botRowEl);
-        scrollChatToBottom();
-
-        const mdTargetEl = u.$('.tutor-bot-md', botRowEl);
-        const ringWrapEl = u.$('.tutor-avatar-ring-wrap', botRowEl);
-
-        let genRes = null;
-        try {
-          genRes =
-            EK.ai && typeof EK.ai.generateChatCompletion === 'function'
-              ? await EK.ai.generateChatCompletion({
-                  prompt: cleanPrompt,
-                  history: curSess.messages.slice(0, -1),
-                  tutorContext: null,
-                  userRole: isTeacher ? 'teacher' : 'student',
-                  teacherContext: isTeacher ? teacherContext : null,
-                  imageBase64: snapImage ? snapImage.dataUrl : null,
-                  documentContext: snapDoc ? { filename: snapDoc.filename, text: snapDoc.text } : null,
-                  curriculumContext: snapChapter
-                    ? { grade: snapChapter.grade, chapterTitle: snapChapter.chapterTitle, summary: snapChapter.summary }
-                    : null,
-                  thinkingMode: snapThinking,
-                  voiceMode: isVoiceCall,
-                  skipCooldown: Boolean(sendOpts.skipCooldown || isVoiceCall),
-                })
-              : { ok: false, error: 'Modul EkoTutor AI (`ai-config.js`) belum dimuat.' };
-        } catch (err) {
-          genRes = { ok: false, error: err?.message || 'Gagal menghubungi server EkoTutor AI.' };
-        } finally {
-          isSendingPrompt = false;
-        }
-
-        if (ringWrapEl) ringWrapEl.classList.remove('is-thinking');
-
-        if (!genRes || !genRes.ok || !genRes.answer) {
-          const errMsg = genRes?.error || 'Server EkoTutor AI gagal merespons. Coba kirim ulang sebentar lagi.';
-          curSess.messages.push({ role: 'bot', isError: true, text: errMsg });
-          curSess.updatedAt = Date.now();
-          saveAllSessions(sessions, { immediateSession: curSess });
-          renderStream();
-          return { ok: false, error: errMsg };
-        }
-
-        const finalAnswer = genRes.answer;
-        animateStreamingEditorial(mdTargetEl, finalAnswer, () => {
-          curSess.messages.push({
-            role: 'bot',
-            text: finalAnswer,
-            ...(snapThinking ? { meta: { thinkingMode: true } } : {}),
-          });
-          curSess.grade = getMyGrade();
-          curSess.updatedAt = Date.now();
-          saveAllSessions(sessions, { immediateSession: curSess });
-          renderStream();
-          if (!isTeacher) {
-            store.bump('tutorWeek');
-            store.addXP(10, false);
-          }
+        return runChatCompletionForThread({
+          targetSess: curSess,
+          promptText: cleanPrompt,
+          historyMsgs: curSess.messages.slice(0, -1),
+          imageBase64: snapImage ? snapImage.dataUrl : null,
+          documentContext: snapDoc ? { filename: snapDoc.filename, text: snapDoc.text } : null,
+          curriculumContext: snapChapter
+            ? { grade: snapChapter.grade, chapterTitle: snapChapter.chapterTitle, summary: snapChapter.summary }
+            : null,
+          useThinking: snapThinking,
+          isVoiceCall,
+          skipCooldown: Boolean(sendOpts.skipCooldown || isVoiceCall),
+          awardXp: true,
         });
-        return { ok: true, answer: finalAnswer };
       };
+
+      const saveEditedUserMessage = async (rawIdx, editedRawText) => {
+        const curSess = getActiveSession();
+        if (!curSess || !Array.isArray(curSess.messages)) return null;
+        const origMsg = curSess.messages[rawIdx];
+        if (!origMsg || origMsg.role !== 'user') return null;
+
+        const cleanEdited = String(editedRawText || '').trim().slice(0, 2500);
+        const cached = origMsg.clientId ? msgAttachmentCache.get(origMsg.clientId) : null;
+        const preservedImg = cached?.imageDataUrl || origMsg.meta?.imageThumb || null;
+        const preservedDoc = cached?.docContext || null;
+        const preservedCurr = cached?.curriculumContext || null;
+
+        if (!cleanEdited && !preservedImg && !preservedDoc) {
+          u.toast?.(t('tutor.editPlaceholder'), { type: 'info' });
+          return null;
+        }
+
+        const finalText =
+          cleanEdited ||
+          (preservedImg
+            ? 'Tolong baca dan jelaskan foto soal Ekonomi ini langkah demi langkah.'
+            : `Tolong ringkas dan jelaskan poin utama dari file ${preservedDoc.filename}.`);
+
+        stopTtsWeb();
+        speakingMsgIdx = -1;
+        cancelActiveChatRequest({ showStoppedNotice: false });
+
+        const updatedUserMsg = {
+          ...origMsg,
+          text: finalText,
+          ...(origMsg.meta ? { meta: { ...origMsg.meta } } : {}),
+        };
+        curSess.messages = [...curSess.messages.slice(0, rawIdx), updatedUserMsg];
+
+        const firstUserRawIdx = curSess.messages.findIndex((m) => m && m.role === 'user');
+        if (firstUserRawIdx === rawIdx) {
+          curSess.title = makeAutoTitle(finalText);
+        }
+
+        curSess.grade = getMyGrade();
+        curSess.updatedAt = Date.now();
+        editingRawIdx = -1;
+        editingDraftText = '';
+        saveAllSessions(sessions, { immediateSession: curSess });
+
+        const useThinking = Boolean((origMsg.meta && origMsg.meta.thinkingMode) || thinkingMode);
+        return runChatCompletionForThread({
+          targetSess: curSess,
+          promptText: finalText,
+          historyMsgs: curSess.messages.slice(0, rawIdx),
+          imageBase64: preservedImg,
+          documentContext: preservedDoc,
+          curriculumContext: preservedCurr,
+          useThinking,
+          isVoiceCall: false,
+          skipCooldown: true,
+          awardXp: false,
+        });
+      };
+
+      triggerSaveEditMsg = saveEditedUserMessage;
 
       const regenerateBotMessage = async (visibleBotIdx) => {
         if (isSendingPrompt) return;
@@ -1488,7 +1869,6 @@ EK.views = EK.views || {};
         const targetRawIdx = visibleIndices[visibleBotIdx];
         if (targetRawIdx === undefined || !rawMsgs[targetRawIdx] || rawMsgs[targetRawIdx].role !== 'bot') return;
 
-        // Cari pesan user tepat sebelum balasan bot ini
         let userRawIdx = -1;
         for (let k = targetRawIdx - 1; k >= 0; k--) {
           if (rawMsgs[k] && rawMsgs[k].role === 'user') {
@@ -1499,6 +1879,7 @@ EK.views = EK.views || {};
         if (userRawIdx < 0) return;
 
         const userMsg = rawMsgs[userRawIdx];
+        const cached = userMsg.clientId ? msgAttachmentCache.get(userMsg.clientId) : null;
         const useThinking = Boolean(
           (rawMsgs[targetRawIdx].meta && rawMsgs[targetRawIdx].meta.thinkingMode) ||
             (userMsg.meta && userMsg.meta.thinkingMode)
@@ -1507,7 +1888,27 @@ EK.views = EK.views || {};
 
         stopTtsWeb();
         speakingMsgIdx = -1;
+        const reqThreadId = curSess.id;
+        const reqId = ++activeRequestId;
+        const abortCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        let clientGuardTimedOut = false;
+
+        activeRequestAbortCtrl = abortCtrl;
+        activeRequestThreadId = reqThreadId;
+        activeRequestThinkingMode = useThinking;
+        activeStreamingFlag = true;
         isSendingPrompt = true;
+
+        if (activeRequestTimeoutId) clearTimeout(activeRequestTimeoutId);
+        activeRequestTimeoutId = setTimeout(() => {
+          if (reqId !== activeRequestId) return;
+          clientGuardTimedOut = true;
+          if (abortCtrl) {
+            try { abortCtrl.abort(); } catch (e) {}
+          }
+        }, CLIENT_CHAT_TIMEOUT_MS + 300);
+
+        syncComposerUi();
 
         const rowEl = u.$(`[data-bot-idx="${visibleBotIdx}"]`, stream);
         if (rowEl) {
@@ -1526,46 +1927,88 @@ EK.views = EK.views || {};
                   tutorContext: null,
                   userRole: isTeacher ? 'teacher' : 'student',
                   teacherContext: isTeacher ? teacherContext : null,
+                  imageBase64: cached?.imageDataUrl || userMsg.meta?.imageThumb || null,
+                  documentContext: cached?.docContext || null,
+                  curriculumContext: cached?.curriculumContext || null,
                   thinkingMode: useThinking,
                   voiceMode: false,
+                  timeoutMs: CLIENT_CHAT_TIMEOUT_MS,
+                  signal: abortCtrl ? abortCtrl.signal : null,
                   skipCooldown: true,
                 })
               : { ok: false, error: 'Modul EkoTutor AI (`ai-config.js`) belum dimuat.' };
         } catch (err) {
-          genRes = { ok: false, error: err?.message || 'Gagal menghubungi server EkoTutor AI.' };
+          if (abortCtrl && abortCtrl.signal.aborted && !clientGuardTimedOut) {
+            genRes = { ok: false, aborted: true, error: '' };
+          } else {
+            genRes = {
+              ok: false,
+              timeout: clientGuardTimedOut,
+              error: clientGuardTimedOut ? t('tutor.timeoutError') : err?.message || 'Gagal menghubungi server EkoTutor AI.',
+            };
+          }
         } finally {
-          isSendingPrompt = false;
+          if (reqId === activeRequestId && activeRequestTimeoutId) {
+            clearTimeout(activeRequestTimeoutId);
+            activeRequestTimeoutId = null;
+          }
         }
+
+        if (destroyed || reqId !== activeRequestId || activeSessionId !== reqThreadId) return;
 
         if (ringWrapEl) ringWrapEl.classList.remove('is-thinking');
 
+        if (genRes && genRes.aborted && !clientGuardTimedOut) {
+          isSendingPrompt = false;
+          activeRequestAbortCtrl = null;
+          activeRequestThreadId = null;
+          activeStreamingFlag = false;
+          syncComposerUi();
+          renderStream();
+          return;
+        }
+
         if (!genRes || !genRes.ok || !genRes.answer) {
-          u.toast?.(genRes?.error || 'Gagal membuat ulang jawaban. Coba lagi sebentar lagi.', { type: 'error' });
+          isSendingPrompt = false;
+          activeRequestAbortCtrl = null;
+          activeRequestThreadId = null;
+          activeStreamingFlag = false;
+          syncComposerUi();
+          u.toast?.(
+            genRes?.timeout || clientGuardTimedOut
+              ? t('tutor.timeoutError')
+              : genRes?.error || 'Gagal membuat ulang jawaban. Coba lagi sebentar lagi.',
+            { type: 'error' }
+          );
           renderStream();
           return;
         }
 
         const newAnswer = genRes.answer;
-        if (mdTargetEl) {
-          animateStreamingEditorial(mdTargetEl, newAnswer, () => {
-            curSess.messages[targetRawIdx] = {
+        const finishRegen = () => {
+          if (destroyed || reqId !== activeRequestId || activeSessionId !== reqThreadId) return;
+          isSendingPrompt = false;
+          activeRequestAbortCtrl = null;
+          activeRequestThreadId = null;
+          activeStreamingFlag = false;
+          const liveSess = sessions.find((s) => s.id === reqThreadId);
+          if (liveSess && liveSess.messages[targetRawIdx]) {
+            liveSess.messages[targetRawIdx] = {
               role: 'bot',
               text: newAnswer,
               ...(useThinking ? { meta: { thinkingMode: true } } : {}),
             };
-            curSess.updatedAt = Date.now();
-            saveAllSessions(sessions, { immediateSession: curSess });
-            renderStream();
-          });
-        } else {
-          curSess.messages[targetRawIdx] = {
-            role: 'bot',
-            text: newAnswer,
-            ...(useThinking ? { meta: { thinkingMode: true } } : {}),
-          };
-          curSess.updatedAt = Date.now();
-          saveAllSessions(sessions, { immediateSession: curSess });
+            liveSess.updatedAt = Date.now();
+            saveAllSessions(sessions, { immediateSession: liveSess });
+          }
           renderStream();
+          syncComposerUi();
+        };
+
+        if (mdTargetEl) {
+          animateStreamingEditorial(mdTargetEl, newAnswer, { reqId, reqThreadId }, finishRegen);
+        } else {
+          finishRegen();
         }
       };
 
@@ -2516,10 +2959,41 @@ EK.views = EK.views || {};
       });
       u.$('[data-dictate-btn]', root)?.addEventListener('click', toggleDictation);
       u.$('[data-voice-mode-btn]', root)?.addEventListener('click', openVoiceOverlay);
+      u.$('[data-stop-btn]', root)?.addEventListener('click', () => {
+        cancelActiveChatRequest({ showStoppedNotice: true });
+      });
 
       u.$$('[data-new-chat-btn]', root).forEach((btn) =>
         btn.addEventListener('click', () => {
           stopDictationCleanup({ cancel: true });
+          cancelActiveChatRequest({ showStoppedNotice: false });
+          editingRawIdx = -1;
+          editingDraftText = '';
+
+          const curSess = getActiveSession();
+          if (curSess && isEmptyChatSession(curSess)) {
+            const beforeLen = sessions.length;
+            sessions = dedupeEmptySessions(sessions, curSess.id);
+            curSess.updatedAt = Date.now();
+            drawerOpen = false;
+            if (sessions.length !== beforeLen) saveAllSessions(sessions);
+            renderView();
+            u.$('[data-chat-input]', root)?.focus();
+            return;
+          }
+
+          const existingEmpty = sessions.find((s) => s && !s.pinned && isEmptyChatSession(s));
+          if (existingEmpty) {
+            existingEmpty.updatedAt = Date.now();
+            sessions = dedupeEmptySessions(sessions, existingEmpty.id);
+            activeSessionId = existingEmpty.id;
+            drawerOpen = false;
+            saveAllSessions(sessions);
+            renderView();
+            u.$('[data-chat-input]', root)?.focus();
+            return;
+          }
+
           const newSess = {
             id: `sess-${Date.now()}`,
             title: 'Percakapan Baru',
@@ -2549,6 +3023,7 @@ EK.views = EK.views || {};
 
       u.$('[data-chat-form]', root).addEventListener('submit', (e) => {
         e.preventDefault();
+        if (isGeneratingForActiveThread()) return;
         const val = input ? input.value : draftInputText;
         sendPrompt(val);
       });
@@ -2556,7 +3031,7 @@ EK.views = EK.views || {};
 
     renderView();
 
-    /* Delegasi klik Bar Aksi AI: Salin, Dengarkan (TTS id-ID), & Jawab Ulang */
+    /* Delegasi klik Bar Aksi AI & Pesan User: Salin, Edit Inline, Dengarkan (TTS id-ID), & Jawab Ulang */
     const getVisibleMessagesList = () => {
       const curSess = getActiveSession();
       const rawMsgs = Array.isArray(curSess.messages) ? curSess.messages : [];
@@ -2569,19 +3044,87 @@ EK.views = EK.views || {};
       const target = visibleMsgs[Number(btn.dataset.copyMsg)];
       if (!target || !target.text) return;
       const copyText = String(target.text);
-      const showCopiedFeedback = () => {
+      copyToClipboardWeb(copyText).then((ok) => {
+        if (!ok || destroyed) return;
+        const copiedLbl = getT('tutor.copiedBtn');
+        const copyLbl = getT('tutor.copyBtn');
+        u.toast?.(getT('tutor.copiedToast'), { type: 'success' });
         btn.classList.add('is-copied');
-        btn.innerHTML = '<i data-lucide="check" class="ic-xs"></i><span>Disalin</span>';
+        btn.innerHTML = `<i data-lucide="check" class="ic-xs"></i><span>${u.esc(copiedLbl)}</span>`;
         u.icons(btn);
         setTimeout(() => {
           if (destroyed) return;
           btn.classList.remove('is-copied');
-          btn.innerHTML = '<i data-lucide="copy" class="ic-xs"></i><span>Salin</span>';
+          btn.innerHTML = `<i data-lucide="copy" class="ic-xs"></i><span>${u.esc(copyLbl)}</span>`;
           u.icons(btn);
         }, 1800);
-      };
-      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-        navigator.clipboard.writeText(copyText).then(showCopiedFeedback).catch(() => {});
+      });
+    });
+
+    u.on(root, 'click', '[data-copy-user-msg]', (_, btn) => {
+      const rawIdx = Number(btn.dataset.copyUserMsg);
+      const curSess = getActiveSession();
+      const target = curSess && Array.isArray(curSess.messages) ? curSess.messages[rawIdx] : null;
+      if (!target || !target.text) return;
+      copyToClipboardWeb(String(target.text)).then((ok) => {
+        if (!ok || destroyed) return;
+        const copiedLbl = getT('tutor.copiedBtn');
+        const copyLbl = getT('tutor.copyBtn');
+        u.toast?.(getT('tutor.copiedToast'), { type: 'success' });
+        btn.classList.add('is-copied');
+        btn.innerHTML = `<i data-lucide="check" class="ic-xs"></i><span>${u.esc(copiedLbl)}</span>`;
+        u.icons(btn);
+        setTimeout(() => {
+          if (destroyed) return;
+          btn.classList.remove('is-copied');
+          btn.innerHTML = `<i data-lucide="copy" class="ic-xs"></i><span>${u.esc(copyLbl)}</span>`;
+          u.icons(btn);
+        }, 1800);
+      });
+    });
+
+    u.on(root, 'click', '[data-edit-user-msg]', (_, btn) => {
+      const rawIdx = Number(btn.dataset.editUserMsg);
+      const curSess = getActiveSession();
+      const target = curSess && Array.isArray(curSess.messages) ? curSess.messages[rawIdx] : null;
+      if (!target || target.role !== 'user') return;
+      editingRawIdx = rawIdx;
+      editingDraftText = String(target.text || '');
+      renderStreamRef();
+    });
+
+    u.on(root, 'input', '[data-edit-textarea]', (_, ta) => {
+      editingDraftText = ta.value;
+      ta.style.height = 'auto';
+      ta.style.height = `${Math.min(200, Math.max(54, ta.scrollHeight))}px`;
+    });
+
+    u.on(root, 'keydown', '[data-edit-textarea]', (e, ta) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        editingRawIdx = -1;
+        editingDraftText = '';
+        renderStreamRef();
+      } else if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        if (editingRawIdx >= 0 && typeof triggerSaveEditMsg === 'function') {
+          triggerSaveEditMsg(editingRawIdx, ta.value);
+        }
+      }
+    });
+
+    u.on(root, 'click', '[data-edit-cancel]', () => {
+      editingRawIdx = -1;
+      editingDraftText = '';
+      renderStreamRef();
+    });
+
+    u.on(root, 'click', '[data-edit-save]', (_, btn) => {
+      const rawIdx = Number(btn.dataset.editSave);
+      const editTa = u.$('[data-edit-textarea]', root);
+      const nextVal = editTa ? editTa.value : editingDraftText;
+      if (typeof triggerSaveEditMsg === 'function') {
+        triggerSaveEditMsg(rawIdx, nextVal);
       }
     });
 
@@ -2633,6 +3176,11 @@ EK.views = EK.views || {};
       e.stopPropagation();
       stopDictationCleanup({ cancel: true });
       const targetId = btn.dataset.delSession;
+      if (targetId === activeSessionId || targetId === activeRequestThreadId) {
+        cancelActiveChatRequest({ showStoppedNotice: false });
+      }
+      editingRawIdx = -1;
+      editingDraftText = '';
       sessions = sessions.filter((s) => s.id !== targetId);
       if (EK.crossSync && typeof EK.crossSync.deleteChatSessionFromCloud === 'function') {
         EK.crossSync.deleteChatSessionFromCloud(targetId);
@@ -2656,6 +3204,9 @@ EK.views = EK.views || {};
       stopDictationCleanup({ cancel: true });
       const pickedId = item.dataset.selectSession;
       if (pickedId && pickedId !== activeSessionId) {
+        cancelActiveChatRequest({ showStoppedNotice: false });
+        editingRawIdx = -1;
+        editingDraftText = '';
         activeSessionId = pickedId;
         drawerOpen = false;
         renderView();
@@ -2683,11 +3234,12 @@ EK.views = EK.views || {};
     syncLocalChatsToCloud()
       .then((merged) => {
         if (!destroyed && Array.isArray(merged) && merged.length) {
-          sessions = merged;
+          sessions = dedupeEmptySessions(merged, activeSessionId);
           if (!sessions.some((s) => s.id === activeSessionId)) {
             activeSessionId = sessions[0].id;
           }
-          renderView();
+          if (!isSendingPrompt && editingRawIdx < 0) renderView();
+          else renderHistoryRef();
         }
       })
       .catch(() => {});
@@ -2695,7 +3247,8 @@ EK.views = EK.views || {};
     if (EK.crossSync) {
       unsubCloudChat = EK.crossSync.onSyncEvent((ev) => {
         if (destroyed || !ev || ev.type !== 'chat_updated') return;
-        sessions = loadAllSessions();
+        if (isSendingPrompt || editingRawIdx >= 0) return;
+        sessions = dedupeEmptySessions(loadAllSessions(), activeSessionId);
         if (!sessions.some((s) => s.id === activeSessionId) && sessions.length) {
           activeSessionId = sessions[0].id;
         }
@@ -2717,6 +3270,9 @@ EK.views = EK.views || {};
 
     u.on(root, 'click', '[data-clear-chat]', () => {
       stopDictationCleanup({ cancel: true });
+      cancelActiveChatRequest({ showStoppedNotice: false });
+      editingRawIdx = -1;
+      editingDraftText = '';
       const curSess = getActiveSession();
       curSess.messages = [];
       curSess.title = 'Percakapan Baru';
@@ -2773,6 +3329,7 @@ EK.views = EK.views || {};
       clearTimeout(tutorCtTimer);
       document.documentElement.classList.remove('tutor-immersive-active');
       speakingMsgIdx = -1;
+      cancelActiveChatRequest({ showStoppedNotice: false });
       stopTtsWeb();
       stopDictationCleanup({ cancel: true });
       closeVoiceOverlayCleanup();
