@@ -1113,8 +1113,8 @@ EK.views = EK.views || {};
               isTeacher
                 ? u.esc(t('tutor.teacherThinking'))
                 : isHotsMode
-                  ? 'Raka sedang membedah soal HOTS...'
-                  : 'Raka sedang mengetik...'
+                  ? u.esc(t('tutor.thinkingDeep'))
+                  : u.esc(t('tutor.thinkingNormal'))
             }</div>
           </div>
         </div>`;
@@ -1207,14 +1207,14 @@ EK.views = EK.views || {};
                   </div>
                   <div class="tutor-bot-md md">${renderSafeMarkdown(m.text)}</div>
                   <div class="tutor-bot-actions">
-                    <button type="button" class="tutor-act-btn" data-copy-msg="${idx}" title="Salin jawaban">
-                      <i data-lucide="copy" class="ic-xs"></i><span>Salin</span>
+                    <button type="button" class="tutor-act-btn" data-copy-msg="${idx}" title="${u.esc(t('tutor.copyBtn'))}">
+                      <i data-lucide="copy" class="ic-xs"></i><span>${u.esc(t('tutor.copyBtn'))}</span>
                     </button>
-                    <button type="button" class="tutor-act-btn ${isSpeakingThis ? 'is-speaking' : ''}" data-speak-msg="${idx}" aria-pressed="${isSpeakingThis ? 'true' : 'false'}" title="${isSpeakingThis ? 'Hentikan suara' : 'Dengarkan jawaban'}">
-                      <i data-lucide="${isSpeakingThis ? 'square' : 'volume-2'}" class="ic-xs"></i><span>${isSpeakingThis ? 'Stop' : 'Dengarkan'}</span>
+                    <button type="button" class="tutor-act-btn ${isSpeakingThis ? 'is-speaking' : ''}" data-speak-msg="${idx}" aria-pressed="${isSpeakingThis ? 'true' : 'false'}" title="${u.esc(isSpeakingThis ? t('tutor.stopSpeakBtn') : t('tutor.listenBtn'))}">
+                      <i data-lucide="${isSpeakingThis ? 'square' : 'volume-2'}" class="ic-xs"></i><span>${u.esc(isSpeakingThis ? t('tutor.stopSpeakBtn') : t('tutor.listenBtn'))}</span>
                     </button>
-                    <button type="button" class="tutor-act-btn" data-regen-msg="${idx}" title="Jawab ulang pertanyaan ini">
-                      <i data-lucide="rotate-cw" class="ic-xs"></i><span>Jawab Ulang</span>
+                    <button type="button" class="tutor-act-btn" data-regen-msg="${idx}" title="${u.esc(t('tutor.regenBtn'))}">
+                      <i data-lucide="rotate-cw" class="ic-xs"></i><span>${u.esc(t('tutor.regenBtn'))}</span>
                     </button>
                   </div>
                 </div>
@@ -2757,9 +2757,20 @@ EK.views = EK.views || {};
     const unsubLang = store.on('language', () => {
       if (!destroyed) renderView();
     });
+    let tutorCtTimer = null;
+    const unsubContentTr = EK.contentTranslator && typeof EK.contentTranslator.onUpdate === 'function'
+      ? EK.contentTranslator.onUpdate((ev) => {
+          if (destroyed || !ev || (!ev.count && !ev.retryReady)) return;
+          const active = document.activeElement;
+          if (active && root.contains(active) && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) return;
+          clearTimeout(tutorCtTimer);
+          tutorCtTimer = setTimeout(() => { if (!destroyed) renderView(); }, 150);
+        })
+      : () => {};
 
     return () => {
       destroyed = true;
+      clearTimeout(tutorCtTimer);
       document.documentElement.classList.remove('tutor-immersive-active');
       speakingMsgIdx = -1;
       stopTtsWeb();
@@ -2769,6 +2780,7 @@ EK.views = EK.views || {};
       if (typeof unsubCloudChat === 'function') unsubCloudChat();
       try { unsubGrade(); } catch (e) {}
       try { unsubLang(); } catch (e) {}
+      try { unsubContentTr(); } catch (e) {}
     };
   };
 })();

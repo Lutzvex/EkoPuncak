@@ -69,12 +69,29 @@ function formatStopwatch(ms) {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${String(cs).padStart(2, '0')}`;
 }
 
-function getPosRoleLabel(nd, totalPosts) {
-  if (!nd) return 'Pos';
-  if (nd.type === 'basecamp' || nd.index === 0) return 'Basecamp · Titik Awal';
-  if (nd.type === 'summit' || nd.index >= totalPosts) return `Pos ${nd.index} · Puncak`;
-  if (nd.index === 1) return 'Pos 1 · Basecamp';
-  return `Pos ${nd.index} · Jalur Tengah`;
+function getPosRoleLabel(nd, totalPosts, t) {
+  if (!nd) return t('mtn.basecampLabel');
+  if (nd.type === 'basecamp' || nd.index === 0) return `${t('mtn.basecampLabel')} · ${t('mtn.basecampStart')}`;
+  if (nd.type === 'summit' || nd.index >= totalPosts) return `${t('mtn.posNodeLabel', { pos: nd.index })} · ${t('mtn.summitNodeLabel')}`;
+  if (nd.index === 1) return `${t('mtn.posNodeLabel', { pos: 1 })} · ${t('mtn.basecampLabel')}`;
+  return `${t('mtn.posNodeLabel', { pos: nd.index })} · ${t('mtn.midTrailLabel')}`;
+}
+
+function localizeBloomLabel(raw, t) {
+  const s = String(raw || '').toLowerCase();
+  if (!s) return t('mtn.bloomHotsGeneric');
+  if (s.includes('endless') || s.includes('maraton')) return t('mtn.bloomEndless');
+  if (s.includes('c1') && s.includes('c2')) return t('mtn.bloomC1C2');
+  if (s.includes('c2') && s.includes('c3')) return t('mtn.bloomC2C3');
+  if (s.includes('c3') && s.includes('c4')) return t('mtn.bloomC3C4');
+  if (s.includes('c4') && s.includes('c5')) return t('mtn.bloomC4C5');
+  if (s.includes('c5') && s.includes('c6')) return t('mtn.bloomC5C6');
+  if (s.includes('c4') && (s.includes('dalam') || s.includes('mendalam'))) return t('mtn.bloomC4Deep');
+  if (s.includes('c2')) return t('mtn.bloomC2');
+  if (s.includes('c3')) return t('mtn.bloomC3');
+  if (s.includes('c4')) return t('mtn.bloomC4');
+  if (s.includes('c5')) return t('mtn.bloomC5');
+  return raw;
 }
 
 function StarRow({ stars = 0, compact = false, mini = false }) {
@@ -319,7 +336,7 @@ export default function MountainScreen({ navigation }) {
             { color: sfxOn ? (lightMode ? '#047857' : '#A7F3D0') : (lightMode ? theme.muted : '#CBD5E1') },
           ]}
         >
-          SFX
+          {t(sfxOn ? 'mtn.sfxOn' : 'mtn.sfxOff')}
         </Text>
       </TouchableOpacity>
       <TouchableOpacity
@@ -341,7 +358,7 @@ export default function MountainScreen({ navigation }) {
             { color: bgmOn ? (lightMode ? '#047857' : '#A7F3D0') : (lightMode ? theme.muted : '#CBD5E1') },
           ]}
         >
-          BGM
+          {bgmOn ? 'BGM' : t('mtn.bgmOff')}
         </Text>
       </TouchableOpacity>
     </View>
@@ -581,7 +598,7 @@ export default function MountainScreen({ navigation }) {
                 style={[styles.backBtn, { backgroundColor: theme.elevated, borderColor: theme.border }]}
               >
                 <Ionicons name="arrow-back" size={18} color={theme.text} />
-                <Text style={[styles.backBtnTxt, { color: theme.text }]}>Peta 10 Level</Text>
+                <Text style={[styles.backBtnTxt, { color: theme.text }]}>{t('mtn.backToMap')}</Text>
               </TouchableOpacity>
               {renderAudioPills(activeMountain.level, true)}
             </View>
@@ -597,10 +614,9 @@ export default function MountainScreen({ navigation }) {
               </View>
             </View>
             <Text style={[styles.insideMtnSub, { color: theme.muted }]}>
-              {activeMountain.country} · {formatElevation(activeMountain)} · Bank Soal Kelas {userGrade}
+              {getDynamicText(`mtn:${activeMountain.id}:country`, activeMountain.country, { lang: languageCode, autoQueue: true })} · {formatElevation(activeMountain)} · {t('mtn.activeBankBadge', { grade: userGrade })}
             </Text>
 
-            {/* Stopwatch Speedrun */}
             <View
               style={[
                 styles.swRow,
@@ -613,7 +629,7 @@ export default function MountainScreen({ navigation }) {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
                 <Ionicons name="timer-outline" size={18} color="#D97706" />
                 <Text style={[styles.swLabel, { color: isDark ? '#FDE68A' : '#92400E' }]}>
-                  STOPWATCH: <Text style={{ fontWeight: '900' }}>{formatStopwatch(swElapsedMs)}</Text>
+                  {t('mtn.stopwatchLabel')}: <Text style={{ fontWeight: '900' }}>{formatStopwatch(swElapsedMs)}</Text>
                 </Text>
               </View>
               <TouchableOpacity onPress={handleToggleStopwatch} style={styles.swIconBtn}>
@@ -644,7 +660,7 @@ export default function MountainScreen({ navigation }) {
             />
             <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
               <Text style={[styles.rakaTipLabel, { color: isDark ? '#6EE7B7' : '#047857' }]}>
-                Tips Raka
+                {t('mtn.rakaTips')}
               </Text>
               <Text
                 style={[styles.rakaTipTxt, { color: isDark ? '#ECFDF5' : '#064E3B' }]}
@@ -655,14 +671,12 @@ export default function MountainScreen({ navigation }) {
             </View>
           </View>
 
-          {/* Container Peta Pos Pendakian WAJIB pakai <ImageBackground> agar Pos 1–3 langsung tampak di layar pertama */}
           <ImageBackground
             source={MOUNTAIN_CARDS[activeMountain.cardImageKey]}
             style={styles.posMapImageBg}
             imageStyle={{ borderRadius: 18, resizeMode: 'cover' }}
           >
             <View style={styles.posMapOverlay}>
-              {/* Header Hadiah Puncak: Nama Hadiah Utuh Tanpa Terpotong + 0/3 stars di Kanan Atas */}
               <View style={styles.chestBanner}>
                 <Image
                   source={MOUNTAIN_ICONS.icon_chest}
@@ -677,22 +691,21 @@ export default function MountainScreen({ navigation }) {
                 <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                   <View style={styles.chestTopRow}>
                     <Text style={styles.chestEyebrow} numberOfLines={1}>
-                      {activeEntry.stars >= 1 ? 'Hadiah Puncak Terbuka ✓' : 'Hadiah Puncak Ekspedisi'}
+                      {activeEntry.stars >= 1 ? `${t('mtn.rewardUnlockedBanner')} ✓` : t('mtn.rewardExpeditionBanner')}
                     </Text>
                     <View style={styles.chestStarPill}>
                       <StarRow stars={activeEntry.stars} mini />
                     </View>
                   </View>
                   <Text style={styles.chestTitle} numberOfLines={2}>
-                    {activeMountain.unlockAvatarRewardName}
+                    {getDynamicText(`mtn:${activeMountain.id}:reward`, activeMountain.unlockAvatarRewardName, { lang: languageCode, autoQueue: true })}
                   </Text>
                   <Text style={styles.chestSub} numberOfLines={1}>
-                    {`${completedPos}/${activeMountain.postCount} Pos selesai · ${qPerPos} Soal/Pos`}
+                    {`${t('mtn.posProgress', { done: completedPos, total: activeMountain.postCount })} · ${t('mtn.questionsPerPos', { count: qPerPos })}`}
                   </Text>
                 </View>
               </View>
 
-              {/* Daftar Pos Ringkas Berurutan: Pos 3 -> Pos 2 -> Pos 1 dengan garis penghubung tipis */}
               <View style={styles.posListStack}>
                 {orderedTopDown.map((nd, listIdx) => {
                   const idx = nd.index;
@@ -711,12 +724,12 @@ export default function MountainScreen({ navigation }) {
                     ? MOUNTAIN_ICONS.icon_basecamp
                     : MOUNTAIN_ICONS.icon_checkpoint;
 
-                  const roleTitle = getPosRoleLabel(nd, activeMountain.postCount);
+                  const roleTitle = getPosRoleLabel(nd, activeMountain.postCount, t);
                   const statusLabel = isDone
-                    ? `Selesai ${Math.max(1, posStars)}★`
+                    ? t('mtn.doneStars', { stars: Math.max(1, posStars) })
                     : isLocked
-                    ? 'Terkunci'
-                    : 'Siap Didaki';
+                    ? t('mtn.lockedLabel')
+                    : t('mtn.readyToClimb');
                   const statusBg = isDone
                     ? 'rgba(16,185,129,0.28)'
                     : isLocked
@@ -740,8 +753,8 @@ export default function MountainScreen({ navigation }) {
                               );
                             }
                             Alert.alert(
-                              'Pos Masih Terkunci',
-                              `Selesaikan Pos ${idx - 1} terlebih dahulu untuk membuka ${roleTitle}.`
+                              t('mtn.lockedAlertTitle'),
+                              t('mtn.unlockPrevPos', { pos: idx - 1 })
                             );
                             return;
                           }
@@ -809,7 +822,7 @@ export default function MountainScreen({ navigation }) {
 
                           <View style={styles.posRowBottom}>
                             <Text style={styles.posRowMeta} numberOfLines={1}>
-                              {nd.elevation.toLocaleString('id-ID')} {activeMountain.elevationUnit || 'mdpl'} · {qPerPos} Soal · {maxO2} O₂
+                              {nd.elevation.toLocaleString('id-ID')} {activeMountain.elevationUnit || 'mdpl'} · {qPerPos} {t('qb.questionsUnit')} · {maxO2} O₂
                             </Text>
 
                             {!isLocked && (
@@ -820,7 +833,7 @@ export default function MountainScreen({ navigation }) {
                                 ]}
                               >
                                 <Text style={styles.posActionTxt}>
-                                  {isDone ? 'Ulangi' : isSummit ? 'Taklukkan →' : 'Mulai →'}
+                                  {isDone ? t('mtn.repeatPosBtn') : isSummit ? t('mtn.conquerBtn') : `${t('mtn.startPosBtn')} →`}
                                 </Text>
                               </View>
                             )}
@@ -865,11 +878,11 @@ export default function MountainScreen({ navigation }) {
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={styles.primaryClimbTitle} numberOfLines={1}>
                   {allPosCleared
-                    ? `Ulangi Puncak — Pos ${activeMountain.postCount}`
-                    : `Mulai Mendaki — Pos ${nextFrontierNode.index}`}
+                    ? t('mtn.repeatSummitPos', { pos: activeMountain.postCount })
+                    : t('mtn.startClimbPos', { pos: nextFrontierNode.index })}
                 </Text>
                 <Text style={styles.primaryClimbSub} numberOfLines={1}>
-                  {`${getPosRoleLabel(nextFrontierNode, activeMountain.postCount)} · ${qPerPos} Soal HOTS · ${maxO2} O₂`}
+                  {`${getPosRoleLabel(nextFrontierNode, activeMountain.postCount, t)} · ${t('qb.hotsQuestionsUnit', { count: qPerPos })} · ${maxO2} O₂`}
                 </Text>
               </View>
               <Ionicons name="arrow-forward-circle" size={24} color="#022C22" />
@@ -904,8 +917,8 @@ export default function MountainScreen({ navigation }) {
         <QuizBattleModal
           visible={quizOpen}
           loading={quizLoading}
-          title={`${activeMountain.name} • ${quizPosNode?.label || 'Pos'}`}
-          subtitle={`Kelas ${userGrade} • Lv.${activeMountain.difficultyTier} (${activeMountain.bloomRange})`}
+          title={`${activeMountain.name} • ${t('mtn.posNodeLabel', { pos: quizPosNode?.index || 1 })}`}
+          subtitle={`${t('common.gradeLabel', { grade: userGrade })} • Lv.${activeMountain.difficultyTier} (${localizeBloomLabel(activeMountain.bloomRange, t)})`}
           questions={quizQuestions.map((q) => translateQuestionObject(q, { lang: languageCode, autoQueue: true }))}
           maxOxygen={maxO2}
           hapticsEnabled={hapticsOn}
@@ -1142,13 +1155,13 @@ export default function MountainScreen({ navigation }) {
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.lvTitle, { color: lv.isSecret ? '#FFF1F2' : theme.text }]}>
-                  {lv.title}
+                  {getDynamicText(`mtn:lv:${lv.level}:title`, lv.title, { lang: languageCode, autoQueue: true })}
                 </Text>
                 <Text
                   style={[styles.lvSub, { color: lv.isSecret ? '#FECDD3' : theme.muted }]}
                   numberOfLines={2}
                 >
-                  {lv.bloomLabel} • {t('mtn.questionsPerPos', { count: lv.questionsPerPos })} • {maxOxygenForLevel(lv.level)} O₂
+                  {localizeBloomLabel(lv.bloomLabel, t)} • {t('mtn.questionsPerPos', { count: lv.questionsPerPos })} • {maxOxygenForLevel(lv.level)} O₂
                 </Text>
               </View>
             </View>
@@ -1174,8 +1187,8 @@ export default function MountainScreen({ navigation }) {
                   ? MOUNTAIN_BY_ID.everest
                   : MOUNTAINS.find((x) => x.order === mtn.order - 1);
                 const lockHint = mtn.isSecret
-                  ? 'Taklukkan Mount Everest (≥1★) untuk membuka Mars!'
-                  : `Taklukkan ${prevMtn ? prevMtn.name : 'gunung sebelumnya'} (≥1★)`;
+                  ? t('mtn.lockMarsHint')
+                  : t('mtn.lockPrevMountain', { name: prevMtn ? prevMtn.name : 'Level 1' });
                 const statusBadgeLabel = isLocked
                   ? t('mtn.lockedLabel')
                   : isConquered
@@ -1252,7 +1265,7 @@ export default function MountainScreen({ navigation }) {
                             {mtn.name}
                           </Text>
                           <Text style={styles.mtnCardSub} numberOfLines={1}>
-                            {mtn.country} · {formatElevation(mtn)}
+                            {getDynamicText(`mtn:${mtn.id}:country`, mtn.country, { lang: languageCode, autoQueue: true })} · {formatElevation(mtn)}
                           </Text>
                           <View style={styles.mtnCardFootRow}>
                             <Text style={styles.posCountTxt}>

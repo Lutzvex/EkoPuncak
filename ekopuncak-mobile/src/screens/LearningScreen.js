@@ -36,7 +36,7 @@ import {
 } from '../utils/pdf-generator';
 import { COLORS, GRADE_THEME } from '../theme/colors';
 import { T, useContentTranslationTick } from '../i18n/LiveTranslatorContext';
-import { translateChapterMetaObject, translatePdfDocObject } from '../i18n/content-translator';
+import { getDynamicText, translateChapterFullObject, translateChapterMetaObject, translatePdfDocObject } from '../i18n/content-translator';
 import TactileButton from '../components/TactileButton';
 
 export default function LearningScreen({ navigation, route }) {
@@ -138,11 +138,16 @@ export default function LearningScreen({ navigation, route }) {
     );
   }, [reviewSlices, q]);
 
-  const activeVid = useMemo(() => {
+  const activeReaderChapter = useMemo(() => {
     if (!readerChapter) return null;
-    const vids = readerChapter.videos || [];
+    return translateChapterFullObject(readerChapter, { lang: languageCode, autoQueue: true });
+  }, [readerChapter, languageCode, trTick]);
+
+  const activeVid = useMemo(() => {
+    if (!activeReaderChapter) return null;
+    const vids = activeReaderChapter.videos || [];
     return vids.find((v) => v.id === selectedVidId) || vids[0] || null;
-  }, [readerChapter, selectedVidId]);
+  }, [activeReaderChapter, selectedVidId]);
 
   const activeCheatSheetDoc = useMemo(
     () =>
@@ -226,13 +231,13 @@ export default function LearningScreen({ navigation, route }) {
                 { color: tb.section === 'review_utbk' ? theme.indigo : gTheme.dark },
               ]}
             >
-              {tb.badge}
+              {getDynamicText(`tb:${tb.id}:badge`, tb.badge, { lang: languageCode, autoQueue: true })}
             </Text>
           </View>
           {done ? (
             <View style={[styles.badgePill, { backgroundColor: '#DCFCE7' }]}>
               <Ionicons name="checkmark-circle" size={12} color="#15803D" />
-              <Text style={[styles.badgeTxt, { color: '#15803D' }]}>Sudah Dibaca</Text>
+              <Text style={[styles.badgeTxt, { color: '#15803D' }]}>{t('learn.pdfAlreadyRead')}</Text>
             </View>
           ) : (
             <Text style={{ fontSize: 11, fontWeight: '800', color: theme.muted }}>
@@ -242,12 +247,14 @@ export default function LearningScreen({ navigation, route }) {
         </View>
 
         <Text style={[styles.metaRange, { color: gTheme.dark }]}>
-          {`${tb.bookPageRange} · ${tb.pageCount} hlm · ${tb.sizeLabel}`}
+          {`${tb.bookPageRange} · ${tb.pageCount} ${t('common.pagesShort')} · ${tb.sizeLabel}`}
         </Text>
-        <T style={[styles.cardTitle, { color: theme.text }]}>{tb.title}</T>
-        <T style={[styles.cardSub, { color: theme.muted }]} numberOfLines={2}>
-          {tb.subtitle}
-        </T>
+        <Text style={[styles.cardTitle, { color: theme.text }]}>
+          {getDynamicText(`tb:${tb.id}:title`, tb.title, { lang: languageCode, autoQueue: true })}
+        </Text>
+        <Text style={[styles.cardSub, { color: theme.muted }]} numberOfLines={2}>
+          {getDynamicText(`tb:${tb.id}:sub`, tb.subtitle, { lang: languageCode, autoQueue: true })}
+        </Text>
 
         <View style={{ gap: 8, marginTop: 8 }}>
           <TouchableOpacity
@@ -255,7 +262,7 @@ export default function LearningScreen({ navigation, route }) {
             style={[styles.actBtn, { backgroundColor: gTheme.color, width: '100%' }]}
           >
             <Ionicons name="book-outline" size={14} color="#FFFFFF" />
-            <T style={styles.actBtnWhite}>Baca Bab Ini</T>
+            <Text style={styles.actBtnWhite}>{t('learn.readChapterPdf')}</Text>
           </TouchableOpacity>
           <View style={styles.btnRow}>
             <TouchableOpacity
@@ -263,7 +270,7 @@ export default function LearningScreen({ navigation, route }) {
               style={[styles.actBtn, { backgroundColor: theme.elevated, borderColor: theme.border, borderWidth: 1, flex: 1 }]}
             >
               <Ionicons name="download-outline" size={14} color={theme.text} />
-              <T style={[styles.actBtnDark, { color: theme.text }]} numberOfLines={1}>Unduh</T>
+              <Text style={[styles.actBtnDark, { color: theme.text }]} numberOfLines={1}>{t('common.download')}</Text>
             </TouchableOpacity>
             {linkedChapter ? (
               <TouchableOpacity
@@ -271,7 +278,7 @@ export default function LearningScreen({ navigation, route }) {
                 style={[styles.actBtn, { backgroundColor: theme.amberSoft, borderColor: '#FDE68A', borderWidth: 1, flex: 1 }]}
               >
                 <Ionicons name="flash-outline" size={13} color="#B45309" />
-                <T style={[styles.actBtnDark, { color: '#B45309' }]} numberOfLines={1}>Cheat Sheet</T>
+                <Text style={[styles.actBtnDark, { color: '#B45309' }]} numberOfLines={1}>{t('learn.openCheatSheet')}</Text>
               </TouchableOpacity>
             ) : null}
           </View>
@@ -377,8 +384,8 @@ export default function LearningScreen({ navigation, route }) {
             onChangeText={setSearchQuery}
             placeholder={
               mainTab === 'pdfs'
-                ? tr(`Cari buku paket bab atau Cheat Sheet Kelas ${userGrade}...`)
-                : tr(`Cari bab atau video materi Kelas ${userGrade}...`)
+                ? t('learn.searchPdfsPlaceholder', { grade: userGrade })
+                : t('learn.searchVideosPlaceholder', { grade: userGrade })
             }
             placeholderTextColor={theme.faint}
             style={[styles.searchInput, { color: theme.text }]}
@@ -393,24 +400,26 @@ export default function LearningScreen({ navigation, route }) {
         {/* TAB 1: KURIKULUM & VIDEO */}
         {mainTab === 'curriculum' ? (
           <View style={{ gap: 10 }}>
-            {/* Ringkasan & Filter Cepat */}
             <View style={[styles.summaryStrip, { backgroundColor: gTheme.soft, borderColor: gTheme.color }]}>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: gTheme.dark, marginBottom: 8, lineHeight: 17 }}>
+                {t(`learn.gradeDesc${userGrade}`)}
+              </Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                 <View style={[styles.statTag, { backgroundColor: '#FFFFFF' }]}>
                   <Text style={{ fontSize: 11, fontWeight: '900', color: gTheme.dark }}>
-                    {`${gradeChapters.length} Bab · ${videosWatchedCount}/${gradeVideos.length} Video`}
+                    {`${gradeChapters.length} ${t('common.chapterWord')} · ${videosWatchedCount}/${gradeVideos.length} ${t('common.videos')}`}
                   </Text>
                 </View>
                 <View style={[styles.statTag, { backgroundColor: '#DCFCE7' }]}>
                   <Text style={{ fontSize: 11, fontWeight: '900', color: '#15803D' }}>
-                    {`${tbReadCount}/${allGradeTextbooks.length} PDF Dibaca`}
+                    {t('learn.pdfReadBadge', { done: tbReadCount, total: allGradeTextbooks.length })}
                   </Text>
                 </View>
               </View>
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
                 {[
-                  { id: 'all', label: `Semua Bab (${gradeChapters.length})` },
-                  { id: 'bookmarks', label: `Bookmark (${bookmarkedGradeVideos.length})` },
+                  { id: 'all', label: `${t('qb.all')} (${gradeChapters.length})` },
+                  { id: 'bookmarks', label: t('learn.tabBookmarkCount', { count: bookmarkedGradeVideos.length }) },
                 ].map((f) => {
                   const act = videoFilter === f.id;
                   return (
@@ -438,12 +447,12 @@ export default function LearningScreen({ navigation, route }) {
               bookmarkedGradeVideos.length === 0 ? (
                 <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
                   <Ionicons name="bookmark-outline" size={26} color={theme.muted} />
-                  <T style={{ fontWeight: '800', fontSize: 13.5, color: theme.text, marginTop: 6 }}>
-                    Belum ada video disimpan
-                  </T>
-                  <T style={{ fontSize: 12, color: theme.muted, marginTop: 4, textAlign: 'center' }}>
-                    Buka salah satu bab lalu ketuk Simpan Bookmark pada video favoritmu.
-                  </T>
+                  <Text style={{ fontWeight: '800', fontSize: 13.5, color: theme.text, marginTop: 6 }}>
+                    {t('learn.noBookmarks')}
+                  </Text>
+                  <Text style={{ fontSize: 12, color: theme.muted, marginTop: 4, textAlign: 'center' }}>
+                    {t('learn.noBookmarksHint')}
+                  </Text>
                 </View>
               ) : (
                 bookmarkedGradeVideos.map((v) => {
@@ -465,10 +474,10 @@ export default function LearningScreen({ navigation, route }) {
                           color={done ? COLORS.green : gTheme.color}
                         />
                       </View>
-                      <T style={[styles.cardTitle, { color: theme.text }]}>{v.title}</T>
-                      <T style={[styles.cardSub, { color: theme.muted }]}>
-                        {`${v.chapterTitle} · ${v.channel}`}
-                      </T>
+                      <Text style={[styles.cardTitle, { color: theme.text }]}>{v.title}</Text>
+                      <Text style={[styles.cardSub, { color: theme.muted }]}>
+                        {`${ch?.title || v.chapterTitle} · ${v.channel}`}
+                      </Text>
                     </TouchableOpacity>
                   );
                 })
@@ -496,15 +505,15 @@ export default function LearningScreen({ navigation, route }) {
                       <TouchableOpacity onPress={() => openChapterModal(ch)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                         <View style={[styles.posBadge, { backgroundColor: gTheme.soft }]}>
                           <Text style={{ fontSize: 10.5, fontWeight: '900', color: gTheme.dark }} numberOfLines={1}>
-                            {`Bab ${ch.no}`}
+                            {`${t('common.chapterWord')} ${ch.no}`}
                           </Text>
                         </View>
                         <View style={{ flex: 1, minWidth: 0 }}>
-                          <T style={[styles.cardTitle, { color: theme.text }]} numberOfLines={2}>
+                          <Text style={[styles.cardTitle, { color: theme.text }]} numberOfLines={2}>
                             {ch.title}
-                          </T>
+                          </Text>
                           <Text style={{ fontSize: 11.5, fontWeight: '700', color: theme.muted, marginTop: 2 }} numberOfLines={1}>
-                            {`${chPct}%${mastered ? ' · Tuntas' : ''} · ${doneV}/${chVids.length} Video${mappedTb ? ` · ${mappedTb.bookPageRange}` : ''}`}
+                            {`${chPct}%${mastered ? ` · ${t('learn.doneShort')}` : ''} · ${doneV}/${chVids.length} ${t('common.videos')}${mappedTb ? ` · ${mappedTb.bookPageRange}` : ''}`}
                           </Text>
                         </View>
                         <Ionicons
@@ -532,7 +541,7 @@ export default function LearningScreen({ navigation, route }) {
                               style={{ fontSize: 11.5, fontWeight: '800', color: tbDone ? '#15803D' : gTheme.dark }}
                               numberOfLines={1}
                             >
-                              {`Buku Paket (PDF Bab)${tbDone ? ' ✓' : ''}`}
+                              {`${t('learn.readChapterPdf')}${tbDone ? ' ✓' : ''}`}
                             </Text>
                           </TouchableOpacity>
                         ) : null}
@@ -547,7 +556,7 @@ export default function LearningScreen({ navigation, route }) {
                           ]}
                         >
                           <Ionicons name="flash-outline" size={13} color="#B45309" />
-                          <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#B45309' }}>Cheat Sheet</Text>
+                          <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#B45309' }}>{t('learn.openCheatSheet')}</Text>
                         </TouchableOpacity>
                       </View>
                     </View>
@@ -557,15 +566,13 @@ export default function LearningScreen({ navigation, route }) {
             )}
           </View>
         ) : (
-          // TAB 2: BUKU PAKET & RANGKUMAN
           <View style={{ gap: 12 }}>
-            {/* Filter Semua / Buku Paket Bab / Cheat Sheet */}
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingRight: 20 }}>
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 {[
-                  { id: 'all', label: `Semua (${allGradeTextbooks.length + gradeChapters.length})` },
-                  { id: 'textbook', label: `Buku Paket Bab (${chapterSlices.length + reviewSlices.length})` },
-                  { id: 'cheatsheet', label: `Cheat Sheet (${gradeChapters.length})` },
+                  { id: 'all', label: `${t('qb.all')} (${allGradeTextbooks.length + gradeChapters.length})` },
+                  { id: 'textbook', label: `${t('learn.textbookFilter')} (${chapterSlices.length + reviewSlices.length})` },
+                  { id: 'cheatsheet', label: `${t('learn.cheatSheetFilter')} (${gradeChapters.length})` },
                 ].map((f) => {
                   const act = pdfFilter === f.id;
                   return (
@@ -589,7 +596,6 @@ export default function LearningScreen({ navigation, route }) {
               </View>
             </ScrollView>
 
-            {/* BANNER ATAS: BUKU PAKET RESMI KEMENDIKBUDRISTEK */}
             {officialBook && showTextbooks ? (
               <View
                 style={[
@@ -604,32 +610,34 @@ export default function LearningScreen({ navigation, route }) {
                   <View style={[styles.badgePill, { backgroundColor: gTheme.color }]}>
                     <Ionicons name="book" size={12} color="#FFFFFF" />
                     <Text style={[styles.badgeTxt, { color: '#FFFFFF' }]}>
-                      {`BUKU PAKET RESMI · KELAS ${userGrade}`}
+                      {t('learn.officialBookBadge', { grade: userGrade })}
                     </Text>
                   </View>
                   {bookDone ? (
                     <View style={[styles.badgePill, { backgroundColor: '#DCFCE7' }]}>
                       <Ionicons name="checkmark-circle" size={12} color="#15803D" />
-                      <Text style={[styles.badgeTxt, { color: '#15803D' }]}>Sudah Dibaca</Text>
+                      <Text style={[styles.badgeTxt, { color: '#15803D' }]}>{t('learn.pdfAlreadyRead')}</Text>
                     </View>
                   ) : (
                     <Text style={{ fontSize: 11, fontWeight: '900', color: '#B45309' }}>+15 XP</Text>
                   )}
                 </View>
 
-                <T style={[styles.bannerTitle, { color: theme.text }]}>{officialBook.bookTitle}</T>
+                <Text style={[styles.bannerTitle, { color: theme.text }]}>
+                  {getDynamicText(`tb:${officialBook.id}:title`, officialBook.bookTitle, { lang: languageCode, autoQueue: true })}
+                </Text>
                 <Text style={{ fontSize: 12, fontWeight: '800', color: gTheme.dark, marginTop: 2 }}>
                   {officialBook.publisher}
                 </Text>
                 <Text style={{ fontSize: 11.5, fontWeight: '700', color: theme.muted, marginTop: 4 }}>
-                  {`${officialBook.edition} · ISBN ${officialBook.isbn} · ${officialBook.bookPageRange} · ${officialBook.pageCount} hlm · ${officialBook.sizeLabel}`}
+                  {`${officialBook.edition} · ISBN ${officialBook.isbn} · ${officialBook.bookPageRange} · ${officialBook.pageCount} ${t('common.pagesShort')} · ${officialBook.sizeLabel}`}
                 </Text>
 
                 {userGrade === 10 ? (
                   <View style={styles.k10Highlight}>
                     <Ionicons name="sparkles" size={15} color="#0284C7" />
                     <Text style={{ flex: 1, fontSize: 11.5, fontWeight: '800', color: '#0369A1', lineHeight: 17 }}>
-                      {`${officialBook.specialNote} — Ringkas tanpa Sejarah, Sosiologi & Geografi.`}
+                      {getDynamicText(`tb:${officialBook.id}:note`, `${officialBook.specialNote} — Ringkas tanpa Sejarah, Sosiologi & Geografi.`, { lang: languageCode, autoQueue: true })}
                     </Text>
                   </View>
                 ) : null}
@@ -640,7 +648,7 @@ export default function LearningScreen({ navigation, route }) {
                     style={[styles.actBtn, { backgroundColor: COLORS.green, flex: 1, paddingVertical: 11 }]}
                   >
                     <Ionicons name="book-outline" size={15} color="#FFFFFF" />
-                    <T style={styles.actBtnWhite}>Baca Buku Utuh</T>
+                    <Text style={styles.actBtnWhite}>{t('learn.readFullBook')}</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     onPress={() => handleDownloadTextbook(officialBook)}
@@ -655,49 +663,46 @@ export default function LearningScreen({ navigation, route }) {
                     ]}
                   >
                     <Ionicons name="download-outline" size={15} color={theme.text} />
-                    <T style={[styles.actBtnDark, { color: theme.text }]}>Unduh PDF Utuh</T>
+                    <Text style={[styles.actBtnDark, { color: theme.text }]}>{t('common.downloadPdf')}</Text>
                   </TouchableOpacity>
                 </View>
               </View>
             ) : null}
 
-            {/* GRID POTONGAN PDF PER BAB */}
             {showTextbooks ? (
               <View style={{ gap: 10 }}>
-                <T style={[styles.sectionHead, { color: theme.text }]}>
-                  {`Buku Paket per Bab · Kelas ${userGrade} (${visibleSlices.length} PDF)`}
-                </T>
+                <Text style={[styles.sectionHead, { color: theme.text }]}>
+                  {`${t('learn.textbookFilter')} · ${t('common.gradeLabel', { grade: userGrade })} (${visibleSlices.length} PDF)`}
+                </Text>
                 <View style={isTablet ? { flexDirection: 'row', flexWrap: 'wrap', gap: 12 } : { gap: 10 }}>
                   {visibleSlices.map(renderTextbookSliceCard)}
                 </View>
               </View>
             ) : null}
 
-            {/* KHUSUS KELAS 12: LAMPIRAN REVIEW UTBK (BUKU KELAS XII 2022) */}
             {showTextbooks && userGrade === 12 && visibleReviews.length > 0 ? (
               <View style={[styles.reviewBox, { backgroundColor: theme.bgSoft, borderColor: theme.indigo }]}>
-                <T style={[styles.sectionHead, { color: theme.indigo }]}>
-                  Lampiran Review UTBK (Buku Kelas XII 2022)
-                </T>
-                <T style={{ fontSize: 11.5, color: theme.muted, marginBottom: 6 }}>
-                  Potongan Pembangunan Ekonomi & APBN/APBD dari buku Kelas XII 2022 untuk pemantapan SNBT.
-                </T>
+                <Text style={[styles.sectionHead, { color: theme.indigo }]}>
+                  {t('learn.utbkAppendixTitle')}
+                </Text>
+                <Text style={{ fontSize: 11.5, color: theme.muted, marginBottom: 6 }}>
+                  {t('learn.utbkAppendixSub')}
+                </Text>
                 <View style={isTablet ? { flexDirection: 'row', flexWrap: 'wrap', gap: 12 } : { gap: 10 }}>
                   {visibleReviews.map(renderTextbookSliceCard)}
                 </View>
               </View>
             ) : null}
 
-            {/* CHEAT SHEET EKOPUNCAK */}
             {showCheatSheets ? (
               <View style={{ gap: 10, marginTop: 4 }}>
-                <T style={[styles.sectionHead, { color: theme.text }]}>
-                  {`Cheat Sheet Rumus & Poin Inti (${visibleChapters.length})`}
-                </T>
+                <Text style={[styles.sectionHead, { color: theme.text }]}>
+                  {`${t('learn.cheatSheetFilter')} (${visibleChapters.length})`}
+                </Text>
                 <View style={isTablet ? { flexDirection: 'row', flexWrap: 'wrap', gap: 12 } : { gap: 10 }}>
                   {visibleChapters.map((ch) => {
                     const csDone = isPdfRead(`${ch.id}-cheatsheet`);
-                    const shortT = String(ch.title || '').replace(/^Bab\s+\d+\s*:\s*/i, '').trim();
+                    const shortT = String(ch.title || '').replace(/^(?:Bab|Chapter)\s+\d+\s*:\s*/i, '').trim();
                     return (
                       <View
                         key={`cs-${ch.id}`}
@@ -710,27 +715,27 @@ export default function LearningScreen({ navigation, route }) {
                       <View style={styles.rowBetween}>
                         <View style={[styles.badgePill, { backgroundColor: theme.amberSoft }]}>
                           <Ionicons name="flash" size={11} color="#B45309" />
-                          <Text style={[styles.badgeTxt, { color: '#B45309' }]}>{`Cheat Sheet · Bab ${ch.no}`}</Text>
+                          <Text style={[styles.badgeTxt, { color: '#B45309' }]}>{`${t('learn.openCheatSheet')} · ${t('common.chapterWord')} ${ch.no}`}</Text>
                         </View>
                         <Text style={{ fontSize: 11, fontWeight: '800', color: csDone ? '#15803D' : theme.muted }}>
-                          {csDone ? '✓ Sudah Dibaca' : '2 hlm · +15 XP'}
+                          {csDone ? `✓ ${t('learn.pdfAlreadyRead')}` : `2 ${t('common.pagesShort')} · +15 XP`}
                         </Text>
                       </View>
-                      <T style={[styles.cardTitle, { color: theme.text }]}>{shortT}</T>
+                      <Text style={[styles.cardTitle, { color: theme.text }]}>{shortT}</Text>
                       <View style={styles.btnRow}>
                         <TouchableOpacity
                           onPress={() => setCheatSheetModal(ch)}
                           style={[styles.actBtn, { backgroundColor: gTheme.color, flex: 1 }]}
                         >
                           <Ionicons name="flash-outline" size={14} color="#FFFFFF" />
-                          <T style={styles.actBtnWhite}>Baca Ringkasan</T>
+                          <Text style={styles.actBtnWhite}>{t('learn.readSummary')}</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
                           onPress={() => downloadAndSharePdf(ch, 'cheatsheet')}
                           style={[styles.actBtn, { backgroundColor: theme.elevated, borderColor: theme.border, borderWidth: 1 }]}
                         >
                           <Ionicons name="download-outline" size={14} color={theme.text} />
-                          <T style={[styles.actBtnDark, { color: theme.text }]}>Unduh</T>
+                          <Text style={[styles.actBtnDark, { color: theme.text }]}>{t('common.download')}</Text>
                         </TouchableOpacity>
                       </View>
                       </View>
@@ -756,7 +761,9 @@ export default function LearningScreen({ navigation, route }) {
               <View style={[styles.badgePill, { backgroundColor: gTheme.soft }]}>
                 <Ionicons name="book" size={12} color={gTheme.dark} />
                 <Text style={[styles.badgeTxt, { color: gTheme.dark }]}>
-                  {textbookModal?.badge || 'Buku Paket Resmi'}
+                  {textbookModal?.badge
+                    ? getDynamicText(`tb:${textbookModal.id}:badge`, textbookModal.badge, { lang: languageCode, autoQueue: true })
+                    : t('learn.officialBookBadge', { grade: userGrade })}
                 </Text>
               </View>
               <TouchableOpacity
@@ -767,30 +774,32 @@ export default function LearningScreen({ navigation, route }) {
               </TouchableOpacity>
             </View>
 
-            <T style={[styles.sheetTitle, { color: theme.text }]}>{textbookModal?.title}</T>
-            <Text style={{ fontSize: 12, fontWeight: '800', color: gTheme.dark, marginTop: 4 }}>
-              {`${textbookModal?.bookPageRange || ''} · ${textbookModal?.pageCount || 0} Halaman · ${textbookModal?.sizeLabel || ''}`}
+            <Text style={[styles.sheetTitle, { color: theme.text }]}>
+              {textbookModal ? getDynamicText(`tb:${textbookModal.id}:title`, textbookModal.title, { lang: languageCode, autoQueue: true }) : ''}
             </Text>
-            <T style={{ fontSize: 12.5, color: theme.muted, marginTop: 6, lineHeight: 19 }}>
-              {textbookModal?.subtitle}
-            </T>
+            <Text style={{ fontSize: 12, fontWeight: '800', color: gTheme.dark, marginTop: 4 }}>
+              {`${textbookModal?.bookPageRange || ''} · ${textbookModal?.pageCount || 0} ${t('common.pagesShort')} · ${textbookModal?.sizeLabel || ''}`}
+            </Text>
+            <Text style={{ fontSize: 12.5, color: theme.muted, marginTop: 6, lineHeight: 19 }}>
+              {textbookModal?.subtitle ? getDynamicText(`tb:${textbookModal.id}:sub`, textbookModal.subtitle, { lang: languageCode, autoQueue: true }) : ''}
+            </Text>
 
             {busyAction ? (
               <View style={{ paddingVertical: 14, alignItems: 'center', gap: 6 }}>
                 <ActivityIndicator color={gTheme.color} />
-                <Text style={{ fontSize: 12, fontWeight: '700', color: theme.muted }}>Menyiapkan dokumen PDF…</Text>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: theme.muted }}>{t('common.translating')}</Text>
               </View>
             ) : null}
 
             <View style={{ gap: 10, marginTop: 16 }}>
               <TactileButton
-                title="Baca PDF Sekarang (Browser Layar Penuh)"
+                title={t('learn.readChapterPdf')}
                 color={gTheme.color}
                 borderBottomColor={gTheme.dark}
                 onPress={() => textbookModal && handleOpenTextbookBrowser(textbookModal)}
               />
               <TactileButton
-                title="Bagikan / Simpan Offline (.PDF)"
+                title={t('common.downloadPdf')}
                 color={COLORS.indigo}
                 borderBottomColor={COLORS.indigoDark}
                 onPress={() => textbookModal && handleDownloadTextbook(textbookModal)}
@@ -798,8 +807,8 @@ export default function LearningScreen({ navigation, route }) {
               <TactileButton
                 title={
                   textbookModal && isPdfRead(textbookModal.id)
-                    ? '✓ Sudah Dibaca (+15 XP Diterima)'
-                    : 'Tandai Selesai Dibaca (+15 XP)'
+                    ? `✓ ${t('learn.pdfAlreadyRead')}`
+                    : t('learn.markPdfDone')
                 }
                 color={COLORS.green}
                 borderBottomColor={COLORS.greenDark}
@@ -810,9 +819,8 @@ export default function LearningScreen({ navigation, route }) {
         </View>
       </Modal>
 
-      {/* MODAL DETAIL BAB (VIDEO + BUKU PAKET + CHEAT SHEET + MATERI) */}
       <Modal
-        visible={Boolean(readerChapter)}
+        visible={Boolean(activeReaderChapter)}
         animationType="slide"
         onRequestClose={() => setReaderChapter(null)}
       >
@@ -825,11 +833,11 @@ export default function LearningScreen({ navigation, route }) {
           >
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={{ fontSize: 11, fontWeight: '800', color: gTheme.dark }}>
-                {`Bab ${readerChapter?.no || 1} · Kelas ${readerChapter?.grade_level || userGrade} · ${(readerChapter?.videos || []).length} Video`}
+                {`${t('common.chapterWord')} ${activeReaderChapter?.no || 1} · ${t('common.gradeLabel', { grade: activeReaderChapter?.grade_level || userGrade })} · ${(activeReaderChapter?.videos || []).length} ${t('common.videos')}`}
               </Text>
-              <T style={{ fontSize: 15, fontWeight: '900', color: theme.text }} numberOfLines={2}>
-                {readerChapter?.title}
-              </T>
+              <Text style={{ fontSize: 15, fontWeight: '900', color: theme.text }} numberOfLines={2}>
+                {activeReaderChapter?.title}
+              </Text>
             </View>
             <TouchableOpacity
               onPress={() => setReaderChapter(null)}
@@ -840,36 +848,79 @@ export default function LearningScreen({ navigation, route }) {
           </View>
 
           <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: bottomPad + 28, gap: 12 }}>
-            {/* Buku Paket Resmi & Cheat Sheet Bab Ini */}
-            {readerChapter ? (() => {
-              const tb = getTextbookForChapter(readerChapter.id);
-              const tbDone = tb ? isPdfRead(tb.id) : false;
-              const csDone = isPdfRead(`${readerChapter.id}-cheatsheet`);
+            {activeReaderChapter ? (() => {
+              const chDet = unifiedProgress?.chaptersById?.[activeReaderChapter.id];
+              const comp = chDet?.components || {};
+              const videoDone = comp.video?.done ?? 0;
+              const videoTotal = comp.video?.total ?? (activeReaderChapter.videos || []).length;
+              const pdfDone = comp.pdf?.done ?? 0;
+              const pdfTotal = comp.pdf?.total ?? 1;
+              const artDone = Boolean(comp.article?.done);
+              const quizDone = Boolean(comp.quiz?.done);
+              const rows = [
+                { label: t('learn.chkVideo'), status: `${videoDone}/${videoTotal}`, ok: videoTotal > 0 && videoDone >= videoTotal },
+                { label: t('learn.chkPdf'), status: `${pdfDone}/${pdfTotal}`, ok: pdfTotal > 0 && pdfDone >= pdfTotal },
+                { label: t('learn.chkArticle'), status: artDone ? t('learn.articleRead') : t('learn.articleUnread'), ok: artDone },
+                { label: t('learn.chkQuiz'), status: quizDone ? t('common.done') : '0/1', ok: quizDone },
+              ];
               return (
                 <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-                  <T style={[styles.sectionHead, { color: theme.text }]}>Buku Paket Resmi & Cheat Sheet</T>
+                  <View style={styles.rowBetween}>
+                    <Text style={[styles.sectionHead, { color: theme.text, marginBottom: 0 }]}>{t('learn.checklistTitle')}</Text>
+                    <Text style={{ fontSize: 12, fontWeight: '900', color: gTheme.dark }}>{`${chDet?.progress ?? 0}%`}</Text>
+                  </View>
+                  <View style={{ gap: 6, marginTop: 4 }}>
+                    {rows.map((r, ri) => (
+                      <View key={ri} style={styles.rowBetween}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
+                          <Ionicons
+                            name={r.ok ? 'checkmark-circle' : 'ellipse-outline'}
+                            size={15}
+                            color={r.ok ? COLORS.green : theme.muted}
+                          />
+                          <Text style={{ fontSize: 12, fontWeight: '700', color: theme.text, flex: 1 }}>{r.label}</Text>
+                        </View>
+                        <Text style={{ fontSize: 11.5, fontWeight: '800', color: r.ok ? '#15803D' : theme.muted }}>
+                          {r.status}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              );
+            })() : null}
+
+            {activeReaderChapter ? (() => {
+              const tb = getTextbookForChapter(activeReaderChapter.id);
+              const tbDone = tb ? isPdfRead(tb.id) : false;
+              const csDone = isPdfRead(`${activeReaderChapter.id}-cheatsheet`);
+              return (
+                <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                  <Text style={[styles.sectionHead, { color: theme.text }]}>{t('learn.tabPdfs')}</Text>
                   {tb ? (
                     <View style={{ gap: 6, paddingTop: 6 }}>
                       <Text style={{ fontSize: 11.5, fontWeight: '800', color: gTheme.dark }}>
-                        {`${tb.badge} · ${tb.bookPageRange} · ${tb.pageCount} hlm · ${tb.sizeLabel}`}
+                        {`${getDynamicText(`tb:${tb.id}:badge`, tb.badge, { lang: languageCode, autoQueue: true })} · ${tb.bookPageRange} · ${tb.pageCount} ${t('common.pagesShort')} · ${tb.sizeLabel}`}
                       </Text>
-                      <T style={{ fontSize: 13, fontWeight: '800', color: theme.text }}>{tb.title}</T>
+                      <Text style={{ fontSize: 13, fontWeight: '800', color: theme.text }}>
+                        {getDynamicText(`tb:${tb.id}:title`, tb.title, { lang: languageCode, autoQueue: true })}
+                      </Text>
                       <View style={styles.btnRow}>
                         <TouchableOpacity
                           onPress={() => setTextbookModal(tb)}
                           style={[styles.actBtn, { backgroundColor: gTheme.color, flex: 1 }]}
                         >
                           <Ionicons name="book-outline" size={14} color="#FFFFFF" />
-                          <T style={styles.actBtnWhite}>{tbDone ? 'Baca Lagi ✓' : 'Baca Buku Paket'}</T>
+                          <Text style={styles.actBtnWhite}>{tbDone ? `${t('learn.readChapterPdf')} ✓` : t('learn.readChapterPdf')}</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
-                          onPress={() => setCheatSheetModal(readerChapter)}
+                          onPress={() => setCheatSheetModal(activeReaderChapter)}
                           style={[styles.actBtn, { backgroundColor: theme.amberSoft, borderColor: '#FDE68A', borderWidth: 1 }]}
                         >
                           <Ionicons name="flash-outline" size={14} color="#B45309" />
-                          <T style={[styles.actBtnDark, { color: '#B45309' }]}>
-                            {csDone ? 'Cheat Sheet ✓' : 'Cheat Sheet'}
-                          </T>
+                          <Text style={[styles.actBtnDark, { color: '#B45309' }]}>
+                            {csDone ? `${t('learn.openCheatSheet')} ✓` : t('learn.openCheatSheet')}
+                          </Text>
                         </TouchableOpacity>
                       </View>
                     </View>
@@ -878,10 +929,9 @@ export default function LearningScreen({ navigation, route }) {
               );
             })() : null}
 
-            {/* Video 3 Kategori */}
             <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              <T style={[styles.sectionHead, { color: theme.text }]}>Video Pembelajaran 3 Kategori</T>
-              {(readerChapter?.videos || []).map((v, idx) => {
+              <Text style={[styles.sectionHead, { color: theme.text }]}>{t('learn.openMaterialVideos')}</Text>
+              {(activeReaderChapter?.videos || []).map((v, idx) => {
                 const isAct = activeVid && v.id === activeVid.id;
                 const done = watchedList.includes(v.id);
                 const bm = bookmarkList.includes(v.id);
@@ -907,11 +957,11 @@ export default function LearningScreen({ navigation, route }) {
                     />
                     <View style={{ flex: 1 }}>
                       <Text style={{ fontSize: 10.5, fontWeight: '900', color: gTheme.dark }}>
-                        {`${v.categoryPill} · ${v.duration}${bm ? ' · Disimpan' : ''}`}
+                        {`${v.categoryPill} · ${v.duration}${bm ? ` · ${t('learn.bookmarked')}` : ''}`}
                       </Text>
-                      <T style={{ fontSize: 12.5, fontWeight: '800', color: theme.text }}>
+                      <Text style={{ fontSize: 12.5, fontWeight: '800', color: theme.text }}>
                         {`${idx + 1}. ${v.title}`}
-                      </T>
+                      </Text>
                       <Text style={{ fontSize: 11, color: theme.muted }}>{v.channel}</Text>
                     </View>
                   </TouchableOpacity>
@@ -926,29 +976,29 @@ export default function LearningScreen({ navigation, route }) {
                         if (!activeVid.url) return;
                         try {
                           const ok = await Linking.canOpenURL(activeVid.url);
-                          if (!ok) throw new Error('Tidak ada aplikasi pemutar video.');
+                          if (!ok) throw new Error('No video player available.');
                           await Linking.openURL(activeVid.url);
                         } catch (e) {
-                          Alert.alert('Gagal Membuka Video', 'Pastikan aplikasi YouTube atau browser tersedia dan koneksi internet aktif.');
+                          Alert.alert(t('learn.playVideoBtn'), tr('Pastikan aplikasi YouTube atau browser tersedia dan koneksi internet aktif.'));
                         }
                       }}
                       style={[styles.actBtn, { backgroundColor: '#EF4444', flex: 1 }]}
                     >
                       <Ionicons name="play" size={13} color="#FFFFFF" />
-                      <T style={styles.actBtnWhite}>Putar YouTube</T>
+                      <Text style={styles.actBtnWhite}>{t('learn.playVideoBtn')}</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       onPress={() => {
-                        const added = watchVideoItem(activeVid.id, readerChapter.id);
+                        const added = watchVideoItem(activeVid.id, activeReaderChapter.id);
                         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-                        Alert.alert(added ? 'Selesai (+20 XP)' : 'Sudah Ditonton', added ? 'Progres video tersimpan!' : 'Video sudah ditandai selesai.');
+                        Alert.alert(added ? t('learn.markWatched') : t('learn.watchedDone'), added ? tr('Progres video tersimpan!') : tr('Video sudah ditandai selesai.'));
                       }}
                       style={[styles.actBtn, { backgroundColor: COLORS.green, flex: 1 }]}
                     >
                       <Ionicons name="checkmark-circle-outline" size={14} color="#FFFFFF" />
-                      <T style={styles.actBtnWhite}>
-                        {watchedList.includes(activeVid.id) ? 'Selesai ✓' : 'Selesai (+20 XP)'}
-                      </T>
+                      <Text style={styles.actBtnWhite}>
+                        {watchedList.includes(activeVid.id) ? `${t('learn.watchedDone')} ✓` : t('learn.markWatched')}
+                      </Text>
                     </TouchableOpacity>
                   </View>
 
@@ -962,9 +1012,9 @@ export default function LearningScreen({ navigation, route }) {
                         size={14}
                         color={theme.text}
                       />
-                      <T style={[styles.actBtnDark, { color: theme.text }]}>
-                        {bookmarkList.includes(activeVid.id) ? 'Tersimpan' : 'Bookmark'}
-                      </T>
+                      <Text style={[styles.actBtnDark, { color: theme.text }]}>
+                        {bookmarkList.includes(activeVid.id) ? t('learn.bookmarked') : t('learn.saveBookmark')}
+                      </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       onPress={() => {
@@ -972,14 +1022,14 @@ export default function LearningScreen({ navigation, route }) {
                         navigation.navigate('MainTabs', {
                           screen: 'EkoTutor',
                           params: {
-                            prefillPrompt: `Jelaskan konsep inti dari "${activeVid.title}" pada ${readerChapter.title} beserta 1 contoh soal HOTS!`,
+                            prefillPrompt: `Jelaskan konsep inti dari "${activeVid.title}" pada ${activeReaderChapter.title} beserta 1 contoh soal HOTS!`,
                           },
                         });
                       }}
                       style={[styles.actBtn, { backgroundColor: theme.indigoSoft, flex: 1 }]}
                     >
                       <Ionicons name="sparkles-outline" size={14} color={theme.indigo} />
-                      <T style={[styles.actBtnDark, { color: theme.indigo }]}>Tanya EkoTutor AI</T>
+                      <Text style={[styles.actBtnDark, { color: theme.indigo }]}>{t('learn.askTutorVideo')}</Text>
                     </TouchableOpacity>
                   </View>
 
@@ -987,39 +1037,38 @@ export default function LearningScreen({ navigation, route }) {
                     value={noteDraft}
                     onChangeText={setNoteDraft}
                     multiline
-                    placeholder={tr('Catatan pribadi video ini…')}
+                    placeholder={t('learn.videoNotePlaceholder')}
                     placeholderTextColor={theme.faint}
                     style={[styles.noteInput, { backgroundColor: theme.inputBg, borderColor: theme.border, color: theme.text }]}
                   />
                   <TouchableOpacity
                     onPress={() => {
                       saveVideoNote(activeVid.id, noteDraft);
-                      Alert.alert('Tersimpan', 'Catatan video pribadimu sudah tersinkron!');
+                      Alert.alert(t('learn.noteSavedTitle'), t('learn.noteSavedSub'));
                     }}
                     style={[styles.actBtn, { backgroundColor: COLORS.indigo }]}
                   >
                     <Ionicons name="save-outline" size={14} color="#FFFFFF" />
-                    <T style={styles.actBtnWhite}>Simpan Catatan</T>
+                    <Text style={styles.actBtnWhite}>{t('learn.saveVideoNoteBtn')}</Text>
                   </TouchableOpacity>
                 </View>
               ) : null}
             </View>
 
-            {/* Ringkasan Materi & Rumus */}
             <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              <T style={[styles.sectionHead, { color: theme.text }]}>Ringkasan Materi</T>
-              {(readerChapter?.sections || []).map((s, idx) => (
+              <Text style={[styles.sectionHead, { color: theme.text }]}>{t('learn.chapterSummaryTitle')}</Text>
+              {(activeReaderChapter?.sections || []).map((s, idx) => (
                 <View key={idx} style={{ marginTop: 8 }}>
-                  <T style={{ fontWeight: '800', fontSize: 13, color: theme.text }}>{`• ${s.h}`}</T>
-                  <T style={{ fontSize: 12.5, color: theme.textSecondary, lineHeight: 19, marginTop: 2 }}>{s.p}</T>
+                  <Text style={{ fontWeight: '800', fontSize: 13, color: theme.text }}>{`• ${s.h}`}</Text>
+                  <Text style={{ fontSize: 12.5, color: theme.textSecondary, lineHeight: 19, marginTop: 2 }}>{s.p}</Text>
                 </View>
               ))}
             </View>
 
             <TactileButton
-              title="Tandai Materi Bab Selesai (+30 XP)"
+              title={t('learn.markArticleDone')}
               onPress={() => {
-                markChapterStudied(readerChapter.id);
+                markChapterStudied(activeReaderChapter.id);
                 setReaderChapter(null);
               }}
             />
@@ -1089,23 +1138,23 @@ export default function LearningScreen({ navigation, route }) {
 
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <TactileButton
-                title="Unduh / Bagikan"
+                title={t('common.downloadPdf')}
                 color={COLORS.indigo}
                 borderBottomColor={COLORS.indigoDark}
                 onPress={async () => {
                   if (!cheatSheetModal) return;
                   const res = await downloadAndSharePdf(cheatSheetModal, 'cheatsheet');
-                  if (!res.ok) Alert.alert('Unduh PDF', res.error || 'Gagal menyiapkan PDF.');
+                  if (!res.ok) Alert.alert(t('common.downloadPdf'), res.error || tr('Gagal menyiapkan PDF.'));
                 }}
                 style={{ flex: 1 }}
               />
               <TactileButton
-                title={activeCheatSheetDoc && isPdfRead(activeCheatSheetDoc.id) ? 'Sudah Dibaca ✓' : 'Selesai (+15 XP)'}
+                title={activeCheatSheetDoc && isPdfRead(activeCheatSheetDoc.id) ? `${t('learn.pdfAlreadyRead')} ✓` : t('learn.markPdfDone')}
                 onPress={() => {
                   if (!activeCheatSheetDoc) return;
                   const added = markPdfRead(activeCheatSheetDoc.id, activeCheatSheetDoc.chapterId);
                   Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-                  Alert.alert(added ? 'Cheat Sheet Selesai (+15 XP)' : 'Sudah Tercatat', added ? '+15 XP ditambahkan!' : 'Ringkasan ini sudah ditandai selesai.');
+                  Alert.alert(added ? t('learn.markPdfDone') : t('learn.pdfAlreadyRead'), added ? tr('+15 XP ditambahkan!') : tr('Ringkasan ini sudah ditandai selesai.'));
                 }}
                 style={{ flex: 1 }}
               />

@@ -603,8 +603,26 @@ EK.views = EK.views || {};
       const bossClearedCount = bosses.filter((b) => S.challenges && S.challenges.bossCleared && S.challenges.bossCleared[b.chapterId]).length;
 
       const t = (k, p) => (EK.t ? EK.t(k, p) : k);
-      const lc = (txt) => (EK.i18n && EK.i18n.localizeContent ? EK.i18n.localizeContent(txt) : txt);
+      const lc = (txt, itemId = null) => (EK.i18n && EK.i18n.localizeContent ? EK.i18n.localizeContent(txt, itemId) : txt);
       const stripEmojis = (txt) => String(txt || '').replace(/(?:[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]\uFE0F?\s*)/gu, '').trim();
+      const QUEST_KEY_MAP = {
+        'dq-hots': 'dqHots',
+        'dq-video': 'dqVideo',
+        'dq-pdf': 'dqPdf',
+        'dq-mountain': 'dqMountain',
+        'wq-hots50': 'wqHots50',
+        'wq-streak7': 'wqStreak7',
+        'wq-battle3': 'wqBattle3',
+      };
+      const locQuest = (q, field) => {
+        const base = q && QUEST_KEY_MAP[q.id];
+        if (base) {
+          const key = `quest.${base}.${field}`;
+          const val = t(key, { grade: myGrade });
+          if (val && val !== key) return val;
+        }
+        return lc(q ? q[field === 'cta' ? 'ctaLabel' : field] : '', q ? `q:${q.id}:${field}` : null);
+      };
 
       const rankSummary = myIdx >= 0
         ? `#${myIdx + 1} / ${list.length} · ${t('common.gradeLabel', { grade: myGrade })} · ${scopeTab === 'league' ? viewLeague.name : scopeTab === 'school' ? u.esc(S.user.school) : t('common.gradeLabel', { grade: myGrade })} (${u.num(mySeasonXp, 0)} ${t('season.xpLabel')} · ${t('season.totalXpLabel')}: ${u.num(S.user.xp, 0)} XP)`
@@ -634,8 +652,8 @@ EK.views = EK.views || {};
               <span class="badge t-gold">+${q.xp} XP</span>
             </div>
             <div>
-              <h4 class="h-card c-ink">${u.esc(lc(q.title))}</h4>
-              <p class="t-xs fw-6 c-muted mt-1">${u.esc(lc(q.desc))}</p>
+              <h4 class="h-card c-ink">${u.esc(locQuest(q, 'title'))}</h4>
+              <p class="t-xs fw-6 c-muted mt-1">${u.esc(locQuest(q, 'desc'))}</p>
             </div>
             <div class="mt-auto pt-2">
               <div class="flex justify-between t-xs fw-8 c-muted mb-1">
@@ -650,7 +668,7 @@ EK.views = EK.views || {};
                   <i data-lucide="gift" class="ic-xs"></i><span>${u.esc(t('lb.claimXpBtn', { xp: q.xp }))}</span>
                 </button>
               ` : `
-                <a href="${q.ctaHash}" class="btn btn-white btn-sm btn-block">${u.esc(lc(q.ctaLabel))} →</a>
+                <a href="${q.ctaHash}" class="btn btn-white btn-sm btn-block">${u.esc(locQuest(q, 'cta'))} →</a>
               `}
             </div>
           </div>`;
@@ -756,7 +774,7 @@ EK.views = EK.views || {};
                     <span class="badge badge-outline">${metrics.speedrunBest || 0}</span>
                   </div>
                   <h4 class="h-section c-ink mt-2">${u.esc(t('lb.speedrunTitle'))} · ${u.esc(t('common.gradeLabel', { grade: myGrade }))}</h4>
-                  <p class="t-sm fw-6 c-muted mt-1">Jawab sebanyak mungkin soal cepat khusus ${u.esc(t('common.gradeLabel', { grade: myGrade }))} dalam waktu 3 menit tanpa henti! (+12 XP)</p>
+                  <p class="t-sm fw-6 c-muted mt-1">${u.esc(t('lb.speedrunDesc', { grade: myGrade }))}</p>
                   <button type="button" data-play-speedrun class="btn btn-gold btn-lg btn-block mt-4">
                     <i data-lucide="zap"></i><span>${u.esc(t('lb.speedrunBtn'))}</span>
                   </button>
@@ -773,7 +791,7 @@ EK.views = EK.views || {};
                 <!-- Mini-Mode 2: Sudden Death 1 Nyawa -->
                 <div class="card card-pad t-red" style="border-color:#EF4444">
                   <div class="flex items-center justify-between gap-2">
-                    <span class="badge t-red badge-solid"><i data-lucide="crosshair" class="ic-xs"></i><span>MINI-MODE 2 · 1 NYAWA</span></span>
+                    <span class="badge t-red badge-solid"><i data-lucide="crosshair" class="ic-xs"></i><span>MINI-MODE 2 · ${u.esc(t('lb.suddenDeathLives'))}</span></span>
                     <span class="badge badge-outline">Streak: <b>${metrics.suddenDeathBest || 0}</b></span>
                   </div>
                   <h4 class="h-section c-ink mt-2">${u.esc(t('lb.suddenDeathTitle'))} · ${u.esc(t('common.gradeLabel', { grade: myGrade }))}</h4>
@@ -795,8 +813,8 @@ EK.views = EK.views || {};
               <div class="stack-4">
                 <div class="well p-4 flex items-center justify-between flex-wrap gap-2">
                   <div>
-                    <div class="fw-9 t-sm c-ink inline-flex items-center gap-2"><i data-lucide="swords" class="ic-sm c-red"></i><span>${u.esc(t('lb.bossBattleTitle'))} (20 Soal · ≥ 14/20)</span></div>
-                    <div class="t-xs fw-6 c-muted mt-1">Progres Bab ≥ 50% → +250 XP</div>
+                    <div class="fw-9 t-sm c-ink inline-flex items-center gap-2"><i data-lucide="swords" class="ic-sm c-red"></i><span>${u.esc(t('lb.bossBattleTitle'))} (20 ${u.esc(t('qb.questionsUnit'))} · ≥ 14/20)</span></div>
+                    <div class="t-xs fw-6 c-muted mt-1">${u.esc(t('lb.bossUnlockHint'))}</div>
                   </div>
                   <span class="badge t-gold">${bossClearedCount}/${bosses.length}</span>
                 </div>
@@ -1095,7 +1113,8 @@ EK.views = EK.views || {};
       const xp = Number(b.dataset.questXp) || 50;
       if (store.claimQuest && store.claimQuest(qId, period, xp, b)) {
         u.confetti(100);
-        u.toast(`🎁 Hadiah Misi +${xp} XP berhasil diklaim!`, { type: 'success' });
+        const msg = EK.t ? EK.t('dash.questClaimedToast', { xp }) : `Hadiah Misi +${xp} XP berhasil diklaim!`;
+        u.toast(msg, { type: 'success' });
         render();
       }
     });
@@ -1130,7 +1149,16 @@ EK.views = EK.views || {};
 
     const unsubLb = store.on('leaderboard', () => safeRender());
     const unsubChange = store.on('change', () => safeRender());
+    const unsubLang = store.on('language', () => safeRender());
     const unsubGrade = store.on('grade', () => { loadCloudData(); });
+    let lbCtTimer = null;
+    const unsubContentTr = EK.contentTranslator && typeof EK.contentTranslator.onUpdate === 'function'
+      ? EK.contentTranslator.onUpdate((ev) => {
+          if (destroyed || !ev || (!ev.count && !ev.retryReady)) return;
+          clearTimeout(lbCtTimer);
+          lbCtTimer = setTimeout(() => safeRender(), 120);
+        })
+      : () => {};
     const onProgressUpdated = () => safeRender();
     window.addEventListener('eko:progress-updated', onProgressUpdated);
     const unsubRt = (EK.db && EK.db.realtime && typeof EK.db.realtime.subscribeProfilesAndMountain === 'function')
@@ -1141,10 +1169,13 @@ EK.views = EK.views || {};
 
     return () => {
       destroyed = true;
+      clearTimeout(lbCtTimer);
       window.removeEventListener('eko:progress-updated', onProgressUpdated);
       unsubLb();
       unsubChange();
+      try { unsubLang(); } catch (e) {}
       try { unsubGrade(); } catch (e) {}
+      try { unsubContentTr(); } catch (e) {}
       try { unsubRt(); } catch (e) {}
     };
   };

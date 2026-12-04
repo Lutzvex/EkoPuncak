@@ -256,11 +256,11 @@ EK.views = EK.views || {};
                   <!-- Catatan Pribadi per Video -->
                   <div class="pt-3" style="border-top:2px dashed var(--line)">
                     <div class="flex items-center justify-between gap-2 mb-2">
-                      <label class="t-xs fw-8 c-ink" for="vidNoteBox">${u.esc(lc('Catatan Pribadi Video Ini', 'learn:vidNoteLbl'))}</label>
+                      <label class="t-xs fw-8 c-ink" for="vidNoteBox">${u.esc(t('learn.videoNoteLabel'))}</label>
                       <span class="t-xs fw-7 c-muted" data-note-status>${savedNote ? `✓ ${u.esc(t('common.saved'))}` : ''}</span>
                     </div>
                     <div class="flex gap-2 flex-wrap">
-                      <textarea id="vidNoteBox" data-vid-note="${curVid.id}" class="input flex-1" rows="2" placeholder="${u.esc(lc('Catat rumus penting, definisi, atau pertanyaan dari video ini…', 'learn:vidNotePh'))}" style="min-height:58px">${u.esc(savedNote)}</textarea>
+                      <textarea id="vidNoteBox" data-vid-note="${curVid.id}" class="input flex-1" rows="2" placeholder="${u.esc(t('learn.videoNotePlaceholder'))}" style="min-height:58px">${u.esc(savedNote)}</textarea>
                       <button type="button" data-save-vid-note="${curVid.id}" class="btn btn-tint btn-sm" style="align-self:flex-end">
                         <i data-lucide="save"></i><span>${u.esc(t('common.save'))}</span>
                       </button>
@@ -303,7 +303,7 @@ EK.views = EK.views || {};
                       ${csDone ? `<span class="badge t-green">✓ ${u.esc(t('learn.pdfAlreadyRead'))}</span>` : `<span class="t-xs fw-8 c-muted">2 ${u.esc(t('common.pagesShort'))} · +15 XP</span>`}
                     </div>
                     <div class="fw-8 t-sm c-ink">${u.esc(t('learn.cheatSheetFilter'))} — ${u.esc(ch.title)}</div>
-                    <p class="t-xs fw-6 c-muted">${u.esc(lc('Ringkasan cepat rumus inti, kata kunci pembeda, dan trik anti-jebakan ujian HOTS.', 'learn:csSummary'))}</p>
+                    <p class="t-xs fw-6 c-muted">${u.esc(t('learn.cheatSheetDesc'))}</p>
                     <div class="flex items-center gap-2 mt-auto pt-2">
                       <button type="button" data-open-pdf="${ch.id}" data-pdf-type="cheatsheet" class="btn btn-tint btn-sm flex-1">
                         <i data-lucide="zap" class="ic-xs"></i><span>${u.esc(t('learn.openCheatSheet'))}</span>
@@ -347,7 +347,7 @@ EK.views = EK.views || {};
                 <div class="mt-6">
                   <div class="eyebrow mb-2">${u.esc(t('learn.exampleTitle'))}</div>
                   <div class="q-card mb-3">
-                    <div class="t-xs fw-8 c-tint uppercase mb-1">${u.esc(lc('Studi Kasus Ekonomi', 'learn:caseStudy'))}</div>
+                    <div class="t-xs fw-8 c-tint uppercase mb-1">${u.esc(t('learn.caseStudyLabel'))}</div>
                     <p class="fw-7 c-ink">${u.esc(ch.example.q)}</p>
                   </div>
                   <div class="steps">
@@ -355,7 +355,7 @@ EK.views = EK.views || {};
                   </div>
                   <div class="answer-box mt-3">
                     <i data-lucide="award"></i>
-                    <span>${u.esc(lc('Hasil Akhir:', 'learn:finalRes'))} ${u.esc(ch.example.a)}</span>
+                    <span>${u.esc(t('learn.finalResultLabel'))} ${u.esc(ch.example.a)}</span>
                   </div>
                 </div>
 
@@ -376,7 +376,7 @@ EK.views = EK.views || {};
                 <div class="card-head">
                   <div>
                     <div class="eyebrow">${u.esc(t('common.chapterWord'))} ${ch.no}</div>
-                    <h3 class="h-section c-ink mt-1">${u.esc(lc('Latihan Soal Pilihan Ganda (A–E)', 'learn:quizHeading'))}</h3>
+                    <h3 class="h-section c-ink mt-1">${u.esc(t('learn.quizHeading'))}</h3>
                   </div>
                   <span class="badge t-gold"><i data-lucide="zap"></i>+25 XP</span>
                 </div>
@@ -388,23 +388,23 @@ EK.views = EK.views || {};
             <div class="stack-5">
               <div class="card card-pad" data-ch-checklist-box>
                 <div class="eyebrow">${u.esc(t('learn.chapterMastery'))} (≥ 80%)</div>
-                <h3 class="h-card c-ink mt-1 mb-3">${u.esc(lc('Checklist Penguasaan (4 Komponen)', 'learn:chkTitle'))}</h3>
+                <h3 class="h-card c-ink mt-1 mb-3">${u.esc(t('learn.checklistTitle'))}</h3>
                 <ul class="checklist">
                   <li>
                     <span class="check-dot ${watchedCount >= chVideos.length && chVideos.length ? 'on' : ''}"><i data-lucide="check"></i></span>
-                    <span>${u.esc(t('common.videos'))} 40% (${watchedCount}/${chVideos.length} · +20 XP)</span>
+                    <span>${u.esc(t('learn.chkVideo'))} (${watchedCount}/${chVideos.length} · +20 XP)</span>
                   </li>
                   <li>
                     <span class="check-dot ${readPdfsCount >= totalChDocs ? 'on' : ''}"><i data-lucide="check"></i></span>
-                    <span>${u.esc(t('learn.tabPdfs'))} 25% (${readPdfsCount}/${totalChDocs} · +15 XP)</span>
+                    <span>${u.esc(t('learn.chkPdf'))} (${readPdfsCount}/${totalChDocs} · +15 XP)</span>
                   </li>
                   <li>
                     <span class="check-dot ${readDone ? 'on' : ''}"><i data-lucide="check"></i></span>
-                    <span>${u.esc(readDone ? t('learn.articleRead') : t('learn.articleUnread'))} (10%)</span>
+                    <span>${u.esc(t('learn.chkArticle'))} · ${u.esc(readDone ? t('learn.articleRead') : t('learn.articleUnread'))}</span>
                   </li>
                   <li>
                     <span class="check-dot ${quizPassed ? 'on' : ''}"><i data-lucide="check"></i></span>
-                    <span>${u.esc(lc('Kuis Evaluasi Bab', 'learn:chkQuiz'))} 25% (${st.quiz != null ? `${st.quiz}/${ch.quiz.length}` : '—'})</span>
+                    <span>${u.esc(t('learn.chkQuiz'))} (${st.quiz != null ? `${st.quiz}/${ch.quiz.length}` : '—'})</span>
                   </li>
                 </ul>
               </div>
@@ -592,8 +592,8 @@ EK.views = EK.views || {};
                 <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
                   <div>
                     <div class="eyebrow" style="color:var(--indigo)">SNBT / TKA</div>
-                    <h3 class="h-card c-ink mt-1">${u.esc(lc('Lampiran Review UTBK (Buku Kelas XII 2022)', 'learn:utbkAppTitle'))}</h3>
-                    <p class="t-xs fw-6 c-muted mt-1">${u.esc(lc('Potongan bab Pembangunan Ekonomi & APBN/APBD dari buku Kelas XII 2022 untuk pemantapan UTBK.', 'learn:utbkAppSub'))}</p>
+                    <h3 class="h-card c-ink mt-1">${u.esc(t('learn.utbkAppendixTitle'))}</h3>
+                    <p class="t-xs fw-6 c-muted mt-1">${u.esc(t('learn.utbkAppendixSub'))}</p>
                   </div>
                   <span class="badge t-indigo">${visibleReviewSlices.length} PDF</span>
                 </div>
@@ -713,7 +713,7 @@ EK.views = EK.views || {};
                         <span class="badge t-sky">${u.esc(t('learn.masteredPct', { pct: gradePct }))}</span>
                       </div>
                       <h2 class="h-section c-ink mt-2">${u.esc(t('learn.curriculumTitle', { grade: myGrade }))} — ${allGradeChapters.length} ${u.esc(t('common.chapterWord'))} &amp; ${allGradeVideos.length} ${u.esc(t('common.videos'))}</h2>
-                      <p class="t-xs fw-7 c-muted mt-1">${u.esc(lc(gMeta.desc, `learn:gdesc:${myGrade}`))}</p>
+                      <p class="t-xs fw-7 c-muted mt-1">${u.esc(t(`learn.gradeDesc${myGrade}`))}</p>
                     </div>
                   </div>
                   <div class="search learn-search-box">
@@ -728,7 +728,7 @@ EK.views = EK.views || {};
                     <i data-lucide="layers"></i><span>${allGradeChapters.length} ${u.esc(t('common.chapterWord'))} · ${allGradeVideos.length} ${u.esc(t('common.videos'))}</span>
                   </button>
                   <button type="button" data-vfilter="bookmarks" class="btn ${videoListFilter === 'bookmarks' ? 'btn-gold' : 'btn-white'} btn-sm">
-                    <i data-lucide="bookmark"></i><span>Bookmark (${bookmarkedVideos.length})</span>
+                    <i data-lucide="bookmark"></i><span>${u.esc(t('learn.tabBookmarkCount', { count: bookmarkedVideos.length }))}</span>
                   </button>
                   <button type="button" data-tab="pdfs" class="btn btn-white btn-sm">
                     <i data-lucide="book-open"></i><span>${u.esc(t('learn.tabPdfs'))} (${tbTotal} PDF)</span>
@@ -739,7 +739,7 @@ EK.views = EK.views || {};
               ${videoListFilter === 'bookmarks' ? (
                 bookmarkedVideos.length === 0 ? `
                   <div class="card card-pad text-center">
-                    <p class="fw-8 c-ink">${u.esc(lc(`Belum ada video yang di-bookmark di Kelas ${myGrade}.`, `learn:noBm:${myGrade}`))}</p>
+                    <p class="fw-8 c-ink">${u.esc(t('learn.noBookmarks', { grade: myGrade }))}</p>
                   </div>` : `
                   <div class="cols-3 stagger">
                     ${bookmarkedVideos.map((v) => {
@@ -1021,23 +1021,23 @@ EK.views = EK.views || {};
       if (checkEl) {
         checkEl.innerHTML = `
           <div class="eyebrow">${u.esc(t('learn.chapterMastery'))} (≥ 80%)</div>
-          <h3 class="h-card c-ink mt-1 mb-3">${u.esc(lc('Checklist Penguasaan (4 Komponen)', 'learn:chkTitle'))}</h3>
+          <h3 class="h-card c-ink mt-1 mb-3">${u.esc(t('learn.checklistTitle'))}</h3>
           <ul class="checklist">
             <li>
               <span class="check-dot ${watchedCount >= chVideos.length && chVideos.length ? 'on' : ''}"><i data-lucide="check"></i></span>
-              <span>${u.esc(t('common.videos'))} 40% (${watchedCount}/${chVideos.length} · +20 XP)</span>
+              <span>${u.esc(t('learn.chkVideo'))} (${watchedCount}/${chVideos.length} · +20 XP)</span>
             </li>
             <li>
               <span class="check-dot ${readPdfsCount >= totalChDocs ? 'on' : ''}"><i data-lucide="check"></i></span>
-              <span>${u.esc(t('learn.tabPdfs'))} 25% (${readPdfsCount}/${totalChDocs} · +15 XP)</span>
+              <span>${u.esc(t('learn.chkPdf'))} (${readPdfsCount}/${totalChDocs} · +15 XP)</span>
             </li>
             <li>
               <span class="check-dot ${readDone ? 'on' : ''}"><i data-lucide="check"></i></span>
-              <span>${u.esc(readDone ? t('learn.articleRead') : t('learn.articleUnread'))} (10%)</span>
+              <span>${u.esc(t('learn.chkArticle'))} · ${u.esc(readDone ? t('learn.articleRead') : t('learn.articleUnread'))}</span>
             </li>
             <li>
               <span class="check-dot ${quizPassed ? 'on' : ''}"><i data-lucide="check"></i></span>
-              <span>${u.esc(lc('Kuis Evaluasi Bab', 'learn:chkQuiz'))} 25% (${st.quiz != null ? `${st.quiz}/${ch.quiz.length}` : '—'})</span>
+              <span>${u.esc(t('learn.chkQuiz'))} (${st.quiz != null ? `${st.quiz}/${ch.quiz.length}` : '—'})</span>
             </li>
           </ul>`;
         u.icons(checkEl);
@@ -1067,7 +1067,7 @@ EK.views = EK.views || {};
     let ctTimer = null;
     const unsubCt = EK.contentTranslator && typeof EK.contentTranslator.onUpdate === 'function'
       ? EK.contentTranslator.onUpdate((detail) => {
-          if (destroyed || !detail || !detail.count) return;
+          if (destroyed || !detail || (!detail.count && !detail.retryReady)) return;
           clearTimeout(ctTimer);
           ctTimer = setTimeout(() => {
             if (destroyed) return;

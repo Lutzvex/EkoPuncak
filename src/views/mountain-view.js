@@ -194,13 +194,13 @@ EK.views = EK.views || {};
       const clsExtra = isLightSurface ? 'light-surface' : '';
       return `
         <div class="mtn-audio-bar">
-          <button type="button" class="mtn-audio-pill ${clsExtra} ${sfxOn ? 'on' : ''}" data-toggle-exp-sfx aria-pressed="${sfxOn}" title="Toggle Efek Suara (SFX)">
+          <button type="button" class="mtn-audio-pill ${clsExtra} ${sfxOn ? 'on' : ''}" data-toggle-exp-sfx aria-pressed="${sfxOn}" title="${u.escapeHtml(EK.t(sfxOn ? 'mtn.sfxOn' : 'mtn.sfxOff'))}">
             <i data-lucide="${sfxOn ? 'volume-2' : 'volume-x'}" class="ic-xs"></i>
-            <span>SFX ${sfxOn ? 'Aktif' : 'Mati'}</span>
+            <span>${u.escapeHtml(EK.t(sfxOn ? 'mtn.sfxOn' : 'mtn.sfxOff'))}</span>
           </button>
-          <button type="button" class="mtn-audio-pill ${clsExtra} ${bgmOn ? 'on' : ''}" data-toggle-exp-bgm aria-pressed="${bgmOn}" title="Toggle Musik Latar (BGM 22%)">
+          <button type="button" class="mtn-audio-pill ${clsExtra} ${bgmOn ? 'on' : ''}" data-toggle-exp-bgm aria-pressed="${bgmOn}" title="${u.escapeHtml(bgmOn ? 'BGM 22%' : EK.t('mtn.bgmOff'))}">
             <i data-lucide="${bgmOn ? 'music' : 'music-2'}" class="ic-xs"></i>
-            <span>BGM ${bgmOn ? '22%' : 'Mati'}</span>
+            <span>${u.escapeHtml(bgmOn ? 'BGM 22%' : EK.t('mtn.bgmOff'))}</span>
           </button>
         </div>`;
     };
@@ -875,16 +875,6 @@ EK.views = EK.views || {};
           origBtn.addEventListener('click', () => {
             showOriginalQ = !showOriginalQ;
             renderQuiz();
-
-      if (EK.contentTranslator && typeof EK.contentTranslator.onUpdate === 'function') {
-        unsubQuizCt = EK.contentTranslator.onUpdate((detail) => {
-          if (quizModalClosed || loading || showOriginalQ || !detail || !detail.count) return;
-          clearTimeout(quizCtTimer);
-          quizCtTimer = setTimeout(() => {
-            if (!quizModalClosed && !loading && !showOriginalQ) renderQuiz();
-          }, 120);
-        });
-      }
           });
         }
 
@@ -895,16 +885,6 @@ EK.views = EK.views || {};
             store.updatePrefs({ expeditionSfx: next });
             if (next && audio) audio.playSfx('step_pos');
             renderQuiz();
-
-      if (EK.contentTranslator && typeof EK.contentTranslator.onUpdate === 'function') {
-        unsubQuizCt = EK.contentTranslator.onUpdate((detail) => {
-          if (quizModalClosed || loading || showOriginalQ || !detail || !detail.count) return;
-          clearTimeout(quizCtTimer);
-          quizCtTimer = setTimeout(() => {
-            if (!quizModalClosed && !loading && !showOriginalQ) renderQuiz();
-          }, 120);
-        });
-      }
             render();
           });
         }
@@ -922,16 +902,6 @@ EK.views = EK.views || {};
               }
             }
             renderQuiz();
-
-      if (EK.contentTranslator && typeof EK.contentTranslator.onUpdate === 'function') {
-        unsubQuizCt = EK.contentTranslator.onUpdate((detail) => {
-          if (quizModalClosed || loading || showOriginalQ || !detail || !detail.count) return;
-          clearTimeout(quizCtTimer);
-          quizCtTimer = setTimeout(() => {
-            if (!quizModalClosed && !loading && !showOriginalQ) renderQuiz();
-          }, 120);
-        });
-      }
             render();
           });
         }
@@ -958,16 +928,6 @@ EK.views = EK.views || {};
             }
           }
           renderQuiz();
-
-      if (EK.contentTranslator && typeof EK.contentTranslator.onUpdate === 'function') {
-        unsubQuizCt = EK.contentTranslator.onUpdate((detail) => {
-          if (quizModalClosed || loading || showOriginalQ || !detail || !detail.count) return;
-          clearTimeout(quizCtTimer);
-          quizCtTimer = setTimeout(() => {
-            if (!quizModalClosed && !loading && !showOriginalQ) renderQuiz();
-          }, 120);
-        });
-      }
         };
 
         if (!answered) {
@@ -979,16 +939,6 @@ EK.views = EK.views || {};
                 if (Number.isNaN(rIdx)) return;
                 matrixSelections[rIdx] = vStr === 'true';
                 renderQuiz();
-
-      if (EK.contentTranslator && typeof EK.contentTranslator.onUpdate === 'function') {
-        unsubQuizCt = EK.contentTranslator.onUpdate((detail) => {
-          if (quizModalClosed || loading || showOriginalQ || !detail || !detail.count) return;
-          clearTimeout(quizCtTimer);
-          quizCtTimer = setTimeout(() => {
-            if (!quizModalClosed && !loading && !showOriginalQ) renderQuiz();
-          }, 120);
-        });
-      }
               });
             });
             const confirmBtn = u.$('[data-tf-confirm]', mRoot);
@@ -1029,16 +979,6 @@ EK.views = EK.views || {};
                 }
                 oxygenDepleted = true;
                 renderQuiz();
-
-      if (EK.contentTranslator && typeof EK.contentTranslator.onUpdate === 'function') {
-        unsubQuizCt = EK.contentTranslator.onUpdate((detail) => {
-          if (quizModalClosed || loading || showOriginalQ || !detail || !detail.count) return;
-          clearTimeout(quizCtTimer);
-          quizCtTimer = setTimeout(() => {
-            if (!quizModalClosed && !loading && !showOriginalQ) renderQuiz();
-          }, 120);
-        });
-      }
                 return;
               }
               if (qIdx + 1 >= questions.length) {
@@ -1067,16 +1007,6 @@ EK.views = EK.views || {};
                   setTimeout(() => { celebrateVictory = false; }, 3500);
                 }
                 renderQuiz();
-
-      if (EK.contentTranslator && typeof EK.contentTranslator.onUpdate === 'function') {
-        unsubQuizCt = EK.contentTranslator.onUpdate((detail) => {
-          if (quizModalClosed || loading || showOriginalQ || !detail || !detail.count) return;
-          clearTimeout(quizCtTimer);
-          quizCtTimer = setTimeout(() => {
-            if (!quizModalClosed && !loading && !showOriginalQ) renderQuiz();
-          }, 120);
-        });
-      }
                 render();
               } else {
                 qIdx += 1;
@@ -1084,16 +1014,6 @@ EK.views = EK.views || {};
                 matrixSelections = [];
                 currentEval = null;
                 renderQuiz();
-
-      if (EK.contentTranslator && typeof EK.contentTranslator.onUpdate === 'function') {
-        unsubQuizCt = EK.contentTranslator.onUpdate((detail) => {
-          if (quizModalClosed || loading || showOriginalQ || !detail || !detail.count) return;
-          clearTimeout(quizCtTimer);
-          quizCtTimer = setTimeout(() => {
-            if (!quizModalClosed && !loading && !showOriginalQ) renderQuiz();
-          }, 120);
-        });
-      }
               }
             });
           }
@@ -1146,16 +1066,29 @@ EK.views = EK.views || {};
       }
       loading = false;
       renderQuiz();
+    };
 
-      if (EK.contentTranslator && typeof EK.contentTranslator.onUpdate === 'function') {
-        unsubQuizCt = EK.contentTranslator.onUpdate((detail) => {
-          if (quizModalClosed || loading || showOriginalQ || !detail || !detail.count) return;
-          clearTimeout(quizCtTimer);
-          quizCtTimer = setTimeout(() => {
-            if (!quizModalClosed && !loading && !showOriginalQ) renderQuiz();
-          }, 120);
-        });
+    const BLOOM_KEY_BY_LEVEL = {
+      1: 'mtn.bloomC1C2',
+      2: 'mtn.bloomC2',
+      3: 'mtn.bloomC2C3',
+      4: 'mtn.bloomC3',
+      5: 'mtn.bloomC3C4',
+      6: 'mtn.bloomC4',
+      7: 'mtn.bloomC4Deep',
+      8: 'mtn.bloomC4C5',
+      9: 'mtn.bloomC5',
+      10: 'mtn.bloomC5C6',
+      11: 'mtn.bloomEndless',
+    };
+    const lcMtn = (txt, itemId) => {
+      if (!txt) return '';
+      const lang = (store.get().prefs && store.get().prefs.language_code) || (EK.i18n && EK.i18n.getLanguage ? EK.i18n.getLanguage() : 'id');
+      if (lang === 'id') return txt;
+      if (EK.contentTranslator && typeof EK.contentTranslator.getText === 'function') {
+        return EK.contentTranslator.getText(itemId, txt, { lang });
       }
+      return EK.i18n && EK.i18n.localizeContent ? EK.i18n.localizeContent(txt, itemId, { lang }) : txt;
     };
 
     // RENDER 1: HALAMAN UTAMA PETA 10 LEVEL EKSPEDISI
@@ -1191,12 +1124,12 @@ EK.views = EK.views || {};
             <div class="flex items-start justify-between flex-wrap gap-3">
               <div style="flex:1;min-width:240px">
                 <div class="flex items-center gap-2 flex-wrap mb-2">
-                  <span class="badge" style="background:rgba(16,185,129,0.22);color:#A7F3D0;border:1px solid rgba(52,211,153,0.45)">EKSPEDISI 10 LEVEL • ${summary.totalMountains} GUNUNG</span>
-                  <span class="badge" style="background:rgba(255,255,255,0.12);color:#E0F2FE;border:1px solid rgba(255,255,255,0.2)">Bank Soal Aktif: Kelas ${grade} SMA</span>
+                  <span class="badge" style="background:rgba(16,185,129,0.22);color:#A7F3D0;border:1px solid rgba(52,211,153,0.45)">${u.esc(t('mtn.heroKicker', { total: summary.totalMountains }))}</span>
+                  <span class="badge" style="background:rgba(255,255,255,0.12);color:#E0F2FE;border:1px solid rgba(255,255,255,0.2)">${u.esc(t('mtn.activeBankBadge', { grade }))}</span>
                 </div>
-                <h2 class="h-section" style="color:#FFFFFF;margin:0">Peta Ekspedisi Naik Gunung Dunia</h2>
+                <h2 class="h-section" style="color:#FFFFFF;margin:0">${u.esc(t('mtn.heroTitle'))}</h2>
                 <p class="t-sm mt-1" style="color:#CBD5E1;max-width:680px">
-                  Mendaki bertahap dari <b>Mount Wycheproof (148 mdpl)</b> hingga <b>Mount Everest (8.848 mdpl)</b> dan buka puncak rahasia <b>Olympus Mons di Mars</b>. Bank soal hibrida anti-berulang otomatis mengikuti kelasmu!
+                  ${u.esc(t('mtn.heroSub'))}
                 </p>
               </div>
               <div class="flex flex-col items-end gap-2">
@@ -1210,31 +1143,31 @@ EK.views = EK.views || {};
 
             <div class="mtn-exp-hero-stats">
               <div class="mtn-exp-stat">
-                <img src="${u.esc(iconFlag)}" alt="Puncak" />
+                <img src="${u.esc(iconFlag)}" alt="${u.esc(t('mtn.summitNodeLabel'))}" />
                 <div>
                   <div class="mtn-exp-stat-val">${summary.conqueredCount}/${summary.totalMountains}</div>
-                  <div class="mtn-exp-stat-lbl">Gunung Ditaklukkan</div>
+                  <div class="mtn-exp-stat-lbl">${u.esc(t('mtn.statConquered'))}</div>
                 </div>
               </div>
               <div class="mtn-exp-stat">
-                <img src="${u.esc(iconStars)}" alt="Bintang" />
+                <img src="${u.esc(iconStars)}" alt="${u.esc(t('mtn.statStars'))}" />
                 <div>
                   <div class="mtn-exp-stat-val">${summary.totalStars}/${summary.maxStars} ★</div>
-                  <div class="mtn-exp-stat-lbl">Total Bintang</div>
+                  <div class="mtn-exp-stat-lbl">${u.esc(t('mtn.statStars'))}</div>
                 </div>
               </div>
               <div class="mtn-exp-stat">
-                <img src="${u.esc(iconIceaxe)}" alt="Ketinggian" />
+                <img src="${u.esc(iconIceaxe)}" alt="${u.esc(t('mtn.statElevation'))}" />
                 <div>
                   <div class="mtn-exp-stat-val">${summary.maxElevation > 0 ? `${summary.maxElevation.toLocaleString('id-ID')} mdpl` : '0 mdpl'}</div>
-                  <div class="mtn-exp-stat-lbl">Rekor Ketinggian</div>
+                  <div class="mtn-exp-stat-lbl">${u.esc(t('mtn.statElevation'))}</div>
                 </div>
               </div>
               <div class="mtn-exp-stat">
-                <img src="${u.esc(iconChest)}" alt="Hadiah Avatar" />
+                <img src="${u.esc(iconChest)}" alt="${u.esc(t('mtn.statRewards'))}" />
                 <div>
-                  <div class="mtn-exp-stat-val">${summary.unlockedRewards.length} Item</div>
-                  <div class="mtn-exp-stat-lbl">Hadiah Avatar Terbuka</div>
+                  <div class="mtn-exp-stat-val">${u.esc(t('mtn.itemsUnit', { count: summary.unlockedRewards.length }))}</div>
+                  <div class="mtn-exp-stat-lbl">${u.esc(t('mtn.statRewards'))}</div>
                 </div>
               </div>
             </div>
@@ -1248,7 +1181,10 @@ EK.views = EK.views || {};
           </section>
 
           <!-- 10 Seksi Level Berurutan + Lv.★ Puncak Rahasia -->
-          ${filteredLevels.length ? filteredLevels.map(({ lv, list }) => `
+          ${filteredLevels.length ? filteredLevels.map(({ lv, list }) => {
+            const bloomKey = BLOOM_KEY_BY_LEVEL[lv.level];
+            const bloomDisp = bloomKey ? t(bloomKey) : lcMtn(lv.bloomLabel, `mtn:lv:${lv.level}:bl`);
+            return `
             <section class="mtn-level-sec" data-expedition-level="${lv.level}">
               <div class="mtn-level-head ${lv.isSecret ? 'is-secret' : ''}">
                 <div class="flex items-center gap-3 flex-wrap">
@@ -1257,13 +1193,13 @@ EK.views = EK.views || {};
                     <span>${u.esc(lv.code)}</span>
                   </span>
                   <div>
-                    <h3 class="h-card mtn-level-title" style="margin:0;color:${lv.isSecret ? '#FFF1F2' : 'var(--ink)'}">${u.esc(lv.title)}</h3>
-                    <div class="t-xs fw-6 mtn-level-sub" style="color:${lv.isSecret ? '#FECDD3' : 'var(--muted)'}">${u.esc(lv.subtitle)}</div>
+                    <h3 class="h-card mtn-level-title" style="margin:0;color:${lv.isSecret ? '#FFF1F2' : 'var(--ink)'}">${u.esc(lcMtn(lv.title, `mtn:lv:${lv.level}:t`))}</h3>
+                    <div class="t-xs fw-6 mtn-level-sub" style="color:${lv.isSecret ? '#FECDD3' : 'var(--muted)'}">${u.esc(lcMtn(lv.subtitle, `mtn:lv:${lv.level}:s`))}</div>
                   </div>
                 </div>
                 <div class="flex items-center gap-2 flex-wrap">
-                  <span class="badge mtn-level-bloom-badge" style="--lv-bg:${lv.badgeBg};--lv-accent:${lv.accent};background:var(--lv-bg);color:var(--lv-accent)">${u.esc(lv.bloomLabel)}</span>
-                  <span class="badge t-indigo mtn-level-meta-badge">${lv.questionsPerPos} Soal • ${stories ? stories.maxOxygenForLevel(lv.level) : 4} O₂</span>
+                  <span class="badge mtn-level-bloom-badge" style="--lv-bg:${lv.badgeBg};--lv-accent:${lv.accent};background:var(--lv-bg);color:var(--lv-accent)">${u.esc(bloomDisp)}</span>
+                  <span class="badge t-indigo mtn-level-meta-badge">${u.esc(t('mtn.questionsPerPos', { count: lv.questionsPerPos }))} • ${stories ? stories.maxOxygenForLevel(lv.level) : 4} O₂</span>
                 </div>
               </div>
 
@@ -1277,8 +1213,8 @@ EK.views = EK.views || {};
                     ? exp.MOUNTAIN_BY_ID.everest
                     : exp.MOUNTAINS.find((x) => x.order === mtn.order - 1);
                   const lockHint = mtn.isSecret
-                    ? 'Taklukkan Mount Everest (≥1★) untuk meluncur ke Mars!'
-                    : `Taklukkan ${prevMtn ? prevMtn.name : 'gunung sebelumnya'} (≥1★) untuk membuka`;
+                    ? t('mtn.lockMarsHint')
+                    : t('mtn.lockPrevMountain', { name: prevMtn ? prevMtn.name : '' });
 
                   return `
                     <button
@@ -1301,11 +1237,11 @@ EK.views = EK.views || {};
                       <div class="mtn-card-bot">
                         <div>
                           <h4 class="mtn-card-name">${u.esc(mtn.name)}</h4>
-                          <div class="mtn-card-country">${u.esc(mtn.country)} • #${mtn.order}</div>
+                          <div class="mtn-card-country">${u.esc(lcMtn(mtn.country, `mtn:c:${mtn.id}`))} • #${mtn.order}</div>
                         </div>
 
                         <div class="mtn-card-meta-row">
-                          <span>${donePos}/${mtn.postCount} Pos</span>
+                          <span>${u.esc(t('mtn.posProgress', { done: donePos, total: mtn.postCount }))}</span>
                           ${renderStarIndicator(entry.stars, iconStars)}
                         </div>
                         <div class="mtn-card-prog-track">
@@ -1314,8 +1250,8 @@ EK.views = EK.views || {};
 
                         <div class="flex items-center justify-between gap-2 flex-wrap mt-1">
                           <span class="mtn-card-reward-chip">
-                            <img src="${u.esc(iconChest)}" alt="Hadiah" />
-                            <span>${u.esc(mtn.unlockAvatarRewardName)}</span>
+                            <img src="${u.esc(iconChest)}" alt="${u.esc(t('mtn.statRewards'))}" />
+                            <span>${u.esc(lcMtn(mtn.unlockAvatarRewardName, `mtn:rw:${mtn.id}`))}</span>
                           </span>
                           <span class="badge ${entry.stars >= 1 ? 't-green' : 't-gold'}" style="font-size:11px">
                             ${entry.stars >= 1 ? (mtn.isEndless ? `Wave ${entry.endlessWave || 1}` : `${u.esc(t('mtn.conqueredLabel'))} ✓`) : (donePos > 0 ? `${u.esc(t('mtn.continueBtn'))} (${Math.min(mtn.postCount, donePos + 1)})` : `${u.esc(t('mtn.climbBtn'))} →`)}
@@ -1325,16 +1261,16 @@ EK.views = EK.views || {};
 
                       ${unlocked ? '' : `
                         <div class="mtn-card-lock-overlay">
-                          <img src="${u.esc(iconLock)}" alt="Terkunci" />
+                          <img src="${u.esc(iconLock)}" alt="${u.esc(t('mtn.lockedLabel'))}" />
                           <div class="mtn-card-lock-txt">${u.esc(lockHint)}</div>
                         </div>`}
                     </button>`;
                 }).join('')}
               </div>
-            </section>
-          `).join('') : `
+            </section>`;
+          }).join('') : `
             <div class="card card-pad text-center">
-              <p class="fw-7 c-muted">Belum ada gunung pada filter ini. Pilih <b>Semua 10 Level + ★</b> untuk melihat peta ekspedisi lengkap.</p>
+              <p class="fw-7 c-muted">${u.esc(t('mtn.emptyFilterMsg'))}</p>
             </div>`}
         </div>`;
 
@@ -1461,7 +1397,7 @@ EK.views = EK.views || {};
                   <span class="badge t-indigo">${u.esc(exp.formatElevation(mtn))}</span>
                   <span class="badge t-green">${u.esc(t('common.gradeLabel', { grade }))} • ${stories ? stories.maxOxygenForLevel(mtn.level) : 4} O₂</span>
                 </div>
-                <h2 class="h-card c-ink mt-1" style="margin-bottom:0">${u.esc(mtn.name)} <span class="t-xs fw-6 c-muted">(${u.esc(mtn.country)})</span></h2>
+                <h2 class="h-card c-ink mt-1" style="margin-bottom:0">${u.esc(mtn.name)} <span class="t-xs fw-6 c-muted">(${u.esc(lcMtn(mtn.country, `mtn:c:${mtn.id}`))})</span></h2>
               </div>
             </div>
 
@@ -1469,7 +1405,7 @@ EK.views = EK.views || {};
               ${renderAudioButtonsHtml(true)}
               <div class="badge t-gold" style="padding:7px 12px;font-size:13px">
                 <i data-lucide="timer" class="ic-xs"></i>
-                <span>STOPWATCH SPEEDRUN: <b data-stopwatch data-no-translate="true">${u.esc(u.fmtStopwatch(swElapsedMs))}</b></span>
+                <span>${u.esc(t('mtn.stopwatchLabel'))}: <b data-stopwatch data-no-translate="true">${u.esc(u.fmtStopwatch(swElapsedMs))}</b></span>
               </div>
               <button type="button" class="icon-btn" data-toggle-timer data-timer-running="${swRunning ? '1' : '0'}" title="Mulai/Jeda Stopwatch" aria-label="Mulai atau Jeda Stopwatch">
                 <i data-lucide="${swRunning ? 'pause' : 'play'}"></i>
@@ -1490,25 +1426,25 @@ EK.views = EK.views || {};
               <div class="mtn-raka-bubble" data-raka-pos-tip>
                 <div style="flex-shrink:0">${renderOfficialRakaHtml(44, mtn.level >= 8 ? 'epic' : mtn.level >= 5 ? 'think' : 'wave')}</div>
                 <div class="mtn-raka-bubble-text">
-                  <span style="color:#6EE7B7;font-weight:900">Raka:</span> ${u.esc(posTip)}
+                  <span style="color:#6EE7B7;font-weight:900">Raka:</span> ${u.esc(lcMtn(posTip, `mtn:tip:${mtn.id}:${nextFrontierIdx}`))}
                 </div>
               </div>
 
               <!-- Banner Peti Hadiah Puncak -->
               <div class="mtn-chest-banner">
                 <div class="flex items-center gap-3">
-                  <img src="${u.esc(iconChest)}" alt="Peti Hadiah" style="width:48px;height:48px;object-fit:contain;flex-shrink:0" />
+                  <img src="${u.esc(iconChest)}" alt="${u.esc(t('mtn.statRewards'))}" style="width:48px;height:48px;object-fit:contain;flex-shrink:0" />
                   ${rewardImgUrl ? `<img src="${u.esc(rewardImgUrl)}" alt="${u.esc(mtn.unlockAvatarRewardName)}" class="mtn-reward-icon-tile" style="width:50px;height:50px;padding:4px" />` : ''}
                   <div>
-                    <div class="t-xs fw-8" style="color:#FDE68A">${entry.stars >= 1 ? 'HADIAH PUNCAK TERBUKA ✓' : 'HADIAH PUNCAK EKSPEDISI'}</div>
-                    <div class="fw-9" style="font-size:15px;color:#FFFFFF">${u.esc(mtn.unlockAvatarRewardName)}</div>
-                    <div class="t-xs fw-6" style="color:#E2E8F0">${u.esc(mtn.tagline)}</div>
+                    <div class="t-xs fw-8" style="color:#FDE68A">${entry.stars >= 1 ? `${u.esc(t('mtn.rewardUnlockedBanner'))} ✓` : u.esc(t('mtn.rewardExpeditionBanner'))}</div>
+                    <div class="fw-9" style="font-size:15px;color:#FFFFFF">${u.esc(lcMtn(mtn.unlockAvatarRewardName, `mtn:rw:${mtn.id}`))}</div>
+                    <div class="t-xs fw-6" style="color:#E2E8F0">${u.esc(lcMtn(mtn.tagline, `mtn:tag:${mtn.id}`))}</div>
                   </div>
                 </div>
                 <div class="flex items-center gap-3">
                   <div style="text-align:right">
-                    <div class="t-xs fw-7" style="color:#CBD5E1">Progres Gunung</div>
-                    <div class="fw-9" style="color:#FFFFFF">${completedPos}/${mtn.postCount} Pos</div>
+                    <div class="t-xs fw-7" style="color:#CBD5E1">${u.esc(t('mtn.mountainProgress'))}</div>
+                    <div class="fw-9" style="color:#FFFFFF">${u.esc(t('mtn.posProgress', { done: completedPos, total: mtn.postCount }))}</div>
                   </div>
                   ${renderStarIndicator(entry.stars, iconStars)}
                 </div>
@@ -1554,20 +1490,26 @@ EK.views = EK.views || {};
                         : `<img src="${u.esc(iconUrl)}" alt="${u.esc(nd.label)}" class="pos-ic" />`}
                     </button>`;
 
+                  const nodeLabelDisp = isBase
+                    ? t('mtn.basecampLabel')
+                    : isSummit
+                      ? `${t('mtn.posNodeLabel', { pos: idx })} · ${t('mtn.summitNodeLabel')}`
+                      : t('mtn.posNodeLabel', { pos: idx });
+
                   const infoCardHtml = `
                     <div class="mtn-pos-info-card ${isCurrent ? 'current' : ''} ${isDone ? 'done' : ''}">
                       <div class="flex items-center justify-between gap-2">
-                        <span class="fw-9" style="font-size:13.5px;color:#FFFFFF">${u.esc(nd.label)}</span>
+                        <span class="fw-9" style="font-size:13.5px;color:#FFFFFF">${u.esc(nodeLabelDisp)}</span>
                         <span class="t-xs fw-8" style="color:#93C5FD">${nd.elevation.toLocaleString('id-ID')} ${u.esc(mtn.elevationUnit || 'mdpl')}</span>
                       </div>
                       <div class="flex items-center justify-between gap-2 mt-1">
                         ${isBase
-                          ? `<span class="t-xs fw-7" style="color:#A7F3D0">Titik Awal Ekspedisi</span>`
+                          ? `<span class="t-xs fw-7" style="color:#A7F3D0">${u.esc(t('mtn.basecampStart'))}</span>`
                           : isLocked
-                          ? `<span class="t-xs fw-7" style="color:#94A3B8">Selesaikan Pos ${idx - 1} dulu</span>`
+                          ? `<span class="t-xs fw-7" style="color:#94A3B8">${u.esc(t('mtn.unlockPrevPos', { pos: idx - 1 }))}</span>`
                           : `${renderStarIndicator(posStars, iconStars)}
                              <button type="button" class="btn ${isCurrent ? 'btn-primary' : 'btn-white'} btn-sm" style="padding:4px 10px;min-height:28px;font-size:11.5px" data-start-pos="${idx}">
-                               ${isDone ? 'Ulangi' : (isSummit ? 'Taklukkan!' : 'Mulai')}
+                               ${u.esc(isDone ? t('mtn.repeatPosBtn') : (isSummit ? t('mtn.conquerBtn') : t('mtn.startPosBtn')))}
                              </button>`}
                       </div>
                     </div>`;
@@ -1648,11 +1590,23 @@ EK.views = EK.views || {};
     }
 
     const unsub = store.on ? store.on('mountain', () => { if (!destroyed) render(); }) : null;
+    const unsubLang = store.on ? store.on('language', () => { if (!destroyed) render(); }) : null;
+    let mtnCtTimer = null;
+    const unsubContentTr = EK.contentTranslator && typeof EK.contentTranslator.onUpdate === 'function'
+      ? EK.contentTranslator.onUpdate((ev) => {
+          if (destroyed || !ev || (!ev.count && !ev.retryReady)) return;
+          clearTimeout(mtnCtTimer);
+          mtnCtTimer = setTimeout(() => { if (!destroyed) render(); }, 100);
+        })
+      : null;
     return () => {
       destroyed = true;
+      clearTimeout(mtnCtTimer);
       stopStopwatch();
       if (audio) audio.stopBgm();
       if (typeof unsub === 'function') unsub();
+      if (typeof unsubLang === 'function') unsubLang();
+      if (typeof unsubContentTr === 'function') unsubContentTr();
     };
   };
 })();

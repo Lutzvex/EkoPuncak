@@ -268,6 +268,9 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       const beforeVer = store.get()?.user?.verificationStatus || store.get()?.user?.verification_status || '';
       EK.authGuard.syncWithCloud().then(() => {
         renderChrome();
+        if (EK.contentTranslator && typeof EK.contentTranslator.flushPending === 'function') {
+          EK.contentTranslator.flushPending();
+        }
         const afterRole = store.get()?.user?.role || '';
         const afterVer = store.get()?.user?.verificationStatus || store.get()?.user?.verification_status || '';
         // Re-render view aktif saat role/status verifikasi berubah atau saat guru selesai hidrasi cloud

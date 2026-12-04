@@ -35,7 +35,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { COLORS, UI } from '../theme/colors';
 import { useSyncState } from '../context/SyncStateContext';
 import { useTheme } from '../context/ThemeContext';
-import { T } from '../i18n/LiveTranslatorContext';
+import { T, useContentTranslationTick } from '../i18n/LiveTranslatorContext';
+import { translateChapterMetaObject } from '../i18n/content-translator';
 import { generateTutorReply, transcribeAudio } from '../config/ai-config';
 import { CHAPTERS, getChapterById } from '../data/curriculum-data';
 import {
@@ -121,6 +122,7 @@ export default function TutorScreen({ route }) {
   } = useSyncState();
 
   const { theme, isDark, languageCode, t, tr, fs } = useTheme();
+  const trTick = useContentTranslationTick();
   const isTeacher = state?.user?.role === 'teacher';
   const [teacherContext, setTeacherContext] = useState(null);
   const [input, setInput] = useState('');
@@ -276,16 +278,22 @@ export default function TutorScreen({ route }) {
   const activeSession = sortedSessions.find((s) => s.id === activeChatId) || sortedSessions[0];
   const rawChapter = getChapterById(state?.activeChapterId);
   const gradeChapters = useMemo(
-    () => CHAPTERS.filter((c) => Number(c.grade_level) === Number(userGrade)),
-    [userGrade]
+    () =>
+      CHAPTERS
+        .filter((c) => Number(c.grade_level) === Number(userGrade))
+        .map((c) => translateChapterMetaObject(c, { lang: languageCode, autoQueue: true })),
+    [userGrade, languageCode, trTick]
   );
   const pickerChapters = useMemo(
-    () => CHAPTERS.filter((c) => Number(c.grade_level) === Number(currPickerGrade)),
-    [currPickerGrade]
+    () =>
+      CHAPTERS
+        .filter((c) => Number(c.grade_level) === Number(currPickerGrade))
+        .map((c) => translateChapterMetaObject(c, { lang: languageCode, autoQueue: true })),
+    [currPickerGrade, languageCode, trTick]
   );
   const activeChapter =
     rawChapter && Number(rawChapter.grade_level) === Number(userGrade)
-      ? rawChapter
+      ? translateChapterMetaObject(rawChapter, { lang: languageCode, autoQueue: true })
       : gradeChapters[0] || CHAPTERS[0];
   const quickChips = useMemo(() => {
     if (isTeacher) {
@@ -298,7 +306,8 @@ export default function TutorScreen({ route }) {
         t('tutor.teacherChip.6'),
       ];
     }
-    return QUICK_CHIPS_BY_GRADE[userGrade] || QUICK_CHIPS_BY_GRADE[11];
+    const g = [10, 11, 12].includes(Number(userGrade)) ? Number(userGrade) : 11;
+    return [1, 2, 3, 4].map((idx) => t(`tutor.chip.g${g}.${idx}`));
   }, [isTeacher, t, userGrade]);
 
   const toggleDrawer = (open) => {

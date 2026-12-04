@@ -38,41 +38,58 @@ export function DifficultyStars({ item, difficulty, showTier = true, size = 13 }
   );
 }
 
+const CHIP_KEY_BY_ID = {
+  image: 'qb.chipImage',
+  chart: 'qb.chipChart',
+  diagram: 'qb.chipDiagram',
+  table: 'qb.chipTable',
+  tf: 'qb.chipTf',
+  matrix_tf: 'qb.chipTf',
+  multi: 'qb.chipMulti',
+  multi_select: 'qb.chipMulti',
+  ce: 'qb.chipCe',
+  cause_effect: 'qb.chipCe',
+};
+
 export function QuestionMediaBadges({ item, badges: propBadges, maxCount = 4 }) {
-  const { isDark } = useTheme();
+  const { isDark, t } = useTheme();
   const list = Array.isArray(propBadges) ? propBadges : extractQuestionBadges(item);
   if (!list.length) return null;
 
   return (
     <View style={styles.badgeRow}>
-      {list.slice(0, maxCount).map((b) => (
-        <View
-          key={b.id}
-          style={[
-            styles.mediaBadge,
-            {
-              backgroundColor: isDark ? 'rgba(148,163,184,0.16)' : '#F1F5F9',
-              borderWidth: 1,
-              borderColor: isDark ? 'rgba(148,163,184,0.24)' : '#E2E8F0',
-            },
-          ]}
-        >
-          <Text
+      {list.slice(0, maxCount).map((b) => {
+        const chipKey = CHIP_KEY_BY_ID[b.id];
+        const chipLabel = chipKey && typeof t === 'function' ? t(chipKey) : b.label;
+        return (
+          <View
+            key={b.id}
             style={[
-              styles.mediaBadgeText,
-              { color: isDark ? '#CBD5E1' : '#475569', fontSize: 11 },
+              styles.mediaBadge,
+              {
+                backgroundColor: isDark ? 'rgba(148,163,184,0.16)' : '#F1F5F9',
+                borderWidth: 1,
+                borderColor: isDark ? 'rgba(148,163,184,0.24)' : '#E2E8F0',
+              },
             ]}
           >
-            {b.label}
-          </Text>
-        </View>
-      ))}
+            <Text
+              style={[
+                styles.mediaBadgeText,
+                { color: isDark ? '#CBD5E1' : '#475569', fontSize: 11 },
+              ]}
+            >
+              {chipLabel}
+            </Text>
+          </View>
+        );
+      })}
     </View>
   );
 }
 
 export function QuestionSourceBar({ item }) {
-  const { isDark } = useTheme();
+  const { isDark, t } = useTheme();
   if (!item || typeof item !== 'object') return null;
   const srcType = item.source_type || (item.sourceType === 'buku_paket' ? 'textbook' : item.sourceType === 'arsip_internet' ? 'internet_archive' : 'ai_generated');
 
@@ -92,8 +109,8 @@ export function QuestionSourceBar({ item }) {
         <View style={styles.sourceLeft}>
           <Ionicons name="globe-outline" size={15} color={isDark ? '#38BDF8' : '#0284C7'} />
           <Text style={[styles.sourceText, { color: isDark ? '#E0F2FE' : '#0C4A6E' }]}>
-            <Text style={{ fontWeight: '800' }}>Arsip Internet: </Text>
-            {item.source_name || item.sourceLabel || 'Arsip Ujian Ekonomi'}
+            <Text style={{ fontWeight: '800' }}>{t('qb.sourceArchive')}: </Text>
+            {item.source_name || item.sourceLabel || t('qb.sourceArchive')}
             {item.source_detail && !String(item.source_name || '').includes(item.source_detail) ? ` — ${item.source_detail}` : ''}
           </Text>
         </View>
@@ -107,9 +124,9 @@ export function QuestionSourceBar({ item }) {
                 borderColor: isDark ? '#38BDF8' : '#7DD3FC',
               },
             ]}
-            accessibilityLabel="Buka halaman sumber soal di browser"
+            accessibilityLabel={t('common.openSource')}
           >
-            <Text style={[styles.extBtnText, { color: isDark ? '#7DD3FC' : '#0284C7' }]}>Buka Sumber</Text>
+            <Text style={[styles.extBtnText, { color: isDark ? '#7DD3FC' : '#0284C7' }]}>{t('common.openSource')}</Text>
             <Ionicons name="open-outline" size={13} color={isDark ? '#7DD3FC' : '#0284C7'} />
           </Pressable>
         ) : null}
@@ -131,8 +148,8 @@ export function QuestionSourceBar({ item }) {
         <View style={styles.sourceLeft}>
           <Ionicons name="book-outline" size={15} color={isDark ? '#34D399' : '#059669'} />
           <Text style={[styles.sourceText, { color: isDark ? '#D1FAE5' : '#064E3B' }]}>
-            <Text style={{ fontWeight: '800' }}>Buku Paket: </Text>
-            {item.source_name || item.sourceLabel || 'Buku Paket Ekonomi Kemendikbudristek'}
+            <Text style={{ fontWeight: '800' }}>{t('qb.sourceTextbook')}: </Text>
+            {item.source_name || item.sourceLabel || t('qb.sourceTextbook')}
             {item.source_detail && !String(item.source_name || '').includes(item.source_detail) ? ` (${item.source_detail})` : ''}
           </Text>
         </View>
@@ -153,20 +170,16 @@ export function QuestionSourceBar({ item }) {
       <View style={styles.sourceLeft}>
         <Ionicons name="sparkles-outline" size={14} color={isDark ? '#C4B5FD' : '#6D28D9'} />
         <Text style={[styles.sourceText, { color: isDark ? '#EDE9FE' : '#4C1D95' }]}>
-          <Text style={{ fontWeight: '800' }}>Adaptif AI: </Text>
-          {item.source_name || item.sourceLabel || 'Studi Kasus Ekonomi Modern'}
+          <Text style={{ fontWeight: '800' }}>{t('qb.sourceAi')}: </Text>
+          {item.source_name || item.sourceLabel || t('qb.sourceAi')}
         </Text>
       </View>
     </View>
   );
 }
 
-/**
- * Panel Solusi Collapsible ala GO Expert:
- * Tombol "Tampilkan Solusi" / "Sembunyikan Solusi" -> box "Solusi :" bersih tanpa LaTeX mentah.
- */
 export function SolutionToggleBlock({ item, defaultOpen = false, forcedOpen = null }) {
-  const { theme, isDark, fs } = useTheme();
+  const { theme, isDark, fs, t } = useTheme();
   const [open, setOpen] = useState(Boolean(defaultOpen));
 
   useEffect(() => {
@@ -212,7 +225,7 @@ export function SolutionToggleBlock({ item, defaultOpen = false, forcedOpen = nu
             { color: open ? (isDark ? '#6EE7B7' : '#047857') : (theme?.text || '#0F172A') },
           ]}
         >
-          {open ? 'Sembunyikan Solusi' : 'Tampilkan Solusi'}
+          {open ? t('common.hideSolution') : t('common.showSolution')}
         </Text>
         <Ionicons
           name={open ? 'chevron-up' : 'chevron-down'}
@@ -232,7 +245,7 @@ export function SolutionToggleBlock({ item, defaultOpen = false, forcedOpen = nu
           ]}
         >
           <Text style={[styles.solHeading, { color: isDark ? '#34D399' : '#047857', fontSize: fs(13.5) }]}>
-            Solusi :
+            {t('common.solutionHeading')}
           </Text>
           {formulaHint ? (
             <View
@@ -245,7 +258,7 @@ export function SolutionToggleBlock({ item, defaultOpen = false, forcedOpen = nu
               ]}
             >
               <Text style={[styles.formulaText, { color: isDark ? '#7DD3FC' : '#0369A1', fontSize: fs(12.5) }]}>
-                Rumus Kunci: {formulaHint}
+                {t('common.formulaHintLabel')}: {formulaHint}
               </Text>
             </View>
           ) : null}
@@ -257,7 +270,7 @@ export function SolutionToggleBlock({ item, defaultOpen = false, forcedOpen = nu
                 return (
                   <Text key={idx} style={[styles.solBody, { color: theme?.text || '#1E293B', fontSize: fs(13) }]}>
                     <Text style={{ fontWeight: '800', color: expected ? '#059669' : '#DC2626' }}>
-                      ({idx + 1}) {expected ? 'Benar' : 'Salah'}:{' '}
+                      ({idx + 1}) {expected ? t('common.trueLabel') : t('common.falseLabel')}:{' '}
                     </Text>
                     {st.explanation ? stripRawLatex(st.explanation) : stripRawLatex(st.text)}
                   </Text>
@@ -293,7 +306,7 @@ export default function QuestionInteractionPanel({
   evaluation = null,
   mode = 'latihan',
 }) {
-  const { theme, isDark, fs } = useTheme();
+  const { theme, isDark, fs, t } = useTheme();
   const colors = {
     card: theme?.card || '#FFFFFF',
     surface: theme?.elevated || '#F8FAFC',
@@ -323,15 +336,15 @@ export default function QuestionInteractionPanel({
       <View style={styles.tfWrap}>
         <View style={[styles.guideBar, { backgroundColor: isDark ? 'rgba(14,165,233,0.14)' : '#F0F9FF', borderColor: isDark ? 'rgba(56,189,248,0.3)' : '#BAE6FD' }]}>
           <Text style={[styles.guideText, { color: isDark ? '#7DD3FC' : '#0369A1' }]}>
-            Matriks Benar / Salah · Tentukan kebenaran tiap pernyataan ({filled}/{stmts.length} dipilih)
+            {t('qb.tfTableHeading')} · {t('qb.tfTableGuide', { filled, total: stmts.length })}
           </Text>
         </View>
 
         <View style={[styles.tfTableBox, { borderColor: colors.border, backgroundColor: colors.card }]}>
           <View style={[styles.tfHeader, { backgroundColor: isDark ? 'rgba(148,163,184,0.14)' : '#F1F5F9', borderBottomColor: colors.border }]}>
-            <Text style={[styles.tfHeadCell, { flex: 1, color: colors.text }]}>Pernyataan</Text>
-            <Text style={[styles.tfHeadCell, { width: 64, textAlign: 'center', color: colors.text }]}>Benar</Text>
-            <Text style={[styles.tfHeadCell, { width: 64, textAlign: 'center', color: colors.text }]}>Salah</Text>
+            <Text style={[styles.tfHeadCell, { flex: 1, color: colors.text }]}>{t('common.statement')}</Text>
+            <Text style={[styles.tfHeadCell, { width: 64, textAlign: 'center', color: colors.text }]}>{t('common.trueLabel')}</Text>
+            <Text style={[styles.tfHeadCell, { width: 64, textAlign: 'center', color: colors.text }]}>{t('common.falseLabel')}</Text>
           </View>
 
           {stmts.map((st, idx) => {
@@ -424,7 +437,7 @@ export default function QuestionInteractionPanel({
                 {isEvalVisible ? (
                   <View style={[styles.tfMatrixFoot, { backgroundColor: rowOk ? (isDark ? 'rgba(16,185,129,0.1)' : '#F0FDF4') : (isDark ? 'rgba(239,68,68,0.1)' : '#FEF2F2') }]}>
                     <Text style={[styles.tfEvalBadge, { color: rowOk ? '#059669' : '#DC2626' }]}>
-                      {rowOk ? '✓ Tepat' : `× Keliru · Kunci: ${expected ? 'Benar' : 'Salah'}`}
+                      {rowOk ? `✓ ${t('qb.correctRowMark')}` : `× ${t('qb.wrongRowMark')} · ${t('common.answerKeyLabel')}: ${expected ? t('common.trueLabel') : t('common.falseLabel')}`}
                     </Text>
                   </View>
                 ) : null}
@@ -471,7 +484,7 @@ export default function QuestionInteractionPanel({
       <View style={styles.optStack}>
         <View style={[styles.guideBar, { backgroundColor: isDark ? 'rgba(139,92,246,0.16)' : '#F5F3FF', borderColor: isDark ? 'rgba(167,139,250,0.3)' : '#DDD6FE' }]}>
           <Text style={[styles.guideText, { color: isDark ? '#C4B5FD' : '#5B21B6' }]}>
-            Pilihan Ganda Kompleks · Pilih {expectedSet.size} pernyataan benar ({pickedSet.size} dipilih)
+            {t('qb.multiSelectHeading')} · {t('qb.multiSelectGuide', { count: pickedSet.size })}
           </Text>
         </View>
 
@@ -487,17 +500,17 @@ export default function QuestionInteractionPanel({
             if (isPicked && isKey) {
               borderCol = '#10B981';
               bgCol = isDark ? 'rgba(16,185,129,0.18)' : '#ECFDF5';
-              statusLabel = '✓ Tepat';
+              statusLabel = `✓ ${t('qb.correctRowMark')}`;
               statusCol = '#059669';
             } else if (isPicked && !isKey) {
               borderCol = '#EF4444';
               bgCol = isDark ? 'rgba(239,68,68,0.18)' : '#FEF2F2';
-              statusLabel = '× Keliru';
+              statusLabel = `× ${t('qb.wrongRowMark')}`;
               statusCol = '#DC2626';
             } else if (!isPicked && isKey) {
               borderCol = '#F59E0B';
               bgCol = isDark ? 'rgba(245,158,11,0.16)' : '#FFFBEB';
-              statusLabel = '✓ Kunci Benar';
+              statusLabel = `✓ ${t('common.answerKeyLabel')}`;
               statusCol = '#D97706';
             }
           } else if (isPicked) {
@@ -563,7 +576,7 @@ export default function QuestionInteractionPanel({
       {isCE ? (
         <View style={[styles.guideBar, { backgroundColor: isDark ? 'rgba(249,115,22,0.15)' : '#FFF7ED', borderColor: isDark ? 'rgba(251,146,60,0.3)' : '#FED7AA' }]}>
           <Text style={[styles.guideText, { color: isDark ? '#FDBA74' : '#9A3412' }]}>
-            Analisis Sebab–Akibat · Evaluasi kebenaran Pernyataan 1, Pernyataan 2 & hubungan sebab-akibatnya
+            {t('qb.causeEffectHeading')}
           </Text>
         </View>
       ) : null}
@@ -624,10 +637,10 @@ export default function QuestionInteractionPanel({
                   ]}
                 >
                   {isPicked && isCorrectKey
-                    ? 'Pilihanmu · Tepat'
+                    ? t('qb.yourChoiceCorrect')
                     : isCorrectKey
-                      ? 'Kunci Benar'
-                      : 'Pilihanmu · Keliru'}
+                      ? t('common.answerKeyLabel')
+                      : t('qb.yourChoiceWrong')}
                 </Text>
               ) : null}
             </View>

@@ -68,14 +68,21 @@ import TactileButton from './TactileButton';
 import { T, useLiveTranslator } from '../i18n/LiveTranslatorContext';
 
 const AVATAR_CATEGORIES = [
-  { id: 'body', label: 'Tubuh' },
-  { id: 'face', label: 'Wajah' },
-  { id: 'hair', label: 'Rambut' },
-  { id: 'headwear', label: 'Hijab & Topi' },
-  { id: 'outfit', label: 'Baju' },
-  { id: 'accessory', label: 'Aksesori' },
-  { id: 'bg', label: 'Latar & Pet' },
+  { id: 'body', key: 'avatar.catBody', label: 'Tubuh' },
+  { id: 'face', key: 'avatar.catFace', label: 'Wajah' },
+  { id: 'hair', key: 'avatar.catHair', label: 'Rambut' },
+  { id: 'headwear', key: 'avatar.catHeadwear', label: 'Hijab & Topi' },
+  { id: 'outfit', key: 'avatar.catOutfit', label: 'Baju Atasan' },
+  { id: 'accessory', key: 'avatar.catAccessory', label: 'Aksesori' },
+  { id: 'bg', key: 'avatar.catBgPet', label: 'Latar & Pet' },
 ];
+
+const INITIAL_FONT_KEY = {
+  modern: 'avatar.fontModern',
+  rounded: 'avatar.fontRounded',
+  serif: 'avatar.fontSerif',
+  mono: 'avatar.fontMono',
+};
 
 const EDUCATOR_PRESETS = [
   {
@@ -723,11 +730,11 @@ export default function AvatarStudioModal({
     if (builderCat === 'body') {
       return (
         <View>
-          <T style={styles.ctrlHeading}>GENDER</T>
+          <Text style={styles.ctrlHeading}>{tCos('avatar.lblGender', 'GENDER')}</Text>
           <View style={styles.genderRow}>
             {[
-              { id: 'male', label: 'Laki-laki', icon: 'male' },
-              { id: 'female', label: 'Perempuan', icon: 'female' },
+              { id: 'male', label: tCos('avatar.genderMale', 'Laki-laki'), icon: 'male' },
+              { id: 'female', label: tCos('avatar.genderFemale', 'Perempuan'), icon: 'female' },
             ].map((gOpt) => {
               const active = b.gender === gOpt.id;
               return (
@@ -744,7 +751,7 @@ export default function AvatarStudioModal({
             })}
           </View>
 
-          <T style={[styles.ctrlHeading, { marginTop: 14 }]}>WARNA KULIT</T>
+          <Text style={[styles.ctrlHeading, { marginTop: 14 }]}>{tCos('avatar.lblSkinTone', 'WARNA KULIT')}</Text>
           <View style={styles.skinGrid}>
             {SKIN_TONES.map((s) => {
               const active = b.skinTone === s.id;
@@ -768,14 +775,14 @@ export default function AvatarStudioModal({
     if (builderCat === 'face') {
       return (
         <View>
-          <T style={styles.ctrlHeading}>WARNA MATA</T>
+          <Text style={styles.ctrlHeading}>{tCos('avatar.lblEyeColor', 'WARNA MATA')}</Text>
           <ColorSwatchRow
             colors={EYE_COLORS}
             selected={b.eyeColor}
             onSelect={(eyeColor) => applyBuilderPatch({ eyeColor })}
           />
 
-          <T style={[styles.ctrlHeading, { marginTop: 8 }]}>MATA</T>
+          <Text style={[styles.ctrlHeading, { marginTop: 8 }]}>{tCos('avatar.lblEyes', 'MATA')}</Text>
           <View style={styles.itemGrid}>
             {EYES_STYLES.map((item) => (
               <VectorTile
@@ -790,7 +797,7 @@ export default function AvatarStudioModal({
             ))}
           </View>
 
-          <T style={[styles.ctrlHeading, { marginTop: 14 }]}>ALIS</T>
+          <Text style={[styles.ctrlHeading, { marginTop: 14 }]}>{tCos('avatar.lblBrows', 'ALIS')}</Text>
           <View style={styles.itemGrid}>
             {BROW_STYLES.map((item) => (
               <VectorTile
@@ -805,7 +812,7 @@ export default function AvatarStudioModal({
             ))}
           </View>
 
-          <T style={[styles.ctrlHeading, { marginTop: 14 }]}>MULUT</T>
+          <Text style={[styles.ctrlHeading, { marginTop: 14 }]}>{tCos('avatar.lblMouth', 'MULUT')}</Text>
           <View style={styles.itemGrid}>
             {MOUTH_STYLES.map((item) => (
               <VectorTile
@@ -831,17 +838,17 @@ export default function AvatarStudioModal({
             <View style={styles.infoNote}>
               <Ionicons name="information-circle" size={16} color="#93C5FD" />
               <Text style={styles.infoNoteTxt}>
-                Rambut disembunyikan otomatis saat Hijab atau Kostum bertudung aktif.
+                {tCos('avatar.hairHiddenNote', 'Rambut disembunyikan otomatis saat Hijab atau Kostum bertudung aktif.')}
               </Text>
             </View>
           )}
-          <T style={styles.ctrlHeading}>WARNA RAMBUT</T>
+          <Text style={styles.ctrlHeading}>{tCos('avatar.lblHairColor', 'WARNA RAMBUT')}</Text>
           <ColorSwatchRow
             colors={HAIR_COLORS}
             selected={b.hairColor}
             onSelect={(hairColor) => applyBuilderPatch({ hairColor })}
           />
-          <T style={[styles.ctrlHeading, { marginTop: 8 }]}>MODEL RAMBUT</T>
+          <Text style={[styles.ctrlHeading, { marginTop: 8 }]}>{tCos('avatar.lblHairStyle', 'MODEL RAMBUT')}</Text>
           <View style={styles.itemGrid}>
             <VectorTile
               category="hair"
@@ -872,13 +879,13 @@ export default function AvatarStudioModal({
       const items = isTeacherUser ? HEADWEAR_STYLES.filter((x) => !x.mountainId) : HEADWEAR_STYLES;
       return (
         <View>
-          <T style={styles.ctrlHeading}>WARNA HIJAB &amp; TOPI</T>
+          <Text style={styles.ctrlHeading}>{tCos('avatar.lblHeadwearColor', 'WARNA HIJAB & TOPI')}</Text>
           <ColorSwatchRow
             colors={ACCENT_COLORS}
             selected={b.headwearColor}
             onSelect={(headwearColor) => applyBuilderPatch({ headwearColor })}
           />
-          <T style={[styles.ctrlHeading, { marginTop: 8 }]}>HIJAB &amp; TOPI</T>
+          <Text style={[styles.ctrlHeading, { marginTop: 8 }]}>{tCos('avatar.lblHeadwear', 'HIJAB & TOPI')}</Text>
           <View style={styles.itemGrid}>
             <VectorTile
               category="headwear"
@@ -915,17 +922,17 @@ export default function AvatarStudioModal({
             <View style={styles.infoNote}>
               <Ionicons name="sparkles" size={15} color="#FDE047" />
               <Text style={styles.infoNoteTxt}>
-                Memilih pakaian harian akan melepas Kostum Spesial yang aktif.
+                {tCos('avatar.outfitCostumeNote', 'Memilih pakaian harian akan melepas Kostum Spesial yang aktif.')}
               </Text>
             </View>
           )}
-          <T style={styles.ctrlHeading}>WARNA BAJU</T>
+          <Text style={styles.ctrlHeading}>{tCos('avatar.lblOutfitColor', 'WARNA BAJU')}</Text>
           <ColorSwatchRow
             colors={ACCENT_COLORS}
             selected={b.outfitColor}
             onSelect={(outfitColor) => applyBuilderPatch({ outfitColor, costume: '' })}
           />
-          <T style={[styles.ctrlHeading, { marginTop: 8 }]}>MODEL BAJU</T>
+          <Text style={[styles.ctrlHeading, { marginTop: 8 }]}>{tCos('avatar.lblOutfit', 'MODEL BAJU')}</Text>
           <View style={styles.itemGrid}>
             {items.map((item) => (
               <VectorTile
@@ -949,7 +956,7 @@ export default function AvatarStudioModal({
       const items = isTeacherUser ? ACCESSORY_STYLES.filter((x) => !x.mountainId) : ACCESSORY_STYLES;
       return (
         <View>
-          <T style={styles.ctrlHeading}>AKSESORI</T>
+          <Text style={styles.ctrlHeading}>{tCos('avatar.lblAccessory', 'AKSESORI')}</Text>
           <View style={styles.itemGrid}>
             <VectorTile
               category="accessory"
@@ -978,13 +985,12 @@ export default function AvatarStudioModal({
       );
     }
 
-    // Latar & Pet
     const pngBgs = isTeacherUser ? PNG_BACKGROUNDS.filter((x) => !x.mountainId) : PNG_BACKGROUNDS;
     const pngPets = isTeacherUser ? PNG_PETS.filter((x) => !x.mountainId) : PNG_PETS;
     const pngFrames = isTeacherUser ? [] : PNG_FRAMES;
     return (
       <View>
-        <T style={styles.ctrlHeading}>LATAR GUNUNG</T>
+        <Text style={styles.ctrlHeading}>{tCos('avatar.lblMountainBg', 'LATAR GUNUNG')}</Text>
         <View style={styles.itemGrid}>
           {pngBgs.map((item) => (
             <PngTile
@@ -999,7 +1005,7 @@ export default function AvatarStudioModal({
           ))}
         </View>
 
-        <T style={[styles.ctrlHeading, { marginTop: 14 }]}>WARNA LATAR</T>
+        <Text style={[styles.ctrlHeading, { marginTop: 14 }]}>{tCos('avatar.lblBgColor', 'WARNA LATAR')}</Text>
         <View style={styles.colorSwatchRow}>
           {BG_SOLID_GRADIENTS.map((g) => {
             const active = b.bg === g.id;
@@ -1022,7 +1028,7 @@ export default function AvatarStudioModal({
           })}
         </View>
 
-        <T style={[styles.ctrlHeading, { marginTop: 14 }]}>PENDAMPING MINI</T>
+        <Text style={[styles.ctrlHeading, { marginTop: 14 }]}>{tCos('avatar.lblPet', 'PENDAMPING MINI')}</Text>
         <View style={styles.itemGrid}>
           <PngTile
             assetId=""
@@ -1046,7 +1052,7 @@ export default function AvatarStudioModal({
 
         {pngFrames.length > 0 ? (
           <>
-            <T style={[styles.ctrlHeading, { marginTop: 14 }]}>BINGKAI LIGA (HADIAH EKSPEDISI)</T>
+            <Text style={[styles.ctrlHeading, { marginTop: 14 }]}>{tCos('avatar.lblLeagueFrame', 'BINGKAI LIGA (HADIAH EKSPEDISI)')}</Text>
             <View style={styles.itemGrid}>
               <PngTile
                 assetId=""
@@ -1092,12 +1098,12 @@ export default function AvatarStudioModal({
           </TouchableOpacity>
 
           <View style={{ flex: 1 }}>
-            <T style={[styles.title, { color: mainMode === 'studio' ? '#F8FAFC' : theme.text }]}>
-              {title || (isTeacherUser ? 'Studio Avatar Guru' : 'Studio Avatar Pendaki')}
-            </T>
-            <T style={[styles.subtitle, { color: mainMode === 'studio' ? '#94A3B8' : theme.muted }]}>
-              {subtitle || 'Inisial, Karakter, atau Upload Foto'}
-            </T>
+            <Text style={[styles.title, { color: mainMode === 'studio' ? '#F8FAFC' : theme.text }]}>
+              {title || tCos('avatar.studioTitle', isTeacherUser ? 'Studio Avatar Guru' : 'Studio Avatar Pendaki')}
+            </Text>
+            <Text style={[styles.subtitle, { color: mainMode === 'studio' ? '#94A3B8' : theme.muted }]}>
+              {subtitle || tCos('avatar.studioSub', 'Inisial, Karakter, atau Upload Foto')}
+            </Text>
           </View>
 
           <TouchableOpacity
@@ -1105,11 +1111,10 @@ export default function AvatarStudioModal({
             disabled={processingImg}
             style={styles.headerSaveBtn}
           >
-            <Text style={styles.headerSaveTxt}>{processingImg ? '...' : tr('SIMPAN')}</Text>
+            <Text style={styles.headerSaveTxt}>{processingImg ? '...' : tCos('avatar.saveBtn', 'SIMPAN')}</Text>
           </TouchableOpacity>
         </View>
 
-        {/* 5 Mode Utama Header (3 Mode Avatar + Border Avatar + Badge Pencapaian) */}
         <View
           style={[
             styles.modeRowWrap,
@@ -1125,9 +1130,9 @@ export default function AvatarStudioModal({
             contentContainerStyle={styles.modeScrollContent}
           >
             {[
-              { id: 'initial', label: 'Inisial', prefix: 'Aa', icon: null },
-              { id: 'studio', label: 'Karakter', prefix: '', icon: 'sparkles' },
-              { id: 'upload', label: 'Upload Foto', prefix: '', icon: 'image-outline' },
+              { id: 'initial', label: tCos('avatar.modeInitial', 'Inisial'), prefix: 'Aa', icon: null },
+              { id: 'studio', label: tCos('avatar.modeStudio', 'Karakter'), prefix: '', icon: 'sparkles' },
+              { id: 'upload', label: tCos('avatar.modeUpload', 'Upload Foto'), prefix: '', icon: 'image-outline' },
               ...(!isTeacherUser
                 ? [
                     { id: 'borders', label: `${tCos('cosmetic.tabBorders', 'Border Avatar')} (${unlockedCosCount}/${totalCosCount})`, prefix: '', icon: 'scan-outline' },
@@ -1168,14 +1173,14 @@ export default function AvatarStudioModal({
                       color={active ? '#FFFFFF' : inactiveColor}
                     />
                   ) : null}
-                  <T
+                  <Text
                     style={[
                       styles.modeTxt,
                       { color: active ? '#FFFFFF' : inactiveColor, fontWeight: active ? '800' : '700' },
                     ]}
                   >
                     {tab.label}
-                  </T>
+                  </Text>
                 </TouchableOpacity>
               );
             })}
@@ -1186,7 +1191,6 @@ export default function AvatarStudioModal({
           {!isTeacherUser && mainMode === 'borders' && renderCosmeticsTab('borders')}
           {!isTeacherUser && mainMode === 'badges' && renderCosmeticsTab('badges')}
 
-          {/* MODE 1: INISIAL */}
           {mainMode === 'initial' && (
             <View style={{ padding: 16 }}>
               <View style={[styles.lightCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
@@ -1194,7 +1198,7 @@ export default function AvatarStudioModal({
                   <AvatarRenderer user={{ ...previewUser, avatarType: 'initial' }} size={112} />
                 </View>
 
-                <T style={[styles.sectionLbl, { color: theme.muted }]}>INISIAL KUSTOM (1–2 HURUF)</T>
+                <Text style={[styles.sectionLbl, { color: theme.muted }]}>{tCos('avatar.customInitial', 'INISIAL KUSTOM (1–2 HURUF)')}</Text>
                 <View style={styles.iniInputRow}>
                   <TextInput
                     value={draft.initials}
@@ -1223,30 +1227,31 @@ export default function AvatarStudioModal({
                     }
                     style={[styles.autoBtn, { backgroundColor: theme.elevated, borderColor: theme.border }]}
                   >
-                    <T style={[styles.autoBtnTxt, { color: theme.text }]}>Otomatis dari Nama</T>
+                    <Text style={[styles.autoBtnTxt, { color: theme.text }]}>{tCos('avatar.autoFromName', 'Otomatis dari Nama')}</Text>
                   </TouchableOpacity>
                 </View>
 
-                <T style={[styles.sectionLbl, { color: theme.muted, marginTop: 18 }]}>12 TEMA WARNA</T>
+                <Text style={[styles.sectionLbl, { color: theme.muted, marginTop: 18 }]}>{tCos('avatar.colorThemes', '12 TEMA WARNA')}</Text>
                 <View style={styles.themeGrid}>
-                  {INITIAL_THEMES.map((t) => {
-                    const active = draft.initialColor === t.bg;
+                  {INITIAL_THEMES.map((thm) => {
+                    const active = draft.initialColor === thm.bg;
                     return (
                       <TouchableOpacity
-                        key={t.id}
-                        onPress={() => setDraft((d) => ({ ...d, type: 'initial', initialColor: t.bg }))}
+                        key={thm.id}
+                        onPress={() => setDraft((d) => ({ ...d, type: 'initial', initialColor: thm.bg }))}
                         style={[styles.swatchWrap, active && styles.swatchActive]}
                       >
-                        <LinearGradient colors={t.colors} style={styles.swatchCircle} />
+                        <LinearGradient colors={thm.colors} style={styles.swatchCircle} />
                       </TouchableOpacity>
                     );
                   })}
                 </View>
 
-                <T style={[styles.sectionLbl, { color: theme.muted, marginTop: 18 }]}>4 GAYA FONT</T>
+                <Text style={[styles.sectionLbl, { color: theme.muted, marginTop: 18 }]}>{tCos('avatar.fontStyles', '4 GAYA FONT')}</Text>
                 <View style={styles.fontGrid}>
                   {INITIAL_FONTS.map((f) => {
                     const active = draft.initialFont === f.id;
+                    const fontLabel = INITIAL_FONT_KEY[f.id] ? tCos(INITIAL_FONT_KEY[f.id], f.label) : f.label;
                     return (
                       <TouchableOpacity
                         key={f.id}
@@ -1268,7 +1273,7 @@ export default function AvatarStudioModal({
                             fontSize: 13,
                           }}
                         >
-                          {draft.initials || 'EP'} · {f.label}
+                          {draft.initials || 'EP'} · {fontLabel}
                         </Text>
                       </TouchableOpacity>
                     );
@@ -1278,17 +1283,15 @@ export default function AvatarStudioModal({
             </View>
           )}
 
-          {/* MODE 2: KARAKTER */}
           {mainMode === 'studio' && (
             <View style={{ padding: 14 }}>
               <View style={styles.studioTopRow}>
                 <TouchableOpacity onPress={randomizeCharacter} style={styles.randBtn} activeOpacity={0.85}>
                   <Ionicons name="shuffle" size={15} color="#FFFFFF" />
-                  <T style={styles.randBtnTxt}>Acak</T>
+                  <Text style={styles.randBtnTxt}>{tCos('avatar.random', 'Acak')}</Text>
                 </TouchableOpacity>
               </View>
 
-              {/* Stage Karakter Beranimasi 60 FPS (Auto Blink, Breathing, Sway, Pet Float) */}
               <View style={styles.stageBox}>
                 {!isTeacherUser && (draft.equipped_border || draft.equipped_badge) ? (
                   <AvatarWithFrame
@@ -1330,7 +1333,6 @@ export default function AvatarStudioModal({
                 </ScrollView>
               )}
 
-              {/* Switcher AVATAR vs KOSTUM */}
               <View style={styles.duoWrap}>
                 <TouchableOpacity
                   onPress={() => {
@@ -1339,7 +1341,7 @@ export default function AvatarStudioModal({
                   }}
                   style={[styles.duoBtn, charTab === 'avatar' && styles.duoBtnActive]}
                 >
-                  <Text style={[styles.duoTxt, charTab === 'avatar' && styles.duoTxtActive]}>AVATAR</Text>
+                  <Text style={[styles.duoTxt, charTab === 'avatar' && styles.duoTxtActive]}>{tCos('avatar.tabAvatar', 'AVATAR')}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   onPress={() => {
@@ -1349,14 +1351,13 @@ export default function AvatarStudioModal({
                   style={[styles.duoBtn, charTab === 'costumes' && styles.duoBtnActive]}
                 >
                   <Text style={[styles.duoTxt, charTab === 'costumes' && styles.duoTxtActive]}>
-                    KOSTUM
+                    {tCos('avatar.tabCostumes', 'KOSTUM')}
                   </Text>
                 </TouchableOpacity>
               </View>
 
               {charTab === 'avatar' ? (
                 <>
-                  {/* 7 Sub-Menu Geser Horizontal */}
                   <ScrollView
                     horizontal
                     showsHorizontalScrollIndicator={false}
@@ -1374,7 +1375,7 @@ export default function AvatarStudioModal({
                           style={[styles.catChip, active && styles.catChipActive]}
                         >
                           <Text style={[styles.catChipTxt, active && styles.catChipTxtActive]}>
-                            {c.label}
+                            {tCos(c.key, c.label)}
                           </Text>
                         </TouchableOpacity>
                       );
@@ -1385,7 +1386,7 @@ export default function AvatarStudioModal({
                 </>
               ) : (
                 <View style={styles.controlsCard}>
-                  <T style={styles.ctrlHeading}>KOSTUM SPESIAL</T>
+                  <Text style={styles.ctrlHeading}>{tCos('avatar.lblSpecialCostumes', 'KOSTUM SPESIAL')}</Text>
                   <View style={styles.itemGrid}>
                     <VectorTile
                       category="costume"
@@ -1415,7 +1416,6 @@ export default function AvatarStudioModal({
             </View>
           )}
 
-          {/* MODE 3: UPLOAD FOTO */}
           {mainMode === 'upload' && (
             <View style={{ padding: 16 }}>
               <View style={[styles.lightCard, { backgroundColor: theme.card, borderColor: theme.border, alignItems: 'center' }]}>
@@ -1423,19 +1423,19 @@ export default function AvatarStudioModal({
                   user={{ ...previewUser, avatarType: draft.uploadDataUrl ? 'upload' : 'initial' }}
                   size={126}
                 />
-                <T style={[styles.uploadTitle, { color: theme.text }]}>Unggah Foto dari Perangkat</T>
-                <T style={[styles.uploadDesc, { color: theme.muted }]}>
-                  Foto otomatis di-crop persegi 256x256px, dikompres ringan, dan disinkronkan ke Web &amp; HP.
-                </T>
+                <Text style={[styles.uploadTitle, { color: theme.text }]}>{tCos('avatar.uploadTitle', 'Unggah Foto dari Perangkat')}</Text>
+                <Text style={[styles.uploadDesc, { color: theme.muted }]}>
+                  {tCos('avatar.uploadDesc', 'Foto otomatis di-crop persegi 256x256px, dikompres ringan, dan disinkronkan ke Web & HP.')}
+                </Text>
                 <View style={{ width: '100%', gap: 10, marginTop: 18 }}>
                   <TactileButton
-                    title={processingImg ? 'Memproses Foto...' : 'Pilih dari Galeri Foto'}
+                    title={processingImg ? '...' : tCos('avatar.pickGallery', 'Pilih dari Galeri Foto')}
                     onPress={() => pickPhotoFromDevice(false)}
                     disabled={processingImg}
                     size="md"
                   />
                   <TactileButton
-                    title="Ambil Foto dengan Kamera"
+                    title={tCos('avatar.takeCamera', 'Ambil Foto dengan Kamera')}
                     onPress={() => pickPhotoFromDevice(true)}
                     disabled={processingImg}
                     color="#4F46E5"
@@ -1464,7 +1464,7 @@ export default function AvatarStudioModal({
                     >
                       <Ionicons name="trash-outline" size={16} color="#DC2626" />
                       <Text style={{ color: '#DC2626', fontSize: 13, fontWeight: '800' }}>
-                        Hapus Foto (Kembali ke Inisial)
+                        {tCos('avatar.removePhoto', 'Hapus Foto')}
                       </Text>
                     </TouchableOpacity>
                   )}

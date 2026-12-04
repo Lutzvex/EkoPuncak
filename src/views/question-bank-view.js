@@ -1038,9 +1038,9 @@ EK.views = EK.views || {};
       if (!pkgs.length) {
         return `
           <div class="card p-5 text-center">
-            <h3 class="h-card c-ink">Tidak Ada Soal pada Kombinasi Filter Ini</h3>
-            <p class="t-sm fw-6 c-muted mt-1">Coba pilih <b>Semua Sumber</b> atau ubah tingkat kesulitan untuk melihat seluruh koleksi soal HOTS.</p>
-            <button type="button" class="btn btn-primary btn-sm mt-3" data-qb-reset-filters>Reset Filter</button>
+            <h3 class="h-card c-ink">${u.esc(t('qb.noFilterMatchTitle'))}</h3>
+            <p class="t-sm fw-6 c-muted mt-1">${u.esc(t('qb.noFilterMatchSub'))}</p>
+            <button type="button" class="btn btn-primary btn-sm mt-3" data-qb-reset-filters>${u.esc(t('qb.resetFiltersBtn'))}</button>
           </div>
         `;
       }
@@ -1188,12 +1188,12 @@ EK.views = EK.views || {};
         <div class="qb-recap-panel">
           <div class="flex items-center justify-between flex-wrap gap-3 mb-4">
             <div>
-              <h2 class="h-section c-ink">${targetPkg ? `Rekap Hasil · ${u.esc(targetPkg.code)}` : `Rekap & Evaluasi Kelemahan Kelas ${myGrade}`}</h2>
-              <p class="t-sm fw-7 c-muted mt-1">${targetPkg ? u.esc(targetPkg.title) : `Statistik paket soal HOTS khusus Kelas ${myGrade} dan daftar soal yang perlu diulang`}</p>
+              <h2 class="h-section c-ink">${targetPkg ? `${u.esc(t('qb.hubRecapTitle'))} · ${u.esc(targetPkg.code)}` : u.esc(t('qb.recapWeaknessTitle', { grade: myGrade }))}</h2>
+              <p class="t-sm fw-7 c-muted mt-1">${targetPkg ? u.esc(lc(targetPkg.title, `qb:pkg:${targetPkg.code}:t`)) : u.esc(t('qb.recapWeaknessSub', { grade: myGrade }))}</p>
             </div>
             <div class="flex gap-2">
-              ${targetPkg && allowedPkgs.length > 1 ? `<button type="button" class="btn btn-secondary btn-sm" data-qb-recap-all>Semua Paket Kelas ${myGrade}</button>` : ''}
-              <button type="button" class="btn btn-primary btn-sm" data-qb-back-list>← Kembali ke Paket</button>
+              ${targetPkg && allowedPkgs.length > 1 ? `<button type="button" class="btn btn-secondary btn-sm" data-qb-recap-all>${u.esc(t('qb.allPackages'))}</button>` : ''}
+              <button type="button" class="btn btn-primary btn-sm" data-qb-back-list>${u.esc(t('qb.backToPackages'))}</button>
             </div>
           </div>
 
@@ -1231,7 +1231,7 @@ EK.views = EK.views || {};
                         <span>${w.attempted}/${w.sc.questionCount} dikerjakan (${w.correct} benar, ${w.wrong} salah)</span>
                         <div class="flex gap-2">
                           <button type="button" class="btn btn-xs btn-white" data-qb-view-sub-result="${w.sc.code}"><i data-lucide="bar-chart-3" class="ic-xs"></i><span>${u.esc(t('qb.viewResultBtn'))}</span></button>
-                          <button type="button" class="btn btn-xs btn-secondary" data-qb-open-sub="${w.sc.code}">Latih Lagi</button>
+                          <button type="button" class="btn btn-xs btn-secondary" data-qb-open-sub="${w.sc.code}">${u.esc(t('qb.practiceAgainBtn'))}</button>
                         </div>
                       </div>
                     </div>
@@ -2111,14 +2111,14 @@ EK.views = EK.views || {};
         <div class="qb-modal-inline card mb-4">
           <div class="flex items-center justify-between gap-2 mb-3 flex-wrap">
             <div>
-              <strong class="t-md c-ink">Simulasi Ujian Waktu Nyata · Kelas ${myGrade}</strong>
-              <p class="t-xs fw-7 c-muted">Memprioritaskan soal Buku Paket &amp; Arsip Internet bermedia visual (Grafik, Tabel, Gambar, Benar/Salah) lalu melengkapi dengan Soal AI.</p>
+              <strong class="t-md c-ink">${u.esc(t('qb.mixedTryoutTitle', { grade: myGrade }))}</strong>
+              <p class="t-xs fw-7 c-muted">${u.esc(t('qb.hubTryoutDesc'))}</p>
             </div>
             <div class="flex gap-2 flex-wrap">
               <button type="button" class="btn btn-primary btn-sm" data-qb-start-mixed-tryout="15">
-                <i data-lucide="timer" class="ic-xs"></i><span>Simulasi Campuran 3 Sumber (15 Soal)</span>
+                <i data-lucide="timer" class="ic-xs"></i><span>${u.esc(t('qb.mixedTryoutBtn'))}</span>
               </button>
-              <button type="button" class="btn btn-xs btn-secondary" data-qb-close-tryout>Tutup</button>
+              <button type="button" class="btn btn-xs btn-secondary" data-qb-close-tryout>${u.esc(t('common.close'))}</button>
             </div>
           </div>
           <div class="qb-tryout-grid">
@@ -2168,26 +2168,22 @@ EK.views = EK.views || {};
       }
 
       const g = computeGlobalStats();
-      const gradeBadgeLabel = myGrade === 12
-        ? 'Kelas 12 · Akuntansi, Ekonomi Internasional & UTBK'
-        : myGrade === 11
-          ? 'Kelas 11 · Makroekonomi & Moneter'
-          : 'Kelas 10 · Mikroekonomi & Pasar';
+      const gradeBadgeLabel = t(`qb.gradeBadge${myGrade}`);
       root.innerHTML = `
         <div class="qb-page view-enter">
           <!-- Header & Dropdown Filter Paket Khusus Kelas Aktif -->
           <div class="qb-topbar-card card card-pad-sm">
             <div class="min-w-0 flex-1">
               <div class="qb-hero-badges flex items-center gap-2 flex-wrap">
-                <span class="badge badge-emerald">${gradeBadgeLabel}</span>
-                <span class="badge badge-slate tabular" data-qb-attempted-pill>${g.attempted}/${g.total} Soal Dikerjakan</span>
-                <span class="badge t-indigo tabular" data-qb-unified-mastery>${g.masteryPct}% Penguasaan · ${g.attempted > 0 ? `${g.acc}% Akurasi` : `${g.correct}/${g.total} Benar`}</span>
+                <span class="badge badge-emerald">${u.esc(gradeBadgeLabel)}</span>
+                <span class="badge badge-slate tabular" data-qb-attempted-pill>${u.esc(t('qb.attemptedStat', { done: g.attempted, total: g.total }))}</span>
+                <span class="badge t-indigo tabular" data-qb-unified-mastery>${u.esc(t('qb.masteryStat', { pct: g.masteryPct }))} · ${g.attempted > 0 ? u.esc(t('qb.accuracyStat', { acc: g.acc })) : u.esc(t('qb.correctStat', { done: g.correct, total: g.total }))}</span>
               </div>
-              <h1 class="qb-page-title mt-2">Bank Soal HOTS Ekonomi Kelas ${myGrade}</h1>
-              <p class="t-sm fw-6 c-muted">Latihan bertingkat C4–C6 khusus Kelas ${myGrade} (Kasus, Kurva, Hitungan, Sebab–Akibat &amp; Kompleks)</p>
+              <h1 class="qb-page-title mt-2">${u.esc(t('qb.heroTitle', { grade: myGrade }))}</h1>
+              <p class="t-sm fw-6 c-muted">${u.esc(t('qb.heroSubtitle', { grade: myGrade }))}</p>
             </div>
             <div class="qb-filter-box">
-              <label for="qbFilterSelect" class="t-xs fw-9 c-muted uppercase">Filter Paket Kelas ${myGrade}</label>
+              <label for="qbFilterSelect" class="t-xs fw-9 c-muted uppercase">${u.esc(t('qb.filterPackageLabel', { grade: myGrade }))}</label>
               <select id="qbFilterSelect" class="input qb-select">
                 ${filterOptions.map((opt) => `<option value="${opt.id}" ${uiState.filter === opt.id ? 'selected' : ''}>${u.esc(opt.label)}</option>`).join('')}
               </select>
@@ -2423,7 +2419,7 @@ EK.views = EK.views || {};
     let ctTimer = null;
     const unsubCt = EK.contentTranslator && typeof EK.contentTranslator.onUpdate === 'function'
       ? EK.contentTranslator.onUpdate((detail) => {
-          if (destroyed || !detail || !detail.count) return;
+          if (destroyed || !detail || (!detail.count && !detail.retryReady)) return;
           clearTimeout(ctTimer);
           ctTimer = setTimeout(() => {
             if (destroyed) return;

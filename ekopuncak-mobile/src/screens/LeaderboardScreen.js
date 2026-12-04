@@ -17,7 +17,8 @@ import { COLORS, getLeagueForXP, LEAGUE_TIERS, UI } from '../theme/colors';
 import { SEASON_CONFIG, getCurrentSeasonInfo, getTierById } from '../core/season-engine';
 import { useSyncState } from '../context/SyncStateContext';
 import { useTheme } from '../context/ThemeContext';
-import { T, useLiveTranslator } from '../i18n/LiveTranslatorContext';
+import { T, useContentTranslationTick, useLiveTranslator } from '../i18n/LiveTranslatorContext';
+import { getDynamicText } from '../i18n/content-translator';
 import { sendInstantNotification } from '../utils/notifications';
 import AvatarRenderer from '../components/AvatarRenderer';
 import LeagueRankEmblem from '../components/LeagueRankEmblem';
@@ -32,6 +33,16 @@ import {
 } from '../data/challenges-data';
 
 const KEYS = ['A', 'B', 'C', 'D', 'E'];
+
+const QUEST_KEY_MAP = {
+  'dq-hots': 'dqHots',
+  'dq-video': 'dqVideo',
+  'dq-pdf': 'dqPdf',
+  'dq-mountain': 'dqMountain',
+  'wq-hots50': 'wqHots50',
+  'wq-streak7': 'wqStreak7',
+  'wq-battle3': 'wqBattle3',
+};
 
 const LEAGUE_ICONS = {
   bronze: 'shield-outline',
@@ -85,8 +96,9 @@ export default function LeaderboardScreen({ navigation }) {
     chapterProgress,
   } = useSyncState();
 
-  const { theme, isDark, t, fs, localizeLeague } = useTheme();
+  const { theme, isDark, languageCode, t, fs, localizeLeague } = useTheme();
   const { tr } = useLiveTranslator();
+  const _trTick = useContentTranslationTick();
   const insets = useSafeAreaInsets();
   const androidTop = Platform.OS === 'android' ? (StatusBar.currentHeight || 28) : 0;
   const topHeaderPad = Math.max(insets.top, androidTop, 20) + 8;
@@ -297,6 +309,10 @@ export default function LeaderboardScreen({ navigation }) {
     const done = typeof q.done === 'boolean' ? q.done : val >= q.target;
     const claimed = typeof q.claimed === 'boolean' ? q.claimed : isQuestClaimed(q.id, q.period);
     const targetRoute = resolveQuestRoute(q);
+    const qKey = QUEST_KEY_MAP[q.id];
+    const qTitle = qKey ? t(`quest.${qKey}.title`, { grade: userGrade }) : getDynamicText(`quest:${q.id}:t`, q.title, { lang: languageCode, autoQueue: true });
+    const qDesc = qKey ? t(`quest.${qKey}.desc`, { grade: userGrade }) : getDynamicText(`quest:${q.id}:d`, q.desc, { lang: languageCode, autoQueue: true });
+    const qCta = qKey ? t(`quest.${qKey}.cta`) : `${t('common.start')} →`;
     return (
       <View
         key={q.id}
@@ -306,12 +322,12 @@ export default function LeaderboardScreen({ navigation }) {
         ]}
       >
         <View style={styles.rowBetween}>
-          <T style={[styles.questTitle, { color: theme.text }]} numberOfLines={1}>{q.title}</T>
+          <Text style={[styles.questTitle, { color: theme.text }]} numberOfLines={2}>{qTitle}</Text>
           <View style={[styles.xpBadge, { backgroundColor: theme.amberSoft }]}>
             <Text style={[styles.xpBadgeTxt, { color: theme.amberDark }]}>+{q.xp} XP</Text>
           </View>
         </View>
-        <T style={[styles.questDesc, { color: theme.muted }]}>{q.desc}</T>
+        <Text style={[styles.questDesc, { color: theme.muted }]}>{qDesc}</Text>
         <View style={[styles.progTrack, { backgroundColor: theme.elevated }]}>
           <View style={[styles.progFill, { width: `${Math.max(val > 0 ? 6 : 0, pct)}%`, backgroundColor: COLORS.green }]} />
         </View>
@@ -322,20 +338,20 @@ export default function LeaderboardScreen({ navigation }) {
           {claimed ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
               <Ionicons name="checkmark-circle" size={15} color={theme.accentDark} />
-              <T style={{ fontSize: 12, fontWeight: '800', color: theme.accentDark }}>Hadiah Diklaim</T>
+              <Text style={{ fontSize: 12, fontWeight: '800', color: theme.accentDark }}>{t('lb.claimedBtn')}</Text>
             </View>
           ) : done ? (
             <TouchableOpacity
               onPress={() => {
                 if (claimQuest(q.id, q.period, q.xp)) {
                   Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-                  Alert.alert(tr('Hadiah Diklaim!'), `${tr('Kamu memperoleh')} +${q.xp} XP!`);
+                  Alert.alert(t('lb.claimedBtn'), t('dash.questClaimedToast', { xp: q.xp }));
                 }
               }}
               style={[styles.claimBtn, { flexDirection: 'row', alignItems: 'center', gap: 5 }]}
             >
               <Ionicons name="gift-outline" size={13} color="#FFFFFF" />
-              <Text style={styles.claimBtnTxt}>{tr('Klaim')} +{q.xp} XP</Text>
+              <Text style={styles.claimBtnTxt}>{t('lb.claimXpBtn', { xp: q.xp })}</Text>
             </TouchableOpacity>
           ) : (
             <TouchableOpacity
@@ -346,7 +362,7 @@ export default function LeaderboardScreen({ navigation }) {
               }}
               style={[styles.questActionBtn, { backgroundColor: theme.accentSoft, borderColor: isDark ? 'rgba(52,211,153,0.35)' : '#A7F3D0' }]}
             >
-              <Text style={[styles.questActionTxt, { color: theme.accentDark }]}>{tr('Mulai →')}</Text>
+              <Text style={[styles.questActionTxt, { color: theme.accentDark }]}>{qCta}</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -455,10 +471,10 @@ export default function LeaderboardScreen({ navigation }) {
 
             {chSubTab === 'quests' && (
               <View style={{ gap: 12 }}>
-                <Text style={[styles.secHeading, { color: theme.text }]}>{t('lb.dailyQuestsTitle')} · Reset 00:00 WIB</Text>
+                <Text style={[styles.secHeading, { color: theme.text }]}>{t('lb.dailyQuestsTitle')} · 00:00 WIB</Text>
                 {dailyQuests.map(renderQuestCard)}
                 <Text style={[styles.secHeading, { color: theme.text, marginTop: 8 }]}>
-                  {t('lb.weeklyExpTitle')} · {tr('Kelas')} {userGrade}
+                  {t('lb.weeklyExpTitle')} · {t('common.gradeLabel', { grade: userGrade })}
                 </Text>
                 {weeklyQuests.map(renderQuestCard)}
               </View>
@@ -468,35 +484,35 @@ export default function LeaderboardScreen({ navigation }) {
               <View style={{ gap: 14 }}>
                 <View style={[styles.modeCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
                   <View style={[styles.modeTagPill, { backgroundColor: theme.amberSoft }]}>
-                    <T style={[styles.modeTag, { color: theme.amberDark }]}>Mode 1 · 3 Menit (180 Detik)</T>
+                    <Text style={[styles.modeTag, { color: theme.amberDark }]}>{`3 ${t('common.minutesShort')} (180s)`}</Text>
                   </View>
                   <Text style={[styles.modeTitle, { color: theme.text }]}>
-                    {t('lb.speedrunTitle')} · {tr('Kelas')} {userGrade}
+                    {t('lb.speedrunTitle')} · {t('common.gradeLabel', { grade: userGrade })}
                   </Text>
-                  <T style={[styles.modeDesc, { color: theme.muted }]}>
-                    {`Jawab sebanyak mungkin soal cepat khusus Kelas ${userGrade} dalam 3 menit! (+12 XP/benar · Rekor Kamu: ${metrics.speedrunBest || 0} benar)`}
-                  </T>
-                  <TactileButton title={t('lb.speedrunTitle')} color={COLORS.amber} borderBottomColor={COLORS.amberDark} onPress={startSpeedrun} style={{ marginTop: 12 }} />
+                  <Text style={[styles.modeDesc, { color: theme.muted }]}>
+                    {`${t('lb.speedrunDesc', { grade: userGrade })} (${t('mtn.bestRecord')}: ${metrics.speedrunBest || 0})`}
+                  </Text>
+                  <TactileButton title={t('lb.speedrunBtn')} color={COLORS.amber} borderBottomColor={COLORS.amberDark} onPress={startSpeedrun} style={{ marginTop: 12 }} />
                 </View>
 
                 <View style={[styles.modeCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
                   <View style={[styles.modeTagPill, { backgroundColor: theme.dangerSoft }]}>
-                    <T style={[styles.modeTag, { color: theme.danger }]}>Mode 2 · 1 Nyawa</T>
+                    <Text style={[styles.modeTag, { color: theme.danger }]}>{t('lb.suddenDeathLives')}</Text>
                   </View>
                   <Text style={[styles.modeTitle, { color: theme.text }]}>
-                    {t('lb.suddenDeathTitle')} · {tr('Kelas')} {userGrade}
+                    {t('lb.suddenDeathTitle')} · {t('common.gradeLabel', { grade: userGrade })}
                   </Text>
                   <T style={[styles.modeDesc, { color: theme.muted }]}>
                     {`Salah 1 kali langsung selesai! Raih pengali skor ×1 → ×1.5 → ×2 → ×3! (Rentetan Terbaik: ${metrics.suddenDeathBest || 0})`}
                   </T>
-                  <TactileButton title={t('lb.suddenDeathTitle')} color="#EF4444" borderBottomColor="#B91C1C" onPress={startSuddenDeath} style={{ marginTop: 12 }} />
+                  <TactileButton title={t('lb.suddenDeathBtn')} color="#EF4444" borderBottomColor="#B91C1C" onPress={startSuddenDeath} style={{ marginTop: 12 }} />
                 </View>
               </View>
             )}
 
             {chSubTab === 'boss' && (
               <View style={{ gap: 12 }}>
-                <T style={[styles.secHeading, { color: theme.text }]}>Ujian Bos Bab (20 Soal · Syarat Progres ≥ 50%)</T>
+                <Text style={[styles.secHeading, { color: theme.text }]}>{t('lb.bossBattleTitle')} · {t('lb.bossUnlockHint')}</Text>
                 {bosses.map((b) => {
                   const pct = unifiedProgress?.chaptersById?.[b.chapterId]?.progress ?? chapterProgress(b.chapterId);
                   const unlocked = pct >= b.unlockPct;
@@ -510,7 +526,9 @@ export default function LeaderboardScreen({ navigation }) {
                       ]}
                     >
                       <View style={styles.rowBetween}>
-                        <T style={{ fontSize: 13.5, fontWeight: '800', color: theme.text, flex: 1 }}>{b.trophy}</T>
+                        <Text style={{ fontSize: 13.5, fontWeight: '800', color: theme.text, flex: 1 }}>
+                          {getDynamicText(`boss:${b.id}:trophy`, b.trophy, { lang: languageCode, autoQueue: true })}
+                        </Text>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                           <Ionicons
                             name={cleared ? 'checkmark-circle' : unlocked ? 'flash-outline' : 'lock-closed-outline'}
@@ -518,11 +536,13 @@ export default function LeaderboardScreen({ navigation }) {
                             color={cleared ? theme.accentDark : unlocked ? theme.amberDark : theme.muted}
                           />
                           <Text style={{ fontSize: 11, fontWeight: '700', color: cleared ? theme.accentDark : unlocked ? theme.amberDark : theme.muted }}>
-                            {cleared ? tr('Trofi Diraih') : unlocked ? tr('Siap') : `${tr('Terkunci')} ${pct}%/50%`}
+                            {cleared ? t('common.done') : unlocked ? t('mtn.readyToClimb') : `${t('mtn.lockedLabel')} ${pct}%/50%`}
                           </Text>
                         </View>
                       </View>
-                      <Text style={[styles.questDesc, { color: theme.muted }]}>{b.title} · Bos: {b.bossName}</Text>
+                      <Text style={[styles.questDesc, { color: theme.muted }]}>
+                        {getDynamicText(`boss:${b.id}:title`, b.title, { lang: languageCode, autoQueue: true })} · {b.bossName}
+                      </Text>
                       <TouchableOpacity
                         disabled={!unlocked}
                         onPress={() => startBossBattle(b)}
@@ -533,8 +553,8 @@ export default function LeaderboardScreen({ navigation }) {
                       >
                         <Text style={[styles.claimBtnTxt, !unlocked && { color: theme.muted }]}>
                           {unlocked
-                            ? (cleared ? tr('Tantang Ulang Ujian Bos (20 Soal)') : tr('Mulai Ujian Bos (+250 XP)'))
-                            : tr('Capai Progres 50% Bab Ini')}
+                            ? (cleared ? `${t('common.retry')} · ${t('lb.bossBattleTitle')}` : `${t('common.start')} · +250 XP`)
+                            : t('lb.bossUnlockHint')}
                         </Text>
                       </TouchableOpacity>
                     </View>
@@ -546,7 +566,7 @@ export default function LeaderboardScreen({ navigation }) {
             {chSubTab === 'badges' && (
               <View style={{ gap: 12 }}>
                 <Text style={[styles.secHeading, { color: theme.text }]}>
-                  {totalBadgesCount} {tr('Lencana Bertingkat')} · {tr('Kelas')} {userGrade} ({unlockedAchsCount}/{totalBadgesCount})
+                  {t('lb.subBadgesCount', { done: unlockedAchsCount, total: totalBadgesCount })} · {t('common.gradeLabel', { grade: userGrade })}
                 </Text>
                 <ScrollView
                   horizontal
@@ -554,11 +574,11 @@ export default function LeaderboardScreen({ navigation }) {
                   contentContainerStyle={{ paddingRight: 20, gap: 8 }}
                 >
                   {[
-                    { id: 'all', label: `${tr('Semua')} (${totalBadgesCount})` },
-                    { id: 'bronze', label: tr('Perunggu') },
-                    { id: 'silver', label: tr('Perak') },
-                    { id: 'gold', label: tr('Emas') },
-                    { id: 'unlocked', label: `${tr('Terbuka')} (${unlockedAchsCount})` },
+                    { id: 'all', label: `${t('qb.all')} (${totalBadgesCount})` },
+                    { id: 'bronze', label: t('league.bronze') },
+                    { id: 'silver', label: t('league.silver') },
+                    { id: 'gold', label: t('league.gold') },
+                    { id: 'unlocked', label: `${t('mtn.filterUnlocked')} (${unlockedAchsCount})` },
                   ].map((f) => (
                     <TouchableOpacity
                       key={f.id}
@@ -585,6 +605,7 @@ export default function LeaderboardScreen({ navigation }) {
                   {filteredAchs.map((a) => {
                     const owned = typeof a.unlocked === 'boolean' ? a.unlocked : ownedBadges.has(a.id);
                     const curVal = typeof a.current === 'number' ? Math.min(a.target, a.current) : Math.min(a.target, Number(metrics[a.metric] || 0));
+                    const tierTxt = a.tier === 'bronze' ? t('league.bronze') : a.tier === 'silver' ? t('league.silver') : t('league.gold');
                     return (
                       <View
                         key={a.id}
@@ -595,11 +616,15 @@ export default function LeaderboardScreen({ navigation }) {
                         ]}
                       >
                         <View style={styles.rowBetween}>
-                          <T style={{ fontSize: 10.5, fontWeight: '800', color: theme.textSecondary }}>{a.tierLabel}</T>
+                          <Text style={{ fontSize: 10.5, fontWeight: '800', color: theme.textSecondary }}>{tierTxt}</Text>
                           <Text style={{ fontSize: 10.5, fontWeight: '900', color: owned ? theme.accentDark : theme.muted }}>{curVal}/{a.target}</Text>
                         </View>
-                        <T style={{ fontSize: 12.5, fontWeight: '900', color: theme.text, marginTop: 4 }}>{a.name}</T>
-                        <T style={{ fontSize: 10.5, color: theme.muted, marginTop: 2 }}>{a.desc}</T>
+                        <Text style={{ fontSize: 12.5, fontWeight: '900', color: theme.text, marginTop: 4 }}>
+                          {getDynamicText(`ach:${a.id}:n`, a.name, { lang: languageCode, autoQueue: true })}
+                        </Text>
+                        <Text style={{ fontSize: 10.5, color: theme.muted, marginTop: 2 }}>
+                          {getDynamicText(`ach:${a.id}:d`, a.desc, { lang: languageCode, autoQueue: true })}
+                        </Text>
                       </View>
                     );
                   })}

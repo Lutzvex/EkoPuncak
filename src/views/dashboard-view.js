@@ -60,7 +60,26 @@ EK.views = EK.views || {};
 
   EK.views.dashboard = function (root) {
     const t = (k, p) => (EK.t ? EK.t(k, p) : k);
-    const lc = (txt) => (EK.i18n && EK.i18n.localizeContent ? EK.i18n.localizeContent(txt) : txt);
+    const lc = (txt, itemId = null) => (EK.i18n && EK.i18n.localizeContent ? EK.i18n.localizeContent(txt, itemId) : txt);
+    const locPhase = (g) => (EK.i18n && EK.i18n.localizePhase ? EK.i18n.localizePhase(g) : `Fase ${g === 10 ? 'E' : g === 11 ? 'F1' : 'F2'}`);
+    const QUEST_KEY_MAP = {
+      'dq-hots': 'dqHots',
+      'dq-video': 'dqVideo',
+      'dq-pdf': 'dqPdf',
+      'dq-mountain': 'dqMountain',
+      'wq-hots50': 'wqHots50',
+      'wq-streak7': 'wqStreak7',
+      'wq-battle3': 'wqBattle3',
+    };
+    const locQuestField = (q, field, grade) => {
+      const base = q && QUEST_KEY_MAP[q.id];
+      if (base) {
+        const key = `quest.${base}.${field}`;
+        const val = t(key, { grade });
+        if (val && val !== key) return val;
+      }
+      return lc(q ? q[field === 'cta' ? 'ctaLabel' : field] : '', q ? `q:${q.id}:${field}` : null);
+    };
     const getWeekDayNames = () => ['days.sun', 'days.mon', 'days.tue', 'days.wed', 'days.thu', 'days.fri', 'days.sat'].map((k, idx) => {
       const val = t(k);
       return (val && val !== k) ? val : DAYS_ID[idx];
@@ -78,7 +97,8 @@ EK.views = EK.views || {};
         const myGrade = prog ? prog.grade : (typeof store.userGrade === 'function' ? store.userGrade() : (Number(S.user.kelas || S.grade) || 11));
         const eco = GRADE_ECOSYSTEM[myGrade] || GRADE_ECOSYSTEM[11];
         const dayLabels = getWeekDayNames();
-        const gradeBadgeLabel = t('common.gradeLabel', { grade: myGrade });
+        const gradeBadgeLabel = t('dash.gradePhase', { grade: myGrade, phase: myGrade === 10 ? 'E' : myGrade === 11 ? 'F1' : 'F2' });
+        const trailDisplayName = t('dash.mountainPhaseLabel', { phase: locPhase(myGrade) });
         const lv = store.level();
         const seasonInfo = typeof store.seasonInfo === 'function'
           ? store.seasonInfo()
@@ -162,16 +182,16 @@ EK.views = EK.views || {};
                 </div>
                 <h2 class="h-page c-ink"><span>${u.esc(u.greeting())}</span>, <span data-no-translate="true">${u.esc(u.nickName ? u.nickName(S.user.name) : S.user.name.split(' ')[0])}</span>! <span>${u.esc(t('dash.heroQuestion', { grade: myGrade }))}</span></h2>
                 <p class="c-ink2 fw-6 mt-2" style="max-width:620px">
-                  ${u.esc(t('dash.heroSub', { chapter: lc(nextChapter.title), trail: lc(curTrail.name), pos: curPos, maxPos }))}
+                  ${u.esc(t('dash.heroSub', { chapter: lc(nextChapter.title, `ch:${nextChapter.id}:title`), trail: trailDisplayName, pos: curPos, maxPos }))}
                 </p>
                 <div class="flex flex-wrap gap-3 mt-5">
                   <button data-go-mountain="${curTrailId}" data-next-pos="${nextPosIdx}" class="btn btn-primary btn-lg">
                     <i data-lucide="mountain"></i>
-                    <span>${u.esc(curPos > 0 ? t('dash.continueClimb') : t('dash.startClimb'))} ${u.esc(lc(curTrail.name))} (${curPos}/${maxPos} Pos)</span>
+                    <span>${u.esc(curPos > 0 ? t('dash.continueClimb') : t('dash.startClimb'))} ${u.esc(trailDisplayName)} (${u.esc(t('dash.posCount', { done: curPos, total: maxPos }))})</span>
                   </button>
                   <button data-open-chapter="${nextChapter.id}" class="btn btn-white btn-lg">
                     <i data-lucide="book-open"></i>
-                    <span>${u.esc(`${String(t('dash.studyChapter') || 'Pelajari').replace(/\s*Bab\s*:?\s*$/i, '').replace(/:\s*$/, '').trim() || 'Pelajari'} ${lc(nextChapter.title)}`.trim())}</span>
+                    <span>${u.esc(`${String(t('dash.studyChapter') || 'Pelajari').replace(/\s*Bab\s*:?\s*$/i, '').replace(/:\s*$/, '').trim() || 'Pelajari'} ${lc(nextChapter.title, `ch:${nextChapter.id}:title`)}`.trim())}</span>
                   </button>
                 </div>
               </div>
@@ -291,7 +311,7 @@ EK.views = EK.views || {};
                       <span class="badge badge-outline">${u.esc(t('dash.masteryBadge', { pct: gradeMastery }))}</span>
                     </div>
                     <h3 class="h-section c-ink mt-2">${u.esc(t('dash.masteryPerChapter', { grade: myGrade }))}</h3>
-                    <p class="t-xs fw-7 c-muted mt-1">${u.esc(lc(eco.summary))}</p>
+                    <p class="t-xs fw-7 c-muted mt-1">${u.esc(t(`dash.ecoSummary${myGrade}`))}</p>
                   </div>
                 </div>
                 <div class="flex items-center gap-2 flex-wrap">
@@ -305,13 +325,13 @@ EK.views = EK.views || {};
               </div>
 
               <div class="cols-4 mt-4" style="gap:12px">
-                ${eco.pillars.map((pl) => `
+                ${eco.pillars.map((pl, pIdx) => `
                   <div class="well p-4" style="background:var(--bg-elevated)">
                     <div class="flex items-center gap-2 mb-2">
                       <span class="ic-box sm solid"><i data-lucide="${pl.icon}"></i></span>
-                      <span class="fw-9 t-sm c-ink">${u.esc(lc(pl.title))}</span>
+                      <span class="fw-9 t-sm c-ink">${u.esc(t(`dash.pillar${myGrade}.${pIdx + 1}.title`))}</span>
                     </div>
-                    <p class="t-xs fw-6 c-muted">${u.esc(lc(pl.desc))}</p>
+                    <p class="t-xs fw-6 c-muted">${u.esc(t(`dash.pillar${myGrade}.${pIdx + 1}.desc`))}</p>
                   </div>
                 `).join('')}
               </div>
@@ -346,11 +366,11 @@ EK.views = EK.views || {};
                           <div class="min-w-0">
                             <div class="flex items-center justify-between flex-wrap gap-2 mb-1">
                               <div class="flex items-center gap-2 min-w-0">
-                                <button data-open-chapter="${ch.id}" class="fw-8 t-base c-ink truncate" style="text-align:left">${u.esc(lc(ch.title))}</button>
+                                <button data-open-chapter="${ch.id}" class="fw-8 t-base c-ink truncate" style="text-align:left">${u.esc(lc(ch.title, `ch:${ch.id}:title`))}</button>
                                 ${statusBadge}
                               </div>
                               <div class="flex items-center gap-2 flex-wrap">
-                                <span class="t-xs fw-7 c-muted" title="Video (40%) · PDF (25%) · Bacaan (10%) · Kuis Bab (25%)">${comp ? `Vid ${comp.video.done}/${comp.video.total} · PDF ${comp.pdf.done}/${comp.pdf.total} · Kuis ${comp.quizPos && comp.quizPos.quizScore != null ? `${comp.quizPos.quizScore}/${comp.quizPos.quizTotal}` : `0/${(comp.quizPos && comp.quizPos.quizTotal) || 3}`}` : ''}</span>
+                                <span class="t-xs fw-7 c-muted" title="${u.esc(`${t('learn.chkVideo')} · ${t('learn.chkPdf')} · ${t('learn.chkArticle')} · ${t('learn.chkQuiz')}`)}">${comp ? u.esc(t('dash.chapterCompStats', { vDone: comp.video.done, vTotal: comp.video.total, pDone: comp.pdf.done, pTotal: comp.pdf.total, qScore: comp.quizPos && comp.quizPos.quizScore != null ? comp.quizPos.quizScore : 0, qTotal: (comp.quizPos && comp.quizPos.quizTotal) || 3 })) : ''}</span>
                                 <button data-open-chapter="${ch.id}" class="btn btn-white btn-sm">${u.esc(t('common.study'))}</button>
                               </div>
                             </div>
@@ -402,10 +422,10 @@ EK.views = EK.views || {};
                         <div class="ic-box sm solid shrink-0"><i data-lucide="${curTrail.icon}"></i></div>
                         <div class="trail-mini-body">
                           <div class="trail-mini-head">
-                            <span class="fw-9 t-sm c-ink trail-mini-title">${u.esc(lc(curTrail.name))}</span>
-                            <span class="badge badge-solid trail-mini-pos-badge">Pos ${curPos}/${maxPos}</span>
+                            <span class="fw-9 t-sm c-ink trail-mini-title">${u.esc(trailDisplayName)}</span>
+                            <span class="badge badge-solid trail-mini-pos-badge">${u.esc(t('dash.posCount', { done: curPos, total: maxPos }))}</span>
                           </div>
-                          <div class="t-xs fw-7 c-muted mt-1 trail-mini-desc">${u.esc(lc(curTrail.desc || curTrail.full || ''))}</div>
+                          <div class="t-xs fw-7 c-muted mt-1 trail-mini-desc">${u.esc(lc(curTrail.desc || curTrail.full || '', `trail:${curTrail.id}:desc`))}</div>
                           <div class="trail-mini-progress-row mt-3">
                             <div class="pos-dots">
                               ${Array.from({ length: maxPos }, (_, idx) => `<span class="${curPos >= idx + 1 ? 'on' : ''}"></span>`).join('')}
@@ -448,10 +468,10 @@ EK.views = EK.views || {};
                         <div class="chest ${q.done ? 'done' : ''}"><i data-lucide="${q.done ? 'circle-check' : q.icon}"></i></div>
                         <div class="min-w-0 flex-1">
                           <div class="flex items-center justify-between gap-2">
-                            <span class="fw-8 t-sm c-ink">${u.esc(lc(q.title))}</span>
+                            <span class="fw-8 t-sm c-ink">${u.esc(locQuestField(q, 'title', myGrade))}</span>
                             <span class="badge t-gold">+${q.xp} XP</span>
                           </div>
-                          <div class="t-xs fw-6 c-muted mt-1">${u.esc(lc(q.desc))}</div>
+                          <div class="t-xs fw-6 c-muted mt-1">${u.esc(locQuestField(q, 'desc', myGrade))}</div>
                           <div class="flex items-center gap-2 mt-2">
                             <div class="prog xs gold flex-1"><span style="width:${q.pct}%"></span></div>
                             <span class="t-xs fw-8 c-muted tabular">${q.val}/${q.target}</span>
@@ -484,7 +504,7 @@ EK.views = EK.views || {};
                             <span class="badge">${u.esc(t('common.gradeLabel', { grade: ch.kelas }))} · ${ch.no}</span>
                             <span class="t-xs fw-8 c-tint">${pct}%</span>
                           </div>
-                          <div class="fw-8 t-sm c-ink mt-2">${u.esc(lc(ch.title))}</div>
+                          <div class="fw-8 t-sm c-ink mt-2">${u.esc(lc(ch.title, `ch:${ch.id}:title`))}</div>
                           <div class="flex items-center gap-2 mt-3">
                             <button data-open-chapter="${ch.id}" class="btn btn-tint btn-sm flex-1"><i data-lucide="book-open"></i>${u.esc(t('dash.openMaterial'))}</button>
                             <button data-ask-tutor="Jelaskan materi ${u.esc(ch.title)} beserta contoh soalnya" class="btn btn-white btn-sm"><i data-lucide="bot"></i>${u.esc(t('common.askAi'))}</button>
@@ -548,7 +568,7 @@ EK.views = EK.views || {};
     const unsubLb = store.on('leaderboard', render);
     const unsubLang = store.on('language', render);
     const unsubContentTr = EK.contentTranslator && typeof EK.contentTranslator.onUpdate === 'function'
-      ? EK.contentTranslator.onUpdate((ev) => { if (ev && ev.count > 0) render(); })
+      ? EK.contentTranslator.onUpdate((ev) => { if (ev && (ev.count > 0 || ev.retryReady)) render(); })
       : () => {};
     const unsubRt = (EK.db && EK.db.realtime && typeof EK.db.realtime.subscribeProfilesAndMountain === 'function')
       ? EK.db.realtime.subscribeProfilesAndMountain(({ table }) => {
@@ -573,7 +593,7 @@ EK.views = EK.views || {};
       const qId = b.dataset.dashClaimQuest;
       const xp = Number(b.dataset.questXp) || 25;
       if (store.claimQuest && store.claimQuest('daily', qId, xp, b)) {
-        u.toast(`Hadiah Misi +${xp} XP berhasil diklaim!`, { type: 'success' });
+        u.toast(t('dash.questClaimedToast', { xp }), { type: 'success' });
       }
     });
 

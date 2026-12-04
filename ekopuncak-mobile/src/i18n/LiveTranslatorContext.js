@@ -28,6 +28,9 @@ export function I18nProvider({ languageCode = 'id', textScale = 1, children }) {
   const langMeta = useMemo(() => getLangMeta(normLang), [normLang]);
   const isRTL = Boolean(langMeta?.rtl);
 
+  // Sync active translation language immediately before children render
+  setActiveTranslationLang(normLang);
+
   useEffect(() => {
     setActiveTranslationLang(normLang);
   }, [normLang]);
@@ -77,9 +80,9 @@ export function useContentTranslationTick() {
   useEffect(() => {
     if (languageCode === 'id') return undefined;
     return subscribeContentTranslations((detail) => {
-      if (!detail || !detail.lang || detail.lang === languageCode) {
-        setTick((prev) => (prev + 1) % 1000000);
-      }
+      if (detail && detail.lang && detail.lang !== languageCode) return;
+      if (detail && !detail.count && !detail.hydrated && !detail.retryReady) return;
+      setTick((prev) => (prev + 1) % 1000000);
     });
   }, [languageCode]);
 

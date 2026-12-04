@@ -6,14 +6,18 @@ window.EK = window.EkoPuncak;
 
 (function () {
   const EK = window.EK;
-  const CACHE_VERSION = 'v1';
-  const STORAGE_PREFIX = 'ekopuncak_ct_v1_';
-  const MAX_ENTRIES_PER_LANG = 1800;
+  const CACHE_VERSION = 'v2';
+  const STORAGE_PREFIX = 'ekopuncak_ct_v2_';
+  const LEGACY_STORAGE_PREFIX = 'ekopuncak_ct_v1_';
+  const MAX_ENTRIES_PER_LANG = 2200;
   const MAX_BATCH_ITEMS = 15;
   const MAX_BATCH_CHARS = 9500;
-  const BATCH_GAP_MS = 380;
-  const CLIENT_TIMEOUT_MS = 9000;
-  const FAIL_COOLDOWN_MS = 30_000;
+  const MAX_CONCURRENT_BATCHES = 2;
+  const DRAIN_DEBOUNCE_MS = 25;
+  const BATCH_GAP_MS = 120;
+  const CLIENT_TIMEOUT_MS = 8500;
+  const FAIL_COOLDOWN_MS = 12_000;
+  const AUTH_RETRY_COOLDOWN_MS = 2500;
 
   const DESKTOP_API_ORIGIN = 'https://ekopuncak.vercel.app';
   const IS_DESKTOP_APP = Boolean(
@@ -24,14 +28,29 @@ window.EK = window.EkoPuncak;
     ? `${DESKTOP_API_ORIGIN}/api/translate`
     : '/api/translate';
 
+  // Clean up legacy v1 cache once so previously cached untranslated fallbacks are purged
+  try {
+    if (typeof localStorage !== 'undefined') {
+      for (let i = localStorage.length - 1; i >= 0; i -= 1) {
+        const k = localStorage.key(i);
+        if (k && k.indexOf(LEGACY_STORAGE_PREFIX) === 0) {
+          localStorage.removeItem(k);
+        }
+      }
+    }
+  } catch (e) {}
+
   // Per-language in-memory caches: lang -> Map(cacheKey -> translatedText)
   const langCaches = new Map();
   const inFlightKeys = new Set();
   const failedAt = new Map();
   const pendingQueue = new Map(); // lang -> Map(cacheKey -> { cacheKey, text })
-  const processingLangs = new Set();
+  const drainTimers = new Map();
+  const activeWorkersByLang = new Map();
   const listeners = new Set();
   let activePendingCount = 0;
+  let authRetryTimer = null;
+  let inflightRefreshPromise = null;
 
   function hashText(str) {
     let h = 2166136261;
@@ -66,8 +85,8 @@ window.EK = window.EkoPuncak;
   function isTranslatableText(raw) {
     const s = String(raw ?? '').trim();
     if (s.length < 2) return false;
-    // Skip pure numbers, currency figures, percentages, years, and short codes
-    if (/^[\s\d.,%+\-−×÷=<>≤≥≠()/Rp$€£¥:–—•·★☆✓✕?!#°]+$/i.test(s)) return false;
+    // Skip pure numbers, XP counters, currency figures, percentages, years, and short codes
+    if (/^[\s\d.,%+\-−×÷=<>≤≥≠()/Rp$€£¥:–—•·★☆✓✕?!#°]+(?:\s*(?:XP|KB|MB|ms|mdpl))?$/i.test(s)) return false;
     if (/^(?:EKO-[A-Z0-9-]+|UTBK-[A-Z0-9-]+|Q\d+|P\d+|D\d+|S\d+|E\d+|Pos\s*\d+|Lv\.?\s*\d+)$/i.test(s)) return false;
     return /[A-Za-zÀ-ÿ]/.test(s);
   }
@@ -135,29 +154,71 @@ window.EK = window.EkoPuncak;
     return cache.has(buildCacheKey(norm, itemId, orig));
   }
 
-  async function getAuthBearer() {
+  function readStoredSupabaseToken() {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const raw = localStorage.getItem('ekopuncak-sb-auth');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          const tok =
+            (parsed && parsed.access_token) ||
+            (parsed && parsed.currentSession && parsed.currentSession.access_token) ||
+            '';
+          const exp = Number(
+            (parsed && parsed.expires_at) ||
+              (parsed && parsed.currentSession && parsed.currentSession.expires_at) ||
+              0
+          );
+          const nowSec = Math.floor(Date.now() / 1000);
+          if (tok && (!exp || exp - nowSec > 10)) {
+            return String(tok);
+          }
+        }
+      }
+    } catch (e) {}
+    try {
+      const dbSess = EK.db && typeof EK.db.getSession === 'function' ? EK.db.getSession() : EK.session;
+      if (dbSess && dbSess.accessToken) return String(dbSess.accessToken);
+    } catch (e) {}
+    return '';
+  }
+
+  async function getAuthBearer(forceRefresh = false) {
     try {
       const sbClient = EK.db && typeof EK.db.getClient === 'function' ? EK.db.getClient() : null;
-      if (!sbClient || !sbClient.auth) return '';
-      let session = null;
-      if (typeof sbClient.auth.getSession === 'function') {
-        const { data } = await sbClient.auth.getSession();
-        session = data && data.session ? data.session : null;
+      if (sbClient && sbClient.auth) {
+        let session = null;
+        if (!forceRefresh && typeof sbClient.auth.getSession === 'function') {
+          const { data } = await sbClient.auth.getSession();
+          session = data && data.session ? data.session : null;
+        }
+        const nowSec = Math.floor(Date.now() / 1000);
+        const expSec = Number((session && session.expires_at) || 0);
+        const needsRefresh =
+          forceRefresh || !session || !session.access_token || (expSec > 0 && expSec - nowSec <= 60);
+        if (needsRefresh && typeof sbClient.auth.refreshSession === 'function') {
+          try {
+            if (!inflightRefreshPromise) {
+              inflightRefreshPromise = sbClient.auth.refreshSession().finally(() => {
+                inflightRefreshPromise = null;
+              });
+            }
+            const { data: refData } = await inflightRefreshPromise;
+            if (refData && refData.session && refData.session.access_token) {
+              return refData.session.access_token;
+            }
+          } catch (e) {}
+        }
+        if (session && session.access_token) {
+          return session.access_token;
+        }
       }
-      const nowSec = Math.floor(Date.now() / 1000);
-      const expSec = Number((session && session.expires_at) || 0);
-      if ((!session || !session.access_token || (expSec > 0 && expSec - nowSec <= 60)) && typeof sbClient.auth.refreshSession === 'function') {
-        try {
-          const { data: refData } = await sbClient.auth.refreshSession();
-          if (refData && refData.session && refData.session.access_token) {
-            return refData.session.access_token;
-          }
-        } catch (e) {}
-      }
-      return (session && session.access_token) || '';
-    } catch (e) {
-      return '';
+    } catch (e) {}
+
+    if (!forceRefresh) {
+      return readStoredSupabaseToken();
     }
+    return '';
   }
 
   function canCallTranslateApi() {
@@ -186,15 +247,11 @@ window.EK = window.EkoPuncak;
     return () => listeners.delete(fn);
   }
 
-  async function sendBatch(lang, batchItems) {
-    if (!batchItems.length || !canCallTranslateApi()) return false;
-    const token = await getAuthBearer();
-    if (!token) return false;
-
+  async function postTranslateRequest(lang, batchItems, token) {
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timer = ctrl ? setTimeout(() => ctrl.abort(), CLIENT_TIMEOUT_MS) : null;
     try {
-      const res = await fetch(TRANSLATE_ENDPOINT, {
+      return await fetch(TRANSLATE_ENDPOINT, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -206,31 +263,62 @@ window.EK = window.EkoPuncak;
         }),
         ...(ctrl ? { signal: ctrl.signal } : {}),
       });
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
 
-      if (!res.ok) return false;
-      const data = await res.json().catch(() => null);
-      if (!data || !data.ok || !data.translations || typeof data.translations !== 'object') {
-        return false;
+  async function sendBatch(lang, batchItems) {
+    if (!batchItems.length || !canCallTranslateApi()) return { ok: false, reason: 'disabled' };
+    let token = await getAuthBearer(false);
+    if (!token) return { ok: false, reason: 'no_auth' };
+
+    try {
+      let res = await postTranslateRequest(lang, batchItems, token);
+
+      if (res.status === 401) {
+        const refreshed = await getAuthBearer(true);
+        if (refreshed && refreshed !== token) {
+          token = refreshed;
+          res = await postTranslateRequest(lang, batchItems, token);
+        }
       }
 
+      if (res.status === 429) {
+        const waitSec = Number(res.headers && typeof res.headers.get === 'function' ? res.headers.get('retry-after') : 1) || 1;
+        await delay(Math.min(1800, Math.max(400, waitSec * 1000)));
+        res = await postTranslateRequest(lang, batchItems, token);
+      }
+
+      if (!res.ok) {
+        const retryAfter = Number(res.headers && typeof res.headers.get === 'function' ? res.headers.get('retry-after') : 0) || 0;
+        return { ok: false, status: res.status, retryAfter, reason: `http_${res.status}` };
+      }
+
+      const data = await res.json().catch(() => null);
+      if (!data || !data.ok || !data.translations || typeof data.translations !== 'object') {
+        return { ok: false, reason: 'bad_json' };
+      }
+
+      const untranslatedSet = new Set(Array.isArray(data.untranslatedKeys) ? data.untranslatedKeys : []);
       const cache = getLangCache(lang);
-      let updatedCount = 0;
+      const updatedKeys = [];
       batchItems.forEach((it) => {
+        if (untranslatedSet.has(it.cacheKey)) return;
         const trVal = data.translations[it.cacheKey];
         if (typeof trVal === 'string' && trVal.trim()) {
           cache.set(it.cacheKey, trVal.trim());
-          updatedCount += 1;
+          updatedKeys.push(it.cacheKey);
         }
       });
-      if (updatedCount > 0) {
+
+      if (updatedKeys.length > 0) {
         persistLangCache(lang);
-        notifyListeners({ lang, count: updatedCount, keys: batchItems.map((b) => b.cacheKey) });
+        notifyListeners({ lang, count: updatedKeys.length, keys: updatedKeys });
       }
-      return updatedCount > 0;
+      return { ok: updatedKeys.length > 0, updatedCount: updatedKeys.length, untranslatedSet };
     } catch (e) {
-      return false;
-    } finally {
-      if (timer) clearTimeout(timer);
+      return { ok: false, reason: 'network' };
     }
   }
 
@@ -238,60 +326,132 @@ window.EK = window.EkoPuncak;
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
-  async function drainLangQueue(lang) {
-    if (processingLangs.has(lang)) return;
-    processingLangs.add(lang);
+  function popNextBatch(lang) {
+    const qMap = pendingQueue.get(lang);
+    if (!qMap || qMap.size === 0) return [];
+    const cache = getLangCache(lang);
+    const batch = [];
+    let batchChars = 0;
+
+    for (const [ck, entry] of qMap.entries()) {
+      if (cache.has(ck)) {
+        qMap.delete(ck);
+        inFlightKeys.delete(ck);
+        continue;
+      }
+      const len = entry.text.length;
+      if (batch.length > 0 && (batch.length >= MAX_BATCH_ITEMS || batchChars + len > MAX_BATCH_CHARS)) {
+        break;
+      }
+      batch.push(entry);
+      batchChars += len;
+      qMap.delete(ck);
+    }
+    return batch;
+  }
+
+  function releaseQueuedLang(lang, markFailUntil = 0) {
+    const qMap = pendingQueue.get(lang);
+    if (!qMap) return;
+    qMap.forEach((_, ck) => {
+      inFlightKeys.delete(ck);
+      if (markFailUntil > 0) failedAt.set(ck, markFailUntil);
+    });
+    qMap.clear();
+  }
+
+  function scheduleAuthRetry(lang) {
+    if (authRetryTimer) return;
+    authRetryTimer = setTimeout(() => {
+      authRetryTimer = null;
+      if (getActiveLang() !== lang) return;
+      failedAt.clear();
+      notifyListeners({ lang, retryReady: true });
+    }, AUTH_RETRY_COOLDOWN_MS);
+  }
+
+  function startLangWorkers(lang) {
+    const qMap = pendingQueue.get(lang);
+    if (!qMap || qMap.size === 0) return;
+
+    const currentWorkers = activeWorkersByLang.get(lang) || 0;
+    const needed = Math.min(MAX_CONCURRENT_BATCHES - currentWorkers, Math.ceil(qMap.size / MAX_BATCH_ITEMS));
+    if (needed <= 0) return;
+
+    for (let w = 0; w < needed; w += 1) {
+      runLangWorker(lang);
+    }
+  }
+
+  async function runLangWorker(lang) {
+    activeWorkersByLang.set(lang, (activeWorkersByLang.get(lang) || 0) + 1);
+    let consecutiveFails = 0;
     try {
       let firstBatch = true;
       while (true) {
-        const qMap = pendingQueue.get(lang);
-        if (!qMap || qMap.size === 0) break;
-
-        // Abort stale work if the user already switched to another language
         if (getActiveLang() !== lang) {
-          qMap.forEach((_, ck) => inFlightKeys.delete(ck));
-          qMap.clear();
+          releaseQueuedLang(lang);
           break;
         }
 
-        const batch = [];
-        let batchChars = 0;
-        for (const [ck, entry] of qMap.entries()) {
-          const len = entry.text.length;
-          if (batch.length > 0 && (batch.length >= MAX_BATCH_ITEMS || batchChars + len > MAX_BATCH_CHARS)) {
-            break;
-          }
-          batch.push(entry);
-          batchChars += len;
-          qMap.delete(ck);
-        }
-
+        const batch = popNextBatch(lang);
         if (!batch.length) break;
+
         if (!firstBatch) await delay(BATCH_GAP_MS);
         firstBatch = false;
 
         activePendingCount += 1;
         notifyListeners({ lang, translating: true, pending: activePendingCount });
 
-        const ok = await sendBatch(lang, batch);
+        const res = await sendBatch(lang, batch);
         const now = Date.now();
+        const untranslatedSet = res.untranslatedSet || new Set();
+
         batch.forEach((entry) => {
           inFlightKeys.delete(entry.cacheKey);
-          if (!ok) failedAt.set(entry.cacheKey, now);
-          else failedAt.delete(entry.cacheKey);
+          if (!res.ok || untranslatedSet.has(entry.cacheKey)) {
+            const stamp = res.reason === 'no_auth' ? now - (FAIL_COOLDOWN_MS - AUTH_RETRY_COOLDOWN_MS) : now;
+            failedAt.set(entry.cacheKey, stamp);
+          } else {
+            failedAt.delete(entry.cacheKey);
+          }
         });
 
         activePendingCount = Math.max(0, activePendingCount - 1);
         notifyListeners({ lang, translating: activePendingCount > 0, pending: activePendingCount, doneBatch: true });
 
-        if (!ok) {
-          // Back off briefly if network/auth/rate-limit failed
-          break;
+        if (!res.ok) {
+          consecutiveFails += 1;
+          if (res.reason === 'no_auth') {
+            releaseQueuedLang(lang, now - (FAIL_COOLDOWN_MS - AUTH_RETRY_COOLDOWN_MS));
+            scheduleAuthRetry(lang);
+            break;
+          }
+          if (res.status === 429) {
+            await delay(Math.min(2500, Math.max(400, (res.retryAfter || 1) * 1000)));
+          }
+          if (consecutiveFails >= 2) {
+            releaseQueuedLang(lang);
+            break;
+          }
+        } else {
+          consecutiveFails = 0;
         }
       }
     } finally {
-      processingLangs.delete(lang);
+      const rem = Math.max(0, (activeWorkersByLang.get(lang) || 1) - 1);
+      if (rem === 0) activeWorkersByLang.delete(lang);
+      else activeWorkersByLang.set(lang, rem);
     }
+  }
+
+  function scheduleDrain(lang) {
+    if (drainTimers.has(lang)) return;
+    const tid = setTimeout(() => {
+      drainTimers.delete(lang);
+      startLangWorkers(lang);
+    }, DRAIN_DEBOUNCE_MS);
+    drainTimers.set(lang, tid);
   }
 
   function queueItems(items, lang = getActiveLang()) {
@@ -322,9 +482,21 @@ window.EK = window.EkoPuncak;
     }
 
     if (queued > 0) {
-      drainLangQueue(norm);
+      scheduleDrain(norm);
     }
     return queued;
+  }
+
+  function flushPending() {
+    failedAt.clear();
+    const lang = getActiveLang();
+    if (lang === 'id') return;
+    const qMap = pendingQueue.get(lang);
+    if (qMap && qMap.size > 0) {
+      startLangWorkers(lang);
+    } else {
+      notifyListeners({ lang, retryReady: true });
+    }
   }
 
   function isTranslating() {
@@ -538,6 +710,17 @@ window.EK = window.EkoPuncak;
     if (Array.isArray(ch.tags)) {
       next.tags = ch.tags.map((s, i) => tr(`tg${i}`, s));
     }
+    if (Array.isArray(ch.videos)) {
+      next.videos = ch.videos.map((v, i) => {
+        if (!v || typeof v !== 'object') return v;
+        const vidKey = String(v.id || `v${i}`).slice(0, 32);
+        return {
+          ...v,
+          title: v.title ? tr(`vid_${vidKey}_t`, v.title) : v.title,
+          focus: v.focus ? tr(`vid_${vidKey}_f`, v.focus) : v.focus,
+        };
+      });
+    }
     if (autoQueue && toQueue.length) queueItems(toQueue, norm);
     return next;
   }
@@ -666,6 +849,24 @@ window.EK = window.EkoPuncak;
     } catch (e) {}
   }
 
+  if (EK.i18n && typeof EK.i18n.onChange === 'function') {
+    EK.i18n.onChange((meta) => {
+      const nextLang = normalizeLang(meta && meta.code ? meta.code : getActiveLang());
+      failedAt.clear();
+      pendingQueue.forEach((_, qLang) => {
+        if (qLang !== nextLang) releaseQueuedLang(qLang);
+      });
+    });
+  }
+
+  try {
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('online', () => {
+        flushPending();
+      });
+    }
+  } catch (e) {}
+
   EK.contentTranslator = {
     CACHE_VERSION,
     TRANSLATE_ENDPOINT,
@@ -674,6 +875,7 @@ window.EK = window.EkoPuncak;
     hasCached,
     getText,
     queueItems,
+    flushPending,
     isTranslating,
     onUpdate,
     translateQuestion,

@@ -149,10 +149,10 @@ window.EK = window.EkoPuncak;
   ];
 
   const INITIAL_FONTS = [
-    { id: 'display', label: 'Tebal Modern', family: "'Nunito', 'Plus Jakarta Sans', sans-serif", weight: 900, spacing: '-0.02em' },
-    { id: 'rounded', label: 'Bulat Santai', family: "'Plus Jakarta Sans', system-ui, sans-serif", weight: 800, spacing: '0.02em' },
-    { id: 'serif', label: 'Klasik Akademik', family: "Georgia, 'Times New Roman', serif", weight: 700, spacing: '0.03em' },
-    { id: 'mono', label: 'Teknis Tegas', family: "'JetBrains Mono', ui-monospace, monospace", weight: 800, spacing: '0.04em' },
+    { id: 'display', labelKey: 'avatar.fontModern', label: 'Tebal Modern', family: "'Nunito', 'Plus Jakarta Sans', sans-serif", weight: 900, spacing: '-0.02em' },
+    { id: 'rounded', labelKey: 'avatar.fontRounded', label: 'Bulat Santai', family: "'Plus Jakarta Sans', system-ui, sans-serif", weight: 800, spacing: '0.02em' },
+    { id: 'serif', labelKey: 'avatar.fontSerif', label: 'Klasik Akademik', family: "Georgia, 'Times New Roman', serif", weight: 700, spacing: '0.03em' },
+    { id: 'mono', labelKey: 'avatar.fontMono', label: 'Teknis Tegas', family: "'JetBrains Mono', ui-monospace, monospace", weight: 800, spacing: '0.04em' },
   ];
 
   /* Default Karakter Vektor 2D Soft-Shaded v3 */
@@ -590,13 +590,13 @@ window.EK = window.EkoPuncak;
     };
 
     const AVATAR_CATS = [
-      { id: 'body', label: 'Tubuh' },
-      { id: 'face', label: 'Wajah' },
-      { id: 'hair', label: 'Rambut' },
-      { id: 'headwear', label: 'Hijab & Topi' },
-      { id: 'outfit', label: 'Baju' },
-      { id: 'accessory', label: 'Aksesori' },
-      { id: 'bg', label: 'Latar & Pet' },
+      { id: 'body', labelKey: 'avatar.catBody', label: 'Tubuh' },
+      { id: 'face', labelKey: 'avatar.catFace', label: 'Wajah' },
+      { id: 'hair', labelKey: 'avatar.catHair', label: 'Rambut' },
+      { id: 'headwear', labelKey: 'avatar.catHeadwear', label: 'Hijab & Topi' },
+      { id: 'outfit', labelKey: 'avatar.catOutfit', label: 'Baju Atasan' },
+      { id: 'accessory', labelKey: 'avatar.catAccessory', label: 'Aksesori' },
+      { id: 'bg', labelKey: 'avatar.catBgPet', label: 'Latar & Pet' },
     ];
 
     const commitSave = async (closeAfter = false) => {
@@ -671,9 +671,9 @@ window.EK = window.EkoPuncak;
           EK.db.syncProfile(store.get()).catch(() => {});
         }
         if (EK.u && EK.u.toast) {
-          EK.u.toast('Avatar berhasil diperbarui!', {
+          EK.u.toast(tr('avatar.savedToastTitle', 'Avatar berhasil diperbarui!'), {
             type: 'ok',
-            sub: 'Avatar vektor barumu langsung sinkron ke seluruh halaman & HP.',
+            sub: tr('avatar.savedToastSub', 'Avatar vektor barumu langsung sinkron ke seluruh halaman & HP.'),
           });
         }
       }
@@ -742,16 +742,16 @@ window.EK = window.EkoPuncak;
 
       if (builderCat === 'body') {
         return `
-          <div class="av-ctrl-title">GENDER</div>
+          <div class="av-ctrl-title">${esc(tr('avatar.lblGender', 'GENDER'))}</div>
           <div class="av-gender-row">
             <button type="button" class="av-gender-btn ${b.gender === 'male' ? 'active' : ''}" data-st-gender="male">
-              <span>♂</span><span>Laki-laki</span>
+              <span>♂</span><span>${esc(tr('avatar.genderMale', 'Laki-laki'))}</span>
             </button>
             <button type="button" class="av-gender-btn ${b.gender === 'female' ? 'active' : ''}" data-st-gender="female">
-              <span>♀</span><span>Perempuan</span>
+              <span>♀</span><span>${esc(tr('avatar.genderFemale', 'Perempuan'))}</span>
             </button>
           </div>
-          <div class="av-ctrl-title">WARNA KULIT</div>
+          <div class="av-ctrl-title">${esc(tr('avatar.lblSkinTone', 'WARNA KULIT'))}</div>
           <div class="av-skin-grid">
             ${vec.SKIN_TONES.map(
               (s) => `
@@ -764,21 +764,21 @@ window.EK = window.EkoPuncak;
 
       if (builderCat === 'face') {
         return `
-          <div class="av-ctrl-title">WARNA MATA</div>
+          <div class="av-ctrl-title">${esc(tr('avatar.lblEyeColor', 'WARNA MATA'))}</div>
           ${renderColorRow(vec.EYE_COLORS, b.eyeColor, 'data-st-eye-color')}
-          <div class="av-ctrl-title">MATA</div>
+          <div class="av-ctrl-title">${esc(tr('avatar.lblEyes', 'MATA'))}</div>
           <div class="av-png-grid" style="max-height:170px">
             ${vec.EYES_STYLES.map((item) =>
               renderVectorTile({ category: 'eyes', id: item.id, label: item.label, attr: 'data-st-eyes', active: b.eyes === item.id })
             ).join('')}
           </div>
-          <div class="av-ctrl-title" style="margin-top:12px">ALIS</div>
+          <div class="av-ctrl-title" style="margin-top:12px">${esc(tr('avatar.lblBrows', 'ALIS'))}</div>
           <div class="av-png-grid" style="max-height:130px">
             ${vec.BROW_STYLES.map((item) =>
               renderVectorTile({ category: 'brows', id: item.id, label: item.label, attr: 'data-st-brows', active: b.brows === item.id })
             ).join('')}
           </div>
-          <div class="av-ctrl-title" style="margin-top:12px">MULUT</div>
+          <div class="av-ctrl-title" style="margin-top:12px">${esc(tr('avatar.lblMouth', 'MULUT'))}</div>
           <div class="av-png-grid" style="max-height:170px">
             ${vec.MOUTH_STYLES.map((item) =>
               renderVectorTile({ category: 'mouth', id: item.id, label: item.label, attr: 'data-st-mouth', active: b.mouth === item.id })
@@ -789,10 +789,10 @@ window.EK = window.EkoPuncak;
       if (builderCat === 'hair') {
         const isHidden = (b.headwear && vec.HIJAB_SET.has(b.headwear)) || (b.costume && vec.COSTUME_HIDE_HAIR.has(b.costume));
         return `
-          ${isHidden ? '<div class="av-info-note">Rambut disembunyikan otomatis saat Hijab atau Kostum bertudung aktif.</div>' : ''}
-          <div class="av-ctrl-title">WARNA RAMBUT</div>
+          ${isHidden ? `<div class="av-info-note">${esc(tr('avatar.hairHiddenNote', 'Rambut disembunyikan otomatis saat Hijab atau Kostum bertudung aktif.'))}</div>` : ''}
+          <div class="av-ctrl-title">${esc(tr('avatar.lblHairColor', 'WARNA RAMBUT'))}</div>
           ${renderColorRow(vec.HAIR_COLORS, b.hairColor, 'data-st-hair-color')}
-          <div class="av-ctrl-title">MODEL RAMBUT</div>
+          <div class="av-ctrl-title">${esc(tr('avatar.lblHairStyle', 'MODEL RAMBUT'))}</div>
           <div class="av-png-grid">
             ${renderVectorTile({ category: 'hair', id: '', label: 'Tanpa Rambut', attr: 'data-st-hair', active: !b.hair, isNone: true })}
             ${vec.HAIR_STYLES.map((item) =>
@@ -805,9 +805,9 @@ window.EK = window.EkoPuncak;
         const mtnUnlocked = getUnlockedMountainRewards();
         const items = isTeacherUser ? vec.HEADWEAR_STYLES.filter((x) => !x.mountainId) : vec.HEADWEAR_STYLES;
         return `
-          <div class="av-ctrl-title">WARNA HIJAB &amp; TOPI</div>
+          <div class="av-ctrl-title">${esc(tr('avatar.lblHeadwearColor', 'WARNA HIJAB & TOPI'))}</div>
           ${renderColorRow(vec.ACCENT_COLORS, b.headwearColor, 'data-st-hw-color')}
-          <div class="av-ctrl-title">HIJAB &amp; TOPI</div>
+          <div class="av-ctrl-title">${esc(tr('avatar.lblHeadwear', 'HIJAB & TOPI'))}</div>
           <div class="av-png-grid">
             ${renderVectorTile({ category: 'headwear', id: '', label: 'Tanpa Topi', attr: 'data-st-headwear', active: !b.headwear, isNone: true })}
             ${items.map((item) =>
@@ -828,10 +828,10 @@ window.EK = window.EkoPuncak;
         const mtnUnlocked = getUnlockedMountainRewards();
         const items = isTeacherUser ? vec.OUTFIT_STYLES.filter((x) => !x.mountainId) : vec.OUTFIT_STYLES;
         return `
-          ${b.costume ? '<div class="av-info-note">Memilih pakaian harian akan melepas Kostum Spesial yang sedang aktif.</div>' : ''}
-          <div class="av-ctrl-title">WARNA BAJU</div>
+          ${b.costume ? `<div class="av-info-note">${esc(tr('avatar.outfitCostumeNote', 'Memilih pakaian harian akan melepas Kostum Spesial yang sedang aktif.'))}</div>` : ''}
+          <div class="av-ctrl-title">${esc(tr('avatar.lblOutfitColor', 'WARNA BAJU'))}</div>
           ${renderColorRow(vec.ACCENT_COLORS, b.outfitColor, 'data-st-outfit-color')}
-          <div class="av-ctrl-title">MODEL BAJU</div>
+          <div class="av-ctrl-title">${esc(tr('avatar.lblOutfit', 'MODEL BAJU'))}</div>
           <div class="av-png-grid">
             ${items.map((item) =>
               renderVectorTile({
@@ -851,7 +851,7 @@ window.EK = window.EkoPuncak;
         const mtnUnlocked = getUnlockedMountainRewards();
         const items = isTeacherUser ? vec.ACCESSORY_STYLES.filter((x) => !x.mountainId) : vec.ACCESSORY_STYLES;
         return `
-          <div class="av-ctrl-title">AKSESORI</div>
+          <div class="av-ctrl-title">${esc(tr('avatar.lblAccessory', 'AKSESORI'))}</div>
           <div class="av-png-grid">
             ${renderVectorTile({ category: 'accessory', id: '', label: 'Tanpa Aksesori', attr: 'data-st-acc', active: !b.accessory, isNone: true })}
             ${items.map((item) =>
@@ -874,7 +874,7 @@ window.EK = window.EkoPuncak;
       const pngPets = isTeacherUser ? vec.PNG_PETS.filter((x) => !x.mountainId) : vec.PNG_PETS;
       const pngFrames = isTeacherUser ? [] : vec.PNG_FRAMES;
       return `
-        <div class="av-ctrl-title">LATAR GUNUNG</div>
+        <div class="av-ctrl-title">${esc(tr('avatar.lblMountainBg', 'LATAR GUNUNG'))}</div>
         <div class="av-png-grid" style="max-height:190px">
           ${pngBgs.map((item) =>
             renderPngAssetTile({
@@ -887,14 +887,14 @@ window.EK = window.EkoPuncak;
             })
           ).join('')}
         </div>
-        <div class="av-ctrl-title" style="margin-top:12px">WARNA LATAR</div>
+        <div class="av-ctrl-title" style="margin-top:12px">${esc(tr('avatar.lblBgColor', 'WARNA LATAR'))}</div>
         <div class="av-color-row">
           ${vec.BG_SOLID_GRADIENTS.map(
             (g) => `
               <button type="button" class="av-color-dot ${b.bg === g.id ? 'active' : ''}" data-st-bg="${esc(g.id)}" title="${esc(g.label)}" aria-label="${esc(g.label)}" style="background:${esc(g.css)}"></button>`
           ).join('')}
         </div>
-        <div class="av-ctrl-title" style="margin-top:10px">PENDAMPING MINI</div>
+        <div class="av-ctrl-title" style="margin-top:10px">${esc(tr('avatar.lblPet', 'PENDAMPING MINI'))}</div>
         <div class="av-png-grid" style="max-height:170px">
           ${renderPngAssetTile({ id: '', label: 'Tanpa Pet', attr: 'data-st-pet', active: !b.pet, isNone: true })}
           ${pngPets.map((item) =>
@@ -910,7 +910,7 @@ window.EK = window.EkoPuncak;
         </div>
         ${
           pngFrames.length
-            ? `<div class="av-ctrl-title" style="margin-top:10px">BINGKAI LIGA (HADIAH EKSPEDISI)</div>
+            ? `<div class="av-ctrl-title" style="margin-top:10px">${esc(tr('avatar.lblLeagueFrame', 'BINGKAI LIGA (HADIAH EKSPEDISI)'))}</div>
                <div class="av-png-grid" style="max-height:170px">
                  ${renderPngAssetTile({ id: '', label: 'Tanpa Bingkai', attr: 'data-st-frame', active: !b.frame, isNone: true })}
                  ${pngFrames.map((item) =>
@@ -1124,7 +1124,7 @@ window.EK = window.EkoPuncak;
                         ${INITIAL_FONTS.map(
                           (f) => `
                             <button type="button" class="btn ${draft.initialFont === f.id ? 'btn-primary' : 'btn-white'} btn-sm" data-st-ini-font="${f.id}" style="justify-content:center;font-family:${f.family};font-weight:${f.weight}">
-                              ${esc(draft.initials || 'EP')} · ${esc(f.label)}
+                              ${esc(draft.initials || 'EP')} · ${esc(tr(f.labelKey, f.label))}
                             </button>`
                         ).join('')}
                       </div>
@@ -1170,8 +1170,8 @@ window.EK = window.EkoPuncak;
 
                       <!-- Switcher 2 Tab Utama: AVATAR vs KOSTUM -->
                       <div class="av-duo-switcher">
-                        <button type="button" class="av-duo-tab ${builderMainTab === 'avatar' ? 'active' : ''}" data-st-duo="avatar">AVATAR</button>
-                        <button type="button" class="av-duo-tab ${builderMainTab === 'costumes' ? 'active' : ''}" data-st-duo="costumes">KOSTUM</button>
+                        <button type="button" class="av-duo-tab ${builderMainTab === 'avatar' ? 'active' : ''}" data-st-duo="avatar">${esc(tr('avatar.tabAvatar', 'AVATAR'))}</button>
+                        <button type="button" class="av-duo-tab ${builderMainTab === 'costumes' ? 'active' : ''}" data-st-duo="costumes">${esc(tr('avatar.tabCostumes', 'KOSTUM'))}</button>
                       </div>
 
                       ${
@@ -1181,7 +1181,7 @@ window.EK = window.EkoPuncak;
                               ${AVATAR_CATS.map(
                                 (c) => `
                                   <button type="button" class="av-cat-btn ${builderCat === c.id ? 'active' : ''}" data-st-cat="${c.id}">
-                                    <span>${esc(c.label)}</span>
+                                    <span>${esc(tr(c.labelKey, c.label))}</span>
                                   </button>`
                               ).join('')}
                             </div>
@@ -1189,7 +1189,7 @@ window.EK = window.EkoPuncak;
                           `
                           : `
                             <div class="av-builder-controls">
-                              <div class="av-ctrl-title">KOSTUM SPESIAL</div>
+                              <div class="av-ctrl-title">${esc(tr('avatar.lblSpecialCostumes', 'KOSTUM SPESIAL'))}</div>
                               <div class="av-costume-grid">
                                 ${renderVectorTile({ category: 'costume', id: '', label: 'Tanpa Kostum', attr: 'data-st-costume', active: !draft.builder.costume, isNone: true })}
                                 ${visibleCostumes.map((c) =>
@@ -1226,7 +1226,7 @@ window.EK = window.EkoPuncak;
                               ${
                                 draft.uploadDataUrl
                                   ? `<button type="button" class="btn btn-secondary btn-sm" id="stRemovePhotoBtn" style="color:#DC2626;border-color:#FECACA">
-                                       <i data-lucide="trash-2" class="ic-xs"></i><span>Hapus Foto</span>
+                                       <i data-lucide="trash-2" class="ic-xs"></i><span>${esc(tr('avatar.removePhoto', 'Hapus Foto'))}</span>
                                      </button>`
                                   : ''
                               }
@@ -1241,13 +1241,13 @@ window.EK = window.EkoPuncak;
                             <div class="well p-3 mt-3">
                               <div class="t-xs fw-8 c-muted mb-2">${esc(tr('avatar.cropAdjust', 'SESUAIKAN POSISI & ZOOM CROP PERSEGI'))}</div>
                               <div class="cols-3 gap-3">
-                                <label class="t-xs fw-7 c-ink2">Zoom (${draft.uploadZoom.toFixed(1)}x)
+                                <label class="t-xs fw-7 c-ink2">${esc(tr('avatar.zoomLabel', 'Zoom'))} (${draft.uploadZoom.toFixed(1)}x)
                                   <input type="range" id="stUploadZoom" min="1" max="2.4" step="0.1" value="${draft.uploadZoom}" class="w-full" />
                                 </label>
-                                <label class="t-xs fw-7 c-ink2">Geser Kiri/Kanan
+                                <label class="t-xs fw-7 c-ink2">${esc(tr('avatar.shiftXLabel', 'Geser Kiri/Kanan'))}
                                   <input type="range" id="stUploadX" min="-1" max="1" step="0.1" value="${draft.uploadOffsetX}" class="w-full" />
                                 </label>
-                                <label class="t-xs fw-7 c-ink2">Geser Atas/Bawah
+                                <label class="t-xs fw-7 c-ink2">${esc(tr('avatar.shiftYLabel', 'Geser Atas/Bawah'))}
                                   <input type="range" id="stUploadY" min="-1" max="1" step="0.1" value="${draft.uploadOffsetY}" class="w-full" />
                                 </label>
                               </div>

@@ -19,7 +19,7 @@ import { COLORS, toSmartTitleCase, UI } from '../theme/colors';
 import { useSyncState } from '../context/SyncStateContext';
 import { useTheme } from '../context/ThemeContext';
 import { T, useContentTranslationTick } from '../i18n/LiveTranslatorContext';
-import { translateQuestionObject } from '../i18n/content-translator';
+import { getDynamicText, translateQuestionObject } from '../i18n/content-translator';
 import TactileButton from '../components/TactileButton';
 import AvatarRenderer from '../components/AvatarRenderer';
 import QuestionMediaRenderer from '../components/QuestionMediaRenderer';
@@ -1745,8 +1745,8 @@ export default function QuestionBankScreen({ navigation }) {
               <View style={[styles.titleIconBadge, { backgroundColor: theme.isDark ? 'rgba(16,185,129,0.18)' : '#ECFDF5' }]}>
                 <Ionicons name="library-outline" size={18} color="#059669" />
               </View>
-              <Text style={[styles.pageTitle, { color: theme.text, marginTop: 0, fontSize: fs(18.5), flexShrink: 1 }]} numberOfLines={1}>
-                {`${t('nav.questionBankShort')} · ${t('common.gradeLabel', { grade: activeGrade })}`}
+              <Text style={[styles.pageTitle, { color: theme.text, marginTop: 0, fontSize: fs(18.5), flexShrink: 1 }]} numberOfLines={2}>
+                {t('qb.heroTitle', { grade: activeGrade })}
               </Text>
             </View>
             <View style={[styles.globalProgressPill, { backgroundColor: theme.accentSoft, borderColor: theme.isDark ? 'rgba(52,211,153,0.35)' : '#A7F3D0' }]}>
@@ -2022,9 +2022,9 @@ export default function QuestionBankScreen({ navigation }) {
               {t('mobile.qbWrongList')} ({globalStats.wrongList.length})
             </Text>
             {globalStats.wrongList.length === 0 ? (
-              <T style={{ fontSize: 13, color: theme.muted, fontWeight: '600' }}>
-                Belum ada soal yang dijawab salah. Semua akun baru mulai bersih dari 0.
-              </T>
+              <Text style={{ fontSize: 13, color: theme.muted, fontWeight: '600' }}>
+                {t('qb.recapWeaknessSub')}
+              </Text>
             ) : (
               globalStats.wrongList
                 .filter((w) => !recapPkgCode || w.packageCode === recapPkgCode)
@@ -2033,17 +2033,17 @@ export default function QuestionBankScreen({ navigation }) {
                   <View key={`${w.subchapterCode}-${w.questionIndex}`} style={[styles.wrongRow, { borderBottomColor: theme.border }]}>
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <Text style={{ fontWeight: '900', fontSize: 13, color: theme.text }}>
-                        ({w.subchapterCode}) {tr('Soal')} #{w.questionIndex}
+                        ({w.subchapterCode}) #{w.questionIndex}
                       </Text>
                       <Text style={{ fontSize: 11.5, color: theme.muted }} numberOfLines={1}>
-                        {w.title} · {tr('Pilihanmu')}: {LETTERS[w.selected] || '-'}
+                        {getDynamicText(`qb:sub:${w.subchapterCode}:t`, w.title, { lang: languageCode, autoQueue: true })} · {t('common.yourAnswer')}: {LETTERS[w.selected] || '-'}
                       </Text>
                     </View>
                     <TouchableOpacity
                       onPress={() => openWorkspace(w.subchapterCode, 'latihan', w.questionIndex)}
                       style={styles.retryPill}
                     >
-                      <T style={{ color: '#fff', fontWeight: '900', fontSize: 11.5 }}>Ulangi</T>
+                      <Text style={{ color: '#fff', fontWeight: '900', fontSize: 11.5 }}>{t('qb.practiceAgainBtn')}</Text>
                     </TouchableOpacity>
                   </View>
                 ))
@@ -2099,8 +2099,12 @@ export default function QuestionBankScreen({ navigation }) {
                       </View>
                     </View>
 
-                    <T style={[styles.pkgTitle, { color: theme.text }]}>{toSmartTitleCase(pkg.title)}</T>
-                    <T style={[styles.pkgSub, { color: theme.muted }]}>{pkg.subtitle}</T>
+                    <Text style={[styles.pkgTitle, { color: theme.text }]}>
+                      {getDynamicText(`qb:pkg:${pkg.code}:t`, toSmartTitleCase(pkg.title), { lang: languageCode, autoQueue: true })}
+                    </Text>
+                    <Text style={[styles.pkgSub, { color: theme.muted }]}>
+                      {getDynamicText(`qb:pkg:${pkg.code}:s`, pkg.subtitle, { lang: languageCode, autoQueue: true })}
+                    </Text>
 
                     {Array.isArray(pkg.mediaBadges) && pkg.mediaBadges.length > 0 ? (
                       <View style={{ marginTop: 8 }}>
@@ -2150,7 +2154,9 @@ export default function QuestionBankScreen({ navigation }) {
                             >
                               <View style={{ flex: 1, minWidth: 0 }}>
                                 <Text style={[styles.chapCode, { color: theme.indigo }]}>{t('common.chapterWord')} {ch.code}</Text>
-                                <T style={[styles.chapTitle, { color: theme.text }]}>{ch.title}</T>
+                                <Text style={[styles.chapTitle, { color: theme.text }]}>
+                                  {getDynamicText(`qb:ch:${ch.code}:t`, ch.title, { lang: languageCode, autoQueue: true })}
+                                </Text>
                                 <Text style={[styles.chapMeta, { color: theme.muted }]}>
                                   {t('qb.subchaptersCount')} {ch.subchapters.length} | {t('qb.progressWork')}: {chAtt}/{chTot}
                                 </Text>
@@ -2183,14 +2189,15 @@ export default function QuestionBankScreen({ navigation }) {
                                     >
                                       <View style={{ flex: 1, minWidth: 0 }}>
                                         <Text style={[styles.subTitle, { color: theme.text }]}>
-                                          <Text style={{ color: theme.indigo }}>({sc.code})</Text> - {tr(sc.title)}
+                                          <Text style={{ color: theme.indigo }}>({sc.code})</Text> - {getDynamicText(`qb:sub:${sc.code}:t`, sc.title, { lang: languageCode, autoQueue: true })}
                                         </Text>
                                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
                                           {(() => {
                                             const dm = DIFFICULTY_LEVELS[sc.difficulty] || DIFFICULTY_LEVELS.menengah;
+                                            const diffKey = sc.difficulty === 'standar' ? 'qb.diffStandard' : sc.difficulty === 'ekstrem' ? 'qb.diffExtreme' : 'qb.diffMedium';
                                             return (
                                               <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, backgroundColor: dm.bg }}>
-                                                <T style={{ fontSize: 10, fontWeight: '800', color: dm.color }}>{dm.short}</T>
+                                                <Text style={{ fontSize: 10, fontWeight: '800', color: dm.color }}>{t(diffKey)}</Text>
                                               </View>
                                             );
                                           })()}
@@ -2223,7 +2230,7 @@ export default function QuestionBankScreen({ navigation }) {
                                                   color: scoreVal >= 80 ? '#065F46' : scoreVal >= 60 ? '#92400E' : '#BE123C',
                                                 }}
                                               >
-                                                {tr('Skor')} {scoreVal}%
+                                                {t('qb.scoreLabel')} {scoreVal}%
                                               </Text>
                                             </View>
                                           )}
@@ -2269,7 +2276,7 @@ export default function QuestionBankScreen({ navigation }) {
         <View style={styles.modalBackdrop}>
           <View style={[styles.modalCard, { backgroundColor: theme.card }]}>
             <Text style={{ fontWeight: '900', fontSize: 16, color: theme.text, marginBottom: 10 }}>
-              {tr('Pilih Filter Paket')} · {tr('Kelas')} {userGrade}
+              {t('qb.filterPackageLabel')} · {t('common.gradeLabel', { grade: activeGrade })}
             </Text>
             {gradeFilterOptions.map((opt) => (
               <TouchableOpacity
@@ -2284,9 +2291,9 @@ export default function QuestionBankScreen({ navigation }) {
                   filterId === opt.id && { backgroundColor: theme.accentSoft, borderColor: theme.accent },
                 ]}
               >
-                <T style={{ fontWeight: '800', flex: 1, color: filterId === opt.id ? theme.accentDark : theme.text }}>
+                <Text style={{ fontWeight: '800', flex: 1, color: filterId === opt.id ? theme.accentDark : theme.text }}>
                   {opt.label}
-                </T>
+                </Text>
                 {filterId === opt.id && <Ionicons name="checkmark-circle" size={18} color={COLORS.green} />}
               </TouchableOpacity>
             ))}
@@ -2294,20 +2301,19 @@ export default function QuestionBankScreen({ navigation }) {
         </View>
       </Modal>
 
-      {/* Tryout Sub-Bab Picker Modal */}
       <Modal visible={tryoutPickerOpen} transparent animationType="slide" onRequestClose={() => setTryoutPickerOpen(false)}>
         <View style={styles.modalBackdrop}>
           <View style={[styles.modalCard, { maxHeight: '78%', backgroundColor: theme.card }]}>
             <View style={styles.rowBetween}>
               <Text style={{ fontWeight: '900', fontSize: 16, color: theme.text }}>
-                {tr('Pilih Sub-Bab Tryout')} · {tr('Kelas')} {userGrade}
+                {t('qb.mixedTryoutTitle')} · {t('common.gradeLabel', { grade: activeGrade })}
               </Text>
               <TouchableOpacity onPress={() => setTryoutPickerOpen(false)}>
                 <Ionicons name="close" size={22} color={theme.muted} />
               </TouchableOpacity>
             </View>
             <TactileButton
-              title={tr('Simulasi Campuran 3 Sumber (15 Soal)')}
+              title={t('qb.mixedTryoutBtn')}
               color={COLORS.green}
               borderBottomColor={COLORS.greenDark}
               size="sm"
@@ -2328,11 +2334,11 @@ export default function QuestionBankScreen({ navigation }) {
                   style={[styles.tryItem, { backgroundColor: theme.elevated, borderColor: theme.border }]}
                 >
                   <Text style={{ fontWeight: '900', fontSize: 12.5, color: theme.indigo }}>
-                    ({sc.code}) · {sc.questionCount} {tr('SOAL')} · {formatTimer(sc.questionCount * 90)}
+                    ({sc.code}) · {sc.questionCount} {t('qb.questionsUnit')} · {formatTimer(sc.questionCount * 90)}
                   </Text>
-                  <T style={{ fontWeight: '700', fontSize: 12.5, color: theme.text, marginTop: 2 }}>
-                    {sc.title}
-                  </T>
+                  <Text style={{ fontWeight: '700', fontSize: 12.5, color: theme.text, marginTop: 2 }}>
+                    {getDynamicText(`qb:sub:${sc.code}:t`, sc.title, { lang: languageCode, autoQueue: true })}
+                  </Text>
                 </TouchableOpacity>
               ))}
             </ScrollView>

@@ -18,6 +18,24 @@ EK.components = EK.components || {};
       .replace(/'/g, '&#39;');
   }
 
+  const MEDIA_BADGE_KEY = {
+    image: 'qb.chipImage',
+    chart: 'qb.chipChart',
+    diagram: 'qb.chipDiagram',
+    table: 'qb.chipTable',
+    tf: 'qb.chipTf',
+    multi: 'qb.chipMulti',
+    ce: 'qb.chipCe',
+  };
+
+  function tr(key, fallback, params) {
+    if (EK && typeof EK.t === 'function') {
+      const v = EK.t(key, params);
+      if (v && v !== key) return v;
+    }
+    return fallback;
+  }
+
   function renderMediaBadges(qOrBadges, maxCount = 4) {
     let badges = Array.isArray(qOrBadges) ? qOrBadges : [];
     if (!Array.isArray(qOrBadges) && qOrBadges && EK.core && EK.core.hotsMerger) {
@@ -26,16 +44,12 @@ EK.components = EK.components || {};
     if (!badges.length) return '';
     return badges
       .slice(0, maxCount)
-      .map((b) => `<span class="qb-media-pill is-${esc(b.id)}">${esc(b.label)}</span>`)
+      .map((b) => {
+        const key = MEDIA_BADGE_KEY[b.id];
+        const lbl = key ? tr(key, b.label) : b.label;
+        return `<span class="qb-media-pill is-${esc(b.id)}">${esc(lbl)}</span>`;
+      })
       .join('');
-  }
-
-  function tr(key, fallback) {
-    if (EK && typeof EK.t === 'function') {
-      const v = EK.t(key);
-      if (v && v !== key) return v;
-    }
-    return fallback;
   }
 
   // Baris Atribusi Sumber WAJIB tepat di bawah teks soal (sebelum opsi / tabel Benar-Salah):
@@ -99,19 +113,21 @@ EK.components = EK.components || {};
     const rowResults = evaluation && Array.isArray(evaluation.rowResults) ? evaluation.rowResults : [];
     const filledCount = arr.filter((v) => typeof v === 'boolean').length;
 
+    const trueLbl = esc(tr('common.trueLabel', 'Benar'));
+    const falseLbl = esc(tr('common.falseLabel', 'Salah'));
     return `
       <div class="qb-tf-wrap" data-qb-qtype="true_false_table">
         <div class="qb-tf-guide">
-          <span><strong>Tabel Benar / Salah</strong> · Tentukan status setiap pernyataan (${filledCount}/${stmts.length} dipilih)</span>
+          <span><strong>${esc(tr('qb.tfTableHeading', 'Tabel Benar / Salah'))}</strong> · ${esc(tr('qb.tfTableGuide', `Tentukan status setiap pernyataan (${filledCount}/${stmts.length} dipilih)`, { filled: filledCount, total: stmts.length }))}</span>
         </div>
         <div class="qb-table-scroll">
           <table class="qb-tf-table">
             <thead>
               <tr>
                 <th class="col-no">No</th>
-                <th class="col-stmt">Pernyataan</th>
-                <th class="col-choice">Benar</th>
-                <th class="col-choice">Salah</th>
+                <th class="col-stmt">${esc(tr('common.statement', 'Pernyataan'))}</th>
+                <th class="col-choice">${trueLbl}</th>
+                <th class="col-choice">${falseLbl}</th>
               </tr>
             </thead>
             <tbody>
@@ -125,8 +141,8 @@ EK.components = EK.components || {};
                   const rowOk = rr ? rr.isCorrect : val === expected;
                   rowCls = rowOk ? 'is-row-correct' : 'is-row-wrong';
                   statusBadge = rowOk
-                    ? `<span class="qb-tf-row-badge is-ok">✓ Tepat</span>`
-                    : `<span class="qb-tf-row-badge is-err">✕ Keliru · Kunci: ${expected ? 'Benar' : 'Salah'}</span>`;
+                    ? `<span class="qb-tf-row-badge is-ok">✓ ${esc(tr('qb.correctRowMark', 'Tepat'))}</span>`
+                    : `<span class="qb-tf-row-badge is-err">✕ ${esc(tr('qb.wrongRowMark', 'Keliru'))} · ${esc(tr('common.answerKeyLabel', 'Kunci'))}: ${expected ? trueLbl : falseLbl}</span>`;
                 }
                 return `
                   <tr class="${rowCls}" data-qb-tf-tr="${idx}">
@@ -147,11 +163,11 @@ EK.components = EK.components || {};
                         data-qb-tf-row="${idx}"
                         data-qb-tf-val="true"
                         aria-pressed="${val === true ? 'true' : 'false'}"
-                        aria-label="Pernyataan ${idx + 1}: Benar"
+                        aria-label="${esc(tr('common.statement', 'Pernyataan'))} ${idx + 1}: ${trueLbl}"
                         ${isEvalVisible ? 'disabled' : ''}
                       >
                         <span class="qb-tf-dot"></span>
-                        <span>Benar</span>
+                        <span>${trueLbl}</span>
                       </button>
                     </td>
                     <td class="col-choice">
@@ -161,11 +177,11 @@ EK.components = EK.components || {};
                         data-qb-tf-row="${idx}"
                         data-qb-tf-val="false"
                         aria-pressed="${val === false ? 'true' : 'false'}"
-                        aria-label="Pernyataan ${idx + 1}: Salah"
+                        aria-label="${esc(tr('common.statement', 'Pernyataan'))} ${idx + 1}: ${falseLbl}"
                         ${isEvalVisible ? 'disabled' : ''}
                       >
                         <span class="qb-tf-dot"></span>
-                        <span>Salah</span>
+                        <span>${falseLbl}</span>
                       </button>
                     </td>
                   </tr>
@@ -192,7 +208,7 @@ EK.components = EK.components || {};
     return `
       <div class="qb-multi-wrap" data-qb-qtype="multi_select">
         <div class="qb-multi-guide">
-          <span><strong>Pilihan Ganda Kompleks</strong> · Pilih <strong>${expectedSet.size} pernyataan</strong> yang tepat (${pickedSet.size} dipilih)</span>
+          <span><strong>${esc(tr('qb.multiSelectHeading', 'Pilihan Ganda Kompleks'))}</strong> · ${esc(tr('qb.multiSelectGuide', `Pilih semua pernyataan yang benar (${pickedSet.size} dipilih)`, { count: pickedSet.size }))}</span>
         </div>
         <div class="qb-options">
           ${opts.map((optText, oi) => {
@@ -203,13 +219,13 @@ EK.components = EK.components || {};
             if (isEvalVisible) {
               if (isPicked && isKey) {
                 cls += ' is-correct';
-                tag = '<span class="qb-multi-tag is-ok">✓ Tepat</span>';
+                tag = `<span class="qb-multi-tag is-ok">✓ ${esc(tr('qb.correctRowMark', 'Tepat'))}</span>`;
               } else if (isPicked && !isKey) {
                 cls += ' is-wrong';
-                tag = '<span class="qb-multi-tag is-err">✕ Keliru</span>';
+                tag = `<span class="qb-multi-tag is-err">✕ ${esc(tr('qb.wrongRowMark', 'Keliru'))}</span>`;
               } else if (!isPicked && isKey) {
                 cls += ' is-missed';
-                tag = '<span class="qb-multi-tag is-miss">Kunci Benar</span>';
+                tag = `<span class="qb-multi-tag is-miss">${esc(tr('common.answerKeyLabel', 'Kunci Benar'))}</span>`;
               }
             } else if (isPicked) {
               cls += ' is-selected';
@@ -246,7 +262,7 @@ EK.components = EK.components || {};
     const isCE = qItem.question_type === 'cause_effect' || qItem.type === 'sebab_akibat';
 
     return `
-      ${isCE ? `<div class="qb-ce-guide"><strong>Analisis Sebab–Akibat:</strong> Evaluasi kebenaran Pernyataan 1, Pernyataan 2, serta keterkaitan sebab-akibat keduanya.</div>` : ''}
+      ${isCE ? `<div class="qb-ce-guide"><strong>${esc(tr('qb.causeEffectHeading', 'Analisis Sebab–Akibat'))}</strong></div>` : ''}
       <div class="qb-options" data-qb-qtype="${isCE ? 'cause_effect' : 'mcq'}">
         ${opts.map((optText, oi) => {
           let cls = 'qb-opt';

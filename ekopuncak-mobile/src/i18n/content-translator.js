@@ -7,14 +7,17 @@ import { getValidAccessToken } from '../config/ai-config';
 import { normalizeLangCode } from './language-meta';
 
 export const TRANSLATE_ENDPOINT = 'https://ekopuncak.vercel.app/api/translate';
-const CACHE_VERSION = 'v1';
-const STORAGE_PREFIX = 'ekopuncak_ct_v1_';
-const MAX_ENTRIES_PER_LANG = 1800;
+const CACHE_VERSION = 'v2';
+const STORAGE_PREFIX = 'ekopuncak_ct_v2_';
+const MAX_ENTRIES_PER_LANG = 2200;
 const MAX_BATCH_ITEMS = 15;
 const MAX_BATCH_CHARS = 9500;
-const BATCH_GAP_MS = 380;
-const CLIENT_TIMEOUT_MS = 9000;
-const FAIL_COOLDOWN_MS = 30_000;
+const MAX_CONCURRENT_BATCHES = 2;
+const DRAIN_DEBOUNCE_MS = 25;
+const BATCH_GAP_MS = 120;
+const CLIENT_TIMEOUT_MS = 8500;
+const FAIL_COOLDOWN_MS = 12_000;
+const AUTH_RETRY_COOLDOWN_MS = 2500;
 
 const langCaches = new Map();
 const hydratedLangs = new Set();
@@ -23,10 +26,12 @@ const persistTimers = new Map();
 const inFlightKeys = new Set();
 const failedAt = new Map();
 const pendingQueue = new Map();
-const processingLangs = new Set();
+const drainTimers = new Map();
+const activeWorkersByLang = new Map();
 const listeners = new Set();
 let activeLangRef = 'id';
 let activePendingCount = 0;
+let authRetryTimer = null;
 
 function hashText(str) {
   let h = 2166136261;
@@ -46,7 +51,7 @@ function buildCacheKey(lang, itemId, text) {
 export function isTranslatableText(raw) {
   const s = String(raw ?? '').trim();
   if (s.length < 2) return false;
-  if (/^[\s\d.,%+\-−×÷=<>≤≥≠()/Rp$€£¥:–—•·★☆✓✕?!#°]+$/i.test(s)) return false;
+  if (/^[\s\d.,%+\-−×÷=<>≤≥≠()/Rp$€£¥:–—•·★☆✓✕?!#°]+(?:\s*(?:XP|KB|MB|ms|mdpl))?$/i.test(s)) return false;
   if (/^(?:EKO-[A-Z0-9-]+|UTBK-[A-Z0-9-]+|Q\d+|P\d+|D\d+|S\d+|E\d+|Pos\s*\d+|Lv\.?\s*\d+)$/i.test(s)) return false;
   return /[A-Za-zÀ-ÿ]/.test(s);
 }
@@ -76,7 +81,14 @@ export function subscribeContentTranslations(fn) {
 
 export function setActiveTranslationLang(code) {
   const norm = normalizeLangCode(code);
+  const changed = activeLangRef !== norm;
   activeLangRef = norm;
+  if (changed) {
+    failedAt.clear();
+    pendingQueue.forEach((_, qLang) => {
+      if (qLang !== norm) releaseQueuedLang(qLang);
+    });
+  }
   if (norm !== 'id') {
     preloadLangCache(norm).catch(() => {});
   }
@@ -151,15 +163,11 @@ export function hasCachedTranslation(itemId, originalText, lang = activeLangRef)
   return map.has(buildCacheKey(norm, itemId, orig));
 }
 
-async function sendBatch(lang, batchItems) {
-  if (!batchItems.length || typeof fetch !== 'function') return false;
-  const token = await getValidAccessToken(false);
-  if (!token) return false;
-
+async function postTranslateRequest(lang, batchItems, token) {
   const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timer = ctrl ? setTimeout(() => ctrl.abort(), CLIENT_TIMEOUT_MS) : null;
   try {
-    const res = await fetch(TRANSLATE_ENDPOINT, {
+    return await fetch(TRANSLATE_ENDPOINT, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -171,16 +179,59 @@ async function sendBatch(lang, batchItems) {
       }),
       ...(ctrl ? { signal: ctrl.signal } : {}),
     });
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
 
-    if (!res.ok) return false;
-    const data = await res.json().catch(() => null);
-    if (!data || !data.ok || !data.translations || typeof data.translations !== 'object') {
-      return false;
+let inflightTokenRefresh = null;
+
+async function getRefreshedMobileToken() {
+  if (!inflightTokenRefresh) {
+    inflightTokenRefresh = Promise.resolve(getValidAccessToken(true)).finally(() => {
+      inflightTokenRefresh = null;
+    });
+  }
+  return inflightTokenRefresh;
+}
+
+async function sendBatch(lang, batchItems) {
+  if (!batchItems.length || typeof fetch !== 'function') return { ok: false, reason: 'disabled' };
+  let token = await getValidAccessToken(false);
+  if (!token) return { ok: false, reason: 'no_auth' };
+
+  try {
+    let res = await postTranslateRequest(lang, batchItems, token);
+
+    if (res.status === 401) {
+      const refreshed = await getRefreshedMobileToken();
+      if (refreshed && refreshed !== token) {
+        token = refreshed;
+        res = await postTranslateRequest(lang, batchItems, token);
+      }
     }
 
+    if (res.status === 429) {
+      const waitSec = Number(res.headers && typeof res.headers.get === 'function' ? res.headers.get('retry-after') : 1) || 1;
+      await delay(Math.min(1800, Math.max(400, waitSec * 1000)));
+      res = await postTranslateRequest(lang, batchItems, token);
+    }
+
+    if (!res.ok) {
+      const retryAfter = Number(res.headers && typeof res.headers.get === 'function' ? res.headers.get('retry-after') : 0) || 0;
+      return { ok: false, status: res.status, retryAfter, reason: `http_${res.status}` };
+    }
+
+    const data = await res.json().catch(() => null);
+    if (!data || !data.ok || !data.translations || typeof data.translations !== 'object') {
+      return { ok: false, reason: 'bad_json' };
+    }
+
+    const untranslatedSet = new Set(Array.isArray(data.untranslatedKeys) ? data.untranslatedKeys : []);
     const map = getLangMap(lang);
     let updatedCount = 0;
     batchItems.forEach((it) => {
+      if (untranslatedSet.has(it.cacheKey)) return;
       const val = data.translations[it.cacheKey];
       if (typeof val === 'string' && val.trim()) {
         map.set(it.cacheKey, val.trim());
@@ -191,11 +242,9 @@ async function sendBatch(lang, batchItems) {
       schedulePersist(lang);
       notifyListeners({ lang, count: updatedCount });
     }
-    return updatedCount > 0;
+    return { ok: updatedCount > 0, updatedCount, untranslatedSet };
   } catch (e) {
-    return false;
-  } finally {
-    if (timer) clearTimeout(timer);
+    return { ok: false, reason: 'network' };
   }
 }
 
@@ -203,62 +252,131 @@ function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function drainLangQueue(lang) {
-  if (processingLangs.has(lang)) return;
-  processingLangs.add(lang);
+function popNextBatch(lang) {
+  const qMap = pendingQueue.get(lang);
+  if (!qMap || qMap.size === 0) return [];
+  const cache = getLangMap(lang);
+  const batch = [];
+  let batchChars = 0;
+
+  for (const [ck, entry] of qMap.entries()) {
+    if (cache.has(ck)) {
+      qMap.delete(ck);
+      inFlightKeys.delete(ck);
+      continue;
+    }
+    const len = entry.text.length;
+    if (batch.length > 0 && (batch.length >= MAX_BATCH_ITEMS || batchChars + len > MAX_BATCH_CHARS)) {
+      break;
+    }
+    batch.push(entry);
+    batchChars += len;
+    qMap.delete(ck);
+  }
+  return batch;
+}
+
+function releaseQueuedLang(lang, markFailUntil = 0) {
+  const qMap = pendingQueue.get(lang);
+  if (!qMap) return;
+  qMap.forEach((_, ck) => {
+    inFlightKeys.delete(ck);
+    if (markFailUntil > 0) failedAt.set(ck, markFailUntil);
+  });
+  qMap.clear();
+}
+
+function scheduleAuthRetry(lang) {
+  if (authRetryTimer) return;
+  authRetryTimer = setTimeout(() => {
+    authRetryTimer = null;
+    if (activeLangRef !== lang) return;
+    failedAt.clear();
+    notifyListeners({ lang, retryReady: true });
+  }, AUTH_RETRY_COOLDOWN_MS);
+}
+
+function startLangWorkers(lang) {
+  const qMap = pendingQueue.get(lang);
+  if (!qMap || qMap.size === 0) return;
+  const currentWorkers = activeWorkersByLang.get(lang) || 0;
+  const needed = Math.min(MAX_CONCURRENT_BATCHES - currentWorkers, Math.ceil(qMap.size / MAX_BATCH_ITEMS));
+  if (needed <= 0) return;
+  for (let w = 0; w < needed; w += 1) {
+    runLangWorker(lang);
+  }
+}
+
+async function runLangWorker(lang) {
+  activeWorkersByLang.set(lang, (activeWorkersByLang.get(lang) || 0) + 1);
+  let consecutiveFails = 0;
   try {
     await preloadLangCache(lang);
-    const cache = getLangMap(lang);
     let firstBatch = true;
     while (true) {
-      const qMap = pendingQueue.get(lang);
-      if (!qMap || qMap.size === 0) break;
       if (activeLangRef !== lang) {
-        qMap.forEach((_, ck) => inFlightKeys.delete(ck));
-        qMap.clear();
+        releaseQueuedLang(lang);
         break;
       }
 
-      const batch = [];
-      let batchChars = 0;
-      for (const [ck, entry] of qMap.entries()) {
-        qMap.delete(ck);
-        if (cache.has(ck)) {
-          inFlightKeys.delete(ck);
-          continue;
-        }
-        const len = entry.text.length;
-        if (batch.length > 0 && (batch.length >= MAX_BATCH_ITEMS || batchChars + len > MAX_BATCH_CHARS)) {
-          qMap.set(ck, entry);
-          break;
-        }
-        batch.push(entry);
-        batchChars += len;
-      }
+      const batch = popNextBatch(lang);
+      if (!batch.length) break;
 
-      if (!batch.length) continue;
       if (!firstBatch) await delay(BATCH_GAP_MS);
       firstBatch = false;
 
       activePendingCount += 1;
       notifyListeners({ lang, translating: true, pending: activePendingCount });
 
-      const ok = await sendBatch(lang, batch);
+      const res = await sendBatch(lang, batch);
       const now = Date.now();
+      const untranslatedSet = res.untranslatedSet || new Set();
+
       batch.forEach((entry) => {
         inFlightKeys.delete(entry.cacheKey);
-        if (!ok) failedAt.set(entry.cacheKey, now);
-        else failedAt.delete(entry.cacheKey);
+        if (!res.ok || untranslatedSet.has(entry.cacheKey)) {
+          const stamp = res.reason === 'no_auth' ? now - (FAIL_COOLDOWN_MS - AUTH_RETRY_COOLDOWN_MS) : now;
+          failedAt.set(entry.cacheKey, stamp);
+        } else {
+          failedAt.delete(entry.cacheKey);
+        }
       });
 
       activePendingCount = Math.max(0, activePendingCount - 1);
       notifyListeners({ lang, translating: activePendingCount > 0, pending: activePendingCount });
 
-      if (!ok) break;
+      if (!res.ok) {
+        consecutiveFails += 1;
+        if (res.reason === 'no_auth') {
+          releaseQueuedLang(lang, now - (FAIL_COOLDOWN_MS - AUTH_RETRY_COOLDOWN_MS));
+          scheduleAuthRetry(lang);
+          break;
+        }
+        if (res.status === 429) {
+          await delay(Math.min(2500, Math.max(400, (res.retryAfter || 1) * 1000)));
+        }
+        if (consecutiveFails >= 2) {
+          releaseQueuedLang(lang);
+          break;
+        }
+      } else {
+        consecutiveFails = 0;
+      }
     }
   } finally {
-    processingLangs.delete(lang);
+    const rem = Math.max(0, (activeWorkersByLang.get(lang) || 1) - 1);
+    if (rem === 0) activeWorkersByLang.delete(lang);
+    else activeWorkersByLang.set(lang, rem);
   }
+}
+
+function scheduleDrain(lang) {
+  if (drainTimers.has(lang)) return;
+  const tid = setTimeout(() => {
+    drainTimers.delete(lang);
+    startLangWorkers(lang);
+  }, DRAIN_DEBOUNCE_MS);
+  drainTimers.set(lang, tid);
 }
 
 export function queueTranslationItems(items, lang = activeLangRef) {
@@ -289,9 +407,20 @@ export function queueTranslationItems(items, lang = activeLangRef) {
   }
 
   if (queued > 0) {
-    drainLangQueue(norm);
+    scheduleDrain(norm);
   }
   return queued;
+}
+
+export function flushPendingTranslations() {
+  failedAt.clear();
+  if (activeLangRef === 'id') return;
+  const qMap = pendingQueue.get(activeLangRef);
+  if (qMap && qMap.size > 0) {
+    startLangWorkers(activeLangRef);
+  } else {
+    notifyListeners({ lang: activeLangRef, retryReady: true });
+  }
 }
 
 export function isContentTranslating() {
@@ -467,6 +596,68 @@ export function translateChapterMetaObject(ch, { lang = activeLangRef, autoQueue
     summary: ch.summary ? tr('sum', ch.summary) : ch.summary,
   };
   if (Array.isArray(ch.subtopics)) next.subtopics = ch.subtopics.map((s, i) => tr(`st${i}`, s));
+  if (Array.isArray(ch.videos)) {
+    next.videos = ch.videos.map((v, i) => {
+      if (!v || typeof v !== 'object') return v;
+      const vidKey = String(v.id || `v${i}`).slice(0, 32);
+      return {
+        ...v,
+        title: v.title ? tr(`vid_${vidKey}_t`, v.title) : v.title,
+        focus: v.focus ? tr(`vid_${vidKey}_f`, v.focus) : v.focus,
+      };
+    });
+  }
+  if (autoQueue && toQueue.length) queueTranslationItems(toQueue, norm);
+  return next;
+}
+
+export function translateChapterFullObject(ch, { lang = activeLangRef, showOriginal = false, autoQueue = true } = {}) {
+  if (!ch || typeof ch !== 'object') return ch;
+  const norm = normalizeLangCode(lang);
+  if (showOriginal || norm === 'id') return ch;
+  const cid = String(ch.id || `ch_${ch.kelas || ch.grade_level || 10}_${ch.no || 1}`);
+  const toQueue = [];
+  const tr = (sub, val) => {
+    if (typeof val !== 'string' || !isTranslatableText(val)) return val;
+    const k = `ch:${cid}:${sub}`;
+    if (autoQueue) toQueue.push({ key: k, text: val });
+    return getCachedTranslation(k, val, norm);
+  };
+
+  const next = translateChapterMetaObject(ch, { lang: norm, autoQueue });
+  if (Array.isArray(ch.sections)) {
+    next.sections = ch.sections.map((s, i) => (
+      s && typeof s === 'object'
+        ? {
+            ...s,
+            h: s.h ? tr(`sec${i}h`, s.h) : s.h,
+            p: s.p ? tr(`sec${i}p`, s.p) : s.p,
+          }
+        : s
+    ));
+  }
+  if (Array.isArray(ch.keyPoints)) {
+    next.keyPoints = ch.keyPoints.map((kp, i) => tr(`kp${i}`, kp));
+  }
+  if (Array.isArray(ch.formulas)) {
+    next.formulas = ch.formulas.map((f, i) => (
+      f && typeof f === 'object'
+        ? {
+            ...f,
+            name: f.name ? tr(`fn${i}`, f.name) : f.name,
+            note: f.note ? tr(`fnt${i}`, f.note) : f.note,
+          }
+        : f
+    ));
+  }
+  if (ch.example && typeof ch.example === 'object') {
+    next.example = {
+      ...ch.example,
+      q: ch.example.q ? tr('exq', ch.example.q) : ch.example.q,
+      steps: Array.isArray(ch.example.steps) ? ch.example.steps.map((st, i) => tr(`exs${i}`, st)) : ch.example.steps,
+      a: ch.example.a ? tr('exa', ch.example.a) : ch.example.a,
+    };
+  }
   if (autoQueue && toQueue.length) queueTranslationItems(toQueue, norm);
   return next;
 }
@@ -489,22 +680,49 @@ export function translatePdfDocObject(doc, { lang = activeLangRef, showOriginal 
     ...doc,
     title: doc.title ? tr('title', doc.title) : doc.title,
     badge: doc.badge ? tr('badge', doc.badge) : doc.badge,
+    palette: doc.palette && typeof doc.palette === 'object'
+      ? { ...doc.palette, label: doc.palette.label ? tr('pal_lbl', doc.palette.label) : doc.palette.label }
+      : doc.palette,
     pages: (doc.pages || []).map((pg, pi) => ({
       ...pg,
-      sectionTag: pg.sectionTag ? tr(`p${pi}tag`, pg.sectionTag) : pg.sectionTag,
+      tag: pg.tag ? tr(`p${pi}tag`, pg.tag) : pg.tag,
+      sectionTag: pg.sectionTag ? tr(`p${pi}stag`, pg.sectionTag) : pg.sectionTag,
       heading: pg.heading ? tr(`p${pi}h`, pg.heading) : pg.heading,
       subtitle: pg.subtitle ? tr(`p${pi}sub`, pg.subtitle) : pg.subtitle,
-      blocks: (pg.blocks || []).map((blk, bi) => {
-        if (!blk || typeof blk !== 'object') return blk;
-        const b = { ...blk };
-        const bp = `p${pi}b${bi}`;
-        if (b.text) b.text = tr(`${bp}t`, b.text);
-        if (b.name) b.name = tr(`${bp}n`, b.name);
-        if (b.note) b.note = tr(`${bp}nt`, b.note);
-        if (Array.isArray(b.items)) b.items = b.items.map((it, ii) => tr(`${bp}i${ii}`, it));
-        if (Array.isArray(b.opts)) b.opts = b.opts.map((o, oi) => tr(`${bp}o${oi}`, o));
-        return b;
-      }),
+      blocks: Array.isArray(pg.blocks)
+        ? pg.blocks.map((blk, bi) => {
+            if (!blk || typeof blk !== 'object') return blk;
+            const b = { ...blk };
+            const bp = `p${pi}b${bi}`;
+            if (b.text) b.text = tr(`${bp}t`, b.text);
+            if (b.name) b.name = tr(`${bp}n`, b.name);
+            if (b.note) b.note = tr(`${bp}nt`, b.note);
+            if (Array.isArray(b.items)) b.items = b.items.map((it, ii) => tr(`${bp}i${ii}`, it));
+            if (Array.isArray(b.opts)) b.opts = b.opts.map((o, oi) => tr(`${bp}o${oi}`, o));
+            return b;
+          })
+        : pg.blocks,
+      sections: Array.isArray(pg.sections)
+        ? pg.sections.map((sec, si) => {
+            if (!sec || typeof sec !== 'object') return sec;
+            const sp = `p${pi}s${si}`;
+            return {
+              ...sec,
+              title: sec.title ? tr(`${sp}t`, sec.title) : sec.title,
+              text: sec.text ? tr(`${sp}x`, sec.text) : sec.text,
+              answer: sec.answer ? tr(`${sp}a`, sec.answer) : sec.answer,
+              bullets: Array.isArray(sec.bullets) ? sec.bullets.map((b, bi) => tr(`${sp}b${bi}`, b)) : sec.bullets,
+              steps: Array.isArray(sec.steps) ? sec.steps.map((st, sti) => tr(`${sp}st${sti}`, st)) : sec.steps,
+              formulas: Array.isArray(sec.formulas)
+                ? sec.formulas.map((f, fi) => (
+                    f && typeof f === 'object'
+                      ? { ...f, name: f.name ? tr(`${sp}fn${fi}`, f.name) : f.name }
+                      : f
+                  ))
+                : sec.formulas,
+            };
+          })
+        : pg.sections,
     })),
   };
   if (autoQueue && toQueue.length) queueTranslationItems(toQueue, norm);
