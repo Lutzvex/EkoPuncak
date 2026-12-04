@@ -92,8 +92,46 @@ function formatSafeNetworkError(err) {
 
 function redactSensitiveTokens(msg) {
   return String(msg || '')
-    .replace(/\b(?:AIza[0-9A-Za-z_-]{10,}|AQ\.[0-9A-Za-z._-]{10,}|gsk_[0-9A-Za-z_-]{10,})\b/g, '[REDACTED_KEY]')
+    .replace(/\bBearer\s+[A-Za-z0-9._-]+/gi, 'Bearer [REDACTED]')
+    .replace(/([?&]key=)[^&\s]+/gi, '$1[REDACTED]')
+    .replace(/\b(?:eyJ[A-Za-z0-9._-]{10,}|sb_[A-Za-z0-9._-]{10,}|sbp_[A-Za-z0-9._-]{10,}|AIza[0-9A-Za-z_-]{10,}|AQ\.[0-9A-Za-z._-]{10,}|gsk_[0-9A-Za-z_-]{10,})\b/g, '[REDACTED]')
+    .replace(/[\r\n]+/g, ' ')
     .slice(0, 220);
+}
+
+function parseKeyPool(...rawValues) {
+  const keys = [];
+  for (const raw of rawValues) {
+    if (!raw) continue;
+    const parts = String(raw).split(/[\r\n,;]+/);
+    for (const part of parts) {
+      const cleaned = cleanEnv(part);
+      if (cleaned && !keys.includes(cleaned)) keys.push(cleaned);
+    }
+  }
+  return keys;
+}
+
+function getGeminiApiKeys() {
+  return parseKeyPool(
+    process.env.GEMINI_API_KEYS,
+    process.env.GOOGLE_API_KEYS,
+    process.env.GEMINI_API_KEY,
+    process.env.GOOGLE_API_KEY,
+    process.env.GEMINI_API_KEY_2,
+    process.env.GEMINI_API_KEY_3,
+    process.env.GOOGLE_API_KEY_2,
+    process.env.GOOGLE_API_KEY_3
+  );
+}
+
+function getGroqApiKeys() {
+  return parseKeyPool(
+    process.env.GROQ_API_KEYS,
+    process.env.GROQ_API_KEY,
+    process.env.GROQ_API_KEY_2,
+    process.env.GROQ_API_KEY_3
+  );
 }
 
 function getHeaderCaseInsensitive(headers, name) {
@@ -630,7 +668,7 @@ async function transcribeWithGroqWhisper({ groqKey, decoded, signal }) {
 
 async function callGroqFastVoice({ groqKey, messages, systemPrompt, deadline, providerTimeoutMs }) {
   const primary = cleanEnv(process.env.GROQ_VOICE_MODEL) || 'llama-3.3-70b-versatile';
-  const models = Array.from(new Set([primary, 'llama-3.1-8b-instant']));
+  const models = Array.from(new Set([primary, 'llama-3.1-8b-instant', 'openai/gpt-oss-20b', 'openai/gpt-oss-120b']));
   const providerDeadline = Math.min(deadline, Date.now() + (providerTimeoutMs || PRIMARY_LLM_TIMEOUT_MS));
 
   let lastStatus = 503;
@@ -727,13 +765,20 @@ function extractGeminiText(data) {
   return chosen.map((p) => p.text).join('').trim();
 }
 
-async function callGeminiFastVoice({ geminiKey, messages, systemPrompt, deadline, providerTimeoutMs }) {
+async function callGeminiFastVoice({ geminiKeys, messages, systemPrompt, deadline, providerTimeoutMs }) {
+  const keys = Array.isArray(geminiKeys) ? geminiKeys.filter(Boolean) : [];
+  if (!keys.length) {
+    return { ok: false, status: 503, reason: 'gemini_no_key', error: 'Gemini API key tidak tersedia.' };
+  }
+
+  const envVoice = cleanEnv(process.env.GEMINI_VOICE_MODEL);
+  const envLite = cleanEnv(process.env.GEMINI_LITE_MODEL);
   const models = Array.from(
     new Set(
       [
-        cleanEnv(process.env.GEMINI_VOICE_MODEL),
-        'gemini-2.5-flash',
-        cleanEnv(process.env.GEMINI_FALLBACK_MODEL) || 'gemini-2.5-flash-lite',
+        envVoice && !/gemini-3\.8|gemini-2\.5/i.test(envVoice) ? envVoice : '',
+        envLite && !/gemini-3\.8|gemini-2\.5/i.test(envLite) ? envLite : '',
+        'gemini-3.5-flash-lite',
       ].filter(Boolean)
     )
   );
@@ -748,64 +793,73 @@ async function callGeminiFastVoice({ geminiKey, messages, systemPrompt, deadline
   let lastReason = 'gemini_voice_failed';
 
   for (const model of models) {
-    const remainMs = providerDeadline - Date.now();
-    if (remainMs <= 350) {
-      lastReason = 'gemini_voice_timeout';
-      break;
-    }
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
     const generationConfig = {
       maxOutputTokens: 360,
-      thinkingConfig: { thinkingBudget: 0 },
     };
 
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), remainMs);
-    try {
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': geminiKey,
-        },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents,
-          generationConfig,
-        }),
-        signal: controller.signal,
-      });
+    for (const geminiKey of keys) {
+      const remainMs = providerDeadline - Date.now();
+      if (remainMs <= 350) {
+        lastReason = 'gemini_voice_timeout';
+        break;
+      }
 
-      if (!res.ok) {
-        let upstreamMsg = '';
-        try {
-          const errJson = await res.json();
-          upstreamMsg = redactSensitiveTokens(errJson?.error?.message || errJson?.message || '');
-        } catch (e) {}
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), remainMs);
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': geminiKey,
+          },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents,
+            generationConfig,
+          }),
+          signal: controller.signal,
+        });
+
+        if (!res.ok) {
+          let upstreamMsg = '';
+          try {
+            const errJson = await res.json();
+            upstreamMsg = redactSensitiveTokens(errJson?.error?.message || errJson?.message || '');
+          } catch (e) {}
+          console.error(
+            `[EkoTutor Voice Upstream] provider=gemini model=${model} status=${res.status}${upstreamMsg ? ` err=${upstreamMsg}` : ''}`
+          );
+          lastStatus = res.status === 429 ? 429 : 503;
+          lastReason = `gemini_http_${res.status}`;
+          if (res.status === 400 || res.status === 404) break;
+          continue;
+        }
+
+        const data = await res.json();
+        const reply = stripVoiceReply(extractGeminiText(data));
+        if (reply) {
+          return { ok: true, reply, provider: 'gemini_voice', model };
+        }
+        console.error(`[EkoTutor Voice Upstream] provider=gemini model=${model} status=200 err=empty_reply`);
+        lastReason = 'gemini_empty_reply';
+        break;
+      } catch (err) {
+        const isAbort = err && err.name === 'AbortError';
+        const safeErr = redactSensitiveTokens(err && (err.message || err.name || 'NetworkError'));
         console.error(
-          `[EkoTutor Voice Gemini] model=${model} status=${res.status}${upstreamMsg ? ` msg=${upstreamMsg}` : ''}`
+          `[EkoTutor Voice Upstream] provider=gemini model=${model} status=${isAbort ? 'timeout' : 'network_error'} err=${safeErr}`
         );
-        lastStatus = res.status === 429 ? 429 : 503;
-        lastReason = `gemini_http_${res.status}`;
-        continue;
+        lastStatus = 503;
+        lastReason = isAbort ? 'gemini_voice_timeout' : 'gemini_network_error';
+        if (isAbort) break;
+      } finally {
+        clearTimeout(timer);
       }
-
-      const data = await res.json();
-      const reply = stripVoiceReply(extractGeminiText(data));
-      if (reply) {
-        return { ok: true, reply, provider: 'gemini_voice', model };
-      }
-      lastReason = 'gemini_empty_reply';
-    } catch (err) {
-      const isAbort = err && err.name === 'AbortError';
-      const safeErr = redactSensitiveTokens(err && (err.message || err.name || 'NetworkError'));
-      console.error(`[EkoTutor Voice Gemini] model=${model} ${isAbort ? 'timeout' : `exception=${safeErr}`}`);
-      lastStatus = 503;
-      lastReason = isAbort ? 'gemini_voice_timeout' : 'gemini_network_error';
-      if (isAbort) break;
-    } finally {
-      clearTimeout(timer);
     }
+
+    if (providerDeadline - Date.now() <= 350) break;
   }
 
   return { ok: false, status: lastStatus, reason: lastReason, error: lastError };
@@ -887,11 +941,13 @@ async function handler(req, res) {
     return res.status(decoded.status || 400).json({ ok: false, error: decoded.error });
   }
 
-  const groqKey = cleanEnv(process.env.GROQ_API_KEY);
-  const geminiKey = cleanEnv(process.env.GEMINI_API_KEY);
+  const groqKeys = getGroqApiKeys();
+  const groqKey = groqKeys[0] || '';
+  const geminiKeys = getGeminiApiKeys();
   if (!groqKey) {
     return res.status(503).json({
       ok: false,
+      errorCode: 'MISSING_API_KEYS',
       code: 'UPSTREAM_UNAVAILABLE',
       error: 'Layanan suara belum dikonfigurasi di server Vercel (GROQ_API_KEY).',
     });
@@ -951,7 +1007,7 @@ async function handler(req, res) {
     });
   }
 
-  // Tahap 2: Jawaban ngobrol instan (Groq primary -> Gemini Flash thinkingBudget=0 fallback, total < 8.5s)
+  // Tahap 2: Jawaban ngobrol instan (Groq primary -> Gemini 3.5 Flash Lite fallback, total < 8.5s)
   const history = sanitizeVoiceHistory(body.history);
   const studentContext = sanitizeStudentContext(body.studentContext);
   const rawRole = String(body.userRole || body.role || '').trim().toLowerCase();
@@ -971,7 +1027,7 @@ async function handler(req, res) {
     });
   }
 
-  const groqBudget = geminiKey
+  const groqBudget = geminiKeys.length
     ? Math.min(PRIMARY_LLM_TIMEOUT_MS, Math.max(1800, Math.floor(remainingForLlm * 0.6)))
     : Math.min(PRIMARY_LLM_TIMEOUT_MS, remainingForLlm);
 
@@ -984,9 +1040,9 @@ async function handler(req, res) {
   });
 
   const remainingForFallback = requestDeadline - Date.now();
-  if (!llmRes.ok && geminiKey && remainingForFallback > 450) {
+  if (!llmRes.ok && geminiKeys.length && remainingForFallback > 450) {
     llmRes = await callGeminiFastVoice({
-      geminiKey,
+      geminiKeys,
       messages,
       systemPrompt,
       deadline: requestDeadline,
@@ -1001,6 +1057,7 @@ async function handler(req, res) {
     );
     return res.status(outStatus).json({
       ok: false,
+      errorCode: 'ALL_PROVIDERS_FAILED',
       code: 'UPSTREAM_UNAVAILABLE',
       error: llmRes.error || 'Layanan EkoTutor AI suara sedang sibuk. Coba bicara lagi sebentar lagi.',
     });

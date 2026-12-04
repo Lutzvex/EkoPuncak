@@ -1421,12 +1421,12 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       if (!S || !S.user || !S.user.id || isLegacyDemoIdentity(S.user.id, S.user.email) || !canWriteCloud()) {
         return { ok: false, skipped: true };
       }
-      initClient();
+      const sbClient = initClient();
       /* Verifikasi sesi JWT Supabase aktif sebelum menulis ke public.profiles (mencegah RLS 42501) */
       let authUid = '';
-      if (sb && sb.auth && typeof sb.auth.getSession === 'function') {
+      if (sbClient && sbClient.auth && typeof sbClient.auth.getSession === 'function') {
         try {
-          const { data: sData } = await sb.auth.getSession();
+          const { data: sData } = await sbClient.auth.getSession();
           authUid = sData?.session?.user?.id || '';
         } catch (e) {}
       }
@@ -1438,32 +1438,32 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       const isSchemaColErr = (e) =>
         Boolean(e && (e.code === 'PGRST204' || e.code === '42703' || /column|schema cache/i.test(String(e.message || ''))));
 
-      if (sb && authUid) {
+      if (sbClient && authUid) {
         try {
           const safeExtPatch = safeProfileUpdatePayload(SAuth, lv, true, profHasSeasonCols);
-          let updRes = await sb.from(T.profiles).update(safeExtPatch).eq('id', authUid).select('id');
+          let updRes = await sbClient.from(T.profiles).update(safeExtPatch).eq('id', authUid).select('id');
           let pErr = updRes.error;
           let updatedRows = updRes.data;
           if (isSchemaColErr(pErr) && profHasSeasonCols) {
             profHasSeasonCols = false;
             const retryNoSeason = safeProfileUpdatePayload(SAuth, lv, true, false);
-            updRes = await sb.from(T.profiles).update(retryNoSeason).eq('id', authUid).select('id');
+            updRes = await sbClient.from(T.profiles).update(retryNoSeason).eq('id', authUid).select('id');
             pErr = updRes.error;
             updatedRows = updRes.data;
           }
           if (isSchemaColErr(pErr)) {
             const safeBasePatch = safeProfileUpdatePayload(SAuth, lv, false, false);
-            updRes = await sb.from(T.profiles).update(safeBasePatch).eq('id', authUid).select('id');
+            updRes = await sbClient.from(T.profiles).update(safeBasePatch).eq('id', authUid).select('id');
             pErr = updRes.error;
             updatedRows = updRes.data;
           }
           if (!pErr && (!Array.isArray(updatedRows) || updatedRows.length === 0)) {
-            let insRes = await sb.from(T.profiles).insert({ id: authUid, ...safeProfileUpdatePayload(SAuth, lv, true, profHasSeasonCols) });
+            let insRes = await sbClient.from(T.profiles).insert({ id: authUid, ...safeProfileUpdatePayload(SAuth, lv, true, profHasSeasonCols) });
             pErr = insRes.error;
             if (isSchemaColErr(pErr)) {
               profHasSeasonCols = false;
               const safeBasePatch = safeProfileUpdatePayload(SAuth, lv, false, false);
-              insRes = await sb.from(T.profiles).insert({ id: authUid, ...safeBasePatch });
+              insRes = await sbClient.from(T.profiles).insert({ id: authUid, ...safeBasePatch });
               pErr = insRes.error;
             }
           }
@@ -1477,7 +1477,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           profErrMsg = (err && (err.message || err.code)) || String(err);
           console.warn('[EkoPuncak Sync] Sinkron public.profiles tertunda:', profErrMsg);
         }
-      } else if (!sb) {
+      } else if (!sbClient) {
         try {
           a = await db.upsert(T.profiles, { id: effectiveUid, ...safeProfileUpdatePayload(SAuth, lv, true) }, 'id');
         } catch (err) {

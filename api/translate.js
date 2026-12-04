@@ -1,6 +1,6 @@
 // Fast on-demand curriculum & HOTS content translation endpoint (Vercel serverless function).
-// Uses Groq llama-3.1-8b-instant (primary, 4000ms) -> Gemini Flash (thinkingBudget: 0, 3500ms)
-// within a strict <7500ms total budget, protected by strict CORS, Supabase JWT auth, and rate limiting.
+// Uses Groq llama-3.1-8b-instant (primary, 5000ms) -> Gemini 3.5 Flash Lite (fallback, 5500ms)
+// protected by strict CORS, Supabase JWT auth, and rate limiting.
 
 const https = require('node:https');
 
@@ -19,16 +19,21 @@ const EXTRA_ALLOWED_ORIGINS = String(process.env.ALLOWED_ORIGINS || '')
   .map((s) => s.trim())
   .filter(Boolean);
 
-const TOTAL_REQUEST_BUDGET_MS = 7400;
-const PRIMARY_GROQ_TIMEOUT_MS = 3800;
-const FALLBACK_GEMINI_TIMEOUT_MS = 3400;
+const TOTAL_REQUEST_BUDGET_MS = 11500;
+const PRIMARY_GROQ_TIMEOUT_MS = 5000;
+const FALLBACK_GEMINI_TIMEOUT_MS = 5500;
 const AUTH_FETCH_TIMEOUT_MS = 2200;
 const AUTH_FALLBACK_TIMEOUT_MS = 1800;
 
-const MAX_BODY_BYTES = 64 * 1024;
-const MAX_ITEMS_PER_BATCH = 15;
+const MAX_BODY_BYTES = 96 * 1024;
+const MAX_ITEMS_PER_REQ = 30;
+const MAX_ITEMS_PER_BATCH = MAX_ITEMS_PER_REQ;
 const MAX_ITEM_TEXT_CHARS = 2400;
 const MAX_KEY_CHARS = 128;
+
+const GEMINI_TRANSLATE_LITE_MODEL = 'gemini-3.5-flash-lite';
+const GROQ_TRANSLATE_MODEL_DEFAULT = 'llama-3.1-8b-instant';
+const GROQ_TRANSLATE_FALLBACK_MODEL = 'openai/gpt-oss-20b';
 
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX_REQUESTS = Math.max(20, Number(process.env.TRANSLATE_RATE_LIMIT_PER_MIN) || 90);
@@ -108,9 +113,54 @@ function getSupabaseEnv() {
 
 function redactSensitiveTokens(msg) {
   return String(msg || '')
-    .replace(/\b(?:eyJ[A-Za-z0-9._-]{10,}|sb_[A-Za-z0-9._-]{10,}|AIza[0-9A-Za-z_-]{10,}|AQ\.[0-9A-Za-z._-]{10,}|gsk_[0-9A-Za-z_-]{10,})\b/g, '[REDACTED]')
+    .replace(/\bBearer\s+[A-Za-z0-9._-]+/gi, 'Bearer [REDACTED]')
+    .replace(/([?&]key=)[^&\s]+/gi, '$1[REDACTED]')
+    .replace(/\b(?:eyJ[A-Za-z0-9._-]{10,}|sb_[A-Za-z0-9._-]{10,}|sbp_[A-Za-z0-9._-]{10,}|AIza[0-9A-Za-z_-]{10,}|AQ\.[0-9A-Za-z._-]{10,}|gsk_[0-9A-Za-z_-]{10,})\b/g, '[REDACTED]')
     .replace(/[\r\n]+/g, ' ')
     .slice(0, 180);
+}
+
+function parseKeyPool(...rawValues) {
+  const keys = [];
+  for (const raw of rawValues) {
+    if (!raw) continue;
+    const parts = String(raw).split(/[\r\n,;]+/);
+    for (const part of parts) {
+      const cleaned = cleanEnv(part);
+      if (cleaned && !keys.includes(cleaned)) {
+        keys.push(cleaned);
+      }
+    }
+  }
+  return keys;
+}
+
+function getGeminiApiKeys() {
+  return parseKeyPool(
+    process.env.GEMINI_API_KEYS,
+    process.env.GOOGLE_API_KEYS,
+    process.env.GEMINI_API_KEY,
+    process.env.GOOGLE_API_KEY,
+    process.env.GEMINI_API_KEY_2,
+    process.env.GEMINI_API_KEY_3,
+    process.env.GOOGLE_API_KEY_2,
+    process.env.GOOGLE_API_KEY_3
+  );
+}
+
+function getGroqApiKeys() {
+  return parseKeyPool(
+    process.env.GROQ_API_KEYS,
+    process.env.GROQ_API_KEY,
+    process.env.GROQ_API_KEY_2,
+    process.env.GROQ_API_KEY_3
+  );
+}
+
+function resolveGeminiTranslateModel() {
+  const envModel = cleanEnv(process.env.GEMINI_TRANSLATE_MODEL) || cleanEnv(process.env.GEMINI_LITE_MODEL);
+  if (envModel && !/gemini-3\.8|gemini-2\.5/i.test(envModel)) return envModel;
+  return GEMINI_TRANSLATE_LITE_MODEL;
 }
 
 function getHeaderCaseInsensitive(headers, name) {
@@ -385,8 +435,13 @@ function buildTranslationSystemPrompt(targetLangName) {
 }
 
 function parseJsonObjectSafe(rawText) {
-  const cleaned = String(rawText || '')
+  const stripped = String(rawText || '')
     .replace(/<think>[\s\S]*?<\/think>/gi, '')
+    .trim();
+  if (!stripped) return null;
+
+  const fenceMatch = stripped.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const cleaned = (fenceMatch ? fenceMatch[1] : stripped)
     .replace(/^```(?:json)?\s*/i, '')
     .replace(/\s*```$/i, '')
     .trim();
@@ -478,85 +533,120 @@ function extractGeminiText(data) {
   return chosen.map((p) => p.text).join('').trim();
 }
 
-async function callGroqTranslate({ groqKey, systemPrompt, userPayloadJson, maxTokens, deadline }) {
-  const remainMs = Math.min(PRIMARY_GROQ_TIMEOUT_MS, deadline - Date.now());
-  if (remainMs <= 300) {
-    return { ok: false, reason: 'groq_budget_exhausted' };
+async function callGroqTranslate({ groqKeys, systemPrompt, userPayloadJson, maxTokens, deadline }) {
+  const keys = Array.isArray(groqKeys) ? groqKeys.filter(Boolean) : [];
+  if (!keys.length) {
+    return { ok: false, status: 503, reason: 'groq_no_key' };
   }
 
-  const model = cleanEnv(process.env.GROQ_TRANSLATE_MODEL) || 'llama-3.1-8b-instant';
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), remainMs);
+  const primaryModel = cleanEnv(process.env.GROQ_TRANSLATE_MODEL) || GROQ_TRANSLATE_MODEL_DEFAULT;
+  const candidateModels = Array.from(new Set([primaryModel, GROQ_TRANSLATE_FALLBACK_MODEL].filter(Boolean)));
+  const providerDeadline = Math.min(deadline, Date.now() + PRIMARY_GROQ_TIMEOUT_MS);
+  let lastStatus = 503;
+  let lastReason = 'groq_failed';
 
-  try {
-    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${groqKey}`,
-      },
-      body: JSON.stringify({
-        model,
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userPayloadJson },
-        ],
-        temperature: 0.1,
-        max_tokens: maxTokens,
-        response_format: { type: 'json_object' },
-      }),
-      signal: controller.signal,
-    });
+  for (let mIdx = 0; mIdx < candidateModels.length; mIdx += 1) {
+    const model = candidateModels[mIdx];
 
-    if (!res.ok) {
-      let msg = '';
+    for (let kIdx = 0; kIdx < keys.length; kIdx += 1) {
+      const groqKey = keys[kIdx];
+      const remainMs = providerDeadline - Date.now();
+      if (remainMs <= 300) {
+        lastReason = 'groq_budget_exhausted';
+        break;
+      }
+
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), remainMs);
+
       try {
-        const errObj = await res.json();
-        msg = redactSensitiveTokens(errObj?.error?.message || errObj?.message || '');
-      } catch (e) {}
-      console.error(`[Translate Groq] model=${model} status=${res.status}${msg ? ` msg=${msg}` : ''}`);
-      return { ok: false, status: res.status === 429 ? 429 : 503, reason: `groq_http_${res.status}` };
+        const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${groqKey}`,
+          },
+          body: JSON.stringify({
+            model,
+            messages: [
+              { role: 'system', content: systemPrompt },
+              { role: 'user', content: userPayloadJson },
+            ],
+            temperature: 0.1,
+            max_tokens: maxTokens,
+            response_format: { type: 'json_object' },
+          }),
+          signal: controller.signal,
+        });
+
+        if (!res.ok) {
+          let msg = '';
+          try {
+            const errObj = await res.json();
+            msg = redactSensitiveTokens(errObj?.error?.message || errObj?.message || '');
+          } catch (e) {}
+          console.error(
+            `[Translate Upstream] provider=groq model=${model} status=${res.status}${msg ? ` err=${msg}` : ''}`
+          );
+          lastStatus = res.status === 429 ? 429 : 503;
+          lastReason = `groq_http_${res.status}`;
+          if (res.status === 400 || res.status === 404) break;
+          continue;
+        }
+
+        const data = await res.json();
+        const rawText = data?.choices?.[0]?.message?.content || '';
+        const parsed = parseJsonObjectSafe(rawText);
+        if (!parsed) {
+          console.error(`[Translate Upstream] provider=groq model=${model} status=200 err=invalid_json`);
+          lastStatus = 503;
+          lastReason = 'groq_invalid_json';
+          break;
+        }
+        return { ok: true, parsed, provider: 'groq_translate', model };
+      } catch (err) {
+        const isAbort = Boolean(err && err.name === 'AbortError');
+        const safeErr = redactSensitiveTokens(err && (err.message || err.name || 'NetworkError'));
+        console.error(
+          `[Translate Upstream] provider=groq model=${model} status=${isAbort ? 'timeout' : 'network_error'} err=${safeErr}`
+        );
+        lastStatus = 503;
+        lastReason = isAbort ? 'groq_timeout' : 'groq_network_error';
+        if (isAbort) break;
+      } finally {
+        clearTimeout(timer);
+      }
     }
 
-    const data = await res.json();
-    const rawText = data?.choices?.[0]?.message?.content || '';
-    const parsed = parseJsonObjectSafe(rawText);
-    if (!parsed) {
-      return { ok: false, status: 503, reason: 'groq_invalid_json' };
-    }
-    return { ok: true, parsed, provider: 'groq_translate', model };
-  } catch (err) {
-    const isAbort = Boolean(err && err.name === 'AbortError');
-    console.error(`[Translate Groq] ${isAbort ? 'timeout' : redactSensitiveTokens(err && err.message)}`);
-    return { ok: false, status: 503, reason: isAbort ? 'groq_timeout' : 'groq_network_error' };
-  } finally {
-    clearTimeout(timer);
+    if (providerDeadline - Date.now() <= 300) break;
   }
+
+  return { ok: false, status: lastStatus, reason: lastReason };
 }
 
-async function callGeminiTranslate({ geminiKey, systemPrompt, userPayloadJson, maxTokens, deadline }) {
-  const primaryModel = cleanEnv(process.env.GEMINI_TRANSLATE_MODEL) || cleanEnv(process.env.GEMINI_PRIMARY_MODEL) || 'gemini-2.5-flash';
-  const fallbackModel = cleanEnv(process.env.GEMINI_FALLBACK_MODEL) || 'gemini-2.5-flash-lite';
-  const models = Array.from(new Set([primaryModel, fallbackModel].filter(Boolean)));
+async function callGeminiTranslate({ geminiKeys, systemPrompt, userPayloadJson, maxTokens, deadline, timeoutBudgetMs }) {
+  const keys = Array.isArray(geminiKeys) ? geminiKeys.filter(Boolean) : [];
+  if (!keys.length) {
+    return { ok: false, status: 503, reason: 'gemini_no_key' };
+  }
 
+  const model = resolveGeminiTranslateModel();
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const generationConfig = {
+    maxOutputTokens: maxTokens,
+    responseMimeType: 'application/json',
+  };
+
+  const providerDeadline = Math.min(deadline, Date.now() + (timeoutBudgetMs || FALLBACK_GEMINI_TIMEOUT_MS));
   let lastReason = 'gemini_failed';
   let lastStatus = 503;
 
-  for (const model of models) {
-    const remainMs = Math.min(FALLBACK_GEMINI_TIMEOUT_MS, deadline - Date.now());
+  for (let kIdx = 0; kIdx < keys.length; kIdx += 1) {
+    const geminiKey = keys[kIdx];
+    const remainMs = providerDeadline - Date.now();
     if (remainMs <= 300) {
       lastReason = 'gemini_budget_exhausted';
       break;
-    }
-
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-    const generationConfig = {
-      temperature: 0.1,
-      maxOutputTokens: maxTokens,
-      responseMimeType: 'application/json',
-    };
-    if (/gemini-2\.5/i.test(model)) {
-      generationConfig.thinkingConfig = { thinkingBudget: 0 };
     }
 
     const controller = new AbortController();
@@ -583,9 +673,12 @@ async function callGeminiTranslate({ geminiKey, systemPrompt, userPayloadJson, m
           const errObj = await res.json();
           msg = redactSensitiveTokens(errObj?.error?.message || errObj?.message || '');
         } catch (e) {}
-        console.error(`[Translate Gemini] model=${model} status=${res.status}${msg ? ` msg=${msg}` : ''}`);
+        console.error(
+          `[Translate Upstream] provider=gemini model=${model} status=${res.status}${msg ? ` err=${msg}` : ''}`
+        );
         lastStatus = res.status === 429 ? 429 : 503;
         lastReason = `gemini_http_${res.status}`;
+        if (res.status === 400 || res.status === 404) break;
         continue;
       }
 
@@ -593,14 +686,18 @@ async function callGeminiTranslate({ geminiKey, systemPrompt, userPayloadJson, m
       const rawText = extractGeminiText(data);
       const parsed = parseJsonObjectSafe(rawText);
       if (!parsed) {
+        console.error(`[Translate Upstream] provider=gemini model=${model} status=200 err=invalid_json`);
         lastStatus = 503;
         lastReason = 'gemini_invalid_json';
-        continue;
+        break;
       }
       return { ok: true, parsed, provider: 'gemini_translate', model };
     } catch (err) {
       const isAbort = Boolean(err && err.name === 'AbortError');
-      console.error(`[Translate Gemini] model=${model} ${isAbort ? 'timeout' : redactSensitiveTokens(err && err.message)}`);
+      const safeErr = redactSensitiveTokens(err && (err.message || err.name || 'NetworkError'));
+      console.error(
+        `[Translate Upstream] provider=gemini model=${model} status=${isAbort ? 'timeout' : 'network_error'} err=${safeErr}`
+      );
       lastStatus = 503;
       lastReason = isAbort ? 'gemini_timeout' : 'gemini_network_error';
       if (isAbort) break;
@@ -632,7 +729,7 @@ async function handler(req, res) {
 
   const contentLength = Number((req.headers && req.headers['content-length']) || 0);
   if (contentLength && contentLength > MAX_BODY_BYTES) {
-    return res.status(413).json({ ok: false, error: 'Ukuran payload melebihi batas maksimal 64 KB.' });
+    return res.status(413).json({ ok: false, error: 'Ukuran payload melebihi batas maksimal 96 KB.' });
   }
 
   const requireAuth = cleanEnv(process.env.TRANSLATE_REQUIRE_AUTH || process.env.EKOTUTOR_REQUIRE_AUTH).toLowerCase() !== 'false';
@@ -658,7 +755,7 @@ async function handler(req, res) {
   let body = req.body;
   if (typeof body === 'string') {
     if (Buffer.byteLength(body, 'utf8') > MAX_BODY_BYTES) {
-      return res.status(413).json({ ok: false, error: 'Ukuran payload melebihi batas maksimal 64 KB.' });
+      return res.status(413).json({ ok: false, error: 'Ukuran payload melebihi batas maksimal 96 KB.' });
     }
     try {
       body = JSON.parse(body);
@@ -672,7 +769,7 @@ async function handler(req, res) {
 
   try {
     if (Buffer.byteLength(JSON.stringify(body), 'utf8') > MAX_BODY_BYTES) {
-      return res.status(413).json({ ok: false, error: 'Ukuran payload melebihi batas maksimal 64 KB.' });
+      return res.status(413).json({ ok: false, error: 'Ukuran payload melebihi batas maksimal 96 KB.' });
     }
   } catch (e) {
     return res.status(400).json({ ok: false, error: 'Payload JSON tidak valid.' });
@@ -686,10 +783,10 @@ async function handler(req, res) {
   if (!Array.isArray(body.items) || body.items.length === 0) {
     return res.status(400).json({ ok: false, error: 'Parameter items wajib berupa array minimal 1 item.' });
   }
-  if (body.items.length > MAX_ITEMS_PER_BATCH) {
+  if (body.items.length > MAX_ITEMS_PER_REQ) {
     return res.status(400).json({
       ok: false,
-      error: `Maksimal ${MAX_ITEMS_PER_BATCH} item per permintaan terjemahan.`,
+      error: `Maksimal ${MAX_ITEMS_PER_REQ} item per permintaan terjemahan.`,
     });
   }
 
@@ -752,18 +849,21 @@ async function handler(req, res) {
     return res.status(200).json({ ok: true, targetLang: target.code, provider: 'empty_passthrough', translations });
   }
 
-  const groqKey = cleanEnv(process.env.GROQ_API_KEY);
-  const geminiKey = cleanEnv(process.env.GEMINI_API_KEY);
-  if (!groqKey && !geminiKey) {
+  const groqKeys = getGroqApiKeys();
+  const geminiKeys = getGeminiApiKeys();
+  if (!groqKeys.length && !geminiKeys.length) {
+    console.error('[Translate] missing_api_keys groqKeys=0 geminiKeys=0');
     return res.status(503).json({
       ok: false,
+      errorCode: 'MISSING_API_KEYS',
+      code: 'MISSING_API_KEYS',
       error: 'API Key layanan terjemahan belum dikonfigurasi di server.',
     });
   }
 
   const systemPrompt = buildTranslationSystemPrompt(target.name);
   const userPayloadJson = JSON.stringify({ translations: payloadObj });
-  const estTokens = Math.max(768, Math.min(4096, Math.ceil(totalInputChars * 1.35) + 512));
+  const estTokens = Math.max(768, Math.min(6144, Math.ceil(totalInputChars * 1.5) + 640));
 
   const extractValidatedTranslations = (parsedObj) => {
     const rawMap =
@@ -809,9 +909,9 @@ async function handler(req, res) {
   let validated = null;
   const failures = [];
 
-  if (groqKey) {
+  if (groqKeys.length) {
     const gRes = await callGroqTranslate({
-      groqKey,
+      groqKeys,
       systemPrompt,
       userPayloadJson,
       maxTokens: estTokens,
@@ -823,6 +923,7 @@ async function handler(req, res) {
         llmRes = gRes;
         validated = gVal;
       } else {
+        console.error(`[Translate Upstream] provider=groq model=${gRes.model} status=200 err=empty_translations`);
         failures.push('groq:empty_translations');
       }
     } else {
@@ -830,13 +931,17 @@ async function handler(req, res) {
     }
   }
 
-  if (!llmRes && geminiKey && deadline - Date.now() > 350) {
+  if (!llmRes && geminiKeys.length && deadline - Date.now() > 350) {
+    const geminiTimeoutBudget = groqKeys.length
+      ? FALLBACK_GEMINI_TIMEOUT_MS
+      : Math.max(FALLBACK_GEMINI_TIMEOUT_MS, 9500);
     const mRes = await callGeminiTranslate({
-      geminiKey,
+      geminiKeys,
       systemPrompt,
       userPayloadJson,
       maxTokens: estTokens,
       deadline,
+      timeoutBudgetMs: geminiTimeoutBudget,
     });
     if (mRes.ok) {
       const mVal = extractValidatedTranslations(mRes.parsed);
@@ -844,6 +949,7 @@ async function handler(req, res) {
         llmRes = mRes;
         validated = mVal;
       } else {
+        console.error(`[Translate Upstream] provider=gemini model=${mRes.model} status=200 err=empty_translations`);
         failures.push('gemini:empty_translations');
       }
     } else {
@@ -852,9 +958,10 @@ async function handler(req, res) {
   }
 
   if (!llmRes || !validated) {
-    console.error(`[Translate] failed target=${target.code} chain=${failures.join(',')} elapsedMs=${Date.now() - startedAt}`);
+    console.error(`[Translate] all_providers_failed target=${target.code} chain=${failures.join(',')} elapsedMs=${Date.now() - startedAt}`);
     return res.status(503).json({
       ok: false,
+      errorCode: 'ALL_PROVIDERS_FAILED',
       code: 'TRANSLATE_UNAVAILABLE',
       error: 'Layanan terjemahan sedang padat. Menggunakan teks asli sementara.',
     });
@@ -893,6 +1000,7 @@ handler._internals = {
   TOTAL_REQUEST_BUDGET_MS,
   PRIMARY_GROQ_TIMEOUT_MS,
   FALLBACK_GEMINI_TIMEOUT_MS,
+  MAX_ITEMS_PER_REQ,
   MAX_ITEMS_PER_BATCH,
 };
 

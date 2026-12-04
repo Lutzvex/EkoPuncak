@@ -11,12 +11,12 @@ const CACHE_VERSION = 'v3';
 const STORAGE_PREFIX = 'ekopuncak_ct_v3_';
 const LEGACY_PREFIXES = ['ekopuncak_ct_v1_', 'ekopuncak_ct_v2_'];
 const MAX_ENTRIES_PER_LANG = 3000;
-const MAX_BATCH_ITEMS = 15;
-const MAX_BATCH_CHARS = 3800;
+const MAX_BATCH_ITEMS = 28;
+const MAX_BATCH_CHARS = 7200;
 const MAX_CONCURRENT_BATCHES = 2;
-const DRAIN_DEBOUNCE_MS = 25;
-const BATCH_GAP_MS = 100;
-const CLIENT_TIMEOUT_MS = 8500;
+const DRAIN_DEBOUNCE_MS = 120;
+const BATCH_GAP_MS = 150;
+const CLIENT_TIMEOUT_MS = 12000;
 const FAIL_COOLDOWN_MS = 10_000;
 const AUTH_RETRY_COOLDOWN_MS = 2000;
 
