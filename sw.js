@@ -1,7 +1,7 @@
-// Service worker: bypasses /api/* and external origins, network-first for HTML, SWR for local static assets.
+// Service worker: bypasses /api/*, /_vercel/*, and external origins, network-first for HTML, SWR for local static assets.
 'use strict';
 
-const CACHE_VERSION = 'v14';
+const CACHE_VERSION = 'v15';
 const PAGE_CACHE = `ekopuncak-pages-${CACHE_VERSION}`;
 const STATIC_CACHE = `ekopuncak-static-${CACHE_VERSION}`;
 const ACTIVE_CACHES = new Set([PAGE_CACHE, STATIC_CACHE]);
@@ -94,6 +94,7 @@ self.addEventListener('fetch', (event) => {
 
   if (
     url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/_vercel/') ||
     url.pathname === '/sw.js' ||
     url.pathname === '/uninstall.html' ||
     url.pathname === '/uninstall'
