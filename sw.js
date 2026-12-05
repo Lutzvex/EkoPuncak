@@ -1,7 +1,7 @@
 // Service worker: bypasses /api/* and external origins, network-first for HTML, SWR for local static assets.
 'use strict';
 
-const CACHE_VERSION = 'v10';
+const CACHE_VERSION = 'v11';
 const PAGE_CACHE = `ekopuncak-pages-${CACHE_VERSION}`;
 const STATIC_CACHE = `ekopuncak-static-${CACHE_VERSION}`;
 const ACTIVE_CACHES = new Set([PAGE_CACHE, STATIC_CACHE]);
@@ -38,7 +38,7 @@ async function networkFirstHtml(request) {
   const cache = await caches.open(PAGE_CACHE);
   try {
     const fresh = await fetch(request);
-    if (fresh && fresh.ok && fresh.type === 'basic') {
+    if (fresh && fresh.ok && fresh.type === 'basic' && !/[?&](?:code|token_hash|error)=/i.test(request.url)) {
       cache.put(request, fresh.clone()).catch(() => {});
     }
     return fresh;

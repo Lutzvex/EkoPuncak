@@ -3,13 +3,26 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Kebijakan Privasi &amp; Penghapusan Akun — EkoPuncak</title>
-  <meta name="description" content="Kebijakan Privasi, Keamanan Data Pendidikan, dan Prosedur Penghapusan Akun Permanen Platform EkoPuncak (Web &amp; Aplikasi Mobile)." />
-  <meta name="theme-color" content="#10B981" />
+  <meta name="google" content="notranslate" />
+  <title>Kebijakan Privasi — EkoPuncak</title>
+  <meta name="description" content="Kebijakan Privasi resmi EkoPuncak: perlindungan data pelajar SMA & Portal Guru, penggunaan data Login dengan Google (nama, email, foto profil), keamanan RLS, dan prosedur penghapusan akun permanen." />
+  <meta name="theme-color" content="#059669" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="EkoPuncak" />
   <link rel="icon" type="image/x-icon" href="/favicon.ico?v=2" />
   <link rel="icon" type="image/png" sizes="32x32" href="/assets/brand/favicon-32x32.png?v=2" />
+  <link rel="icon" type="image/png" sizes="16x16" href="/assets/brand/favicon-16x16.png?v=2" />
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/brand/apple-touch-icon.png?v=2" />
   <link rel="manifest" href="/manifest.webmanifest" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="EkoPuncak" />
+  <meta property="og:title" content="Kebijakan Privasi — EkoPuncak" />
+  <meta property="og:description" content="Transparansi pengelolaan data akun, Login dengan Google (Google OAuth), keamanan Supabase RLS, dan hak penghapusan akun di platform EkoPuncak." />
+  <meta property="og:image" content="/assets/brand/og-ekopuncak.png?v=2" />
+
+  <!-- Anti-FOUC Theme & Accessibility Boot (selaras dengan index.html & login.html) -->
   <script>
     (function () {
       try {
@@ -52,6 +65,7 @@
         root.style.colorScheme = resolved;
         var metaTheme = document.querySelector('meta[name="theme-color"]');
         if (metaTheme) metaTheme.setAttribute('content', isDark ? '#0B1120' : '#10B981');
+
         var savedLang = localStorage.getItem('ekopuncak_lang') || localStorage.getItem('ekopuncak_language_code') || '';
         if (!savedLang) {
           for (var li = 0; li < localStorage.length; li++) {
@@ -69,120 +83,636 @@
       } catch (e) {}
     })();
   </script>
+  <style>html[data-theme="dark"],html[data-theme="dark"] body{background:#0B1120;color:#F8FAFC;}</style>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="assets/css/core-theme.css?v=9.4" />
+  <link rel="stylesheet" href="assets/css/components-3d.css?v=9.1" />
+  <link rel="stylesheet" href="assets/css/app-views.css?v=9.4" />
+  <link rel="stylesheet" href="assets/css/landing-auth.css?v=9.9" />
+  <link rel="stylesheet" href="assets/css/theme-system.css?v=10.2" />
+
+  <script src="assets/vendor/lucide.min.js"></script>
+  <script>
+    if (!window.lucide) {
+      document.write('<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"><\/script>');
+    }
+  </script>
+
   <style>
-    :root {
-      color-scheme: light;
-      --bg:#F8FAFC;
-      --card:#FFFFFF;
-      --border:#E2E8F0;
-      --ink:#0F172A;
-      --sub:#334155;
-      --muted:#64748B;
-      --accent:#059669;
-      --heading-accent:#047857;
-      --danger-bg:#FEF2F2;
-      --danger-border:#FECACA;
-      --danger-heading:#DC2626;
-      --code-bg:#F1F5F9;
+    .priv-hero {
+      position: relative;
+      overflow: hidden;
+      padding: 46px 24px 40px;
+      background:
+        radial-gradient(circle at 12% 20%, rgba(16, 185, 129, 0.12), transparent 40%),
+        radial-gradient(circle at 88% 18%, rgba(14, 165, 233, 0.10), transparent 42%),
+        linear-gradient(180deg, #FFFFFF 0%, #F4F6F9 100%);
+      border-bottom: 2px solid var(--border, #E2E8F0);
     }
-    html[data-theme="dark"],
-    html.dark {
-      color-scheme: dark;
-      --bg:#0B1120;
-      --card:#162032;
-      --border:#2A374F;
-      --ink:#F8FAFC;
-      --sub:#CBD5E1;
-      --muted:#94A3B8;
-      --accent:#10B981;
-      --heading-accent:#6EE7B7;
-      --danger-bg:rgba(239, 68, 68, 0.10);
-      --danger-border:rgba(248, 113, 113, 0.45);
-      --danger-heading:#FCA5A5;
-      --code-bg:#0F172A;
+
+    .priv-hero-inner {
+      max-width: 920px;
+      margin: 0 auto;
     }
-    * { box-sizing: border-box; }
-    body { margin:0; font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif; background:var(--bg); color:var(--ink); line-height:1.7; transition: background-color 0.2s ease, color 0.15s ease; }
-    .wrap { max-width: 820px; margin: 0 auto; padding: 32px 20px 64px; }
-    .head { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:24px; padding-bottom:18px; border-bottom:1px solid var(--border); }
-    .brand { display:flex; align-items:center; gap:12px; text-decoration:none; color:var(--ink); font-weight:900; font-size:1.15rem; }
-    .brand img { width:40px; height:40px; border-radius:22%; object-fit:cover; }
-    .btn { display:inline-flex; align-items:center; gap:6px; padding:8px 14px; border-radius:12px; border:1px solid var(--border); background:var(--card); color:var(--ink); text-decoration:none; font-size:.875rem; font-weight:700; }
-    .card { background:var(--card); border:1px solid var(--border); border-radius:18px; padding:24px; margin-bottom:18px; }
-    h1 { margin:0 0 8px; font-size:1.65rem; color:var(--ink); }
-    h2 { margin:0 0 10px; font-size:1.12rem; color:var(--heading-accent); }
-    p, li { color:var(--sub); font-size:.95rem; }
-    ul { padding-left:20px; margin:8px 0; }
-    code { background:var(--code-bg); padding:1px 6px; border-radius:6px; font-size:.88em; color:var(--ink); }
-    .meta { color:var(--muted); font-size:.82rem; font-weight:600; }
-    .danger { border-color: var(--danger-border); background: var(--danger-bg); }
-    .danger h2 { color: var(--danger-heading); }
+
+    .priv-title {
+      font-family: var(--font-display, 'Plus Jakarta Sans', sans-serif);
+      font-size: clamp(1.8rem, 3.2vw, 2.55rem);
+      font-weight: 900;
+      color: var(--text-1, #0F172A);
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+      margin: 0 0 12px;
+    }
+
+    .priv-lead {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text-2, #334155);
+      line-height: 1.65;
+      max-width: 760px;
+      margin: 0 0 16px;
+    }
+
+    .priv-meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .priv-meta-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: #FFFFFF;
+      border: 1.5px solid var(--border-strong, #CBD5E1);
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: var(--text-2, #334155);
+    }
+
+    .priv-toc {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .priv-toc-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 13px;
+      border-radius: 12px;
+      background: #FFFFFF;
+      border: 1.5px solid var(--border, #E2E8F0);
+      border-bottom-width: 3px;
+      font-size: 0.8rem;
+      font-weight: 800;
+      color: var(--text-2, #334155);
+      text-decoration: none;
+      transition: transform 0.14s ease, border-color 0.16s ease, color 0.16s ease;
+    }
+
+    .priv-toc-link:hover {
+      border-color: #10B981;
+      color: #047857;
+      transform: translateY(-1px);
+    }
+
+    .priv-main {
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 32px 24px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .priv-card {
+      background: #FFFFFF;
+      border: 2px solid var(--border, #E2E8F0);
+      border-bottom: 5px solid var(--border-strong, #CBD5E1);
+      border-radius: 20px;
+      padding: 26px 26px 24px;
+      scroll-margin-top: 90px;
+    }
+
+    .priv-card-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .priv-card-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      background: #ECFDF5;
+      color: #059669;
+      border: 1.5px solid #A7F3D0;
+    }
+
+    .priv-card-icon.is-sky {
+      background: #F0F9FF;
+      color: #0284C7;
+      border-color: #BAE6FD;
+    }
+
+    .priv-card-icon.is-indigo {
+      background: #EEF2FF;
+      color: #4F46E5;
+      border-color: #C7D2FE;
+    }
+
+    .priv-card-icon.is-danger {
+      background: #FEF2F2;
+      color: #DC2626;
+      border-color: #FECACA;
+    }
+
+    .priv-card h2 {
+      margin: 0;
+      font-family: var(--font-display, 'Plus Jakarta Sans', sans-serif);
+      font-size: 1.18rem;
+      font-weight: 900;
+      color: var(--text-1, #0F172A);
+      line-height: 1.3;
+    }
+
+    .priv-card p,
+    .priv-card li {
+      color: var(--text-2, #334155);
+      font-size: 0.94rem;
+      font-weight: 500;
+      line-height: 1.72;
+    }
+
+    .priv-card p {
+      margin: 0 0 12px;
+    }
+
+    .priv-card p:last-child {
+      margin-bottom: 0;
+    }
+
+    .priv-card ul {
+      margin: 8px 0 12px;
+      padding-left: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .priv-card ul:last-child {
+      margin-bottom: 0;
+    }
+
+    .priv-card strong {
+      color: var(--text-1, #0F172A);
+      font-weight: 800;
+    }
+
+    .priv-card code {
+      background: #F1F5F9;
+      color: #0F172A;
+      padding: 2px 7px;
+      border-radius: 7px;
+      font-size: 0.85em;
+      font-weight: 700;
+    }
+
+    .priv-card a {
+      color: #059669;
+      font-weight: 800;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .priv-card.is-google {
+      border-color: #BAE6FD;
+      border-bottom-color: #0EA5E9;
+      background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFF 100%);
+    }
+
+    .priv-google-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin: 14px 0 16px;
+    }
+
+    .priv-google-item {
+      background: #FFFFFF;
+      border: 1.5px solid #E2E8F0;
+      border-radius: 14px;
+      padding: 13px 14px;
+    }
+
+    .priv-google-item-title {
+      font-size: 0.86rem;
+      font-weight: 900;
+      color: #0F172A;
+      margin-bottom: 4px;
+    }
+
+    .priv-google-item-desc {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: #475569;
+      line-height: 1.55;
+    }
+
+    .priv-callout {
+      padding: 13px 16px;
+      border-radius: 14px;
+      background: #ECFDF5;
+      border: 1.5px solid #A7F3D0;
+      color: #065F46;
+      font-size: 0.88rem;
+      font-weight: 700;
+      line-height: 1.6;
+      margin-top: 12px;
+    }
+
+    .priv-card.is-danger {
+      border-color: #FECACA;
+      border-bottom-color: #EF4444;
+      background: #FFFBFB;
+    }
+
+    .priv-card.is-danger h2 {
+      color: #B91C1C;
+    }
+
+    /* Dark Mode Coverage */
+    html[data-theme="dark"] .priv-hero {
+      background:
+        radial-gradient(circle at 12% 20%, rgba(16, 185, 129, 0.14), transparent 42%),
+        radial-gradient(circle at 88% 18%, rgba(56, 189, 248, 0.10), transparent 44%),
+        linear-gradient(180deg, #0F172A 0%, #0B1120 100%) !important;
+      border-bottom-color: #1E293B !important;
+    }
+
+    html[data-theme="dark"] .priv-title,
+    html[data-theme="dark"] .priv-card h2,
+    html[data-theme="dark"] .priv-card strong,
+    html[data-theme="dark"] .priv-google-item-title {
+      color: #F8FAFC !important;
+    }
+
+    html[data-theme="dark"] .priv-lead,
+    html[data-theme="dark"] .priv-card p,
+    html[data-theme="dark"] .priv-card li,
+    html[data-theme="dark"] .priv-google-item-desc {
+      color: #CBD5E1 !important;
+    }
+
+    html[data-theme="dark"] .priv-meta-pill,
+    html[data-theme="dark"] .priv-toc-link {
+      background: #162032 !important;
+      border-color: #2A374F !important;
+      color: #E2E8F0 !important;
+    }
+
+    html[data-theme="dark"] .priv-toc-link:hover {
+      border-color: #34D399 !important;
+      color: #6EE7B7 !important;
+    }
+
+    html[data-theme="dark"] .priv-card {
+      background: #162032 !important;
+      border-color: #2A374F !important;
+      border-bottom-color: #1E293B !important;
+    }
+
+    html[data-theme="dark"] .priv-card.is-google {
+      background: linear-gradient(180deg, #162032 0%, #132136 100%) !important;
+      border-color: rgba(56, 189, 248, 0.35) !important;
+      border-bottom-color: #0EA5E9 !important;
+    }
+
+    html[data-theme="dark"] .priv-google-item {
+      background: #0F172A !important;
+      border-color: #2A374F !important;
+    }
+
+    html[data-theme="dark"] .priv-card.is-danger {
+      background: rgba(239, 68, 68, 0.08) !important;
+      border-color: rgba(248, 113, 113, 0.4) !important;
+      border-bottom-color: #EF4444 !important;
+    }
+
+    html[data-theme="dark"] .priv-card.is-danger h2 {
+      color: #FCA5A5 !important;
+    }
+
+    html[data-theme="dark"] .priv-card-icon {
+      background: rgba(16, 185, 129, 0.16);
+      border-color: rgba(52, 211, 153, 0.35);
+      color: #6EE7B7;
+    }
+
+    html[data-theme="dark"] .priv-card-icon.is-sky {
+      background: rgba(14, 165, 233, 0.16);
+      border-color: rgba(56, 189, 248, 0.35);
+      color: #7DD3FC;
+    }
+
+    html[data-theme="dark"] .priv-card-icon.is-indigo {
+      background: rgba(99, 102, 241, 0.18);
+      border-color: rgba(129, 140, 248, 0.35);
+      color: #C7D2FE;
+    }
+
+    html[data-theme="dark"] .priv-card-icon.is-danger {
+      background: rgba(239, 68, 68, 0.16);
+      border-color: rgba(248, 113, 113, 0.4);
+      color: #FCA5A5;
+    }
+
+    html[data-theme="dark"] .priv-card code {
+      background: #0F172A;
+      color: #E2E8F0;
+    }
+
+    html[data-theme="dark"] .priv-card a {
+      color: #34D399;
+    }
+
+    html[data-theme="dark"] .priv-callout {
+      background: rgba(16, 185, 129, 0.14);
+      border-color: rgba(52, 211, 153, 0.35);
+      color: #A7F3D0;
+    }
+
+    html[data-theme="dark"] .lp-footer {
+      background: #0F172A !important;
+      border-top-color: #1E293B !important;
+    }
+
+    @media (max-width: 768px) {
+      .priv-hero {
+        padding: 30px 14px 28px;
+      }
+      .priv-main {
+        padding: 20px 14px 20px;
+        gap: 14px;
+      }
+      .priv-card {
+        padding: 20px 16px;
+        border-radius: 18px;
+      }
+      .priv-google-grid {
+        grid-template-columns: 1fr;
+      }
+    }
   </style>
 </head>
 <body>
-  <main class="wrap">
-    <header class="head">
-      <a href="/" class="brand">
-        <img src="/assets/brand/logo-192.png?v=2" alt="Logo EkoPuncak" width="40" height="40" />
-        <span>EkoPuncak</span>
+  <!-- Public Topbar (selaras dengan index.html) -->
+  <header class="lp-nav">
+    <div class="lp-nav-inner">
+      <a href="index.html" class="lp-brand">
+        <div class="lp-brand-logo"><img src="assets/brand/logo-192.png?v=2" alt="Logo EkoPuncak" class="eko-brand-logo-img" width="44" height="44" decoding="async" /></div>
+        <div>
+          <div class="lp-brand-name" data-no-translate="true">EkoPuncak</div>
+          <div class="lp-brand-sub" data-i18n="lp.brandSub">Ekonomi SMA · Kelas 10–12</div>
+        </div>
       </a>
-      <a href="/" class="btn" data-i18n="priv.backHome">← Kembali ke Beranda</a>
-    </header>
 
-    <section class="card">
-      <h1 data-i18n="priv.title">Kebijakan Privasi EkoPuncak</h1>
-      <p class="meta">Berlaku efektif: 30 November 2026 · Berlaku untuk Website EkoPuncak &amp; Aplikasi Mobile Android/iOS (<code>id.ekopuncak.mobile</code>)</p>
-      <p>EkoPuncak berkomitmen melindungi privasi pelajar SMA (Kelas 10–12) dan pendidik (Portal Guru) sesuai standar perlindungan data pendidikan dan persyaratan Google Play Store &amp; Apple App Store.</p>
-    </section>
+      <div class="lp-actions">
+        <button type="button" class="auth-theme-toggle" id="privThemeToggle" aria-label="Ubah tema Terang atau Gelap" aria-pressed="false" title="Ubah Mode Terang / Gelap">
+          <i data-lucide="sun" class="ic-sm auth-theme-ic-sun"></i>
+          <i data-lucide="moon" class="ic-sm auth-theme-ic-moon"></i>
+        </button>
+        <a href="index.html" class="btn btn-secondary btn-sm lp-back-landing-btn" aria-label="Kembali ke Beranda">
+          <span class="lp-back-full" data-i18n="priv.backHome">← Kembali ke Beranda</span>
+          <span class="lp-back-short" aria-hidden="true">← Beranda</span>
+        </a>
+        <a href="login.html" class="btn btn-primary btn-sm">
+          <i data-lucide="log-in" class="ic-sm lp-hide-xxs-ic"></i> <span data-i18n="lp.login">Masuk Akun</span>
+        </a>
+      </div>
+    </div>
+  </header>
 
-    <section class="card">
-      <h2>1. Data yang Kami Kumpulkan</h2>
+  <!-- Hero Kebijakan Privasi -->
+  <section class="priv-hero">
+    <div class="priv-hero-inner">
+      <div class="lp-eyebrow">
+        <i data-lucide="shield-check" class="ic-xs"></i>
+        <span>PERLINDUNGAN DATA PENDIDIKAN &amp; GOOGLE OAUTH</span>
+      </div>
+      <h1 class="priv-title" data-i18n="priv.title">Kebijakan Privasi EkoPuncak</h1>
+      <p class="priv-lead">
+        EkoPuncak berkomitmen menjaga kerahasiaan, keamanan, dan transparansi pengelolaan data pribadi pelajar SMA/MA (Kelas 10–12) serta pendidik (Portal Guru) di seluruh layanan Web, Desktop, dan Aplikasi Mobile.
+      </p>
+
+      <div class="priv-meta-row">
+        <span class="priv-meta-pill"><i data-lucide="calendar" class="ic-xs"></i> Berlaku efektif: 5 Desember 2026</span>
+        <span class="priv-meta-pill"><i data-lucide="globe" class="ic-xs"></i> www.ekopuncak.my.id · ekopuncak.my.id · Web, Desktop &amp; Mobile</span>
+      </div>
+
+      <nav class="priv-toc" aria-label="Navigasi bagian kebijakan privasi">
+        <a href="#data-dikumpulkan" class="priv-toc-link">1. Data Dikumpulkan</a>
+        <a href="#google-oauth" class="priv-toc-link">2. Login dengan Google</a>
+        <a href="#tujuan-penggunaan" class="priv-toc-link">3. Penggunaan Data</a>
+        <a href="#keamanan-data" class="priv-toc-link">4. Keamanan &amp; RLS</a>
+        <a href="#hapus-akun" class="priv-toc-link">5. Hapus Akun Permanen</a>
+        <a href="#kontak" class="priv-toc-link">6. Kontak</a>
+      </nav>
+    </div>
+  </section>
+
+  <!-- Konten Utama -->
+  <main class="priv-main">
+    <section class="priv-card" id="data-dikumpulkan">
+      <div class="priv-card-head">
+        <span class="priv-card-icon"><i data-lucide="database" class="ic-sm"></i></span>
+        <h2>1. Data yang Kami Kumpulkan</h2>
+      </div>
+      <p>Kami hanya mengumpulkan data yang benar-benar diperlukan untuk menjalankan pembelajaran Ekonomi SMA secara personal, terukur, dan tersinkronisasi lintas perangkat:</p>
       <ul>
-        <li><strong>Identitas Akun:</strong> Nama lengkap, alamat email terverifikasi OTP, nama sekolah SMA/MA, jenjang kelas (10/11/12), dan khusus akun Guru: NUPTK/NIP opsional untuk verifikasi pendidik.</li>
-        <li><strong>Progres Pembelajaran:</strong> XP, streak harian, pos Ekspedisi Naik Gunung (27 Gunung), jawaban Bank Soal HOTS, status baca buku paket PDF, video ditonton, serta kustomisasi avatar.</li>
-        <li><strong>Interaksi EkoTutor AI &amp; Study Room:</strong> Riwayat pertanyaan belajar ekonomi yang disimpan secara terisolasi khusus untuk akun Anda.</li>
-        <li><strong>Izin Perangkat (Mobile):</strong> Kamera &amp; Galeri (<code>CAMERA</code> / <code>READ_MEDIA_IMAGES</code>) semata-mata dipakai jika Anda memilih mengunggah foto avatar; Notifikasi (<code>POST_NOTIFICATIONS</code>) dipakai untuk pengingat belajar opsional.</li>
+        <li><strong>Identitas Akun &amp; Pendidikan:</strong> Nama lengkap, alamat email aktif, asal sekolah SMA/MA, pilihan jenjang kelas Ekonomi (Kelas 10, 11, atau 12), target belajar harian (XP/hari), serta khusus akun Portal Guru: NUPTK (16 digit) atau NIP/NI PPPK (18 digit) untuk verifikasi pendidik.</li>
+        <li><strong>Progres Pembelajaran &amp; Gamifikasi:</strong> Perolehan XP, XP Musim (Season XP), kasta Liga, streak harian, pos Ekspedisi Naik Gunung (27 Gunung), riwayat latihan &amp; tryout Bank Soal HOTS, status baca Buku Paket PDF, video kurikulum ditonton, lencana pencapaian, serta kustomisasi Studio Avatar.</li>
+        <li><strong>Interaksi EkoTutor AI &amp; Study Room:</strong> Riwayat percakapan belajar ekonomi dengan EkoTutor AI dan pesan ruang belajar kolaboratif yang terisolasi pada akun Anda.</li>
+        <li><strong>Preferensi Aplikasi &amp; Izin Perangkat Opsional:</strong> Pengaturan tema (Terang/Gelap), pilihan dari 27 bahasa, serta izin opsional seperti Kamera/Galeri (<code>CAMERA</code> / <code>READ_MEDIA_IMAGES</code>) untuk unggah avatar, Mikrofon untuk fitur suara EkoTutor AI, dan Notifikasi (<code>POST_NOTIFICATIONS</code>) untuk pengingat belajar.</li>
       </ul>
     </section>
 
-    <section class="card">
-      <h2>2. Perlindungan &amp; Isolasi Data</h2>
+    <section class="priv-card is-google" id="google-oauth">
+      <div class="priv-card-head">
+        <span class="priv-card-icon is-sky">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.44a5.5 5.5 0 0 1-2.39 3.61v3h3.87c2.26-2.08 3.57-5.15 3.57-8.64z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.95H1.29v3.1A12 12 0 0 0 12 24z"/>
+            <path fill="#FBBC05" d="M5.29 14.29A7.22 7.22 0 0 1 4.91 12c0-.79.14-1.56.38-2.29V6.61H1.29A12 12 0 0 0 0 12c0 1.94.46 3.77 1.29 5.39l4-3.1z"/>
+            <path fill="#EA4335" d="M12 4.76c1.76 0 3.34.61 4.59 1.79l3.44-3.44C17.94 1.19 15.23 0 12 0A12 12 0 0 0 1.29 6.61l4 3.1C6.23 6.87 8.88 4.76 12 4.76z"/>
+          </svg>
+        </span>
+        <h2>2. Penggunaan Data Login dengan Google (Google OAuth)</h2>
+      </div>
+      <p>
+        EkoPuncak menyediakan fitur <strong>"Lanjutkan dengan Google"</strong> melalui autentikasi resmi <strong>Supabase Google OAuth</strong> untuk memudahkan siswa masuk atau mendaftar tanpa harus membuat kata sandi baru. Saat Anda memilih opsi ini, EkoPuncak hanya meminta ruang lingkup profil dasar (<code>openid</code>, <code>email</code>, <code>profile</code>):
+      </p>
+
+      <div class="priv-google-grid">
+        <div class="priv-google-item">
+          <div class="priv-google-item-title">Nama Lengkap</div>
+          <div class="priv-google-item-desc">Digunakan untuk mengisi otomatis nama pendaki pada form kelengkapan profil awal dan menampilkannya di dasbor serta profil akun Anda.</div>
+        </div>
+        <div class="priv-google-item">
+          <div class="priv-google-item-title">Alamat Email Google</div>
+          <div class="priv-google-item-desc">Digunakan sebagai identitas autentikasi terverifikasi, penautan otomatis dengan akun lama beralamat Gmail sama, dan sinkronisasi progres lintas perangkat. Tidak pernah ditampilkan ke publik.</div>
+        </div>
+        <div class="priv-google-item">
+          <div class="priv-google-item-title">Foto Profil Google</div>
+          <div class="priv-google-item-desc">Digunakan secara opsional sebagai avatar profil awal di aplikasi. Anda dapat menggantinya kapan saja dengan inisial, karakter, atau foto lain di Studio Avatar.</div>
+        </div>
+      </div>
+
       <ul>
-        <li>Seluruh data pengguna disimpan di Supabase PostgreSQL dengan enkripsi TLS in-transit dan <strong>Row Level Security (RLS)</strong> ketat per akun (<code>auth.uid()</code>).</li>
-        <li>Data pribadi sensitif (email, NIP, NUPTK) tidak pernah ditampilkan ke Papan Peringkat publik dan tidak pernah dijual atau dibagikan kepada pihak ketiga untuk iklan.</li>
-        <li>Guru di Portal Guru hanya dapat memantau progres siswa yang terdaftar di sekolah atau rombel kelas yang sama.</li>
+        <li><strong>Prinsip Pembatasan Akses (Limited Use):</strong> Penggunaan informasi yang diterima dari Google API oleh EkoPuncak mematuhi <em>Google API Services User Data Policy</em>, termasuk persyaratan <em>Limited Use</em>.</li>
+        <li><strong>Tidak Mengakses Data Google Lainnya:</strong> EkoPuncak <strong>tidak</strong> meminta izin dan <strong>tidak</strong> mengakses kotak masuk Gmail, Google Drive, Google Kontak, Google Kalender, atau data akun Google pribadi lainnya.</li>
+        <li><strong>Keamanan Akun Siswa &amp; Portal Guru:</strong> Pendaftaran melalui Google secara otomatis hanya membentuk akun <strong>Siswa</strong> dan memerlukan kelengkapan Asal Sekolah SMA/MA, Kelas Ekonomi (10/11/12), dan Target Belajar Harian. Portal Guru tidak membuka pendaftaran otomatis melalui Google.</li>
+        <li><strong>Pencabutan Akses Google:</strong> Anda dapat mencabut izin tautan EkoPuncak dari akun Google Anda kapan saja melalui <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer">Pengaturan Keamanan Akun Google</a>.</li>
+      </ul>
+
+      <div class="priv-callout">
+        Kami tidak pernah menjual, menyewakan, atau membagikan data akun Google (nama, email, maupun foto profil) kepada pengiklan, broker data, atau pihak ketiga mana pun untuk tujuan komersial maupun pelatihan model AI eksternal.
+      </div>
+    </section>
+
+    <section class="priv-card" id="tujuan-penggunaan">
+      <div class="priv-card-head">
+        <span class="priv-card-icon is-indigo"><i data-lucide="compass" class="ic-sm"></i></span>
+        <h2>3. Tujuan Penggunaan Data</h2>
+      </div>
+      <ul>
+        <li>Menyesuaikan materi Kurikulum Merdeka, Peta Naik Gunung, dan Bank Soal HOTS sesuai jenjang kelas Ekonomi (Kelas 10, 11, atau 12) yang Anda pilih.</li>
+        <li>Menyimpan dan menyinkronkan progres belajar (XP, streak, rekor speedrun, skor HOTS, preferensi tema &amp; bahasa) secara real-time antara Web, Aplikasi Desktop, dan Aplikasi Mobile.</li>
+        <li>Menyediakan analitik pembelajaran bagi guru pada rombel kelas atau sekolah yang sama melalui Portal Guru secara terisolasi.</li>
+        <li>Menjaga keamanan akun, mencegah penyalahgunaan autentikasi, dan memproses dukungan teknis atas masukan yang Anda kirimkan.</li>
       </ul>
     </section>
 
-    <section class="card danger" id="hapus-akun">
-      <h2>3. Kendali Pengguna &amp; Penghapusan Akun Permanen</h2>
-      <p>Anda memiliki kendali penuh untuk mengekspor ringkasan belajar, menyembunyikan nama dari Papan Peringkat, atau menghapus akun dan seluruh data progres belajar Anda secara permanen kapan saja:</p>
+    <section class="priv-card" id="keamanan-data">
+      <div class="priv-card-head">
+        <span class="priv-card-icon"><i data-lucide="lock" class="ic-sm"></i></span>
+        <h2>4. Penyimpanan, Keamanan &amp; Isolasi Data</h2>
+      </div>
       <ul>
-        <li><strong>Di Aplikasi Mobile:</strong> Buka menu <em>Pengaturan → Privasi &amp; Keamanan → Hapus Akun Permanen</em> (atau <em>Profil Pendidik → Hapus Akun</em> untuk Guru), lalu ketik <code>HAPUS</code> untuk konfirmasi.</li>
-        <li><strong>Di Website:</strong> Buka <em>Pengaturan → Keamanan &amp; Privasi → Hapus Akun Permanen</em>.</li>
+        <li><strong>Enkripsi &amp; Infrastruktur Cloud:</strong> Seluruh pertukaran data dilindungi enkripsi HTTPS/TLS <em>in-transit</em> dan disimpan pada basis data Supabase PostgreSQL.</li>
+        <li><strong>Row Level Security (RLS) Ketat:</strong> Akses baca dan ubah data profil (<code>profiles</code>), progres sinkronisasi (<code>user_sync_state</code>), serta riwayat EkoTutor AI dibatasi ketat per identitas akun terautentikasi (<code>auth.uid()</code>).</li>
+        <li><strong>Privasi Papan Peringkat:</strong> Data sensitif seperti alamat email, NIP, dan NUPTK <strong>tidak pernah</strong> ditampilkan pada Papan Peringkat Nasional. Pengguna juga dapat menyembunyikan tampilan profilnya melalui menu Pengaturan Privasi.</li>
+        <li><strong>Isolasi Portal Guru:</strong> Guru hanya dapat melihat ringkasan progres belajar siswa yang berada pada sekolah atau rombel kelas yang sah, serta perubahan peran akun (<code>role</code>) dikunci pada tingkat basis data.</li>
       </ul>
-      <p>Penghapusan akun akan menghapus profil (<code>profiles</code>), progres sinkronisasi (<code>user_sync_state</code>), riwayat percakapan EkoTutor AI, dan data progres gunung yang terkait dengan akun Anda.</p>
     </section>
 
-    <section class="card">
-      <h2>4. Kontak &amp; Dukungan Privasi</h2>
-      <p>Jika Anda memiliki pertanyaan terkait privasi data siswa/sekolah atau permintaan penghapusan data manual, hubungi pengembang EkoPuncak melalui menu <em>Pengaturan → Kirim Masukan</em> di aplikasi.</p>
+    <section class="priv-card is-danger" id="hapus-akun">
+      <div class="priv-card-head">
+        <span class="priv-card-icon is-danger"><i data-lucide="trash-2" class="ic-sm"></i></span>
+        <h2>5. Kendali Pengguna &amp; Penghapusan Akun Permanen</h2>
+      </div>
+      <p>Anda memiliki kendali penuh untuk meninjau, memperbarui, mengekspor ringkasan belajar, maupun menghapus akun dan seluruh data progres belajar Anda secara permanen kapan saja:</p>
+      <ul>
+        <li><strong>Di Website &amp; Aplikasi Desktop:</strong> Masuk ke akun Anda, lalu buka menu <em>Pengaturan → Keamanan &amp; Privasi → Hapus Akun Permanen</em>.</li>
+        <li><strong>Di Aplikasi Mobile (Android/iOS · <code>id.ekopuncak.mobile</code>):</strong> Buka <em>Pengaturan → Privasi &amp; Keamanan → Hapus Akun Permanen</em> (atau <em>Profil Pendidik → Hapus Akun</em> untuk Guru), lalu ketik <code>HAPUS</code> untuk konfirmasi.</li>
+      </ul>
+      <p>Penghapusan akun akan menghapus data profil (<code>profiles</code>), progres sinkronisasi (<code>user_sync_state</code>), riwayat percakapan EkoTutor AI, serta catatan progres pendakian gunung yang terkait dengan akun Anda secara permanen.</p>
+    </section>
+
+    <section class="priv-card" id="kontak">
+      <div class="priv-card-head">
+        <span class="priv-card-icon is-sky"><i data-lucide="mail" class="ic-sm"></i></span>
+        <h2>6. Privasi Pelajar, Pembaruan Kebijakan &amp; Kontak</h2>
+      </div>
+      <p>
+        EkoPuncak dirancang sebagai ruang belajar edukatif bebas iklan bagi pelajar SMA/MA dan pendidik di Indonesia. Apabila kami melakukan pembaruan material terhadap Kebijakan Privasi ini, tanggal berlaku efektif di bagian atas halaman akan diperbarui secara transparan.
+      </p>
+      <p>
+        Jika Anda memiliki pertanyaan terkait perlindungan data siswa/sekolah, autentikasi Login dengan Google, atau permintaan penghapusan data manual, silakan hubungi pengembang EkoPuncak melalui menu <em>Pengaturan → Kirim Masukan</em> di dalam aplikasi atau melalui repositori resmi <a href="https://github.com/Lutzvex/EkoPuncak" target="_blank" rel="noopener noreferrer">GitHub EkoPuncak</a>.
+      </p>
     </section>
   </main>
+
+  <!-- Footer (selaras dengan index.html) -->
+  <footer class="lp-footer">
+    <div class="lp-footer-inner">
+      <div class="flex items-center gap-3 lp-footer-brand">
+        <div class="lp-brand-logo" style="width:38px;height:38px"><img src="assets/brand/logo-192.png?v=2" alt="Logo EkoPuncak" class="eko-brand-logo-img" width="38" height="38" loading="lazy" decoding="async" /></div>
+        <div class="min-w-0">
+          <div class="fw-9 t-sm c-ink">EkoPuncak</div>
+          <div class="t-xs fw-6 c-muted">Platform Gamifikasi Ekonomi SMA Kelas 10–12 · 7 Kasta Liga · 27 Bahasa · Web, Desktop &amp; Mobile</div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3 flex-wrap lp-footer-actions">
+        <a href="index.html" class="btn btn-secondary btn-xs"><i data-lucide="home" class="ic-xs"></i> <span>Beranda</span></a>
+        <a href="app.html#dashboard" class="btn btn-secondary btn-xs"><i data-lucide="layout-dashboard" class="ic-xs"></i> <span data-i18n="lp.openApp">Buka App</span></a>
+        <a href="login.html" class="btn btn-secondary btn-xs"><i data-lucide="log-in" class="ic-xs"></i> <span data-i18n="lp.login">Masuk Akun</span></a>
+      </div>
+    </div>
+  </footer>
+
   <script src="src/i18n/dictionaries.js?v=2.0"></script>
   <script src="src/core/i18n.js?v=9.1"></script>
   <script>
-    window.addEventListener('storage', function (e) {
-      if (!e || e.key !== 'ekopuncak_theme') return;
-      var next = e.newValue === 'dark' ? 'dark' : 'light';
+    (function () {
+      var THEME_KEY = 'ekopuncak_theme';
       var root = document.documentElement;
-      root.setAttribute('data-theme', next);
-      root.setAttribute('data-theme-mode', next);
-      root.classList.toggle('dark', next === 'dark');
-      root.style.colorScheme = next;
-      var metaTheme = document.querySelector('meta[name="theme-color"]');
-      if (metaTheme) metaTheme.setAttribute('content', next === 'dark' ? '#0B1120' : '#10B981');
-    });
+      var btn = document.getElementById('privThemeToggle');
+
+      function applyTheme(theme, persist) {
+        var resolved = theme === 'dark' ? 'dark' : 'light';
+        var isDark = resolved === 'dark';
+        root.setAttribute('data-theme', resolved);
+        root.setAttribute('data-theme-mode', resolved);
+        root.classList.toggle('dark', isDark);
+        root.style.colorScheme = resolved;
+        var metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) metaTheme.setAttribute('content', isDark ? '#0B1120' : '#10B981');
+        if (btn) {
+          btn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+          btn.setAttribute('title', isDark ? 'Beralih ke Mode Terang' : 'Beralih ke Mode Gelap');
+        }
+        if (persist) {
+          try { localStorage.setItem(THEME_KEY, resolved); } catch (e) {}
+        }
+      }
+
+      applyTheme(root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light', false);
+      if (btn) {
+        btn.addEventListener('click', function () {
+          var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+          applyTheme(next, true);
+        });
+      }
+      window.addEventListener('storage', function (e) {
+        if (!e || e.key !== THEME_KEY) return;
+        applyTheme(e.newValue === 'dark' ? 'dark' : 'light', false);
+      });
+
+      if (window.EK && window.EK.i18n && typeof window.EK.i18n.applyDom === 'function') {
+        window.EK.i18n.applyDom();
+      }
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    })();
   </script>
 </body>
 </html>

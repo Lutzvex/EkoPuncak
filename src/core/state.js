@@ -883,13 +883,13 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     },
 
     /** Inisialisasi state bersih dari 0 untuk akun baru yang mendaftar */
-    initFreshAccount(userObj = {}) {
+    initFreshAccount(userObj = {}, opts = {}) {
       S = attachComputedProps(defaults(userObj));
       if (userObj && userObj.onboarding) {
         S.prefs.onboarding = userObj.onboarding;
       }
       store.save(true);
-      if (EK.db && EK.db.sync && typeof EK.db.sync.pushNow === 'function' && S.user.id) {
+      if (!opts.skipCloudPush && EK.db && EK.db.sync && typeof EK.db.sync.pushNow === 'function' && S.user.id) {
         EK.db.sync.pushNow(S).catch(() => {});
       }
       return S;
@@ -1193,9 +1193,12 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       S.activeChapterId = defaultChapterForGrade(g);
       S.user.avatarInitials = sessionUser.avatarInitials || S.user.avatarInitials || u.initials(S.user.name) || 'PB';
       if (sessionUser.avatarType) S.user.avatarType = sessionUser.avatarType;
-      if (sessionUser.avatarImage || sessionUser.avatar_image) {
-        S.user.avatarImage = sessionUser.avatarImage || sessionUser.avatar_image;
-        S.user.avatar_image = S.user.avatarImage;
+      const incomingSessPhoto = sessionUser.avatarUrl || sessionUser.avatar_url || sessionUser.avatarImage || sessionUser.avatar_image || '';
+      if (incomingSessPhoto) {
+        S.user.avatarUrl = incomingSessPhoto;
+        S.user.avatar_url = incomingSessPhoto;
+        S.user.avatarImage = incomingSessPhoto;
+        S.user.avatar_image = incomingSessPhoto;
       }
       if (sessionUser.avatarEmoji) S.user.avatarEmoji = sessionUser.avatarEmoji;
       if (sessionUser.avatarColor) S.user.avatarColor = sessionUser.avatarColor;
@@ -1470,7 +1473,14 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         };
       }
       if (p.motto) S.user.motto = p.motto;
-      if (p.daily_target) S.user.dailyTarget = Number(p.daily_target);
+      const cloudDailyTarget =
+        Number(p.daily_target) ||
+        Number(cloudPrefs.daily_xp_target) ||
+        Number(cloudPrefs.daily_target) ||
+        Number(cloudPrefs.dailyTarget) ||
+        Number(cloudPrefs.onboarding && (cloudPrefs.onboarding.dailyXpTarget || cloudPrefs.onboarding.dailyTarget)) ||
+        0;
+      if (cloudDailyTarget > 0) S.user.dailyTarget = cloudDailyTarget;
       if (p.passing_target) S.user.passingTarget = Number(p.passing_target);
 
       /* Merge canonicalSync dari profiles.prefs_json & user_sync_state.study_state (kontrak identik Web <-> Mobile) */

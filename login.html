@@ -130,7 +130,7 @@
   <link rel="stylesheet" href="assets/css/core-theme.css?v=9.4" />
   <link rel="stylesheet" href="assets/css/components-3d.css?v=9.1" />
   <link rel="stylesheet" href="assets/css/app-views.css?v=9.4" />
-  <link rel="stylesheet" href="assets/css/landing-auth.css?v=9.8" />
+  <link rel="stylesheet" href="assets/css/landing-auth.css?v=9.9" />
   <link rel="stylesheet" href="assets/css/theme-system.css?v=10.2" />
 <!-- Dark mode overrides for auth page -->
   <style id="loginDarkFix">
@@ -894,6 +894,20 @@
           <i data-lucide="log-in" class="ic-sm"></i> <span data-i18n="auth.loginBtn">Masuk &amp; Lanjut Mendaki</span>
         </button>
 
+        <!-- Masuk dengan Google (Hanya untuk Akun Siswa — disembunyikan pada Portal Guru) -->
+        <div id="loginGoogleOAuthWrap" class="auth-oauth-section">
+          <div class="auth-or-divider" role="separator"><span>atau</span></div>
+          <button type="button" id="btnGoogleLogin" class="btn-google-oauth" data-google-oauth-btn="login">
+            <svg class="google-logo-svg" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.44a5.5 5.5 0 0 1-2.39 3.61v3h3.87c2.26-2.08 3.57-5.15 3.57-8.64z"/>
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.95H1.29v3.1A12 12 0 0 0 12 24z"/>
+              <path fill="#FBBC05" d="M5.29 14.29A7.22 7.22 0 0 1 4.91 12c0-.79.14-1.56.38-2.29V6.61H1.29A12 12 0 0 0 0 12c0 1.94.46 3.77 1.29 5.39l4-3.1z"/>
+              <path fill="#EA4335" d="M12 4.76c1.76 0 3.34.61 4.59 1.79l3.44-3.44C17.94 1.19 15.23 0 12 0A12 12 0 0 0 1.29 6.61l4 3.1C6.23 6.87 8.88 4.76 12 4.76z"/>
+            </svg>
+            <span class="google-oauth-label">Lanjutkan dengan Google</span>
+          </button>
+        </div>
+
         <!-- Pemisah Halus & Tautan Portal Guru (Tepat di Bawah Tombol Masuk — HANYA 1 Tampil sesuai authRole) -->
         <div id="loginTeacherSwitchWrap" class="auth-teacher-switch-bar">
           <button type="button" id="btnSwitchTeacherLogin" class="auth-teacher-switch-btn">
@@ -920,6 +934,20 @@
           <p class="desktop-reg-sub">Semua pendaki baru memulai murni dari 0 XP, Level 1, &amp; Liga Perunggu.</p>
         </div>
         <div class="desktop-onboarding-banner desktop-only-el" id="desktopOnboardingBanner" hidden></div>
+
+        <!-- Daftar Cepat dengan Google (Hanya untuk Siswa Baru) -->
+        <div id="regGoogleOAuthWrap" class="auth-oauth-section">
+          <button type="button" id="btnGoogleRegister" class="btn-google-oauth" data-google-oauth-btn="register">
+            <svg class="google-logo-svg" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.44a5.5 5.5 0 0 1-2.39 3.61v3h3.87c2.26-2.08 3.57-5.15 3.57-8.64z"/>
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.95H1.29v3.1A12 12 0 0 0 12 24z"/>
+              <path fill="#FBBC05" d="M5.29 14.29A7.22 7.22 0 0 1 4.91 12c0-.79.14-1.56.38-2.29V6.61H1.29A12 12 0 0 0 0 12c0 1.94.46 3.77 1.29 5.39l4-3.1z"/>
+              <path fill="#EA4335" d="M12 4.76c1.76 0 3.34.61 4.59 1.79l3.44-3.44C17.94 1.19 15.23 0 12 0A12 12 0 0 0 1.29 6.61l4 3.1C6.23 6.87 8.88 4.76 12 4.76z"/>
+            </svg>
+            <span class="google-oauth-label">Lanjutkan dengan Google</span>
+          </button>
+          <div class="auth-or-divider" role="separator"><span>atau</span></div>
+        </div>
 
         <!-- Baris 1 (Full Width): Nama Lengkap Siswa -->
         <div class="auth-field">
@@ -1315,8 +1343,130 @@
           </button>
         </div>
       </div>
+      <!-- OAuth / Callback Loading State -->
+      <div id="oauthCallbackOverlay" class="oauth-callback-overlay" hidden role="status" aria-live="polite">
+        <div class="oauth-callback-spinner" aria-hidden="true"></div>
+        <h2 class="oauth-callback-title" id="oauthCallbackTitle">Memverifikasi Akun Google...</h2>
+        <p class="oauth-callback-sub" id="oauthCallbackSub">Memeriksa sesi dan profil pendakimu di EkoPuncak, mohon tunggu sebentar.</p>
+      </div>
+
+      <div class="auth-privacy-note">
+        Dengan masuk atau mendaftar, Anda menyetujui <a href="privacy.html">Kebijakan Privasi EkoPuncak</a>.
+      </div>
     </section>
   </main>
+
+  <!-- Modal Lengkapi Profil Pendaki (Untuk Pengguna Baru yang Masuk/Daftar via Google OAuth) -->
+  <div id="oauthProfileModal" class="oauth-profile-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="oauthProfileTitle">
+    <div class="oauth-profile-modal">
+      <div class="oauth-profile-badge">
+        <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+          <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.44a5.5 5.5 0 0 1-2.39 3.61v3h3.87c2.26-2.08 3.57-5.15 3.57-8.64z"/>
+          <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.95H1.29v3.1A12 12 0 0 0 12 24z"/>
+          <path fill="#FBBC05" d="M5.29 14.29A7.22 7.22 0 0 1 4.91 12c0-.79.14-1.56.38-2.29V6.61H1.29A12 12 0 0 0 0 12c0 1.94.46 3.77 1.29 5.39l4-3.1z"/>
+          <path fill="#EA4335" d="M12 4.76c1.76 0 3.34.61 4.59 1.79l3.44-3.44C17.94 1.19 15.23 0 12 0A12 12 0 0 0 1.29 6.61l4 3.1C6.23 6.87 8.88 4.76 12 4.76z"/>
+        </svg>
+        <span>Terhubung dengan Google</span>
+      </div>
+
+      <h2 class="oauth-profile-title" id="oauthProfileTitle">Lengkapi Profil Pendaki</h2>
+      <p class="oauth-profile-sub">
+        Satu langkah lagi sebelum mulai mendaki! Lengkapi asal sekolah, kelas ekonomi, dan target belajarmu agar materi dan peta gunung sesuai jenjangmu.
+      </p>
+
+      <div class="oauth-profile-user-strip">
+        <div class="oauth-profile-avatar" id="oauthProfileAvatar" aria-hidden="true">PB</div>
+        <div class="oauth-profile-user-meta">
+          <div class="oauth-profile-user-name" id="oauthProfilePreviewName">Pendaki Baru</div>
+          <div class="oauth-profile-user-email" id="oauthProfilePreviewEmail">email@gmail.com</div>
+        </div>
+      </div>
+
+      <form id="oauthProfileForm" autocomplete="on" novalidate>
+        <div class="auth-field">
+          <label class="auth-label" for="oauthName">Nama Lengkap Siswa</label>
+          <div class="auth-input-wrap">
+            <span class="auth-input-ico"><i data-lucide="user" class="ic-sm"></i></span>
+            <input
+              id="oauthName"
+              class="input auth-input-with-ico"
+              type="text"
+              placeholder="Contoh: Nadia Putri"
+              required
+            />
+          </div>
+        </div>
+
+        <div class="auth-field">
+          <label class="auth-label" for="oauthSchool">Asal Sekolah SMA / MA</label>
+          <input
+            id="oauthSchool"
+            class="input"
+            type="text"
+            placeholder="Ketik nama sekolah, misal: SMAN 3 Bandung..."
+            required
+          />
+        </div>
+
+        <div class="auth-field" id="oauthGradeField">
+          <label class="auth-label">Pilihan Kelas Ekonomi</label>
+          <input type="hidden" id="oauthGrade" value="" />
+          <div class="auth-grade-cards" role="radiogroup" aria-label="Pilihan Kelas Ekonomi">
+            <button type="button" class="auth-grade-card grade-10" data-oauth-grade-card="10" aria-pressed="false">
+              <span class="auth-grade-check"><i data-lucide="check" class="ic-xs"></i></span>
+              <span class="auth-grade-ico sky"><i data-lucide="chart-line" class="ic-md"></i></span>
+              <span class="auth-grade-title">Kelas 10</span>
+              <span class="auth-grade-sub">Mikro &amp; Pasar</span>
+            </button>
+
+            <button type="button" class="auth-grade-card grade-11" data-oauth-grade-card="11" aria-pressed="false">
+              <span class="auth-grade-check"><i data-lucide="check" class="ic-xs"></i></span>
+              <span class="auth-grade-ico violet"><i data-lucide="landmark" class="ic-md"></i></span>
+              <span class="auth-grade-title">Kelas 11</span>
+              <span class="auth-grade-sub">Makro &amp; APBN</span>
+            </button>
+
+            <button type="button" class="auth-grade-card grade-12" data-oauth-grade-card="12" aria-pressed="false">
+              <span class="auth-grade-check"><i data-lucide="check" class="ic-xs"></i></span>
+              <span class="auth-grade-ico emerald"><i data-lucide="scale" class="ic-md"></i></span>
+              <span class="auth-grade-title">Kelas 12</span>
+              <span class="auth-grade-sub">Akuntansi &amp; Global</span>
+            </button>
+          </div>
+          <div class="oauth-grade-hint" id="oauthGradeHint">Pilih kelas Ekonomi SMA/MA yang sedang kamu tempuh saat ini.</div>
+        </div>
+
+        <div class="auth-field">
+          <label class="auth-label">Target Belajar Harian</label>
+          <input type="hidden" id="oauthTarget" value="200" />
+          <div class="auth-target-pills" role="radiogroup" aria-label="Target Belajar Harian">
+            <button type="button" class="auth-target-pill" data-oauth-target-pill="100" aria-pressed="false">
+              🌱 Santai (100 XP)
+            </button>
+            <button type="button" class="auth-target-pill active" data-oauth-target-pill="200" aria-pressed="true">
+              🔥 Rutin (200 XP)
+            </button>
+            <button type="button" class="auth-target-pill" data-oauth-target-pill="300" aria-pressed="false">
+              ⚡ Serius (300 XP)
+            </button>
+            <button type="button" class="auth-target-pill" data-oauth-target-pill="500" aria-pressed="false">
+              🚀 Ambis (500 XP)
+            </button>
+          </div>
+        </div>
+
+        <button type="submit" id="oauthProfileSubmitBtn" class="btn btn-primary btn-lg w-full mt-2 auth-btn-shimmer" style="justify-content:center">
+          <i data-lucide="mountain" class="ic-sm"></i> <span>Simpan Profil &amp; Mulai Mendaki</span>
+        </button>
+
+        <div class="oauth-profile-cancel-row">
+          <button type="button" id="oauthProfileCancelBtn" class="oauth-profile-cancel-btn">
+            Gunakan akun lain (Keluar)
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <div id="modalRoot"></div>
   <div class="toast-root" id="toastRoot"></div>
@@ -1336,14 +1486,14 @@
   <script src="src/components/avatar-studio.js?v=10.3"></script>
   <script src="src/components/teacher-avatar.js?v=9.8"></script>
   <script src="src/core/teacher-identity-validator.js?v=9.4"></script>
-  <script src="src/core/db-client.js?v=10.1"></script>
+  <script src="src/core/db-client.js?v=10.2"></script>
   <script src="src/core/teacher-service.js?v=9.8"></script>
   <script src="src/data/curriculum-kelas10.js?v=5.8"></script>
   <script src="src/data/curriculum-kelas11.js?v=5.8"></script>
   <script src="src/data/curriculum-kelas12.js?v=5.8"></script>
   <script src="src/data/community-data.js?v=5.8"></script>
   <script src="src/data/indonesia-schools.js?v=9.4"></script>
-  <script src="src/core/state.js?v=9.4"></script>
-  <script src="src/pages/auth-page.js?v=9.8"></script>
+  <script src="src/core/state.js?v=10.3"></script>
+  <script src="src/pages/auth-page.js?v=9.9"></script>
 </body>
 </html>

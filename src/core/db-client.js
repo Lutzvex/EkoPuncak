@@ -87,6 +87,19 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     return client;
   };
 
+  /** Menunggu SDK @supabase/supabase-js (dimuat async) siap sebelum operasi OAuth / PKCE. */
+  const waitForClient = async (timeoutMs = 6000) => {
+    const existing = initClient();
+    if (existing) return existing;
+    const deadline = Date.now() + Math.max(500, Number(timeoutMs) || 6000);
+    while (Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 45));
+      const next = initClient();
+      if (next) return next;
+    }
+    return initClient();
+  };
+
   const withTimeout = (promise, ms = CFG.REQUEST_TIMEOUT_MS) =>
     Promise.race([
       promise,
@@ -341,6 +354,12 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
   const translateAuthError = (msg) => {
     const m = String(msg || '');
+    if (/access_denied|user_cancelled|cancelled|canceled/i.test(m)) {
+      return 'Masuk dengan Google dibatalkan. Silakan coba lagi kapan saja.';
+    }
+    if (/provider is not enabled|unsupported provider/i.test(m)) {
+      return 'Masuk dengan Google belum diaktifkan pada server autentikasi. Hubungi pengelola EkoPuncak.';
+    }
     if (/expired|otp_expired|invalid.*otp|token.*invalid|invalid.*token|otp_disabled|verify/i.test(m)) {
       return 'Kode OTP tidak cocok atau sudah kedaluwarsa. Periksa kembali atau klik Kirim Ulang Kode.';
     }
@@ -422,6 +441,113 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     return rest;
   };
 
+  const extractUserProviders = (authUser) => {
+    const set = new Set();
+    if (!authUser || typeof authUser !== 'object') return [];
+    if (authUser.app_metadata && typeof authUser.app_metadata === 'object') {
+      if (typeof authUser.app_metadata.provider === 'string' && authUser.app_metadata.provider.trim()) {
+        set.add(authUser.app_metadata.provider.trim().toLowerCase());
+      }
+      if (Array.isArray(authUser.app_metadata.providers)) {
+        authUser.app_metadata.providers.forEach((p) => {
+          if (typeof p === 'string' && p.trim()) set.add(p.trim().toLowerCase());
+        });
+      }
+    }
+    if (Array.isArray(authUser.identities)) {
+      authUser.identities.forEach((ident) => {
+        if (ident && typeof ident.provider === 'string' && ident.provider.trim()) {
+          set.add(ident.provider.trim().toLowerCase());
+        }
+      });
+    }
+    return Array.from(set);
+  };
+
+  const PLACEHOLDER_SCHOOL_NAMES = new Set(['', 'sma indonesia', 'sekolah indonesia', '-', 'n/a', 'none']);
+
+  const isValidSchoolName = (rawSchool) => {
+    const cleaned = String(rawSchool || '').trim();
+    if (!cleaned) return false;
+    return !PLACEHOLDER_SCHOOL_NAMES.has(cleaned.toLowerCase());
+  };
+
+  const evaluateProfileCompleteness = ({ profile = null, userSyncState = null, authUser = null } = {}) => {
+    const p = profile && typeof profile === 'object' ? profile : {};
+    const uss = userSyncState && typeof userSyncState === 'object' ? userSyncState : {};
+    const meta = (authUser && authUser.user_metadata && typeof authUser.user_metadata === 'object') ? authUser.user_metadata : {};
+    const pPrefs = (p.preferences && typeof p.preferences === 'object') ? p.preferences : {};
+    const pPrefsLegacy = (p.prefs_json && typeof p.prefs_json === 'object') ? p.prefs_json : {};
+    const ussPrefs = (uss.preferences && typeof uss.preferences === 'object') ? uss.preferences : {};
+
+    const role = p.role === 'teacher' || meta.role === 'teacher' ? 'teacher' : 'student';
+    if (role === 'teacher') {
+      return {
+        isComplete: true,
+        role: 'teacher',
+        hasSchool: isValidSchoolName(p.school || p.school_name || meta.school || meta.school_name),
+        hasGrade: true,
+        hasDailyTarget: true,
+        school: String(p.school || p.school_name || meta.school || meta.school_name || '').trim(),
+        grade: 11,
+        dailyTarget: 200,
+      };
+    }
+
+    const schoolCandidates = [p.school, p.school_name, uss.school, meta.school, meta.school_name];
+    const resolvedSchool = schoolCandidates.find((s) => isValidSchoolName(s)) || '';
+    const hasSchool = Boolean(resolvedSchool);
+
+    const explicitMetaGrade = Number(meta.grade || meta.grade_level || 0);
+    const dbGrade = Number(p.grade || uss.grade || 0);
+    const resolvedGrade = [10, 11, 12].includes(dbGrade)
+      ? dbGrade
+      : ([10, 11, 12].includes(explicitMetaGrade) ? explicitMetaGrade : 0);
+
+    const rawDailyTarget =
+      Number(p.daily_target) ||
+      Number(pPrefs.daily_xp_target || pPrefs.daily_target || pPrefs.dailyTarget) ||
+      Number(pPrefsLegacy.daily_xp_target || pPrefsLegacy.daily_target || pPrefsLegacy.dailyTarget) ||
+      Number(ussPrefs.daily_xp_target || ussPrefs.daily_target || ussPrefs.dailyTarget) ||
+      Number(meta.daily_target || meta.daily_xp_target) ||
+      Number(pPrefs.onboarding && (pPrefs.onboarding.dailyXpTarget || pPrefs.onboarding.dailyTarget)) ||
+      Number(ussPrefs.onboarding && (ussPrefs.onboarding.dailyXpTarget || ussPrefs.onboarding.dailyTarget)) ||
+      0;
+    const hasExplicitDailyTarget = [100, 200, 300, 500].includes(rawDailyTarget) || rawDailyTarget >= 50;
+
+    const explicitFlag = Boolean(
+      meta.profile_completed === true ||
+      pPrefs.profile_completed === true ||
+      ussPrefs.profile_completed === true
+    );
+    const hasExistingActivity = Boolean(
+      (uss && uss.user_id) ||
+      Number(p.xp_total || p.xp || 0) > 0 ||
+      Number(uss.xp_total || 0) > 0 ||
+      Number(p.streak_days || p.streak || 0) > 0
+    );
+
+    const hasGrade = [10, 11, 12].includes(resolvedGrade) && (
+      hasSchool ||
+      [10, 11, 12].includes(explicitMetaGrade) ||
+      explicitFlag ||
+      hasExistingActivity
+    );
+    const hasDailyTarget = hasExplicitDailyTarget || (hasSchool && (explicitFlag || hasExistingActivity));
+    const isComplete = Boolean(hasSchool && hasGrade && hasDailyTarget);
+
+    return {
+      isComplete,
+      role: 'student',
+      hasSchool,
+      hasGrade,
+      hasDailyTarget,
+      school: String(resolvedSchool || '').trim(),
+      grade: [10, 11, 12].includes(resolvedGrade) ? resolvedGrade : 0,
+      dailyTarget: rawDailyTarget > 0 ? rawDailyTarget : 200,
+    };
+  };
+
   const profileFromMeta = (user, fallback = {}) => {
     const m = (user && user.user_metadata) || {};
     const resolvedRole = (m.role || fallback.role) === 'teacher' ? 'teacher' : 'student';
@@ -429,18 +555,19 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     const defaultColor = resolvedRole === 'teacher'
       ? (resolvedBg === 'red' ? '#B91C1C' : resolvedBg === 'blue' ? '#2563EB' : '#059669')
       : 'linear-gradient(135deg, #10B981, #047857)';
+    const resolvedAvatarUrl = m.avatar_url || m.picture || fallback.avatarUrl || fallback.avatarImage || fallback.avatar_image || '';
     return {
-      fullName: m.full_name || fallback.fullName || fallback.name || (user && user.email ? user.email.split('@')[0] : 'Pendaki'),
+      fullName: m.full_name || m.name || fallback.fullName || fallback.name || (user && user.email ? user.email.split('@')[0] : 'Pendaki'),
       school: m.school || m.school_name || fallback.school || fallback.schoolName || '',
       schoolName: m.school_name || m.school || fallback.schoolName || fallback.school || '',
       grade: +(m.grade || m.grade_level || fallback.grade || 11),
       dailyTarget: +(m.daily_target || m.daily_xp_target || fallback.dailyTarget || 200),
       initials: m.avatar_initials || fallback.initials || fallback.avatarInitials || '',
-      avatarType: (m.avatar_type === 'teacher_pasfoto' ? 'initial' : m.avatar_type) || (fallback.avatarType === 'teacher_pasfoto' ? 'initial' : fallback.avatarType) || 'initial',
+      avatarType: (m.avatar_type === 'teacher_pasfoto' ? 'initial' : m.avatar_type) || (fallback.avatarType === 'teacher_pasfoto' ? 'initial' : fallback.avatarType) || (resolvedAvatarUrl ? 'upload' : 'initial'),
       avatarEmoji: m.avatar_emoji || fallback.avatarEmoji || '🧗',
       avatarColor: m.avatar_color || fallback.avatarColor || defaultColor,
-      avatarImage: m.avatar_url || fallback.avatarUrl || fallback.avatarImage || fallback.avatar_image || '',
-      avatarUrl: m.avatar_url || fallback.avatarUrl || fallback.avatarImage || fallback.avatar_image || '',
+      avatarImage: resolvedAvatarUrl,
+      avatarUrl: resolvedAvatarUrl,
       avatarConfig: m.avatar_config || fallback.avatarConfig || null,
       role: resolvedRole,
       nuptk: m.nuptk || fallback.nuptk || '',
@@ -465,12 +592,14 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     const verStatus = profile.verificationStatus || profile.verification_status || 'pending';
     const verMethod = profile.verificationMethod || profile.verification_method || null;
     const asnType = profile.teacherAsnType || profile.teacher_asn_type || null;
+    const schoolVal = profile.school || profile.schoolName || (profile.preserveEmptySchool ? '' : 'SMA Indonesia');
+    const schoolNameVal = profile.schoolName || profile.school || (profile.preserveEmptySchool ? '' : 'SMA Indonesia');
     return {
       id: userId,
       email,
       name: profile.fullName || profile.name || (resolvedRole === 'teacher' ? 'Guru Ekonomi' : 'Pendaki'),
-      school: profile.school || profile.schoolName || 'SMA Indonesia',
-      schoolName: profile.schoolName || profile.school || 'SMA Indonesia',
+      school: schoolVal,
+      schoolName: schoolNameVal,
       grade: Number(profile.grade || profile.kelas) || 11,
       kelas: Number(profile.grade || profile.kelas) || 11,
       dailyTarget: Number(profile.dailyTarget) || 200,
@@ -677,22 +806,124 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
     translateError: translateAuthError,
     isEmailUnconfirmedError,
+    extractUserProviders,
+    evaluateProfileCompleteness,
+    isValidSchoolName,
+
+    /**
+     * Memulai autentikasi Google OAuth lewat Supabase dengan redirectTo dinamis berbasis window.location.origin.
+     */
+    async signInWithGoogle({ redirectTo = '' } = {}) {
+      const sb = await waitForClient(6500);
+      if (!sb || !sb.auth || typeof sb.auth.signInWithOAuth !== 'function') {
+        const msg = 'Layanan autentikasi Google belum siap. Periksa koneksi internet lalu muat ulang halaman.';
+        return { ok: false, error: msg, message: msg };
+      }
+
+      const origin =
+        typeof window !== 'undefined' &&
+        window.location &&
+        (window.location.protocol === 'https:' || window.location.protocol === 'http:')
+          ? window.location.origin
+          : 'https://www.ekopuncak.my.id';
+      const targetRedirect = String(redirectTo || `${origin}/login.html`).trim();
+
+      try {
+        const { data, error } = await withTimeout(
+          sb.auth.signInWithOAuth({
+            provider: 'google',
+            options: {
+              redirectTo: targetRedirect,
+              queryParams: {
+                prompt: 'select_account',
+              },
+            },
+          }),
+          10000
+        );
+        if (error) throw error;
+        return { ok: true, url: (data && data.url) || '', provider: 'google', redirectTo: targetRedirect };
+      } catch (err) {
+        const msg = translateAuthError(err && err.message);
+        return { ok: false, error: msg, message: msg, detail: (err && err.message) || '' };
+      }
+    },
+
+    /** Memperbarui user_metadata Supabase (mis. saat siswa Google menyelesaikan modal Lengkapi Profil Pendaki). */
+    async updateAuthMetadata(metaPatch = {}) {
+      const sb = await waitForClient(5000);
+      if (!metaPatch || typeof metaPatch !== 'object') return { ok: false };
+      try {
+        if (sb && sb.auth && typeof sb.auth.updateUser === 'function') {
+          const { data, error } = await withTimeout(sb.auth.updateUser({ data: metaPatch }), 8000);
+          if (error) throw error;
+          return { ok: true, user: (data && data.user) || null };
+        }
+        const tok = await accessToken();
+        if (!tok || tok === CFG.SUPABASE_ANON_KEY) return { ok: false, error: 'NO_TOKEN' };
+        const res = await withTimeout(fetch(`${CFG.SUPABASE_URL}/auth/v1/user`, {
+          method: 'PUT',
+          headers: {
+            apikey: CFG.SUPABASE_ANON_KEY,
+            Authorization: `Bearer ${tok}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ data: metaPatch }),
+        }), 8000);
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(json.msg || json.message || res.statusText);
+        return { ok: true, user: json };
+      } catch (err) {
+        return { ok: false, error: (err && err.message) || String(err) };
+      }
+    },
+
+    /** Mengambil sesi & user Supabase cloud aktif (termasuk saat reload di tengah modal Lengkapi Profil). */
+    async getActiveCloudUser() {
+      const sb = await waitForClient(5000);
+      if (sb && sb.auth) {
+        try {
+          const { data: sData } = await withTimeout(sb.auth.getSession(), 5000);
+          const session = sData && sData.session;
+          if (session && session.user && session.user.id) {
+            return {
+              ok: true,
+              authUser: session.user,
+              accessToken: session.access_token || '',
+              providers: extractUserProviders(session.user),
+            };
+          }
+        } catch (e) {}
+        try {
+          const { data: uData } = await withTimeout(sb.auth.getUser(), 5000);
+          if (uData && uData.user && uData.user.id) {
+            return {
+              ok: true,
+              authUser: uData.user,
+              accessToken: '',
+              providers: extractUserProviders(uData.user),
+            };
+          }
+        } catch (e) {}
+      }
+      return { ok: false, authUser: null, accessToken: '', providers: [] };
+    },
 
     hasUrlAuthCallback(loc = (typeof window !== 'undefined' ? window.location : null)) {
       if (!loc) return false;
       const hash = String(loc.hash || '');
       const search = String(loc.search || '');
-      return /(?:^|[#&])(access_token|refresh_token|error_description)=/i.test(hash)
-        || /(?:^|[?&])(code|token_hash)=/i.test(search)
+      return /(?:^|[#&])(access_token|refresh_token|provider_token|error|error_description)=/i.test(hash)
+        || /(?:^|[?&])(code|token_hash|error|error_description)=/i.test(search)
         || /(?:^|[#&])type=(signup|email|email_change|magiclink|recovery)/i.test(hash);
     },
 
     /**
-     * Deteksi & selesaikan sesi terverifikasi dari URL hash (#access_token=...&type=signup)
-     * atau query PKCE (?code=...) jika siswa mengklik link konfirmasi email dari inbox.
+     * Deteksi & selesaikan sesi terverifikasi dari URL hash (#access_token=...)
+     * atau query PKCE (?code=...) baik untuk Google OAuth maupun link konfirmasi email.
      */
-    async consumeEmailConfirmCallback(loc = (typeof window !== 'undefined' ? window.location : null)) {
-      initClient();
+    async consumeEmailConfirmCallback(loc = (typeof window !== 'undefined' ? window.location : null), opts = {}) {
+      await waitForClient(6500);
       if (!loc) return { ok: false, none: true };
 
       const rawHash = String(loc.hash || '').replace(/^#/, '');
@@ -700,7 +931,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       const queryParams = new URLSearchParams(String(loc.search || ''));
 
       const cbErr = hashParams.get('error_description') || hashParams.get('error') || queryParams.get('error_description') || queryParams.get('error');
-      const accessToken = hashParams.get('access_token') || '';
+      const accessTokenVal = hashParams.get('access_token') || '';
       const refreshToken = hashParams.get('refresh_token') || '';
       const authCode = queryParams.get('code') || '';
       const tokenHash = queryParams.get('token_hash') || '';
@@ -718,39 +949,39 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       if (cbErr) {
         cleanUrl();
         const friendly = translateAuthError(cbErr);
-        return { ok: false, error: friendly, message: friendly };
+        return { ok: false, error: friendly, message: friendly, rawError: cbErr };
       }
 
-      if (!accessToken && !authCode && !tokenHash) {
+      if (!accessTokenVal && !authCode && !tokenHash) {
         return { ok: false, none: true };
       }
 
       let verifiedUser = null;
-      let verifiedToken = accessToken;
+      let verifiedToken = accessTokenVal;
 
       try {
-        if (accessToken && refreshToken && client && client.auth && typeof client.auth.setSession === 'function') {
-          const { data, error } = await withTimeout(client.auth.setSession({ access_token: accessToken, refresh_token: refreshToken }));
+        if (accessTokenVal && refreshToken && client && client.auth && typeof client.auth.setSession === 'function') {
+          const { data, error } = await withTimeout(client.auth.setSession({ access_token: accessTokenVal, refresh_token: refreshToken }), 10000);
           if (error) throw error;
           verifiedUser = data && (data.user || (data.session && data.session.user));
-          verifiedToken = (data && data.session && data.session.access_token) || accessToken;
+          verifiedToken = (data && data.session && data.session.access_token) || accessTokenVal;
         } else if (authCode && client && client.auth && typeof client.auth.exchangeCodeForSession === 'function') {
-          const { data, error } = await withTimeout(client.auth.exchangeCodeForSession(authCode));
+          const { data, error } = await withTimeout(client.auth.exchangeCodeForSession(authCode), 10000);
           if (error) throw error;
           verifiedUser = data && (data.user || (data.session && data.session.user));
           verifiedToken = (data && data.session && data.session.access_token) || '';
         } else if (tokenHash && client && client.auth && typeof client.auth.verifyOtp === 'function') {
-          const { data, error } = await withTimeout(client.auth.verifyOtp({ token_hash: tokenHash, type: cbType || 'signup' }));
+          const { data, error } = await withTimeout(client.auth.verifyOtp({ token_hash: tokenHash, type: cbType || 'signup' }), 10000);
           if (error) throw error;
           verifiedUser = data && (data.user || (data.session && data.session.user));
           verifiedToken = (data && data.session && data.session.access_token) || '';
-        } else if (accessToken) {
+        } else if (accessTokenVal) {
           /* Fallback REST: ambil profil user terverifikasi memakai access_token dari hash */
           const res = await withTimeout(fetch(`${CFG.SUPABASE_URL}/auth/v1/user`, {
             method: 'GET',
             headers: {
               apikey: CFG.SUPABASE_ANON_KEY,
-              Authorization: `Bearer ${accessToken}`,
+              Authorization: `Bearer ${accessTokenVal}`,
             },
           }));
           const json = await res.json().catch(() => ({}));
@@ -771,35 +1002,54 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
       if (!verifiedUser || !verifiedUser.id) {
         cleanUrl();
-        const msg = 'Tautan verifikasi sudah tidak berlaku. Silakan minta kode OTP baru.';
+        const msg = 'Sesi autentikasi sudah tidak berlaku. Silakan masuk kembali.';
         return { ok: false, error: msg, message: msg };
       }
 
       const cleanEmail = String(verifiedUser.email || '').trim().toLowerCase();
+      const providers = extractUserProviders(verifiedUser);
+      const isGoogleOAuth = providers.includes('google') || Boolean(hashParams.get('provider_token'));
+      const isOAuth = isGoogleOAuth || providers.some((p) => p !== 'email');
       const prevSess = getSession();
-      const mergedProfile = profileFromMeta(verifiedUser, (prevSess && prevSess.profile) || {});
+      const samePrevUser = Boolean(
+        prevSess &&
+        (prevSess.userId === verifiedUser.id || (prevSess.user && prevSess.user.id === verifiedUser.id))
+      );
+      const mergedProfile = profileFromMeta(verifiedUser, samePrevUser ? (prevSess.profile || {}) : {});
+      if (isOAuth || opts.deferLocalSession) {
+        mergedProfile.preserveEmptySchool = true;
+      }
       const uObj = toSessionUser(verifiedUser.id, cleanEmail, mergedProfile);
-      const s = setSession({
-        userId: verifiedUser.id,
-        email: cleanEmail,
-        name: uObj.name,
-        mode: 'cloud',
-        accessToken: verifiedToken,
-        profile: mergedProfile,
-        user: uObj,
-        isNew: cbType === 'signup' || cbType === 'email',
-      });
-      await syncVerifiedEmailToProfile(verifiedUser.id, cleanEmail, verifiedToken).catch(() => {});
+      let s = null;
+      if (!opts.deferLocalSession) {
+        s = setSession({
+          userId: verifiedUser.id,
+          email: cleanEmail,
+          name: uObj.name,
+          mode: 'cloud',
+          accessToken: verifiedToken,
+          profile: mergedProfile,
+          user: uObj,
+          isNew: cbType === 'signup' || cbType === 'email',
+        });
+        await syncVerifiedEmailToProfile(verifiedUser.id, cleanEmail, verifiedToken).catch(() => {});
+      }
       cleanUrl();
 
       return {
         ok: true,
         cloud: true,
         fromCallback: true,
-        type: cbType || 'signup',
+        type: cbType || (isGoogleOAuth ? 'oauth_google' : 'signup'),
+        isOAuth,
+        isGoogleOAuth,
+        providers,
+        authUser: verifiedUser,
+        accessToken: verifiedToken,
+        profile: mergedProfile,
         user: uObj,
         session: s,
-        message: 'Email berhasil diverifikasi!',
+        message: isGoogleOAuth ? 'Akun Google berhasil diverifikasi!' : 'Email berhasil diverifikasi!',
       };
     },
 
@@ -1518,6 +1768,8 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       }
     })();
     const resolvedThemeMode = canonicalThemeLs || ((S.prefs && S.prefs.theme_mode === 'dark') ? 'dark' : 'light');
+    const resolvedDailyTarget = Number(S.user && S.user.dailyTarget) || 200;
+    const resolvedSchool = String(S.user.school || S.user.schoolName || 'SMA Indonesia').trim();
     const mergedPrefs = {
       theme_mode: resolvedThemeMode,
       language: resolvedLang,
@@ -1534,8 +1786,10 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       tutorStyle: (S.prefs && S.prefs.tutorStyle) || 'santai',
       videoQuality: (S.prefs && S.prefs.videoQuality) || 'hd',
       evalFocus: (S.prefs && S.prefs.evalFocus) || 'utbk',
+      daily_xp_target: resolvedDailyTarget,
+      daily_target: resolvedDailyTarget,
+      profile_completed: Boolean((S.user && S.user.profileCompleted) || isValidSchoolName(resolvedSchool)),
     };
-    const resolvedSchool = String(S.user.school || S.user.schoolName || 'SMA Indonesia').trim();
     const row = {
       id: S.user.id || S.userId || '',
       email: String(S.user.email || '').trim().toLowerCase(),
@@ -1708,6 +1962,9 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         accessibility: (S.prefs && S.prefs.accessibility) || {},
         privacy: (S.prefs && S.prefs.privacy) || {},
         tutorStyle: (S.prefs && S.prefs.tutorStyle) || 'santai',
+        daily_xp_target: Number(S.user && S.user.dailyTarget) || 200,
+        daily_target: Number(S.user && S.user.dailyTarget) || 200,
+        profile_completed: Boolean((S.user && S.user.profileCompleted) || isValidSchoolName(S.user && (S.user.school || S.user.schoolName))),
       },
       avatar_url: photoUrl || '',
       avatar_config: {

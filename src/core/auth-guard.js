@@ -41,6 +41,11 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         return null;
       }
 
+      if (sess.profileIncomplete === true && sess.user.role !== 'teacher') {
+        window.location.replace('login.html?complete_profile=1');
+        return null;
+      }
+
       if (EK.store && sess.user) {
         EK.store.hydrateFromSession(sess.user);
       }
@@ -63,30 +68,76 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       }
 
       if (EK.db && EK.db.auth && typeof EK.db.auth.hasUrlAuthCallback === 'function' && EK.db.auth.hasUrlAuthCallback()) {
-        const cb = await EK.db.auth.consumeEmailConfirmCallback();
+        const cb = await EK.db.auth.consumeEmailConfirmCallback(window.location, { deferLocalSession: true });
         if (cb && cb.ok && cb.user) {
-          if (EK.store) {
-            if (typeof EK.store.initFreshAccount === 'function') {
-              EK.store.initFreshAccount(cb.user);
-            } else {
-              EK.store.hydrateFromSession(cb.user);
-            }
-          }
+          let pulled = null;
           if (EK.db.sync && typeof EK.db.sync.pullUser === 'function') {
             try {
-              const pulled = await EK.db.sync.pullUser(cb.user.id, cb.user.email);
-              if (pulled && (pulled.profile || pulled.userSyncState) && EK.store && typeof EK.store.hydrateFromCloud === 'function') {
-                EK.store.hydrateFromCloud(pulled);
-              } else if (typeof EK.db.sync.pushNow === 'function' && EK.store) {
-                await EK.db.sync.pushNow(EK.store.get());
-              }
+              pulled = await EK.db.sync.pullUser(cb.user.id, cb.user.email);
             } catch (e) {}
           }
-          if (window.location.hash !== '#dashboard') {
-            window.location.hash = '#dashboard';
+          const dbRole = (pulled && pulled.profile && pulled.profile.role === 'teacher') ? 'teacher' : 'student';
+          const check = typeof EK.db.auth.evaluateProfileCompleteness === 'function'
+            ? EK.db.auth.evaluateProfileCompleteness({
+                profile: pulled && pulled.profile,
+                userSyncState: pulled && pulled.userSyncState,
+                authUser: cb.authUser,
+              })
+            : { isComplete: true };
+
+          if (dbRole !== 'teacher' && !check.isComplete) {
+            if (typeof EK.db.setSession === 'function') {
+              EK.db.setSession({
+                userId: cb.user.id,
+                email: cb.user.email,
+                name: cb.user.name,
+                mode: 'cloud',
+                accessToken: cb.accessToken || '',
+                profile: cb.profile || cb.user,
+                user: { ...cb.user, role: 'student' },
+                profileIncomplete: true,
+              });
+            }
+            window.location.replace('login.html?complete_profile=1');
+            return null;
+          }
+
+          const finalUserObj = {
+            ...cb.user,
+            role: dbRole,
+            ...(pulled && pulled.profile && pulled.profile.full_name ? { name: pulled.profile.full_name } : {}),
+            ...(check.school ? { school: check.school, schoolName: check.school } : {}),
+            ...([10, 11, 12].includes(check.grade) ? { grade: check.grade, kelas: check.grade } : {}),
+            ...(check.dailyTarget ? { dailyTarget: check.dailyTarget } : {}),
+            profileCompleted: true,
+          };
+          const savedSess = typeof EK.db.setSession === 'function'
+            ? EK.db.setSession({
+                userId: finalUserObj.id,
+                email: finalUserObj.email,
+                name: finalUserObj.name,
+                mode: 'cloud',
+                accessToken: cb.accessToken || '',
+                profile: finalUserObj,
+                user: finalUserObj,
+                profileIncomplete: false,
+              })
+            : cb.session;
+
+          if (EK.store) {
+            EK.store.hydrateFromSession(finalUserObj);
+            if (pulled && (pulled.profile || pulled.userSyncState) && typeof EK.store.hydrateFromCloud === 'function') {
+              EK.store.hydrateFromCloud(pulled);
+            } else if (typeof EK.db.sync.pushNow === 'function') {
+              await EK.db.sync.pushNow(EK.store.get());
+            }
+          }
+          const targetHash = dbRole === 'teacher' ? '#teacher-dashboard' : '#dashboard';
+          if (window.location.hash !== targetHash) {
+            window.location.hash = targetHash;
           }
           this.initialized = true;
-          return cb.session || EK.db.getSession();
+          return savedSess || EK.db.getSession();
         }
       }
 
