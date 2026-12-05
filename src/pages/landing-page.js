@@ -7,7 +7,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
   const MASCOT_ASSETS = {
     hero: 'assets/mascot/01_Raka_Hero_Menyapa.png',
     celebrate: 'assets/mascot/02_Raka_Selebrasi_Benar.png',
-    book: 'assets/mascot/03_Raka_Belajar_Buku.png',
+    encourage: 'assets/mascot/03_Raka_Belajar_Buku.png',
     summit: 'assets/mascot/04_Raka_Menaklukkan_Puncak.png',
   };
 
@@ -28,93 +28,34 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       '</svg>'
     );
 
-  const MINI_CHECKPOINTS = [
-    {
-      pos: 1,
-      shortLabel: 'P1',
-      name: 'Pos 1 · Lembah Kelangkaan',
-      grade: 10,
-      alt: '1.250 mdpl',
-      q: 'Seorang lulusan SMA memilih kuliah Ekonomi daripada bekerja di bank dengan gaji Rp4.500.000/bulan. Biaya peluang (opportunity cost) per bulan yang ditanggung adalah…',
-      opts: [
-        'Biaya uang kuliah tunggal (UKT) dibagi 6 bulan',
-        'Pendapatan Rp4.500.000/bulan yang dikorbankan karena tidak bekerja di bank',
-        'Selisih antara gaji bank dan uang saku kuliah',
-        'Total biaya buku dan kos selama kuliah',
-        'Tidak ada biaya peluang karena kuliah adalah investasi',
-      ],
-      a: 1,
-      rakaPrompt: 'Yuk mulai dari Pos 1! Pahami konsep biaya peluang biar langkah awalmu mantap!',
-      rakaHint: 'Hampir tepat! Ingat, biaya peluang adalah nilai alternatif terbaik yang dikorbankan.',
-      rakaCorrect: 'Keren! +10 XP masuk, lanjut taklukkan pos berikutnya!',
-      exp: 'Biaya peluang (Opportunity Cost) adalah nilai alternatif terbaik yang dikorbankan saat mengambil keputusan ekonomi, yaitu gaji Rp4.500.000/bulan.',
-    },
-    {
-      pos: 2,
-      shortLabel: 'P2',
-      name: 'Pos 2 · Tebing Ekuilibrium',
-      grade: 10,
-      alt: '1.980 mdpl',
-      q: 'Diketahui fungsi permintaan Qd = 120 − 2P dan fungsi penawaran Qs = −30 + 3P. Berapakah harga keseimbangan (P*) dan jumlah keseimbangan (Q*) pasar?',
-      opts: [
-        'P* = 25 dan Q* = 70',
-        'P* = 30 dan Q* = 60',
-        'P* = 35 dan Q* = 50',
-        'P* = 40 dan Q* = 40',
-        'P* = 20 dan Q* = 80',
-      ],
-      a: 1,
-      rakaPrompt: 'Halo! Aku Raka. Coba jawab soal Pos 2 ini, yuk!',
-      rakaHint: 'Hampir tepat! Ingat syarat keseimbangan pasar: Qd = Qs.',
-      rakaCorrect: 'Keren! +10 XP masuk, lanjut taklukkan pos berikutnya!',
-      exp: 'Syarat keseimbangan Qd = Qs → 120 − 2P = −30 + 3P → 150 = 5P → P* = 30. Substitusi ke Qd = 120 − 2(30) = 60.',
-    },
-    {
-      pos: 3,
-      shortLabel: 'P3',
-      name: 'Pos 3 · Punggung Makro & PDB',
-      grade: 11,
-      alt: '2.640 mdpl',
-      q: 'Dalam pendekatan pengeluaran, jika Konsumsi (C) = Rp1.200 T, Investasi (I) = Rp500 T, Pengeluaran Pemerintah (G) = Rp400 T, Ekspor (X) = Rp350 T, dan Impor (M) = Rp250 T, maka nilai PDB adalah…',
-      opts: [
-        'Rp2.100 Triliun',
-        'Rp2.200 Triliun',
-        'Rp2.450 Triliun',
-        'Rp2.700 Triliun',
-        'Rp1.950 Triliun',
-      ],
-      a: 1,
-      rakaPrompt: 'Keren, kita di Pos 3 (Kelas 11)! Hitung PDB pendekatan pengeluaran dengan teliti, ya!',
-      rakaHint: 'Hampir tepat! Ingat rumus PDB pengeluaran: Y = C + I + G + (X − M).',
-      rakaCorrect: 'Keren! +10 XP masuk, lanjut taklukkan pos berikutnya!',
-      exp: 'Rumus PDB Pengeluaran: Y = C + I + G + (X − M) = 1.200 + 500 + 400 + (350 − 250) = Rp2.200 Triliun.',
-    },
-    {
-      pos: 4,
-      shortLabel: 'P4',
-      name: 'Puncak · Mahkota Akuntansi',
-      grade: 12,
-      alt: '3.676 mdpl',
-      q: 'Bengkel Maju membeli peralatan servis seharga Rp15.000.000, dibayar tunai Rp5.000.000 dan sisanya kredit. Dampak terhadap persamaan dasar akuntansi (H = U + M) adalah…',
-      opts: [
-        'Peralatan (+Rp15 jt), Kas (−Rp5 jt), dan Utang Usaha (+Rp10 jt)',
-        'Peralatan (+Rp15 jt), Kas (−Rp15 jt), dan Modal tetap',
-        'Peralatan (+Rp10 jt), Kas (−Rp5 jt), dan Modal (+Rp5 jt)',
-        'Kas (+Rp5 jt), Utang (+Rp10 jt), dan Modal (+Rp15 jt)',
-        'Peralatan (+Rp15 jt), Utang (−Rp10 jt), dan Kas (−Rp5 jt)',
-      ],
-      a: 0,
-      rakaPrompt: 'Pos Puncak (Kelas 12)! Pastikan sisi Harta = Utang + Modal tetap seimbang, yuk!',
-      rakaHint: 'Hampir tepat! Ingat persamaan dasar akuntansi: Harta = Utang + Modal.',
-      rakaCorrect: 'Luar biasa! +10 XP masuk, kamu berhasil menaklukkan Puncak EkoPuncak!',
-      exp: 'Harta Peralatan bertambah Rp15 jt, Kas berkurang Rp5 jt, dan Utang Usaha bertambah Rp10 jt sehingga Harta (+10 jt) = Utang (+10 jt).',
-    },
-  ];
+  /* Single Focused Interactive HOTS Economics Demo (Hero Raka Card — No Login Required) */
+  const HERO_HOTS_DEMO = Object.freeze({
+    badge: 'Demo 1 Soal HOTS',
+    topic: 'Kelas 10 · Elastisitas Permintaan',
+    xp: 50,
+    q: 'Saat harga kopi kemasan naik dari Rp10.000 menjadi Rp12.000 per botol, jumlah permintaan di kantin sekolah turun dari 200 menjadi 140 botol. Berdasarkan koefisien elastisitasnya (Ed), sifat permintaan kopi tersebut adalah…',
+    opts: [
+      'Inelastis (Ed = 0,67) — konsumen tidak peka terhadap kenaikan harga',
+      'Elastis Uniter (Ed = 1,00) — perubahan permintaan sama dengan harga',
+      'Elastis (Ed = 1,50) — penurunan permintaan lebih besar dari kenaikan harga',
+      'Elastis Sempurna (Ed = ∞) — sedikit kenaikan harga membuat permintaan nol',
+      'Inelastis Sempurna (Ed = 0) — permintaan tetap meski harga berubah',
+    ],
+    a: 2, // C
+    rakaIdle: 'Halo! Uji nalarmu di 1 soal HOTS Ekonomi ini — langsung klik jawaban tanpa login!',
+    rakaCorrect: 'Mantap! Jawabanmu benar — +50 XP berhasil diraih! Siap taklukkan Gunung 1?',
+    rakaEncourage: 'Belum tepat, gak apa-apa! Yuk simak langkah hitungnya di bawah, lalu coba ulang!',
+    steps: [
+      'Hitung persentase perubahan: %ΔP = (12.000 − 10.000) / 10.000 = 20% dan %ΔQ = |140 − 200| / 200 = 30%.',
+      'Gunakan rumus elastisitas permintaan: Ed = %ΔQ ÷ %ΔP = 30% ÷ 20% = 1,50.',
+      'Karena Ed > 1 (1,50 > 1), permintaan bersifat Elastis — jawaban tepat adalah opsi C.',
+    ],
+  });
 
   const PREVIEW_LEADERBOARD = [
-    { name: 'Nadia Putri', school: 'SMAN 8 Jakarta', grade: 12, xp: 5420, streak: 14, initials: 'NP', color: '#10B981' },
-    { name: 'Bagas Prakoso', school: 'SMAN 3 Bandung', grade: 11, xp: 4890, streak: 11, initials: 'BP', color: '#0EA5E9' },
-    { name: 'Citra Lestari', school: 'SMAN 5 Surabaya', grade: 10, xp: 4310, streak: 9, initials: 'CL', color: '#6366F1' },
+    { name: 'Nadia Putri', school: 'SMAN 8 Jakarta', grade: 12, xp: 5420, streak: 14, initials: 'NP', color: '#10B981', tier: 'Liga Emas' },
+    { name: 'Bagas Prakoso', school: 'SMAN 3 Bandung', grade: 11, xp: 4890, streak: 11, initials: 'BP', color: '#0EA5E9', tier: 'Liga Emas' },
+    { name: 'Citra Lestari', school: 'SMAN 5 Surabaya', grade: 10, xp: 4310, streak: 9, initials: 'CL', color: '#6366F1', tier: 'Liga Emas' },
   ];
 
   const KEYS = ['A', 'B', 'C', 'D', 'E'];
@@ -149,10 +90,12 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     });
   }
 
-  function preloadCelebrateMascot() {
+  function preloadMascotExpressions() {
     try {
-      const img = new Image();
-      img.src = MASCOT_ASSETS.celebrate;
+      [MASCOT_ASSETS.celebrate, MASCOT_ASSETS.encourage].forEach((src) => {
+        const img = new Image();
+        img.src = src;
+      });
     } catch (e) {}
   }
 
@@ -231,12 +174,8 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       applyTheme(next, true);
     }
 
-    if (btn) {
-      btn.addEventListener('click', handleToggle);
-    }
-    if (drawerBtn) {
-      drawerBtn.addEventListener('click', handleToggle);
-    }
+    if (btn) btn.addEventListener('click', handleToggle);
+    if (drawerBtn) drawerBtn.addEventListener('click', handleToggle);
 
     window.addEventListener('storage', (ev) => {
       if (!ev || ev.key !== THEME_KEY) return;
@@ -306,20 +245,14 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       else openDrawer();
     });
 
-    if (closeBtn) {
-      closeBtn.addEventListener('click', () => closeDrawer());
-    }
-
+    if (closeBtn) closeBtn.addEventListener('click', () => closeDrawer());
     backdrop.addEventListener('click', () => closeDrawer());
-
     drawer.querySelectorAll('[data-lp-drawer-close]').forEach((el) => {
       el.addEventListener('click', () => closeDrawer());
     });
 
     document.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Escape' && isOpen) {
-        closeDrawer();
-      }
+      if (ev.key === 'Escape' && isOpen) closeDrawer();
     });
 
     document.addEventListener('click', (ev) => {
@@ -329,9 +262,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     });
 
     window.addEventListener('resize', () => {
-      if (isOpen && window.innerWidth > 1120) {
-        closeDrawer(true);
-      }
+      if (isOpen && window.innerWidth > 1120) closeDrawer(true);
     }, { passive: true });
   }
 
@@ -387,7 +318,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     function runAll() {
       if (started) return;
       started = true;
-      const duration = 900;
+      const duration = 800;
       const startTime = performance.now();
 
       function tick(now) {
@@ -439,12 +370,10 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       ticking = false;
       const y = window.scrollY || window.pageYOffset || 0;
 
-      /* 1. Navbar Elevation */
       if (nav) {
         nav.classList.toggle('is-scrolled', y > 24);
       }
 
-      /* 2. Scroll-Spy Active Nav Link */
       if (sections.length) {
         const probeY = y + 140;
         let currentId = '';
@@ -462,7 +391,6 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         });
       }
 
-      /* 3. Subtle Parallax (±18px max) ONLY on decorative Hero background */
       if (heroAmbient && hero && !prefersReducedMotion()) {
         const heroH = hero.offsetHeight || 680;
         if (y <= heroH + 160) {
@@ -488,22 +416,278 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     update();
   }
 
-  // E. Main Landing Page Initialization
+  // E. Read-Only Feature Preview Modal Controller
+  function initFeaturePreviewModal() {
+    const modal = document.getElementById('lpFeatureModal');
+    const badgeEl = document.getElementById('lpFeatureModalBadge');
+    const titleEl = document.getElementById('lpFeatureModalTitle');
+    const bodyEl = document.getElementById('lpFeatureModalBody');
+    const closeBtn = document.getElementById('lpFeatureModalClose');
+    const dismissBtn = document.getElementById('lpFeatureModalDismiss');
+    if (!modal || !badgeEl || !titleEl || !bodyEl) {
+      return { openFeature() {}, openChapter() {} };
+    }
+
+    let lastTriggerEl = null;
+
+    function closeFeatureModal() {
+      if (modal.hidden) return;
+      modal.classList.remove('is-open');
+      modal.hidden = true;
+      const anyOpen = document.querySelector('.lp-dl-modal-backdrop:not([hidden])');
+      if (!anyOpen) document.body.style.overflow = '';
+      if (lastTriggerEl && typeof lastTriggerEl.focus === 'function') {
+        lastTriggerEl.focus();
+      }
+      lastTriggerEl = null;
+    }
+
+    function openWithContent(cfg, triggerEl) {
+      lastTriggerEl = triggerEl || document.activeElement;
+      badgeEl.className = `lp-dl-pill ${cfg.badgeClass || 'is-emerald'}`;
+      badgeEl.textContent = cfg.badge || 'Pratinjau Fitur';
+      titleEl.textContent = cfg.title || 'Pratinjau EkoPuncak';
+      bodyEl.innerHTML = cfg.html || '';
+
+      modal.hidden = false;
+      requestAnimationFrame(() => {
+        modal.classList.add('is-open');
+      });
+      document.body.style.overflow = 'hidden';
+
+      u.icons(modal);
+      attachMascotFallbacks(modal);
+    }
+
+    const STATIC_PREVIEWS = {
+      mountain: {
+        badge: 'Pratinjau Read-Only · Naik Gunung',
+        badgeClass: 'is-emerald',
+        title: 'Peta Ekspedisi 27 Gunung & 109 Pos',
+        html: `
+          <p class="lp-fp-intro">
+            Setiap gunung dibagi menjadi beberapa pos kuis Ekonomi 5 opsi (A–E) sesuai kelasmu. Selesaikan minimal skor <b>60%</b> untuk membuka pos berikutnya dan cetak rekor Speedrun!
+          </p>
+          <div class="lp-fp-mtn-list">
+            <div class="lp-fp-mtn-item is-done">
+              <img src="assets/mountain-pack/out/wycheproof.png" alt="Gunung Wycheproof" width="44" height="44" decoding="async" />
+              <div class="min-w-0 flex-1">
+                <div class="fw-8 t-sm c-ink">Level 1 · Mount Wycheproof</div>
+                <div class="t-xs fw-6 c-muted">Konsep Dasar Ekonomi &amp; Biaya Peluang · 3 Pos</div>
+              </div>
+              <span class="lp-dl-pill is-emerald">★★★ Tuntas</span>
+            </div>
+            <div class="lp-fp-mtn-item is-active">
+              <img src="assets/mountain-pack/out/bromo.png" alt="Gunung Bromo" width="44" height="44" decoding="async" />
+              <div class="min-w-0 flex-1">
+                <div class="fw-8 t-sm c-ink">Level 2 · Gunung Bromo</div>
+                <div class="t-xs fw-6 c-muted">Permintaan, Penawaran &amp; Elastisitas · Pos 2/4</div>
+              </div>
+              <span class="lp-dl-pill is-indigo">Sedang Didaki</span>
+            </div>
+            <div class="lp-fp-mtn-item">
+              <img src="assets/mountain-pack/out/everest.png" alt="Mount Everest" width="44" height="44" decoding="async" />
+              <div class="min-w-0 flex-1">
+                <div class="fw-8 t-sm c-ink">Level 10 · Mount Everest + Puncak Rahasia Mars</div>
+                <div class="t-xs fw-6 c-muted">Kompilasi HOTS UTBK &amp; Siklus Akuntansi · 5 Pos</div>
+              </div>
+              <span class="lp-dl-pill is-soft">Tantangan Akhir</span>
+            </div>
+          </div>
+          <div class="lp-fp-note">
+            <i data-lucide="zap" class="ic-xs"></i>
+            <span>Dilengkapi stopwatch Speedrun, hadiah XP Musim, dan pembukaan kosmetik avatar.</span>
+          </div>
+        `,
+      },
+      materials: {
+        badge: 'Pratinjau Read-Only · Silabus & Materi',
+        badgeClass: 'is-sky',
+        title: 'Cuplikan Silabus, Buku Paket Resmi & Cheat Sheet',
+        html: `
+          <p class="lp-fp-intro">
+            Materi disusun runtut mengikuti <b>Kurikulum Merdeka Kelas 10–12</b> lengkap dengan pembaca PDF buku paket Kemendikbudristek, video kurasi, dan ringkasan rumus cepat.
+          </p>
+          <div class="lp-fp-syllabus-list">
+            <div class="lp-fp-syl-card">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <span class="badge badge-sky">Kelas 10 · Mikro</span>
+                <span class="t-xs fw-8 c-muted">PDF Resmi + Video</span>
+              </div>
+              <div class="fw-8 t-sm c-ink">Kelangkaan, Permintaan, Elastisitas &amp; Lembaga Keuangan</div>
+              <div class="t-xs fw-6 c-sub mt-1">Termasuk Cheat Sheet kurva keseimbangan pasar &amp; koefisien elastisitas.</div>
+            </div>
+            <div class="lp-fp-syl-card">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <span class="badge badge-indigo">Kelas 11 · Makro</span>
+                <span class="t-xs fw-8 c-muted">PDF Resmi + Video</span>
+              </div>
+              <div class="fw-8 t-sm c-ink">Pendapatan Nasional (PDB), Inflasi, APBN/APBD &amp; Kebijakan Moneter</div>
+              <div class="t-xs fw-6 c-sub mt-1">Termasuk rumus pendekatan pengeluaran, pendapatan, serta grafik inflasi BPS.</div>
+            </div>
+            <div class="lp-fp-syl-card">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <span class="badge badge-emerald">Kelas 12 · Akuntansi</span>
+                <span class="t-xs fw-8 c-muted">PDF Resmi + Video</span>
+              </div>
+              <div class="fw-8 t-sm c-ink">Persamaan Dasar, Jurnal Penyesuaian, Perusahaan Dagang &amp; Neraca Pembayaran</div>
+              <div class="t-xs fw-6 c-sub mt-1">Termasuk panduan HPP, kertas kerja, dan lampiran review UTBK-SNBT.</div>
+            </div>
+          </div>
+        `,
+      },
+      tutor: {
+        badge: 'Pratinjau Read-Only · EkoTutor AI',
+        badgeClass: 'is-indigo',
+        title: 'Contoh Percakapan EkoTutor AI & Bank Soal HOTS',
+        html: `
+          <p class="lp-fp-intro">
+            Tanya lewat teks, foto soal, atau suara (<b>Live Voice</b>). EkoTutor AI membedah konsep dan hitungan langkah demi langkah menggunakan <b>Mode Berpikir Mendalam</b>.
+          </p>
+          <div class="lp-fp-chat-box">
+            <div class="lp-fp-msg is-user">
+              <span class="lp-fp-who">Siswa (Kelas 12)</span>
+              <p>Kak Raka, per 1 Oktober 2026 dibayar sewa ruko Rp12.000.000 untuk 1 tahun (dicatat sebagai harta). Gimana jurnal penyesuaiannya per 31 Desember 2026?</p>
+            </div>
+            <div class="lp-fp-msg is-ai">
+              <div class="flex items-center gap-2 mb-1">
+                <img src="assets/img/raka-ekotutor-avatar.jpg" alt="Raka EkoTutor AI" width="24" height="24" class="lp-fp-ai-ava" />
+                <span class="lp-fp-who">EkoTutor AI · Mode Berpikir Mendalam</span>
+              </div>
+              <p><b>Langkah 1 — Hitung masa terpakai:</b> 1 Okt &rarr; 31 Des = <b>3 bulan</b>.</p>
+              <p><b>Langkah 2 — Hitung nominal beban:</b> (3 / 12) &times; Rp12.000.000 = <b>Rp3.000.000</b>.</p>
+              <div class="lp-fp-journal">
+                <div><span>(D) Beban Sewa</span><b>Rp3.000.000</b></div>
+                <div><span>(K) Sewa Dibayar di Muka</span><b>Rp3.000.000</b></div>
+              </div>
+            </div>
+          </div>
+          <div class="lp-fp-note">
+            <i data-lucide="award" class="ic-xs"></i>
+            <span>Tersedia pula Bank Soal HOTS dengan <b>Mode Latihan</b> (pembahasan langsung) dan <b>Mode Tryout</b> (timer + estimasi skor IRT).</span>
+          </div>
+        `,
+      },
+      league: {
+        badge: 'Pratinjau Read-Only · Liga & Klasemen',
+        badgeClass: 'is-emerald',
+        title: '7 Kasta Liga Musiman & Contoh Klasemen',
+        html: `
+          <p class="lp-fp-intro">
+            Setiap latihan bab, ekspedisi gunung, dan Quiz Battle menambah <b>XP Musim</b> untuk naik kasta dari Perunggu hingga Zenit, lengkap dengan 18 border avatar &amp; badge pencapaian.
+          </p>
+          <div class="lp-fp-tiers-grid">
+            <div class="lp-fp-tier"><img src="public/assets/ranks/rank_bronze.png" alt="Perunggu" width="32" height="32" loading="lazy" /><span>Perunggu</span><small>0 XP</small></div>
+            <div class="lp-fp-tier"><img src="public/assets/ranks/rank_silver.png" alt="Perak" width="32" height="32" loading="lazy" /><span>Perak</span><small>1.5K</small></div>
+            <div class="lp-fp-tier"><img src="public/assets/ranks/rank_gold.png" alt="Emas" width="32" height="32" loading="lazy" /><span>Emas</span><small>4K</small></div>
+            <div class="lp-fp-tier"><img src="public/assets/ranks/rank_sapphire.png" alt="Safir" width="32" height="32" loading="lazy" /><span>Safir</span><small>8K</small></div>
+            <div class="lp-fp-tier"><img src="public/assets/ranks/rank_emerald.png" alt="Zamrud" width="32" height="32" loading="lazy" /><span>Zamrud</span><small>15K</small></div>
+            <div class="lp-fp-tier"><img src="public/assets/ranks/rank_diamond.png" alt="Berlian" width="32" height="32" loading="lazy" /><span>Berlian</span><small>25K</small></div>
+            <div class="lp-fp-tier is-zenit"><img src="public/assets/ranks/rank_zenith.png" alt="Zenit" width="32" height="32" loading="lazy" /><span>Zenit</span><small>40K+</small></div>
+          </div>
+          <div class="stack-2 mt-3">
+            ${PREVIEW_LEADERBOARD.map((r, i) => `
+              <div class="lp-lb-row${i === 0 ? ' is-top1' : ''}">
+                <div class="flex items-center gap-3 min-w-0">
+                  <span class="rank-medal ${i === 0 ? 'r1' : i === 1 ? 'r2' : 'r3'}">${i + 1}</span>
+                  <span class="avatar" style="width:32px;height:32px;font-size:12px;background:${r.color}">${u.esc(r.initials)}</span>
+                  <div class="min-w-0">
+                    <div class="fw-8 t-xs c-ink truncate">${u.esc(r.name)}</div>
+                    <div class="t-xs fw-6 c-muted truncate">${u.esc(r.school)} · Kelas ${r.grade}</div>
+                  </div>
+                </div>
+                <span class="badge badge-emerald tabular">${u.num(r.xp, 0)} XP</span>
+              </div>
+            `).join('')}
+          </div>
+        `,
+      },
+    };
+
+    function openFeature(key, triggerEl) {
+      const cfg = STATIC_PREVIEWS[key];
+      if (!cfg) return;
+      openWithContent(cfg, triggerEl);
+    }
+
+    function openChapter(ch, triggerEl) {
+      if (!ch) return;
+      const vidCount = Array.isArray(ch.videos) && ch.videos.length ? ch.videos.length : 3;
+      const qCount = (ch.quiz && ch.quiz.length) || 3;
+      const summary = ch.subtitle || ch.summary || ch.sub || 'Materi inti Ekonomi SMA Kurikulum Merdeka beserta latihan HOTS dan PDF buku paket resmi.';
+      const rawPoints = Array.isArray(ch.key_points)
+        ? ch.key_points
+        : (Array.isArray(ch.keypoints) ? ch.keypoints : (Array.isArray(ch.objectives) ? ch.objectives : []));
+      const points = rawPoints.slice(0, 4);
+
+      openWithContent({
+        badge: `Pratinjau Silabus · Kelas ${ch.kelas}`,
+        badgeClass: ch.kelas === 12 ? 'is-emerald' : (ch.kelas === 11 ? 'is-indigo' : 'is-sky'),
+        title: ch.title || 'Detail Bab Ekonomi SMA',
+        html: `
+          <p class="lp-fp-intro">${u.esc(summary)}</p>
+          <div class="lp-fp-meta-pills">
+            <span class="lp-dl-pill is-emerald"><i data-lucide="play-circle" class="ic-xs"></i> ${vidCount} Video Kurasi</span>
+            <span class="lp-dl-pill is-indigo"><i data-lucide="help-circle" class="ic-xs"></i> ${qCount} Soal HOTS (A–E)</span>
+            <span class="lp-dl-pill is-slate"><i data-lucide="file-text" class="ic-xs"></i> PDF Buku Resmi &amp; Cheat Sheet</span>
+          </div>
+          ${points.length ? `
+            <div class="lp-fp-points">
+              <div class="fw-8 t-xs c-ink mb-2">Poin Penting dalam Bab Ini:</div>
+              <ul>
+                ${points.map((pt) => `<li>${u.esc(typeof pt === 'string' ? pt : (pt.title || pt.text || ''))}</li>`).join('')}
+              </ul>
+            </div>
+          ` : `
+            <div class="lp-fp-note">
+              <i data-lucide="book-open" class="ic-xs"></i>
+              <span>Daftar gratis untuk membaca PDF buku paket resmi bab ini, menonton video pembelajaran, dan berlatih soal HOTS bersama EkoTutor AI.</span>
+            </div>
+          `}
+        `,
+      }, triggerEl);
+    }
+
+    if (closeBtn) closeBtn.addEventListener('click', closeFeatureModal);
+    if (dismissBtn) dismissBtn.addEventListener('click', closeFeatureModal);
+    modal.addEventListener('click', (ev) => {
+      if (ev.target === modal) closeFeatureModal();
+    });
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape' && !modal.hidden) closeFeatureModal();
+    });
+
+    document.querySelectorAll('[data-preview-modal]').forEach((el) => {
+      const key = el.getAttribute('data-preview-modal');
+      el.addEventListener('click', () => openFeature(key, el));
+      if (el.tagName !== 'BUTTON' && el.tagName !== 'A') {
+        el.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Enter' || ev.key === ' ') {
+            ev.preventDefault();
+            openFeature(key, el);
+          }
+        });
+      }
+    });
+
+    return { openFeature, openChapter };
+  }
+
+  // F. Main Landing Page Initialization
   function initLandingPage() {
-    let activePosIdx = 1; // Default Pos 2 · Tebing Ekuilibrium
     let activeGradeTab = 10;
-    let demoXp = 0;
-    const solvedPos = new Set();
+    let demoAnswered = null; // null | { pick: number, ok: boolean }
     const expandedGrades = { 10: false, 11: false, 12: false };
 
     initThemeToggle();
     initMobileDrawer();
     attachMascotFallbacks(document);
-    preloadCelebrateMascot();
+    preloadMascotExpressions();
 
     const revealObserver = createScrollRevealObserver();
     initHeroCountUp();
     initScrollChoreography();
+    const previewModal = initFeaturePreviewModal();
 
     /* Touch-friendly pause on Marquee */
     const marqueeEl = document.getElementById('lpMarqueeSection');
@@ -514,7 +698,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       }, { passive: true });
     }
 
-    // 1. Raka Mascot State Machine + Interactive Mini Mountain Quiz (P1–P4)
+    // 1. Raka Mascot State Machine + Interactive 1-Question HOTS Demo (Hero Card)
     const miniRoot = document.getElementById('lpMiniMountain');
     const heroVisual = document.querySelector('.lp-hero-visual');
     const rakaImg = document.getElementById('lpRakaHeroImg');
@@ -531,12 +715,15 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         else if (state === 'wrong') rakaBubble.classList.add('is-hint');
       }
       if (rakaImg) {
-        const targetSrc = state === 'correct' ? MASCOT_ASSETS.celebrate : MASCOT_ASSETS.hero;
+        let targetSrc = MASCOT_ASSETS.hero;
+        if (state === 'correct') targetSrc = MASCOT_ASSETS.celebrate;
+        else if (state === 'wrong') targetSrc = MASCOT_ASSETS.encourage;
+
         if (rakaImg.getAttribute('src') !== targetSrc && rakaImg.dataset.fallbackApplied !== '1') {
           rakaImg.setAttribute('src', targetSrc);
         }
         rakaImg.classList.remove('is-celebrate', 'is-shake');
-        void rakaImg.offsetWidth; // Reflow to retrigger keyframe cleanly
+        void rakaImg.offsetWidth;
         if (state === 'correct') {
           rakaImg.classList.add('is-celebrate');
         } else if (state === 'wrong') {
@@ -545,7 +732,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       }
     }
 
-    function spawnFloatingXp(anchorEl, text = '+10 XP') {
+    function spawnFloatingXp(anchorEl, text = '+50 XP') {
       if (!heroVisual || prefersReducedMotion()) return;
       const pill = document.createElement('span');
       pill.className = 'lp-xp-float-pill';
@@ -554,10 +741,10 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
       const hostRect = heroVisual.getBoundingClientRect();
       let leftPx = hostRect.width * 0.5;
-      let topPx = 72;
+      let topPx = 76;
       if (anchorEl && anchorEl.getBoundingClientRect) {
         const rect = anchorEl.getBoundingClientRect();
-        leftPx = Math.max(48, Math.min(hostRect.width - 48, rect.left - hostRect.left + rect.width * 0.5));
+        leftPx = Math.max(54, Math.min(hostRect.width - 54, rect.left - hostRect.left + rect.width * 0.5));
         topPx = Math.max(24, rect.top - hostRect.top);
       }
 
@@ -567,105 +754,102 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
       setTimeout(() => {
         if (pill.parentNode) pill.parentNode.removeChild(pill);
-      }, 1200);
+      }, 950);
     }
 
-    function getTrailFillPercent() {
-      const highestSolved = solvedPos.size ? Math.max(...Array.from(solvedPos)) : -1;
-      const progressStep = Math.max(activePosIdx, highestSolved + (highestSolved >= 0 ? 0.35 : 0));
-      const pct = Math.min(100, Math.max(0, (progressStep / (MINI_CHECKPOINTS.length - 1)) * 100));
-      return Math.round(pct);
-    }
-
-    function renderMiniMountain(resetRaka = true) {
+    function renderHeroHotsDemo(resetRaka = true) {
       if (!miniRoot) return;
-      const item = MINI_CHECKPOINTS[activePosIdx] || MINI_CHECKPOINTS[0];
-      const alreadySolved = solvedPos.has(activePosIdx);
+      const item = HERO_HOTS_DEMO;
+      const answered = demoAnswered;
 
       if (resetRaka) {
-        updateRakaHeroState('idle', item.rakaPrompt);
+        updateRakaHeroState('idle', item.rakaIdle);
       }
 
       miniRoot.innerHTML = `
         <div class="lp-preview-head">
           <div class="flex items-center gap-2 flex-wrap">
-            <span class="badge badge-emerald"><i data-lucide="mountain" class="ic-xs"></i> Simulasi Interaktif</span>
-            <span class="badge ${u.gradeBadge(item.grade)}">Kelas ${item.grade} · ${u.esc(item.alt)}</span>
+            <span class="badge badge-emerald"><i data-lucide="sparkles" class="ic-xs"></i> ${u.esc(item.badge)}</span>
+            <span class="badge badge-sky">${u.esc(item.topic)}</span>
           </div>
-          <span class="t-xs fw-8 c-muted">${demoXp > 0 ? `Skor Sesi: +${demoXp} XP` : 'Klik Pos P1–P4 atau Opsi A–E'}</span>
-        </div>
-
-        <div class="lp-mini-trail">
-          <div class="lp-mini-trail-head t-xs fw-8 c-sub mb-3">
-            <span class="lp-mini-trail-pill">Jalur Pendakian Ekonomi SMA</span>
-            <span class="lp-mini-trail-pos c-emerald">${u.esc(item.name)}</span>
-          </div>
-          <div class="lp-mini-nodes-wrap">
-            <div class="lp-mini-track" aria-hidden="true">
-              <div class="lp-mini-track-fill" id="lpMiniTrackFill" style="width:${getTrailFillPercent()}%"></div>
-            </div>
-            <div class="lp-mini-nodes" role="tablist" aria-label="Pilih Pos Simulasi">
-              ${MINI_CHECKPOINTS.map((cp, i) => {
-                const isDone = solvedPos.has(i);
-                const isCurrent = i === activePosIdx;
-                const cls = [
-                  isDone ? 'done' : (isCurrent ? 'current' : 'locked'),
-                  isCurrent ? 'current' : '',
-                ].filter(Boolean).join(' ');
-                return `
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected="${isCurrent ? 'true' : 'false'}"
-                    class="lp-mini-node ${cls}"
-                    data-mini-pos="${i}"
-                    title="${u.esc(cp.name)} (Kelas ${cp.grade})"
-                  >
-                    <span>${isDone ? '✓' : cp.shortLabel}</span>
-                    <span style="font-size:10px;opacity:0.9">Kls ${cp.grade}</span>
-                  </button>
-                `;
-              }).join('')}
-            </div>
-          </div>
+          <span class="badge badge-gold lp-demo-xp-badge${answered && answered.ok ? ' is-earned' : ''}">
+            <i data-lucide="zap" class="ic-xs"></i> +${item.xp} XP
+          </span>
         </div>
 
         <div class="lp-mini-quiz">
-          <div class="flex items-center justify-between gap-2 mb-2">
-            <span class="t-xs fw-8 c-indigo uppercase">${u.esc(item.name)}</span>
-            <span class="badge badge-gold"><i data-lucide="zap" class="ic-xs"></i> +10 XP</span>
+          <p class="t-sm fw-8 c-ink leading-snug mb-3">${u.esc(item.q)}</p>
+          <div id="lpMiniOpts" class="lp-demo-opts" role="group" aria-label="Pilihan jawaban soal HOTS">
+            ${item.opts.map((opt, idx) => {
+              let stateCls = '';
+              let iconHtml = '';
+              if (answered) {
+                if (idx === item.a) {
+                  stateCls = ' correct';
+                  iconHtml = '<span class="lp-opt-check" aria-hidden="true"><i data-lucide="check-circle-2" class="ic-sm"></i></span>';
+                } else if (idx === answered.pick && !answered.ok) {
+                  stateCls = ' wrong';
+                  iconHtml = '<span class="lp-opt-cross" aria-hidden="true"><i data-lucide="x-circle" class="ic-sm"></i></span>';
+                } else {
+                  stateCls = ' is-dim';
+                }
+              }
+              return `
+                <button
+                  type="button"
+                  class="lp-mini-opt${stateCls}"
+                  data-mini-ans="${idx}"
+                  ${answered ? 'disabled' : ''}
+                >
+                  <span class="lp-mini-key">${KEYS[idx]}</span>
+                  <span class="flex-1">${u.esc(opt)}</span>
+                  ${iconHtml}
+                </button>
+              `;
+            }).join('')}
           </div>
-          <p class="t-sm fw-8 c-ink leading-snug mb-2">${u.esc(item.q)}</p>
-          <div id="lpMiniOpts">
-            ${item.opts.map((opt, idx) => `
-              <button type="button" class="lp-mini-opt${alreadySolved && idx === item.a ? ' correct' : ''}" data-mini-ans="${idx}">
-                <span class="lp-mini-key">${KEYS[idx]}</span>
-                <span class="flex-1">${u.esc(opt)}</span>
-                <span class="lp-opt-check${alreadySolved && idx === item.a ? '' : ' hidden'}" aria-hidden="true">
-                  <i data-lucide="check-circle-2" class="ic-sm"></i>
+
+          ${answered ? `
+            <div class="lp-mini-feedback ${answered.ok ? 'is-ok' : 'is-hint'} mt-3" role="region" aria-label="Pembahasan soal HOTS">
+              <div class="lp-demo-fb-head">
+                <span class="fw-9 t-xs">
+                  ${answered.ok
+                    ? '✅ Jawaban Benar! Kamu meraih +50 XP'
+                    : '💡 Belum Tepat — Jawaban yang benar adalah C (Elastis, Ed = 1,50)'}
                 </span>
-              </button>
-            `).join('')}
-          </div>
-          <div id="lpMiniExplain" class="hidden mt-3"></div>
+              </div>
+              <div class="lp-demo-steps-title">Pembahasan Langkah demi Langkah:</div>
+              <ol class="lp-demo-steps">
+                ${item.steps.map((st) => `<li>${u.esc(st)}</li>`).join('')}
+              </ol>
+              <div class="lp-demo-actions">
+                <button type="button" class="btn btn-secondary btn-xs" id="lpDemoRetryBtn">
+                  <i data-lucide="rotate-ccw" class="ic-xs"></i> Coba Ulang
+                </button>
+                <a href="login.html?mode=register" class="btn btn-primary btn-xs lp-demo-save-cta">
+                  <span>Simpan Progres &amp; Mulai Gunung 1</span>
+                  <i data-lucide="arrow-right" class="ic-xs"></i>
+                </a>
+              </div>
+            </div>
+          ` : `
+            <div class="lp-demo-hint-foot">
+              <i data-lucide="mouse-pointer-click" class="ic-xs"></i>
+              <span>Pilih opsi A–E untuk lihat reaksi Raka &amp; pembahasan instan</span>
+            </div>
+          `}
         </div>
       `;
 
       u.icons(miniRoot);
 
-      /* Switch Pos P1 / P2 / P3 / P4 */
-      miniRoot.querySelectorAll('[data-mini-pos]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          activePosIdx = Number(btn.dataset.miniPos) || 0;
-          renderMiniMountain(true);
-        });
-      });
-
-      /* Handle Answer Option A–E */
       miniRoot.querySelectorAll('[data-mini-ans]').forEach((btn) => {
         btn.addEventListener('click', () => {
+          if (demoAnswered) return;
           const pick = Number(btn.dataset.miniAns);
           const ok = pick === item.a;
+          demoAnswered = { pick, ok };
+
           if (EK.audio) {
             try {
               if (ok) EK.audio.correct();
@@ -673,86 +857,27 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
             } catch (e) {}
           }
 
-          const expEl = miniRoot.querySelector('#lpMiniExplain');
-
           if (ok) {
-            const firstSolve = !solvedPos.has(activePosIdx);
-            solvedPos.add(activePosIdx);
-            if (firstSolve) demoXp += 10;
-
-            miniRoot.querySelectorAll('[data-mini-ans]').forEach((b) => {
-              const bi = Number(b.dataset.miniAns);
-              b.classList.remove('wrong', 'correct');
-              const chk = b.querySelector('.lp-opt-check');
-              if (bi === item.a) {
-                b.classList.add('correct');
-                if (chk) chk.classList.remove('hidden');
-              } else if (chk) {
-                chk.classList.add('hidden');
-              }
-            });
-
-            /* Update active node visually to solved green checkmark + advance progress fill */
-            const activeNode = miniRoot.querySelector(`[data-mini-pos="${activePosIdx}"]`);
-            if (activeNode) {
-              activeNode.classList.remove('locked');
-              activeNode.classList.add('done', 'current');
-              const firstSpan = activeNode.querySelector('span');
-              if (firstSpan) firstSpan.textContent = '✓';
-            }
-            const trackFill = miniRoot.querySelector('#lpMiniTrackFill');
-            if (trackFill) {
-              trackFill.style.width = `${getTrailFillPercent()}%`;
-            }
-
-            /* Update Raka Pose -> Celebrate + Spawn Floating +10 XP */
             updateRakaHeroState('correct', item.rakaCorrect);
-            spawnFloatingXp(btn, '+10 XP');
-
-            if (expEl) {
-              expEl.classList.remove('hidden');
-              expEl.innerHTML = `
-                <div class="lp-mini-feedback is-ok">
-                  <div class="fw-8 t-xs mb-1">✅ Tepat Sekali! +10 XP masuk &amp; ${u.esc(item.name)} berhasil ditaklukkan!</div>
-                  <div class="t-xs fw-6">${u.esc(item.exp)}</div>
-                  <div class="flex justify-end mt-2">
-                    <button type="button" id="lpNextPosBtn" class="btn btn-primary btn-xs">
-                      ${activePosIdx < MINI_CHECKPOINTS.length - 1 ? 'Lanjut ke Pos Berikutnya →' : 'Buka Peta Gunung Penuh →'}
-                    </button>
-                  </div>
-                </div>
-              `;
-              expEl.querySelector('#lpNextPosBtn')?.addEventListener('click', () => {
-                if (activePosIdx < MINI_CHECKPOINTS.length - 1) {
-                  activePosIdx += 1;
-                  renderMiniMountain(true);
-                } else {
-                  window.location.href = 'app.html#mountain';
-                }
-              });
-            }
+            spawnFloatingXp(btn, `+${item.xp} XP`);
           } else {
-            /* Wrong answer: gentle shake ONLY clicked button, keep other options retryable, show 1-line hint */
-            btn.classList.remove('wrong');
-            void btn.offsetWidth;
-            btn.classList.add('wrong');
-
-            updateRakaHeroState('wrong', item.rakaHint);
-
-            if (expEl) {
-              expEl.classList.remove('hidden');
-              expEl.innerHTML = `
-                <div class="lp-mini-feedback is-hint">
-                  <div class="fw-8 t-xs">💡 ${u.esc(item.rakaHint)} Coba pilih opsi lain!</div>
-                </div>
-              `;
-            }
+            updateRakaHeroState('wrong', item.rakaEncourage);
           }
+
+          renderHeroHotsDemo(false);
         });
       });
+
+      const retryBtn = miniRoot.querySelector('#lpDemoRetryBtn');
+      if (retryBtn) {
+        retryBtn.addEventListener('click', () => {
+          demoAnswered = null;
+          renderHeroHotsDemo(true);
+        });
+      }
     }
 
-    // 2. Curriculum Explorer Tabs (Kelas 10–12) with 6-Card Collapse/Expand
+    // 2. Curriculum Explorer Tabs (Kelas 10–12) with 6-Card Collapse/Expand & Read-Only Syllabus Preview
     const currRoot = document.getElementById('lpCurriculumRoot');
 
     function formatLandingPosBadge(ch, idx) {
@@ -823,9 +948,9 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
                   <span class="lp-curr-meta-left"><i data-lucide="help-circle" class="ic-xs"></i><span>${qCount} Soal HOTS (A–E)</span></span>
                   <span class="lp-curr-meta-right" title="${u.esc(channelName)}">${u.esc(channelName)}</span>
                 </div>
-                <a href="login.html?tab=register" class="btn btn-secondary btn-sm w-full lp-curr-btn">
-                  <i data-lucide="book-open" class="ic-xs"></i><span>Pelajari Bab &amp; Tonton Video</span>
-                </a>
+                <button type="button" class="btn btn-secondary btn-sm w-full lp-curr-btn" data-chapter-preview="${idx}">
+                  <i data-lucide="eye" class="ic-xs"></i><span>Pratinjau Silabus Bab</span>
+                </button>
               </div>
             </article>
           `;
@@ -853,6 +978,14 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         });
       });
 
+      currRoot.querySelectorAll('[data-chapter-preview]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.getAttribute('data-chapter-preview'));
+          const ch = visibleChapters[idx];
+          if (ch) previewModal.openChapter(ch, btn);
+        });
+      });
+
       currRoot.querySelector('#lpCurrExpandBtn')?.addEventListener('click', () => {
         const nextExpanded = !expandedGrades[activeGradeTab];
         expandedGrades[activeGradeTab] = nextExpanded;
@@ -869,7 +1002,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         <div class="lp-lb-preview-banner">
           <img
             src="${MASCOT_ASSETS.celebrate}"
-            alt="Raka EkoPuncak merayakan prestasi 7 Kasta Liga"
+            alt="Raka EkoPuncak merayakan prestasi Liga Musiman"
             width="68"
             height="68"
             loading="lazy"
@@ -879,11 +1012,11 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           />
           <div class="min-w-0 flex-1">
             <div class="flex items-center justify-between gap-2 flex-wrap">
-              <span class="fw-9 t-sm c-ink">Jadilah Pendaki #1 Season Ini hingga Liga Zenit!</span>
+              <span class="fw-9 t-sm c-ink">Jadilah Pendaki #1 Season Ini!</span>
               <span class="lp-lb-sample-tag">Contoh Klasemen Season</span>
             </div>
             <p class="t-xs fw-6 c-sub mt-1 leading-snug">
-              Kumpulkan XP Musim dari 27 Gunung Ekspedisi, latihan bab, &amp; Quiz Battle untuk menembus 7 Kasta Liga Nasional.
+              Kumpulkan XP Musim dari ekspedisi gunung, latihan bab, &amp; Quiz Battle untuk naik kasta di papan peringkat nasional.
             </p>
           </div>
         </div>
@@ -972,7 +1105,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       });
     });
 
-    renderMiniMountain(true);
+    renderHeroHotsDemo(true);
     renderCurriculumExplorer();
     renderLeaderboardPreview();
     u.icons();
