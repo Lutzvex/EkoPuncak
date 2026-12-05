@@ -83,9 +83,11 @@
           var desktopMode = (desktopParams.get('mode') || '').toLowerCase();
           var desktopRole = (desktopParams.get('role') || '').toLowerCase();
           var hasAuthCallback =
-            /(?:access_token|refresh_token|type=signup|type=recovery|error_description)=/i.test(window.location.hash || '') ||
+            /(?:access_token|refresh_token|type=signup|type=recovery|error|error_description)=/i.test(window.location.hash || '') ||
             desktopParams.has('code') ||
-            desktopParams.has('token_hash');
+            desktopParams.has('token_hash') ||
+            desktopParams.has('oauth_callback') ||
+            desktopParams.get('complete_profile') === '1';
           if (desktopMode !== 'login' && desktopMode !== 'register' && !hasAuthCallback) {
             root.style.visibility = 'hidden';
             window.location.replace('/welcome.html');
@@ -130,7 +132,7 @@
   <link rel="stylesheet" href="assets/css/core-theme.css?v=9.4" />
   <link rel="stylesheet" href="assets/css/components-3d.css?v=9.1" />
   <link rel="stylesheet" href="assets/css/app-views.css?v=9.4" />
-  <link rel="stylesheet" href="assets/css/landing-auth.css?v=9.9" />
+  <link rel="stylesheet" href="assets/css/landing-auth.css?v=10.0" />
   <link rel="stylesheet" href="assets/css/theme-system.css?v=10.2" />
 <!-- Dark mode overrides for auth page -->
   <style id="loginDarkFix">
@@ -1486,7 +1488,7 @@
   <script src="src/components/avatar-studio.js?v=10.3"></script>
   <script src="src/components/teacher-avatar.js?v=9.8"></script>
   <script src="src/core/teacher-identity-validator.js?v=9.4"></script>
-  <script src="src/core/db-client.js?v=10.2"></script>
+  <script src="src/core/db-client.js?v=10.3"></script>
   <script src="src/core/teacher-service.js?v=9.8"></script>
   <script src="src/data/curriculum-kelas10.js?v=5.8"></script>
   <script src="src/data/curriculum-kelas11.js?v=5.8"></script>
@@ -1494,6 +1496,6 @@
   <script src="src/data/community-data.js?v=5.8"></script>
   <script src="src/data/indonesia-schools.js?v=9.4"></script>
   <script src="src/core/state.js?v=10.3"></script>
-  <script src="src/pages/auth-page.js?v=9.9"></script>
+  <script src="src/pages/auth-page.js?v=10.0"></script>
 </body>
 </html>

@@ -23,6 +23,14 @@
     "appId": "com.ekopuncak.desktop",
     "productName": "EkoPuncak",
     "copyright": "Copyright © 2026 EkoPuncak",
+    "protocols": [
+      {
+        "name": "EkoPuncak Protocol",
+        "schemes": [
+          "ekopuncak"
+        ]
+      }
+    ],
     "directories": {
       "output": "dist",
       "buildResources": "build"

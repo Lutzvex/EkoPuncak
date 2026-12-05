@@ -811,13 +811,66 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     isValidSchoolName,
 
     /**
-     * Memulai autentikasi Google OAuth lewat Supabase dengan redirectTo dinamis berbasis window.location.origin.
+     * Memulai autentikasi Google OAuth lewat Supabase.
+     * - Web: redirectTo dinamis berbasis window.location.origin + '/login.html'.
+     * - Desktop Electron: skipBrowserRedirect: true + redirectTo 'ekopuncak://auth-callback', lalu buka di browser OS via shell.openExternal.
      */
     async signInWithGoogle({ redirectTo = '' } = {}) {
       const sb = await waitForClient(6500);
       if (!sb || !sb.auth || typeof sb.auth.signInWithOAuth !== 'function') {
         const msg = 'Layanan autentikasi Google belum siap. Periksa koneksi internet lalu muat ulang halaman.';
         return { ok: false, error: msg, message: msg };
+      }
+
+      const desktopBridge = typeof window !== 'undefined' ? window.EKOPUNCAK_DESKTOP : null;
+      const isDesktop = Boolean(
+        (desktopBridge && desktopBridge.isDesktop === true) ||
+        (typeof window !== 'undefined' && window.location && window.location.protocol === 'app:')
+      );
+
+      if (isDesktop) {
+        const targetRedirect = String(
+          redirectTo || (desktopBridge && desktopBridge.oauthRedirectUrl) || 'ekopuncak://auth-callback'
+        ).trim();
+        try {
+          const { data, error } = await withTimeout(
+            sb.auth.signInWithOAuth({
+              provider: 'google',
+              options: {
+                redirectTo: targetRedirect,
+                skipBrowserRedirect: true,
+                queryParams: {
+                  prompt: 'select_account',
+                },
+              },
+            }),
+            10000
+          );
+          if (error) throw error;
+          const oauthUrl = data && data.url ? String(data.url) : '';
+          if (!oauthUrl) {
+            throw new Error('Tautan autentikasi Google tidak diterima dari server.');
+          }
+          if (!(desktopBridge && typeof desktopBridge.openExternalOAuth === 'function')) {
+            throw new Error('Bridge browser eksternal Desktop tidak tersedia.');
+          }
+          const opened = await desktopBridge.openExternalOAuth(oauthUrl);
+          if (!opened || !opened.ok) {
+            const openErr = (opened && opened.error) || 'Gagal membuka browser bawaan untuk masuk dengan Google.';
+            return { ok: false, error: openErr, message: openErr };
+          }
+          return {
+            ok: true,
+            url: oauthUrl,
+            provider: 'google',
+            redirectTo: targetRedirect,
+            externalBrowser: true,
+          };
+        } catch (err) {
+          const rawMsg = (err && err.message) || '';
+          const msg = /browser|bridge|tautan autentikasi/i.test(rawMsg) ? rawMsg : translateAuthError(rawMsg);
+          return { ok: false, error: msg, message: msg, detail: rawMsg };
+        }
       }
 
       const origin =
@@ -911,8 +964,16 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
     hasUrlAuthCallback(loc = (typeof window !== 'undefined' ? window.location : null)) {
       if (!loc) return false;
-      const hash = String(loc.hash || '');
-      const search = String(loc.search || '');
+      let target = loc;
+      if (typeof loc === 'string') {
+        try {
+          target = new URL(loc);
+        } catch (e) {
+          return false;
+        }
+      }
+      const hash = String(target.hash || '');
+      const search = String(target.search || '');
       return /(?:^|[#&])(access_token|refresh_token|provider_token|error|error_description)=/i.test(hash)
         || /(?:^|[?&])(code|token_hash|error|error_description)=/i.test(search)
         || /(?:^|[#&])type=(signup|email|email_change|magiclink|recovery)/i.test(hash);
@@ -920,15 +981,25 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
     /**
      * Deteksi & selesaikan sesi terverifikasi dari URL hash (#access_token=...)
-     * atau query PKCE (?code=...) baik untuk Google OAuth maupun link konfirmasi email.
+     * atau query PKCE (?code=...) baik untuk Web Google OAuth, Desktop deep-link ekopuncak://auth-callback, maupun konfirmasi email.
      */
     async consumeEmailConfirmCallback(loc = (typeof window !== 'undefined' ? window.location : null), opts = {}) {
       await waitForClient(6500);
       if (!loc) return { ok: false, none: true };
 
-      const rawHash = String(loc.hash || '').replace(/^#/, '');
+      const isStringInput = typeof loc === 'string';
+      let targetLoc = loc;
+      if (isStringInput) {
+        try {
+          targetLoc = new URL(loc);
+        } catch (e) {
+          return { ok: false, error: 'Tautan callback autentikasi tidak valid.', message: 'Tautan callback autentikasi tidak valid.' };
+        }
+      }
+
+      const rawHash = String(targetLoc.hash || '').replace(/^#/, '');
       const hashParams = new URLSearchParams(rawHash.includes('=') ? rawHash : '');
-      const queryParams = new URLSearchParams(String(loc.search || ''));
+      const queryParams = new URLSearchParams(String(targetLoc.search || ''));
 
       const cbErr = hashParams.get('error_description') || hashParams.get('error') || queryParams.get('error_description') || queryParams.get('error');
       const accessTokenVal = hashParams.get('access_token') || '';
@@ -938,10 +1009,11 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       const cbType = hashParams.get('type') || queryParams.get('type') || '';
 
       const cleanUrl = () => {
+        if (opts.skipCleanUrl || isStringInput) return;
         try {
           if (typeof history !== 'undefined' && typeof history.replaceState === 'function') {
-            const basePath = (loc.pathname || '') + (loc.pathname && loc.pathname.endsWith('app.html') ? '#dashboard' : '');
-            history.replaceState(null, '', basePath || loc.pathname || '/');
+            const basePath = (targetLoc.pathname || '') + (targetLoc.pathname && targetLoc.pathname.endsWith('app.html') ? '#dashboard' : '');
+            history.replaceState(null, '', basePath || targetLoc.pathname || '/');
           }
         } catch (e) {}
       };
@@ -1370,7 +1442,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         window.location &&
         (window.location.protocol === 'https:' || window.location.protocol === 'http:')
           ? window.location.origin
-          : 'https://ekopuncak.vercel.app';
+          : 'https://www.ekopuncak.my.id';
       const emailRedirectTo = `${redirectOrigin}/app.html`;
 
       let updatedUser = null;
@@ -2510,7 +2582,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         ? String(platform).toLowerCase()
         : (isDesktop ? 'desktop' : 'web');
       const endpoint = isDesktop
-        ? 'https://ekopuncak.vercel.app/api/feedback'
+        ? 'https://www.ekopuncak.my.id/api/feedback'
         : '/api/feedback';
 
       const token = await resolveFreshAuthBearerToken();

@@ -21,7 +21,7 @@ window.EK = window.EkoPuncak;
   const AUTH_RETRY_COOLDOWN_MS = 2000;
   const MAX_AUTH_RETRIES = 4;
 
-  const DESKTOP_API_ORIGIN = 'https://ekopuncak.vercel.app';
+  const DESKTOP_API_ORIGIN = 'https://www.ekopuncak.my.id';
   const IS_DESKTOP_APP = Boolean(
     (typeof window !== 'undefined' && window.EKOPUNCAK_DESKTOP && window.EKOPUNCAK_DESKTOP.isDesktop) ||
     (typeof window !== 'undefined' && window.location && window.location.protocol === 'app:')

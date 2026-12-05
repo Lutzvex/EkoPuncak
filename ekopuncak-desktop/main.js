@@ -4,14 +4,22 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { app, BrowserWindow, dialog, protocol, session, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, protocol, session, shell } = require('electron');
 
 const APP_SCHEME = 'app';
 const APP_HOST = 'ekopuncak';
 const APP_ORIGIN = `${APP_SCHEME}://${APP_HOST}`;
-const DESKTOP_WEB_ORIGIN = 'https://ekopuncak.vercel.app';
+const AUTH_PROTOCOL_SCHEME = 'ekopuncak';
+const AUTH_CALLBACK_IPC_CHANNEL = 'ekopuncak:auth-callback';
+const DESKTOP_WEB_ORIGIN = 'https://www.ekopuncak.my.id';
 const DESKTOP_WEB_REFERER = `${DESKTOP_WEB_ORIGIN}/`;
 const START_URL = `${APP_ORIGIN}/app.html`;
+const ALLOWED_OAUTH_HOSTS = new Set([
+  'tpmlnvzildurclxxdqkj.supabase.co',
+  'accounts.google.com',
+  'www.ekopuncak.my.id',
+  'ekopuncak.my.id',
+]);
 const YOUTUBE_EMBED_URLS = Object.freeze([
   'https://www.youtube.com/*',
   'https://youtube.com/*',
@@ -65,6 +73,124 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 let mainWindow = null;
+let pendingAuthCallbackUrl = '';
+
+function isValidAuthCallbackUrl(rawUrl) {
+  const str = String(rawUrl || '').trim();
+  if (!str || str.length > 4096) return false;
+  try {
+    const parsed = new URL(str);
+    if (parsed.protocol !== `${AUTH_PROTOCOL_SCHEME}:`) return false;
+    const host = String(parsed.hostname || '').toLowerCase();
+    const pathname = String(parsed.pathname || '').toLowerCase();
+    return host === 'auth-callback' || pathname === '/auth-callback' || pathname.startsWith('/auth-callback/');
+  } catch (e) {
+    return false;
+  }
+}
+
+function extractDeepLinkUrl(argv) {
+  if (!Array.isArray(argv)) return '';
+  for (const arg of argv) {
+    if (typeof arg !== 'string') continue;
+    const cleaned = arg.trim().replace(/^["']|["']$/g, '');
+    if (/^ekopuncak:\/\//i.test(cleaned) && isValidAuthCallbackUrl(cleaned)) {
+      return cleaned;
+    }
+  }
+  return '';
+}
+
+function isAllowedExternalOAuthUrl(rawUrl) {
+  const str = String(rawUrl || '').trim();
+  if (!str || str.length > 4096) return false;
+  try {
+    const parsed = new URL(str);
+    if (parsed.protocol !== 'https:') return false;
+    return ALLOWED_OAUTH_HOSTS.has(parsed.hostname.toLowerCase());
+  } catch (e) {
+    return false;
+  }
+}
+
+function registerDeepLinkProtocol() {
+  try {
+    if (process.defaultApp) {
+      if (process.argv.length >= 2) {
+        app.setAsDefaultProtocolClient(
+          AUTH_PROTOCOL_SCHEME,
+          process.execPath,
+          [path.resolve(process.argv[1])]
+        );
+      }
+    } else {
+      app.setAsDefaultProtocolClient(AUTH_PROTOCOL_SCHEME);
+    }
+  } catch (e) {
+    console.warn('[EkoPuncak Desktop] Gagal mendaftarkan protokol ekopuncak://:', e && e.message);
+  }
+}
+
+function focusMainWindow() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  if (!mainWindow.isVisible()) mainWindow.show();
+  if (process.platform === 'win32') {
+    try {
+      mainWindow.setAlwaysOnTop(true);
+      mainWindow.focus();
+      mainWindow.setAlwaysOnTop(false);
+    } catch (e) {
+      mainWindow.focus();
+    }
+  } else {
+    mainWindow.focus();
+  }
+}
+
+function handleIncomingAuthCallback(rawUrl) {
+  if (!isValidAuthCallbackUrl(rawUrl)) return false;
+  pendingAuthCallbackUrl = String(rawUrl).trim();
+  focusMainWindow();
+
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    return true;
+  }
+
+  const currentUrl = String(mainWindow.webContents.getURL() || '');
+  const onLoginPage = /^app:\/\/ekopuncak\/login(?:\.html)?(?:[?#]|$)/i.test(currentUrl);
+  if (onLoginPage && !mainWindow.webContents.isLoading()) {
+    mainWindow.webContents.send(AUTH_CALLBACK_IPC_CHANNEL, pendingAuthCallbackUrl);
+  } else if (!onLoginPage) {
+    mainWindow
+      .loadURL(`${APP_ORIGIN}/login.html?mode=login&oauth_callback=1`)
+      .catch(() => {});
+  }
+  return true;
+}
+
+function registerAuthIpcHandlers() {
+  ipcMain.handle('ekopuncak:open-external-oauth', async (_event, rawUrl) => {
+    if (!isAllowedExternalOAuthUrl(rawUrl)) {
+      return { ok: false, error: 'URL autentikasi Google tidak diizinkan.' };
+    }
+    try {
+      await shell.openExternal(String(rawUrl).trim());
+      return { ok: true };
+    } catch (err) {
+      return {
+        ok: false,
+        error: (err && err.message) || 'Gagal membuka browser bawaan untuk masuk dengan Google.',
+      };
+    }
+  });
+
+  ipcMain.handle('ekopuncak:consume-pending-auth-callback', () => {
+    const url = pendingAuthCallbackUrl;
+    pendingAuthCallbackUrl = '';
+    return url;
+  });
+}
 
 function tryResolveFileWithin(baseDir, relPath) {
   const fullPath = path.resolve(baseDir, relPath);
@@ -234,6 +360,11 @@ function createMainWindow() {
   });
 
   win.webContents.on('will-navigate', (event, targetUrl) => {
+    if (isValidAuthCallbackUrl(targetUrl)) {
+      event.preventDefault();
+      handleIncomingAuthCallback(targetUrl);
+      return;
+    }
     if (isExternalHttpUrl(targetUrl)) {
       event.preventDefault();
       shell.openExternal(targetUrl).catch(() => {});
@@ -251,7 +382,10 @@ function createMainWindow() {
     if (mainWindow === win) mainWindow = null;
   });
 
-  win.loadURL(START_URL).catch(() => {
+  const initialUrl = pendingAuthCallbackUrl
+    ? `${APP_ORIGIN}/login.html?mode=login&oauth_callback=1`
+    : START_URL;
+  win.loadURL(initialUrl).catch(() => {
     win.loadFile(path.join(__dirname, 'offline.html')).catch(() => {});
   });
 
@@ -355,19 +489,38 @@ function setupYoutubeEmbedHeaders() {
   );
 }
 
+const initialDeepLink = extractDeepLinkUrl(process.argv);
+if (initialDeepLink) {
+  pendingAuthCallbackUrl = initialDeepLink;
+}
+
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
-    if (mainWindow) {
-      if (mainWindow.isMinimized()) mainWindow.restore();
-      mainWindow.focus();
+  app.on('second-instance', (_event, commandLine) => {
+    const deepLink = extractDeepLinkUrl(commandLine);
+    if (deepLink) {
+      handleIncomingAuthCallback(deepLink);
+    } else {
+      focusMainWindow();
+    }
+  });
+
+  // macOS deep-link callback (ekopuncak://auth-callback?...)
+  app.on('open-url', (event, url) => {
+    event.preventDefault();
+    if (isValidAuthCallbackUrl(url)) {
+      handleIncomingAuthCallback(url);
+    } else {
+      focusMainWindow();
     }
   });
 
   app.whenReady().then(() => {
+    registerDeepLinkProtocol();
     registerAppProtocol();
+    registerAuthIpcHandlers();
     setupYoutubeEmbedHeaders();
     const win = createMainWindow();
     setupAutoUpdater(win);

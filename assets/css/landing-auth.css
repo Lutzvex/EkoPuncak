@@ -3610,10 +3610,6 @@ html[data-theme="dark"] .auth-demo-btn:hover:not(:disabled):not(.auth-btn-launch
   display: none !important;
 }
 
-html[data-desktop-app="1"] .auth-oauth-section {
-  display: none !important;
-}
-
 .auth-or-divider {
   display: flex;
   align-items: center;

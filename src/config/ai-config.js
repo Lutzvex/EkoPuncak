@@ -5,7 +5,7 @@ window.EK = window.EkoPuncak;
 (function () {
   const EK = window.EkoPuncak;
   const STORAGE_KEY = 'ekopuncak_ai_api_config';
-  const DESKTOP_API_ORIGIN = 'https://ekopuncak.vercel.app';
+  const DESKTOP_API_ORIGIN = 'https://www.ekopuncak.my.id';
   const IS_DESKTOP_APP = Boolean(
     (typeof window !== 'undefined' && window.EKOPUNCAK_DESKTOP && window.EKOPUNCAK_DESKTOP.isDesktop) ||
     (typeof window !== 'undefined' && window.location && window.location.protocol === 'app:')

@@ -113,6 +113,8 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     let isVerifyingOtp = false;
     let isOAuthStarting = false;
     let isSavingOAuthProfile = false;
+    let isProcessingDesktopCallback = false;
+    let lastHandledDesktopCallbackUrl = '';
     let otpMode = false;
     let otpCountdown = 60;
     let otpTimerId = null;
@@ -431,15 +433,10 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         hideEl(btnSwitchStudentLogin);
         showEl(loginFooterStudentLink, 'inline');
         hideEl(loginFooterTeacherLink);
-        if (!isDesktopApp) {
-          showEl(loginGoogleOAuthWrap, 'block');
-        } else {
-          hideEl(loginGoogleOAuthWrap);
-        }
+        showEl(loginGoogleOAuthWrap, 'block');
       }
       if (regGoogleOAuthWrap) {
-        if (isDesktopApp) hideEl(regGoogleOAuthWrap);
-        else showEl(regGoogleOAuthWrap, 'block');
+        showEl(regGoogleOAuthWrap, 'block');
       }
 
       if (loginWelcomeTitle) {
@@ -2058,14 +2055,22 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         oauthSchoolInp.value = existingSchool;
         oauthSchoolInp.dispatchEvent(new Event('input', { bubbles: true }));
       }
+      const draftGrade = isDesktopApp && desktopOnboardingDraft && [10, 11, 12].includes(Number(desktopOnboardingDraft.grade))
+        ? Number(desktopOnboardingDraft.grade)
+        : 0;
       if (ctx.check && ctx.check.hasGrade && [10, 11, 12].includes(ctx.check.grade)) {
         selectOAuthGradeCard(String(ctx.check.grade), false);
+      } else if (draftGrade) {
+        selectOAuthGradeCard(String(draftGrade), false);
       } else {
         selectOAuthGradeCard('', false);
       }
-      const presetTarget = ctx.check && [100, 200, 300, 500].includes(Number(ctx.check.dailyTarget))
+      const draftTarget = isDesktopApp && desktopOnboardingDraft
+        ? Number(desktopOnboardingDraft.dailyXpTarget || desktopOnboardingDraft.dailyTarget)
+        : 0;
+      const presetTarget = ctx.check && ctx.check.hasDailyTarget && [100, 200, 300, 500].includes(Number(ctx.check.dailyTarget))
         ? String(ctx.check.dailyTarget)
-        : '200';
+        : ([100, 200, 300, 500].includes(draftTarget) ? String(draftTarget) : '200');
       selectOAuthTargetPill(presetTarget, false);
 
       if (oauthProfileSubmitBtn) {
@@ -2117,7 +2122,10 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       setGoogleBtnsLoading(true, btn);
       saveOAuthIntent({ provider: 'google', role: 'student', mode: authMode });
 
-      const redirectTo = `${window.location.origin}/login.html`;
+      const desktopBridge = window.EKOPUNCAK_DESKTOP;
+      const redirectTo = isDesktopApp
+        ? ((desktopBridge && desktopBridge.oauthRedirectUrl) || 'ekopuncak://auth-callback')
+        : `${window.location.origin}/login.html`;
       const res = await EK.db.auth.signInWithGoogle({ redirectTo });
       if (!res || !res.ok) {
         isOAuthStarting = false;
@@ -2128,6 +2136,21 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           type: 'error',
           sub: (res && res.error) || 'Periksa koneksi internet Anda lalu coba lagi.',
         });
+        return;
+      }
+
+      if (res.externalBrowser) {
+        u.toast('Browser Dibuka untuk Masuk Google', {
+          type: 'info',
+          sub: 'Selesaikan masuk akun Google di browser bawaan. Jendela EkoPuncak akan terbuka kembali otomatis.',
+        });
+        /* Pulihkan tombol setelah browser terbuka agar pengguna bisa mencoba ulang bila menutup tab browser */
+        setTimeout(() => {
+          if (isOAuthStarting && !isProcessingDesktopCallback && !isLaunching) {
+            isOAuthStarting = false;
+            setGoogleBtnsLoading(false);
+          }
+        }, 2500);
         return;
       }
 
@@ -2235,6 +2258,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         profileCompleted: true,
       };
 
+      const desktopOnboardingPrefs = isDesktopApp ? buildDesktopOnboardingPrefs(grade, dailyTarget) : null;
       const completedUserObj = {
         id: uid,
         email: cleanEmail,
@@ -2255,6 +2279,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         avatarConfig,
         role: 'student',
         profileCompleted: true,
+        onboarding: desktopOnboardingPrefs,
       };
 
       try {
@@ -2346,6 +2371,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         }
 
         isSavingOAuthProfile = false;
+        clearDesktopOnboardingDraft();
         closeOAuthProfileModal();
 
         if (EK.audio && typeof EK.audio.summit === 'function') EK.audio.summit();
@@ -2578,8 +2604,81 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       launchSummitTransition(null, finalUser);
     }
 
+    async function handleDesktopAuthCallbackUrl(rawCallbackUrl) {
+      const cbStr = String(rawCallbackUrl || '').trim();
+      if (!cbStr || isProcessingDesktopCallback || isLaunching) return;
+      if (cbStr === lastHandledDesktopCallbackUrl) return;
+      if (!(EK.db && EK.db.auth && typeof EK.db.auth.consumeEmailConfirmCallback === 'function')) return;
+
+      isProcessingDesktopCallback = true;
+      lastHandledDesktopCallbackUrl = cbStr;
+      isOAuthStarting = false;
+      setGoogleBtnsLoading(false);
+
+      /* Kosongkan antrian pending di main process jika listener dipicu lewat push IPC */
+      try {
+        if (window.EKOPUNCAK_DESKTOP && typeof window.EKOPUNCAK_DESKTOP.consumePendingAuthCallback === 'function') {
+          await window.EKOPUNCAK_DESKTOP.consumePendingAuthCallback();
+        }
+      } catch (e) {}
+
+      const oauthIntent = consumeOAuthIntent();
+      showCallbackLoading(
+        'Memverifikasi Akun Google...',
+        'Menerima sesi aman dari browser bawaan dan memeriksa profil pendakimu...'
+      );
+
+      try {
+        const cbRes = await EK.db.auth.consumeEmailConfirmCallback(cbStr, {
+          deferLocalSession: true,
+          skipCleanUrl: true,
+        });
+        if (!cbRes || cbRes.none) {
+          hideCallbackLoading();
+          renderAuthView({ instant: true });
+          return;
+        }
+        if (!cbRes.ok) {
+          hideCallbackLoading();
+          renderAuthView({ instant: true });
+          if (EK.audio && typeof EK.audio.wrong === 'function') EK.audio.wrong();
+          u.toast('Masuk dengan Google', {
+            type: 'error',
+            sub: cbRes.error || 'Sesi autentikasi Google gagal diproses. Silakan coba lagi.',
+          });
+          return;
+        }
+        await completeAuthenticatedCallback({
+          authUser: cbRes.authUser,
+          accessToken: cbRes.accessToken || '',
+          cbUser: cbRes.user,
+          isGoogle: true,
+          intentRole: (oauthIntent && oauthIntent.role) || roleQuery || '',
+        });
+      } finally {
+        isProcessingDesktopCallback = false;
+      }
+    }
+
+    if (isDesktopApp && window.EKOPUNCAK_DESKTOP && typeof window.EKOPUNCAK_DESKTOP.onAuthCallback === 'function') {
+      window.EKOPUNCAK_DESKTOP.onAuthCallback((cbUrl) => {
+        handleDesktopAuthCallbackUrl(cbUrl);
+      });
+    }
+
     async function handleEmailConfirmRedirect() {
       if (!(EK.db && EK.db.auth)) return;
+
+      /* Prioritas 1 (Desktop Electron): cek callback deep-link ekopuncak://auth-callback yang tertunda di main process */
+      if (isDesktopApp && window.EKOPUNCAK_DESKTOP && typeof window.EKOPUNCAK_DESKTOP.consumePendingAuthCallback === 'function') {
+        try {
+          const pendingDesktopUrl = await window.EKOPUNCAK_DESKTOP.consumePendingAuthCallback();
+          if (pendingDesktopUrl) {
+            await handleDesktopAuthCallbackUrl(pendingDesktopUrl);
+            return;
+          }
+        } catch (e) {}
+      }
 
       const hasCallback = typeof EK.db.auth.hasUrlAuthCallback === 'function' && EK.db.auth.hasUrlAuthCallback();
       const wantsCompleteProfile = params.get('complete_profile') === '1';
@@ -2656,6 +2755,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       openOAuthProfileModal,
       closeOAuthProfileModal,
       startGoogleOAuth,
+      handleDesktopAuthCallbackUrl,
       isValidEmail,
       evaluatePasswordStrength,
       handleEmailConfirmRedirect,
