@@ -4,3 +4,5 @@ Disallow: /api/
 Disallow: /uninstall.html
 
 Sitemap: https://www.ekopuncak.my.id/sitemap.xml
+
+# preview check
