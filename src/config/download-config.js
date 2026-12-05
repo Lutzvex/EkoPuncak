@@ -5,8 +5,8 @@
   const DOWNLOAD_CONFIG = Object.freeze({
     version: 'v1.0.0',
     updatedAt: 'Desember 2026',
-    androidApkUrl: 'https://github.com/Lutzvex/EkoPuncak/releases/download/v1.0.0/EkoPuncak-v1.0.0.apk.apk',
-    androidFileSize: '~138 MB · Android 8.0+ (HP & Tablet)',
+    androidApkUrl: 'https://github.com/Lutzvex/EkoPuncak/releases/download/v1.0.0/EkoPuncak-v1.0.0.apk',
+    androidFileSize: '~149 MB · Android 8.0+ (HP & Tablet)',
     iosStoreOrTestFlightUrl: '',
     supportedDevices: 'Mendukung Web, Desktop (Windows, macOS, Linux), Android, iPhone & iPad',
 
