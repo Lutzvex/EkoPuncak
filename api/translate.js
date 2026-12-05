@@ -7,6 +7,8 @@ const https = require('node:https');
 const DEFAULT_SUPABASE_ORIGIN = 'https://tpmlnvzildurclxxdqkj.supabase.co';
 
 const DEFAULT_ALLOWED_ORIGINS = [
+  'https://www.ekopuncak.my.id',
+  'https://ekopuncak.my.id',
   'https://ekopuncak.vercel.app',
   'https://www.ekopuncak.vercel.app',
   'https://ekopuncak.id',
@@ -14,10 +16,16 @@ const DEFAULT_ALLOWED_ORIGINS = [
   'app://ekopuncak',
 ];
 
-const EXTRA_ALLOWED_ORIGINS = String(process.env.ALLOWED_ORIGINS || '')
-  .split(',')
-  .map((s) => s.trim())
-  .filter(Boolean);
+function normalizeOriginValue(rawOrigin) {
+  return cleanEnv(rawOrigin).replace(/\/+$/, '').toLowerCase();
+}
+
+function getExtraAllowedOrigins() {
+  return String(process.env.ALLOWED_ORIGINS || '')
+    .split(/[\r\n,;]+/)
+    .map((s) => normalizeOriginValue(s))
+    .filter(Boolean);
+}
 
 const TOTAL_REQUEST_BUDGET_MS = 11500;
 const PRIMARY_GROQ_TIMEOUT_MS = 5000;
@@ -180,8 +188,9 @@ function getHeaderCaseInsensitive(headers, name) {
 
 function isAllowedOrigin(origin) {
   if (!origin) return false;
-  const clean = String(origin).trim().replace(/\/+$/, '');
-  if (DEFAULT_ALLOWED_ORIGINS.includes(clean) || EXTRA_ALLOWED_ORIGINS.includes(clean)) {
+  const clean = normalizeOriginValue(origin);
+  if (!clean) return false;
+  if (DEFAULT_ALLOWED_ORIGINS.includes(clean) || getExtraAllowedOrigins().includes(clean)) {
     return true;
   }
   if (/^https:\/\/ekopuncak(?:-[a-z0-9-]+)?\.vercel\.app$/i.test(clean)) {
@@ -190,14 +199,14 @@ function isAllowedOrigin(origin) {
   if (/^https:\/\/[a-z0-9-]+-ekopuncak[a-z0-9-]*\.vercel\.app$/i.test(clean)) {
     return true;
   }
-  if (process.env.VERCEL_ENV !== 'production' && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(clean)) {
+  if (process.env.VERCEL_ENV !== 'production' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(clean)) {
     return true;
   }
   return false;
 }
 
 function applySecurityAndCorsHeaders(req, res) {
-  const origin = req.headers && req.headers.origin ? String(req.headers.origin).trim() : '';
+  const origin = getHeaderCaseInsensitive(req && req.headers, 'origin').trim();
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');

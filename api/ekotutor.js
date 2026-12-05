@@ -107,6 +107,8 @@ function getHeaderCaseInsensitive(headers, name) {
 }
 
 const DEFAULT_ALLOWED_ORIGINS = [
+  'https://www.ekopuncak.my.id',
+  'https://ekopuncak.my.id',
   'https://ekopuncak.vercel.app',
   'https://www.ekopuncak.vercel.app',
   'https://ekopuncak.id',
@@ -114,10 +116,16 @@ const DEFAULT_ALLOWED_ORIGINS = [
   'app://ekopuncak',
 ];
 
-const EXTRA_ALLOWED_ORIGINS = String(process.env.ALLOWED_ORIGINS || '')
-  .split(',')
-  .map((s) => s.trim())
-  .filter(Boolean);
+function normalizeOriginValue(rawOrigin) {
+  return cleanEnv(rawOrigin).replace(/\/+$/, '').toLowerCase();
+}
+
+function getExtraAllowedOrigins() {
+  return String(process.env.ALLOWED_ORIGINS || '')
+    .split(/[\r\n,;]+/)
+    .map((s) => normalizeOriginValue(s))
+    .filter(Boolean);
+}
 
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX_REQUESTS = Math.max(5, Number(process.env.AI_RATE_LIMIT_PER_MIN) || 20);
@@ -149,23 +157,27 @@ const tokenUserCache = new Map();
 
 function isAllowedOrigin(origin) {
   if (!origin) return false;
-  const clean = String(origin).trim().replace(/\/+$/, '');
-  if (DEFAULT_ALLOWED_ORIGINS.includes(clean) || EXTRA_ALLOWED_ORIGINS.includes(clean)) {
+  const clean = normalizeOriginValue(origin);
+  if (!clean) return false;
+  if (DEFAULT_ALLOWED_ORIGINS.includes(clean) || getExtraAllowedOrigins().includes(clean)) {
     return true;
   }
   // Preview deployment Vercel khusus proyek ekopuncak
   if (/^https:\/\/ekopuncak(?:-[a-z0-9-]+)?\.vercel\.app$/i.test(clean)) {
     return true;
   }
+  if (/^https:\/\/[a-z0-9-]+-ekopuncak[a-z0-9-]*\.vercel\.app$/i.test(clean)) {
+    return true;
+  }
   // Izinkan localhost hanya jika lingkungan non-produksi
-  if (process.env.VERCEL_ENV !== 'production' && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(clean)) {
+  if (process.env.VERCEL_ENV !== 'production' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(clean)) {
     return true;
   }
   return false;
 }
 
 function applySecurityAndCorsHeaders(req, res) {
-  const origin = req.headers.origin ? String(req.headers.origin).trim() : '';
+  const origin = getHeaderCaseInsensitive(req && req.headers, 'origin').trim();
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');

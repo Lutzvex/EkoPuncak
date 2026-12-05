@@ -6302,3 +6302,207 @@ html[data-reduce-motion="true"] .rank-up-aura {
     max-width: 90%;
   }
 }
+
+/* ==========================================================================
+   Perbaikan Layout Mobile Responsif App (#mountain, #learning & seluruh tab)
+   Mencegah kolom teks terjepit saat flex-1 + min-width:0 bersanding panel kanan
+   ========================================================================== */
+@media (max-width: 768px) {
+  /* 1. #mountain — Hero Peta Ekspedisi & Tombol Paspor Puncak */
+  html[data-page-scope="app"] .mtn-exp-hero {
+    padding: 18px 16px;
+    border-radius: 20px;
+    overflow-wrap: break-word;
+    word-break: normal;
+  }
+  html[data-page-scope="app"] .mtn-exp-hero > .flex {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 14px !important;
+  }
+  html[data-page-scope="app"] .mtn-exp-hero > .flex > div {
+    flex: 0 0 auto !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    align-items: stretch !important;
+  }
+  html[data-page-scope="app"] .mtn-exp-hero h2,
+  html[data-page-scope="app"] .mtn-exp-hero p {
+    width: 100%;
+    max-width: 100% !important;
+    min-width: 0;
+    overflow-wrap: break-word;
+    word-break: normal;
+  }
+  html[data-page-scope="app"] .mtn-exp-hero .badge {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: break-word;
+    word-break: normal;
+  }
+  html[data-page-scope="app"] .mtn-exp-hero .mtn-audio-bar {
+    display: flex;
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  html[data-page-scope="app"] .mtn-exp-hero .mtn-audio-pill {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  html[data-page-scope="app"] .mtn-exp-hero .mtn-passport-btn {
+    width: 100% !important;
+    min-width: 0;
+    justify-content: center;
+    text-align: center;
+    padding: 10px 14px;
+  }
+  html[data-page-scope="app"] .mtn-exp-hero-stats {
+    gap: 10px;
+    margin-top: 14px;
+  }
+  html[data-page-scope="app"] .mtn-exp-stat {
+    min-width: 0;
+    padding: 10px 11px;
+    gap: 8px;
+  }
+  html[data-page-scope="app"] .mtn-exp-stat > div {
+    min-width: 0;
+    flex: 1 1 0%;
+  }
+  html[data-page-scope="app"] .mtn-exp-stat-val {
+    font-size: 16px;
+    overflow-wrap: break-word;
+    word-break: normal;
+  }
+  html[data-page-scope="app"] .mtn-exp-stat-lbl {
+    line-height: 1.25;
+    overflow-wrap: break-word;
+    word-break: normal;
+  }
+  html[data-page-scope="app"] .mtn-level-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  html[data-page-scope="app"] .mtn-level-head > div {
+    width: 100%;
+    min-width: 0;
+  }
+  html[data-page-scope="app"] .mtn-level-title,
+  html[data-page-scope="app"] .mtn-level-sub {
+    overflow-wrap: break-word;
+    word-break: normal;
+  }
+
+  /* 2. #learning — Chapter Reader Header, Banner Kurikulum, Banner PDF & Kartu Bab */
+  html[data-page-scope="app"] #view .flex:has(> [data-ch-prog-summary]),
+  html[data-page-scope="app"] #view .view-enter > section.card > .flex.items-start.justify-between.flex-wrap,
+  html[data-page-scope="app"] #view .flex:has(> .learn-search-box),
+  html[data-page-scope="app"] #view .tb-official-banner > .flex {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 14px !important;
+  }
+  html[data-page-scope="app"] #view .flex:has(> [data-ch-prog-summary]) > .flex-1,
+  html[data-page-scope="app"] #view .view-enter > section.card > .flex.items-start.justify-between.flex-wrap > .flex-1,
+  html[data-page-scope="app"] #view .flex:has(> .learn-search-box) > .flex-1,
+  html[data-page-scope="app"] #view .tb-official-banner > .flex > .flex-1 {
+    flex: 0 0 auto !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+  html[data-page-scope="app"] #view [data-ch-prog-summary] {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    padding-top: 12px;
+    border-top: 1.5px dashed var(--line);
+  }
+  html[data-page-scope="app"] #view [data-ch-prog-summary] > div:last-child {
+    min-width: 0;
+    flex: 1 1 0%;
+  }
+  html[data-page-scope="app"] .learn-search-box {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  html[data-page-scope="app"] .chapter-card {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    overflow-wrap: break-word;
+    word-break: normal;
+  }
+  html[data-page-scope="app"] .chapter-body {
+    min-width: 0;
+    overflow-wrap: break-word;
+    word-break: normal;
+  }
+  html[data-page-scope="app"] .chapter-body > .flex {
+    min-width: 0;
+    max-width: 100%;
+  }
+  html[data-page-scope="app"] .chapter-body > .flex > .min-w-0 {
+    flex: 1 1 0%;
+    min-width: 0;
+    max-width: 100%;
+  }
+  html[data-page-scope="app"] .chapter-card .h-card,
+  html[data-page-scope="app"] .chapter-card p,
+  html[data-page-scope="app"] .tb-slice-title,
+  html[data-page-scope="app"] .tb-slice-sub,
+  html[data-page-scope="app"] #view .h-page,
+  html[data-page-scope="app"] #view .h-section,
+  html[data-page-scope="app"] #view .h-card,
+  html[data-page-scope="app"] #view .reader,
+  html[data-page-scope="app"] #view .reader p,
+  html[data-page-scope="app"] #view .reader h3 {
+    overflow-wrap: break-word;
+    word-break: normal;
+    hyphens: none;
+  }
+}
+
+@media (max-width: 640px) {
+  html[data-page-scope="app"] .chapter-body {
+    padding: 16px;
+  }
+  html[data-page-scope="app"] .video-cat-grid {
+    grid-template-columns: 1fr;
+  }
+  html[data-page-scope="app"] .mtn-card-grid,
+  html[data-page-scope="app"] .mtn-card-grid.single-col {
+    grid-template-columns: 1fr;
+  }
+  /* Peta pos dalam gunung agar kartu pos tidak terpotong di viewport 390px */
+  html[data-page-scope="app"] .mtn-inside-topbar {
+    padding: 12px 14px;
+  }
+  html[data-page-scope="app"] .mtn-inside-content {
+    padding: 14px 10px;
+  }
+  html[data-page-scope="app"] .mtn-chest-banner {
+    padding: 12px 14px;
+  }
+  html[data-page-scope="app"] .mtn-pos-row {
+    padding: 0 4px;
+    justify-content: center !important;
+  }
+  html[data-page-scope="app"] .mtn-pos-row > div {
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    gap: 10px !important;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    justify-content: center;
+  }
+  html[data-page-scope="app"] .mtn-pos-info-card {
+    flex: 1 1 0%;
+    min-width: 0;
+    max-width: calc(100% - 72px);
+  }
+}

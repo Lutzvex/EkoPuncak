@@ -93,10 +93,14 @@ function cleanEnv(val) {
     .trim();
 }
 
+function normalizeOriginValue(rawOrigin) {
+  return cleanEnv(rawOrigin).replace(/\/+$/, '').toLowerCase();
+}
+
 function getExtraAllowedOrigins() {
   return String(process.env.ALLOWED_ORIGINS || '')
-    .split(',')
-    .map((s) => s.trim().replace(/\/+$/, ''))
+    .split(/[\r\n,;]+/)
+    .map((s) => normalizeOriginValue(s))
     .filter(Boolean);
 }
 
@@ -162,7 +166,8 @@ function getHeaderCaseInsensitive(headers, name) {
 
 function isAllowedOrigin(origin) {
   if (!origin) return false;
-  const clean = String(origin).trim().replace(/\/+$/, '');
+  const clean = normalizeOriginValue(origin);
+  if (!clean) return false;
   if (DEFAULT_ALLOWED_ORIGINS.includes(clean) || getExtraAllowedOrigins().includes(clean)) {
     return true;
   }
@@ -172,14 +177,14 @@ function isAllowedOrigin(origin) {
   if (/^https:\/\/[a-z0-9-]+-ekopuncak[a-z0-9-]*\.vercel\.app$/i.test(clean)) {
     return true;
   }
-  if (process.env.VERCEL_ENV !== 'production' && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(clean)) {
+  if (process.env.VERCEL_ENV !== 'production' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(clean)) {
     return true;
   }
   return false;
 }
 
 function applySecurityAndCorsHeaders(req, res) {
-  const origin = req.headers && req.headers.origin ? String(req.headers.origin).trim() : '';
+  const origin = getHeaderCaseInsensitive(req && req.headers, 'origin').trim();
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -198,7 +203,7 @@ function applySecurityAndCorsHeaders(req, res) {
 
 function isAllowedUninstallOrigin(origin) {
   if (!origin) return false;
-  const clean = String(origin).trim().replace(/\/+$/, '');
+  const clean = normalizeOriginValue(origin);
   if (!clean) return false;
   if (UNINSTALL_ALLOWED_WEB_ORIGINS.includes(clean)) {
     return true;
@@ -213,7 +218,7 @@ function isAllowedUninstallOrigin(origin) {
   if (/^https:\/\/[a-z0-9-]+-ekopuncak[a-z0-9-]*\.vercel\.app$/i.test(clean)) {
     return true;
   }
-  if (process.env.VERCEL_ENV !== 'production' && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(clean)) {
+  if (process.env.VERCEL_ENV !== 'production' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(clean)) {
     return true;
   }
   return false;

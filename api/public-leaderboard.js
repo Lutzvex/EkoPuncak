@@ -6,6 +6,16 @@
 const DEFAULT_SUPABASE_ORIGIN = 'https://tpmlnvzildurclxxdqkj.supabase.co';
 const FETCH_TIMEOUT_MS = 6500;
 
+const DEFAULT_ALLOWED_ORIGINS = [
+  'https://www.ekopuncak.my.id',
+  'https://ekopuncak.my.id',
+  'https://ekopuncak.vercel.app',
+  'https://www.ekopuncak.vercel.app',
+  'https://ekopuncak.id',
+  'https://www.ekopuncak.id',
+  'app://ekopuncak',
+];
+
 const LEAGUE_TIERS = Object.freeze([
   Object.freeze({ id: 'bronze',   slug: 'perunggu', name: 'Liga Perunggu', shortName: 'Perunggu', minXP: 0,     resetStartXp: 0,     icon: 'public/assets/ranks/rank_bronze.png' }),
   Object.freeze({ id: 'silver',   slug: 'perak',    name: 'Liga Perak',    shortName: 'Perak',    minXP: 1500,  resetStartXp: 0,     icon: 'public/assets/ranks/rank_silver.png' }),
@@ -213,11 +223,65 @@ function mapPublicRow(rawRow, activeSeasonId) {
   };
 }
 
+function normalizeOriginValue(rawOrigin) {
+  return cleanEnv(rawOrigin).replace(/\/+$/, '').toLowerCase();
+}
+
+function getExtraAllowedOrigins() {
+  return String(process.env.ALLOWED_ORIGINS || '')
+    .split(/[\r\n,;]+/)
+    .map((s) => normalizeOriginValue(s))
+    .filter(Boolean);
+}
+
+function getHeaderCaseInsensitive(headers, name) {
+  if (!headers || typeof headers !== 'object') return '';
+  const lower = String(name || '').toLowerCase();
+  const direct = headers[lower] ?? headers[name];
+  if (direct !== undefined && direct !== null) {
+    return Array.isArray(direct) ? String(direct[0] || '') : String(direct);
+  }
+  for (const [k, v] of Object.entries(headers)) {
+    if (String(k).toLowerCase() === lower) {
+      return Array.isArray(v) ? String(v[0] || '') : String(v ?? '');
+    }
+  }
+  return '';
+}
+
+function isAllowedOrigin(origin) {
+  if (!origin) return false;
+  const clean = normalizeOriginValue(origin);
+  if (!clean) return false;
+  if (DEFAULT_ALLOWED_ORIGINS.includes(clean) || getExtraAllowedOrigins().includes(clean)) {
+    return true;
+  }
+  if (/^https:\/\/ekopuncak(?:-[a-z0-9-]+)?\.vercel\.app$/i.test(clean)) {
+    return true;
+  }
+  if (/^https:\/\/[a-z0-9-]+-ekopuncak[a-z0-9-]*\.vercel\.app$/i.test(clean)) {
+    return true;
+  }
+  if (process.env.VERCEL_ENV !== 'production' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(clean)) {
+    return true;
+  }
+  return false;
+}
+
 module.exports = async function handler(req, res) {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Robots-Tag', 'noindex');
   res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=60');
+  res.setHeader('Vary', 'Origin');
+
+  const origin = getHeaderCaseInsensitive(req && req.headers, 'origin').trim();
+  if (origin && isAllowedOrigin(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.setHeader('Access-Control-Max-Age', '600');
+  }
 
   if (req.method === 'OPTIONS') {
     res.setHeader('Allow', 'GET, HEAD, OPTIONS');
