@@ -52,11 +52,168 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     ],
   });
 
-  const PREVIEW_LEADERBOARD = [
-    { name: 'Nadia Putri', school: 'SMAN 8 Jakarta', grade: 12, xp: 5420, streak: 14, initials: 'NP', color: '#10B981', tier: 'Liga Emas' },
-    { name: 'Bagas Prakoso', school: 'SMAN 3 Bandung', grade: 11, xp: 4890, streak: 11, initials: 'BP', color: '#0EA5E9', tier: 'Liga Emas' },
-    { name: 'Citra Lestari', school: 'SMAN 5 Surabaya', grade: 10, xp: 4310, streak: 9, initials: 'CL', color: '#6366F1', tier: 'Liga Emas' },
-  ];
+  const LEAGUE_TIERS = Object.freeze([
+    { id: 'bronze',   slug: 'perunggu', name: 'Liga Perunggu', shortName: 'Perunggu', minXP: 0,     resetStartXp: 0,     icon: 'public/assets/ranks/rank_bronze.png',   pillCls: 'is-bronze' },
+    { id: 'silver',   slug: 'perak',    name: 'Liga Perak',    shortName: 'Perak',    minXP: 1500,  resetStartXp: 0,     icon: 'public/assets/ranks/rank_silver.png',   pillCls: 'is-silver' },
+    { id: 'gold',     slug: 'emas',     name: 'Liga Emas',     shortName: 'Emas',     minXP: 4000,  resetStartXp: 1500,  icon: 'public/assets/ranks/rank_gold.png',     pillCls: 'is-gold' },
+    { id: 'sapphire', slug: 'safir',    name: 'Liga Safir',    shortName: 'Safir',    minXP: 8000,  resetStartXp: 1500,  icon: 'public/assets/ranks/rank_sapphire.png', pillCls: 'is-safir' },
+    { id: 'emerald',  slug: 'zamrud',   name: 'Liga Zamrud',   shortName: 'Zamrud',   minXP: 15000, resetStartXp: 4000,  icon: 'public/assets/ranks/rank_emerald.png',  pillCls: 'is-zamrud' },
+    { id: 'diamond',  slug: 'berlian',  name: 'Liga Berlian',  shortName: 'Berlian',  minXP: 25000, resetStartXp: 8000,  icon: 'public/assets/ranks/rank_diamond.png',  pillCls: 'is-berlian' },
+    { id: 'zenith',   slug: 'zenit',    name: 'Liga Zenit',    shortName: 'Zenit',    minXP: 40000, resetStartXp: 15000, icon: 'public/assets/ranks/rank_zenith.png',   pillCls: 'is-zenit' },
+  ]);
+
+  function resolveLeagueMeta(leagueInput, seasonXp = 0) {
+    if (leagueInput && typeof leagueInput === 'object' && leagueInput.id) {
+      const hit = LEAGUE_TIERS.find((t) => t.id === leagueInput.id || t.slug === leagueInput.slug);
+      if (hit) return hit;
+    }
+    const safeXp = Math.max(0, Math.floor(Number(seasonXp) || 0));
+    let matched = LEAGUE_TIERS[0];
+    for (let i = 0; i < LEAGUE_TIERS.length; i += 1) {
+      if (safeXp >= LEAGUE_TIERS[i].minXP) matched = LEAGUE_TIERS[i];
+    }
+    return matched;
+  }
+
+  function getActiveSeasonMeta() {
+    if (EK.seasonEngine && typeof EK.seasonEngine.getCurrentSeasonInfo === 'function') {
+      const info = EK.seasonEngine.getCurrentSeasonInfo();
+      return {
+        id: info.id || 'S1-2026-12',
+        number: info.number || 1,
+        label: info.label || `Season ${info.number || 1}`,
+      };
+    }
+    return { id: 'S1-2026-12', number: 1, label: 'Season 1 · Desember 2026' };
+  }
+
+  function computeDisplayInitials(name) {
+    const clean = String(name || '').trim();
+    if (!clean) return 'EP';
+    const parts = clean.split(/\s+/).filter(Boolean);
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  }
+
+  function safePublicPhotoUrl(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return '';
+    if (/^https:\/\//i.test(s) || /^data:image\/(?:png|jpe?g|webp|gif);base64,/i.test(s)) {
+      return s;
+    }
+    return '';
+  }
+
+  function renderPublicAvatar(row, px = 40) {
+    const name = (row && row.name) || 'Pendaki EkoPuncak';
+    const cfg = (row && row.avatar_config && typeof row.avatar_config === 'object') ? row.avatar_config : null;
+    const ini = ((cfg && cfg.initials) || computeDisplayInitials(name)).slice(0, 2).toUpperCase();
+    const bg = (cfg && cfg.initialColor) || (u.avatarGrad ? u.avatarGrad(name) : 'linear-gradient(135deg, #10B981, #059669)');
+    const photoUrl = safePublicPhotoUrl((row && row.avatar_url) || (cfg && cfg.uploadDataUrl) || '');
+
+    if (photoUrl) {
+      return `
+        <span class="lp-lb-avatar-wrap" style="width:${px}px;height:${px}px">
+          <img
+            src="${u.esc(photoUrl)}"
+            alt="Avatar ${u.esc(name)}"
+            class="lp-lb-avatar-img"
+            width="${px}"
+            height="${px}"
+            loading="lazy"
+            decoding="async"
+            referrerpolicy="no-referrer"
+            data-lb-fallback-ini="${u.esc(ini)}"
+            data-lb-fallback-bg="${u.esc(bg)}"
+          />
+        </span>
+      `;
+    }
+
+    if (cfg && cfg.type === 'builder' && cfg.builder) {
+      if (EK.avatarWithFrame && typeof EK.avatarWithFrame.render === 'function' && (cfg.equipped_border || cfg.equipped_badge)) {
+        return EK.avatarWithFrame.render(
+          {
+            name,
+            role: 'student',
+            avatarConfig: cfg,
+            equipped_border: cfg.equipped_border,
+            equipped_badge: cfg.equipped_badge,
+          },
+          px + 6,
+          { animated: false, showBadge: true }
+        );
+      }
+      if (EK.avatarStudio && typeof EK.avatarStudio.renderEkoAvatarCanvas === 'function') {
+        return `<span class="lp-lb-avatar-builder" style="width:${px}px;height:${px}px">${EK.avatarStudio.renderEkoAvatarCanvas(cfg.builder, px, { animated: false })}</span>`;
+      }
+    }
+
+    return `<span class="avatar lp-lb-avatar-ini" style="width:${px}px;height:${px}px;font-size:${Math.round(px * 0.37)}px;background:${u.esc(bg)}">${u.esc(ini)}</span>`;
+  }
+
+  function attachAvatarPhotoFallbacks(root = document) {
+    if (!root || !root.querySelectorAll) return;
+    root.querySelectorAll('img[data-lb-fallback-ini]').forEach((img) => {
+      if (img.dataset.lbFallbackBound === '1') return;
+      img.dataset.lbFallbackBound = '1';
+      function applyInitialsFallback() {
+        const wrap = img.closest('.lp-lb-avatar-wrap');
+        if (!wrap) return;
+        const ini = img.getAttribute('data-lb-fallback-ini') || 'EP';
+        const bg = img.getAttribute('data-lb-fallback-bg') || 'linear-gradient(135deg, #10B981, #059669)';
+        const w = Number(img.getAttribute('width')) || 40;
+        wrap.innerHTML = `<span class="avatar lp-lb-avatar-ini" style="width:${w}px;height:${w}px;font-size:${Math.round(w * 0.37)}px;background:${u.esc(bg)}">${u.esc(ini)}</span>`;
+      }
+      img.addEventListener('error', applyInitialsFallback, { once: true });
+      if (img.complete && img.naturalWidth === 0) {
+        applyInitialsFallback();
+      }
+    });
+  }
+
+  function renderLeaderboardRowHtml(row, idx, opts = {}) {
+    const rankNum = Number(row.rank) || idx + 1;
+    const league = resolveLeagueMeta(row.league, row.season_xp);
+    const medalCls = rankNum === 1 ? 'r1' : rankNum === 2 ? 'r2' : rankNum === 3 ? 'r3' : '';
+    const avatarPx = opts.compact ? 36 : 40;
+    const seasonXp = Math.max(0, Math.floor(Number(row.season_xp ?? row.xp_total) || 0));
+    const streak = Math.max(0, Math.floor(Number(row.streak) || 0));
+    const grade = Number(row.grade) || 11;
+
+    return `
+      <div class="lp-lb-row${rankNum === 1 ? ' is-top1' : ''}">
+        <div class="flex items-center gap-3 min-w-0 flex-1">
+          <span class="rank-medal ${medalCls}">${rankNum}</span>
+          ${renderPublicAvatar(row, avatarPx)}
+          <div class="min-w-0 flex-1">
+            <div class="lp-lb-name-row">
+              <span class="fw-8 t-sm c-ink truncate">${u.esc(row.name)}</span>
+              <span class="lp-lb-tier-badge ${league.pillCls}" title="${u.esc(league.name)}">
+                <img src="${u.esc(league.icon)}" alt="${u.esc(league.name)}" class="lp-lb-tier-ico" width="16" height="16" loading="lazy" decoding="async" />
+                <span>${u.esc(league.shortName)}</span>
+              </span>
+            </div>
+            <div class="t-xs fw-7 c-muted truncate">${u.esc(row.school)} · Kelas ${grade}</div>
+          </div>
+        </div>
+        <div class="lp-lb-row-metrics">
+          <span class="badge badge-amber" title="Streak harian aktif"><i data-lucide="flame" class="ic-xs"></i> ${streak}h</span>
+          <span class="badge badge-emerald tabular">${u.num(seasonXp, 0)} XP</span>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderLeaderboardSkeletonHtml(count = 3) {
+    return `
+      <div class="lp-lb-skeleton" aria-label="Memuat klasemen live...">
+        ${Array.from({ length: count }).map(() => `
+          <div class="lp-lb-skel-row"><span></span><div><i></i><i></i></div></div>
+        `).join('')}
+      </div>
+    `;
+  }
 
   const KEYS = ['A', 'B', 'C', 'D', 'E'];
   const COLLAPSED_CHAPTER_LIMIT = 6;
@@ -417,7 +574,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
   }
 
   // E. Read-Only Feature Preview Modal Controller
-  function initFeaturePreviewModal() {
+  function initFeaturePreviewModal(getLiveLeaderboardState, triggerLiveRefresh) {
     const modal = document.getElementById('lpFeatureModal');
     const badgeEl = document.getElementById('lpFeatureModalBadge');
     const titleEl = document.getElementById('lpFeatureModalTitle');
@@ -425,13 +582,15 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     const closeBtn = document.getElementById('lpFeatureModalClose');
     const dismissBtn = document.getElementById('lpFeatureModalDismiss');
     if (!modal || !badgeEl || !titleEl || !bodyEl) {
-      return { openFeature() {}, openChapter() {} };
+      return { openFeature() {}, openChapter() {}, syncLiveLeagueModal() {} };
     }
 
     let lastTriggerEl = null;
+    let activeFeatureKey = '';
 
     function closeFeatureModal() {
       if (modal.hidden) return;
+      activeFeatureKey = '';
       modal.classList.remove('is-open');
       modal.hidden = true;
       const anyOpen = document.querySelector('.lp-dl-modal-backdrop:not([hidden])');
@@ -442,7 +601,8 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       lastTriggerEl = null;
     }
 
-    function openWithContent(cfg, triggerEl) {
+    function openWithContent(cfg, triggerEl, featureKey = '') {
+      activeFeatureKey = featureKey;
       lastTriggerEl = triggerEl || document.activeElement;
       badgeEl.className = `lp-dl-pill ${cfg.badgeClass || 'is-emerald'}`;
       badgeEl.textContent = cfg.badge || 'Pratinjau Fitur';
@@ -457,6 +617,90 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
       u.icons(modal);
       attachMascotFallbacks(modal);
+      attachAvatarPhotoFallbacks(modal);
+    }
+
+    function renderLeagueModalListHtml(lbState) {
+      if (!lbState || lbState.loading) {
+        return renderLeaderboardSkeletonHtml(4);
+      }
+      const rows = Array.isArray(lbState.rows) ? lbState.rows.slice(0, 10) : [];
+      if (!rows.length) {
+        return `
+          <div class="lp-lb-empty">
+            <div class="fw-8 t-sm c-ink">${lbState.error ? 'Klasemen Live Sedang Disinkronkan' : 'Belum Ada Pendaki pada Musim Ini'}</div>
+            <p class="t-xs fw-6 c-sub mt-1">
+              ${lbState.error
+                ? 'Koneksi server sedang padat. Coba muat ulang beberapa saat lagi.'
+                : 'Daftar gratis sekarang dan selesaikan kuis pertamamu untuk menempati peringkat #1 nasional!'}
+            </p>
+          </div>
+        `;
+      }
+
+      const nextSlotRank = rows.length + 1;
+      const openSlotHtml = rows.length < 10
+        ? `
+          <div class="lp-lb-open-slot">
+            <span class="lp-lb-open-rank">#${nextSlotRank}</span>
+            <div class="min-w-0 flex-1">
+              <div class="fw-8 t-xs c-ink">Posisi Berikutnya Masih Terbuka</div>
+              <div class="t-xs fw-6 c-muted">Mulai mendaki sekarang &amp; raih XP Musim untuk tampil di Top 10 Nasional.</div>
+            </div>
+          </div>
+        `
+        : '';
+
+      return rows.map((r, i) => renderLeaderboardRowHtml(r, i, { compact: true })).join('') + openSlotHtml;
+    }
+
+    function buildLeagueModalConfig() {
+      const lbState = typeof getLiveLeaderboardState === 'function' ? getLiveLeaderboardState() : null;
+      const seasonLabel = (lbState && lbState.season && lbState.season.label) || getActiveSeasonMeta().label;
+      return {
+        badge: 'Live Klasemen · 7 Kasta Liga',
+        badgeClass: 'is-emerald',
+        title: 'Klasemen Live Top 10 & 7 Kasta Liga',
+        html: `
+          <div class="lp-lb-modal-status">
+            <span class="lp-live-pill is-compact">
+              <span class="lp-live-dot" aria-hidden="true"></span>
+              <span>Live Klasemen Season</span>
+            </span>
+            <span class="t-xs fw-7 c-muted" id="lpModalSeasonLbl">${u.esc(seasonLabel)}</span>
+          </div>
+          <p class="lp-fp-intro">
+            Data peringkat siswa diperbarui secara langsung berdasarkan <b>XP Musim</b> (khusus akun siswa, tanpa data pribadi).
+          </p>
+          <div class="lp-fp-tiers-grid" aria-label="7 Emblem Kasta Liga Resmi">
+            ${LEAGUE_TIERS.map((t) => `
+              <div class="lp-fp-tier${t.id === 'zenith' ? ' is-zenit' : ''}">
+                <img src="${u.esc(t.icon)}" alt="${u.esc(t.name)}" width="34" height="34" loading="lazy" decoding="async" />
+                <span>${u.esc(t.shortName)}</span>
+                <small>${t.minXP === 0 ? '0 XP' : (t.minXP >= 40000 ? '40K+' : `${t.minXP / 1000}K`)}</small>
+              </div>
+            `).join('')}
+          </div>
+          <div class="stack-2 mt-3" id="lpModalLbList">
+            ${renderLeagueModalListHtml(lbState)}
+          </div>
+        `,
+      };
+    }
+
+    function syncLiveLeagueModal() {
+      if (modal.hidden || activeFeatureKey !== 'league') return;
+      const listEl = document.getElementById('lpModalLbList');
+      const seasonEl = document.getElementById('lpModalSeasonLbl');
+      const lbState = typeof getLiveLeaderboardState === 'function' ? getLiveLeaderboardState() : null;
+      if (seasonEl && lbState && lbState.season && lbState.season.label) {
+        seasonEl.textContent = lbState.season.label;
+      }
+      if (listEl) {
+        listEl.innerHTML = renderLeagueModalListHtml(lbState);
+        u.icons(listEl);
+        attachAvatarPhotoFallbacks(listEl);
+      }
     }
 
     const STATIC_PREVIEWS = {
@@ -568,46 +812,19 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           </div>
         `,
       },
-      league: {
-        badge: 'Pratinjau Read-Only · Liga & Klasemen',
-        badgeClass: 'is-emerald',
-        title: '7 Kasta Liga Musiman & Contoh Klasemen',
-        html: `
-          <p class="lp-fp-intro">
-            Setiap latihan bab, ekspedisi gunung, dan Quiz Battle menambah <b>XP Musim</b> untuk naik kasta dari Perunggu hingga Zenit, lengkap dengan 18 border avatar &amp; badge pencapaian.
-          </p>
-          <div class="lp-fp-tiers-grid">
-            <div class="lp-fp-tier"><img src="public/assets/ranks/rank_bronze.png" alt="Perunggu" width="32" height="32" loading="lazy" /><span>Perunggu</span><small>0 XP</small></div>
-            <div class="lp-fp-tier"><img src="public/assets/ranks/rank_silver.png" alt="Perak" width="32" height="32" loading="lazy" /><span>Perak</span><small>1.5K</small></div>
-            <div class="lp-fp-tier"><img src="public/assets/ranks/rank_gold.png" alt="Emas" width="32" height="32" loading="lazy" /><span>Emas</span><small>4K</small></div>
-            <div class="lp-fp-tier"><img src="public/assets/ranks/rank_sapphire.png" alt="Safir" width="32" height="32" loading="lazy" /><span>Safir</span><small>8K</small></div>
-            <div class="lp-fp-tier"><img src="public/assets/ranks/rank_emerald.png" alt="Zamrud" width="32" height="32" loading="lazy" /><span>Zamrud</span><small>15K</small></div>
-            <div class="lp-fp-tier"><img src="public/assets/ranks/rank_diamond.png" alt="Berlian" width="32" height="32" loading="lazy" /><span>Berlian</span><small>25K</small></div>
-            <div class="lp-fp-tier is-zenit"><img src="public/assets/ranks/rank_zenith.png" alt="Zenit" width="32" height="32" loading="lazy" /><span>Zenit</span><small>40K+</small></div>
-          </div>
-          <div class="stack-2 mt-3">
-            ${PREVIEW_LEADERBOARD.map((r, i) => `
-              <div class="lp-lb-row${i === 0 ? ' is-top1' : ''}">
-                <div class="flex items-center gap-3 min-w-0">
-                  <span class="rank-medal ${i === 0 ? 'r1' : i === 1 ? 'r2' : 'r3'}">${i + 1}</span>
-                  <span class="avatar" style="width:32px;height:32px;font-size:12px;background:${r.color}">${u.esc(r.initials)}</span>
-                  <div class="min-w-0">
-                    <div class="fw-8 t-xs c-ink truncate">${u.esc(r.name)}</div>
-                    <div class="t-xs fw-6 c-muted truncate">${u.esc(r.school)} · Kelas ${r.grade}</div>
-                  </div>
-                </div>
-                <span class="badge badge-emerald tabular">${u.num(r.xp, 0)} XP</span>
-              </div>
-            `).join('')}
-          </div>
-        `,
-      },
     };
 
     function openFeature(key, triggerEl) {
+      if (key === 'league') {
+        openWithContent(buildLeagueModalConfig(), triggerEl, 'league');
+        if (typeof triggerLiveRefresh === 'function') {
+          triggerLiveRefresh({ force: false });
+        }
+        return;
+      }
       const cfg = STATIC_PREVIEWS[key];
       if (!cfg) return;
-      openWithContent(cfg, triggerEl);
+      openWithContent(cfg, triggerEl, key);
     }
 
     function openChapter(ch, triggerEl) {
@@ -670,7 +887,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       }
     });
 
-    return { openFeature, openChapter };
+    return { openFeature, openChapter, syncLiveLeagueModal };
   }
 
   // F. Main Landing Page Initialization
@@ -678,6 +895,15 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     let activeGradeTab = 10;
     let demoAnswered = null; // null | { pick: number, ok: boolean }
     const expandedGrades = { 10: false, 11: false, 12: false };
+
+    const liveLbState = {
+      loading: true,
+      error: false,
+      rows: [],
+      season: getActiveSeasonMeta(),
+      updatedAt: 0,
+      inFlight: false,
+    };
 
     initThemeToggle();
     initMobileDrawer();
@@ -687,7 +913,11 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     const revealObserver = createScrollRevealObserver();
     initHeroCountUp();
     initScrollChoreography();
-    const previewModal = initFeaturePreviewModal();
+    let triggerLeaderboardFetch = () => {};
+    const previewModal = initFeaturePreviewModal(
+      () => liveLbState,
+      (opts) => triggerLeaderboardFetch(opts)
+    );
 
     /* Touch-friendly pause on Marquee */
     const marqueeEl = document.getElementById('lpMarqueeSection');
@@ -993,106 +1223,215 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       });
     }
 
-    // 3. Live Global Leaderboard Preview + Smart Liga Zenit Fallback
+    // 3. Real & Live Public Leaderboard (Students Only, Zero Demo Data)
     const lbRoot = document.getElementById('lpLeaderboardPreview');
 
-    function renderLeaderboardFallback() {
-      if (!lbRoot) return;
-      lbRoot.innerHTML = `
-        <div class="lp-lb-preview-banner">
-          <img
-            src="${MASCOT_ASSETS.celebrate}"
-            alt="Raka EkoPuncak merayakan prestasi Liga Musiman"
-            width="68"
-            height="68"
-            loading="lazy"
-            decoding="async"
-            class="lp-lb-raka-mini"
-            data-raka-fallback="1"
-          />
-          <div class="min-w-0 flex-1">
-            <div class="flex items-center justify-between gap-2 flex-wrap">
-              <span class="fw-9 t-sm c-ink">Jadilah Pendaki #1 Season Ini!</span>
-              <span class="lp-lb-sample-tag">Contoh Klasemen Season</span>
-            </div>
-            <p class="t-xs fw-6 c-sub mt-1 leading-snug">
-              Kumpulkan XP Musim dari ekspedisi gunung, latihan bab, &amp; Quiz Battle untuk naik kasta di papan peringkat nasional.
-            </p>
-          </div>
-        </div>
-
-        ${PREVIEW_LEADERBOARD.map((r, i) => `
-          <div class="lp-lb-row${i === 0 ? ' is-top1' : ''}">
-            <div class="flex items-center gap-3 min-w-0">
-              <span class="rank-medal ${i === 0 ? 'r1' : i === 1 ? 'r2' : 'r3'}">${i + 1}</span>
-              <span class="avatar" style="width:36px;height:36px;font-size:13px;background:${r.color}">${u.esc(r.initials)}</span>
-              <div class="min-w-0">
-                <div class="fw-8 t-sm c-ink truncate">${u.esc(r.name)}</div>
-                <div class="t-xs fw-7 c-muted truncate">${u.esc(r.school)} · Kelas ${r.grade}</div>
-              </div>
-            </div>
-            <div class="flex items-center gap-2 shrink-0">
-              <span class="badge badge-amber"><i data-lucide="flame" class="ic-xs"></i> ${r.streak}h</span>
-              <span class="badge badge-emerald tabular">${u.num(r.xp, 0)} XP</span>
-            </div>
-          </div>
-        `).join('')}
-      `;
-
-      u.icons(lbRoot);
-      attachMascotFallbacks(lbRoot);
+    function normalizeRpcRowsClient(rawRows, activeSeason) {
+      const activeId = (activeSeason && activeSeason.id) || 'S1-2026-12';
+      return (Array.isArray(rawRows) ? rawRows : [])
+        .filter((r) => {
+          if (!r) return false;
+          const nm = String(r.full_name || '').trim().toLowerCase();
+          return nm !== 'demo pendaki' && nm !== 'akun demo';
+        })
+        .map((r) => {
+          const cfg = r.avatar_config && typeof r.avatar_config === 'object' ? r.avatar_config : null;
+          const xpTotal = Math.max(0, Math.floor(Number(r.xp_total) || 0));
+          const rowSeasonId = String(r.current_season_id || '').trim();
+          const hasSeason = r.season_xp !== undefined && r.season_xp !== null;
+          let seasonXp;
+          if (hasSeason && (!rowSeasonId || rowSeasonId === activeId)) {
+            seasonXp = Math.max(0, Math.floor(Number(r.season_xp) || 0));
+          } else if (hasSeason && rowSeasonId && rowSeasonId !== activeId) {
+            seasonXp = resolveLeagueMeta(null, r.season_xp).resetStartXp;
+          } else {
+            seasonXp = Math.min(xpTotal, 14999);
+          }
+          const league = resolveLeagueMeta(null, seasonXp);
+          const gradeNum = Number(r.grade);
+          return {
+            name: String(r.full_name || 'Pendaki EkoPuncak').trim() || 'Pendaki EkoPuncak',
+            school: String(r.school || 'SMA Indonesia').trim() || 'SMA Indonesia',
+            grade: [10, 11, 12].includes(gradeNum) ? gradeNum : 11,
+            streak: Math.max(0, Math.floor(Number(r.streak_days) || 0)),
+            season_xp: seasonXp,
+            xp_total: xpTotal,
+            league: {
+              id: league.id,
+              slug: league.slug,
+              name: league.name,
+              shortName: league.shortName,
+              icon: league.icon,
+            },
+            avatar_url: safePublicPhotoUrl((cfg && cfg.uploadDataUrl) || r.avatar_url || ''),
+            avatar_config: cfg,
+          };
+        })
+        .sort((a, b) => (b.season_xp - a.season_xp) || (b.xp_total - a.xp_total) || (b.streak - a.streak) || a.name.localeCompare(b.name))
+        .slice(0, 10)
+        .map((item, idx) => ({ rank: idx + 1, ...item }));
     }
 
-    async function renderLeaderboardPreview() {
+    function renderLiveLeaderboardCard() {
       if (!lbRoot) return;
-      let rows = [];
-
-      try {
-        if (EK.db && EK.db.community && typeof EK.db.community.fetchLeaderboard === 'function') {
-          const rowsData = await EK.db.community.fetchLeaderboard();
-          if (Array.isArray(rowsData) && rowsData.length > 0) {
-            rows = rowsData.slice(0, 5).map((r) => ({
-              name: r.name || r.full_name || 'Pendaki',
-              school: r.school || 'SMA Indonesia',
-              grade: r.grade || r.kelas || 11,
-              xp: Number(r.xp_total ?? r.xp) || 0,
-              streak: Number(r.streak) || 0,
-              avatarType: r.avatarType,
-              avatarImage: r.avatarImage,
-              avatarEmoji: r.avatarEmoji,
-              avatarColor: r.avatarColor,
-              avatarInitials: r.avatarInitials,
-            }));
-          }
-        }
-      } catch (e) {
-        rows = [];
-      }
-
-      if (!rows.length) {
-        renderLeaderboardFallback();
+      if (liveLbState.loading) {
+        lbRoot.innerHTML = renderLeaderboardSkeletonHtml(3);
         return;
       }
 
-      lbRoot.innerHTML = rows.map((r, i) => `
-        <div class="lp-lb-row${i === 0 ? ' is-top1' : ''}">
-          <div class="flex items-center gap-3 min-w-0">
-            <span class="rank-medal ${i === 0 ? 'r1' : i === 1 ? 'r2' : i === 2 ? 'r3' : ''}">${i + 1}</span>
-            ${u.renderUserAvatar(r, 38)}
-            <div class="min-w-0">
-              <div class="fw-8 t-sm c-ink truncate">${u.esc(r.name)}</div>
-              <div class="t-xs fw-7 c-muted truncate">${u.esc(r.school)} · Kelas ${r.grade}</div>
+      const seasonLabel = (liveLbState.season && liveLbState.season.label) || getActiveSeasonMeta().label;
+      const topRows = liveLbState.rows.slice(0, 3);
+
+      const headerBar = `
+        <div class="lp-lb-live-bar">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="lp-live-dot" aria-hidden="true"></span>
+            <span class="fw-8 t-xs c-ink truncate">${u.esc(seasonLabel)}</span>
+          </div>
+          <button type="button" class="lp-lb-refresh-btn" id="lpLbRefreshBtn" title="Perbarui klasemen live">
+            <i data-lucide="refresh-cw" class="ic-xs"></i>
+            <span>Live</span>
+          </button>
+        </div>
+      `;
+
+      if (!topRows.length) {
+        lbRoot.innerHTML = `
+          ${headerBar}
+          <div class="lp-lb-empty">
+            <div class="fw-8 t-sm c-ink">${liveLbState.error ? 'Klasemen Live Sedang Disinkronkan' : 'Jadilah Pendaki #1 Season Ini!'}</div>
+            <p class="t-xs fw-6 c-sub mt-1">
+              ${liveLbState.error
+                ? 'Gagal memuat papan peringkat sementara. Klik tombol segarkan di kanan atas untuk mencoba lagi.'
+                : 'Belum ada siswa di klasemen musim ini. Daftar sekarang dan selesaikan pos pertamamu untuk memimpin papan peringkat.'}
+            </p>
+          </div>
+        `;
+        u.icons(lbRoot);
+        lbRoot.querySelector('#lpLbRefreshBtn')?.addEventListener('click', () => fetchLiveLeaderboard({ force: true }));
+        return;
+      }
+
+      const openPodiumHtml = topRows.length < 3
+        ? `
+          <div class="lp-lb-open-slot">
+            <span class="lp-lb-open-rank">#${topRows.length + 1}</span>
+            <div class="min-w-0 flex-1">
+              <div class="fw-8 t-xs c-ink">Posisi Podium ${topRows.length === 1 ? '#2 &amp; #3' : '#3'} Masih Terbuka!</div>
+              <div class="t-xs fw-6 c-muted">Kumpulkan XP Musim dari jalur Naik Gunung &amp; soal HOTS untuk tampil di klasemen nasional.</div>
             </div>
           </div>
-          <div class="flex items-center gap-2 shrink-0">
-            <span class="badge badge-amber"><i data-lucide="flame" class="ic-xs"></i> ${r.streak}h</span>
-            <span class="badge badge-emerald tabular">${u.num(r.xp, 0)} XP</span>
-          </div>
-        </div>
-      `).join('');
+        `
+        : '';
+
+      lbRoot.innerHTML = `
+        ${headerBar}
+        ${topRows.map((r, i) => renderLeaderboardRowHtml(r, i)).join('')}
+        ${openPodiumHtml}
+      `;
 
       u.icons(lbRoot);
+      attachAvatarPhotoFallbacks(lbRoot);
+      lbRoot.querySelector('#lpLbRefreshBtn')?.addEventListener('click', () => fetchLiveLeaderboard({ force: true }));
     }
+
+    async function fetchFromPublicApi() {
+      const res = await fetch('/api/public-leaderboard?limit=10', {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        cache: 'no-store',
+      });
+      if (!res.ok) throw new Error(`API HTTP ${res.status}`);
+      const ct = String(res.headers.get('content-type') || '').toLowerCase();
+      if (!ct.includes('application/json')) throw new Error('Non-JSON API response');
+      const data = await res.json();
+      if (!data || data.ok !== true || !Array.isArray(data.leaderboard)) {
+        throw new Error('Invalid leaderboard payload');
+      }
+      return {
+        season: data.season || getActiveSeasonMeta(),
+        rows: data.leaderboard,
+      };
+    }
+
+    async function fetchFromSupabasePublicRpcFallback() {
+      const sbCfg = (EK && EK.SUPABASE_CONFIG) || window.EKOPUNCAK_SUPABASE || {};
+      const sbUrl = String(sbCfg.SUPABASE_URL || sbCfg.url || '').replace(/\/+$/, '');
+      const sbKey = String(sbCfg.SUPABASE_ANON_KEY || sbCfg.anonKey || '').trim();
+      if (!sbUrl || !sbKey) throw new Error('Supabase config unavailable');
+
+      const res = await fetch(`${sbUrl}/rest/v1/rpc/get_leaderboard_public`, {
+        method: 'POST',
+        headers: {
+          apikey: sbKey,
+          Authorization: `Bearer ${sbKey}`,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({ p_grade: null, p_limit: 15 }),
+        cache: 'no-store',
+      });
+      if (!res.ok) throw new Error(`RPC HTTP ${res.status}`);
+      const rawRows = await res.json();
+      const season = getActiveSeasonMeta();
+      return {
+        season,
+        rows: normalizeRpcRowsClient(rawRows, season),
+      };
+    }
+
+    async function fetchLiveLeaderboard(opts = {}) {
+      const force = Boolean(opts && opts.force);
+      const now = Date.now();
+      if (liveLbState.inFlight) return;
+      if (!force && liveLbState.updatedAt > 0 && now - liveLbState.updatedAt < 15000) {
+        return;
+      }
+
+      liveLbState.inFlight = true;
+      if (liveLbState.updatedAt === 0) {
+        liveLbState.loading = true;
+        renderLiveLeaderboardCard();
+      }
+
+      try {
+        let result = null;
+        try {
+          result = await fetchFromPublicApi();
+        } catch (apiErr) {
+          result = await fetchFromSupabasePublicRpcFallback();
+        }
+        liveLbState.rows = Array.isArray(result.rows) ? result.rows : [];
+        liveLbState.season = result.season || getActiveSeasonMeta();
+        liveLbState.error = false;
+        liveLbState.updatedAt = Date.now();
+      } catch (err) {
+        if (liveLbState.updatedAt === 0) {
+          liveLbState.rows = [];
+          liveLbState.error = true;
+        }
+      } finally {
+        liveLbState.loading = false;
+        liveLbState.inFlight = false;
+        renderLiveLeaderboardCard();
+        previewModal.syncLiveLeagueModal();
+      }
+    }
+
+    triggerLeaderboardFetch = fetchLiveLeaderboard;
+
+    // Auto-refresh every 60s when visible & when user returns to tab
+    setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        fetchLiveLeaderboard({ force: false });
+      }
+    }, 60000);
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        fetchLiveLeaderboard({ force: false });
+      }
+    });
 
     // 4. Smooth FAQ Accordion (syncs aria-expanded + CSS grid-template-rows)
     document.querySelectorAll('.lp-faq-q').forEach((btn) => {
@@ -1107,7 +1446,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
     renderHeroHotsDemo(true);
     renderCurriculumExplorer();
-    renderLeaderboardPreview();
+    fetchLiveLeaderboard({ force: true });
     u.icons();
   }
 

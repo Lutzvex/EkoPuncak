@@ -139,7 +139,7 @@
   <link rel="stylesheet" href="assets/css/app-views.css?v=9.4" />
   <link rel="stylesheet" href="assets/css/landing-auth.css?v=9.9" />
   <link rel="stylesheet" href="assets/css/theme-system.css?v=10.2" />
-  <link rel="stylesheet" href="assets/css/landing-upgrade.css?v=8.1" />
+  <link rel="stylesheet" href="assets/css/landing-upgrade.css?v=8.2" />
 
   <script src="assets/vendor/lucide.min.js"></script>
   <script>
@@ -677,28 +677,58 @@
   <!-- Leaderboard preview & EkoTutor CTA -->
   <section class="lp-section" id="liga" style="padding-top:16px">
     <div class="grid-2 lp-liga-grid">
-      <div class="card p-6 flex flex-col justify-between gap-4 lp-reveal" style="--reveal-delay:0ms">
-        <div>
+      <div class="card p-6 lp-liga-card lp-reveal" style="--reveal-delay:0ms">
+        <div class="lp-liga-card-body">
           <div class="flex items-center justify-between gap-2 flex-wrap mb-3">
             <span class="badge badge-gold"><i data-lucide="trophy" class="ic-xs"></i> Liga Musiman Nasional</span>
-            <span class="badge badge-emerald">Real-Time Season XP</span>
+            <span class="lp-live-pill" id="lpLbLiveBadge">
+              <span class="lp-live-dot" aria-hidden="true"></span>
+              <span>Live Klasemen Season</span>
+            </span>
           </div>
           <h3 class="h-section c-ink">Papan Peringkat Nasional &amp; Kasta Liga</h3>
           <p class="t-xs fw-6 c-sub mt-1 mb-3">
             Kumpulkan <b>XP Musim</b> dari ekspedisi gunung, latihan bab, dan Quiz Battle untuk naik melewati kasta Perunggu hingga Zenit. Reset musim berlangsung setiap tanggal 1 (00:00 WIB) sementara <b>XP Total &amp; Level permanen tetap utuh</b>.
           </p>
-          <div class="lp-league-tiers" aria-label="Kasta Liga EkoPuncak dan Rentang Season XP">
-            <span class="lp-league-tier-pill">🥉 Perunggu · 0 XP</span>
-            <span class="lp-league-tier-pill">🥈 Perak · 1.500 XP</span>
-            <span class="lp-league-tier-pill">🥇 Emas · 4.000 XP</span>
-            <span class="lp-league-tier-pill">💎 Safir · 8.000 XP</span>
-            <span class="lp-league-tier-pill is-zamrud">💚 Zamrud · 15.000 XP</span>
-            <span class="lp-league-tier-pill is-berlian">💠 Berlian · 25.000 XP</span>
-            <span class="lp-league-tier-pill is-zenit">👑 Zenit · 40.000+ XP</span>
+          <div class="lp-league-tiers" aria-label="7 Kasta Liga EkoPuncak dan Rentang Season XP">
+            <span class="lp-league-tier-pill is-bronze">
+              <img src="public/assets/ranks/rank_bronze.png" alt="" class="lp-tier-emblem" width="18" height="18" loading="lazy" decoding="async" />
+              <span>Perunggu · 0 XP</span>
+            </span>
+            <span class="lp-league-tier-pill is-silver">
+              <img src="public/assets/ranks/rank_silver.png" alt="" class="lp-tier-emblem" width="18" height="18" loading="lazy" decoding="async" />
+              <span>Perak · 1.500 XP</span>
+            </span>
+            <span class="lp-league-tier-pill is-gold">
+              <img src="public/assets/ranks/rank_gold.png" alt="" class="lp-tier-emblem" width="18" height="18" loading="lazy" decoding="async" />
+              <span>Emas · 4.000 XP</span>
+            </span>
+            <span class="lp-league-tier-pill is-safir">
+              <img src="public/assets/ranks/rank_sapphire.png" alt="" class="lp-tier-emblem" width="18" height="18" loading="lazy" decoding="async" />
+              <span>Safir · 8.000 XP</span>
+            </span>
+            <span class="lp-league-tier-pill is-zamrud">
+              <img src="public/assets/ranks/rank_emerald.png" alt="" class="lp-tier-emblem" width="18" height="18" loading="lazy" decoding="async" />
+              <span>Zamrud · 15.000 XP</span>
+            </span>
+            <span class="lp-league-tier-pill is-berlian">
+              <img src="public/assets/ranks/rank_diamond.png" alt="" class="lp-tier-emblem" width="18" height="18" loading="lazy" decoding="async" />
+              <span>Berlian · 25.000 XP</span>
+            </span>
+            <span class="lp-league-tier-pill is-zenit">
+              <img src="public/assets/ranks/rank_zenith.png" alt="" class="lp-tier-emblem" width="18" height="18" loading="lazy" decoding="async" />
+              <span>Zenit · 40.000+ XP</span>
+            </span>
           </div>
-          <div id="lpLeaderboardPreview" class="stack-2"></div>
+          <div id="lpLeaderboardPreview" class="stack-2" aria-live="polite">
+            <div class="lp-lb-skeleton" aria-label="Memuat klasemen live...">
+              <div class="lp-lb-skel-row"><span></span><div><i></i><i></i></div></div>
+              <div class="lp-lb-skel-row"><span></span><div><i></i><i></i></div></div>
+              <div class="lp-lb-skel-row"><span></span><div><i></i><i></i></div></div>
+            </div>
+          </div>
         </div>
-        <div class="flex gap-2 flex-wrap pt-2">
+        <div class="flex gap-2 flex-wrap pt-3 lp-liga-card-actions">
           <button type="button" class="btn btn-secondary flex-1" style="justify-content:center" data-preview-modal="league">
             <i data-lucide="eye" class="ic-sm"></i> Pratinjau Klasemen
           </button>
@@ -708,25 +738,60 @@
         </div>
       </div>
 
-      <div class="card p-6 flex flex-col justify-between gap-4 lp-cta-ai-card lp-reveal" style="--reveal-delay:90ms">
-        <div>
+      <div class="card p-6 lp-liga-card lp-cta-ai-card lp-reveal" style="--reveal-delay:90ms">
+        <div class="lp-liga-card-body">
           <div class="flex items-center justify-between gap-2 flex-wrap mb-3">
             <span class="badge badge-emerald"><i data-lucide="bot" class="ic-xs"></i> Pembimbing AI Pribadi</span>
             <span class="badge badge-sky">Deep Thinking &amp; Live Voice</span>
           </div>
           <h3 class="h-section c-ink">Stuck di Soal Hitungan? Bedah Cepat Bersama EkoTutor AI</h3>
-          <p class="t-sm fw-6 c-sub mt-2 leading-relaxed">
-            Kirim foto soal kurva, pendapatan nasional, atau jurnal penyesuaian — EkoTutor AI menjelaskan rumus dan langkah kerjanya satu per satu, bukan sekadar memberi jawaban akhir.
+          <p class="t-xs fw-6 c-sub mt-1 mb-3 leading-relaxed">
+            Kirim foto soal kurva, pendapatan nasional, atau jurnal penyesuaian — EkoTutor AI membedah rumus dan langkah kerjanya satu per satu, bukan sekadar memberi jawaban akhir.
           </p>
 
-          <div class="lp-cta-raka-showcase">
+          <!-- Cuplikan Mini Tanya-Jawab EkoTutor AI (Seimbang dengan Klasemen Kiri) -->
+          <div class="lp-ai-mini-demo" aria-label="Contoh tanya jawab singkat EkoTutor AI">
+            <div class="lp-ai-mini-head">
+              <div class="flex items-center gap-2 min-w-0">
+                <img
+                  src="assets/img/raka-ekotutor-avatar.jpg"
+                  alt="Avatar Raka EkoTutor AI"
+                  class="lp-ai-mini-ava"
+                  width="28"
+                  height="28"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <div class="min-w-0">
+                  <div class="fw-9 t-xs c-ink truncate">Raka · EkoTutor AI</div>
+                  <div class="lp-ai-mini-sub">Mode Berpikir Mendalam · Kelas 11</div>
+                </div>
+              </div>
+              <span class="lp-ai-mini-chip">Hitung PDB</span>
+            </div>
+
+            <div class="lp-ai-mini-q">
+              Diketahui <b>C = 1.200 T</b>, <b>I = 500 T</b>, <b>G = 400 T</b>, <b>X = 350 T</b>, <b>M = 250 T</b>. Berapa nilai PDB pendekatan pengeluaran?
+            </div>
+
+            <div class="lp-ai-mini-ans">
+              <div class="lp-ai-mini-step"><span>1</span>Rumus: <code>Y = C + I + G + (X &minus; M)</code></div>
+              <div class="lp-ai-mini-step"><span>2</span>Hitung: <code>1.200 + 500 + 400 + (350 &minus; 250)</code></div>
+              <div class="lp-ai-mini-result">
+                <i data-lucide="check-circle-2" class="ic-xs"></i>
+                <span>Hasil akhir: <b>PDB (Y) = Rp2.200 Triliun</b></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="lp-cta-raka-showcase mt-3">
             <div class="lp-raka-summit-stage">
               <div class="lp-raka-summit-glow" aria-hidden="true"></div>
               <img
                 src="assets/mascot/04_Raka_Menaklukkan_Puncak.png"
                 alt="Raka EkoPuncak menaklukkan puncak gunung Ekonomi"
-                width="118"
-                height="118"
+                width="96"
+                height="96"
                 loading="lazy"
                 decoding="async"
                 class="lp-raka-summit-img lp-raka-float"
@@ -740,30 +805,13 @@
               </div>
               <div class="fw-8 t-sm c-ink mt-1">Bangun Streak Harian &amp; Tembus Liga Zenit!</div>
               <p class="t-xs fw-6 c-sub mt-1 leading-relaxed">
-                Mulai adil dari 0 XP, kumpulkan lencana prestasi, dan pantau perkembangan penguasaan bab dari hari ke hari.
+                Gratis mulai sekarang dengan Google 1-klik, sinkron otomatis lintas Web, Desktop &amp; Android, serta terhubung dengan tugas kelas 6-digit.
               </p>
-            </div>
-          </div>
-
-          <div class="stack-2 mt-4">
-            <div class="well p-3 flex items-center gap-3">
-              <span class="ico-box emerald"><i data-lucide="check-circle-2" class="ic-sm"></i></span>
-              <div>
-                <div class="fw-8 t-xs c-ink">Belajar Mandiri atau Gabung Kelas Sekolah</div>
-                <div class="t-xs fw-6 c-muted">Latihan HOTS pribadi sekaligus sinkron dengan tugas kelas 6-digit dari gurumu</div>
-              </div>
-            </div>
-            <div class="well p-3 flex items-center gap-3">
-              <span class="ico-box sky"><i data-lucide="sparkles" class="ic-sm"></i></span>
-              <div>
-                <div class="fw-8 t-xs c-ink">Gratis Mulai Sekarang · Masuk 1 Klik Google</div>
-                <div class="t-xs fw-6 c-muted">Tanpa kartu kredit, langsung aktif di browser maupun aplikasi Desktop &amp; Android</div>
-              </div>
             </div>
           </div>
         </div>
 
-        <div class="flex gap-3 flex-wrap pt-2 lp-cta-ai-actions">
+        <div class="flex gap-3 flex-wrap pt-3 lp-cta-ai-actions lp-liga-card-actions">
           <a href="login.html?mode=register" class="btn btn-primary flex-1" style="justify-content:center">
             <span data-i18n="lp.heroCtaRegister">Daftar &amp; Mulai Mendaki</span>
           </a>
@@ -1491,8 +1539,15 @@
   <script src="src/data/curriculum-kelas12.js?v=6.2"></script>
   <script src="src/data/curriculum-data.js?v=6.2"></script>
   <script src="src/data/community-data.js?v=6.2"></script>
+  <script src="src/core/season-engine.js?v=1.2"></script>
+  <script src="src/components/league-rank-emblem.js?v=1.2"></script>
+  <script src="src/data/avatarCosmetics.js?v=1.2"></script>
+  <script src="src/components/avatar-manifest.js?v=1.2"></script>
+  <script src="src/components/avatar-vector-engine.js?v=1.2"></script>
+  <script src="src/components/avatar-studio.js?v=1.2"></script>
+  <script src="src/components/avatar-with-frame.js?v=1.2"></script>
   <script src="src/core/state.js?v=10.3"></script>
-  <script src="src/pages/landing-page.js?v=8.0"></script>
+  <script src="src/pages/landing-page.js?v=8.2"></script>
   <script>
     (function () {
       var cfg = window.EKOPUNCAK_DOWNLOADS || {
