@@ -58,10 +58,15 @@
     },
     "nsis": {
       "oneClick": false,
+      "perMachine": false,
+      "allowElevation": true,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "EkoPuncak"
+      "shortcutName": "EkoPuncak",
+      "uninstallDisplayName": "EkoPuncak Desktop ${version}",
+      "deleteAppDataOnUninstall": true,
+      "include": "build/installer.nsh"
     },
     "mac": {
       "icon": "build/icon.png",

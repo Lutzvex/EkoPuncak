@@ -1,6 +1,6 @@
 // Server-side feedback submission endpoint (Vercel serverless function).
-// Enforces strict CORS allowlist, Supabase JWT authentication, per-user hourly rate limit,
-// payload validation, HTML-escaped email delivery via Resend REST API, and best-effort Supabase archive.
+// Supports authenticated in-app feedback (Supabase JWT + per-user rate limit)
+// and public desktop uninstall surveys (strict Origin allowlist, honeypot, IP rate limit).
 
 const https = require('node:https');
 
@@ -30,8 +30,38 @@ const ALLOWED_PLATFORMS = Object.freeze({
   mobile: 'Mobile',
 });
 
+const ALLOWED_UNINSTALL_REASONS = Object.freeze({
+  finished_exam: 'Sudah lulus / selesai ujian Ekonomi',
+  prefer_web_mobile: 'Lebih nyaman pakai versi Web atau aplikasi HP Android',
+  performance: 'Aplikasi terasa berat / lambat di komputer saya',
+  bug_error: 'Menemukan bug atau error saat digunakan',
+  missing_feature: 'Fitur atau materi yang saya cari belum tersedia',
+  other: 'Alasan lainnya',
+});
+
+const ALLOWED_UNINSTALL_PLATFORMS = Object.freeze({
+  windows: 'Windows',
+  win32: 'Windows',
+  macos: 'macOS',
+  darwin: 'macOS',
+  linux: 'Linux',
+  desktop: 'Desktop',
+});
+
+const UNINSTALL_ALLOWED_WEB_ORIGINS = [
+  'https://ekopuncak.vercel.app',
+  'https://www.ekopuncak.vercel.app',
+  'https://ekopuncak.id',
+  'https://www.ekopuncak.id',
+];
+
 const RATE_WINDOW_MS = 60 * 60 * 1000;
 const RATE_MAX_PER_WINDOW = Math.max(1, Number(process.env.FEEDBACK_RATE_LIMIT_PER_HOUR) || 5);
+const UNINSTALL_RATE_MAX_PER_WINDOW = Math.max(
+  1,
+  Number(process.env.UNINSTALL_SURVEY_RATE_LIMIT_PER_HOUR) || 3
+);
+const MAX_UNINSTALL_NOTE_LENGTH = 1000;
 const MAX_BODY_BYTES = 32 * 1024;
 const AUTH_FETCH_TIMEOUT_MS = 2800;
 const AUTH_FALLBACK_TIMEOUT_MS = 2200;
@@ -153,6 +183,78 @@ function applySecurityAndCorsHeaders(req, res) {
     return { originAllowed: true, hasOrigin: true };
   }
   return { originAllowed: !origin, hasOrigin: Boolean(origin) };
+}
+
+function isAllowedUninstallOrigin(origin) {
+  if (!origin) return false;
+  const clean = String(origin).trim().replace(/\/+$/, '');
+  if (!clean) return false;
+  if (UNINSTALL_ALLOWED_WEB_ORIGINS.includes(clean)) {
+    return true;
+  }
+  const extraHttps = getExtraAllowedOrigins().filter((o) => /^https:\/\//i.test(o));
+  if (extraHttps.includes(clean)) {
+    return true;
+  }
+  if (/^https:\/\/ekopuncak(?:-[a-z0-9-]+)?\.vercel\.app$/i.test(clean)) {
+    return true;
+  }
+  if (/^https:\/\/[a-z0-9-]+-ekopuncak[a-z0-9-]*\.vercel\.app$/i.test(clean)) {
+    return true;
+  }
+  if (process.env.VERCEL_ENV !== 'production' && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(clean)) {
+    return true;
+  }
+  return false;
+}
+
+function resolveRequestWebOrigin(req) {
+  const originHeader = getHeaderCaseInsensitive(req && req.headers, 'origin').trim();
+  if (originHeader) return originHeader;
+  const refererHeader = getHeaderCaseInsensitive(req && req.headers, 'referer').trim();
+  if (refererHeader) {
+    try {
+      return new URL(refererHeader).origin;
+    } catch (e) {
+      return '';
+    }
+  }
+  return '';
+}
+
+function extractClientIp(req) {
+  const headers = (req && req.headers) || {};
+  const vercelFwd = getHeaderCaseInsensitive(headers, 'x-vercel-forwarded-for');
+  const xff = getHeaderCaseInsensitive(headers, 'x-forwarded-for');
+  const realIp = getHeaderCaseInsensitive(headers, 'x-real-ip');
+  const raw =
+    (vercelFwd && vercelFwd.split(',')[0]) ||
+    (xff && xff.split(',')[0]) ||
+    realIp ||
+    (req && req.socket && req.socket.remoteAddress) ||
+    (req && req.connection && req.connection.remoteAddress) ||
+    '';
+  const cleaned = sanitizeSingleLine(raw, 64).toLowerCase();
+  return cleaned || 'unknown';
+}
+
+function peekRateLimit(identityKey, maxRequests = RATE_MAX_PER_WINDOW) {
+  const now = Date.now();
+  const bucket = rateBuckets.get(identityKey);
+  if (!bucket) {
+    return { allowed: true, retryAfterSec: 0, remaining: maxRequests };
+  }
+  bucket.timestamps = bucket.timestamps.filter((ts) => now - ts < RATE_WINDOW_MS);
+  if (bucket.timestamps.length >= maxRequests) {
+    const oldest = bucket.timestamps[0];
+    const retryAfterSec = Math.max(1, Math.ceil((RATE_WINDOW_MS - (now - oldest)) / 1000));
+    return { allowed: false, retryAfterSec, remaining: 0 };
+  }
+  return {
+    allowed: true,
+    retryAfterSec: 0,
+    remaining: Math.max(0, maxRequests - bucket.timestamps.length),
+  };
 }
 
 function checkRateLimit(identityKey, maxRequests = RATE_MAX_PER_WINDOW) {
@@ -528,6 +630,163 @@ function validateFeedbackPayload(raw) {
   };
 }
 
+function hasHoneypotValue(raw) {
+  if (!raw || typeof raw !== 'object') return false;
+  const candidates = [raw.website, raw.honeypot, raw.hp];
+  for (const val of candidates) {
+    if (val !== undefined && val !== null && String(val).trim().length > 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function validateUninstallSurveyPayload(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ok: false, error: 'Payload survei uninstall tidak valid.' };
+  }
+
+  if (!Array.isArray(raw.reasons) || raw.reasons.length < 1 || raw.reasons.length > 6) {
+    return { ok: false, error: 'Pilih minimal 1 dan maksimal 6 alasan uninstall yang valid.' };
+  }
+
+  const reasons = [];
+  const seen = new Set();
+  for (const entry of raw.reasons) {
+    if (typeof entry !== 'string') {
+      return { ok: false, error: 'Daftar alasan uninstall harus berupa kode teks yang valid.' };
+    }
+    const code = entry.trim().toLowerCase();
+    if (!Object.prototype.hasOwnProperty.call(ALLOWED_UNINSTALL_REASONS, code)) {
+      return { ok: false, error: 'Terdapat alasan uninstall yang tidak dikenali.' };
+    }
+    if (!seen.has(code)) {
+      seen.add(code);
+      reasons.push(code);
+    }
+  }
+
+  if (reasons.length === 0) {
+    return { ok: false, error: 'Pilih minimal 1 alasan uninstall yang valid.' };
+  }
+
+  let note = '';
+  if (raw.note !== undefined && raw.note !== null) {
+    if (typeof raw.note !== 'string') {
+      return { ok: false, error: 'Catatan tambahan harus berupa teks.' };
+    }
+    note = sanitizeMultilineMessage(raw.note);
+    if (note.length > MAX_UNINSTALL_NOTE_LENGTH) {
+      return {
+        ok: false,
+        error: `Catatan tambahan maksimal ${MAX_UNINSTALL_NOTE_LENGTH} karakter.`,
+      };
+    }
+  }
+
+  const rawPrimary = typeof raw.primaryReason === 'string' ? raw.primaryReason.trim().toLowerCase() : '';
+  const primaryReason = rawPrimary && seen.has(rawPrimary) ? rawPrimary : reasons[0];
+  const primaryReasonLabel = ALLOWED_UNINSTALL_REASONS[primaryReason];
+
+  const cleanVersion = String(raw.appVersion ?? '')
+    .trim()
+    .replace(/[^A-Za-z0-9._+-]/g, '')
+    .slice(0, 32);
+  const appVersion = cleanVersion || 'unknown';
+
+  const rawPlatform = String(raw.platform ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]/g, '')
+    .slice(0, 24);
+  const platformKey = Object.prototype.hasOwnProperty.call(ALLOWED_UNINSTALL_PLATFORMS, rawPlatform)
+    ? rawPlatform
+    : 'desktop';
+  const platformLabel = ALLOWED_UNINSTALL_PLATFORMS[platformKey];
+
+  return {
+    ok: true,
+    data: {
+      reasons,
+      reasonLabels: reasons.map((code) => ALLOWED_UNINSTALL_REASONS[code]),
+      primaryReason,
+      primaryReasonLabel,
+      note,
+      appVersion,
+      platform: platformKey,
+      platformLabel,
+    },
+  };
+}
+
+function buildUninstallSurveyEmail({ payload, wibTime }) {
+  const subject = sanitizeSingleLine(
+    `[EkoPuncak Desktop Uninstall] ${payload.primaryReasonLabel}`,
+    180
+  );
+
+  const safePrimary = escapeHtml(payload.primaryReasonLabel);
+  const safeReasonItems = payload.reasonLabels
+    .map((label) => `<li style="margin:0 0 6px;color:#0F172A;">${escapeHtml(label)}</li>`)
+    .join('');
+  const safeNoteHtml = payload.note
+    ? escapeHtml(payload.note).replace(/\n/g, '<br />')
+    : '<span style="color:#64748B;font-style:italic;">Tidak ada catatan tambahan dari pengguna.</span>';
+  const versionDisplay =
+    payload.appVersion && payload.appVersion !== 'unknown'
+      ? `v${payload.appVersion}`
+      : 'Tidak diketahui';
+  const safeVersion = escapeHtml(versionDisplay);
+  const safePlatform = escapeHtml(payload.platformLabel);
+  const safeTime = escapeHtml(wibTime);
+
+  const html = [
+    '<!DOCTYPE html>',
+    '<html lang="id">',
+    '<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>',
+    '<body style="margin:0;padding:24px;background:#F1F5F9;font-family:Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#0F172A;">',
+    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:620px;margin:0 auto;background:#FFFFFF;border-radius:16px;overflow:hidden;border:1px solid #E2E8F0;">',
+    '<tr><td style="background:#0F172A;padding:20px 24px;color:#FFFFFF;">',
+    '<div style="font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#34D399;">EkoPuncak Desktop Uninstall Survey</div>',
+    `<h1 style="margin:6px 0 0;font-size:19px;line-height:1.35;color:#FFFFFF;">${safePrimary}</h1>`,
+    '</td></tr>',
+    '<tr><td style="padding:24px;">',
+    '<div style="font-size:12px;font-weight:700;color:#64748B;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:8px;">Alasan Dipilih</div>',
+    `<ul style="margin:0 0 20px;padding:14px 18px 8px 34px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;font-size:14px;line-height:1.55;">${safeReasonItems}</ul>`,
+    '<div style="font-size:12px;font-weight:700;color:#64748B;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:8px;">Catatan Tambahan</div>',
+    `<div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;padding:16px;font-size:14px;line-height:1.65;color:#0F172A;word-break:break-word;">${safeNoteHtml}</div>`,
+    '<div style="font-size:12px;font-weight:700;color:#64748B;text-transform:uppercase;letter-spacing:0.05em;margin:20px 0 8px;">Metadata Perangkat</div>',
+    '<table role="presentation" width="100%" cellspacing="0" cellpadding="6" style="border-collapse:collapse;font-size:13px;border:1px solid #E2E8F0;border-radius:10px;">',
+    `<tr><td style="width:150px;color:#64748B;font-weight:600;border-bottom:1px solid #E2E8F0;">Versi Desktop</td><td style="color:#0F172A;font-weight:700;border-bottom:1px solid #E2E8F0;">${safeVersion}</td></tr>`,
+    `<tr><td style="color:#64748B;font-weight:600;border-bottom:1px solid #E2E8F0;">Sistem Operasi</td><td style="color:#0F172A;border-bottom:1px solid #E2E8F0;">${safePlatform}</td></tr>`,
+    `<tr><td style="color:#64748B;font-weight:600;">Waktu (WIB)</td><td style="color:#0F172A;">${safeTime}</td></tr>`,
+    '</table>',
+    '</td></tr>',
+    '<tr><td style="background:#F8FAFC;padding:14px 24px;border-top:1px solid #E2E8F0;font-size:11.5px;color:#64748B;">',
+    'Survei anonim dari halaman pasca-uninstall EkoPuncak Desktop (tanpa data akun / PII).',
+    '</td></tr>',
+    '</table>',
+    '</body>',
+    '</html>',
+  ].join('');
+
+  const text = [
+    `EkoPuncak Desktop Uninstall Survey - ${payload.primaryReasonLabel}`,
+    '',
+    'Alasan dipilih:',
+    ...payload.reasonLabels.map((label) => `- ${label}`),
+    '',
+    'Catatan tambahan:',
+    payload.note || '(Tidak ada catatan tambahan)',
+    '',
+    `Versi Desktop: ${versionDisplay}`,
+    `Sistem Operasi: ${payload.platformLabel}`,
+    `Waktu: ${wibTime}`,
+  ].join('\n');
+
+  return { subject, html, text };
+}
+
 function buildFeedbackEmail({ payload, user, wibTime }) {
   const roleLabel = user.role === 'teacher' ? 'Guru' : 'Siswa';
   const starsFilled = '★'.repeat(payload.rating);
@@ -693,6 +952,147 @@ async function archiveFeedbackBestEffort({ user, payload, emailSent, resendId })
   }
 }
 
+async function archiveUninstallSurveyBestEffort({ payload, emailSent, resendId }) {
+  const { url: supabaseUrl } = getSupabaseEnv();
+  const serviceKey = cleanEnv(process.env.SUPABASE_SERVICE_ROLE_KEY);
+  if (!supabaseUrl || !serviceKey) {
+    return false;
+  }
+
+  const row = {
+    reasons: payload.reasons,
+    primary_reason: payload.primaryReason,
+    note: payload.note,
+    platform: payload.platform,
+    app_version: payload.appVersion,
+    email_sent: Boolean(emailSent),
+    resend_id: resendId || null,
+  };
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ARCHIVE_TIMEOUT_MS);
+  try {
+    const res = await fetch(`${supabaseUrl}/rest/v1/uninstall_surveys`, {
+      method: 'POST',
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+        'Content-Type': 'application/json',
+        Prefer: 'return=minimal',
+      },
+      body: JSON.stringify(row),
+      signal: controller.signal,
+    });
+    if (!res || !res.ok) {
+      return false;
+    }
+    return true;
+  } catch (err) {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function handleUninstallSurvey(req, res, rawBody) {
+  const webOrigin = resolveRequestWebOrigin(req);
+  if (!isAllowedUninstallOrigin(webOrigin)) {
+    if (typeof res.removeHeader === 'function') {
+      res.removeHeader('Access-Control-Allow-Origin');
+    }
+    return res.status(403).json({ ok: false, code: 'FORBIDDEN_ORIGIN', error: 'Origin tidak diizinkan.' });
+  }
+
+  if (hasHoneypotValue(rawBody)) {
+    return res.status(200).json({
+      ok: true,
+      id: null,
+      archived: false,
+      message: 'Terima kasih atas masukanmu!',
+    });
+  }
+
+  const clientIp = extractClientIp(req);
+  const rateKey = `uninstall_survey:${clientIp}`;
+  const preLimit = peekRateLimit(rateKey, UNINSTALL_RATE_MAX_PER_WINDOW);
+  if (!preLimit.allowed) {
+    res.setHeader('Retry-After', String(preLimit.retryAfterSec));
+    return res.status(429).json({
+      ok: false,
+      code: 'RATE_LIMITED',
+      retryAfterSec: preLimit.retryAfterSec,
+      error: 'Terlalu banyak kiriman survei dari jaringan ini. Coba lagi nanti.',
+    });
+  }
+
+  const validation = validateUninstallSurveyPayload(rawBody);
+  if (!validation.ok) {
+    return res.status(400).json({ ok: false, code: 'INVALID_PAYLOAD', error: validation.error });
+  }
+
+  const rl = checkRateLimit(rateKey, UNINSTALL_RATE_MAX_PER_WINDOW);
+  if (!rl.allowed) {
+    res.setHeader('Retry-After', String(rl.retryAfterSec));
+    return res.status(429).json({
+      ok: false,
+      code: 'RATE_LIMITED',
+      retryAfterSec: rl.retryAfterSec,
+      error: 'Terlalu banyak kiriman survei dari jaringan ini. Coba lagi nanti.',
+    });
+  }
+
+  const resendApiKey = cleanEnv(process.env.RESEND_API_KEY);
+  if (!resendApiKey) {
+    console.error('[Uninstall Survey] RESEND_API_KEY belum dikonfigurasi di server.');
+    return res.status(503).json({
+      ok: false,
+      code: 'SERVICE_UNAVAILABLE',
+      error: 'Layanan pengiriman survei sedang tidak tersedia. Coba lagi nanti.',
+    });
+  }
+
+  const fromAddress = cleanEnv(process.env.RESEND_FROM_EMAIL) || DEFAULT_FEEDBACK_FROM;
+  const toAddress = cleanEnv(process.env.FEEDBACK_TO_EMAIL) || DEFAULT_FEEDBACK_TO;
+  const wibTime = formatWibTimestamp(new Date());
+  const emailContent = buildUninstallSurveyEmail({
+    payload: validation.data,
+    wibTime,
+  });
+
+  const resendResult = await sendViaResend({
+    apiKey: resendApiKey,
+    from: fromAddress,
+    to: toAddress,
+    subject: emailContent.subject,
+    html: emailContent.html,
+    text: emailContent.text,
+  });
+
+  if (!resendResult.ok) {
+    console.error(
+      `[Uninstall Survey] resend_failed status=${resendResult.status} detail=${resendResult.error}`
+    );
+    return res.status(502).json({
+      ok: false,
+      code: 'EMAIL_DELIVERY_FAILED',
+      error: 'Gagal mengirim masukan saat ini. Silakan coba lagi beberapa saat.',
+    });
+  }
+
+  const archived = await archiveUninstallSurveyBestEffort({
+    payload: validation.data,
+    emailSent: true,
+    resendId: resendResult.id,
+  });
+
+  return res.status(200).json({
+    ok: true,
+    id: resendResult.id,
+    archived,
+    message: 'Terima kasih! Masukan survei uninstall berhasil dikirim.',
+  });
+}
+
 async function handler(req, res) {
   const cors = applySecurityAndCorsHeaders(req, res);
 
@@ -712,6 +1112,11 @@ async function handler(req, res) {
     return res.status(405).json({ ok: false, error: 'Metode tidak diizinkan. Gunakan POST.' });
   }
 
+  const parsed = await parseJsonBody(req);
+  if (parsed.ok && parsed.body && parsed.body.type === 'uninstall_survey') {
+    return handleUninstallSurvey(req, res, parsed.body);
+  }
+
   const authUser = await verifySupabaseJwt(req.headers || {});
   if (!authUser || !authUser.id) {
     return res.status(401).json({
@@ -721,7 +1126,6 @@ async function handler(req, res) {
     });
   }
 
-  const parsed = await parseJsonBody(req);
   if (!parsed.ok) {
     return res.status(parsed.status || 400).json({ ok: false, error: parsed.error });
   }
@@ -798,9 +1202,16 @@ async function handler(req, res) {
 handler._internals = {
   escapeHtml,
   validateFeedbackPayload,
+  validateUninstallSurveyPayload,
   buildFeedbackEmail,
+  buildUninstallSurveyEmail,
+  isAllowedUninstallOrigin,
+  extractClientIp,
+  hasHoneypotValue,
+  ALLOWED_UNINSTALL_REASONS,
   formatWibTimestamp,
   checkRateLimit,
+  peekRateLimit,
   rateBuckets,
   tokenUserCache,
 };

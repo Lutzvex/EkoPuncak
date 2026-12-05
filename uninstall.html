@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="id" data-page-scope="public" data-public-theme-enabled="1" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Terima Kasih Sudah Mendaki Bersama EkoPuncak — EkoPuncak Desktop</title>
+  <meta name="description" content="EkoPuncak Desktop berhasil dihapus. Akun, XP, Streak, Liga, dan Avatar kamu tetap 100% aman di cloud." />
+  <meta name="theme-color" content="#059669" />
+  <link rel="icon" type="image/x-icon" href="/favicon.ico?v=2" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/brand/favicon-32x32.png?v=2" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/brand/apple-touch-icon.png?v=2" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    (function () {
+      try {
+        var root = document.documentElement;
+        var saved = localStorage.getItem('ekopuncak_theme');
+        if (saved !== 'dark' && saved !== 'light') {
+          saved = 'light';
+        }
+        var isDark = saved === 'dark';
+        root.setAttribute('data-theme', saved);
+        root.setAttribute('data-theme-mode', saved);
+        root.classList.toggle('dark', isDark);
+        root.style.colorScheme = saved;
+        var metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) metaTheme.setAttribute('content', isDark ? '#0B1120' : '#059669');
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #F8FAFC;
+      --bg-glow-1: rgba(16, 185, 129, 0.10);
+      --bg-glow-2: rgba(14, 165, 233, 0.08);
+      --surface: #FFFFFF;
+      --surface-subtle: #F8FAFC;
+      --border: #E2E8F0;
+      --border-strong: #CBD5E1;
+      --ink: #0F172A;
+      --sub: #334155;
+      --muted: #64748B;
+      --emerald: #10B981;
+      --emerald-dark: #059669;
+      --emerald-deep: #047857;
+      --emerald-soft: #ECFDF5;
+      --emerald-border: #A7F3D0;
+      --emerald-ink: #065F46;
+      --warn-ink: #B45309;
+      --error-bg: #FEF2F2;
+      --error-border: #FECACA;
+      --error-ink: #B91C1C;
+      --shadow-card: 0 18px 42px -24px rgba(15, 23, 42, 0.16), 0 4px 12px -4px rgba(15, 23, 42, 0.05);
+      --focus-ring: 0 0 0 3px rgba(16, 185, 129, 0.28);
+    }
+
+    html[data-theme="dark"],
+    html.dark {
+      color-scheme: dark;
+      --bg: #0B1120;
+      --bg-glow-1: rgba(16, 185, 129, 0.14);
+      --bg-glow-2: rgba(56, 189, 248, 0.09);
+      --surface: #131E31;
+      --surface-subtle: #0F172A;
+      --border: #25344E;
+      --border-strong: #364B6E;
+      --ink: #F8FAFC;
+      --sub: #CBD5E1;
+      --muted: #94A3B8;
+      --emerald: #10B981;
+      --emerald-dark: #059669;
+      --emerald-deep: #34D399;
+      --emerald-soft: rgba(16, 185, 129, 0.13);
+      --emerald-border: rgba(52, 211, 153, 0.34);
+      --emerald-ink: #6EE7B7;
+      --warn-ink: #FBBF24;
+      --error-bg: rgba(239, 68, 68, 0.12);
+      --error-border: rgba(248, 113, 113, 0.42);
+      --error-ink: #FCA5A5;
+      --shadow-card: 0 22px 48px -20px rgba(2, 6, 23, 0.72);
+      --focus-ring: 0 0 0 3px rgba(52, 211, 153, 0.32);
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(640px 320px at 14% -6%, var(--bg-glow-1), transparent 70%),
+        radial-gradient(540px 280px at 90% 4%, var(--bg-glow-2), transparent 70%);
+      color: var(--ink);
+      line-height: 1.6;
+      overflow-x: hidden;
+      transition: background-color 0.2s ease, color 0.15s ease;
+    }
+
+    .page-shell {
+      width: 100%;
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 28px 20px 56px;
+    }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 24px;
+    }
+
+    .brand-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 11px;
+      text-decoration: none;
+      color: var(--ink);
+      font-family: 'Nunito', 'Plus Jakarta Sans', sans-serif;
+      font-weight: 900;
+      font-size: 1.18rem;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-link:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+      border-radius: 12px;
+    }
+
+    .brand-logo {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      object-fit: cover;
+      flex-shrink: 0;
+      box-shadow: 0 6px 14px -6px rgba(5, 150, 105, 0.45);
+    }
+
+    .env-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.78rem;
+      font-weight: 700;
+      max-width: 100%;
+      overflow-wrap: anywhere;
+    }
+
+    .hero-card,
+    .panel-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .hero-card {
+      position: relative;
+      overflow: hidden;
+      padding: 28px 28px 24px;
+      margin-bottom: 20px;
+    }
+
+    .hero-mountains {
+      position: absolute;
+      right: -12px;
+      bottom: -8px;
+      width: 220px;
+      height: 110px;
+      pointer-events: none;
+      opacity: 0.14;
+      color: var(--emerald);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 13px;
+      border-radius: 999px;
+      background: var(--emerald-soft);
+      border: 1px solid var(--emerald-border);
+      color: var(--emerald-ink);
+      font-size: 0.82rem;
+      font-weight: 700;
+      margin-bottom: 14px;
+    }
+
+    .status-pill svg {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+    }
+
+    .hero-title {
+      margin: 0 0 8px;
+      font-family: 'Nunito', 'Plus Jakarta Sans', sans-serif;
+      font-size: clamp(1.45rem, 3.2vw, 1.85rem);
+      font-weight: 900;
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      position: relative;
+    }
+
+    .hero-lead {
+      margin: 0 0 18px;
+      font-size: 0.96rem;
+      color: var(--sub);
+      position: relative;
+    }
+
+    .cloud-badge {
+      position: relative;
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 14px 16px;
+      border-radius: 16px;
+      background: var(--emerald-soft);
+      border: 1px solid var(--emerald-border);
+    }
+
+    .cloud-badge-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      background: var(--surface);
+      border: 1px solid var(--emerald-border);
+      color: var(--emerald-dark);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    html[data-theme="dark"] .cloud-badge-icon {
+      color: var(--emerald-ink);
+    }
+
+    .cloud-badge-icon svg {
+      width: 20px;
+      height: 20px;
+    }
+
+    .cloud-badge-body {
+      min-width: 0;
+    }
+
+    .cloud-badge-title {
+      margin: 0 0 3px;
+      font-size: 0.9rem;
+      font-weight: 800;
+      color: var(--emerald-ink);
+    }
+
+    .cloud-badge-text {
+      margin: 0;
+      font-size: 0.86rem;
+      color: var(--sub);
+      line-height: 1.55;
+    }
+
+    .panel-card {
+      padding: 28px;
+    }
+
+    .panel-card[hidden] {
+      display: none;
+    }
+
+    .section-head {
+      margin-bottom: 18px;
+    }
+
+    .section-eyebrow {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--emerald-dark);
+      margin-bottom: 4px;
+    }
+
+    html[data-theme="dark"] .section-eyebrow {
+      color: var(--emerald-ink);
+    }
+
+    .section-title {
+      margin: 0 0 4px;
+      font-size: 1.18rem;
+      font-weight: 800;
+      color: var(--ink);
+      line-height: 1.35;
+    }
+
+    .section-sub {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .reason-fieldset {
+      border: 0;
+      padding: 0;
+      margin: 0 0 22px;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .reason-list {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+
+    .reason-option {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      min-height: 52px;
+      padding: 13px 15px;
+      border-radius: 14px;
+      border: 1.5px solid var(--border);
+      background: var(--surface-subtle);
+      cursor: pointer;
+      transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+      user-select: none;
+    }
+
+    .reason-option:hover {
+      border-color: var(--border-strong);
+    }
+
+    .reason-option.is-checked {
+      border-color: var(--emerald);
+      background: var(--emerald-soft);
+    }
+
+    .reason-option:has(input:focus-visible) {
+      box-shadow: var(--focus-ring);
+    }
+
+    .reason-input {
+      position: absolute;
+      opacity: 0;
+      width: 1px;
+      height: 1px;
+      margin: 0;
+    }
+
+    .reason-box {
+      width: 22px;
+      height: 22px;
+      border-radius: 7px;
+      border: 2px solid var(--border-strong);
+      background: var(--surface);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .reason-box svg {
+      width: 14px;
+      height: 14px;
+      color: #FFFFFF;
+      opacity: 0;
+      transform: scale(0.75);
+      transition: opacity 0.14s ease, transform 0.14s ease;
+    }
+
+    .reason-option.is-checked .reason-box {
+      background: var(--emerald-dark);
+      border-color: var(--emerald-dark);
+    }
+
+    .reason-option.is-checked .reason-box svg {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .reason-label {
+      font-size: 0.93rem;
+      font-weight: 600;
+      color: var(--ink);
+      line-height: 1.45;
+      min-width: 0;
+    }
+
+    .note-group {
+      margin-bottom: 18px;
+    }
+
+    .note-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .note-label {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .note-counter {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .note-counter.is-near-limit {
+      color: var(--warn-ink);
+    }
+
+    .note-textarea {
+      width: 100%;
+      min-height: 112px;
+      padding: 13px 15px;
+      border-radius: 14px;
+      border: 1.5px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--ink);
+      font: inherit;
+      font-size: 0.92rem;
+      line-height: 1.55;
+      resize: vertical;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+    }
+
+    .note-textarea::placeholder {
+      color: var(--muted);
+    }
+
+    .note-textarea:focus {
+      outline: none;
+      border-color: var(--emerald);
+      background: var(--surface);
+      box-shadow: var(--focus-ring);
+    }
+
+    .hp-field {
+      position: absolute;
+      left: -9999px;
+      top: auto;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .form-feedback {
+      margin: 0 0 16px;
+      padding: 11px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--error-border);
+      background: var(--error-bg);
+      color: var(--error-ink);
+      font-size: 0.87rem;
+      font-weight: 600;
+      line-height: 1.45;
+    }
+
+    .form-feedback[hidden] {
+      display: none;
+    }
+
+    .action-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 8px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 48px;
+      padding: 12px 18px;
+      border-radius: 14px;
+      font: inherit;
+      font-size: 0.93rem;
+      font-weight: 700;
+      line-height: 1.25;
+      text-decoration: none;
+      text-align: center;
+      cursor: pointer;
+      border: 1.5px solid transparent;
+      transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.12s ease, opacity 0.15s ease;
+    }
+
+    .btn:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .btn:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--emerald-dark);
+      color: #FFFFFF;
+      border-color: var(--emerald-dark);
+      box-shadow: 0 10px 20px -12px rgba(5, 150, 105, 0.72);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: #047857;
+      border-color: #047857;
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--ink);
+      border-color: var(--border-strong);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: var(--surface-subtle);
+      border-color: var(--muted);
+    }
+
+    .thanks-wrap {
+      text-align: center;
+      padding: 10px 4px 4px;
+    }
+
+    .thanks-icon {
+      width: 64px;
+      height: 64px;
+      margin: 0 auto 16px;
+      border-radius: 20px;
+      background: var(--emerald-soft);
+      border: 1.5px solid var(--emerald-border);
+      color: var(--emerald-dark);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    html[data-theme="dark"] .thanks-icon {
+      color: var(--emerald-ink);
+    }
+
+    .thanks-icon svg {
+      width: 30px;
+      height: 30px;
+    }
+
+    .thanks-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: var(--emerald-soft);
+      border: 1px solid var(--emerald-border);
+      color: var(--emerald-ink);
+      font-size: 0.79rem;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+
+    .thanks-title {
+      margin: 0 0 10px;
+      font-family: 'Nunito', 'Plus Jakarta Sans', sans-serif;
+      font-size: clamp(1.35rem, 3vw, 1.65rem);
+      font-weight: 900;
+      color: var(--ink);
+      line-height: 1.28;
+    }
+
+    .thanks-copy {
+      margin: 0 auto 12px;
+      max-width: 540px;
+      font-size: 0.94rem;
+      color: var(--sub);
+      line-height: 1.68;
+    }
+
+    .thanks-signoff {
+      margin: 0 auto 24px;
+      max-width: 540px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--emerald-dark);
+    }
+
+    html[data-theme="dark"] .thanks-signoff {
+      color: var(--emerald-ink);
+    }
+
+    .thanks-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      max-width: 560px;
+      margin: 0 auto;
+    }
+
+    .page-footer {
+      margin-top: 24px;
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .page-footer a {
+      color: var(--emerald-dark);
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    html[data-theme="dark"] .page-footer a {
+      color: var(--emerald-ink);
+    }
+
+    .page-footer a:hover {
+      text-decoration: underline;
+    }
+
+    @media (max-width: 540px) {
+      .page-shell {
+        padding: 18px 14px 40px;
+      }
+
+      .hero-card,
+      .panel-card {
+        padding: 20px 16px;
+        border-radius: 18px;
+      }
+
+      .hero-mountains {
+        width: 150px;
+        height: 75px;
+        opacity: 0.10;
+      }
+
+      .cloud-badge {
+        padding: 12px 13px;
+        gap: 10px;
+      }
+
+      .action-row,
+      .thanks-actions {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page-shell">
+    <header class="top-bar">
+      <a href="index.html" class="brand-link">
+        <img src="/assets/brand/logo-192.png?v=2" alt="Logo EkoPuncak" width="40" height="40" class="brand-logo" />
+        <span>EkoPuncak</span>
+      </a>
+      <span id="envMetaPill" class="env-pill" hidden></span>
+    </header>
+
+    <section class="hero-card" aria-labelledby="heroHeading">
+      <svg class="hero-mountains" viewBox="0 0 240 120" fill="none" aria-hidden="true">
+        <polygon points="10,120 82,28 154,120" fill="currentColor" opacity="0.55" />
+        <polygon points="94,120 166,18 238,120" fill="currentColor" opacity="0.85" />
+        <polygon points="166,18 148,44 162,38 171,48 184,42" fill="#FFFFFF" opacity="0.7" />
+      </svg>
+
+      <div class="status-pill">
+        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <circle cx="10" cy="10" r="9" stroke="currentColor" stroke-width="1.8" />
+          <path d="M6.2 10.3L8.8 12.8L14 7.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <span>EkoPuncak Desktop berhasil dihapus</span>
+      </div>
+
+      <h1 id="heroHeading" class="hero-title">Terima kasih sudah mendaki bersama EkoPuncak!</h1>
+      <p class="hero-lead">Aplikasi EkoPuncak Desktop sudah terhapus dengan bersih dari perangkat ini. Jika suatu saat kamu ingin kembali belajar, pintu puncak selalu terbuka.</p>
+
+      <div class="cloud-badge" role="note">
+        <div class="cloud-badge-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none">
+            <path d="M7.5 18.5H17a4 4 0 0 0 .8-7.92A5.5 5.5 0 0 0 7.2 8.7 4.2 4.2 0 0 0 7.5 18.5Z" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M9.6 13.4L11.4 15.2L15 11.4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </div>
+        <div class="cloud-badge-body">
+          <p class="cloud-badge-title">Seluruh akun &amp; progres belajar tetap 100% aman di cloud</p>
+          <p class="cloud-badge-text">Seluruh akun, XP, Streak, Liga, dan Avatar tetap 100% aman di cloud. Kamu tetap bisa melanjutkan belajar kapan saja melalui Web (ekopuncak.vercel.app) maupun aplikasi HP Android.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="surveyStep" class="panel-card" aria-labelledby="surveyHeading">
+      <div class="section-head">
+        <span class="section-eyebrow">Survei Singkat &middot; Opsional</span>
+        <h2 id="surveyHeading" class="section-title">Apa alasanmu menghapus EkoPuncak Desktop?</h2>
+        <p class="section-sub">Pilih satu atau beberapa alasan di bawah ini. Masukanmu sangat berarti agar kami bisa memperbaiki EkoPuncak.</p>
+      </div>
+
+      <form id="uninstallSurveyForm" novalidate>
+        <fieldset class="reason-fieldset">
+          <legend class="sr-only">Pilih alasan menghapus EkoPuncak Desktop</legend>
+          <div class="reason-list">
+            <label class="reason-option" data-reason-card="finished_exam">
+              <input class="reason-input" type="checkbox" name="reasons" value="finished_exam" />
+              <span class="reason-box" aria-hidden="true">
+                <svg viewBox="0 0 16 16" fill="none"><path d="M3.5 8.2L6.6 11.2L12.8 5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              </span>
+              <span class="reason-label">Sudah lulus / selesai ujian Ekonomi</span>
+            </label>
+
+            <label class="reason-option" data-reason-card="prefer_web_mobile">
+              <input class="reason-input" type="checkbox" name="reasons" value="prefer_web_mobile" />
+              <span class="reason-box" aria-hidden="true">
+                <svg viewBox="0 0 16 16" fill="none"><path d="M3.5 8.2L6.6 11.2L12.8 5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              </span>
+              <span class="reason-label">Lebih nyaman pakai versi Web atau aplikasi HP Android</span>
+            </label>
+
+            <label class="reason-option" data-reason-card="performance">
+              <input class="reason-input" type="checkbox" name="reasons" value="performance" />
+              <span class="reason-box" aria-hidden="true">
+                <svg viewBox="0 0 16 16" fill="none"><path d="M3.5 8.2L6.6 11.2L12.8 5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              </span>
+              <span class="reason-label">Aplikasi terasa berat / lambat di komputer saya</span>
+            </label>
+
+            <label class="reason-option" data-reason-card="bug_error">
+              <input class="reason-input" type="checkbox" name="reasons" value="bug_error" />
+              <span class="reason-box" aria-hidden="true">
+                <svg viewBox="0 0 16 16" fill="none"><path d="M3.5 8.2L6.6 11.2L12.8 5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              </span>
+              <span class="reason-label">Menemukan bug atau error saat digunakan</span>
+            </label>
+
+            <label class="reason-option" data-reason-card="missing_feature">
+              <input class="reason-input" type="checkbox" name="reasons" value="missing_feature" />
+              <span class="reason-box" aria-hidden="true">
+                <svg viewBox="0 0 16 16" fill="none"><path d="M3.5 8.2L6.6 11.2L12.8 5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              </span>
+              <span class="reason-label">Fitur atau materi yang saya cari belum tersedia</span>
+            </label>
+
+            <label class="reason-option" data-reason-card="other">
+              <input class="reason-input" type="checkbox" name="reasons" value="other" />
+              <span class="reason-box" aria-hidden="true">
+                <svg viewBox="0 0 16 16" fill="none"><path d="M3.5 8.2L6.6 11.2L12.8 5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              </span>
+              <span class="reason-label">Alasan lainnya</span>
+            </label>
+          </div>
+        </fieldset>
+
+        <div class="note-group">
+          <div class="note-head">
+            <label for="uninstallNote" class="note-label">Catatan tambahan (opsional)</label>
+            <span id="noteCounter" class="note-counter" aria-live="polite">0 / 1000</span>
+          </div>
+          <textarea
+            id="uninstallNote"
+            name="note"
+            class="note-textarea"
+            maxlength="1000"
+            rows="4"
+            placeholder="Ceritakan sedikit masukanmu agar EkoPuncak bisa menjadi lebih baik..."
+          ></textarea>
+        </div>
+
+        <div class="hp-field" aria-hidden="true">
+          <label for="hpWebsite">Website</label>
+          <input id="hpWebsite" type="text" name="website" tabindex="-1" autocomplete="off" value="" />
+        </div>
+
+        <p id="formFeedback" class="form-feedback" role="status" aria-live="polite" hidden></p>
+
+        <div class="action-row">
+          <button id="submitSurveyBtn" type="submit" class="btn btn-primary">Kirim Masukan</button>
+          <button id="skipSurveyBtn" type="button" class="btn btn-secondary">Lewati</button>
+        </div>
+      </form>
+    </section>
+
+    <section id="thankYouStep" class="panel-card" aria-labelledby="thankYouHeading" hidden>
+      <div class="thanks-wrap">
+        <div class="thanks-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none">
+            <path d="M4 18L10 7L14.5 14L17.5 10L21 18H4Z" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M12 4.2L13.2 2.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+          </svg>
+        </div>
+
+        <span id="thankYouBadge" class="thanks-badge">Sampai jumpa di puncak berikutnya</span>
+        <h2 id="thankYouHeading" class="thanks-title">Terima kasih dari hati untuk setiap langkah belajarmu!</h2>
+        <p id="thankYouCopy" class="thanks-copy">
+          Terima kasih banyak sudah meluangkan waktu belajar Ekonomi bersama EkoPuncak. Kami dari Raka &amp; tim EkoPuncak mendoakan semoga perjalanan belajarmu, ulangan harian, hingga ujian Ekonomi berjalan lancar dan membuahkan hasil terbaik.
+        </p>
+        <p class="thanks-signoff">Salam hangat &amp; sukses selalu — Raka &amp; Tim EkoPuncak</p>
+
+        <div class="thanks-actions">
+          <a href="app.html" class="btn btn-primary">Lanjut Belajar di Web</a>
+          <a href="index.html" class="btn btn-secondary">Kembali ke Beranda / Unduh Ulang</a>
+        </div>
+      </div>
+    </section>
+
+    <footer class="page-footer">
+      EkoPuncak &middot; <a href="privacy.html">Kebijakan Privasi &amp; Keamanan Akun</a>
+    </footer>
+  </main>
+
+  <script src="src/pages/uninstall-page.js?v=1.0"></script>
+</body>
+</html>
