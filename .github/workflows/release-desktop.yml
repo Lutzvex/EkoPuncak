@@ -25,15 +25,15 @@ jobs:
             echo "Release $TAG already exists — reusing existing release."
           else
             cat <<'EOF' > /tmp/release-notes.md
-          ## EkoPuncak Desktop
+          ## EkoPuncak Desktop & Android
 
-          Aplikasi desktop resmi **EkoPuncak — Platform Belajar & Gamifikasi Ekonomi SMA (Kelas 10–12)** untuk Windows, macOS, dan Linux.
+          Rilis resmi **EkoPuncak — Platform Belajar & Gamifikasi Ekonomi SMA (Kelas 10–12)** untuk Windows, macOS, Linux, dan Android.
 
-          ### Fitur Utama
-          - **Alur Native Desktop:** Layar Welcome, Pemetaan Jalur Onboarding 6 Tahap, dan Login/Daftar terisolasi tanpa browser tambahan.
-          - **Kurikulum Lengkap Kelas 10–12:** 31 Pos Pendakian Gunung, Bank Soal HOTS, Buku Paket Resmi, Video Pembelajaran, Study Room, dan Liga Nasional 5 Kasta.
-          - **EkoTutor AI Terhubung Cloud:** Bimbingan belajar Ekonomi & Akuntansi berbasis AI dan sinkronisasi progres real-time lintas perangkat.
-          - **Auto-Update Otomatis:** Pembaruan aplikasi langsung dari GitHub Releases.
+          ### Pembaruan Utama
+          - **Masuk / Daftar dengan Google (OAuth Aman):** Login Google melalui browser sistem / Chrome Custom Tabs (`ekopuncak://auth-callback`), lengkap dengan modal **Lengkapi Profil Pendaki** untuk pengguna baru dan perlindungan keamanan **Portal Guru**.
+          - **Domain Resmi `www.ekopuncak.my.id`:** Seluruh tautan utama dan Kebijakan Privasi (`/privacy.html`) telah disinkronkan ke domain resmi EkoPuncak.
+          - **Pembaruan Android Native:** Perbaikan ikon notifikasi monokrom EkoPuncak dan splash screen Android 12+ proporsional (tanpa placeholder grid), tetap mendukung Widget Raka & Live Voice EkoTutor AI.
+          - **Auto-Update Otomatis:** Pembaruan EkoPuncak Desktop langsung terdeteksi dari GitHub Releases.
 
           ### Panduan Instalasi Singkat
           - **Windows (`EkoPuncak-Setup-Windows.exe`):** Jika muncul peringatan *Windows protected your PC (SmartScreen)* karena rilis independen belum menggunakan sertifikat komersial, klik **More info** lalu pilih **Run anyway**.
@@ -43,12 +43,13 @@ jobs:
             chmod +x EkoPuncak-Linux.AppImage
             ./EkoPuncak-Linux.AppImage
             ```
+          - **Android (`EkoPuncak-v1.3.0.apk`):** Unduh file `.apk`, izinkan *Instal dari sumber tidak dikenal* bila diminta, lalu pasang langsung di HP/Tablet Android 8.0+.
           EOF
 
             gh release create "$TAG" \
               --repo "$REPO" \
               --draft \
-              --title "EkoPuncak Desktop $TAG" \
+              --title "EkoPuncak $TAG (Desktop & Android)" \
               --notes-file /tmp/release-notes.md
           fi
 
@@ -115,6 +116,37 @@ jobs:
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/v') && needs.build.result == 'success'
     steps:
+      - name: Attach Android APK asset for matching release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          APK_URL=""
+          if [ "$TAG" = "v1.3.0" ]; then
+            APK_URL="https://expo.dev/artifacts/eas/VdAtv65EE3WQ6LGB60MQJ-kuDl0mR0-w5rAZuN0b4lU.apk"
+          fi
+          if [ -n "$APK_URL" ]; then
+            APK_FILE="EkoPuncak-${TAG}.apk"
+            echo "Downloading verified Android APK for ${TAG}..."
+            curl -fL --retry 3 --retry-delay 5 -o "$APK_FILE" "$APK_URL"
+            SIZE_BYTES=$(stat -c%s "$APK_FILE")
+            echo "Downloaded $APK_FILE ($SIZE_BYTES bytes)"
+            if [ "$SIZE_BYTES" -lt 50000000 ]; then
+              echo "ERROR: APK file unexpectedly small ($SIZE_BYTES bytes)"
+              exit 1
+            fi
+            MAGIC=$(head -c 2 "$APK_FILE")
+            if [ "$MAGIC" != "PK" ]; then
+              echo "ERROR: Downloaded file is not a valid APK/ZIP archive"
+              exit 1
+            fi
+            gh release upload "$TAG" "$APK_FILE" --repo "$REPO" --clobber
+            echo "Uploaded $APK_FILE to GitHub Release $TAG"
+          else
+            echo "No Android APK URL configured for $TAG — skipping APK upload."
+          fi
+
       - name: Mark release as published
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
