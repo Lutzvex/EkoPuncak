@@ -10,12 +10,21 @@ const DEFAULT_FEEDBACK_TO = 'papertusin56@gmail.com';
 const RESEND_EMAILS_URL = 'https://api.resend.com/emails';
 
 const DEFAULT_ALLOWED_ORIGINS = [
+  'https://www.ekopuncak.my.id',
+  'https://ekopuncak.my.id',
   'https://ekopuncak.vercel.app',
   'https://www.ekopuncak.vercel.app',
   'https://ekopuncak.id',
   'https://www.ekopuncak.id',
   'app://ekopuncak',
 ];
+
+const ALLOWED_PUBLIC_REPORT_CATEGORIES = Object.freeze({
+  typo: 'Salah Ketik',
+  hots_key: 'Kunci Soal HOTS',
+  technical: 'Kendala Teknis',
+  teacher_portal: 'Portal Guru',
+});
 
 const ALLOWED_CATEGORIES = Object.freeze({
   feature: 'Saran Fitur',
@@ -49,6 +58,8 @@ const ALLOWED_UNINSTALL_PLATFORMS = Object.freeze({
 });
 
 const UNINSTALL_ALLOWED_WEB_ORIGINS = [
+  'https://www.ekopuncak.my.id',
+  'https://ekopuncak.my.id',
   'https://ekopuncak.vercel.app',
   'https://www.ekopuncak.vercel.app',
   'https://ekopuncak.id',
@@ -1093,6 +1104,178 @@ async function handleUninstallSurvey(req, res, rawBody) {
   });
 }
 
+function validatePublicReportPayload(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ok: false, error: 'Payload laporan tidak valid.' };
+  }
+  const catKey = sanitizeSingleLine(raw.category || '', 32).toLowerCase();
+  if (!Object.prototype.hasOwnProperty.call(ALLOWED_PUBLIC_REPORT_CATEGORIES, catKey)) {
+    return { ok: false, error: 'Pilih kategori laporan yang valid.' };
+  }
+  const name = sanitizeSingleLine(raw.name || '', 80) || 'Pengunjung Web (Anonim)';
+  const message = String(raw.message || '')
+    .replace(/\r\n/g, '\n')
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '')
+    .trim();
+  if (message.length < 10) {
+    return { ok: false, error: 'Tuliskan detail laporan minimal 10 karakter agar mudah kami tindak lanjuti.' };
+  }
+  if (message.length > 1500) {
+    return { ok: false, error: 'Pesan laporan maksimal 1.500 karakter.' };
+  }
+  const pageUrl = sanitizeSingleLine(raw.pageUrl || 'https://www.ekopuncak.my.id/', 160);
+  return {
+    ok: true,
+    data: {
+      name,
+      category: catKey,
+      categoryLabel: ALLOWED_PUBLIC_REPORT_CATEGORIES[catKey],
+      message,
+      pageUrl,
+    },
+  };
+}
+
+function buildPublicReportEmail({ payload, wibTime }) {
+  const subject = sanitizeSingleLine(
+    `[EkoPuncak Lapor Soal/Bug - ${payload.categoryLabel}] dari ${payload.name}`,
+    180
+  );
+  const safeCat = escapeHtml(payload.categoryLabel);
+  const safeName = escapeHtml(payload.name);
+  const safeMsgHtml = escapeHtml(payload.message).replace(/\n/g, '<br />');
+  const safePage = escapeHtml(payload.pageUrl);
+  const safeTime = escapeHtml(wibTime);
+
+  const html = [
+    '<!DOCTYPE html>',
+    '<html lang="id">',
+    '<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>',
+    '<body style="margin:0;padding:24px;background:#F1F5F9;font-family:Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#0F172A;">',
+    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:620px;margin:0 auto;background:#FFFFFF;border-radius:16px;overflow:hidden;border:1px solid #E2E8F0;">',
+    '<tr><td style="background:#059669;padding:20px 24px;color:#FFFFFF;">',
+    '<div style="font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;opacity:0.9;">EkoPuncak · Laporan Publik Web</div>',
+    `<h1 style="margin:6px 0 0;font-size:19px;line-height:1.35;color:#FFFFFF;">${safeCat}</h1>`,
+    '</td></tr>',
+    '<tr><td style="padding:24px;">',
+    '<div style="font-size:12px;font-weight:700;color:#64748B;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:8px;">Isi Laporan</div>',
+    `<div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;padding:16px;font-size:14px;line-height:1.65;color:#0F172A;word-break:break-word;">${safeMsgHtml}</div>`,
+    '<div style="font-size:12px;font-weight:700;color:#64748B;text-transform:uppercase;letter-spacing:0.05em;margin:20px 0 8px;">Detail Laporan</div>',
+    '<table role="presentation" width="100%" cellspacing="0" cellpadding="6" style="border-collapse:collapse;font-size:13px;border:1px solid #E2E8F0;">',
+    `<tr><td style="width:140px;color:#64748B;font-weight:600;border-bottom:1px solid #E2E8F0;">Pelapor</td><td style="color:#0F172A;font-weight:700;border-bottom:1px solid #E2E8F0;">${safeName}</td></tr>`,
+    `<tr><td style="color:#64748B;font-weight:600;border-bottom:1px solid #E2E8F0;">Kategori</td><td style="color:#0F172A;border-bottom:1px solid #E2E8F0;">${safeCat}</td></tr>`,
+    `<tr><td style="color:#64748B;font-weight:600;border-bottom:1px solid #E2E8F0;">Halaman</td><td style="color:#0F172A;border-bottom:1px solid #E2E8F0;">${safePage}</td></tr>`,
+    `<tr><td style="color:#64748B;font-weight:600;">Waktu (WIB)</td><td style="color:#0F172A;">${safeTime}</td></tr>`,
+    '</table>',
+    '</td></tr>',
+    '<tr><td style="background:#F8FAFC;padding:14px 24px;border-top:1px solid #E2E8F0;font-size:11.5px;color:#64748B;">',
+    'Dikirim dari formulir Lapor Soal / Bug pada halaman utama EkoPuncak.',
+    '</td></tr>',
+    '</table>',
+    '</body>',
+    '</html>',
+  ].join('');
+
+  const text = [
+    `EkoPuncak Lapor Soal/Bug - ${payload.categoryLabel}`,
+    '',
+    'Isi Laporan:',
+    payload.message,
+    '',
+    `Pelapor: ${payload.name}`,
+    `Kategori: ${payload.categoryLabel}`,
+    `Halaman: ${payload.pageUrl}`,
+    `Waktu: ${wibTime}`,
+  ].join('\n');
+
+  return { subject, html, text };
+}
+
+async function handlePublicReport(req, res, rawBody) {
+  const webOrigin = resolveRequestWebOrigin(req);
+  if (!isAllowedUninstallOrigin(webOrigin)) {
+    if (typeof res.removeHeader === 'function') {
+      res.removeHeader('Access-Control-Allow-Origin');
+    }
+    return res.status(403).json({ ok: false, code: 'FORBIDDEN_ORIGIN', error: 'Origin tidak diizinkan.' });
+  }
+
+  if (hasHoneypotValue(rawBody)) {
+    return res.status(200).json({
+      ok: true,
+      id: null,
+      message: 'Terima kasih! Laporanmu telah kami terima.',
+    });
+  }
+
+  const clientIp = extractClientIp(req);
+  const rateKey = `public_report:${clientIp}`;
+  const preLimit = peekRateLimit(rateKey, RATE_MAX_PER_WINDOW);
+  if (!preLimit.allowed) {
+    res.setHeader('Retry-After', String(preLimit.retryAfterSec));
+    return res.status(429).json({
+      ok: false,
+      code: 'RATE_LIMITED',
+      retryAfterSec: preLimit.retryAfterSec,
+      error: 'Terlalu banyak kiriman laporan dari jaringan ini. Silakan coba lagi nanti.',
+    });
+  }
+
+  const validation = validatePublicReportPayload(rawBody);
+  if (!validation.ok) {
+    return res.status(400).json({ ok: false, code: 'INVALID_PAYLOAD', error: validation.error });
+  }
+
+  const rl = checkRateLimit(rateKey, RATE_MAX_PER_WINDOW);
+  if (!rl.allowed) {
+    res.setHeader('Retry-After', String(rl.retryAfterSec));
+    return res.status(429).json({
+      ok: false,
+      code: 'RATE_LIMITED',
+      retryAfterSec: rl.retryAfterSec,
+      error: 'Terlalu banyak kiriman laporan dari jaringan ini. Silakan coba lagi nanti.',
+    });
+  }
+
+  const resendApiKey = cleanEnv(process.env.RESEND_API_KEY);
+  if (!resendApiKey) {
+    return res.status(503).json({
+      ok: false,
+      code: 'SERVICE_UNAVAILABLE',
+      error: 'Layanan pelaporan sedang tidak tersedia. Silakan kirim ke papertusin56@gmail.com.',
+    });
+  }
+
+  const fromAddress = cleanEnv(process.env.RESEND_FROM_EMAIL) || DEFAULT_FEEDBACK_FROM;
+  const toAddress = cleanEnv(process.env.FEEDBACK_TO_EMAIL) || DEFAULT_FEEDBACK_TO;
+  const wibTime = formatWibTimestamp(new Date());
+  const emailContent = buildPublicReportEmail({ payload: validation.data, wibTime });
+
+  const resendResult = await sendViaResend({
+    apiKey: resendApiKey,
+    from: fromAddress,
+    to: toAddress,
+    subject: emailContent.subject,
+    html: emailContent.html,
+    text: emailContent.text,
+  });
+
+  if (!resendResult.ok) {
+    console.error(`[Public Report] resend_failed status=${resendResult.status} detail=${resendResult.error}`);
+    return res.status(502).json({
+      ok: false,
+      code: 'EMAIL_DELIVERY_FAILED',
+      error: 'Gagal mengirim laporan saat ini. Kamu juga bisa mengirim langsung ke papertusin56@gmail.com.',
+    });
+  }
+
+  return res.status(200).json({
+    ok: true,
+    id: resendResult.id,
+    message: 'Terima kasih! Laporanmu berhasil dikirim ke tim EkoPuncak.',
+  });
+}
+
 async function handler(req, res) {
   const cors = applySecurityAndCorsHeaders(req, res);
 
@@ -1115,6 +1298,9 @@ async function handler(req, res) {
   const parsed = await parseJsonBody(req);
   if (parsed.ok && parsed.body && parsed.body.type === 'uninstall_survey') {
     return handleUninstallSurvey(req, res, parsed.body);
+  }
+  if (parsed.ok && parsed.body && parsed.body.type === 'public_report') {
+    return handlePublicReport(req, res, parsed.body);
   }
 
   const authUser = await verifySupabaseJwt(req.headers || {});

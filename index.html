@@ -139,7 +139,7 @@
   <link rel="stylesheet" href="assets/css/app-views.css?v=9.4" />
   <link rel="stylesheet" href="assets/css/landing-auth.css?v=9.9" />
   <link rel="stylesheet" href="assets/css/theme-system.css?v=10.2" />
-  <link rel="stylesheet" href="assets/css/landing-upgrade.css?v=8.2" />
+  <link rel="stylesheet" href="assets/css/landing-upgrade.css?v=8.3" />
 
   <script src="assets/vendor/lucide.min.js"></script>
   <script>
@@ -555,33 +555,51 @@
           </div>
         </article>
 
-        <!-- Mockup 2: EkoTutor AI -->
-        <article class="lp-ui-mock-card" data-preview-modal="tutor" role="button" tabindex="0" aria-label="Buka pratinjau EkoTutor AI">
+        <!-- Mockup 2: Latihan Jurnal Penyesuaian / Siklus Akuntansi (Unik, Tidak Duplikat #liga) -->
+        <article class="lp-ui-mock-card" data-preview-modal="accounting" role="button" tabindex="0" aria-label="Buka pratinjau Latihan Jurnal Penyesuaian dan Siklus Akuntansi">
           <div class="lp-ui-mock-top">
             <span class="lp-ui-dot-group" aria-hidden="true"><i></i><i></i><i></i></span>
-            <span class="lp-ui-mock-lbl">EkoTutor AI</span>
-            <span class="lp-ui-mock-pill is-indigo">Deep Thinking</span>
+            <span class="lp-ui-mock-lbl">Jurnal Penyesuaian</span>
+            <span class="lp-ui-mock-pill is-indigo">Kelas 12</span>
           </div>
-          <div class="lp-ui-mock-body lp-ui-mock-chat">
-            <div class="lp-ui-chat-user">
-              Cara buat jurnal penyesuaian sewa dibayar di muka Rp12 jt (1 Okt)?
+          <div class="lp-ui-mock-body lp-ui-mock-acc">
+            <div class="lp-ui-acc-prompt">
+              31 Des: Perlengkapan tersisa Rp500 rb dari saldo awal Rp2.000 rb.
             </div>
-            <div class="lp-ui-chat-ai">
-              <img src="assets/img/raka-ekotutor-avatar.jpg" alt="EkoTutor AI" width="26" height="26" loading="lazy" decoding="async" />
-              <div>
-                <b>Terpakai 3 bulan (Okt–Des):</b> 3/12 &times; Rp12 jt = <b>Rp3.000.000</b>.<br />
-                <code>(D) Beban Sewa Rp3 jt</code> &middot; <code>(K) Sewa Dibayar di Muka Rp3 jt</code>
-              </div>
+            <table class="lp-ui-acc-table" aria-label="Cuplikan tabel jurnal penyesuaian debit kredit">
+              <thead>
+                <tr>
+                  <th>Akun</th>
+                  <th>Debit</th>
+                  <th>Kredit</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Beban Perlengkapan</td>
+                  <td class="is-num">1.500.000</td>
+                  <td class="is-num">&ndash;</td>
+                </tr>
+                <tr>
+                  <td class="is-credit">Perlengkapan</td>
+                  <td class="is-num">&ndash;</td>
+                  <td class="is-num">1.500.000</td>
+                </tr>
+              </tbody>
+            </table>
+            <div class="lp-ui-mock-bar-row">
+              <span>Status Jurnal</span>
+              <b class="lp-ui-acc-balanced">✓ Debit = Kredit Seimbang</b>
             </div>
           </div>
           <div class="lp-ui-mock-foot">
-            <span>Klik untuk lihat contoh percakapan</span>
+            <span>Klik untuk lihat latihan siklus akuntansi</span>
             <i data-lucide="maximize-2" class="ic-xs"></i>
           </div>
         </article>
 
-        <!-- Mockup 3: Widget Raka Android -->
-        <article class="lp-ui-mock-card" data-preview-modal="league" role="button" tabindex="0" aria-label="Buka pratinjau Widget Raka dan Liga">
+        <!-- Mockup 3: Widget Raka Android (4 Ekspresi di Layar Utama) -->
+        <article class="lp-ui-mock-card" data-preview-modal="widget" role="button" tabindex="0" aria-label="Buka pratinjau Widget Raka Android 4 ekspresi">
           <div class="lp-ui-mock-top">
             <span class="lp-ui-dot-group" aria-hidden="true"><i></i><i></i><i></i></span>
             <span class="lp-ui-mock-lbl">Widget Raka Android</span>
@@ -593,19 +611,19 @@
               <div class="min-w-0 flex-1">
                 <div class="lp-ui-widget-row">
                   <b>Streak 7 Hari</b>
-                  <span class="lp-ui-streak-chip">🔥 Aktif</span>
+                  <span class="lp-ui-streak-chip">Aktif</span>
                 </div>
                 <div class="lp-ui-widget-sub">Target Harian · 150 / 200 XP</div>
                 <div class="lp-ui-progress is-amber"><span style="width:75%"></span></div>
               </div>
             </div>
             <div class="lp-ui-mock-bar-row mt-2">
-              <span>Sinkron Cloud Real-Time</span>
-              <b>Web · Desktop · HP</b>
+              <span>Layar Utama Android</span>
+              <b>Small · Medium · Large</b>
             </div>
           </div>
           <div class="lp-ui-mock-foot">
-            <span>Klik untuk lihat kasta liga &amp; hadiah</span>
+            <span>Klik untuk lihat 4 ekspresi widget Raka</span>
             <i data-lucide="maximize-2" class="ic-xs"></i>
           </div>
         </article>
@@ -1491,26 +1509,115 @@
     </div>
   </section>
 
-  <!-- Footer (with secondary navigation & consistent CTA) -->
-  <footer class="lp-footer">
-    <div class="lp-footer-inner">
-      <div class="flex items-center gap-3 lp-footer-brand">
-        <div class="lp-brand-logo" style="width:38px;height:38px"><img src="assets/brand/logo-192.png?v=2" alt="Logo EkoPuncak" class="eko-brand-logo-img" width="38" height="38" loading="lazy" decoding="async" /></div>
+  <!-- Modal Lapor Soal / Bug (Publik, terkirim aman ke /api/feedback) -->
+  <div class="lp-dl-modal-backdrop" id="lpReportModal" role="dialog" aria-modal="true" aria-labelledby="lpReportModalTitle" hidden>
+    <div class="lp-dl-modal-card lp-report-modal-card">
+      <div class="lp-dl-modal-head">
         <div class="min-w-0">
-          <div class="fw-9 t-sm c-ink">EkoPuncak</div>
-          <div class="t-xs fw-6 c-muted">Belajar Ekonomi SMA Kurikulum Merdeka &amp; Bank Soal HOTS AI &middot; www.ekopuncak.my.id</div>
+          <span class="lp-dl-pill is-emerald">Dukungan EkoPuncak</span>
+          <h3 class="lp-dl-modal-title" id="lpReportModalTitle">Lapor Soal / Bug</h3>
         </div>
+        <button type="button" class="lp-dl-modal-close" id="lpReportModalClose" aria-label="Tutup formulir laporan">
+          <i data-lucide="x" class="ic-sm"></i>
+        </button>
       </div>
 
-      <nav class="lp-footer-nav" aria-label="Tautan Footer">
-        <a href="#fitur" class="lp-footer-link">Fitur</a>
-        <a href="#kurikulum" class="lp-footer-link">Kurikulum</a>
-        <a href="#portal-guru" class="lp-footer-link">Portal Guru</a>
-        <a href="#download-app" class="lp-footer-link">Unduh App</a>
-        <a href="#faq" class="lp-footer-link">Tanya Jawab</a>
-        <a href="privacy.html" class="lp-footer-link">Kebijakan Privasi</a>
-      </nav>
+      <p class="lp-fp-intro">
+        Menemukan salah ketik, kunci jawaban soal HOTS yang keliru, atau kendala teknis? Kirim laporan singkat di bawah ini agar segera kami perbaiki.
+      </p>
 
+      <form id="lpReportForm" class="lp-report-form" novalidate>
+        <div class="lp-report-hp" aria-hidden="true">
+          <label for="lpReportWebsite">Situs Web</label>
+          <input type="text" id="lpReportWebsite" name="website" tabindex="-1" autocomplete="off" />
+        </div>
+
+        <div class="lp-report-field">
+          <label for="lpReportName" class="lp-report-label">Nama <span class="lp-report-opt">(Opsional)</span></label>
+          <input type="text" id="lpReportName" name="name" class="lp-report-input" placeholder="Boleh dikosongkan" maxlength="80" autocomplete="name" />
+        </div>
+
+        <div class="lp-report-field">
+          <label for="lpReportCategory" class="lp-report-label">Kategori Laporan</label>
+          <select id="lpReportCategory" name="category" class="lp-report-input" required>
+            <option value="typo">Salah Ketik</option>
+            <option value="hots_key">Kunci Soal HOTS</option>
+            <option value="technical">Kendala Teknis</option>
+            <option value="teacher_portal">Portal Guru</option>
+          </select>
+        </div>
+
+        <div class="lp-report-field">
+          <label for="lpReportMessage" class="lp-report-label">Detail Laporan</label>
+          <textarea id="lpReportMessage" name="message" class="lp-report-input lp-report-textarea" rows="4" required minlength="10" maxlength="1500" placeholder="Sebutkan bab/nomor soal atau kendala yang kamu temui (minimal 10 karakter)..."></textarea>
+        </div>
+
+        <div id="lpReportStatus" class="lp-report-status" role="status" aria-live="polite" hidden></div>
+
+        <div class="lp-dl-modal-foot">
+          <button type="submit" class="btn btn-primary flex-1" id="lpReportSubmitBtn" style="justify-content:center">
+            <i data-lucide="send" class="ic-sm"></i>
+            <span id="lpReportSubmitTxt">Kirim Laporan</span>
+          </button>
+          <button type="button" class="btn btn-secondary" id="lpReportCancelBtn">Batal</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Footer (Trust Essentials, Kurikulum Verification, Legal & Support Channels) -->
+  <footer class="lp-footer">
+    <div class="lp-footer-grid">
+      <!-- Kolom 1: Brand & Verifikasi Kurikulum -->
+      <div class="lp-footer-col lp-footer-col-brand">
+        <div class="flex items-center gap-3 lp-footer-brand">
+          <div class="lp-brand-logo" style="width:40px;height:40px"><img src="assets/brand/logo-192.png?v=2" alt="Logo EkoPuncak" class="eko-brand-logo-img" width="40" height="40" loading="lazy" decoding="async" /></div>
+          <div class="min-w-0">
+            <div class="fw-9 t-sm c-ink">EkoPuncak</div>
+            <div class="t-xs fw-7 lp-footer-sub">Belajar Ekonomi SMA &amp; Bank Soal HOTS AI &middot; www.ekopuncak.my.id</div>
+          </div>
+        </div>
+        <p class="lp-footer-verify">
+          840 soal HOTS &amp; 32 bab disusun selaras dengan Kurikulum Merdeka Ekonomi SMA Kelas 10–12.
+        </p>
+      </div>
+
+      <!-- Kolom 2: Navigasi & Dokumen Legal -->
+      <div class="lp-footer-col">
+        <div class="lp-footer-heading">Navigasi &amp; Legal</div>
+        <nav class="lp-footer-nav" aria-label="Tautan Navigasi dan Legal">
+          <a href="#fitur" class="lp-footer-link">Fitur</a>
+          <a href="#kurikulum" class="lp-footer-link">Kurikulum</a>
+          <a href="#portal-guru" class="lp-footer-link">Portal Guru</a>
+          <a href="#download-app" class="lp-footer-link">Unduh App</a>
+          <a href="#faq" class="lp-footer-link">Tanya Jawab</a>
+          <a href="terms.html" class="lp-footer-link">Syarat &amp; Ketentuan</a>
+          <a href="privacy.html" class="lp-footer-link">Kebijakan Privasi</a>
+        </nav>
+      </div>
+
+      <!-- Kolom 3: Hubungi Kami & Lapor Soal -->
+      <div class="lp-footer-col">
+        <div class="lp-footer-heading">Hubungi Kami &amp; Lapor Soal</div>
+        <div class="lp-footer-support">
+          <button type="button" class="btn btn-secondary btn-xs lp-footer-report-btn" id="lpBtnOpenReport">
+            <i data-lucide="flag" class="ic-xs"></i>
+            <span>Lapor Soal / Bug</span>
+          </button>
+          <a href="mailto:papertusin56@gmail.com" class="lp-footer-contact-link">
+            <i data-lucide="mail" class="ic-xs"></i>
+            <span>papertusin56@gmail.com</span>
+          </a>
+          <a href="https://github.com/Lutzvex/EkoPuncak/issues" target="_blank" rel="noopener noreferrer" class="lp-footer-contact-link">
+            <i data-lucide="github" class="ic-xs"></i>
+            <span>GitHub Issues</span>
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <div class="lp-footer-bottom">
+      <div class="t-xs fw-7 lp-footer-sub">&copy; 2026 EkoPuncak &middot; Web, Desktop &amp; Mobile</div>
       <div class="flex items-center gap-2 flex-wrap lp-footer-actions">
         <a href="login.html" class="btn btn-secondary btn-xs"><i data-lucide="log-in" class="ic-xs"></i> <span data-i18n="lp.login">Masuk Akun</span></a>
         <a href="login.html?mode=register" class="btn btn-primary btn-xs"><span data-i18n="lp.heroCtaRegister">Daftar &amp; Mulai Mendaki</span></a>
@@ -1547,7 +1654,7 @@
   <script src="src/components/avatar-studio.js?v=1.2"></script>
   <script src="src/components/avatar-with-frame.js?v=1.2"></script>
   <script src="src/core/state.js?v=10.3"></script>
-  <script src="src/pages/landing-page.js?v=8.2"></script>
+  <script src="src/pages/landing-page.js?v=8.3"></script>
   <script>
     (function () {
       var cfg = window.EKOPUNCAK_DOWNLOADS || {

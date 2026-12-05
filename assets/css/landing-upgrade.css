@@ -4843,3 +4843,452 @@ html[data-theme="dark"] .lp-ai-mini-result {
     animation: none !important;
   }
 }
+
+
+/* ==========================================================================
+   v8.3 Final Polish: Accounting Mockup, Structured Footer, Report Modal,
+        WCAG AA Contrast Audit (>= 4.5:1) & Compact Mobile Scroll
+   ========================================================================== */
+
+/* 26. Accounting Journal Mockup Card & Widget 4-Expression Modal Grid */
+.lp-ui-acc-prompt {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-card);
+  border-radius: 10px;
+  padding: 7px 9px;
+  line-height: 1.4;
+}
+
+.lp-ui-acc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.7rem;
+  background: var(--bg-surface);
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--border-card);
+}
+
+.lp-ui-acc-table th,
+.lp-ui-acc-table td {
+  padding: 6px 7px;
+  text-align: left;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+}
+
+.lp-ui-acc-table th {
+  font-weight: 900;
+  font-size: 0.66rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  background: rgba(99, 102, 241, 0.09);
+  color: #3730A3;
+}
+
+html[data-theme="dark"] .lp-ui-acc-table th {
+  background: rgba(99, 102, 241, 0.22);
+  color: #E0E7FF;
+}
+
+.lp-ui-acc-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.lp-ui-acc-table td.is-credit {
+  padding-left: 16px;
+  color: var(--text-secondary);
+}
+
+.lp-ui-acc-table td.is-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.lp-ui-acc-balanced {
+  color: #065F46 !important;
+}
+
+html[data-theme="dark"] .lp-ui-acc-balanced {
+  color: #6EE7B7 !important;
+}
+
+.lp-fp-widget-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.lp-fp-widget-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 10px 6px;
+  border-radius: 14px;
+  background: var(--bg-surface-soft);
+  border: 1px solid var(--border-card);
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.lp-fp-widget-tile img {
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+}
+
+/* 27. Structured 3-Column Footer with Trust Essentials & Support Channels */
+.lp-footer-grid {
+  max-width: 1240px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 28px;
+  padding-bottom: 24px;
+  border-bottom: 1.5px solid var(--border-subtle);
+}
+
+.lp-footer-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.lp-footer-heading {
+  font-family: var(--font-display);
+  font-size: 0.84rem;
+  font-weight: 900;
+  color: var(--text-primary);
+  letter-spacing: 0.01em;
+}
+
+.lp-footer-sub {
+  color: #475569;
+}
+
+html[data-theme="dark"] .lp-footer-sub {
+  color: #CBD5E1;
+}
+
+.lp-footer-verify {
+  margin: 4px 0 0;
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.55;
+  color: #334155;
+  max-width: 440px;
+}
+
+html[data-theme="dark"] .lp-footer-verify {
+  color: #CBD5E1;
+}
+
+.lp-footer-col .lp-footer-nav {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 14px;
+}
+
+.lp-footer-link {
+  color: #334155;
+  font-size: 0.84rem;
+  font-weight: 800;
+  text-decoration: none;
+  transition: color 160ms ease;
+}
+
+.lp-footer-link:hover,
+.lp-footer-link:focus-visible {
+  color: #065F46;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+html[data-theme="dark"] .lp-footer-link {
+  color: #E2E8F0;
+}
+
+html[data-theme="dark"] .lp-footer-link:hover,
+html[data-theme="dark"] .lp-footer-link:focus-visible {
+  color: #6EE7B7;
+}
+
+.lp-footer-support {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.lp-footer-report-btn {
+  justify-content: center;
+}
+
+.lp-footer-contact-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #065F46;
+  text-decoration: none;
+  word-break: break-word;
+  transition: color 160ms ease;
+}
+
+.lp-footer-contact-link:hover,
+.lp-footer-contact-link:focus-visible {
+  color: #047857;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+html[data-theme="dark"] .lp-footer-contact-link {
+  color: #6EE7B7;
+}
+
+html[data-theme="dark"] .lp-footer-contact-link:hover,
+html[data-theme="dark"] .lp-footer-contact-link:focus-visible {
+  color: #A7F3D0;
+}
+
+.lp-footer-bottom {
+  max-width: 1240px;
+  margin: 18px auto 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+/* 28. Public "Lapor Soal / Bug" Modal Form */
+.lp-report-modal-card {
+  max-width: 500px;
+}
+
+.lp-report-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lp-report-hp {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.lp-report-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.lp-report-label {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.lp-report-opt {
+  font-weight: 600;
+  color: #475569;
+}
+
+html[data-theme="dark"] .lp-report-opt {
+  color: #94A3B8;
+}
+
+.lp-report-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border-card-strong);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.lp-report-input:focus {
+  outline: none;
+  border-color: #059669;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+}
+
+html[data-theme="dark"] .lp-report-input {
+  background: #162033;
+  border-color: rgba(148, 163, 184, 0.34);
+  color: #F8FAFC;
+}
+
+html[data-theme="dark"] .lp-report-input::placeholder {
+  color: #94A3B8;
+}
+
+.lp-report-textarea {
+  resize: vertical;
+  min-height: 96px;
+  line-height: 1.5;
+}
+
+.lp-report-status {
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.lp-report-status[hidden] {
+  display: none !important;
+}
+
+.lp-report-status.is-ok {
+  background: #ECFDF5;
+  border: 1.5px solid #6EE7B7;
+  color: #065F46;
+}
+
+html[data-theme="dark"] .lp-report-status.is-ok {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(52, 211, 153, 0.44);
+  color: #A7F3D0;
+}
+
+.lp-report-status.is-error {
+  background: #FEF2F2;
+  border: 1.5px solid #FCA5A5;
+  color: #991B1B;
+}
+
+html[data-theme="dark"] .lp-report-status.is-error {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: rgba(248, 113, 113, 0.44);
+  color: #FEE2E2;
+}
+
+/* 29. WCAG AA Contrast Hardening (>= 4.5:1 in Light & Dark Modes) */
+.lp-league-tier-pill.is-bronze,
+.lp-lb-tier-badge.is-bronze  { color: #78350F; background: #FEF3C7; border-color: #F59E0B; }
+.lp-league-tier-pill.is-silver,
+.lp-lb-tier-badge.is-silver  { color: #1E293B; background: #F1F5F9; border-color: #94A3B8; }
+.lp-league-tier-pill.is-gold,
+.lp-lb-tier-badge.is-gold    { color: #78350F; background: #FEF9C3; border-color: #EAB308; }
+.lp-league-tier-pill.is-safir,
+.lp-lb-tier-badge.is-safir   { color: #1E3A8A; background: #DBEAFE; border-color: #60A5FA; }
+.lp-league-tier-pill.is-zamrud,
+.lp-lb-tier-badge.is-zamrud  { color: #065F46; background: #D1FAE5; border-color: #34D399; }
+.lp-league-tier-pill.is-berlian,
+.lp-lb-tier-badge.is-berlian { color: #075985; background: #E0F2FE; border-color: #38BDF8; }
+.lp-league-tier-pill.is-zenit,
+.lp-lb-tier-badge.is-zenit   { color: #581C87; background: #F3E8FF; border-color: #C084FC; }
+
+html[data-theme="dark"] .lp-league-tier-pill.is-bronze,
+html[data-theme="dark"] .lp-lb-tier-badge.is-bronze  { color: #FDE68A; background: rgba(180, 83, 9, 0.30); border-color: rgba(251, 191, 36, 0.45); }
+html[data-theme="dark"] .lp-league-tier-pill.is-silver,
+html[data-theme="dark"] .lp-lb-tier-badge.is-silver  { color: #F1F5F9; background: rgba(100, 116, 139, 0.28); border-color: rgba(203, 213, 225, 0.42); }
+html[data-theme="dark"] .lp-league-tier-pill.is-gold,
+html[data-theme="dark"] .lp-lb-tier-badge.is-gold    { color: #FEF08A; background: rgba(202, 138, 4, 0.28); border-color: rgba(250, 204, 21, 0.48); }
+html[data-theme="dark"] .lp-league-tier-pill.is-safir,
+html[data-theme="dark"] .lp-lb-tier-badge.is-safir   { color: #BFDBFE; background: rgba(37, 99, 235, 0.30); border-color: rgba(96, 165, 250, 0.48); }
+html[data-theme="dark"] .lp-league-tier-pill.is-zamrud,
+html[data-theme="dark"] .lp-lb-tier-badge.is-zamrud  { color: #A7F3D0; background: rgba(5, 150, 105, 0.30); border-color: rgba(52, 211, 153, 0.48); }
+html[data-theme="dark"] .lp-league-tier-pill.is-berlian,
+html[data-theme="dark"] .lp-lb-tier-badge.is-berlian { color: #BAE6FD; background: rgba(2, 132, 199, 0.30); border-color: rgba(56, 189, 248, 0.48); }
+html[data-theme="dark"] .lp-league-tier-pill.is-zenit,
+html[data-theme="dark"] .lp-lb-tier-badge.is-zenit   { color: #F3E8FF; background: rgba(126, 34, 206, 0.36); border-color: rgba(192, 132, 252, 0.52); }
+
+/* Keep Hero Demo Options >= 4.5:1 even when dimmed after answer */
+.lp-mini-opt.is-dim {
+  opacity: 0.76;
+}
+
+html[data-public-theme-enabled="1"][data-theme="dark"] .lp-mini-opt.correct {
+  color: #D1FAE5;
+}
+
+html[data-public-theme-enabled="1"][data-theme="dark"] .lp-mini-opt.wrong {
+  color: #FEE2E2;
+}
+
+/* 30. Compact Mobile Vertical Rhythm (<= 640px) & Footer Responsiveness */
+@media (max-width: 960px) {
+  .lp-footer-grid {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+}
+
+@media (max-width: 640px) {
+  html[data-public-theme-enabled="1"] .lp-hero {
+    padding: 26px 16px 32px !important;
+  }
+  html[data-public-theme-enabled="1"] .lp-section {
+    padding: 32px 16px !important;
+  }
+  html[data-public-theme-enabled="1"] .lp-sec-head {
+    margin-bottom: 20px !important;
+  }
+  .lp-marquee-section {
+    padding: 12px 0 !important;
+  }
+  .lp-bento {
+    gap: 14px !important;
+  }
+  .lp-bento-card {
+    padding: 18px !important;
+    gap: 12px !important;
+  }
+  .lp-ui-showcase {
+    margin-top: 20px !important;
+    padding: 16px 14px !important;
+  }
+  .lp-secondary-strip {
+    margin-top: 14px !important;
+    gap: 12px !important;
+  }
+  .lp-secondary-strip-item {
+    padding: 14px 15px;
+  }
+  .lp-teacher-banner {
+    padding: 20px 16px !important;
+  }
+  .lp-teacher-head {
+    margin-bottom: 16px;
+    gap: 14px;
+  }
+  .lp-teacher-card {
+    padding: 16px;
+  }
+  .lp-testi-card {
+    padding: 18px !important;
+    gap: 14px !important;
+  }
+  .lp-fp-widget-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lp-footer {
+    padding: 26px 16px !important;
+    margin-top: 20px !important;
+  }
+  .lp-footer-bottom {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

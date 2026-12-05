@@ -812,6 +812,60 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           </div>
         `,
       },
+      accounting: {
+        badge: 'Pratinjau Read-Only · Siklus Akuntansi',
+        badgeClass: 'is-indigo',
+        title: 'Latihan Jurnal Penyesuaian & Keseimbangan Debit–Kredit',
+        html: `
+          <p class="lp-fp-intro">
+            Kuasai siklus akuntansi perusahaan jasa &amp; dagang Kelas 12 — mulai dari Persamaan Dasar Akuntansi, Jurnal Umum, Jurnal Penyesuaian, hingga Laporan Keuangan dan HPP.
+          </p>
+          <div class="lp-fp-syl-card">
+            <div class="fw-8 t-xs c-ink mb-2">Contoh Soal Penyesuaian Perlengkapan (31 Desember)</div>
+            <p class="t-xs fw-6 c-sub mb-2">Saldo awal akun Perlengkapan sebesar <b>Rp2.000.000</b>. Hasil pemeriksaan akhir periode menunjukkan perlengkapan yang masih tersisa sebesar <b>Rp500.000</b>.</p>
+            <div class="lp-fp-journal">
+              <div><span><b>(D)</b> Beban Perlengkapan</span><b>Rp1.500.000</b></div>
+              <div><span><b>(K)</b> Perlengkapan</span><b>Rp1.500.000</b></div>
+            </div>
+          </div>
+          <div class="lp-fp-note">
+            <i data-lucide="check-circle-2" class="ic-xs"></i>
+            <span>Perlengkapan terpakai = Rp2.000.000 &minus; Rp500.000 = <b>Rp1.500.000</b>. Setiap soal akuntansi dilengkapi pemeriksaan keseimbangan Debit &amp; Kredit.</span>
+          </div>
+        `,
+      },
+      widget: {
+        badge: 'Pratinjau Read-Only · Widget Android',
+        badgeClass: 'is-emerald',
+        title: 'Widget Layar Utama Android "Raka" (4 Ekspresi)',
+        html: `
+          <p class="lp-fp-intro">
+            Khusus aplikasi Android <b>EkoPuncak v1.3.0</b>, pasang Widget Raka ukuran <b>Small, Medium, atau Large</b> di Home Screen dalam 1 ketuk untuk memantau streak dan target XP harianmu.
+          </p>
+          <div class="lp-fp-widget-grid">
+            <div class="lp-fp-widget-tile">
+              <img src="assets/mascot/01_Raka_Hero_Menyapa.png" alt="Raka menyapa" width="52" height="52" loading="lazy" data-raka-fallback="1" />
+              <span>Siap Mulai</span>
+            </div>
+            <div class="lp-fp-widget-tile">
+              <img src="assets/mascot/02_Raka_Selebrasi_Benar.png" alt="Raka selebrasi" width="52" height="52" loading="lazy" data-raka-fallback="1" />
+              <span>Target Tercapai</span>
+            </div>
+            <div class="lp-fp-widget-tile">
+              <img src="assets/mascot/03_Raka_Belajar_Buku.png" alt="Raka belajar" width="52" height="52" loading="lazy" data-raka-fallback="1" />
+              <span>Pengingat Belajar</span>
+            </div>
+            <div class="lp-fp-widget-tile">
+              <img src="assets/mascot/04_Raka_Menaklukkan_Puncak.png" alt="Raka puncak" width="52" height="52" loading="lazy" data-raka-fallback="1" />
+              <span>Streak Membara</span>
+            </div>
+          </div>
+          <div class="lp-fp-note">
+            <i data-lucide="smartphone" class="ic-xs"></i>
+            <span>Unduh <b>EkoPuncak-v1.3.0.apk</b> di bagian Unduh App untuk mengaktifkan Widget Raka &amp; Live Voice di HP Android.</span>
+          </div>
+        `,
+      },
     };
 
     function openFeature(key, triggerEl) {
@@ -1444,6 +1498,120 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       });
     });
 
+    // 5. Public "Lapor Soal / Bug" Modal Controller (POST /api/feedback)
+    function initReportModal() {
+      const openBtn = document.getElementById('lpBtnOpenReport');
+      const modal = document.getElementById('lpReportModal');
+      const closeBtn = document.getElementById('lpReportModalClose');
+      const cancelBtn = document.getElementById('lpReportCancelBtn');
+      const form = document.getElementById('lpReportForm');
+      const nameInput = document.getElementById('lpReportName');
+      const catInput = document.getElementById('lpReportCategory');
+      const msgInput = document.getElementById('lpReportMessage');
+      const hpInput = document.getElementById('lpReportWebsite');
+      const statusEl = document.getElementById('lpReportStatus');
+      const submitBtn = document.getElementById('lpReportSubmitBtn');
+      const submitTxt = document.getElementById('lpReportSubmitTxt');
+      if (!openBtn || !modal || !form) return;
+
+      let lastFocus = null;
+      let sending = false;
+
+      function setStatus(kind, text) {
+        if (!statusEl) return;
+        statusEl.hidden = !text;
+        statusEl.className = `lp-report-status${kind ? ` is-${kind}` : ''}`;
+        statusEl.textContent = text || '';
+      }
+
+      function openReportModal() {
+        lastFocus = document.activeElement;
+        setStatus('', '');
+        modal.hidden = false;
+        requestAnimationFrame(() => modal.classList.add('is-open'));
+        document.body.style.overflow = 'hidden';
+        u.icons(modal);
+        if (catInput && typeof catInput.focus === 'function') {
+          setTimeout(() => catInput.focus(), 40);
+        }
+      }
+
+      function closeReportModal() {
+        if (modal.hidden) return;
+        modal.classList.remove('is-open');
+        modal.hidden = true;
+        const anyOpen = document.querySelector('.lp-dl-modal-backdrop:not([hidden])');
+        if (!anyOpen) document.body.style.overflow = '';
+        if (lastFocus && typeof lastFocus.focus === 'function') {
+          lastFocus.focus();
+        }
+        lastFocus = null;
+      }
+
+      openBtn.addEventListener('click', openReportModal);
+      if (closeBtn) closeBtn.addEventListener('click', closeReportModal);
+      if (cancelBtn) cancelBtn.addEventListener('click', closeReportModal);
+      modal.addEventListener('click', (ev) => {
+        if (ev.target === modal) closeReportModal();
+      });
+      document.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Escape' && !modal.hidden) closeReportModal();
+      });
+
+      form.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        if (sending) return;
+
+        const name = String((nameInput && nameInput.value) || '').trim();
+        const category = String((catInput && catInput.value) || 'typo').trim();
+        const message = String((msgInput && msgInput.value) || '').trim();
+        const website = String((hpInput && hpInput.value) || '').trim();
+
+        if (message.length < 10) {
+          setStatus('error', 'Tuliskan detail laporan minimal 10 karakter agar mudah kami periksa.');
+          if (msgInput) msgInput.focus();
+          return;
+        }
+
+        sending = true;
+        if (submitBtn) submitBtn.disabled = true;
+        if (submitTxt) submitTxt.textContent = 'Mengirim laporan...';
+        setStatus('', '');
+
+        try {
+          const res = await fetch('/api/feedback', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Accept: 'application/json',
+            },
+            body: JSON.stringify({
+              type: 'public_report',
+              name,
+              category,
+              message,
+              pageUrl: window.location.href,
+              website,
+            }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data && data.ok) {
+            setStatus('ok', data.message || 'Terima kasih! Laporanmu berhasil dikirim ke tim EkoPuncak.');
+            form.reset();
+          } else {
+            setStatus('error', (data && data.error) || 'Gagal mengirim laporan. Kamu juga dapat mengirim langsung ke papertusin56@gmail.com.');
+          }
+        } catch (err) {
+          setStatus('error', 'Koneksi terputus saat mengirim laporan. Silakan coba lagi atau kirim email ke papertusin56@gmail.com.');
+        } finally {
+          sending = false;
+          if (submitBtn) submitBtn.disabled = false;
+          if (submitTxt) submitTxt.textContent = 'Kirim Laporan';
+        }
+      });
+    }
+
+    initReportModal();
     renderHeroHotsDemo(true);
     renderCurriculumExplorer();
     fetchLiveLeaderboard({ force: true });
