@@ -139,7 +139,7 @@
   <link rel="stylesheet" href="assets/css/app-views.css?v=9.4" />
   <link rel="stylesheet" href="assets/css/landing-auth.css?v=9.9" />
   <link rel="stylesheet" href="assets/css/theme-system.css?v=10.2" />
-  <link rel="stylesheet" href="assets/css/landing-upgrade.css?v=8.0" />
+  <link rel="stylesheet" href="assets/css/landing-upgrade.css?v=8.1" />
 
   <script src="assets/vendor/lucide.min.js"></script>
   <script>
@@ -190,7 +190,6 @@
           <span data-i18n="lp.login">Masuk Akun</span>
         </a>
         <a href="login.html?mode=register" class="btn btn-primary btn-sm lp-nav-reg-btn">
-          <i data-lucide="rocket" class="ic-sm lp-hide-xxs-ic"></i>
           <span data-i18n="lp.heroCtaRegister">Daftar &amp; Mulai Mendaki</span>
         </a>
         <button
@@ -275,7 +274,6 @@
 
       <div class="lp-drawer-cta-stack">
         <a href="login.html?mode=register" class="btn btn-primary w-full" data-lp-drawer-close>
-          <i data-lucide="rocket" class="ic-sm"></i>
           <span data-i18n="lp.heroCtaRegister">Daftar &amp; Mulai Mendaki</span>
         </a>
         <a href="login.html" class="btn btn-secondary w-full" data-lp-drawer-close>
@@ -326,7 +324,6 @@
         <div class="lp-cta-block lp-hero-stagger lp-stagger-3">
           <div class="lp-cta-row">
             <a href="login.html?mode=register" class="btn btn-primary btn-lg lp-hero-primary-cta">
-              <i data-lucide="rocket" class="ic-sm"></i>
               <span data-i18n="lp.heroCtaRegister">Daftar &amp; Mulai Mendaki</span>
             </a>
             <a href="#download-app" class="lp-hero-secondary-link">
@@ -706,7 +703,7 @@
             <i data-lucide="eye" class="ic-sm"></i> Pratinjau Klasemen
           </button>
           <a href="login.html?mode=register" class="btn btn-primary flex-1" style="justify-content:center">
-            <i data-lucide="rocket" class="ic-sm"></i> <span data-i18n="lp.heroCtaRegister">Daftar &amp; Mulai Mendaki</span>
+            <span data-i18n="lp.heroCtaRegister">Daftar &amp; Mulai Mendaki</span>
           </a>
         </div>
       </div>
@@ -768,7 +765,7 @@
 
         <div class="flex gap-3 flex-wrap pt-2 lp-cta-ai-actions">
           <a href="login.html?mode=register" class="btn btn-primary flex-1" style="justify-content:center">
-            <i data-lucide="rocket" class="ic-sm"></i> <span data-i18n="lp.heroCtaRegister">Daftar &amp; Mulai Mendaki</span>
+            <span data-i18n="lp.heroCtaRegister">Daftar &amp; Mulai Mendaki</span>
           </a>
           <button type="button" class="btn btn-secondary" style="justify-content:center" data-preview-modal="tutor">
             <i data-lucide="bot" class="ic-sm"></i> Pratinjau EkoTutor AI
@@ -826,58 +823,94 @@
     </div>
   </section>
 
-  <!-- Lightweight Testimonials Section (Clearly Marked Placeholders for Real Quotes Later) -->
+  <!-- Real Student & Teacher Testimonials (SMAN 24 Bandung) -->
   <section class="lp-section lp-testi-section" id="testimoni" aria-labelledby="lpTestiTitle">
     <div class="lp-sec-head lp-reveal">
-      <span class="badge badge-amber mb-2"><i data-lucide="message-square-quote" class="ic-xs"></i> Slot Testimoni · Draft Placeholder</span>
+      <span class="badge badge-emerald mb-2"><i data-lucide="message-square-quote" class="ic-xs"></i> Suara dari Ruang Kelas</span>
       <h2 class="lp-sec-title" id="lpTestiTitle">Apa Kata Siswa &amp; Guru Tentang EkoPuncak?</h2>
       <p class="lp-sec-sub">
-        Bagian berikut adalah placeholder terstruktur yang siap diganti dengan kutipan asli dari teman sekolah dan guru Ekonomi kamu.
+        Pengalaman siswa dan guru Ekonomi SMAN 24 Bandung belajar dan mengajar bersama EkoPuncak.
       </p>
     </div>
 
     <div class="lp-testi-grid">
-      <!-- GANTI DENGAN KUTIPAN ASLI SISWA KELAS 10 / 11 -->
       <article class="lp-testi-card lp-reveal" style="--reveal-delay:0ms">
-        <span class="lp-testi-draft-tag">Placeholder · Ganti Kutipan Asli</span>
-        <p class="lp-testi-quote">
-          “[Placeholder testimoni siswa — tuliskan pengalaman asli temanmu saat memakai jalur Naik Gunung atau EkoTutor AI untuk memahami materi kurva dan elastisitas.]”
-        </p>
+        <div>
+          <span class="lp-testi-cat-tag is-emerald">Jalur Gunung &amp; EkoTutor AI</span>
+          <p class="lp-testi-quote">
+            “Belajar materi kurva dan elastisitas jadi jauh lebih ringan karena sistem jalur Naik Gunung bikin tiap bab terasa seperti tantangan singkat. Kalau mentok di tengah latihan, penjelasan bertahap dari EkoTutor AI langsung membantu paham konsepnya tanpa harus bolak-balik cari di banyak sumber.”
+          </p>
+        </div>
         <div class="lp-testi-author">
-          <span class="lp-testi-avatar is-emerald" aria-hidden="true">S1</span>
-          <div>
-            <div class="fw-8 t-sm c-ink">[Nama Siswa 1]</div>
-            <div class="t-xs fw-6 c-muted">[Kelas XI · Nama SMA]</div>
+          <picture class="lp-testi-avatar-wrap is-emerald">
+            <source srcset="assets/img/testimonials/anisah.webp" type="image/webp" />
+            <img
+              src="assets/img/testimonials/anisah.jpg"
+              alt="Foto profil Anisah Nur Jalilah"
+              class="lp-testi-avatar-img"
+              width="48"
+              height="48"
+              loading="lazy"
+              decoding="async"
+            />
+          </picture>
+          <div class="min-w-0">
+            <div class="fw-8 t-sm c-ink">Anisah Nur Jalilah</div>
+            <div class="t-xs fw-6 c-muted">Siswa Kelas XII · SMAN 24 Bandung</div>
           </div>
         </div>
       </article>
 
-      <!-- GANTI DENGAN KUTIPAN ASLI PEJUANG UTBK KELAS 12 -->
       <article class="lp-testi-card lp-reveal" style="--reveal-delay:80ms">
-        <span class="lp-testi-draft-tag">Placeholder · Ganti Kutipan Asli</span>
-        <p class="lp-testi-quote">
-          “[Placeholder testimoni kelas 12 — tuliskan kesan asli temanmu saat berlatih Bank Soal HOTS, Tryout IRT, atau materi Siklus Akuntansi menjelang ujian.]”
-        </p>
+        <div>
+          <span class="lp-testi-cat-tag is-sky">Bank Soal HOTS &amp; Tryout</span>
+          <p class="lp-testi-quote">
+            “Fitur Bank Soal HOTS, Tryout IRT, dan latihan Siklus Akuntansi di EkoPuncak sangat membantu persiapan ujian kelas 12 dan UTBK. Pembahasannya runtut, progresnya tersinkron otomatis di Web, Desktop, dan HP, jadi belajar bisa lanjut kapan saja tanpa mulai dari awal.”
+          </p>
+        </div>
         <div class="lp-testi-author">
-          <span class="lp-testi-avatar is-sky" aria-hidden="true">S2</span>
-          <div>
-            <div class="fw-8 t-sm c-ink">[Nama Siswa 2]</div>
-            <div class="t-xs fw-6 c-muted">[Kelas XII · Nama SMA]</div>
+          <picture class="lp-testi-avatar-wrap is-sky">
+            <source srcset="assets/img/testimonials/dzaky.webp" type="image/webp" />
+            <img
+              src="assets/img/testimonials/dzaky.jpg"
+              alt="Foto profil Muhammad Dzaky Nurjaman"
+              class="lp-testi-avatar-img"
+              width="48"
+              height="48"
+              loading="lazy"
+              decoding="async"
+            />
+          </picture>
+          <div class="min-w-0">
+            <div class="fw-8 t-sm c-ink">Muhammad Dzaky Nurjaman</div>
+            <div class="t-xs fw-6 c-muted">Siswa Kelas XII · SMAN 24 Bandung</div>
           </div>
         </div>
       </article>
 
-      <!-- GANTI DENGAN KUTIPAN ASLI GURU EKONOMI SMA -->
       <article class="lp-testi-card lp-reveal" style="--reveal-delay:160ms">
-        <span class="lp-testi-draft-tag">Placeholder · Ganti Kutipan Asli</span>
-        <p class="lp-testi-quote">
-          “[Placeholder testimoni guru — tuliskan tanggapan asli guru Ekonomimu mengenai kemudahan Kode Kelas 6 Digit, paket tugas HOTS, dan rekap nilai KKTP otomatis.]”
-        </p>
+        <div>
+          <span class="lp-testi-cat-tag is-indigo">Portal Guru &amp; KKTP</span>
+          <p class="lp-testi-quote">
+            “Portal Guru di EkoPuncak memudahkan pengelolaan pembelajaran Ekonomi di kelas. Cukup bagikan Kode Kelas 6 Digit, siswa langsung terhubung ke paket tugas HOTS Kurikulum Merdeka, dan hasil capaian KKTP terekap otomatis sehingga pemantauan perkembangan belajar jauh lebih efisien.”
+          </p>
+        </div>
         <div class="lp-testi-author">
-          <span class="lp-testi-avatar is-indigo" aria-hidden="true">GR</span>
-          <div>
-            <div class="fw-8 t-sm c-ink">[Nama Guru Ekonomi]</div>
-            <div class="t-xs fw-6 c-muted">[Guru Ekonomi · Nama SMA]</div>
+          <picture class="lp-testi-avatar-wrap is-indigo">
+            <source srcset="assets/img/testimonials/bu-cucu.webp" type="image/webp" />
+            <img
+              src="assets/img/testimonials/bu-cucu.jpg"
+              alt="Foto profil Cucu Cumiyati, S.Pd."
+              class="lp-testi-avatar-img"
+              width="48"
+              height="48"
+              loading="lazy"
+              decoding="async"
+            />
+          </picture>
+          <div class="min-w-0">
+            <div class="fw-8 t-sm c-ink">Cucu Cumiyati, S.Pd.</div>
+            <div class="t-xs fw-6 c-muted">Guru Ekonomi · SMAN 24 Bandung</div>
           </div>
         </div>
       </article>
@@ -1297,7 +1330,7 @@
 
       <div class="lp-dl-modal-foot">
         <a href="login.html?mode=register" class="btn btn-primary flex-1" style="justify-content:center">
-          <i data-lucide="rocket" class="ic-sm"></i> <span data-i18n="lp.heroCtaRegister">Daftar &amp; Mulai Mendaki</span>
+          <span data-i18n="lp.heroCtaRegister">Daftar &amp; Mulai Mendaki</span>
         </a>
         <button type="button" class="btn btn-secondary" data-close-dl-modal="lpIosModal">Tutup</button>
       </div>
@@ -1321,7 +1354,6 @@
 
       <div class="lp-dl-modal-foot">
         <a href="login.html?mode=register" class="btn btn-primary flex-1" style="justify-content:center">
-          <i data-lucide="rocket" class="ic-sm"></i>
           <span data-i18n="lp.heroCtaRegister">Daftar &amp; Mulai Mendaki</span>
         </a>
         <button type="button" class="btn btn-secondary" id="lpFeatureModalDismiss">Tutup</button>
@@ -1433,7 +1465,7 @@
 
       <div class="flex items-center gap-2 flex-wrap lp-footer-actions">
         <a href="login.html" class="btn btn-secondary btn-xs"><i data-lucide="log-in" class="ic-xs"></i> <span data-i18n="lp.login">Masuk Akun</span></a>
-        <a href="login.html?mode=register" class="btn btn-primary btn-xs"><i data-lucide="rocket" class="ic-xs"></i> <span data-i18n="lp.heroCtaRegister">Daftar &amp; Mulai Mendaki</span></a>
+        <a href="login.html?mode=register" class="btn btn-primary btn-xs"><span data-i18n="lp.heroCtaRegister">Daftar &amp; Mulai Mendaki</span></a>
       </div>
     </div>
   </footer>
