@@ -8,6 +8,25 @@ import {
   getTierBySeasonXp,
   mergeSeasonHistories,
 } from '../core/season-engine';
+import {
+  GOOGLE_OAUTH_REDIRECT_URL,
+  evaluateProfileCompleteness,
+  extractGoogleUserDefaults,
+  extractUserProviders,
+  isOAuthCallbackUrl,
+  isValidSchoolName,
+  parseAuthCallbackUrl,
+} from '../utils/oauth-helpers';
+
+export {
+  GOOGLE_OAUTH_REDIRECT_URL,
+  evaluateProfileCompleteness,
+  extractGoogleUserDefaults,
+  extractUserProviders,
+  isOAuthCallbackUrl,
+  isValidSchoolName,
+  parseAuthCallbackUrl,
+};
 
 if (
   typeof globalThis.URL === 'undefined' ||
@@ -152,6 +171,7 @@ export const supabase = createClient(
   {
     auth: {
       storage: supabaseAuthStorage,
+      flowType: 'pkce',
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: false,
@@ -173,6 +193,15 @@ export function isEmailUnconfirmedError(msg) {
 
 export function translateAuthError(msg) {
   const m = String(msg || '');
+  if (/provider is not enabled|unsupported provider/i.test(m)) {
+    return 'Login Google belum diaktifkan di server autentikasi. Hubungi pengelola EkoPuncak.';
+  }
+  if (/access_denied|user.*cancel|cancelled|canceled/i.test(m)) {
+    return 'Login dengan Google dibatalkan.';
+  }
+  if (/code verifier|pkce|flow_state_not_found|bad_oauth_state/i.test(m)) {
+    return 'Sesi autentikasi Google sudah kedaluwarsa. Silakan ketuk Lanjutkan dengan Google sekali lagi.';
+  }
   if (/expired|otp_expired|invalid.*otp|token.*invalid|invalid.*token|otp_disabled|verify/i.test(m)) {
     return 'Kode OTP tidak cocok atau sudah kedaluwarsa. Periksa kembali atau klik Kirim Ulang Kode.';
   }
@@ -195,6 +224,162 @@ export function translateAuthError(msg) {
     return 'Format email tidak valid. Pastikan menggunakan alamat email aktif.';
   }
   return 'Terjadi kendala saat memproses permintaan. Silakan coba lagi sebentar.';
+}
+
+export async function exchangeOAuthCallbackUrl(rawUrl) {
+  const parsed = parseAuthCallbackUrl(rawUrl);
+  if (parsed.error || parsed.errorDescription) {
+    const rawErr = parsed.errorDescription || parsed.error;
+    const isCancel = /access_denied|cancel/i.test(rawErr);
+    return {
+      ok: false,
+      cancelled: isCancel,
+      error: isCancel ? '' : translateAuthError(rawErr),
+    };
+  }
+
+  if (parsed.code) {
+    const exchangeRes = parsed.flowId
+      ? await supabase.auth.exchangeCodeForSession(parsed.code, { flowId: parsed.flowId })
+      : await supabase.auth.exchangeCodeForSession(parsed.code);
+    if (exchangeRes?.error || !exchangeRes?.data?.session?.user) {
+      return {
+        ok: false,
+        cancelled: false,
+        error: translateAuthError(exchangeRes?.error?.message || 'Gagal menukar kode sesi Google.'),
+      };
+    }
+    return {
+      ok: true,
+      session: exchangeRes.data.session,
+      user: exchangeRes.data.session.user,
+    };
+  }
+
+  if (parsed.accessToken && parsed.refreshToken) {
+    const sessRes = await supabase.auth.setSession({
+      access_token: parsed.accessToken,
+      refresh_token: parsed.refreshToken,
+    });
+    if (sessRes?.error || !sessRes?.data?.session?.user) {
+      return {
+        ok: false,
+        cancelled: false,
+        error: translateAuthError(sessRes?.error?.message || 'Gagal mengaktifkan sesi Google.'),
+      };
+    }
+    return {
+      ok: true,
+      session: sessRes.data.session,
+      user: sessRes.data.session.user,
+    };
+  }
+
+  try {
+    const { data } = await supabase.auth.getSession();
+    if (data?.session?.user) {
+      return { ok: true, session: data.session, user: data.session.user };
+    }
+  } catch (e) {}
+
+  return {
+    ok: false,
+    cancelled: false,
+    error: 'Tautan balik autentikasi Google tidak lengkap. Silakan coba lagi.',
+  };
+}
+
+export async function signInWithGoogleMobile() {
+  let WebBrowser = null;
+  let Linking = null;
+  try {
+    // eslint-disable-next-line global-require
+    WebBrowser = require('expo-web-browser');
+  } catch (e) {
+    WebBrowser = null;
+  }
+  try {
+    // eslint-disable-next-line global-require
+    Linking = require('react-native').Linking;
+  } catch (e) {
+    Linking = null;
+  }
+
+  if (!WebBrowser || typeof WebBrowser.openAuthSessionAsync !== 'function') {
+    return {
+      ok: false,
+      cancelled: false,
+      error: 'Komponen browser autentikasi (expo-web-browser) belum tersedia di perangkat ini.',
+    };
+  }
+
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: {
+      redirectTo: GOOGLE_OAUTH_REDIRECT_URL,
+      skipBrowserRedirect: true,
+      queryParams: {
+        prompt: 'select_account',
+      },
+    },
+  });
+
+  if (error || !data?.url) {
+    return {
+      ok: false,
+      cancelled: false,
+      error: translateAuthError(error?.message || 'Gagal memulai login Google.'),
+    };
+  }
+
+  let capturedDeepLinkUrl = '';
+  let linkSub = null;
+  if (Linking && typeof Linking.addEventListener === 'function') {
+    try {
+      linkSub = Linking.addEventListener('url', ({ url }) => {
+        if (url && isOAuthCallbackUrl(url)) {
+          capturedDeepLinkUrl = url;
+        }
+      });
+    } catch (e) {}
+  }
+
+  let authResult = null;
+  try {
+    authResult = await WebBrowser.openAuthSessionAsync(
+      data.url,
+      GOOGLE_OAUTH_REDIRECT_URL,
+      { showInRecents: true }
+    );
+  } catch (err) {
+    return {
+      ok: false,
+      cancelled: false,
+      error: translateAuthError(err?.message || 'Gagal membuka Chrome Custom Tabs untuk login Google.'),
+    };
+  } finally {
+    try {
+      linkSub?.remove?.();
+    } catch (e) {}
+  }
+
+  const callbackUrl =
+    authResult?.type === 'success' && authResult?.url
+      ? authResult.url
+      : capturedDeepLinkUrl;
+
+  if (!callbackUrl) {
+    if (authResult?.type === 'cancel' || authResult?.type === 'dismiss') {
+      return { ok: false, cancelled: true, error: '' };
+    }
+    return {
+      ok: false,
+      cancelled: false,
+      error: 'Login Google tidak selesai atau dibatalkan.',
+    };
+  }
+
+  return exchangeOAuthCallbackUrl(callbackUrl);
 }
 
 export const compactAvatarCfg = (cfg) => {
@@ -469,6 +654,8 @@ export function buildProfileRow(
     videoQuality: stateObj.prefs?.videoQuality || 'hd',
     evalFocus: stateObj.prefs?.evalFocus || 'utbk',
     daily_xp_target: dailyXpTargetVal,
+    daily_target: dailyXpTargetVal,
+    profile_completed: Boolean(stateObj.prefs?.profile_completed || isValidSchoolName(usr.school || usr.schoolName)),
     onboarding: stateObj.prefs?.onboarding || null,
   };
 
@@ -631,6 +818,12 @@ export function buildUserSyncStateRow(
         Number(stateObj?.prefs?.daily_xp_target) ||
         Number(stateObj?.prefs?.onboarding?.dailyXpTarget) ||
         200,
+      daily_target:
+        Number(usr.dailyTarget) ||
+        Number(stateObj?.prefs?.daily_xp_target) ||
+        Number(stateObj?.prefs?.onboarding?.dailyXpTarget) ||
+        200,
+      profile_completed: Boolean(stateObj?.prefs?.profile_completed || isValidSchoolName(usr.school || usr.schoolName)),
       onboarding: stateObj?.prefs?.onboarding || null,
     },
     avatar_url: avImg || '',

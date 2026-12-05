@@ -1,20 +1,31 @@
 import './src/config/expo-runtime-shim';
 import 'react-native-gesture-handler';
-import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
+import * as SplashScreen from 'expo-splash-screen';
+import * as WebBrowser from 'expo-web-browser';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
+
+try {
+  WebBrowser.maybeCompleteAuthSession();
+} catch (e) {}
+
+try {
+  SplashScreen.preventAutoHideAsync().catch(() => {});
+} catch (e) {}
 
 import { SyncStateProvider, useSyncState } from './src/context/SyncStateContext';
 import { ThemeProvider, useTheme } from './src/context/ThemeContext';
 import AvatarStudioModal from './src/components/AvatarStudioModal';
 import BrandLogo from './src/components/BrandLogo';
+import CompleteGoogleProfileModal from './src/components/CompleteGoogleProfileModal';
 import { RankUpCelebrationModal } from './src/components/LeagueRankEmblem';
 import { WidgetPinPromptModal } from './src/components/WidgetShowcase';
 import {
@@ -42,8 +53,31 @@ const Tab = createBottomTabNavigator();
 const TeacherTab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
 
+const isOAuthCallbackUrl = (url) =>
+  typeof url === 'string' && /^ekopuncak:\/\/auth-callback(?:[/?#]|$)/i.test(url.trim());
+
 const NAV_LINKING = {
   prefixes: ['ekopuncak://'],
+  async getInitialURL() {
+    try {
+      const url = await Linking.getInitialURL();
+      if (!url || isOAuthCallbackUrl(url)) return null;
+      return url;
+    } catch (e) {
+      return null;
+    }
+  },
+  subscribe(listener) {
+    const sub = Linking.addEventListener('url', ({ url }) => {
+      if (!url || isOAuthCallbackUrl(url)) return;
+      listener(url);
+    });
+    return () => {
+      try {
+        sub?.remove?.();
+      } catch (e) {}
+    };
+  },
   config: {
     screens: {
       MainTabs: {
@@ -219,6 +253,9 @@ function RootNavigator() {
     leagueInfo,
     avatarStudioOpen,
     setAvatarStudioOpen,
+    pendingGoogleProfile,
+    completeGoogleStudentProfile,
+    cancelPendingGoogleProfile,
     updateProfile,
   } = useSyncState();
   const { theme, languageCode, setThemeMode, syncLanguageFromCloud, updateAccessibility, t } = useTheme();
@@ -226,6 +263,29 @@ function RootNavigator() {
   const [widgetPromptOpen, setWidgetPromptOpen] = useState(false);
   const prevLeagueRef = useRef(null);
   const widgetPromptCheckedRef = useRef(false);
+  const splashHiddenRef = useRef(false);
+
+  const hideNativeSplashOnce = useCallback(() => {
+    if (splashHiddenRef.current) return;
+    splashHiddenRef.current = true;
+    try {
+      SplashScreen.hideAsync().catch(() => {});
+    } catch (e) {}
+  }, []);
+
+  /* Pastikan native splash screen tidak pernah tertahan apabila event layout tertunda */
+  useEffect(() => {
+    const fallbackTimer = setTimeout(() => {
+      hideNativeSplashOnce();
+    }, 1500);
+    return () => clearTimeout(fallbackTimer);
+  }, [hideNativeSplashOnce]);
+
+  useEffect(() => {
+    if (!booting) {
+      hideNativeSplashOnce();
+    }
+  }, [booting, hideNativeSplashOnce]);
 
   /* Sinkronisasi live snapshot Widget Android setiap kali progres/bahasa/target XP berubah */
   useEffect(() => {
@@ -308,7 +368,10 @@ function RootNavigator() {
 
   if (booting) {
     return (
-      <View style={[styles.bootWrap, { backgroundColor: theme.bg }]}>
+      <View
+        onLayout={hideNativeSplashOnce}
+        style={[styles.bootWrap, { backgroundColor: theme.isDark ? '#0B1120' : '#FFFFFF' }]}
+      >
         <StatusBar style={theme.statusBarStyle} />
         <BrandLogo size="xl" onDark={theme.isDark} style={{ marginBottom: 6 }} />
         <ActivityIndicator size="large" color={theme.accent} />
@@ -338,6 +401,15 @@ function RootNavigator() {
           )}
         </Stack.Navigator>
       </NavigationContainer>
+
+      {!state?.user?.id && Boolean(pendingGoogleProfile) ? (
+        <CompleteGoogleProfileModal
+          visible={Boolean(pendingGoogleProfile)}
+          pendingProfile={pendingGoogleProfile}
+          onSubmit={completeGoogleStudentProfile}
+          onCancel={cancelPendingGoogleProfile}
+        />
+      ) : null}
 
       {state?.user?.id && state?.user?.role !== 'teacher' ? (
         <>

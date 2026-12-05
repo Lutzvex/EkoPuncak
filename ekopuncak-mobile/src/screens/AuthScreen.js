@@ -27,6 +27,7 @@ import AvatarRenderer, { autoInitials, defaultBuilder } from '../components/Avat
 import AvatarStudioModal from '../components/AvatarStudioModal';
 import { extractTeacherInitials } from '../components/TeacherAvatar';
 import SchoolPickerModal from '../components/SchoolPickerModal';
+import GoogleAuthButton, { OrDivider } from '../components/GoogleAuthButton';
 import { ONBOARDING_DRAFT_KEY } from './WelcomeOnboardingScreen';
 import {
   checkTeacherIdentityAvailable,
@@ -75,7 +76,7 @@ function formatNumberID(num) {
 }
 
 export default function AuthScreen({ navigation, route }) {
-  const { signIn, signUp, verifySignupOtp, resendSignupOtp } = useSyncState();
+  const { signIn, signInWithGoogle, signUp, verifySignupOtp, resendSignupOtp } = useSyncState();
   const { theme, isDark, showToast, t } = useTheme();
   const { tr } = useLiveTranslator();
   const insets = useSafeAreaInsets();
@@ -100,6 +101,7 @@ export default function AuthScreen({ navigation, route }) {
   const [showLoginPass, setShowLoginPass] = useState(false);
   const [unverifiedEmail, setUnverifiedEmail] = useState('');
   const [busy, setBusy] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
 
   /* Register Form State (Tetap tersimpan saat user kembali dari layar OTP) */
   const [regName, setRegName] = useState('');
@@ -262,6 +264,33 @@ export default function AuthScreen({ navigation, route }) {
         return;
       }
       Alert.alert('Gagal Masuk', res.error || 'Periksa kembali email/NUPTK dan kata sandi kamu.');
+    }
+  };
+
+  /* Google OAuth Handler (Chrome Custom Tabs / ASWebAuthenticationSession; tidak tersedia untuk Portal Guru) */
+  const handleGoogleAuth = async () => {
+    if (busy || googleBusy) return;
+    setUnverifiedEmail('');
+    setGoogleBusy(true);
+    try {
+      const res = await signInWithGoogle({
+        intentRole: 'student',
+        onboardingPrefs: onboardingData || null,
+      });
+      if (!res.ok) {
+        if (res.cancelled) return;
+        triggerShake();
+        Alert.alert(
+          'Login Google Gagal',
+          res.error || 'Tidak dapat melanjutkan dengan Google. Silakan coba lagi.'
+        );
+        return;
+      }
+      if (res.needsProfileCompletion) {
+        showToast?.('Akun Google terhubung! Lengkapi profil pendakimu.');
+      }
+    } finally {
+      setGoogleBusy(false);
     }
   };
 
@@ -956,10 +985,23 @@ export default function AuthScreen({ navigation, route }) {
                       : 'Masuk & Mulai Mendaki'
                 )}
                 onPress={handleLogin}
-                disabled={busy}
+                disabled={busy || googleBusy}
                 size="lg"
                 style={{ marginTop: 18 }}
               />
+
+              {!teacherLoginMode ? (
+                <>
+                  <OrDivider label={tr('atau')} />
+                  <GoogleAuthButton
+                    label={tr('Lanjutkan dengan Google')}
+                    loadingLabel={tr('Menghubungkan ke Google...')}
+                    onPress={handleGoogleAuth}
+                    loading={googleBusy}
+                    disabled={busy || googleBusy}
+                  />
+                </>
+              ) : null}
 
               {/* Pemisah Halus & Tombol Beralih Peran / Daftar Akun Guru (EXACT 1 Mode Aktif) */}
               <View style={[styles.teacherSwitchWrap, { borderTopColor: theme.border, gap: 10 }]}>
@@ -1313,6 +1355,17 @@ export default function AuthScreen({ navigation, route }) {
                   </View>
                 </View>
               )}
+
+              {/* Opsi Daftar Cepat dengan Google (khusus Pendaki Siswa; Portal Guru tetap wajib NUPTK + Email & Sandi) */}
+              <GoogleAuthButton
+                label={tr('Lanjutkan dengan Google')}
+                loadingLabel={tr('Menghubungkan ke Google...')}
+                onPress={handleGoogleAuth}
+                loading={googleBusy}
+                disabled={busy || googleBusy}
+                style={{ marginTop: 4 }}
+              />
+              <OrDivider label={tr('atau')} />
 
               {/* Avatar Preview + Studio Opener (Border tipis bersih, tanpa border gelap tebal) */}
               <TouchableOpacity
