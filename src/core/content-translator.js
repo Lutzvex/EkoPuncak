@@ -181,11 +181,11 @@ window.EK = window.EkoPuncak;
     return map && map.has(key) ? map.get(key) : null;
   }
 
-  function cacheSetEntries(lang, entries) {
+  function cacheSetEntries(lang, entries, { writeRemote = true } = {}) {
     const norm = normalizeLang(lang);
     const adapter = getCacheAdapter();
     if (adapter && typeof adapter.persistBatch === 'function') {
-      adapter.persistBatch(norm, entries, { version: CACHE_VERSION, writeRemote: true }).catch(() => {});
+      adapter.persistBatch(norm, entries, { version: CACHE_VERSION, writeRemote: Boolean(writeRemote) }).catch(() => {});
       return;
     }
     let map = fallbackMemoryByLang.get(norm);
@@ -616,6 +616,7 @@ window.EK = window.EkoPuncak;
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
+          version: CACHE_VERSION,
           targetLang: lang,
           items: batchItems.map((it) => ({ key: it.cacheKey, text: it.text })),
         }),
@@ -743,7 +744,9 @@ window.EK = window.EkoPuncak;
       }
 
       if (toPersist.length > 0) {
-        cacheSetEntries(lang, toPersist);
+        // If `/api/translate` already persisted server-side via service_role (`serverCached === true`),
+        // skip client L2 fallback RPC write to avoid duplicate network calls.
+        cacheSetEntries(lang, toPersist, { writeRemote: data.serverCached !== true });
         scheduleDomPatchForKeys(lang, updatedKeys);
         notifyListeners({ lang, count: updatedKeys.length, keys: updatedKeys });
       }

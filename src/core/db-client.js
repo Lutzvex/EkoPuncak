@@ -1504,37 +1504,281 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       return { ok: true, immediate: false, pendingEmail: cleanNew };
     },
 
-    async deleteAccount(userId, email) {
+    async deleteAccount(userIdOrOpts, maybeEmail) {
       initClient();
-      clearTimeout(syncTimer);
-      const lowEmail = String(email || '').trim().toLowerCase();
-      const uid = String(userId || '').trim();
+      const opts =
+        userIdOrOpts && typeof userIdOrOpts === 'object'
+          ? userIdOrOpts
+          : { userId: userIdOrOpts, email: maybeEmail };
 
-      if (uid && canWriteCloud()) {
-        await safe('delete chat_sessions', () => db.delete(T.chatSessions || 'chat_sessions', { user_id: uid }));
-        await safe('delete user_progress', () => db.delete(T.userProgress || 'user_progress', { user_id: uid }));
-        await safe('delete mountain_progress', () => db.delete(T.mountain, { user_id: uid }));
-        await safe('delete profiles', () => db.delete(T.profiles, { id: uid }));
+      const password = String(opts.password || '');
+      const confirmText = String(opts.confirmText || '').trim();
+      const info = await auth.getSecurityInfo();
+
+      const uid = String(info.userId || opts.userId || '').trim();
+      const cleanEmail = String(info.email || opts.email || '').trim().toLowerCase();
+      const isOAuthOnly = Boolean(info.isOAuthOnly);
+
+      // Helper pembersihan penuh state/cache lokal — HANYA dipanggil setelah penghapusan server benar-benar sukses.
+      const wipeAllLocalAccountCaches = () => {
+        clearTimeout(syncTimer);
+        const accs = localAccounts();
+        Object.keys(accs).forEach((k) => {
+          if (k === cleanEmail || (uid && accs[k] && accs[k].userId === uid)) {
+            delete accs[k];
+          }
+        });
+        writeLocalAccounts(accs);
+        clearSession();
+
+        try {
+          const exactKeys = [
+            LS.session,
+            LS.sessionAlias,
+            LS.chatSessions,
+            LS.roomsLocal,
+            LS.cache,
+            'ekopuncak_chat_sessions_owner',
+            'ekopuncak-state-v2',
+            'ekopuncak-sb-auth',
+            'ekopuncak_teacher_portal_local_v1',
+            'ekopuncak_lp_hots_demo',
+            'ekopuncak_hots_cache_v1',
+            'ekopuncak_offline_pdfs_v1',
+          ];
+          if (uid) {
+            exactKeys.push(
+              `${uid}:ekopuncak_onboarding`,
+              `${uid}:ekopuncak_teacher_onboarding`,
+              `ekopuncak_onboarding_${uid}`,
+              `ekopuncak_teacher_onboarding_${uid}`,
+              `ekopuncak-user-progress-${uid}`,
+              `ekopuncak_chat_sessions_${uid}`
+            );
+          }
+          exactKeys.forEach((k) => {
+            try { localStorage.removeItem(k); } catch (e) {}
+          });
+
+          // Sapu kunci token auth Supabase (sb-*-auth-token*) & kunci ber-prefix/suffix uid akun yang dihapus
+          const preserveKeys = new Set(['ekopuncak_theme', 'ekopuncak_lang', 'ekopuncak_accessibility']);
+          for (let i = localStorage.length - 1; i >= 0; i -= 1) {
+            const k = localStorage.key(i);
+            if (!k || preserveKeys.has(k)) continue;
+            const isSbToken = /^sb-[a-z0-9_-]+-auth-token/i.test(k);
+            const isUidScoped = Boolean(
+              uid &&
+              (k.startsWith(`${uid}:`) || k.endsWith(`_${uid}`) || k.endsWith(`-${uid}`))
+            );
+            if (isSbToken || isUidScoped) {
+              try { localStorage.removeItem(k); } catch (e) {}
+            }
+          }
+        } catch (e) {}
+
+        try {
+          sessionStorage.removeItem('ekopuncak_spotlight_tour_v2');
+          for (let i = sessionStorage.length - 1; i >= 0; i -= 1) {
+            const k = sessionStorage.key(i);
+            if (k && (/^ekopuncak/i.test(k) || /^sb-/i.test(k) || (uid && k.includes(uid)))) {
+              try { sessionStorage.removeItem(k); } catch (e) {}
+            }
+          }
+        } catch (e) {}
+      };
+
+      // Jalur khusus akun offline/lokal murni (tidak memiliki sesi cloud Supabase)
+      if (!info.isCloudSession) {
+        const sess = getSession();
+        const isPureLocalSession = Boolean(sess && sess.mode === 'local' && !sess.accessToken);
+        if (isPureLocalSession && cleanEmail) {
+          if (!password) {
+            return {
+              ok: false,
+              code: 'PASSWORD_REQUIRED',
+              error: 'Masukkan kata sandi Anda saat ini untuk mengonfirmasi penghapusan akun.',
+            };
+          }
+          const checked = await checkLocalAccount(cleanEmail, password);
+          if (!checked) {
+            return {
+              ok: false,
+              code: 'WRONG_PASSWORD',
+              error: 'Kata sandi salah. Penghapusan akun dibatalkan.',
+            };
+          }
+          wipeAllLocalAccountCaches();
+          return { ok: true, localOnly: true, deletedUserId: uid };
+        }
+        return {
+          ok: false,
+          code: 'SESSION_EXPIRED',
+          error: 'Sesi login Anda sudah berakhir atau tidak terhubung ke server. Silakan masuk ulang terlebih dahulu sebelum menghapus akun.',
+        };
       }
 
-      const accs = localAccounts();
-      Object.keys(accs).forEach((k) => {
-        if (k === lowEmail || (uid && accs[k] && accs[k].userId === uid)) {
-          delete accs[k];
+      // 1. WAJIB VERIFIKASI ULANG (RE-AUTHENTICATION) SEBELUM PENGHAPUSAN SERVER-SIDE
+      if (!isOAuthOnly) {
+        if (!password) {
+          return {
+            ok: false,
+            code: 'PASSWORD_REQUIRED',
+            error: 'Masukkan kata sandi Anda saat ini untuk mengonfirmasi penghapusan akun.',
+          };
         }
-      });
-      writeLocalAccounts(accs);
+        if (!cleanEmail) {
+          return {
+            ok: false,
+            code: 'SESSION_EXPIRED',
+            error: 'Alamat email sesi tidak ditemukan. Silakan masuk ulang lalu coba lagi.',
+          };
+        }
+        try {
+          const verifyRes = await cloudSignIn(cleanEmail, password);
+          const verifiedUid = verifyRes && verifyRes.user && verifyRes.user.id ? String(verifyRes.user.id) : '';
+          if (uid && verifiedUid && verifiedUid !== uid) {
+            return {
+              ok: false,
+              code: 'SESSION_MISMATCH',
+              error: 'Identitas akun tidak cocok dengan sesi aktif. Silakan muat ulang halaman lalu coba lagi.',
+            };
+          }
+        } catch (err) {
+          const em = String((err && (err.message || err.msg)) || '');
+          if (/rate limit|too many/i.test(em)) {
+            return {
+              ok: false,
+              code: 'RATE_LIMITED',
+              error: 'Terlalu banyak percobaan kata sandi. Tunggu sebentar lalu coba lagi.',
+            };
+          }
+          const reason = classify(err);
+          if (reason === 'offline' || reason === 'timeout') {
+            return {
+              ok: false,
+              code: 'NETWORK_ERROR',
+              error: 'Koneksi internet terputus saat memverifikasi kata sandi. Penghapusan akun dibatalkan.',
+            };
+          }
+          return {
+            ok: false,
+            code: 'WRONG_PASSWORD',
+            error: 'Kata sandi salah. Penghapusan akun dibatalkan.',
+          };
+        }
+      } else {
+        const expectedConfirm = cleanEmail || 'HAPUS AKUN';
+        if (!confirmText || confirmText.toLowerCase() !== expectedConfirm.toLowerCase()) {
+          return {
+            ok: false,
+            code: 'CONFIRM_TEXT_MISMATCH',
+            error: cleanEmail
+              ? `Ketik alamat email akun Anda (${cleanEmail}) secara persis untuk mengonfirmasi penghapusan.`
+              : 'Ketik HAPUS AKUN secara persis untuk mengonfirmasi penghapusan.',
+          };
+        }
+        const tok = await accessToken();
+        if (!tok || tok === CFG.SUPABASE_ANON_KEY) {
+          return {
+            ok: false,
+            code: 'SESSION_EXPIRED',
+            error: 'Sesi Google Anda sudah berakhir. Silakan masuk ulang sebelum menghapus akun.',
+          };
+        }
+      }
 
-      clearSession();
+      // 2. Best-effort bersihkan berkas avatar milik user di bucket Storage sebelum auth.users dihapus (non-blocking)
+      if (uid && client && client.storage && typeof client.storage.from === 'function') {
+        try {
+          const listed = await withTimeout(client.storage.from('avatars').list(uid, { limit: 25 }), 3500);
+          const paths = Array.isArray(listed && listed.data)
+            ? listed.data.filter((f) => f && f.name).map((f) => `${uid}/${f.name}`)
+            : [];
+          if (paths.length) {
+            await withTimeout(client.storage.from('avatars').remove(paths), 3500);
+          }
+        } catch (e) {}
+      }
+
+      // 3. PENGHAPUSAN PERMANEN SERVER-SIDE VIA RPC SECURITY DEFINER (public.* + auth.users)
+      let rpcData = null;
       try {
-        localStorage.removeItem(LS.chatSessions);
-        localStorage.removeItem('ekopuncak-state-v2');
-        localStorage.removeItem('ekopuncak-sb-auth');
-        if (uid) localStorage.removeItem(`ekopuncak-user-progress-${uid}`);
+        if (client && typeof client.rpc === 'function') {
+          const { data, error } = await withTimeout(client.rpc('delete_own_account'), 15000);
+          if (error) throw error;
+          rpcData = data;
+        } else {
+          rpcData = await withTimeout(rest('rpc/delete_own_account', { method: 'POST', body: {} }), 15000);
+        }
+      } catch (err) {
+        const errCode = String((err && (err.code || err.error_code)) || '');
+        const errMsg = String((err && (err.message || err.msg || err.details)) || err || '');
+        if (
+          errCode === 'PGRST202' ||
+          errCode === '42883' ||
+          /Could not find the function|function .*delete_own_account.* does not exist/i.test(errMsg)
+        ) {
+          return {
+            ok: false,
+            code: 'RPC_MISSING',
+            error: 'Fungsi penghapusan akun server (delete_own_account) belum terpasang di Supabase. Penghapusan dibatalkan.',
+            detail: errMsg,
+          };
+        }
+        if (
+          errCode === '28000' ||
+          errCode === 'PGRST301' ||
+          /NOT_AUTHENTICATED|JWT|unauthorized|expired/i.test(errMsg)
+        ) {
+          return {
+            ok: false,
+            code: 'SESSION_EXPIRED',
+            error: 'Sesi autentikasi sudah berakhir atau tidak valid. Silakan masuk ulang lalu coba lagi.',
+            detail: errMsg,
+          };
+        }
+        if (errCode === '23503' || /foreign key/i.test(errMsg)) {
+          return {
+            ok: false,
+            code: 'FK_CONSTRAINT',
+            error: 'Penghapusan akun terhenti oleh relasi data di server (foreign key constraint). Akun Anda masih aktif dan tidak dilogout.',
+            detail: errMsg,
+          };
+        }
+        const reason = classify(err);
+        if (reason === 'offline' || reason === 'timeout') {
+          return {
+            ok: false,
+            code: 'NETWORK_ERROR',
+            error: 'Gagal terhubung ke server untuk menghapus akun. Periksa koneksi internet Anda lalu coba lagi.',
+            detail: errMsg,
+          };
+        }
+        return {
+          ok: false,
+          code: 'SERVER_DELETE_FAILED',
+          error: 'Gagal menghapus akun secara permanen di server. Silakan coba lagi beberapa saat lagi.',
+          detail: errMsg,
+        };
+      }
+
+      if (!rpcData || rpcData.ok !== true) {
+        return {
+          ok: false,
+          code: 'SERVER_DELETE_FAILED',
+          error: 'Server tidak mengonfirmasi penghapusan akun permanen. Penghapusan dibatalkan.',
+        };
+      }
+
+      // 4. HANYA SETELAH SERVER MENGONFIRMASI SUKSES: bersihkan seluruh cache lokal & akhiri sesi klien
+      wipeAllLocalAccountCaches();
+      try {
+        if (client && client.auth && typeof client.auth.signOut === 'function') {
+          await withTimeout(client.auth.signOut({ scope: 'local' }), 3000);
+        }
       } catch (e) {}
 
-      try { if (client) await withTimeout(client.auth.signOut(), 3000); } catch (e) {}
-      return { ok: true };
+      return { ok: true, deletedUserId: uid };
     },
   };
 

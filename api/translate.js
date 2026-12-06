@@ -32,6 +32,11 @@ const PRIMARY_GROQ_TIMEOUT_MS = 5000;
 const FALLBACK_GEMINI_TIMEOUT_MS = 5500;
 const AUTH_FETCH_TIMEOUT_MS = 2200;
 const AUTH_FALLBACK_TIMEOUT_MS = 1800;
+const L2_READ_TIMEOUT_MS = 1100;
+const L2_WRITE_TIMEOUT_MS = 1100;
+const L2_CIRCUIT_COOLDOWN_MS = 5 * 60 * 1000;
+const DEFAULT_CACHE_VERSION = 'v4';
+const MAX_CACHE_TEXT_CHARS = 5000;
 
 const MAX_BODY_BYTES = 96 * 1024;
 const MAX_ITEMS_PER_REQ = 30;
@@ -50,6 +55,21 @@ const RATE_BURST_MAX = Math.max(4, Number(process.env.TRANSLATE_BURST_MAX) || 10
 
 const rateBuckets = new Map();
 const tokenUserCache = new Map();
+let serverL2DisabledUntil = 0;
+
+// 26 fixed non-Indonesian target languages (matches EkoPuncak's 27 fixed locales minus `id`)
+const CANONICAL_CACHE_LANGS = new Set([
+  'ms', 'ja', 'ko', 'zh', 'th', 'vi', 'tl', 'hi', 'ar',
+  'en-GB', 'de', 'fr', 'es-ES', 'it', 'nl', 'pt-PT', 'pl', 'tr', 'ru',
+  'en-US', 'es-419', 'pt-BR', 'fr-CA',
+  'en-AU', 'en-NZ', 'mi',
+]);
+
+const SHORT_CACHE_LANG_ALIAS = {
+  en: 'en-US',
+  es: 'es-ES',
+  pt: 'pt-BR',
+};
 
 const SUPPORTED_LANGS = {
   id: 'Indonesian (Bahasa Indonesia)',
@@ -116,7 +136,166 @@ function getSupabaseEnv() {
     cleanEnv(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) ||
     cleanEnv(process.env.SUPABASE_PUBLISHABLE_KEY) ||
     cleanEnv(process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
-  return { url, anonKey };
+  const serviceRoleKey = cleanEnv(process.env.SUPABASE_SERVICE_ROLE_KEY);
+  return { url, anonKey, serviceRoleKey };
+}
+
+function normalizeSourceText(text) {
+  return String(text ?? '')
+    .replace(/\r\n/g, '\n')
+    .trim();
+}
+
+// Identical dual 32-bit FNV-1a hash + length algorithm as `src/core/translation-cache.js`
+function hashSource(sourceText) {
+  const s = normalizeSourceText(sourceText);
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193 ^ 0x9e3779b9;
+  for (let i = 0; i < s.length; i += 1) {
+    const ch = s.charCodeAt(i);
+    h1 ^= ch;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= ch + (i & 0xff);
+    h2 = Math.imul(h2, 0x85ebca6b);
+  }
+  return `h${(h1 >>> 0).toString(36)}_${(h2 >>> 0).toString(36)}_${s.length}`;
+}
+
+function resolveCacheVersion(bodyVersion, firstItemKey) {
+  const raw = String(bodyVersion || '').trim();
+  if (/^[A-Za-z0-9._-]{1,32}$/.test(raw)) return raw;
+  const keyStr = String(firstItemKey || '').trim();
+  const m = keyStr.match(/^([A-Za-z0-9._-]{1,32}):[^:]+:h[0-9a-z]+_[0-9a-z]+_\d+$/);
+  if (m && m[1]) return m[1];
+  return DEFAULT_CACHE_VERSION;
+}
+
+function resolveCanonicalCacheLang(langCode) {
+  const raw = String(langCode || '').trim();
+  if (CANONICAL_CACHE_LANGS.has(raw)) return raw;
+  const aliased = SHORT_CACHE_LANG_ALIAS[raw.toLowerCase()];
+  return aliased && CANONICAL_CACHE_LANGS.has(aliased) ? aliased : '';
+}
+
+function isMissingSchemaStatus(status, errText) {
+  return (
+    status === 404 ||
+    /PGRST202|PGRST205|42P01|42883|does not exist|Could not find the function/i.test(String(errText || ''))
+  );
+}
+
+async function readServerL2CacheBatch({ version, targetLang, hashes, deadline }) {
+  const hitMap = new Map();
+  if (!hashes.length || !CANONICAL_CACHE_LANGS.has(targetLang)) return hitMap;
+  if (Date.now() < serverL2DisabledUntil) return hitMap;
+
+  const { url, serviceRoleKey } = getSupabaseEnv();
+  if (!url || !serviceRoleKey) return hitMap;
+
+  const remainMs = Math.min(L2_READ_TIMEOUT_MS, Math.max(0, deadline - Date.now() - 2500));
+  if (remainMs < 250) return hitMap;
+
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), remainMs);
+  try {
+    const res = await fetch(`${url}/rest/v1/rpc/get_translation_cache_batch`, {
+      method: 'POST',
+      headers: {
+        apikey: serviceRoleKey,
+        Authorization: `Bearer ${serviceRoleKey}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({
+        p_version: version,
+        p_target_lang: targetLang,
+        p_hashes: hashes.slice(0, 100),
+      }),
+      signal: ctrl.signal,
+    });
+    if (!res.ok) {
+      const errTxt = await res.text().catch(() => '');
+      if (isMissingSchemaStatus(res.status, errTxt)) {
+        serverL2DisabledUntil = Date.now() + L2_CIRCUIT_COOLDOWN_MS;
+      }
+      return hitMap;
+    }
+    const rows = await res.json().catch(() => null);
+    if (Array.isArray(rows)) {
+      for (let i = 0; i < rows.length; i += 1) {
+        const row = rows[i];
+        if (row && typeof row.source_hash === 'string' && typeof row.translated_text === 'string') {
+          const val = row.translated_text.trim();
+          if (val) hitMap.set(row.source_hash, val);
+        }
+      }
+    }
+  } catch (e) {
+    // Non-blocking: fall straight through to LLM translation
+  } finally {
+    clearTimeout(timer);
+  }
+  return hitMap;
+}
+
+async function writeServerL2CacheBatch({ version, targetLang, rows, deadline }) {
+  if (!rows.length || !CANONICAL_CACHE_LANGS.has(targetLang)) return false;
+  if (Date.now() < serverL2DisabledUntil) return false;
+
+  const { url, serviceRoleKey } = getSupabaseEnv();
+  if (!url || !serviceRoleKey) return false;
+
+  const cleanRows = [];
+  const seen = new Set();
+  for (let i = 0; i < rows.length && cleanRows.length < 40; i += 1) {
+    const r = rows[i];
+    if (!r || typeof r.source_hash !== 'string' || typeof r.translated_text !== 'string') continue;
+    const h = r.source_hash.trim();
+    const txt = r.translated_text.trim();
+    if (h.length < 4 || h.length > 128 || txt.length < 1 || txt.length > MAX_CACHE_TEXT_CHARS) continue;
+    if (txt.includes('\u0000') || seen.has(h)) continue;
+    seen.add(h);
+    cleanRows.push({
+      version,
+      target_lang: targetLang,
+      source_hash: h,
+      translated_text: txt,
+    });
+  }
+  if (!cleanRows.length) return false;
+
+  const remainMs = Math.min(L2_WRITE_TIMEOUT_MS, Math.max(350, deadline - Date.now()));
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), remainMs);
+  try {
+    // ON CONFLICT (version, target_lang, source_hash) DO NOTHING via PostgREST resolution=ignore-duplicates
+    const res = await fetch(
+      `${url}/rest/v1/translation_cache?on_conflict=version,target_lang,source_hash`,
+      {
+        method: 'POST',
+        headers: {
+          apikey: serviceRoleKey,
+          Authorization: `Bearer ${serviceRoleKey}`,
+          'Content-Type': 'application/json',
+          Prefer: 'resolution=ignore-duplicates,return=minimal',
+        },
+        body: JSON.stringify(cleanRows),
+        signal: ctrl.signal,
+      }
+    );
+    if (!res.ok) {
+      const errTxt = await res.text().catch(() => '');
+      if (isMissingSchemaStatus(res.status, errTxt)) {
+        serverL2DisabledUntil = Date.now() + L2_CIRCUIT_COOLDOWN_MS;
+      }
+      return false;
+    }
+    return true;
+  } catch (e) {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function redactSensitiveTokens(msg) {
@@ -827,17 +1006,49 @@ async function handler(req, res) {
     });
   }
 
-  // Deduplicate identical source strings inside the batch to cut token latency
+  // Deduplicate identical source strings & compute deterministic server-side hashes (anti-poisoning)
+  const cacheVersion = resolveCacheVersion(body.version, cleanItems[0] && cleanItems[0].key);
+  const canonicalCacheLang = resolveCanonicalCacheLang(target.code);
+
+  const uniqueHashes = [];
+  const uniqueHashSeen = new Set();
+  for (const item of cleanItems) {
+    const trimmed = item.text.trim();
+    if (!trimmed) {
+      item.sourceHash = '';
+      continue;
+    }
+    item.sourceHash = hashSource(item.text);
+    if (!uniqueHashSeen.has(item.sourceHash)) {
+      uniqueHashSeen.add(item.sourceHash);
+      uniqueHashes.push(item.sourceHash);
+    }
+  }
+
+  // Server-side L2 cache lookup (Supabase translation_cache via service_role) before spending LLM tokens
+  const l2HitMap = await readServerL2CacheBatch({
+    version: cacheVersion,
+    targetLang: canonicalCacheLang,
+    hashes: uniqueHashes,
+    deadline,
+  });
+
   const uniqueMap = new Map();
   const keyToUniqueId = new Map();
   const payloadObj = {};
   let uniqueSeq = 0;
   let totalInputChars = 0;
+  let l2HitItemCount = 0;
 
   for (const item of cleanItems) {
     const trimmed = item.text.trim();
     if (!trimmed) {
       keyToUniqueId.set(item.key, null);
+      continue;
+    }
+    if (item.sourceHash && l2HitMap.has(item.sourceHash)) {
+      keyToUniqueId.set(item.key, '__l2__');
+      l2HitItemCount += 1;
       continue;
     }
     if (!uniqueMap.has(item.text)) {
@@ -853,9 +1064,22 @@ async function handler(req, res) {
   if (!uniqueSeq) {
     const translations = {};
     for (const item of cleanItems) {
-      translations[item.key] = item.text;
+      if (item.sourceHash && l2HitMap.has(item.sourceHash)) {
+        translations[item.key] = l2HitMap.get(item.sourceHash);
+      } else {
+        translations[item.key] = item.text;
+      }
     }
-    return res.status(200).json({ ok: true, targetLang: target.code, provider: 'empty_passthrough', translations });
+    const elapsedMs = Date.now() - startedAt;
+    return res.status(200).json({
+      ok: true,
+      targetLang: target.code,
+      provider: l2HitItemCount > 0 ? 'supabase_l2_cache' : 'empty_passthrough',
+      serverCached: true,
+      l2Hits: l2HitItemCount,
+      elapsedMs,
+      translations,
+    });
   }
 
   const groqKeys = getGroqApiKeys();
@@ -882,12 +1106,18 @@ async function handler(req, res) {
 
     const translations = {};
     const untranslatedKeys = [];
+    const newCacheRows = [];
     let translatedCount = 0;
 
     for (const item of cleanItems) {
       const uid = keyToUniqueId.get(item.key);
       if (!uid) {
         translations[item.key] = item.text;
+        continue;
+      }
+      if (uid === '__l2__') {
+        translations[item.key] = l2HitMap.get(item.sourceHash) || item.text;
+        translatedCount += 1;
         continue;
       }
       const numIdx = uid.startsWith('k') ? uid.slice(1) : uid;
@@ -905,13 +1135,19 @@ async function handler(req, res) {
       if (candidate && preservesCriticalNumbers(item.text, candidate)) {
         translations[item.key] = candidate;
         translatedCount += 1;
+        if (item.sourceHash && candidate.length <= MAX_CACHE_TEXT_CHARS) {
+          newCacheRows.push({
+            source_hash: item.sourceHash,
+            translated_text: candidate,
+          });
+        }
       } else {
         translations[item.key] = item.text;
         untranslatedKeys.push(item.key);
       }
     }
 
-    return { translations, untranslatedKeys, translatedCount };
+    return { translations, untranslatedKeys, translatedCount, newCacheRows };
   };
 
   let llmRes = null;
@@ -967,6 +1203,29 @@ async function handler(req, res) {
   }
 
   if (!llmRes || !validated) {
+    // If partial server L2 hits exist even when upstream LLM failed, return those hits cleanly
+    if (l2HitItemCount > 0) {
+      const translations = {};
+      const untranslatedKeys = [];
+      for (const item of cleanItems) {
+        if (item.sourceHash && l2HitMap.has(item.sourceHash)) {
+          translations[item.key] = l2HitMap.get(item.sourceHash);
+        } else {
+          translations[item.key] = item.text;
+          if (item.text.trim()) untranslatedKeys.push(item.key);
+        }
+      }
+      return res.status(200).json({
+        ok: true,
+        targetLang: target.code,
+        provider: 'supabase_l2_partial',
+        serverCached: true,
+        l2Hits: l2HitItemCount,
+        elapsedMs: Date.now() - startedAt,
+        translations,
+        ...(untranslatedKeys.length ? { untranslatedKeys } : {}),
+      });
+    }
     console.error(`[Translate] all_providers_failed target=${target.code} chain=${failures.join(',')} elapsedMs=${Date.now() - startedAt}`);
     return res.status(503).json({
       ok: false,
@@ -976,9 +1235,22 @@ async function handler(req, res) {
     });
   }
 
+  // Write newly validated translations to Supabase L2 cache (ON CONFLICT DO NOTHING) server-side if service_role is available
+  let serverCached = false;
+  if (validated.newCacheRows && validated.newCacheRows.length > 0) {
+    serverCached = await writeServerL2CacheBatch({
+      version: cacheVersion,
+      targetLang: canonicalCacheLang,
+      rows: validated.newCacheRows,
+      deadline,
+    });
+  } else if (l2HitItemCount > 0) {
+    serverCached = true;
+  }
+
   const elapsedMs = Date.now() - startedAt;
   console.log(
-    `[Translate] provider=${llmRes.provider} model=${llmRes.model} target=${target.code} translated=${validated.translatedCount}/${cleanItems.length} elapsedMs=${elapsedMs}`
+    `[Translate] provider=${llmRes.provider} model=${llmRes.model} target=${target.code} translated=${validated.translatedCount}/${cleanItems.length} l2Hits=${l2HitItemCount} serverCached=${serverCached} elapsedMs=${elapsedMs}`
   );
 
   return res.status(200).json({
@@ -986,6 +1258,8 @@ async function handler(req, res) {
     targetLang: target.code,
     provider: llmRes.provider,
     model: llmRes.model,
+    serverCached,
+    l2Hits: l2HitItemCount,
     elapsedMs,
     translations: validated.translations,
     ...(validated.untranslatedKeys.length ? { untranslatedKeys: validated.untranslatedKeys } : {}),
@@ -1002,6 +1276,10 @@ handler.config = {
 
 handler._internals = {
   resolveTargetLang,
+  resolveCanonicalCacheLang,
+  resolveCacheVersion,
+  normalizeSourceText,
+  hashSource,
   preservesCriticalNumbers,
   parseJsonObjectSafe,
   isAllowedOrigin,
@@ -1011,6 +1289,7 @@ handler._internals = {
   FALLBACK_GEMINI_TIMEOUT_MS,
   MAX_ITEMS_PER_REQ,
   MAX_ITEMS_PER_BATCH,
+  CANONICAL_CACHE_LANGS,
 };
 
 module.exports = handler;

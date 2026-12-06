@@ -17,7 +17,7 @@ window.EK = window.EkoPuncak;
   const MAX_IDB_PER_LANG = 15000;
   const MAX_LS_ENTRIES_PER_LANG = 350;
   const MAX_LS_CHARS_PER_LANG = 260000;
-  const REMOTE_GET_TIMEOUT_MS = 3500;
+  const REMOTE_GET_TIMEOUT_MS = 2800;
   const IDB_HYDRATE_WAIT_MS = 300;
   const PERSIST_DEBOUNCE_MS = 180;
 
