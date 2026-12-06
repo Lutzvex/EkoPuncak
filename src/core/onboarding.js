@@ -9,6 +9,8 @@ window.EK = window.EkoPuncak;
   const LP_DEMO_KEY = 'ekopuncak_lp_hots_demo';
   const LP_DEMO_TTL_MS = 24 * 60 * 60 * 1000; // 24 jam
   const CHAT_SESSIONS_KEY = 'ekopuncak_chat_sessions';
+  const SPOTLIGHT_SESSION_KEY = 'ekopuncak_spotlight_tour_v2';
+  const SPOTLIGHT_SESSION_TTL_MS = 30 * 60 * 1000; // 30 menit per sesi tab aktif
 
   const ASSETS = Object.freeze({
     wave1: 'assets/img/raka-wave-1.webp',
@@ -1836,17 +1838,24 @@ window.EK = window.EkoPuncak;
     });
   }
 
-  // 7. TUR SPOTLIGHT INTERAKTIF RAKA (GAYA GAME EA FC MOBILE — 4 LANGKAH DI BERANDA)
+  // 7. TUR SPOTLIGHT INTERAKTIF LINTAS HALAMAN ALA EA FC MOBILE (4-PANEL CLICK-THROUGH + 5 TAHAP)
   const SPOTLIGHT_STEPS = Object.freeze([
     {
-      id: 'mountain',
-      route: 'mountain',
-      kicker: 'PETA EKSPEDISI',
-      title: 'Naik Gunung',
+      id: 'goto-mountain',
+      stageNum: 1,
+      stageTotal: 5,
+      route: 'dashboard',
+      nextRoute: 'mountain',
+      kicker: 'TAHAP 1/5 · PETA EKSPEDISI',
+      title: 'Mulai dari Naik Gunung',
       waving: true,
       mascot: ASSETS.wave1,
-      dialog: 'Halo pendaki! Ini Peta Ekspedisi. Mulai dari Pos 1 Mount Wycheproof untuk kumpulkan XP pertamamu.',
-      cta: 'Lanjut',
+      dialogHtml: 'Halo pendaki! Ayo mulai ekspedisi pertamamu. Ketuk <strong>Naik Gunung</strong> untuk membuka peta!',
+      tapHint: 'Ketuk menu Naik Gunung yang disorot',
+      fallbackCta: 'Buka Naik Gunung',
+      prepBeforeStep: () => {
+        EK.onboardingMountainTarget = { mountainId: 'wycheproof', autoFocusPos: 1 };
+      },
       selectors: [
         '#nav a[data-route="mountain"]',
         '#bottomNav a[data-route="mountain"]',
@@ -1855,52 +1864,203 @@ window.EK = window.EkoPuncak;
       ],
     },
     {
-      id: 'learning',
-      route: 'learning',
-      kicker: 'MATERI & CHEAT SHEET',
-      title: 'Belajar & Materi',
+      id: 'mountain-pos1',
+      stageNum: 2,
+      stageTotal: 5,
+      route: 'mountain',
+      nextRoute: null,
+      pauseOnModal: true,
+      kicker: 'TAHAP 2/5 · POS 1 MOUNT WYCHEPROOF',
+      title: 'Kenali Pos 1 Gunung',
       waving: false,
       mascot: ASSETS.map,
-      dialog: 'Butuh rangkuman cepat? Semua materi & cheat sheet Ekonomi sesuai kelasmu tersusun rapi di sini.',
-      cta: 'Lanjut',
+      dialogHtml: 'Ini <strong>Pos 1 Mount Wycheproof</strong> — tempat kamu menjawab soal dan mengumpulkan XP pertama! Ketuk Pos 1 untuk melihatnya, atau lanjut kenal fitur berikutnya.',
+      tapHint: 'Ketuk Pos 1 atau pilih Lanjut ke Materi',
+      primaryCta: 'Lanjut ke Materi',
+      selectors: [
+        '.mtn-pos-icon-btn[data-start-pos="1"]',
+        'button[data-start-pos="1"]',
+        '.mtn-pos-info-card.current',
+        '[data-open-mountain="wycheproof"]',
+        '.mtn-world-card',
+      ],
+    },
+    {
+      id: 'goto-learning',
+      stageNum: 2,
+      stageTotal: 5,
+      route: 'mountain',
+      nextRoute: 'learning',
+      kicker: 'TAHAP 2/5 · BELAJAR & MATERI',
+      title: 'Buka Belajar & Materi',
+      waving: false,
+      mascot: ASSETS.map,
+      dialogHtml: 'Sekarang ketuk <strong>Belajar &amp; Materi</strong> untuk lihat rangkuman rumus cepat!',
+      tapHint: 'Ketuk menu Belajar & Materi yang disorot',
+      fallbackCta: 'Buka Belajar & Materi',
       selectors: [
         '#nav a[data-route="learning"]',
         '#bottomNav a[data-route="learning"]',
-        '[data-ob-mission-go="materi"]',
-        '[data-open-chapter]',
       ],
     },
     {
-      id: 'question-bank',
-      route: 'question-bank',
-      kicker: 'LATIHAN & TRYOUT UTBK',
-      title: 'Bank Soal HOTS',
+      id: 'learning-card',
+      stageNum: 3,
+      stageTotal: 5,
+      route: 'learning',
+      nextRoute: null,
+      advanceOnTargetClick: true,
+      pauseOnModal: true,
+      kicker: 'TAHAP 3/5 · RANGKUMAN SESUAI KELAS',
+      title: 'Buka Materi & Cheat Sheet',
       waving: false,
       mascot: ASSETS.checklist,
-      dialog: 'Latih logika ekonomimu lewat ribuan soal HOTS dan mode Tryout UTBK di menu ini.',
-      cta: 'Lanjut',
+      dialogHtml: 'Lupa rumus atau konsep Ekonomi? Semua rangkuman &amp; cheat sheet sesuai kelasmu ada di sini. Coba ketuk salah satu materi atau lanjut ke Bank Soal!',
+      tapHint: 'Ketuk tombol materi yang disorot atau Lanjut',
+      primaryCta: 'Lanjut ke Bank Soal',
+      preferCompactTargetOnMobile: true,
+      selectors: [
+        '.chapter-card [data-open-ch]',
+        '.chapter-card',
+        '[data-open-pdf]',
+        '[data-open-textbook]',
+      ],
+      desktopSelectors: [
+        '.chapter-card',
+        '.chapter-card [data-open-ch]',
+        '[data-open-pdf]',
+      ],
+    },
+    {
+      id: 'goto-question-bank',
+      stageNum: 3,
+      stageTotal: 5,
+      route: 'learning',
+      nextRoute: 'question-bank',
+      kicker: 'TAHAP 3/5 · BANK SOAL HOTS',
+      title: 'Menuju Bank Soal HOTS',
+      waving: false,
+      mascot: ASSETS.checklist,
+      dialogHtml: 'Sekarang ketuk <strong>Bank Soal HOTS</strong> untuk melihat markas latihan soal dan Tryout UTBK!',
+      tapHint: 'Ketuk menu Bank Soal HOTS yang disorot',
+      fallbackCta: 'Buka Bank Soal HOTS',
       selectors: [
         '#nav a[data-route="question-bank"]',
         '#bottomNav a[data-route="question-bank"]',
-        '[data-ob-mission-go="hots"]',
       ],
     },
     {
-      id: 'tutor',
-      route: 'tutor',
-      kicker: 'MENTOR AI 24/7',
-      title: 'EkoTutor AI',
+      id: 'qb-practice',
+      stageNum: 4,
+      stageTotal: 5,
+      route: 'question-bank',
+      nextRoute: null,
+      advanceOnTargetClick: true,
+      kicker: 'TAHAP 4/5 · MODE LATIHAN & TRYOUT',
+      title: 'Markas Soal HOTS & UTBK',
       waving: false,
-      mascot: ASSETS.celebrate,
-      dialog: 'Mentok di rumus atau jurnal penyesuaian? Tanya langsung ke EkoTutor AI kapan saja! Siap mulai?',
-      cta: 'Mulai Ekspedisi!',
+      mascot: ASSETS.checklist,
+      dialogHtml: 'Di sini markas latihan soal HOTS dan simulasi Tryout UTBK. Kamu bisa bebas berlatih kapan saja!',
+      tapHint: 'Ketuk Lanjut ke EkoTutor AI atau coba Mode Latihan',
+      primaryCta: 'Lanjut ke EkoTutor AI',
+      selectors: [
+        'button[data-qb-hub="drill"]',
+        '.qb-hub-grid',
+        '[data-qb-open-sub]',
+      ],
+    },
+    {
+      id: 'goto-tutor',
+      stageNum: 4,
+      stageTotal: 5,
+      route: 'question-bank',
+      nextRoute: 'tutor',
+      kicker: 'TAHAP 4/5 · TUTOR AI 24 JAM',
+      title: 'Temui EkoTutor AI',
+      waving: false,
+      mascot: ASSETS.map,
+      dialogHtml: 'Terakhir, ketuk <strong>EkoTutor AI</strong> — tutor pribadi 24 jam kamu!',
+      tapHint: 'Ketuk menu EkoTutor AI yang disorot',
+      fallbackCta: 'Buka EkoTutor AI',
       selectors: [
         '#nav a[data-route="tutor"]',
         '#bottomNav a[data-route="tutor"]',
-        '[data-ob-mission-go="ekotutor"]',
+      ],
+    },
+    {
+      id: 'tutor-chip',
+      stageNum: 5,
+      stageTotal: 5,
+      route: 'tutor',
+      nextRoute: null,
+      completeOnTargetClick: true,
+      isFinalStep: true,
+      kicker: 'TAHAP 5/5 · PRAKTIK 1 KLIK',
+      title: 'Coba Tanya EkoTutor AI',
+      waving: false,
+      mascot: ASSETS.map,
+      dialogHtml: 'Mentok di rumus atau jurnal? Coba ketuk <strong>pertanyaan cepat ini</strong> sekarang biar lihat langsung cara EkoTutor menjelaskan!',
+      tapHint: 'Ketuk chip pertanyaan yang disorot untuk langsung mencoba',
+      primaryCta: 'Selesaikan Tur',
+      selectors: [
+        '[data-tutor-starter-chips]:not([hidden]) .tutor-starter-chip',
+        '.tutor-starter-chip[data-chip]',
+        '[data-chip]',
+        '#tutorInput',
+        '.tutor-composer',
       ],
     },
   ]);
+
+  function getCurrentRouteKey() {
+    const raw = (window.location.hash || '').replace(/^#/, '').trim();
+    return raw || 'dashboard';
+  }
+
+  function isOnDashboardRoute() {
+    return getCurrentRouteKey() === 'dashboard';
+  }
+
+  function writeSpotlightSession(stepIdx, forceFlag) {
+    if (!currentUid) return;
+    try {
+      sessionStorage.setItem(
+        SPOTLIGHT_SESSION_KEY,
+        JSON.stringify({
+          uid: currentUid,
+          stepIdx: Number(stepIdx) || 0,
+          force: Boolean(forceFlag),
+          updatedAt: Date.now(),
+        })
+      );
+    } catch (e) {}
+  }
+
+  function readSpotlightSession(uid) {
+    if (!uid) return null;
+    try {
+      const raw = sessionStorage.getItem(SPOTLIGHT_SESSION_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || parsed.uid !== uid) return null;
+      const age = Date.now() - Number(parsed.updatedAt || 0);
+      if (age < 0 || age > SPOTLIGHT_SESSION_TTL_MS) {
+        clearSpotlightSession();
+        return null;
+      }
+      const idx = Number(parsed.stepIdx);
+      if (!Number.isInteger(idx) || idx < 0 || idx >= SPOTLIGHT_STEPS.length) return null;
+      return { stepIdx: idx, force: Boolean(parsed.force) };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function clearSpotlightSession() {
+    try {
+      sessionStorage.removeItem(SPOTLIGHT_SESSION_KEY);
+    } catch (e) {}
+  }
 
   function prefersReducedMotionNow() {
     try {
@@ -1950,24 +2110,90 @@ window.EK = window.EkoPuncak;
   }
 
   function findVisibleSpotlightTarget(step) {
-    if (!step || !Array.isArray(step.selectors)) return null;
-    for (const sel of step.selectors) {
-      const el = document.querySelector(sel);
-      if (isSpotlightTargetVisible(el)) return el;
+    if (!step) return null;
+    const vw = window.innerWidth || document.documentElement.clientWidth || 1280;
+    const list =
+      vw >= 768 && Array.isArray(step.desktopSelectors) && step.desktopSelectors.length
+        ? step.desktopSelectors
+        : step.selectors;
+    if (!Array.isArray(list)) return null;
+    for (const sel of list) {
+      const candidates = document.querySelectorAll(sel);
+      for (const el of candidates) {
+        if (isSpotlightTargetVisible(el)) return el;
+      }
     }
     return null;
   }
 
-  function isOnDashboardRoute() {
-    const raw = (window.location.hash || '').replace(/^#/, '').trim();
-    return raw === '' || raw === 'dashboard';
+  function openSpotlightCelebration() {
+    const u = EK.u;
+    if (!u || !document.body) return;
+    const existing = document.getElementById('obSpotCelebration');
+    if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+
+    const wrap = document.createElement('div');
+    wrap.id = 'obSpotCelebration';
+    wrap.className = 'ob-spot-cel-backdrop';
+    wrap.setAttribute('data-ob-spot-celebration', 'true');
+    wrap.setAttribute('role', 'dialog');
+    wrap.setAttribute('aria-modal', 'true');
+    wrap.setAttribute('aria-label', 'Tur Interaktif Selesai');
+    wrap.innerHTML = `
+      <div class="ob-spot-cel-card">
+        <div class="ob-spot-cel-mascot-wrap" aria-hidden="true">
+          <img
+            src="${ASSETS.celebrate}"
+            alt=""
+            class="ob-spot-cel-mascot ob-raka-celebrate-pop"
+            width="92"
+            height="136"
+            decoding="async"
+          />
+        </div>
+        <span class="ob-spot-step-pill">TUR SELESAI · 5/5</span>
+        <h2 class="ob-spot-cel-title">Siap Menaklukkan Puncak!</h2>
+        <p class="ob-spot-cel-text">
+          Keren! Sekarang kamu sudah siap menaklukkan puncak Ekonomi bersama Raka!
+        </p>
+        <div class="ob-spot-cel-actions">
+          <button type="button" class="btn btn-primary btn-sm ob-spot-cel-home" data-ob-cel-home>
+            <i data-lucide="house" class="ic-xs" aria-hidden="true"></i>
+            <span>Ke Beranda</span>
+          </button>
+          <button type="button" class="btn btn-white btn-sm ob-spot-cel-close" data-ob-cel-close>
+            <span>Tutup</span>
+          </button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(wrap);
+    u.icons(wrap);
+
+    const dismissCel = () => {
+      if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
+    };
+
+    wrap.querySelector('[data-ob-cel-home]')?.addEventListener('click', () => {
+      dismissCel();
+      if (typeof EK.navigateTo === 'function') EK.navigateTo('dashboard');
+      else window.location.hash = '#dashboard';
+    });
+
+    wrap.querySelector('[data-ob-cel-close]')?.addEventListener('click', dismissCel);
+    wrap.addEventListener('click', (e) => {
+      if (e.target === wrap) dismissCel();
+    });
   }
 
-  function closeSpotlightTour({ markDone = true } = {}) {
+  function closeSpotlightTour({ markDone = true, showCelebration = false } = {}) {
     if (spotlightAutoTimer) {
       clearTimeout(spotlightAutoTimer);
       spotlightAutoTimer = null;
     }
+    clearSpotlightSession();
+    EK.onboardingMountainTarget = null;
+
     const rt = spotlightRuntime;
     spotlightRuntime = null;
 
@@ -1975,11 +2201,16 @@ window.EK = window.EkoPuncak;
       try {
         if (rt.rafId) cancelAnimationFrame(rt.rafId);
         if (rt.settleTimer) clearTimeout(rt.settleTimer);
+        if (rt.waitTimer) clearTimeout(rt.waitTimer);
+        if (rt.clickAdvanceTimer) clearTimeout(rt.clickAdvanceTimer);
+        if (rt.viewObserver) rt.viewObserver.disconnect();
+        if (rt.modalObserver) rt.modalObserver.disconnect();
         window.removeEventListener('resize', rt.onViewportChange);
         window.removeEventListener('scroll', rt.onViewportChange, true);
         window.removeEventListener('orientationchange', rt.onViewportChange);
         window.removeEventListener('keydown', rt.onKeyDown, true);
         window.removeEventListener('hashchange', rt.onHashChange);
+        document.removeEventListener('click', rt.onDocumentClickCapture, true);
         if (rt.activeTargetEl) {
           rt.activeTargetEl.classList.remove('ob-spot-target-active');
         }
@@ -1994,20 +2225,25 @@ window.EK = window.EkoPuncak;
         draft.spotlight_done = true;
       });
     }
+
+    if (showCelebration) {
+      setTimeout(() => openSpotlightCelebration(), 120);
+    }
   }
 
   function startSpotlightTour(opts = {}) {
     const force = Boolean(opts && opts.force);
+    const startIdx = Number.isInteger(opts && opts.stepIdx) ? opts.stepIdx : 0;
     const u = EK.u;
     if (!u || !document.body) return false;
     if (isTeacher) return false;
     if (!force) {
       if (autoSkipped || state.spotlight_done || !state.onboarding_done) return false;
-      if (!isOnDashboardRoute()) return false;
       if (setupModalApi || guideModalApi) return false;
+      if (startIdx === 0 && !isOnDashboardRoute()) return false;
     }
 
-    // Pastikan drawer sidebar mobile tertutup agar navigasi bawah (#bottomNav) tampil penuh tanpa halangan
+    // Tutup drawer sidebar mobile agar navigasi bawah (#bottomNav) & konten utama tampil penuh
     if (
       window.innerWidth <= 1024 &&
       EK.sidebar &&
@@ -2017,28 +2253,27 @@ window.EK = window.EkoPuncak;
     }
 
     if (spotlightRuntime) {
-      closeSpotlightTour({ markDone: false });
+      closeSpotlightTour({ markDone: false, showCelebration: false });
     }
-
-    const firstTarget = findVisibleSpotlightTarget(SPOTLIGHT_STEPS[0]);
-    if (!firstTarget) return false;
 
     const rootEl = document.createElement('div');
     rootEl.id = 'obSpotlightRoot';
     rootEl.className = 'ob-spot-root';
     rootEl.setAttribute('data-ob-spotlight', 'true');
     rootEl.setAttribute('role', 'dialog');
-    rootEl.setAttribute('aria-modal', 'true');
+    rootEl.setAttribute('aria-modal', 'false');
     rootEl.setAttribute('aria-label', 'Tur Spotlight Interaktif Raka');
     rootEl.innerHTML = `
-      <div class="ob-spot-backdrop" data-ob-spot-backdrop aria-hidden="true"></div>
-      <button
-        type="button"
-        class="ob-spot-lens"
-        data-ob-spot-lens
-        aria-label="Ketuk area sorotan untuk lanjut ke langkah berikutnya"
-      >
+      <div class="ob-spot-scrim ob-spot-scrim-top" data-ob-scrim="top" aria-hidden="true"></div>
+      <div class="ob-spot-scrim ob-spot-scrim-bottom" data-ob-scrim="bottom" aria-hidden="true"></div>
+      <div class="ob-spot-scrim ob-spot-scrim-left" data-ob-scrim="left" aria-hidden="true"></div>
+      <div class="ob-spot-scrim ob-spot-scrim-right" data-ob-scrim="right" aria-hidden="true"></div>
+      <div class="ob-spot-frame" data-ob-spot-frame aria-hidden="true">
         <span class="ob-spot-ring" aria-hidden="true"></span>
+      </div>
+      <button type="button" class="ob-spot-global-skip" data-ob-spot-global-skip aria-label="Lewati Tur Interaktif">
+        <i data-lucide="x" class="ic-xs" aria-hidden="true"></i>
+        <span>Lewati Tur</span>
       </button>
       <div class="ob-spot-card" data-ob-spot-card>
         <span class="ob-spot-arrow" data-ob-spot-arrow aria-hidden="true"></span>
@@ -2046,32 +2281,110 @@ window.EK = window.EkoPuncak;
       </div>
     `;
     document.body.appendChild(rootEl);
+    u.icons(rootEl);
 
-    const lensEl = rootEl.querySelector('[data-ob-spot-lens]');
+    const scrimTop = rootEl.querySelector('[data-ob-scrim="top"]');
+    const scrimBottom = rootEl.querySelector('[data-ob-scrim="bottom"]');
+    const scrimLeft = rootEl.querySelector('[data-ob-scrim="left"]');
+    const scrimRight = rootEl.querySelector('[data-ob-scrim="right"]');
+    const frameEl = rootEl.querySelector('[data-ob-spot-frame]');
+    const globalSkipBtn = rootEl.querySelector('[data-ob-spot-global-skip]');
     const cardEl = rootEl.querySelector('[data-ob-spot-card]');
     const arrowEl = rootEl.querySelector('[data-ob-spot-arrow]');
     const cardInnerEl = rootEl.querySelector('[data-ob-spot-card-inner]');
 
     const rt = {
-      stepIdx: 0,
+      stepIdx: Math.max(0, Math.min(SPOTLIGHT_STEPS.length - 1, startIdx)),
+      force,
+      pausedByModal: false,
       rootEl,
-      lensEl,
+      scrimTop,
+      scrimBottom,
+      scrimLeft,
+      scrimRight,
+      frameEl,
       cardEl,
       arrowEl,
       cardInnerEl,
       activeTargetEl: null,
       rafId: 0,
       settleTimer: null,
+      waitTimer: null,
+      clickAdvanceTimer: null,
+      viewObserver: null,
+      modalObserver: null,
       onViewportChange: null,
       onKeyDown: null,
       onHashChange: null,
+      onDocumentClickCapture: null,
+      handleRouteChange: null,
     };
     spotlightRuntime = rt;
 
+    const skipTour = () => {
+      closeSpotlightTour({ markDone: true, showCelebration: false });
+      if (u.toast) {
+        u.toast('Tur interaktif dilewati.', {
+          type: 'info',
+          sub: 'Putar ulang kapan saja melalui tombol Panduan (?).',
+        });
+      }
+    };
+
+    const finishWithCelebration = () => {
+      closeSpotlightTour({ markDone: true, showCelebration: true });
+    };
+
+    // Blokir klik nyasar pada 4 panel gelap di luar lubang sorotan (sementara lubang sorotan click-through asli!)
+    [scrimTop, scrimBottom, scrimLeft, scrimRight].forEach((panel) => {
+      panel.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      });
+    });
+
+    globalSkipBtn?.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      skipTour();
+    });
+
+    const applyScrimAndFrame = (lensLeft, lensTop, lensW, lensH, radiusPx, hasTarget) => {
+      const vw = window.innerWidth || document.documentElement.clientWidth || 1280;
+      const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+
+      if (!hasTarget) {
+        rt.scrimTop.style.cssText = `left:0;top:0;width:${vw}px;height:${vh}px;`;
+        rt.scrimBottom.style.cssText = 'left:0;top:0;width:0;height:0;';
+        rt.scrimLeft.style.cssText = 'left:0;top:0;width:0;height:0;';
+        rt.scrimRight.style.cssText = 'left:0;top:0;width:0;height:0;';
+        rt.frameEl.style.display = 'none';
+        return;
+      }
+
+      const lensRight = Math.min(vw, lensLeft + lensW);
+      const lensBottom = Math.min(vh, lensTop + lensH);
+      const bottomH = Math.max(0, vh - lensBottom);
+      const rightW = Math.max(0, vw - lensRight);
+
+      rt.scrimTop.style.cssText = `left:0;top:0;width:${vw}px;height:${Math.max(0, lensTop)}px;`;
+      rt.scrimBottom.style.cssText = `left:0;top:${lensBottom}px;width:${vw}px;height:${bottomH}px;`;
+      rt.scrimLeft.style.cssText = `left:0;top:${lensTop}px;width:${Math.max(0, lensLeft)}px;height:${lensH}px;`;
+      rt.scrimRight.style.cssText = `left:${lensRight}px;top:${lensTop}px;width:${rightW}px;height:${lensH}px;`;
+
+      rt.frameEl.style.display = 'block';
+      rt.frameEl.style.left = `${lensLeft}px`;
+      rt.frameEl.style.top = `${lensTop}px`;
+      rt.frameEl.style.width = `${lensW}px`;
+      rt.frameEl.style.height = `${lensH}px`;
+      rt.frameEl.style.borderRadius = `${radiusPx}px`;
+    };
+
     const positionCurrentStep = () => {
-      if (!spotlightRuntime || spotlightRuntime !== rt) return;
+      if (!spotlightRuntime || spotlightRuntime !== rt || rt.pausedByModal) return;
       const step = SPOTLIGHT_STEPS[rt.stepIdx];
       if (!step) return;
+
       const target = findVisibleSpotlightTarget(step);
       if (rt.activeTargetEl && rt.activeTargetEl !== target) {
         rt.activeTargetEl.classList.remove('ob-spot-target-active');
@@ -2081,22 +2394,31 @@ window.EK = window.EkoPuncak;
       const vw = window.innerWidth || document.documentElement.clientWidth || 1280;
       const vh = window.innerHeight || document.documentElement.clientHeight || 800;
 
-      let rect = null;
-      if (target) {
-        target.classList.add('ob-spot-target-active');
-        rect = target.getBoundingClientRect();
-      } else {
-        rect = {
-          left: Math.round(vw / 2 - 48),
-          top: Math.round(vh / 2 - 28),
-          width: 96,
-          height: 56,
-          right: Math.round(vw / 2 + 48),
-          bottom: Math.round(vh / 2 + 28),
-        };
+      const margin = 12;
+      const gap = 16;
+      const topSafe = 58; // ruang untuk tombol "Lewati Tur" di pojok kanan atas
+      const isCompact = vw < 640;
+      const maxCardW = isCompact ? Math.min(392, vw - margin * 2) : Math.min(396, vw - margin * 2);
+      rt.cardEl.style.width = `${maxCardW}px`;
+
+      const cardRect = rt.cardEl.getBoundingClientRect();
+      const cardW = Math.round(cardRect.width || maxCardW);
+      const cardH = Math.round(cardRect.height || 220);
+
+      if (!target) {
+        applyScrimAndFrame(0, 0, 0, 0, 14, false);
+        const cx = Math.max(margin, Math.round((vw - cardW) / 2));
+        const cy = Math.max(topSafe, Math.round((vh - cardH) / 2));
+        rt.cardEl.style.left = `${cx}px`;
+        rt.cardEl.style.top = `${cy}px`;
+        rt.cardEl.setAttribute('data-placement', 'center');
+        return;
       }
 
-      const pad = vw <= 640 ? 5 : 6;
+      target.classList.add('ob-spot-target-active');
+      const rect = target.getBoundingClientRect();
+      const pad = isCompact ? 5 : 6;
+
       const lensLeft = Math.max(4, Math.round(rect.left - pad));
       const lensTop = Math.max(4, Math.round(rect.top - pad));
       const lensRight = Math.min(vw - 4, Math.round(rect.right + pad));
@@ -2105,120 +2427,98 @@ window.EK = window.EkoPuncak;
       const lensH = Math.max(36, lensBottom - lensTop);
 
       let radiusPx = 14;
-      if (target) {
-        try {
-          const br = parseFloat(window.getComputedStyle(target).borderRadius);
-          if (Number.isFinite(br) && br > 0) radiusPx = Math.min(22, Math.max(10, Math.round(br + 4)));
-        } catch (e) {}
-      }
+      try {
+        const br = parseFloat(window.getComputedStyle(target).borderRadius);
+        if (Number.isFinite(br) && br > 0) radiusPx = Math.min(22, Math.max(10, Math.round(br + 4)));
+      } catch (e) {}
 
-      rt.lensEl.style.left = `${lensLeft}px`;
-      rt.lensEl.style.top = `${lensTop}px`;
-      rt.lensEl.style.width = `${lensW}px`;
-      rt.lensEl.style.height = `${lensH}px`;
-      rt.lensEl.style.borderRadius = `${radiusPx}px`;
-      rt.lensEl.setAttribute('data-target-route', step.route);
-
-      // Ukur tinggi aktual dialog Raka lalu posisikan cerdas tanpa keluar batas layar
-      const margin = 12;
-      const gap = 16;
-      const isCompact = vw < 640;
-      const maxCardW = isCompact ? Math.min(396, vw - margin * 2) : Math.min(392, vw - margin * 2);
-      rt.cardEl.style.width = `${maxCardW}px`;
-
-      const cardRect = rt.cardEl.getBoundingClientRect();
-      const cardW = Math.round(cardRect.width || maxCardW);
-      const cardH = Math.round(cardRect.height || 210);
+      applyScrimAndFrame(lensLeft, lensTop, lensW, lensH, radiusPx, true);
+      rt.frameEl.setAttribute('data-target-step', step.id);
 
       const targetCenterX = lensLeft + lensW / 2;
       const targetCenterY = lensTop + lensH / 2;
       const spaceRight = vw - lensRight;
-      const spaceAbove = lensTop;
+      const spaceLeft = lensLeft;
+      const spaceAbove = lensTop - topSafe;
       const spaceBelow = vh - lensBottom;
+      const isTallTarget = lensH > vh * 0.34;
 
       let placement = 'bottom';
       let cardLeft = margin;
-      let cardTop = margin;
+      let cardTop = topSafe;
 
-      if (!isCompact && lensLeft < 320 && spaceRight >= cardW + gap + margin) {
-        // Desktop Sidebar -> tempatkan tepat di kanan item sidebar
+      if (!isCompact && (lensLeft < 320 || isTallTarget) && spaceRight >= cardW + gap + margin) {
         placement = 'right';
         cardLeft = Math.min(vw - cardW - margin, lensRight + gap);
-        cardTop = Math.max(margin, Math.min(vh - cardH - margin, Math.round(targetCenterY - cardH * 0.42)));
-      } else if (spaceAbove >= cardH + gap + margin && (lensBottom > vh * 0.62 || spaceBelow < cardH + gap + margin)) {
-        // Mobile Bottom-Nav atau target di area bawah -> tempatkan tepat di atas target
+        cardTop = Math.max(topSafe, Math.min(vh - cardH - margin, Math.round(targetCenterY - cardH * 0.44)));
+      } else if (!isCompact && isTallTarget && spaceLeft >= cardW + gap + margin) {
+        placement = 'left';
+        cardLeft = Math.max(margin, lensLeft - cardW - gap);
+        cardTop = Math.max(topSafe, Math.min(vh - cardH - margin, Math.round(targetCenterY - cardH * 0.44)));
+      } else if (spaceAbove >= cardH + gap && (lensBottom > vh * 0.58 || spaceBelow < cardH + gap)) {
         placement = 'top';
         cardLeft = isCompact
           ? Math.round((vw - cardW) / 2)
           : Math.max(margin, Math.min(vw - cardW - margin, Math.round(targetCenterX - cardW / 2)));
-        cardTop = Math.max(margin, lensTop - cardH - gap);
-      } else if (spaceBelow >= cardH + gap + margin) {
-        // Target di area atas -> tempatkan di bawah target
+        cardTop = Math.max(topSafe, lensTop - cardH - gap);
+      } else if (spaceBelow >= cardH + gap) {
         placement = 'bottom';
         cardLeft = isCompact
           ? Math.round((vw - cardW) / 2)
           : Math.max(margin, Math.min(vw - cardW - margin, Math.round(targetCenterX - cardW / 2)));
         cardTop = Math.min(vh - cardH - margin, lensBottom + gap);
+      } else if (!isCompact && spaceRight >= cardW + gap + margin) {
+        placement = 'right';
+        cardLeft = Math.min(vw - cardW - margin, lensRight + gap);
+        cardTop = Math.max(topSafe, Math.min(vh - cardH - margin, Math.round(targetCenterY - cardH / 2)));
+      } else if (!isCompact && spaceLeft >= cardW + gap + margin) {
+        placement = 'left';
+        cardLeft = Math.max(margin, lensLeft - cardW - gap);
+        cardTop = Math.max(topSafe, Math.min(vh - cardH - margin, Math.round(targetCenterY - cardH / 2)));
       } else {
-        // Fallback aman di ruang terluas
         placement = spaceAbove >= spaceBelow ? 'top' : 'bottom';
         cardLeft = Math.max(margin, Math.min(vw - cardW - margin, Math.round((vw - cardW) / 2)));
         cardTop =
           placement === 'top'
-            ? Math.max(margin, lensTop - cardH - 10)
+            ? Math.max(topSafe, lensTop - cardH - 10)
             : Math.min(vh - cardH - margin, lensBottom + 10);
       }
 
       cardLeft = Math.max(margin, Math.min(vw - cardW - margin, Math.round(cardLeft)));
-      cardTop = Math.max(margin, Math.min(vh - cardH - margin, Math.round(cardTop)));
+      cardTop = Math.max(topSafe, Math.min(vh - cardH - margin, Math.round(cardTop)));
 
       rt.cardEl.style.left = `${cardLeft}px`;
       rt.cardEl.style.top = `${cardTop}px`;
       rt.cardEl.setAttribute('data-placement', placement);
 
-      // Posisikan panah petunjuk menghadap pusat sorotan
-      if (placement === 'right') {
+      if (placement === 'right' || placement === 'left') {
         const arrowTop = Math.max(24, Math.min(cardH - 24, Math.round(targetCenterY - cardTop)));
         rt.arrowEl.style.top = `${arrowTop}px`;
         rt.arrowEl.style.left = '';
-      } else {
+      } else if (placement === 'top' || placement === 'bottom') {
         const arrowLeft = Math.max(24, Math.min(cardW - 24, Math.round(targetCenterX - cardLeft)));
         rt.arrowEl.style.left = `${arrowLeft}px`;
         rt.arrowEl.style.top = '';
       }
     };
 
-    const advanceStep = () => {
+    const goToStep = (nextIdx) => {
       if (!spotlightRuntime || spotlightRuntime !== rt) return;
-      if (rt.stepIdx < SPOTLIGHT_STEPS.length - 1) {
-        rt.stepIdx += 1;
-        renderCurrentStep();
-      } else {
-        closeSpotlightTour({ markDone: true });
-        if (u.toast) {
-          u.toast('Tur selesai! Selamat memulai ekspedisi Ekonomimu!', { type: 'success' });
-        }
+      if (nextIdx >= SPOTLIGHT_STEPS.length) {
+        finishWithCelebration();
+        return;
       }
+      rt.stepIdx = Math.max(0, nextIdx);
+      writeSpotlightSession(rt.stepIdx, rt.force);
+      renderCurrentStep();
     };
 
-    const skipTour = () => {
-      closeSpotlightTour({ markDone: true });
-      if (u.toast) {
-        u.toast('Tur interaktif dilewati.', {
-          type: 'info',
-          sub: 'Putar ulang kapan saja melalui tombol Panduan (?).',
-        });
-      }
-    };
+    const renderCardContent = (step) => {
+      const stageNum = step.stageNum;
+      const stageTotal = step.stageTotal;
 
-    const renderCurrentStep = () => {
-      if (!spotlightRuntime || spotlightRuntime !== rt) return;
-      const step = SPOTLIGHT_STEPS[rt.stepIdx];
-      const total = SPOTLIGHT_STEPS.length;
-      const stepNum = rt.stepIdx + 1;
-      const isLast = stepNum === total;
-
-      rt.rootEl.setAttribute('data-ob-spot-step', String(stepNum));
+      rt.rootEl.setAttribute('data-ob-spot-step', String(rt.stepIdx + 1));
+      rt.rootEl.setAttribute('data-ob-spot-stage', String(stageNum));
       rt.rootEl.setAttribute('data-ob-spot-id', step.id);
 
       const mascotHtml = step.waving
@@ -2232,34 +2532,37 @@ window.EK = window.EkoPuncak;
             <img src="${step.mascot}" alt="" class="ob-spot-mascot-img ob-raka-breathe" width="76" height="108" decoding="async" />
           </div>`;
 
+      const ctaLabel = step.primaryCta || step.fallbackCta || 'Lanjut';
+      const ctaIcon = step.isFinalStep ? 'flag' : 'arrow-right';
+      const isNavStep = Boolean(step.nextRoute);
+
       rt.cardInnerEl.innerHTML = `
         <div class="ob-spot-top">
           <div class="ob-spot-badges">
-            <span class="ob-spot-step-pill tabular" aria-label="Langkah ${stepNum} dari ${total}">${stepNum}/${total}</span>
-            <span class="ob-spot-kicker">${u.esc(step.kicker)}</span>
+            <span class="ob-spot-step-pill tabular" aria-label="Tahap ${stageNum} dari ${stageTotal}">Tahap ${stageNum}/${stageTotal}</span>
+            <span class="ob-spot-kicker">${u.esc(step.kicker.replace(/^TAHAP\s+\d+\/\d+\s*·\s*/i, ''))}</span>
           </div>
-          <button type="button" class="ob-spot-skip-btn" data-ob-spot-skip aria-label="Lewati Tur Interaktif">
-            Lewati Tur
-          </button>
         </div>
 
         <div class="ob-spot-body">
           ${mascotHtml}
           <div class="ob-spot-copy">
             <h3 class="ob-spot-title">${u.esc(step.title)}</h3>
-            <p class="ob-spot-dialog">${u.esc(step.dialog)}</p>
+            <p class="ob-spot-dialog">${step.dialogHtml}</p>
+            ${step.tapHint ? `<p class="ob-spot-tap-hint"><i data-lucide="mouse-pointer-click" class="ic-xs" aria-hidden="true"></i><span>${u.esc(step.tapHint)}</span></p>` : ''}
           </div>
         </div>
 
         <div class="ob-spot-foot">
           <div class="ob-spot-dots" aria-hidden="true">
-            ${SPOTLIGHT_STEPS.map(
-              (s, i) => `<span class="ob-spot-dot${i === rt.stepIdx ? ' is-active' : i < rt.stepIdx ? ' is-done' : ''}"></span>`
-            ).join('')}
+            ${Array.from({ length: stageTotal }, (_, i) => {
+              const s = i + 1;
+              return `<span class="ob-spot-dot${s === stageNum ? ' is-active' : s < stageNum ? ' is-done' : ''}"></span>`;
+            }).join('')}
           </div>
-          <button type="button" class="btn btn-primary btn-sm ob-spot-next-btn" data-ob-spot-next>
-            <span>${u.esc(step.cta)}</span>
-            <i data-lucide="${isLast ? 'flag' : 'arrow-right'}" class="ic-xs" aria-hidden="true"></i>
+          <button type="button" class="btn ${isNavStep ? 'btn-white' : 'btn-primary'} btn-sm ob-spot-next-btn${isNavStep ? ' is-nav-cta' : ''}" data-ob-spot-next>
+            <span>${u.esc(ctaLabel)}</span>
+            <i data-lucide="${ctaIcon}" class="ic-xs" aria-hidden="true"></i>
           </button>
         </div>
       `;
@@ -2269,40 +2572,195 @@ window.EK = window.EkoPuncak;
       rt.cardInnerEl.querySelector('[data-ob-spot-next]')?.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
-        advanceStep();
+        if (step.isFinalStep) {
+          finishWithCelebration();
+        } else if (step.nextRoute) {
+          if (typeof step.prepBeforeStep === 'function') step.prepBeforeStep();
+          if (typeof EK.navigateTo === 'function') EK.navigateTo(step.nextRoute);
+          else window.location.hash = `#${step.nextRoute}`;
+        } else {
+          goToStep(rt.stepIdx + 1);
+        }
       });
+
       rt.cardInnerEl.querySelector('[data-ob-spot-skip]')?.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
         skipTour();
       });
-
-      // Auto-scroll target ke area pandang apabila bukan elemen fixed (sidebar/bottom-nav)
-      const target = findVisibleSpotlightTarget(step);
-      if (target && !isInsideFixedContainer(target)) {
-        const r = target.getBoundingClientRect();
-        const vh = window.innerHeight || document.documentElement.clientHeight || 800;
-        if (r.top < 76 || r.bottom > vh - 104) {
-          try {
-            target.scrollIntoView({
-              behavior: prefersReducedMotionNow() ? 'auto' : 'smooth',
-              block: 'center',
-              inline: 'nearest',
-            });
-          } catch (e) {}
-        }
-      }
-
-      positionCurrentStep();
-      if (rt.settleTimer) clearTimeout(rt.settleTimer);
-      rt.settleTimer = setTimeout(() => positionCurrentStep(), 240);
     };
 
-    rt.lensEl.addEventListener('click', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      advanceStep();
-    });
+    const waitForTargetAndPosition = (step, deadlineMs = 2500) => {
+      if (rt.waitTimer) {
+        clearTimeout(rt.waitTimer);
+        rt.waitTimer = null;
+      }
+      if (rt.viewObserver) {
+        rt.viewObserver.disconnect();
+        rt.viewObserver = null;
+      }
+
+      const startTime = Date.now();
+      const attemptLock = () => {
+        if (!spotlightRuntime || spotlightRuntime !== rt || rt.pausedByModal) return;
+        const target = findVisibleSpotlightTarget(step);
+        if (target) {
+          if (rt.viewObserver) {
+            rt.viewObserver.disconnect();
+            rt.viewObserver = null;
+          }
+          if (!isInsideFixedContainer(target)) {
+            const r = target.getBoundingClientRect();
+            const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+            if (r.top < 72 || r.bottom > vh - 40) {
+              try {
+                target.scrollIntoView({
+                  behavior: 'auto',
+                  block: 'center',
+                  inline: 'nearest',
+                });
+              } catch (e) {}
+            }
+          }
+          positionCurrentStep();
+          if (rt.settleTimer) clearTimeout(rt.settleTimer);
+          rt.settleTimer = setTimeout(() => positionCurrentStep(), 220);
+          return;
+        }
+
+        if (Date.now() - startTime < deadlineMs) {
+          rt.waitTimer = setTimeout(attemptLock, 120);
+        } else {
+          // Fallback aman bila target tidak muncul setelah 2.5 detik -> jangan pernah macet!
+          if (rt.viewObserver) {
+            rt.viewObserver.disconnect();
+            rt.viewObserver = null;
+          }
+          positionCurrentStep();
+        }
+      };
+
+      const viewEl = document.getElementById('view');
+      if (viewEl && typeof MutationObserver === 'function') {
+        rt.viewObserver = new MutationObserver(() => {
+          if (findVisibleSpotlightTarget(step)) {
+            attemptLock();
+          }
+        });
+        rt.viewObserver.observe(viewEl, { childList: true, subtree: true, attributes: true });
+      }
+      attemptLock();
+    };
+
+    const renderCurrentStep = () => {
+      if (!spotlightRuntime || spotlightRuntime !== rt) return;
+      const step = SPOTLIGHT_STEPS[rt.stepIdx];
+      if (!step) return;
+
+      if (typeof step.prepBeforeStep === 'function') {
+        step.prepBeforeStep();
+      }
+
+      // Tutup drawer sidebar mobile sebelum sorot langkah baru
+      if (
+        window.innerWidth <= 1024 &&
+        EK.sidebar &&
+        typeof EK.sidebar.closeMobile === 'function'
+      ) {
+        try { EK.sidebar.closeMobile(); } catch (e) {}
+      }
+
+      rt.pausedByModal = false;
+      rt.rootEl.style.display = '';
+      renderCardContent(step);
+      waitForTargetAndPosition(step, 2500);
+    };
+
+    // Pantau #modalRoot agar bila siswa klik Pos 1 / PDF Materi selama tur, overlay jeda rapi lalu lanjut otomatis saat modal ditutup
+    const modalRootEl = document.getElementById('modalRoot');
+    if (modalRootEl && typeof MutationObserver === 'function') {
+      rt.modalObserver = new MutationObserver(() => {
+        if (!spotlightRuntime || spotlightRuntime !== rt) return;
+        const step = SPOTLIGHT_STEPS[rt.stepIdx];
+        if (!step || !step.pauseOnModal) return;
+        const hasOpenModal = modalRootEl.children.length > 0;
+        if (hasOpenModal && !rt.pausedByModal) {
+          rt.pausedByModal = true;
+          rt.rootEl.style.display = 'none';
+        } else if (!hasOpenModal && rt.pausedByModal) {
+          rt.pausedByModal = false;
+          rt.rootEl.style.display = '';
+          goToStep(rt.stepIdx + 1);
+        }
+      });
+      rt.modalObserver.observe(modalRootEl, { childList: true });
+    }
+
+    // Deteksi klik asli (click-through) pada elemen target (materi bab, latihan HOTS, atau starter chip EkoTutor AI!)
+    rt.onDocumentClickCapture = (e) => {
+      if (!spotlightRuntime || spotlightRuntime !== rt || rt.pausedByModal) return;
+      const step = SPOTLIGHT_STEPS[rt.stepIdx];
+      if (!step) return;
+      if (rt.rootEl.contains(e.target)) return;
+
+      const liveTarget =
+        rt.activeTargetEl && rt.activeTargetEl.isConnected
+          ? rt.activeTargetEl
+          : findVisibleSpotlightTarget(step);
+      if (liveTarget && liveTarget !== rt.activeTargetEl) {
+        rt.activeTargetEl = liveTarget;
+      }
+
+      const closestChip =
+        step.completeOnTargetClick && e.target && typeof e.target.closest === 'function'
+          ? e.target.closest('.tutor-starter-chip, [data-chip]')
+          : null;
+      const clickedInsideTarget =
+        Boolean(liveTarget && (e.target === liveTarget || liveTarget.contains(e.target))) ||
+        Boolean(closestChip);
+
+      if (!clickedInsideTarget) return;
+
+      if (step.completeOnTargetClick) {
+        // Biarkan klik asli menembus ke starter chip EkoTutor AI lalu tampilkan selebrasi penutup!
+        if (rt.clickAdvanceTimer) clearTimeout(rt.clickAdvanceTimer);
+        rt.clickAdvanceTimer = setTimeout(() => {
+          finishWithCelebration();
+        }, 200);
+      } else if (step.advanceOnTargetClick) {
+        // Biarkan klik asli menembus ke kartu materi / Mode Latihan lalu lanjut ke langkah sorotan navigasi berikutnya!
+        if (rt.clickAdvanceTimer) clearTimeout(rt.clickAdvanceTimer);
+        rt.clickAdvanceTimer = setTimeout(() => {
+          if (!spotlightRuntime || spotlightRuntime !== rt) return;
+          if (rt.pausedByModal) return;
+          goToStep(rt.stepIdx + 1);
+        }, 320);
+      }
+    };
+
+    rt.handleRouteChange = (routeKey) => {
+      if (!spotlightRuntime || spotlightRuntime !== rt) return;
+      const cleanRoute = String(routeKey || getCurrentRouteKey()).replace(/^#/, '') || 'dashboard';
+      const step = SPOTLIGHT_STEPS[rt.stepIdx];
+      if (!step) return;
+
+      if (step.nextRoute && cleanRoute === step.nextRoute) {
+        goToStep(rt.stepIdx + 1);
+        return;
+      }
+
+      // Bila pengguna sudah berada di rute langkah aktif, posisikan ulang target setelah DOM baru selesai
+      if (cleanRoute === step.route) {
+        waitForTargetAndPosition(step, 2500);
+        return;
+      }
+
+      // Bila pengguna meloncat langsung ke rute langkah lain dalam tur, sinkronkan langkah tur secara cerdas
+      const matchingIdx = SPOTLIGHT_STEPS.findIndex((s, i) => i > rt.stepIdx && s.route === cleanRoute);
+      if (matchingIdx >= 0) {
+        goToStep(matchingIdx);
+      }
+    };
 
     rt.onViewportChange = () => {
       if (rt.rafId) cancelAnimationFrame(rt.rafId);
@@ -2313,22 +2771,15 @@ window.EK = window.EkoPuncak;
     };
 
     rt.onKeyDown = (e) => {
-      if (!spotlightRuntime || spotlightRuntime !== rt) return;
+      if (!spotlightRuntime || spotlightRuntime !== rt || rt.pausedByModal) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         skipTour();
-      } else if (e.key === 'ArrowRight' || e.key === 'Enter') {
-        const tag = String((e.target && e.target.tagName) || '').toUpperCase();
-        if (tag === 'BUTTON') return; // biarkan tombol yang terfokus menjalankan handler kliknya sendiri
-        e.preventDefault();
-        advanceStep();
       }
     };
 
     rt.onHashChange = () => {
-      if (!isOnDashboardRoute()) {
-        closeSpotlightTour({ markDone: false });
-      }
+      rt.handleRouteChange(getCurrentRouteKey());
     };
 
     window.addEventListener('resize', rt.onViewportChange, { passive: true });
@@ -2336,9 +2787,17 @@ window.EK = window.EkoPuncak;
     window.addEventListener('orientationchange', rt.onViewportChange, { passive: true });
     window.addEventListener('keydown', rt.onKeyDown, true);
     window.addEventListener('hashchange', rt.onHashChange);
+    document.addEventListener('click', rt.onDocumentClickCapture, true);
 
+    writeSpotlightSession(rt.stepIdx, rt.force);
     renderCurrentStep();
     return true;
+  }
+
+  function onRouteRendered(routeKey) {
+    if (spotlightRuntime && typeof spotlightRuntime.handleRouteChange === 'function') {
+      spotlightRuntime.handleRouteChange(routeKey);
+    }
   }
 
   function scheduleSpotlightAutoStart(delayMs = 240, triesLeft = 10) {
@@ -2356,7 +2815,7 @@ window.EK = window.EkoPuncak;
 
       const firstTarget = findVisibleSpotlightTarget(SPOTLIGHT_STEPS[0]);
       if (firstTarget) {
-        startSpotlightTour({ force: false });
+        startSpotlightTour({ force: false, stepIdx: 0 });
       } else if (triesLeft > 0) {
         scheduleSpotlightAutoStart(160, triesLeft - 1);
       }
@@ -2570,12 +3029,22 @@ window.EK = window.EkoPuncak;
         notify();
 
         // Tampilkan Setup Card 1 layar tepat saat pertama kali siswa baru masuk app.html (bila belum onboarding_done).
-        // Bila siswa baru SUDAH memilih kelas saat registrasi (onboarding_done: true), langsung mulai Tur Spotlight 4 langkah di Beranda!
-        if (!autoSkipped && !isTeacher) {
-          if (!state.onboarding_done) {
-            openSetupCard();
-          } else if (!state.spotlight_done && isOnDashboardRoute()) {
-            scheduleSpotlightAutoStart(220);
+        // Bila ada tur aktif di sessionStorage tab ini, lanjutkan mulus; bila siswa baru sudah punya kelas, langsung mulai Tahap 1 di Beranda!
+        if (!isTeacher) {
+          const resumed = readSpotlightSession(uid);
+          if (resumed && (resumed.force || (!autoSkipped && !state.spotlight_done))) {
+            const expectedStep = SPOTLIGHT_STEPS[resumed.stepIdx];
+            if (expectedStep && expectedStep.route === getCurrentRouteKey()) {
+              setTimeout(() => startSpotlightTour({ force: resumed.force, stepIdx: resumed.stepIdx }), 220);
+            } else {
+              clearSpotlightSession();
+            }
+          } else if (!autoSkipped) {
+            if (!state.onboarding_done) {
+              openSetupCard();
+            } else if (!state.spotlight_done && isOnDashboardRoute()) {
+              scheduleSpotlightAutoStart(220);
+            }
           }
         }
       } catch (err) {
@@ -2615,7 +3084,9 @@ window.EK = window.EkoPuncak;
     openGuideModal,
     startSpotlightTour,
     closeSpotlightTour,
+    onRouteRendered,
     isSpotlightActive: () => Boolean(spotlightRuntime),
+    getSpotlightStepId: () => (spotlightRuntime && SPOTLIGHT_STEPS[spotlightRuntime.stepIdx] ? SPOTLIGHT_STEPS[spotlightRuntime.stepIdx].id : null),
     completeMission,
     focusClassCodeInput,
     subscribe(fn) {

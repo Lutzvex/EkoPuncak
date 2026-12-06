@@ -196,7 +196,11 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     if (EK.contentTranslator && typeof EK.contentTranslator.translateActiveViewDom === 'function') {
       EK.contentTranslator.translateActiveViewDom(viewEl);
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const spotlightOn = Boolean(EK.onboarding && typeof EK.onboarding.isSpotlightActive === 'function' && EK.onboarding.isSpotlightActive());
+    window.scrollTo({ top: 0, behavior: spotlightOn ? 'auto' : 'smooth' });
+    if (EK.onboarding && typeof EK.onboarding.onRouteRendered === 'function') {
+      EK.onboarding.onRouteRendered(key);
+    }
   }
 
   async function initApp() {

@@ -7497,9 +7497,9 @@ html[data-reduce-motion="true"] .rank-up-aura {
 
 [data-theme="dark"] .tutor-starter-chip,
 .dark .tutor-starter-chip {
-  background: #1E293B;
-  border-color: #334155;
-  color: #F8FAFC;
+  background: #1E293B !important;
+  border-color: #475569 !important;
+  color: #F8FAFC !important;
 }
 [data-theme="dark"] .tutor-starter-chip svg,
 .dark .tutor-starter-chip svg {
@@ -8602,40 +8602,55 @@ html[data-reduce-motion="1"] .tob-analytics-anchor {
   pointer-events: none;
 }
 
-.ob-spot-backdrop {
+.ob-spot-scrim {
   position: fixed;
-  inset: 0;
   z-index: 12000;
-  background: transparent;
+  background: rgba(9, 14, 28, 0.74);
   pointer-events: auto;
 }
 
-.ob-spot-lens {
+.ob-spot-frame {
   position: fixed;
   z-index: 12001;
-  padding: 0;
-  margin: 0;
-  background: rgba(255, 255, 255, 0.04);
+  background: transparent;
   border: 2.5px solid #34D399;
   box-shadow:
-    0 0 0 9999px rgba(9, 14, 28, 0.74),
     0 0 0 4px rgba(52, 211, 153, 0.28),
-    0 0 24px rgba(16, 185, 129, 0.42);
-  cursor: pointer;
-  pointer-events: auto;
-  transition: left 240ms cubic-bezier(0.22, 1, 0.36, 1),
-              top 240ms cubic-bezier(0.22, 1, 0.36, 1),
-              width 240ms cubic-bezier(0.22, 1, 0.36, 1),
-              height 240ms cubic-bezier(0.22, 1, 0.36, 1),
-              border-radius 220ms ease;
-  outline: none;
+    0 0 24px rgba(16, 185, 129, 0.45);
+  pointer-events: none;
+  transition: left 220ms cubic-bezier(0.22, 1, 0.36, 1),
+              top 220ms cubic-bezier(0.22, 1, 0.36, 1),
+              width 220ms cubic-bezier(0.22, 1, 0.36, 1),
+              height 220ms cubic-bezier(0.22, 1, 0.36, 1),
+              border-radius 200ms ease;
 }
 
-.ob-spot-lens:focus-visible {
-  border-color: #FBBF24;
-  box-shadow:
-    0 0 0 9999px rgba(9, 14, 28, 0.74),
-    0 0 0 5px rgba(251, 191, 36, 0.45);
+.ob-spot-global-skip {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top));
+  right: 12px;
+  z-index: 12004;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(148, 163, 184, 0.55);
+  background: rgba(15, 23, 42, 0.92);
+  color: #F8FAFC;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  pointer-events: auto;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.ob-spot-global-skip:hover {
+  background: #1E293B;
+  border-color: #94A3B8;
 }
 
 .ob-spot-ring {
@@ -8664,7 +8679,7 @@ html[data-reduce-motion="1"] .tob-analytics-anchor {
 
 .ob-spot-card {
   position: fixed;
-  z-index: 12002;
+  z-index: 12003;
   max-width: calc(100vw - 24px);
   box-sizing: border-box;
   border-radius: 20px;
@@ -8706,6 +8721,13 @@ html[data-reduce-motion="1"] .tob-analytics-anchor {
   margin-top: -7px;
 }
 
+.ob-spot-card[data-placement="left"] .ob-spot-arrow {
+  right: -8px;
+  border-bottom: 0;
+  border-left: 0;
+  margin-top: -7px;
+}
+
 .ob-spot-card[data-placement="top"] .ob-spot-arrow {
   bottom: -8px;
   border-top: 0;
@@ -8718,6 +8740,104 @@ html[data-reduce-motion="1"] .tob-analytics-anchor {
   border-bottom: 0;
   border-right: 0;
   margin-left: -7px;
+}
+
+.ob-spot-card[data-placement="center"] .ob-spot-arrow {
+  display: none;
+}
+
+.ob-spot-tap-hint {
+  margin: 7px 0 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #047857;
+}
+
+.ob-spot-next-btn.is-nav-cta {
+  border-color: #A7F3D0 !important;
+  background: #ECFDF5 !important;
+  color: #047857 !important;
+}
+.ob-spot-next-btn.is-nav-cta:hover {
+  background: #D1FAE5 !important;
+  border-color: #10B981 !important;
+}
+
+/* --- Kartu Selebrasi Penutup Tur Interaktif (raka-guide-celebrate.webp) --- */
+.ob-spot-cel-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 12010;
+  background: rgba(9, 14, 28, 0.74);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+}
+
+.ob-spot-cel-card {
+  width: 100%;
+  max-width: 400px;
+  background: #FFFFFF;
+  color: #0F172A;
+  border: 2px solid #A7F3D0;
+  border-radius: 22px;
+  padding: 22px 20px 18px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  box-shadow: 0 24px 54px rgba(9, 14, 28, 0.42);
+}
+
+.ob-spot-cel-mascot-wrap {
+  width: 96px;
+  height: 132px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ob-spot-cel-mascot {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.ob-spot-cel-title {
+  margin: 2px 0 0;
+  font-size: 19px;
+  font-weight: 900;
+  color: #0F172A;
+}
+
+.ob-spot-cel-text {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: #334155;
+}
+
+.ob-spot-cel-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 6px;
+}
+
+.ob-spot-cel-home,
+.ob-spot-cel-close {
+  min-height: 44px;
+  padding: 8px 18px !important;
+  flex: 1 1 0%;
+  justify-content: center;
 }
 
 .ob-spot-top {
@@ -8959,9 +9079,43 @@ html[data-reduce-motion="1"] .tob-analytics-anchor {
   background: #059669 !important;
   border-color: #34D399 !important;
 }
+[data-theme="dark"] .ob-spot-next-btn.is-nav-cta,
+.dark .ob-spot-next-btn.is-nav-cta {
+  background: rgba(16, 185, 129, 0.2) !important;
+  border-color: rgba(52, 211, 153, 0.5) !important;
+  color: #A7F3D0 !important;
+}
+[data-theme="dark"] .ob-spot-tap-hint,
+.dark .ob-spot-tap-hint {
+  color: #6EE7B7;
+}
+[data-theme="dark"] .ob-spot-cel-card,
+.dark .ob-spot-cel-card {
+  background: #162032;
+  color: #F8FAFC;
+  border-color: rgba(52, 211, 153, 0.48);
+}
+[data-theme="dark"] .ob-spot-cel-title,
+.dark .ob-spot-cel-title {
+  color: #F8FAFC;
+}
+[data-theme="dark"] .ob-spot-cel-text,
+.dark .ob-spot-cel-text {
+  color: #CBD5E1;
+}
+[data-theme="dark"] .ob-spot-cel-home,
+.dark .ob-spot-cel-home {
+  background: #047857 !important;
+  border-color: #10B981 !important;
+  color: #FFFFFF !important;
+}
 
 /* --- Responsivitas Mobile Spotlight (<= 640px) --- */
 @media (max-width: 640px) {
+  .ob-spot-global-skip {
+    min-height: 44px;
+    padding: 8px 14px;
+  }
   .ob-spot-card-inner {
     padding: 13px 14px 12px;
     gap: 10px;
@@ -9002,7 +9156,7 @@ html[data-reduce-motion="1"] .tob-analytics-anchor {
     opacity: 0.72;
     transform: none !important;
   }
-  .ob-spot-lens,
+  .ob-spot-frame,
   .ob-spot-card,
   .ob-spot-dot {
     transition: none !important;
@@ -9015,8 +9169,8 @@ html[data-reduce-motion="1"] .ob-spot-ring {
   opacity: 0.72;
   transform: none !important;
 }
-html[data-reduce-motion="true"] .ob-spot-lens,
-html[data-reduce-motion="1"] .ob-spot-lens,
+html[data-reduce-motion="true"] .ob-spot-frame,
+html[data-reduce-motion="1"] .ob-spot-frame,
 html[data-reduce-motion="true"] .ob-spot-card,
 html[data-reduce-motion="1"] .ob-spot-card {
   transition: none !important;
