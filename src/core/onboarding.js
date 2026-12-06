@@ -95,6 +95,7 @@ window.EK = window.EkoPuncak;
       },
       mission_card_dismissed: false,
       celebration_seen: false,
+      spotlight_done: false,
     };
   }
 
@@ -117,6 +118,7 @@ window.EK = window.EkoPuncak;
       },
       mission_card_dismissed: Boolean(src.mission_card_dismissed),
       celebration_seen: Boolean(src.celebration_seen),
+      spotlight_done: Boolean(src.spotlight_done),
     };
   }
 
@@ -133,6 +135,7 @@ window.EK = window.EkoPuncak;
       },
       mission_card_dismissed: n.mission_card_dismissed,
       celebration_seen: n.celebration_seen,
+      spotlight_done: n.spotlight_done,
     });
   }
 
@@ -281,6 +284,8 @@ window.EK = window.EkoPuncak;
   let initPromise = null;
   let setupModalApi = null;
   let guideModalApi = null;
+  let spotlightRuntime = null;
+  let spotlightAutoTimer = null;
   let teacherReady = false;
   let teacherAutoSkipped = false;
   let teacherInitialHadNoState = false;
@@ -1400,8 +1405,11 @@ window.EK = window.EkoPuncak;
         if (u.toast) {
           u.toast(`Siap! Jalur Kelas ${picked} sudah aktif.`, {
             type: 'success',
-            sub: 'Cek Kartu Misi Pendaki Pemula di Beranda untuk mulai!',
+            sub: 'Yuk ikuti Tur Spotlight singkat bersama Raka!',
           });
+        }
+        if (!state.spotlight_done && !autoSkipped && !isTeacher) {
+          scheduleSpotlightAutoStart(260);
         }
       });
     });
@@ -1749,15 +1757,21 @@ window.EK = window.EkoPuncak;
           </div>
 
           <div class="modal-foot ob-guide-foot">
-            ${
-              canRestoreMissionCard
-                ? `
-              <button type="button" class="btn btn-white btn-sm" data-ob-restore-missions>
-                <i data-lucide="list-checks" class="ic-xs"></i>
-                <span>Tampilkan Kembali Kartu Misi</span>
-              </button>`
-                : '<span></span>'
-            }
+            <div class="ob-guide-foot-left">
+              <button type="button" class="btn btn-white btn-sm ob-guide-replay-btn" data-ob-replay-spotlight>
+                <i data-lucide="compass" class="ic-xs" aria-hidden="true"></i>
+                <span>Putar Ulang Tur Interaktif</span>
+              </button>
+              ${
+                canRestoreMissionCard
+                  ? `
+                <button type="button" class="btn btn-white btn-sm" data-ob-restore-missions>
+                  <i data-lucide="list-checks" class="ic-xs" aria-hidden="true"></i>
+                  <span>Tampilkan Kembali Kartu Misi</span>
+                </button>`
+                  : ''
+              }
+            </div>
             <button type="button" data-close class="btn btn-primary btn-sm">Mengerti</button>
           </div>
         </div>`,
@@ -1777,6 +1791,18 @@ window.EK = window.EkoPuncak;
     u.$('[data-ob-guide-classcode]', m.el)?.addEventListener('click', () => {
       m.close();
       focusClassCodeInput();
+    });
+
+    u.$('[data-ob-replay-spotlight]', m.el)?.addEventListener('click', () => {
+      m.close();
+      const curHash = (window.location.hash || '#dashboard').replace('#', '');
+      if (curHash && curHash !== 'dashboard') {
+        if (typeof EK.navigateTo === 'function') EK.navigateTo('dashboard');
+        else window.location.hash = '#dashboard';
+        setTimeout(() => startSpotlightTour({ force: true }), 260);
+      } else {
+        setTimeout(() => startSpotlightTour({ force: true }), 90);
+      }
     });
 
     u.$('[data-ob-restore-missions]', m.el)?.addEventListener('click', () => {
@@ -1808,6 +1834,533 @@ window.EK = window.EkoPuncak;
         u.toast('Kartu Misi Pendaki Pemula ditampilkan kembali di Beranda.', { type: 'success' });
       }
     });
+  }
+
+  // 7. TUR SPOTLIGHT INTERAKTIF RAKA (GAYA GAME EA FC MOBILE — 4 LANGKAH DI BERANDA)
+  const SPOTLIGHT_STEPS = Object.freeze([
+    {
+      id: 'mountain',
+      route: 'mountain',
+      kicker: 'PETA EKSPEDISI',
+      title: 'Naik Gunung',
+      waving: true,
+      mascot: ASSETS.wave1,
+      dialog: 'Halo pendaki! Ini Peta Ekspedisi. Mulai dari Pos 1 Mount Wycheproof untuk kumpulkan XP pertamamu.',
+      cta: 'Lanjut',
+      selectors: [
+        '#nav a[data-route="mountain"]',
+        '#bottomNav a[data-route="mountain"]',
+        '[data-ob-mission-go="pos1"]',
+        '[data-go-mountain]',
+      ],
+    },
+    {
+      id: 'learning',
+      route: 'learning',
+      kicker: 'MATERI & CHEAT SHEET',
+      title: 'Belajar & Materi',
+      waving: false,
+      mascot: ASSETS.map,
+      dialog: 'Butuh rangkuman cepat? Semua materi & cheat sheet Ekonomi sesuai kelasmu tersusun rapi di sini.',
+      cta: 'Lanjut',
+      selectors: [
+        '#nav a[data-route="learning"]',
+        '#bottomNav a[data-route="learning"]',
+        '[data-ob-mission-go="materi"]',
+        '[data-open-chapter]',
+      ],
+    },
+    {
+      id: 'question-bank',
+      route: 'question-bank',
+      kicker: 'LATIHAN & TRYOUT UTBK',
+      title: 'Bank Soal HOTS',
+      waving: false,
+      mascot: ASSETS.checklist,
+      dialog: 'Latih logika ekonomimu lewat ribuan soal HOTS dan mode Tryout UTBK di menu ini.',
+      cta: 'Lanjut',
+      selectors: [
+        '#nav a[data-route="question-bank"]',
+        '#bottomNav a[data-route="question-bank"]',
+        '[data-ob-mission-go="hots"]',
+      ],
+    },
+    {
+      id: 'tutor',
+      route: 'tutor',
+      kicker: 'MENTOR AI 24/7',
+      title: 'EkoTutor AI',
+      waving: false,
+      mascot: ASSETS.celebrate,
+      dialog: 'Mentok di rumus atau jurnal penyesuaian? Tanya langsung ke EkoTutor AI kapan saja! Siap mulai?',
+      cta: 'Mulai Ekspedisi!',
+      selectors: [
+        '#nav a[data-route="tutor"]',
+        '#bottomNav a[data-route="tutor"]',
+        '[data-ob-mission-go="ekotutor"]',
+      ],
+    },
+  ]);
+
+  function prefersReducedMotionNow() {
+    try {
+      if (document.documentElement.getAttribute('data-reduce-motion') === '1') return true;
+      return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function isInsideFixedContainer(el) {
+    let cur = el;
+    while (cur && cur !== document.body && cur !== document.documentElement) {
+      try {
+        const pos = window.getComputedStyle(cur).position;
+        if (pos === 'fixed' || pos === 'sticky') return true;
+      } catch (e) {}
+      cur = cur.parentElement;
+    }
+    return false;
+  }
+
+  function isSpotlightTargetVisible(el) {
+    if (!el || !el.isConnected) return false;
+    try {
+      const style = window.getComputedStyle(el);
+      if (!style || style.display === 'none' || style.visibility === 'hidden' || parseFloat(style.opacity) < 0.05) {
+        return false;
+      }
+      let cur = el.parentElement;
+      while (cur && cur !== document.body && cur !== document.documentElement) {
+        const ps = window.getComputedStyle(cur);
+        if (!ps || ps.display === 'none' || ps.visibility === 'hidden') return false;
+        cur = cur.parentElement;
+      }
+      const rect = el.getBoundingClientRect();
+      const vw = window.innerWidth || document.documentElement.clientWidth || 1280;
+      const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+      if (rect.width < 20 || rect.height < 20) return false;
+      // Tolak elemen yang berada di luar layar secara horizontal (misalnya #sidebar off-canvas di Mobile)
+      if (rect.right <= 4 || rect.left >= vw - 4) return false;
+      if (isInsideFixedContainer(el) && (rect.bottom <= 0 || rect.top >= vh)) return false;
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function findVisibleSpotlightTarget(step) {
+    if (!step || !Array.isArray(step.selectors)) return null;
+    for (const sel of step.selectors) {
+      const el = document.querySelector(sel);
+      if (isSpotlightTargetVisible(el)) return el;
+    }
+    return null;
+  }
+
+  function isOnDashboardRoute() {
+    const raw = (window.location.hash || '').replace(/^#/, '').trim();
+    return raw === '' || raw === 'dashboard';
+  }
+
+  function closeSpotlightTour({ markDone = true } = {}) {
+    if (spotlightAutoTimer) {
+      clearTimeout(spotlightAutoTimer);
+      spotlightAutoTimer = null;
+    }
+    const rt = spotlightRuntime;
+    spotlightRuntime = null;
+
+    if (rt) {
+      try {
+        if (rt.rafId) cancelAnimationFrame(rt.rafId);
+        if (rt.settleTimer) clearTimeout(rt.settleTimer);
+        window.removeEventListener('resize', rt.onViewportChange);
+        window.removeEventListener('scroll', rt.onViewportChange, true);
+        window.removeEventListener('orientationchange', rt.onViewportChange);
+        window.removeEventListener('keydown', rt.onKeyDown, true);
+        window.removeEventListener('hashchange', rt.onHashChange);
+        if (rt.activeTargetEl) {
+          rt.activeTargetEl.classList.remove('ob-spot-target-active');
+        }
+        if (rt.rootEl && rt.rootEl.parentNode) {
+          rt.rootEl.parentNode.removeChild(rt.rootEl);
+        }
+      } catch (e) {}
+    }
+
+    if (markDone && currentUid && !isTeacher && !autoSkipped && !state.spotlight_done) {
+      saveStateChange((draft) => {
+        draft.spotlight_done = true;
+      });
+    }
+  }
+
+  function startSpotlightTour(opts = {}) {
+    const force = Boolean(opts && opts.force);
+    const u = EK.u;
+    if (!u || !document.body) return false;
+    if (isTeacher) return false;
+    if (!force) {
+      if (autoSkipped || state.spotlight_done || !state.onboarding_done) return false;
+      if (!isOnDashboardRoute()) return false;
+      if (setupModalApi || guideModalApi) return false;
+    }
+
+    // Pastikan drawer sidebar mobile tertutup agar navigasi bawah (#bottomNav) tampil penuh tanpa halangan
+    if (
+      window.innerWidth <= 1024 &&
+      EK.sidebar &&
+      typeof EK.sidebar.closeMobile === 'function'
+    ) {
+      try { EK.sidebar.closeMobile(); } catch (e) {}
+    }
+
+    if (spotlightRuntime) {
+      closeSpotlightTour({ markDone: false });
+    }
+
+    const firstTarget = findVisibleSpotlightTarget(SPOTLIGHT_STEPS[0]);
+    if (!firstTarget) return false;
+
+    const rootEl = document.createElement('div');
+    rootEl.id = 'obSpotlightRoot';
+    rootEl.className = 'ob-spot-root';
+    rootEl.setAttribute('data-ob-spotlight', 'true');
+    rootEl.setAttribute('role', 'dialog');
+    rootEl.setAttribute('aria-modal', 'true');
+    rootEl.setAttribute('aria-label', 'Tur Spotlight Interaktif Raka');
+    rootEl.innerHTML = `
+      <div class="ob-spot-backdrop" data-ob-spot-backdrop aria-hidden="true"></div>
+      <button
+        type="button"
+        class="ob-spot-lens"
+        data-ob-spot-lens
+        aria-label="Ketuk area sorotan untuk lanjut ke langkah berikutnya"
+      >
+        <span class="ob-spot-ring" aria-hidden="true"></span>
+      </button>
+      <div class="ob-spot-card" data-ob-spot-card>
+        <span class="ob-spot-arrow" data-ob-spot-arrow aria-hidden="true"></span>
+        <div class="ob-spot-card-inner" data-ob-spot-card-inner></div>
+      </div>
+    `;
+    document.body.appendChild(rootEl);
+
+    const lensEl = rootEl.querySelector('[data-ob-spot-lens]');
+    const cardEl = rootEl.querySelector('[data-ob-spot-card]');
+    const arrowEl = rootEl.querySelector('[data-ob-spot-arrow]');
+    const cardInnerEl = rootEl.querySelector('[data-ob-spot-card-inner]');
+
+    const rt = {
+      stepIdx: 0,
+      rootEl,
+      lensEl,
+      cardEl,
+      arrowEl,
+      cardInnerEl,
+      activeTargetEl: null,
+      rafId: 0,
+      settleTimer: null,
+      onViewportChange: null,
+      onKeyDown: null,
+      onHashChange: null,
+    };
+    spotlightRuntime = rt;
+
+    const positionCurrentStep = () => {
+      if (!spotlightRuntime || spotlightRuntime !== rt) return;
+      const step = SPOTLIGHT_STEPS[rt.stepIdx];
+      if (!step) return;
+      const target = findVisibleSpotlightTarget(step);
+      if (rt.activeTargetEl && rt.activeTargetEl !== target) {
+        rt.activeTargetEl.classList.remove('ob-spot-target-active');
+      }
+      rt.activeTargetEl = target;
+
+      const vw = window.innerWidth || document.documentElement.clientWidth || 1280;
+      const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+
+      let rect = null;
+      if (target) {
+        target.classList.add('ob-spot-target-active');
+        rect = target.getBoundingClientRect();
+      } else {
+        rect = {
+          left: Math.round(vw / 2 - 48),
+          top: Math.round(vh / 2 - 28),
+          width: 96,
+          height: 56,
+          right: Math.round(vw / 2 + 48),
+          bottom: Math.round(vh / 2 + 28),
+        };
+      }
+
+      const pad = vw <= 640 ? 5 : 6;
+      const lensLeft = Math.max(4, Math.round(rect.left - pad));
+      const lensTop = Math.max(4, Math.round(rect.top - pad));
+      const lensRight = Math.min(vw - 4, Math.round(rect.right + pad));
+      const lensBottom = Math.min(vh - 4, Math.round(rect.bottom + pad));
+      const lensW = Math.max(36, lensRight - lensLeft);
+      const lensH = Math.max(36, lensBottom - lensTop);
+
+      let radiusPx = 14;
+      if (target) {
+        try {
+          const br = parseFloat(window.getComputedStyle(target).borderRadius);
+          if (Number.isFinite(br) && br > 0) radiusPx = Math.min(22, Math.max(10, Math.round(br + 4)));
+        } catch (e) {}
+      }
+
+      rt.lensEl.style.left = `${lensLeft}px`;
+      rt.lensEl.style.top = `${lensTop}px`;
+      rt.lensEl.style.width = `${lensW}px`;
+      rt.lensEl.style.height = `${lensH}px`;
+      rt.lensEl.style.borderRadius = `${radiusPx}px`;
+      rt.lensEl.setAttribute('data-target-route', step.route);
+
+      // Ukur tinggi aktual dialog Raka lalu posisikan cerdas tanpa keluar batas layar
+      const margin = 12;
+      const gap = 16;
+      const isCompact = vw < 640;
+      const maxCardW = isCompact ? Math.min(396, vw - margin * 2) : Math.min(392, vw - margin * 2);
+      rt.cardEl.style.width = `${maxCardW}px`;
+
+      const cardRect = rt.cardEl.getBoundingClientRect();
+      const cardW = Math.round(cardRect.width || maxCardW);
+      const cardH = Math.round(cardRect.height || 210);
+
+      const targetCenterX = lensLeft + lensW / 2;
+      const targetCenterY = lensTop + lensH / 2;
+      const spaceRight = vw - lensRight;
+      const spaceAbove = lensTop;
+      const spaceBelow = vh - lensBottom;
+
+      let placement = 'bottom';
+      let cardLeft = margin;
+      let cardTop = margin;
+
+      if (!isCompact && lensLeft < 320 && spaceRight >= cardW + gap + margin) {
+        // Desktop Sidebar -> tempatkan tepat di kanan item sidebar
+        placement = 'right';
+        cardLeft = Math.min(vw - cardW - margin, lensRight + gap);
+        cardTop = Math.max(margin, Math.min(vh - cardH - margin, Math.round(targetCenterY - cardH * 0.42)));
+      } else if (spaceAbove >= cardH + gap + margin && (lensBottom > vh * 0.62 || spaceBelow < cardH + gap + margin)) {
+        // Mobile Bottom-Nav atau target di area bawah -> tempatkan tepat di atas target
+        placement = 'top';
+        cardLeft = isCompact
+          ? Math.round((vw - cardW) / 2)
+          : Math.max(margin, Math.min(vw - cardW - margin, Math.round(targetCenterX - cardW / 2)));
+        cardTop = Math.max(margin, lensTop - cardH - gap);
+      } else if (spaceBelow >= cardH + gap + margin) {
+        // Target di area atas -> tempatkan di bawah target
+        placement = 'bottom';
+        cardLeft = isCompact
+          ? Math.round((vw - cardW) / 2)
+          : Math.max(margin, Math.min(vw - cardW - margin, Math.round(targetCenterX - cardW / 2)));
+        cardTop = Math.min(vh - cardH - margin, lensBottom + gap);
+      } else {
+        // Fallback aman di ruang terluas
+        placement = spaceAbove >= spaceBelow ? 'top' : 'bottom';
+        cardLeft = Math.max(margin, Math.min(vw - cardW - margin, Math.round((vw - cardW) / 2)));
+        cardTop =
+          placement === 'top'
+            ? Math.max(margin, lensTop - cardH - 10)
+            : Math.min(vh - cardH - margin, lensBottom + 10);
+      }
+
+      cardLeft = Math.max(margin, Math.min(vw - cardW - margin, Math.round(cardLeft)));
+      cardTop = Math.max(margin, Math.min(vh - cardH - margin, Math.round(cardTop)));
+
+      rt.cardEl.style.left = `${cardLeft}px`;
+      rt.cardEl.style.top = `${cardTop}px`;
+      rt.cardEl.setAttribute('data-placement', placement);
+
+      // Posisikan panah petunjuk menghadap pusat sorotan
+      if (placement === 'right') {
+        const arrowTop = Math.max(24, Math.min(cardH - 24, Math.round(targetCenterY - cardTop)));
+        rt.arrowEl.style.top = `${arrowTop}px`;
+        rt.arrowEl.style.left = '';
+      } else {
+        const arrowLeft = Math.max(24, Math.min(cardW - 24, Math.round(targetCenterX - cardLeft)));
+        rt.arrowEl.style.left = `${arrowLeft}px`;
+        rt.arrowEl.style.top = '';
+      }
+    };
+
+    const advanceStep = () => {
+      if (!spotlightRuntime || spotlightRuntime !== rt) return;
+      if (rt.stepIdx < SPOTLIGHT_STEPS.length - 1) {
+        rt.stepIdx += 1;
+        renderCurrentStep();
+      } else {
+        closeSpotlightTour({ markDone: true });
+        if (u.toast) {
+          u.toast('Tur selesai! Selamat memulai ekspedisi Ekonomimu!', { type: 'success' });
+        }
+      }
+    };
+
+    const skipTour = () => {
+      closeSpotlightTour({ markDone: true });
+      if (u.toast) {
+        u.toast('Tur interaktif dilewati.', {
+          type: 'info',
+          sub: 'Putar ulang kapan saja melalui tombol Panduan (?).',
+        });
+      }
+    };
+
+    const renderCurrentStep = () => {
+      if (!spotlightRuntime || spotlightRuntime !== rt) return;
+      const step = SPOTLIGHT_STEPS[rt.stepIdx];
+      const total = SPOTLIGHT_STEPS.length;
+      const stepNum = rt.stepIdx + 1;
+      const isLast = stepNum === total;
+
+      rt.rootEl.setAttribute('data-ob-spot-step', String(stepNum));
+      rt.rootEl.setAttribute('data-ob-spot-id', step.id);
+
+      const mascotHtml = step.waving
+        ? `
+          <div class="ob-spot-wave-stage" aria-hidden="true">
+            <img src="${ASSETS.wave1}" alt="" class="ob-raka-wave-img ob-raka-wave-f1" width="76" height="114" decoding="async" />
+            <img src="${ASSETS.wave2}" alt="" class="ob-raka-wave-img ob-raka-wave-f2" width="76" height="114" decoding="async" />
+          </div>`
+        : `
+          <div class="ob-spot-mascot-box" aria-hidden="true">
+            <img src="${step.mascot}" alt="" class="ob-spot-mascot-img ob-raka-breathe" width="76" height="108" decoding="async" />
+          </div>`;
+
+      rt.cardInnerEl.innerHTML = `
+        <div class="ob-spot-top">
+          <div class="ob-spot-badges">
+            <span class="ob-spot-step-pill tabular" aria-label="Langkah ${stepNum} dari ${total}">${stepNum}/${total}</span>
+            <span class="ob-spot-kicker">${u.esc(step.kicker)}</span>
+          </div>
+          <button type="button" class="ob-spot-skip-btn" data-ob-spot-skip aria-label="Lewati Tur Interaktif">
+            Lewati Tur
+          </button>
+        </div>
+
+        <div class="ob-spot-body">
+          ${mascotHtml}
+          <div class="ob-spot-copy">
+            <h3 class="ob-spot-title">${u.esc(step.title)}</h3>
+            <p class="ob-spot-dialog">${u.esc(step.dialog)}</p>
+          </div>
+        </div>
+
+        <div class="ob-spot-foot">
+          <div class="ob-spot-dots" aria-hidden="true">
+            ${SPOTLIGHT_STEPS.map(
+              (s, i) => `<span class="ob-spot-dot${i === rt.stepIdx ? ' is-active' : i < rt.stepIdx ? ' is-done' : ''}"></span>`
+            ).join('')}
+          </div>
+          <button type="button" class="btn btn-primary btn-sm ob-spot-next-btn" data-ob-spot-next>
+            <span>${u.esc(step.cta)}</span>
+            <i data-lucide="${isLast ? 'flag' : 'arrow-right'}" class="ic-xs" aria-hidden="true"></i>
+          </button>
+        </div>
+      `;
+
+      u.icons(rt.cardInnerEl);
+
+      rt.cardInnerEl.querySelector('[data-ob-spot-next]')?.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        advanceStep();
+      });
+      rt.cardInnerEl.querySelector('[data-ob-spot-skip]')?.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        skipTour();
+      });
+
+      // Auto-scroll target ke area pandang apabila bukan elemen fixed (sidebar/bottom-nav)
+      const target = findVisibleSpotlightTarget(step);
+      if (target && !isInsideFixedContainer(target)) {
+        const r = target.getBoundingClientRect();
+        const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+        if (r.top < 76 || r.bottom > vh - 104) {
+          try {
+            target.scrollIntoView({
+              behavior: prefersReducedMotionNow() ? 'auto' : 'smooth',
+              block: 'center',
+              inline: 'nearest',
+            });
+          } catch (e) {}
+        }
+      }
+
+      positionCurrentStep();
+      if (rt.settleTimer) clearTimeout(rt.settleTimer);
+      rt.settleTimer = setTimeout(() => positionCurrentStep(), 240);
+    };
+
+    rt.lensEl.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      advanceStep();
+    });
+
+    rt.onViewportChange = () => {
+      if (rt.rafId) cancelAnimationFrame(rt.rafId);
+      rt.rafId = requestAnimationFrame(() => {
+        rt.rafId = 0;
+        positionCurrentStep();
+      });
+    };
+
+    rt.onKeyDown = (e) => {
+      if (!spotlightRuntime || spotlightRuntime !== rt) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        skipTour();
+      } else if (e.key === 'ArrowRight' || e.key === 'Enter') {
+        const tag = String((e.target && e.target.tagName) || '').toUpperCase();
+        if (tag === 'BUTTON') return; // biarkan tombol yang terfokus menjalankan handler kliknya sendiri
+        e.preventDefault();
+        advanceStep();
+      }
+    };
+
+    rt.onHashChange = () => {
+      if (!isOnDashboardRoute()) {
+        closeSpotlightTour({ markDone: false });
+      }
+    };
+
+    window.addEventListener('resize', rt.onViewportChange, { passive: true });
+    window.addEventListener('scroll', rt.onViewportChange, true);
+    window.addEventListener('orientationchange', rt.onViewportChange, { passive: true });
+    window.addEventListener('keydown', rt.onKeyDown, true);
+    window.addEventListener('hashchange', rt.onHashChange);
+
+    renderCurrentStep();
+    return true;
+  }
+
+  function scheduleSpotlightAutoStart(delayMs = 240, triesLeft = 10) {
+    if (spotlightAutoTimer) {
+      clearTimeout(spotlightAutoTimer);
+      spotlightAutoTimer = null;
+    }
+    if (isTeacher || autoSkipped || state.spotlight_done || !state.onboarding_done) return;
+    if (!isOnDashboardRoute()) return;
+
+    spotlightAutoTimer = setTimeout(() => {
+      spotlightAutoTimer = null;
+      if (isTeacher || autoSkipped || state.spotlight_done || !state.onboarding_done) return;
+      if (!isOnDashboardRoute() || setupModalApi || guideModalApi || spotlightRuntime) return;
+
+      const firstTarget = findVisibleSpotlightTarget(SPOTLIGHT_STEPS[0]);
+      if (firstTarget) {
+        startSpotlightTour({ force: false });
+      } else if (triesLeft > 0) {
+        scheduleSpotlightAutoStart(160, triesLeft - 1);
+      }
+    }, delayMs);
   }
 
   function completeMission(missionKey) {
@@ -1928,6 +2481,7 @@ window.EK = window.EkoPuncak;
             },
             mission_card_dismissed: cloudOb.mission_card_dismissed,
             celebration_seen: cloudOb.celebration_seen,
+            spotlight_done: cloudOb.spotlight_done || localOb.spotlight_done,
           });
         } else if (cloudOb) {
           merged = normalizeState(cloudOb);
@@ -2015,9 +2569,14 @@ window.EK = window.EkoPuncak;
         ready = true;
         notify();
 
-        // Tampilkan Setup Card 1 layar tepat saat pertama kali siswa baru masuk app.html (bila belum onboarding_done)
-        if (!state.onboarding_done && !autoSkipped && !isTeacher) {
-          openSetupCard();
+        // Tampilkan Setup Card 1 layar tepat saat pertama kali siswa baru masuk app.html (bila belum onboarding_done).
+        // Bila siswa baru SUDAH memilih kelas saat registrasi (onboarding_done: true), langsung mulai Tur Spotlight 4 langkah di Beranda!
+        if (!autoSkipped && !isTeacher) {
+          if (!state.onboarding_done) {
+            openSetupCard();
+          } else if (!state.spotlight_done && isOnDashboardRoute()) {
+            scheduleSpotlightAutoStart(220);
+          }
         }
       } catch (err) {
         console.warn('[EkoPuncak Onboarding] Inisialisasi gagal aman:', err && (err.message || err));
@@ -2054,6 +2613,9 @@ window.EK = window.EkoPuncak;
     renderMissionCard,
     openSetupCard,
     openGuideModal,
+    startSpotlightTour,
+    closeSpotlightTour,
+    isSpotlightActive: () => Boolean(spotlightRuntime),
     completeMission,
     focusClassCodeInput,
     subscribe(fn) {

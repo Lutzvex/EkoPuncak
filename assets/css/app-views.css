@@ -8561,3 +8561,463 @@ html[data-reduce-motion="true"] .tob-analytics-anchor,
 html[data-reduce-motion="1"] .tob-analytics-anchor {
   transition: none !important;
 }
+
+/* =========================================================================
+   TUR SPOTLIGHT INTERAKTIF RAKA (GAYA GAME EA FC MOBILE — BERANDA SISWA)
+   ========================================================================= */
+.ob-guide-foot-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ob-guide-replay-btn {
+  border-color: #A7F3D0 !important;
+  color: #047857 !important;
+  background: #ECFDF5 !important;
+}
+.ob-guide-replay-btn:hover {
+  background: #D1FAE5 !important;
+  border-color: #10B981 !important;
+}
+
+[data-theme="dark"] .ob-guide-replay-btn,
+.dark .ob-guide-replay-btn {
+  background: rgba(16, 185, 129, 0.16) !important;
+  border-color: rgba(52, 211, 153, 0.42) !important;
+  color: #A7F3D0 !important;
+}
+[data-theme="dark"] .ob-guide-replay-btn:hover,
+.dark .ob-guide-replay-btn:hover {
+  background: rgba(16, 185, 129, 0.26) !important;
+  border-color: #34D399 !important;
+}
+
+.ob-spot-root {
+  position: fixed;
+  inset: 0;
+  z-index: 12000;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ob-spot-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 12000;
+  background: transparent;
+  pointer-events: auto;
+}
+
+.ob-spot-lens {
+  position: fixed;
+  z-index: 12001;
+  padding: 0;
+  margin: 0;
+  background: rgba(255, 255, 255, 0.04);
+  border: 2.5px solid #34D399;
+  box-shadow:
+    0 0 0 9999px rgba(9, 14, 28, 0.74),
+    0 0 0 4px rgba(52, 211, 153, 0.28),
+    0 0 24px rgba(16, 185, 129, 0.42);
+  cursor: pointer;
+  pointer-events: auto;
+  transition: left 240ms cubic-bezier(0.22, 1, 0.36, 1),
+              top 240ms cubic-bezier(0.22, 1, 0.36, 1),
+              width 240ms cubic-bezier(0.22, 1, 0.36, 1),
+              height 240ms cubic-bezier(0.22, 1, 0.36, 1),
+              border-radius 220ms ease;
+  outline: none;
+}
+
+.ob-spot-lens:focus-visible {
+  border-color: #FBBF24;
+  box-shadow:
+    0 0 0 9999px rgba(9, 14, 28, 0.74),
+    0 0 0 5px rgba(251, 191, 36, 0.45);
+}
+
+.ob-spot-ring {
+  position: absolute;
+  inset: -6px;
+  border-radius: inherit;
+  border: 2.5px solid #34D399;
+  pointer-events: none;
+  animation: ob-spot-pulse 1.75s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes ob-spot-pulse {
+  0% {
+    transform: scale(0.98);
+    opacity: 0.92;
+  }
+  70% {
+    transform: scale(1.1);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.1);
+    opacity: 0;
+  }
+}
+
+.ob-spot-card {
+  position: fixed;
+  z-index: 12002;
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
+  border-radius: 20px;
+  background: #FFFFFF;
+  color: #0F172A;
+  border: 2px solid #A7F3D0;
+  box-shadow:
+    0 22px 48px rgba(9, 14, 28, 0.36),
+    0 0 0 1px rgba(16, 185, 129, 0.14);
+  pointer-events: auto;
+  transition: left 240ms cubic-bezier(0.22, 1, 0.36, 1),
+              top 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ob-spot-card-inner {
+  position: relative;
+  padding: 15px 16px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  min-width: 0;
+}
+
+/* Panah penunjuk gelembung dialog menuju target sorotan */
+.ob-spot-arrow {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  background: #FFFFFF;
+  border: 2px solid #A7F3D0;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+
+.ob-spot-card[data-placement="right"] .ob-spot-arrow {
+  left: -8px;
+  border-top: 0;
+  border-right: 0;
+  margin-top: -7px;
+}
+
+.ob-spot-card[data-placement="top"] .ob-spot-arrow {
+  bottom: -8px;
+  border-top: 0;
+  border-left: 0;
+  margin-left: -7px;
+}
+
+.ob-spot-card[data-placement="bottom"] .ob-spot-arrow {
+  top: -8px;
+  border-bottom: 0;
+  border-right: 0;
+  margin-left: -7px;
+}
+
+.ob-spot-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ob-spot-badges {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.ob-spot-step-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #059669;
+  color: #FFFFFF;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+}
+
+.ob-spot-kicker {
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: #047857;
+  text-transform: uppercase;
+}
+
+.ob-spot-skip-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  border: 1px solid #CBD5E1;
+  background: #F8FAFC;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.ob-spot-skip-btn:hover {
+  background: #F1F5F9;
+  border-color: #94A3B8;
+  color: #0F172A;
+}
+
+.ob-spot-body {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ob-spot-wave-stage,
+.ob-spot-mascot-box {
+  position: relative;
+  width: 72px;
+  height: 102px;
+  flex: 0 0 72px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ob-spot-wave-stage .ob-raka-wave-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.ob-spot-mascot-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.ob-spot-copy {
+  flex: 1 1 0%;
+  min-width: 0;
+}
+
+.ob-spot-title {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 900;
+  line-height: 1.25;
+  color: #0F172A;
+}
+
+.ob-spot-dialog {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.48;
+  color: #334155;
+  overflow-wrap: break-word;
+}
+
+.ob-spot-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid #E2E8F0;
+}
+
+.ob-spot-dots {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ob-spot-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #CBD5E1;
+  transition: width 180ms ease, background-color 180ms ease;
+}
+
+.ob-spot-dot.is-done {
+  background: #10B981;
+}
+
+.ob-spot-dot.is-active {
+  width: 22px;
+  background: #059669;
+}
+
+.ob-spot-next-btn {
+  min-height: 40px;
+  padding: 8px 16px !important;
+  font-weight: 800 !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* --- Mode Gelap Spotlight Interaktif (WCAG AA >= 4.5:1) --- */
+[data-theme="dark"] .ob-spot-card,
+.dark .ob-spot-card {
+  background: #162032;
+  color: #F8FAFC;
+  border-color: rgba(52, 211, 153, 0.48);
+  box-shadow:
+    0 24px 54px rgba(0, 0, 0, 0.62),
+    0 0 0 1px rgba(52, 211, 153, 0.2);
+}
+
+[data-theme="dark"] .ob-spot-arrow,
+.dark .ob-spot-arrow {
+  background: #162032;
+  border-color: rgba(52, 211, 153, 0.48);
+}
+
+[data-theme="dark"] .ob-spot-step-pill,
+.dark .ob-spot-step-pill {
+  background: #10B981;
+  color: #052E16;
+}
+
+[data-theme="dark"] .ob-spot-kicker,
+.dark .ob-spot-kicker {
+  color: #6EE7B7;
+}
+
+[data-theme="dark"] .ob-spot-skip-btn,
+.dark .ob-spot-skip-btn {
+  background: #1E293B;
+  border-color: #3B4C6B;
+  color: #E2E8F0;
+}
+
+[data-theme="dark"] .ob-spot-skip-btn:hover,
+.dark .ob-spot-skip-btn:hover {
+  background: #273549;
+  border-color: #64748B;
+  color: #FFFFFF;
+}
+
+[data-theme="dark"] .ob-spot-title,
+.dark .ob-spot-title {
+  color: #F8FAFC;
+}
+
+[data-theme="dark"] .ob-spot-dialog,
+.dark .ob-spot-dialog {
+  color: #CBD5E1;
+}
+
+[data-theme="dark"] .ob-spot-foot,
+.dark .ob-spot-foot {
+  border-top-color: #2A374F;
+}
+
+[data-theme="dark"] .ob-spot-dot,
+.dark .ob-spot-dot {
+  background: #334155;
+}
+
+[data-theme="dark"] .ob-spot-dot.is-done,
+.dark .ob-spot-dot.is-done {
+  background: #34D399;
+}
+
+[data-theme="dark"] .ob-spot-dot.is-active,
+.dark .ob-spot-dot.is-active {
+  background: #10B981;
+}
+
+[data-theme="dark"] .ob-spot-next-btn,
+.dark .ob-spot-next-btn {
+  background: #047857 !important;
+  border-color: #10B981 !important;
+  color: #FFFFFF !important;
+}
+[data-theme="dark"] .ob-spot-next-btn:hover,
+.dark .ob-spot-next-btn:hover {
+  background: #059669 !important;
+  border-color: #34D399 !important;
+}
+
+/* --- Responsivitas Mobile Spotlight (<= 640px) --- */
+@media (max-width: 640px) {
+  .ob-spot-card-inner {
+    padding: 13px 14px 12px;
+    gap: 10px;
+  }
+  .ob-spot-wave-stage,
+  .ob-spot-mascot-box {
+    width: 60px;
+    height: 86px;
+    flex: 0 0 60px;
+  }
+  .ob-spot-title {
+    font-size: 15px;
+  }
+  .ob-spot-dialog {
+    font-size: 13px;
+  }
+  .ob-spot-skip-btn,
+  .ob-spot-next-btn {
+    min-height: 44px;
+    padding: 8px 14px !important;
+  }
+  .ob-guide-foot-left {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ob-guide-foot-left .btn {
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
+  }
+}
+
+/* --- Aksesibilitas prefers-reduced-motion: reduce --- */
+@media (prefers-reduced-motion: reduce) {
+  .ob-spot-ring {
+    animation: none !important;
+    opacity: 0.72;
+    transform: none !important;
+  }
+  .ob-spot-lens,
+  .ob-spot-card,
+  .ob-spot-dot {
+    transition: none !important;
+  }
+}
+
+html[data-reduce-motion="true"] .ob-spot-ring,
+html[data-reduce-motion="1"] .ob-spot-ring {
+  animation: none !important;
+  opacity: 0.72;
+  transform: none !important;
+}
+html[data-reduce-motion="true"] .ob-spot-lens,
+html[data-reduce-motion="1"] .ob-spot-lens,
+html[data-reduce-motion="true"] .ob-spot-card,
+html[data-reduce-motion="1"] .ob-spot-card {
+  transition: none !important;
+}
