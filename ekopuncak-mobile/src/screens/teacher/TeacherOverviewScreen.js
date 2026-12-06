@@ -1,5 +1,5 @@
 // EkoPuncak Mobile Portal Guru — Tab 1: Ringkasan (Pantau Cepat)
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Platform,
@@ -20,6 +20,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { UI } from '../../theme/colors';
 import { useSyncState } from '../../context/SyncStateContext';
 import { useTheme } from '../../context/ThemeContext';
+import { useOnboarding } from '../../context/OnboardingContext';
+import { TeacherQuickstartCard } from '../../components/OnboardingComponents';
 import TeacherAvatar, { TeacherAvatarModal } from '../../components/TeacherAvatar';
 import BrandLogo from '../../components/BrandLogo';
 import {
@@ -40,8 +42,11 @@ import {
 export default function TeacherOverviewScreen({ navigation }) {
   const { state, updateProfile } = useSyncState();
   const { theme } = useTheme();
+  const ob = useOnboarding();
   const insets = useSafeAreaInsets();
   const user = state?.user || {};
+  const scrollViewRef = useRef(null);
+  const analyticsYRef = useRef(0);
 
   const androidTop = Platform.OS === 'android' ? StatusBar.currentHeight || 28 : 0;
   const topPad = Math.max(insets.top, androidTop, 16) + 8;
@@ -66,6 +71,7 @@ export default function TeacherOverviewScreen({ navigation }) {
       setClasses(clsList);
       setSchoolOverview(schoolRes);
       setAssignments(asgs);
+      ob?.syncTeacherContext?.({ classes: clsList, assignments: asgs });
       const rosterLists = await Promise.all(clsList.map((c) => getClassStudentsWithProgress(c.id)));
       const map = new Map();
       rosterLists.forEach((arr) => {
@@ -108,6 +114,7 @@ export default function TeacherOverviewScreen({ navigation }) {
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
       <ScrollView
+        ref={scrollViewRef}
         contentContainerStyle={[styles.scroll, { paddingTop: topPad, paddingBottom: bottomPad }]}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={loadOverview} tintColor="#059669" colors={['#059669']} />
@@ -150,11 +157,47 @@ export default function TeacherOverviewScreen({ navigation }) {
                     : ''}
               </Text>
             </View>
+            <TouchableOpacity
+              onPress={() => ob?.openGuideModal?.()}
+              activeOpacity={0.85}
+              accessibilityLabel="Panduan Pendidik"
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 12,
+                backgroundColor: 'rgba(255,255,255,0.16)',
+                borderWidth: 1,
+                borderColor: 'rgba(255,255,255,0.28)',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}
+            >
+              <Ionicons name="help-circle-outline" size={21} color="#FFFFFF" />
+            </TouchableOpacity>
           </View>
         </LinearGradient>
 
+        {/* Kartu Mulai Cepat Pendidik (3 Langkah Praktis — Gaya SaaS Profesional) */}
+        <TeacherQuickstartCard
+          navigation={navigation}
+          onFocusAnalytics={() => {
+            try {
+              scrollViewRef.current?.scrollTo?.({
+                y: Math.max(0, (analyticsYRef.current || 220) - 12),
+                animated: true,
+              });
+            } catch (e) {}
+          }}
+        />
+
         {/* 2x2 KPI Grid */}
-        <View style={styles.kpiGrid}>
+        <View
+          style={styles.kpiGrid}
+          onLayout={(e) => {
+            analyticsYRef.current = e.nativeEvent.layout.y;
+          }}
+        >
           {[
             {
               label: 'Siswa Satu Sekolah',

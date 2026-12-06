@@ -22,6 +22,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { COLORS, GRADE_THEME, UI } from '../theme/colors';
 import { useSyncState } from '../context/SyncStateContext';
 import { useTheme } from '../context/ThemeContext';
+import { useOnboarding } from '../context/OnboardingContext';
+import { StudentMissionCard } from '../components/OnboardingComponents';
 import { T, useContentTranslationTick } from '../i18n/LiveTranslatorContext';
 import { getDynamicText, translateChapterFullObject, translateChapterMetaObject, translatePdfDocObject } from '../i18n/content-translator';
 import AvatarRenderer, { getPreferredFirstName } from '../components/AvatarRenderer';
@@ -137,6 +139,7 @@ export default function DashboardScreen({ navigation }) {
     addXP,
   } = useSyncState();
   const { theme, languageCode, t, tr, fs, borderWidth, localizeContent, localizeLeague } = useTheme();
+  const ob = useOnboarding();
   const trTick = useContentTranslationTick();
   const [refreshing, setRefreshing] = useState(false);
   const [syncToast, setSyncToast] = useState(null);
@@ -383,6 +386,13 @@ export default function DashboardScreen({ navigation }) {
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <TouchableOpacity
+              onPress={() => ob?.openGuideModal?.()}
+              style={[styles.headerIconBtn, { backgroundColor: theme.card, borderColor: theme.border }]}
+              accessibilityLabel="Panduan EkoPuncak"
+            >
+              <Ionicons name="help-circle-outline" size={20} color={theme.text} />
+            </TouchableOpacity>
+            <TouchableOpacity
               onPress={() => setNotifModalOpen(true)}
               style={[styles.headerIconBtn, { backgroundColor: theme.card, borderColor: theme.border }]}
               accessibilityLabel="Notifikasi"
@@ -466,8 +476,13 @@ export default function DashboardScreen({ navigation }) {
           </TouchableOpacity>
         </LinearGradient>
 
+        {/* Kartu Misi Pendaki Pemula (Onboarding Siswa) */}
+        {user.role !== 'teacher' ? <StudentMissionCard navigation={navigation} /> : null}
+
         {/* Kartu Ringkas Tugas & Pengumuman Guru / Gabung Kelas 6 Digit (Khusus Siswa) */}
-        {user.role !== 'teacher' ? <StudentClassBannerCard studentId={user.id} /> : null}
+        {user.role !== 'teacher' ? (
+          <StudentClassBannerCard studentId={user.id} focusTick={ob?.classCodeFocusTick || 0} />
+        ) : null}
 
         {/* Kartu Kompak Modern: Rentetan Belajar + Target XP Harian */}
         <View style={[styles.surfaceCard, { backgroundColor: theme.card, borderColor: theme.border }]}>

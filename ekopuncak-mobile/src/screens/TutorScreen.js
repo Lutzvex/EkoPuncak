@@ -37,6 +37,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { COLORS, UI } from '../theme/colors';
 import { useSyncState } from '../context/SyncStateContext';
 import { useTheme } from '../context/ThemeContext';
+import { useOnboarding } from '../context/OnboardingContext';
 import { T, useContentTranslationTick } from '../i18n/LiveTranslatorContext';
 import { translateChapterMetaObject } from '../i18n/content-translator';
 import { generateTutorReply, transcribeAudio } from '../config/ai-config';
@@ -150,6 +151,7 @@ export default function TutorScreen({ route }) {
   } = useSyncState();
 
   const { theme, isDark, languageCode, t, tr, fs } = useTheme();
+  const ob = useOnboarding();
   const trTick = useContentTranslationTick();
   const isTeacher = state?.user?.role === 'teacher';
   const [teacherContext, setTeacherContext] = useState(null);
@@ -753,6 +755,10 @@ export default function TutorScreen({ route }) {
       setAttachedChapter(null);
     }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+
+    if (!isTeacher && ob && typeof ob.completeMission === 'function') {
+      ob.completeMission('ekotutor');
+    }
 
     const reqThreadId = activeSession.id;
     const userMsgCount = (activeSession.messages || []).filter((m) => m.role === 'user').length;
@@ -1478,6 +1484,49 @@ export default function TutorScreen({ route }) {
                 )}
               </View>
             )}
+
+            {/* 2 Starter Prompt Chips Siap Ketuk (Onboarding Siswa saat chat masih kosong) */}
+            {!isTeacher &&
+              !isThinkingInActiveThread &&
+              !(activeSession?.messages || []).some((m) => m && m.role === 'user') && (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+                  {[
+                    'Jelaskan rumus elastisitas secara singkat',
+                    'Contoh jurnal penyesuaian perlengkapan',
+                  ].map((promptText) => (
+                    <TouchableOpacity
+                      key={promptText}
+                      activeOpacity={0.85}
+                      onPress={() => sendMessage(promptText)}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 6,
+                        minHeight: 44,
+                        paddingHorizontal: 12,
+                        paddingVertical: 8,
+                        borderRadius: 12,
+                        borderWidth: 1,
+                        backgroundColor: isDark ? 'rgba(16,185,129,0.16)' : '#ECFDF5',
+                        borderColor: isDark ? 'rgba(52,211,153,0.4)' : '#A7F3D0',
+                        flexShrink: 1,
+                      }}
+                    >
+                      <Ionicons name="sparkles-outline" size={14} color={isDark ? '#6EE7B7' : '#047857'} />
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          fontWeight: '800',
+                          color: isDark ? '#D1FAE5' : '#065F46',
+                          flexShrink: 1,
+                        }}
+                      >
+                        {promptText}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              )}
 
             {/* Input Teks Multi-Baris */}
             <TextInput

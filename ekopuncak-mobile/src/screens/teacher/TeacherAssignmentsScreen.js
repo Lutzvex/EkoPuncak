@@ -18,6 +18,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { UI } from '../../theme/colors';
 import { useSyncState } from '../../context/SyncStateContext';
 import { useTheme } from '../../context/ThemeContext';
+import { useOnboarding } from '../../context/OnboardingContext';
 import {
   createQuickAnnouncement,
   getClassStudentsWithProgress,
@@ -27,9 +28,10 @@ import {
   listTeacherClasses,
 } from '../../utils/teacher-service';
 
-export default function TeacherAssignmentsScreen() {
+export default function TeacherAssignmentsScreen({ route }) {
   const { state } = useSyncState();
   const { theme } = useTheme();
+  const ob = useOnboarding();
   const insets = useSafeAreaInsets();
   const user = state?.user || {};
 
@@ -64,6 +66,7 @@ export default function TeacherAssignmentsScreen() {
       setClasses(clsList);
       setAssignments(asgList);
       setAnnouncements(annList);
+      ob?.syncTeacherContext?.({ classes: clsList, assignments: asgList, announcements: annList });
       if (!annClassId && clsList.length) setAnnClassId(clsList[0].id);
 
       const [subs, rosterArr] = await Promise.all([
@@ -82,6 +85,13 @@ export default function TeacherAssignmentsScreen() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    if (route?.params?.openAnnouncement && classes.length > 0) {
+      if (!annClassId) setAnnClassId(classes[0].id);
+      setAnnOpen(true);
+    }
+  }, [route?.params?.openAnnouncement, route?.params?.ts, classes, annClassId]);
 
   const handleSendAnnouncement = async () => {
     if (!annClassId || !annTitle.trim()) {
@@ -103,6 +113,7 @@ export default function TeacherAssignmentsScreen() {
     setAnnOpen(false);
     setAnnTitle('');
     setAnnBody('');
+    ob?.completeTeacherStep?.('assign_task');
     Alert.alert('Terkirim!', 'Pengumuman langsung tampil di Beranda siswa kelas tersebut.');
     loadData();
   };

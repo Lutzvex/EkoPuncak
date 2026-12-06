@@ -19,6 +19,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { UI } from '../../theme/colors';
 import { useSyncState } from '../../context/SyncStateContext';
 import { useTheme } from '../../context/ThemeContext';
+import { useOnboarding } from '../../context/OnboardingContext';
 import AvatarRenderer from '../../components/AvatarRenderer';
 import LeagueRankEmblem from '../../components/LeagueRankEmblem';
 import {
@@ -27,9 +28,10 @@ import {
   listTeacherClasses,
 } from '../../utils/teacher-service';
 
-export default function TeacherClassesScreen() {
+export default function TeacherClassesScreen({ route }) {
   const { state } = useSyncState();
   const { theme } = useTheme();
+  const ob = useOnboarding();
   const insets = useSafeAreaInsets();
   const user = state?.user || {};
 
@@ -61,6 +63,7 @@ export default function TeacherClassesScreen() {
     try {
       const list = await listTeacherClasses(user.id);
       setClasses(list);
+      ob?.syncTeacherContext?.({ classes: list });
       const targetId = activeClassId && list.some((c) => c.id === activeClassId)
         ? activeClassId
         : (list[0]?.id || '');
@@ -74,6 +77,12 @@ export default function TeacherClassesScreen() {
   useEffect(() => {
     loadClasses();
   }, [loadClasses]);
+
+  useEffect(() => {
+    if (route?.params?.openCreate) {
+      setCreateOpen(true);
+    }
+  }, [route?.params?.openCreate, route?.params?.ts]);
 
   const handleCreateClass = async () => {
     if (!newName.trim()) {
@@ -91,6 +100,9 @@ export default function TeacherClassesScreen() {
     }
     setCreateOpen(false);
     setNewName('');
+    ob?.completeTeacherStep?.('create_class', {
+      classes: res.data ? [res.data, ...classes.filter((c) => c.id !== res.data.id)] : classes,
+    });
     Alert.alert('Kelas Dibuat!', `Kode Gabung 6 Digit: ${res.data.join_code}`);
     setActiveClassId(res.data.id);
     loadClasses();

@@ -21,6 +21,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { COLORS, GRADE_THEME } from '../theme/colors';
 import { useSyncState } from '../context/SyncStateContext';
 import { useTheme } from '../context/ThemeContext';
+import { useOnboarding } from '../context/OnboardingContext';
 import { LANGUAGES, REGIONS, translate } from '../i18n/translations';
 import { T, useLiveTranslator } from '../i18n/LiveTranslatorContext';
 import { CHAPTERS } from '../data/curriculum-data';
@@ -96,6 +97,7 @@ export default function SettingsScreen({ navigation }) {
     showToast,
   } = useTheme();
   const { tr } = useLiveTranslator();
+  const ob = useOnboarding();
   const insets = useSafeAreaInsets();
 
   const user = state?.user || {};
@@ -878,6 +880,28 @@ export default function SettingsScreen({ navigation }) {
               <Text style={{ fontSize: sFont(12), fontWeight: '600', color: theme.muted, lineHeight: 18 }}>
                 {t('settings.helpSub')}
               </Text>
+              <TouchableOpacity
+                onPress={() => ob?.openGuideModal?.()}
+                activeOpacity={0.85}
+                style={{
+                  marginTop: 10,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                  minHeight: 44,
+                  borderRadius: 12,
+                  backgroundColor: theme.isDark ? 'rgba(16,185,129,0.18)' : '#ECFDF5',
+                  borderWidth: 1,
+                  borderColor: theme.isDark ? 'rgba(52,211,153,0.4)' : '#A7F3D0',
+                  paddingHorizontal: 14,
+                }}
+              >
+                <Ionicons name="map-outline" size={17} color={theme.isDark ? '#6EE7B7' : '#047857'} />
+                <Text style={{ fontSize: sFont(13), fontWeight: '800', color: theme.isDark ? '#6EE7B7' : '#047857' }}>
+                  Buka Panduan EkoPuncak
+                </Text>
+              </TouchableOpacity>
             </View>
             {FAQ_ITEMS.map((item) => {
               const open = Boolean(openFaq[item.id]);

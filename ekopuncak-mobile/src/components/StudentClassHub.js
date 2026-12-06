@@ -229,12 +229,21 @@ function StudentAssignmentQuizModal({ assignment, studentId, onClose, onSubmitte
   );
 }
 
-export function StudentClassBannerCard({ studentId }) {
+export function StudentClassBannerCard({ studentId, focusTick = 0 }) {
   const { theme, t } = useTheme();
   const [feed, setFeed] = useState({ classes: [], assignments: [], submissions: [], announcements: [] });
   const [joinCode, setJoinCode] = useState('');
   const [joining, setJoining] = useState(false);
   const [activeAssignment, setActiveAssignment] = useState(null);
+  const codeInputRef = React.useRef(null);
+
+  useEffect(() => {
+    if (focusTick > 0) {
+      setTimeout(() => {
+        try { codeInputRef.current?.focus?.(); } catch (e) {}
+      }, 260);
+    }
+  }, [focusTick]);
 
   const load = useCallback(async () => {
     if (!studentId) return;
@@ -280,6 +289,7 @@ export function StudentClassBannerCard({ studentId }) {
         </View>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <TextInput
+            ref={codeInputRef}
             value={joinCode}
             onChangeText={(v) => setJoinCode(v.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 6))}
             placeholder={t('class.codePlaceholder')}

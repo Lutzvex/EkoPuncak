@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { NavigationContainer } from '@react-navigation/native';
+import { createNavigationContainerRef, NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
@@ -23,6 +23,8 @@ try {
 
 import { SyncStateProvider, useSyncState } from './src/context/SyncStateContext';
 import { ThemeProvider, useTheme } from './src/context/ThemeContext';
+import { OnboardingProvider } from './src/context/OnboardingContext';
+import { AdaptiveGuideModal, StudentSetupModal } from './src/components/OnboardingComponents';
 import AvatarStudioModal from './src/components/AvatarStudioModal';
 import BrandLogo from './src/components/BrandLogo';
 import CompleteGoogleProfileModal from './src/components/CompleteGoogleProfileModal';
@@ -52,6 +54,7 @@ import TeacherProfileScreen from './src/screens/teacher/TeacherProfileScreen';
 const Tab = createBottomTabNavigator();
 const TeacherTab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
+const navigationRef = createNavigationContainerRef();
 
 const isOAuthCallbackUrl = (url) =>
   typeof url === 'string' && /^ekopuncak:\/\/auth-callback(?:[/?#]|$)/i.test(url.trim());
@@ -383,7 +386,7 @@ function RootNavigator() {
   return (
     <>
       <StatusBar style={theme.statusBarStyle} />
-      <NavigationContainer linking={NAV_LINKING}>
+      <NavigationContainer ref={navigationRef} linking={NAV_LINKING}>
         <Stack.Navigator screenOptions={{ headerShown: false }}>
           {!state?.user?.id ? (
             <>
@@ -429,8 +432,11 @@ function RootNavigator() {
             visible={widgetPromptOpen}
             onClose={() => setWidgetPromptOpen(false)}
           />
+          <StudentSetupModal />
         </>
       ) : null}
+
+      {state?.user?.id ? <AdaptiveGuideModal navigationRef={navigationRef} /> : null}
     </>
   );
 }
@@ -441,7 +447,9 @@ export default function App() {
       <SafeAreaProvider>
         <ThemeProvider>
           <SyncStateProvider>
-            <RootNavigator />
+            <OnboardingProvider>
+              <RootNavigator />
+            </OnboardingProvider>
           </SyncStateProvider>
         </ThemeProvider>
       </SafeAreaProvider>

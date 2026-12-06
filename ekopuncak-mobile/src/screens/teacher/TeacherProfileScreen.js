@@ -18,6 +18,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { UI } from '../../theme/colors';
 import { useSyncState } from '../../context/SyncStateContext';
 import { useTheme } from '../../context/ThemeContext';
+import { useOnboarding } from '../../context/OnboardingContext';
 import TeacherAvatar, { TeacherAvatarModal } from '../../components/TeacherAvatar';
 import AccountSecurityCard from '../../components/AccountSecurityCard';
 import BrandLogo from '../../components/BrandLogo';
@@ -37,6 +38,7 @@ import {
 export default function TeacherProfileScreen() {
   const { state, updateProfile, signOut, deleteAccount } = useSyncState();
   const { theme, themeMode, setThemeMode } = useTheme();
+  const ob = useOnboarding();
   const insets = useSafeAreaInsets();
   const user = state?.user || {};
 
@@ -207,6 +209,36 @@ export default function TeacherProfileScreen() {
 
           <TouchableOpacity disabled={saving} onPress={handleSave} style={styles.saveBtn} activeOpacity={0.85}>
             <Text style={styles.saveBtnTxt}>{saving ? 'Menyimpan…' : 'Simpan Perubahan'}</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Panduan Pendidik & Mulai Cepat */}
+        <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+          <Text style={[styles.secTitle, { color: theme.text }]}>Panduan Pendidik &amp; Mulai Cepat</Text>
+          <Text style={{ fontSize: 12, fontWeight: '600', color: theme.muted, lineHeight: 18 }}>
+            Lihat Skenario 5 Menit Pertama di Kelas, ringkasan fitur inti Portal Guru, atau tampilkan kembali kartu Mulai Cepat Pendidik.
+          </Text>
+          <TouchableOpacity
+            onPress={() => ob?.openGuideModal?.()}
+            activeOpacity={0.85}
+            style={{
+              marginTop: 6,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 8,
+              minHeight: 44,
+              borderRadius: 12,
+              backgroundColor: theme.isDark ? 'rgba(16,185,129,0.18)' : '#ECFDF5',
+              borderWidth: 1,
+              borderColor: theme.isDark ? 'rgba(52,211,153,0.4)' : '#A7F3D0',
+              paddingHorizontal: 14,
+            }}
+          >
+            <Ionicons name="book-outline" size={17} color={theme.isDark ? '#6EE7B7' : '#047857'} />
+            <Text style={{ fontSize: 13, fontWeight: '800', color: theme.isDark ? '#6EE7B7' : '#047857' }}>
+              Buka Panduan Pendidik
+            </Text>
           </TouchableOpacity>
         </View>
 
