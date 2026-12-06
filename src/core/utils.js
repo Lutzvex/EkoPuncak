@@ -593,6 +593,10 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
   u.quiz = (el, questions, opts = {}) => {
     const t = (k, p) => (EK.t ? EK.t(k, p) : k);
     const lc = (txt, id) => (EK.i18n && EK.i18n.localizeContent ? EK.i18n.localizeContent(txt, id || null) : txt);
+    const showOrig = Boolean(opts.showOriginal);
+    const ct = EK.contentTranslator;
+    const trAttr = (txt, extra = {}) => (!showOrig && ct && typeof ct.trAttrs === 'function' ? ct.trAttrs(txt, extra) : '');
+    const trText = (txt) => (!showOrig && ct && typeof ct.getCached === 'function' ? ct.getCached(null, txt) : txt);
     const qs = questions.map(u.prepQ);
     const xpPer = opts.xpPer ?? 25;
     const KEYS = ['A', 'B', 'C', 'D', 'E'];
@@ -600,6 +604,8 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
     const render = () => {
       const q = qs[idx];
+      const dispQ = trText(q.q);
+      const dispOpts = q.opts.map((o) => trText(o));
       el.innerHTML = `
         <div class="flex items-center justify-between gap-2 mb-3">
           <div class="flex items-center gap-2">
@@ -609,17 +615,20 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         </div>
         <div class="prog sm mb-5"><span style="width:${((idx + 0.15) / qs.length) * 100}%"></span></div>
         <div class="q-card mb-4">
-          <p class="q-text">${u.esc(q.q)}</p>
+          <p class="q-text"${trAttr(q.q)}>${u.esc(dispQ)}</p>
         </div>
         <div class="stack-3" data-opts>
           ${q.opts.map((o, i) => `
             <button class="opt" data-i="${i}">
               <span class="key">${KEYS[i]}</span>
-              <span class="flex-1">${u.esc(o)}</span>
+              <span class="flex-1"${trAttr(o)}>${u.esc(dispOpts[i])}</span>
             </button>`).join('')}
         </div>
         <div class="fb mt-4"></div>`;
       u.icons(el);
+      if (!showOrig && ct && typeof ct.bindExplicitElements === 'function') {
+        ct.bindExplicitElements(el);
+      }
       u.$$('.opt', el).forEach((b) => b.addEventListener('click', () => answer(+b.dataset.i, b)));
     };
 
@@ -636,22 +645,23 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       opts.onAnswer && opts.onAnswer(ok, q, btn);
 
       const last = idx === qs.length - 1;
-      const steps = Array.isArray(q.solution) && q.solution.length
-        ? q.solution.map((s) => u.esc(s))
-        : (q.exp || q.explanation ? [u.esc(q.exp || q.explanation)] : [u.esc(lc('Evaluasi hubungan antarvariabel ekonomi sesuai teori.', 'quiz:fallbackExp'))]);
+      const rawSteps = Array.isArray(q.solution) && q.solution.length
+        ? q.solution
+        : (q.exp || q.explanation ? [q.exp || q.explanation] : [t('common.quizFallbackExp')]);
+      const ansText = trText(q.opts[q.a]);
       u.$('.fb', el).innerHTML = `
         <div class="feedback ${ok ? 'ok' : 'bad'}">
           <div class="feedback-title">
             <span class="fb-ic"><i data-lucide="${ok ? 'circle-check' : 'circle-x'}"></i></span>
             <div>
               <div>${u.esc(ok ? t('qb.correct') : t('qb.wrong'))}</div>
-              <div class="t-xs fw-7 c-muted">${u.esc(t('common.answerKeyLabel'))}: <b>${KEYS[q.a]}. ${u.esc(q.opts[q.a])}</b></div>
+              <div class="t-xs fw-7 c-muted">${u.esc(t('common.answerKeyLabel'))}: <b${trAttr(q.opts[q.a], { prefix: `${KEYS[q.a]}. ` })}>${KEYS[q.a]}. ${u.esc(ansText)}</b></div>
             </div>
           </div>
           <div class="card card-pad-sm mt-3" style="background:var(--bg-card)">
             <div class="eyebrow mb-2">${u.esc(t('common.solutionHeading'))}</div>
             <div class="steps">
-              ${steps.map((s) => `<div class="step"><div class="step-body">${s}</div></div>`).join('')}
+              ${rawSteps.map((s) => `<div class="step"><div class="step-body"${trAttr(s)}>${u.esc(trText(s))}</div></div>`).join('')}
             </div>
           </div>
           <div class="flex justify-end mt-4">
@@ -662,6 +672,9 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           </div>
         </div>`;
       u.icons(el);
+      if (!showOrig && ct && typeof ct.bindExplicitElements === 'function') {
+        ct.bindExplicitElements(el);
+      }
       u.$('.next', el).addEventListener('click', () => { if (last) finish(); else { idx++; render(); } });
     };
 

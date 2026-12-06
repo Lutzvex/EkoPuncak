@@ -58,7 +58,7 @@ EK.views = EK.views || {};
       host.innerHTML = `
         <div class="modal-body text-center p-6 stack-4">
           <div class="ic-box lg mx-auto t-gold solid"><i data-lucide="zap"></i></div>
-          <div class="badge t-gold mx-auto">SPEEDRUN 3 MENIT SELESAI · KELAS ${g}</div>
+          <div class="badge t-gold mx-auto">SPEEDRUN 3 MIN · ${u.esc((EK.t ? EK.t('common.gradeLabel', { grade: g }) : `Kelas ${g}`).toUpperCase())}</div>
           <h3 class="h-page c-ink">${correct} Soal Terjawab Benar!</h3>
           <p class="c-muted fw-7">${runInfo.isRecord ? 'REKOR PRIBADI BARU TERCATAT DI PAPAN KELAS!' : 'Terus latih kecepatan hitung & kurvamu untuk memecahkan rekor kelas!'}</p>
           <div class="cols-3">
@@ -85,7 +85,7 @@ EK.views = EK.views || {};
         <div class="tryout-head t-gold">
           <div class="ic-box sm solid"><i data-lucide="zap"></i></div>
           <div class="min-w-0 flex-1">
-            <div class="eyebrow">Speedrun Hitungan &amp; Kurva (3 Menit) · Kelas ${g}</div>
+            <div class="eyebrow">Speedrun · ${u.esc(EK.t ? EK.t('common.gradeLabel', { grade: g }) : `Kelas ${g}`)}</div>
             <h3 class="h-card c-ink">Soal #${idx + 1} · Benar: <b class="c-green">${correct}</b> · Salah: <b class="c-red">${wrong}</b></h3>
           </div>
           <div class="timer ${timeLeft <= 20 ? 'warn' : ''}" data-sr-timerbox>
@@ -96,7 +96,7 @@ EK.views = EK.views || {};
         </div>
         <div class="modal-body stack-4">
           <div class="flex items-center justify-between flex-wrap gap-2">
-            <span class="badge t-sky">${u.esc(curQ.tag || `Kelas ${g}`)}</span>
+            <span class="badge t-sky">${u.esc(curQ.tag || (EK.t ? EK.t('common.gradeLabel', { grade: g }) : `Kelas ${g}`))}</span>
             <span class="badge t-gold">+12 XP per jawaban benar · Tanpa batas jumlah soal!</span>
           </div>
           <div class="q-card"><p class="q-text">${u.esc(curQ.q)}</p></div>
@@ -199,7 +199,7 @@ EK.views = EK.views || {};
         <div class="tryout-head" style="background:var(--red-s)">
           <div class="ic-box sm solid t-red"><i data-lucide="crosshair"></i></div>
           <div class="min-w-0 flex-1">
-            <div class="eyebrow">Sudden Death HOTS (1 Nyawa) · Kelas ${g}</div>
+            <div class="eyebrow">Sudden Death HOTS · ${u.esc(EK.t ? EK.t('common.gradeLabel', { grade: g }) : `Kelas ${g}`)}</div>
             <h3 class="h-card c-ink">Streak: ${streak} · Multiplier: <b class="c-orange">×${mult}</b> · Skor: <b>${scorePts}</b></h3>
           </div>
           <span class="badge t-red"><i data-lucide="heart" class="ic-xs"></i><span>1 Nyawa</span></span>
@@ -207,7 +207,7 @@ EK.views = EK.views || {};
         </div>
         <div class="modal-body stack-4">
           <div class="flex items-center justify-between flex-wrap gap-2">
-            <span class="badge t-indigo">${u.esc(curQ.tag || `HOTS Kelas ${g}`)}</span>
+            <span class="badge t-indigo">${u.esc(curQ.tag || `HOTS · ${EK.t ? EK.t('common.gradeLabel', { grade: g }) : `Kelas ${g}`}`)}</span>
             <span class="t-xs fw-8 c-muted">Salah 1 kali langsung gugur! Multiplier naik di streak 3 (×1.5), 6 (×2), 10 (×3).</span>
           </div>
           <div class="q-card"><p class="q-text">${u.esc(curQ.q)}</p></div>
@@ -1151,14 +1151,7 @@ EK.views = EK.views || {};
     const unsubChange = store.on('change', () => safeRender());
     const unsubLang = store.on('language', () => safeRender());
     const unsubGrade = store.on('grade', () => { loadCloudData(); });
-    let lbCtTimer = null;
-    const unsubContentTr = EK.contentTranslator && typeof EK.contentTranslator.onUpdate === 'function'
-      ? EK.contentTranslator.onUpdate((ev) => {
-          if (destroyed || !ev || (!ev.count && !ev.retryReady)) return;
-          clearTimeout(lbCtTimer);
-          lbCtTimer = setTimeout(() => safeRender(), 120);
-        })
-      : () => {};
+    // Anti-kedip: terjemahan asinkron menempel in-place tanpa memanggil safeRender() penuh
     const onProgressUpdated = () => safeRender();
     window.addEventListener('eko:progress-updated', onProgressUpdated);
     const unsubRt = (EK.db && EK.db.realtime && typeof EK.db.realtime.subscribeProfilesAndMountain === 'function')
@@ -1169,13 +1162,11 @@ EK.views = EK.views || {};
 
     return () => {
       destroyed = true;
-      clearTimeout(lbCtTimer);
       window.removeEventListener('eko:progress-updated', onProgressUpdated);
       unsubLb();
       unsubChange();
       try { unsubLang(); } catch (e) {}
       try { unsubGrade(); } catch (e) {}
-      try { unsubContentTr(); } catch (e) {}
       try { unsubRt(); } catch (e) {}
     };
   };

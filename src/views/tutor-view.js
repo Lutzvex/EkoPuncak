@@ -1064,7 +1064,7 @@ EK.views = EK.views || {};
             <!-- 1 Topbar Tipis Minimalis (52px) -->
             <header class="tutor-topbar-slim">
               <div class="tutor-topbar-left">
-                <button type="button" data-toggle-history-drawer class="tutor-top-icon-btn" title="Riwayat Obrolan" aria-label="Buka Riwayat Obrolan">
+                <button type="button" data-toggle-history-drawer class="tutor-top-icon-btn" title="${u.esc(t('tutor.historyTitle'))}" aria-label="${u.esc(t('tutor.openHistoryAria'))}">
                   <i data-lucide="panel-left"></i>
                 </button>
                 <button type="button" data-new-chat-btn class="tutor-top-icon-btn" title="${u.esc(t('tutor.newChat'))}" aria-label="${u.esc(t('tutor.newChat'))}">
@@ -1104,14 +1104,14 @@ EK.views = EK.views || {};
               ${
                 !isTeacher
                   ? `
-                <div class="tutor-starter-chips" data-tutor-starter-chips hidden aria-label="Contoh pertanyaan siap ketuk">
-                  <button type="button" class="tutor-starter-chip" data-chip="Jelaskan rumus elastisitas secara singkat">
+                <div class="tutor-starter-chips" data-tutor-starter-chips hidden aria-label="${u.esc(t('tutor.starterAria'))}">
+                  <button type="button" class="tutor-starter-chip" data-chip="${u.esc(t('tutor.starterChip1'))}">
                     <i data-lucide="sparkles" class="ic-xs" aria-hidden="true"></i>
-                    <span>Jelaskan rumus elastisitas secara singkat</span>
+                    <span data-i18n-static="true">${u.esc(t('tutor.starterChip1'))}</span>
                   </button>
-                  <button type="button" class="tutor-starter-chip" data-chip="Contoh jurnal penyesuaian perlengkapan">
+                  <button type="button" class="tutor-starter-chip" data-chip="${u.esc(t('tutor.starterChip2'))}">
                     <i data-lucide="sparkles" class="ic-xs" aria-hidden="true"></i>
-                    <span>Contoh jurnal penyesuaian perlengkapan</span>
+                    <span data-i18n-static="true">${u.esc(t('tutor.starterChip2'))}</span>
                   </button>
                 </div>`
                   : ''
@@ -1140,29 +1140,29 @@ EK.views = EK.views || {};
                   <div class="tutor-composer-bar">
                     <div class="tutor-composer-left">
                       <div class="tutor-plus-wrap">
-                        <button type="button" class="tutor-icon-btn tutor-plus-btn" data-plus-btn title="Lampirkan Foto, Materi, atau Bab Kurikulum" aria-label="Tambah lampiran" aria-expanded="false">
+                        <button type="button" class="tutor-icon-btn tutor-plus-btn" data-plus-btn title="${u.esc(t('tutor.attachTitle'))}" aria-label="${u.esc(t('tutor.attachAria'))}" aria-expanded="false">
                           <i data-lucide="plus"></i>
                         </button>
                         <div class="tutor-plus-popover" data-plus-popover hidden role="menu">
                           <button type="button" class="tutor-plus-item" data-pick-image role="menuitem">
                             <span class="tutor-plus-ico is-emerald"><i data-lucide="image"></i></span>
                             <span class="tutor-plus-txt">
-                              <b>Foto Soal / Gambar</b>
-                              <small>LKS, tabel akuntansi, atau kurva (JPG/PNG/WebP)</small>
+                              <b>${u.esc(t('tutor.attachImageTitle'))}</b>
+                              <small>${u.esc(t('tutor.attachImageDesc'))}</small>
                             </span>
                           </button>
                           <button type="button" class="tutor-plus-item" data-pick-doc role="menuitem">
                             <span class="tutor-plus-ico is-indigo"><i data-lucide="file-text"></i></span>
                             <span class="tutor-plus-txt">
-                              <b>Unggah File Materi (PDF / TXT)</b>
-                              <small>Ekstrak teks rangkuman hingga 12.000 karakter</small>
+                              <b>${u.esc(t('tutor.attachDocTitle'))}</b>
+                              <small>${u.esc(t('tutor.attachDocDesc'))}</small>
                             </span>
                           </button>
                           <button type="button" class="tutor-plus-item" data-pick-chapter role="menuitem">
                             <span class="tutor-plus-ico is-amber"><i data-lucide="book-open"></i></span>
                             <span class="tutor-plus-txt">
-                              <b>Sisipkan Bab Kurikulum</b>
-                              <small>Pilih bab Ekonomi Kelas 10, 11, atau 12</small>
+                              <b>${u.esc(t('tutor.attachChapterTitle'))}</b>
+                              <small>${u.esc(t('tutor.attachChapterSub'))}</small>
                             </span>
                           </button>
                         </div>
@@ -3336,20 +3336,9 @@ EK.views = EK.views || {};
     const unsubLang = store.on('language', () => {
       if (!destroyed) renderView();
     });
-    let tutorCtTimer = null;
-    const unsubContentTr = EK.contentTranslator && typeof EK.contentTranslator.onUpdate === 'function'
-      ? EK.contentTranslator.onUpdate((ev) => {
-          if (destroyed || !ev || (!ev.count && !ev.retryReady)) return;
-          const active = document.activeElement;
-          if (active && root.contains(active) && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) return;
-          clearTimeout(tutorCtTimer);
-          tutorCtTimer = setTimeout(() => { if (!destroyed) renderView(); }, 150);
-        })
-      : () => {};
 
     return () => {
       destroyed = true;
-      clearTimeout(tutorCtTimer);
       document.documentElement.classList.remove('tutor-immersive-active');
       speakingMsgIdx = -1;
       cancelActiveChatRequest({ showStoppedNotice: false });
@@ -3360,7 +3349,6 @@ EK.views = EK.views || {};
       if (typeof unsubCloudChat === 'function') unsubCloudChat();
       try { unsubGrade(); } catch (e) {}
       try { unsubLang(); } catch (e) {}
-      try { unsubContentTr(); } catch (e) {}
     };
   };
 })();

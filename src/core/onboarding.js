@@ -5,6 +5,9 @@ window.EK = window.EkoPuncak;
 
 (function () {
   const EK = window.EK;
+  const t = (k, p) => (EK.t ? EK.t(k, p) : k);
+  const locPhase = (g) => (EK.i18n && typeof EK.i18n.localizePhase === 'function' ? EK.i18n.localizePhase(g) : (g === 10 ? 'Fase E' : g === 11 ? 'Fase F1' : 'Fase F2'));
+  const locMtn = (name) => (EK.i18n && typeof EK.i18n.localizeMountainName === 'function' ? EK.i18n.localizeMountainName(name) : name);
 
   const LP_DEMO_KEY = 'ekopuncak_lp_hots_demo';
   const LP_DEMO_TTL_MS = 24 * 60 * 60 * 1000; // 24 jam
@@ -406,23 +409,10 @@ window.EK = window.EkoPuncak;
 
   function buildTeacherInviteText(cls) {
     const S = EK.store && typeof EK.store.get === 'function' ? EK.store.get() : null;
-    const teacherName = String((S && S.user && S.user.name) || 'Guru Ekonomi').trim();
-    const className = String((cls && cls.name) || 'Kelas Ekonomi').trim();
+    const teacherName = String((S && S.user && S.user.name) || t('tob.defaultTeacherName')).trim();
+    const className = String((cls && cls.name) || t('tob.defaultClassName')).trim();
     const joinCode = String((cls && cls.join_code) || '').trim().toUpperCase();
-    return [
-      `Halo siswa kelas ${className},`,
-      '',
-      'Silakan bergabung ke ruang kelas Ekonomi kita di EkoPuncak:',
-      'https://ekopuncak.my.id',
-      '',
-      'Langkah bergabung:',
-      '1. Buka https://ekopuncak.my.id lalu masuk atau daftar akun siswa.',
-      '2. Pilih "Punya kode kelas 6 digit?" pada layar awal atau kolom Gabung Kelas di Beranda.',
-      `3. Masukkan Kode Kelas: ${joinCode}`,
-      '',
-      'Terima kasih,',
-      teacherName,
-    ].join('\n');
+    return t('tob.inviteTemplate', { className, joinCode, teacherName });
   }
 
   async function copyTextSafe(text) {
@@ -462,7 +452,7 @@ window.EK = window.EkoPuncak;
       btnEl.dataset.origHtml = origHtml;
       btnEl.classList.add('is-copied');
       btnEl.setAttribute('data-copied', 'true');
-      btnEl.innerHTML = '<i data-lucide="check" class="ic-xs" aria-hidden="true"></i><span>Tersalin</span>';
+      btnEl.innerHTML = `<i data-lucide="check" class="ic-xs" aria-hidden="true"></i><span>${EK.u ? EK.u.esc(t('common.copied')) : t('common.copied')}</span>`;
       if (EK.u && typeof EK.u.icons === 'function') EK.u.icons(btnEl);
       clearTimeout(btnEl._copyResetTimer);
       btnEl._copyResetTimer = setTimeout(() => {
@@ -476,10 +466,10 @@ window.EK = window.EkoPuncak;
 
     if (EK.u && typeof EK.u.toast === 'function') {
       EK.u.toast(
-        ok ? 'Undangan kelas tersalin!' : `Kode Kelas: ${cls.join_code}`,
+        ok ? t('tob.inviteCopiedTitle') : t('tob.classCodeLabel', { code: cls.join_code }),
         {
           type: ok ? 'success' : 'info',
-          sub: `Pesan siap tempel ke WhatsApp kelas (Kode ${cls.join_code} · ekopuncak.my.id).`,
+          sub: t('tob.inviteCopiedSub', { code: cls.join_code }),
         }
       );
     }
@@ -544,35 +534,35 @@ window.EK = window.EkoPuncak;
         id: 'create_class',
         num: 1,
         icon: 'school',
-        title: 'Buat Ruang Kelas & Bagikan Kode 6 Digit',
+        title: t('tob.step1Title'),
         desc: hasClass
-          ? `Kelas aktif: ${primaryClass.name} (Kelas ${primaryClass.grade || 11}) · Kode ${primaryClass.join_code}`
-          : 'Buat rombel baru agar sistem menerbitkan Kode Kelas 6 Digit untuk siswa Anda.',
+          ? t('tob.step1DescActive', { name: primaryClass.name, grade: t('common.gradeLabel', { grade: primaryClass.grade || 11 }), code: primaryClass.join_code })
+          : t('tob.step1DescEmpty'),
         done: Boolean(teacherState.steps.create_class),
-        cta: hasClass ? 'Kelola Kelas' : 'Buat Kelas',
+        cta: hasClass ? t('tob.step1CtaManage') : t('tob.step1CtaCreate'),
       },
       {
         id: 'assign_task',
         num: 2,
         icon: 'clipboard-check',
-        title: 'Kirim Tugas HOTS atau Pengumuman',
-        desc: 'Distribusikan paket latihan HOTS berbatas KKTP atau kirim materi dan pengumuman kelas.',
+        title: t('tob.step2Title'),
+        desc: t('tob.step2Desc'),
         done: Boolean(teacherState.steps.assign_task),
-        cta: 'Buat Tugas',
+        cta: t('tob.step2Cta'),
       },
       {
         id: 'view_analytics',
         num: 3,
         icon: 'bar-chart-3',
-        title: 'Tinjau Analitik Progres Siswa',
-        desc: 'Pantau penguasaan kelas, peta kelemahan bab, dan kesiapan belajar siswa secara real-time.',
+        title: t('tob.step3Title'),
+        desc: t('tob.step3Desc'),
         done: Boolean(teacherState.steps.view_analytics),
-        cta: 'Tinjau Analitik',
+        cta: t('tob.step3Cta'),
       },
     ];
 
     containerEl.innerHTML = `
-      <section class="tob-card${isAllDone ? ' is-complete' : ''}${isCollapsed ? ' is-collapsed' : ''}" data-tob-card aria-label="Mulai Cepat Pendidik">
+      <section class="tob-card${isAllDone ? ' is-complete' : ''}${isCollapsed ? ' is-collapsed' : ''}" data-tob-card data-i18n-static="true" aria-label="${u.esc(t('tob.title'))}">
         <div class="tob-accent-bar" aria-hidden="true"></div>
 
         <div class="tob-head">
@@ -582,16 +572,12 @@ window.EK = window.EkoPuncak;
             </div>
             <div class="tob-head-copy">
               <div class="tob-badge-row">
-                <span class="tob-portal-badge">Portal Pendidik</span>
-                <span class="tob-progress-pill tabular" aria-label="Progres ${doneCount} dari 3 langkah">${isAllDone ? '3/3 Selesai' : `${doneCount}/3 Langkah`}</span>
+                <span class="tob-portal-badge">${u.esc(t('tob.portalBadge'))}</span>
+                <span class="tob-progress-pill tabular" aria-label="${u.esc(t('tob.progAria', { done: doneCount }))}">${u.esc(isAllDone ? t('tob.allDonePill') : t('tob.stepsPill', { done: doneCount }))}</span>
               </div>
-              <h2 class="tob-title">${isAllDone ? 'Ruang kelas Anda siap digunakan' : 'Mulai Cepat Pendidik'}</h2>
+              <h2 class="tob-title">${u.esc(isAllDone ? t('tob.titleReady') : t('tob.title'))}</h2>
               <p class="tob-subtitle">
-                ${
-                  isAllDone
-                    ? 'Seluruh langkah persiapan dasar telah terpenuhi. Anda dapat memantau kelas, tugas, dan analitik siswa kapan saja.'
-                    : 'Selamat datang di Portal Pendidik — siapkan ruang kelas Anda dalam hitungan menit.'
-                }
+                ${u.esc(isAllDone ? t('tob.subReady') : t('tob.subStart'))}
               </p>
             </div>
           </div>
@@ -602,23 +588,23 @@ window.EK = window.EkoPuncak;
               class="tob-ctrl-btn"
               data-tob-toggle-collapse
               aria-expanded="${!isCollapsed}"
-              aria-label="${isCollapsed ? 'Tampilkan langkah Mulai Cepat Pendidik' : 'Lipat kartu Mulai Cepat Pendidik'}"
+              aria-label="${u.esc(isCollapsed ? t('tob.expandAria') : t('tob.collapseAria'))}"
             >
               <i data-lucide="${isCollapsed ? 'chevron-down' : 'chevron-up'}" class="ic-xs" aria-hidden="true"></i>
-              <span>${isCollapsed ? 'Tampilkan' : 'Lipat'}</span>
+              <span>${u.esc(isCollapsed ? t('tob.showBtn') : t('tob.collapseBtn'))}</span>
             </button>
             ${
               isAllDone
                 ? `<button type="button" class="btn btn-primary btn-sm tob-close-ready-btn" data-tob-dismiss>
                      <i data-lucide="check" class="ic-xs" aria-hidden="true"></i>
-                     <span>Tutup Panduan</span>
+                     <span>${u.esc(t('tob.closeGuideBtn'))}</span>
                    </button>`
-                : `<button type="button" class="tob-dismiss-btn" data-tob-dismiss aria-label="Sembunyikan kartu Mulai Cepat Pendidik">Sembunyikan</button>`
+                : `<button type="button" class="tob-dismiss-btn" data-tob-dismiss aria-label="${u.esc(t('tob.hideAria'))}">${u.esc(t('tob.hideBtn'))}</button>`
             }
           </div>
         </div>
 
-        <div class="tob-prog-wrap" role="progressbar" aria-valuenow="${doneCount}" aria-valuemin="0" aria-valuemax="3" aria-label="Progres persiapan Portal Pendidik">
+        <div class="tob-prog-wrap" role="progressbar" aria-valuenow="${doneCount}" aria-valuemin="0" aria-valuemax="3" aria-label="${u.esc(t('tob.progBarAria'))}">
           <div class="tob-prog-track">
             <div class="tob-prog-fill" style="width:${pct}%"></div>
           </div>
@@ -641,7 +627,7 @@ window.EK = window.EkoPuncak;
                     <div class="tob-step-copy">
                       <div class="tob-step-title-line">
                         <span class="tob-step-title">${u.esc(step.title)}</span>
-                        ${step.done ? '<span class="tob-step-done-pill">Selesai</span>' : ''}
+                        ${step.done ? `<span class="tob-step-done-pill">${u.esc(t('tob.doneTag'))}</span>` : ''}
                       </div>
                       <p class="tob-step-desc">${u.esc(step.desc)}</p>
                     </div>
@@ -651,13 +637,13 @@ window.EK = window.EkoPuncak;
                         isClassStep && hasClass
                           ? `<button type="button" class="tob-invite-btn" data-tob-copy-invite>
                                <i data-lucide="copy" class="ic-xs" aria-hidden="true"></i>
-                               <span>Salin Undangan Kelas</span>
+                               <span>${u.esc(t('tob.copyInviteBtn'))}</span>
                              </button>`
                           : ''
                       }
                       ${
                         isTaskStep && !step.done
-                          ? `<button type="button" class="tob-step-secondary-btn" data-tob-go-announcements>Pengumuman</button>`
+                          ? `<button type="button" class="tob-step-secondary-btn" data-tob-go-announcements>${u.esc(t('tob.announcementsBtn'))}</button>`
                           : ''
                       }
                       <button type="button" class="tob-step-cta${step.done ? ' is-subtle' : ''}" data-tob-step-action="${step.id}">
@@ -688,10 +674,10 @@ window.EK = window.EkoPuncak;
       });
       if (u.toast) {
         u.toast(
-          wasDone ? 'Panduan Mulai Cepat ditutup.' : 'Kartu Mulai Cepat Pendidik disembunyikan.',
+          wasDone ? t('tob.toastClosed') : t('tob.toastHidden'),
           {
             type: 'info',
-            sub: 'Anda dapat menampilkannya kembali kapan saja melalui tombol Panduan (?).',
+            sub: t('tob.toastReopenHint'),
           }
         );
       }
@@ -990,20 +976,20 @@ window.EK = window.EkoPuncak;
       {
         route: 'teacher-classes',
         icon: 'school',
-        title: 'Manajemen Kelas & Kode 6 Digit',
-        desc: 'Buat rombel per tingkat dan bagikan kode 6 karakter atau tampilan proyektor agar siswa terhubung otomatis ke kelas Anda.',
+        title: t('tob.guide.f1Title'),
+        desc: t('tob.guide.f1Desc'),
       },
       {
         route: 'teacher-assignments',
         icon: 'clipboard-check',
-        title: 'Distribusi Tugas HOTS & Pengumuman',
-        desc: 'Susun paket kuis dari Bank Soal HOTS maupun soal mandiri berbatas KKTP, serta kirim pengumuman dan lampiran materi kelas.',
+        title: t('tob.guide.f2Title'),
+        desc: t('tob.guide.f2Desc'),
       },
       {
         route: 'teacher-dashboard',
         icon: 'bar-chart-3',
-        title: 'Pemantauan Analitik Siswa',
-        desc: 'Pantau penguasaan kelas, peta kelemahan bab, aktivitas pengerjaan terbaru, dan ekspor matriks nilai ke CSV.',
+        title: t('tob.guide.f3Title'),
+        desc: t('tob.guide.f3Desc'),
       },
     ];
 
@@ -1016,7 +1002,7 @@ window.EK = window.EkoPuncak;
         guideModalApi = null;
       },
       html: `
-        <div class="tob-guide-dialog" data-tob-guide-modal>
+        <div class="tob-guide-dialog" data-tob-guide-modal data-i18n-static="true">
           <div class="tob-accent-bar" aria-hidden="true"></div>
 
           <div class="modal-head tob-guide-head">
@@ -1025,12 +1011,12 @@ window.EK = window.EkoPuncak;
                 <i data-lucide="book-marked" class="ic-md"></i>
               </div>
               <div class="min-w-0 flex-1">
-                <span class="tob-portal-badge">Panduan Pendidik</span>
-                <h2 class="tob-guide-title mt-1">Panduan Ringkas Portal Guru</h2>
-                <p class="tob-guide-sub">Alur praktis menghubungkan kelas dan memantau capaian belajar Ekonomi siswa.</p>
+                <span class="tob-portal-badge">${u.esc(t('guide.teacherTitle'))}</span>
+                <h2 class="tob-guide-title mt-1">${u.esc(t('tob.guide.title'))}</h2>
+                <p class="tob-guide-sub">${u.esc(t('tob.guide.sub'))}</p>
               </div>
             </div>
-            <button type="button" data-close class="icon-btn shrink-0" aria-label="Tutup panduan pendidik">
+            <button type="button" data-close class="icon-btn shrink-0" aria-label="${u.esc(t('common.close'))}">
               <i data-lucide="x" class="ic-sm"></i>
             </button>
           </div>
@@ -1039,29 +1025,29 @@ window.EK = window.EkoPuncak;
             <div class="tob-scenario-box">
               <div class="tob-scenario-head">
                 <i data-lucide="clock" class="ic-sm" aria-hidden="true"></i>
-                <span>Skenario 5 Menit Pertama di Kelas</span>
+                <span>${u.esc(t('tob.guide.scenarioHead'))}</span>
               </div>
               <ol class="tob-scenario-list">
                 <li>
                   <span class="tob-sc-num" aria-hidden="true">1</span>
-                  <span>Arahkan siswa membuka <strong>ekopuncak.my.id</strong> melalui browser HP atau laptop.</span>
+                  <span>${u.esc(t('tob.guide.sc1'))}</span>
                 </li>
                 <li>
                   <span class="tob-sc-num" aria-hidden="true">2</span>
-                  <span>Minta siswa masuk atau mendaftar akun menggunakan email sekolah maupun akun Google.</span>
+                  <span>${u.esc(t('tob.guide.sc2'))}</span>
                 </li>
                 <li>
                   <span class="tob-sc-num" aria-hidden="true">3</span>
-                  <span>Siswa memilih tautan <em>&ldquo;Punya kode kelas 6 digit?&rdquo;</em> di layar awal atau mengetikkan <strong>Kode Kelas 6 Digit</strong> pada kolom Gabung Kelas di Beranda.</span>
+                  <span>${u.esc(t('tob.guide.sc3'))}</span>
                 </li>
               </ol>
               ${
                 primaryClass
                   ? `<div class="tob-scenario-invite-row">
-                       <span class="tob-scenario-code">Kelas aktif: <strong>${u.esc(primaryClass.name)}</strong> · <code>${u.esc(primaryClass.join_code)}</code></span>
+                       <span class="tob-scenario-code">${u.esc(t('tob.guide.activeClassLabel'))}: <strong>${u.esc(primaryClass.name)}</strong> · <code data-no-translate="true">${u.esc(primaryClass.join_code)}</code></span>
                        <button type="button" class="tob-invite-btn" data-tob-modal-copy-invite>
                          <i data-lucide="copy" class="ic-xs" aria-hidden="true"></i>
-                         <span>Salin Undangan Kelas</span>
+                         <span>${u.esc(t('tob.copyInviteBtn'))}</span>
                        </button>
                      </div>`
                   : ''
@@ -1069,7 +1055,7 @@ window.EK = window.EkoPuncak;
             </div>
 
             <div class="stack-2">
-              <div class="tob-section-label">FITUR INTI PORTAL GURU</div>
+              <div class="tob-section-label">${u.esc(t('tob.guide.featuresHead'))}</div>
               <div class="tob-feature-list">
                 ${features
                   .map(
@@ -1093,11 +1079,11 @@ window.EK = window.EkoPuncak;
               canRestoreQuickstart
                 ? `<button type="button" class="btn btn-white btn-sm" data-tob-restore-card>
                      <i data-lucide="list-checks" class="ic-xs"></i>
-                     <span>Tampilkan Kembali Mulai Cepat Pendidik</span>
+                     <span>${u.esc(t('tob.guide.restoreBtn'))}</span>
                    </button>`
                 : '<span></span>'
             }
-            <button type="button" data-close class="btn btn-primary btn-sm">Tutup</button>
+            <button type="button" data-close class="btn btn-primary btn-sm">${u.esc(t('common.close'))}</button>
           </div>
         </div>`,
     });
@@ -1145,7 +1131,7 @@ window.EK = window.EkoPuncak;
         else window.location.hash = '#teacher-dashboard';
       }
       if (u.toast) {
-        u.toast('Kartu Mulai Cepat Pendidik ditampilkan kembali di Dasbor Guru.', { type: 'success' });
+        u.toast(t('tob.guide.restoredToast'), { type: 'success' });
       }
     });
   }
@@ -1259,7 +1245,7 @@ window.EK = window.EkoPuncak;
         if (slot) {
           try { slot.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
         } else if (EK.u && typeof EK.u.toast === 'function') {
-          EK.u.toast('Kamu bisa memasukkan Kode Kelas 6 Digit di Pengaturan → Kelas & Guru Saya.', { type: 'info' });
+          EK.u.toast(t('ob.setup.classCodeFallbackToast'), { type: 'info' });
         }
       }
     };
@@ -1294,28 +1280,28 @@ window.EK = window.EkoPuncak;
     if (setupModalApi) return;
 
     const greetingText = fromLpHotsDemo
-      ? 'Keren, soal pemanasan tadi sudah beres!'
-      : 'Halo, aku Raka! Siap nemenin kamu naik puncak Ekonomi?';
+      ? t('ob.setup.greetingFromDemo')
+      : t('ob.setup.greetingDefault');
 
     const grades = [
       {
         grade: 10,
-        title: 'Kelas 10',
-        sub: 'Fase E · Mikroekonomi, Pasar & LJK',
+        title: t('common.gradeLabel', { grade: 10 }),
+        sub: `${locPhase(10)} · ${t('ob.setup.g10Sub')}`,
         cls: 'g10',
         icon: 'compass',
       },
       {
         grade: 11,
-        title: 'Kelas 11',
-        sub: 'Fase F1 · Makroekonomi, Inflasi & APBN',
+        title: t('common.gradeLabel', { grade: 11 }),
+        sub: `${locPhase(11)} · ${t('ob.setup.g11Sub')}`,
         cls: 'g11',
         icon: 'landmark',
       },
       {
         grade: 12,
-        title: 'Kelas 12 / UTBK',
-        sub: 'Fase F2 · Akuntansi, Global & UTBK-SNBT',
+        title: `${t('common.gradeLabel', { grade: 12 })} / UTBK`,
+        sub: `${locPhase(12)} · ${t('ob.setup.g12Sub')}`,
         cls: 'g12',
         icon: 'graduation-cap',
       },
@@ -1330,8 +1316,8 @@ window.EK = window.EkoPuncak;
         setupModalApi = null;
       },
       html: `
-        <div class="ob-setup-card" data-ob-setup-card>
-          <button type="button" class="icon-btn ob-setup-close-btn" data-ob-setup-skip aria-label="Tutup kartu persiapan">
+        <div class="ob-setup-card" data-ob-setup-card data-i18n-static="true">
+          <button type="button" class="icon-btn ob-setup-close-btn" data-ob-setup-skip aria-label="${u.esc(t('common.close'))}">
             <i data-lucide="x" class="ic-sm"></i>
           </button>
 
@@ -1356,16 +1342,16 @@ window.EK = window.EkoPuncak;
             </div>
 
             <div class="ob-speech-bubble" role="status">
-              <span class="ob-speech-kicker">RAKA · PEMANDU PENDAKI</span>
+              <span class="ob-speech-kicker">${u.esc(t('ob.setup.kicker'))}</span>
               <p class="ob-speech-text">${u.esc(greetingText)}</p>
             </div>
           </div>
 
           <div class="ob-setup-body">
-            <h2 class="ob-setup-question">Kamu sekarang kelas berapa?</h2>
-            <p class="ob-setup-hint">Materi Belajar &amp; Bank Soal HOTS langsung disesuaikan untukmu.</p>
+            <h2 class="ob-setup-question">${u.esc(t('ob.setup.question'))}</h2>
+            <p class="ob-setup-hint">${u.esc(t('ob.setup.hint'))}</p>
 
-            <div class="ob-grade-list" role="group" aria-label="Pilih jenjang kelas">
+            <div class="ob-grade-list" role="group" aria-label="${u.esc(t('ob.setup.gradeGroupAria'))}">
               ${grades
                 .map(
                   (item) => `
@@ -1384,7 +1370,7 @@ window.EK = window.EkoPuncak;
             <div class="ob-setup-foot">
               <button type="button" class="ob-classcode-link" data-ob-jump-classcode>
                 <i data-lucide="key-round" class="ic-xs" aria-hidden="true"></i>
-                <span>Punya kode kelas 6 digit?</span>
+                <span>${u.esc(t('ob.setup.classCodeLink'))}</span>
               </button>
             </div>
           </div>
@@ -1405,9 +1391,9 @@ window.EK = window.EkoPuncak;
         m.close();
         applyChosenGrade(picked);
         if (u.toast) {
-          u.toast(`Siap! Jalur Kelas ${picked} sudah aktif.`, {
+          u.toast(t('ob.setup.gradeReadyToast', { grade: t('common.gradeLabel', { grade: picked }) }), {
             type: 'success',
-            sub: 'Yuk ikuti Tur Spotlight singkat bersama Raka!',
+            sub: t('ob.setup.gradeReadySub'),
           });
         }
         if (!state.spotlight_done && !autoSkipped && !isTeacher) {
@@ -1451,54 +1437,56 @@ window.EK = window.EkoPuncak;
     const pct = Math.round((doneCount / 4) * 100);
     const isAllDone = doneCount === 4;
 
-    let dynamicGreeting = 'Selesaikan 4 langkah singkat ini biar makin lancar menjelajah EkoPuncak!';
+    let dynamicGreeting = t('ob.mission.greet0');
     if (doneCount === 1) {
-      dynamicGreeting = 'Langkah pertama mantap! Lanjutkan 3 misi lagi bersama Raka.';
+      dynamicGreeting = t('ob.mission.greet1');
     } else if (doneCount === 2) {
-      dynamicGreeting = 'Setengah jalan! Tinggal 2 misi lagi menuju pendaki siap tempur.';
+      dynamicGreeting = t('ob.mission.greet2');
     } else if (doneCount === 3) {
-      dynamicGreeting = 'Keren banget! Tinggal 1 misi lagi untuk menuntaskan 4/4!';
+      dynamicGreeting = t('ob.mission.greet3');
     } else if (isAllDone) {
-      dynamicGreeting = 'Luar biasa! Semua Misi Pendaki Pemula tuntas 4/4 — kamu siap menaklukkan puncak Ekonomi!';
+      dynamicGreeting = t('ob.mission.greet4');
     }
 
+    const pos1Label = t('mtn.posNodeLabel', { pos: 1 });
+    const wycheName = locMtn({ id: 'wycheproof', name: 'Mount Wycheproof' });
     const missionsDef = [
       {
         id: 'pos1',
         num: 1,
-        title: 'Taklukkan Pos 1',
-        sub: 'Mount Wycheproof · Peta Naik Gunung',
+        title: t('ob.mission.m1Title', { pos: pos1Label }),
+        sub: `${wycheName} · ${t('nav.mountain')}`,
         done: Boolean(state.missions.pos1),
-        cta: 'Mulai Pos 1',
+        cta: t('ob.mission.m1Cta', { pos: pos1Label }),
       },
       {
         id: 'materi',
         num: 2,
-        title: 'Buka Materi & Cheat Sheet',
-        sub: `Materi Kelas ${activeGrade} · Buku & Rumus`,
+        title: t('ob.mission.m2Title'),
+        sub: t('ob.mission.m2Sub', { grade: t('common.gradeLabel', { grade: activeGrade }) }),
         done: Boolean(state.missions.materi),
-        cta: 'Buka Materi',
+        cta: t('ob.mission.m2Cta'),
       },
       {
         id: 'hots',
         num: 3,
-        title: 'Uji 1 Soal HOTS',
-        sub: 'Bank Soal HOTS · Mode Latihan',
+        title: t('ob.mission.m3Title'),
+        sub: t('ob.mission.m3Sub'),
         done: Boolean(state.missions.hots),
-        cta: 'Latihan HOTS',
+        cta: t('ob.mission.m3Cta'),
       },
       {
         id: 'ekotutor',
         num: 4,
-        title: 'Tanya EkoTutor AI',
-        sub: 'Tanyakan rumus, konsep, atau jurnal',
+        title: t('ob.mission.m4Title'),
+        sub: t('ob.mission.m4Sub'),
         done: Boolean(state.missions.ekotutor),
-        cta: 'Tanya AI',
+        cta: t('ob.mission.m4Cta'),
       },
     ];
 
     containerEl.innerHTML = `
-      <section class="ob-mission-card${isAllDone ? ' is-complete' : ''}" data-ob-mission-card aria-label="Misi Pendaki Pemula">
+      <section class="ob-mission-card${isAllDone ? ' is-complete' : ''}" data-ob-mission-card data-i18n-static="true" aria-label="${u.esc(t('ob.mission.title'))}">
         <div class="ob-mc-head">
           <div class="ob-mc-mascot-wrap" aria-hidden="true">
             <img
@@ -1514,19 +1502,19 @@ window.EK = window.EkoPuncak;
           <div class="ob-mc-head-body">
             <div class="ob-mc-title-row">
               <div class="ob-mc-title-group">
-                <h2 class="ob-mc-title">Misi Pendaki Pemula</h2>
-                <span class="ob-mc-pill tabular" aria-label="Progres ${doneCount} dari 4 misi">${doneCount}/4</span>
+                <h2 class="ob-mc-title">${u.esc(t('ob.mission.title'))}</h2>
+                <span class="ob-mc-pill tabular" aria-label="${u.esc(t('ob.mission.progAria', { done: doneCount }))}">${doneCount}/4</span>
               </div>
               ${
                 !isAllDone
-                  ? `<button type="button" class="ob-mc-dismiss-btn" data-ob-dismiss aria-label="Sembunyikan kartu Misi Pendaki Pemula">Sembunyikan</button>`
+                  ? `<button type="button" class="ob-mc-dismiss-btn" data-ob-dismiss aria-label="${u.esc(t('ob.mission.hideAria'))}">${u.esc(t('ob.mission.hideBtn'))}</button>`
                   : ''
               }
             </div>
 
             <p class="ob-mc-greeting">${u.esc(dynamicGreeting)}</p>
 
-            <div class="ob-mc-prog-wrap" role="progressbar" aria-valuenow="${doneCount}" aria-valuemin="0" aria-valuemax="4" aria-label="Progres misi pendaki pemula">
+            <div class="ob-mc-prog-wrap" role="progressbar" aria-valuenow="${doneCount}" aria-valuemin="0" aria-valuemax="4" aria-label="${u.esc(t('ob.mission.title'))}">
               <div class="ob-mc-prog-track">
                 <div class="ob-mc-prog-fill" style="width:${pct}%"></div>
               </div>
@@ -1539,12 +1527,12 @@ window.EK = window.EkoPuncak;
             ? `
           <div class="ob-mc-celebrate-bar">
             <div class="ob-mc-celebrate-copy">
-              <span class="ob-mc-celebrate-badge"><i data-lucide="sparkles" class="ic-xs"></i> Semua Misi Tuntas!</span>
-              <p class="ob-mc-celebrate-text">Kamu sudah mengenal seluruh fitur inti EkoPuncak. Terus jaga streak belajarmu ya!</p>
+              <span class="ob-mc-celebrate-badge"><i data-lucide="sparkles" class="ic-xs"></i> ${u.esc(t('ob.mission.allDoneBadge'))}</span>
+              <p class="ob-mc-celebrate-text">${u.esc(t('ob.mission.allDoneText'))}</p>
             </div>
             <button type="button" class="btn btn-primary ob-mc-celebrate-btn" data-ob-celebrate-close>
               <i data-lucide="check-circle-2" class="ic-sm"></i>
-              <span>Selesai &amp; Tutup</span>
+              <span>${u.esc(t('ob.mission.finishCloseBtn'))}</span>
             </button>
           </div>`
             : ''
@@ -1570,7 +1558,7 @@ window.EK = window.EkoPuncak;
               <span class="ob-mission-action">
                 ${
                   ms.done
-                    ? '<span class="ob-mission-done-tag">Tuntas</span>'
+                    ? `<span class="ob-mission-done-tag">${u.esc(t('ob.mission.doneTag'))}</span>`
                     : `<span class="ob-mission-go-label">${u.esc(ms.cta)}</span><i data-lucide="chevron-right" class="ic-xs" aria-hidden="true"></i>`
                 }
               </span>
@@ -1587,9 +1575,9 @@ window.EK = window.EkoPuncak;
         draft.mission_card_dismissed = true;
       });
       if (u.toast) {
-        u.toast('Kartu Misi disembunyikan.', {
+        u.toast(t('ob.mission.hiddenToast'), {
           type: 'info',
-          sub: 'Buka kembali kapan saja lewat tombol Panduan (?).',
+          sub: t('ob.mission.hiddenSub'),
         });
       }
     });
@@ -1599,7 +1587,7 @@ window.EK = window.EkoPuncak;
         draft.celebration_seen = true;
       });
       if (u.toast) {
-        u.toast('Selamat mendaki puncak Ekonomi!', { type: 'success' });
+        u.toast(t('ob.mission.celebrateToast'), { type: 'success' });
       }
     });
 
@@ -1667,29 +1655,29 @@ window.EK = window.EkoPuncak;
         route: 'mountain',
         icon: 'mountain',
         tint: 't-indigo',
-        title: 'Naik Gunung',
-        desc: 'Taklukkan pos demi pos kuis Ekonomi 5 opsi untuk meraih bintang, rekor Speedrun, dan puncak baru.',
+        title: t('nav.mountain'),
+        desc: t('ob.guide.m1Desc'),
       },
       {
         route: 'learning',
         icon: 'book-open',
         tint: 't-sky',
-        title: 'Belajar & Materi',
-        desc: 'Baca ringkasan bab Kurikulum Merdeka, tonton video kurasi, serta buka PDF Buku Paket & Cheat Sheet rumus sesuai kelasmu.',
+        title: t('nav.learning'),
+        desc: t('ob.guide.m2Desc'),
       },
       {
         route: 'question-bank',
         icon: 'book-open-check',
         tint: 't-green',
-        title: 'Bank Soal HOTS',
-        desc: 'Uji penalaran dengan pembahasan instan di Mode Latihan atau simulasi ujian bertimer di Mode Tryout.',
+        title: t('nav.questionBank'),
+        desc: t('ob.guide.m3Desc'),
       },
       {
         route: 'tutor',
         icon: 'bot',
         tint: 't-violet',
-        title: 'EkoTutor AI',
-        desc: 'Tanyakan konsep, rumus, hitungan, atau unggah foto soal Ekonomi untuk bimbingan langkah demi langkah.',
+        title: t('nav.tutor'),
+        desc: t('ob.guide.m4Desc'),
       },
     ];
 
@@ -1702,7 +1690,7 @@ window.EK = window.EkoPuncak;
         guideModalApi = null;
       },
       html: `
-        <div class="ob-guide-dialog">
+        <div class="ob-guide-dialog" data-i18n-static="true">
           <div class="modal-head ob-guide-head">
             <div class="ob-guide-head-main">
               <div class="ob-guide-mascot-wrap" aria-hidden="true">
@@ -1716,12 +1704,12 @@ window.EK = window.EkoPuncak;
                 />
               </div>
               <div class="min-w-0 flex-1">
-                <span class="ob-speech-kicker">PANDUAN PETA EKOPUNCAK</span>
-                <h2 class="h-section c-ink mt-1">Kenali 4 Menu Utama bersama Raka</h2>
-                <p class="t-xs fw-6 c-muted mt-1">Ketuk salah satu menu untuk langsung menuju halamannya.</p>
+                <span class="ob-speech-kicker">${u.esc(t('ob.guide.kicker'))}</span>
+                <h2 class="h-section c-ink mt-1">${u.esc(t('ob.guide.title'))}</h2>
+                <p class="t-xs fw-6 c-muted mt-1">${u.esc(t('ob.guide.sub'))}</p>
               </div>
             </div>
-            <button type="button" data-close class="icon-btn shrink-0" aria-label="Tutup panduan">
+            <button type="button" data-close class="icon-btn shrink-0" aria-label="${u.esc(t('common.close'))}">
               <i data-lucide="x" class="ic-sm"></i>
             </button>
           </div>
@@ -1746,14 +1734,14 @@ window.EK = window.EkoPuncak;
             <div class="ob-guide-classcode-box">
               <div class="ob-guide-cc-head">
                 <i data-lucide="graduation-cap" class="ic-sm" aria-hidden="true"></i>
-                <span>Cara Memasukkan Kode Kelas 6 Digit</span>
+                <span>${u.esc(t('ob.guide.ccHead'))}</span>
               </div>
               <p class="ob-guide-cc-desc">
-                Dapat kode 6 huruf/angka dari gurumu? Ketik kode tersebut di kolom <strong>Gabung Kelas</strong> di bagian atas <strong>Beranda</strong> atau lewat <strong>Pengaturan → Kelas &amp; Guru Saya</strong>.
+                ${u.esc(t('ob.guide.ccDesc'))}
               </p>
               <button type="button" class="ob-guide-cc-btn" data-ob-guide-classcode>
                 <i data-lucide="key-round" class="ic-xs" aria-hidden="true"></i>
-                <span>Arahkan ke Kolom Kode Kelas</span>
+                <span>${u.esc(t('ob.guide.ccBtn'))}</span>
               </button>
             </div>
           </div>
@@ -1762,19 +1750,19 @@ window.EK = window.EkoPuncak;
             <div class="ob-guide-foot-left">
               <button type="button" class="btn btn-white btn-sm ob-guide-replay-btn" data-ob-replay-spotlight>
                 <i data-lucide="compass" class="ic-xs" aria-hidden="true"></i>
-                <span>Putar Ulang Tur Interaktif</span>
+                <span>${u.esc(t('ob.guide.replayTourBtn'))}</span>
               </button>
               ${
                 canRestoreMissionCard
                   ? `
                 <button type="button" class="btn btn-white btn-sm" data-ob-restore-missions>
                   <i data-lucide="list-checks" class="ic-xs" aria-hidden="true"></i>
-                  <span>Tampilkan Kembali Kartu Misi</span>
+                  <span>${u.esc(t('ob.guide.restoreMissionBtn'))}</span>
                 </button>`
                   : ''
               }
             </div>
-            <button type="button" data-close class="btn btn-primary btn-sm">Mengerti</button>
+            <button type="button" data-close class="btn btn-primary btn-sm">${u.esc(t('ob.guide.gotItBtn'))}</button>
           </div>
         </div>`,
     });
@@ -1833,228 +1821,237 @@ window.EK = window.EkoPuncak;
         else window.location.hash = '#dashboard';
       }
       if (u.toast) {
-        u.toast('Kartu Misi Pendaki Pemula ditampilkan kembali di Beranda.', { type: 'success' });
+        u.toast(t('ob.guide.restoredMissionToast'), { type: 'success' });
       }
     });
   }
 
   // 7. TUR SPOTLIGHT INTERAKTIF LINTAS HALAMAN ALA EA FC MOBILE (4-PANEL CLICK-THROUGH + 5 TAHAP)
-  const SPOTLIGHT_STEPS = Object.freeze([
-    {
-      id: 'goto-mountain',
-      stageNum: 1,
-      stageTotal: 5,
-      route: 'dashboard',
-      nextRoute: 'mountain',
-      kicker: 'TAHAP 1/5 · PETA EKSPEDISI',
-      title: 'Mulai dari Naik Gunung',
-      waving: true,
-      mascot: ASSETS.wave1,
-      dialogHtml: 'Halo pendaki! Ayo mulai ekspedisi pertamamu. Ketuk <strong>Naik Gunung</strong> untuk membuka peta!',
-      tapHint: 'Ketuk menu Naik Gunung yang disorot',
-      fallbackCta: 'Buka Naik Gunung',
-      prepBeforeStep: () => {
-        EK.onboardingMountainTarget = { mountainId: 'wycheproof', autoFocusPos: 1 };
+  function buildSpotlightSteps() {
+    const pos1 = t('mtn.posNodeLabel', { pos: 1 });
+    const wyche = locMtn({ id: 'wycheproof', name: 'Mount Wycheproof' });
+    return [
+      {
+        id: 'goto-mountain',
+        stageNum: 1,
+        stageTotal: 5,
+        route: 'dashboard',
+        nextRoute: 'mountain',
+        kicker: t('ob.spot.s1Kicker'),
+        title: t('ob.spot.s1Title'),
+        waving: true,
+        mascot: ASSETS.wave1,
+        dialogText: t('ob.spot.s1Dialog', { nav: t('nav.mountain') }),
+        tapHint: t('ob.spot.s1TapHint', { nav: t('nav.mountain') }),
+        fallbackCta: t('ob.spot.s1Cta', { nav: t('nav.mountain') }),
+        prepBeforeStep: () => {
+          EK.onboardingMountainTarget = { mountainId: 'wycheproof', autoFocusPos: 1 };
+        },
+        selectors: [
+          '#nav a[data-route="mountain"]',
+          '#bottomNav a[data-route="mountain"]',
+          '[data-ob-mission-go="pos1"]',
+          '[data-go-mountain]',
+        ],
       },
-      selectors: [
-        '#nav a[data-route="mountain"]',
-        '#bottomNav a[data-route="mountain"]',
-        '[data-ob-mission-go="pos1"]',
-        '[data-go-mountain]',
-      ],
-    },
-    {
-      id: 'mountain-pos1',
-      stageNum: 2,
-      stageTotal: 5,
-      route: 'mountain',
-      nextRoute: null,
-      pauseOnModal: true,
-      padDesktop: 10,
-      padMobile: 8,
-      radiusPx: 18,
-      kicker: 'TAHAP 2/5 · POS 1 MOUNT WYCHEPROOF',
-      title: 'Kenali Pos 1 Gunung',
-      waving: false,
-      mascot: ASSETS.map,
-      dialogHtml: 'Ini <strong>Pos 1 Mount Wycheproof</strong> — tempat kamu menjawab soal dan mengumpulkan XP pertama! Ketuk Pos 1 untuk melihatnya, atau lanjut kenal fitur berikutnya.',
-      tapHint: 'Ketuk Pos 1 atau pilih Lanjut ke Materi',
-      primaryCta: 'Lanjut ke Materi',
-      selectors: [
-        '.mtn-pos-icon-btn[data-start-pos="1"]',
-        'button[data-start-pos="1"]',
-        '.mtn-pos-info-card.current',
-        '[data-open-mountain="wycheproof"]',
-        '.mtn-world-card',
-      ],
-      resolveBounds: (target) => {
-        if (!target) return null;
-        const row = typeof target.closest === 'function' ? target.closest('.mtn-pos-row') : null;
-        if (!row) return target.getBoundingClientRect();
-        const pinEl =
-          row.querySelector('.mtn-pos-icon-btn[data-start-pos="1"]') ||
-          row.querySelector('.mtn-pos-icon-btn');
-        const cardEl = row.querySelector('.mtn-pos-info-card');
-        const nodes = [target, pinEl, cardEl].filter(
-          (el, idx, arr) => el && arr.indexOf(el) === idx && isSpotlightTargetVisible(el)
-        );
-        if (!nodes.length) return target.getBoundingClientRect();
-        let left = Infinity;
-        let top = Infinity;
-        let right = -Infinity;
-        let bottom = -Infinity;
-        for (const el of nodes) {
-          const r = el.getBoundingClientRect();
-          if (r.left < left) left = r.left;
-          if (r.top < top) top = r.top;
-          if (r.right > right) right = r.right;
-          if (r.bottom > bottom) bottom = r.bottom;
-        }
-        if (!Number.isFinite(left) || right <= left || bottom <= top) {
-          return target.getBoundingClientRect();
-        }
-        return {
-          left,
-          top,
-          right,
-          bottom,
-          width: right - left,
-          height: bottom - top,
-        };
+      {
+        id: 'mountain-pos1',
+        stageNum: 2,
+        stageTotal: 5,
+        route: 'mountain',
+        nextRoute: null,
+        pauseOnModal: true,
+        padDesktop: 10,
+        padMobile: 8,
+        radiusPx: 18,
+        kicker: t('ob.spot.s2Kicker', { pos: pos1, mountain: wyche }),
+        title: t('ob.spot.s2Title', { pos: pos1 }),
+        waving: false,
+        mascot: ASSETS.map,
+        dialogText: t('ob.spot.s2Dialog', { pos: pos1, mountain: wyche }),
+        tapHint: t('ob.spot.s2TapHint', { pos: pos1 }),
+        primaryCta: t('ob.spot.s2Cta'),
+        selectors: [
+          '.mtn-pos-icon-btn[data-start-pos="1"]',
+          'button[data-start-pos="1"]',
+          '.mtn-pos-info-card.current',
+          '[data-open-mountain="wycheproof"]',
+          '.mtn-world-card',
+        ],
+        resolveBounds: (target) => {
+          if (!target) return null;
+          const row = typeof target.closest === 'function' ? target.closest('.mtn-pos-row') : null;
+          if (!row) return target.getBoundingClientRect();
+          const pinEl =
+            row.querySelector('.mtn-pos-icon-btn[data-start-pos="1"]') ||
+            row.querySelector('.mtn-pos-icon-btn');
+          const cardEl = row.querySelector('.mtn-pos-info-card');
+          const nodes = [target, pinEl, cardEl].filter(
+            (el, idx, arr) => el && arr.indexOf(el) === idx && isSpotlightTargetVisible(el)
+          );
+          if (!nodes.length) return target.getBoundingClientRect();
+          let left = Infinity;
+          let top = Infinity;
+          let right = -Infinity;
+          let bottom = -Infinity;
+          for (const el of nodes) {
+            const r = el.getBoundingClientRect();
+            if (r.left < left) left = r.left;
+            if (r.top < top) top = r.top;
+            if (r.right > right) right = r.right;
+            if (r.bottom > bottom) bottom = r.bottom;
+          }
+          if (!Number.isFinite(left) || right <= left || bottom <= top) {
+            return target.getBoundingClientRect();
+          }
+          return {
+            left,
+            top,
+            right,
+            bottom,
+            width: right - left,
+            height: bottom - top,
+          };
+        },
       },
-    },
-    {
-      id: 'goto-learning',
-      stageNum: 2,
-      stageTotal: 5,
-      route: 'mountain',
-      nextRoute: 'learning',
-      kicker: 'TAHAP 2/5 · BELAJAR & MATERI',
-      title: 'Buka Belajar & Materi',
-      waving: false,
-      mascot: ASSETS.map,
-      dialogHtml: 'Sekarang ketuk <strong>Belajar &amp; Materi</strong> untuk lihat rangkuman rumus cepat!',
-      tapHint: 'Ketuk menu Belajar & Materi yang disorot',
-      fallbackCta: 'Buka Belajar & Materi',
-      selectors: [
-        '#nav a[data-route="learning"]',
-        '#bottomNav a[data-route="learning"]',
-      ],
-    },
-    {
-      id: 'learning-card',
-      stageNum: 3,
-      stageTotal: 5,
-      route: 'learning',
-      nextRoute: null,
-      advanceOnTargetClick: true,
-      pauseOnModal: true,
-      kicker: 'TAHAP 3/5 · RANGKUMAN SESUAI KELAS',
-      title: 'Buka Materi & Cheat Sheet',
-      waving: false,
-      mascot: ASSETS.checklist,
-      dialogHtml: 'Lupa rumus atau konsep Ekonomi? Semua rangkuman &amp; cheat sheet sesuai kelasmu ada di sini. Coba ketuk salah satu materi atau lanjut ke Bank Soal!',
-      tapHint: 'Ketuk tombol materi yang disorot atau Lanjut',
-      primaryCta: 'Lanjut ke Bank Soal',
-      preferCompactTargetOnMobile: true,
-      selectors: [
-        '.chapter-card [data-open-ch]',
-        '.chapter-card',
-        '[data-open-pdf]',
-        '[data-open-textbook]',
-      ],
-      desktopSelectors: [
-        '.chapter-card',
-        '.chapter-card [data-open-ch]',
-        '[data-open-pdf]',
-      ],
-    },
-    {
-      id: 'goto-question-bank',
-      stageNum: 3,
-      stageTotal: 5,
-      route: 'learning',
-      nextRoute: 'question-bank',
-      kicker: 'TAHAP 3/5 · BANK SOAL HOTS',
-      title: 'Menuju Bank Soal HOTS',
-      waving: false,
-      mascot: ASSETS.checklist,
-      dialogHtml: 'Sekarang ketuk <strong>Bank Soal HOTS</strong> untuk melihat markas latihan soal dan Tryout UTBK!',
-      tapHint: 'Ketuk menu Bank Soal HOTS yang disorot',
-      fallbackCta: 'Buka Bank Soal HOTS',
-      selectors: [
-        '#nav a[data-route="question-bank"]',
-        '#bottomNav a[data-route="question-bank"]',
-      ],
-    },
-    {
-      id: 'qb-practice',
-      stageNum: 4,
-      stageTotal: 5,
-      route: 'question-bank',
-      nextRoute: null,
-      advanceOnTargetClick: true,
-      kicker: 'TAHAP 4/5 · MODE LATIHAN & TRYOUT',
-      title: 'Markas Soal HOTS & UTBK',
-      waving: false,
-      mascot: ASSETS.checklist,
-      dialogHtml: 'Di sini markas latihan soal HOTS dan simulasi Tryout UTBK. Kamu bisa bebas berlatih kapan saja!',
-      tapHint: 'Ketuk Lanjut ke EkoTutor AI atau coba Mode Latihan',
-      primaryCta: 'Lanjut ke EkoTutor AI',
-      selectors: [
-        'button[data-qb-hub="drill"]',
-        '.qb-hub-grid',
-        '[data-qb-open-sub]',
-      ],
-    },
-    {
-      id: 'goto-tutor',
-      stageNum: 4,
-      stageTotal: 5,
-      route: 'question-bank',
-      nextRoute: 'tutor',
-      kicker: 'TAHAP 4/5 · TUTOR AI 24 JAM',
-      title: 'Temui EkoTutor AI',
-      waving: false,
-      mascot: ASSETS.map,
-      dialogHtml: 'Terakhir, ketuk <strong>EkoTutor AI</strong> — tutor pribadi 24 jam kamu!',
-      tapHint: 'Ketuk menu EkoTutor AI yang disorot',
-      fallbackCta: 'Buka EkoTutor AI',
-      selectors: [
-        '#nav a[data-route="tutor"]',
-        '#bottomNav a[data-route="tutor"]',
-      ],
-    },
-    {
-      id: 'tutor-chip',
-      stageNum: 5,
-      stageTotal: 5,
-      route: 'tutor',
-      nextRoute: null,
-      completeOnTargetClick: true,
-      isFinalStep: true,
-      kicker: 'TAHAP 5/5 · PRAKTIK 1 KLIK',
-      title: 'Coba Tanya EkoTutor AI',
-      waving: false,
-      mascot: ASSETS.map,
-      dialogHtml: 'Mentok di rumus atau jurnal? <strong>Ketuk pertanyaan yang disorot</strong> di bawah untuk langsung mencoba EkoTutor AI!',
-      fallbackDialogHtml: 'Mentok di rumus atau jurnal? Tanya langsung ke <strong>EkoTutor AI</strong> kapan saja — ketuk <strong>Selesaikan Tur</strong> untuk mengakhiri panduan.',
-      tapHint: 'Ketuk langsung chip pertanyaan terang di bawah',
-      frameTagText: 'Ketuk untuk mencoba',
-      ghostCta: 'Lewati & Selesaikan',
-      primaryCta: 'Selesaikan Tur',
-      selectors: [
-        '[data-tutor-starter-chips]:not([hidden]) .tutor-starter-chip',
-        '.tutor-starter-chip[data-chip]',
-        '[data-chip]',
-        '.tutor-composer-card',
-        'textarea[data-chat-input]',
-        '.tutor-composer-dock',
-        '#tutorInput',
-        '.tutor-composer',
-      ],
-    },
-  ]);
+      {
+        id: 'goto-learning',
+        stageNum: 2,
+        stageTotal: 5,
+        route: 'mountain',
+        nextRoute: 'learning',
+        kicker: t('nav.learning').toUpperCase(),
+        title: t('ob.spot.s2bTitle', { nav: t('nav.learning') }),
+        waving: false,
+        mascot: ASSETS.map,
+        dialogText: t('ob.spot.s2bDialog', { nav: t('nav.learning') }),
+        tapHint: t('ob.spot.s2bTapHint', { nav: t('nav.learning') }),
+        fallbackCta: t('ob.spot.s2bCta', { nav: t('nav.learning') }),
+        selectors: [
+          '#nav a[data-route="learning"]',
+          '#bottomNav a[data-route="learning"]',
+        ],
+      },
+      {
+        id: 'learning-card',
+        stageNum: 3,
+        stageTotal: 5,
+        route: 'learning',
+        nextRoute: null,
+        advanceOnTargetClick: true,
+        pauseOnModal: true,
+        kicker: t('ob.spot.s3Kicker'),
+        title: t('ob.spot.s3Title'),
+        waving: false,
+        mascot: ASSETS.checklist,
+        dialogText: t('ob.spot.s3Dialog'),
+        tapHint: t('ob.spot.s3TapHint'),
+        primaryCta: t('ob.spot.s3Cta'),
+        preferCompactTargetOnMobile: true,
+        selectors: [
+          '.chapter-card [data-open-ch]',
+          '.chapter-card',
+          '[data-open-pdf]',
+          '[data-open-textbook]',
+        ],
+        desktopSelectors: [
+          '.chapter-card',
+          '.chapter-card [data-open-ch]',
+          '[data-open-pdf]',
+        ],
+      },
+      {
+        id: 'goto-question-bank',
+        stageNum: 3,
+        stageTotal: 5,
+        route: 'learning',
+        nextRoute: 'question-bank',
+        kicker: t('nav.questionBank').toUpperCase(),
+        title: t('ob.spot.s3bTitle', { nav: t('nav.questionBank') }),
+        waving: false,
+        mascot: ASSETS.checklist,
+        dialogText: t('ob.spot.s3bDialog', { nav: t('nav.questionBank') }),
+        tapHint: t('ob.spot.s3bTapHint', { nav: t('nav.questionBank') }),
+        fallbackCta: t('ob.spot.s3bCta', { nav: t('nav.questionBank') }),
+        selectors: [
+          '#nav a[data-route="question-bank"]',
+          '#bottomNav a[data-route="question-bank"]',
+        ],
+      },
+      {
+        id: 'qb-practice',
+        stageNum: 4,
+        stageTotal: 5,
+        route: 'question-bank',
+        nextRoute: null,
+        advanceOnTargetClick: true,
+        kicker: t('ob.spot.s4Kicker'),
+        title: t('ob.spot.s4Title'),
+        waving: false,
+        mascot: ASSETS.checklist,
+        dialogText: t('ob.spot.s4Dialog'),
+        tapHint: t('ob.spot.s4TapHint'),
+        primaryCta: t('ob.spot.s4Cta'),
+        selectors: [
+          'button[data-qb-hub="drill"]',
+          '.qb-hub-grid',
+          '[data-qb-open-sub]',
+        ],
+      },
+      {
+        id: 'goto-tutor',
+        stageNum: 4,
+        stageTotal: 5,
+        route: 'question-bank',
+        nextRoute: 'tutor',
+        kicker: t('ob.spot.s4bKicker'),
+        title: t('ob.spot.s4bTitle', { nav: t('nav.tutor') }),
+        waving: false,
+        mascot: ASSETS.map,
+        dialogText: t('ob.spot.s4bDialog', { nav: t('nav.tutor') }),
+        tapHint: t('ob.spot.s4bTapHint', { nav: t('nav.tutor') }),
+        fallbackCta: t('ob.spot.s4bCta', { nav: t('nav.tutor') }),
+        selectors: [
+          '#nav a[data-route="tutor"]',
+          '#bottomNav a[data-route="tutor"]',
+        ],
+      },
+      {
+        id: 'tutor-chip',
+        stageNum: 5,
+        stageTotal: 5,
+        route: 'tutor',
+        nextRoute: null,
+        completeOnTargetClick: true,
+        isFinalStep: true,
+        kicker: t('ob.spot.s5Kicker'),
+        title: t('ob.spot.s5Title'),
+        waving: false,
+        mascot: ASSETS.map,
+        dialogText: t('ob.spot.s5Dialog'),
+        fallbackDialogText: t('ob.spot.s5FallbackDialog'),
+        tapHint: t('ob.spot.s5TapHint'),
+        frameTagText: t('ob.spot.s5FrameTag'),
+        ghostCta: t('ob.spot.s5GhostCta'),
+        primaryCta: t('ob.spot.s5PrimaryCta'),
+        selectors: [
+          '[data-tutor-starter-chips]:not([hidden]) .tutor-starter-chip',
+          '.tutor-starter-chip[data-chip]',
+          '[data-chip]',
+          '.tutor-composer-card',
+          'textarea[data-chat-input]',
+          '.tutor-composer-dock',
+          '#tutorInput',
+          '.tutor-composer',
+        ],
+      },
+    ];
+  }
+  const SPOTLIGHT_STEP_COUNT = 8;
+  function getSpotlightStep(idx) {
+    const steps = buildSpotlightSteps();
+    return steps[idx] || null;
+  }
 
   function getCurrentRouteKey() {
     const raw = (window.location.hash || '').replace(/^#/, '').trim();
@@ -2093,7 +2090,7 @@ window.EK = window.EkoPuncak;
         return null;
       }
       const idx = Number(parsed.stepIdx);
-      if (!Number.isInteger(idx) || idx < 0 || idx >= SPOTLIGHT_STEPS.length) return null;
+      if (!Number.isInteger(idx) || idx < 0 || idx >= SPOTLIGHT_STEP_COUNT) return null;
       return { stepIdx: idx, force: Boolean(parsed.force) };
     } catch (e) {
       return null;
@@ -2187,7 +2184,8 @@ window.EK = window.EkoPuncak;
     wrap.setAttribute('data-ob-spot-celebration', 'true');
     wrap.setAttribute('role', 'dialog');
     wrap.setAttribute('aria-modal', 'true');
-    wrap.setAttribute('aria-label', 'Tur Interaktif Selesai');
+    wrap.setAttribute('aria-label', t('ob.spot.celAria'));
+    wrap.setAttribute('data-i18n-static', 'true');
     wrap.innerHTML = `
       <div class="ob-spot-cel-card">
         <div class="ob-spot-cel-mascot-wrap" aria-hidden="true">
@@ -2200,18 +2198,18 @@ window.EK = window.EkoPuncak;
             decoding="async"
           />
         </div>
-        <span class="ob-spot-step-pill">TUR SELESAI · 5/5</span>
-        <h2 class="ob-spot-cel-title">Siap Menaklukkan Puncak!</h2>
+        <span class="ob-spot-step-pill">${u.esc(t('ob.spot.celPill'))}</span>
+        <h2 class="ob-spot-cel-title">${u.esc(t('ob.spot.celTitle'))}</h2>
         <p class="ob-spot-cel-text">
-          Keren! Sekarang kamu sudah siap menaklukkan puncak Ekonomi bersama Raka!
+          ${u.esc(t('ob.spot.celText'))}
         </p>
         <div class="ob-spot-cel-actions">
           <button type="button" class="btn btn-primary btn-sm ob-spot-cel-home" data-ob-cel-home>
             <i data-lucide="house" class="ic-xs" aria-hidden="true"></i>
-            <span>Ke Beranda</span>
+            <span>${u.esc(t('ob.spot.celHomeBtn'))}</span>
           </button>
           <button type="button" class="btn btn-white btn-sm ob-spot-cel-close" data-ob-cel-close>
-            <span>Tutup</span>
+            <span>${u.esc(t('common.close'))}</span>
           </button>
         </div>
       </div>
@@ -2312,7 +2310,8 @@ window.EK = window.EkoPuncak;
     rootEl.setAttribute('data-ob-spotlight', 'true');
     rootEl.setAttribute('role', 'dialog');
     rootEl.setAttribute('aria-modal', 'false');
-    rootEl.setAttribute('aria-label', 'Tur Spotlight Interaktif Raka');
+    rootEl.setAttribute('aria-label', t('ob.spot.rootAria'));
+    rootEl.setAttribute('data-i18n-static', 'true');
     rootEl.innerHTML = `
       <div class="ob-spot-scrim ob-spot-scrim-top" data-ob-scrim="top" aria-hidden="true"></div>
       <div class="ob-spot-scrim ob-spot-scrim-bottom" data-ob-scrim="bottom" aria-hidden="true"></div>
@@ -2322,9 +2321,9 @@ window.EK = window.EkoPuncak;
         <span class="ob-spot-ring" aria-hidden="true"></span>
         <span class="ob-spot-frame-tag" data-ob-spot-frame-tag hidden aria-hidden="true"></span>
       </div>
-      <button type="button" class="ob-spot-global-skip" data-ob-spot-global-skip aria-label="Lewati Tur Interaktif">
+      <button type="button" class="ob-spot-global-skip" data-ob-spot-global-skip aria-label="${u.esc(t('ob.spot.skipTourBtn'))}">
         <i data-lucide="x" class="ic-xs" aria-hidden="true"></i>
-        <span>Lewati Tur</span>
+        <span>${u.esc(t('ob.spot.skipTourBtn'))}</span>
       </button>
       <div class="ob-spot-card" data-ob-spot-card>
         <span class="ob-spot-arrow" data-ob-spot-arrow aria-hidden="true"></span>
@@ -2346,7 +2345,7 @@ window.EK = window.EkoPuncak;
     const cardInnerEl = rootEl.querySelector('[data-ob-spot-card-inner]');
 
     const rt = {
-      stepIdx: Math.max(0, Math.min(SPOTLIGHT_STEPS.length - 1, startIdx)),
+      stepIdx: Math.max(0, Math.min(SPOTLIGHT_STEP_COUNT - 1, startIdx)),
       force,
       pausedByModal: false,
       rootEl,
@@ -2379,9 +2378,9 @@ window.EK = window.EkoPuncak;
     const skipTour = () => {
       closeSpotlightTour({ markDone: true, showCelebration: false });
       if (u.toast) {
-        u.toast('Tur interaktif dilewati.', {
+        u.toast(t('ob.spot.skippedToast'), {
           type: 'info',
-          sub: 'Putar ulang kapan saja melalui tombol Panduan (?).',
+          sub: t('ob.spot.skippedSub'),
         });
       }
     };
@@ -2441,7 +2440,7 @@ window.EK = window.EkoPuncak;
 
     const positionCurrentStep = () => {
       if (!spotlightRuntime || spotlightRuntime !== rt || rt.pausedByModal) return;
-      const step = SPOTLIGHT_STEPS[rt.stepIdx];
+      const step = getSpotlightStep(rt.stepIdx);
       if (!step) return;
 
       const target = findVisibleSpotlightTarget(step);
@@ -2599,7 +2598,7 @@ window.EK = window.EkoPuncak;
 
     const goToStep = (nextIdx) => {
       if (!spotlightRuntime || spotlightRuntime !== rt) return;
-      if (nextIdx >= SPOTLIGHT_STEPS.length) {
+      if (nextIdx >= SPOTLIGHT_STEP_COUNT) {
         finishWithCelebration();
         return;
       }
@@ -2637,10 +2636,10 @@ window.EK = window.EkoPuncak;
         rt.lastTutorChipState = null;
       }
 
-      const dialogHtml =
-        isTutorChipStep && !hasStarterChip && step.fallbackDialogHtml
-          ? step.fallbackDialogHtml
-          : step.dialogHtml;
+      const dialogText =
+        isTutorChipStep && !hasStarterChip && step.fallbackDialogText
+          ? step.fallbackDialogText
+          : step.dialogText;
       const tapHint = isTutorChipStep && !hasStarterChip ? '' : step.tapHint || '';
 
       const isNavStep = Boolean(step.nextRoute);
@@ -2648,10 +2647,10 @@ window.EK = window.EkoPuncak;
       if (isTutorChipStep && hasStarterChip) {
         actionBtnHtml = `
           <button type="button" class="ob-spot-ghost-btn" data-ob-spot-next data-cta-variant="ghost">
-            <span>${u.esc(step.ghostCta || 'Lewati & Selesaikan')}</span>
+            <span>${u.esc(step.ghostCta || t('ob.spot.s5GhostCta'))}</span>
           </button>`;
       } else {
-        const ctaLabel = step.primaryCta || step.fallbackCta || 'Lanjut';
+        const ctaLabel = step.primaryCta || step.fallbackCta || t('common.next');
         const ctaIcon = step.isFinalStep ? 'flag' : 'arrow-right';
         actionBtnHtml = `
           <button type="button" class="btn ${isNavStep ? 'btn-white' : 'btn-primary'} btn-sm ob-spot-next-btn${isNavStep ? ' is-nav-cta' : ''}" data-ob-spot-next data-cta-variant="${isNavStep ? 'nav' : 'primary'}">
@@ -2663,8 +2662,8 @@ window.EK = window.EkoPuncak;
       rt.cardInnerEl.innerHTML = `
         <div class="ob-spot-top">
           <div class="ob-spot-badges">
-            <span class="ob-spot-step-pill tabular" aria-label="Tahap ${stageNum} dari ${stageTotal}">Tahap ${stageNum}/${stageTotal}</span>
-            <span class="ob-spot-kicker">${u.esc(step.kicker.replace(/^TAHAP\s+\d+\/\d+\s*·\s*/i, ''))}</span>
+            <span class="ob-spot-step-pill tabular" aria-label="${u.esc(t('ob.spot.stagePill', { n: stageNum, total: stageTotal }))}">${u.esc(t('ob.spot.stagePill', { n: stageNum, total: stageTotal }))}</span>
+            <span class="ob-spot-kicker">${u.esc(step.kicker)}</span>
           </div>
         </div>
 
@@ -2672,7 +2671,7 @@ window.EK = window.EkoPuncak;
           ${mascotHtml}
           <div class="ob-spot-copy">
             <h3 class="ob-spot-title">${u.esc(step.title)}</h3>
-            <p class="ob-spot-dialog">${dialogHtml}</p>
+            <p class="ob-spot-dialog">${u.esc(dialogText)}</p>
             ${tapHint ? `<p class="ob-spot-tap-hint"><i data-lucide="mouse-pointer-click" class="ic-xs" aria-hidden="true"></i><span>${u.esc(tapHint)}</span></p>` : ''}
           </div>
         </div>
@@ -2782,7 +2781,7 @@ window.EK = window.EkoPuncak;
 
     const renderCurrentStep = () => {
       if (!spotlightRuntime || spotlightRuntime !== rt) return;
-      const step = SPOTLIGHT_STEPS[rt.stepIdx];
+      const step = getSpotlightStep(rt.stepIdx);
       if (!step) return;
 
       if (typeof step.prepBeforeStep === 'function') {
@@ -2809,7 +2808,7 @@ window.EK = window.EkoPuncak;
     if (modalRootEl && typeof MutationObserver === 'function') {
       rt.modalObserver = new MutationObserver(() => {
         if (!spotlightRuntime || spotlightRuntime !== rt) return;
-        const step = SPOTLIGHT_STEPS[rt.stepIdx];
+        const step = getSpotlightStep(rt.stepIdx);
         if (!step || !step.pauseOnModal) return;
         const hasOpenModal = modalRootEl.children.length > 0;
         if (hasOpenModal && !rt.pausedByModal) {
@@ -2827,7 +2826,7 @@ window.EK = window.EkoPuncak;
     // Deteksi klik asli (click-through) pada elemen target (materi bab, latihan HOTS, atau starter chip EkoTutor AI!)
     rt.onDocumentClickCapture = (e) => {
       if (!spotlightRuntime || spotlightRuntime !== rt || rt.pausedByModal) return;
-      const step = SPOTLIGHT_STEPS[rt.stepIdx];
+      const step = getSpotlightStep(rt.stepIdx);
       if (!step) return;
       if (rt.rootEl.contains(e.target)) return;
 
@@ -2870,7 +2869,8 @@ window.EK = window.EkoPuncak;
     rt.handleRouteChange = (routeKey) => {
       if (!spotlightRuntime || spotlightRuntime !== rt) return;
       const cleanRoute = String(routeKey || getCurrentRouteKey()).replace(/^#/, '') || 'dashboard';
-      const step = SPOTLIGHT_STEPS[rt.stepIdx];
+      const steps = buildSpotlightSteps();
+      const step = steps[rt.stepIdx];
       if (!step) return;
 
       if (step.nextRoute && cleanRoute === step.nextRoute) {
@@ -2885,7 +2885,7 @@ window.EK = window.EkoPuncak;
       }
 
       // Bila pengguna meloncat langsung ke rute langkah lain dalam tur, sinkronkan langkah tur secara cerdas
-      const matchingIdx = SPOTLIGHT_STEPS.findIndex((s, i) => i > rt.stepIdx && s.route === cleanRoute);
+      const matchingIdx = steps.findIndex((s, i) => i > rt.stepIdx && s.route === cleanRoute);
       if (matchingIdx >= 0) {
         goToStep(matchingIdx);
       }
@@ -2942,7 +2942,7 @@ window.EK = window.EkoPuncak;
       if (isTeacher || autoSkipped || state.spotlight_done || !state.onboarding_done) return;
       if (!isOnDashboardRoute() || setupModalApi || guideModalApi || spotlightRuntime) return;
 
-      const firstTarget = findVisibleSpotlightTarget(SPOTLIGHT_STEPS[0]);
+      const firstTarget = findVisibleSpotlightTarget(getSpotlightStep(0));
       if (firstTarget) {
         startSpotlightTour({ force: false, stepIdx: 0 });
       } else if (triesLeft > 0) {
@@ -2964,18 +2964,19 @@ window.EK = window.EkoPuncak;
     if (updated && EK.u && typeof EK.u.toast === 'function') {
       const nextCount = countCompletedMissions(state);
       if (nextCount === 4 && prevCount < 4) {
-        EK.u.toast('Selamat! Semua 4/4 Misi Pendaki Pemula Tuntas!', {
+        EK.u.toast(t('ob.mission.allCompleteToast'), {
           type: 'success',
-          sub: 'Buka Beranda untuk selebrasi bersama Raka.',
+          sub: t('ob.mission.allCompleteSub'),
         });
       } else {
+        const pos1 = t('mtn.posNodeLabel', { pos: 1 });
         const labels = {
-          pos1: 'Taklukkan Pos 1',
-          materi: 'Buka Materi & Cheat Sheet',
-          hots: 'Uji 1 Soal HOTS',
-          ekotutor: 'Tanya EkoTutor AI',
+          pos1: t('ob.mission.m1Title', { pos: pos1 }),
+          materi: t('ob.mission.m2Title'),
+          hots: t('ob.mission.m3Title'),
+          ekotutor: t('ob.mission.m4Title'),
         };
-        EK.u.toast(`Misi tuntas: ${labels[missionKey] || missionKey} (${nextCount}/4)`, {
+        EK.u.toast(t('ob.mission.singleCompleteToast', { label: labels[missionKey] || missionKey, done: nextCount }), {
           type: 'success',
         });
       }
@@ -3162,7 +3163,7 @@ window.EK = window.EkoPuncak;
         if (!isTeacher) {
           const resumed = readSpotlightSession(uid);
           if (resumed && (resumed.force || (!autoSkipped && !state.spotlight_done))) {
-            const expectedStep = SPOTLIGHT_STEPS[resumed.stepIdx];
+            const expectedStep = getSpotlightStep(resumed.stepIdx);
             if (expectedStep && expectedStep.route === getCurrentRouteKey()) {
               setTimeout(() => startSpotlightTour({ force: resumed.force, stepIdx: resumed.stepIdx }), 220);
             } else {
@@ -3215,7 +3216,10 @@ window.EK = window.EkoPuncak;
     closeSpotlightTour,
     onRouteRendered,
     isSpotlightActive: () => Boolean(spotlightRuntime),
-    getSpotlightStepId: () => (spotlightRuntime && SPOTLIGHT_STEPS[spotlightRuntime.stepIdx] ? SPOTLIGHT_STEPS[spotlightRuntime.stepIdx].id : null),
+    getSpotlightStepId: () => {
+      const st = spotlightRuntime ? getSpotlightStep(spotlightRuntime.stepIdx) : null;
+      return st ? st.id : null;
+    },
     completeMission,
     focusClassCodeInput,
     subscribe(fn) {
@@ -3224,4 +3228,10 @@ window.EK = window.EkoPuncak;
       return () => subscribers.delete(fn);
     },
   };
+
+  if (EK.i18n && typeof EK.i18n.onChange === 'function') {
+    EK.i18n.onChange(() => {
+      notify();
+    });
+  }
 })();

@@ -87,9 +87,9 @@ EK.views = EK.views || {};
               <div>
                 <label class="auth-label" for="tpClsGrade">Tingkat Kelas</label>
                 <select id="tpClsGrade" class="input">
-                  <option value="10">Kelas 10 (Fase E)</option>
-                  <option value="11" selected>Kelas 11 (Fase F1)</option>
-                  <option value="12">Kelas 12 (Fase F2)</option>
+                  <option value="10">${u.esc(EK.t ? EK.t('common.gradeLabel', { grade: 10 }) : 'Kelas 10')} (${u.esc(EK.i18n && EK.i18n.localizePhase ? EK.i18n.localizePhase(10) : 'Fase E')})</option>
+                  <option value="11" selected>${u.esc(EK.t ? EK.t('common.gradeLabel', { grade: 11 }) : 'Kelas 11')} (${u.esc(EK.i18n && EK.i18n.localizePhase ? EK.i18n.localizePhase(11) : 'Fase F1')})</option>
+                  <option value="12">${u.esc(EK.t ? EK.t('common.gradeLabel', { grade: 12 }) : 'Kelas 12')} (${u.esc(EK.i18n && EK.i18n.localizePhase ? EK.i18n.localizePhase(12) : 'Fase F2')})</option>
                 </select>
               </div>
               <div>

@@ -765,7 +765,7 @@ EK.views = EK.views || {};
                 <div class="flex items-start justify-between flex-wrap gap-4">
                   <div>
                     <div class="flex items-center flex-wrap gap-2 mb-2">
-                      <span class="badge badge-solid">KELAS ${room.kelas} · ${u.esc((room.mode || 'Diskusi').toUpperCase())}</span>
+                      <span class="badge badge-solid">${u.esc(t('common.gradeLabel', { grade: room.kelas }).toUpperCase())} · ${u.esc((room.mode || 'Diskusi').toUpperCase())}</span>
                       <span class="badge badge-outline">Kode Undangan: <b data-no-translate="true" dir="ltr">${u.esc(room.code)}</b></span>
                       <span class="live-dot">Aktif Waktu Nyata</span>
                     </div>
@@ -804,7 +804,7 @@ EK.views = EK.views || {};
                 <div class="card card-pad ${u.gradeClass(myGrade)}" data-room-panel="materi">
                   <div class="flex items-center justify-between flex-wrap gap-3 mb-3">
                     <div>
-                      <div class="eyebrow">Materi Ekonomi SMA · Khusus Kelas ${myGrade}</div>
+                      <div class="eyebrow">${u.esc(t('common.econSma'))} · ${u.esc(t('common.gradeLabel', { grade: myGrade }))}</div>
                       <h3 class="h-card c-ink mt-1">📺 Teater Belajar Bersama · Materi &amp; Pembahasan Pos</h3>
                     </div>
                     <button type="button" data-room-ask-tutor class="badge t-green" style="cursor:pointer;border:0">💬 Diskusikan Materi Ini</button>
@@ -812,12 +812,16 @@ EK.views = EK.views || {};
 
                   <div class="well p-3 stack-3 mb-4">
                     <div>
-                      <label class="label">Pilih Bab Materi Pembelajaran (Khusus Kelas ${myGrade}):</label>
+                      <label class="label">${u.esc(t('learn.allChapters'))} (${u.esc(t('common.gradeLabel', { grade: myGrade }))}):</label>
                       <select data-room-pick-ch class="input">
-                        ${allVideos.map((v, idx) => `
+                        ${allVideos.map((v, idx) => {
+                          const posDisp = EK.i18n && EK.i18n.localizeChapterPosBadge ? EK.i18n.localizeChapterPosBadge(v) : (v.pos_label || t('mtn.posNodeLabel', { pos: v.chapter_order || idx + 1 }));
+                          const chTitleDisp = EK.i18n && EK.i18n.localizeChapterTitle ? EK.i18n.localizeChapterTitle(v) : v.title;
+                          return `
                           <option value="${v.id}" ${v.id === curCh.id ? 'selected' : ''}>
-                            Bab ${v.no || idx + 1} · ${u.esc(v.pos_label || `Pos ${v.chapter_order || idx + 1}`)} (Kelas ${myGrade}) — ${u.esc(v.title)}
-                          </option>`).join('')}
+                            ${u.esc(t('common.chapterWord'))} ${v.no || idx + 1} · ${u.esc(posDisp)} (${u.esc(t('common.gradeLabel', { grade: myGrade }))}) — ${u.esc(chTitleDisp)}
+                          </option>`;
+                        }).join('')}
                       </select>
                     </div>
 
@@ -855,7 +859,7 @@ EK.views = EK.views || {};
                     <div class="flex items-start justify-between flex-wrap gap-3">
                       <div class="min-w-0 flex-1">
                         <div class="flex items-center flex-wrap gap-2 mb-1">
-                          <span class="badge badge-solid">${u.esc(curCh.pos_label || `Pos ${curCh.chapter_order}`)} · ${isPrimary ? 'VIDEO UTAMA' : 'LATIHAN SOAL'}</span>
+                          <span class="badge badge-solid">${u.esc(EK.i18n && EK.i18n.localizeChapterPosBadge ? EK.i18n.localizeChapterPosBadge(curCh) : (curCh.pos_label || t('mtn.posNodeLabel', { pos: curCh.chapter_order })))} · ${isPrimary ? 'VIDEO' : 'HOTS'}</span>
                           <span class="badge t-indigo"><i data-lucide="tv"></i>${u.esc(ytChannel)}</span>
                           <span class="badge t-gold"><i data-lucide="clock"></i>${u.esc(ytDur)}</span>
                         </div>

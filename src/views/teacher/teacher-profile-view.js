@@ -256,12 +256,12 @@ EK.views = EK.views || {};
               <div class="flex items-center gap-3 min-w-0 flex-1">
                 <span class="tob-emblem sm" aria-hidden="true"><i data-lucide="book-marked" class="ic-sm"></i></span>
                 <div class="min-w-0">
-                  <div class="fw-8 t-sm c-ink">Panduan Pendidik &amp; Mulai Cepat</div>
-                  <div class="t-xs fw-6 c-muted mt-1">Lihat skenario 5 menit pertama di kelas, ringkasan fitur Portal Guru, atau tampilkan kembali kartu Mulai Cepat Pendidik.</div>
+                  <div class="fw-8 t-sm c-ink">${u.esc(EK.t ? EK.t('guide.teacherBannerTitle') : 'Panduan Pendidik & Mulai Cepat')}</div>
+                  <div class="t-xs fw-6 c-muted mt-1">${u.esc(EK.t ? EK.t('guide.teacherBannerDesc') : 'Lihat skenario 5 menit pertama di kelas, ringkasan fitur Portal Guru, atau tampilkan kembali kartu Mulai Cepat Pendidik.')}</div>
                 </div>
               </div>
               <button type="button" id="tpOpenGuideBtn" class="btn btn-primary btn-sm shrink-0">
-                <i data-lucide="help-circle" class="ic-xs"></i> Buka Panduan Pendidik
+                <i data-lucide="help-circle" class="ic-xs"></i> ${u.esc(EK.t ? EK.t('guide.teacherOpenBtn') : 'Buka Panduan Pendidik')}
               </button>
             </div>
           </section>

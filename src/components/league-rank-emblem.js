@@ -140,7 +140,9 @@ EK.components = EK.components || {};
     const animate = props.animate !== undefined && props.animate !== null
       ? Boolean(props.animate)
       : (size >= 64 && !locked);
-    const alt = props.alt || meta.name;
+    const locLeagueName = (id, fb) =>
+      EK.i18n && typeof EK.i18n.localizeLeague === 'function' ? EK.i18n.localizeLeague(id, fb) : fb;
+    const alt = props.alt || locLeagueName(meta.id, meta.name);
     const extraCls = props.className ? ` ${props.className}` : '';
 
     const cls = [
@@ -160,9 +162,14 @@ EK.components = EK.components || {};
   function openRankUpModal(newLeague, prevLeague) {
     const u = EK.u;
     if (!u || typeof u.modal !== 'function') return null;
+    const t = (k, p) => (EK.t ? EK.t(k, p) : k);
+    const locLeagueName = (lg, fb) => {
+      const id = (lg && (lg.id || lg.slug || lg.name)) || fb;
+      return EK.i18n && typeof EK.i18n.localizeLeague === 'function' ? EK.i18n.localizeLeague(id, (lg && lg.name) || fb) : ((lg && lg.name) || fb);
+    };
     const meta = getTierMeta(newLeague);
-    const titleName = (newLeague && newLeague.name) || meta.name;
-    const prevName = (prevLeague && prevLeague.name) || '';
+    const titleName = locLeagueName(newLeague, meta.name);
+    const prevName = prevLeague ? locLeagueName(prevLeague, prevLeague.name || '') : '';
     const xpRange = newLeague && Number.isFinite(newLeague.minXP)
       ? `${u.num ? u.num(newLeague.minXP, 0) : newLeague.minXP}+ XP`
       : '';
@@ -172,20 +179,20 @@ EK.components = EK.components || {};
       dismissible: true,
       modalClass: `modal-rank-up rank-tier-${meta.id}`,
       html: `
-        <div class="rank-up-body" style="--re-glow:${meta.glow};--re-glow2:${meta.glow2};--re-glow-rgba:${meta.glowRgba}">
-          <button type="button" data-close class="icon-btn rank-up-close" aria-label="Tutup"><i data-lucide="x"></i></button>
-          <div class="rank-up-kicker">PROMOSI LIGA EKONOMI</div>
+        <div class="rank-up-body" data-i18n-static="true" style="--re-glow:${meta.glow};--re-glow2:${meta.glow2};--re-glow-rgba:${meta.glowRgba}">
+          <button type="button" data-close class="icon-btn rank-up-close" aria-label="${esc(t('common.close'))}"><i data-lucide="x"></i></button>
+          <div class="rank-up-kicker">${esc(t('rankUp.kicker'))}</div>
           <div class="rank-up-emblem-stage">
             <div class="rank-up-aura" aria-hidden="true"></div>
             ${render({ tier: meta.id, size: 120, showGlow: true, animate: true })}
           </div>
-          <h2 class="h-page c-ink mt-3">Naik ke ${esc(titleName)}!</h2>
+          <h2 class="h-page c-ink mt-3">${esc(t('rankUp.title', { league: titleName }))}</h2>
           <p class="t-sm fw-7 c-muted mt-2">
-            ${prevName ? `Selamat! Kamu berhasil melampaui <b>${esc(prevName)}</b> dan menembus divisi <b>${esc(titleName)}</b>${xpRange ? ` (${esc(xpRange)})` : ''}.` : `Selamat! Kamu resmi memasuki divisi <b>${esc(titleName)}</b>${xpRange ? ` (${esc(xpRange)})` : ''}.`}
+            ${esc(prevName ? t('rankUp.descWithPrev', { prev: prevName, league: titleName, xp: xpRange ? ` (${xpRange})` : '' }) : t('rankUp.descNoPrev', { league: titleName, xp: xpRange ? ` (${xpRange})` : '' }))}
           </p>
           <div class="rank-up-actions mt-5">
             <button type="button" data-close class="btn btn-primary w-full">
-              <i data-lucide="sparkles"></i><span>Lanjutkan Pendakian!</span>
+              <i data-lucide="sparkles"></i><span>${esc(t('rankUp.ctaBtn'))}</span>
             </button>
           </div>
         </div>`,

@@ -545,8 +545,8 @@ EK.views = EK.views || {};
       };
       saveActiveTryout();
       startTryoutCountdown();
+      syncPendingOptionFromAttempt();
       render();
-      loadCurrentQuestion();
     }
 
     function openSubchapterWorkspace(subCode, opts = {}) {
@@ -628,9 +628,12 @@ EK.views = EK.views || {};
         saveActiveTryout();
         startTryoutCountdown();
       }
+      if (!opts.openResult) {
+        getQuestionSync(subCode, startIdx);
+        syncPendingOptionFromAttempt();
+      }
       render();
       if (!opts.openResult) {
-        loadCurrentQuestion();
         if (typeof bank.ensureSubchapterBatch === 'function') {
           bank.ensureSubchapterBatch(subCode, 1, 10).catch(() => {});
         }
@@ -655,24 +658,29 @@ EK.views = EK.views || {};
       }, 1000);
     }
 
-    const getCurLang = () => (store.get().prefs && store.get().prefs.language_code) || (EK.i18n && EK.i18n.getLanguage ? EK.i18n.getLanguage() : 'id');
-    const ctText = (id, txt) => {
+    const getCurLang = () => (EK.i18n && EK.i18n.getLanguage ? EK.i18n.getLanguage() : ((store.get().prefs && store.get().prefs.language_code) || 'id'));
+    const ctText = (id, txt, autoQueue = false) => {
       const lang = getCurLang();
       if (lang === 'id' || !txt) return txt || '';
       if (EK.contentTranslator && typeof EK.contentTranslator.getText === 'function') {
-        return EK.contentTranslator.getText(id, txt, { lang });
+        return EK.contentTranslator.getText(id, txt, { lang, autoQueue });
       }
-      return EK.i18n && EK.i18n.localizeContent ? EK.i18n.localizeContent(txt, id, { lang }) : txt;
+      return EK.i18n && EK.i18n.localizeContent ? EK.i18n.localizeContent(txt, id, { lang, autoQueue }) : txt;
     };
-    const lc = (txt, id) => ctText(id || '', txt);
+    const lc = (txt, id) => ctText(id || '', txt, false);
     const getTranslatedQuestion = (rawQ, showOrig = false) => {
       if (!rawQ) return rawQ;
       const lang = getCurLang();
       if (lang === 'id' || showOrig) return rawQ;
       if (EK.contentTranslator && typeof EK.contentTranslator.translateQuestion === 'function') {
-        return EK.contentTranslator.translateQuestion(rawQ, { lang, showOriginal: false });
+        return EK.contentTranslator.translateQuestion(rawQ, { lang, showOriginal: false, autoQueue: false });
       }
       return rawQ;
+    };
+    const trAttr = (origTxt, extra = {}) => {
+      const lang = getCurLang();
+      if (lang === 'id' || extra.showOriginal || !EK.contentTranslator || typeof EK.contentTranslator.trAttrs !== 'function') return '';
+      return EK.contentTranslator.trAttrs(origTxt, { lang, ...extra });
     };
 
     function getQuestionSync(subCode, idx) {
@@ -1735,7 +1743,7 @@ EK.views = EK.views || {};
                 ${mediaBadgesHtml}
               </div>
               <div class="qr-go-head-right">
-                ${curLang !== 'id' ? `${dispQ._translating && !wsIsOrig ? `<span class="badge badge-slate" style="font-size:10.5px">${u.esc(t('common.translating'))}</span>` : ''}<button type="button" class="btn btn-xs ${wsIsOrig ? 'btn-amber' : 'btn-white'}" data-qb-toggle-orig="${u.esc(wsOrigKey)}"><i data-lucide="languages" class="ic-xs"></i><span>${u.esc(wsIsOrig ? t('common.translatedView') : t('common.originalId'))}</span></button>` : ''}
+                ${curLang !== 'id' ? `<span class="badge badge-slate learn-tr-pill" data-qb-tr-pill data-no-translate="true" ${dispQ._translating && !wsIsOrig ? '' : 'hidden'}><i data-lucide="loader-2" class="ic-xs learn-tr-spin"></i><span>${u.esc(t('common.translating'))}</span></span><button type="button" class="btn btn-xs ${wsIsOrig ? 'btn-amber' : 'btn-white'}" data-qb-toggle-orig="${u.esc(wsOrigKey)}"><i data-lucide="languages" class="ic-xs"></i><span>${u.esc(wsIsOrig ? t('common.translatedView') : t('common.originalId'))}</span></button>` : ''}
                 <button type="button" class="qr-ragu-check ${isFlagged ? 'is-checked' : ''}" data-qb-flag role="checkbox" aria-checked="${isFlagged ? 'true' : 'false'}">
                   <span class="qr-ragu-box" aria-hidden="true">${isFlagged ? '✓' : ''}</span>
                   <span>${u.esc(t('common.flagUnsure'))}</span>
@@ -1744,7 +1752,7 @@ EK.views = EK.views || {};
             </div>
 
             <!-- Teks Soal + Media Visual Tepat di Bawah Teks Soal -->
-            <div class="qb-stem">${formatRichText((normQ && normQ.prompt) || dispQ.stem || qItem.stem)}</div>
+            <div class="qb-stem"${trAttr(qItem.prompt || qItem.stem || qItem.question_text || qItem.q || '', { mode: 'lines', showOriginal: wsIsOrig })}>${formatRichText((normQ && normQ.prompt) || dispQ.stem || qItem.stem)}</div>
 
             ${mediaHtml}
 
@@ -1819,8 +1827,34 @@ EK.views = EK.views || {};
       if (EK.i18n && typeof EK.i18n.applyDom === 'function') {
         EK.i18n.applyDom(bodyEl);
       }
-      if (EK.contentTranslator && typeof EK.contentTranslator.translateActiveViewDom === 'function') {
-        EK.contentTranslator.translateActiveViewDom(bodyEl);
+
+      // Prioritaskan terjemahan soal aktif (N) secara in-place + prefetch diam-diam soal berikutnya (N+1)
+      if (curLang !== 'id' && !wsIsOrig && EK.contentTranslator && typeof EK.contentTranslator.translateQuestionOnDemand === 'function') {
+        const trPill = u.$('[data-qb-tr-pill]', bodyEl);
+        const curQIdx = ws.qIndex;
+        const curSubCode = ws.subMeta.code;
+        const nextIdx = retryQueue
+          ? (retryPos >= 0 && retryPos < retryQueue.length - 1 ? retryQueue[retryPos + 1] : null)
+          : (posInList >= 0 && posInList < activeIndices.length - 1 ? activeIndices[posInList + 1] : null);
+        const nextRawQ = nextIdx !== null ? getQuestionSync(curSubCode, nextIdx) : null;
+
+        EK.contentTranslator.translateQuestionOnDemand(qItem, bodyEl, {
+          lang: curLang,
+          scopeId: 'qb-active',
+          onStatus: (stObj) => {
+            if (destroyed || !trPill || !trPill.isConnected) return;
+            trPill.hidden = !(stObj && stObj.translating);
+          },
+        }).then((res) => {
+          if (destroyed || !uiState.ws || uiState.ws.qIndex !== curQIdx || uiState.ws.subMeta.code !== curSubCode) return;
+          if (res && res.aborted) return;
+          // Prefetch diam-diam 1 soal berikutnya (N+1) dengan pembatalan & deduplikasi otomatis
+          if (nextRawQ && getCurLang() === curLang && typeof EK.contentTranslator.prefetchQuestion === 'function') {
+            EK.contentTranslator.prefetchQuestion(nextRawQ, { lang: curLang, scopeId: 'qb-next' }).catch(() => {});
+          }
+        }).catch(() => {
+          if (trPill && trPill.isConnected) trPill.hidden = true;
+        });
       }
     }
 
@@ -2431,20 +2465,7 @@ EK.views = EK.views || {};
       if (!destroyed) render();
     });
 
-    let ctTimer = null;
-    const unsubCt = EK.contentTranslator && typeof EK.contentTranslator.onUpdate === 'function'
-      ? EK.contentTranslator.onUpdate((detail) => {
-          if (destroyed || !detail || (!detail.count && !detail.retryReady)) return;
-          clearTimeout(ctTimer);
-          ctTimer = setTimeout(() => {
-            if (destroyed) return;
-            const active = document.activeElement;
-            if (active && root.contains(active) && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) return;
-            if (uiState.screen === 'workspace' && uiState.ws) renderWorkspaceBody();
-            else render();
-          }, 120);
-        })
-      : () => {};
+    // Anti-kedip mutlak: hasil terjemahan soal N ditempel in-place oleh content-translator.js tanpa render ulang workspace!
 
     let _inProgressRender = false;
     const onProgressUpdated = () => {
@@ -2485,13 +2506,15 @@ EK.views = EK.views || {};
     return function cleanup() {
       destroyed = true;
       stopTimer();
+      if (EK.contentTranslator && typeof EK.contentTranslator.cancelScope === 'function') {
+        EK.contentTranslator.cancelScope('qb-active');
+        EK.contentTranslator.cancelScope('qb-next');
+      }
       window.removeEventListener('eko:progress-updated', onProgressUpdated);
       try { unsubSync(); } catch (e) {}
       try { unsubRes(); } catch (e) {}
       try { unsubGrade(); } catch (e) {}
       try { unsubLang(); } catch (e) {}
-      try { unsubCt(); } catch (e) {}
-      clearTimeout(ctTimer);
     };
   };
 })();

@@ -356,10 +356,72 @@ html[data-sidebar-collapsed="true"] .sb-toggle-btn .ic-expand,
 .reader p { font-size: 15.5px; line-height: 1.8; color: var(--ink-2); }
 .reader b, .reader strong { color: var(--ink); font-weight: 800; }
 .keypoints { border-radius: 16px; padding: 18px 20px; background: var(--gold-s); border: 2px solid #FDE68A; }
-.keypoints li { list-style: none; display: flex; gap: 10px; padding: 5px 0; font-size: 14.5px; font-weight: 600; color: #78350F; }
-.keypoints li svg { color: var(--gold-d); margin-top: 2px; width: 18px; height: 18px; }
+.keypoints .keypoints-title { color: #78350F; }
+.keypoints li { list-style: none; display: flex; gap: 10px; padding: 5px 0; font-size: 14.5px; font-weight: 600; color: #78350F; line-height: 1.55; }
+.keypoints li svg { color: #B45309; margin-top: 2px; width: 18px; height: 18px; flex-shrink: 0; }
+html[data-theme="dark"] .keypoints,
+[data-theme="dark"] .keypoints {
+  background: #2A2115;
+  border-color: rgba(251, 191, 36, 0.45);
+}
+html[data-theme="dark"] .keypoints .keypoints-title,
+[data-theme="dark"] .keypoints .keypoints-title {
+  color: #FDE68A;
+}
+html[data-theme="dark"] .keypoints li,
+[data-theme="dark"] .keypoints li {
+  color: #FEF3C7;
+}
+html[data-theme="dark"] .keypoints li svg,
+[data-theme="dark"] .keypoints li svg {
+  color: #FBBF24;
+}
 .formula { padding: 16px 18px; border-radius: 14px; background: var(--indigo-s); border: 2px solid #C7D2FE; }
 .formula code { display: block; font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; font-size: 14.5px; font-weight: 700; color: var(--indigo-t); white-space: pre-wrap; }
+html[data-theme="dark"] .formula,
+[data-theme="dark"] .formula {
+  background: #1E2542;
+  border-color: rgba(129, 140, 248, 0.42);
+}
+html[data-theme="dark"] .formula code,
+[data-theme="dark"] .formula code {
+  color: #E0E7FF;
+}
+html[data-theme="dark"] .tb-k10-note svg,
+[data-theme="dark"] .tb-k10-note svg {
+  color: #38BDF8;
+}
+/* Non-blocking on-demand translation pill (Learning, Question Bank, Mountain Quiz) */
+.learn-tr-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1.2;
+  background: var(--sky-s);
+  color: var(--sky-t);
+  border: 1.5px solid rgba(14, 165, 233, 0.32);
+  white-space: nowrap;
+}
+html[data-theme="dark"] .learn-tr-pill,
+[data-theme="dark"] .learn-tr-pill {
+  background: rgba(14, 165, 233, 0.18);
+  color: #BAE6FD;
+  border-color: rgba(56, 189, 248, 0.42);
+}
+.learn-tr-spin {
+  animation: spin 1s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .learn-tr-spin { animation: none; }
+}
+html[data-reduce-motion="1"] .learn-tr-spin,
+html[data-reduce-motion="true"] .learn-tr-spin {
+  animation: none;
+}
 .checklist li { list-style: none; display: flex; align-items: center; gap: 12px; padding: 10px 0; font-weight: 700; font-size: 14px; }
 .checklist li + li { border-top: 2px solid var(--line); }
 .check-dot { width: 28px; height: 28px; border-radius: 99px; display: grid; place-items: center; border: 2px solid var(--line-strong); color: transparent; flex-shrink: 0; }
@@ -9270,4 +9332,364 @@ html[data-reduce-motion="1"] .ob-spot-frame,
 html[data-reduce-motion="true"] .ob-spot-card,
 html[data-reduce-motion="1"] .ob-spot-card {
   transition: none !important;
+}
+
+/* ============================================================================
+   MODAL VERIFIKASI ULANG HAPUS AKUN PERMANEN (Mode Terang & Gelap, WCAG AA)
+   ============================================================================ */
+.del-acc-modal {
+  max-width: 470px !important;
+  width: calc(100vw - 24px);
+}
+
+.del-acc-wrap {
+  padding: 20px 22px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.del-acc-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.del-acc-head-left {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.del-acc-ico {
+  flex-shrink: 0;
+}
+
+.del-acc-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 900;
+  line-height: 1.25;
+  color: #991B1B;
+}
+
+.del-acc-sub {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #475569;
+}
+
+.del-acc-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid #E2E8F0;
+  background: #F8FAFC;
+  color: #475569;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.del-acc-close:hover:not(:disabled) {
+  background: #F1F5F9;
+  color: #0F172A;
+  border-color: #CBD5E1;
+}
+
+.del-acc-close:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.del-acc-account-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid #E2E8F0;
+  background: #F8FAFC;
+}
+
+.del-acc-acc-name {
+  font-size: 13px;
+  font-weight: 800;
+  color: #0F172A;
+}
+
+.del-acc-acc-email {
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+  margin-top: 1px;
+}
+
+.del-acc-provider-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #EEF2FF;
+  border: 1px solid #C7D2FE;
+  color: #3730A3;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.del-acc-warning {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid #FECACA;
+  background: #FEF2F2;
+  color: #7F1D1D;
+}
+
+.del-acc-warning-lead {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.del-acc-warning-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.del-acc-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.del-acc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.del-acc-label {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #0F172A;
+}
+
+.del-acc-help {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: #475569;
+}
+
+.del-acc-pwd-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.del-acc-input {
+  min-height: 42px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.del-acc-toggle-pwd {
+  min-height: 42px;
+  padding: 0 12px !important;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.del-acc-target-box {
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1.5px dashed #CBD5E1;
+  background: #F8FAFC;
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+
+.del-acc-target-box code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  font-weight: 800;
+  color: #0F172A;
+}
+
+.del-acc-error {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #FCA5A5;
+  background: #FEF2F2;
+  color: #991B1B;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.del-acc-error[hidden] {
+  display: none !important;
+}
+
+.del-acc-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.del-acc-btn-cancel,
+.del-acc-btn-submit {
+  min-height: 42px;
+  padding: 8px 16px !important;
+}
+
+.del-acc-btn-submit {
+  background: #DC2626 !important;
+  border-color: #DC2626 !important;
+  border-bottom-color: #991B1B !important;
+  color: #FFFFFF !important;
+}
+
+.del-acc-btn-submit:hover:not(:disabled) {
+  background: #B91C1C !important;
+  border-color: #B91C1C !important;
+  border-bottom-color: #7F1D1D !important;
+  filter: none !important;
+}
+
+.del-acc-btn-submit:disabled {
+  background: #E2E8F0 !important;
+  border-color: #CBD5E1 !important;
+  border-bottom-color: #94A3B8 !important;
+  color: #475569 !important;
+  opacity: 1 !important;
+  cursor: not-allowed;
+  transform: none !important;
+  filter: none !important;
+}
+
+/* Mode Gelap Modal Hapus Akun (WCAG AA >= 4.5:1) */
+[data-theme="dark"] .del-acc-title,
+.dark .del-acc-title {
+  color: #FCA5A5;
+}
+
+[data-theme="dark"] .del-acc-sub,
+.dark .del-acc-sub,
+[data-theme="dark"] .del-acc-help,
+.dark .del-acc-help,
+[data-theme="dark"] .del-acc-acc-email,
+.dark .del-acc-acc-email {
+  color: #CBD5E1;
+}
+
+[data-theme="dark"] .del-acc-close,
+.dark .del-acc-close {
+  background: #1E293B;
+  border-color: #334155;
+  color: #CBD5E1;
+}
+
+[data-theme="dark"] .del-acc-close:hover:not(:disabled),
+.dark .del-acc-close:hover:not(:disabled) {
+  background: #273549;
+  color: #F8FAFC;
+  border-color: #475569;
+}
+
+[data-theme="dark"] .del-acc-account-pill,
+.dark .del-acc-account-pill {
+  background: #1E293B;
+  border-color: #334155;
+}
+
+[data-theme="dark"] .del-acc-acc-name,
+.dark .del-acc-acc-name,
+[data-theme="dark"] .del-acc-label,
+.dark .del-acc-label {
+  color: #F8FAFC;
+}
+
+[data-theme="dark"] .del-acc-provider-tag,
+.dark .del-acc-provider-tag {
+  background: rgba(99, 102, 241, 0.22);
+  border-color: rgba(129, 140, 248, 0.45);
+  color: #C7D2FE;
+}
+
+[data-theme="dark"] .del-acc-warning,
+.dark .del-acc-warning {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(248, 113, 113, 0.38);
+  color: #FECACA;
+}
+
+[data-theme="dark"] .del-acc-target-box,
+.dark .del-acc-target-box {
+  background: #1E293B;
+  border-color: #475569;
+}
+
+[data-theme="dark"] .del-acc-target-box code,
+.dark .del-acc-target-box code {
+  color: #F8FAFC;
+}
+
+[data-theme="dark"] .del-acc-error,
+.dark .del-acc-error {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: rgba(248, 113, 113, 0.5);
+  color: #FECACA;
+}
+
+[data-theme="dark"] .del-acc-btn-submit:disabled,
+.dark .del-acc-btn-submit:disabled {
+  background: #1E293B !important;
+  border-color: #334155 !important;
+  border-bottom-color: #0F172A !important;
+  color: #94A3B8 !important;
+}
+
+@media (max-width: 640px) {
+  .del-acc-wrap {
+    padding: 16px 16px 18px;
+  }
+  .del-acc-close {
+    width: 40px;
+    height: 40px;
+  }
+  .del-acc-input,
+  .del-acc-toggle-pwd,
+  .del-acc-btn-cancel,
+  .del-acc-btn-submit {
+    min-height: 44px;
+  }
+  .del-acc-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .del-acc-actions .btn {
+    width: 100%;
+    justify-content: center;
+  }
 }

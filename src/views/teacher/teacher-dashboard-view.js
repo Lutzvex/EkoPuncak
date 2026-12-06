@@ -192,9 +192,9 @@ EK.views = EK.views || {};
                 <label class="label" for="tpQbGrade">Kelas</label>
                 <select id="tpQbGrade" class="input tp-qb-select">
                   <option value="all" ${tbState.grade === 'all' ? 'selected' : ''}>Semua Kelas (10–12)</option>
-                  <option value="10" ${tbState.grade === '10' ? 'selected' : ''}>Kelas 10 (Fase E)</option>
-                  <option value="11" ${tbState.grade === '11' ? 'selected' : ''}>Kelas 11 (Fase F1)</option>
-                  <option value="12" ${tbState.grade === '12' ? 'selected' : ''}>Kelas 12 (Fase F2)</option>
+                  <option value="10" ${tbState.grade === '10' ? 'selected' : ''}>${u.esc((EK.t ? EK.t('common.gradeLabel', { grade: 10 }) : 'Kelas 10'))} (${u.esc(EK.i18n && EK.i18n.localizePhase ? EK.i18n.localizePhase(10) : 'Fase E')})</option>
+                  <option value="11" ${tbState.grade === '11' ? 'selected' : ''}>${u.esc((EK.t ? EK.t('common.gradeLabel', { grade: 11 }) : 'Kelas 11'))} (${u.esc(EK.i18n && EK.i18n.localizePhase ? EK.i18n.localizePhase(11) : 'Fase F1')})</option>
+                  <option value="12" ${tbState.grade === '12' ? 'selected' : ''}>${u.esc((EK.t ? EK.t('common.gradeLabel', { grade: 12 }) : 'Kelas 12'))} (${u.esc(EK.i18n && EK.i18n.localizePhase ? EK.i18n.localizePhase(12) : 'Fase F2')})</option>
                 </select>
               </div>
               <div>
@@ -363,7 +363,7 @@ EK.views = EK.views || {};
               </div>
             </div>
             <div class="tp-hero-actions">
-              <button type="button" class="btn btn-white btn-sm" data-open-guide aria-label="Buka Panduan Pendidik"><i data-lucide="help-circle" class="ic-xs"></i> Panduan</button>
+              <button type="button" class="btn btn-white btn-sm" data-open-guide aria-label="${u.esc(EK.t ? EK.t('guide.teacherTitle') : 'Panduan Pendidik')}"><i data-lucide="help-circle" class="ic-xs"></i> ${u.esc(EK.t ? EK.t('guide.btnShort') : 'Panduan')}</button>
               <button type="button" class="btn btn-white btn-sm" data-tp-switch-tab="question-bank"><i data-lucide="book-open-check" class="ic-xs"></i> Bank Soal &amp; Kunci</button>
               <a href="#teacher-classes" class="btn btn-white btn-sm"><i data-lucide="plus" class="ic-xs"></i> Buat Kelas</a>
               <a href="#teacher-assignments" class="btn btn-white btn-sm"><i data-lucide="file-plus-2" class="ic-xs"></i> Buat Tugas</a>

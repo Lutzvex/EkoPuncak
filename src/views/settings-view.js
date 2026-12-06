@@ -9,9 +9,9 @@ window.EK = window.EkoPuncak;
   EK.views = EK.views || {};
 
   const GRADE_OPTIONS = [
-    { grade: 10, icon: 'book-open', badge: 'Kelas 10 · Fase E', desc: '12 Bab · 40 Video · 36 PDF · Gunung Mikro (12 Pos) · Bank Soal EKO-X01 (280 Soal)' },
-    { grade: 11, icon: 'landmark', badge: 'Kelas 11 · Fase F1', desc: '10 Bab · 37 Video · 30 PDF · Gunung Makro (10 Pos) · Bank Soal EKO-XI02 (280 Soal)' },
-    { grade: 12, icon: 'scale', badge: 'Kelas 12 · Fase F2', desc: '9 Bab · 36 Video · 27 PDF · Gunung Akuntansi (9 Pos) · Bank Soal EKO-XII03 + UTBK (280 Soal)' },
+    { grade: 10, icon: 'book-open', descKey: 'settings.gradeDesc10' },
+    { grade: 11, icon: 'landmark', descKey: 'settings.gradeDesc11' },
+    { grade: 12, icon: 'scale', descKey: 'settings.gradeDesc12' },
   ];
 
   const FAQ_ITEMS = [
@@ -350,7 +350,7 @@ window.EK = window.EkoPuncak;
                         <span class="choice-title inline-flex items-center gap-2"><i data-lucide="${gOpt.icon}" class="ic-sm"></i><span>${u.esc(gBadge)}</span></span>
                         <span class="badge ${isCurrent ? 'badge-emerald' : 'badge-outline'}">${isCurrent ? t('settings.activeGrade') : t('settings.switchGrade', { grade: gOpt.grade })}</span>
                       </div>
-                      <div class="choice-sub">${u.esc(lc(gOpt.desc, `set:gopt:${gOpt.grade}`))}</div>
+                      <div class="choice-sub">${u.esc(t(gOpt.descKey))}</div>
                     </button>`;
                 }).join('')}
               </div>
@@ -748,14 +748,14 @@ window.EK = window.EkoPuncak;
                 </div>
               </div>
               <div class="ob-settings-guide-banner mb-4">
-                <img src="assets/img/raka-guide-map.webp" alt="Maskot Raka Pemandu Peta" class="ob-settings-guide-img" width="54" height="72" decoding="async" />
+                <img src="assets/img/raka-guide-map.webp" alt="Raka" class="ob-settings-guide-img" width="54" height="72" decoding="async" />
                 <div class="min-w-0 flex-1">
-                  <div class="fw-8 t-sm c-ink">Panduan Cepat &amp; Misi Pendaki Pemula</div>
-                  <div class="t-xs fw-6 c-muted mt-1">Lihat ringkasan 4 menu utama, cara pakai Kode Kelas 6 Digit, atau tampilkan kembali Kartu Misi di Beranda.</div>
+                  <div class="fw-8 t-sm c-ink">${u.esc(t('guide.settingsBannerTitle'))}</div>
+                  <div class="t-xs fw-6 c-muted mt-1">${u.esc(t('guide.settingsBannerDesc'))}</div>
                 </div>
                 <button type="button" class="btn btn-primary btn-sm shrink-0" data-open-raka-guide>
                   <i data-lucide="help-circle" class="ic-xs"></i>
-                  <span>Buka Panduan</span>
+                  <span>${u.esc(t('guide.openBtn'))}</span>
                 </button>
               </div>
               <div class="stack-2">
@@ -917,8 +917,8 @@ window.EK = window.EkoPuncak;
                 </div>
                 <div class="flex flex-wrap gap-2 pt-1">
                   <span class="badge badge-emerald">EkoPuncak v2.0</span>
-                  <span class="badge badge-indigo">Kurikulum Fase E · F1 · F2</span>
-                  <span class="badge badge-slate">27 Bahasa · Dark &amp; Light Mode</span>
+                  <span class="badge badge-indigo">${u.esc(t('settings.aboutPhaseBadge'))}</span>
+                  <span class="badge badge-slate">${u.esc(t('settings.aboutLangBadge'))}</span>
                 </div>
               </div>
             </div>
@@ -1373,40 +1373,323 @@ window.EK = window.EkoPuncak;
           : true;
         if (!ok) return;
         store.resetMountain();
-        u.toast('Jalur Pendakian Direset!', { type: 'info' });
+        u.toast(t('settings.resetMountainToast'), { type: 'info' });
         render();
       });
       u.$('#btnResetProgressZero', root)?.addEventListener('click', async () => {
         const ok = EK.toast && EK.toast.confirm
           ? await EK.toast.confirm({
-              title: 'Reset Progres Belajar ke Nol?',
-              message: 'Seluruh XP, Level (Lv. 1), Streak (0), Bank Soal, Lencana, dan Pos Gunung akan dikembalikan ke 0 tanpa menghapus akunmu.',
-              confirmText: 'Ya, Reset ke Nol',
+              title: t('settings.resetZeroTitle'),
+              message: t('settings.resetZeroMsg'),
+              confirmText: t('settings.resetZeroConfirm'),
               cancelText: t('common.cancel'),
               danger: true,
             })
           : true;
         if (!ok) return;
         await store.resetProgressToZero();
-        u.toast('Progres Belajar Direset ke 0!', { type: 'info' });
+        u.toast(t('settings.resetZeroToast'), { type: 'info' });
         render();
       });
       u.$('#btnDeleteAccount', root)?.addEventListener('click', async () => {
-        const ok = EK.toast && EK.toast.confirm
-          ? await EK.toast.confirm({
-              title: 'Hapus Akun Permanen?',
-              message: `Yakin menghapus akun ${S.user.name || 'Pendaki'} secara permanen? Tindakan ini tidak dapat dibatalkan.`,
-              confirmText: 'Ya, Hapus Akun',
-              cancelText: t('common.cancel'),
-              danger: true,
-            })
-          : true;
-        if (!ok) return;
-        if (EK.db && EK.db.auth && typeof EK.db.auth.deleteAccount === 'function') {
-          await EK.db.auth.deleteAccount(S.user.id, S.user.email);
+        const triggerBtn = u.$('#btnDeleteAccount', root);
+        if (triggerBtn && triggerBtn.dataset.loading === '1') return;
+        if (triggerBtn) {
+          triggerBtn.dataset.loading = '1';
+          triggerBtn.disabled = true;
         }
-        u.toast('Akun berhasil dihapus', { type: 'info', duration: 1200 });
-        setTimeout(() => { window.location.replace('login.html'); }, 450);
+
+        let secInfo = ui.secInfo;
+        try {
+          if (EK.db && EK.db.auth && typeof EK.db.auth.getSecurityInfo === 'function') {
+            const freshInfo = await EK.db.auth.getSecurityInfo();
+            if (freshInfo) {
+              secInfo = freshInfo;
+              ui.secInfo = freshInfo;
+              ui.secLoaded = true;
+            }
+          }
+        } catch (e) {} finally {
+          if (triggerBtn) {
+            triggerBtn.dataset.loading = '0';
+            triggerBtn.disabled = false;
+          }
+        }
+
+        const accountEmail = String((secInfo && secInfo.email) || S.user.email || '').trim().toLowerCase();
+        const isOAuthOnly = Boolean(secInfo && secInfo.isOAuthOnly);
+        const confirmTarget = accountEmail || t('delAcc.fallbackPhrase');
+        const providerBadgeText = isOAuthOnly
+          ? (secInfo && secInfo.isGoogleOnly ? t('delAcc.providerGoogle') : t('delAcc.providerOAuth'))
+          : t('delAcc.providerEmailPwd');
+
+        let busy = false;
+        const onModalKeyCapture = (e) => {
+          if (e.key === 'Escape' && busy) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+          }
+        };
+        document.addEventListener('keydown', onModalKeyCapture, true);
+
+        const modal = u.modal({
+          id: 'deleteAccountModal',
+          size: 'sm',
+          dismissible: true,
+          modalClass: 'del-acc-modal',
+          onClose: () => {
+            document.removeEventListener('keydown', onModalKeyCapture, true);
+          },
+          html: `
+            <div class="del-acc-wrap" data-i18n-static="true">
+              <div class="del-acc-head">
+                <div class="del-acc-head-left">
+                  <span class="ico-box rose del-acc-ico" aria-hidden="true">
+                    <i data-lucide="triangle-alert" class="ic-md"></i>
+                  </span>
+                  <div class="min-w-0">
+                    <h3 class="del-acc-title">${u.esc(t('delAcc.title'))}</h3>
+                    <p class="del-acc-sub">${u.esc(t('delAcc.sub'))}</p>
+                  </div>
+                </div>
+                <button type="button" class="del-acc-close" data-del-close aria-label="${u.esc(t('common.close'))}">
+                  <i data-lucide="x" class="ic-sm" aria-hidden="true"></i>
+                </button>
+              </div>
+
+              <div class="del-acc-account-pill">
+                <div class="min-w-0 flex-1">
+                  <div class="del-acc-acc-name truncate">${u.esc(S.user.name || t('common.climber'))}</div>
+                  <div class="del-acc-acc-email truncate">${u.esc(accountEmail || t('delAcc.activeAccount'))}</div>
+                </div>
+                <span class="del-acc-provider-tag">${u.esc(providerBadgeText)}</span>
+              </div>
+
+              <div class="del-acc-warning" role="note">
+                <p class="del-acc-warning-lead">${u.esc(t('delAcc.warningLead'))}</p>
+                <ul class="del-acc-warning-list">
+                  <li>${u.esc(t('delAcc.warnItem1'))}</li>
+                  <li>${u.esc(t('delAcc.warnItem2'))}</li>
+                  <li>${u.esc(t('delAcc.warnItem3'))}</li>
+                </ul>
+              </div>
+
+              <form id="delAccForm" class="del-acc-form" autocomplete="off" novalidate>
+                ${
+                  !isOAuthOnly
+                    ? `
+                  <div class="del-acc-field">
+                    <label class="del-acc-label" for="delAccPassword">${u.esc(t('delAcc.pwdLabel'))}</label>
+                    <p class="del-acc-help">${u.esc(t('delAcc.pwdHelp'))}</p>
+                    <div class="del-acc-pwd-row">
+                      <input
+                        id="delAccPassword"
+                        class="input del-acc-input flex-1"
+                        type="password"
+                        autocomplete="current-password"
+                        placeholder="${u.esc(t('delAcc.pwdPlaceholder'))}"
+                        required
+                      />
+                      <button
+                        type="button"
+                        id="delAccTogglePwd"
+                        class="btn btn-white btn-xs del-acc-toggle-pwd"
+                        aria-label="${u.esc(t('delAcc.showPwdAria'))}"
+                        aria-pressed="false"
+                      >${u.esc(t('delAcc.showPwd'))}</button>
+                    </div>
+                  </div>
+                    `
+                    : `
+                  <div class="del-acc-field">
+                    <label class="del-acc-label" for="delAccConfirmText">
+                      ${u.esc(accountEmail ? t('delAcc.retypeEmailLabel') : t('delAcc.retypePhraseLabel'))}
+                    </label>
+                    <p class="del-acc-help">
+                      ${u.esc(t('delAcc.oauthHelp', { provider: providerBadgeText }))}
+                    </p>
+                    <div class="del-acc-target-box">
+                      <code id="delAccTargetCode" data-no-translate="true">${u.esc(confirmTarget)}</code>
+                    </div>
+                    <input
+                      id="delAccConfirmText"
+                      class="input del-acc-input"
+                      type="text"
+                      autocomplete="off"
+                      autocapitalize="none"
+                      spellcheck="false"
+                      placeholder="${u.esc(confirmTarget)}"
+                      required
+                    />
+                  </div>
+                    `
+                }
+
+                <div id="delAccError" class="del-acc-error" role="alert" hidden></div>
+
+                <div class="del-acc-actions">
+                  <button type="button" id="delAccCancelBtn" class="btn btn-secondary btn-sm del-acc-btn-cancel">
+                    ${u.esc(t('common.cancel'))}
+                  </button>
+                  <button type="submit" id="delAccSubmitBtn" class="btn btn-danger btn-sm del-acc-btn-submit" disabled>
+                    <i data-lucide="trash-2" class="ic-xs" aria-hidden="true"></i>
+                    <span id="delAccSubmitLabel">${u.esc(t('delAcc.confirmBtn'))}</span>
+                  </button>
+                </div>
+              </form>
+            </div>
+          `,
+        });
+
+        const modalEl = modal.el;
+        const formEl = modalEl.querySelector('#delAccForm');
+        const pwdEl = modalEl.querySelector('#delAccPassword');
+        const togglePwdBtn = modalEl.querySelector('#delAccTogglePwd');
+        const confirmEl = modalEl.querySelector('#delAccConfirmText');
+        const errEl = modalEl.querySelector('#delAccError');
+        const cancelBtn = modalEl.querySelector('#delAccCancelBtn');
+        const closeBtn = modalEl.querySelector('[data-del-close]');
+        const submitBtn = modalEl.querySelector('#delAccSubmitBtn');
+        const submitLbl = modalEl.querySelector('#delAccSubmitLabel');
+
+        const showError = (msg) => {
+          if (!errEl) return;
+          if (!msg) {
+            errEl.textContent = '';
+            errEl.hidden = true;
+            return;
+          }
+          errEl.textContent = String(msg);
+          errEl.hidden = false;
+        };
+
+        const syncSubmitEnabled = () => {
+          if (!submitBtn) return;
+          if (busy) {
+            submitBtn.disabled = true;
+            return;
+          }
+          if (!isOAuthOnly) {
+            const val = pwdEl ? pwdEl.value : '';
+            submitBtn.disabled = val.length === 0;
+          } else {
+            const val = confirmEl ? confirmEl.value.trim().toLowerCase() : '';
+            submitBtn.disabled = !val || val !== confirmTarget.toLowerCase();
+          }
+        };
+
+        const setBusy = (nextBusy) => {
+          busy = Boolean(nextBusy);
+          if (pwdEl) pwdEl.disabled = busy;
+          if (confirmEl) confirmEl.disabled = busy;
+          if (togglePwdBtn) togglePwdBtn.disabled = busy;
+          if (cancelBtn) cancelBtn.disabled = busy;
+          if (closeBtn) closeBtn.disabled = busy;
+          if (submitLbl) submitLbl.textContent = busy ? t('delAcc.busyLabel') : t('delAcc.confirmBtn');
+          syncSubmitEnabled();
+        };
+
+        const safeClose = () => {
+          if (busy) return;
+          modal.close();
+        };
+
+        // Cegah klik/mousedown backdrop menutup modal saat proses penghapusan sedang berjalan
+        ['click', 'mousedown'].forEach((evtName) => {
+          modal.wrap.addEventListener(evtName, (e) => {
+            if (e.target === modal.wrap && busy) {
+              e.stopPropagation();
+              e.preventDefault();
+            }
+          }, true);
+        });
+
+        closeBtn?.addEventListener('click', safeClose);
+        cancelBtn?.addEventListener('click', safeClose);
+
+        togglePwdBtn?.addEventListener('click', () => {
+          if (!pwdEl) return;
+          const revealing = pwdEl.type === 'password';
+          pwdEl.type = revealing ? 'text' : 'password';
+          togglePwdBtn.textContent = revealing ? t('delAcc.hidePwd') : t('delAcc.showPwd');
+          togglePwdBtn.setAttribute('aria-pressed', revealing ? 'true' : 'false');
+          togglePwdBtn.setAttribute('aria-label', revealing ? t('delAcc.hidePwdAria') : t('delAcc.showPwdAria'));
+        });
+
+        pwdEl?.addEventListener('input', () => {
+          showError('');
+          syncSubmitEnabled();
+        });
+        confirmEl?.addEventListener('input', () => {
+          showError('');
+          syncSubmitEnabled();
+        });
+
+        formEl?.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          if (busy) return;
+          showError('');
+
+          if (!isOAuthOnly) {
+            if (!pwdEl || !pwdEl.value) {
+              showError(t('delAcc.errPwdEmpty'));
+              pwdEl?.focus();
+              return;
+            }
+          } else {
+            const typed = confirmEl ? confirmEl.value.trim().toLowerCase() : '';
+            if (!typed || typed !== confirmTarget.toLowerCase()) {
+              showError(t('delAcc.errPhraseMismatch', { target: confirmTarget }));
+              confirmEl?.focus();
+              return;
+            }
+          }
+
+          if (!EK.db || !EK.db.auth || typeof EK.db.auth.deleteAccount !== 'function') {
+            showError(t('delAcc.errUnavailable'));
+            return;
+          }
+
+          setBusy(true);
+          let res = null;
+          try {
+            res = await EK.db.auth.deleteAccount({
+              userId: S.user.id,
+              email: accountEmail,
+              password: isOAuthOnly ? '' : (pwdEl ? pwdEl.value : ''),
+              confirmText: isOAuthOnly ? (confirmEl ? confirmEl.value.trim() : '') : '',
+            });
+          } catch (err) {
+            res = {
+              ok: false,
+              code: 'UNEXPECTED',
+              error: t('delAcc.errUnexpected'),
+            };
+          }
+
+          if (!res || res.ok !== true) {
+            setBusy(false);
+            showError((res && res.error) || t('delAcc.errFailed'));
+            if (!isOAuthOnly && pwdEl) {
+              pwdEl.focus();
+              pwdEl.select();
+            } else if (confirmEl) {
+              confirmEl.focus();
+            }
+            return;
+          }
+
+          // HANYA jalankan toast sukses & redirect setelah verifikasi ulang AND penghapusan server-side benar-benar sukses!
+          busy = false;
+          modal.close();
+          u.toast(t('delAcc.successToast'), { type: 'info', duration: 1500 });
+          setTimeout(() => { window.location.replace('login.html'); }, 500);
+        });
+
+        setTimeout(() => {
+          if (!isOAuthOnly) pwdEl?.focus();
+          else confirmEl?.focus();
+        }, 60);
       });
 
       /* 6. Theme Mode (Light / Dark / System) */
@@ -1616,9 +1899,6 @@ window.EK = window.EkoPuncak;
     const offProfile = typeof store.on === 'function'
       ? store.on('profile', () => { if (!destroyed && ui.activePanel === 'profile') render(); })
       : null;
-    const offContentTr = EK.contentTranslator && typeof EK.contentTranslator.onUpdate === 'function'
-      ? EK.contentTranslator.onUpdate(() => { if (!destroyed && ['grade', 'learning'].includes(ui.activePanel)) render(); })
-      : null;
 
     render();
     refreshSecurityInfo();
@@ -1628,7 +1908,6 @@ window.EK = window.EkoPuncak;
       if (typeof offTheme === 'function') offTheme();
       if (typeof offLang === 'function') offLang();
       if (typeof offProfile === 'function') offProfile();
-      if (typeof offContentTr === 'function') offContentTr();
     };
   };
 })();

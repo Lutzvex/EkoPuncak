@@ -684,6 +684,9 @@ window.EK = window.EkoPuncak;
 
   function formatElevation(mtn) {
     if (!mtn) return '';
+    if (window.EK && window.EK.i18n && typeof window.EK.i18n.localizeElevation === 'function') {
+      return window.EK.i18n.localizeElevation(mtn.elevationMeters, mtn.elevationUnit || 'mdpl');
+    }
     const num = Number(mtn.elevationMeters || 0).toLocaleString('id-ID');
     return `${num} ${mtn.elevationUnit || 'mdpl'}`;
   }
@@ -692,12 +695,20 @@ window.EK = window.EkoPuncak;
     const mtn = typeof mountain === 'string' ? MOUNTAIN_BY_ID[mountain] : mountain;
     if (!mtn) return [];
     const total = Math.max(3, Number(mtn.postCount) || 3);
+    const t = (k, p) => (window.EK && typeof window.EK.t === 'function' ? window.EK.t(k, p) : k);
+    const mtnName = window.EK && window.EK.i18n && typeof window.EK.i18n.localizeMountainName === 'function'
+      ? window.EK.i18n.localizeMountainName(mtn)
+      : mtn.name;
+    const baseRaw = t('mtn.basecampLabel');
+    const baseLabel = baseRaw && baseRaw !== 'mtn.basecampLabel' ? baseRaw : 'Basecamp';
+    const summitRaw = t('mtn.summitNodeLabel');
+    const summitWord = summitRaw && summitRaw !== 'mtn.summitNodeLabel' ? summitRaw : 'Puncak';
     const nodes = [
       {
         index: 0,
         type: 'basecamp',
-        label: 'Basecamp',
-        title: `Basecamp ${mtn.name}`,
+        label: baseLabel,
+        title: `${baseLabel} ${mtnName}`,
         elevation: Math.max(0, Math.round(mtn.elevationMeters * 0.25)),
         iconKey: 'icon_basecamp',
       },
@@ -705,13 +716,15 @@ window.EK = window.EkoPuncak;
     for (let i = 1; i <= total; i += 1) {
       const isSummit = i === total;
       const frac = 0.25 + (0.75 * i) / total;
+      const posRaw = t('mtn.posNodeLabel', { pos: i });
+      const posLabel = posRaw && posRaw !== 'mtn.posNodeLabel' ? posRaw : `Pos ${i}`;
       nodes.push({
         index: i,
         type: isSummit ? 'summit' : 'checkpoint',
-        label: isSummit ? (mtn.isEndless ? `Puncak Gelombang` : `Puncak ${mtn.name}`) : `Pos ${i}`,
+        label: isSummit ? (mtn.isEndless ? `${summitWord} Endless` : `${summitWord} ${mtnName}`) : posLabel,
         title: isSummit
-          ? (mtn.isEndless ? `Puncak Endless ${mtn.name}` : `Puncak ${mtn.name} (${formatElevation(mtn)})`)
-          : `Pos ${i} · Jalur ${mtn.name}`,
+          ? (mtn.isEndless ? `${summitWord} Endless ${mtnName}` : `${summitWord} ${mtnName} (${formatElevation(mtn)})`)
+          : `${posLabel} · ${mtnName}`,
         elevation: isSummit ? mtn.elevationMeters : Math.round(mtn.elevationMeters * frac),
         iconKey: isSummit ? 'icon_flag' : 'icon_checkpoint',
       });

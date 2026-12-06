@@ -96,6 +96,26 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
   }
 
   let cleanupView = null;
+  let lastRenderedRoute = '';
+  let routeEnterTimer = null;
+
+  function triggerRouteEnterAnimation(viewEl, isRealTransition) {
+    if (!viewEl) return;
+    clearTimeout(routeEnterTimer);
+    viewEl.classList.remove('is-route-enter');
+    if (!isRealTransition) return;
+    const reduced = Boolean(
+      document.documentElement.getAttribute('data-reduce-motion') === 'true' ||
+      document.documentElement.getAttribute('data-reduce-motion') === '1' ||
+      (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+    );
+    if (reduced) return;
+    void viewEl.offsetWidth;
+    viewEl.classList.add('is-route-enter');
+    routeEnterTimer = setTimeout(() => {
+      viewEl.classList.remove('is-route-enter');
+    }, 620);
+  }
 
   function renderChrome() {
     if (EK.topbar && typeof EK.topbar.render === 'function') {
@@ -115,7 +135,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     }
   }
 
-  function route() {
+  function route(routeOpts = {}) {
     const isTeacher = isTeacherAccount();
     const raw = (location.hash || (isTeacher ? '#teacher-dashboard' : '#dashboard')).replace('#', '');
     let key;
@@ -125,10 +145,17 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       key = ROUTES[raw] && !ROUTES[raw].teacherOnly ? raw : 'dashboard';
     }
     const cfg = ROUTES[key];
+    const isRealTransition = routeOpts && routeOpts.animate === false
+      ? false
+      : (key !== lastRenderedRoute);
+    lastRenderedRoute = key;
 
     if (cleanupView) {
       try { cleanupView(); } catch (e) { console.error(e); }
       cleanupView = null;
+    }
+    if (EK.contentTranslator && typeof EK.contentTranslator.cancelLowPriorityQueues === 'function') {
+      EK.contentTranslator.cancelLowPriorityQueues();
     }
     u.stopSpeak();
 
@@ -175,6 +202,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
     // Reset DOM & tandai routeKey aktif agar callback async halaman sebelumnya tidak pernah menimpa halaman baru
     viewEl.dataset.routeKey = key;
+    triggerRouteEnterAnimation(viewEl, isRealTransition);
     viewEl.innerHTML = '';
 
     try {
@@ -261,7 +289,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       }
       /* Render ulang view aktif saat bahasa berubah (settings me-render ulang panelnya sendiri secara presisi) */
       if (key !== 'settings') {
-        route();
+        route({ animate: false });
       } else if (EK.contentTranslator && typeof EK.contentTranslator.translateActiveViewDom === 'function') {
         EK.contentTranslator.translateActiveViewDom(u.$('#view'));
       }
@@ -289,7 +317,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         const afterVer = store.get()?.user?.verificationStatus || store.get()?.user?.verification_status || '';
         // Re-render view aktif saat role/status verifikasi berubah atau saat guru selesai hidrasi cloud
         if (afterRole === 'teacher' || afterRole !== beforeRole || afterVer !== beforeVer) {
-          route();
+          route({ animate: false });
         }
         if (EK.crossSync && typeof EK.crossSync.start === 'function') {
           EK.crossSync.start();

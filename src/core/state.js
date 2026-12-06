@@ -2162,8 +2162,9 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       const after = store.level();
       if (afterLeague.id !== beforeLeague) {
         if (EK.audio) EK.audio.levelUp();
+        const locAfterLeague = EK.i18n && EK.i18n.localizeLeague ? EK.i18n.localizeLeague(afterLeague.id, afterLeague.name) : afterLeague.name;
         setTimeout(() => {
-          u.toast(`Promosi ke ${afterLeague.name}!`, { type: 'level', sub: `Selamat! Kamu menembus kasta ${afterLeague.label}.` });
+          u.toast(t('rankUp.toastTitle', { league: locAfterLeague }), { type: 'level', sub: t('rankUp.toastSub', { league: locAfterLeague }) });
           if (
             afterLeague.order > (beforeLeagueObj.order || 0) &&
             EK.rankEmblem &&
@@ -2177,8 +2178,9 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         }, 450);
       } else if (after.level > before) {
         if (EK.audio) EK.audio.levelUp();
+        const locRank = EK.i18n && EK.i18n.localizeRankTitle ? EK.i18n.localizeRankTitle(after.level, after.title) : after.title;
         setTimeout(() => {
-          u.toast(`Naik ke Level ${after.level}!`, { type: 'level', sub: `Gelar baru: ${after.title}` });
+          u.toast(t('rankUp.levelUpTitle', { level: after.level }), { type: 'level', sub: t('rankUp.levelUpSub', { title: locRank }) });
           u.confetti(120);
         }, 400);
       } else {

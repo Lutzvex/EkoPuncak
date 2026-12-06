@@ -106,9 +106,10 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       btn.type = 'button';
       btn.id = 'sidebarToggleBtn';
       btn.className = 'icon-btn sb-toggle-btn';
+      const t = (k, p) => (EK.t ? EK.t(k, p) : k);
       btn.setAttribute('data-sidebar-toggle', 'true');
-      btn.setAttribute('aria-label', 'Tutup atau buka sidebar');
-      btn.setAttribute('title', 'Tutup Sidebar');
+      btn.setAttribute('aria-label', t('sidebar.close'));
+      btn.setAttribute('title', t('sidebar.close'));
       btn.innerHTML = '<i data-lucide="panel-left-close" class="ic-collapse"></i><i data-lucide="panel-left-open" class="ic-expand"></i>';
       const closeBtn = u.$('#sidebarClose', head);
       if (closeBtn && head.insertBefore) {
@@ -231,9 +232,9 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
             ? `NUPTK ${ts && ts.formatNuptk ? ts.formatNuptk(S.user.nuptk) : S.user.nuptk}`
             : (S.user.schoolName || S.user.school || 'Pendidik Ekonomi');
         sbUser.innerHTML = `
-          <div class="sb-profile" id="sbProfileCard" role="button" tabindex="0" data-tooltip="${u.esc(S.user.name || 'Guru')}" title="Profil & Pengaturan Guru">
+          <div class="sb-profile" id="sbProfileCard" role="button" tabindex="0" data-tooltip="${u.esc(S.user.name || t('common.teacher'))}" title="${u.esc(t('nav.teacherProfile'))}">
             <div class="sb-profile-top flex items-center gap-3">
-              <button type="button" class="sb-avatar-btn" data-open-teacher-avatar title="Ubah Avatar Guru">
+              <button type="button" class="sb-avatar-btn" data-open-teacher-avatar title="${u.esc(t('avatar.studioTitle'))}">
                 ${EK.teacherAvatar ? EK.teacherAvatar.render(S.user, 42, { showBadge: true }) : u.renderUserAvatar(S.user, 42)}
               </button>
               <div class="sb-profile-meta min-w-0 flex-1">

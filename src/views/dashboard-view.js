@@ -60,7 +60,8 @@ EK.views = EK.views || {};
 
   EK.views.dashboard = function (root) {
     const t = (k, p) => (EK.t ? EK.t(k, p) : k);
-    const lc = (txt, itemId = null) => (EK.i18n && EK.i18n.localizeContent ? EK.i18n.localizeContent(txt, itemId) : txt);
+    const lc = (txt, itemId = null) => (EK.i18n && EK.i18n.localizeContent ? EK.i18n.localizeContent(txt, itemId, { autoQueue: false }) : txt);
+    const locChTitle = (ch) => (EK.i18n && EK.i18n.localizeChapterTitle ? EK.i18n.localizeChapterTitle(ch) : (ch && ch.title) || '');
     const locPhase = (g) => (EK.i18n && EK.i18n.localizePhase ? EK.i18n.localizePhase(g) : `Fase ${g === 10 ? 'E' : g === 11 ? 'F1' : 'F2'}`);
     const QUEST_KEY_MAP = {
       'dq-hots': 'dqHots',
@@ -179,17 +180,17 @@ EK.views = EK.views || {};
               ${ui.heroMountainArt()}
               <div class="relative" style="z-index:1">
                 <div class="flex items-center flex-wrap gap-2 mb-3">
-                  <span class="badge t-green badge-solid"><i data-lucide="mountain-snow"></i>LEVEL ${lv.level} · ${u.esc((EK.i18n && EK.i18n.localizeRankTitle ? EK.i18n.localizeRankTitle(lv.level, lv.title) : lv.title).toUpperCase())}</span>
-                  <span class="badge badge-solid ${eco.cls}">${u.esc(gradeBadgeLabel)}</span>
+                  <span class="badge t-green badge-solid" data-i18n-static="true"><i data-lucide="mountain-snow"></i>${u.esc(t('common.levelWord').toUpperCase())} ${lv.level} · ${u.esc((EK.i18n && EK.i18n.localizeRankTitle ? EK.i18n.localizeRankTitle(lv.level, lv.title) : lv.title).toUpperCase())}</span>
+                  <span class="badge badge-solid ${eco.cls}" data-i18n-static="true">${u.esc(gradeBadgeLabel)}</span>
                   <span class="badge badge-outline" data-no-translate="true">${u.esc(S.user.school)}</span>
-                  <button type="button" data-open-guide class="ob-guide-hero-btn" title="Panduan EkoPuncak" aria-label="Buka Panduan EkoPuncak">
+                  <button type="button" data-open-guide class="ob-guide-hero-btn" title="${u.esc(t('guide.btnTitle'))}" aria-label="${u.esc(t('guide.openAria'))}">
                     <i data-lucide="help-circle" class="ic-xs" aria-hidden="true"></i>
-                    <span>Panduan</span>
+                    <span data-i18n-static="true">${u.esc(t('guide.btnShort'))}</span>
                   </button>
                 </div>
                 <h2 class="h-page c-ink"><span>${u.esc(u.greeting())}</span>, <span data-no-translate="true">${u.esc(u.nickName ? u.nickName(S.user.name) : S.user.name.split(' ')[0])}</span>! <span>${u.esc(t('dash.heroQuestion', { grade: myGrade }))}</span></h2>
                 <p class="c-ink2 fw-6 mt-2" style="max-width:620px">
-                  ${u.esc(t('dash.heroSub', { chapter: lc(nextChapter.title, `ch:${nextChapter.id}:title`), trail: trailDisplayName, pos: curPos, maxPos }))}
+                  ${u.esc(t('dash.heroSub', { chapter: locChTitle(nextChapter), trail: trailDisplayName, pos: curPos, maxPos }))}
                 </p>
                 <div class="flex flex-wrap gap-3 mt-5">
                   <button data-go-mountain="${curTrailId}" data-next-pos="${nextPosIdx}" class="btn btn-primary btn-lg">
@@ -198,7 +199,7 @@ EK.views = EK.views || {};
                   </button>
                   <button data-open-chapter="${nextChapter.id}" class="btn btn-white btn-lg">
                     <i data-lucide="book-open"></i>
-                    <span>${u.esc(`${String(t('dash.studyChapter') || 'Pelajari').replace(/\s*Bab\s*:?\s*$/i, '').replace(/:\s*$/, '').trim() || 'Pelajari'} ${lc(nextChapter.title, `ch:${nextChapter.id}:title`)}`.trim())}</span>
+                    <span>${u.esc(`${String(t('dash.studyChapter') || 'Pelajari').replace(/\s*Bab\s*:?\s*$/i, '').replace(/:\s*$/, '').trim() || 'Pelajari'} ${locChTitle(nextChapter)}`.trim())}</span>
                   </button>
                 </div>
               </div>
@@ -245,8 +246,8 @@ EK.views = EK.views || {};
                 </div>
                 <div class="mt-3">
                   <div class="flex justify-between t-xs fw-8 c-muted mb-1">
-                    <span>Level ${lv.level} → ${lv.level + 1}</span>
-                    <span class="tabular">${lv.cur}/${lv.need} XP</span>
+                    <span data-i18n-static="true">${u.esc(t('common.levelWord'))} ${lv.level} → ${lv.level + 1}</span>
+                    <span class="tabular" data-no-translate="true" dir="ltr">${lv.cur}/${lv.need} XP</span>
                   </div>
                   <div class="prog sm gold"><span style="width:${lv.pct}%"></span></div>
                 </div>
@@ -373,7 +374,7 @@ EK.views = EK.views || {};
                           <div class="min-w-0">
                             <div class="flex items-center justify-between flex-wrap gap-2 mb-1">
                               <div class="flex items-center gap-2 min-w-0">
-                                <button data-open-chapter="${ch.id}" class="fw-8 t-base c-ink truncate" style="text-align:left">${u.esc(lc(ch.title, `ch:${ch.id}:title`))}</button>
+                                <button data-open-chapter="${ch.id}" class="fw-8 t-base c-ink truncate" style="text-align:left" data-i18n-static="true">${u.esc(locChTitle(ch))}</button>
                                 ${statusBadge}
                               </div>
                               <div class="flex items-center gap-2 flex-wrap">
@@ -432,7 +433,7 @@ EK.views = EK.views || {};
                             <span class="fw-9 t-sm c-ink trail-mini-title">${u.esc(trailDisplayName)}</span>
                             <span class="badge badge-solid trail-mini-pos-badge">${u.esc(t('dash.posCount', { done: curPos, total: maxPos }))}</span>
                           </div>
-                          <div class="t-xs fw-7 c-muted mt-1 trail-mini-desc">${u.esc(lc(curTrail.desc || curTrail.full || '', `trail:${curTrail.id}:desc`))}</div>
+                          <div class="t-xs fw-7 c-muted mt-1 trail-mini-desc" data-i18n-static="true">${u.esc(gradeBadgeLabel)} · ${u.esc(t(`learn.gradeDesc${myGrade}`))}</div>
                           <div class="trail-mini-progress-row mt-3">
                             <div class="pos-dots">
                               ${Array.from({ length: maxPos }, (_, idx) => `<span class="${curPos >= idx + 1 ? 'on' : ''}"></span>`).join('')}
@@ -511,7 +512,7 @@ EK.views = EK.views || {};
                             <span class="badge">${u.esc(t('common.gradeLabel', { grade: ch.kelas }))} · ${ch.no}</span>
                             <span class="t-xs fw-8 c-tint">${pct}%</span>
                           </div>
-                          <div class="fw-8 t-sm c-ink mt-2">${u.esc(lc(ch.title, `ch:${ch.id}:title`))}</div>
+                          <div class="fw-8 t-sm c-ink mt-2" data-i18n-static="true">${u.esc(locChTitle(ch))}</div>
                           <div class="flex items-center gap-2 mt-3">
                             <button data-open-chapter="${ch.id}" class="btn btn-tint btn-sm flex-1"><i data-lucide="book-open"></i>${u.esc(t('dash.openMaterial'))}</button>
                             <button data-ask-tutor="Jelaskan materi ${u.esc(ch.title)} beserta contoh soalnya" class="btn btn-white btn-sm"><i data-lucide="bot"></i>${u.esc(t('common.askAi'))}</button>
@@ -581,9 +582,7 @@ EK.views = EK.views || {};
     const unsubSubRes = store.on('subchapterResults', render);
     const unsubLb = store.on('leaderboard', render);
     const unsubLang = store.on('language', render);
-    const unsubContentTr = EK.contentTranslator && typeof EK.contentTranslator.onUpdate === 'function'
-      ? EK.contentTranslator.onUpdate((ev) => { if (ev && (ev.count > 0 || ev.retryReady)) render(); })
-      : () => {};
+    // Anti-kedip: tidak memanggil render() penuh saat terjemahan asinkron masuk (DOM ditambal in-place)
     const unsubRt = (EK.db && EK.db.realtime && typeof EK.db.realtime.subscribeProfilesAndMountain === 'function')
       ? EK.db.realtime.subscribeProfilesAndMountain(({ table }) => {
           if (table === 'profiles' && EK.db && EK.db.community) {
@@ -631,7 +630,6 @@ EK.views = EK.views || {};
       unsubSubRes();
       unsubLb();
       unsubLang();
-      try { unsubContentTr(); } catch (e) {}
       try { unsubRt(); } catch (e) {}
     };
   };

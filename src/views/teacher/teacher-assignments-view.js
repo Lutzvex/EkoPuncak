@@ -209,9 +209,9 @@ EK.views = EK.views || {};
                        ? `<div class="stack-3">
                             <div class="tp-filter-strip">
                               <select id="tpHotsGrade" class="input" style="width:130px;height:36px;padding:4px 10px;font-size:12.5px">
-                                <option value="10" ${filterGrade === 10 ? 'selected' : ''}>Kelas 10</option>
-                                <option value="11" ${filterGrade === 11 ? 'selected' : ''}>Kelas 11</option>
-                                <option value="12" ${filterGrade === 12 ? 'selected' : ''}>Kelas 12</option>
+                                <option value="10" ${filterGrade === 10 ? 'selected' : ''}>${u.esc(EK.t ? EK.t('common.gradeLabel', { grade: 10 }) : 'Kelas 10')}</option>
+                                <option value="11" ${filterGrade === 11 ? 'selected' : ''}>${u.esc(EK.t ? EK.t('common.gradeLabel', { grade: 11 }) : 'Kelas 11')}</option>
+                                <option value="12" ${filterGrade === 12 ? 'selected' : ''}>${u.esc(EK.t ? EK.t('common.gradeLabel', { grade: 12 }) : 'Kelas 12')}</option>
                               </select>
                               <select id="tpHotsDiff" class="input" style="width:140px;height:36px;padding:4px 10px;font-size:12.5px">
                                 <option value="all" ${filterDiff === 'all' ? 'selected' : ''}>Semua Tingkat</option>

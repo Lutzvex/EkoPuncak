@@ -28,39 +28,41 @@ EK.views = EK.views || {};
 
   EK.views.learning = function (root) {
     const t = (k, p) => (EK.t ? EK.t(k, p) : k);
-    const getCurLang = () => (store.get().prefs && store.get().prefs.language_code) || (EK.i18n && EK.i18n.getLanguage ? EK.i18n.getLanguage() : 'id');
-    const lc = (txt, itemId = null) => {
+    const getCurLang = () => (EK.i18n && EK.i18n.getLanguage ? EK.i18n.getLanguage() : ((store.get().prefs && store.get().prefs.language_code) || 'id'));
+    const lc = (txt, itemId = null, autoQueue = false) => {
       const lang = getCurLang();
       if (!txt || lang === 'id') return txt || '';
       if (EK.contentTranslator && typeof EK.contentTranslator.getText === 'function') {
-        return EK.contentTranslator.getText(itemId, txt, { lang });
+        return EK.contentTranslator.getText(itemId, txt, { lang, autoQueue });
       }
-      return EK.i18n && EK.i18n.localizeContent ? EK.i18n.localizeContent(txt, itemId, { lang }) : txt;
+      return EK.i18n && EK.i18n.localizeContent ? EK.i18n.localizeContent(txt, itemId, { lang, autoQueue }) : txt;
+    };
+    const trAttr = (origTxt, extra = {}) => {
+      const lang = getCurLang();
+      if (lang === 'id' || extra.showOriginal || !EK.contentTranslator || typeof EK.contentTranslator.trAttrs !== 'function') return '';
+      return EK.contentTranslator.trAttrs(origTxt, { lang, ...extra });
     };
     const locPhase = (phaseOrGrade) => (EK.i18n && EK.i18n.localizePhase ? EK.i18n.localizePhase(phaseOrGrade) : String(phaseOrGrade || ''));
+    const locChTitle = (ch) => (EK.i18n && EK.i18n.localizeChapterTitle ? EK.i18n.localizeChapterTitle(ch) : (ch && ch.title) || '');
+    const locChSub = (ch) => (EK.i18n && EK.i18n.localizeChapterSubtitle ? EK.i18n.localizeChapterSubtitle(ch) : (ch && ch.subtitle) || '');
+    const locChPos = (ch) => (EK.i18n && EK.i18n.localizeChapterPosBadge ? EK.i18n.localizeChapterPosBadge(ch) : ((ch && ch.pos_label) || `Pos ${(ch && (ch.chapter_order || ch.no)) || 1}`));
+    const locTb = (tb, field) => (EK.i18n && EK.i18n.localizeTextbookField ? EK.i18n.localizeTextbookField(tb, field) : (tb && tb[field]) || '');
     const trChapterMeta = (ch) => {
       const lang = getCurLang();
       if (!ch || lang === 'id') return ch;
-      if (EK.contentTranslator && typeof EK.contentTranslator.translateChapterMeta === 'function') {
-        return EK.contentTranslator.translateChapterMeta(ch, { lang });
-      }
-      return ch;
+      return {
+        ...ch,
+        title: locChTitle(ch),
+        subtitle: locChSub(ch),
+      };
     };
     const trChapterFull = (ch, showOrig = false) => {
       const lang = getCurLang();
       if (!ch || lang === 'id' || showOrig) return ch;
       if (EK.contentTranslator && typeof EK.contentTranslator.translateChapterFull === 'function') {
-        return EK.contentTranslator.translateChapterFull(ch, { lang, showOriginal: false });
+        return EK.contentTranslator.translateChapterFull(ch, { lang, showOriginal: false, autoQueue: false });
       }
-      return ch;
-    };
-    const trQuizList = (quizArr, chId, showOrig = false) => {
-      const list = Array.isArray(quizArr) ? quizArr : [];
-      const lang = getCurLang();
-      if (lang === 'id' || showOrig || !EK.contentTranslator || typeof EK.contentTranslator.translateQuestion !== 'function') {
-        return list;
-      }
-      return list.map((q, qi) => EK.contentTranslator.translateQuestion({ ...q, id: q.id || `${chId}_q_${qi}` }, { lang, showOriginal: false }));
+      return trChapterMeta(ch);
     };
     const locVidCat = (v) => {
       if (!v) return t('learn.catConcept');
@@ -127,8 +129,9 @@ EK.views = EK.views || {};
       const isCurWatched = curVid && store.isVideoWatched ? store.isVideoWatched(curVid.id) : false;
       const isBookmarked = curVid && store.isVideoBookmarked ? store.isVideoBookmarked(curVid.id) : false;
       const savedNote = curVid && store.getVideoNote ? store.getVideoNote(curVid.id) : '';
-      const subtopics = Array.isArray(ch.subtopics) && ch.subtopics.length ? ch.subtopics : ch.tags;
-      const mappedTb = getChapterTextbook(ch);
+      const rawSubtopics = Array.isArray(rawCh.subtopics) && rawCh.subtopics.length ? rawCh.subtopics : (rawCh.tags || []);
+      const subtopics = Array.isArray(ch.subtopics) && ch.subtopics.length ? ch.subtopics : (ch.tags || []);
+      const mappedTb = getChapterTextbook(rawCh);
       const tbDone = mappedTb ? isPdfDone(mappedTb.id) : false;
       const csId = `${ch.id}-cheatsheet`;
       const csDone = isPdfDone(csId);
@@ -136,7 +139,8 @@ EK.views = EK.views || {};
       const totalChDocs = (mappedTb ? 1 : 0) + 1;
       const quizPassed = comp ? Boolean(comp.quizPos && comp.quizPos.quizPassed) : false;
       const readDone = Boolean(st.read);
-      const isTranslatingNow = curLang !== 'id' && !showOriginalChapter && EK.contentTranslator && EK.contentTranslator.isTranslating && EK.contentTranslator.isTranslating();
+      const rawVideos = Array.isArray(rawCh.videos) && rawCh.videos.length ? rawCh.videos : [];
+      const curRawVid = rawVideos.find((v) => v.id === activeVideoId) || rawVideos[0];
 
       root.innerHTML = `
         <div class="view-enter stack-6 ${gCls}">
@@ -146,7 +150,7 @@ EK.views = EK.views || {};
               <i data-lucide="chevron-left"></i><span>${u.esc(t('learn.backToChapters', { grade: ch.kelas }))}</span>
             </button>
             <div class="flex items-center gap-2 flex-wrap">
-              ${curLang !== 'id' ? `${isTranslatingNow ? `<span class="badge badge-slate" style="font-size:10.5px">${u.esc(t('common.translating'))}</span>` : ''}<button type="button" data-learn-toggle-orig class="btn btn-sm ${showOriginalChapter ? 'btn-amber' : 'btn-white'}"><i data-lucide="languages" class="ic-xs"></i><span>${u.esc(showOriginalChapter ? t('common.translatedView') : t('common.originalId'))}</span></button>` : ''}
+              ${curLang !== 'id' ? `<span class="badge badge-slate learn-tr-pill" data-learn-tr-pill data-no-translate="true" hidden><i data-lucide="loader-2" class="ic-xs learn-tr-spin"></i><span>${u.esc(t('common.translating'))}</span></span><button type="button" data-learn-toggle-orig class="btn btn-sm ${showOriginalChapter ? 'btn-amber' : 'btn-white'}"><i data-lucide="languages" class="ic-xs"></i><span>${u.esc(showOriginalChapter ? t('common.translatedView') : t('common.originalId'))}</span></button>` : ''}
               ${prevCh ? `<button data-open-ch="${prevCh.id}" class="btn btn-white btn-sm"><i data-lucide="chevron-left"></i>${u.esc(t('common.chapterWord'))} ${prevCh.no}</button>` : ''}
               ${nextCh ? `<button data-open-ch="${nextCh.id}" class="btn btn-tint btn-sm">${u.esc(nextCh.title)}<i data-lucide="chevron-right"></i></button>` : ''}
             </div>
@@ -157,15 +161,15 @@ EK.views = EK.views || {};
             <div class="flex items-start justify-between flex-wrap gap-4">
               <div class="min-w-0 flex-1">
                 <div class="flex items-center flex-wrap gap-2 mb-2">
-                  <span class="badge badge-solid">${u.esc(t('common.gradeLabel', { grade: ch.kelas }).toUpperCase())} · ${u.esc(ch.pos_label || `POS ${ch.chapter_order || ch.no}`)} (${u.esc(locPhase(ch.phase || ch.kelas).toUpperCase())})</span>
-                  <span class="badge badge-outline"><i data-lucide="clock"></i>${ch.minutes} ${u.esc(t('common.minutesShort'))}</span>
-                  <span class="badge t-red"><i data-lucide="youtube"></i>${chVideos.length} ${u.esc(t('common.videos'))}</span>
-                  ${mappedTb ? `<span class="badge t-gold"><i data-lucide="book-open"></i>${u.esc(mappedTb.bookPageRange)}</span>` : ''}
+                  <span class="badge badge-solid" data-i18n-static="true">${u.esc(t('common.gradeLabel', { grade: ch.kelas }).toUpperCase())} · ${u.esc(locChPos(rawCh).toUpperCase())} (${u.esc(locPhase(ch.phase || ch.kelas).toUpperCase())})</span>
+                  <span class="badge badge-outline" data-i18n-static="true"><i data-lucide="clock"></i>${ch.minutes} ${u.esc(t('common.minutesShort'))}</span>
+                  <span class="badge t-red" data-i18n-static="true"><i data-lucide="youtube"></i>${chVideos.length} ${u.esc(t('common.videos'))}</span>
+                  ${mappedTb ? `<span class="badge t-gold" data-i18n-static="true"><i data-lucide="book-open"></i>${u.esc(locTb(mappedTb, 'bookPageRange'))}</span>` : ''}
                 </div>
-                <h2 class="h-page c-ink">${u.esc(ch.title)}</h2>
-                <p class="c-muted fw-7 t-md mt-1">${u.esc(ch.subtitle)}</p>
+                <h2 class="h-page c-ink" data-i18n-static="true">${u.esc(showOriginalChapter ? rawCh.title : locChTitle(rawCh))}</h2>
+                <p class="c-muted fw-7 t-md mt-1" data-i18n-static="true">${u.esc(showOriginalChapter ? rawCh.subtitle : locChSub(rawCh))}</p>
                 <div class="flex flex-wrap gap-2 mt-3">
-                  ${subtopics.map((stItem) => `<span class="tag"><i data-lucide="check" class="ic-xs"></i> ${u.esc(stItem)}</span>`).join('')}
+                  ${subtopics.map((stItem, si) => `<span class="tag"><i data-lucide="check" class="ic-xs"></i> <span${trAttr(rawSubtopics[si] || stItem, { showOriginal: showOriginalChapter })}>${u.esc(stItem)}</span></span>`).join('')}
                 </div>
               </div>
               <div class="flex items-center gap-4 shrink-0" data-ch-prog-summary>
@@ -197,17 +201,18 @@ EK.views = EK.views || {};
                 <!-- Pilihan 3-4 Video Terkategori -->
                 <div class="video-cat-grid mb-4">
                   ${chVideos.map((v, i) => {
+                    const rawV = rawVideos[i] || v;
                     const isAct = v.id === curVid.id;
                     const vDone = store.isVideoWatched && store.isVideoWatched(v.id);
                     const vBm = store.isVideoBookmarked && store.isVideoBookmarked(v.id);
-                    const vTitleDisp = showOriginalChapter ? v.title : lc(v.title, `vid:${v.id}:t`);
+                    const vTitleDisp = showOriginalChapter ? rawV.title : lc(rawV.title, `vid:${v.id}:t`, false);
                     return `
                       <button type="button" data-pick-vid="${v.id}" class="vid-choice ${isAct ? 'active' : ''}">
                         <div class="flex items-center justify-between gap-2 w-full">
                           <span class="badge ${isAct ? 'badge-solid' : v.categoryTone}">${u.esc(locVidCat(v))}</span>
                           <span class="t-xs fw-8 c-muted">${u.esc(v.duration)} ${vBm ? '🔖' : ''} ${vDone ? '✓' : ''}</span>
                         </div>
-                        <div class="fw-8 t-xs c-ink mt-1 text-left">${i + 1}. ${u.esc(vTitleDisp)}</div>
+                        <div class="fw-8 t-xs c-ink mt-1 text-left"${trAttr(rawV.title, { prefix: `${i + 1}. `, showOriginal: showOriginalChapter })}>${i + 1}. ${u.esc(vTitleDisp)}</div>
                       </button>`;
                   }).join('')}
                 </div>
@@ -230,11 +235,11 @@ EK.views = EK.views || {};
                     <div class="min-w-0 flex-1">
                       <div class="flex items-center flex-wrap gap-2 mb-1">
                         <span class="badge badge-solid">${u.esc(locVidCat(curVid))}</span>
-                        <span class="badge t-indigo"><i data-lucide="tv"></i>${u.esc(curVid.channel)}</span>
-                        <span class="badge t-gold"><i data-lucide="clock"></i>${u.esc(curVid.duration)}</span>
+                        <span class="badge t-indigo" data-no-translate="true"><i data-lucide="tv"></i>${u.esc(curVid.channel)}</span>
+                        <span class="badge t-gold" data-no-translate="true"><i data-lucide="clock"></i>${u.esc(curVid.duration)}</span>
                       </div>
-                      <h4 class="h-card c-ink">${u.esc(showOriginalChapter ? curVid.title : lc(curVid.title, `vid:${curVid.id}:t`))}</h4>
-                      ${curVid.focus ? `<p class="t-xs fw-6 c-muted mt-1">${u.esc(showOriginalChapter ? curVid.focus : lc(curVid.focus, `vid:${curVid.id}:f`))}</p>` : ''}
+                      <h4 class="h-card c-ink"${trAttr(curRawVid ? curRawVid.title : curVid.title, { showOriginal: showOriginalChapter })}>${u.esc(showOriginalChapter ? (curRawVid ? curRawVid.title : curVid.title) : lc(curRawVid ? curRawVid.title : curVid.title, `vid:${curVid.id}:t`, false))}</h4>
+                      ${curRawVid && curRawVid.focus ? `<p class="t-xs fw-6 c-muted mt-1"${trAttr(curRawVid.focus, { showOriginal: showOriginalChapter })}>${u.esc(showOriginalChapter ? curRawVid.focus : lc(curRawVid.focus, `vid:${curVid.id}:f`, false))}</p>` : ''}
                     </div>
                   </div>
 
@@ -276,7 +281,7 @@ EK.views = EK.views || {};
               <section class="card card-pad">
                 <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
                   <div>
-                    <div class="eyebrow">Kemendikbudristek · ${u.esc(t('common.chapterWord'))} ${ch.no}</div>
+                    <div class="eyebrow" data-i18n-static="true">${u.esc(mappedTb ? locTb(mappedTb, 'publisher') : 'Kemendikbudristek')} · ${u.esc(t('common.chapterWord'))} ${ch.no}</div>
                     <h3 class="h-section c-ink mt-1">${u.esc(t('learn.tabPdfs'))}</h3>
                   </div>
                   <span class="badge t-gold"><i data-lucide="zap"></i>+15 XP / PDF</span>
@@ -285,11 +290,11 @@ EK.views = EK.views || {};
                   ${mappedTb ? `
                     <div class="well p-4 stack-2 flex flex-col" style="border:2px solid ${tbDone ? '#10B981' : 'var(--line)'}">
                       <div class="flex items-center justify-between gap-2 flex-wrap">
-                        <span class="badge t-sky"><i data-lucide="book-open" class="ic-xs"></i>${u.esc(t('learn.textbookFilter'))} · ${u.esc(lc(mappedTb.badge, `tb:${mappedTb.id}:b`))}</span>
-                        ${tbDone ? `<span class="badge t-green">✓ ${u.esc(t('learn.pdfAlreadyRead'))}</span>` : `<span class="t-xs fw-8 c-muted">${u.esc(mappedTb.bookPageRange)} · ${mappedTb.pageCount} ${u.esc(t('common.pagesShort'))} · ${u.esc(mappedTb.sizeLabel)}</span>`}
+                        <span class="badge t-sky" data-i18n-static="true"><i data-lucide="book-open" class="ic-xs"></i>${u.esc(t('learn.textbookFilter'))} · ${u.esc(locTb(mappedTb, 'badge'))}</span>
+                        ${tbDone ? `<span class="badge t-green">✓ ${u.esc(t('learn.pdfAlreadyRead'))}</span>` : `<span class="t-xs fw-8 c-muted" data-i18n-static="true">${u.esc(locTb(mappedTb, 'bookPageRange'))} · ${mappedTb.pageCount} ${u.esc(t('common.pagesShort'))} · ${u.esc(mappedTb.sizeLabel)}</span>`}
                       </div>
-                      <div class="fw-8 t-sm c-ink">${u.esc(lc(mappedTb.title, `tb:${mappedTb.id}:t`))}</div>
-                      <p class="t-xs fw-6 c-muted">${u.esc(lc(mappedTb.subtitle, `tb:${mappedTb.id}:s`))}</p>
+                      <div class="fw-8 t-sm c-ink" data-i18n-static="true">${u.esc(locTb(mappedTb, 'title'))}</div>
+                      <p class="t-xs fw-6 c-muted" data-i18n-static="true">${u.esc(locTb(mappedTb, 'subtitle'))}</p>
                       <div class="flex items-center gap-2 mt-auto pt-2">
                         <button type="button" data-open-textbook="${mappedTb.id}" class="btn btn-tint btn-sm flex-1">
                           <i data-lucide="book-open" class="ic-xs"></i><span>${u.esc(t('learn.readChapterPdf'))}</span>
@@ -305,7 +310,7 @@ EK.views = EK.views || {};
                       <span class="badge t-gold"><i data-lucide="zap" class="ic-xs"></i>${u.esc(t('learn.cheatSheetFilter'))} EkoPuncak</span>
                       ${csDone ? `<span class="badge t-green">✓ ${u.esc(t('learn.pdfAlreadyRead'))}</span>` : `<span class="t-xs fw-8 c-muted">2 ${u.esc(t('common.pagesShort'))} · +15 XP</span>`}
                     </div>
-                    <div class="fw-8 t-sm c-ink">${u.esc(t('learn.cheatSheetFilter'))} — ${u.esc(ch.title)}</div>
+                    <div class="fw-8 t-sm c-ink" data-i18n-static="true">${u.esc(t('learn.cheatSheetFilter'))} — ${u.esc(locChTitle(rawCh))}</div>
                     <p class="t-xs fw-6 c-muted">${u.esc(t('learn.cheatSheetDesc'))}</p>
                     <div class="flex items-center gap-2 mt-auto pt-2">
                       <button type="button" data-open-pdf="${ch.id}" data-pdf-type="cheatsheet" class="btn btn-tint btn-sm flex-1">
@@ -320,45 +325,58 @@ EK.views = EK.views || {};
               </section>
 
               <!-- Artikel Materi Lengkap -->
-              <article class="card card-pad reader"${showOriginalChapter ? ' data-no-translate="true"' : ''}>
-                ${ch.sections.map((s, i) => `
-                  <h3>${i + 1}. ${u.esc(s.h)}</h3>
-                  ${s._plainTranslated ? `<p>${u.esc(s.p).replace(/\n/g, '<br>')}</p>` : `<p>${s.p}</p>`}`).join('')}
+              <article class="card card-pad reader" data-chapter-article="${u.esc(rawCh.id)}"${showOriginalChapter ? ' data-no-translate="true"' : ''}>
+                ${ch.sections.map((s, i) => {
+                  const rawSec = (rawCh.sections && rawCh.sections[i]) || s;
+                  const plainP = s._plainP || (EK.contentTranslator && EK.contentTranslator.stripSimpleHtml ? EK.contentTranslator.stripSimpleHtml(rawSec.p || '') : String(rawSec.p || ''));
+                  return `
+                  <h3${trAttr(rawSec.h, { prefix: `${i + 1}. `, showOriginal: showOriginalChapter })}>${i + 1}. ${u.esc(s.h)}</h3>
+                  ${s._plainTranslated ? `<p${trAttr(plainP, { mode: 'lines', showOriginal: showOriginalChapter })}>${u.esc(s.p).replace(/\n/g, '<br>')}</p>` : `<p${trAttr(plainP, { mode: 'lines', showOriginal: showOriginalChapter })}>${s.p}</p>`}`;
+                }).join('')}
 
                 <hr class="divider" />
 
                 <div class="keypoints">
-                  <div class="flex items-center gap-2 fw-9 t-md mb-2" style="color:#78350F">
+                  <div class="keypoints-title flex items-center gap-2 fw-9 t-md mb-2">
                     <i data-lucide="lightbulb"></i><span>${u.esc(t('learn.keyPointsTitle'))}</span>
                   </div>
                   <ul>
-                    ${ch.keyPoints.map((kp) => `<li><i data-lucide="circle-check"></i><span>${u.esc(kp)}</span></li>`).join('')}
+                    ${ch.keyPoints.map((kp, ki) => {
+                      const rawKp = (rawCh.keyPoints && rawCh.keyPoints[ki]) || kp;
+                      return `<li><i data-lucide="circle-check"></i><span${trAttr(rawKp, { showOriginal: showOriginalChapter })}>${u.esc(kp)}</span></li>`;
+                    }).join('')}
                   </ul>
                 </div>
 
                 ${ch.formulas && ch.formulas.length ? `
                   <div class="mt-5 stack-3">
                     <div class="eyebrow">${u.esc(t('learn.formulasTitle'))}</div>
-                    ${ch.formulas.map((f) => `
+                    ${ch.formulas.map((f, fi) => {
+                      const rawF = (rawCh.formulas && rawCh.formulas[fi]) || f;
+                      return `
                       <div class="formula">
-                        <div class="t-xs fw-8 uppercase c-indigo mb-1">${u.esc(f.name)}</div>
-                        <code>${u.esc(f.f)}</code>
-                        ${f.note ? `<div class="t-xs fw-6 c-muted mt-1">${u.esc(f.note)}</div>` : ''}
-                      </div>`).join('')}
+                        <div class="t-xs fw-8 uppercase c-indigo mb-1"${trAttr(rawF.name, { showOriginal: showOriginalChapter })}>${u.esc(f.name)}</div>
+                        <code data-no-translate="true" dir="ltr">${u.esc(f.f)}</code>
+                        ${f.note ? `<div class="t-xs fw-6 c-muted mt-1"${trAttr(rawF.note, { showOriginal: showOriginalChapter })}>${u.esc(f.note)}</div>` : ''}
+                      </div>`;
+                    }).join('')}
                   </div>` : ''}
 
                 <div class="mt-6">
                   <div class="eyebrow mb-2">${u.esc(t('learn.exampleTitle'))}</div>
                   <div class="q-card mb-3">
                     <div class="t-xs fw-8 c-tint uppercase mb-1">${u.esc(t('learn.caseStudyLabel'))}</div>
-                    <p class="fw-7 c-ink">${u.esc(ch.example.q)}</p>
+                    <p class="fw-7 c-ink"${trAttr(rawCh.example && rawCh.example.q, { showOriginal: showOriginalChapter })}>${u.esc(ch.example.q)}</p>
                   </div>
                   <div class="steps">
-                    ${ch.example.steps.map((s) => `<div class="step"><div class="step-body">${u.esc(s)}</div></div>`).join('')}
+                    ${ch.example.steps.map((stepTxt, si) => {
+                      const rawStep = (rawCh.example && rawCh.example.steps && rawCh.example.steps[si]) || stepTxt;
+                      return `<div class="step"><div class="step-body"${trAttr(rawStep, { showOriginal: showOriginalChapter })}>${u.esc(stepTxt)}</div></div>`;
+                    }).join('')}
                   </div>
                   <div class="answer-box mt-3">
                     <i data-lucide="award"></i>
-                    <span>${u.esc(t('learn.finalResultLabel'))} ${u.esc(ch.example.a)}</span>
+                    <span${trAttr(rawCh.example && rawCh.example.a, { prefix: `${t('learn.finalResultLabel')} `, showOriginal: showOriginalChapter })}>${u.esc(t('learn.finalResultLabel'))} ${u.esc(ch.example.a)}</span>
                   </div>
                 </div>
 
@@ -429,9 +447,6 @@ EK.views = EK.views || {};
         </div>`;
 
       u.icons(root);
-      if (EK.contentTranslator && typeof EK.contentTranslator.translateActiveViewDom === 'function') {
-        EK.contentTranslator.translateActiveViewDom(root);
-      }
       const toggleOrigBtn = u.$('[data-learn-toggle-orig]', root);
       if (toggleOrigBtn) {
         toggleOrigBtn.addEventListener('click', () => {
@@ -439,8 +454,9 @@ EK.views = EK.views || {};
           renderChapterReader(rawCh);
         });
       }
-      u.quiz(u.$('[data-chapter-quiz]', root), trQuizList(rawCh.quiz, rawCh.id, showOriginalChapter), {
+      u.quiz(u.$('[data-chapter-quiz]', root), Array.isArray(rawCh.quiz) ? rawCh.quiz : [], {
         xpPer: 25,
+        showOriginal: showOriginalChapter,
         onAnswer(ok, _, btn) {
           if (ok) { store.addXP(25, btn); store.bump('quizDay'); }
         },
@@ -449,27 +465,43 @@ EK.views = EK.views || {};
           store.setQuiz(ch.id, score);
           if (score === total) {
             u.confetti(120);
-            u.toast(`"${ch.title}" — 100%!`, { type: 'success' });
+            u.toast(`"${locChTitle(rawCh)}" — 100%!`, { type: 'success' });
           }
         },
       });
+
+      // Terjemahkan isi ringkasan bab secara ON-DEMAND & tempel in-place tanpa render ulang / tutup-buka bab
+      if (curLang !== 'id' && !showOriginalChapter && EK.contentTranslator && typeof EK.contentTranslator.translateChapterOnDemand === 'function') {
+        const trPill = u.$('[data-learn-tr-pill]', root);
+        EK.contentTranslator.translateChapterOnDemand(rawCh, root, {
+          lang: curLang,
+          scopeId: 'learning-chapter',
+          onStatus: (stObj) => {
+            if (destroyed || !trPill || !trPill.isConnected) return;
+            trPill.hidden = !(stObj && stObj.translating);
+          },
+        }).catch(() => {
+          if (trPill && trPill.isConnected) trPill.hidden = true;
+        });
+      }
     };
 
     const renderTextbookCard = (tb) => {
       const done = isPdfDone(tb.id);
       const hasCheat = Boolean(tb.primaryChapterId);
+      const pageRangeDisp = locTb(tb, 'bookPageRange');
       return `
         <div class="card card-pad card-hover tb-slice-card flex flex-col gap-3" style="${done ? 'border-color:#10B981' : ''}">
           <div class="flex items-center justify-between gap-2 flex-wrap">
-            <span class="badge ${tb.section === 'review_utbk' ? 't-indigo' : 'badge-solid'}">${u.esc(lc(tb.badge, `tb:${tb.id}:b`))}</span>
+            <span class="badge ${tb.section === 'review_utbk' ? 't-indigo' : 'badge-solid'}" data-i18n-static="true">${u.esc(locTb(tb, 'badge'))}</span>
             ${done
               ? `<span class="badge t-green"><i data-lucide="circle-check" class="ic-xs"></i>${u.esc(t('learn.pdfAlreadyRead'))}</span>`
-              : `<span class="badge badge-outline">${u.esc(tb.sizeLabel)}</span>`}
+              : `<span class="badge badge-outline" data-no-translate="true">${u.esc(tb.sizeLabel)}</span>`}
           </div>
           <div class="min-w-0">
-            <div class="t-xs fw-8 c-tint">${u.esc(tb.bookPageRange)} · ${tb.pageCount} ${u.esc(t('common.pagesShort'))} · ${u.esc(tb.sizeLabel)}</div>
-            <h4 class="h-card c-ink mt-1 tb-slice-title">${u.esc(lc(tb.title, `tb:${tb.id}:t`))}</h4>
-            <p class="t-xs fw-6 c-muted mt-1 tb-slice-sub">${u.esc(lc(tb.subtitle, `tb:${tb.id}:s`))}</p>
+            <div class="t-xs fw-8 c-tint" data-i18n-static="true">${u.esc(pageRangeDisp)} · ${tb.pageCount} ${u.esc(t('common.pagesShort'))} · ${u.esc(tb.sizeLabel)}</div>
+            <h4 class="h-card c-ink mt-1 tb-slice-title" data-i18n-static="true">${u.esc(locTb(tb, 'title'))}</h4>
+            <p class="t-xs fw-6 c-muted mt-1 tb-slice-sub" data-i18n-static="true">${u.esc(locTb(tb, 'subtitle'))}</p>
           </div>
           <div class="tb-card-actions mt-auto pt-2">
             <button type="button" data-open-textbook="${tb.id}" class="btn btn-tint btn-sm tb-card-primary-btn">
@@ -500,13 +532,13 @@ EK.views = EK.views || {};
       const matchQuery = (txt) => !searchQ || String(txt || '').toLowerCase().includes(searchQ);
 
       const visibleChaptersSlices = chapterSlices.filter((tb) =>
-        matchQuery(`${tb.badge} ${tb.title} ${tb.subtitle} ${tb.bookPageRange}`)
+        matchQuery(`${tb.badge} ${locTb(tb, 'badge')} ${tb.title} ${locTb(tb, 'title')} ${tb.subtitle} ${locTb(tb, 'subtitle')} ${tb.bookPageRange}`)
       );
       const visibleReviewSlices = reviewSlices.filter((tb) =>
-        matchQuery(`${tb.badge} ${tb.title} ${tb.subtitle} ${tb.bookPageRange}`)
+        matchQuery(`${tb.badge} ${locTb(tb, 'badge')} ${tb.title} ${locTb(tb, 'title')} ${tb.subtitle} ${locTb(tb, 'subtitle')} ${tb.bookPageRange}`)
       );
       const visibleCheatSheets = gradeChapters.filter((ch) =>
-        matchQuery(`${ch.title} ${ch.subtitle} ${(ch.tags || []).join(' ')}`)
+        matchQuery(`${ch.title} ${locChTitle(ch)} ${ch.subtitle} ${locChSub(ch)} ${(ch.tags || []).join(' ')}`)
       );
 
       const showTextbooks = pdfTypeFilter === 'all' || pdfTypeFilter === 'textbook';
@@ -543,21 +575,21 @@ EK.views = EK.views || {};
                   <div class="ic-box lg solid tb-book-cover"><i data-lucide="book-marked"></i></div>
                   <div class="min-w-0 flex-1">
                     <div class="flex items-center flex-wrap gap-2">
-                      <span class="badge badge-solid">${u.esc(t('learn.textbookFilter').toUpperCase())} · ${u.esc(t('common.gradeLabel', { grade: myGrade }).toUpperCase())} (${u.esc(locPhase(myGrade).toUpperCase())})</span>
-                      <span class="badge t-indigo">${u.esc(officialBook.publisher)}</span>
-                      ${bookIsRead ? `<span class="badge t-green"><i data-lucide="circle-check" class="ic-xs"></i>${u.esc(t('learn.pdfAlreadyRead'))}</span>` : '<span class="badge t-gold">+15 XP</span>'}
+                      <span class="badge badge-solid" data-i18n-static="true">${u.esc(t('learn.textbookFilter').toUpperCase())} · ${u.esc(t('common.gradeLabel', { grade: myGrade }).toUpperCase())} (${u.esc(locPhase(myGrade).toUpperCase())})</span>
+                      <span class="badge t-indigo" data-i18n-static="true">${u.esc(locTb(officialBook, 'publisher'))}</span>
+                      ${bookIsRead ? `<span class="badge t-green"><i data-lucide="circle-check" class="ic-xs"></i>${u.esc(t('learn.pdfAlreadyRead'))}</span>` : '<span class="badge t-gold" data-no-translate="true">+15 XP</span>'}
                     </div>
-                    <h2 class="h-section c-ink mt-2">${u.esc(lc(officialBook.bookTitle, `tb:${officialBook.id}:bt`))}</h2>
-                    <p class="t-sm fw-7 c-muted mt-1">${u.esc(lc(officialBook.title, `tb:${officialBook.id}:t`))}</p>
+                    <h2 class="h-section c-ink mt-2" data-i18n-static="true">${u.esc(locTb(officialBook, 'bookTitle'))}</h2>
+                    <p class="t-sm fw-7 c-muted mt-1" data-i18n-static="true">${u.esc(locTb(officialBook, 'title'))}</p>
                     <div class="flex items-center flex-wrap gap-2 mt-2">
-                      <span class="tag"><i data-lucide="calendar" class="ic-xs"></i>${u.esc(officialBook.edition)}</span>
-                      <span class="tag"><i data-lucide="hash" class="ic-xs"></i>ISBN ${u.esc(officialBook.isbn)}</span>
-                      <span class="tag"><i data-lucide="file-text" class="ic-xs"></i>${u.esc(officialBook.bookPageRange)} · ${officialBook.pageCount} ${u.esc(t('common.pagesShort'))} · ${u.esc(officialBook.sizeLabel)}</span>
+                      <span class="tag" data-i18n-static="true"><i data-lucide="calendar" class="ic-xs"></i>${u.esc(locTb(officialBook, 'edition'))}</span>
+                      <span class="tag" data-no-translate="true"><i data-lucide="hash" class="ic-xs"></i>ISBN ${u.esc(officialBook.isbn)}</span>
+                      <span class="tag" data-i18n-static="true"><i data-lucide="file-text" class="ic-xs"></i>${u.esc(locTb(officialBook, 'bookPageRange'))} · ${officialBook.pageCount} ${u.esc(t('common.pagesShort'))} · ${u.esc(officialBook.sizeLabel)}</span>
                     </div>
                     ${myGrade === 10 && officialBook.specialNote ? `
-                      <div class="tb-k10-note mt-3">
+                      <div class="tb-k10-note mt-3" data-i18n-static="true">
                         <i data-lucide="sparkles" class="ic-xs"></i>
-                        <span>${u.esc(lc(officialBook.specialNote, `tb:${officialBook.id}:sn`))}</span>
+                        <span>${u.esc(locTb(officialBook, 'specialNote'))}</span>
                       </div>` : ''}
                   </div>
                 </div>
@@ -578,7 +610,7 @@ EK.views = EK.views || {};
               <div class="flex items-center justify-between flex-wrap gap-2">
                 <div>
                   <div class="eyebrow">${u.esc(t('common.gradeLabel', { grade: myGrade }))}</div>
-                  <h3 class="h-section c-ink mt-1">${u.esc(t('learn.textbookFilter'))} (Kemendikbudristek)</h3>
+                  <h3 class="h-section c-ink mt-1" data-i18n-static="true">${u.esc(t('learn.textbookFilter'))} (${u.esc(officialBook ? locTb(officialBook, 'publisher') : 'Kemendikbudristek')})</h3>
                 </div>
                 <span class="t-xs fw-8 c-muted">${visibleChaptersSlices.length} PDF</span>
               </div>
@@ -628,7 +660,7 @@ EK.views = EK.views || {};
                     const ch = trChapterMeta(rawCh);
                     const csId = `${ch.id}-cheatsheet`;
                     const csDone = isPdfDone(csId);
-                    const shortTitle = String(ch.title || '').replace(/^(?:Bab|Chapter|Kapitel|Chapitre|Capítulo)\s+\d+\s*[:.\-–—]\s*/i, '').trim() || ch.title;
+                    const shortTitle = String(ch.title || '').replace(/^(?:Bab|Chapter|Kapitel|Chapitre|Capítulo|第\s*\d+\s*章|제\s*\d+\s*장|บทที่\s*\d+|Chương\s*\d+|Kabanata\s*\d+|अध्याय\s*\d+|الفصل\s*\d+|Hoofdstuk|Rozdział|Bölüm|Глава|Upoko)\s*\d*\s*[:.\-–—：]?\s*/i, '').trim() || ch.title;
                     return `
                       <div class="card card-pad card-hover flex flex-col gap-3" style="${csDone ? 'border-color:#10B981' : ''}">
                         <div class="flex items-center justify-between gap-2">
@@ -677,7 +709,9 @@ EK.views = EK.views || {};
       const chapters = allGradeChapters.filter((c) => {
         if (!searchQ) return true;
         return c.title.toLowerCase().includes(searchQ) ||
+          locChTitle(c).toLowerCase().includes(searchQ) ||
           c.subtitle.toLowerCase().includes(searchQ) ||
+          locChSub(c).toLowerCase().includes(searchQ) ||
           (c.tags || []).some((tg) => tg.toLowerCase().includes(searchQ)) ||
           (c.videos || []).some((v) => v.title.toLowerCase().includes(searchQ) || v.channel.toLowerCase().includes(searchQ));
       });
@@ -758,9 +792,9 @@ EK.views = EK.views || {};
                             <span class="t-xs fw-8 ${vDone ? 'c-green' : 'c-muted'}">${u.esc(v.duration)} ${vDone ? '✓' : ''}</span>
                           </div>
                           <div>
-                            <div class="t-xs fw-8 c-tint">${u.esc(lc(v.chapterTitle, `ch:${v.chapterId}:title`))}</div>
-                            <h4 class="h-card c-ink mt-1">${u.esc(lc(v.title, `vid:${v.id}:t`))}</h4>
-                            <p class="t-xs fw-6 c-muted mt-1">${u.esc(v.channel)}${vNote ? ` · "${u.esc(vNote.slice(0, 60))}"` : ''}</p>
+                            <div class="t-xs fw-8 c-tint" data-i18n-static="true">${u.esc(locChTitle({ id: v.chapterId, title: v.chapterTitle }))}</div>
+                            <h4 class="h-card c-ink mt-1"${trAttr(v.title)}>${u.esc(lc(v.title, `vid:${v.id}:t`, false))}</h4>
+                            <p class="t-xs fw-6 c-muted mt-1" data-no-translate="true">${u.esc(v.channel)}${vNote ? ` · "${u.esc(vNote.slice(0, 60))}"` : ''}</p>
                           </div>
                           <div class="flex items-center gap-2 mt-auto pt-2">
                             <button type="button" data-open-ch="${v.chapterId}" data-vid-id="${v.id}" class="btn btn-tint btn-sm flex-1">
@@ -795,14 +829,14 @@ EK.views = EK.views || {};
                           <div class="chapter-band"></div>
                           <div class="chapter-body">
                             <div class="flex items-center justify-between gap-2">
-                              <span class="badge badge-solid">${u.esc(ch.pos_label || `Pos ${ch.chapter_order || ch.no}`)} · ${u.esc(t('common.gradeLabel', { grade: ch.kelas }).toUpperCase())}</span>
+                              <span class="badge badge-solid" data-i18n-static="true">${u.esc(locChPos(rawCh))} · ${u.esc(t('common.gradeLabel', { grade: ch.kelas }).toUpperCase())}</span>
                               ${isMastered ? `<span class="badge t-green"><i data-lucide="circle-check"></i>${u.esc(t('common.done'))}</span>` : `<span class="t-xs fw-8 c-tint">${pct}%</span>`}
                             </div>
                             <div class="flex items-start gap-3">
                               <div class="ic-box sm solid"><i data-lucide="${ch.icon}"></i></div>
                               <div class="min-w-0">
-                                <h4 class="h-card c-ink">${u.esc(ch.title)}</h4>
-                                <p class="t-xs fw-6 c-muted mt-1">${u.esc(ch.subtitle)}</p>
+                                <h4 class="h-card c-ink" data-i18n-static="true">${u.esc(ch.title)}</h4>
+                                <p class="t-xs fw-6 c-muted mt-1" data-i18n-static="true">${u.esc(ch.subtitle)}</p>
                               </div>
                             </div>
 
@@ -812,17 +846,17 @@ EK.views = EK.views || {};
                                 const w = store.isVideoWatched && store.isVideoWatched(v.id);
                                 return `
                                   <div class="flex items-center justify-between gap-2">
-                                    <span class="fw-7 c-ink truncate">${u.esc(locVidCat(v))}</span>
-                                    <span class="badge ${w ? 't-green' : ''}">${u.esc(v.duration)} ${w ? '✓' : ''}</span>
+                                    <span class="fw-7 c-ink truncate" data-i18n-static="true">${u.esc(locVidCat(v))}</span>
+                                    <span class="badge ${w ? 't-green' : ''}" data-no-translate="true">${u.esc(v.duration)} ${w ? '✓' : ''}</span>
                                   </div>`;
                               }).join('')}
-                              ${chVids.length > 3 ? `<div class="t-xs fw-8 c-tint">+ ${chVids.length - 3} ${u.esc(t('learn.catHots'))}</div>` : ''}
+                              ${chVids.length > 3 ? `<div class="t-xs fw-8 c-tint" data-i18n-static="true">+ ${chVids.length - 3} ${u.esc(t('learn.catHots'))}</div>` : ''}
                             </div>
 
                             <!-- Pintasan Buku Paket (PDF Bab) + Cheat Sheet -->
                             <div class="flex items-center gap-1 flex-wrap">
                               ${mappedTb ? `
-                                <button type="button" data-open-textbook="${mappedTb.id}" class="btn ${tbDone ? 'btn-tint' : 'btn-white'} btn-sm" style="padding:5px 9px;font-size:11px" title="${u.esc(lc(mappedTb.title, `tb:${mappedTb.id}:t`))} (${u.esc(mappedTb.bookPageRange)})">
+                                <button type="button" data-open-textbook="${mappedTb.id}" class="btn ${tbDone ? 'btn-tint' : 'btn-white'} btn-sm" style="padding:5px 9px;font-size:11px" title="${u.esc(locTb(mappedTb, 'title'))} (${u.esc(locTb(mappedTb, 'bookPageRange'))})">
                                   <i data-lucide="book-open" class="ic-xs"></i><span>${u.esc(t('learn.textbookFilter'))}${tbDone ? ' ✓' : ''}</span>
                                 </button>` : ''}
                               <button type="button" data-open-pdf="${ch.id}" data-pdf-type="cheatsheet" class="btn btn-white btn-sm" style="padding:5px 9px;font-size:11px">
@@ -830,10 +864,10 @@ EK.views = EK.views || {};
                               </button>
                             </div>
 
-                            <div class="chapter-meta mt-auto pt-2">
+                            <div class="chapter-meta mt-auto pt-2" data-i18n-static="true">
                               <span><i data-lucide="youtube"></i>${doneV}/${chVids.length} ${u.esc(t('common.videos'))}</span>
                               <span><i data-lucide="list-checks"></i>${st.quiz != null ? `${st.quiz}/${ch.quiz.length}` : `${ch.quiz.length}`}</span>
-                              <span><i data-lucide="book-open"></i>${mappedTb ? u.esc(mappedTb.bookPageRange) : 'PDF'}</span>
+                              <span><i data-lucide="book-open"></i>${mappedTb ? u.esc(locTb(mappedTb, 'bookPageRange')) : 'PDF'}</span>
                             </div>
                             <div class="prog sm"><span style="width:${pct}%"></span></div>
                             <div class="flex items-center gap-2 pt-1">
@@ -854,8 +888,9 @@ EK.views = EK.views || {};
       if (EK.i18n && typeof EK.i18n.applyDom === 'function') {
         EK.i18n.applyDom(root);
       }
-      if (EK.contentTranslator && typeof EK.contentTranslator.translateActiveViewDom === 'function') {
-        EK.contentTranslator.translateActiveViewDom(root);
+      // Jangan membanjiri antrean terjemahan latar belakang untuk kartu bab yang belum dibuka!
+      if (EK.contentTranslator && typeof EK.contentTranslator.bindExplicitElements === 'function') {
+        EK.contentTranslator.bindExplicitElements(root);
       }
 
       const sInput = u.$('[data-search-ch]', root);
@@ -979,6 +1014,9 @@ EK.views = EK.views || {};
     });
 
     u.on(root, 'click', '[data-close-reader]', () => {
+      if (EK.contentTranslator && typeof EK.contentTranslator.cancelScope === 'function') {
+        EK.contentTranslator.cancelScope('learning-chapter');
+      }
       openChapterId = null;
       activeVideoId = null;
       render();
@@ -1079,30 +1117,17 @@ EK.views = EK.views || {};
       if (!destroyed) render();
     });
 
-    let ctTimer = null;
-    const unsubCt = EK.contentTranslator && typeof EK.contentTranslator.onUpdate === 'function'
-      ? EK.contentTranslator.onUpdate((detail) => {
-          if (destroyed || !detail || (!detail.count && !detail.retryReady)) return;
-          clearTimeout(ctTimer);
-          ctTimer = setTimeout(() => {
-            if (destroyed) return;
-            const active = document.activeElement;
-            if (active && root.contains(active) && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) return;
-            if (openChapterId && u.$('[data-chapter-quiz] .opt:disabled', root)) return;
-            render();
-          }, 140);
-        })
-      : () => {};
-
+    // Anti-kedip mutlak: terjemahan asinkron menempel in-place via content-translator.js tanpa pernah memanggil render() ulang!
     return () => {
       destroyed = true;
-      clearTimeout(ctTimer);
+      if (EK.contentTranslator && typeof EK.contentTranslator.cancelScope === 'function') {
+        EK.contentTranslator.cancelScope('learning-chapter');
+      }
       if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
         window.removeEventListener('eko:progress-updated', onProgressUpdated);
       }
       unsubGrade();
       unsubLang();
-      try { unsubCt(); } catch (e) {}
     };
   };
 })();

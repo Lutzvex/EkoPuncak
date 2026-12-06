@@ -379,11 +379,30 @@ window.EK = window.EkoPuncak;
     return meta;
   }
 
-  function localizeRankTitle(level, fallback) {
-    const tierIdx = Math.max(1, Math.min(8, Math.floor((Math.max(1, Number(level) || 1) - 1) / 2) + 1));
+  const RANK_TITLE_ID_TO_IDX = {
+    'pendaki pemula': 1,
+    'penjelajah lereng': 2,
+    'pemburu pos': 3,
+    'pendaki tangguh': 4,
+    'penakluk tebing': 5,
+    'ranger ekonomi': 6,
+    'sang navigator': 7,
+    'legenda puncak': 8,
+  };
+
+  function localizeRankTitle(levelOrTitle, fallback) {
+    let tierIdx = 0;
+    if (typeof levelOrTitle === 'string' && Number.isNaN(Number(levelOrTitle))) {
+      tierIdx = RANK_TITLE_ID_TO_IDX[levelOrTitle.trim().toLowerCase()] || 0;
+    }
+    if (!tierIdx) {
+      tierIdx = Math.max(1, Math.min(8, Math.floor((Math.max(1, Number(levelOrTitle) || 1) - 1) / 2) + 1));
+    }
     const key = `rank.${tierIdx}`;
     const val = lookupRaw(key, currentLang);
-    return val !== key ? val : (fallback || lookupRaw('rank.1', currentLang));
+    const out = val !== key ? val : (fallback || lookupRaw('rank.1', currentLang));
+    if (currentLang !== 'id' && out) recordUiOutput(out, currentLang);
+    return out;
   }
 
   function localizePhase(gradeOrPhase) {
@@ -406,7 +425,198 @@ window.EK = window.EkoPuncak;
     else if (raw.includes('perunggu') || raw.includes('bronze')) norm = 'bronze';
     const key = `league.${norm}`;
     const val = lookupRaw(key, currentLang);
-    return val !== key ? val : (fallback || '');
+    const out = val !== key ? val : (fallback || '');
+    if (currentLang !== 'id' && out) recordUiOutput(out, currentLang);
+    return out;
+  }
+
+  const MTN_COUNTRY_KEY_MAP = {
+    australia: 'australia',
+    indonesia: 'indonesia',
+    jepang: 'japan',
+    malaysia: 'malaysia',
+    'swiss/italia': 'swiss_italy',
+    'prancis/italia': 'france_italy',
+    rusia: 'russia',
+    tanzania: 'tanzania',
+    'alaska as': 'alaska_us',
+    'cile/argentina': 'chile_argentina',
+    argentina: 'argentina',
+    nepal: 'nepal',
+    'nepal/tiongkok': 'nepal_china',
+    'pakistan/tiongkok': 'pakistan_china',
+    mars: 'mars',
+  };
+
+  function localizeMountainName(mtnOrName) {
+    const isObj = Boolean(mtnOrName && typeof mtnOrName === 'object');
+    const rawName = String(isObj ? (mtnOrName.name || '') : (mtnOrName || '')).trim();
+    const mtnId = isObj ? String(mtnOrName.id || '').trim().toLowerCase() : '';
+    if (!rawName) return '';
+    if (currentLang === 'id') return rawName;
+
+    // Special iconic peak localization (e.g., Puncak Jaya / Carstensz, Mount Fuji)
+    if (mtnId === 'carstensz' || /^Puncak\s+Jaya/i.test(rawName)) {
+      const peakVal = lookupRaw('mtn.peakJayaName', currentLang);
+      if (peakVal && peakVal !== 'mtn.peakJayaName') {
+        recordUiOutput(peakVal, currentLang);
+        return peakVal;
+      }
+    }
+    if (mtnId === 'fuji' || /^(?:Gunung|Mount)\s+Fuji$/i.test(rawName)) {
+      const fujiVal = lookupRaw('mtn.fujiName', currentLang);
+      if (fujiVal && fujiVal !== 'mtn.fujiName') {
+        recordUiOutput(fujiVal, currentLang);
+        return fujiVal;
+      }
+    }
+
+    // Consistently localize "Gunung ..." and "Mount ..." across all 27 mountains
+    const m = rawName.match(/^(?:Gunung|Mount)\s+(.+)$/i);
+    if (m && m[1]) {
+      const properName = m[1].trim();
+      const pat = lookupRaw('mtn.mountNamePattern', currentLang);
+      const out = pat && pat !== 'mtn.mountNamePattern'
+        ? interpolate(pat, { name: properName })
+        : `Mount ${properName}`;
+      recordUiOutput(out, currentLang);
+      return out;
+    }
+
+    recordUiOutput(rawName, currentLang);
+    return rawName;
+  }
+
+  function localizeMountainCountry(country) {
+    const raw = String(country || '').trim();
+    if (!raw || currentLang === 'id') return raw;
+    const slug = MTN_COUNTRY_KEY_MAP[raw.toLowerCase()];
+    if (slug) {
+      const key = `mtn.country.${slug}`;
+      const val = lookupRaw(key, currentLang);
+      if (val && val !== key) {
+        recordUiOutput(val, currentLang);
+        return val;
+      }
+    }
+    return raw;
+  }
+
+  function localizeElevation(meters, unit = 'mdpl') {
+    const numStr = formatNumber(Number(meters) || 0, 0);
+    const isAsl = !unit || String(unit).toLowerCase() === 'mdpl';
+    const unitKey = isAsl ? 'mtn.elevUnitAsl' : 'mtn.elevUnitM';
+    const unitVal = lookupRaw(unitKey, currentLang);
+    const resolvedUnit = unitVal && unitVal !== unitKey ? unitVal : (isAsl ? 'mdpl' : 'm');
+    const out = `${numStr} ${resolvedUnit}`;
+    if (currentLang !== 'id') recordUiOutput(out, currentLang);
+    return out;
+  }
+
+  function localizeChapterTitle(chOrId, fallbackTitle = '') {
+    const isObj = Boolean(chOrId && typeof chOrId === 'object');
+    const id = isObj ? String(chOrId.id || '') : String(chOrId || '');
+    const fb = isObj ? String(chOrId.title || fallbackTitle || '') : String(fallbackTitle || '');
+    if (!id || currentLang === 'id') return fb;
+    const key = `ch.${id}.title`;
+    const val = lookupRaw(key, currentLang);
+    if (val && val !== key) {
+      recordUiOutput(val, currentLang);
+      return val;
+    }
+    return fb;
+  }
+
+  function localizeChapterSubtitle(chOrId, fallbackSub = '') {
+    const isObj = Boolean(chOrId && typeof chOrId === 'object');
+    const id = isObj ? String(chOrId.id || '') : String(chOrId || '');
+    const fb = isObj ? String(chOrId.subtitle || fallbackSub || '') : String(fallbackSub || '');
+    if (!id || currentLang === 'id') return fb;
+    const key = `ch.${id}.sub`;
+    const val = lookupRaw(key, currentLang);
+    if (val && val !== key) {
+      recordUiOutput(val, currentLang);
+      return val;
+    }
+    return fb;
+  }
+
+  function localizeChapterPosBadge(ch) {
+    if (!ch || typeof ch !== 'object') return '';
+    const rawPos = String(ch.pos_label || '').trim();
+    if (currentLang === 'id' && rawPos) return rawPos;
+    const orderNum = Number(ch.chapter_order || ch.no || 1);
+    if (ch.id === 'k12-10' || /^Bab\s+10/i.test(rawPos)) {
+      const book12 = t('learn.bookShort12');
+      const out = `${t('common.chapterWord')} 10 · ${book12}`;
+      recordUiOutput(out, currentLang);
+      return out;
+    }
+    if (/Puncak\s+Fase/i.test(rawPos) || ch.id === 'k10-12' || ch.id === 'k11-10' || ch.id === 'k12-9') {
+      const phaseTxt = localizePhase(ch.kelas || ch.phase);
+      const posTxt = t('mtn.posNodeLabel', { pos: orderNum });
+      const summitTxt = t('mtn.summitNodeLabel');
+      const out = `${posTxt} (${summitTxt} ${phaseTxt})`;
+      recordUiOutput(out, currentLang);
+      return out;
+    }
+    const out = t('mtn.posNodeLabel', { pos: orderNum });
+    recordUiOutput(out, currentLang);
+    return out;
+  }
+
+  function localizePageRange(bookStart, bookEnd, fallbackRange = '') {
+    const s = Number(bookStart);
+    const e = Number(bookEnd);
+    if (Number.isFinite(s) && Number.isFinite(e) && s > 0 && e >= s) {
+      const val = t('tb.pagesRange', { start: s, end: e });
+      if (val && val !== 'tb.pagesRange') return val;
+    }
+    if (fallbackRange && currentLang !== 'id') {
+      const m = String(fallbackRange).match(/(\d+)\s*[–-]\s*(\d+)/);
+      if (m) {
+        const val = t('tb.pagesRange', { start: m[1], end: m[2] });
+        if (val && val !== 'tb.pagesRange') return val;
+      }
+    }
+    return String(fallbackRange || '');
+  }
+
+  function localizeTextbookField(tb, field) {
+    if (!tb || typeof tb !== 'object') return '';
+    const raw = String(tb[field] || '');
+    if (!raw || currentLang === 'id') return raw;
+    if (field === 'bookPageRange') {
+      return localizePageRange(tb.bookStart, tb.bookEnd, raw);
+    }
+    if (field === 'publisher') {
+      const pubVal = lookupRaw('tb.publisherName', currentLang);
+      if (pubVal && pubVal !== 'tb.publisherName') {
+        recordUiOutput(pubVal, currentLang);
+        return pubVal;
+      }
+      return raw;
+    }
+    const id = String(tb.id || '');
+    const isFull = tb.section === 'full' || id === 'k10_full_ekonomi' || id === 'k11_full' || id === 'k12_full';
+    const fieldShortMap = {
+      badge: 'badge',
+      bookTitle: 'bookTitle',
+      title: 'title',
+      subtitle: 'sub',
+      edition: 'edition',
+      specialNote: 'note',
+    };
+    const fKey = fieldShortMap[field] || field;
+    const key = isFull
+      ? `tb.book.k${tb.grade}.${fKey}`
+      : `tb.slice.${id}.${fKey}`;
+    const val = lookupRaw(key, currentLang);
+    if (val && val !== key) {
+      recordUiOutput(val, currentLang);
+      return val;
+    }
+    return raw;
   }
 
   function localizeContent(txt, itemId = null, opts = {}) {
@@ -521,6 +731,14 @@ window.EK = window.EkoPuncak;
     localizeRankTitle,
     localizePhase,
     localizeLeague,
+    localizeMountainName,
+    localizeMountainCountry,
+    localizeElevation,
+    localizeChapterTitle,
+    localizeChapterSubtitle,
+    localizeChapterPosBadge,
+    localizePageRange,
+    localizeTextbookField,
     localizeContent,
     getLocalizedQuestion,
     localizeQuestionAsync,

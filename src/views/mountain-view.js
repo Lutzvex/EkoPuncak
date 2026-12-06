@@ -102,11 +102,49 @@ EK.views = EK.views || {};
 
     const t = (k, p) => (EK.t ? EK.t(k, p) : k);
     const getCurLang = () => (store.get().prefs && store.get().prefs.language_code) || (EK.i18n && EK.i18n.getLanguage ? EK.i18n.getLanguage() : 'id');
+    const locMtnName = (mtnOrName) =>
+      EK.i18n && typeof EK.i18n.localizeMountainName === 'function'
+        ? EK.i18n.localizeMountainName(mtnOrName)
+        : (typeof mtnOrName === 'object' && mtnOrName ? mtnOrName.name : String(mtnOrName || ''));
+    const locMtnCountry = (country) =>
+      EK.i18n && typeof EK.i18n.localizeMountainCountry === 'function'
+        ? EK.i18n.localizeMountainCountry(country)
+        : String(country || '');
+    const locElev = (meters, unit = 'mdpl') =>
+      EK.i18n && typeof EK.i18n.localizeElevation === 'function'
+        ? EK.i18n.localizeElevation(meters, unit)
+        : `${Number(meters || 0).toLocaleString('id-ID')} ${unit || 'mdpl'}`;
+    const locLvTitle = (lv) => {
+      if (!lv) return '';
+      const k = `mtn.lv.${lv.level}.title`;
+      const v = t(k);
+      return v && v !== k ? v : lv.title;
+    };
+    const locLvSub = (lv) => {
+      if (!lv) return '';
+      const k = `mtn.lv.${lv.level}.sub`;
+      const v = t(k);
+      return v && v !== k ? v : lv.subtitle;
+    };
+    const locReward = (mtnOrId, fallbackName = '') => {
+      const id = typeof mtnOrId === 'object' && mtnOrId ? mtnOrId.id : String(mtnOrId || '');
+      const fb = (typeof mtnOrId === 'object' && mtnOrId ? mtnOrId.unlockAvatarRewardName : '') || fallbackName;
+      if (!id) return fb;
+      const k = `mtn.rew.${id}`;
+      const v = t(k);
+      return v && v !== k ? v : fb;
+    };
+    const trAttr = (sourceText, opts = {}) => {
+      const lang = getCurLang();
+      if (lang === 'id' || opts.showOriginal || !sourceText || !EK.contentTranslator || typeof EK.contentTranslator.trAttrs !== 'function') return '';
+      const raw = EK.contentTranslator.trAttrs(sourceText, { ...opts, lang });
+      return raw ? ` ${raw}` : '';
+    };
     const lc = (txt, id) => {
       const lang = getCurLang();
       if (!txt || lang === 'id') return txt || '';
       if (EK.contentTranslator && typeof EK.contentTranslator.getText === 'function') {
-        return EK.contentTranslator.getText(id || null, txt, { lang });
+        return EK.contentTranslator.getText(id || null, txt, { lang, autoQueue: false });
       }
       return EK.i18n && EK.i18n.localizeContent ? EK.i18n.localizeContent(txt, id || null, { lang }) : txt;
     };
@@ -114,7 +152,7 @@ EK.views = EK.views || {};
       const lang = getCurLang();
       if (!qObj || lang === 'id' || showOrig) return qObj;
       if (EK.contentTranslator && typeof EK.contentTranslator.translateQuestion === 'function') {
-        return EK.contentTranslator.translateQuestion(qObj, { lang, showOriginal: false });
+        return EK.contentTranslator.translateQuestion(qObj, { lang, showOriginal: false, autoQueue: false });
       }
       return qObj;
     };
@@ -271,8 +309,8 @@ EK.views = EK.views || {};
           <div class="mtn-story-box" data-story-modal-body>
             <div class="mtn-story-head">
               <div>
-                <span class="badge t-green">${u.esc(lc(badge || 'Cerita Ekspedisi', `mtn:sb:${badge}`))}</span>
-                <h3 class="h-card c-ink mt-1" style="margin-bottom:0">${u.esc(lc(title || 'Catatan Raka', `mtn:st:${title}`))}</h3>
+                <span class="badge t-green"${trAttr(badge || 'Cerita Ekspedisi')}>${u.esc(lc(badge || 'Cerita Ekspedisi', `mtn:sb:${badge}`))}</span>
+                <h3 class="h-card c-ink mt-1" style="margin-bottom:0"${trAttr(title || 'Catatan Raka')}>${u.esc(lc(title || 'Catatan Raka', `mtn:st:${title}`))}</h3>
               </div>
               <button type="button" class="btn btn-white btn-sm" data-story-skip data-close-modal>
                 <span>${u.esc(t('common.skip'))}</span>
@@ -299,7 +337,7 @@ EK.views = EK.views || {};
                     <div style="flex-shrink:0">${av}</div>
                     <div class="mtn-story-bubble">
                       <div class="t-xs fw-9 mb-1" style="color:${isUser ? '#4F46E5' : '#059669'}">${u.esc(speakerName)}</div>
-                      <div>${u.esc(lc(ln.text, `mtn:sl:${title}:${li}`))}</div>
+                      <div${trAttr(ln.text)}>${u.esc(lc(ln.text, `mtn:sl:${title}:${li}`))}</div>
                     </div>
                   </div>`;
               }).join('')}
@@ -307,20 +345,26 @@ EK.views = EK.views || {};
 
             ${fact ? `
               <div class="card card-pad-sm" style="border-color:rgba(16,185,129,0.4);background:rgba(16,185,129,0.06)">
-                <div class="t-xs fw-9" style="color:#059669">${u.esc(lc('FAKTA UNIK & KAITAN EKONOMI', 'mtn:factLbl'))}</div>
-                <p class="t-xs fw-7 c-ink mt-1" style="margin-bottom:4px;line-height:1.5">${u.esc(lc(fact, `mtn:fact:${title}`))}</p>
-                ${econLink ? `<p class="t-xs fw-6 c-muted" style="margin:0;line-height:1.45">${u.esc(lc(econLink, `mtn:econ:${title}`))}</p>` : ''}
+                <div class="t-xs fw-9" style="color:#059669"${trAttr('FAKTA UNIK & KAITAN EKONOMI')}>${u.esc(lc('FAKTA UNIK & KAITAN EKONOMI', 'mtn:factLbl'))}</div>
+                <p class="t-xs fw-7 c-ink mt-1" style="margin-bottom:4px;line-height:1.5"${trAttr(fact)}>${u.esc(lc(fact, `mtn:fact:${title}`))}</p>
+                ${econLink ? `<p class="t-xs fw-6 c-muted" style="margin:0;line-height:1.45"${trAttr(econLink)}>${u.esc(lc(econLink, `mtn:econ:${title}`))}</p>` : ''}
               </div>` : ''}
 
             <div class="flex justify-end">
               <button type="button" class="btn btn-primary" data-story-continue>
-                <span>${u.esc(lc(ctaLabel, `mtn:cta:${ctaLabel}`))}</span>
+                <span>${u.esc(ctaLabel || t('mtn.continueBtn'))}</span>
                 <i data-lucide="arrow-right"></i>
               </button>
             </div>
           </div>`,
       });
       u.icons(m.el);
+      const storyLang = getCurLang();
+      if (storyLang !== 'id' && EK.contentTranslator && typeof EK.contentTranslator.ensureTranslated === 'function') {
+        EK.contentTranslator.bindExplicitElements(m.el, storyLang);
+        const storyTexts = [badge, title, fact, econLink, ...lines.map((l) => l && l.text)].filter(Boolean);
+        EK.contentTranslator.ensureTranslated(storyTexts, { lang: storyLang, scopeId: 'mtn-story', priority: 'high' }).catch(() => {});
+      }
       const contBtn = u.$('[data-story-continue]', m.el);
       if (contBtn) {
         contBtn.addEventListener('click', () => {
@@ -371,17 +415,17 @@ EK.views = EK.views || {};
             </div>
 
             <div class="mtn-passport-hero">
-              <img src="${u.esc(manifest.cardUrl(mountain.cardImageKey))}" alt="${u.esc(mountain.name)}" class="mtn-passport-bg" />
+              <img src="${u.esc(manifest.cardUrl(mountain.cardImageKey))}" alt="${u.esc(locMtnName(mountain))}" class="mtn-passport-bg" />
               <div class="mtn-passport-hero-grid">
-                <img src="${u.esc(manifest.cardUrl(mountain.cardImageKey))}" alt="${u.esc(mountain.name)}" style="width:100%;aspect-ratio:420/660;object-fit:cover;border-radius:16px;border:2px solid rgba(251,191,36,0.7);box-shadow:0 12px 26px rgba(0,0,0,0.45)" />
+                <img src="${u.esc(manifest.cardUrl(mountain.cardImageKey))}" alt="${u.esc(locMtnName(mountain))}" style="width:100%;aspect-ratio:420/660;object-fit:cover;border-radius:16px;border:2px solid rgba(251,191,36,0.7);box-shadow:0 12px 26px rgba(0,0,0,0.45)" />
 
                 <div class="stack-3">
                   <div class="flex items-center gap-3 flex-wrap">
                     <div style="flex-shrink:0">${renderAvatarHtml(userObj, 82, { pose: 'pose_celebrate' })}</div>
                     <div class="mtn-passport-stamp">
                       <div class="t-xs fw-9" style="letter-spacing:0.08em;color:#FDE68A">${u.esc(t('mtn.conqueredLabel').toUpperCase())}</div>
-                      <div class="h-card" style="color:#FFFFFF;margin:2px 0">${u.esc(mountain.name)}</div>
-                      <div class="t-xs fw-8" style="color:#A7F3D0">${u.esc(lc(mountain.country, `mtn:m:${mountain.id}:c`))} • ${u.esc(exp.formatElevation(mountain))}</div>
+                      <div class="h-card" style="color:#FFFFFF;margin:2px 0">${u.esc(locMtnName(mountain))}</div>
+                      <div class="t-xs fw-8" style="color:#A7F3D0">${u.esc(locMtnCountry(mountain.country))} • ${u.esc(exp.formatElevation(mountain))}</div>
                       <div class="mt-1">${renderStarIndicator(starsEarned, iconStars)}</div>
                       <div class="t-xs fw-7 mt-1" style="color:#CBD5E1">${u.esc(dateStr)}</div>
                     </div>
@@ -390,15 +434,15 @@ EK.views = EK.views || {};
                   ${mStory && mStory.fact ? `
                     <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:rgba(15,23,42,0.72);border:1px solid rgba(255,255,255,0.18);font-size:12.5px;line-height:1.5;color:#E2E8F0">
                       ${renderOfficialRakaHtml(44, 'happy')}
-                      <div><b style="color:#6EE7B7">Raka:</b> ${u.esc(lc(mStory.fact, `mtn:mfact:${mountain.id}`))}</div>
+                      <div><b style="color:#6EE7B7">Raka:</b> <span${trAttr(mStory.fact)}>${u.esc(lc(mStory.fact, `mtn:mfact:${mountain.id}`))}</span></div>
                     </div>` : ''}
 
                   <div style="display:flex;align-items:center;gap:12px;padding:12px;border-radius:14px;background:rgba(245,158,11,0.18);border:1.5px solid rgba(251,191,36,0.65)">
                     <img src="${u.esc(iconChest)}" alt="Reward" style="width:46px;height:46px;object-fit:contain;flex-shrink:0" />
-                    ${rewardImg ? `<img src="${u.esc(rewardImg)}" alt="${u.esc(mountain.unlockAvatarRewardName)}" class="mtn-reward-icon-tile" style="width:52px;height:52px;padding:4px" />` : ''}
+                    ${rewardImg ? `<img src="${u.esc(rewardImg)}" alt="${u.esc(locReward(mountain))}" class="mtn-reward-icon-tile" style="width:52px;height:52px;padding:4px" />` : ''}
                     <div>
                       <div class="t-xs fw-9" style="color:#FDE68A">${u.esc(t('mtn.statRewards').toUpperCase())}</div>
-                      <div class="fw-9" style="color:#FFFFFF;font-size:15px">${u.esc(lc(mountain.unlockAvatarRewardName, `mtn:m:${mountain.id}:rew`))}</div>
+                      <div class="fw-9" style="color:#FFFFFF;font-size:15px">${u.esc(locReward(mountain))}</div>
                     </div>
                   </div>
                 </div>
@@ -416,6 +460,10 @@ EK.views = EK.views || {};
           </div>`,
       });
       u.icons(m.el);
+      if (mStory && mStory.fact && getCurLang() !== 'id' && EK.contentTranslator && typeof EK.contentTranslator.ensureTranslated === 'function') {
+        EK.contentTranslator.bindExplicitElements(m.el, getCurLang());
+        EK.contentTranslator.ensureTranslated([mStory.fact], { lang: getCurLang(), scopeId: 'mtn-passport', priority: 'low' }).catch(() => {});
+      }
       const bookBtn = u.$('[data-open-passport-book]', m.el);
       if (bookBtn) {
         bookBtn.addEventListener('click', () => {
@@ -450,19 +498,21 @@ EK.views = EK.views || {};
               <button type="button" class="icon-btn" data-close-modal aria-label="${u.esc(t('common.close'))}"><i data-lucide="x"></i></button>
             </div>
 
-            <div class="mtn-passport-grid">
+            <div class="mtn-passport-grid" data-i18n-static="true">
               ${exp.MOUNTAINS.map((mtn) => {
                 const entry = exp.getMountainEntry(prog, mtn.id);
                 const stamped = entry.stars >= 1;
+                const dispName = locMtnName(mtn);
+                const dispRew = locReward(mtn);
                 return `
                   <div class="mtn-stamp-slot ${stamped ? 'stamped' : ''}" data-passport-slot="${u.esc(mtn.id)}">
-                    <img src="${u.esc(manifest.cardUrl(mtn.cardImageKey))}" alt="${u.esc(mtn.name)}" class="mtn-stamp-thumb ${stamped ? '' : 'locked-img'}" loading="lazy" />
+                    <img src="${u.esc(manifest.cardUrl(mtn.cardImageKey))}" alt="${u.esc(dispName)}" class="mtn-stamp-thumb ${stamped ? '' : 'locked-img'}" loading="lazy" />
                     <div class="flex items-center justify-between gap-1">
                       <span class="t-xs fw-9" style="color:${stamped ? '#6EE7B7' : 'var(--muted)'}">${mtn.isSecret ? 'Lv.★' : `Lv.${mtn.level}`} • #${mtn.order}</span>
                       <span class="t-xs fw-8" style="color:${stamped ? '#FDE68A' : 'var(--muted)'}">${u.esc(exp.formatElevation(mtn))}</span>
                     </div>
-                    <div class="fw-9" style="font-size:13px;line-height:1.25;color:${stamped ? '#FFFFFF' : 'var(--ink)'}">${u.esc(mtn.name)}</div>
-                    <div class="t-xs fw-6" style="color:${stamped ? '#CBD5E1' : 'var(--muted)'}">${u.esc(lc(mtn.country, `mtn:m:${mtn.id}:c`))}</div>
+                    <div class="fw-9" style="font-size:13px;line-height:1.25;color:${stamped ? '#FFFFFF' : 'var(--ink)'}">${u.esc(dispName)}</div>
+                    <div class="t-xs fw-6" style="color:${stamped ? '#CBD5E1' : 'var(--muted)'}">${u.esc(locMtnCountry(mtn.country))}</div>
                     ${stamped
                       ? `<div class="flex items-center justify-between gap-1 mt-1">
                            ${renderStarIndicator(entry.stars, iconStars)}
@@ -470,7 +520,7 @@ EK.views = EK.views || {};
                          </div>
                          <div class="flex items-center gap-1 mt-1" style="font-size:11px;font-weight:800;color:#FDE68A">
                            <img src="${u.esc(iconChest)}" alt="Reward" style="width:15px;height:15px;object-fit:contain" />
-                           <span>${u.esc(lc(mtn.unlockAvatarRewardName, `mtn:m:${mtn.id}:rew`))}</span>
+                           <span>${u.esc(dispRew)}</span>
                          </div>`
                       : `<div class="t-xs fw-8 mt-1" style="color:var(--muted)">${u.esc(t('mtn.notConqueredYet'))}</div>`}
                   </div>`;
@@ -523,8 +573,6 @@ EK.views = EK.views || {};
       let loading = true;
       let showOriginalQ = false;
       let quizModalClosed = false;
-      let quizCtTimer = null;
-      let unsubQuizCt = null;
 
       const m = u.modal({
         id: 'mountain-expedition-quiz-modal',
@@ -532,10 +580,9 @@ EK.views = EK.views || {};
         dismissible: true,
         onClose: () => {
           quizModalClosed = true;
-          clearTimeout(quizCtTimer);
-          if (typeof unsubQuizCt === 'function') {
-            try { unsubQuizCt(); } catch (e) {}
-            unsubQuizCt = null;
+          if (EK.contentTranslator && typeof EK.contentTranslator.cancelScope === 'function') {
+            EK.contentTranslator.cancelScope('mtn-quiz-active');
+            EK.contentTranslator.cancelScope('mtn-quiz-next');
           }
           stopStopwatch();
           updateStopwatchDom();
@@ -605,16 +652,13 @@ EK.views = EK.views || {};
         if (!mRoot) return;
         if (loading) {
           mRoot.innerHTML = `
-            <div class="stack-4 p-4 text-center" style="min-height:260px;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative">
-              <button type="button" class="icon-btn" data-close-modal aria-label="Tutup kuis" style="position:absolute;top:0;right:0"><i data-lucide="x"></i></button>
-              <img src="${u.esc(manifest.iconUrl('icon_compass'))}" alt="Kompas" style="width:62px;height:62px;object-fit:contain" />
-              <h3 class="h-card c-ink">Menyiapkan ${qCount} Soal Hibrida ${u.esc(posNode.label)}…</h3>
-              <p class="t-sm c-muted">Memilih campuran soal anti-berulang sesuai Kelas ${grade} • Lv.${mountain.difficultyTier} (${u.esc(mountain.bloomRange)}).</p>
+            <div class="stack-4 p-4 text-center" style="min-height:260px;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative" data-i18n-static="true">
+              <button type="button" class="icon-btn" data-close-modal aria-label="${u.esc(t('common.close'))}" style="position:absolute;top:0;right:0"><i data-lucide="x"></i></button>
+              <img src="${u.esc(manifest.iconUrl('icon_compass'))}" alt="Compass" style="width:62px;height:62px;object-fit:contain" />
+              <h3 class="h-card c-ink">${u.esc(t('mtn.preparingQuiz', { count: qCount, label: posNode.label }))}</h3>
+              <p class="t-sm c-muted">${u.esc(t('mtn.preparingQuizSub', { grade: t('common.gradeLabel', { grade }), tier: mountain.difficultyTier, bloom: mountain.bloomRange }))}</p>
             </div>`;
           u.icons(mRoot);
-        if (EK.contentTranslator && typeof EK.contentTranslator.translateActiveViewDom === 'function') {
-          EK.contentTranslator.translateActiveViewDom(mRoot);
-        }
           return;
         }
 
@@ -674,7 +718,7 @@ EK.views = EK.views || {};
               <div style="display:flex;justify-content:center">${renderAvatarHtml(userObj, 92, { pose: passed ? 'pose_celebrate' : 'pose_think' })}</div>
               <div>
                 <div class="badge ${passed ? 't-green' : 't-rose'} mb-2">${u.esc(passed ? t('mtn.conqueredLabel').toUpperCase() : t('qb.predRetry').toUpperCase())}</div>
-                <h3 class="h-section c-ink">${u.esc(lc(posNode.title, `mtn:pos:${mountain.id}:${posNode.index}:t`))}</h3>
+                <h3 class="h-section c-ink">${u.esc(posNode.title)}</h3>
                 <p class="t-sm c-muted mt-1">${u.esc(t('qb.scoreLabel'))}: <b>${score}/${questions.length}</b> (${finalResult.accuracyPct}%) • O₂: <b>${oxygen}/${maxOxygen}</b>${maxCombo >= 2 ? ` • Combo <b>×${maxCombo}</b> (+${comboBonusXp} XP)` : ''}</p>
               </div>
 
@@ -700,7 +744,7 @@ EK.views = EK.views || {};
                     ${rewardImgUrl ? `<img src="${u.esc(rewardImgUrl)}" alt="${u.esc(finalResult.rewardName)}" class="mtn-reward-icon-tile" style="width:54px;height:54px;padding:4px" />` : ''}
                     <div style="text-align:left">
                       <div class="t-xs fw-8 mtn-victory-reward-eyebrow">${u.esc(t('mtn.statRewards').toUpperCase())}</div>
-                      <div class="h-card mtn-victory-reward-name">${u.esc(lc(finalResult.rewardName, `mtn:m:${mountain.id}:rew`))}</div>
+                      <div class="h-card mtn-victory-reward-name">${u.esc(locReward(mountain, finalResult.rewardName))}</div>
                     </div>
                   </div>
                 </div>` : ''}
@@ -741,7 +785,7 @@ EK.views = EK.views || {};
                 if (isStoriesEnabled() && mStory && !seenSummits.includes(mountain.id)) {
                   store.markExpeditionStorySeen('summits', mountain.id);
                   openStoryDialogModal({
-                    badge: `${mountain.name}`,
+                    badge: `${locMtnName(mountain)}`,
                     title: `Raka · ${exp.formatElevation(mountain)}`,
                     lines: mStory.summitLines,
                     fact: mStory.fact,
@@ -769,6 +813,7 @@ EK.views = EK.views || {};
         const isCorrect = answered
           ? (isMatrix ? Boolean(currentEval && currentEval.isCorrect) : selectedOpt === expectedIdx)
           : false;
+        const rawPromptText = rawQ.prompt || rawQ.question_text || rawQ.stem || '';
         const promptText = q.prompt || q.question_text || q.stem || '';
         const mediaHtml = qRenderer && typeof qRenderer.renderQuestionMedia === 'function'
           ? qRenderer.renderQuestionMedia(q.media || q.stimulus_media)
@@ -776,22 +821,25 @@ EK.views = EK.views || {};
         const diffStarsHtml = qRenderer && typeof qRenderer.renderDifficultyStars === 'function'
           ? qRenderer.renderDifficultyStars(q.difficulty || Math.min(5, Math.max(1, Math.ceil((Number(q.difficulty_level) || 2) / 2))))
           : '';
+        const rawSolArr = Array.isArray(rawQ.solution) ? rawQ.solution : null;
+        const rawSolStr = rawSolArr ? '' : String(rawQ.solution || rawQ.explanation || '');
         const solutionHtml = Array.isArray(q.solution)
-          ? q.solution.map((step) => `<div>${u.esc(step)}</div>`).join('')
-          : u.esc(q.solution || q.explanation || '');
+          ? q.solution.map((step, si) => `<div${trAttr(rawSolArr && rawSolArr[si] ? rawSolArr[si] : step, { showOriginal: showOriginalQ })}>${u.esc(step)}</div>`).join('')
+          : `<span${trAttr(rawSolStr, { showOriginal: showOriginalQ, mode: 'lines' })}>${u.esc(q.solution || q.explanation || '')}</span>`;
+        const rawOptsList = rawQ.options || rawQ.opts || [];
         const optsList = q.options || q.opts || [];
         const origToggleHtml = curLang !== 'id'
-          ? `${q._translating && !showOriginalQ ? `<span class="badge badge-slate" style="font-size:10.5px">${u.esc(t('common.translating'))}</span>` : ''}<button type="button" class="btn btn-xs ${showOriginalQ ? 'btn-amber' : 'btn-white'}" data-mtn-toggle-orig><i data-lucide="languages" class="ic-xs"></i><span>${u.esc(showOriginalQ ? t('common.translatedView') : t('common.originalId'))}</span></button>`
+          ? `<span class="learn-tr-pill" data-mtn-tr-pill style="${q._translating && !showOriginalQ ? '' : 'display:none'}"><i data-lucide="loader-2" class="ic-xs learn-tr-spin"></i><span>${u.esc(t('common.translating'))}</span></span><button type="button" class="btn btn-xs ${showOriginalQ ? 'btn-amber' : 'btn-white'}" data-mtn-toggle-orig><i data-lucide="languages" class="ic-xs"></i><span>${u.esc(showOriginalQ ? t('common.translatedView') : t('common.originalId'))}</span></button>`
           : '';
 
         mRoot.innerHTML = `
           <div class="stack-4">
-            <div class="flex items-center justify-between flex-wrap gap-2">
+            <div class="flex items-center justify-between flex-wrap gap-2" data-i18n-static="true">
               <div class="flex items-center gap-2">
                 <img src="${u.esc(posNode.type === 'summit' ? iconFlagUrl : manifest.iconUrl('icon_checkpoint'))}" alt="Pos" style="width:30px;height:30px;object-fit:contain" />
                 <div>
-                  <div class="t-xs fw-8 c-muted">${u.esc(mountain.name)} • ${u.esc(t('common.gradeLabel', { grade }))} • Lv.${mountain.difficultyTier}</div>
-                  <h3 class="h-card c-ink" style="margin:0">${u.esc(lc(posNode.label, `mtn:pos:${mountain.id}:${posNode.index}:l`))} — ${qIdx + 1}/${questions.length}</h3>
+                  <div class="t-xs fw-8 c-muted">${u.esc(locMtnName(mountain))} • ${u.esc(t('common.gradeLabel', { grade }))} • Lv.${mountain.difficultyTier}</div>
+                  <h3 class="h-card c-ink" style="margin:0">${u.esc(posNode.label)} — ${qIdx + 1}/${questions.length}</h3>
                 </div>
               </div>
               <div class="flex items-center gap-2 flex-wrap">
@@ -812,7 +860,7 @@ EK.views = EK.views || {};
             </div>
 
             <!-- HUD Oksigen & Combo XP -->
-            <div class="mtn-quiz-hud" data-oxygen-hud>
+            <div class="mtn-quiz-hud" data-oxygen-hud data-i18n-static="true">
               <div class="mtn-oxygen-bar" aria-label="O₂ ${oxygen}/${maxOxygen}">
                 <span class="t-xs fw-9 c-muted" style="margin-right:4px">${u.esc(t('mtn.oxygenLabel'))}</span>
                 ${Array.from({ length: maxOxygen }).map((_, i) => {
@@ -836,14 +884,14 @@ EK.views = EK.views || {};
             <!-- Kotak Stimulus Media + Teks Soal + Baris Sumber Soal -->
             <div class="card card-pad stack-3" style="border-width:2px"${showOriginalQ ? ' data-no-translate="true"' : ''}>
               ${mediaHtml}
-              <p class="fw-7 c-ink" style="font-size:15.5px;line-height:1.65;margin:0;white-space:pre-line">${u.esc(promptText)}</p>
+              <p class="fw-7 c-ink" style="font-size:15.5px;line-height:1.65;margin:0;white-space:pre-line"${trAttr(rawPromptText, { mode: 'lines', showOriginal: showOriginalQ })}>${u.esc(promptText)}</p>
               ${renderSourceLineHtml(q)}
             </div>
 
             <!-- Area Jawaban: Matriks Benar/Salah ATAU Pilihan Ganda A–E -->
             ${
               isMatrix && qRenderer && typeof qRenderer.renderMatrixTrueFalse === 'function'
-                ? `<div${showOriginalQ ? ' data-no-translate="true"' : ''}>${qRenderer.renderMatrixTrueFalse(q, {
+                ? `<div data-mtn-matrix-box${showOriginalQ ? ' data-no-translate="true"' : ''}>${qRenderer.renderMatrixTrueFalse(q, {
                     selections: matrixSelections,
                     evaluation: currentEval,
                     disabled: answered,
@@ -859,10 +907,11 @@ EK.views = EK.views || {};
                           cls = 'btn mtn-opt-wrong';
                         }
                       }
+                      const rawOpt = rawOptsList[idx] !== undefined ? rawOptsList[idx] : optText;
                       return `
                         <button type="button" class="${cls}" style="${extraStyle}" data-pick-opt="${idx}" ${answered ? 'disabled' : ''}>
                           <span class="badge ${answered && idx === expectedIdx ? 't-green' : 't-indigo'}" style="min-width:28px;justify-content:center;flex-shrink:0">${KEYS[idx]}</span>
-                          <span style="flex:1;font-weight:700">${u.esc(optText)}</span>
+                          <span style="flex:1;font-weight:700"${trAttr(rawOpt, { showOriginal: showOriginalQ })}>${u.esc(optText)}</span>
                         </button>`;
                     }).join('')}
                   </div>`
@@ -870,7 +919,7 @@ EK.views = EK.views || {};
 
             ${answered ? `
               <div class="card card-pad-sm" style="border-width:2px;border-color:${isCorrect ? '#10B981' : '#F43F5E'};background:${isCorrect ? 'rgba(16,185,129,0.08)' : 'rgba(244,63,94,0.08)'}">
-                <div class="fw-9" style="color:${isCorrect ? '#047857' : '#BE123C'}">
+                <div class="fw-9" style="color:${isCorrect ? '#047857' : '#BE123C'}" data-i18n-static="true">
                   ${isCorrect
                     ? (combo >= 2 ? `✓ ${u.esc(t('qb.correct'))} 🔥 Combo ×${combo} (+${(combo - 1) * 10} XP)` : `✓ ${u.esc(t('qb.correct'))}`)
                     : (isMatrix && currentEval
@@ -887,8 +936,30 @@ EK.views = EK.views || {};
               </div>` : ''}
           </div>`;
         u.icons(mRoot);
-        if (EK.contentTranslator && typeof EK.contentTranslator.translateActiveViewDom === 'function') {
-          EK.contentTranslator.translateActiveViewDom(mRoot);
+
+        // On-demand in-place translation for active question N + silent prefetch for N+1
+        if (curLang !== 'id' && !showOriginalQ && EK.contentTranslator) {
+          const pillEl = u.$('[data-mtn-tr-pill]', mRoot);
+          const nextRawQ = questions[qIdx + 1] || null;
+          if (typeof EK.contentTranslator.translateQuestionOnDemand === 'function') {
+            EK.contentTranslator.translateQuestionOnDemand(rawQ, mRoot, {
+              lang: curLang,
+              scopeId: 'mtn-quiz-active',
+              onStatus: ({ translating }) => {
+                if (!quizModalClosed && pillEl && pillEl.isConnected) {
+                  pillEl.style.display = translating ? '' : 'none';
+                }
+              },
+            }).then(() => {
+              if (!quizModalClosed && nextRawQ && typeof EK.contentTranslator.prefetchQuestion === 'function') {
+                EK.contentTranslator.prefetchQuestion(nextRawQ, { lang: curLang, scopeId: 'mtn-quiz-next' }).catch(() => {});
+              }
+            }).catch(() => {});
+          }
+          if (isMatrix && typeof EK.contentTranslator.translateActiveViewDom === 'function') {
+            const matBox = u.$('[data-mtn-matrix-box]', mRoot);
+            if (matBox) EK.contentTranslator.translateActiveViewDom(matBox);
+          }
         }
 
         const origBtn = u.$('[data-mtn-toggle-orig]', mRoot);
@@ -1046,16 +1117,6 @@ EK.views = EK.views || {};
 
       renderQuiz();
 
-      if (EK.contentTranslator && typeof EK.contentTranslator.onUpdate === 'function') {
-        unsubQuizCt = EK.contentTranslator.onUpdate((detail) => {
-          if (quizModalClosed || loading || showOriginalQ || !detail || !detail.count) return;
-          clearTimeout(quizCtTimer);
-          quizCtTimer = setTimeout(() => {
-            if (!quizModalClosed && !loading && !showOriginalQ) renderQuiz();
-          }, 120);
-        });
-      }
-
       try {
         if (qEngine && typeof qEngine.drawMountainQuestions === 'function') {
           const totalPosForMtn =
@@ -1142,7 +1203,7 @@ EK.views = EK.views || {};
       }).filter((sec) => sec.list.length > 0);
 
       root.innerHTML = `
-        <div class="stack-4" data-mountain-world-map>
+        <div class="stack-4" data-mountain-world-map data-i18n-static="true">
           <!-- Hero Ekspedisi 10 Level + Tombol Paspor Puncak + Toggle Audio SFX/BGM -->
           <section class="mtn-exp-hero">
             <div class="flex items-start justify-between flex-wrap gap-3">
@@ -1183,7 +1244,7 @@ EK.views = EK.views || {};
               <div class="mtn-exp-stat">
                 <img src="${u.esc(iconIceaxe)}" alt="${u.esc(t('mtn.statElevation'))}" />
                 <div>
-                  <div class="mtn-exp-stat-val">${summary.maxElevation > 0 ? `${summary.maxElevation.toLocaleString('id-ID')} mdpl` : '0 mdpl'}</div>
+                  <div class="mtn-exp-stat-val">${u.esc(locElev(summary.maxElevation || 0, 'mdpl'))}</div>
                   <div class="mtn-exp-stat-lbl">${u.esc(t('mtn.statElevation'))}</div>
                 </div>
               </div>
@@ -1217,8 +1278,8 @@ EK.views = EK.views || {};
                     <span>${u.esc(lv.code)}</span>
                   </span>
                   <div>
-                    <h3 class="h-card mtn-level-title" style="margin:0;color:${lv.isSecret ? '#FFF1F2' : 'var(--ink)'}">${u.esc(lcMtn(lv.title, `mtn:lv:${lv.level}:t`))}</h3>
-                    <div class="t-xs fw-6 mtn-level-sub" style="color:${lv.isSecret ? '#FECDD3' : 'var(--muted)'}">${u.esc(lcMtn(lv.subtitle, `mtn:lv:${lv.level}:s`))}</div>
+                    <h3 class="h-card mtn-level-title" style="margin:0;color:${lv.isSecret ? '#FFF1F2' : 'var(--ink)'}">${u.esc(locLvTitle(lv))}</h3>
+                    <div class="t-xs fw-6 mtn-level-sub" style="color:${lv.isSecret ? '#FECDD3' : 'var(--muted)'}">${u.esc(locLvSub(lv))}</div>
                   </div>
                 </div>
                 <div class="flex items-center gap-2 flex-wrap">
@@ -1236,9 +1297,12 @@ EK.views = EK.views || {};
                   const prevMtn = mtn.isSecret
                     ? exp.MOUNTAIN_BY_ID.everest
                     : exp.MOUNTAINS.find((x) => x.order === mtn.order - 1);
+                  const dispName = locMtnName(mtn);
+                  const dispCountry = locMtnCountry(mtn.country);
+                  const dispReward = locReward(mtn);
                   const lockHint = mtn.isSecret
                     ? t('mtn.lockMarsHint')
-                    : t('mtn.lockPrevMountain', { name: prevMtn ? prevMtn.name : '' });
+                    : t('mtn.lockPrevMountain', { name: prevMtn ? locMtnName(prevMtn) : '' });
 
                   return `
                     <button
@@ -1247,7 +1311,7 @@ EK.views = EK.views || {};
                       data-open-mountain="${u.esc(mtn.id)}"
                       ${unlocked ? '' : 'aria-disabled="true"'}
                     >
-                      <img src="${u.esc(manifest.cardUrl(mtn.cardImageKey))}" alt="${u.esc(mtn.name)}" class="mtn-card-bg" loading="lazy" />
+                      <img src="${u.esc(manifest.cardUrl(mtn.cardImageKey))}" alt="${u.esc(dispName)}" class="mtn-card-bg" loading="lazy" />
                       <div class="mtn-card-scrim"></div>
 
                       <div class="mtn-card-top">
@@ -1260,8 +1324,8 @@ EK.views = EK.views || {};
 
                       <div class="mtn-card-bot">
                         <div>
-                          <h4 class="mtn-card-name">${u.esc(mtn.name)}</h4>
-                          <div class="mtn-card-country">${u.esc(lcMtn(mtn.country, `mtn:c:${mtn.id}`))} • #${mtn.order}</div>
+                          <h4 class="mtn-card-name">${u.esc(dispName)}</h4>
+                          <div class="mtn-card-country">${u.esc(dispCountry)} • #${mtn.order}</div>
                         </div>
 
                         <div class="mtn-card-meta-row">
@@ -1275,7 +1339,7 @@ EK.views = EK.views || {};
                         <div class="flex items-center justify-between gap-2 flex-wrap mt-1">
                           <span class="mtn-card-reward-chip">
                             <img src="${u.esc(iconChest)}" alt="${u.esc(t('mtn.statRewards'))}" />
-                            <span>${u.esc(lcMtn(mtn.unlockAvatarRewardName, `mtn:rw:${mtn.id}`))}</span>
+                            <span>${u.esc(dispReward)}</span>
                           </span>
                           <span class="badge ${entry.stars >= 1 ? 't-green' : 't-gold'}" style="font-size:11px">
                             ${entry.stars >= 1 ? (mtn.isEndless ? `Wave ${entry.endlessWave || 1}` : `${u.esc(t('mtn.conqueredLabel'))} ✓`) : (donePos > 0 ? `${u.esc(t('mtn.continueBtn'))} (${Math.min(mtn.postCount, donePos + 1)})` : `${u.esc(t('mtn.climbBtn'))} →`)}
@@ -1322,7 +1386,7 @@ EK.views = EK.views || {};
           const mtnObj = exp.MOUNTAIN_BY_ID[mid];
           const curProg = store.getExpeditionProgress();
           if (!exp.isMountainUnlocked(mid, curProg)) {
-            u.toast('Gunung masih terkunci!', { type: 'info', sub: 'Taklukkan gunung sebelumnya dengan minimal 1★ (≥60%) terlebih dahulu.' });
+            u.toast(t('mtn.lockedToastTitle'), { type: 'info', sub: t('mtn.lockedToastSub') });
             return;
           }
           activeMountainId = mid;
@@ -1351,7 +1415,7 @@ EK.views = EK.views || {};
                 fact: mStory.fact,
                 econLink: mStory.econLink,
                 tone: lvStory.tone || (mtnObj.level >= 8 ? 'epic' : 'casual'),
-                ctaLabel: 'Siap Mendaki!',
+                ctaLabel: t('mtn.climbBtn'),
               });
             }
           }
@@ -1421,7 +1485,7 @@ EK.views = EK.views || {};
                   <span class="badge t-indigo">${u.esc(exp.formatElevation(mtn))}</span>
                   <span class="badge t-green">${u.esc(t('common.gradeLabel', { grade }))} • ${stories ? stories.maxOxygenForLevel(mtn.level) : 4} O₂</span>
                 </div>
-                <h2 class="h-card c-ink mt-1" style="margin-bottom:0">${u.esc(mtn.name)} <span class="t-xs fw-6 c-muted">(${u.esc(lcMtn(mtn.country, `mtn:c:${mtn.id}`))})</span></h2>
+                <h2 class="h-card c-ink mt-1" style="margin-bottom:0">${u.esc(locMtnName(mtn))} <span class="t-xs fw-6 c-muted">(${u.esc(locMtnCountry(mtn.country))})</span></h2>
               </div>
             </div>
 
@@ -1442,7 +1506,7 @@ EK.views = EK.views || {};
 
           <!-- Panggung Atmosferik Gunung + Gelembung Tips Raka Non-Blokir + Jalur Pos Zig-Zag -->
           <section class="mtn-inside-stage">
-            <img src="${u.esc(manifest.cardUrl(mtn.cardImageKey))}" alt="${u.esc(mtn.name)}" class="mtn-inside-bg-img" />
+            <img src="${u.esc(manifest.cardUrl(mtn.cardImageKey))}" alt="${u.esc(locMtnName(mtn))}" class="mtn-inside-bg-img" />
             <div class="mtn-inside-scrim"></div>
 
             <div class="mtn-inside-content">
@@ -1450,7 +1514,7 @@ EK.views = EK.views || {};
               <div class="mtn-raka-bubble" data-raka-pos-tip>
                 <div style="flex-shrink:0">${renderOfficialRakaHtml(44, mtn.level >= 8 ? 'epic' : mtn.level >= 5 ? 'think' : 'wave')}</div>
                 <div class="mtn-raka-bubble-text">
-                  <span style="color:#6EE7B7;font-weight:900">Raka:</span> ${u.esc(lcMtn(posTip, `mtn:tip:${mtn.id}:${nextFrontierIdx}`))}
+                  <span style="color:#6EE7B7;font-weight:900">Raka:</span> <span${trAttr(posTip)}>${u.esc(lc(posTip, `mtn:tip:${mtn.id}:${nextFrontierIdx}`))}</span>
                 </div>
               </div>
 
@@ -1458,11 +1522,11 @@ EK.views = EK.views || {};
               <div class="mtn-chest-banner">
                 <div class="flex items-center gap-3">
                   <img src="${u.esc(iconChest)}" alt="${u.esc(t('mtn.statRewards'))}" style="width:48px;height:48px;object-fit:contain;flex-shrink:0" />
-                  ${rewardImgUrl ? `<img src="${u.esc(rewardImgUrl)}" alt="${u.esc(mtn.unlockAvatarRewardName)}" class="mtn-reward-icon-tile" style="width:50px;height:50px;padding:4px" />` : ''}
+                  ${rewardImgUrl ? `<img src="${u.esc(rewardImgUrl)}" alt="${u.esc(locReward(mtn))}" class="mtn-reward-icon-tile" style="width:50px;height:50px;padding:4px" />` : ''}
                   <div>
-                    <div class="t-xs fw-8" style="color:#FDE68A">${entry.stars >= 1 ? `${u.esc(t('mtn.rewardUnlockedBanner'))} ✓` : u.esc(t('mtn.rewardExpeditionBanner'))}</div>
-                    <div class="fw-9" style="font-size:15px;color:#FFFFFF">${u.esc(lcMtn(mtn.unlockAvatarRewardName, `mtn:rw:${mtn.id}`))}</div>
-                    <div class="t-xs fw-6" style="color:#E2E8F0">${u.esc(lcMtn(mtn.tagline, `mtn:tag:${mtn.id}`))}</div>
+                    <div class="t-xs fw-8" style="color:#FDE68A" data-i18n-static="true">${entry.stars >= 1 ? `${u.esc(t('mtn.rewardUnlockedBanner'))} ✓` : u.esc(t('mtn.rewardExpeditionBanner'))}</div>
+                    <div class="fw-9" style="font-size:15px;color:#FFFFFF" data-i18n-static="true">${u.esc(locReward(mtn))}</div>
+                    <div class="t-xs fw-6" style="color:#E2E8F0"${trAttr(mtn.tagline)}>${u.esc(lc(mtn.tagline, `mtn:tag:${mtn.id}`))}</div>
                   </div>
                 </div>
                 <div class="flex items-center gap-3">
@@ -1524,7 +1588,7 @@ EK.views = EK.views || {};
                     <div class="mtn-pos-info-card ${isCurrent ? 'current' : ''} ${isDone ? 'done' : ''}">
                       <div class="flex items-center justify-between gap-2">
                         <span class="fw-9" style="font-size:13.5px;color:#FFFFFF">${u.esc(nodeLabelDisp)}</span>
-                        <span class="t-xs fw-8" style="color:#93C5FD">${nd.elevation.toLocaleString('id-ID')} ${u.esc(mtn.elevationUnit || 'mdpl')}</span>
+                        <span class="t-xs fw-8" style="color:#93C5FD">${u.esc(locElev(nd.elevation, mtn.elevationUnit || 'mdpl'))}</span>
                       </div>
                       <div class="flex items-center justify-between gap-2 mt-1">
                         ${isBase
@@ -1561,6 +1625,13 @@ EK.views = EK.views || {};
       u.icons(root);
       bindAudioToggleButtons(mtn.level);
 
+      const insideLang = getCurLang();
+      if (insideLang !== 'id' && EK.contentTranslator && typeof EK.contentTranslator.ensureTranslated === 'function') {
+        EK.contentTranslator.bindExplicitElements(root, insideLang);
+        const insideDynamic = [posTip, mtn.tagline].filter(Boolean);
+        EK.contentTranslator.ensureTranslated(insideDynamic, { lang: insideLang, scopeId: 'mtn-inside', priority: 'low' }).catch(() => {});
+      }
+
       const backBtn = u.$('[data-back-world]', root);
       if (backBtn) {
         backBtn.addEventListener('click', () => {
@@ -1594,7 +1665,7 @@ EK.views = EK.views || {};
           const nd = nodes[pIdx];
           if (!nd || nd.type === 'basecamp') return;
           if (pIdx > nextFrontierIdx && !mtn.isEndless) {
-            u.toast(`Selesaikan Pos ${pIdx - 1} terlebih dahulu!`, { type: 'info' });
+            u.toast(t('mtn.unlockPrevToast', { pos: pIdx - 1 }), { type: 'info' });
             return;
           }
           openPosQuizModal(mtn, nd);
@@ -1606,9 +1677,6 @@ EK.views = EK.views || {};
       if (destroyed) return;
       if (activeMountainId) renderInsideMountain();
       else renderWorldMap();
-      if (EK.contentTranslator && typeof EK.contentTranslator.translateActiveViewDom === 'function') {
-        EK.contentTranslator.translateActiveViewDom(root);
-      }
     };
 
     render();
@@ -1631,22 +1699,17 @@ EK.views = EK.views || {};
 
     const unsub = store.on ? store.on('mountain', () => { if (!destroyed) render(); }) : null;
     const unsubLang = store.on ? store.on('language', () => { if (!destroyed) render(); }) : null;
-    let mtnCtTimer = null;
-    const unsubContentTr = EK.contentTranslator && typeof EK.contentTranslator.onUpdate === 'function'
-      ? EK.contentTranslator.onUpdate((ev) => {
-          if (destroyed || !ev || (!ev.count && !ev.retryReady)) return;
-          clearTimeout(mtnCtTimer);
-          mtnCtTimer = setTimeout(() => { if (!destroyed) render(); }, 100);
-        })
-      : null;
     return () => {
       destroyed = true;
-      clearTimeout(mtnCtTimer);
       stopStopwatch();
       if (audio) audio.stopBgm();
+      if (EK.contentTranslator && typeof EK.contentTranslator.cancelScope === 'function') {
+        EK.contentTranslator.cancelScope('mtn-inside');
+        EK.contentTranslator.cancelScope('mtn-quiz-active');
+        EK.contentTranslator.cancelScope('mtn-quiz-next');
+      }
       if (typeof unsub === 'function') unsub();
       if (typeof unsubLang === 'function') unsubLang();
-      if (typeof unsubContentTr === 'function') unsubContentTr();
     };
   };
 })();

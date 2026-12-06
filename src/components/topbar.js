@@ -44,7 +44,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
             <span class="badge badge-outline hide-mobile" data-no-translate="true" style="max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
               ${u.esc(S.user.schoolName || S.user.school || 'SMA Indonesia')}
             </span>
-            <button type="button" id="topGuideBtn" class="icon-btn ob-guide-top-btn" title="Panduan Pendidik" aria-label="Panduan Pendidik">
+            <button type="button" id="topGuideBtn" class="icon-btn ob-guide-top-btn" title="${u.esc(t('guide.teacherTitle'))}" aria-label="${u.esc(t('guide.teacherTitle'))}">
               <i data-lucide="help-circle" class="ic-sm"></i>
             </button>
             <button type="button" id="topTeacherSettingsBtn" class="icon-btn hide-mobile" title="${u.esc(t('nav.teacherProfile'))}">
@@ -111,7 +111,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
               <div class="flex items-center gap-3 min-w-0 flex-1">
                 ${u.renderUserAvatar(S.user, 42)}
                 <div class="min-w-0">
-                  <h3 class="h-card c-ink truncate" data-no-translate="true">${u.esc(S.user.name || 'Pendaki')}</h3>
+                  <h3 class="h-card c-ink truncate" data-no-translate="true">${u.esc(S.user.name || t('common.climber'))}</h3>
                   <div class="t-xs fw-7 c-muted truncate"><span data-no-translate="true">${u.esc(S.user.school || 'SMA Indonesia')}</span> · <span>${u.esc(gradeFullBadge)}</span></div>
                 </div>
               </div>
@@ -134,7 +134,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
                 <i data-lucide="trophy"></i><span>${u.esc(t('nav.leaderboard'))}</span>
               </button>
               <button type="button" data-mob-act="guide" class="btn btn-white w-full" style="justify-content:flex-start">
-                <i data-lucide="help-circle"></i><span>Panduan EkoPuncak</span>
+                <i data-lucide="help-circle"></i><span>${u.esc(t('guide.btnTitle'))}</span>
               </button>
             </div>`,
         });
@@ -167,7 +167,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         const streakCount = uni ? uni.streak : (Number(S.user.streak) || 0);
         const unread = EK.notifications && EK.notifications.unreadCount ? EK.notifications.unreadCount() : 0;
         topStats.innerHTML = `
-          <div class="stat-pill streak" title="Rentetan Belajar">
+          <div class="stat-pill streak" title="${u.esc(t('dash.streakLabel'))}">
             <i data-lucide="flame" class="flame-anim"></i>
             <span class="tabular" data-no-translate="true" dir="ltr">${streakCount}</span>
             <span class="unit">${u.esc(t('common.days'))}</span>
@@ -181,7 +181,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
             <i data-lucide="bell" class="ic-sm"></i>
             <span id="topNotifBadge" class="notif-bell-badge ${unread > 0 ? '' : 'hidden'}" data-no-translate="true">${unread > 9 ? '9+' : unread}</span>
           </button>
-          <button type="button" id="topGuideBtn" class="icon-btn hide-mobile ob-guide-top-btn" title="Panduan EkoPuncak" aria-label="Panduan EkoPuncak">
+          <button type="button" id="topGuideBtn" class="icon-btn hide-mobile ob-guide-top-btn" title="${u.esc(t('guide.btnTitle'))}" aria-label="${u.esc(t('guide.btnTitle'))}">
             <i data-lucide="help-circle" class="ic-sm"></i>
           </button>
           <button id="topSettingsBtn" class="icon-btn hide-mobile" title="${u.esc(t('nav.settings'))}">

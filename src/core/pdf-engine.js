@@ -738,16 +738,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       });
     };
 
-    if (EK.contentTranslator && typeof EK.contentTranslator.onUpdate === 'function') {
-      unsubCt = EK.contentTranslator.onUpdate((detail) => {
-        if (modalClosed || !detail || !detail.count) return;
-        clearTimeout(ctTimer);
-        ctTimer = setTimeout(() => {
-          if (!modalClosed && !showOriginal) paint();
-        }, 120);
-      });
-    }
-
+    // Anti-kedip: hasil terjemahan PDF ditempel in-place oleh content-translator.js tanpa memanggil paint() ulang!
     paint();
     return m;
   }
