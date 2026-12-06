@@ -747,6 +747,17 @@ window.EK = window.EkoPuncak;
                   <div class="set-detail-sub">${u.esc(t('settings.helpSub'))}</div>
                 </div>
               </div>
+              <div class="ob-settings-guide-banner mb-4">
+                <img src="assets/img/raka-guide-map.webp" alt="Maskot Raka Pemandu Peta" class="ob-settings-guide-img" width="54" height="72" decoding="async" />
+                <div class="min-w-0 flex-1">
+                  <div class="fw-8 t-sm c-ink">Panduan Cepat &amp; Misi Pendaki Pemula</div>
+                  <div class="t-xs fw-6 c-muted mt-1">Lihat ringkasan 4 menu utama, cara pakai Kode Kelas 6 Digit, atau tampilkan kembali Kartu Misi di Beranda.</div>
+                </div>
+                <button type="button" class="btn btn-primary btn-sm shrink-0" data-open-raka-guide>
+                  <i data-lucide="help-circle" class="ic-xs"></i>
+                  <span>Buka Panduan</span>
+                </button>
+              </div>
               <div class="stack-2">
                 ${FAQ_ITEMS.map((item) => {
                   const open = ui.openFaq.has(item.id);
@@ -1490,7 +1501,12 @@ window.EK = window.EkoPuncak;
         render();
       });
 
-      /* 10. Help Center FAQ */
+      /* 10. Help Center FAQ & Panduan Raka */
+      u.$('[data-open-raka-guide]', root)?.addEventListener('click', () => {
+        if (EK.onboarding && typeof EK.onboarding.openGuideModal === 'function') {
+          EK.onboarding.openGuideModal();
+        }
+      });
       u.$$('[data-faq-toggle]', root).forEach((btn) =>
         btn.addEventListener('click', () => {
           const id = btn.getAttribute('data-faq-toggle');

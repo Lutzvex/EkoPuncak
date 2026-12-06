@@ -290,7 +290,12 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         if (EK.crossSync && typeof EK.crossSync.start === 'function') {
           EK.crossSync.start();
         }
+        if (EK.onboarding && typeof EK.onboarding.initAfterHydration === 'function') {
+          EK.onboarding.initAfterHydration();
+        }
       });
+    } else if (EK.onboarding && typeof EK.onboarding.initAfterHydration === 'function') {
+      EK.onboarding.initAfterHydration();
     }
   }
 

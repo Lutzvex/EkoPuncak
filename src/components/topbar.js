@@ -125,6 +125,9 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
               <button type="button" data-mob-act="leaderboard" class="btn btn-white w-full" style="justify-content:flex-start">
                 <i data-lucide="trophy"></i><span>${u.esc(t('nav.leaderboard'))}</span>
               </button>
+              <button type="button" data-mob-act="guide" class="btn btn-white w-full" style="justify-content:flex-start">
+                <i data-lucide="help-circle"></i><span>Panduan EkoPuncak</span>
+              </button>
             </div>`,
         });
 
@@ -137,6 +140,10 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
                 EK.avatarStudio.openModal();
               } else {
                 location.hash = '#settings';
+              }
+            } else if (act === 'guide') {
+              if (EK.onboarding && typeof EK.onboarding.openGuideModal === 'function') {
+                EK.onboarding.openGuideModal();
               }
             } else {
               location.hash = '#' + act;
@@ -166,6 +173,9 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
             <i data-lucide="bell" class="ic-sm"></i>
             <span id="topNotifBadge" class="notif-bell-badge ${unread > 0 ? '' : 'hidden'}" data-no-translate="true">${unread > 9 ? '9+' : unread}</span>
           </button>
+          <button type="button" id="topGuideBtn" class="icon-btn hide-mobile ob-guide-top-btn" title="Panduan EkoPuncak" aria-label="Panduan EkoPuncak">
+            <i data-lucide="help-circle" class="ic-sm"></i>
+          </button>
           <button id="topSettingsBtn" class="icon-btn hide-mobile" title="${u.esc(t('nav.settings'))}">
             <i data-lucide="sliders-horizontal" class="ic-sm"></i>
           </button>
@@ -178,6 +188,11 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
             EK.notifications.openInboxModal();
           } else {
             location.hash = '#settings';
+          }
+        });
+        u.$('#topGuideBtn')?.addEventListener('click', () => {
+          if (EK.onboarding && typeof EK.onboarding.openGuideModal === 'function') {
+            EK.onboarding.openGuideModal();
           }
         });
         u.$('#topSettingsBtn')?.addEventListener('click', () => {

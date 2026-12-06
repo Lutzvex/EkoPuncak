@@ -168,6 +168,9 @@ EK.views = EK.views || {};
 
         root.innerHTML = `
           <div class="view-enter stack-6">
+            <!-- Kartu Misi Pendaki Pemula (ditahan sampai sesi + metadata + XP selesai dimuat agar 0 flicker) -->
+            <div id="onboardingMissionSlot"></div>
+
             <!-- Slot Ringan Tugas & Pengumuman Guru / Gabung Kelas -->
             <div id="studentClassHubSlot"></div>
 
@@ -179,6 +182,10 @@ EK.views = EK.views || {};
                   <span class="badge t-green badge-solid"><i data-lucide="mountain-snow"></i>LEVEL ${lv.level} · ${u.esc((EK.i18n && EK.i18n.localizeRankTitle ? EK.i18n.localizeRankTitle(lv.level, lv.title) : lv.title).toUpperCase())}</span>
                   <span class="badge badge-solid ${eco.cls}">${u.esc(gradeBadgeLabel)}</span>
                   <span class="badge badge-outline" data-no-translate="true">${u.esc(S.user.school)}</span>
+                  <button type="button" data-open-guide class="ob-guide-hero-btn" title="Panduan EkoPuncak" aria-label="Buka Panduan EkoPuncak">
+                    <i data-lucide="help-circle" class="ic-xs" aria-hidden="true"></i>
+                    <span>Panduan</span>
+                  </button>
                 </div>
                 <h2 class="h-page c-ink"><span>${u.esc(u.greeting())}</span>, <span data-no-translate="true">${u.esc(u.nickName ? u.nickName(S.user.name) : S.user.name.split(' ')[0])}</span>! <span>${u.esc(t('dash.heroQuestion', { grade: myGrade }))}</span></h2>
                 <p class="c-ink2 fw-6 mt-2" style="max-width:620px">
@@ -542,6 +549,10 @@ EK.views = EK.views || {};
 
         u.icons(root);
         u.refreshCountdowns();
+        const obSlot = u.$('#onboardingMissionSlot', root);
+        if (obSlot && EK.onboarding && typeof EK.onboarding.renderMissionCard === 'function') {
+          EK.onboarding.renderMissionCard(obSlot);
+        }
         const classSlot = u.$('#studentClassHubSlot', root);
         if (classSlot && EK.studentClassHub && typeof EK.studentClassHub.renderDashboardSlot === 'function') {
           EK.studentClassHub.renderDashboardSlot(classSlot);
@@ -603,6 +614,12 @@ EK.views = EK.views || {};
     u.on(root, 'click', '[data-ask-tutor]', (_, b) => {
       EK.pendingPrompt = b.dataset.askTutor;
       location.hash = '#tutor';
+    });
+
+    u.on(root, 'click', '[data-open-guide]', () => {
+      if (EK.onboarding && typeof EK.onboarding.openGuideModal === 'function') {
+        EK.onboarding.openGuideModal();
+      }
     });
 
     return () => {

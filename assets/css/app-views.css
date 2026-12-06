@@ -6506,3 +6506,1155 @@ html[data-reduce-motion="true"] .rank-up-aura {
     max-width: calc(100% - 72px);
   }
 }
+
+/* ============================================================================
+ * Tutorial & Onboarding "Pendaki Pemula" — Maskot Raka, Setup Card, Mission Card,
+ * Panduan Peta (?) & Starter Prompt Chips EkoTutor AI
+ * ============================================================================ */
+
+@keyframes obRakaWaveFrame1 {
+  0%   { opacity: 1; }
+  50%  { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@keyframes obRakaWaveFrame2 {
+  0%   { opacity: 0; }
+  50%  { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes obRakaBreathe {
+  0%, 100% { transform: translateY(0) rotate(0deg) scale(1); }
+  50%      { transform: translateY(-3px) rotate(1.1deg) scale(1.015); }
+}
+
+@keyframes obRakaCelebratePop {
+  0%   { opacity: 0; transform: scale(0.76) translateY(10px); }
+  55%  { opacity: 1; transform: scale(1.08) translateY(-4px); }
+  80%  { transform: scale(0.97) translateY(1px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes obFocusPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55); border-color: #10B981; }
+  50%      { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0.16); border-color: #059669; }
+}
+
+.ob-focus-pulse {
+  animation: obFocusPulse 0.85s ease-in-out 2;
+}
+
+.ob-raka-breathe {
+  animation: obRakaBreathe 3.2s ease-in-out infinite;
+  transform-origin: center bottom;
+}
+
+.ob-raka-celebrate-pop {
+  animation: obRakaCelebratePop 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: center bottom;
+}
+
+/* --- Tombol Panduan (?) di Header Beranda & Topbar --- */
+.ob-guide-hero-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #1E293B;
+  background: #FFFFFF;
+  border: 1.5px solid #CBD5E1;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms ease;
+  margin-left: auto;
+}
+.ob-guide-hero-btn:hover {
+  background: #ECFDF5;
+  border-color: #10B981;
+  color: #065F46;
+}
+.ob-guide-hero-btn:focus-visible {
+  outline: 3px solid rgba(16, 185, 129, 0.35);
+  outline-offset: 2px;
+}
+
+/* --- Single-Screen Raka Setup Card Modal (< 5 detik) --- */
+.modal.ob-setup-modal {
+  max-width: 470px;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 22px;
+}
+
+.ob-setup-card {
+  position: relative;
+  padding: 24px 24px 20px;
+}
+
+.ob-setup-close-btn {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 36px;
+  height: 36px;
+  z-index: 2;
+}
+
+.ob-setup-hero {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-right: 36px;
+}
+
+.ob-raka-wave-stage {
+  position: relative;
+  width: 96px;
+  aspect-ratio: 322 / 512;
+  flex-shrink: 0;
+}
+
+.ob-raka-wave-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 12px rgba(15, 23, 42, 0.14));
+}
+
+.ob-raka-wave-f1 {
+  opacity: 1;
+  animation: obRakaWaveFrame1 600ms steps(1, end) infinite;
+}
+
+.ob-raka-wave-f2 {
+  opacity: 0;
+  animation: obRakaWaveFrame2 600ms steps(1, end) infinite;
+}
+
+.ob-speech-bubble {
+  position: relative;
+  flex: 1 1 0%;
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: #ECFDF5;
+  border: 1.5px solid #A7F3D0;
+  color: #0F172A;
+}
+
+.ob-speech-kicker {
+  display: block;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #047857;
+}
+
+.ob-speech-text {
+  margin-top: 4px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: #0F172A;
+  overflow-wrap: break-word;
+}
+
+.ob-setup-body {
+  margin-top: 18px;
+}
+
+.ob-setup-question {
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 900;
+  line-height: 1.25;
+  color: #0F172A;
+}
+
+.ob-setup-hint {
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #475569;
+}
+
+.ob-grade-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.ob-grade-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 12px 14px;
+  border-radius: 15px;
+  background: #FFFFFF;
+  border: 2px solid #CBD5E1;
+  text-align: left;
+  transition: transform 140ms ease, border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.ob-grade-btn:hover {
+  border-color: var(--c, #10B981);
+  background: var(--cs, #ECFDF5);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.07);
+}
+
+.ob-grade-btn:active {
+  transform: translateY(0);
+}
+
+.ob-grade-ico {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  background: var(--cs, #D1FAE5);
+  color: var(--ct, #047857);
+}
+
+.ob-grade-copy {
+  flex: 1 1 0%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ob-grade-title {
+  font-size: 15px;
+  font-weight: 800;
+  color: #0F172A;
+  line-height: 1.25;
+}
+
+.ob-grade-sub {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #475569;
+  line-height: 1.35;
+  overflow-wrap: break-word;
+}
+
+.ob-grade-arrow {
+  color: #64748B;
+  flex-shrink: 0;
+}
+
+.ob-setup-foot {
+  margin-top: 16px;
+  text-align: center;
+}
+
+.ob-classcode-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #334155;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  transition: color 140ms ease, background-color 140ms ease;
+}
+
+.ob-classcode-link:hover {
+  color: #047857;
+  background: #F1F5F9;
+}
+
+/* --- Kartu "Misi Pendaki Pemula" di Beranda (#dashboard) --- */
+.ob-mission-card {
+  border-radius: 20px;
+  padding: 20px 22px;
+  background: linear-gradient(135deg, #ECFDF5 0%, #FFFFFF 52%, #F0FDF4 100%);
+  border: 2px solid #A7F3D0;
+  box-shadow: 0 8px 24px rgba(5, 150, 105, 0.08);
+  color: #0F172A;
+}
+
+.ob-mission-card.is-complete {
+  background: linear-gradient(135deg, #FEF3C7 0%, #FFFFFF 45%, #ECFDF5 100%);
+  border-color: #34D399;
+}
+
+.ob-mc-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.ob-mc-mascot-wrap {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ob-mc-mascot {
+  width: auto;
+  height: 92px;
+  max-width: 82px;
+  object-fit: contain;
+  user-select: none;
+  pointer-events: none;
+  filter: drop-shadow(0 5px 10px rgba(15, 23, 42, 0.14));
+}
+
+.ob-mc-head-body {
+  flex: 1 1 0%;
+  min-width: 0;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+.ob-mc-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.ob-mc-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.ob-mc-title {
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 900;
+  line-height: 1.25;
+  color: #0F172A;
+  overflow-wrap: break-word;
+}
+
+.ob-mc-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 900;
+  background: #D1FAE5;
+  color: #065F46;
+  border: 1px solid #6EE7B7;
+  flex-shrink: 0;
+}
+
+.ob-mc-dismiss-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #475569;
+  background: transparent;
+  border: 1px solid transparent;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+  flex-shrink: 0;
+}
+
+.ob-mc-dismiss-btn:hover {
+  background: #F1F5F9;
+  border-color: #CBD5E1;
+  color: #0F172A;
+}
+
+.ob-mc-greeting {
+  margin-top: 5px;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: #334155;
+  overflow-wrap: break-word;
+}
+
+.ob-mc-prog-wrap {
+  margin-top: 10px;
+}
+
+.ob-mc-prog-track {
+  width: 100%;
+  height: 9px;
+  border-radius: 999px;
+  background: #E2E8F0;
+  overflow: hidden;
+}
+
+.ob-mc-prog-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #10B981 0%, #059669 100%);
+  transition: width 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ob-mc-celebrate-bar {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #ECFDF5;
+  border: 1.5px solid #6EE7B7;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.ob-mc-celebrate-copy {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.ob-mc-celebrate-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 900;
+  color: #065F46;
+}
+
+.ob-mc-celebrate-text {
+  margin-top: 3px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1E293B;
+  line-height: 1.45;
+}
+
+.ob-mc-celebrate-btn {
+  flex-shrink: 0;
+  min-height: 44px;
+}
+
+.ob-mc-list {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ob-mission-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  min-height: 54px;
+  padding: 11px 14px;
+  border-radius: 14px;
+  background: #FFFFFF;
+  border: 1.5px solid #CBD5E1;
+  text-align: left;
+  transition: border-color 150ms ease, background-color 150ms ease, transform 140ms ease, box-shadow 150ms ease;
+}
+
+.ob-mission-row:hover {
+  border-color: #10B981;
+  background: #F8FAFC;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+}
+
+.ob-mission-row.is-done {
+  background: #F0FDF4;
+  border-color: #86EFAC;
+}
+
+.ob-mission-check {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  font-size: 12.5px;
+  font-weight: 900;
+  background: #F1F5F9;
+  color: #334155;
+  border: 1.5px solid #CBD5E1;
+}
+
+.ob-mission-check.is-done {
+  background: #059669;
+  color: #FFFFFF;
+  border-color: #059669;
+}
+
+.ob-mission-copy {
+  flex: 1 1 0%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.ob-mission-name {
+  font-size: 14px;
+  font-weight: 800;
+  color: #0F172A;
+  line-height: 1.3;
+  overflow-wrap: break-word;
+}
+
+.ob-mission-row.is-done .ob-mission-name {
+  color: #065F46;
+}
+
+.ob-mission-sub {
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+  line-height: 1.35;
+  overflow-wrap: break-word;
+}
+
+.ob-mission-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 800;
+  color: #047857;
+}
+
+.ob-mission-done-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  background: #D1FAE5;
+  color: #065F46;
+}
+
+/* --- Modal Panduan Ulang (?) dengan Raka Pemandu Peta --- */
+.modal.ob-guide-modal {
+  max-width: 560px;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 22px;
+}
+
+.ob-guide-head {
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.ob-guide-head-main {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  flex: 1 1 0%;
+}
+
+.ob-guide-mascot-wrap {
+  flex-shrink: 0;
+}
+
+.ob-guide-mascot {
+  width: auto;
+  height: 86px;
+  object-fit: contain;
+  user-select: none;
+  pointer-events: none;
+  filter: drop-shadow(0 5px 10px rgba(15, 23, 42, 0.14));
+}
+
+.ob-guide-menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ob-guide-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 11px 13px;
+  border-radius: 14px;
+  background: #F8FAFC;
+  border: 1.5px solid #E2E8F0;
+  text-align: left;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.ob-guide-item:hover {
+  border-color: var(--c, #10B981);
+  background: #FFFFFF;
+}
+
+.ob-guide-item-ic {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  background: var(--cs, #D1FAE5);
+  color: var(--ct, #047857);
+}
+
+.ob-guide-item-copy {
+  flex: 1 1 0%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ob-guide-item-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: #0F172A;
+}
+
+.ob-guide-item-desc {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #475569;
+  line-height: 1.4;
+  overflow-wrap: break-word;
+}
+
+.ob-guide-item-arrow {
+  color: #64748B;
+  flex-shrink: 0;
+}
+
+.ob-guide-classcode-box {
+  padding: 13px 14px;
+  border-radius: 14px;
+  background: #ECFDF5;
+  border: 1.5px solid #A7F3D0;
+}
+
+.ob-guide-cc-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #065F46;
+}
+
+.ob-guide-cc-desc {
+  margin-top: 5px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: #1E293B;
+}
+
+.ob-guide-cc-btn {
+  margin-top: 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 5px 12px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 800;
+  background: #FFFFFF;
+  color: #047857;
+  border: 1.5px solid #6EE7B7;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.ob-guide-cc-btn:hover {
+  background: #D1FAE5;
+  border-color: #10B981;
+}
+
+.ob-guide-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* Banner Panduan Raka di Pengaturan -> Bantuan */
+.ob-settings-guide-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #ECFDF5 0%, #F8FAFC 100%);
+  border: 1.5px solid #A7F3D0;
+}
+
+.ob-settings-guide-img {
+  width: auto;
+  height: 64px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+/* --- Starter Prompt Chips di EkoTutor AI (#tutor) --- */
+.tutor-starter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 820px;
+  margin: 0 auto 10px;
+}
+
+.tutor-starter-chips[hidden] {
+  display: none !important;
+}
+
+.tutor-starter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  max-width: 100%;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 1.5px solid #CBD5E1;
+  color: #0F172A;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: left;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 140ms ease;
+}
+
+.tutor-starter-chip svg {
+  color: #059669;
+  flex-shrink: 0;
+}
+
+.tutor-starter-chip:hover {
+  background: #ECFDF5;
+  border-color: #10B981;
+  color: #065F46;
+  transform: translateY(-1px);
+}
+
+/* --- Dukungan Penuh Mode Gelap (WCAG AA >= 4.5:1) --- */
+[data-theme="dark"] .ob-guide-hero-btn,
+.dark .ob-guide-hero-btn {
+  background: #1E293B;
+  border-color: #3B4C6B;
+  color: #F8FAFC;
+}
+[data-theme="dark"] .ob-guide-hero-btn:hover,
+.dark .ob-guide-hero-btn:hover {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: #34D399;
+  color: #A7F3D0;
+}
+
+[data-theme="dark"] .ob-speech-bubble,
+.dark .ob-speech-bubble {
+  background: #1E293B;
+  border-color: rgba(52, 211, 153, 0.38);
+  color: #F8FAFC;
+}
+[data-theme="dark"] .ob-speech-kicker,
+.dark .ob-speech-kicker {
+  color: #6EE7B7;
+}
+[data-theme="dark"] .ob-speech-text,
+.dark .ob-speech-text,
+[data-theme="dark"] .ob-setup-question,
+.dark .ob-setup-question,
+[data-theme="dark"] .ob-grade-title,
+.dark .ob-grade-title {
+  color: #F8FAFC;
+}
+[data-theme="dark"] .ob-setup-hint,
+.dark .ob-setup-hint,
+[data-theme="dark"] .ob-grade-sub,
+.dark .ob-grade-sub {
+  color: #CBD5E1;
+}
+
+[data-theme="dark"] .ob-grade-btn,
+.dark .ob-grade-btn {
+  background: #1E293B;
+  border-color: #334155;
+}
+[data-theme="dark"] .ob-grade-btn:hover,
+.dark .ob-grade-btn:hover {
+  background: #243247;
+  border-color: var(--c, #34D399);
+}
+[data-theme="dark"] .ob-grade-arrow,
+.dark .ob-grade-arrow {
+  color: #CBD5E1;
+}
+
+[data-theme="dark"] .ob-classcode-link,
+.dark .ob-classcode-link {
+  color: #CBD5E1;
+}
+[data-theme="dark"] .ob-classcode-link:hover,
+.dark .ob-classcode-link:hover {
+  color: #6EE7B7;
+  background: rgba(148, 163, 184, 0.12);
+}
+
+[data-theme="dark"] .ob-mission-card,
+.dark .ob-mission-card {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.16) 0%, #162032 56%, rgba(14, 165, 233, 0.12) 100%);
+  border-color: rgba(52, 211, 153, 0.36);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+  color: #F8FAFC;
+}
+[data-theme="dark"] .ob-mission-card.is-complete,
+.dark .ob-mission-card.is-complete {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.16) 0%, #162032 48%, rgba(16, 185, 129, 0.18) 100%);
+  border-color: rgba(52, 211, 153, 0.55);
+}
+[data-theme="dark"] .ob-mc-title,
+.dark .ob-mc-title {
+  color: #F8FAFC;
+}
+[data-theme="dark"] .ob-mc-pill,
+.dark .ob-mc-pill {
+  background: rgba(16, 185, 129, 0.22);
+  color: #A7F3D0;
+  border-color: rgba(52, 211, 153, 0.45);
+}
+[data-theme="dark"] .ob-mc-dismiss-btn,
+.dark .ob-mc-dismiss-btn {
+  color: #CBD5E1;
+}
+[data-theme="dark"] .ob-mc-dismiss-btn:hover,
+.dark .ob-mc-dismiss-btn:hover {
+  background: #1E293B;
+  border-color: #3B4C6B;
+  color: #F8FAFC;
+}
+[data-theme="dark"] .ob-mc-greeting,
+.dark .ob-mc-greeting {
+  color: #CBD5E1;
+}
+[data-theme="dark"] .ob-mc-prog-track,
+.dark .ob-mc-prog-track {
+  background: #273549;
+}
+[data-theme="dark"] .ob-mc-celebrate-bar,
+.dark .ob-mc-celebrate-bar {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(52, 211, 153, 0.42);
+}
+[data-theme="dark"] .ob-mc-celebrate-badge,
+.dark .ob-mc-celebrate-badge {
+  color: #6EE7B7;
+}
+[data-theme="dark"] .ob-mc-celebrate-text,
+.dark .ob-mc-celebrate-text {
+  color: #E2E8F0;
+}
+
+[data-theme="dark"] .ob-mission-row,
+.dark .ob-mission-row {
+  background: #1E293B;
+  border-color: #334155;
+}
+[data-theme="dark"] .ob-mission-row:hover,
+.dark .ob-mission-row:hover {
+  background: #243247;
+  border-color: #34D399;
+}
+[data-theme="dark"] .ob-mission-row.is-done,
+.dark .ob-mission-row.is-done {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(52, 211, 153, 0.42);
+}
+[data-theme="dark"] .ob-mission-check,
+.dark .ob-mission-check {
+  background: #0F172A;
+  color: #E2E8F0;
+  border-color: #475569;
+}
+[data-theme="dark"] .ob-mission-check.is-done,
+.dark .ob-mission-check.is-done {
+  background: #10B981;
+  color: #052E16;
+  border-color: #10B981;
+}
+[data-theme="dark"] .ob-mission-name,
+.dark .ob-mission-name {
+  color: #F8FAFC;
+}
+[data-theme="dark"] .ob-mission-row.is-done .ob-mission-name,
+.dark .ob-mission-row.is-done .ob-mission-name {
+  color: #A7F3D0;
+}
+[data-theme="dark"] .ob-mission-sub,
+.dark .ob-mission-sub {
+  color: #CBD5E1;
+}
+[data-theme="dark"] .ob-mission-action,
+.dark .ob-mission-action {
+  color: #6EE7B7;
+}
+[data-theme="dark"] .ob-mission-done-tag,
+.dark .ob-mission-done-tag {
+  background: rgba(16, 185, 129, 0.24);
+  color: #A7F3D0;
+}
+
+[data-theme="dark"] .ob-guide-item,
+.dark .ob-guide-item {
+  background: #1E293B;
+  border-color: #334155;
+}
+[data-theme="dark"] .ob-guide-item:hover,
+.dark .ob-guide-item:hover {
+  background: #243247;
+  border-color: var(--c, #34D399);
+}
+[data-theme="dark"] .ob-guide-item-title,
+.dark .ob-guide-item-title {
+  color: #F8FAFC;
+}
+[data-theme="dark"] .ob-guide-item-desc,
+.dark .ob-guide-item-desc {
+  color: #CBD5E1;
+}
+[data-theme="dark"] .ob-guide-item-arrow,
+.dark .ob-guide-item-arrow {
+  color: #CBD5E1;
+}
+[data-theme="dark"] .ob-guide-classcode-box,
+.dark .ob-guide-classcode-box {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(52, 211, 153, 0.36);
+}
+[data-theme="dark"] .ob-guide-cc-head,
+.dark .ob-guide-cc-head {
+  color: #6EE7B7;
+}
+[data-theme="dark"] .ob-guide-cc-desc,
+.dark .ob-guide-cc-desc {
+  color: #E2E8F0;
+}
+[data-theme="dark"] .ob-guide-cc-btn,
+.dark .ob-guide-cc-btn {
+  background: #1E293B;
+  color: #6EE7B7;
+  border-color: rgba(52, 211, 153, 0.45);
+}
+[data-theme="dark"] .ob-guide-cc-btn:hover,
+.dark .ob-guide-cc-btn:hover {
+  background: rgba(16, 185, 129, 0.22);
+}
+
+[data-theme="dark"] .ob-settings-guide-banner,
+.dark .ob-settings-guide-banner {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.14) 0%, #1E293B 100%);
+  border-color: rgba(52, 211, 153, 0.35);
+}
+
+[data-theme="dark"] .tutor-starter-chip,
+.dark .tutor-starter-chip {
+  background: #1E293B;
+  border-color: #334155;
+  color: #F8FAFC;
+}
+[data-theme="dark"] .tutor-starter-chip svg,
+.dark .tutor-starter-chip svg {
+  color: #6EE7B7;
+}
+[data-theme="dark"] .tutor-starter-chip:hover,
+.dark .tutor-starter-chip:hover {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: #34D399;
+  color: #A7F3D0;
+}
+
+/* --- Responsivitas Mobile (<= 640px) --- */
+@media (max-width: 640px) {
+  .ob-mission-card {
+    padding: 16px 14px;
+    border-radius: 18px;
+  }
+  .ob-mc-head {
+    align-items: flex-start;
+    gap: 12px;
+    min-width: 0;
+  }
+  .ob-mc-mascot {
+    height: 64px;
+    max-width: 60px;
+  }
+  .ob-mc-head-body,
+  .ob-mc-title-row,
+  .ob-mc-title-group,
+  .ob-mc-title,
+  .ob-mc-greeting {
+    min-width: 0;
+    overflow-wrap: break-word;
+    word-break: normal;
+  }
+  .ob-mc-title-row {
+    flex-wrap: nowrap;
+    align-items: flex-start;
+    gap: 6px;
+  }
+  .ob-mc-title-group {
+    flex: 1 1 0%;
+  }
+  .ob-mc-title {
+    font-size: 16px;
+  }
+  .ob-mc-dismiss-btn {
+    padding: 2px 6px;
+    min-height: 28px;
+    font-size: 12px;
+    margin-top: -1px;
+  }
+  .ob-mc-greeting {
+    font-size: 13px;
+  }
+  .ob-mc-list {
+    grid-template-columns: 1fr;
+    gap: 8px;
+    width: 100%;
+  }
+  .ob-mission-row {
+    width: 100%;
+    min-height: 48px;
+    padding: 10px 12px;
+    gap: 10px;
+  }
+  .ob-mission-go-label {
+    display: none;
+  }
+  .ob-mc-celebrate-bar {
+    padding: 12px;
+  }
+  .ob-mc-celebrate-btn {
+    width: 100%;
+    justify-content: center;
+  }
+  .ob-setup-card {
+    padding: 18px 16px 16px;
+  }
+  .ob-setup-hero {
+    gap: 12px;
+    padding-right: 32px;
+  }
+  .ob-raka-wave-stage {
+    width: 78px;
+  }
+  .ob-setup-question {
+    font-size: 18.5px;
+  }
+  .ob-grade-btn {
+    min-height: 54px;
+    padding: 10px 12px;
+  }
+  .ob-guide-mascot {
+    height: 68px;
+  }
+  .ob-guide-foot {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .ob-guide-foot > button {
+    width: 100%;
+    justify-content: center;
+    min-height: 44px;
+  }
+  .tutor-starter-chips {
+    justify-content: stretch;
+    gap: 6px;
+  }
+  .tutor-starter-chip {
+    width: 100%;
+    min-height: 44px;
+    border-radius: 14px;
+    justify-content: flex-start;
+  }
+}
+
+/* --- Aksesibilitas Reduced Motion (OS & Preferensi Aplikasi) --- */
+@media (prefers-reduced-motion: reduce) {
+  .ob-raka-wave-f1 {
+    animation: none !important;
+    opacity: 1 !important;
+  }
+  .ob-raka-wave-f2 {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+  .ob-raka-breathe,
+  .ob-raka-celebrate-pop,
+  .ob-focus-pulse {
+    animation: none !important;
+    transform: none !important;
+  }
+  .ob-mc-prog-fill {
+    transition: none !important;
+  }
+}
+
+html[data-reduce-motion="true"] .ob-raka-wave-f1,
+html[data-reduce-motion="1"] .ob-raka-wave-f1 {
+  animation: none !important;
+  opacity: 1 !important;
+}
+html[data-reduce-motion="true"] .ob-raka-wave-f2,
+html[data-reduce-motion="1"] .ob-raka-wave-f2 {
+  animation: none !important;
+  opacity: 0 !important;
+}
+html[data-reduce-motion="true"] .ob-raka-breathe,
+html[data-reduce-motion="1"] .ob-raka-breathe,
+html[data-reduce-motion="true"] .ob-raka-celebrate-pop,
+html[data-reduce-motion="1"] .ob-raka-celebrate-pop,
+html[data-reduce-motion="true"] .ob-focus-pulse,
+html[data-reduce-motion="1"] .ob-focus-pulse {
+  animation: none !important;
+  transform: none !important;
+}

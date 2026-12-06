@@ -128,6 +128,15 @@ EK.views = EK.views || {};
       typeof store.userGrade === 'function' ? store.userGrade() : (Number(store.get().user.kelas || store.get().grade) || 11);
 
     let activeMountainId = null;
+    let pendingAutoFocusPos = null;
+    if (EK.onboardingMountainTarget && typeof EK.onboardingMountainTarget === 'object') {
+      const targetId = EK.onboardingMountainTarget.mountainId || 'wycheproof';
+      if (exp.MOUNTAIN_BY_ID && exp.MOUNTAIN_BY_ID[targetId]) {
+        activeMountainId = targetId;
+        pendingAutoFocusPos = Number(EK.onboardingMountainTarget.autoFocusPos) || 1;
+      }
+      EK.onboardingMountainTarget = null;
+    }
     let activeFilter = 'all';
     let celebrateVictory = false;
     let destroyed = false;
@@ -1010,6 +1019,9 @@ EK.views = EK.views || {};
                 });
                 finished = true;
                 if (finalResult.passed) {
+                  if (EK.onboarding && typeof EK.onboarding.completeMission === 'function') {
+                    EK.onboarding.completeMission('pos1');
+                  }
                   celebrateVictory = true;
                   if (typeof u.confetti === 'function') u.confetti(finalResult.conqueredNow ? 180 : 100);
                   if (audio) {
@@ -1600,6 +1612,19 @@ EK.views = EK.views || {};
     };
 
     render();
+    if (pendingAutoFocusPos && activeMountainId) {
+      const targetPos = pendingAutoFocusPos;
+      pendingAutoFocusPos = null;
+      setTimeout(() => {
+        if (destroyed) return;
+        const posBtn = u.$(`[data-start-pos="${targetPos}"]`, root);
+        if (posBtn && typeof posBtn.scrollIntoView === 'function') {
+          try { posBtn.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+          posBtn.classList.add('ob-focus-pulse');
+          setTimeout(() => posBtn.classList.remove('ob-focus-pulse'), 1800);
+        }
+      }, 160);
+    }
     if (audio && isBgmOn()) {
       audio.startBgm(activeMountainId && exp.MOUNTAIN_BY_ID[activeMountainId] ? exp.MOUNTAIN_BY_ID[activeMountainId].level : 1);
     }

@@ -1134,6 +1134,13 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           const ok = pick === item.a;
           demoAnswered = { pick, ok };
 
+          try {
+            localStorage.setItem(
+              'ekopuncak_lp_hots_demo',
+              JSON.stringify({ completedAt: Date.now(), correct: Boolean(ok) })
+            );
+          } catch (e) {}
+
           if (EK.audio) {
             try {
               if (ok) EK.audio.correct();

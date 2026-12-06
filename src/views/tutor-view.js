@@ -1101,6 +1101,21 @@ EK.views = EK.views || {};
 
             <!-- Composer Kapsul Modern Terpusat (max-width: 820px) -->
             <div class="tutor-composer-dock">
+              ${
+                !isTeacher
+                  ? `
+                <div class="tutor-starter-chips" data-tutor-starter-chips hidden aria-label="Contoh pertanyaan siap ketuk">
+                  <button type="button" class="tutor-starter-chip" data-chip="Jelaskan rumus elastisitas secara singkat">
+                    <i data-lucide="sparkles" class="ic-xs" aria-hidden="true"></i>
+                    <span>Jelaskan rumus elastisitas secara singkat</span>
+                  </button>
+                  <button type="button" class="tutor-starter-chip" data-chip="Contoh jurnal penyesuaian perlengkapan">
+                    <i data-lucide="sparkles" class="ic-xs" aria-hidden="true"></i>
+                    <span>Contoh jurnal penyesuaian perlengkapan</span>
+                  </button>
+                </div>`
+                  : ''
+              }
               <form data-chat-form class="tutor-composer-inner">
                 <input type="file" data-file-image accept="image/jpeg,image/png,image/webp" hidden />
                 <input type="file" data-file-doc accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown" hidden />
@@ -1276,6 +1291,10 @@ EK.views = EK.views || {};
         const curSess = getActiveSession();
         const rawMsgs = Array.isArray(curSess.messages) ? curSess.messages : [];
         const hasUserMsg = rawMsgs.some((m) => m && m.role === 'user');
+        const starterChipsEl = u.$('[data-tutor-starter-chips]', root);
+        if (starterChipsEl) {
+          starterChipsEl.hidden = Boolean(isTeacher || hasUserMsg || isGeneratingForActiveThread());
+        }
         const visibleEntries = [];
         rawMsgs.forEach((m, rawIdx) => {
           if (!isLegacyWelcomeMsg(m, rawIdx, hasUserMsg)) {
@@ -1778,6 +1797,10 @@ EK.views = EK.views || {};
         curSess.grade = getMyGrade();
         curSess.updatedAt = Date.now();
         saveAllSessions(sessions, { immediateSession: curSess });
+
+        if (!isTeacher && EK.onboarding && typeof EK.onboarding.completeMission === 'function') {
+          EK.onboarding.completeMission('ekotutor');
+        }
 
         return runChatCompletionForThread({
           targetSess: curSess,

@@ -98,6 +98,9 @@ EK.views = EK.views || {};
     EK.selectedLearningTab = null;
 
     const renderChapterReader = (rawCh) => {
+      if (EK.onboarding && typeof EK.onboarding.completeMission === 'function') {
+        EK.onboarding.completeMission('materi');
+      }
       const curLang = getCurLang();
       const ch = trChapterFull(rawCh, showOriginalChapter);
       const st = store.chapter(ch.id);
@@ -942,6 +945,9 @@ EK.views = EK.views || {};
     });
 
     u.on(root, 'click', '[data-open-textbook]', (_, b) => {
+      if (EK.onboarding && typeof EK.onboarding.completeMission === 'function') {
+        EK.onboarding.completeMission('materi');
+      }
       if (EK.pdf && typeof EK.pdf.openTextbookReader === 'function') {
         EK.pdf.openTextbookReader(b.dataset.openTextbook, {
           onRead: () => render(),
@@ -956,6 +962,9 @@ EK.views = EK.views || {};
     });
 
     u.on(root, 'click', '[data-open-pdf]', (_, b) => {
+      if (EK.onboarding && typeof EK.onboarding.completeMission === 'function') {
+        EK.onboarding.completeMission('materi');
+      }
       if (EK.pdf && typeof EK.pdf.openReader === 'function') {
         EK.pdf.openReader(b.dataset.openPdf, b.dataset.pdfType || 'cheatsheet', {
           onRead: () => render(),

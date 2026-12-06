@@ -761,6 +761,9 @@ EK.views = EK.views || {};
       if (rec && rec.xpGain > 0) {
         ws.sessionXpEarned = (Number(ws.sessionXpEarned) || 0) + rec.xpGain;
       }
+      if (EK.onboarding && typeof EK.onboarding.completeMission === 'function') {
+        EK.onboarding.completeMission('hots');
+      }
       return { isCorrect: ev.isCorrect, xpGain: (rec && rec.xpGain) || 0 };
     }
 
@@ -1937,6 +1940,9 @@ EK.views = EK.views || {};
         if (rec && rec.xpGain > 0) {
           ws.sessionXpEarned = (Number(ws.sessionXpEarned) || 0) + rec.xpGain;
         }
+        if (EK.onboarding && typeof EK.onboarding.completeMission === 'function') {
+          EK.onboarding.completeMission('hots');
+        }
         if (EK.audio) {
           if (ev.isCorrect) EK.audio.correct();
           else EK.audio.wrong();
@@ -2452,7 +2458,19 @@ EK.views = EK.views || {};
     };
     window.addEventListener('eko:progress-updated', onProgressUpdated);
 
-    if (tryRestoreActiveTryout()) {
+    if (EK.onboardingOpenHotsPractice) {
+      EK.onboardingOpenHotsPractice = false;
+      const pkgs = getAllowedPackages(getMyGrade());
+      const firstSub = pkgs
+        .flatMap((p) => (p && Array.isArray(p.chapters) ? p.chapters : []))
+        .flatMap((ch) => (ch && Array.isArray(ch.subchapters) ? ch.subchapters : []))
+        .find((sc) => sc && sc.code);
+      if (firstSub && firstSub.code) {
+        openSubchapterWorkspace(firstSub.code, { mode: 'latihan', startIndex: 1 });
+      } else {
+        render();
+      }
+    } else if (tryRestoreActiveTryout()) {
       render();
       loadCurrentQuestion();
       if (uiState.ws && uiState.ws.secondsLeft <= 0) {
