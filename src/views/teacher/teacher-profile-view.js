@@ -249,6 +249,22 @@ EK.views = EK.views || {};
               </button>
             </div>
           </section>
+
+          <!-- Panduan Pendidik & Mulai Cepat -->
+          <section class="card p-5 tob-profile-guide-card">
+            <div class="flex items-center justify-between gap-4 flex-wrap">
+              <div class="flex items-center gap-3 min-w-0 flex-1">
+                <span class="tob-emblem sm" aria-hidden="true"><i data-lucide="book-marked" class="ic-sm"></i></span>
+                <div class="min-w-0">
+                  <div class="fw-8 t-sm c-ink">Panduan Pendidik &amp; Mulai Cepat</div>
+                  <div class="t-xs fw-6 c-muted mt-1">Lihat skenario 5 menit pertama di kelas, ringkasan fitur Portal Guru, atau tampilkan kembali kartu Mulai Cepat Pendidik.</div>
+                </div>
+              </div>
+              <button type="button" id="tpOpenGuideBtn" class="btn btn-primary btn-sm shrink-0">
+                <i data-lucide="help-circle" class="ic-xs"></i> Buka Panduan Pendidik
+              </button>
+            </div>
+          </section>
         </div>`;
 
       u.$('#tpOpenPhotoModalBtn', root)?.addEventListener('click', () => {
@@ -437,6 +453,12 @@ EK.views = EK.views || {};
           if (typeof store.setThemeMode === 'function') store.setThemeMode(mode);
           paint();
         });
+      });
+
+      u.$('#tpOpenGuideBtn', root)?.addEventListener('click', () => {
+        if (EK.onboarding && typeof EK.onboarding.openGuideModal === 'function') {
+          EK.onboarding.openGuideModal();
+        }
       });
 
       u.$('#tpLogoutBtn', root)?.addEventListener('click', () => {

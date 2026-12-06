@@ -120,9 +120,15 @@ EK.views = EK.views || {};
         m.close();
         u.toast(`Kelas "${res.data.name}" dibuat! Kode: ${res.data.join_code}`, { type: 'success' });
         activeClassId = res.data.id;
+        if (EK.onboarding && typeof EK.onboarding.completeTeacherStep === 'function') {
+          EK.onboarding.completeTeacherStep('create_class', { classes: [res.data, ...classes] });
+        }
         await loadAll();
       });
       u.icons(m.el);
+      setTimeout(() => {
+        try { u.$('#tpClsName', m.el)?.focus(); } catch (e) {}
+      }, 80);
     };
 
     const openStudentDetailModal = (st) => {
@@ -471,11 +477,20 @@ EK.views = EK.views || {};
         roster = activeClassId ? await ts.getClassStudentsWithProgress(activeClassId) : [];
       } finally {
         loading = false;
+        if (EK.onboarding && typeof EK.onboarding.syncTeacherContext === 'function') {
+          EK.onboarding.syncTeacherContext({ classes });
+        }
         paint();
       }
     };
 
     loadAll();
+    if (EK.teacherOnboardingOpenCreateClass) {
+      EK.teacherOnboardingOpenCreateClass = false;
+      setTimeout(() => {
+        if (!disposed) openCreateClassModal();
+      }, 90);
+    }
     return () => {
       disposed = true;
     };

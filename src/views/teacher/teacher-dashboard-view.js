@@ -363,12 +363,16 @@ EK.views = EK.views || {};
               </div>
             </div>
             <div class="tp-hero-actions">
+              <button type="button" class="btn btn-white btn-sm" data-open-guide aria-label="Buka Panduan Pendidik"><i data-lucide="help-circle" class="ic-xs"></i> Panduan</button>
               <button type="button" class="btn btn-white btn-sm" data-tp-switch-tab="question-bank"><i data-lucide="book-open-check" class="ic-xs"></i> Bank Soal &amp; Kunci</button>
               <a href="#teacher-classes" class="btn btn-white btn-sm"><i data-lucide="plus" class="ic-xs"></i> Buat Kelas</a>
               <a href="#teacher-assignments" class="btn btn-white btn-sm"><i data-lucide="file-plus-2" class="ic-xs"></i> Buat Tugas</a>
               <a href="#teacher-grades" class="btn btn-white btn-sm"><i data-lucide="download" class="ic-xs"></i> Ekspor Nilai</a>
             </div>
           </section>
+
+          <!-- Kartu Mulai Cepat Pendidik (ditahan sampai syncWithCloud + metadata + kelas selesai dimuat agar 0 flicker) -->
+          <div id="teacherOnboardingSlot"></div>
 
           <!-- Sub-Tab Portal Guru: Ringkasan Kelas | Bank Soal & Kunci (Khusus Guru) -->
           ${(() => {
@@ -390,8 +394,8 @@ EK.views = EK.views || {};
           })()}
 
           ${activeMainTab === 'overview' ? `
-          <!-- Filter Kelas -->
-          <div class="flex items-center justify-between gap-3 flex-wrap">
+          <!-- Filter Kelas & Analitik Progres Siswa -->
+          <div id="tpDashAnalyticsAnchor" class="flex items-center justify-between gap-3 flex-wrap tob-analytics-anchor">
             <div>
               <h3 class="h-section c-ink">Ringkasan Akademik Kelas</h3>
               <p class="t-xs fw-6 c-muted">Pantau keterlibatan, peta kelemahan bab, dan hasil tugas siswa secara real-time.</p>
@@ -657,11 +661,23 @@ EK.views = EK.views || {};
       u.$('#tpHeroAvatarBtn', root)?.addEventListener('click', () => {
         if (EK.teacherAvatar) EK.teacherAvatar.openModal({ user: store.get().user || user, onUpdated: () => paint() });
       });
+      u.$('[data-open-guide]', root)?.addEventListener('click', () => {
+        if (EK.onboarding && typeof EK.onboarding.openGuideModal === 'function') {
+          EK.onboarding.openGuideModal();
+        }
+      });
       u.$('#tpDashClassFilter', root)?.addEventListener('change', (e) => {
         selectedClassId = e.target.value || 'all';
+        if (EK.onboarding && typeof EK.onboarding.completeTeacherStep === 'function') {
+          EK.onboarding.completeTeacherStep('view_analytics');
+        }
         paint();
       });
       u.$('#tpDashRefreshBtn', root)?.addEventListener('click', () => loadData());
+      const tobSlot = u.$('#teacherOnboardingSlot', root);
+      if (tobSlot && EK.onboarding && typeof EK.onboarding.renderTeacherQuickstartCard === 'function') {
+        EK.onboarding.renderTeacherQuickstartCard(tobSlot);
+      }
       const schoolSlot = u.$('#tpDashSchoolStudentsSlot', root);
       if (schoolSlot && ts && typeof ts.mountSchoolStudentsPanel === 'function') {
         const curUser = store.get().user || user;
@@ -703,6 +719,9 @@ EK.views = EK.views || {};
         console.warn('[TeacherDashboard] load error:', e);
       } finally {
         loading = false;
+        if (EK.onboarding && typeof EK.onboarding.syncTeacherContext === 'function') {
+          EK.onboarding.syncTeacherContext({ classes, assignments, submissions });
+        }
         paint();
       }
     };

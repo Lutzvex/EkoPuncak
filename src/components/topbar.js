@@ -44,12 +44,20 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
             <span class="badge badge-outline hide-mobile" data-no-translate="true" style="max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
               ${u.esc(S.user.schoolName || S.user.school || 'SMA Indonesia')}
             </span>
+            <button type="button" id="topGuideBtn" class="icon-btn ob-guide-top-btn" title="Panduan Pendidik" aria-label="Panduan Pendidik">
+              <i data-lucide="help-circle" class="ic-sm"></i>
+            </button>
             <button type="button" id="topTeacherSettingsBtn" class="icon-btn hide-mobile" title="${u.esc(t('nav.teacherProfile'))}">
               <i data-lucide="settings" class="ic-sm"></i>
             </button>
             <button type="button" id="topTeacherAvatarBtn" class="sb-avatar-btn" title="${u.esc(t('nav.teacherProfile'))}">
               ${EK.teacherAvatar ? EK.teacherAvatar.render(S.user, 38, { showBadge: true }) : u.renderUserAvatar(S.user, 38)}
             </button>`;
+          u.$('#topGuideBtn')?.addEventListener('click', () => {
+            if (EK.onboarding && typeof EK.onboarding.openGuideModal === 'function') {
+              EK.onboarding.openGuideModal();
+            }
+          });
           u.$('#topTeacherSettingsBtn')?.addEventListener('click', () => {
             location.hash = '#teacher-profile';
           });

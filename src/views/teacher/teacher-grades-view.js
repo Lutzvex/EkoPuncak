@@ -231,6 +231,9 @@ EK.views = EK.views || {};
       classes = await ts.listTeacherClasses(user.id);
       if (classes.length) activeClassId = classes[0].id;
       await loadClassGrades();
+      if (EK.onboarding && typeof EK.onboarding.completeTeacherStep === 'function') {
+        EK.onboarding.completeTeacherStep('view_analytics', { classes });
+      }
     };
 
     loadInit();

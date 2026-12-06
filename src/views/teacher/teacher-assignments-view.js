@@ -574,6 +574,9 @@ EK.views = EK.views || {};
           return;
         }
         u.toast(`Tugas "${res.data.title}" berhasil diterbitkan!`, { type: 'success' });
+        if (EK.onboarding && typeof EK.onboarding.completeTeacherStep === 'function') {
+          EK.onboarding.completeTeacherStep('assign_task');
+        }
         resetWizard();
         wizardOpen = false;
         await loadAll();
@@ -603,6 +606,13 @@ EK.views = EK.views || {};
       assignments = await ts.listClassAssignments({ teacherId: user.id });
       if (disposed) return;
       submissions = await ts.listAssignmentSubmissions(assignments.map((a) => a.id));
+      if (EK.onboarding && typeof EK.onboarding.syncTeacherContext === 'function') {
+        EK.onboarding.syncTeacherContext({ classes, assignments, submissions });
+      }
+      if (EK.teacherOnboardingOpenCreateAssignment) {
+        EK.teacherOnboardingOpenCreateAssignment = false;
+        if (classes.length > 0) wizardOpen = true;
+      }
       paint();
     };
 

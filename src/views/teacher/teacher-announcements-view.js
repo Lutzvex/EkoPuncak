@@ -182,6 +182,9 @@ EK.views = EK.views || {};
         attachUrl = '';
         attachName = '';
         u.toast('Pengumuman berhasil dikirim ke kelas!', { type: 'success' });
+        if (EK.onboarding && typeof EK.onboarding.completeTeacherStep === 'function') {
+          EK.onboarding.completeTeacherStep('assign_task');
+        }
         await loadAll();
       });
 
@@ -204,6 +207,9 @@ EK.views = EK.views || {};
       if (disposed) return;
       if (!selectedClassId && classes.length) selectedClassId = classes[0].id;
       announcements = await ts.listClassAnnouncements({ teacherId: user.id });
+      if (EK.onboarding && typeof EK.onboarding.syncTeacherContext === 'function') {
+        EK.onboarding.syncTeacherContext({ classes, announcements });
+      }
       paint();
     };
 

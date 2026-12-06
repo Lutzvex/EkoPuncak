@@ -19,6 +19,69 @@ window.EK = window.EkoPuncak;
   });
 
   const MISSION_KEYS = Object.freeze(['pos1', 'materi', 'hots', 'ekotutor']);
+  const TEACHER_STEP_KEYS = Object.freeze(['create_class', 'assign_task', 'view_analytics']);
+
+  function defaultTeacherState() {
+    return {
+      steps: {
+        create_class: false,
+        assign_task: false,
+        view_analytics: false,
+      },
+      dismissed: false,
+      collapsed: false,
+    };
+  }
+
+  function normalizeTeacherState(raw) {
+    const src = raw && typeof raw === 'object' ? raw : {};
+    const st = src.steps && typeof src.steps === 'object' ? src.steps : {};
+    return {
+      steps: {
+        create_class: Boolean(st.create_class),
+        assign_task: Boolean(st.assign_task),
+        view_analytics: Boolean(st.view_analytics),
+      },
+      dismissed: Boolean(src.dismissed),
+      collapsed: Boolean(src.collapsed),
+    };
+  }
+
+  function canonicalTeacherJson(st) {
+    const n = normalizeTeacherState(st);
+    return JSON.stringify({
+      steps: {
+        create_class: n.steps.create_class,
+        assign_task: n.steps.assign_task,
+        view_analytics: n.steps.view_analytics,
+      },
+      dismissed: n.dismissed,
+      collapsed: n.collapsed,
+    });
+  }
+
+  function teacherCacheKeyFor(uid) {
+    return `${String(uid)}:ekopuncak_teacher_onboarding`;
+  }
+
+  function readTeacherLocalCache(uid) {
+    if (!uid) return null;
+    try {
+      const raw = localStorage.getItem(teacherCacheKeyFor(uid));
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? normalizeTeacherState(parsed) : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function writeTeacherLocalCache(uid, st) {
+    if (!uid) return;
+    try {
+      localStorage.setItem(teacherCacheKeyFor(uid), canonicalTeacherJson(st));
+    } catch (e) {}
+  }
 
   function defaultState() {
     return {
@@ -218,6 +281,15 @@ window.EK = window.EkoPuncak;
   let initPromise = null;
   let setupModalApi = null;
   let guideModalApi = null;
+  let teacherReady = false;
+  let teacherAutoSkipped = false;
+  let teacherInitialHadNoState = false;
+  let teacherInitialQueryTimedOut = false;
+  let teacherUserInteracted = false;
+  let teacherState = defaultTeacherState();
+  let lastTeacherCloudSig = null;
+  let teacherClasses = [];
+  let lastCopiedInviteText = '';
   let cloudWriteChain = Promise.resolve();
   const subscribers = new Set();
 
@@ -225,10 +297,15 @@ window.EK = window.EkoPuncak;
     subscribers.forEach((fn) => {
       try { fn(getSnapshot()); } catch (e) {}
     });
-    // Perbarui slot Misi di Beranda bila sedang tampil
+    // Perbarui slot Misi Siswa di Beranda bila sedang tampil
     const slot = document.getElementById('onboardingMissionSlot');
     if (slot) {
       renderMissionCard(slot);
+    }
+    // Perbarui slot Mulai Cepat Pendidik di Portal Guru bila sedang tampil
+    const teacherSlot = document.getElementById('teacherOnboardingSlot');
+    if (teacherSlot) {
+      renderTeacherQuickstartCard(teacherSlot);
     }
   }
 
@@ -240,7 +317,830 @@ window.EK = window.EkoPuncak;
       uid: currentUid,
       fromLpHotsDemo,
       state: normalizeState(state),
+      teacherReady,
+      teacherAutoSkipped,
+      teacherState: normalizeTeacherState(teacherState),
+      teacherClasses: teacherClasses.slice(),
     };
+  }
+
+  function queueTeacherCloudMetadataUpdate(payload) {
+    const normalized = normalizeTeacherState(payload);
+    const sig = canonicalTeacherJson(normalized);
+    // Anti-loop ketat: JANGAN pernah memanggil updateUser jika identik dengan snapshot cloud terakhir
+    if (sig === lastTeacherCloudSig) return Promise.resolve({ ok: true, skipped: true });
+    if (!isTeacher || teacherAutoSkipped || !currentUid) return Promise.resolve({ ok: false, skipped: true });
+
+    lastTeacherCloudSig = sig;
+    cloudWriteChain = cloudWriteChain
+      .catch(() => {})
+      .then(async () => {
+        try {
+          const sb = EK.db && typeof EK.db.getClient === 'function' ? EK.db.getClient() : null;
+          if (sb && sb.auth && typeof sb.auth.updateUser === 'function') {
+            const sessRes = await Promise.race([
+              sb.auth.getSession(),
+              new Promise((resolve) => setTimeout(() => resolve({ data: { session: null } }), 2500)),
+            ]);
+            const activeSession = sessRes && sessRes.data && sessRes.data.session;
+            if (activeSession && activeSession.user && activeSession.user.id === currentUid) {
+              const { error } = await sb.auth.updateUser({
+                data: { ekopuncak_teacher_onboarding: normalized },
+              });
+              if (!error) return { ok: true };
+            }
+          }
+          const localSess = EK.db && typeof EK.db.getSession === 'function' ? EK.db.getSession() : null;
+          if (
+            localSess &&
+            localSess.mode === 'cloud' &&
+            localSess.accessToken &&
+            EK.db &&
+            EK.db.auth &&
+            typeof EK.db.auth.updateAuthMetadata === 'function'
+          ) {
+            return await EK.db.auth.updateAuthMetadata({ ekopuncak_teacher_onboarding: normalized });
+          }
+        } catch (err) {
+          console.warn('[EkoPuncak TeacherOnboarding] Sinkronisasi user_metadata tertunda:', err && (err.message || err));
+        }
+        return { ok: false };
+      });
+    return cloudWriteChain;
+  }
+
+  function saveTeacherStateChange(mutatorFn) {
+    if (!currentUid || !isTeacher) return false;
+    teacherUserInteracted = true;
+    const prevSig = canonicalTeacherJson(teacherState);
+    const draft = normalizeTeacherState(teacherState);
+    mutatorFn(draft);
+    const next = normalizeTeacherState(draft);
+    const nextSig = canonicalTeacherJson(next);
+    if (nextSig === prevSig) return false;
+
+    teacherState = next;
+    writeTeacherLocalCache(currentUid, teacherState);
+    queueTeacherCloudMetadataUpdate(teacherState);
+    notify();
+    return true;
+  }
+
+  function countCompletedTeacherSteps(st = teacherState) {
+    const s = (st && st.steps) || {};
+    return TEACHER_STEP_KEYS.reduce((acc, k) => acc + (s[k] ? 1 : 0), 0);
+  }
+
+  function isTeacherCardVisible() {
+    if (!isTeacher || !teacherReady || teacherAutoSkipped) return false;
+    if (teacherState.dismissed) return false;
+    return true;
+  }
+
+  function buildTeacherInviteText(cls) {
+    const S = EK.store && typeof EK.store.get === 'function' ? EK.store.get() : null;
+    const teacherName = String((S && S.user && S.user.name) || 'Guru Ekonomi').trim();
+    const className = String((cls && cls.name) || 'Kelas Ekonomi').trim();
+    const joinCode = String((cls && cls.join_code) || '').trim().toUpperCase();
+    return [
+      `Halo siswa kelas ${className},`,
+      '',
+      'Silakan bergabung ke ruang kelas Ekonomi kita di EkoPuncak:',
+      'https://ekopuncak.my.id',
+      '',
+      'Langkah bergabung:',
+      '1. Buka https://ekopuncak.my.id lalu masuk atau daftar akun siswa.',
+      '2. Pilih "Punya kode kelas 6 digit?" pada layar awal atau kolom Gabung Kelas di Beranda.',
+      `3. Masukkan Kode Kelas: ${joinCode}`,
+      '',
+      'Terima kasih,',
+      teacherName,
+    ].join('\n');
+  }
+
+  async function copyTextSafe(text) {
+    if (!text) return false;
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch (e) {}
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '-9999px';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return Boolean(ok);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  async function handleCopyTeacherInvite(cls, btnEl) {
+    if (!cls || !cls.join_code) return false;
+    const inviteText = buildTeacherInviteText(cls);
+    const ok = await copyTextSafe(inviteText);
+    lastCopiedInviteText = inviteText;
+
+    if (btnEl) {
+      const origHtml = btnEl.dataset.origHtml || btnEl.innerHTML;
+      btnEl.dataset.origHtml = origHtml;
+      btnEl.classList.add('is-copied');
+      btnEl.setAttribute('data-copied', 'true');
+      btnEl.innerHTML = '<i data-lucide="check" class="ic-xs" aria-hidden="true"></i><span>Tersalin</span>';
+      if (EK.u && typeof EK.u.icons === 'function') EK.u.icons(btnEl);
+      clearTimeout(btnEl._copyResetTimer);
+      btnEl._copyResetTimer = setTimeout(() => {
+        if (!btnEl.isConnected) return;
+        btnEl.classList.remove('is-copied');
+        btnEl.removeAttribute('data-copied');
+        btnEl.innerHTML = btnEl.dataset.origHtml || origHtml;
+        if (EK.u && typeof EK.u.icons === 'function') EK.u.icons(btnEl);
+      }, 2400);
+    }
+
+    if (EK.u && typeof EK.u.toast === 'function') {
+      EK.u.toast(
+        ok ? 'Undangan kelas tersalin!' : `Kode Kelas: ${cls.join_code}`,
+        {
+          type: ok ? 'success' : 'info',
+          sub: `Pesan siap tempel ke WhatsApp kelas (Kode ${cls.join_code} · ekopuncak.my.id).`,
+        }
+      );
+    }
+    return ok;
+  }
+
+  function focusTeacherAnalyticsSection() {
+    const scrollToAnchor = (triesLeft) => {
+      const anchor = document.getElementById('tpDashAnalyticsAnchor');
+      if (anchor) {
+        try {
+          anchor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } catch (e) {}
+        anchor.classList.remove('tob-analytics-highlight');
+        void anchor.offsetWidth;
+        anchor.classList.add('tob-analytics-highlight');
+        setTimeout(() => anchor.classList.remove('tob-analytics-highlight'), 1800);
+        return;
+      }
+      if (triesLeft > 0) {
+        setTimeout(() => scrollToAnchor(triesLeft - 1), 150);
+      }
+    };
+
+    // Jika guru sedang di tab Bank Soal & Kunci pada Dasbor, beralih ke Ringkasan Kelas terlebih dahulu
+    const overviewBtn = document.querySelector('[data-tp-switch-tab="overview"]');
+    if (overviewBtn && !overviewBtn.classList.contains('active')) {
+      overviewBtn.click();
+      setTimeout(() => scrollToAnchor(10), 140);
+      return;
+    }
+
+    const curHash = (window.location.hash || '#teacher-dashboard').replace('#', '');
+    if (curHash !== 'teacher-dashboard') {
+      if (typeof EK.navigateTo === 'function') EK.navigateTo('teacher-dashboard');
+      else window.location.hash = '#teacher-dashboard';
+      setTimeout(() => scrollToAnchor(12), 200);
+    } else {
+      scrollToAnchor(8);
+    }
+  }
+
+  // KARTU "MULAI CEPAT PENDIDIK" (3 LANGKAH PRAKTIS DI ATAS PORTAL GURU)
+  function renderTeacherQuickstartCard(containerEl) {
+    const u = EK.u;
+    if (!containerEl || !u) return;
+
+    if (!isTeacherCardVisible()) {
+      containerEl.innerHTML = '';
+      return;
+    }
+
+    const doneCount = countCompletedTeacherSteps(teacherState);
+    const pct = Math.round((doneCount / 3) * 100);
+    const isAllDone = doneCount === 3;
+    const isCollapsed = Boolean(teacherState.collapsed);
+    const primaryClass = teacherClasses.find((c) => c && c.join_code) || teacherClasses[0] || null;
+    const hasClass = Boolean(primaryClass);
+
+    const stepsDef = [
+      {
+        id: 'create_class',
+        num: 1,
+        icon: 'school',
+        title: 'Buat Ruang Kelas & Bagikan Kode 6 Digit',
+        desc: hasClass
+          ? `Kelas aktif: ${primaryClass.name} (Kelas ${primaryClass.grade || 11}) · Kode ${primaryClass.join_code}`
+          : 'Buat rombel baru agar sistem menerbitkan Kode Kelas 6 Digit untuk siswa Anda.',
+        done: Boolean(teacherState.steps.create_class),
+        cta: hasClass ? 'Kelola Kelas' : 'Buat Kelas',
+      },
+      {
+        id: 'assign_task',
+        num: 2,
+        icon: 'clipboard-check',
+        title: 'Kirim Tugas HOTS atau Pengumuman',
+        desc: 'Distribusikan paket latihan HOTS berbatas KKTP atau kirim materi dan pengumuman kelas.',
+        done: Boolean(teacherState.steps.assign_task),
+        cta: 'Buat Tugas',
+      },
+      {
+        id: 'view_analytics',
+        num: 3,
+        icon: 'bar-chart-3',
+        title: 'Tinjau Analitik Progres Siswa',
+        desc: 'Pantau penguasaan kelas, peta kelemahan bab, dan kesiapan belajar siswa secara real-time.',
+        done: Boolean(teacherState.steps.view_analytics),
+        cta: 'Tinjau Analitik',
+      },
+    ];
+
+    containerEl.innerHTML = `
+      <section class="tob-card${isAllDone ? ' is-complete' : ''}${isCollapsed ? ' is-collapsed' : ''}" data-tob-card aria-label="Mulai Cepat Pendidik">
+        <div class="tob-accent-bar" aria-hidden="true"></div>
+
+        <div class="tob-head">
+          <div class="tob-head-left">
+            <div class="tob-emblem" aria-hidden="true">
+              <i data-lucide="${isAllDone ? 'shield-check' : 'graduation-cap'}" class="ic-md"></i>
+            </div>
+            <div class="tob-head-copy">
+              <div class="tob-badge-row">
+                <span class="tob-portal-badge">Portal Pendidik</span>
+                <span class="tob-progress-pill tabular" aria-label="Progres ${doneCount} dari 3 langkah">${isAllDone ? '3/3 Selesai' : `${doneCount}/3 Langkah`}</span>
+              </div>
+              <h2 class="tob-title">${isAllDone ? 'Ruang kelas Anda siap digunakan' : 'Mulai Cepat Pendidik'}</h2>
+              <p class="tob-subtitle">
+                ${
+                  isAllDone
+                    ? 'Seluruh langkah persiapan dasar telah terpenuhi. Anda dapat memantau kelas, tugas, dan analitik siswa kapan saja.'
+                    : 'Selamat datang di Portal Pendidik — siapkan ruang kelas Anda dalam hitungan menit.'
+                }
+              </p>
+            </div>
+          </div>
+
+          <div class="tob-head-controls">
+            <button
+              type="button"
+              class="tob-ctrl-btn"
+              data-tob-toggle-collapse
+              aria-expanded="${!isCollapsed}"
+              aria-label="${isCollapsed ? 'Tampilkan langkah Mulai Cepat Pendidik' : 'Lipat kartu Mulai Cepat Pendidik'}"
+            >
+              <i data-lucide="${isCollapsed ? 'chevron-down' : 'chevron-up'}" class="ic-xs" aria-hidden="true"></i>
+              <span>${isCollapsed ? 'Tampilkan' : 'Lipat'}</span>
+            </button>
+            ${
+              isAllDone
+                ? `<button type="button" class="btn btn-primary btn-sm tob-close-ready-btn" data-tob-dismiss>
+                     <i data-lucide="check" class="ic-xs" aria-hidden="true"></i>
+                     <span>Tutup Panduan</span>
+                   </button>`
+                : `<button type="button" class="tob-dismiss-btn" data-tob-dismiss aria-label="Sembunyikan kartu Mulai Cepat Pendidik">Sembunyikan</button>`
+            }
+          </div>
+        </div>
+
+        <div class="tob-prog-wrap" role="progressbar" aria-valuenow="${doneCount}" aria-valuemin="0" aria-valuemax="3" aria-label="Progres persiapan Portal Pendidik">
+          <div class="tob-prog-track">
+            <div class="tob-prog-fill" style="width:${pct}%"></div>
+          </div>
+        </div>
+
+        ${
+          !isCollapsed
+            ? `
+          <div class="tob-steps-list" role="list">
+            ${stepsDef
+              .map((step) => {
+                const isClassStep = step.id === 'create_class';
+                const isTaskStep = step.id === 'assign_task';
+                return `
+                  <div class="tob-step-row${step.done ? ' is-done' : ''}" role="listitem" data-tob-step-row="${step.id}">
+                    <span class="tob-step-marker${step.done ? ' is-done' : ''}" aria-hidden="true">
+                      ${step.done ? '<i data-lucide="check" class="ic-xs"></i>' : `<span>${step.num}</span>`}
+                    </span>
+
+                    <div class="tob-step-copy">
+                      <div class="tob-step-title-line">
+                        <span class="tob-step-title">${u.esc(step.title)}</span>
+                        ${step.done ? '<span class="tob-step-done-pill">Selesai</span>' : ''}
+                      </div>
+                      <p class="tob-step-desc">${u.esc(step.desc)}</p>
+                    </div>
+
+                    <div class="tob-step-actions">
+                      ${
+                        isClassStep && hasClass
+                          ? `<button type="button" class="tob-invite-btn" data-tob-copy-invite>
+                               <i data-lucide="copy" class="ic-xs" aria-hidden="true"></i>
+                               <span>Salin Undangan Kelas</span>
+                             </button>`
+                          : ''
+                      }
+                      ${
+                        isTaskStep && !step.done
+                          ? `<button type="button" class="tob-step-secondary-btn" data-tob-go-announcements>Pengumuman</button>`
+                          : ''
+                      }
+                      <button type="button" class="tob-step-cta${step.done ? ' is-subtle' : ''}" data-tob-step-action="${step.id}">
+                        <span>${u.esc(step.cta)}</span>
+                        <i data-lucide="arrow-right" class="ic-xs" aria-hidden="true"></i>
+                      </button>
+                    </div>
+                  </div>`;
+              })
+              .join('')}
+          </div>`
+            : ''
+        }
+      </section>`;
+
+    u.icons(containerEl);
+
+    u.$('[data-tob-toggle-collapse]', containerEl)?.addEventListener('click', () => {
+      saveTeacherStateChange((draft) => {
+        draft.collapsed = !draft.collapsed;
+      });
+    });
+
+    u.$('[data-tob-dismiss]', containerEl)?.addEventListener('click', () => {
+      const wasDone = countCompletedTeacherSteps(teacherState) === 3;
+      saveTeacherStateChange((draft) => {
+        draft.dismissed = true;
+      });
+      if (u.toast) {
+        u.toast(
+          wasDone ? 'Panduan Mulai Cepat ditutup.' : 'Kartu Mulai Cepat Pendidik disembunyikan.',
+          {
+            type: 'info',
+            sub: 'Anda dapat menampilkannya kembali kapan saja melalui tombol Panduan (?).',
+          }
+        );
+      }
+    });
+
+    u.$('[data-tob-copy-invite]', containerEl)?.addEventListener('click', (e) => {
+      if (primaryClass) {
+        handleCopyTeacherInvite(primaryClass, e.currentTarget);
+      }
+    });
+
+    u.$('[data-tob-go-announcements]', containerEl)?.addEventListener('click', () => {
+      if (typeof EK.navigateTo === 'function') EK.navigateTo('teacher-announcements');
+      else window.location.hash = '#teacher-announcements';
+    });
+
+    u.$$('[data-tob-step-action]', containerEl).forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const stepId = btn.getAttribute('data-tob-step-action');
+        if (stepId === 'create_class') {
+          EK.teacherOnboardingOpenCreateClass = !hasClass;
+          if (typeof EK.navigateTo === 'function') EK.navigateTo('teacher-classes');
+          else window.location.hash = '#teacher-classes';
+        } else if (stepId === 'assign_task') {
+          EK.teacherOnboardingOpenCreateAssignment = true;
+          if (typeof EK.navigateTo === 'function') EK.navigateTo('teacher-assignments');
+          else window.location.hash = '#teacher-assignments';
+        } else if (stepId === 'view_analytics') {
+          completeTeacherStep('view_analytics');
+          focusTeacherAnalyticsSection();
+        }
+      });
+    });
+  }
+
+  function completeTeacherStep(stepKey, extra = {}) {
+    if (!TEACHER_STEP_KEYS.includes(stepKey)) return false;
+    if (!isTeacher || !currentUid) return false;
+    if (Array.isArray(extra.classes)) {
+      teacherClasses = extra.classes.slice();
+    }
+    if (!teacherReady || teacherAutoSkipped) return false;
+    if (teacherState.steps[stepKey]) {
+      // Tetap segarkan tampilan bila daftar kelas bertambah (agar tombol Salin Undangan memakai kode terbaru)
+      if (Array.isArray(extra.classes)) notify();
+      return false;
+    }
+
+    const updated = saveTeacherStateChange((draft) => {
+      draft.steps[stepKey] = true;
+    });
+    return updated;
+  }
+
+  function readTeacherPortalLocalSnapshot(uid) {
+    const empty = { classes: [], assignments: [], announcements: [], submissions: [] };
+    if (!uid) return empty;
+    try {
+      const raw = localStorage.getItem('ekopuncak_teacher_portal_local_v1');
+      if (!raw) return empty;
+      const db = JSON.parse(raw);
+      if (!db || typeof db !== 'object') return empty;
+      const classes = Array.isArray(db.classes)
+        ? db.classes.filter((c) => c && c.teacher_id === uid && !c.is_archived)
+        : [];
+      const assignments = Array.isArray(db.assignments)
+        ? db.assignments.filter((a) => a && a.teacher_id === uid)
+        : [];
+      const announcements = Array.isArray(db.announcements)
+        ? db.announcements.filter((a) => a && a.teacher_id === uid)
+        : [];
+      const asgIds = new Set(assignments.map((a) => a && a.id).filter(Boolean));
+      const submissions = Array.isArray(db.submissions) && asgIds.size
+        ? db.submissions.filter((s) => s && asgIds.has(s.assignment_id))
+        : [];
+      return { classes, assignments, announcements, submissions };
+    } catch (e) {
+      return empty;
+    }
+  }
+
+  function queryTeacherListWithFallback(promiseFactory, fallbackList, timeoutMs = 3500) {
+    const safeFallback = Array.isArray(fallbackList) ? fallbackList : [];
+    if (typeof promiseFactory !== 'function') {
+      return Promise.resolve({ timedOut: false, list: safeFallback });
+    }
+    return new Promise((resolve) => {
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          resolve({ timedOut: true, list: safeFallback });
+        }
+      }, timeoutMs);
+      try {
+        Promise.resolve(promiseFactory())
+          .then((val) => {
+            if (!settled) {
+              settled = true;
+              clearTimeout(timer);
+              resolve({ timedOut: false, list: Array.isArray(val) ? val : safeFallback });
+            }
+          })
+          .catch(() => {
+            if (!settled) {
+              settled = true;
+              clearTimeout(timer);
+              resolve({ timedOut: true, list: safeFallback });
+            }
+          });
+      } catch (e) {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          resolve({ timedOut: true, list: safeFallback });
+        }
+      }
+    });
+  }
+
+  function syncTeacherContext(ctx = {}) {
+    if (!isTeacher || !currentUid) return;
+    const prevCount = teacherClasses.length;
+    if (Array.isArray(ctx.classes) && ctx.classes.length > 0) {
+      teacherClasses = ctx.classes.slice();
+    } else if (Array.isArray(ctx.classes) && ctx.authoritativeEmpty === true) {
+      teacherClasses = [];
+    }
+    if (!teacherReady || teacherAutoSkipped) return;
+
+    const hasClasses = teacherClasses.length > 0;
+    const hasTasks =
+      (Array.isArray(ctx.assignments) && ctx.assignments.length > 0) ||
+      (Array.isArray(ctx.announcements) && ctx.announcements.length > 0);
+    const hasSubmissions = Array.isArray(ctx.submissions) && ctx.submissions.length > 0;
+
+    // Jika query awal sempat timeout di jaringan lambat & guru lama belum pernah punya state onboarding,
+    // lakukan auto-skip tanpa menulis state saat data asli dari dasbor selesai dimuat.
+    if (
+      teacherInitialHadNoState &&
+      teacherInitialQueryTimedOut &&
+      !teacherUserInteracted &&
+      hasClasses &&
+      (hasTasks || hasSubmissions)
+    ) {
+      teacherAutoSkipped = true;
+      teacherInitialQueryTimedOut = false;
+      notify();
+      return;
+    }
+
+    const changed = saveTeacherStateChange((draft) => {
+      if (hasClasses) draft.steps.create_class = true;
+      if (hasTasks) draft.steps.assign_task = true;
+    });
+
+    if (!changed && prevCount !== teacherClasses.length) {
+      notify();
+    }
+  }
+
+  async function initTeacherOnboarding(uid, authUser) {
+    const meta = (authUser && authUser.user_metadata && typeof authUser.user_metadata === 'object')
+      ? authUser.user_metadata
+      : {};
+    const hasCloudTob = Boolean(meta.ekopuncak_teacher_onboarding && typeof meta.ekopuncak_teacher_onboarding === 'object');
+    const cloudTob = hasCloudTob ? normalizeTeacherState(meta.ekopuncak_teacher_onboarding) : null;
+    const localTob = readTeacherLocalCache(uid);
+    teacherInitialHadNoState = !cloudTob && !localTob;
+    teacherInitialQueryTimedOut = false;
+
+    if (cloudTob) {
+      lastTeacherCloudSig = canonicalTeacherJson(cloudTob);
+    }
+
+    // Muat daftar kelas, tugas, pengumuman & pengumpulan guru secara paralel dengan timeout per-query
+    // dan fallback aman ke snapshot lokal saat jaringan lambat/offline (anti-flicker + auto-skip akurat).
+    const localPortal = readTeacherPortalLocalSnapshot(uid);
+    let clsList = [];
+    let asgList = [];
+    let annList = [];
+    let subList = [];
+    const ts = EK.teacherService;
+    if (ts) {
+      try {
+        const [clsRes, asgRes, annRes] = await Promise.all([
+          typeof ts.listTeacherClasses === 'function'
+            ? queryTeacherListWithFallback(() => ts.listTeacherClasses(uid), localPortal.classes, 3500)
+            : Promise.resolve({ timedOut: false, list: localPortal.classes }),
+          typeof ts.listClassAssignments === 'function'
+            ? queryTeacherListWithFallback(() => ts.listClassAssignments({ teacherId: uid }), localPortal.assignments, 3500)
+            : Promise.resolve({ timedOut: false, list: localPortal.assignments }),
+          typeof ts.listClassAnnouncements === 'function'
+            ? queryTeacherListWithFallback(() => ts.listClassAnnouncements({ teacherId: uid }), localPortal.announcements, 3500)
+            : Promise.resolve({ timedOut: false, list: localPortal.announcements }),
+        ]);
+
+        clsList = clsRes.list;
+        asgList = asgRes.list;
+        annList = annRes.list;
+        if (clsRes.timedOut || asgRes.timedOut || annRes.timedOut) {
+          teacherInitialQueryTimedOut = true;
+        }
+
+        if (asgList.length && typeof ts.listAssignmentSubmissions === 'function') {
+          const subRes = await queryTeacherListWithFallback(
+            () => ts.listAssignmentSubmissions(asgList.map((a) => a.id)),
+            localPortal.submissions,
+            2200
+          );
+          subList = subRes.list;
+          if (subRes.timedOut) teacherInitialQueryTimedOut = true;
+        }
+      } catch (e) {
+        clsList = localPortal.classes;
+        asgList = localPortal.assignments;
+        annList = localPortal.announcements;
+        subList = localPortal.submissions;
+        teacherInitialQueryTimedOut = true;
+      }
+    } else {
+      clsList = localPortal.classes;
+      asgList = localPortal.assignments;
+      annList = localPortal.announcements;
+      subList = localPortal.submissions;
+    }
+
+    teacherClasses = clsList.slice();
+    const hasClasses = teacherClasses.length > 0;
+    const hasTasksOrAnn = asgList.length > 0 || annList.length > 0;
+    const hasSubmissions = subList.length > 0;
+
+    // Auto-skip guru lama yang sudah punya kelas beserta tugas/pengumuman/progres siswa dan belum pernah membuka kartu
+    if (!cloudTob && !localTob && hasClasses && (hasTasksOrAnn || hasSubmissions)) {
+      teacherAutoSkipped = true;
+      teacherReady = true;
+      notify();
+      return;
+    }
+
+    let merged = defaultTeacherState();
+    if (cloudTob && localTob) {
+      merged = normalizeTeacherState({
+        steps: {
+          create_class: cloudTob.steps.create_class || localTob.steps.create_class,
+          assign_task: cloudTob.steps.assign_task || localTob.steps.assign_task,
+          view_analytics: cloudTob.steps.view_analytics || localTob.steps.view_analytics,
+        },
+        dismissed: cloudTob.dismissed,
+        collapsed: cloudTob.collapsed,
+      });
+    } else if (cloudTob) {
+      merged = normalizeTeacherState(cloudTob);
+    } else if (localTob) {
+      merged = normalizeTeacherState(localTob);
+    }
+
+    const beforeSig = canonicalTeacherJson(merged);
+    let stepAutoUpdated = false;
+    if (!merged.steps.create_class && hasClasses) {
+      merged.steps.create_class = true;
+      stepAutoUpdated = true;
+    }
+    if (!merged.steps.assign_task && hasTasksOrAnn) {
+      merged.steps.assign_task = true;
+      stepAutoUpdated = true;
+    }
+
+    teacherState = normalizeTeacherState(merged);
+    const afterSig = canonicalTeacherJson(teacherState);
+
+    // Anti-loop ketat: hanya tulis ke localStorage/Supabase jika benar-benar ada perubahan nyata
+    if (stepAutoUpdated || afterSig !== beforeSig || (localTob && !cloudTob)) {
+      writeTeacherLocalCache(uid, teacherState);
+      if (afterSig !== lastTeacherCloudSig) {
+        queueTeacherCloudMetadataUpdate(teacherState);
+      }
+    } else if (cloudTob) {
+      writeTeacherLocalCache(uid, teacherState);
+    }
+
+    teacherReady = true;
+    notify();
+  }
+
+  // MODAL PANDUAN KHUSUS PENDIDIK (ADAPTIF UNTUK role === 'teacher')
+  function openTeacherGuideModal() {
+    const u = EK.u;
+    if (!u || typeof u.modal !== 'function') return;
+    if (guideModalApi) return;
+
+    const primaryClass = teacherClasses.find((c) => c && c.join_code) || teacherClasses[0] || null;
+    const canRestoreQuickstart = Boolean(teacherAutoSkipped || teacherState.dismissed);
+
+    const features = [
+      {
+        route: 'teacher-classes',
+        icon: 'school',
+        title: 'Manajemen Kelas & Kode 6 Digit',
+        desc: 'Buat rombel per tingkat dan bagikan kode 6 karakter atau tampilan proyektor agar siswa terhubung otomatis ke kelas Anda.',
+      },
+      {
+        route: 'teacher-assignments',
+        icon: 'clipboard-check',
+        title: 'Distribusi Tugas HOTS & Pengumuman',
+        desc: 'Susun paket kuis dari Bank Soal HOTS maupun soal mandiri berbatas KKTP, serta kirim pengumuman dan lampiran materi kelas.',
+      },
+      {
+        route: 'teacher-dashboard',
+        icon: 'bar-chart-3',
+        title: 'Pemantauan Analitik Siswa',
+        desc: 'Pantau penguasaan kelas, peta kelemahan bab, aktivitas pengerjaan terbaru, dan ekspor matriks nilai ke CSV.',
+      },
+    ];
+
+    const m = u.modal({
+      id: 'obTeacherGuideModal',
+      size: 'md',
+      dismissible: true,
+      modalClass: 'ob-modal tob-guide-modal',
+      onClose: () => {
+        guideModalApi = null;
+      },
+      html: `
+        <div class="tob-guide-dialog" data-tob-guide-modal>
+          <div class="tob-accent-bar" aria-hidden="true"></div>
+
+          <div class="modal-head tob-guide-head">
+            <div class="tob-guide-head-main">
+              <div class="tob-emblem" aria-hidden="true">
+                <i data-lucide="book-marked" class="ic-md"></i>
+              </div>
+              <div class="min-w-0 flex-1">
+                <span class="tob-portal-badge">Panduan Pendidik</span>
+                <h2 class="tob-guide-title mt-1">Panduan Ringkas Portal Guru</h2>
+                <p class="tob-guide-sub">Alur praktis menghubungkan kelas dan memantau capaian belajar Ekonomi siswa.</p>
+              </div>
+            </div>
+            <button type="button" data-close class="icon-btn shrink-0" aria-label="Tutup panduan pendidik">
+              <i data-lucide="x" class="ic-sm"></i>
+            </button>
+          </div>
+
+          <div class="modal-body tob-guide-body stack-4">
+            <div class="tob-scenario-box">
+              <div class="tob-scenario-head">
+                <i data-lucide="clock" class="ic-sm" aria-hidden="true"></i>
+                <span>Skenario 5 Menit Pertama di Kelas</span>
+              </div>
+              <ol class="tob-scenario-list">
+                <li>
+                  <span class="tob-sc-num" aria-hidden="true">1</span>
+                  <span>Arahkan siswa membuka <strong>ekopuncak.my.id</strong> melalui browser HP atau laptop.</span>
+                </li>
+                <li>
+                  <span class="tob-sc-num" aria-hidden="true">2</span>
+                  <span>Minta siswa masuk atau mendaftar akun menggunakan email sekolah maupun akun Google.</span>
+                </li>
+                <li>
+                  <span class="tob-sc-num" aria-hidden="true">3</span>
+                  <span>Siswa memilih tautan <em>&ldquo;Punya kode kelas 6 digit?&rdquo;</em> di layar awal atau mengetikkan <strong>Kode Kelas 6 Digit</strong> pada kolom Gabung Kelas di Beranda.</span>
+                </li>
+              </ol>
+              ${
+                primaryClass
+                  ? `<div class="tob-scenario-invite-row">
+                       <span class="tob-scenario-code">Kelas aktif: <strong>${u.esc(primaryClass.name)}</strong> · <code>${u.esc(primaryClass.join_code)}</code></span>
+                       <button type="button" class="tob-invite-btn" data-tob-modal-copy-invite>
+                         <i data-lucide="copy" class="ic-xs" aria-hidden="true"></i>
+                         <span>Salin Undangan Kelas</span>
+                       </button>
+                     </div>`
+                  : ''
+              }
+            </div>
+
+            <div class="stack-2">
+              <div class="tob-section-label">FITUR INTI PORTAL GURU</div>
+              <div class="tob-feature-list">
+                ${features
+                  .map(
+                    (f) => `
+                  <button type="button" class="tob-feature-item" data-tob-guide-go="${f.route}">
+                    <span class="tob-feature-ic" aria-hidden="true"><i data-lucide="${f.icon}" class="ic-sm"></i></span>
+                    <span class="tob-feature-copy">
+                      <span class="tob-feature-title">${u.esc(f.title)}</span>
+                      <span class="tob-feature-desc">${u.esc(f.desc)}</span>
+                    </span>
+                    <i data-lucide="chevron-right" class="ic-xs tob-feature-arrow" aria-hidden="true"></i>
+                  </button>`
+                  )
+                  .join('')}
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-foot ob-guide-foot">
+            ${
+              canRestoreQuickstart
+                ? `<button type="button" class="btn btn-white btn-sm" data-tob-restore-card>
+                     <i data-lucide="list-checks" class="ic-xs"></i>
+                     <span>Tampilkan Kembali Mulai Cepat Pendidik</span>
+                   </button>`
+                : '<span></span>'
+            }
+            <button type="button" data-close class="btn btn-primary btn-sm">Tutup</button>
+          </div>
+        </div>`,
+    });
+
+    guideModalApi = m;
+
+    u.$('[data-tob-modal-copy-invite]', m.el)?.addEventListener('click', (e) => {
+      if (primaryClass) {
+        handleCopyTeacherInvite(primaryClass, e.currentTarget);
+      }
+    });
+
+    u.$$('[data-tob-guide-go]', m.el).forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const routeKey = btn.getAttribute('data-tob-guide-go');
+        m.close();
+        if (routeKey === 'teacher-dashboard') {
+          completeTeacherStep('view_analytics');
+          focusTeacherAnalyticsSection();
+        } else if (typeof EK.navigateTo === 'function') {
+          EK.navigateTo(routeKey);
+        } else {
+          window.location.hash = `#${routeKey}`;
+        }
+      });
+    });
+
+    u.$('[data-tob-restore-card]', m.el)?.addEventListener('click', () => {
+      teacherAutoSkipped = false;
+      const changed = saveTeacherStateChange((draft) => {
+        draft.dismissed = false;
+        draft.collapsed = false;
+      });
+      if (!changed) {
+        teacherState.dismissed = false;
+        teacherState.collapsed = false;
+        writeTeacherLocalCache(currentUid, teacherState);
+        queueTeacherCloudMetadataUpdate(teacherState);
+        notify();
+      }
+      m.close();
+      const curHash = (window.location.hash || '#teacher-dashboard').replace('#', '');
+      if (curHash !== 'teacher-dashboard') {
+        if (typeof EK.navigateTo === 'function') EK.navigateTo('teacher-dashboard');
+        else window.location.hash = '#teacher-dashboard';
+      }
+      if (u.toast) {
+        u.toast('Kartu Mulai Cepat Pendidik ditampilkan kembali di Dasbor Guru.', { type: 'success' });
+      }
+    });
   }
 
   function queueCloudMetadataUpdate(payload) {
@@ -733,8 +1633,17 @@ window.EK = window.EkoPuncak;
     }
   }
 
-  // 6. MODAL PANDUAN ULANG (?) DENGAN RAKA PEMANDU PETA
+  // 6. MODAL PANDUAN ULANG (?) ADAPTIF (SISWA vs PENDIDIK)
   function openGuideModal() {
+    const liveRole =
+      (EK.store && typeof EK.store.get === 'function' && EK.store.get()?.user?.role) ||
+      (EK.db && typeof EK.db.getSession === 'function' && EK.db.getSession()?.user?.role) ||
+      '';
+    if (isTeacher || liveRole === 'teacher') {
+      openTeacherGuideModal();
+      return;
+    }
+
     const u = EK.u;
     if (!u || typeof u.modal !== 'function') return;
     if (guideModalApi) return;
@@ -972,27 +1881,19 @@ window.EK = window.EkoPuncak;
           return;
         }
 
-        // 1. Cek Portal Guru -> auto-skip penuh
-        const roleNow = (S && S.user && S.user.role) || (sess && sess.user && sess.user.role) || 'student';
-        if (roleNow === 'teacher') {
-          isTeacher = true;
-          autoSkipped = true;
-          ready = true;
-          notify();
-          return;
-        }
-
-        // 2. Muat user_metadata dari Supabase Auth (tahan render sampai selesai -> anti-flicker)
+        // 1. Muat user_metadata dari Supabase Auth (tahan render sampai selesai -> anti-flicker)
         const authUser = await resolveAuthUserSafe();
         const meta = (authUser && authUser.user_metadata && typeof authUser.user_metadata === 'object')
           ? authUser.user_metadata
           : {};
 
-        if (meta.role === 'teacher') {
+        // 2. Cek Portal Guru -> auto-skip penuh onboarding Siswa, lalu jalankan onboarding khusus Pendidik
+        const roleNow = (S && S.user && S.user.role) || (sess && sess.user && sess.user.role) || meta.role || 'student';
+        if (roleNow === 'teacher' || meta.role === 'teacher') {
           isTeacher = true;
           autoSkipped = true;
           ready = true;
-          notify();
+          await initTeacherOnboarding(uid, authUser);
           return;
         }
 
@@ -1135,6 +2036,19 @@ window.EK = window.EkoPuncak;
     isAutoSkipped: () => autoSkipped,
     isMissionCardVisible,
     getState: () => normalizeState(state),
+    // API khusus Portal Guru ("Mulai Cepat Pendidik")
+    isTeacherReady: () => teacherReady,
+    isTeacherAutoSkipped: () => teacherAutoSkipped,
+    isTeacherCardVisible,
+    getTeacherState: () => normalizeTeacherState(teacherState),
+    getTeacherClasses: () => teacherClasses.slice(),
+    getLastCopiedInvite: () => lastCopiedInviteText,
+    buildTeacherInviteText,
+    renderTeacherQuickstartCard,
+    completeTeacherStep,
+    syncTeacherContext,
+    openTeacherGuideModal,
+    // API bersama
     getSnapshot,
     initAfterHydration,
     renderMissionCard,
