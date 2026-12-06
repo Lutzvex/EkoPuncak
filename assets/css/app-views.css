@@ -8662,6 +8662,41 @@ html[data-reduce-motion="1"] .tob-analytics-anchor {
   animation: ob-spot-pulse 1.75s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
+.ob-spot-frame-tag {
+  position: absolute;
+  bottom: calc(100% + 7px);
+  left: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: #047857;
+  color: #FFFFFF;
+  border: 1px solid #6EE7B7;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 6px 16px rgba(9, 14, 28, 0.38);
+  animation: ob-spot-tag-bob 1.8s ease-in-out infinite;
+}
+
+.ob-spot-frame-tag[hidden] {
+  display: none !important;
+}
+
+@keyframes ob-spot-tag-bob {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+
 @keyframes ob-spot-pulse {
   0% {
     transform: scale(0.98);
@@ -8996,6 +9031,39 @@ html[data-reduce-motion="1"] .tob-analytics-anchor {
   gap: 6px;
 }
 
+/* Tombol sekunder/ghost di Tahap 5 saat Starter Prompt Chip tampil agar sorotan utama tertuju ke chip */
+.ob-spot-ghost-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1.5px solid #CBD5E1;
+  background: transparent;
+  color: #475569;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.ob-spot-ghost-btn:hover {
+  background: #F1F5F9;
+  border-color: #94A3B8;
+  color: #0F172A;
+}
+
+.ob-spot-ghost-btn:focus-visible {
+  outline: 2px solid #059669;
+  outline-offset: 2px;
+}
+
 /* --- Mode Gelap Spotlight Interaktif (WCAG AA >= 4.5:1) --- */
 [data-theme="dark"] .ob-spot-card,
 .dark .ob-spot-card {
@@ -9085,6 +9153,24 @@ html[data-reduce-motion="1"] .tob-analytics-anchor {
   border-color: rgba(52, 211, 153, 0.5) !important;
   color: #A7F3D0 !important;
 }
+[data-theme="dark"] .ob-spot-ghost-btn,
+.dark .ob-spot-ghost-btn {
+  background: transparent;
+  border-color: #3B4C6B;
+  color: #CBD5E1;
+}
+[data-theme="dark"] .ob-spot-ghost-btn:hover,
+.dark .ob-spot-ghost-btn:hover {
+  background: rgba(148, 163, 184, 0.14);
+  border-color: #64748B;
+  color: #F8FAFC;
+}
+[data-theme="dark"] .ob-spot-frame-tag,
+.dark .ob-spot-frame-tag {
+  background: #10B981;
+  color: #052E16;
+  border-color: #A7F3D0;
+}
 [data-theme="dark"] .ob-spot-tap-hint,
 .dark .ob-spot-tap-hint {
   color: #6EE7B7;
@@ -9133,7 +9219,8 @@ html[data-reduce-motion="1"] .tob-analytics-anchor {
     font-size: 13px;
   }
   .ob-spot-skip-btn,
-  .ob-spot-next-btn {
+  .ob-spot-next-btn,
+  .ob-spot-ghost-btn {
     min-height: 44px;
     padding: 8px 14px !important;
   }
@@ -9156,6 +9243,10 @@ html[data-reduce-motion="1"] .tob-analytics-anchor {
     opacity: 0.72;
     transform: none !important;
   }
+  .ob-spot-frame-tag {
+    animation: none !important;
+    transform: none !important;
+  }
   .ob-spot-frame,
   .ob-spot-card,
   .ob-spot-dot {
@@ -9167,6 +9258,11 @@ html[data-reduce-motion="true"] .ob-spot-ring,
 html[data-reduce-motion="1"] .ob-spot-ring {
   animation: none !important;
   opacity: 0.72;
+  transform: none !important;
+}
+html[data-reduce-motion="true"] .ob-spot-frame-tag,
+html[data-reduce-motion="1"] .ob-spot-frame-tag {
+  animation: none !important;
   transform: none !important;
 }
 html[data-reduce-motion="true"] .ob-spot-frame,

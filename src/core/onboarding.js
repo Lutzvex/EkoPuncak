@@ -1870,6 +1870,9 @@ window.EK = window.EkoPuncak;
       route: 'mountain',
       nextRoute: null,
       pauseOnModal: true,
+      padDesktop: 10,
+      padMobile: 8,
+      radiusPx: 18,
       kicker: 'TAHAP 2/5 · POS 1 MOUNT WYCHEPROOF',
       title: 'Kenali Pos 1 Gunung',
       waving: false,
@@ -1884,6 +1887,41 @@ window.EK = window.EkoPuncak;
         '[data-open-mountain="wycheproof"]',
         '.mtn-world-card',
       ],
+      resolveBounds: (target) => {
+        if (!target) return null;
+        const row = typeof target.closest === 'function' ? target.closest('.mtn-pos-row') : null;
+        if (!row) return target.getBoundingClientRect();
+        const pinEl =
+          row.querySelector('.mtn-pos-icon-btn[data-start-pos="1"]') ||
+          row.querySelector('.mtn-pos-icon-btn');
+        const cardEl = row.querySelector('.mtn-pos-info-card');
+        const nodes = [target, pinEl, cardEl].filter(
+          (el, idx, arr) => el && arr.indexOf(el) === idx && isSpotlightTargetVisible(el)
+        );
+        if (!nodes.length) return target.getBoundingClientRect();
+        let left = Infinity;
+        let top = Infinity;
+        let right = -Infinity;
+        let bottom = -Infinity;
+        for (const el of nodes) {
+          const r = el.getBoundingClientRect();
+          if (r.left < left) left = r.left;
+          if (r.top < top) top = r.top;
+          if (r.right > right) right = r.right;
+          if (r.bottom > bottom) bottom = r.bottom;
+        }
+        if (!Number.isFinite(left) || right <= left || bottom <= top) {
+          return target.getBoundingClientRect();
+        }
+        return {
+          left,
+          top,
+          right,
+          bottom,
+          width: right - left,
+          height: bottom - top,
+        };
+      },
     },
     {
       id: 'goto-learning',
@@ -1999,13 +2037,19 @@ window.EK = window.EkoPuncak;
       title: 'Coba Tanya EkoTutor AI',
       waving: false,
       mascot: ASSETS.map,
-      dialogHtml: 'Mentok di rumus atau jurnal? Coba ketuk <strong>pertanyaan cepat ini</strong> sekarang biar lihat langsung cara EkoTutor menjelaskan!',
-      tapHint: 'Ketuk chip pertanyaan yang disorot untuk langsung mencoba',
+      dialogHtml: 'Mentok di rumus atau jurnal? <strong>Ketuk pertanyaan yang disorot</strong> di bawah untuk langsung mencoba EkoTutor AI!',
+      fallbackDialogHtml: 'Mentok di rumus atau jurnal? Tanya langsung ke <strong>EkoTutor AI</strong> kapan saja — ketuk <strong>Selesaikan Tur</strong> untuk mengakhiri panduan.',
+      tapHint: 'Ketuk langsung chip pertanyaan terang di bawah',
+      frameTagText: 'Ketuk untuk mencoba',
+      ghostCta: 'Lewati & Selesaikan',
       primaryCta: 'Selesaikan Tur',
       selectors: [
         '[data-tutor-starter-chips]:not([hidden]) .tutor-starter-chip',
         '.tutor-starter-chip[data-chip]',
         '[data-chip]',
+        '.tutor-composer-card',
+        'textarea[data-chat-input]',
+        '.tutor-composer-dock',
         '#tutorInput',
         '.tutor-composer',
       ],
@@ -2126,6 +2170,11 @@ window.EK = window.EkoPuncak;
     return null;
   }
 
+  function isStarterChipElement(el) {
+    if (!el || typeof el.matches !== 'function') return false;
+    return el.matches('.tutor-starter-chip, .tutor-prompt-card[data-chip], [data-chip]');
+  }
+
   function openSpotlightCelebration() {
     const u = EK.u;
     if (!u || !document.body) return;
@@ -2201,6 +2250,7 @@ window.EK = window.EkoPuncak;
       try {
         if (rt.rafId) cancelAnimationFrame(rt.rafId);
         if (rt.settleTimer) clearTimeout(rt.settleTimer);
+        if (rt.settleTimer2) clearTimeout(rt.settleTimer2);
         if (rt.waitTimer) clearTimeout(rt.waitTimer);
         if (rt.clickAdvanceTimer) clearTimeout(rt.clickAdvanceTimer);
         if (rt.viewObserver) rt.viewObserver.disconnect();
@@ -2270,6 +2320,7 @@ window.EK = window.EkoPuncak;
       <div class="ob-spot-scrim ob-spot-scrim-right" data-ob-scrim="right" aria-hidden="true"></div>
       <div class="ob-spot-frame" data-ob-spot-frame aria-hidden="true">
         <span class="ob-spot-ring" aria-hidden="true"></span>
+        <span class="ob-spot-frame-tag" data-ob-spot-frame-tag hidden aria-hidden="true"></span>
       </div>
       <button type="button" class="ob-spot-global-skip" data-ob-spot-global-skip aria-label="Lewati Tur Interaktif">
         <i data-lucide="x" class="ic-xs" aria-hidden="true"></i>
@@ -2288,6 +2339,7 @@ window.EK = window.EkoPuncak;
     const scrimLeft = rootEl.querySelector('[data-ob-scrim="left"]');
     const scrimRight = rootEl.querySelector('[data-ob-scrim="right"]');
     const frameEl = rootEl.querySelector('[data-ob-spot-frame]');
+    const frameTagEl = rootEl.querySelector('[data-ob-spot-frame-tag]');
     const globalSkipBtn = rootEl.querySelector('[data-ob-spot-global-skip]');
     const cardEl = rootEl.querySelector('[data-ob-spot-card]');
     const arrowEl = rootEl.querySelector('[data-ob-spot-arrow]');
@@ -2303,12 +2355,15 @@ window.EK = window.EkoPuncak;
       scrimLeft,
       scrimRight,
       frameEl,
+      frameTagEl,
       cardEl,
       arrowEl,
       cardInnerEl,
       activeTargetEl: null,
+      lastTutorChipState: null,
       rafId: 0,
       settleTimer: null,
+      settleTimer2: null,
       waitTimer: null,
       clickAdvanceTimer: null,
       viewObserver: null,
@@ -2359,6 +2414,10 @@ window.EK = window.EkoPuncak;
         rt.scrimLeft.style.cssText = 'left:0;top:0;width:0;height:0;';
         rt.scrimRight.style.cssText = 'left:0;top:0;width:0;height:0;';
         rt.frameEl.style.display = 'none';
+        if (rt.frameTagEl) {
+          rt.frameTagEl.hidden = true;
+          rt.frameTagEl.textContent = '';
+        }
         return;
       }
 
@@ -2391,6 +2450,14 @@ window.EK = window.EkoPuncak;
       }
       rt.activeTargetEl = target;
 
+      // Sinkronkan variasi tombol & salinan Tahap 5 (chip terlihat -> ghost, chat tidak kosong -> primary) sebelum ukur kartu
+      if (step.id === 'tutor-chip') {
+        const hasStarterChipNow = Boolean(target && isStarterChipElement(target));
+        if (rt.lastTutorChipState !== hasStarterChipNow) {
+          renderCardContent(step, target);
+        }
+      }
+
       const vw = window.innerWidth || document.documentElement.clientWidth || 1280;
       const vh = window.innerHeight || document.documentElement.clientHeight || 800;
 
@@ -2416,8 +2483,13 @@ window.EK = window.EkoPuncak;
       }
 
       target.classList.add('ob-spot-target-active');
-      const rect = target.getBoundingClientRect();
-      const pad = isCompact ? 5 : 6;
+      const rect =
+        typeof step.resolveBounds === 'function'
+          ? step.resolveBounds(target) || target.getBoundingClientRect()
+          : target.getBoundingClientRect();
+      const pad = isCompact
+        ? (Number.isFinite(step.padMobile) ? step.padMobile : 5)
+        : (Number.isFinite(step.padDesktop) ? step.padDesktop : 6);
 
       const lensLeft = Math.max(4, Math.round(rect.left - pad));
       const lensTop = Math.max(4, Math.round(rect.top - pad));
@@ -2426,15 +2498,38 @@ window.EK = window.EkoPuncak;
       const lensW = Math.max(36, lensRight - lensLeft);
       const lensH = Math.max(36, lensBottom - lensTop);
 
-      let radiusPx = 14;
-      try {
-        const br = parseFloat(window.getComputedStyle(target).borderRadius);
-        if (Number.isFinite(br) && br > 0) radiusPx = Math.min(22, Math.max(10, Math.round(br + 4)));
-      } catch (e) {}
+      let radiusPx = Number.isFinite(step.radiusPx) ? step.radiusPx : 14;
+      if (!Number.isFinite(step.radiusPx)) {
+        try {
+          const br = parseFloat(window.getComputedStyle(target).borderRadius);
+          if (Number.isFinite(br) && br > 0) radiusPx = Math.min(22, Math.max(10, Math.round(br + 4)));
+        } catch (e) {}
+      }
 
       applyScrimAndFrame(lensLeft, lensTop, lensW, lensH, radiusPx, true);
       rt.frameEl.setAttribute('data-target-step', step.id);
 
+      const showFrameTag = Boolean(
+        step.id === 'tutor-chip' && target && isStarterChipElement(target) && step.frameTagText
+      );
+      if (rt.frameTagEl) {
+        if (showFrameTag) {
+          rt.frameTagEl.textContent = step.frameTagText;
+          rt.frameTagEl.hidden = false;
+          if (lensLeft + 180 > vw - 10) {
+            rt.frameTagEl.style.left = 'auto';
+            rt.frameTagEl.style.right = '0px';
+          } else {
+            rt.frameTagEl.style.left = '8px';
+            rt.frameTagEl.style.right = 'auto';
+          }
+        } else {
+          rt.frameTagEl.hidden = true;
+          rt.frameTagEl.textContent = '';
+        }
+      }
+
+      const gapTop = showFrameTag ? 40 : gap;
       const targetCenterX = lensLeft + lensW / 2;
       const targetCenterY = lensTop + lensH / 2;
       const spaceRight = vw - lensRight;
@@ -2455,12 +2550,12 @@ window.EK = window.EkoPuncak;
         placement = 'left';
         cardLeft = Math.max(margin, lensLeft - cardW - gap);
         cardTop = Math.max(topSafe, Math.min(vh - cardH - margin, Math.round(targetCenterY - cardH * 0.44)));
-      } else if (spaceAbove >= cardH + gap && (lensBottom > vh * 0.58 || spaceBelow < cardH + gap)) {
+      } else if (spaceAbove >= cardH + gapTop && (lensBottom > vh * 0.58 || spaceBelow < cardH + gap)) {
         placement = 'top';
         cardLeft = isCompact
           ? Math.round((vw - cardW) / 2)
           : Math.max(margin, Math.min(vw - cardW - margin, Math.round(targetCenterX - cardW / 2)));
-        cardTop = Math.max(topSafe, lensTop - cardH - gap);
+        cardTop = Math.max(topSafe, lensTop - cardH - gapTop);
       } else if (spaceBelow >= cardH + gap) {
         placement = 'bottom';
         cardLeft = isCompact
@@ -2480,7 +2575,7 @@ window.EK = window.EkoPuncak;
         cardLeft = Math.max(margin, Math.min(vw - cardW - margin, Math.round((vw - cardW) / 2)));
         cardTop =
           placement === 'top'
-            ? Math.max(topSafe, lensTop - cardH - 10)
+            ? Math.max(topSafe, lensTop - cardH - (showFrameTag ? 36 : 10))
             : Math.min(vh - cardH - margin, lensBottom + 10);
       }
 
@@ -2513,7 +2608,7 @@ window.EK = window.EkoPuncak;
       renderCurrentStep();
     };
 
-    const renderCardContent = (step) => {
+    const renderCardContent = (step, resolvedTarget = null) => {
       const stageNum = step.stageNum;
       const stageTotal = step.stageTotal;
 
@@ -2532,9 +2627,38 @@ window.EK = window.EkoPuncak;
             <img src="${step.mascot}" alt="" class="ob-spot-mascot-img ob-raka-breathe" width="76" height="108" decoding="async" />
           </div>`;
 
-      const ctaLabel = step.primaryCta || step.fallbackCta || 'Lanjut';
-      const ctaIcon = step.isFinalStep ? 'flag' : 'arrow-right';
+      const isTutorChipStep = step.id === 'tutor-chip';
+      let hasStarterChip = false;
+      if (isTutorChipStep) {
+        const probeTarget = resolvedTarget || findVisibleSpotlightTarget(step);
+        hasStarterChip = Boolean(probeTarget && isStarterChipElement(probeTarget));
+        rt.lastTutorChipState = hasStarterChip;
+      } else {
+        rt.lastTutorChipState = null;
+      }
+
+      const dialogHtml =
+        isTutorChipStep && !hasStarterChip && step.fallbackDialogHtml
+          ? step.fallbackDialogHtml
+          : step.dialogHtml;
+      const tapHint = isTutorChipStep && !hasStarterChip ? '' : step.tapHint || '';
+
       const isNavStep = Boolean(step.nextRoute);
+      let actionBtnHtml = '';
+      if (isTutorChipStep && hasStarterChip) {
+        actionBtnHtml = `
+          <button type="button" class="ob-spot-ghost-btn" data-ob-spot-next data-cta-variant="ghost">
+            <span>${u.esc(step.ghostCta || 'Lewati & Selesaikan')}</span>
+          </button>`;
+      } else {
+        const ctaLabel = step.primaryCta || step.fallbackCta || 'Lanjut';
+        const ctaIcon = step.isFinalStep ? 'flag' : 'arrow-right';
+        actionBtnHtml = `
+          <button type="button" class="btn ${isNavStep ? 'btn-white' : 'btn-primary'} btn-sm ob-spot-next-btn${isNavStep ? ' is-nav-cta' : ''}" data-ob-spot-next data-cta-variant="${isNavStep ? 'nav' : 'primary'}">
+            <span>${u.esc(ctaLabel)}</span>
+            <i data-lucide="${ctaIcon}" class="ic-xs" aria-hidden="true"></i>
+          </button>`;
+      }
 
       rt.cardInnerEl.innerHTML = `
         <div class="ob-spot-top">
@@ -2548,8 +2672,8 @@ window.EK = window.EkoPuncak;
           ${mascotHtml}
           <div class="ob-spot-copy">
             <h3 class="ob-spot-title">${u.esc(step.title)}</h3>
-            <p class="ob-spot-dialog">${step.dialogHtml}</p>
-            ${step.tapHint ? `<p class="ob-spot-tap-hint"><i data-lucide="mouse-pointer-click" class="ic-xs" aria-hidden="true"></i><span>${u.esc(step.tapHint)}</span></p>` : ''}
+            <p class="ob-spot-dialog">${dialogHtml}</p>
+            ${tapHint ? `<p class="ob-spot-tap-hint"><i data-lucide="mouse-pointer-click" class="ic-xs" aria-hidden="true"></i><span>${u.esc(tapHint)}</span></p>` : ''}
           </div>
         </div>
 
@@ -2560,10 +2684,7 @@ window.EK = window.EkoPuncak;
               return `<span class="ob-spot-dot${s === stageNum ? ' is-active' : s < stageNum ? ' is-done' : ''}"></span>`;
             }).join('')}
           </div>
-          <button type="button" class="btn ${isNavStep ? 'btn-white' : 'btn-primary'} btn-sm ob-spot-next-btn${isNavStep ? ' is-nav-cta' : ''}" data-ob-spot-next>
-            <span>${u.esc(ctaLabel)}</span>
-            <i data-lucide="${ctaIcon}" class="ic-xs" aria-hidden="true"></i>
-          </button>
+          ${actionBtnHtml}
         </div>
       `;
 
@@ -2610,7 +2731,10 @@ window.EK = window.EkoPuncak;
             rt.viewObserver = null;
           }
           if (!isInsideFixedContainer(target)) {
-            const r = target.getBoundingClientRect();
+            const r =
+              typeof step.resolveBounds === 'function'
+                ? step.resolveBounds(target) || target.getBoundingClientRect()
+                : target.getBoundingClientRect();
             const vh = window.innerHeight || document.documentElement.clientHeight || 800;
             if (r.top < 72 || r.bottom > vh - 40) {
               try {
@@ -2624,7 +2748,11 @@ window.EK = window.EkoPuncak;
           }
           positionCurrentStep();
           if (rt.settleTimer) clearTimeout(rt.settleTimer);
+          if (rt.settleTimer2) clearTimeout(rt.settleTimer2);
           rt.settleTimer = setTimeout(() => positionCurrentStep(), 220);
+          if (step.id === 'tutor-chip') {
+            rt.settleTimer2 = setTimeout(() => positionCurrentStep(), 550);
+          }
           return;
         }
 
@@ -2722,6 +2850,7 @@ window.EK = window.EkoPuncak;
       if (!clickedInsideTarget) return;
 
       if (step.completeOnTargetClick) {
+        if (!closestChip && !isStarterChipElement(liveTarget)) return;
         // Biarkan klik asli menembus ke starter chip EkoTutor AI lalu tampilkan selebrasi penutup!
         if (rt.clickAdvanceTimer) clearTimeout(rt.clickAdvanceTimer);
         rt.clickAdvanceTimer = setTimeout(() => {
