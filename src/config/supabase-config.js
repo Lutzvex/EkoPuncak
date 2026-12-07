@@ -56,6 +56,7 @@ window.EK = window.EkoPuncak;
       classMessages: 'class_messages',
       classLiveSessions: 'class_live_sessions',
       classLiveAttendance: 'class_live_attendance',
+      solunaProgress: 'soluna_progress',
     }),
   });
 })();

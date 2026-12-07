@@ -1,0 +1,41 @@
+{
+  "name": "ekopuncak-web",
+  "version": "1.4.0",
+  "private": true,
+  "description": "EkoPuncak — Platform Gamifikasi & Kurikulum Ekonomi SMA dengan Soluna 3D AI Study Buddy",
+  "scripts": {
+    "dev": "node scripts/dev-server.mjs",
+    "dev:soluna": "vite",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src/features/soluna vite.config.mts",
+    "build": "tsc --noEmit && vite build",
+    "build:soluna": "vite build",
+    "audit:security": "node scripts/preprod-security-audit.mjs --offline",
+    "validate:bank": "node scripts/validate-question-bank.mjs"
+  },
+  "dependencies": {
+    "@google/genai": "^3.7.0",
+    "@pixiv/three-vrm": "^3.6.1",
+    "@pixiv/three-vrm-animation": "^3.6.1",
+    "@types/three": "^0.187.0",
+    "lucide-react": "^1.88.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "eslint": "^10.16.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^16.0.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.74.0",
+    "vite": "^8.4.1"
+  }
+}

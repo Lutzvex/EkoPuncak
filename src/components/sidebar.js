@@ -12,6 +12,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     mountain: 'nav.mountain',
     'question-bank': 'nav.questionBank',
     tutor: 'nav.tutor',
+    soluna: 'nav.soluna',
     room: 'nav.room',
     leaderboard: 'nav.leaderboard',
     settings: 'nav.settings',
@@ -22,6 +23,11 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     'teacher-grades': 'nav.teacherGrades',
     'teacher-announcements': 'nav.teacherAnnouncements',
     'teacher-profile': 'nav.teacherProfile',
+  };
+
+  const ROUTE_DESCRIPTION_KEYS = {
+    soluna: 'nav.solunaDesc',
+    room: 'nav.roomDesc',
   };
 
   const sidebar = {
@@ -123,11 +129,17 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       u.$$('#nav .nav-link').forEach((link) => {
         const route = link.getAttribute('data-route') || (link.dataset && link.dataset.route) || '';
         const i18nKey = ROUTE_TOOLTIP_KEYS[route];
+        const descKey = ROUTE_DESCRIPTION_KEYS[route];
         const textSpan = u.$('.nav-text', link) || u.$('[data-i18n]', link);
         const label = (i18nKey && t(i18nKey)) || (textSpan && textSpan.textContent && textSpan.textContent.trim()) || link.getAttribute('data-tooltip') || route;
+        const rawDesc = descKey ? t(descKey) : '';
+        const desc = rawDesc && rawDesc !== descKey ? rawDesc : '';
         if (label) {
-          link.setAttribute('data-tooltip', label);
-          link.setAttribute('aria-label', label);
+          link.setAttribute('data-tooltip', desc ? `${label} — ${desc}` : label);
+          link.setAttribute('aria-label', desc ? `${label}: ${desc}` : label);
+          if (desc) {
+            link.setAttribute('title', desc);
+          }
         }
       });
     },

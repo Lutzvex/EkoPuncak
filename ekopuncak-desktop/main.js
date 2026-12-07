@@ -5,7 +5,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { app, BrowserWindow, dialog, ipcMain, protocol, session, shell } = require('electron');
+const { app, BrowserWindow, desktopCapturer, dialog, ipcMain, protocol, session, shell } = require('electron');
 
 const APP_SCHEME = 'app';
 const APP_HOST = 'ekopuncak';
@@ -64,6 +64,8 @@ const MIME_TYPES = Object.freeze({
   '.ogg': 'audio/ogg',
   '.m4a': 'audio/mp4',
   '.pdf': 'application/pdf',
+  '.vrm': 'model/gltf-binary',
+  '.glb': 'model/gltf-binary',
 });
 
 /* Wajib didaftarkan sebelum app.whenReady() */
@@ -524,6 +526,8 @@ function resolveSafeWebDistFile(rawPathname) {
     mappedPath = '/app.html';
   } else if (cleanRoute === '/login' || cleanRoute === '/login/') {
     mappedPath = '/login.html';
+  } else if (cleanRoute === '/soluna' || cleanRoute === '/soluna/') {
+    mappedPath = '/soluna.html';
   } else if (cleanRoute === '/privacy' || cleanRoute === '/privacy/') {
     mappedPath = '/privacy.html';
   } else if (cleanRoute === '/terms' || cleanRoute === '/terms/') {
@@ -919,6 +923,68 @@ function setupYoutubeEmbedHeaders() {
   );
 }
 
+const ALLOWED_MEDIA_PERMISSIONS = new Set([
+  'media',
+  'audioCapture',
+  'videoCapture',
+  'display-capture',
+  'microphone',
+  'camera',
+  'mediaKeySystem',
+]);
+
+function isTrustedDesktopAppOrigin(rawUrl) {
+  const str = String(rawUrl || '').trim().toLowerCase();
+  return str === APP_ORIGIN || str.startsWith(`${APP_ORIGIN}/`);
+}
+
+function setupMediaAndScreenPermissions() {
+  const ses = session.defaultSession;
+  if (!ses) return;
+
+  // Izinkan mikrofon, kamera, dan screen share khusus dari origin app://ekopuncak (termasuk /soluna)
+  ses.setPermissionRequestHandler((webContents, permission, callback, details) => {
+    const reqUrl = (details && details.requestingUrl) || (webContents && webContents.getURL()) || '';
+    const allowed = ALLOWED_MEDIA_PERMISSIONS.has(permission) && isTrustedDesktopAppOrigin(reqUrl);
+    callback(allowed);
+  });
+
+  ses.setPermissionCheckHandler((webContents, permission, requestingOrigin) => {
+    const originToCheck = requestingOrigin || (webContents && webContents.getURL()) || '';
+    return ALLOWED_MEDIA_PERMISSIONS.has(permission) && isTrustedDesktopAppOrigin(originToCheck);
+  });
+
+  // Izinkan navigator.mediaDevices.getDisplayMedia() pada halaman /soluna untuk Share Screen ke Gemini Live
+  if (typeof ses.setDisplayMediaRequestHandler === 'function') {
+    ses.setDisplayMediaRequestHandler((request, callback) => {
+      const originUrl =
+        (request && request.frame && request.frame.url) ||
+        (request && request.securityOrigin) ||
+        '';
+      if (!isTrustedDesktopAppOrigin(originUrl)) {
+        callback({});
+        return;
+      }
+
+      desktopCapturer
+        .getSources({ types: ['screen', 'window'] })
+        .then((sources) => {
+          if (Array.isArray(sources) && sources.length > 0 && sources[0]) {
+            callback({ video: sources[0] });
+          } else {
+            callback({});
+          }
+        })
+        .catch((err) => {
+          appendDesktopLog('WARN', 'desktopCapturer gagal mengambil sumber layar', {
+            error: err && err.message,
+          });
+          callback({});
+        });
+    });
+  }
+}
+
 const initialDeepLink = extractDeepLinkUrl(process.argv);
 if (initialDeepLink) {
   pendingAuthCallbackUrl = initialDeepLink;
@@ -959,6 +1025,7 @@ if (!gotSingleInstanceLock) {
     registerAppProtocol();
     registerAuthIpcHandlers();
     setupYoutubeEmbedHeaders();
+    setupMediaAndScreenPermissions();
     await ensureCleanCacheOnStartup();
     const win = createMainWindow();
     setupAutoUpdater(win);

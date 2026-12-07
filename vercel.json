@@ -1,9 +1,12 @@
 {
   "version": 2,
+  "framework": null,
+  "buildCommand": "npm run build",
+  "outputDirectory": ".",
   "cleanUrls": false,
   "trailingSlash": false,
   "functions": {
-    "api/*.js": {
+    "api/**/*.js": {
       "maxDuration": 25
     }
   },
@@ -14,7 +17,7 @@
         { "key": "X-Content-Type-Options", "value": "nosniff" },
         { "key": "X-Frame-Options", "value": "SAMEORIGIN" },
         { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
-        { "key": "Permissions-Policy", "value": "camera=(self), microphone=(self), geolocation=()" },
+        { "key": "Permissions-Policy", "value": "camera=(self), microphone=(self), display-capture=(self), geolocation=()" },
         { "key": "Strict-Transport-Security", "value": "max-age=31536000; includeSubDomains" }
       ]
     },
@@ -38,7 +41,10 @@
     }
   ],
   "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/$1" },
     { "source": "/app", "destination": "/app.html" },
+    { "source": "/soluna", "destination": "/soluna.html" },
+    { "source": "/models/(.*)", "destination": "/public/models/$1" },
     { "source": "/login", "destination": "/login.html" },
     { "source": "/privacy", "destination": "/privacy.html" },
     { "source": "/terms", "destination": "/terms.html" }

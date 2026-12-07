@@ -1,0 +1,61 @@
+@import "tailwindcss";
+@source "./";
+
+/* Stylesheet terisolasi khusus halaman /soluna — tidak menimpa tema global EkoPuncak */
+html[data-page-scope="soluna"],
+html[data-page-scope="soluna"] body {
+  --soluna-bg: #050814;
+  --soluna-fg: #f1f5f9;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--soluna-bg);
+  color: var(--soluna-fg);
+  color-scheme: dark;
+  font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.soluna-root {
+  color-scheme: dark;
+}
+
+@keyframes soluna-delta-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(4px) scale(0.92);
+  }
+  16% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  78% {
+    opacity: 1;
+    transform: translateY(-1px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+}
+
+@keyframes soluna-panel-in {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.soluna-root .animate-delta-pop {
+  animation: soluna-delta-pop 3.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.soluna-root .animate-panel-in {
+  animation: soluna-panel-in 0.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}

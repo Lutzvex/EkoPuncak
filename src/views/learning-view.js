@@ -85,6 +85,12 @@ EK.views = EK.views || {};
       return lib && typeof lib.getTextbookForChapter === 'function' ? lib.getTextbookForChapter(ch && ch.id) : null;
     };
     const isPdfDone = (id) => Boolean(store.isPdfRead && store.isPdfRead(id));
+    const buildSolunaDrillHref = (chObj) => {
+      const baseTitle = String((chObj && chObj.title) || '').trim();
+      const gradeNum = Number(chObj && (chObj.kelas || chObj.grade_level)) || getGrade();
+      const topicStr = baseTitle ? `${baseTitle} (Ekonomi Kelas ${gradeNum})` : `Ekonomi Kelas ${gradeNum}`;
+      return `/soluna?topic=${encodeURIComponent(topicStr)}&mode=drill`;
+    };
 
     let tab = EK.selectedLearningTab === 'pdfs' ? 'pdfs' : 'curriculum'; // 'curriculum' | 'pdfs'
     let openChapterId = EK.selectedChapter || null;
@@ -141,6 +147,7 @@ EK.views = EK.views || {};
       const readDone = Boolean(st.read);
       const rawVideos = Array.isArray(rawCh.videos) && rawCh.videos.length ? rawCh.videos : [];
       const curRawVid = rawVideos.find((v) => v.id === activeVideoId) || rawVideos[0];
+      const solunaDrillHref = buildSolunaDrillHref(rawCh);
 
       root.innerHTML = `
         <div class="view-enter stack-6 ${gCls}">
@@ -385,10 +392,15 @@ EK.views = EK.views || {};
                     <i data-lucide="circle-check"></i>
                     <span>${u.esc(st.read ? t('learn.articleMarkedDone') : t('learn.markArticleDone'))}</span>
                   </button>
-                  ${mappedTb ? `
-                    <button type="button" data-open-textbook="${mappedTb.id}" class="btn btn-tint">
-                      <i data-lucide="book-open"></i><span>${u.esc(t('learn.readChapterPdf'))}</span>
-                    </button>` : ''}
+                  <div class="flex items-center flex-wrap gap-2">
+                    <a href="${u.esc(solunaDrillHref)}" class="btn btn-sky">
+                      <i data-lucide="sun-moon"></i><span>${u.esc(t('learn.solunaDrillBtn'))}</span>
+                    </a>
+                    ${mappedTb ? `
+                      <button type="button" data-open-textbook="${mappedTb.id}" class="btn btn-tint">
+                        <i data-lucide="book-open"></i><span>${u.esc(t('learn.readChapterPdf'))}</span>
+                      </button>` : ''}
+                  </div>
                 </div>
               </article>
 
@@ -441,6 +453,19 @@ EK.views = EK.views || {};
                 <button data-ask-tutor="Jelaskan konsep utama ${u.esc(rawCh.title)} (${u.esc((Array.isArray(rawCh.subtopics) && rawCh.subtopics.length ? rawCh.subtopics : rawCh.tags).join(', '))}) beserta 1 contoh soal latihan A–E" class="btn btn-tint btn-block mt-4">
                   <i data-lucide="message-circle"></i><span>${u.esc(t('common.askAi'))}</span>
                 </button>
+              </div>
+
+              <div class="card card-pad t-sky">
+                <div class="flex items-center gap-3">
+                  <div class="ic-box solid"><i data-lucide="sun-moon"></i></div>
+                  <div class="min-w-0">
+                    <div class="fw-8 c-ink">${u.esc(t('learn.solunaCardTitle'))}</div>
+                    <div class="t-xs fw-6 c-muted">${u.esc(t('learn.solunaCardSub'))}</div>
+                  </div>
+                </div>
+                <a href="${u.esc(solunaDrillHref)}" class="btn btn-sky btn-block mt-4">
+                  <i data-lucide="sun-moon"></i><span>${u.esc(t('learn.solunaDrillBtn'))}</span>
+                </a>
               </div>
             </div>
           </div>
@@ -870,10 +895,13 @@ EK.views = EK.views || {};
                               <span><i data-lucide="book-open"></i>${mappedTb ? u.esc(locTb(mappedTb, 'bookPageRange')) : 'PDF'}</span>
                             </div>
                             <div class="prog sm"><span style="width:${pct}%"></span></div>
-                            <div class="flex items-center gap-2 pt-1">
+                            <div class="flex items-center gap-2 pt-1 flex-wrap">
                               <button data-open-ch="${ch.id}" class="btn btn-tint btn-sm flex-1">
                                 <i data-lucide="play-circle"></i><span>${u.esc(t('learn.openMaterialVideos', { count: chVids.length }))}</span>
                               </button>
+                              <a href="${u.esc(buildSolunaDrillHref(rawCh))}" class="btn btn-white btn-sm" title="${u.esc(t('learn.solunaDrillBtn'))}" aria-label="${u.esc(t('learn.solunaDrillBtn'))}">
+                                <i data-lucide="sun-moon" class="ic-xs"></i><span>Soluna</span>
+                              </a>
                             </div>
                           </div>
                         </div>`;

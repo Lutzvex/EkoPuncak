@@ -684,10 +684,11 @@ window.EK = window.EkoPuncak;
     currentLang = state.code;
     applyDocumentAttributes(currentLang);
     if (typeof document !== 'undefined') {
+      // Terapkan terjemahan seketika pada DOM shell (#sidebar, #topbar, #bottomNav) yang sudah diparse
+      // agar tidak ada jeda/flash teks bahasa Inggris saat skrip modul lain masih dimuat.
+      applyDom(document);
       if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', () => applyDom(document), { once: true });
-      } else {
-        applyDom(document);
       }
     }
     return getMeta(currentLang);

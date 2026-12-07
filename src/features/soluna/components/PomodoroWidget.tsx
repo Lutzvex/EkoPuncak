@@ -1,0 +1,210 @@
+import { ArrowLeft, Coffee, Flame, Pause, Play, RotateCcw } from "lucide-react";
+import {
+  CHARACTER_PROFILES,
+  CharacterId,
+  POMODORO_DURATIONS,
+  PomodoroMode,
+  PomodoroState,
+} from "../types/soluna";
+
+export interface PomodoroWidgetProps {
+  activeCharacter: CharacterId;
+  onSelectCharacter: (character: CharacterId) => void;
+  pomodoro: PomodoroState;
+  onToggleRun: () => void;
+  onReset: () => void;
+  onSwitchMode: (mode: PomodoroMode) => void;
+  onBackToEkoPuncak: () => void;
+}
+
+function formatClock(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
+export default function PomodoroWidget({
+  activeCharacter,
+  onSelectCharacter,
+  pomodoro,
+  onToggleRun,
+  onReset,
+  onSwitchMode,
+  onBackToEkoPuncak,
+}: PomodoroWidgetProps) {
+  const profile = CHARACTER_PROFILES[activeCharacter];
+  const totalDuration = POMODORO_DURATIONS[pomodoro.mode];
+  const progressRatio =
+    totalDuration > 0
+      ? Math.max(
+          0,
+          Math.min(1, (totalDuration - pomodoro.timeLeftSeconds) / totalDuration)
+        )
+      : 0;
+
+  const isFocus = pomodoro.mode === "focus";
+
+  return (
+    <>
+      {/* Tombol navigasi halus Kembali ke EkoPuncak (Desktop / Tablet di pojok kiri atas) */}
+      <button
+        type="button"
+        onClick={onBackToEkoPuncak}
+        title="Kembali ke Dashboard EkoPuncak"
+        aria-label="Kembali ke EkoPuncak"
+        className="pointer-events-auto fixed top-3.5 left-4 z-40 hidden cursor-pointer items-center gap-2 rounded-full border border-white/10 bg-slate-950/65 px-3.5 py-2 text-xs font-medium text-slate-200 shadow-2xl backdrop-blur-xl transition hover:border-emerald-400/40 hover:bg-slate-900/85 hover:text-white md:inline-flex"
+      >
+        <ArrowLeft className="h-3.5 w-3.5 text-emerald-400" />
+        <span>Kembali ke EkoPuncak</span>
+      </button>
+
+      <header className="pointer-events-none fixed top-3.5 right-0 left-0 z-30 flex justify-center px-3">
+        <div className="pointer-events-auto relative flex w-full max-w-[600px] flex-col gap-2.5 rounded-2xl border border-white/10 bg-slate-950/65 px-4 py-2.5 shadow-2xl backdrop-blur-xl sm:w-auto sm:flex-row sm:items-center sm:gap-3.5 sm:rounded-full sm:px-5 sm:py-2">
+          {/* Brand, Back Mobile & Switcher Karakter */}
+          <div className="flex items-center justify-between gap-2.5 sm:justify-start">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onBackToEkoPuncak}
+                title="Kembali ke EkoPuncak"
+                aria-label="Kembali ke EkoPuncak"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-white/10 bg-white/[0.05] px-2 py-1 text-[11px] font-medium text-slate-200 transition hover:border-emerald-400/40 hover:bg-white/12 hover:text-white md:hidden"
+              >
+                <ArrowLeft className="h-3 w-3 text-emerald-400" />
+                <span>EkoPuncak</span>
+              </button>
+
+              <span className="text-[11px] font-bold tracking-[0.26em] text-slate-200/90 uppercase">
+                Soluna
+              </span>
+            </div>
+
+            <div
+              className="flex items-center rounded-full border border-white/10 bg-white/[0.04] p-0.5"
+              role="tablist"
+              aria-label="Pilih karakter pendamping"
+            >
+              {(["luna", "ren"] as CharacterId[]).map((charId) => {
+                const selected = activeCharacter === charId;
+                const prof = CHARACTER_PROFILES[charId];
+                return (
+                  <button
+                    key={charId}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    onClick={() => onSelectCharacter(charId)}
+                    className={`flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition ${
+                      selected
+                        ? prof.accentPillActiveClass
+                        : "text-slate-400 hover:text-slate-200"
+                    }`}
+                  >
+                    <span
+                      className="h-1.5 w-1.5 rounded-full transition-colors"
+                      style={{
+                        backgroundColor: selected ? prof.accentHex : "#64748b",
+                      }}
+                    />
+                    {prof.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Pembatas vertikal halus (desktop) */}
+          <div className="hidden h-5 w-px bg-white/10 sm:block" />
+
+          {/* Switch Mode + Timer + Kontrol */}
+          <div className="flex items-center justify-between gap-2.5 sm:gap-3">
+            <div className="flex items-center rounded-full border border-white/10 bg-white/[0.04] p-0.5 text-[11px]">
+              <button
+                type="button"
+                onClick={() => onSwitchMode("focus")}
+                className={`flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 font-medium transition ${
+                  isFocus
+                    ? profile.accentPillActiveClass
+                    : "text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                <Flame className="h-3 w-3" />
+                <span>Fokus</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onSwitchMode("break")}
+                className={`flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 font-medium transition ${
+                  !isFocus
+                    ? "bg-emerald-500/20 text-emerald-100 ring-1 ring-emerald-400/40"
+                    : "text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                <Coffee className="h-3 w-3" />
+                <span>Istirahat</span>
+              </button>
+            </div>
+
+            <span
+              className={`font-mono text-xl font-semibold tracking-tight tabular-nums ${
+                isFocus ? "text-slate-50" : "text-emerald-200"
+              }`}
+            >
+              {formatClock(pomodoro.timeLeftSeconds)}
+            </span>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={onToggleRun}
+                aria-label={pomodoro.isRunning ? "Jeda timer" : "Mulai timer"}
+                className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition ${
+                  pomodoro.isRunning
+                    ? "bg-white/12 text-slate-100 hover:bg-white/20"
+                    : isFocus
+                      ? profile.accentButtonClass
+                      : "bg-emerald-400 text-slate-950 shadow-md shadow-emerald-400/25 hover:bg-emerald-300"
+                }`}
+              >
+                {pomodoro.isRunning ? (
+                  <>
+                    <Pause className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Jeda</span>
+                  </>
+                ) : (
+                  <>
+                    <Play className="h-3.5 w-3.5 fill-current" />
+                    <span className="hidden sm:inline">Mulai</span>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={onReset}
+                title="Reset timer"
+                aria-label="Reset timer"
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-slate-300 transition hover:bg-white/12 hover:text-white"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Garis progress tipis di tepi bawah pill */}
+          <div className="pointer-events-none absolute right-5 bottom-0 left-5 h-[2px] overflow-hidden rounded-full bg-white/8">
+            <div
+              className={`h-full bg-gradient-to-r transition-all duration-500 ${
+                isFocus
+                  ? profile.accentProgressGradient
+                  : "from-emerald-400 to-teal-300"
+              }`}
+              style={{ width: `${progressRatio * 100}%` }}
+            />
+          </div>
+        </div>
+      </header>
+    </>
+  );
+}

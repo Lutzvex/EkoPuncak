@@ -37,6 +37,8 @@ const MIME_TYPES = Object.freeze({
   '.ogg': 'audio/ogg',
   '.webm': 'audio/webm',
   '.pdf': 'application/pdf',
+  '.vrm': 'model/gltf-binary',
+  '.glb': 'model/gltf-binary',
   '.txt': 'text/plain; charset=utf-8',
   '.md': 'text/markdown; charset=utf-8',
 });
@@ -79,6 +81,8 @@ const require = createRequire(import.meta.url);
 const API_ROUTES = {
   '/api/ekotutor': path.join(ROOT_DIR, 'api', 'ekotutor.js'),
   '/api/ekotutor-transcribe': path.join(ROOT_DIR, 'api', 'ekotutor-transcribe.js'),
+  '/api/ekotutor-voice': path.join(ROOT_DIR, 'api', 'ekotutor-voice.js'),
+  '/api/soluna/token': path.join(ROOT_DIR, 'api', 'soluna', 'token.js'),
 };
 
 function readBodyBuffer(req, maxBytes) {
@@ -198,6 +202,7 @@ function resolveStaticFile(pathname) {
   let target = pathname;
   if (target === '/' || target === '') target = '/index.html';
   else if (target === '/app' || target === '/app/') target = '/app.html';
+  else if (target === '/soluna' || target === '/soluna/') target = '/soluna.html';
   else if (target === '/login' || target === '/login/' || target === '/register' || target === '/register/') {
     target = '/login.html';
   }
@@ -215,6 +220,14 @@ function resolveStaticFile(pathname) {
 
   if (fs.existsSync(absPath) && fs.statSync(absPath).isFile()) {
     return absPath;
+  }
+  const publicAbsPath = path.resolve(ROOT_DIR, 'public', `.${decoded}`);
+  if (
+    publicAbsPath.startsWith(path.join(ROOT_DIR, 'public')) &&
+    fs.existsSync(publicAbsPath) &&
+    fs.statSync(publicAbsPath).isFile()
+  ) {
+    return publicAbsPath;
   }
   if (!path.extname(absPath)) {
     const htmlAlt = `${absPath}.html`;
@@ -280,6 +293,7 @@ server.listen(PORT, '127.0.0.1', () => {
   console.log('==================================================================');
   console.log(` EkoPuncak Local Dev Server aktif di: http://localhost:${PORT}`);
   console.log(` App  : http://localhost:${PORT}/app`);
+  console.log(` Soluna: http://localhost:${PORT}/soluna`);
   console.log(` Login: http://localhost:${PORT}/login`);
   console.log(` Env  : .env (${loadedDotEnv}) + .env.local (${loadedLocalEnv}) | GROQ=${groqReady ? 'OK' : 'MISSING'} | GEMINI=${geminiReady ? 'OK' : 'OPT'} | SUPABASE_ANON=${sbAnonReady ? 'OK' : 'MISSING'}`);
   console.log('==================================================================');

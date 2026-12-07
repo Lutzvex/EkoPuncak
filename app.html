@@ -144,8 +144,8 @@
   <!-- Modular Stylesheets -->
   <link rel="stylesheet" href="assets/css/core-theme.css?v=9.5" />
   <link rel="stylesheet" href="assets/css/components-3d.css?v=9.1" />
-  <link rel="stylesheet" href="assets/css/app-views.css?v=10.4" />
-  <link rel="stylesheet" href="assets/css/theme-system.css?v=10.2" />
+  <link rel="stylesheet" href="assets/css/app-views.css?v=10.5" />
+  <link rel="stylesheet" href="assets/css/theme-system.css?v=10.3" />
 
   <!-- Ikon Lokal + Cadangan CDN -->
   <script src="assets/vendor/lucide.min.js"></script>
@@ -177,13 +177,14 @@
 
       <nav class="nav" id="nav">
         <div class="nav-label" data-i18n="nav.section.learn">Belajar</div>
-        <a href="#dashboard" data-route="dashboard" data-tooltip="Beranda" class="nav-link t-green"><span class="nav-ic"><i data-lucide="house"></i></span><span class="nav-text" data-i18n="nav.dashboard">Dashboard</span></a>
+        <a href="#dashboard" data-route="dashboard" data-tooltip="Beranda" class="nav-link t-green"><span class="nav-ic"><i data-lucide="house"></i></span><span class="nav-text" data-i18n="nav.dashboard">Beranda</span></a>
         <a href="#learning" data-route="learning" data-tooltip="Belajar &amp; Materi" class="nav-link t-sky"><span class="nav-ic"><i data-lucide="book-open"></i></span><span class="nav-text" data-i18n="nav.learning">Belajar &amp; Materi</span></a>
         <a href="#mountain" data-route="mountain" data-tooltip="Naik Gunung" class="nav-link t-indigo"><span class="nav-ic"><i data-lucide="mountain"></i></span><span class="nav-text" data-i18n="nav.mountain">Naik Gunung</span><span class="nav-tag" data-i18n="nav.tagFun">Seru</span></a>
         <a href="#question-bank" data-route="question-bank" data-tooltip="Bank Soal HOTS" class="nav-link t-green"><span class="nav-ic"><i data-lucide="book-open-check"></i></span><span class="nav-text" data-i18n="nav.questionBank">Bank Soal HOTS</span></a>
-        <a href="#tutor" data-route="tutor" data-tooltip="EkoTutor AI" class="nav-link t-violet"><span class="nav-ic"><i data-lucide="bot"></i></span><span class="nav-text" data-i18n="nav.tutor">AI Tutor</span></a>
+        <a href="#tutor" data-route="tutor" data-tooltip="EkoTutor AI" class="nav-link t-violet"><span class="nav-ic"><i data-lucide="bot"></i></span><span class="nav-text" data-i18n="nav.tutor">EkoTutor AI</span></a>
+        <a href="/soluna" data-route="soluna" data-tooltip="Soluna — Belajar &amp; kuis lisan bareng AI 3D (Pomodoro, Live Voice, Drill)" title="Belajar &amp; kuis lisan bareng AI 3D (Pomodoro, Live Voice, Drill)" class="nav-link t-sky"><span class="nav-ic"><i data-lucide="sun-moon"></i></span><span class="nav-text" data-i18n="nav.soluna">Soluna</span><span class="nav-tag nav-tag-3d" data-no-translate="true">3D</span></a>
         <div class="nav-label" data-i18n="nav.section.community">Komunitas</div>
-        <a href="#room" data-route="room" data-tooltip="Ruang Belajar" class="nav-link t-pink"><span class="nav-ic"><i data-lucide="users"></i></span><span class="nav-text" data-i18n="nav.room">Study Room</span></a>
+        <a href="#room" data-route="room" data-tooltip="Ruang Belajar — Belajar bareng teman &amp; ruang komunitas" title="Belajar bareng teman &amp; ruang komunitas" class="nav-link t-pink"><span class="nav-ic"><i data-lucide="users"></i></span><span class="nav-text" data-i18n="nav.room">Ruang Belajar</span></a>
         <a href="#leaderboard" data-route="leaderboard" data-tooltip="Tantangan &amp; Peringkat" class="nav-link t-gold"><span class="nav-ic"><i data-lucide="trophy"></i></span><span class="nav-text" data-i18n="nav.leaderboard">Tantangan &amp; Peringkat</span></a>
         <div class="nav-label" data-i18n="nav.section.system">Sistem &amp; Akun</div>
         <a href="#settings" data-route="settings" data-tooltip="Pengaturan" class="nav-link t-green"><span class="nav-ic"><i data-lucide="settings"></i></span><span class="nav-text" data-i18n="nav.settings">Pengaturan</span></a>
@@ -207,7 +208,7 @@
           </div>
           <div class="topbar-title flex-1">
             <div class="crumb" id="pageCrumb">EkoPuncak</div>
-            <h1 id="pageTitle">Dashboard</h1>
+            <h1 id="pageTitle" data-i18n="nav.dashboard">Beranda</h1>
           </div>
           <div class="grade-lock-wrap hide-mobile" id="gradeSwitch" aria-label="Identitas kelas aktif"></div>
           <div class="flex items-center gap-2" id="topStats"></div>
@@ -238,15 +239,15 @@
   <canvas id="confetti"></canvas>
 
   <!-- Modul Utama EkoPuncak -->
-  <script src="src/config/supabase-config.js?v=8.8"></script>
+  <script src="src/config/supabase-config.js?v=8.9"></script>
   <script src="src/core/season-engine.js?v=1.0"></script>
   <script src="src/config/app-config.js?v=6.1"></script>
   <script src="src/config/ai-config.js?v=6.1"></script>
   <script src="src/config/audio-fx.js?v=5.8"></script>
 
   <script src="src/core/utils.js?v=8.6"></script>
-  <script src="src/i18n/dictionaries.js?v=3.2"></script>
-  <script src="src/core/i18n.js?v=9.3"></script>
+  <script src="src/i18n/dictionaries.js?v=3.3"></script>
+  <script src="src/core/i18n.js?v=9.4"></script>
   <script src="src/core/db-client.js?v=10.6"></script>
   <script src="src/core/translation-cache.js?v=1.1"></script>
   <script src="src/core/translation-remote-cache.js?v=1.0"></script>
@@ -308,14 +309,14 @@
   <script src="src/components/student-class-hub.js?v=9.3"></script>
   <script src="src/components/raka-mascot.js?v=7.3"></script>
   <script src="src/components/quiz-modal.js?v=5.8"></script>
-  <script src="src/components/sidebar.js?v=9.2"></script>
+  <script src="src/components/sidebar.js?v=9.3"></script>
   <script src="src/components/topbar.js?v=9.4"></script>
 
   <script src="src/views/dashboard-view.js?v=9.6"></script>
-  <script src="src/views/learning-view.js?v=8.9"></script>
+  <script src="src/views/learning-view.js?v=9.1"></script>
   <script src="src/views/mountain-view.js?v=7.9"></script>
   <script src="src/views/question-bank-view.js?v=8.8"></script>
-  <script src="src/views/tutor-view.js?v=6.3"></script>
+  <script src="src/views/tutor-view.js?v=6.5"></script>
   <script src="src/views/room-view.js?v=6.6"></script>
   <script src="src/views/leaderboard-view.js?v=8.7"></script>
   <script src="src/views/settings-view.js?v=9.7"></script>

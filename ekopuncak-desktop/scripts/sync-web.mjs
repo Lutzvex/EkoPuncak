@@ -12,7 +12,7 @@ const REPO_ROOT = path.resolve(DESKTOP_ROOT, '..');
 const WEB_DIST_DIR = path.join(DESKTOP_ROOT, 'web-dist');
 const BUILD_DIR = path.join(DESKTOP_ROOT, 'build');
 
-const ALLOWED_ROOT_FILES = ['app.html', 'login.html', 'privacy.html', 'terms.html'];
+const ALLOWED_ROOT_FILES = ['app.html', 'login.html', 'soluna.html', 'privacy.html', 'terms.html'];
 const OPTIONAL_ROOT_FILES = ['favicon.ico', 'manifest.webmanifest'];
 const ALLOWED_ROOT_DIRS = ['src', 'assets'];
 const OPTIONAL_ROOT_DIRS = ['public'];

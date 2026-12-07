@@ -1085,6 +1085,9 @@ EK.views = EK.views || {};
                 </div>
               </div>
               <div class="tutor-topbar-right">
+                <button type="button" data-open-soluna-3d class="tutor-top-pill-btn tutor-soluna-pill-btn" title="${u.esc(t('tutor.solunaModeTip'))}" aria-label="${u.esc(t('tutor.solunaMode'))}">
+                  <i data-lucide="sun-moon"></i><span>${u.esc(t('tutor.solunaMode'))}</span>
+                </button>
                 <button type="button" data-toggle-workbench-sheet class="tutor-top-pill-btn" title="${u.esc(t('tutor.calcAndQuiz'))}" aria-label="${u.esc(t('tutor.calcAndQuiz'))}">
                   <i data-lucide="calculator"></i><span>${u.esc(t('tutor.calcAndQuiz'))}</span>
                 </button>
@@ -3241,6 +3244,60 @@ EK.views = EK.views || {};
     u.on(root, 'click', '[data-toggle-history-drawer]', () => toggleHistoryDrawer());
     u.on(root, 'click', '[data-close-history-drawer]', () => toggleHistoryDrawer(false));
     u.on(root, 'click', '[data-tutor-backdrop]', () => toggleHistoryDrawer(false));
+    const sanitizeSolunaTopicSnippet = (rawText) => {
+      let cleaned = String(rawText || '')
+        .replace(/https?:\/\/\S+/gi, ' ')
+        .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, ' ')
+        .replace(/\b(?:Bearer\s+[A-Za-z0-9._-]+|eyJ[A-Za-z0-9._-]{10,}|AIza[0-9A-Za-z_-]{10,}|gsk_[0-9A-Za-z_-]{10,}|sk-[A-Za-z0-9_-]{10,})\b/gi, ' ')
+        .replace(/\b(?:\+?\d[\d\s-]{8,}\d)\b/g, ' ')
+        .replace(/[`*_#>\[\]()~]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (!cleaned) return '';
+      if (cleaned.length > 80) {
+        const sliced = cleaned.slice(0, 80);
+        const lastSpace = sliced.lastIndexOf(' ');
+        cleaned = (lastSpace >= 42 ? sliced.slice(0, lastSpace) : sliced).trim();
+      }
+      return cleaned;
+    };
+
+    const resolveLatestSolunaTopic = () => {
+      if (attachedChapter && attachedChapter.chapterTitle) {
+        const chSnippet = sanitizeSolunaTopicSnippet(attachedChapter.chapterTitle);
+        if (chSnippet) return chSnippet;
+      }
+      const curSess = getActiveSession();
+      const rawMsgs = Array.isArray(curSess && curSess.messages) ? curSess.messages : [];
+      const userTexts = rawMsgs
+        .filter((m) => m && m.role === 'user' && typeof m.text === 'string' && m.text.trim())
+        .map((m) => sanitizeSolunaTopicSnippet(m.text))
+        .filter(Boolean);
+      const trivialRe = /^(?:halo+|hai+|hi+|hello+|pagi|siang|sore|malam|tes+|test+|ok+|oke+|siap|makasih|terima\s+kasih|thanks|thank\s+you)[!?.]*$/i;
+      for (let i = userTexts.length - 1; i >= 0; i -= 1) {
+        if (userTexts[i].length >= 6 && !trivialRe.test(userTexts[i])) {
+          return userTexts[i];
+        }
+      }
+      if (userTexts.length > 0) {
+        const lastOne = userTexts[userTexts.length - 1];
+        if (!trivialRe.test(lastOne)) return lastOne;
+      }
+      const rawTitle = String((curSess && curSess.title) || '').trim();
+      if (rawTitle && !/^Percakapan Baru$/i.test(rawTitle)) {
+        const titleSnippet = sanitizeSolunaTopicSnippet(rawTitle.replace(/…+$/, ''));
+        if (titleSnippet && !trivialRe.test(titleSnippet)) return titleSnippet;
+      }
+      return '';
+    };
+
+    u.on(root, 'click', '[data-open-soluna-3d]', () => {
+      if (u && typeof u.stopSpeak === 'function') u.stopSpeak();
+      const topic = resolveLatestSolunaTopic();
+      const targetUrl = topic ? `/soluna?topic=${encodeURIComponent(topic)}` : '/soluna';
+      window.location.href = targetUrl;
+    });
+
     u.on(root, 'click', '[data-toggle-workbench-sheet]', () => toggleWorkbenchDrawer());
     u.on(root, 'click', '[data-close-workbench-sheet]', () => toggleWorkbenchDrawer(false));
     u.on(root, 'click', '[data-workbench-backdrop]', () => toggleWorkbenchDrawer(false));
