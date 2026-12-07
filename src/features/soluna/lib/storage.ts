@@ -19,12 +19,12 @@ import {
   StudyMoodSentiment,
 } from "../types/soluna";
 
-// Seluruh key localStorage Soluna menggunakan prefix `soluna_` dan terisolasi per akun (`soluna_progress_v1_<userId|guest>`)
-export const SOLUNA_STORAGE_KEY_PREFIX = "soluna_progress_v1_";
-export const SOLUNA_LEGACY_UNSCOPED_KEY = "soluna_progress_v1";
-export const SOLUNA_LITE_MODE_KEY = "soluna_lite_mode";
-export const SOLUNA_LAST_ACTIVE_KEY_PREFIX = "soluna_last_active_at_";
-export const SOLUNA_LEGACY_LAST_ACTIVE_KEY = "soluna_last_active_at";
+// Semua key localStorage Soluna di-scope per userId (atau "guest")
+const SOLUNA_STORAGE_KEY_PREFIX = "soluna_progress_v1_";
+const SOLUNA_LEGACY_UNSCOPED_KEY = "soluna_progress_v1";
+const SOLUNA_LITE_MODE_KEY = "soluna_lite_mode";
+const SOLUNA_LAST_ACTIVE_KEY_PREFIX = "soluna_last_active_at_";
+const SOLUNA_LEGACY_LAST_ACTIVE_KEY = "soluna_last_active_at";
 const LEGACY_PHASE1_STORAGE_KEY = "soluna.phase1.progress.v1";
 
 const EKOPUNCAK_SB_AUTH_KEY = "ekopuncak-sb-auth";
@@ -34,7 +34,7 @@ const LEGACY_DEMO_IDS = new Set(["demo-raka-001", "demo-raka-pratama"]);
 
 const INACTIVITY_DECAY_MS = INACTIVITY_DECAY_DAYS * 24 * 60 * 60 * 1000;
 export const MAX_STUDY_MEMORIES = 20;
-export const MAX_DRILL_HISTORY = 15;
+const MAX_DRILL_HISTORY = 15;
 
 function sanitizeScopeId(rawId: unknown): string | null {
   if (typeof rawId !== "string") return null;
@@ -46,12 +46,20 @@ function sanitizeScopeId(rawId: unknown): string | null {
   return safe || null;
 }
 
-/**
- * Mengambil ID akun EkoPuncak yang sedang login dari localStorage tanpa memaksa login ulang.
- * Mengembalikan "guest" bila pengguna belum login atau sedang memakai mode tamu.
- */
-export function resolveActiveSolunaScopeId(): string {
+function resolveActiveSolunaScopeId(): string {
   if (typeof window === "undefined") return "guest";
+
+  try {
+    const mobileAuth = (
+      window as Window & {
+        __SOLUNA_MOBILE_AUTH__?: { userId?: string } | null;
+      }
+    ).__SOLUNA_MOBILE_AUTH__;
+    const mobileId = sanitizeScopeId(mobileAuth?.userId);
+    if (mobileId) return mobileId;
+  } catch {
+    // lanjut ke localStorage standar
+  }
 
   try {
     const rawSb = window.localStorage.getItem(EKOPUNCAK_SB_AUTH_KEY);
@@ -72,7 +80,7 @@ export function resolveActiveSolunaScopeId(): string {
       }
     }
   } catch {
-    // Abaikan JSON rusak pada sesi auth
+    // lanjut ke fallback key sesi EkoPuncak
   }
 
   for (const key of [EKOPUNCAK_SESSION_KEY, EKOPUNCAK_SESSION_ALIAS_KEY]) {
@@ -90,19 +98,19 @@ export function resolveActiveSolunaScopeId(): string {
       const id = sanitizeScopeId(userObj?.id ?? rec.userId);
       if (id) return id;
     } catch {
-      // Lanjut cek alias berikutnya
+      continue;
     }
   }
 
   return "guest";
 }
 
-export function getSolunaStorageKey(scopeId?: string): string {
+function getSolunaStorageKey(scopeId?: string): string {
   const resolved = sanitizeScopeId(scopeId) ?? resolveActiveSolunaScopeId();
   return `${SOLUNA_STORAGE_KEY_PREFIX}${resolved}`;
 }
 
-export function getSolunaLastActiveKey(scopeId?: string): string {
+function getSolunaLastActiveKey(scopeId?: string): string {
   const resolved = sanitizeScopeId(scopeId) ?? resolveActiveSolunaScopeId();
   return `${SOLUNA_LAST_ACTIVE_KEY_PREFIX}${resolved}`;
 }
@@ -121,7 +129,7 @@ function clampStat(value: number, min = 0, max = 100): number {
   return Math.max(min, Math.min(max, Math.round(value)));
 }
 
-export function createDefaultCharacterProgress(): CharacterProgress {
+function createDefaultCharacterProgress(): CharacterProgress {
   return {
     stats: { ...DEFAULT_CHARACTER_STATS },
     completedSessions: 0,
@@ -129,7 +137,7 @@ export function createDefaultCharacterProgress(): CharacterProgress {
   };
 }
 
-export function createDefaultSolunaStore(): SolunaStore {
+function createDefaultSolunaStore(): SolunaStore {
   return {
     activeCharacter: "luna",
     ambienceTheme: "night",
@@ -151,7 +159,7 @@ export function createDefaultSolunaStore(): SolunaStore {
   };
 }
 
-export function getLocalDateKey(): string {
+function getLocalDateKey(): string {
   if (typeof window === "undefined") return "";
   const now = new Date();
   const y = now.getFullYear();
@@ -255,7 +263,7 @@ export function addDrillHistory(
 
 const SERVER_SNAPSHOT: SolunaStore = createDefaultSolunaStore();
 
-export function isCasualNaturallyUnlocked(
+function isCasualNaturallyUnlocked(
   progress: CharacterProgress
 ): boolean {
   return (
@@ -286,16 +294,13 @@ export interface CasualUnlockProgressSummary {
   bestConditionLabel: string;
 }
 
-export interface CharacterHudSummary {
+interface CharacterHudSummary {
   stats: CharacterStats;
   completedSessions: number;
   unlock: CasualUnlockProgressSummary;
 }
 
-/**
- * Satu-satunya fungsi sumber kebenaran untuk membaca angka 6 stat & progres unlock Lv. Max
- * agar bar BOND di HUD dan kartu unlock kostum di bawahnya selalu 100% sinkron.
- */
+// Sumber tunggal untuk bar 6 stat & kartu unlock Lv. Max agar nilainya selalu konsisten
 export function getCharacterHudSummary(
   progress: CharacterProgress
 ): CharacterHudSummary {
@@ -369,7 +374,7 @@ export interface StatUpdateResult {
   newlyUnlockedCasual: boolean;
 }
 
-export function applyStatChanges(
+function applyStatChanges(
   progress: CharacterProgress,
   changes: Partial<Record<StatKey, number>>,
   options?: {
@@ -512,7 +517,6 @@ export function applyDrillCompleteBonus(
   });
 }
 
-/** Batal Fokus di tengah jalan (>= 120 detik berjalan): TRUST -2, RESPECT -1 (lantai aman 10) */
 export function applyFocusAbandonedPenalty(
   progress: CharacterProgress
 ): StatUpdateResult {
@@ -526,7 +530,6 @@ export function applyFocusAbandonedPenalty(
   );
 }
 
-/** Memaksa mulai Fokus saat ENERGY < 25: COMFORT -2 (lantai aman 10) */
 export function applyForcedLowEnergyFocusPenalty(
   progress: CharacterProgress
 ): StatUpdateResult {
@@ -539,7 +542,6 @@ export function applyForcedLowEnergyFocusPenalty(
   );
 }
 
-/** Salah 2x berturut-turut di Mode Drill atau batal Drill sebelum ada jawaban: SYNERGY -1 (lantai aman 10) */
 export function applyDrillSlipPenalty(
   progress: CharacterProgress
 ): StatUpdateResult {
@@ -552,7 +554,6 @@ export function applyDrillSlipPenalty(
   );
 }
 
-/** Decay ringan bila tidak aktif > 3 hari: BOND -2, SYNERGY -2 (lantai aman 10) */
 export function applyInactivityDecay(
   progress: CharacterProgress
 ): StatUpdateResult {
@@ -566,7 +567,6 @@ export function applyInactivityDecay(
   );
 }
 
-/** Evaluasi sikap belajar lewat Live Voice AI (cooldown >= 60 detik di sisi pemanggil) */
 export function applyAiStudyMoodAdjustment(
   progress: CharacterProgress,
   sentiment: StudyMoodSentiment
@@ -815,10 +815,6 @@ function isCharacterProgressModified(progress: CharacterProgress): boolean {
   return false;
 }
 
-/**
- * Menentukan apakah store berisi progres belajar nyata (bukan state default kosong),
- * agar Smart Merge tidak pernah menimpa progres asli dengan data kosong.
- */
 export function hasMeaningfulSolunaProgress(store: SolunaStore): boolean {
   if (isCharacterProgressModified(store.characters.luna)) return true;
   if (isCharacterProgressModified(store.characters.ren)) return true;
@@ -855,18 +851,13 @@ function inferStoreTimestampMs(
   return candidates.length > 0 ? Math.max(...candidates) : 0;
 }
 
-export interface SolunaStoreMergeResult {
+interface SolunaStoreMergeResult {
   merged: SolunaStore;
   winner: "local" | "cloud" | "equal";
   shouldPushToCloud: boolean;
 }
 
-/**
- * Smart Merge antara store lokal dan cloud:
- * - Tidak pernah menimpa progres terisi dengan state default kosong.
- * - Jika keduanya terisi, memakai versi dengan updatedAt lebih baru.
- * - Preferensi grafis perangkat (`liteMode`) selalu mempertahankan setting lokal.
- */
+// Jangan timpa progres berisi dengan state default kosong; liteMode selalu ikut perangkat lokal
 export function mergeSolunaStores(
   localRaw: SolunaStore,
   cloudRaw: SolunaStore | null,
@@ -984,7 +975,7 @@ export function loadSolunaStore(): SolunaStore {
 
     let raw = window.localStorage.getItem(storageKey);
 
-    // Migrasi aman 1 kali dari key lama tanpa scope (`soluna_progress_v1` / `soluna.phase1.progress.v1`)
+    // Migrasi sekali jalan dari key lama tanpa scope userId
     if (!raw) {
       const legacyUnscoped = window.localStorage.getItem(
         SOLUNA_LEGACY_UNSCOPED_KEY
@@ -1036,7 +1027,7 @@ export function loadSolunaStore(): SolunaStore {
             window.localStorage.removeItem(SOLUNA_LEGACY_UNSCOPED_KEY);
             window.localStorage.removeItem(LEGACY_PHASE1_STORAGE_KEY);
           } catch {
-            // Abaikan jika storage penuh atau private mode
+            // storage penuh atau private mode
           }
         }
       }
@@ -1099,7 +1090,7 @@ export function loadSolunaStore(): SolunaStore {
   }
 }
 
-export function saveSolunaStore(
+function saveSolunaStore(
   next: SolunaStore,
   options?: { touchUpdatedAt?: boolean }
 ): SolunaStore {
@@ -1151,10 +1142,7 @@ export function updateSolunaStore(
   return saveSolunaStore(next, options);
 }
 
-/**
- * Terapkan hasil Smart Merge dari cloud ke penyimpanan lokal akun aktif
- * tanpa menimpa timestamp `updatedAt` milik cloud.
- */
+// Pertahankan updatedAt milik cloud saat menerapkan hasil merge
 export function replaceSolunaStoreFromCloud(
   mergedStore: SolunaStore
 ): SolunaStore {

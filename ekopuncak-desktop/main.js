@@ -548,11 +548,10 @@ function resolveSafeWebDistFile(rawPathname) {
     return null;
   }
 
-  // 1. Cari langsung di root web-dist/
+  // Cek root web-dist/ dulu, lalu fallback ke web-dist/public/ seperti Vercel
   const directHit = tryResolveFileWithin(WEB_DIST_DIR, relPath);
   if (directHit) return directHit;
 
-  // 2. Fallback pencarian ke web-dist/public/ (mengikuti perilaku static serving Vercel)
   const publicDir = path.join(WEB_DIST_DIR, 'public');
   return tryResolveFileWithin(publicDir, relPath);
 }
@@ -942,7 +941,7 @@ function setupMediaAndScreenPermissions() {
   const ses = session.defaultSession;
   if (!ses) return;
 
-  // Izinkan mikrofon, kamera, dan screen share khusus dari origin app://ekopuncak (termasuk /soluna)
+  // Batasi izin mic, kamera, dan screen share khusus ke origin app://ekopuncak
   ses.setPermissionRequestHandler((webContents, permission, callback, details) => {
     const reqUrl = (details && details.requestingUrl) || (webContents && webContents.getURL()) || '';
     const allowed = ALLOWED_MEDIA_PERMISSIONS.has(permission) && isTrustedDesktopAppOrigin(reqUrl);
@@ -954,7 +953,7 @@ function setupMediaAndScreenPermissions() {
     return ALLOWED_MEDIA_PERMISSIONS.has(permission) && isTrustedDesktopAppOrigin(originToCheck);
   });
 
-  // Izinkan navigator.mediaDevices.getDisplayMedia() pada halaman /soluna untuk Share Screen ke Gemini Live
+  // Tangani getDisplayMedia() dari app://ekopuncak untuk Share Screen Soluna
   if (typeof ses.setDisplayMediaRequestHandler === 'function') {
     ses.setDisplayMediaRequestHandler((request, callback) => {
       const originUrl =

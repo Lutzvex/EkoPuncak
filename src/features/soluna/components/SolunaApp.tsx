@@ -91,7 +91,7 @@ import StatsHud from "./StatsHud";
 import PomodoroWidget from "./PomodoroWidget";
 import ControlDock from "./ControlDock";
 
-// Lazy-load panggung 3D Three.js + VRM agar chunk WebGL terpisah secara dinamis
+// Pisahkan chunk Three.js + VRM dari bundle utama SolunaApp
 const VrmStage = lazy(() => import("./VrmStage"));
 
 const FOCUS_LIVE_TICK_SECONDS = 5 * 60;
@@ -369,7 +369,6 @@ export default function SolunaApp() {
     [flushCloudSyncNow]
   );
 
-  // Sinkronkan parameter query ?topic=<bab>&mode=drill dari Belajar & Materi EkoPuncak
   useEffect(() => {
     if (appliedQueryContextRef.current) return;
     appliedQueryContextRef.current = true;
@@ -393,7 +392,6 @@ export default function SolunaApp() {
     const profile = CHARACTER_PROFILES[charId];
     const toastTimer = window.setTimeout(() => {
       pushToast({
-        character: charId,
         title:
           initialQuery.mode === "drill"
             ? `${profile.name} • Mode Drill Siap`
@@ -496,8 +494,7 @@ export default function SolunaApp() {
         triggerTemporaryExpression("happy", 4500, 0.92);
         triggerGesture("celebrate");
         pushToast({
-          character: charId,
-          title: "Apresiasi Konsistensi Belajar!",
+          title: "Kostum Lv. Max Terbuka!",
           message: profile.unlockCasualMessage,
           variant: "unlock",
         });
@@ -515,7 +512,6 @@ export default function SolunaApp() {
     ]
   );
 
-  // Pull & Smart Merge cloud saat masuk /soluna, lalu cek decay ketidakaktifan (> 3 hari)
   useEffect(() => {
     let cancelled = false;
 
@@ -528,7 +524,7 @@ export default function SolunaApp() {
         lastSyncedAt: outcome.lastSyncedAt,
       });
 
-      // Bila masuk dengan ?topic=<bab> dan cloud baru saja menang merge, pastikan topik konteks tetap aktif
+      // Pertahankan ?topic=... dari URL jika hasil merge cloud baru menimpa currentGoal
       if (
         initialQuery.topic &&
         outcome.winner === "cloud" &&
@@ -559,7 +555,6 @@ export default function SolunaApp() {
           "Pelajar baru kembali setelah lebih dari 3 hari tidak aktif di Soluna (decay ringan BOND -2, SYNERGY -2).";
         triggerTemporaryExpression("sad", 3200, 0.72);
         pushToast({
-          character: charId,
           title: `${profile.name} • Selamat Datang Kembali!`,
           message: deltaText
             ? `Sudah lebih dari 3 hari belum latihan bareng (${deltaText}). Yuk mulai sesi fokus ringan hari ini!`
@@ -568,7 +563,7 @@ export default function SolunaApp() {
         });
         scheduleDebouncedCloudSync(CLOUD_SYNC_DEBOUNCE_MS);
       } else {
-        // Jangan ubah updatedAt pada kunjungan pasif agar state lokal kosong tidak mengalahkan data cloud
+        // Jangan ubah updatedAt pada kunjungan pasif agar state lokal kosong tidak menang merge
         updateSolunaStore(
           (prev) => ({
             ...prev,
@@ -595,7 +590,6 @@ export default function SolunaApp() {
     triggerTemporaryExpression,
   ]);
 
-  // Event flush sebelum keluar halaman (visibilitychange / pagehide) & auto-retry saat online kembali
   useEffect(() => {
     const flushIfDirty = () => {
       if (dirtyCloudSyncRef.current || debouncedCloudTimerRef.current !== null) {
@@ -667,7 +661,6 @@ export default function SolunaApp() {
     recentMoodEventRef.current = `Pelajar memaksa memulai Fokus saat ENERGY rendah (${energy}/100) sehingga COMFORT -2.`;
     triggerTemporaryExpression("sad", 3000, 0.8);
     pushToast({
-      character: charId,
       title: `${profile.name} • Stamina Belajar Rendah`,
       message: `ENERGY saat ini ${energy}/100${deltaText ? ` (${deltaText})` : ""}. Ambil Istirahat 5 menit dulu supaya belajarmu tetap optimal ya.`,
       variant: "warning",
@@ -693,7 +686,6 @@ export default function SolunaApp() {
         "Pelajar baru saja membatalkan sesi Fokus Pomodoro di tengah jalan setelah berjalan >= 2 menit (TRUST -2, RESPECT -1).";
       triggerTemporaryExpression("sad", 3500, 0.85);
       pushToast({
-        character: charId,
         title: `${profile.name} • Sesi Fokus Dibatalkan`,
         message: `Sesi dihentikan di tengah jalan${deltaText ? ` (${deltaText})` : ""}. Tarik napas sebentar, lalu tuntaskan sesi berikutnya ya.`,
         variant: "warning",
@@ -721,7 +713,6 @@ export default function SolunaApp() {
       recentMoodEventRef.current = `Pelajar menghentikan sesi Mode Drill "${topic}" sebelum menjawab satu soal pun (SYNERGY -1).`;
       triggerTemporaryExpression("surprised", 2500, 0.82);
       pushToast({
-        character: charId,
         title: `${profile.name} • Mode Drill Dibatalkan`,
         message: `Kuis "${topic}" dihentikan sebelum ada jawaban${deltaText ? ` (${deltaText})` : ""}. Siap ulangi pelan-pelan kapan saja.`,
         variant: "warning",
@@ -755,9 +746,8 @@ export default function SolunaApp() {
         recentMoodEventRef.current = `Pelajar menjaga sikap belajar yang fokus dan sopan saat Live Voice (${deltaText || "RESPECT +1, COMFORT +1"}).`;
         triggerTemporaryExpression("happy", 3200, 0.85);
         pushToast({
-          character: charId,
-          title: `${profile.name} • Sikap Belajar Positif`,
-          message: `${payload.reason ? `${payload.reason} ` : "Diskusi sangat fokus dan konstruktif! "}${deltaText ? `(${deltaText})` : ""}`.trim(),
+          title: `${profile.name} • Fokus Terjaga!`,
+          message: `${payload.reason ? `${payload.reason} ` : "Diskusinya fokus banget! "}${deltaText ? `(${deltaText})` : ""}`.trim(),
           variant: "focus",
         });
       } else {
@@ -767,9 +757,8 @@ export default function SolunaApp() {
             : `Pelajar terus melenceng dari topik belajar saat Live Voice (${deltaText || "RESPECT -2, COMFORT -1"}).`;
         triggerTemporaryExpression("angry", 3800, 0.78);
         pushToast({
-          character: charId,
-          title: `${profile.name} • Pengingat Fokus & Etika`,
-          message: `${payload.reason ? `${payload.reason} ` : "Yuk kembali fokus ke materi dengan komunikasi yang saling menghargai. "}${deltaText ? `(${deltaText})` : ""}`.trim(),
+          title: `${profile.name} • Yuk Kembali Fokus`,
+          message: `${payload.reason ? `${payload.reason} ` : "Yuk balik ke materi dan jaga obrolan tetap nyaman ya. "}${deltaText ? `(${deltaText})` : ""}`.trim(),
           variant: "warning",
         });
       }
@@ -809,7 +798,6 @@ export default function SolunaApp() {
           };
         });
         pushToast({
-          character: charId,
           title: `${profile.name} • Pomodoro Dimulai`,
           message: "Timer dimulai lewat perintah suara.",
           variant: "info",
@@ -819,7 +807,6 @@ export default function SolunaApp() {
           prev.isRunning ? { ...prev, isRunning: false, endAtMs: null } : prev
         );
         pushToast({
-          character: charId,
           title: `${profile.name} • Pomodoro Dijeda`,
           message: "Timer dijeda lewat perintah suara.",
           variant: "info",
@@ -838,7 +825,6 @@ export default function SolunaApp() {
         }));
         if (!penalized) {
           pushToast({
-            character: charId,
             title: `${profile.name} • Pomodoro Direset`,
             message: "Waktu timer dikembalikan ke awal.",
             variant: "info",
@@ -867,7 +853,6 @@ export default function SolunaApp() {
       }));
 
       pushToast({
-        character: charId,
         title: `${profile.name} • Memori Tersimpan`,
         message: `${memory.topic} (+2 TRUST, +2 SYNERGY)`,
         variant: "info",
@@ -950,7 +935,6 @@ export default function SolunaApp() {
       setDrill(INITIAL_DRILL_STATE);
 
       pushToast({
-        character: charId,
         title: `${profile.name} • Kuis Selesai & Dirangkum`,
         message: `${finalTopic} tersimpan di Memori (+2 SYNERGY, +2 RESPECT).`,
         variant: "focus",
@@ -1007,7 +991,6 @@ export default function SolunaApp() {
           recentMoodEventRef.current = `Pelajar salah 2 kali berturut-turut di Mode Drill topik "${currentDrill.topic}" (SYNERGY -1).`;
           triggerTemporaryExpression("surprised", 2500, 0.85);
           pushToast({
-            character: charId,
             title: `${profile.name} • Yuk Ulas Konsepnya`,
             message: `2 jawaban keliru berturut-turut${deltaText ? ` (${deltaText})` : ""}. Kita pelan-pelan bedah konsep "${payload.concept || currentDrill.topic}" bareng ya.`,
             variant: "warning",
@@ -1030,7 +1013,6 @@ export default function SolunaApp() {
       activeTopic: initialQuery.topic || undefined,
       initialMode: initialQuery.mode || undefined,
       stats: charProgress.stats,
-      completedSessions: charProgress.completedSessions,
       recentMoodEvent: recentMoodEventRef.current || undefined,
     };
   }, [initialQuery.topic, initialQuery.mode]);
@@ -1058,35 +1040,23 @@ export default function SolunaApp() {
 
   useEffect(() => {
     activeCharacterRef.current = activeCharacter;
-  }, [activeCharacter]);
-
-  useEffect(() => {
     pomodoroRef.current = pomodoro;
-  }, [pomodoro]);
-
-  useEffect(() => {
     voiceStatusRef.current = geminiLive.status;
-  }, [geminiLive.status]);
-
-  useEffect(() => {
     visionModeRef.current = geminiLive.visionMode;
-  }, [geminiLive.visionMode]);
-
-  useEffect(() => {
     sendPomodoroEventRef.current = geminiLive.sendPomodoroEvent;
-  }, [geminiLive.sendPomodoroEvent]);
-
-  useEffect(() => {
     sendDrillStartRef.current = geminiLive.sendDrillStart;
-  }, [geminiLive.sendDrillStart]);
-
-  useEffect(() => {
     sendDrillFinishRef.current = geminiLive.sendDrillFinish;
-  }, [geminiLive.sendDrillFinish]);
-
-  useEffect(() => {
     startScreenShareRef.current = geminiLive.startScreenShare;
-  }, [geminiLive.startScreenShare]);
+  }, [
+    activeCharacter,
+    pomodoro,
+    geminiLive.status,
+    geminiLive.visionMode,
+    geminiLive.sendPomodoroEvent,
+    geminiLive.sendDrillStart,
+    geminiLive.sendDrillFinish,
+    geminiLive.startScreenShare,
+  ]);
 
   const executeConnectedDrill = useCallback(
     async (launch: PendingDrillLaunch) => {
@@ -1096,7 +1066,6 @@ export default function SolunaApp() {
         const started = await startScreenShareRef.current();
         if (!started) {
           pushToast({
-            character: activeCharacterRef.current,
             title: "Share Screen Dibatalkan",
             message:
               "Pilih layar atau jendela yang ingin diujikan untuk memulai kuis dari layar.",
@@ -1238,7 +1207,6 @@ export default function SolunaApp() {
           messagePool[(Math.max(1, nextSessions) - 1) % messagePool.length];
 
         pushToast({
-          character: charId,
           title: `${profile.name} • Sesi Fokus Selesai!`,
           message,
           variant: "focus",
@@ -1270,7 +1238,6 @@ export default function SolunaApp() {
           messagePool[Math.floor(Date.now() / 1000) % messagePool.length];
 
         pushToast({
-          character: charId,
           title: `${profile.name} • Istirahat Selesai`,
           message,
           variant: "break",
@@ -1621,11 +1588,10 @@ export default function SolunaApp() {
       { touchUpdatedAt: false }
     );
     pushToast({
-      character: activeCharacterRef.current,
       title: nextLite ? "Mode Ringan Aktif" : "Mode 3D Standar Aktif",
       message: nextLite
-        ? "Resolusi 1x & partikel bokeh dimatikan agar lancar di perangkat hemat daya."
-        : "Kualitas penuh & efek bokeh latar kembali diaktifkan.",
+        ? "Resolusi 1x tanpa partikel latar agar lebih ringan di perangkatmu."
+        : "Kualitas grafis penuh dan efek latar kembali aktif.",
       variant: "info",
     });
   }, [pushToast]);
@@ -1637,9 +1603,8 @@ export default function SolunaApp() {
         { touchUpdatedAt: false }
       );
       pushToast({
-        character: activeCharacterRef.current,
         title: "Mode Ringan Diaktifkan Otomatis",
-        message: `Performa 3D terdeteksi ~${Math.max(1, avgFps)} FPS (< 20 FPS). Resolusi & partikel disesuaikan agar tetap lancar.`,
+        message: `Frame rate turun ke ~${Math.max(1, avgFps)} FPS. Grafis diturunkan sementara biar tetap lancar.`,
         variant: "info",
       });
     },
@@ -1652,6 +1617,18 @@ export default function SolunaApp() {
       void flushCloudSyncNow({ keepalive: true });
     }
     geminiLive.disconnect();
+    const rnWebView =
+      typeof window !== "undefined"
+        ? (
+            window as Window & {
+              ReactNativeWebView?: { postMessage?: (message: string) => void };
+            }
+          ).ReactNativeWebView
+        : undefined;
+    if (typeof rnWebView?.postMessage === "function") {
+      rnWebView.postMessage("SOLUNA_OPEN_TUTOR");
+      return;
+    }
     window.location.href = "/app#tutor";
   }, [flushCloudSyncNow, geminiLive]);
 
@@ -1663,9 +1640,8 @@ export default function SolunaApp() {
       }));
       scheduleDebouncedCloudSync(CLOUD_SYNC_DEBOUNCE_MS);
       pushToast({
-        character: activeCharacterRef.current,
         title: goal ? "Target Belajar Diperbarui" : "Target Belajar Dihapus",
-        message: goal || "Kamu bisa menetapkan target baru kapan saja.",
+        message: goal || "Kamu bisa pasang target baru kapan saja.",
         variant: "info",
       });
     },
@@ -1689,7 +1665,16 @@ export default function SolunaApp() {
       void flushCloudSyncNow({ keepalive: true });
     }
     geminiLive.disconnect();
-    window.location.href = "/app#dashboard";
+    const hasRnBridge =
+      typeof window !== "undefined" &&
+      typeof (
+        window as Window & {
+          ReactNativeWebView?: { postMessage?: (message: string) => void };
+        }
+      ).ReactNativeWebView?.postMessage === "function";
+    if (!hasRnBridge) {
+      window.location.href = "/app#dashboard";
+    }
   }, [flushCloudSyncNow, geminiLive]);
 
   const todayStats = getTodayPomodoroStats(store);
@@ -1697,7 +1682,6 @@ export default function SolunaApp() {
 
   return (
     <main className="soluna-root relative h-dvh w-screen overflow-hidden bg-[#050814] text-slate-100">
-      {/* TENGAH (FULL-SCREEN): Panggung 3D Luna / Ren (lazy-loaded) */}
       <Suspense
         fallback={
           <div className="flex h-full w-full items-center justify-center bg-[#050814] text-xs text-slate-400">
@@ -1723,7 +1707,6 @@ export default function SolunaApp() {
         />
       </Suspense>
 
-      {/* ATAS: Tombol Kembali ke EkoPuncak + Floating Header Pomodoro & Switcher Karakter */}
       <PomodoroWidget
         activeCharacter={activeCharacter}
         onSelectCharacter={handleSelectCharacter}
@@ -1734,7 +1717,6 @@ export default function SolunaApp() {
         onBackToEkoPuncak={handleBackToEkoPuncak}
       />
 
-      {/* PILL STATUS MODE DRILL LIVE */}
       {drill.active && (
         <div className="pointer-events-none fixed top-[104px] right-0 left-0 z-30 flex justify-center px-3 sm:top-[66px]">
           <div className="animate-panel-in pointer-events-auto flex max-w-lg flex-col gap-1.5 rounded-2xl border border-white/10 bg-slate-950/75 px-3.5 py-2 shadow-2xl backdrop-blur-xl">
@@ -1786,7 +1768,6 @@ export default function SolunaApp() {
         </div>
       )}
 
-      {/* SISI KIRI: Panel Status Real-Time Glassmorphism */}
       <StatsHud
         character={activeCharacter}
         progress={{ ...activeProgress, selectedOutfit: activeOutfit }}
@@ -1804,7 +1785,6 @@ export default function SolunaApp() {
         onQuickStartBreak={handleQuickStartBreak}
       />
 
-      {/* BAWAH TENGAH: Dock Kontrol Minimalis & Adaptif */}
       <ControlDock
         character={activeCharacter}
         progress={{ ...activeProgress, selectedOutfit: activeOutfit }}
@@ -1844,7 +1824,6 @@ export default function SolunaApp() {
         onFinishDrill={handleFinishDrill}
       />
 
-      {/* PREVIEW MINI PIP VISION */}
       {geminiLive.visionMode !== "off" && geminiLive.visionStream && (
         <VisionPreviewPiP
           mode={geminiLive.visionMode}
@@ -1853,7 +1832,6 @@ export default function SolunaApp() {
         />
       )}
 
-      {/* TOAST NOTIFIKASI */}
       {toasts.length > 0 && (
         <div
           aria-live="polite"

@@ -1,7 +1,7 @@
 @import "tailwindcss";
 @source "./";
 
-/* Stylesheet terisolasi khusus halaman /soluna — tidak menimpa tema global EkoPuncak */
+/* Terisolasi khusus /soluna agar tidak memengaruhi tema utama EkoPuncak */
 html[data-page-scope="soluna"],
 html[data-page-scope="soluna"] body {
   --soluna-bg: #050814;

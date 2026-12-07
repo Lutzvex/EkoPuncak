@@ -25,6 +25,11 @@ ekopuncak-desktop/node_modules/
 ekopuncak-desktop/web-dist/
 ekopuncak-desktop/dist/
 
+# Mobile (Expo) Local Dev State & Build Output
+.expo/
+ekopuncak-mobile/.expo/
+ekopuncak-mobile/dist/
+
 # Python Cache
 __pycache__/
 *.pyc

@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AmbientSoundPreset } from "../types/soluna";
 
-export interface UseAmbientAudioOptions {
-  /** Hubungkan ke `isSpeaking` dari useGeminiLive agar volume turun otomatis saat AI bicara */
+interface UseAmbientAudioOptions {
+  // Turunkan volume ambient otomatis saat AI berbicara
   isDucking: boolean;
 }
 
-export interface UseAmbientAudioResult {
+interface UseAmbientAudioResult {
   isPlaying: boolean;
   preset: AmbientSoundPreset;
   volume: number;
@@ -31,6 +31,26 @@ const LOFI_CHORDS: { root: number; notes: number[] }[] = [
 
 interface ActivePresetHandle {
   stop: () => void;
+}
+
+function stopSources(sources: AudioScheduledSourceNode[]): void {
+  for (const src of sources) {
+    try {
+      src.stop();
+    } catch {
+      // source sudah berhenti
+    }
+  }
+}
+
+function disconnectNodes(nodes: AudioNode[]): void {
+  for (const node of nodes) {
+    try {
+      node.disconnect();
+    } catch {
+      // node sudah terlepas
+    }
+  }
 }
 
 function createNoiseBuffer(
@@ -188,14 +208,7 @@ function startLofiEngine(
       oscWarm.stop(startAt + noteDuration + 0.05);
 
       oscMain.onended = () => {
-        try {
-          oscMain.disconnect();
-          oscWarm.disconnect();
-          harmonicGain.disconnect();
-          voiceGain.disconnect();
-        } catch {
-          // ignore
-        }
+        disconnectNodes([oscMain, oscWarm, harmonicGain, voiceGain]);
       };
     });
 
@@ -213,12 +226,7 @@ function startLofiEngine(
     bassOsc.start(now);
     bassOsc.stop(now + noteDuration + 0.05);
     bassOsc.onended = () => {
-      try {
-        bassOsc.disconnect();
-        bassGain.disconnect();
-      } catch {
-        // ignore
-      }
+      disconnectNodes([bassOsc, bassGain]);
     };
   };
 
@@ -229,20 +237,8 @@ function startLofiEngine(
     stop: () => {
       stopped = true;
       window.clearInterval(intervalId);
-      sourcesToStop.forEach((src) => {
-        try {
-          src.stop();
-        } catch {
-          // ignore
-        }
-      });
-      nodesToDisconnect.forEach((node) => {
-        try {
-          node.disconnect();
-        } catch {
-          // ignore
-        }
-      });
+      stopSources(sourcesToStop);
+      disconnectNodes(nodesToDisconnect);
     },
   };
 }
@@ -316,20 +312,8 @@ function startRainEngine(
 
   return {
     stop: () => {
-      [rainSource, rumbleSource, lfo].forEach((src) => {
-        try {
-          src.stop();
-        } catch {
-          // ignore
-        }
-      });
-      nodes.forEach((node) => {
-        try {
-          node.disconnect();
-        } catch {
-          // ignore
-        }
-      });
+      stopSources([rainSource, rumbleSource, lfo]);
+      disconnectNodes(nodes);
     },
   };
 }
@@ -359,18 +343,8 @@ function startBrownNoiseEngine(
 
   return {
     stop: () => {
-      try {
-        source.stop();
-      } catch {
-        // ignore
-      }
-      [source, lp, gain].forEach((node) => {
-        try {
-          node.disconnect();
-        } catch {
-          // ignore
-        }
-      });
+      stopSources([source]);
+      disconnectNodes([source, lp, gain]);
     },
   };
 }
@@ -530,19 +504,11 @@ export function useAmbientAudio({
       }
       stopActiveEngine();
       if (duckingGainRef.current) {
-        try {
-          duckingGainRef.current.disconnect();
-        } catch {
-          // ignore
-        }
+        disconnectNodes([duckingGainRef.current]);
         duckingGainRef.current = null;
       }
       if (masterGainRef.current) {
-        try {
-          masterGainRef.current.disconnect();
-        } catch {
-          // ignore
-        }
+        disconnectNodes([masterGainRef.current]);
         masterGainRef.current = null;
       }
       if (audioCtxRef.current) {

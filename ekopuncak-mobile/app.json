@@ -3,28 +3,27 @@
     "name": "EkoPuncak",
     "slug": "ekopuncak-mobile",
     "scheme": "ekopuncak",
-    "version": "1.4.0",
+    "version": "1.5.0",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#FFFFFF"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.ekopuncak.app",
+      "buildNumber": "3",
       "infoPlist": {
         "NSPhotoLibraryUsageDescription": "EkoPuncak memerlukan akses galeri foto untuk memilih foto profil Pendaki dan mengunggah foto soal Ekonomi ke EkoTutor AI.",
         "NSCameraUsageDescription": "EkoPuncak memerlukan akses kamera untuk memotret soal Ekonomi yang ingin dibahas bersama EkoTutor AI atau mengambil foto avatar Pendaki.",
-        "NSMicrophoneUsageDescription": "EkoPuncak memerlukan akses mikrofon untuk fitur Dikte Suara dan Mode Suara 2 Arah bersama EkoTutor AI.",
-        "NSSpeechRecognitionUsageDescription": "EkoPuncak memerlukan pengenalan suara langsung untuk percakapan hands-free bersama EkoTutor AI."
+        "NSMicrophoneUsageDescription": "EkoPuncak memerlukan akses mikrofon untuk fitur Live Voice & Kuis Lisan bersama Soluna 3D AI Companion serta Mode Suara EkoTutor AI.",
+        "NSSpeechRecognitionUsageDescription": "EkoPuncak memerlukan pengenalan suara langsung untuk percakapan hands-free bersama EkoTutor AI.",
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true
+        }
       }
     },
     "android": {
       "package": "com.ekopuncak.app",
-      "versionCode": 2,
+      "versionCode": 3,
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
@@ -44,6 +43,15 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 24
+          }
+        }
+      ],
+      "./plugins/with-soluna-assets",
       [
         "expo-image-picker",
         {
@@ -133,7 +141,8 @@
             }
           ]
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "extra": {
       "eas": {

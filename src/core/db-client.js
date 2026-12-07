@@ -2853,7 +2853,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
   }
 
   const feedbackCloud = {
-    async submit({ category = 'feature', rating = 5, message = '', platform = '', appVersion = '1.4.0', currentView = 'settings' } = {}) {
+    async submit({ category = 'feature', rating = 5, message = '', platform = '', appVersion = '1.5.0', currentView = 'settings' } = {}) {
       const cleanMsg = String(message || '').trim();
       if (cleanMsg.length < 10) {
         return { ok: false, code: 'MIN_LENGTH', error: 'Pesan masukan minimal 10 karakter.' };
@@ -2893,7 +2893,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
               rating: intRating,
               message: cleanMsg,
               platform: resolvedPlatform,
-              appVersion: String(appVersion || '1.4.0').slice(0, 32),
+              appVersion: String(appVersion || '1.5.0').slice(0, 32),
               currentView: String(currentView || 'settings').slice(0, 80),
             }),
           }),

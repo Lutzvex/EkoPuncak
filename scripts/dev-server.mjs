@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Local static + Vercel-compatible API dev server (avoids vercel dev crashes on Windows).
-// Loads .env.local/.env, serves static files on :3000, and routes /api/ekotutor* handlers.
+// Loads .env.local/.env, serves static files on :3000, and routes /api/* handlers.
 
 import http from 'node:http';
 import fs from 'node:fs';
@@ -72,7 +72,7 @@ function loadEnvFile(filePath, override = false) {
 const loadedDotEnv = loadEnvFile(path.join(ROOT_DIR, '.env'), false);
 const loadedLocalEnv = loadEnvFile(path.join(ROOT_DIR, '.env.local'), true);
 
-// Pastikan environment non-produksi agar localhost selalu diizinkan oleh CORS API lokal
+// Paksa non-production agar CORS handler lokal mengizinkan localhost
 if (!process.env.VERCEL_ENV) {
   process.env.VERCEL_ENV = 'development';
 }
@@ -179,7 +179,6 @@ async function handleApiRoute(req, res, pathname) {
       req.body = {};
     }
 
-    // Muat handler (hot-reload ringan bila sedang dev atau gunakan cache CJS standar)
     const handler = require(handlerPath);
     await handler(req, compatRes);
   } catch (err) {

@@ -1,0 +1,16 @@
+# Expo local development & build state
+.expo/
+dist/
+web-build/
+node_modules/
+
+# Native prebuild directories (re-generated via npx expo prebuild)
+/android
+/ios
+
+# OS / Logs
+.DS_Store
+*.log
+npm-debug.*
+yarn-debug.*
+yarn-error.*

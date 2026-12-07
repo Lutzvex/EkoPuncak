@@ -3256,7 +3256,7 @@ export function SyncStateProvider({ children }) {
       }
 
       try {
-        const res = await fetch('https://ekopuncak.vercel.app/api/feedback', {
+        const res = await fetch('https://www.ekopuncak.my.id/api/feedback', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -3267,7 +3267,7 @@ export function SyncStateProvider({ children }) {
             rating: intRating,
             message: cleanMsg,
             platform: 'mobile',
-            appVersion: '1.4.0',
+            appVersion: '1.5.0',
             currentView: String(currentView || 'settings').slice(0, 80),
           }),
         });

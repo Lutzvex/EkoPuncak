@@ -53,9 +53,9 @@ import {
 } from "../lib/storage";
 import type { GeminiLiveStatus, VisionMode } from "../hooks/useGeminiLive";
 
-export type ControlDockPanel = "ambience" | "memory" | "drill" | "outfit" | null;
+type ControlDockPanel = "ambience" | "memory" | "drill" | "outfit" | null;
 
-export interface ControlDockProps {
+interface ControlDockProps {
   character: CharacterId;
   progress: CharacterProgress;
   voiceStatus: GeminiLiveStatus;
@@ -414,7 +414,6 @@ export default function ControlDock({
                   </div>
                 </div>
 
-                {/* Mode Ringan 3D (Hemat GPU & Baterai untuk perangkat spesifikasi rendah) */}
                 <div className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
                   <div className="flex min-w-0 items-start gap-2.5">
                     <Gauge
@@ -434,7 +433,7 @@ export default function ControlDock({
                         )}
                       </div>
                       <p className="mt-0.5 text-[10px] leading-snug text-slate-400">
-                        Resolusi 1x &amp; matikan partikel bokeh agar lancar di HP/laptop hemat daya.
+                        Resolusi 1x tanpa partikel latar agar lebih ringan di HP dan laptop.
                       </p>
                     </div>
                   </div>
@@ -610,11 +609,10 @@ export default function ControlDock({
                   </div>
                 ) : (
                   <>
-                    {/* Konteks langsung dari Belajar & Materi EkoPuncak */}
                     {activeTopicContext && (
                       <div className="rounded-xl border border-emerald-400/30 bg-emerald-500/12 p-2.5 text-[11px]">
                         <p className="font-semibold text-emerald-200">
-                          Materi dari Belajar &amp; Materi EkoPuncak
+                          Materi aktif dari EkoPuncak
                         </p>
                         <p className="mt-0.5 text-slate-200">
                           {activeTopicContext}
@@ -622,7 +620,6 @@ export default function ControlDock({
                       </div>
                     )}
 
-                    {/* Input Topik Cepat (otomatis terisi bila datang dari ?topic=...&mode=drill) */}
                     <form
                       onSubmit={handleCustomDrillSubmit}
                       className="space-y-1.5"
@@ -653,7 +650,6 @@ export default function ControlDock({
                       </div>
                     </form>
 
-                    {/* 1-Klik dari Layar Aktif (Share Screen) */}
                     <button
                       type="button"
                       onClick={() =>
@@ -682,7 +678,6 @@ export default function ControlDock({
                       </span>
                     </button>
 
-                    {/* 1-Klik dari Target Belajar atau Memori Tersimpan */}
                     {(currentGoal.trim() || studyMemories.length > 0) && (
                       <div className="space-y-1.5">
                         <p className="text-[11px] font-medium text-slate-400">
@@ -766,7 +761,7 @@ export default function ControlDock({
             {openPanel === "outfit" && (
               <div className="space-y-2.5">
                 <p className="text-[11px] leading-relaxed text-slate-400">
-                  Apresiasi kebiasaan belajar: buka kostum Lv. Max dengan menjaga konsistensi sesi Fokus Pomodoro, diskusi materi, dan akurasi Mode Drill.
+                  Buka kostum Lv. Max dengan rutin menuntaskan sesi Fokus Pomodoro, berdiskusi, dan berlatih di Mode Drill.
                 </p>
                 {(["school", "casual"] as OutfitId[]).map((outfitId) => {
                   const meta = getOutfitMetadata(character, outfitId);
@@ -919,10 +914,10 @@ export default function ControlDock({
             onClick={onToggleVoiceConnect}
             title={
               isVoiceConnected
-                ? `Putuskan Live Voice dengan ${profile.name}`
+                ? `Akhiri obrolan suara dengan ${profile.name}`
                 : isVoiceConnecting
                   ? "Menyambungkan ke Live Voice..."
-                  : `Mulai percakapan Live Voice dengan ${profile.name}`
+                  : `Mulai obrolan suara dengan ${profile.name}`
             }
             className={`flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition ${
               isVoiceConnected

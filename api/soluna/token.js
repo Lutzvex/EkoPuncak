@@ -1,8 +1,7 @@
-// Server-side Gemini Live Ephemeral Token endpoint for Soluna (`/api/soluna/token`).
-// Generates single-use ephemeral tokens via @google/genai without exposing GEMINI_API_KEY to the client.
+// Ephemeral token endpoint untuk Soluna Live Voice agar GEMINI_API_KEY tetap di server.
 
-const TOKEN_TTL_MS = 30 * 60 * 1000; // 30 menit
-const NEW_SESSION_TTL_MS = 2 * 60 * 1000; // 2 menit
+const TOKEN_TTL_MS = 30 * 60 * 1000;
+const NEW_SESSION_TTL_MS = 2 * 60 * 1000;
 
 const DEFAULT_ALLOWED_ORIGINS = [
   'https://www.ekopuncak.my.id',
@@ -103,6 +102,7 @@ function getClientIp(req) {
 
 function checkRateLimit(identityKey) {
   const now = Date.now();
+  // Pangkas bucket lama agar map in-memory tetap terbatas pada instance hangat
   if (rateBuckets.size > 2000) {
     for (const [k, entry] of rateBuckets.entries()) {
       if (now - entry.lastAt > RATE_WINDOW_MS * 2) rateBuckets.delete(k);

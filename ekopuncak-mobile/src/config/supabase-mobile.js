@@ -70,6 +70,9 @@ export const SUPABASE_CONFIG = Object.freeze({
     teacherAssignments: 'teacher_assignments',
     assignmentSubmissions: 'assignment_submissions',
     classAnnouncements: 'class_announcements',
+    classMessages: 'class_messages',
+    classLiveSessions: 'class_live_sessions',
+    classLiveAttendance: 'class_live_attendance',
   }),
 });
 

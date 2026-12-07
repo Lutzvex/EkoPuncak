@@ -301,7 +301,7 @@ EK.views = EK.views || {};
                               <div class="tp-code-val" data-no-translate="true">${u.esc(c.join_code)}</div>
                             </div>
                             <div class="flex gap-1 flex-wrap">
-                              <button type="button" class="btn btn-secondary btn-xs" data-open-class-live="${u.esc(c.id)}" title="${u.esc(tr('classLive.tabLabel', null, 'Kelas Live'))}">
+                              <button type="button" class="btn btn-secondary btn-xs" data-open-class-live="${u.esc(c.id)}" title="${u.esc(tr('classLive.detailTabLive', null, 'Kelas Live'))}">
                                 <i data-lucide="video" class="ic-xs"></i> Live
                               </button>
                               <button type="button" class="btn btn-secondary btn-xs" data-open-class-chat="${u.esc(c.id)}" title="${u.esc(tr('classChat.openChatBtn', null, 'Buka Chat'))}">
@@ -342,7 +342,7 @@ EK.views = EK.views || {};
                                </button>
                                <button type="button" role="tab" aria-selected="${activeDetailTab === 'live' ? 'true' : 'false'}" class="tp-subtab-btn ${activeDetailTab === 'live' ? 'active' : ''}" data-tp-cls-detail-tab="live">
                                  <i data-lucide="video" class="ic-xs"></i>
-                                 <span>${u.esc(tr('classLive.tabLabel', null, 'Kelas Live'))}</span>
+                                 <span>${u.esc(tr('classLive.detailTabLive', null, 'Kelas Live'))}</span>
                                  <span class="cl-live-dot ${liveSessionsByClass.has(activeCls.id) ? '' : 'hidden'}" data-tp-live-tab-dot></span>
                                </button>
                              </div>

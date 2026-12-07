@@ -25,6 +25,13 @@ interface EkoPuncakSupabaseGlobalConfig {
   };
 }
 
+interface MobileInjectedAuthSession {
+  userId?: string;
+  accessToken?: string;
+  refreshToken?: string;
+  expiresAt?: number;
+}
+
 interface EkoPuncakWindow extends Window {
   EK?: {
     SUPABASE_CONFIG?: EkoPuncakSupabaseGlobalConfig;
@@ -32,6 +39,7 @@ interface EkoPuncakWindow extends Window {
   EkoPuncak?: {
     SUPABASE_CONFIG?: EkoPuncakSupabaseGlobalConfig;
   };
+  __SOLUNA_MOBILE_AUTH__?: MobileInjectedAuthSession | null;
 }
 
 interface ResolvedSupabaseConfig {
@@ -54,7 +62,7 @@ interface CloudRowPayload {
   updated_at?: string;
 }
 
-export interface SolunaCloudSyncOutcome {
+interface SolunaCloudSyncOutcome {
   status: SolunaCloudSyncStatus;
   lastSyncedAt: string | null;
   winner?: "local" | "cloud" | "equal";
@@ -142,7 +150,39 @@ function isAuthenticatedUserJwt(token: string): {
 function readStoredAuthSession(): ActiveAuthSession | null {
   if (typeof window === "undefined") return null;
 
-  // 1. Prioritas utama: sesi resmi @supabase/supabase-js milik EkoPuncak (`ekopuncak-sb-auth`)
+  try {
+    const mobileAuth = (window as EkoPuncakWindow).__SOLUNA_MOBILE_AUTH__;
+    if (mobileAuth && typeof mobileAuth === "object") {
+      const accessToken =
+        typeof mobileAuth.accessToken === "string"
+          ? mobileAuth.accessToken.trim()
+          : "";
+      const refreshToken =
+        typeof mobileAuth.refreshToken === "string"
+          ? mobileAuth.refreshToken.trim()
+          : "";
+      const rawUserId =
+        typeof mobileAuth.userId === "string" ? mobileAuth.userId.trim() : "";
+      const jwtInfo = isAuthenticatedUserJwt(accessToken);
+      const resolvedId = UUID_RE.test(rawUserId) ? rawUserId : jwtInfo.sub;
+      if (UUID_RE.test(resolvedId) && (jwtInfo.valid || refreshToken)) {
+        const expiresAtSec =
+          typeof mobileAuth.expiresAt === "number" &&
+          Number.isFinite(mobileAuth.expiresAt)
+            ? mobileAuth.expiresAt
+            : jwtInfo.exp;
+        return {
+          userId: resolvedId,
+          accessToken,
+          refreshToken,
+          expiresAtSec,
+        };
+      }
+    }
+  } catch {
+    // lanjut baca dari localStorage standar
+  }
+
   try {
     const rawSb = window.localStorage.getItem(EKOPUNCAK_SB_AUTH_KEY);
     if (rawSb) {
@@ -188,10 +228,9 @@ function readStoredAuthSession(): ActiveAuthSession | null {
       }
     }
   } catch {
-    // Lanjut cek sesi fallback EkoPuncak
+    // lanjut cek key fallback sesi EkoPuncak
   }
 
-  // 2. Fallback: sesi EkoPuncak (`ekopuncak-session-v1` / `ekopuncak_session`)
   for (const key of [EKOPUNCAK_SESSION_KEY, EKOPUNCAK_SESSION_ALIAS_KEY]) {
     try {
       const raw = window.localStorage.getItem(key);
@@ -225,7 +264,7 @@ function readStoredAuthSession(): ActiveAuthSession | null {
         };
       }
     } catch {
-      // Abaikan JSON rusak
+      continue;
     }
   }
 
@@ -257,7 +296,7 @@ function persistRefreshedTokens(
       );
     }
   } catch {
-    // Abaikan jika storage terkunci
+    // storage terkunci
   }
 
   for (const key of [EKOPUNCAK_SESSION_KEY, EKOPUNCAK_SESSION_ALIAS_KEY]) {
@@ -280,7 +319,7 @@ function persistRefreshedTokens(
         window.localStorage.setItem(key, JSON.stringify(parsed));
       }
     } catch {
-      // Abaikan
+      continue;
     }
   }
 }
@@ -380,10 +419,6 @@ function isBrowserOffline(): boolean {
   return typeof navigator !== "undefined" && navigator.onLine === false;
 }
 
-/**
- * Mengecek cepat (sinkron) apakah pengguna saat ini memiliki sesi Cloud EkoPuncak
- * dan konfigurasi Supabase siap digunakan.
- */
 export function hasCloudSyncCapability(): boolean {
   if (cloudTableMissingForSession) return false;
   const cfg = getSupabaseConfig();
@@ -391,10 +426,6 @@ export function hasCloudSyncCapability(): boolean {
   return readStoredAuthSession() !== null;
 }
 
-/**
- * Menyinkronkan progres ke tabel `public.soluna_progress` via PostgREST upsert.
- * Mendukung `keepalive: true` untuk flush aman saat pengguna meninggalkan halaman.
- */
 export async function pushSolunaProgressToCloud(
   store: SolunaStore,
   options?: { keepalive?: boolean }
@@ -418,7 +449,7 @@ export async function pushSolunaProgressToCloud(
     return { status: "local", lastSyncedAt: null, reason: "unauthenticated" };
   }
 
-  // Jangan kirim state kosong bawaan bila belum pernah disentuh pengguna
+  // Skip push untuk state default kosong agar tidak menimpa progres cloud
   if (!hasMeaningfulSolunaProgress(store) && !store.updatedAt) {
     return {
       status: "synced",
@@ -495,10 +526,6 @@ export async function pushSolunaProgressToCloud(
   }
 }
 
-/**
- * Pull progres dari Supabase saat membuka `/soluna`, lakukan Smart Merge dengan
- * data lokal akun aktif, lalu otomatis push bila data lokal lebih baru.
- */
 export async function pullAndMergeSolunaCloud(): Promise<SolunaCloudSyncOutcome> {
   if (cloudTableMissingForSession) {
     return { status: "local", lastSyncedAt: null, reason: "table_missing" };

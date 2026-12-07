@@ -36,7 +36,7 @@ import {
 } from "../lib/storage";
 import type { GeminiLiveStatus, VisionMode } from "../hooks/useGeminiLive";
 
-export interface StatsHudProps {
+interface StatsHudProps {
   character: CharacterId;
   progress: CharacterProgress;
   deltaEvent: StatDeltaEvent | null;
@@ -351,7 +351,7 @@ function SyncStatusPill({
   if (status === "syncing") {
     return (
       <span
-        title="Menyinkronkan progres Soluna dengan Supabase Cloud"
+        title="Menyinkronkan progres Soluna ke cloud..."
         className="inline-flex items-center gap-1 text-[10px] font-medium text-sky-300/90"
       >
         <Loader2 className="h-2.5 w-2.5 animate-spin" />
@@ -363,7 +363,7 @@ function SyncStatusPill({
   if (status === "offline" || status === "error") {
     return (
       <span
-        title="Sinkronisasi cloud tertunda — progres tetap tersimpan aman di perangkat ini dan akan otomatis tersinkron saat online."
+        title="Sinkronisasi tertunda. Progres tetap aman di perangkat ini dan otomatis tersinkron saat online."
         className="inline-flex items-center gap-1 text-[10px] font-medium text-amber-300/85"
       >
         <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
@@ -375,7 +375,7 @@ function SyncStatusPill({
 
   return (
     <span
-      title="Progres tersimpan di perangkat ini. Masuk ke akun EkoPuncak untuk sinkronisasi otomatis antar-perangkat."
+      title="Progres tersimpan lokal. Masuk ke akun EkoPuncak agar otomatis sinkron di perangkat lain."
       className="inline-flex items-center gap-1 text-[10px] font-medium text-slate-400/90"
     >
       <span className="h-1.5 w-1.5 rounded-full bg-slate-400/80" />
@@ -405,7 +405,6 @@ export default function StatsHud({
   const [desktopCollapsed, setDesktopCollapsed] = useState(false);
 
   const profile = CHARACTER_PROFILES[character];
-  // Satu sumber kebenaran untuk bar 6 stat & kartu unlock Lv. Max agar tidak pernah selisih angka
   const hudSummary = getCharacterHudSummary(progress);
   const lowEnergy = hudSummary.stats.energy < LOW_ENERGY_THRESHOLD;
   const unlockInfo = hudSummary.unlock;
@@ -474,8 +473,8 @@ export default function StatsHud({
                 <button
                   type="button"
                   onClick={() => setDesktopCollapsed(true)}
-                  title="Lipat Panel Status"
-                  aria-label="Lipat panel status"
+                  title="Sembunyikan panel status"
+                  aria-label="Sembunyikan panel status"
                   className="cursor-pointer rounded-lg p-1 text-slate-400 transition hover:bg-white/10 hover:text-slate-100"
                 >
                   <ChevronLeft className="h-4 w-4" />

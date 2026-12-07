@@ -41,7 +41,6 @@ export type VisionMode = "off" | "screen" | "camera";
 export interface LiveStudyContext {
   currentGoal: string;
   todaySessions: number;
-  completedSessions?: number;
   recentMemories: StudyMemoryItem[];
   activeTopic?: string;
   initialMode?: string;
@@ -49,7 +48,7 @@ export interface LiveStudyContext {
   recentMoodEvent?: string;
 }
 
-export interface UseGeminiLiveOptions {
+interface UseGeminiLiveOptions {
   onExpressionChange?: (directive: ExpressionDirective) => void;
   onPomodoroCommand?: (action: PomodoroVoiceAction) => void;
   onSaveStudyMemory?: (memory: StudyMemoryInput) => void;
@@ -59,20 +58,20 @@ export interface UseGeminiLiveOptions {
   getStudyContext?: () => LiveStudyContext;
 }
 
-export interface DrillStartPromptParams {
+interface DrillStartPromptParams {
   topic: string;
   source: DrillSource;
   contextDetail?: string;
 }
 
-export interface DrillFinishPromptParams {
+interface DrillFinishPromptParams {
   topic: string;
   answeredCount: number;
   correctCount: number;
   reviewPoints: string[];
 }
 
-export interface UseGeminiLiveResult {
+interface UseGeminiLiveResult {
   status: GeminiLiveStatus;
   error: string | null;
   isMuted: boolean;
@@ -105,17 +104,80 @@ const DEFAULT_LIVE_MODEL =
 const SOLUNA_TOKEN_PATH = "/api/soluna/token";
 const DESKTOP_API_ORIGIN = "https://www.ekopuncak.my.id";
 
+interface SolunaTokenBridgeResponse {
+  ok: boolean;
+  status: number;
+  token?: string;
+  error?: string;
+}
+
+type SolunaBridgeWindow = Window & {
+  EKOPUNCAK_DESKTOP?: { isDesktop?: boolean };
+  __SOLUNA_MOBILE_API_BASE__?: string;
+  __SOLUNA_REQUEST_TOKEN__?: (
+    endpoint: string
+  ) => Promise<SolunaTokenBridgeResponse>;
+};
+
+function normalizeHttpsOrigin(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  const cleaned = raw.trim().replace(/\/+$/, "");
+  if (!cleaned) return "";
+  try {
+    const parsed = new URL(cleaned);
+    if (parsed.protocol !== "https:") return "";
+    return parsed.origin;
+  } catch {
+    return "";
+  }
+}
+
+// Mobile WebView & Electron app:// tidak melayani /api/* lokal, jadi arahkan ke origin produksi
 function resolveSolunaTokenEndpoint(): string {
   if (typeof window === "undefined") return SOLUNA_TOKEN_PATH;
-  const win = window as Window & {
-    EKOPUNCAK_DESKTOP?: { isDesktop?: boolean };
-  };
+  const win = window as SolunaBridgeWindow;
+  const mobileApiBase = normalizeHttpsOrigin(win.__SOLUNA_MOBILE_API_BASE__);
+  if (mobileApiBase) {
+    return `${mobileApiBase}${SOLUNA_TOKEN_PATH}`;
+  }
   const isDesktop =
     Boolean(win.EKOPUNCAK_DESKTOP?.isDesktop) ||
     window.location?.protocol === "app:";
   return isDesktop
     ? `${DESKTOP_API_ORIGIN}${SOLUNA_TOKEN_PATH}`
     : SOLUNA_TOKEN_PATH;
+}
+
+async function requestSolunaEphemeralToken(): Promise<SolunaTokenBridgeResponse> {
+  const endpoint = resolveSolunaTokenEndpoint();
+  const win =
+    typeof window !== "undefined" ? (window as SolunaBridgeWindow) : null;
+
+  if (win && typeof win.__SOLUNA_REQUEST_TOKEN__ === "function") {
+    try {
+      const bridgeRes = await win.__SOLUNA_REQUEST_TOKEN__(endpoint);
+      if (bridgeRes && typeof bridgeRes === "object") {
+        return bridgeRes;
+      }
+    } catch {
+      // Lanjut fallback ke fetch browser standar
+    }
+  }
+
+  const tokenResponse = await fetch(endpoint, {
+    method: "POST",
+    cache: "no-store",
+  });
+  const tokenPayload = (await tokenResponse
+    .json()
+    .catch(() => ({}))) as { token?: string; error?: string };
+
+  return {
+    ok: tokenResponse.ok,
+    status: tokenResponse.status,
+    token: tokenPayload.token,
+    error: tokenPayload.error,
+  };
 }
 
 const INPUT_TARGET_SAMPLE_RATE = 16000;
@@ -539,59 +601,47 @@ interface SessionUiState {
   visionError: string | null;
 }
 
-export function useGeminiLive(
+function createSessionUiState(
   character: CharacterId,
-  options?: UseGeminiLiveOptions
-): UseGeminiLiveResult {
-  const [sessionState, setSessionState] = useState<SessionUiState>({
+  status: GeminiLiveStatus,
+  error: string | null = null
+): SessionUiState {
+  return {
     character,
-    status: "idle",
-    error: null,
+    status,
+    error,
     isMuted: false,
     isSpeaking: false,
     visionMode: "off",
     visionStream: null,
     visionError: null,
-  });
+  };
+}
+
+function safeDisconnect(node: AudioNode | null): void {
+  if (!node) return;
+  try {
+    node.disconnect();
+  } catch {
+    // node sudah terlepas
+  }
+}
+
+export function useGeminiLive(
+  character: CharacterId,
+  options?: UseGeminiLiveOptions
+): UseGeminiLiveResult {
+  const [sessionState, setSessionState] = useState<SessionUiState>(() =>
+    createSessionUiState(character, "idle")
+  );
 
   const mouthLevelRef = useRef<number>(0);
   const isSpeakingRef = useRef<boolean>(false);
-
-  const onExpressionChangeRef = useRef(options?.onExpressionChange);
-  const onPomodoroCommandRef = useRef(options?.onPomodoroCommand);
-  const onSaveStudyMemoryRef = useRef(options?.onSaveStudyMemory);
-  const onDrillAnswerRef = useRef(options?.onDrillAnswer);
-  const onDrillSummaryRef = useRef(options?.onDrillSummary);
-  const onAdjustStudyMoodRef = useRef(options?.onAdjustStudyMood);
-  const getStudyContextRef = useRef(options?.getStudyContext);
+  const optionsRef = useRef(options);
 
   useEffect(() => {
-    onExpressionChangeRef.current = options?.onExpressionChange;
-  }, [options?.onExpressionChange]);
-
-  useEffect(() => {
-    onPomodoroCommandRef.current = options?.onPomodoroCommand;
-  }, [options?.onPomodoroCommand]);
-
-  useEffect(() => {
-    onSaveStudyMemoryRef.current = options?.onSaveStudyMemory;
-  }, [options?.onSaveStudyMemory]);
-
-  useEffect(() => {
-    onDrillAnswerRef.current = options?.onDrillAnswer;
-  }, [options?.onDrillAnswer]);
-
-  useEffect(() => {
-    onDrillSummaryRef.current = options?.onDrillSummary;
-  }, [options?.onDrillSummary]);
-
-  useEffect(() => {
-    onAdjustStudyMoodRef.current = options?.onAdjustStudyMood;
-  }, [options?.onAdjustStudyMood]);
-
-  useEffect(() => {
-    getStudyContextRef.current = options?.getStudyContext;
-  }, [options?.getStudyContext]);
+    optionsRef.current = options;
+  });
 
   const connectionIdRef = useRef<number>(0);
   const sessionRef = useRef<Session | null>(null);
@@ -668,7 +718,7 @@ export function useGeminiLive(
         visionVideoElRef.current.pause();
         visionVideoElRef.current.srcObject = null;
       } catch {
-        // ignore
+        // video element sudah dilepas
       }
       visionVideoElRef.current = null;
     }
@@ -711,42 +761,22 @@ export function useGeminiLive(
     stopPlaybackQueue();
 
     if (micWorkletNodeRef.current) {
-      try {
-        micWorkletNodeRef.current.port.onmessage = null;
-        micWorkletNodeRef.current.disconnect();
-      } catch {
-        // ignore
-      }
+      micWorkletNodeRef.current.port.onmessage = null;
+      safeDisconnect(micWorkletNodeRef.current);
       micWorkletNodeRef.current = null;
     }
 
     if (micScriptNodeRef.current) {
-      try {
-        micScriptNodeRef.current.onaudioprocess = null;
-        micScriptNodeRef.current.disconnect();
-      } catch {
-        // ignore
-      }
+      micScriptNodeRef.current.onaudioprocess = null;
+      safeDisconnect(micScriptNodeRef.current);
       micScriptNodeRef.current = null;
     }
 
-    if (micSourceNodeRef.current) {
-      try {
-        micSourceNodeRef.current.disconnect();
-      } catch {
-        // ignore
-      }
-      micSourceNodeRef.current = null;
-    }
+    safeDisconnect(micSourceNodeRef.current);
+    micSourceNodeRef.current = null;
 
-    if (silentGainNodeRef.current) {
-      try {
-        silentGainNodeRef.current.disconnect();
-      } catch {
-        // ignore
-      }
-      silentGainNodeRef.current = null;
-    }
+    safeDisconnect(silentGainNodeRef.current);
+    silentGainNodeRef.current = null;
 
     if (workletBlobUrlRef.current) {
       URL.revokeObjectURL(workletBlobUrlRef.current);
@@ -764,14 +794,8 @@ export function useGeminiLive(
       void ctx.close().catch(() => {});
     }
 
-    if (analyserNodeRef.current) {
-      try {
-        analyserNodeRef.current.disconnect();
-      } catch {
-        // ignore
-      }
-      analyserNodeRef.current = null;
-    }
+    safeDisconnect(analyserNodeRef.current);
+    analyserNodeRef.current = null;
 
     if (outputAudioCtxRef.current) {
       const ctx = outputAudioCtxRef.current;
@@ -785,7 +809,7 @@ export function useGeminiLive(
       try {
         activeSession.close();
       } catch {
-        // ignore
+        // socket sudah tertutup
       }
     }
 
@@ -1089,11 +1113,7 @@ export function useGeminiLive(
         lastAudioActiveAtRef.current = performance.now();
         source.onended = () => {
           activeSourcesRef.current.delete(source);
-          try {
-            source.disconnect();
-          } catch {
-            // ignore
-          }
+          safeDisconnect(source);
         };
 
         source.start(startTime);
@@ -1126,7 +1146,7 @@ export function useGeminiLive(
           clampNumber(args.durationMs, 1500, 8000, 4500)
         );
 
-        onExpressionChangeRef.current?.({
+        optionsRef.current?.onExpressionChange?.({
           emotion,
           intensity,
           durationMs,
@@ -1140,7 +1160,7 @@ export function useGeminiLive(
         });
       } else if (name === "control_pomodoro") {
         if (isValidPomodoroAction(args.action)) {
-          onPomodoroCommandRef.current?.(args.action);
+          optionsRef.current?.onPomodoroCommand?.(args.action);
           functionResponses.push({
             id: call.id,
             name,
@@ -1162,7 +1182,7 @@ export function useGeminiLive(
             : "";
 
         if (topic && summary) {
-          onSaveStudyMemoryRef.current?.({ topic, summary });
+          optionsRef.current?.onSaveStudyMemory?.({ topic, summary });
           functionResponses.push({
             id: call.id,
             name,
@@ -1188,7 +1208,7 @@ export function useGeminiLive(
             ? args.needsReview.trim().slice(0, 140)
             : undefined;
 
-        onDrillAnswerRef.current?.({
+        optionsRef.current?.onDrillAnswer?.({
           isCorrect,
           concept,
           needsReview,
@@ -1219,7 +1239,7 @@ export function useGeminiLive(
             ? args.overallNote.trim().slice(0, 260)
             : "Sesi kuis lisan selesai dengan baik.";
 
-        onDrillSummaryRef.current?.({
+        optionsRef.current?.onDrillSummary?.({
           topic,
           reviewPoints,
           overallNote,
@@ -1237,7 +1257,7 @@ export function useGeminiLive(
             typeof args.reason === "string" && args.reason.trim()
               ? args.reason.trim().slice(0, 80)
               : undefined;
-          onAdjustStudyMoodRef.current?.({
+          optionsRef.current?.onAdjustStudyMood?.({
             sentiment: args.sentiment,
             reason,
           });
@@ -1278,16 +1298,7 @@ export function useGeminiLive(
     connectionIdRef.current += 1;
     statusRef.current = "idle";
     cleanupResources();
-    setSessionState({
-      character,
-      status: "idle",
-      error: null,
-      isMuted: false,
-      isSpeaking: false,
-      visionMode: "off",
-      visionStream: null,
-      visionError: null,
-    });
+    setSessionState(createSessionUiState(character, "idle"));
   }, [character, cleanupResources]);
 
   const connect = useCallback(async () => {
@@ -1305,35 +1316,18 @@ export function useGeminiLive(
       const msg =
         "Browser ini tidak mendukung akses mikrofon (WebRTC/getUserMedia).";
       statusRef.current = "error";
-      setSessionState({
-        character,
-        status: "error",
-        error: msg,
-        isMuted: false,
-        isSpeaking: false,
-        visionMode: "off",
-        visionStream: null,
-        visionError: null,
-      });
+      setSessionState(createSessionUiState(character, "error", msg));
       return;
     }
 
+    // Increment id untuk menggugurkan proses connect sebelumnya bila terjadi race
     const currentConnId = connectionIdRef.current + 1;
     connectionIdRef.current = currentConnId;
     const isStale = () => connectionIdRef.current !== currentConnId;
 
     cleanupResources();
     statusRef.current = "connecting";
-    setSessionState({
-      character,
-      status: "connecting",
-      error: null,
-      isMuted: false,
-      isSpeaking: false,
-      visionMode: "off",
-      visionStream: null,
-      visionError: null,
-    });
+    setSessionState(createSessionUiState(character, "connecting"));
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -1351,27 +1345,20 @@ export function useGeminiLive(
       }
       mediaStreamRef.current = stream;
 
-      // Ambil ephemeral token dari endpoint khusus /api/soluna/token
-      const tokenResponse = await fetch(resolveSolunaTokenEndpoint(), {
-        method: "POST",
-        cache: "no-store",
-      });
-
-      const tokenPayload = (await tokenResponse
-        .json()
-        .catch(() => ({}))) as { token?: string; error?: string };
+      const tokenResult = await requestSolunaEphemeralToken();
 
       if (isStale()) {
         cleanupResources();
         return;
       }
 
-      if (!tokenResponse.ok || !tokenPayload.token) {
+      if (!tokenResult.ok || !tokenResult.token) {
         throw new Error(
-          tokenPayload.error ??
-            `Gagal mengambil token sesi Gemini (${tokenResponse.status}).`
+          tokenResult.error ??
+            `Gagal mengambil token sesi Gemini (${tokenResult.status}).`
         );
       }
+      const tokenPayload = { token: tokenResult.token };
 
       const outputCtx = new AudioContext({
         sampleRate: OUTPUT_DEFAULT_SAMPLE_RATE,
@@ -1394,7 +1381,7 @@ export function useGeminiLive(
       });
 
       const persona = CHARACTER_VOICE_CONFIG[character];
-      const liveStudyContext = getStudyContextRef.current?.();
+      const liveStudyContext = optionsRef.current?.getStudyContext?.();
       const dynamicSystemInstruction = buildSystemInstructionWithContext(
         persona.systemInstruction,
         liveStudyContext
@@ -1471,16 +1458,7 @@ export function useGeminiLive(
               event?.message || "Koneksi Live Voice Gemini mengalami gangguan.";
             statusRef.current = "error";
             cleanupResources();
-            setSessionState({
-              character,
-              status: "error",
-              error: errMsg,
-              isMuted: false,
-              isSpeaking: false,
-              visionMode: "off",
-              visionStream: null,
-              visionError: null,
-            });
+            setSessionState(createSessionUiState(character, "error", errMsg));
           },
           onclose: (event: CloseEvent) => {
             if (isStale()) return;
@@ -1499,31 +1477,13 @@ export function useGeminiLive(
                 event.reason ||
                 `Sesi suara ditutup oleh server (kode ${event.code}).`;
               statusRef.current = "error";
-              setSessionState({
-                character,
-                status: "error",
-                error: reason,
-                isMuted: false,
-                isSpeaking: false,
-                visionMode: "off",
-                visionStream: null,
-                visionError: null,
-              });
+              setSessionState(createSessionUiState(character, "error", reason));
               return;
             }
 
             if (statusRef.current !== "error") {
               statusRef.current = "idle";
-              setSessionState({
-                character,
-                status: "idle",
-                error: null,
-                isMuted: false,
-                isSpeaking: false,
-                visionMode: "off",
-                visionStream: null,
-                visionError: null,
-              });
+              setSessionState(createSessionUiState(character, "idle"));
             }
           },
         },
@@ -1533,7 +1493,7 @@ export function useGeminiLive(
         try {
           session.close();
         } catch {
-          // ignore
+          // socket sudah tertutup
         }
         cleanupResources();
         return;
@@ -1628,16 +1588,7 @@ export function useGeminiLive(
       }
 
       statusRef.current = "connected";
-      setSessionState({
-        character,
-        status: "connected",
-        error: null,
-        isMuted: false,
-        isSpeaking: false,
-        visionMode: "off",
-        visionStream: null,
-        visionError: null,
-      });
+      setSessionState(createSessionUiState(character, "connected"));
       startMouthRmsLoop(character);
     } catch (err) {
       if (isStale()) return;
@@ -1654,16 +1605,7 @@ export function useGeminiLive(
 
       statusRef.current = "error";
       cleanupResources();
-      setSessionState({
-        character,
-        status: "error",
-        error: errorMessage,
-        isMuted: false,
-        isSpeaking: false,
-        visionMode: "off",
-        visionStream: null,
-        visionError: null,
-      });
+      setSessionState(createSessionUiState(character, "error", errorMessage));
     }
   }, [
     character,

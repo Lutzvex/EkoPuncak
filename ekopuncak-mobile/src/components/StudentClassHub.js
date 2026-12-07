@@ -1,5 +1,5 @@
 // Koneksi Kelas Guru di Sisi Siswa
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Linking,
@@ -11,16 +11,23 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { UI } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import TeacherAvatar from './TeacherAvatar';
 import { TeacherVerifiedBadge } from './TeacherVerificationUI';
+import { StudentLiveQuickBanner } from './ClassLivePanel';
 import {
   joinClassByCodeMobile,
   loadStudentClassFeedMobile,
   submitAssignmentResultMobile,
 } from '../utils/teacher-service';
+import {
+  fetchActiveSessionsForClasses,
+  fetchMyAttendanceForSessions,
+  subscribeClassesLiveOverview,
+} from '../utils/class-live-service';
 import { getMergedInstantQuestion } from '../core/hots-bank-merger';
 import { HOTS_TEXTBOOK_QUESTIONS } from '../data/hots-textbook-questions';
 import { HOTS_INTERNET_QUESTIONS } from '../data/hots-internet-questions';
@@ -75,7 +82,7 @@ function resolveAssignmentQuestionsMobile(asg) {
 }
 
 function StudentAssignmentQuizModal({ assignment, studentId, onClose, onSubmitted }) {
-  const { theme, t } = useTheme();
+  const { theme } = useTheme();
   const questions = resolveAssignmentQuestionsMobile(assignment);
   const [idx, setIdx] = useState(0);
   const [answers, setAnswers] = useState({});
@@ -231,11 +238,28 @@ function StudentAssignmentQuizModal({ assignment, studentId, onClose, onSubmitte
 
 export function StudentClassBannerCard({ studentId, focusTick = 0 }) {
   const { theme, t } = useTheme();
+  const navigation = useNavigation();
+  const isFocused = useIsFocused();
   const [feed, setFeed] = useState({ classes: [], assignments: [], submissions: [], announcements: [] });
   const [joinCode, setJoinCode] = useState('');
   const [joining, setJoining] = useState(false);
   const [activeAssignment, setActiveAssignment] = useState(null);
-  const codeInputRef = React.useRef(null);
+  const [liveSession, setLiveSession] = useState(null);
+  const [myLiveAttendance, setMyLiveAttendance] = useState(null);
+  const codeInputRef = useRef(null);
+  const mountedRef = useRef(true);
+  const liveSessionRef = useRef(liveSession);
+
+  useEffect(() => {
+    liveSessionRef.current = liveSession;
+  }, [liveSession]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (focusTick > 0) {
@@ -248,12 +272,73 @@ export function StudentClassBannerCard({ studentId, focusTick = 0 }) {
   const load = useCallback(async () => {
     if (!studentId) return;
     const data = await loadStudentClassFeedMobile(studentId);
+    if (!mountedRef.current) return;
     setFeed(data);
+    const clsList = Array.isArray(data?.classes) ? data.classes : [];
+    if (clsList.length > 0) {
+      const liveRes = await fetchActiveSessionsForClasses(clsList.map((c) => c.id));
+      if (!mountedRef.current) return;
+      const topLive = liveRes?.ok && Array.isArray(liveRes.sessions)
+        ? liveRes.sessions.find((s) => s.status === 'live') || liveRes.sessions[0] || null
+        : null;
+      setLiveSession(topLive);
+      if (topLive) {
+        const attRes = await fetchMyAttendanceForSessions([topLive.id], studentId);
+        if (mountedRef.current && attRes?.ok && attRes.map) {
+          setMyLiveAttendance(attRes.map.get(String(topLive.id)) || null);
+        }
+      } else {
+        setMyLiveAttendance(null);
+      }
+    } else {
+      setLiveSession(null);
+      setMyLiveAttendance(null);
+    }
   }, [studentId]);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    if (isFocused) {
+      load();
+    }
+  }, [isFocused, load]);
+
+  const classIdsKey = useMemo(
+    () => (feed.classes || []).map((c) => String(c.id)).sort().join(','),
+    [feed.classes]
+  );
+
+  useEffect(() => {
+    if (!isFocused || !classIdsKey) return undefined;
+    const ids = classIdsKey.split(',').filter(Boolean);
+    const unsub = subscribeClassesLiveOverview(ids, {
+      onSessionChange: (payload) => {
+        if (!mountedRef.current || !payload) return;
+        const evt = payload.eventType;
+        const nextRow = payload.new || null;
+        const oldRow = payload.old || null;
+        const currentLive = liveSessionRef.current;
+        if (evt === 'DELETE' && oldRow) {
+          if (currentLive && currentLive.id === oldRow.id) {
+            setLiveSession(null);
+            setMyLiveAttendance(null);
+          }
+        } else if (nextRow) {
+          if (nextRow.status === 'live') {
+            if (!currentLive || currentLive.id !== nextRow.id) {
+              setMyLiveAttendance(null);
+            }
+            setLiveSession(nextRow);
+          } else if (currentLive && currentLive.id === nextRow.id) {
+            setLiveSession(null);
+            setMyLiveAttendance(null);
+          }
+        }
+      },
+    });
+    return () => {
+      unsub();
+    };
+  }, [classIdsKey, isFocused]);
 
   const handleJoin = async () => {
     if (joinCode.trim().length < 6) {
@@ -337,6 +422,65 @@ export function StudentClassBannerCard({ studentId, focusTick = 0 }) {
           </View>
         </View>
 
+        {liveSession ? (
+          <StudentLiveQuickBanner
+            session={liveSession}
+            className={(feed.classes.find((c) => c.id === liveSession.class_id) || cls)?.name || ''}
+            teacherName={(feed.classes.find((c) => c.id === liveSession.class_id) || cls)?.teacher_name || ''}
+            studentId={studentId}
+            myAttendance={
+              myLiveAttendance && String(myLiveAttendance.session_id) === String(liveSession.id)
+                ? myLiveAttendance
+                : null
+            }
+            onAttendanceRecorded={(att) => setMyLiveAttendance(att)}
+          />
+        ) : null}
+
+        <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+          {[
+            { id: 'chat', label: 'Diskusi Kelas', icon: 'chatbubbles-outline' },
+            { id: 'private', label: 'Chat Guru', icon: 'chatbubble-ellipses-outline' },
+            { id: 'live', label: 'Kelas Live', icon: 'videocam-outline', live: Boolean(liveSession) },
+          ].map((btn) => (
+            <TouchableOpacity
+              key={btn.id}
+              onPress={() => {
+                try {
+                  navigation.navigate('Room', {
+                    section: 'classes',
+                    detailTab: btn.id,
+                    classId: cls.id,
+                    ts: Date.now(),
+                  });
+                } catch (e) {}
+              }}
+              style={[
+                styles.quickActionPill,
+                {
+                  backgroundColor: btn.live ? '#FEF2F2' : theme.bgSoft,
+                  borderColor: btn.live ? '#FCA5A5' : theme.border,
+                },
+              ]}
+            >
+              <Ionicons
+                name={btn.icon}
+                size={13}
+                color={btn.live ? '#DC2626' : '#059669'}
+              />
+              <Text
+                style={{
+                  fontSize: 11.5,
+                  fontWeight: '800',
+                  color: btn.live ? '#DC2626' : theme.text,
+                }}
+              >
+                {btn.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
         {feed.assignments.slice(0, 2).map((a) => {
           const sub = subMap.get(a.id);
           return (
@@ -380,7 +524,7 @@ export function StudentClassBannerCard({ studentId, focusTick = 0 }) {
 }
 
 export function StudentClassSettingsSection({ studentId }) {
-  const { theme, t } = useTheme();
+  const { theme } = useTheme();
   const [classes, setClasses] = useState([]);
   const [code, setCode] = useState('');
   const [joining, setJoining] = useState(false);
@@ -455,4 +599,13 @@ const styles = StyleSheet.create({
   optBtn: { flexDirection: 'row', alignItems: 'center', padding: 13, borderRadius: 13, borderWidth: 1.5 },
   tfBtn: { flex: 1, paddingVertical: 9, borderRadius: 10, borderWidth: 1.5, alignItems: 'center' },
   navBtn: { borderWidth: 1.5, borderRadius: 11, paddingHorizontal: 14, height: 40, alignItems: 'center', justifyContent: 'center' },
+  quickActionPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6.5,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
 });

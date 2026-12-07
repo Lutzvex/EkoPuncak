@@ -1,9 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
+  RefreshControl,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -13,6 +15,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, UI } from '../theme/colors';
 import { useSyncState } from '../context/SyncStateContext';
@@ -20,13 +23,24 @@ import { useTheme } from '../context/ThemeContext';
 import { CHAPTERS, MOUNTAIN_BANK } from '../data/curriculum-data';
 import { supabase } from '../config/supabase-mobile';
 import { sendInstantNotification } from '../utils/notifications';
-import { T, useContentTranslationTick, useLiveTranslator } from '../i18n/LiveTranslatorContext';
+import { useContentTranslationTick, useLiveTranslator } from '../i18n/LiveTranslatorContext';
 import { getDynamicText } from '../i18n/content-translator';
 import AvatarRenderer from '../components/AvatarRenderer';
 import TactileButton from '../components/TactileButton';
 import QuizBattleModal from '../components/QuizBattleModal';
+import ClassChatPanel from '../components/ClassChatPanel';
+import ClassLivePanel, { StudentLiveQuickBanner } from '../components/ClassLivePanel';
+import {
+  joinClassByCodeMobile,
+  loadStudentClassFeedMobile,
+} from '../utils/teacher-service';
+import {
+  fetchActiveSessionsForClasses,
+  fetchMyAttendanceForSessions,
+  subscribeClassesLiveOverview,
+} from '../utils/class-live-service';
 
-export default function StudyRoomScreen() {
+export default function StudyRoomScreen({ route }) {
   const {
     state,
     userGrade,
@@ -40,20 +54,44 @@ export default function StudyRoomScreen() {
     sendRoomMessage,
     contributeRoomBattlePoints,
   } = useSyncState();
-  const { theme, isDark, languageCode, t } = useTheme();
+  const { theme, isDark, languageCode, t, showToast } = useTheme();
+  const isFocused = useIsFocused();
   const { tr } = useLiveTranslator();
   useContentTranslationTick();
   const insets = useSafeAreaInsets();
-  const androidTop = Platform.OS === 'android' ? (StatusBar.currentHeight || 28) : 0;
-  const topPad = Math.max(insets.top, androidTop, 20) + 8;
+  const androidTop = Platform.OS === 'android' ? StatusBar.currentHeight || 28 : 0;
+  const topPad = Math.max(insets.top, androidTop, 20) + 6;
   const bottomPad = Math.max(insets.bottom, 16) + 24;
 
-  const defaultTopicByGrade = userGrade === 10
-    ? 'Keseimbangan Pasar, Elastisitas & OJK'
-    : userGrade === 12
-      ? 'Siklus Akuntansi Dagang & HPP'
-      : 'Pendapatan Nasional, Moneter & Inflasi';
+  const user = state?.user || {};
+  const myUserId = String(user.id || '');
 
+  const defaultTopicByGrade =
+    userGrade === 10
+      ? 'Keseimbangan Pasar, Elastisitas & OJK'
+      : userGrade === 12
+        ? 'Siklus Akuntansi Dagang & HPP'
+        : 'Pendapatan Nasional, Moneter & Inflasi';
+
+  // Bagian Utama Ruang Belajar: 'classes' (Chat Guru-Siswa & Kelas Live) | 'study' (Study Room Kolaboratif)
+  const [section, setSection] = useState('classes');
+  const [classDetailTab, setClassDetailTab] = useState('chat'); // 'chat' | 'private' | 'live'
+  const [studentClasses, setStudentClasses] = useState([]);
+  const [selectedClassId, setSelectedClassId] = useState('');
+  const [loadingClasses, setLoadingClasses] = useState(true);
+  const [refreshingClasses, setRefreshingClasses] = useState(false);
+
+  // Gabung kelas via kode 6 digit
+  const [classJoinCode, setClassJoinCode] = useState('');
+  const [joiningClass, setJoiningClass] = useState(false);
+  const [joinClassModalOpen, setJoinClassModalOpen] = useState(false);
+
+  // Status Kelas Live lintas seluruh kelas yang diikuti siswa
+  const [liveSessionsByClass, setLiveSessionsByClass] = useState(() => new Map());
+  const [activeLiveList, setActiveLiveList] = useState([]);
+  const [myAttendanceBySession, setMyAttendanceBySession] = useState(() => new Map());
+
+  // State Study Room Kolaboratif (eksisting)
   const [joinCode, setJoinCode] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
   const [newName, setNewName] = useState('');
@@ -65,6 +103,172 @@ export default function StudyRoomScreen() {
   /* Timer Fokus 25:00 (Pomodoro tersinkron real-time antar anggota room) */
   const [timerSec, setTimerSec] = useState(25 * 60);
   const [timerRunning, setTimerRunning] = useState(false);
+
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  // Tangani parameter deep-link dari Beranda / notifikasi
+  useEffect(() => {
+    const p = route?.params;
+    if (!p) return;
+    if (p.section === 'classes' || p.section === 'study') {
+      setSection(p.section);
+    }
+    if (p.detailTab === 'chat' || p.detailTab === 'private' || p.detailTab === 'live') {
+      setSection('classes');
+      setClassDetailTab(p.detailTab);
+    }
+    if (p.classId) {
+      setSelectedClassId(String(p.classId));
+    }
+  }, [route?.params]);
+
+  const classIdsKey = useMemo(
+    () =>
+      studentClasses
+        .map((c) => String(c.id))
+        .sort()
+        .join(','),
+    [studentClasses]
+  );
+
+  const loadStudentClassesAndLive = useCallback(
+    async (silent = false) => {
+      if (!myUserId || user.role === 'teacher') {
+        setStudentClasses([]);
+        setLoadingClasses(false);
+        return;
+      }
+      if (!silent) setLoadingClasses(true);
+      else setRefreshingClasses(true);
+
+      try {
+        const feed = await loadStudentClassFeedMobile(myUserId);
+        if (!mountedRef.current) return;
+        const list = Array.isArray(feed?.classes) ? feed.classes : [];
+        setStudentClasses(list);
+        setSelectedClassId((prev) => {
+          if (prev && list.some((c) => c.id === prev)) return prev;
+          return list[0]?.id || '';
+        });
+
+        if (list.length > 0) {
+          const ids = list.map((c) => c.id);
+          const liveRes = await fetchActiveSessionsForClasses(ids);
+          if (!mountedRef.current) return;
+          if (liveRes?.ok) {
+            setLiveSessionsByClass(liveRes.map || new Map());
+            setActiveLiveList(liveRes.sessions || []);
+            if (liveRes.sessions?.length > 0) {
+              const attRes = await fetchMyAttendanceForSessions(
+                liveRes.sessions.map((s) => s.id),
+                myUserId
+              );
+              if (mountedRef.current && attRes?.ok && attRes.map) {
+                setMyAttendanceBySession(attRes.map);
+              }
+            }
+          }
+        } else {
+          setLiveSessionsByClass(new Map());
+          setActiveLiveList([]);
+        }
+      } finally {
+        if (mountedRef.current) {
+          setLoadingClasses(false);
+          setRefreshingClasses(false);
+        }
+      }
+    },
+    [myUserId, user.role]
+  );
+
+  useEffect(() => {
+    loadStudentClassesAndLive(false);
+  }, [loadStudentClassesAndLive]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (myUserId && user.role !== 'teacher') {
+        loadStudentClassesAndLive(true);
+      }
+    }, [loadStudentClassesAndLive, myUserId, user.role])
+  );
+
+  // Realtime overview untuk status LIVE lintas kelas siswa (rapi dibersihkan saat unmount / pindah tab)
+  useEffect(() => {
+    if (!isFocused || !classIdsKey || activeRoom) return undefined;
+    const ids = classIdsKey.split(',').filter(Boolean);
+    if (!ids.length) return undefined;
+
+    const unsub = subscribeClassesLiveOverview(ids, {
+      onSessionChange: async (payload) => {
+        if (!mountedRef.current || !payload) return;
+        const evt = payload.eventType;
+        const nextRow = payload.new || null;
+        const oldRow = payload.old || null;
+        const cid = String((nextRow && nextRow.class_id) || (oldRow && oldRow.class_id) || '');
+        if (!cid) return;
+
+        setLiveSessionsByClass((prev) => {
+          const next = new Map(prev);
+          if (evt === 'DELETE') {
+            next.delete(cid);
+          } else if (nextRow) {
+            if (nextRow.status === 'live') next.set(cid, nextRow);
+            else if (!next.get(cid) || next.get(cid).id === nextRow.id) next.delete(cid);
+          }
+          return next;
+        });
+
+        setActiveLiveList((prev) => {
+          if (evt === 'DELETE' && oldRow) {
+            return prev.filter((s) => s.id !== oldRow.id);
+          }
+          if (nextRow) {
+            if (nextRow.status === 'live' || nextRow.status === 'scheduled') {
+              return [nextRow, ...prev.filter((s) => s.id !== nextRow.id)];
+            }
+            return prev.filter((s) => s.id !== nextRow.id);
+          }
+          return prev;
+        });
+      },
+    });
+
+    return () => {
+      unsub();
+    };
+  }, [activeRoom, classIdsKey, isFocused]);
+
+  const handleJoinTeacherClass = async () => {
+    const clean = classJoinCode.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+    if (clean.length < 6) {
+      Alert.alert('Kode Kelas', 'Masukkan kode kelas 6 digit dari gurumu.');
+      return;
+    }
+    setJoiningClass(true);
+    const res = await joinClassByCodeMobile(clean);
+    if (!mountedRef.current) return;
+    setJoiningClass(false);
+
+    if (!res.ok) {
+      Alert.alert('Gagal Bergabung', res.error || 'Kode kelas tidak ditemukan.');
+      return;
+    }
+    setClassJoinCode('');
+    setJoinClassModalOpen(false);
+    showToast(`Bergabung ke kelas ${res.data?.class_name || ''}!`);
+    await loadStudentClassesAndLive(false);
+    if (res.data?.class_id) {
+      setSelectedClassId(String(res.data.class_id));
+    }
+  };
 
   useEffect(() => {
     setNewTopic(defaultTopicByGrade);
@@ -163,9 +367,41 @@ export default function StudyRoomScreen() {
     .flatMap((c) => c.quiz || []);
   const battleQuestions = [...gradeMountainQs, ...gradeChapterQs].slice(0, 5);
   const gradeRooms = rooms.filter((rm) => Number(rm.grade_level || rm.grade) === userGrade);
-
   const fmtTimer = `${String(Math.floor(timerSec / 60)).padStart(2, '0')}:${String(timerSec % 60).padStart(2, '0')}`;
 
+  const activeCls = useMemo(
+    () => studentClasses.find((c) => c.id === selectedClassId) || studentClasses[0] || null,
+    [selectedClassId, studentClasses]
+  );
+
+  const activeClsLiveSession = activeCls ? liveSessionsByClass.get(String(activeCls.id)) || null : null;
+  const anyLiveActive = liveSessionsByClass.size > 0 || activeLiveList.length > 0;
+
+  const handleClassLockSynced = useCallback((classIdTarget, locked) => {
+    setStudentClasses((prev) =>
+      prev.map((c) => (c.id === classIdTarget ? { ...c, is_chat_locked: Boolean(locked) } : c))
+    );
+  }, []);
+
+  const handleLiveStateChangedFromPanel = useCallback((classIdTarget, sess, myAtt) => {
+    setLiveSessionsByClass((prev) => {
+      const next = new Map(prev);
+      if (sess && sess.status === 'live') next.set(String(classIdTarget), sess);
+      else next.delete(String(classIdTarget));
+      return next;
+    });
+    if (myAtt && myAtt.session_id) {
+      setMyAttendanceBySession((prev) => {
+        const next = new Map(prev);
+        next.set(String(myAtt.session_id), myAtt);
+        return next;
+      });
+    }
+  }, []);
+
+  // =========================================================================
+  // ACTIVE PEER STUDY ROOM (eksisting)
+  // =========================================================================
   if (activeRoom) {
     const teamPct = Math.min(
       100,
@@ -173,10 +409,7 @@ export default function StudyRoomScreen() {
     );
 
     return (
-      <KeyboardAvoidingView
-        behavior="padding"
-        style={[styles.root, { backgroundColor: theme.bg }]}
-      >
+      <KeyboardAvoidingView behavior="padding" style={[styles.root, { backgroundColor: theme.bg }]}>
         <ScrollView
           ref={roomScrollRef}
           keyboardShouldPersistTaps="handled"
@@ -188,13 +421,23 @@ export default function StudyRoomScreen() {
               <View style={[styles.liveBadge, { backgroundColor: theme.dangerSoft }]}>
                 <Text style={[styles.liveTxt, { color: theme.danger }]}>LIVE · {activeRoom.code}</Text>
               </View>
-              <TouchableOpacity onPress={leaveActiveRoom} style={[styles.leaveBtn, { backgroundColor: theme.dangerSoft }]}>
-                <Text style={{ fontWeight: '800', fontSize: 12, color: theme.danger }}>{t('room.leaveRoom')}</Text>
+              <TouchableOpacity
+                onPress={leaveActiveRoom}
+                style={[styles.leaveBtn, { backgroundColor: theme.dangerSoft }]}
+              >
+                <Text style={{ fontWeight: '800', fontSize: 12, color: theme.danger }}>
+                  {t('room.leaveRoom')}
+                </Text>
               </TouchableOpacity>
             </View>
             <Text style={[styles.roomTitle, { color: theme.text }]}>{activeRoom.name}</Text>
             <Text style={[styles.roomSub, { color: theme.muted }]}>
-              {t('room.topicLabel')}: {getDynamicText(`room:top:${activeRoom.code}`, activeRoom.topic, { lang: languageCode, autoQueue: true })} · {t('common.gradeLabel', { grade: activeRoom.grade })}
+              {t('room.topicLabel')}:{' '}
+              {getDynamicText(`room:top:${activeRoom.code}`, activeRoom.topic, {
+                lang: languageCode,
+                autoQueue: true,
+              })}{' '}
+              · {t('common.gradeLabel', { grade: activeRoom.grade })}
             </Text>
 
             {/* Misi Tim */}
@@ -218,8 +461,15 @@ export default function StudyRoomScreen() {
 
           {/* Timer Fokus Pomodoro 25:00 & Quiz Battle */}
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <View style={[styles.card, { flex: 1, alignItems: 'center', backgroundColor: theme.card, borderColor: theme.border }]}>
-              <Text style={{ fontSize: 11, fontWeight: '800', color: theme.muted }}>{t('room.focusTimer')}</Text>
+            <View
+              style={[
+                styles.card,
+                { flex: 1, alignItems: 'center', backgroundColor: theme.card, borderColor: theme.border },
+              ]}
+            >
+              <Text style={{ fontSize: 11, fontWeight: '800', color: theme.muted }}>
+                {t('room.focusTimer')}
+              </Text>
               <Text style={[styles.pomoClock, { color: theme.text }]}>{fmtTimer}</Text>
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
                 <TouchableOpacity
@@ -232,15 +482,27 @@ export default function StudyRoomScreen() {
                 </TouchableOpacity>
                 <TouchableOpacity
                   onPress={() => broadcastTimer(25 * 60, false)}
-                  style={[styles.pomoBtn, { backgroundColor: theme.elevated, borderWidth: 1, borderColor: theme.border }]}
+                  style={[
+                    styles.pomoBtn,
+                    { backgroundColor: theme.elevated, borderWidth: 1, borderColor: theme.border },
+                  ]}
                 >
-                  <Text style={{ color: theme.text, fontWeight: '800', fontSize: 11.5 }}>{t('common.reset')}</Text>
+                  <Text style={{ color: theme.text, fontWeight: '800', fontSize: 11.5 }}>
+                    {t('common.reset')}
+                  </Text>
                 </TouchableOpacity>
               </View>
             </View>
 
-            <View style={[styles.card, { flex: 1, justifyContent: 'space-between', backgroundColor: theme.card, borderColor: theme.border }]}>
-              <Text style={{ fontSize: 11, fontWeight: '800', color: theme.muted }}>{t('room.teamBattle')}</Text>
+            <View
+              style={[
+                styles.card,
+                { flex: 1, justifyContent: 'space-between', backgroundColor: theme.card, borderColor: theme.border },
+              ]}
+            >
+              <Text style={{ fontSize: 11, fontWeight: '800', color: theme.muted }}>
+                {t('room.teamBattle')}
+              </Text>
               <Text style={{ fontSize: 12, fontWeight: '700', color: theme.textSecondary, marginVertical: 4 }}>
                 {t('room.teamBattleDesc')}
               </Text>
@@ -261,7 +523,10 @@ export default function StudyRoomScreen() {
             </Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
               {activeRoom.members.map((mName, i) => (
-                <View key={`${mName}-${i}`} style={[styles.memberChip, { backgroundColor: theme.elevated, borderColor: theme.border }]}>
+                <View
+                  key={`${mName}-${i}`}
+                  style={[styles.memberChip, { backgroundColor: theme.elevated, borderColor: theme.border }]}
+                >
                   <AvatarRenderer user={resolvePeerByName(mName)} size={32} />
                   <Text style={{ fontSize: 12, fontWeight: '800', color: theme.text }}>{mName}</Text>
                 </View>
@@ -300,8 +565,12 @@ export default function StudyRoomScreen() {
                           isMe && styles.chatBubbleMe,
                         ]}
                       >
-                        <Text style={[styles.chatSender, { color: theme.muted }, isMe && { color: '#D1FAE5' }]}>{msg.who}</Text>
-                        <Text style={[styles.chatTxt, { color: theme.text }, isMe && { color: '#FFFFFF' }]}>{msg.text}</Text>
+                        <Text style={[styles.chatSender, { color: theme.muted }, isMe && { color: '#D1FAE5' }]}>
+                          {msg.who}
+                        </Text>
+                        <Text style={[styles.chatTxt, { color: theme.text }, isMe && { color: '#FFFFFF' }]}>
+                          {msg.text}
+                        </Text>
                       </View>
                     </View>
                   );
@@ -316,7 +585,10 @@ export default function StudyRoomScreen() {
                 onFocus={() => setTimeout(() => roomScrollRef.current?.scrollToEnd({ animated: true }), 140)}
                 placeholder={t('room.chatPlaceholder')}
                 placeholderTextColor={theme.muted}
-                style={[styles.chatInp, { flex: 1, backgroundColor: theme.inputBg, borderColor: theme.border, color: theme.text }]}
+                style={[
+                  styles.chatInp,
+                  { flex: 1, backgroundColor: theme.inputBg, borderColor: theme.border, color: theme.text },
+                ]}
                 onSubmitEditing={() => {
                   sendRoomMessage(chatText);
                   setChatText('');
@@ -347,165 +619,504 @@ export default function StudyRoomScreen() {
     );
   }
 
+  // =========================================================================
+  // MAIN RUANG BELAJAR (Kelas & Chat Guru + Kelas Live | Study Room)
+  // =========================================================================
+  const isChatMode = section === 'classes' && Boolean(activeCls) && (classDetailTab === 'chat' || classDetailTab === 'private');
+
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
-      <ScrollView contentContainerStyle={[styles.scroll, { paddingTop: topPad, paddingBottom: bottomPad }]}>
-        <View style={{ gap: 6 }}>
-          <View
+      {/* Compact Sticky Header + Top Segmented Switcher */}
+      <View
+        style={[
+          styles.stickyHeader,
+          {
+            paddingTop: topPad,
+            backgroundColor: theme.card,
+            borderBottomColor: theme.border,
+          },
+        ]}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Text style={[styles.headerTitle, { color: theme.text }]}>Ruang Belajar</Text>
+            <View style={[styles.gradeMiniBadge, { backgroundColor: theme.accentSoft }]}>
+              <Text style={{ fontSize: 11, fontWeight: '800', color: theme.accentDark }}>
+                Kls {userGrade}
+              </Text>
+            </View>
+          </View>
+          {section === 'classes' && studentClasses.length > 0 ? (
+            <TouchableOpacity
+              onPress={() => setJoinClassModalOpen(true)}
+              style={[styles.joinPlusBtn, { backgroundColor: theme.accentSoft, borderColor: isDark ? 'rgba(52,211,153,0.35)' : '#A7F3D0' }]}
+            >
+              <Ionicons name="add" size={14} color={theme.accentDark} />
+              <Text style={{ fontSize: 11.5, fontWeight: '800', color: theme.accentDark }}>Gabung Kelas</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+
+        {/* Segmented Top Section Switcher */}
+        <View style={[styles.topSegment, { backgroundColor: theme.bgSoft }]}>
+          <TouchableOpacity
+            onPress={() => setSection('classes')}
             style={[
-              styles.serverBadge,
-              {
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 6,
-                backgroundColor: theme.accentSoft,
-                borderColor: isDark ? 'rgba(52,211,153,0.35)' : '#A7F3D0',
-              },
+              styles.topSegBtn,
+              section === 'classes' && { backgroundColor: theme.card, ...UI.subtleShadow },
             ]}
           >
-            <Ionicons name="people" size={13} color={theme.accentDark} />
-            <Text style={[styles.serverBadgeTxt, { color: theme.accentDark }]}>
-              {`${t('nav.room')} · ${t('common.gradeLabel', { grade: userGrade })}`}
+            <Ionicons
+              name="chatbubbles-outline"
+              size={14}
+              color={section === 'classes' ? '#059669' : theme.muted}
+            />
+            <Text
+              style={[
+                styles.topSegTxt,
+                { color: section === 'classes' ? theme.text : theme.muted },
+              ]}
+              numberOfLines={1}
+            >
+              Kelas &amp; Chat Guru ({studentClasses.length})
+            </Text>
+            {anyLiveActive ? <View style={styles.liveRedDot} /> : null}
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => setSection('study')}
+            style={[
+              styles.topSegBtn,
+              section === 'study' && { backgroundColor: theme.card, ...UI.subtleShadow },
+            ]}
+          >
+            <Ionicons
+              name="people-outline"
+              size={14}
+              color={section === 'study' ? '#059669' : theme.muted}
+            />
+            <Text
+              style={[
+                styles.topSegTxt,
+                { color: section === 'study' ? theme.text : theme.muted },
+              ]}
+              numberOfLines={1}
+            >
+              Study Room ({gradeRooms.length})
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Class Picker Strip + Detail Tabs saat berada di section Kelas & Chat Guru */}
+        {section === 'classes' && studentClasses.length > 0 && activeCls ? (
+          <>
+            {studentClasses.length > 1 ? (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: 6, paddingRight: 8 }}
+              >
+                {studentClasses.map((c) => {
+                  const act = c.id === activeCls.id;
+                  const isLive = liveSessionsByClass.has(String(c.id));
+                  return (
+                    <TouchableOpacity
+                      key={c.id}
+                      onPress={() => setSelectedClassId(c.id)}
+                      style={[
+                        styles.clsChip,
+                        {
+                          backgroundColor: act ? '#059669' : theme.bgSoft,
+                          borderColor: act ? '#059669' : theme.border,
+                        },
+                      ]}
+                    >
+                      {isLive ? <View style={styles.liveRedDot} /> : null}
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          fontWeight: '800',
+                          color: act ? '#FFFFFF' : theme.text,
+                        }}
+                        numberOfLines={1}
+                      >
+                        {c.name}
+                      </Text>
+                      {c.is_chat_locked ? (
+                        <Ionicons
+                          name="lock-closed"
+                          size={11}
+                          color={act ? '#FEF3C7' : theme.amberDark}
+                        />
+                      ) : null}
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            ) : null}
+
+            {/* 3 Sub-tab: Diskusi Kelas | Pesan Privat | Kelas Live */}
+            <View style={[styles.subTabBar, { backgroundColor: theme.bgSoft }]}>
+              {[
+                { id: 'chat', label: 'Diskusi Kelas', icon: 'chatbubbles-outline' },
+                { id: 'private', label: 'Pesan Privat', icon: 'chatbubble-ellipses-outline' },
+                { id: 'live', label: 'Kelas Live', icon: 'videocam-outline', dot: anyLiveActive },
+              ].map((tabItem) => {
+                const act = classDetailTab === tabItem.id;
+                return (
+                  <TouchableOpacity
+                    key={tabItem.id}
+                    onPress={() => setClassDetailTab(tabItem.id)}
+                    style={[
+                      styles.subTabBtn,
+                      act && { backgroundColor: theme.card, ...UI.subtleShadow },
+                    ]}
+                  >
+                    <Ionicons
+                      name={tabItem.icon}
+                      size={14}
+                      color={act ? '#059669' : theme.muted}
+                    />
+                    <Text
+                      style={[styles.subTabTxt, { color: act ? theme.text : theme.muted }]}
+                      numberOfLines={1}
+                    >
+                      {tabItem.label}
+                    </Text>
+                    {tabItem.dot ? <View style={styles.liveRedDot} /> : null}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </>
+        ) : null}
+      </View>
+
+      {/* ================================================================= */}
+      {/* KONTEN SECTION 1: KELAS & CHAT GURU + KELAS LIVE                  */}
+      {/* ================================================================= */}
+      {section === 'classes' ? (
+        loadingClasses && studentClasses.length === 0 ? (
+          <View style={styles.centerEmpty}>
+            <ActivityIndicator size="small" color={theme.accent} />
+            <Text style={{ fontSize: 13, fontWeight: '700', color: theme.muted, marginTop: 8 }}>
+              Memuat kelas &amp; Ruang Belajar…
             </Text>
           </View>
-          <Text style={[styles.pageTitle, { color: theme.text }]}>
-            {`${t('nav.room')} · ${t('common.gradeLabel', { grade: userGrade })}`}
-          </Text>
-          <Text style={[styles.pageSub, { color: theme.muted }]}>
-            {t('room.subtitle')}
-          </Text>
-        </View>
-
-        {/* Join & Create Controls */}
-        <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <TextInput
-              value={joinCode}
-              onChangeText={setJoinCode}
-              placeholder={t('room.joinCodePlaceholder')}
-              placeholderTextColor={theme.muted}
-              autoCapitalize="characters"
-              style={[
-                styles.chatInp,
-                { flex: 1, fontWeight: '700', backgroundColor: theme.inputBg, borderColor: theme.border, color: theme.text },
-              ]}
-            />
-            <TactileButton title={t('room.joinShort')} size="sm" onPress={handleJoinCode} />
-          </View>
-
-          <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-            <TactileButton
-              title={t('room.createRoomBtn')}
-              onPress={() => setCreateOpen(true)}
-              style={{ flex: 1 }}
-            />
-            <TouchableOpacity
-              onPress={() => refreshLobbyRooms(userGrade)}
-              style={[styles.refreshBtn, { backgroundColor: theme.elevated, borderColor: theme.border }]}
-              accessibilityLabel={t('room.refreshBtn')}
-            >
-              <Ionicons name="refresh" size={20} color={theme.text} />
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* Lobby List Khusus Kelas Aktif + Empty State Ramah dengan Panduan 3 Langkah */}
-        {gradeRooms.length === 0 ? (
-          <View style={{ gap: 14 }}>
-            <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+        ) : studentClasses.length === 0 ? (
+          <ScrollView
+            contentContainerStyle={[styles.scroll, { paddingBottom: bottomPad }]}
+            refreshControl={
+              <RefreshControl
+                refreshing={refreshingClasses}
+                onRefresh={() => loadStudentClassesAndLive(true)}
+                tintColor="#059669"
+              />
+            }
+          >
+            <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.border, gap: 12 }]}>
               <View style={[styles.emptyIconRing, { backgroundColor: theme.accentSoft }]}>
-                <Ionicons name="people-outline" size={34} color={theme.accentDark} />
+                <Ionicons name="school-outline" size={32} color={theme.accentDark} />
               </View>
-              <Text style={{ fontWeight: '800', fontSize: 16, color: theme.text, marginTop: 12, textAlign: 'center' }}>
-                {t('room.emptyTitle')}
+              <Text style={{ fontSize: 16, fontWeight: '900', color: theme.text, textAlign: 'center' }}>
+                Belum Tergabung ke Kelas Guru
               </Text>
-              <Text style={{ fontWeight: '500', fontSize: 12.5, color: theme.muted, textAlign: 'center', marginTop: 4, lineHeight: 18 }}>
-                {t('room.emptyGradeSub', { grade: userGrade })}
+              <Text style={{ fontSize: 12.5, fontWeight: '600', color: theme.muted, textAlign: 'center', lineHeight: 19 }}>
+                Masukkan kode 6 digit dari guru Ekonomimu untuk membuka Diskusi Kelas, Pesan Privat Guru–Siswa, dan jadwal Kelas Live (Zoom / Google Meet).
               </Text>
-            </View>
 
-            {/* Panduan Ringkas 3 Langkah */}
-            <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, gap: 12 }]}>
-              <Text style={{ fontSize: 13.5, fontWeight: '800', color: theme.text }}>
-                {t('room.guideTitle')}
-              </Text>
-              {[
-                {
-                  num: '1',
-                  icon: 'add-circle-outline',
-                  tintBg: isDark ? 'rgba(16,185,129,0.18)' : '#ECFDF5',
-                  tintFg: '#059669',
-                  title: t('room.guideStep1Title'),
-                  desc: t('room.guideStep1Desc'),
-                },
-                {
-                  num: '2',
-                  icon: 'share-social-outline',
-                  tintBg: isDark ? 'rgba(37,99,235,0.18)' : '#EFF6FF',
-                  tintFg: '#2563EB',
-                  title: t('room.guideStep2Title'),
-                  desc: t('room.guideStep2Desc'),
-                },
-                {
-                  num: '3',
-                  icon: 'trophy-outline',
-                  tintBg: isDark ? 'rgba(245,158,11,0.18)' : '#FEF3C7',
-                  tintFg: '#D97706',
-                  title: t('room.guideStep3Title'),
-                  desc: t('room.guideStep3Desc'),
-                },
-              ].map((step) => (
-                <View key={step.num} style={styles.guideStepRow}>
-                  <View style={[styles.guideStepBadge, { backgroundColor: step.tintBg }]}>
-                    <Ionicons name={step.icon} size={18} color={step.tintFg} />
-                  </View>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={{ fontSize: 13, fontWeight: '800', color: theme.text }}>
-                      {step.title}
-                    </Text>
-                    <Text style={{ fontSize: 11.5, fontWeight: '500', color: theme.muted, marginTop: 2, lineHeight: 16 }}>
-                      {step.desc}
-                    </Text>
-                  </View>
-                </View>
-              ))}
+              <View style={{ flexDirection: 'row', gap: 8, width: '100%', marginTop: 4 }}>
+                <TextInput
+                  value={classJoinCode}
+                  onChangeText={(v) => setClassJoinCode(v.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 6))}
+                  placeholder="Kode 6 digit (mis. EKO24A)"
+                  placeholderTextColor={theme.faint}
+                  autoCapitalize="characters"
+                  maxLength={6}
+                  style={[
+                    styles.chatInp,
+                    {
+                      flex: 1,
+                      fontWeight: '800',
+                      letterSpacing: 1.2,
+                      backgroundColor: theme.inputBg,
+                      borderColor: theme.border,
+                      color: theme.text,
+                    },
+                  ]}
+                />
+                <TactileButton
+                  title={joiningClass ? '…' : 'Gabung'}
+                  size="sm"
+                  disabled={joiningClass}
+                  onPress={handleJoinTeacherClass}
+                />
+              </View>
             </View>
+          </ScrollView>
+        ) : isChatMode && activeCls ? (
+          /* Mode Chat (Diskusi Kelas / Pesan Privat): non-ScrollView container -> FlatList + KeyboardAvoidingView murni */
+          <View style={{ flex: 1 }}>
+            {activeClsLiveSession ? (
+              <View style={{ paddingHorizontal: 12, paddingTop: 10, paddingBottom: 4 }}>
+                <StudentLiveQuickBanner
+                  session={activeClsLiveSession}
+                  className={activeCls.name}
+                  teacherName={activeCls.teacher_name}
+                  studentId={myUserId}
+                  myAttendance={myAttendanceBySession.get(String(activeClsLiveSession.id)) || null}
+                  onAttendanceRecorded={(att) =>
+                    handleLiveStateChangedFromPanel(activeCls.id, activeClsLiveSession, att)
+                  }
+                />
+              </View>
+            ) : null}
+
+            <ClassChatPanel
+              key={activeCls.id}
+              classObj={activeCls}
+              user={user}
+              isActive={isFocused}
+              showModeTabs={false}
+              controlledMode={classDetailTab === 'private' ? 'private' : 'group'}
+              onModeChange={(m) => setClassDetailTab(m === 'private' ? 'private' : 'chat')}
+              onLockChanged={(locked) => handleClassLockSynced(activeCls.id, locked)}
+            />
           </View>
         ) : (
-          gradeRooms.map((rm) => (
-            <View key={rm.code} style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <View style={[styles.liveBadge, { backgroundColor: theme.dangerSoft }]}>
-                  <Text style={[styles.liveTxt, { color: theme.danger }]}>LIVE · {t('common.gradeShort', { grade: rm.grade })} · {rm.code}</Text>
-                </View>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                  <Ionicons name="people-outline" size={13} color={theme.muted} />
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: theme.muted }}>
-                    {rm.members.length}/{rm.maxMembers} {t('room.studentsWord')}
-                  </Text>
-                </View>
-              </View>
-              <Text style={[styles.roomTitle, { color: theme.text }]}>{rm.name}</Text>
-              <Text style={[styles.roomSub, { color: theme.muted }]}>
-                Host: {rm.host} · {t('room.topicLabel')}: {rm.topic}
-              </Text>
+          /* Mode Kelas Live */
+          <ScrollView
+            contentContainerStyle={[styles.scroll, { paddingBottom: bottomPad }]}
+            refreshControl={
+              <RefreshControl
+                refreshing={refreshingClasses}
+                onRefresh={() => loadStudentClassesAndLive(true)}
+                tintColor="#059669"
+              />
+            }
+          >
+            {activeCls ? (
+              <ClassLivePanel
+                key={activeCls.id}
+                classObj={activeCls}
+                allClasses={studentClasses}
+                user={user}
+                isActive={isFocused}
+                onSessionStateChanged={(sess, myAtt) =>
+                  handleLiveStateChangedFromPanel(activeCls.id, sess, myAtt)
+                }
+              />
+            ) : null}
+          </ScrollView>
+        )
+      ) : (
+        /* ================================================================= */
+        /* KONTEN SECTION 2: STUDY ROOM KOLABORATIF (eksisting)              */
+        /* ================================================================= */
+        <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: bottomPad }]}>
+          <View style={{ gap: 6 }}>
+            <Text style={[styles.pageSub, { color: theme.muted }]}>{t('room.subtitle')}</Text>
+          </View>
+
+          {/* Join & Create Controls */}
+          <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <TextInput
+                value={joinCode}
+                onChangeText={setJoinCode}
+                placeholder={t('room.joinCodePlaceholder')}
+                placeholderTextColor={theme.muted}
+                autoCapitalize="characters"
+                style={[
+                  styles.chatInp,
+                  {
+                    flex: 1,
+                    fontWeight: '700',
+                    backgroundColor: theme.inputBg,
+                    borderColor: theme.border,
+                    color: theme.text,
+                  },
+                ]}
+              />
+              <TactileButton title={t('room.joinShort')} size="sm" onPress={handleJoinCode} />
+            </View>
+
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
               <TactileButton
-                title={t('room.enterRoomBtn')}
-                onPress={async () => {
-                  const res = await joinRoomByCode(rm.code);
-                  if (!res.ok) Alert.alert(tr('Gagal Masuk'), res.error || tr('Tidak dapat bergabung ke ruang.'));
-                }}
-                color={COLORS.green}
-                borderBottomColor={COLORS.greenDark}
+                title={t('room.createRoomBtn')}
+                onPress={() => setCreateOpen(true)}
+                style={{ flex: 1 }}
+              />
+              <TouchableOpacity
+                onPress={() => refreshLobbyRooms(userGrade)}
+                style={[styles.refreshBtn, { backgroundColor: theme.elevated, borderColor: theme.border }]}
+                accessibilityLabel={t('room.refreshBtn')}
+              >
+                <Ionicons name="refresh" size={20} color={theme.text} />
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {/* Lobby List Khusus Kelas Aktif */}
+          {gradeRooms.length === 0 ? (
+            <View style={{ gap: 14 }}>
+              <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                <View style={[styles.emptyIconRing, { backgroundColor: theme.accentSoft }]}>
+                  <Ionicons name="people-outline" size={34} color={theme.accentDark} />
+                </View>
+                <Text style={{ fontWeight: '800', fontSize: 16, color: theme.text, marginTop: 12, textAlign: 'center' }}>
+                  {t('room.emptyTitle')}
+                </Text>
+                <Text
+                  style={{
+                    fontWeight: '500',
+                    fontSize: 12.5,
+                    color: theme.muted,
+                    textAlign: 'center',
+                    marginTop: 4,
+                    lineHeight: 18,
+                  }}
+                >
+                  {t('room.emptyGradeSub', { grade: userGrade })}
+                </Text>
+              </View>
+
+              <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, gap: 12 }]}>
+                <Text style={{ fontSize: 13.5, fontWeight: '800', color: theme.text }}>
+                  {t('room.guideTitle')}
+                </Text>
+                {[
+                  {
+                    num: '1',
+                    icon: 'add-circle-outline',
+                    tintBg: isDark ? 'rgba(16,185,129,0.18)' : '#ECFDF5',
+                    tintFg: '#059669',
+                    title: t('room.guideStep1Title'),
+                    desc: t('room.guideStep1Desc'),
+                  },
+                  {
+                    num: '2',
+                    icon: 'share-social-outline',
+                    tintBg: isDark ? 'rgba(37,99,235,0.18)' : '#EFF6FF',
+                    tintFg: '#2563EB',
+                    title: t('room.guideStep2Title'),
+                    desc: t('room.guideStep2Desc'),
+                  },
+                  {
+                    num: '3',
+                    icon: 'trophy-outline',
+                    tintBg: isDark ? 'rgba(245,158,11,0.18)' : '#FEF3C7',
+                    tintFg: '#D97706',
+                    title: t('room.guideStep3Title'),
+                    desc: t('room.guideStep3Desc'),
+                  },
+                ].map((step) => (
+                  <View key={step.num} style={styles.guideStepRow}>
+                    <View style={[styles.guideStepBadge, { backgroundColor: step.tintBg }]}>
+                      <Ionicons name={step.icon} size={18} color={step.tintFg} />
+                    </View>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={{ fontSize: 13, fontWeight: '800', color: theme.text }}>
+                        {step.title}
+                      </Text>
+                      <Text style={{ fontSize: 11.5, fontWeight: '500', color: theme.muted, marginTop: 2, lineHeight: 16 }}>
+                        {step.desc}
+                      </Text>
+                    </View>
+                  </View>
+                ))}
+              </View>
+            </View>
+          ) : (
+            gradeRooms.map((rm) => (
+              <View key={rm.code} style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <View style={[styles.liveBadge, { backgroundColor: theme.dangerSoft }]}>
+                    <Text style={[styles.liveTxt, { color: theme.danger }]}>
+                      LIVE · {t('common.gradeShort', { grade: rm.grade })} · {rm.code}
+                    </Text>
+                  </View>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                    <Ionicons name="people-outline" size={13} color={theme.muted} />
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: theme.muted }}>
+                      {rm.members.length}/{rm.maxMembers} {t('room.studentsWord')}
+                    </Text>
+                  </View>
+                </View>
+                <Text style={[styles.roomTitle, { color: theme.text }]}>{rm.name}</Text>
+                <Text style={[styles.roomSub, { color: theme.muted }]}>
+                  Host: {rm.host} · {t('room.topicLabel')}: {rm.topic}
+                </Text>
+                <TactileButton
+                  title={t('room.enterRoomBtn')}
+                  onPress={async () => {
+                    const res = await joinRoomByCode(rm.code);
+                    if (!res.ok) Alert.alert(tr('Gagal Masuk'), res.error || tr('Tidak dapat bergabung ke ruang.'));
+                  }}
+                  color={COLORS.green}
+                  borderBottomColor={COLORS.greenDark}
+                  size="sm"
+                  style={{ marginTop: 10 }}
+                />
+              </View>
+            ))
+          )}
+        </ScrollView>
+      )}
+
+      {/* Modal Gabung Kelas Lain */}
+      <Modal
+        visible={joinClassModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setJoinClassModalOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalBox, { backgroundColor: theme.card, borderColor: theme.border, borderWidth: 1, gap: 12 }]}>
+            <Text style={{ fontSize: 16.5, fontWeight: '800', color: theme.text }}>
+              Gabung Kelas Guru
+            </Text>
+            <Text style={{ fontSize: 12, color: theme.muted, lineHeight: 17 }}>
+              Ketik kode 6 digit dari guru Ekonomimu untuk membuka Diskusi Kelas, Pesan Privat, dan Kelas Live.
+            </Text>
+            <TextInput
+              value={classJoinCode}
+              onChangeText={(v) => setClassJoinCode(v.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 6))}
+              placeholder="Kode 6 digit (mis. EKO24A)"
+              placeholderTextColor={theme.faint}
+              autoCapitalize="characters"
+              maxLength={6}
+              style={[
+                styles.chatInp,
+                {
+                  fontWeight: '800',
+                  letterSpacing: 1.4,
+                  backgroundColor: theme.inputBg,
+                  borderColor: theme.border,
+                  color: theme.text,
+                },
+              ]}
+            />
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <TouchableOpacity
+                onPress={() => setJoinClassModalOpen(false)}
+                style={[styles.gradeChip, { flex: 1, alignItems: 'center', borderColor: theme.border }]}
+              >
+                <Text style={{ fontWeight: '700', color: theme.muted }}>Batal</Text>
+              </TouchableOpacity>
+              <TactileButton
+                title={joiningClass ? 'Menyimpan…' : 'Gabung Kelas'}
+                disabled={joiningClass}
+                onPress={handleJoinTeacherClass}
+                style={{ flex: 1 }}
                 size="sm"
-                style={{ marginTop: 10 }}
               />
             </View>
-          ))
-        )}
-      </ScrollView>
+          </View>
+        </View>
+      </Modal>
 
-      {/* Create Room Modal */}
+      {/* Create Study Room Modal */}
       <Modal visible={createOpen} transparent animationType="fade" onRequestClose={() => setCreateOpen(false)}>
         <View style={styles.modalBackdrop}>
           <View style={[styles.modalBox, { backgroundColor: theme.card, borderColor: theme.border, borderWidth: 1 }]}>
@@ -536,14 +1147,20 @@ export default function StudyRoomScreen() {
               onChangeText={setNewName}
               placeholder={t('room.roomNamePlaceholder', { grade: userGrade })}
               placeholderTextColor={theme.muted}
-              style={[styles.chatInp, { marginTop: 10, backgroundColor: theme.inputBg, borderColor: theme.border, color: theme.text }]}
+              style={[
+                styles.chatInp,
+                { marginTop: 10, backgroundColor: theme.inputBg, borderColor: theme.border, color: theme.text },
+              ]}
             />
             <TextInput
               value={newTopic}
               onChangeText={setNewTopic}
               placeholder={t('room.topicPlaceholder')}
               placeholderTextColor={theme.muted}
-              style={[styles.chatInp, { marginTop: 8, backgroundColor: theme.inputBg, borderColor: theme.border, color: theme.text }]}
+              style={[
+                styles.chatInp,
+                { marginTop: 8, backgroundColor: theme.inputBg, borderColor: theme.border, color: theme.text },
+              ]}
             />
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
               <TouchableOpacity
@@ -563,7 +1180,79 @@ export default function StudyRoomScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.bg },
-  scroll: { padding: 16, gap: 16, paddingBottom: 32 },
+  stickyHeader: {
+    paddingHorizontal: 14,
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+    gap: 9,
+  },
+  headerTitle: { fontSize: 19, fontWeight: '900' },
+  gradeMiniBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 99 },
+  joinPlusBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 99,
+    borderWidth: 1,
+  },
+  topSegment: {
+    flexDirection: 'row',
+    borderRadius: 12,
+    padding: 3,
+    gap: 4,
+  },
+  topSegBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 7,
+    paddingHorizontal: 8,
+    borderRadius: 9,
+  },
+  topSegTxt: { fontSize: 12, fontWeight: '800' },
+  clsChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 99,
+    borderWidth: 1,
+  },
+  subTabBar: {
+    flexDirection: 'row',
+    borderRadius: 11,
+    padding: 3,
+    gap: 4,
+  },
+  subTabBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingVertical: 6.5,
+    paddingHorizontal: 6,
+    borderRadius: 8,
+  },
+  subTabTxt: { fontSize: 11.5, fontWeight: '800' },
+  liveRedDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: '#EF4444',
+  },
+  centerEmpty: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  scroll: { padding: 16, gap: 14, paddingBottom: 32 },
   serverBadge: {
     alignSelf: 'flex-start',
     paddingHorizontal: 10,
@@ -572,7 +1261,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   serverBadgeTxt: { fontSize: 11.5, fontWeight: '700' },
-  pageTitle: { fontSize: 21, fontWeight: '800', color: COLORS.ink },
   pageSub: { fontSize: 13, fontWeight: '500', color: COLORS.muted, lineHeight: 19 },
   card: {
     backgroundColor: '#FFFFFF',
@@ -587,28 +1275,92 @@ const styles = StyleSheet.create({
   leaveBtn: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, backgroundColor: COLORS.redSoft },
   roomTitle: { fontSize: 16, fontWeight: '800', color: COLORS.ink, marginTop: 6 },
   roomSub: { fontSize: 12, fontWeight: '600', color: COLORS.muted, marginTop: 2 },
-  progTrack: { height: 9, backgroundColor: COLORS.bg, borderRadius: 99, overflow: 'hidden', borderWidth: 1, borderColor: COLORS.border },
+  progTrack: {
+    height: 9,
+    backgroundColor: COLORS.bg,
+    borderRadius: 99,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
   progFill: { height: '100%', backgroundColor: COLORS.green, borderRadius: 99 },
   pomoClock: { fontSize: 24, fontWeight: '900', color: COLORS.ink, marginTop: 4 },
   pomoBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 9 },
-  memberChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12, backgroundColor: COLORS.bg, marginRight: 8, borderWidth: 1, borderColor: COLORS.border },
+  memberChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 12,
+    backgroundColor: COLORS.bg,
+    marginRight: 8,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
   sysPill: { alignSelf: 'center', backgroundColor: COLORS.bg, paddingHorizontal: 12, paddingVertical: 5, borderRadius: 99 },
   chatRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, maxWidth: '88%' },
   chatRowMe: { alignSelf: 'flex-end', flexDirection: 'row-reverse' },
-  chatBubble: { backgroundColor: COLORS.bg, borderRadius: 14, paddingHorizontal: 11, paddingVertical: 8, borderWidth: 1, borderColor: COLORS.border },
+  chatBubble: {
+    backgroundColor: COLORS.bg,
+    borderRadius: 14,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
   chatBubbleMe: { backgroundColor: COLORS.greenDark, borderColor: COLORS.greenDark },
   chatSender: { fontSize: 10.5, fontWeight: '800', color: COLORS.muted },
   chatTxt: { fontSize: 13, fontWeight: '500', color: COLORS.ink },
   chatInputRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
-  chatInp: { height: 44, borderWidth: 1, borderColor: COLORS.border, borderRadius: 13, paddingHorizontal: 13, backgroundColor: COLORS.bg, color: COLORS.ink, fontWeight: '600' },
-  sendIconBtn: { width: 42, height: 42, borderRadius: 21, backgroundColor: COLORS.greenDark, alignItems: 'center', justifyContent: 'center' },
-  refreshBtn: { width: 46, height: 46, borderRadius: 14, backgroundColor: COLORS.bg, borderWidth: 1, borderColor: COLORS.border, alignItems: 'center', justifyContent: 'center' },
-  emptyCard: { backgroundColor: '#FFFFFF', borderRadius: 18, padding: 24, alignItems: 'center', borderWidth: 1, borderColor: COLORS.border, ...UI.cardShadow },
+  chatInp: {
+    height: 44,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 13,
+    paddingHorizontal: 13,
+    backgroundColor: COLORS.bg,
+    color: COLORS.ink,
+    fontWeight: '600',
+  },
+  sendIconBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: COLORS.greenDark,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  refreshBtn: {
+    width: 46,
+    height: 46,
+    borderRadius: 14,
+    backgroundColor: COLORS.bg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    padding: 24,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    ...UI.cardShadow,
+  },
   emptyIconRing: { width: 68, height: 68, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   guideStepRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   guideStepBadge: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   modalBackdrop: { flex: 1, backgroundColor: 'rgba(15,23,42,0.5)', justifyContent: 'center', padding: 20 },
   modalBox: { backgroundColor: '#FFFFFF', borderRadius: 20, padding: 18 },
-  gradeChip: { flex: 1, paddingVertical: 10, borderRadius: 12, borderWidth: 1, borderColor: COLORS.border, alignItems: 'center' },
-  gradeChipActive: { backgroundColor: COLORS.greenSoft, borderColor: COLORS.green },
+  gradeChip: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: 'center',
+  },
 });

@@ -250,10 +250,24 @@ window.EK = window.EkoPuncak;
         .select('id, is_chat_locked')
         .single();
       if (error) {
+        if (String(error.code || '') === 'PGRST116') {
+          return {
+            ok: false,
+            error: 'Akses ditolak. Hanya guru pengampu kelas yang dapat mengubah status diskusi.',
+            errorCode: 'RLS_DENIED',
+          };
+        }
         const cls = classifyError(error);
         return { ok: false, error: cls.message, errorCode: cls.code };
       }
-      return { ok: true, isChatLocked: Boolean(data ? data.is_chat_locked : nextVal) };
+      if (!data) {
+        return {
+          ok: false,
+          error: 'Akses ditolak. Hanya guru pengampu kelas yang dapat mengubah status diskusi.',
+          errorCode: 'RLS_DENIED',
+        };
+      }
+      return { ok: true, isChatLocked: Boolean(data.is_chat_locked) };
     } catch (err) {
       const cls = classifyError(err);
       return { ok: false, error: cls.message, errorCode: cls.code };
@@ -388,14 +402,22 @@ window.EK = window.EkoPuncak;
       return { ok: false, error: 'Koneksi Supabase tidak tersedia.', errorCode: 'OFFLINE' };
     }
     try {
-      const { error } = await cli
+      const { data, error } = await cli
         .from(TABLE_MESSAGES)
         .delete()
-        .eq('id', messageId);
+        .eq('id', messageId)
+        .select('id');
 
       if (error) {
         const cls = classifyError(error);
         return { ok: false, error: cls.message, errorCode: cls.code };
+      }
+      if (!Array.isArray(data) || data.length === 0) {
+        return {
+          ok: false,
+          error: 'Akses ditolak atau pesan tidak ditemukan.',
+          errorCode: 'RLS_DENIED',
+        };
       }
       return { ok: true };
     } catch (err) {

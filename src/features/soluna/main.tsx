@@ -2,7 +2,7 @@ import React, { Suspense, lazy } from "react";
 import { createRoot } from "react-dom/client";
 import "./soluna.css";
 
-// Lazy-load SolunaApp agar bundle Three.js & WebGL terpisah dan tidak membebani awal muat
+// Pisahkan bundle Three.js/WebGL dari entry awal
 const SolunaApp = lazy(() => import("./components/SolunaApp"));
 
 function SolunaBootFallback() {

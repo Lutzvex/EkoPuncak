@@ -140,14 +140,12 @@ export interface StatDeltaEvent {
   deltas: Partial<Record<StatKey, number>>;
 }
 
-export interface CharacterProfile {
+interface CharacterProfile {
   id: CharacterId;
   name: string;
   role: string;
-  tagline: string;
   accentHex: string;
   accentSoftClass: string;
-  accentRingClass: string;
   accentTextClass: string;
   accentBgClass: string;
   accentButtonClass: string;
@@ -159,7 +157,7 @@ export interface CharacterProfile {
   unlockCasualMessage: string;
 }
 
-export interface OutfitMetadata {
+interface OutfitMetadata {
   id: OutfitId;
   levelLabel: string;
   name: string;
@@ -168,7 +166,7 @@ export interface OutfitMetadata {
   unlockRequirementText: string;
 }
 
-export interface StatMeta {
+interface StatMeta {
   key: StatKey;
   label: string;
   description: string;
@@ -178,7 +176,6 @@ export interface StatMeta {
 
 export interface ToastNotification {
   id: string;
-  character: CharacterId;
   title: string;
   message: string;
   variant: "focus" | "break" | "unlock" | "warning" | "info";
@@ -228,7 +225,7 @@ export const STAT_METADATA: StatMeta[] = [
   {
     key: "synergy",
     label: "SYNERGY",
-    description: "Akurasi jawaban Mode Drill & kolaborasi telaah materi layar",
+    description: "Akurasi jawaban Mode Drill & bahas materi di layar",
     barColorClass: "from-violet-400 to-fuchsia-300",
     glowColor: "rgba(192, 132, 252, 0.38)",
   },
@@ -261,26 +258,10 @@ export const AMBIENCE_THEME_OPTIONS: {
   id: StudyAmbienceTheme;
   label: string;
   shortLabel: string;
-  description: string;
 }[] = [
-  {
-    id: "morning",
-    label: "Pagi Cerah",
-    shortLabel: "Pagi",
-    description: "Cahaya mentari pagi lembut untuk semangat belajar segar.",
-  },
-  {
-    id: "sunset",
-    label: "Senja Hangat",
-    shortLabel: "Senja",
-    description: "Pendaran jingga keemasan hangat untuk sesi belajar sore.",
-  },
-  {
-    id: "night",
-    label: "Malam Fokus",
-    shortLabel: "Malam",
-    description: "Suasana malam tenang dengan bokeh lembut untuk deep work.",
-  },
+  { id: "morning", label: "Pagi Cerah", shortLabel: "Pagi" },
+  { id: "sunset", label: "Senja Hangat", shortLabel: "Senja" },
+  { id: "night", label: "Malam Fokus", shortLabel: "Malam" },
 ];
 
 export const AMBIENT_PRESET_OPTIONS: {
@@ -319,7 +300,7 @@ export const CHARACTER_MODEL_FILES: Record<
   },
 };
 
-export const CHARACTER_OUTFIT_CATALOG: Record<
+const CHARACTER_OUTFIT_CATALOG: Record<
   CharacterId,
   Record<OutfitId, OutfitMetadata>
 > = {
@@ -339,9 +320,9 @@ export const CHARACTER_OUTFIT_CATALOG: Record<
       name: "Dress",
       shortName: "Dress",
       description:
-        "Kostum apresiasi kebiasaan belajar atas konsistensi sesi Fokus, keaktifan diskusi, dan akurasi Mode Drill.",
+        "Kostum hadiah karena konsisten menuntaskan sesi Fokus, aktif diskusi, dan kuat di Mode Drill.",
       unlockRequirementText:
-        "Konsistensi belajar: BOND >= 80, SYNERGY >= 80, atau 10 sesi Fokus Pomodoro",
+        "BOND >= 80, SYNERGY >= 80, atau 10 sesi Fokus Pomodoro",
     },
   },
   ren: {
@@ -360,9 +341,9 @@ export const CHARACTER_OUTFIT_CATALOG: Record<
       name: "Tuxedo",
       shortName: "Tuxedo",
       description:
-        "Kostum apresiasi kebiasaan belajar atas disiplin sesi Fokus, akurasi Mode Drill, dan ritme latihan konsisten.",
+        "Kostum hadiah atas disiplin sesi Fokus, akurasi Mode Drill, dan ritme latihan yang stabil.",
       unlockRequirementText:
-        "Konsistensi belajar: BOND >= 80, SYNERGY >= 80, atau 10 sesi Fokus Pomodoro",
+        "BOND >= 80, SYNERGY >= 80, atau 10 sesi Fokus Pomodoro",
     },
   },
 };
@@ -379,11 +360,8 @@ export const CHARACTER_PROFILES: Record<CharacterId, CharacterProfile> = {
     id: "luna",
     name: "Luna",
     role: "Study Buddy · Strategist",
-    tagline:
-      "Partner belajar suportif untuk menjaga konsistensi Pomodoro & diskusi materi.",
     accentHex: "#38bdf8",
     accentSoftClass: "bg-sky-500/15 border-sky-400/35 text-sky-200",
-    accentRingClass: "ring-sky-400/50",
     accentTextClass: "text-sky-300",
     accentBgClass: "bg-sky-400",
     accentButtonClass:
@@ -403,17 +381,14 @@ export const CHARACTER_PROFILES: Record<CharacterId, CharacterProfile> = {
     lowEnergyHint:
       "Stamina fokus (ENERGY) di bawah 25. Ambil jeda Istirahat 5 menit agar konsentrasi dan daya serap materi tetap optimal.",
     unlockCasualMessage:
-      "Apresiasi konsistensi belajar! Kostum Lv. Max Luna (Dress) kini terbuka berkat disiplin sesi Fokus & latihanmu.",
+      "Kostum Lv. Max Luna (Dress) kini terbuka berkat konsistensi sesi Fokus dan latihanmu!",
   },
   ren: {
     id: "ren",
     name: "Ren",
     role: "Study Buddy · Mentor",
-    tagline:
-      "Partner belajar terstruktur untuk mempertajam konsep, Mode Drill, & disiplin waktu.",
     accentHex: "#818cf8",
     accentSoftClass: "bg-indigo-500/15 border-indigo-400/35 text-indigo-200",
-    accentRingClass: "ring-indigo-400/50",
     accentTextClass: "text-indigo-300",
     accentBgClass: "bg-indigo-400",
     accentButtonClass:
@@ -422,17 +397,17 @@ export const CHARACTER_PROFILES: Record<CharacterId, CharacterProfile> = {
       "bg-indigo-500/24 text-indigo-100 ring-1 ring-indigo-400/45",
     accentProgressGradient: "from-indigo-400 to-slate-300",
     focusCompleteMessages: [
-      "Eksekusi Fokus yang bersih! Disiplin menuntaskan blok Pomodoro penuh adalah kunci penguasaan materi.",
+      "Sesi Fokus tuntas rapi! Disiplin menyelesaikan satu blok Pomodoro penuh jadi kunci menguasai materi.",
       "Sesi Fokus tuntas tanpa distraksi. Progres latihan dan konsistensimu hari ini makin terukur.",
       "Bagus! Ritme belajar dan ketepatan konsep makin stabil. Jaga jeda istirahat sebelum ronde berikutnya.",
     ],
     breakCompleteMessages: [
-      "Waktu istirahat tuntas. Pikiran yang segar bikin analisis soal dan kuis lisan jauh lebih tajam.",
+      "Waktu istirahat selesai. Pikiran yang segar bikin analisis soal dan kuis lisan jauh lebih tajam.",
       "Stamina fokus sudah terisi kembali. Siap lanjut menuntaskan target materi berikutnya?",
     ],
     lowEnergyHint:
       "ENERGY di bawah 25. Ambil jeda Istirahat 5 menit untuk menjaga kualitas konsentrasi dan akurasi Mode Drill.",
     unlockCasualMessage:
-      "Apresiasi disiplin belajar! Kostum Lv. Max Ren (Tuxedo) kini terbuka berkat konsistensi sesi Fokus & latihanmu.",
+      "Kostum Lv. Max Ren (Tuxedo) kini terbuka berkat disiplin sesi Fokus dan latihanmu!",
   },
 };

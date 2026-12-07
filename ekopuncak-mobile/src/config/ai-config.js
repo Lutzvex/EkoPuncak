@@ -12,9 +12,9 @@ const AI_STORAGE_KEY = 'ekopuncak_mobile_ai_cfg_v1';
 
 // WAJIB kosong di kode klien Mobile (API Key LLM hanya disimpan di server Vercel `api/ekotutor.js`)
 export const DEFAULT_GEMINI_HYDROGEN_KEY = '';
-export const EKOTUTOR_PROXY_URL = 'https://ekopuncak.vercel.app/api/ekotutor';
-export const EKOTUTOR_TRANSCRIBE_URL = 'https://ekopuncak.vercel.app/api/ekotutor-transcribe';
-export const EKOTUTOR_VOICE_URL = 'https://ekopuncak.vercel.app/api/ekotutor-voice';
+export const EKOTUTOR_PROXY_URL = 'https://www.ekopuncak.my.id/api/ekotutor';
+export const EKOTUTOR_TRANSCRIBE_URL = 'https://www.ekopuncak.my.id/api/ekotutor-transcribe';
+export const EKOTUTOR_VOICE_URL = 'https://www.ekopuncak.my.id/api/ekotutor-voice';
 const CLIENT_COOLDOWN_MS = 2200;
 const CLIENT_CHAT_MAX_TIMEOUT_MS = 28000;
 let lastProxyCallAt = 0;

@@ -7,7 +7,7 @@ import {
   PomodoroState,
 } from "../types/soluna";
 
-export interface PomodoroWidgetProps {
+interface PomodoroWidgetProps {
   activeCharacter: CharacterId;
   onSelectCharacter: (character: CharacterId) => void;
   pomodoro: PomodoroState;
@@ -22,6 +22,20 @@ function formatClock(totalSeconds: number): string {
   const mins = Math.floor(safe / 60);
   const secs = safe % 60;
   return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
+function postReactNativeExit(): boolean {
+  if (typeof window === "undefined") return false;
+  const rnWebView = (
+    window as Window & {
+      ReactNativeWebView?: { postMessage?: (message: string) => void };
+    }
+  ).ReactNativeWebView;
+  if (typeof rnWebView?.postMessage === "function") {
+    rnWebView.postMessage("SOLUNA_EXIT");
+    return true;
+  }
+  return false;
 }
 
 export default function PomodoroWidget({
@@ -45,13 +59,17 @@ export default function PomodoroWidget({
 
   const isFocus = pomodoro.mode === "focus";
 
+  const handleBackClick = () => {
+    onBackToEkoPuncak();
+    postReactNativeExit();
+  };
+
   return (
     <>
-      {/* Tombol navigasi halus Kembali ke EkoPuncak (Desktop / Tablet di pojok kiri atas) */}
       <button
         type="button"
-        onClick={onBackToEkoPuncak}
-        title="Kembali ke Dashboard EkoPuncak"
+        onClick={handleBackClick}
+        title="Kembali ke Beranda EkoPuncak"
         aria-label="Kembali ke EkoPuncak"
         className="pointer-events-auto fixed top-3.5 left-4 z-40 hidden cursor-pointer items-center gap-2 rounded-full border border-white/10 bg-slate-950/65 px-3.5 py-2 text-xs font-medium text-slate-200 shadow-2xl backdrop-blur-xl transition hover:border-emerald-400/40 hover:bg-slate-900/85 hover:text-white md:inline-flex"
       >
@@ -61,12 +79,11 @@ export default function PomodoroWidget({
 
       <header className="pointer-events-none fixed top-3.5 right-0 left-0 z-30 flex justify-center px-3">
         <div className="pointer-events-auto relative flex w-full max-w-[600px] flex-col gap-2.5 rounded-2xl border border-white/10 bg-slate-950/65 px-4 py-2.5 shadow-2xl backdrop-blur-xl sm:w-auto sm:flex-row sm:items-center sm:gap-3.5 sm:rounded-full sm:px-5 sm:py-2">
-          {/* Brand, Back Mobile & Switcher Karakter */}
           <div className="flex items-center justify-between gap-2.5 sm:justify-start">
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={onBackToEkoPuncak}
+                onClick={handleBackClick}
                 title="Kembali ke EkoPuncak"
                 aria-label="Kembali ke EkoPuncak"
                 className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-white/10 bg-white/[0.05] px-2 py-1 text-[11px] font-medium text-slate-200 transition hover:border-emerald-400/40 hover:bg-white/12 hover:text-white md:hidden"
@@ -114,10 +131,8 @@ export default function PomodoroWidget({
             </div>
           </div>
 
-          {/* Pembatas vertikal halus (desktop) */}
           <div className="hidden h-5 w-px bg-white/10 sm:block" />
 
-          {/* Switch Mode + Timer + Kontrol */}
           <div className="flex items-center justify-between gap-2.5 sm:gap-3">
             <div className="flex items-center rounded-full border border-white/10 bg-white/[0.04] p-0.5 text-[11px]">
               <button
@@ -192,7 +207,6 @@ export default function PomodoroWidget({
             </div>
           </div>
 
-          {/* Garis progress tipis di tepi bawah pill */}
           <div className="pointer-events-none absolute right-5 bottom-0 left-5 h-[2px] overflow-hidden rounded-full bg-white/8">
             <div
               className={`h-full bg-gradient-to-r transition-all duration-500 ${

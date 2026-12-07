@@ -182,7 +182,7 @@ export default function SettingsScreen({ navigation }) {
           { id: 'feedback', icon: 'chatbox-ellipses-outline', label: t('settings.item.feedback'), value: '' },
           { id: 'terms', icon: 'document-text-outline', label: t('settings.item.terms'), value: '' },
           { id: 'privacyPolicy', icon: 'shield-checkmark-outline', label: t('settings.item.privacyPolicy'), value: '' },
-          { id: 'about', icon: 'information-circle-outline', label: t('settings.item.about'), value: 'v1.4.0' },
+          { id: 'about', icon: 'information-circle-outline', label: t('settings.item.about'), value: 'v1.5.0' },
         ],
       },
     ],
@@ -1055,8 +1055,8 @@ export default function SettingsScreen({ navigation }) {
             </T>
             <TouchableOpacity
               onPress={() => {
-                Linking.openURL('https://ekopuncak.vercel.app/privacy.html').catch(() => {
-                  Alert.alert('Kebijakan Privasi', 'Buka https://ekopuncak.vercel.app/privacy.html di peramban untuk dokumen lengkap.');
+                Linking.openURL('https://www.ekopuncak.my.id/privacy.html').catch(() => {
+                  Alert.alert('Kebijakan Privasi', 'Buka https://www.ekopuncak.my.id/privacy.html di peramban untuk dokumen lengkap.');
                 });
               }}
               style={[styles.pillBtn, { borderColor: theme.accent, alignSelf: 'flex-start', marginTop: 4 }]}
@@ -1075,7 +1075,7 @@ export default function SettingsScreen({ navigation }) {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <BrandLogo size="md" onDark={theme.isDark} />
               <View style={{ flex: 1 }}>
-                <Text style={[styles.sectionTitle, { color: theme.text }]}>EkoPuncak v1.4.0</Text>
+                <Text style={[styles.sectionTitle, { color: theme.text }]}>EkoPuncak v1.5.0</Text>
                 <T style={{ fontSize: 11.5, fontWeight: '700', color: theme.muted }}>
                   Platform Gamifikasi &amp; Ekspedisi Ekonomi SMA
                 </T>

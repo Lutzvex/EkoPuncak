@@ -39,10 +39,10 @@ import {
 import { getModelPath } from "../lib/storage";
 import type { GeminiLiveStatus } from "../hooks/useGeminiLive";
 
-export type VrmStageStatus = "loading" | "loaded" | "error";
-export type WebGlFallbackReason = "unsupported" | "context_lost" | null;
+type VrmStageStatus = "loading" | "loaded" | "error";
+type WebGlFallbackReason = "unsupported" | "context_lost" | null;
 
-export interface VrmStageProps {
+interface VrmStageProps {
   character: CharacterId;
   outfit: OutfitId;
   ambienceTheme?: StudyAmbienceTheme;
@@ -52,7 +52,6 @@ export interface VrmStageProps {
   isVoiceSpeaking?: boolean;
   expression: ExpressionName;
   expressionIntensity?: number;
-  gestureCue?: GestureCue | null;
   gestureCueRef?: MutableRefObject<GestureCue | null>;
   mouthLevelRef?: MutableRefObject<number>;
   isSpeakingRef?: MutableRefObject<boolean>;
@@ -238,6 +237,7 @@ function isValidGlbBinary(buffer: ArrayBuffer): boolean {
   return view.getUint32(0, true) === 0x46546c67;
 }
 
+// VRM 0.x membalik sumbu X/Z pada normalized bone dibanding VRM 1.0
 function setNormalizedBoneEuler(
   bone: THREE.Object3D | null | undefined,
   rx: number,
@@ -341,7 +341,6 @@ export default function VrmStage({
   isVoiceSpeaking = false,
   expression,
   expressionIntensity = 0.85,
-  gestureCue = null,
   gestureCueRef: externalGestureCueRef,
   mouthLevelRef,
   isSpeakingRef,
@@ -366,7 +365,6 @@ export default function VrmStage({
   const energyRef = useRef<number>(energy);
   const expressionRef = useRef<ExpressionName>(expression);
   const expressionIntensityRef = useRef<number>(expressionIntensity);
-  const gestureCuePropRef = useRef<GestureCue | null>(gestureCue);
   const externalGestureCuePropRef = useRef<
     MutableRefObject<GestureCue | null> | undefined
   >(externalGestureCueRef);
@@ -393,15 +391,29 @@ export default function VrmStage({
 
   useEffect(() => {
     characterRef.current = character;
-  }, [character]);
-
-  useEffect(() => {
     ambienceThemeRef.current = ambienceTheme;
-  }, [ambienceTheme]);
-
-  useEffect(() => {
     energyRef.current = energy;
-  }, [energy]);
+    expressionRef.current = expression;
+    expressionIntensityRef.current = THREE.MathUtils.clamp(
+      expressionIntensity,
+      0.3,
+      1.0
+    );
+    externalGestureCuePropRef.current = externalGestureCueRef;
+    mouthLevelPropRef.current = mouthLevelRef;
+    isSpeakingPropRef.current = isSpeakingRef;
+    onAutoEnableLiteModeRef.current = onAutoEnableLiteMode;
+  }, [
+    character,
+    ambienceTheme,
+    energy,
+    expression,
+    expressionIntensity,
+    externalGestureCueRef,
+    mouthLevelRef,
+    isSpeakingRef,
+    onAutoEnableLiteMode,
+  ]);
 
   useEffect(() => {
     liteModeRef.current = liteMode;
@@ -432,38 +444,6 @@ export default function VrmStage({
       sceneRef.current.fog = liteMode ? null : sceneFogRef.current;
     }
   }, [liteMode]);
-
-  useEffect(() => {
-    onAutoEnableLiteModeRef.current = onAutoEnableLiteMode;
-  }, [onAutoEnableLiteMode]);
-
-  useEffect(() => {
-    expressionRef.current = expression;
-  }, [expression]);
-
-  useEffect(() => {
-    expressionIntensityRef.current = THREE.MathUtils.clamp(
-      expressionIntensity,
-      0.3,
-      1.0
-    );
-  }, [expressionIntensity]);
-
-  useEffect(() => {
-    gestureCuePropRef.current = gestureCue;
-  }, [gestureCue]);
-
-  useEffect(() => {
-    externalGestureCuePropRef.current = externalGestureCueRef;
-  }, [externalGestureCueRef]);
-
-  useEffect(() => {
-    mouthLevelPropRef.current = mouthLevelRef;
-  }, [mouthLevelRef]);
-
-  useEffect(() => {
-    isSpeakingPropRef.current = isSpeakingRef;
-  }, [isSpeakingRef]);
 
   const frameUpperBody = useCallback((vrm: VRM | null) => {
     const camera = cameraRef.current;
@@ -808,10 +788,7 @@ export default function VrmStage({
 
     const currentUpperPose = createInitialUpperBodyPose();
     const targetUpperPose = createInitialUpperBodyPose();
-    let lastGestureCueId =
-      externalGestureCuePropRef.current?.current?.id ??
-      gestureCuePropRef.current?.id ??
-      0;
+    let lastGestureCueId = externalGestureCuePropRef.current?.current?.id ?? 0;
     let activeGesture: {
       type: GestureCueType;
       elapsed: number;
@@ -837,7 +814,7 @@ export default function VrmStage({
       const delta = Math.min(clock.getDelta(), 0.05);
       elapsed += delta;
 
-      // Pemantauan FPS ringan: aktifkan Mode Ringan otomatis jika FPS rata-rata < 20 selama >= 4 detik
+      // Aktifkan Mode Ringan otomatis jika rata-rata FPS < 20 selama >= 4 detik
       if (
         !liteModeRef.current &&
         !autoLiteTriggeredRef.current &&
@@ -1013,9 +990,7 @@ export default function VrmStage({
           delta
         );
 
-        const incomingCue =
-          externalGestureCuePropRef.current?.current ??
-          gestureCuePropRef.current;
+        const incomingCue = externalGestureCuePropRef.current?.current ?? null;
         if (incomingCue && incomingCue.id !== lastGestureCueId) {
           lastGestureCueId = incomingCue.id;
           activeGesture = {
@@ -1076,7 +1051,7 @@ export default function VrmStage({
         targetUpperPose.upperChest.y = 0;
         targetUpperPose.upperChest.z = 0;
 
-        // Bahu rileks turun natural (bukan terangkat kaku) dan sedikit lebih lemas saat ENERGY < 25
+        // Turunkan bahu dari bind-pose agar rileks; tambah drop saat ENERGY rendah
         const shoulderDrop = 0.036 + fatigueBlend * 0.045;
         const shoulderBreath =
           breath * THREE.MathUtils.lerp(0.016, 0.011, fatigueBlend);
@@ -1088,7 +1063,7 @@ export default function VrmStage({
         targetUpperPose.rightShoulder.y = 0;
         targetUpperPose.rightShoulder.z = shoulderDrop - shoulderBreath;
 
-        // Lengan turun alami dekat samping badan tanpa A-pose lebar & aman dari clipping rok/celana
+        // Sudut istirahat lengan menghindari A-pose dan clipping rok/celana
         const isLuna = characterRef.current === "luna";
         const armDropZ = (isLuna ? 1.3 : 1.34) + fatigueBlend * 0.02;
         const lowerArmClearanceZ = isLuna ? 0.045 : 0.025;
@@ -1557,7 +1532,7 @@ export default function VrmStage({
     };
   }, [frameUpperBody, webglFallback, stageResetSeq]);
 
-  // Pemuatan VRM 1.0 / 0.x otomatis dari /models/ (dengan fallback ke /public/models/)
+  // Fallback ke /public/models/ untuk environment tanpa rewrite /models/*
   useEffect(() => {
     if (webglFallback !== null) return;
     const scene = sceneRef.current;
@@ -1697,7 +1672,6 @@ export default function VrmStage({
         <div ref={containerRef} className="relative z-10 h-full w-full" />
       )}
 
-      {/* WebGL Fallback Card yang Ramah — Pomodoro, Live Voice, Memori & Drill tetap aktif penuh */}
       {webglFallback !== null && (
         <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center px-4">
           <div className="pointer-events-auto w-full max-w-md rounded-3xl border border-white/12 bg-slate-950/78 p-6 text-center shadow-2xl backdrop-blur-xl">
@@ -1723,18 +1697,18 @@ export default function VrmStage({
 
             <h2 className="mt-3 text-sm font-semibold text-slate-100">
               {webglFallback === "context_lost"
-                ? "Konteks Grafis 3D Terputus Sementara"
+                ? "Tampilan 3D Terhenti Sementara"
                 : "Mode 3D Tidak Didukung di Perangkat Ini"}
             </h2>
             <p className="mt-2 text-xs leading-relaxed text-slate-300">
               {webglFallback === "context_lost"
-                ? "Browser menghentikan sementara konteks WebGL untuk menghemat memori grafis. "
-                : "Perangkat atau browser ini belum mendukung akselerasi WebGL untuk menampilkan avatar 3D. "}
+                ? "Browser menghentikan sementara tampilan 3D untuk menghemat memori grafis. "
+                : "Browser atau perangkat ini belum mendukung WebGL untuk menampilkan avatar 3D. "}
               Tenang, seluruh fitur{" "}
               <strong className="text-slate-100">
                 Pomodoro, Live Voice, Memori Belajar, dan Mode Drill
               </strong>{" "}
-              tetap dapat dipakai langsung dari panel kontrol di bawah.
+              tetap bisa dipakai langsung dari panel kontrol di bawah.
             </p>
 
             <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
@@ -1798,7 +1772,7 @@ export default function VrmStage({
               </p>
             )}
             <p className="mt-2 text-[11px] text-slate-300">
-              Pomodoro, Live Voice, Memori, dan Mode Drill tetap aktif digunakan.
+              Pomodoro, Live Voice, Memori, dan Mode Drill tetap bisa dipakai seperti biasa.
             </p>
             <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
               <button

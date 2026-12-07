@@ -28,7 +28,7 @@
   --font: 'Plus Jakarta Sans', 'Nunito', 'Segoe UI', 'Roboto', system-ui, -apple-system, sans-serif;
   --font-display: 'Nunito', 'Plus Jakarta Sans', 'Segoe UI', 'Roboto', system-ui, sans-serif;
   --font-scale: 1;
-  --sidebar-w: 260px;
+  --sidebar-w: 268px;
   --sidebar-collapsed-w: 76px;
 
   /* default tint (dipakai komponen yang mengikuti warna konteks) */

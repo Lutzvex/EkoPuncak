@@ -38,6 +38,7 @@ import { COLORS, GRADE_THEME } from '../theme/colors';
 import { T, useContentTranslationTick } from '../i18n/LiveTranslatorContext';
 import { getDynamicText, translateChapterFullObject, translateChapterMetaObject, translatePdfDocObject } from '../i18n/content-translator';
 import TactileButton from '../components/TactileButton';
+import SunMoonIcon from '../components/SunMoonIcon';
 
 export default function LearningScreen({ navigation, route }) {
   const insets = useSafeAreaInsets();
@@ -84,6 +85,13 @@ export default function LearningScreen({ navigation, route }) {
     if (!id) return false;
     const bare = String(id).replace(/\.pdf$/i, '');
     return pdfReadList.includes(id) || pdfReadList.includes(bare) || pdfReadList.includes(`${bare}.pdf`);
+  };
+
+  const openSolunaDrill = (chObj) => {
+    Haptics.selectionAsync().catch(() => {});
+    const rawTitle = String(chObj?.title || '').trim();
+    const topic = rawTitle ? `${rawTitle} (Ekonomi Kelas ${userGrade})` : `Ekonomi Kelas ${userGrade}`;
+    navigation.navigate('Soluna', { topic, mode: 'drill' });
   };
 
   const gradeChapters = useMemo(
@@ -557,6 +565,25 @@ export default function LearningScreen({ navigation, route }) {
                         >
                           <Ionicons name="flash-outline" size={13} color="#B45309" />
                           <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#B45309' }}>{t('learn.openCheatSheet')}</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          onPress={() => openSolunaDrill(ch)}
+                          style={[
+                            styles.quickChip,
+                            {
+                              backgroundColor: theme.isDark ? 'rgba(139, 92, 246, 0.2)' : '#F5F3FF',
+                              borderColor: theme.isDark ? 'rgba(167, 139, 250, 0.45)' : '#DDD6FE',
+                            },
+                          ]}
+                          accessibilityLabel={`Latihan Kuis Lisan 3D Soluna untuk ${ch.title}`}
+                        >
+                          <SunMoonIcon size={13} color={theme.isDark ? '#C4B5FD' : '#6D28D9'} strokeWidth={2.2} />
+                          <Text style={{ fontSize: 11.5, fontWeight: '800', color: theme.isDark ? '#C4B5FD' : '#6D28D9' }}>
+                            Soluna
+                          </Text>
+                          <View style={[styles.solunaMiniBadge, { backgroundColor: theme.isDark ? '#7C3AED' : '#6D28D9' }]}>
+                            <Text style={styles.solunaMiniBadgeTxt}>3D</Text>
+                          </View>
                         </TouchableOpacity>
                       </View>
                     </View>
@@ -1110,6 +1137,29 @@ export default function LearningScreen({ navigation, route }) {
               </View>
             ) : null}
 
+            <TouchableOpacity
+              onPress={() => {
+                const targetCh = activeReaderChapter;
+                setReaderChapter(null);
+                openSolunaDrill(targetCh);
+              }}
+              style={[
+                styles.solunaBannerBtn,
+                {
+                  backgroundColor: theme.isDark ? 'rgba(139, 92, 246, 0.2)' : '#F5F3FF',
+                  borderColor: theme.isDark ? 'rgba(167, 139, 250, 0.45)' : '#DDD6FE',
+                },
+              ]}
+            >
+              <SunMoonIcon size={18} color={theme.isDark ? '#C4B5FD' : '#6D28D9'} strokeWidth={2.2} />
+              <Text style={{ flex: 1, fontSize: 13, fontWeight: '800', color: theme.isDark ? '#EDE9FE' : '#5B21B6' }}>
+                Latihan Kuis Lisan 3D dengan Soluna
+              </Text>
+              <View style={[styles.solunaMiniBadge, { backgroundColor: theme.isDark ? '#7C3AED' : '#6D28D9' }]}>
+                <Text style={styles.solunaMiniBadgeTxt}>3D</Text>
+              </View>
+            </TouchableOpacity>
+
             <TactileButton
               title={t('learn.markArticleDone')}
               onPress={() => {
@@ -1328,10 +1378,31 @@ const styles = StyleSheet.create({
   },
   chipRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
     marginTop: 8,
     paddingTop: 10,
     borderTopWidth: 1,
+  },
+  solunaMiniBadge: {
+    paddingHorizontal: 4.5,
+    paddingVertical: 1,
+    borderRadius: 5,
+  },
+  solunaMiniBadgeTxt: {
+    color: '#FFFFFF',
+    fontSize: 8.5,
+    fontWeight: '900',
+    letterSpacing: 0.3,
+  },
+  solunaBannerBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 14,
+    borderWidth: 1.5,
   },
   quickChip: {
     flexDirection: 'row',

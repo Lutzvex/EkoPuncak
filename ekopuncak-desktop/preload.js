@@ -7,7 +7,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 const OAUTH_CALLBACK_CHANNEL = 'ekopuncak:auth-callback';
 const OAUTH_REDIRECT_URL = 'ekopuncak://auth-callback';
 
-let appVersion = '1.4.0';
+let appVersion = '1.5.0';
 try {
   const pkg = require('./package.json');
   if (pkg && pkg.version) appVersion = String(pkg.version);

@@ -45,6 +45,8 @@ import TutorScreen from './src/screens/TutorScreen';
 import StudyRoomScreen from './src/screens/StudyRoomScreen';
 import LeaderboardScreen from './src/screens/LeaderboardScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
+import SolunaScreen from './src/screens/SolunaScreen';
+import SunMoonIcon from './src/components/SunMoonIcon';
 import TeacherOverviewScreen from './src/screens/teacher/TeacherOverviewScreen';
 import TeacherSchoolStudentsScreen from './src/screens/teacher/TeacherSchoolStudentsScreen';
 import TeacherClassesScreen from './src/screens/teacher/TeacherClassesScreen';
@@ -55,6 +57,10 @@ const Tab = createBottomTabNavigator();
 const TeacherTab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
 const navigationRef = createNavigationContainerRef();
+
+function SolunaTabPlaceholder() {
+  return null;
+}
 
 const isOAuthCallbackUrl = (url) =>
   typeof url === 'string' && /^ekopuncak:\/\/auth-callback(?:[/?#]|$)/i.test(url.trim());
@@ -93,8 +99,19 @@ const NAV_LINKING = {
           Liga: 'leaderboard',
         },
       },
+      TeacherTabs: {
+        screens: {
+          Ringkasan: 'teacher/overview',
+          Siswa: 'teacher/students',
+          Kelas: 'teacher/classes',
+          Tugas: 'teacher/assignments',
+          EkoTutor: 'teacher/tutor',
+          Profil: 'teacher/profile',
+        },
+      },
       Learning: 'learning',
       Settings: 'settings',
+      Soluna: 'soluna',
     },
   },
 };
@@ -179,6 +196,7 @@ function MainTabs() {
     Gunung: t('nav.mountainShort'),
     BankSoal: t('nav.questionBankShort'),
     EkoTutor: t('nav.tutor'),
+    Soluna: 'Soluna',
     Room: t('nav.roomShort'),
     Liga: t('nav.leagueShort'),
   };
@@ -199,18 +217,41 @@ function MainTabs() {
           },
         ],
         tabBarItemStyle: styles.tabItem,
-        tabBarLabel: ({ focused, color }) => (
-          <Text
-            style={[
-              styles.tabLabel,
-              { color, fontWeight: focused ? '700' : '600' },
-            ]}
-            numberOfLines={1}
-          >
-            {tabLabels[route.name] || route.name}
-          </Text>
-        ),
+        tabBarLabel: ({ focused, color }) => {
+          const isSoluna = route.name === 'Soluna';
+          const labelColor = isSoluna ? (theme.isDark ? '#C4B5FD' : '#6D28D9') : color;
+          return (
+            <Text
+              style={[
+                styles.tabLabel,
+                { color: labelColor, fontWeight: focused || isSoluna ? '700' : '600' },
+              ]}
+              numberOfLines={1}
+            >
+              {tabLabels[route.name] || route.name}
+            </Text>
+          );
+        },
         tabBarIcon: ({ color, focused }) => {
+          if (route.name === 'Soluna') {
+            return (
+              <View
+                style={[
+                  styles.tabIconPill,
+                  styles.solunaTabPill,
+                  {
+                    backgroundColor: theme.isDark ? 'rgba(139, 92, 246, 0.22)' : '#F5F3FF',
+                    borderColor: theme.isDark ? 'rgba(167, 139, 250, 0.4)' : '#DDD6FE',
+                  },
+                ]}
+              >
+                <SunMoonIcon size={18} color={theme.isDark ? '#C4B5FD' : '#7C3AED'} strokeWidth={2.1} />
+                <View style={[styles.badge3D, { backgroundColor: theme.isDark ? '#7C3AED' : '#6D28D9' }]}>
+                  <Text style={styles.badge3DTxt}>3D</Text>
+                </View>
+              </View>
+            );
+          }
           const iconMap = {
             Beranda: focused ? 'home' : 'home-outline',
             Gunung: focused ? 'trail-sign' : 'trail-sign-outline',
@@ -228,7 +269,7 @@ function MainTabs() {
                 },
               ]}
             >
-              <Ionicons name={iconMap[route.name] || 'ellipse'} size={21} color={color} />
+              <Ionicons name={iconMap[route.name] || 'ellipse'} size={20} color={color} />
             </View>
           );
         },
@@ -243,6 +284,18 @@ function MainTabs() {
       <Tab.Screen name="Gunung" component={MountainScreen} options={{ tabBarLabel: t('nav.mountainShort') }} />
       <Tab.Screen name="BankSoal" component={QuestionBankScreen} options={{ tabBarLabel: t('nav.questionBankShort') }} />
       <Tab.Screen name="EkoTutor" component={TutorScreen} options={{ tabBarLabel: t('nav.tutor') }} />
+      <Tab.Screen
+        name="Soluna"
+        component={SolunaTabPlaceholder}
+        options={{ tabBarLabel: 'Soluna' }}
+        listeners={({ navigation }) => ({
+          tabPress: (e) => {
+            e.preventDefault();
+            Haptics.selectionAsync().catch(() => {});
+            navigation.navigate('Soluna');
+          },
+        })}
+      />
       <Tab.Screen name="Room" component={StudyRoomScreen} options={{ tabBarLabel: t('nav.roomShort') }} />
       <Tab.Screen name="Liga" component={LeaderboardScreen} options={{ tabBarLabel: t('nav.leagueShort') }} />
     </Tab.Navigator>
@@ -394,12 +447,24 @@ function RootNavigator() {
               <Stack.Screen name="Auth" component={AuthScreen} />
             </>
           ) : state?.user?.role === 'teacher' ? (
-            <Stack.Screen name="TeacherTabs" component={TeacherTabs} />
+            <>
+              <Stack.Screen name="TeacherTabs" component={TeacherTabs} />
+              <Stack.Screen
+                name="Soluna"
+                component={SolunaScreen}
+                options={{ animation: 'fade_from_bottom', gestureEnabled: false }}
+              />
+            </>
           ) : (
             <>
               <Stack.Screen name="MainTabs" component={MainTabs} />
               <Stack.Screen name="Learning" component={LearningScreen} />
               <Stack.Screen name="Settings" component={SettingsScreen} />
+              <Stack.Screen
+                name="Soluna"
+                component={SolunaScreen}
+                options={{ animation: 'fade_from_bottom', gestureEnabled: false }}
+              />
             </>
           )}
         </Stack.Navigator>
@@ -480,14 +545,35 @@ const styles = StyleSheet.create({
     paddingTop: 2,
   },
   tabIconPill: {
-    width: 44,
-    height: 30,
+    width: 38,
+    height: 29,
     borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  solunaTabPill: {
+    borderWidth: 1,
+    position: 'relative',
+  },
+  badge3D: {
+    position: 'absolute',
+    top: -5,
+    right: -8,
+    paddingHorizontal: 4,
+    paddingVertical: 1,
+    borderRadius: 6,
+    minWidth: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badge3DTxt: {
+    color: '#FFFFFF',
+    fontSize: 7.5,
+    fontWeight: '900',
+    letterSpacing: 0.3,
+  },
   tabLabel: {
-    fontSize: 10.5,
+    fontSize: 9.5,
     marginTop: 2,
   },
 });

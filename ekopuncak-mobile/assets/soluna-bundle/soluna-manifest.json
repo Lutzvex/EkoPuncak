@@ -1,0 +1,65 @@
+{
+  "appVersion": "1.5.0",
+  "bundleHash": "9e05232193207fa5",
+  "syncedAt": "2026-12-07T20:21:35.762Z",
+  "totalFiles": 14,
+  "totalBytes": 73707467,
+  "files": [
+    {
+      "path": "assets/brand/apple-touch-icon.png",
+      "size": 49057
+    },
+    {
+      "path": "assets/brand/favicon-16x16.png",
+      "size": 936
+    },
+    {
+      "path": "assets/brand/favicon-32x32.png",
+      "size": 3076
+    },
+    {
+      "path": "assets/soluna/chunks/SolunaApp-pj0-Ismo.js",
+      "size": 579486
+    },
+    {
+      "path": "assets/soluna/chunks/VrmStage-arpdN6X0.js",
+      "size": 813162
+    },
+    {
+      "path": "assets/soluna/soluna.css",
+      "size": 64985
+    },
+    {
+      "path": "assets/soluna/soluna.js",
+      "size": 221371
+    },
+    {
+      "path": "favicon.ico",
+      "size": 10561
+    },
+    {
+      "path": "models/Luna_Dress.vrm",
+      "size": 20228756
+    },
+    {
+      "path": "models/Luna_Uniform.vrm",
+      "size": 19893400
+    },
+    {
+      "path": "models/Ren_Tuxedo.vrm",
+      "size": 15748028
+    },
+    {
+      "path": "models/Ren_Uniform.vrm",
+      "size": 16089816
+    },
+    {
+      "path": "soluna.html",
+      "size": 2081
+    },
+    {
+      "path": "src/config/supabase-config.js",
+      "size": 2752
+    }
+  ]
+}

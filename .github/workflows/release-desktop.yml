@@ -29,11 +29,11 @@ jobs:
 
           Rilis resmi **EkoPuncak — Platform Belajar & Gamifikasi Ekonomi SMA (Kelas 10–12)** untuk Windows, macOS, Linux, dan Android.
 
-          ### Pembaruan Utama v1.4.0
-          - **Tur Spotlight Interaktif Lintas Halaman (5 Tahap) & Onboarding Portal Guru:** Panduan klik-langsung bersama maskot Raka (Beranda → Pos Gunung → EkoTutor) serta alur onboarding cepat khusus pendidik.
-          - **Sistem 27 Bahasa Tetap + Shared Cache Supabase L2:** 100% bebas layar kedap-kedip (*anti-flicker*), kamus UI lengkap 27 bahasa, prefetch soal HOTS, dan berbagi cache terjemahan lintas pengguna via Supabase L2.
-          - **Keamanan Hapus Akun Permanen:** Verifikasi ulang identitas wajib (Kata Sandi atau Konfirmasi Email untuk akun Google OAuth) di Web & Mobile dengan penghapusan bersih server-side (`delete_own_account`).
-          - **Stabilitas Desktop Windows & Kontras Mode Gelap:** Perbaikan startup/auth recovery anti-freeze dan anti-restart loop, pembersihan cache/SW otomatis saat upgrade, serta penyempurnaan kontras Mode Gelap.
+          ### Pembaruan Utama v1.5.0
+          - **Soluna 3D AI Companion + 6 Stat Dinamis (Luna & Ren):** Pendamping belajar 3D VRM interaktif dengan Live Voice real-time, Mode Kuis Lisan (*Oral Drill*), Timer Pomodoro, 6 statistik dinamis (*Energy, Focus, Mood, Bond, Knowledge, Streak*), dan dukungan penuh di Web, Electron Desktop, serta Mobile (aset lokal terbundel).
+          - **Hybrid Cloud Sync Supabase:** Sinkronisasi progres Soluna, memori belajar, dan pencapaian lintas perangkat secara otomatis via tabel `soluna_progress` ber-RLS ketat.
+          - **Chat Guru-Siswa Real-Time & Moderasi:** Ruang Belajar terintegrasi dengan **Diskusi Kelas** real-time, **Pesan Privat Guru–Siswa** terisolasi, serta kontrol moderasi khusus Guru (**Kunci/Buka Diskusi** & **Hapus Pesan**).
+          - **Kelas Live Terintegrasi (Zoom / Google Meet / Teams / LiveKit) & Absensi Otomatis:** Jadwal Kelas Live lintas kelas dengan validasi tautan `https://` ketat, absensi idempoten otomatis saat siswa menekan **Gabung Kelas**, serta rekap & ekspor kehadiran CSV untuk Guru.
 
           ### Panduan Instalasi Singkat
           - **Windows (`EkoPuncak-Setup-Windows.exe`):** Jika muncul peringatan *Windows protected your PC (SmartScreen)* karena rilis independen belum menggunakan sertifikat komersial, klik **More info** lalu pilih **Run anyway**.
@@ -43,7 +43,7 @@ jobs:
             chmod +x EkoPuncak-Linux.AppImage
             ./EkoPuncak-Linux.AppImage
             ```
-          - **Android (`EkoPuncak-v1.4.0.apk`):** Unduh file `.apk`, izinkan *Instal dari sumber tidak dikenal* bila diminta, lalu pasang langsung di HP/Tablet Android 8.0+ (dapat langsung menimpa/upgrade dari versi sebelumnya).
+          - **Android (`EkoPuncak-v1.5.0.apk`):** Unduh file `.apk`, izinkan *Instal dari sumber tidak dikenal* bila diminta, lalu pasang langsung di HP/Tablet Android 8.0+ (dapat langsung menimpa/upgrade dari versi sebelumnya).
           EOF
 
             gh release create "$TAG" \

@@ -1,4 +1,4 @@
-// Syncs core web app files (app/login/privacy HTML, src/, assets/, public/) into web-dist/.
+// Syncs web app files (app/login/soluna/privacy/terms HTML, src/, assets/, public/) into web-dist/.
 // Excludes index.html, api/, ekopuncak-mobile/, .env*, downloads/, and assets/**/raw/.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -68,11 +68,9 @@ function copyDirRecursive(srcDir, destDir, opts = {}) {
 }
 
 function main() {
-  // 1. Bersihkan web-dist lama
   fs.rmSync(WEB_DIST_DIR, { recursive: true, force: true });
   fs.mkdirSync(WEB_DIST_DIR, { recursive: true });
 
-  // 2. Salin file HTML inti & aset root opsional (tanpa index.html)
   for (const fileName of ALLOWED_ROOT_FILES) {
     const srcPath = path.join(REPO_ROOT, fileName);
     if (!fs.existsSync(srcPath)) {
@@ -87,7 +85,6 @@ function main() {
     }
   }
 
-  // 3. Salin folder src/, assets/, dan public/ (ikon Kasta Liga, media soal & PDF buku paket)
   for (const dirName of ALLOWED_ROOT_DIRS) {
     const srcDir = path.join(REPO_ROOT, dirName);
     if (!fs.existsSync(srcDir)) {
@@ -104,14 +101,13 @@ function main() {
     }
   }
 
-  // 4. Sinkronkan ikon 512x512 ke ekopuncak-desktop/build/icon.png
   const iconSrc = path.join(REPO_ROOT, 'assets', 'brand', 'logo-512.png');
   if (fs.existsSync(iconSrc)) {
     fs.mkdirSync(BUILD_DIR, { recursive: true });
     fs.copyFileSync(iconSrc, path.join(BUILD_DIR, 'icon.png'));
   }
 
-  // 5. Verifikasi pagar keamanan pasca-salin
+  // Pastikan file sensitif/non-desktop tidak ikut tersalin ke bundle Electron
   const forbiddenCheck = ['index.html', 'uninstall.html', 'sw.js', '.env', '.env.local', 'api', 'downloads', 'ekopuncak-mobile'];
   for (const f of forbiddenCheck) {
     if (fs.existsSync(path.join(WEB_DIST_DIR, f))) {

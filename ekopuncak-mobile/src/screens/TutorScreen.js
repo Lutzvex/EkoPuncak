@@ -55,6 +55,7 @@ import {
 import AvatarRenderer, { getPreferredFirstName } from '../components/AvatarRenderer';
 import CalculatorSheet from '../components/CalculatorSheet';
 import MarkdownText from '../components/MarkdownText';
+import SunMoonIcon from '../components/SunMoonIcon';
 
 const RAKA_MASCOT_IMG = require('../../assets/raka-ekotutor-avatar.jpg');
 const MAX_DOC_CHARS = 12000;
@@ -128,7 +129,7 @@ async function readLocalFileAsText(uri) {
   return resp.text();
 }
 
-export default function TutorScreen({ route }) {
+export default function TutorScreen({ navigation, route }) {
   const insets = useSafeAreaInsets();
   const androidTop = Platform.OS === 'android' ? StatusBar.currentHeight || 28 : 0;
   const topHeaderPad = Math.max(insets.top, androidTop, 20) + 8;
@@ -422,6 +423,28 @@ export default function TutorScreen({ route }) {
     createNewChatSession();
     toggleDrawer(false);
   };
+
+  const handleOpenSolunaDrill = useCallback(() => {
+    Haptics.selectionAsync().catch(() => {});
+    const msgs = Array.isArray(activeSession?.messages) ? activeSession.messages : [];
+    let latestUserText = '';
+    for (let i = msgs.length - 1; i >= 0; i -= 1) {
+      if (msgs[i]?.role === 'user' && typeof msgs[i]?.text === 'string' && msgs[i].text.trim()) {
+        latestUserText = msgs[i].text.trim();
+        break;
+      }
+    }
+    const rawSessionTitle = String(activeSession?.title || '').trim();
+    const isGenericTitle = /^(obrolan baru|new chat|sesi baru|chat baru)$/i.test(rawSessionTitle);
+    const chapterFallback = cleanChapterTitle(activeChapter?.title);
+    const topicSource =
+      latestUserText ||
+      (!isGenericTitle && rawSessionTitle) ||
+      chapterFallback ||
+      `Ekonomi Kelas ${userGrade}`;
+    const topic = topicSource.replace(/\s+/g, ' ').slice(0, 100);
+    navigation?.navigate?.('Soluna', { topic, mode: 'drill' });
+  }, [activeSession, activeChapter, userGrade, navigation]);
 
   const handleResetActiveChat = () => {
     if (!activeSession) return;
@@ -1121,6 +1144,24 @@ export default function TutorScreen({ route }) {
           >
             <Ionicons name="calculator-outline" size={14} color={isDark ? '#93C5FD' : '#2563EB'} />
             <Text style={[styles.actionPillTxt, { color: isDark ? '#93C5FD' : '#2563EB' }]}>{t('mobile.tutorCalc')}</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={handleOpenSolunaDrill}
+            style={[
+              styles.actionPill,
+              {
+                backgroundColor: isDark ? 'rgba(139,92,246,0.2)' : '#F5F3FF',
+                borderColor: isDark ? 'rgba(167,139,250,0.45)' : '#DDD6FE',
+              },
+            ]}
+            accessibilityLabel="Buka Soluna 3D Kuis Lisan"
+          >
+            <SunMoonIcon size={14} color={isDark ? '#C4B5FD' : '#6D28D9'} strokeWidth={2.2} />
+            <Text style={[styles.actionPillTxt, { color: isDark ? '#C4B5FD' : '#6D28D9' }]}>Soluna</Text>
+            <View style={[styles.solunaBadge3D, { backgroundColor: isDark ? '#7C3AED' : '#6D28D9' }]}>
+              <Text style={styles.solunaBadge3DTxt}>3D</Text>
+            </View>
           </TouchableOpacity>
         </ScrollView>
       </View>
@@ -2316,6 +2357,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   countChipTxt: { fontSize: 10.5, fontWeight: '800' },
+  solunaBadge3D: {
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: 6,
+  },
+  solunaBadge3DTxt: {
+    color: '#FFFFFF',
+    fontSize: 8.5,
+    fontWeight: '900',
+    letterSpacing: 0.3,
+  },
   chipsRow: { maxHeight: 50, backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: COLORS.border },
   chipsContent: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingRight: 28, paddingVertical: 8 },
   chip: { paddingHorizontal: 12, paddingVertical: 6.5, borderRadius: 99, backgroundColor: COLORS.bg, borderWidth: 1, borderColor: COLORS.border, marginRight: 8 },

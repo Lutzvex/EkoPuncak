@@ -287,8 +287,8 @@ export default function TeacherProfileScreen() {
           <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 14, marginTop: 6 }}>
             <TouchableOpacity
               onPress={() => {
-                Linking.openURL('https://ekopuncak.vercel.app/privacy.html').catch(() => {
-                  Alert.alert('Kebijakan Privasi', 'Buka https://ekopuncak.vercel.app/privacy.html untuk membaca Kebijakan Privasi.');
+                Linking.openURL('https://www.ekopuncak.my.id/privacy.html').catch(() => {
+                  Alert.alert('Kebijakan Privasi', 'Buka https://www.ekopuncak.my.id/privacy.html untuk membaca Kebijakan Privasi.');
                 });
               }}
             >

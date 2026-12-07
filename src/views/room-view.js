@@ -1056,7 +1056,7 @@ EK.views = EK.views || {};
                                    </button>
                                    <button type="button" role="tab" aria-selected="${classDetailTab === 'live' ? 'true' : 'false'}" class="tp-subtab-btn ${classDetailTab === 'live' ? 'active' : ''}" data-room-cls-tab="live">
                                      <i data-lucide="video" class="ic-xs"></i>
-                                     <span>${u.esc(t('classLive.tabLabel', null, 'Kelas Live'))}</span>
+                                     <span>${u.esc(t('classLive.detailTabLive', null, 'Kelas Live'))}</span>
                                      <span class="cl-live-dot ${liveSessionsByClass.has(activeCls.id) ? '' : 'hidden'}" data-room-live-tab-dot></span>
                                    </button>
                                    <button type="button" role="tab" aria-selected="${classDetailTab === 'info' ? 'true' : 'false'}" class="tp-subtab-btn ${classDetailTab === 'info' ? 'active' : ''}" data-room-cls-tab="info">

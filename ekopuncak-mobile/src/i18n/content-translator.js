@@ -6,7 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getValidAccessToken } from '../config/ai-config';
 import { normalizeLangCode } from './language-meta';
 
-export const TRANSLATE_ENDPOINT = 'https://ekopuncak.vercel.app/api/translate';
+export const TRANSLATE_ENDPOINT = 'https://www.ekopuncak.my.id/api/translate';
 const CACHE_VERSION = 'v3';
 const STORAGE_PREFIX = 'ekopuncak_ct_v3_';
 const LEGACY_PREFIXES = ['ekopuncak_ct_v1_', 'ekopuncak_ct_v2_'];
