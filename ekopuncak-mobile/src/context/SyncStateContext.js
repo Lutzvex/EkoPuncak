@@ -2677,26 +2677,7 @@ export function SyncStateProvider({ children }) {
     );
   }, [updateState]);
 
-  const deleteAccount = useCallback(async () => {
-    const uid = stateRef.current?.user?.id;
-    if (uid) {
-      try {
-        await supabase.from(TABLES.aiChatSessions).delete().eq('user_id', uid);
-        await supabase.from(TABLES.chatSessions).delete().eq('user_id', uid);
-        await supabase.from(TABLES.userQuestionAttempts).delete().eq('user_id', uid);
-        await supabase.from(TABLES.subchapterResults).delete().eq('user_id', uid);
-        await supabase.from(TABLES.mountain).delete().eq('user_id', uid);
-        await supabase.from(TABLES.userProgress).delete().eq('user_id', uid);
-        await supabase.from(TABLES.userSyncState).delete().eq('user_id', uid);
-        await supabase.from(TABLES.profiles).delete().eq('id', uid);
-      } catch (e) {}
-      try {
-        await AsyncStorage.removeItem(userStateKey(uid));
-      } catch (e) {}
-    }
-    await signOut();
-    return { ok: true };
-  }, [signOut]);
+  // deleteAccount didefinisikan setelah getAccountSecurityInfo agar dapat melakukan verifikasi ulang (re-auth) + RPC delete_own_account() secara aman.
 
   // Progress, Grade Upgrade & Avatar Helpers
   const updateProfile = useCallback(
@@ -2930,7 +2911,7 @@ export function SyncStateProvider({ children }) {
       }
     }
 
-    return {
+      return {
       isCloudSession: Boolean(authUser?.id),
       userId: authUser?.id || stateRef.current?.user?.id || '',
       email: verifiedEmail,
@@ -2942,6 +2923,168 @@ export function SyncStateProvider({ children }) {
       isOAuthOnly,
     };
   }, [syncVerifiedEmailToCloud]);
+
+  const deleteAccount = useCallback(
+    async ({ password = '', confirmText = '' } = {}) => {
+      const info = await getAccountSecurityInfo();
+      const uid = String(info?.userId || stateRef.current?.user?.id || '').trim();
+      const cleanEmail = String(info?.email || stateRef.current?.user?.email || '').trim().toLowerCase();
+      const isOAuthOnly = Boolean(info?.isOAuthOnly);
+
+      if (!info?.isCloudSession || !uid) {
+        return {
+          ok: false,
+          code: 'SESSION_EXPIRED',
+          error: 'Sesi login Anda sudah berakhir atau tidak terhubung ke server. Silakan masuk ulang terlebih dahulu.',
+        };
+      }
+
+      // 1. Verifikasi ulang (re-auth) wajib sebelum penghapusan permanen server-side
+      if (!isOAuthOnly) {
+        const pwd = String(password || '');
+        if (!pwd) {
+          return {
+            ok: false,
+            code: 'PASSWORD_REQUIRED',
+            error: 'Masukkan kata sandi Anda saat ini untuk mengonfirmasi penghapusan akun.',
+          };
+        }
+        if (!cleanEmail) {
+          return {
+            ok: false,
+            code: 'SESSION_EXPIRED',
+            error: 'Alamat email akun tidak ditemukan. Silakan masuk ulang lalu coba lagi.',
+          };
+        }
+        const { data: verifyData, error: verifyErr } = await supabase.auth.signInWithPassword({
+          email: cleanEmail,
+          password: pwd,
+        });
+        if (verifyErr) {
+          const em = String(verifyErr.message || '');
+          if (/rate limit|too many/i.test(em)) {
+            return {
+              ok: false,
+              code: 'RATE_LIMITED',
+              error: 'Terlalu banyak percobaan kata sandi. Tunggu sebentar lalu coba lagi.',
+            };
+          }
+          if (/network|fetch|timeout/i.test(em)) {
+            return {
+              ok: false,
+              code: 'NETWORK_ERROR',
+              error: 'Koneksi internet terputus saat memverifikasi kata sandi. Penghapusan dibatalkan.',
+            };
+          }
+          return {
+            ok: false,
+            code: 'WRONG_PASSWORD',
+            error: 'Kata sandi salah. Penghapusan akun dibatalkan.',
+          };
+        }
+        if (verifyData?.user?.id && verifyData.user.id !== uid) {
+          return {
+            ok: false,
+            code: 'SESSION_MISMATCH',
+            error: 'Sesi akun tidak cocok. Muat ulang aplikasi lalu coba lagi.',
+          };
+        }
+      } else {
+        const expectedConfirm = cleanEmail || 'HAPUS AKUN';
+        const typed = String(confirmText || '').trim().toLowerCase();
+        if (!typed || typed !== expectedConfirm.toLowerCase()) {
+          return {
+            ok: false,
+            code: 'CONFIRM_TEXT_MISMATCH',
+            error: cleanEmail
+              ? `Ketik alamat email akun Anda (${cleanEmail}) secara persis untuk melanjutkan.`
+              : 'Ketik HAPUS AKUN secara persis untuk melanjutkan.',
+          };
+        }
+        const { data: sessData } = await supabase.auth.getSession();
+        if (!sessData?.session?.access_token) {
+          return {
+            ok: false,
+            code: 'SESSION_EXPIRED',
+            error: 'Sesi Google Anda sudah berakhir. Silakan masuk ulang sebelum menghapus akun.',
+          };
+        }
+      }
+
+      // 2. Best-effort bersihkan berkas avatar user di Storage sebelum auth.users dihapus (non-blocking)
+      try {
+        const { data: files } = await supabase.storage.from('avatars').list(uid, { limit: 25 });
+        const paths = Array.isArray(files) ? files.filter((f) => f?.name).map((f) => `${uid}/${f.name}`) : [];
+        if (paths.length) {
+          await supabase.storage.from('avatars').remove(paths);
+        }
+      } catch (e) {}
+
+      // 3. Penghapusan permanen server-side via SQL RPC SECURITY DEFINER (public.* + auth.users)
+      const { data: rpcData, error: rpcErr } = await supabase.rpc('delete_own_account');
+      if (rpcErr || !rpcData || rpcData.ok !== true) {
+        const errCode = String(rpcErr?.code || '');
+        const errMsg = String(rpcErr?.message || '');
+        if (
+          errCode === 'PGRST202' ||
+          errCode === '42883' ||
+          /Could not find the function|function .*delete_own_account.* does not exist/i.test(errMsg)
+        ) {
+          return {
+            ok: false,
+            code: 'RPC_MISSING',
+            error: 'Fungsi penghapusan akun server (delete_own_account) belum terpasang di Supabase. Penghapusan dibatalkan.',
+          };
+        }
+        if (errCode === '28000' || errCode === 'PGRST301' || /NOT_AUTHENTICATED|JWT|expired/i.test(errMsg)) {
+          return {
+            ok: false,
+            code: 'SESSION_EXPIRED',
+            error: 'Sesi autentikasi tidak valid atau berakhir. Silakan masuk ulang lalu coba lagi.',
+          };
+        }
+        if (errCode === '23503' || /foreign key/i.test(errMsg)) {
+          return {
+            ok: false,
+            code: 'FK_CONSTRAINT',
+            error: 'Penghapusan akun terhenti oleh relasi data di server (foreign key constraint). Akun Anda tidak dihapus.',
+          };
+        }
+        if (/network|fetch|timeout/i.test(errMsg)) {
+          return {
+            ok: false,
+            code: 'NETWORK_ERROR',
+            error: 'Gagal menghubungi server untuk menghapus akun. Periksa koneksi internet Anda lalu coba lagi.',
+          };
+        }
+        return {
+          ok: false,
+          code: 'SERVER_DELETE_FAILED',
+          error: 'Gagal menghapus akun secara permanen di server. Silakan coba lagi beberapa saat lagi.',
+        };
+      }
+
+      // 4. HANYA setelah server mengonfirmasi sukses: bersihkan seluruh cache lokal & signOut lokal
+      try {
+        await AsyncStorage.multiRemove([
+          STATE_KEY,
+          CHAT_KEY,
+          userStateKey(uid),
+          userChatKey(uid),
+          `${uid}:ekopuncak_onboarding`,
+          `${uid}:ekopuncak_teacher_onboarding`,
+          '@ekopuncak_onboarding_draft',
+          '@ekopuncak_pending_otp_signup_v1',
+          'ekopuncak_hots_cache_v1',
+          'ekopuncak_offline_pdfs_v1',
+        ]);
+      } catch (e) {}
+
+      await signOut();
+      return { ok: true, deletedUserId: uid };
+    },
+    [getAccountSecurityInfo, signOut]
+  );
 
   const changePassword = useCallback(
     async ({ currentPassword = '', newPassword = '', confirmPassword = '' } = {}) => {
@@ -3124,7 +3267,7 @@ export function SyncStateProvider({ children }) {
             rating: intRating,
             message: cleanMsg,
             platform: 'mobile',
-            appVersion: '2.0',
+            appVersion: '1.4.0',
             currentView: String(currentView || 'settings').slice(0, 80),
           }),
         });

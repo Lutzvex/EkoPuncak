@@ -21,6 +21,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { useOnboarding } from '../../context/OnboardingContext';
 import TeacherAvatar, { TeacherAvatarModal } from '../../components/TeacherAvatar';
 import AccountSecurityCard from '../../components/AccountSecurityCard';
+import DeleteAccountModal from '../../components/DeleteAccountModal';
 import BrandLogo from '../../components/BrandLogo';
 import {
   TeacherPendingBanner,
@@ -36,7 +37,7 @@ import {
 } from '../../utils/teacher-service';
 
 export default function TeacherProfileScreen() {
-  const { state, updateProfile, signOut, deleteAccount } = useSyncState();
+  const { state, updateProfile, signOut } = useSyncState();
   const { theme, themeMode, setThemeMode } = useTheme();
   const ob = useOnboarding();
   const insets = useSafeAreaInsets();
@@ -52,6 +53,7 @@ export default function TeacherProfileScreen() {
   const [nuptk, setNuptk] = useState(user.nuptk ? formatNuptk(user.nuptk) : '');
   const [subject, setSubject] = useState(user.subjectFocus || 'Ekonomi SMA');
   const [avatarModalOpen, setAvatarModalOpen] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const handleSave = async () => {
@@ -293,18 +295,7 @@ export default function TeacherProfileScreen() {
               <Text style={{ fontSize: 12, fontWeight: '700', color: theme.muted }}>Kebijakan Privasi</Text>
             </TouchableOpacity>
             <Text style={{ color: theme.muted }}>·</Text>
-            <TouchableOpacity
-              onPress={() =>
-                Alert.alert(
-                  'Hapus Akun Guru Permanen?',
-                  'Tindakan ini akan menghapus profil dan data akun Anda secara permanen. Lanjutkan?',
-                  [
-                    { text: 'Batal', style: 'cancel' },
-                    { text: 'Hapus Permanen', style: 'destructive', onPress: () => deleteAccount?.() },
-                  ]
-                )
-              }
-            >
+            <TouchableOpacity onPress={() => setDeleteModalOpen(true)}>
               <Text style={{ fontSize: 12, fontWeight: '700', color: '#DC2626' }}>Hapus Akun</Text>
             </TouchableOpacity>
           </View>
@@ -332,6 +323,14 @@ export default function TeacherProfileScreen() {
             avatar_config: avCfgToSave,
           });
         }}
+      />
+
+      <DeleteAccountModal
+        visible={deleteModalOpen}
+        onClose={() => setDeleteModalOpen(false)}
+        onDeleted={() => Alert.alert('Akun Dihapus', 'Akun guru Anda telah dihapus secara permanen.')}
+        accountName={user.name || 'Guru Ekonomi'}
+        fallbackEmail={user.email || ''}
       />
     </View>
   );

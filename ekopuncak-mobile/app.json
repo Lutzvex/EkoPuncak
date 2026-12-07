@@ -3,7 +3,7 @@
     "name": "EkoPuncak",
     "slug": "ekopuncak-mobile",
     "scheme": "ekopuncak",
-    "version": "1.0.0",
+    "version": "1.4.0",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
@@ -24,6 +24,7 @@
     },
     "android": {
       "package": "com.ekopuncak.app",
+      "versionCode": 2,
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",

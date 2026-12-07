@@ -36,6 +36,7 @@ import {
 } from '../utils/notifications';
 import AvatarRenderer, { getPreferredFirstName } from '../components/AvatarRenderer';
 import AccountSecurityCard from '../components/AccountSecurityCard';
+import DeleteAccountModal from '../components/DeleteAccountModal';
 import { WidgetSettingsPanel } from '../components/WidgetShowcase';
 import TactileButton from '../components/TactileButton';
 import SchoolPickerModal from '../components/SchoolPickerModal';
@@ -79,7 +80,6 @@ export default function SettingsScreen({ navigation }) {
     updatePreferences,
     submitFeedback,
     signOut,
-    deleteAccount,
   } = useSyncState();
 
   const {
@@ -139,7 +139,6 @@ export default function SettingsScreen({ navigation }) {
 
   /* Delete Confirmation Modal */
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
-  const [deleteConfirmText, setDeleteConfirmText] = useState('');
 
   const themeShortLabel =
     themeMode === 'dark'
@@ -183,7 +182,7 @@ export default function SettingsScreen({ navigation }) {
           { id: 'feedback', icon: 'chatbox-ellipses-outline', label: t('settings.item.feedback'), value: '' },
           { id: 'terms', icon: 'document-text-outline', label: t('settings.item.terms'), value: '' },
           { id: 'privacyPolicy', icon: 'shield-checkmark-outline', label: t('settings.item.privacyPolicy'), value: '' },
-          { id: 'about', icon: 'information-circle-outline', label: t('settings.item.about'), value: 'v2.0' },
+          { id: 'about', icon: 'information-circle-outline', label: t('settings.item.about'), value: 'v1.4.0' },
         ],
       },
     ],
@@ -370,13 +369,8 @@ export default function SettingsScreen({ navigation }) {
     );
   };
 
-  const handleDeletePermanent = async () => {
-    if (deleteConfirmText.trim().toUpperCase() !== 'HAPUS') {
-      Alert.alert(tr('Konfirmasi Salah'), tr('Ketik tepat kata HAPUS untuk menghapus akun.'));
-      return;
-    }
-    setDeleteModalOpen(false);
-    await deleteAccount();
+  const handleDeleteSuccess = () => {
+    showToast(tr('Akun berhasil dihapus secara permanen.'));
   };
 
   const handleLogoutConfirm = () => {
@@ -657,10 +651,7 @@ export default function SettingsScreen({ navigation }) {
                 title={t('settings.deleteAccountBtn')}
                 color={COLORS.red}
                 borderBottomColor={COLORS.redDark}
-                onPress={() => {
-                  setDeleteConfirmText('');
-                  setDeleteModalOpen(true);
-                }}
+                onPress={() => setDeleteModalOpen(true)}
               />
             </View>
           </View>
@@ -1084,7 +1075,7 @@ export default function SettingsScreen({ navigation }) {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <BrandLogo size="md" onDark={theme.isDark} />
               <View style={{ flex: 1 }}>
-                <Text style={[styles.sectionTitle, { color: theme.text }]}>EkoPuncak v2.0</Text>
+                <Text style={[styles.sectionTitle, { color: theme.text }]}>EkoPuncak v1.4.0</Text>
                 <T style={{ fontSize: 11.5, fontWeight: '700', color: theme.muted }}>
                   Platform Gamifikasi &amp; Ekspedisi Ekonomi SMA
                 </T>
@@ -1243,35 +1234,14 @@ export default function SettingsScreen({ navigation }) {
         userEmail={user.email}
       />
 
-      {/* Modal Konfirmasi Hapus Akun */}
-      <Modal visible={deleteModalOpen} transparent animationType="fade" onRequestClose={() => setDeleteModalOpen(false)}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={styles.modalBackdrop}
-        >
-          <View style={[styles.modalBox, { backgroundColor: theme.card, borderColor: theme.border }]}>
-            <T style={{ fontSize: 17, fontWeight: '900', color: theme.danger }}>Hapus Akun Permanen?</T>
-            <Text style={{ fontSize: 13, fontWeight: '600', color: theme.muted, marginTop: 6 }}>
-              {tr('Ketik tepat kata')} <Text style={{ fontWeight: '900', color: theme.text }}>HAPUS</Text>{' '}
-              {tr('untuk konfirmasi penghapusan permanen:')}
-            </Text>
-            <TextInput
-              value={deleteConfirmText}
-              onChangeText={setDeleteConfirmText}
-              placeholder={tr('Ketik HAPUS')}
-              placeholderTextColor={theme.muted}
-              autoCapitalize="characters"
-              style={[styles.input, { marginTop: 12, backgroundColor: theme.inputBg, borderColor: theme.border, color: theme.text }]}
-            />
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
-              <TouchableOpacity onPress={() => setDeleteModalOpen(false)} style={[styles.pillBtn, { borderColor: theme.border }]}>
-                <Text style={{ fontWeight: '800', color: theme.muted }}>{t('common.cancel')}</Text>
-              </TouchableOpacity>
-              <TactileButton title={tr('Hapus Selamanya')} color={COLORS.red} borderBottomColor={COLORS.redDark} onPress={handleDeletePermanent} style={{ flex: 1 }} size="sm" />
-            </View>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
+      {/* Modal Konfirmasi & Verifikasi Ulang Hapus Akun */}
+      <DeleteAccountModal
+        visible={deleteModalOpen}
+        onClose={() => setDeleteModalOpen(false)}
+        onDeleted={handleDeleteSuccess}
+        accountName={user.name || 'Pendaki'}
+        fallbackEmail={user.email || ''}
+      />
     </View>
   );
 }
