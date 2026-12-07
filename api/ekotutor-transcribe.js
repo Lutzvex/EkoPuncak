@@ -200,17 +200,17 @@ function analyzeWhisperTranscription(data) {
     return { silent: true, text: '', reason: 'too_short', avgNoSpeechProb, avgLogprob };
   }
 
-  // Filter 1: Probabilitas tidak ada suara tinggi (> 0.65)
+  // Drop segments with high no-speech probability (> 0.65)
   if (avgNoSpeechProb > 0.65) {
     return { silent: true, text: '', reason: 'high_no_speech_prob', avgNoSpeechProb, avgLogprob };
   }
 
-  // Filter 2: Halusinasi khas YouTube/subtitle Whisper yang tidak mungkin pertanyaan siswa
+  // Drop common YouTube/subtitle Whisper hallucinations
   if (ALWAYS_HALLUCINATION_RE.test(probe)) {
     return { silent: true, text: '', reason: 'youtube_hallucination', avgNoSpeechProb, avgLogprob };
   }
 
-  // Filter 3: Halusinasi "Terima kasih." / frasa pendek klasik saat skor suara lemah atau klip sunyi
+  // Drop short silence hallucinations ("Terima kasih.") when speech score is weak
   if (
     SUSPICIOUS_HALLUCINATION_RE.test(probe) &&
     (avgNoSpeechProb > 0.35 || avgLogprob < -0.75 || (duration > 0 && duration <= 5 && avgNoSpeechProb > 0.25))
@@ -218,13 +218,13 @@ function analyzeWhisperTranscription(data) {
     return { silent: true, text: '', reason: 'silence_hallucination_phrase', avgNoSpeechProb, avgLogprob };
   }
 
-  // Filter 4: Whisper mengulang prompt konteks saat audio hening
+  // Drop outputs that echo the context prompt on silent audio
   const promptProbe = normalizeHallucinationProbe(WHISPER_ECON_PROMPT);
   if (probe.length >= 16 && promptProbe.includes(probe) && avgNoSpeechProb > 0.35) {
     return { silent: true, text: '', reason: 'prompt_echo', avgNoSpeechProb, avgLogprob };
   }
 
-  // Filter 5: Audio noise dengan confidence sangat rendah
+  // Drop low-confidence background noise
   if (avgLogprob < -1.15 && avgNoSpeechProb > 0.45) {
     return { silent: true, text: '', reason: 'low_confidence_noise', avgNoSpeechProb, avgLogprob };
   }

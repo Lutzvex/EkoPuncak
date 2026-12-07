@@ -248,7 +248,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       if (reason === 'tables-missing') {
         if (optionalTable) missingTables.add(optionalTable);
         if (isOptional || !/\b(profiles|user_sync_state)\b/i.test(String(label || ''))) {
-          /* Tabel sekunder/opsional (mis. mountain_progress / user_progress) tidak boleh mematikan sinkronisasi utama! */
+          // Optional tables (mountain_progress / user_progress) must not disable core sync
           console.info(`[EkoPuncak DB] Tabel opsional belum tersedia (${label}) — sinkronisasi utama tetap aktif.`);
           return null;
         }
@@ -1519,7 +1519,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       const cleanEmail = String(info.email || opts.email || '').trim().toLowerCase();
       const isOAuthOnly = Boolean(info.isOAuthOnly);
 
-      // Helper pembersihan penuh state/cache lokal — HANYA dipanggil setelah penghapusan server benar-benar sukses.
+      // Clear local cache/state — only call after server-side deletion succeeds
       const wipeAllLocalAccountCaches = () => {
         clearTimeout(syncTimer);
         const accs = localAccounts();
@@ -1617,7 +1617,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         };
       }
 
-      // 1. WAJIB VERIFIKASI ULANG (RE-AUTHENTICATION) SEBELUM PENGHAPUSAN SERVER-SIDE
+      // Re-authenticate before invoking server-side account deletion
       if (!isOAuthOnly) {
         if (!password) {
           return {
@@ -1687,7 +1687,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         }
       }
 
-      // 2. Best-effort bersihkan berkas avatar milik user di bucket Storage sebelum auth.users dihapus (non-blocking)
+      // Best-effort cleanup of avatar files in Storage before deleting auth.users (non-blocking)
       if (uid && client && client.storage && typeof client.storage.from === 'function') {
         try {
           const listed = await withTimeout(client.storage.from('avatars').list(uid, { limit: 25 }), 3500);
@@ -1700,7 +1700,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         } catch (e) {}
       }
 
-      // 3. PENGHAPUSAN PERMANEN SERVER-SIDE VIA RPC SECURITY DEFINER (public.* + auth.users)
+      // Permanent server-side deletion via SECURITY DEFINER RPC (public.* + auth.users)
       let rpcData = null;
       try {
         if (client && typeof client.rpc === 'function') {
@@ -1770,7 +1770,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         };
       }
 
-      // 4. HANYA SETELAH SERVER MENGONFIRMASI SUKSES: bersihkan seluruh cache lokal & akhiri sesi klien
+      // Clear local cache and client session only after server confirms deletion
       wipeAllLocalAccountCaches();
       try {
         if (client && client.auth && typeof client.auth.signOut === 'function') {
@@ -1848,8 +1848,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
   const GRADE_BY_TRAIL = { mikro: 10, makro: 11, akuntansi: 12 };
   const TRAIL_BY_GRADE = { 10: 'mikro', 11: 'makro', 12: 'akuntansi' };
   const canWriteCloud = () => {
-    /* Jangan matikan penulisan cloud secara permanen hanya karena ping awal timeout;
-       selama konfigurasi URL & ANON_KEY valid dan tabel belum ditandai gagal permanen, coba sinkronkan! */
+    // Do not permanently disable cloud writes just because the initial ping timed out
     return Boolean(CFG && CFG.SUPABASE_URL && CFG.SUPABASE_ANON_KEY) && status.tablesReady !== false;
   };
 
@@ -2449,7 +2448,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         }
       }
 
-      /* Upsert 1 baris utuh ke tabel terpadu public.user_sync_state (Single Source of Truth Web <-> Mobile) */
+      // Upsert unified sync row in public.user_sync_state (shared Web <-> Mobile schema)
       let ussRes = null;
       let ussErrMsg = '';
       const ussRow = userSyncStateRow(SAuth, ussHasExpeditionCols, ussHasSeasonCols);
@@ -2486,7 +2485,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         }
       }
 
-      /* Tabel sekunder/opsional — jangan pernah merusak status sinkronisasi utama jika 404/PGRST205 */
+      // Optional secondary table — ignore 404/PGRST205 without degrading primary sync status
       let b = null;
       const mRows = mountainRows(SAuth);
       if (a && mRows.length && !missingTables.has(T.mountain)) {
@@ -2578,7 +2577,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       const targetUid = (primaryProf && primaryProf.id) || (primaryUss && primaryUss.user_id) || userId;
       if (!primaryProf && !primaryUss) return null;
 
-      /* Tabel sekunder/opsional — tangkap PGRST205 secara senyap tanpa merusak status.tablesReady! */
+      // Ignore missing optional table (PGRST205) so status.tablesReady stays intact
       const tryOptionalSelect = async (tbl, eqObj, limitVal) => {
         if (!tbl || missingTables.has(tbl)) return [];
         try {
@@ -3735,7 +3734,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       local.chat = existing.slice(-150);
 
       if (canWriteCloud()) {
-        /* 1. Tulis ke tabel `room_messages` (utama untuk Supabase Realtime postgres_changes) */
+        // Write to room_messages first (drives Supabase Realtime postgres_changes)
         try {
           await db.insert(T.roomMessages, {
             room_id: local.dbId || null,
@@ -3750,7 +3749,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           /* Abaikan jika tabel room_messages belum dijalankan di SQL Editor; fallback chat_json di bawah */
         }
 
-        /* 2. Mirror ke study_rooms.chat_json */
+        // Mirror message to study_rooms.chat_json for fallback compatibility
         try {
           await db.update(T.rooms, {
             chat_json: local.chat,

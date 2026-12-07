@@ -1,4 +1,4 @@
-// Session Validator & Cloud Hydrator (src/core/auth-guard.js)
+// Auth session guard and background cloud hydrator
 window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 (function () {
   const EK = window.EK;
@@ -144,7 +144,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       return this.ensureSession();
     },
 
-    // Sinkronisasi latar belakang dua arah dengan Cloud (Web ⇄ Mobile):
+    // Background two-way sync with cloud storage
     async syncWithCloud() {
       if (!EK.db) return { ok: false, mode: 'local' };
       const sumExpeditionScore = (expObj) => {
@@ -212,7 +212,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           }
           this.cloudProfileHydrated = true;
 
-          /* Initial Local -> Cloud Push otomatis bila Cloud belum punya user_sync_state ATAU tertinggal di XP/Streak/Gunung/HOTS/Foto */
+          // Push local state when cloud has no user_sync_state row or lags behind local progress
           if (EK.store && typeof EK.store.get === 'function' && EK.db.sync && typeof EK.db.sync.pushNow === 'function') {
             const S = EK.store.get();
             const p = pulled && pulled.profile ? pulled.profile : null;
@@ -341,7 +341,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
             }
           }
 
-          /* Migrasi otomatis SEMUA riwayat EkoTutor AI lokal ke ai_chat_sessions di Supabase */
+          // Migrate local EkoTutor chat history to Supabase ai_chat_sessions
           if (EK.crossSync && typeof EK.crossSync.syncLocalChatsToCloud === 'function') {
             EK.crossSync.syncLocalChatsToCloud().catch((err) => {
               console.warn('[EkoPuncak AuthGuard] syncLocalChatsToCloud gagal:', err && (err.message || err));
@@ -370,7 +370,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     },
   };
 
-  /* Sinkronisasi ulang otomatis saat pengguna kembali ke tab Web atau kembali online */
+  // Re-sync when tab regains focus or network comes back online
   try {
     let lastAutoSyncAt = 0;
     const triggerBgSync = () => {

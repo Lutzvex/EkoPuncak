@@ -1,4 +1,4 @@
-// Module 3 — Ekspedisi "Naik Gunung" (Tahap 1 + Tahap 2 Gamifikasi Lengkap)
+// Mountain expedition map and checkpoint quiz view (#mountain)
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 EK.views = EK.views || {};
@@ -179,7 +179,7 @@ EK.views = EK.views || {};
     let celebrateVictory = false;
     let destroyed = false;
 
-    /* Singleton Stopwatch Speedrun — mulai STOPPED di 00:00.00 */
+    // Speedrun stopwatch singleton (starts stopped at 00:00.00)
     let swRunning = false;
     let swElapsedMs = 0;
     let swLastTick = 0;
@@ -286,7 +286,7 @@ EK.views = EK.views || {};
       return '';
     };
 
-    // MODAL 1: DIALOG CERITA PROGRESIF MASKOT RAKA + AVATAR USER
+    // Progressive story intro modal (Raka + user avatar)
     const openStoryDialogModal = ({ badge, title, lines = [], fact = '', econLink = '', tone = 'casual', ctaLabel = 'Lanjut Mendaki!', onComplete }) => {
       if (!stories || !lines.length) {
         if (typeof onComplete === 'function') onComplete();
@@ -382,7 +382,7 @@ EK.views = EK.views || {};
       }
     };
 
-    // MODAL 2: SELEBRASI KARTU "PASPOR PUNCAK" (SUMMIT PASSPORT)
+    // Summit passport celebration modal
     const openSummitPassportCelebrationModal = (mountain, resultInfo) => {
       if (!mountain) return;
       const userObj = store.get().user;
@@ -473,7 +473,7 @@ EK.views = EK.views || {};
       }
     };
 
-    // MODAL 3: BUKU KOLEKSI PASPOR PUNCAK (X/27)
+    // Summit passport stamp collection modal
     const openPassportBookModal = () => {
       const prog = store.getExpeditionProgress();
       const summary = exp.summarizeExpedition(prog);
@@ -531,7 +531,7 @@ EK.views = EK.views || {};
       u.icons(m.el);
     };
 
-    // MODAL 4: KUIS POS HIBRIDA (OKSIGEN + COMBO + MEDIA + MATRIKS B/S + ANTI-REPEAT)
+    // Checkpoint hybrid quiz modal (oxygen, combo, media, matrix_tf)
     const openPosQuizModal = async (mountain, posNode, { isRetry = false } = {}) => {
       if (!mountain || !posNode || posNode.type === 'basecamp') return;
       if (!swRunning) startStopwatch();
@@ -662,7 +662,7 @@ EK.views = EK.views || {};
           return;
         }
 
-        /* Layar Khusus: Oksigen Habis (0 Tabung — tanpa timer hukuman!) */
+        // Out-of-oxygen screen (no penalty timer)
         if (oxygenDepleted) {
           const userObj = store.get().user;
           mRoot.innerHTML = `
@@ -1176,7 +1176,7 @@ EK.views = EK.views || {};
       return EK.i18n && EK.i18n.localizeContent ? EK.i18n.localizeContent(txt, itemId, { lang }) : txt;
     };
 
-    // RENDER 1: HALAMAN UTAMA PETA 10 LEVEL EKSPEDISI
+    // Expedition overview (10 mountain levels)
     const renderWorldMap = () => {
       const t = (k, p) => (EK.t ? EK.t(k, p) : k);
       const grade = getMyGrade();
@@ -1400,7 +1400,7 @@ EK.views = EK.views || {};
           }
           render();
 
-          /* Tampilkan Dialog Cerita Pembuka Level HANYA saat pertama kali masuk Level baru */
+          // Show level intro dialog only on first entry to a new level
           if (mtnObj && stories && isStoriesEnabled()) {
             const seenLevels = (curProg.seenStories && curProg.seenStories.levels) || [];
             const lvKey = String(mtnObj.level);
@@ -1423,7 +1423,7 @@ EK.views = EK.views || {};
       });
     };
 
-    // RENDER 2: HALAMAN DALAM GUNUNG (PETA POS + BUBBLE RAKA NON-BLOKIR)
+    // Mountain trail detail view (checkpoint map + Raka bubble)
     const renderInsideMountain = () => {
       const t = (k, p) => (EK.t ? EK.t(k, p) : k);
       const mtn = exp.MOUNTAIN_BY_ID[activeMountainId];

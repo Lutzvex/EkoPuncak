@@ -371,7 +371,7 @@ window.EK = window.EkoPuncak;
     return { ok: true, cloud: false, error: lastErr ? (lastErr.message || String(lastErr)) : 'Supabase client offline' };
   }
 
-  // 1. Kelas & Rombel
+  // Classes & student rosters
   async function listTeacherClasses(teacherId) {
     if (!teacherId) return [];
     const ldb = getLocalDb();
@@ -597,7 +597,7 @@ window.EK = window.EkoPuncak;
     return { ok: true, cloud: false };
   }
 
-  // 2. Tugas & Ujian Kuis
+  // Assignments & quiz exams
   async function listClassAssignments({ teacherId, classId } = {}) {
     const ldb = getLocalDb();
     try {
@@ -710,7 +710,7 @@ window.EK = window.EkoPuncak;
     return ldb.submissions.filter((s) => idSet.has(s.assignment_id));
   }
 
-  // 3. Pengumuman & Lampiran Materi
+  // Announcements & material attachments
   async function listClassAnnouncements({ teacherId, classId } = {}) {
     const ldb = getLocalDb();
     try {
@@ -873,7 +873,7 @@ window.EK = window.EkoPuncak;
     return { ok: true, cloud: false };
   }
 
-  // 4. Analitik Peta Kelemahan Bab & Ekspor CSV
+  // Chapter weakness analytics & CSV export
   function resolveChapterTitle(codeOrId) {
     const key = String(codeOrId || '').trim();
     const chapters = (EK.data && Array.isArray(EK.data.CHAPTERS) ? EK.data.CHAPTERS : []);
@@ -894,7 +894,7 @@ window.EK = window.EkoPuncak;
     };
 
     (students || []).forEach((st) => {
-      // 1) Dari question_attempts per subbab/bab
+      // Aggregate errors from question_attempts per subchapter/chapter
       const qa = st.question_attempts || {};
       Object.entries(qa).forEach(([groupId, map]) => {
         if (!map || typeof map !== 'object') return;
@@ -908,7 +908,7 @@ window.EK = window.EkoPuncak;
         if (t > 0) bump(groupId, resolveChapterTitle(groupId), w, t);
       });
 
-      // 2) Dari chapter_quiz_scores (< 80 dihitung kelemahan)
+      // Include chapter quiz scores below 80 as weaknesses
       const chs = st.chapter_quiz_scores || {};
       Object.entries(chs).forEach(([chId, rec]) => {
         if (!rec || typeof rec !== 'object') return;
@@ -930,7 +930,7 @@ window.EK = window.EkoPuncak;
 
     if (rows.length > 0) return { hasData: true, items: rows };
 
-    // Jika kelas baru dibuat dan belum ada riwayat salah, tampilkan daftar bab target kelas dengan status 0% (bersih, jujur)
+    // For new classes with no error history yet, show target chapters at 0%
     const gradeChapters = (EK.data && Array.isArray(EK.data.CHAPTERS) ? EK.data.CHAPTERS : [])
       .filter((c) => Number(c.kelas || c.grade_level) === Number(grade))
       .slice(0, 5);
@@ -1006,7 +1006,7 @@ window.EK = window.EkoPuncak;
     return { ok: true, filename };
   }
 
-  // 5. Koneksi Sisi Siswa (Gabung Kelas, Tugas & Pengumuman)
+  // Student-side class join, assignments, and announcements
   async function joinClassByCode(rawCode, studentUser = null) {
     const clean = String(rawCode || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
     if (clean.length !== 6) {

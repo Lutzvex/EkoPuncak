@@ -1,4 +1,4 @@
-// Module 2 — Belajar & Materi (Grade-Locked 100%)
+// Learning materials, textbooks, and video view (#learning)
 window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 EK.views = EK.views || {};
 
@@ -470,7 +470,7 @@ EK.views = EK.views || {};
         },
       });
 
-      // Terjemahkan isi ringkasan bab secara ON-DEMAND & tempel in-place tanpa render ulang / tutup-buka bab
+      // Translate chapter summary on-demand and patch in-place so open cards stay expanded
       if (curLang !== 'id' && !showOriginalChapter && EK.contentTranslator && typeof EK.contentTranslator.translateChapterOnDemand === 'function') {
         const trPill = u.$('[data-learn-tr-pill]', root);
         EK.contentTranslator.translateChapterOnDemand(rawCh, root, {
@@ -888,7 +888,7 @@ EK.views = EK.views || {};
       if (EK.i18n && typeof EK.i18n.applyDom === 'function') {
         EK.i18n.applyDom(root);
       }
-      // Jangan membanjiri antrean terjemahan latar belakang untuk kartu bab yang belum dibuka!
+      // Avoid queueing background translations for collapsed chapter cards
       if (EK.contentTranslator && typeof EK.contentTranslator.bindExplicitElements === 'function') {
         EK.contentTranslator.bindExplicitElements(root);
       }
@@ -1117,7 +1117,7 @@ EK.views = EK.views || {};
       if (!destroyed) render();
     });
 
-    // Anti-kedip mutlak: terjemahan asinkron menempel in-place via content-translator.js tanpa pernah memanggil render() ulang!
+    // Async translations patch DOM in-place; do not trigger a full re-render
     return () => {
       destroyed = true;
       if (EK.contentTranslator && typeof EK.contentTranslator.cancelScope === 'function') {

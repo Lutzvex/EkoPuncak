@@ -1,4 +1,4 @@
-// View #7: Pengaturan Modern (Grouped List & Master-Detail)
+// Settings view (#settings) — grouped master-detail panels
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 
@@ -1037,7 +1037,7 @@ window.EK = window.EkoPuncak;
         });
       });
 
-      /* 1B. Kelas & Guru Saya (Gabung Kode 6 Digit) */
+      // Student class join (6-digit code)
       if (ui.activePanel === 'myclass') {
         const slot = u.$('#studentClassSettingsSlot', root);
         if (slot && EK.studentClassHub && typeof EK.studentClassHub.renderSettingsCard === 'function') {
@@ -1045,7 +1045,7 @@ window.EK = window.EkoPuncak;
         }
       }
 
-      /* 1. Profile & Studio Avatar */
+      // Profile & Avatar Studio
       if (ui.activePanel === 'profile') {
         const schoolInput = u.$('#inpSchool', root);
         if (schoolInput && EK.schools && typeof EK.schools.attachCombobox === 'function') {
@@ -1200,7 +1200,7 @@ window.EK = window.EkoPuncak;
         });
       }
 
-      /* 2. Grade & Curriculum */
+      // Grade & curriculum
       u.$$('[data-change-grade]', root).forEach((btn) => {
         btn.addEventListener('click', () => {
           const targetGrade = Number(btn.getAttribute('data-change-grade'));
@@ -1245,7 +1245,7 @@ window.EK = window.EkoPuncak;
         });
       });
 
-      /* 3. Learning Preferences */
+      // Learning preferences
       u.$$('[data-daily-xp]', root).forEach((btn) =>
         btn.addEventListener('click', () => {
           const xp = Number(btn.getAttribute('data-daily-xp')) || 200;
@@ -1291,7 +1291,7 @@ window.EK = window.EkoPuncak;
         u.toast('Fanfare Puncak Diputar!', { type: 'xp' });
       });
 
-      /* 4. Notifications (Web Notification API + Tes Notifikasi Langsung) */
+      // Browser notifications
       u.$$('[data-notif-toggle]', root).forEach((btn) =>
         btn.addEventListener('click', async () => {
           const key = btn.getAttribute('data-notif-toggle');
@@ -1317,7 +1317,7 @@ window.EK = window.EkoPuncak;
         }
       });
 
-      /* 5. Privacy, Reports & Danger Zone */
+      // Privacy, reports, and account deletion
       u.$$('[data-privacy-toggle]', root).forEach((btn) =>
         btn.addEventListener('click', () => {
           const key = btn.getAttribute('data-privacy-toggle');
@@ -1594,7 +1594,7 @@ window.EK = window.EkoPuncak;
           modal.close();
         };
 
-        // Cegah klik/mousedown backdrop menutup modal saat proses penghapusan sedang berjalan
+        // Prevent backdrop click from closing the modal while deletion is in flight
         ['click', 'mousedown'].forEach((evtName) => {
           modal.wrap.addEventListener(evtName, (e) => {
             if (e.target === modal.wrap && busy) {
@@ -1679,7 +1679,7 @@ window.EK = window.EkoPuncak;
             return;
           }
 
-          // HANYA jalankan toast sukses & redirect setelah verifikasi ulang AND penghapusan server-side benar-benar sukses!
+          // Only show success toast and redirect once re-auth and server-side deletion succeed
           busy = false;
           modal.close();
           u.toast(t('delAcc.successToast'), { type: 'info', duration: 1500 });
@@ -1692,7 +1692,7 @@ window.EK = window.EkoPuncak;
         }, 60);
       });
 
-      /* 6. Theme Mode (Light / Dark / System) */
+      // Theme mode (light / dark)
       u.$$('[data-set-theme]', root).forEach((btn) =>
         btn.addEventListener('click', () => {
           const mode = btn.getAttribute('data-set-theme') || 'light';
@@ -1704,7 +1704,7 @@ window.EK = window.EkoPuncak;
         })
       );
 
-      /* 7. Language (26 Languages across 4 Regions + Live Search) */
+      // Language selector (27 locales)
       const searchEl = u.$('#langSearchInput', root);
       searchEl?.addEventListener('input', (e) => {
         ui.langSearch = e.target.value || '';
@@ -1749,7 +1749,7 @@ window.EK = window.EkoPuncak;
       }
       bindLanguageClicks(root);
 
-      /* 8. Accessibility */
+      // Accessibility options
       u.$$('[data-a11y-size]', root).forEach((btn) =>
         btn.addEventListener('click', () => {
           const sz = btn.getAttribute('data-a11y-size') || 'normal';
@@ -1768,7 +1768,7 @@ window.EK = window.EkoPuncak;
         })
       );
 
-      /* 9. Offline Downloads & Cache */
+      // Offline downloads & cache
       u.$$('[data-open-offline-pdf]', root).forEach((btn) =>
         btn.addEventListener('click', () => {
           const chId = btn.getAttribute('data-open-offline-pdf');
@@ -1784,7 +1784,7 @@ window.EK = window.EkoPuncak;
         render();
       });
 
-      /* 10. Help Center FAQ & Panduan Raka */
+      // Help center & guide modal
       u.$('[data-open-raka-guide]', root)?.addEventListener('click', () => {
         if (EK.onboarding && typeof EK.onboarding.openGuideModal === 'function') {
           EK.onboarding.openGuideModal();
@@ -1799,7 +1799,7 @@ window.EK = window.EkoPuncak;
         })
       );
 
-      /* 11. Feedback Form -> POST /api/feedback (Resend + arsip Supabase) */
+      // Feedback form -> POST /api/feedback
       u.$$('[data-fb-cat]', root).forEach((btn) =>
         btn.addEventListener('click', () => {
           const msgEl = u.$('#fbMessageInput', root);

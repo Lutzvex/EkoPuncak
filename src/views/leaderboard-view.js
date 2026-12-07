@@ -1,4 +1,4 @@
-// Module 6 — Pusat Challenge, Mini-Mode, 24 Lencana & Papan Peringkat 7 Kasta Liga Musiman
+// Challenges, mini-modes, badges, and seasonal league leaderboard (#leaderboard)
 window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 EK.views = EK.views || {};
 
@@ -18,7 +18,7 @@ EK.views = EK.views || {};
     return 1;
   }
 
-  // 1. PLAYABLE MINI-MODE: SPEEDRUN 3 MENIT (180s)
+  // Mini-mode: 3-minute speedrun (180s)
   function openSpeedrun3MinModal(onComplete, myGrade) {
     const g = [10, 11, 12].includes(Number(myGrade)) ? Number(myGrade) : (store.userGrade ? store.userGrade() : 11);
     const hub = EK.data && EK.data.challengeHub;
@@ -134,7 +134,7 @@ EK.views = EK.views || {};
     }, 1000);
   }
 
-  // 2. PLAYABLE MINI-MODE: SUDDEN DEATH HOTS (1 NYAWA)
+  // Mini-mode: sudden death HOTS (1 life)
   function openSuddenDeathModal(onComplete, myGrade) {
     const g = [10, 11, 12].includes(Number(myGrade)) ? Number(myGrade) : (store.userGrade ? store.userGrade() : 11);
     const hub = EK.data && EK.data.challengeHub;
@@ -241,7 +241,7 @@ EK.views = EK.views || {};
     paint();
   }
 
-  // 3. PLAYABLE MINI-MODE: BOSS BATTLE AKHIR BAB (20 SOAL HOTS)
+  // Mini-mode: chapter boss battle (20 HOTS questions)
   function openBossBattleModal(boss, onComplete) {
     const hub = EK.data && EK.data.challengeHub;
     const pool = hub ? hub.buildGradeQuestionPool(boss.grade, boss.questionCount, boss.chapterId) : [];
@@ -1151,7 +1151,7 @@ EK.views = EK.views || {};
     const unsubChange = store.on('change', () => safeRender());
     const unsubLang = store.on('language', () => safeRender());
     const unsubGrade = store.on('grade', () => { loadCloudData(); });
-    // Anti-kedip: terjemahan asinkron menempel in-place tanpa memanggil safeRender() penuh
+    // Async translations patch DOM in-place; skip full safeRender() to avoid flicker
     const onProgressUpdated = () => safeRender();
     window.addEventListener('eko:progress-updated', onProgressUpdated);
     const unsubRt = (EK.db && EK.db.realtime && typeof EK.db.realtime.subscribeProfilesAndMountain === 'function')

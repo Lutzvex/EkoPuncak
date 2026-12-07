@@ -1,4 +1,4 @@
-// Cross-Platform Real-Time Sync Engine (Web ⇄ React Native)
+// Cross-platform realtime sync engine (Web <-> Mobile)
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 
@@ -136,7 +136,7 @@ window.EK = window.EkoPuncak;
     if (!db || !uid) return readLocalChats(uid);
 
     let remoteRows = [];
-    /* 1. Utama: baca dari public.ai_chat_sessions menggunakan UUID asli auth.getUser() */
+    // Primary: read from public.ai_chat_sessions by auth.getUser() UUID
     try {
       const rows = await db.raw.select('ai_chat_sessions', {
         eq: { user_id: uid },
@@ -149,7 +149,7 @@ window.EK = window.EkoPuncak;
       console.warn('[EkoPuncak Chat Sync] Gagal menarik public.ai_chat_sessions:', err && (err.message || err));
     }
 
-    /* 2. Kompatibilitas mundur: baca juga dari legacy chat_sessions jika ada */
+    // Backward compat: also check legacy chat_sessions table if present
     try {
       const legacyRows = await db.raw.select('chat_sessions', {
         eq: { user_id: uid },
@@ -162,7 +162,7 @@ window.EK = window.EkoPuncak;
       /* Tabel legacy opsional */
     }
 
-    /* 3. Fallback tambahan: prefs_json.chatSessions di profiles */
+    // Extra fallback: prefs_json.chatSessions on profiles
     if (!remoteRows.length) {
       try {
         const pulled = await db.sync.pullUser(uid, S?.user?.email);
@@ -225,7 +225,7 @@ window.EK = window.EkoPuncak;
     }
 
     let syncedPrimary = false;
-    /* 1. Utama: simpan ke public.ai_chat_sessions (skema terpadu Web <-> Mobile) */
+    // Primary write to public.ai_chat_sessions
     try {
       const aiRows = list
         .filter((s) => s && s.id)
@@ -247,7 +247,7 @@ window.EK = window.EkoPuncak;
       syncedPrimary = false;
     }
 
-    /* 2. Cermin kompatibilitas ke legacy chat_sessions */
+    // Mirror to legacy chat_sessions table for backward compatibility
     let syncedLegacy = false;
     try {
       const legacyRows = list
@@ -272,7 +272,7 @@ window.EK = window.EkoPuncak;
     return { ok: syncedPrimary || syncedLegacy };
   }
 
-  /** Migrasi & merge otomatis SEMUA riwayat EkoTutor AI dari localStorage Web ke Supabase ai_chat_sessions. */
+  // Merge and migrate local EkoTutor chat history into Supabase ai_chat_sessions
   async function syncLocalChatsToCloud() {
     const localBefore = readLocalChats();
     const merged = await pullChatSessionsFromCloud();

@@ -1,4 +1,4 @@
-// EkoPuncak Portal Guru (Web) — Modul 1: Dasbor & Analitik Kelas
+// Teacher portal dashboard & class analytics (#teacher-dashboard)
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 EK.views = EK.views || {};
@@ -24,7 +24,7 @@ EK.views = EK.views || {};
     let loading = true;
     let disposed = false;
 
-    /* State khusus Tab Guru: Bank Soal & Kunci (ala GO Expert) */
+    // Teacher HOTS question bank & answer key tab state
     const tbState = {
       grade: 'all', // 'all' | '10' | '11' | '12'
       chapter: 'all',

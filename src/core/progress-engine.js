@@ -1,4 +1,4 @@
-// Unified Progress Engine (Single Source of Truth)
+// Grade-scoped learning, streak, mission, and badge progress calculator.
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 
@@ -8,7 +8,7 @@ window.EK = window.EkoPuncak;
   const TRAIL_BY_GRADE = Object.freeze({ 10: 'mikro', 11: 'makro', 12: 'akuntansi' });
   const DAYS_ID = Object.freeze(['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab']);
 
-  /* Pemetaan akurat 100% antara 31 Bab Kurikulum <-> 92 Sub-Bab Bank Soal HOTS */
+  // Mapping between curriculum chapters and HOTS question bank subchapters
   const CHAPTER_HOTS_MAP = Object.freeze({
     /* Kelas 10 (12 Bab -> EKO-X01: 280 soal) */
     'k10-1':  ['10.01.01', '10.01.02', '10.01.04'],
@@ -97,10 +97,7 @@ window.EK = window.EkoPuncak;
     return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
   }
 
-  /**
-   * Normalisasi daftar tanggal aktivitas nyata siswa (`active_dates`, format YYYY-MM-DD WIB).
-   * Sumber kebenaran tunggal untuk Streak & Kalender 7 Hari.
-   */
+  // Normalize student active_dates (YYYY-MM-DD, Asia/Jakarta UTC+7)
   function normalizeActiveDates(userState) {
     const set = new Set();
     const usr = (userState && userState.user) || {};
@@ -152,10 +149,7 @@ window.EK = window.EkoPuncak;
     return streak;
   }
 
-  /**
-   * Susun kalender 7 hari minggu berjalan (`M S S R K J S` = Minggu s.d. Sabtu WIB).
-   * Lingkaran menyala HANYA jika tanggal hari tsb benar-benar ada dalam `active_dates`.
-   */
+  // Build 7-day activity calendar (Sun-Sat WIB) from active_dates
   function computeWeekCalendar(activeDates, todayWib = getWibToday()) {
     const set = new Set((Array.isArray(activeDates) ? activeDates : []).filter(isValidIsoDate));
     const todayDow = getDayOfWeek(todayWib); // 0 = Min .. 6 = Sab
@@ -306,11 +300,7 @@ window.EK = window.EkoPuncak;
     };
   }
 
-  /**
-   * Hitung progres 1 Bab di Belajar & Materi (0% - 100%) murni dari aksi nyata bab ini:
-   *   Video Materi (40%) + PDF Buku Paket & Cheat Sheet (25%) + Bacaan Artikel (10%) + Kuis Bab (25%) = 100%
-   *   (Terpisah ketat dari status Pos Naik Gunung dan Bank Soal HOTS agar tidak muncul angka 25% otomatis).
-   */
+  // Chapter mastery weights: video 40%, PDF 25%, article 10%, quiz 25% (kept separate from Mountain/HOTS)
   function computeChapterProgressDetail(ch, userState, ctx = {}) {
     if (!ch) return null;
     const S = userState || {};
@@ -372,7 +362,7 @@ window.EK = window.EkoPuncak;
     };
   }
 
-  // SINGLE SOURCE OF TRUTH: computeUnifiedGradeProgress(userState, options)
+  // Unified grade progress snapshot used by dashboard, learning, and challenges views
   function computeUnifiedGradeProgress(userState, opts = {}) {
     const S = userState || (EK.store && EK.store.get ? EK.store.get() : {}) || {};
     const usr = S.user || {};
@@ -389,7 +379,7 @@ window.EK = window.EkoPuncak;
     const hotsBank = opts.hotsBank || (EK.data && EK.data.hotsBank) || null;
     const hub = opts.challengeHub || (EK.data && EK.data.challengeHub) || null;
 
-    /* 1. Progres per Bab (0%–100%) + Penguasaan Kelas Global */
+    // Chapter progress & overall grade mastery
     const chapters = gradeChapters.map((ch) =>
       computeChapterProgressDetail(ch, S, { trail, trails, hotsBank })
     );
@@ -445,26 +435,26 @@ window.EK = window.EkoPuncak;
       ? Math.max(1, Math.min(100, Math.round((hotsCorrectGrade / hotsTotalGrade) * 100)))
       : 0;
 
-    /* 2. Rekomendasi Bab Berikutnya (Bab pertama yang progress < 80%) */
+    // Next recommended chapter (< 80% mastery)
     const allChaptersMastered = totalChapters > 0 && masteredChaptersCount === totalChapters;
     const nextActiveChapterDetail = chapters.find((c) => !c.isMastered) || chapters[chapters.length - 1] || null;
     const nextActiveChapter = nextActiveChapterDetail ? nextActiveChapterDetail.chapterRef : (gradeChapters[0] || null);
 
-    /* 3. Progres Gunung Tersinkron (Hero Banner, Peta Gunung, Kartu Peringkat) */
+    // Mountain expedition progress
     const totalPos = Number(trail.maxPos) || (Array.isArray(trail.nodes) && trail.nodes.length > 1 ? trail.nodes.length - 1 : (grade === 10 ? 12 : grade === 11 ? 10 : 9));
     const completedPosCount = Math.min(totalPos, Math.max(0, Number(trailState.pos) || 0));
     const nextPosIndex = completedPosCount < totalPos ? completedPosCount + 1 : totalPos;
     const nextPosNode = (Array.isArray(trail.nodes) && (trail.nodes[nextPosIndex] || trail.nodes[totalPos])) || null;
     const mountainPct = totalPos > 0 ? Math.round((completedPosCount / totalPos) * 100) : 0;
 
-    /* 4. Streak & Kalender 7 Hari (M S S R K J S) Murni dari active_dates (WIB) */
+    // Streak & 7-day calendar (WIB)
     const activeDates = normalizeActiveDates(S);
     const streak = computeStreakFromActiveDates(activeDates, todayWib);
     const weekCalendar = computeWeekCalendar(activeDates, todayWib);
     const streakDaysMap = {};
     activeDates.forEach((d) => { streakDaysMap[d] = true; });
 
-    /* 5. Metrik Terpadu untuk 24 Lencana + 4 Misi Harian + 3 Ekspedisi Mingguan */
+    // Shared metrics for badges, daily quests, and weekly expeditions
     const chState = S.challenges || {};
     const speedrunBest = Number((chState.speedrunBest && chState.speedrunBest[grade]) || 0);
     const suddenDeathBest = Number((chState.suddenDeathBest && chState.suddenDeathBest[grade]) || 0);
@@ -506,7 +496,7 @@ window.EK = window.EkoPuncak;
       tutorWeek: Number(counters.tutorWeek || 0),
     };
 
-    /* 6. Sinkronisasi 24 Lencana Bertingkat (Dashboard === Halaman Tantangan) */
+    // Tiered badges
     const rawAchievements = hub && typeof hub.getAchievementsByGrade === 'function'
       ? hub.getAchievementsByGrade(grade)
       : [];
@@ -530,7 +520,7 @@ window.EK = window.EkoPuncak;
     const totalBadges = achievements.length || 24;
     const unlockedBadgeCount = unlockedBadges.length;
 
-    /* 7. Sinkronisasi 4 Misi Harian & 3 Ekspedisi Mingguan */
+    // Daily quests & weekly expeditions
     const checkClaimed = (scope, qId) => {
       if (EK.store && typeof EK.store.isQuestClaimed === 'function') {
         return EK.store.isQuestClaimed(scope, qId);

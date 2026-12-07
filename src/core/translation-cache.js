@@ -1,5 +1,4 @@
-// Modular Local Translation Cache (L1 Memory + IndexedDB primary + LRU localStorage fallback + L2 Remote Provider hook)
-// Ready for Step 2 Supabase Shared Cache via EK.translationCache.registerRemoteProvider({ getBatch, setBatch }).
+// Local translation cache: in-memory L1, IndexedDB store, LRU localStorage fallback, and L2 remote hook.
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 
@@ -34,7 +33,7 @@ window.EK = window.EkoPuncak;
   let activeBackend = 'memory';
   let remoteProvider = null;
 
-  // Purge legacy localStorage translation caches (v1/v2/v3) so 5MB quota is not polluted
+  // Purge old localStorage translation keys (v1/v2/v3) to free up the 5MB quota
   try {
     if (typeof localStorage !== 'undefined') {
       for (let i = localStorage.length - 1; i >= 0; i -= 1) {
@@ -60,7 +59,7 @@ window.EK = window.EkoPuncak;
       .trim();
   }
 
-  // Dual 32-bit FNV-1a hash + exact length -> deterministic, collision-resistant, <= 36 chars total key
+  // Dual 32-bit FNV-1a hash + length keeps keys deterministic and <= 36 chars
   function hashSource(sourceText) {
     const s = normalizeSourceText(sourceText);
     let h1 = 0x811c9dc5;

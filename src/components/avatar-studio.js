@@ -1,4 +1,4 @@
-// Studio Avatar Pendaki v3 (Mesin Vektor Modern 2D Soft-Shaded)
+// Avatar Studio UI and vector canvas renderer (Web)
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 
@@ -275,7 +275,7 @@ window.EK = window.EkoPuncak;
     return base;
   }
 
-  // UNIVERSAL <EkoAvatarCanvas /> RENDERER (Web — Vector 2D Soft-Shaded v3
+  // Avatar canvas renderer (background, vector layers, pet, frame, sparkles)
   function renderEkoAvatarCanvas(avatarConfigOrBuilder, sizePx = 80, opts = {}) {
     const vec = getVec();
     const manifest = getManifest();
@@ -291,19 +291,19 @@ window.EK = window.EkoPuncak;
     const animFxClass = opts.animFxClass ? ` ${esc(opts.animFxClass)}` : '';
     const extraClass = opts.extraClass ? ` ${esc(opts.extraClass)}` : '';
 
-    // 1. Latar Belakang (PNG Gunung bg_01..07 ATAU Solid/Gradien)
+    // Background layer (mountain PNG or solid/gradient)
     const isPngBg = Boolean(vec && vec.PNG_BG_SET.has(b.bg));
     const bgCss = isPngBg ? '#E2E8F0' : (vec ? vec.resolveBgCss(b.bg) : '#E2E8F0');
     const bgPngHtml = isPngBg
       ? `<img src="${esc(manifest.assetUrl(b.bg))}" alt="Latar Gunung" class="eko-av3-bg-img" draggable="false" decoding="async" />`
       : '';
 
-    // 2. Karakter Vektor Modern 2D Soft-Shaded (viewBox="0 0 240 240")
+    // Vector character SVG (viewBox 0 0 240 240)
     const charSvgHtml = vec
       ? vec.renderAvatarVectorSvgHtml(b, { animated })
       : '';
 
-    // 3. Pendamping Mini PNG di sudut kanan bawah (prop_08, prop_09, prop_06)
+    // Companion pet overlay (bottom-right)
     const hasPet = Boolean(b.pet && vec && vec.PNG_PET_SET.has(b.pet));
     const petMeta = hasPet ? vec.PNG_PETS.find((p) => p.id === b.pet) : null;
     const petHtml = hasPet
@@ -312,13 +312,13 @@ window.EK = window.EkoPuncak;
          </div>`
       : '';
 
-    // 4. Bingkai Liga PNG (frame_gold / frame_emerald) — disembunyikan otomatis bila memakai Border Avatar persegi
+    // League frame overlay (hidden when a square avatar border is active)
     const hasFrame = Boolean(!opts.roundedSquare && b.frame && vec && vec.PNG_FRAME_SET.has(b.frame));
     const frameHtml = hasFrame
       ? `<img src="${esc(manifest.assetUrl(b.frame))}" alt="Bingkai Liga" class="eko-av3-frame-img" draggable="false" decoding="async" />`
       : '';
 
-    // 5. Victory Sparkles (saat celebrate=true)
+    // Celebration sparkles
     const sparklesHtml = celebrate
       ? `<div class="eko-av-sparkles" aria-hidden="true">
            <span class="eko-av-sparkle sp1"></span>
@@ -352,7 +352,7 @@ window.EK = window.EkoPuncak;
       </span>`;
   }
 
-  // GLOBAL AVATAR RENDERER
+  // Global avatar helper
   function renderUserAvatar(userOrCfg, sizePx = 40, extraClass = '', opts = {}) {
     const px = Math.max(16, Number(sizePx) || 40);
     const extra = extraClass ? ` ${esc(extraClass)}` : '';
@@ -408,7 +408,7 @@ window.EK = window.EkoPuncak;
     });
   }
 
-  // MODE 3: AUTO-CROP 256x256 + COMPRESS
+  // Photo upload: 256x256 center-crop and compress
   function cropAndCompressImage(fileOrImg, { zoom = 1, offsetX = 0, offsetY = 0, size = 256 } = {}) {
     return new Promise((resolve, reject) => {
       const runWithImg = (img) => {
@@ -531,7 +531,7 @@ window.EK = window.EkoPuncak;
     return next;
   }
 
-  // STUDIO AVATAR MODAL & EMBEDDED MOUNT
+  // Studio modal & embedded mount
   function mount(container, opts = {}) {
     if (!container) return;
     const vec = getVec();

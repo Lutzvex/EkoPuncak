@@ -1,4 +1,4 @@
-// EkoPuncak Portal Guru (Web) — Profil & Pengaturan Guru
+// Teacher portal profile & settings (#teacher-profile)
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 EK.views = EK.views || {};

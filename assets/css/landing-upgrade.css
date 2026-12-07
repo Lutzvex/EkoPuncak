@@ -3155,9 +3155,7 @@ html[data-theme="dark"] .lp-dl-step-ic.is-emerald { background: rgba(16, 185, 12
 }
 
 
-/* ==========================================================================
-   v8.0 Landing Conversion, UX, Interactive HOTS Demo, Portal Guru & Modals
-   ========================================================================== */
+/* Landing conversion sections, HOTS demo, teacher portal preview, and modals */
 
 /* 14. Navbar Text Login Link & Hero CTA Hierarchy */
 .lp-nav-login-link {
@@ -4325,9 +4323,7 @@ html[data-reduce-motion="true"] .lp-xp-float-pill {
 }
 
 
-/* ==========================================================================
-   v8.2 Live Public Leaderboard, Authentic League Emblems & Balanced #liga
-   ========================================================================== */
+/* Live public leaderboard and league section */
 
 /* Equal-Height Two-Column Cards on Desktop */
 .lp-liga-card {
@@ -4845,10 +4841,7 @@ html[data-theme="dark"] .lp-ai-mini-result {
 }
 
 
-/* ==========================================================================
-   v8.3 Final Polish: Accounting Mockup, Structured Footer, Report Modal,
-        WCAG AA Contrast Audit (>= 4.5:1) & Compact Mobile Scroll
-   ========================================================================== */
+/* Accounting mockup, footer, report modal, and compact mobile overrides */
 
 /* 26. Accounting Journal Mockup Card & Widget 4-Expression Modal Grid */
 .lp-ui-acc-prompt {

@@ -1,4 +1,4 @@
-// Centralized 7-Tier Rank & Season ("Turun Kasta") Engine for EkoPuncak Web & Desktop
+// 7-tier league and monthly season rollover engine (Web & Desktop)
 (function (rootScope) {
   const EK = rootScope && rootScope.EkoPuncak ? rootScope.EkoPuncak : (rootScope ? (rootScope.EkoPuncak = {}) : {});
   if (rootScope) rootScope.EK = EK;
@@ -555,7 +555,7 @@
       updatedAt: new Date(nowMs).toISOString(),
     };
 
-    // Total XP & permanent Level are intentionally NEVER modified during soft reset
+    // Total XP and permanent level are intentionally preserved during season rollover
     if (state && typeof state === 'object') {
       state.season = nextSeason;
       if (state.user && typeof state.user === 'object') {

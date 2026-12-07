@@ -6365,10 +6365,7 @@ html[data-reduce-motion="true"] .rank-up-aura {
   }
 }
 
-/* ==========================================================================
-   Perbaikan Layout Mobile Responsif App (#mountain, #learning & seluruh tab)
-   Mencegah kolom teks terjepit saat flex-1 + min-width:0 bersanding panel kanan
-   ========================================================================== */
+/* Responsive mobile layout overrides for app views */
 @media (max-width: 768px) {
   /* 1. #mountain — Hero Peta Ekspedisi & Tombol Paspor Puncak */
   html[data-page-scope="app"] .mtn-exp-hero {
@@ -6569,10 +6566,7 @@ html[data-reduce-motion="true"] .rank-up-aura {
   }
 }
 
-/* ============================================================================
- * Tutorial & Onboarding "Pendaki Pemula" — Maskot Raka, Setup Card, Mission Card,
- * Panduan Peta (?) & Starter Prompt Chips EkoTutor AI
- * ============================================================================ */
+/* Student onboarding, setup card, mission checklist, and tutor starter chips */
 
 @keyframes obRakaWaveFrame1 {
   0%   { opacity: 1; }
@@ -7721,10 +7715,7 @@ html[data-reduce-motion="1"] .ob-focus-pulse {
   transform: none !important;
 }
 
-/* ============================================================================
- * Tahap 2 — Portal Guru Premium SaaS Onboarding ("Mulai Cepat Pendidik" &
- * Modal Panduan Pendidik Adaptif) · Estetika Emerald-Gold Profesional
- * ============================================================================ */
+/* Teacher portal onboarding quickstart and guide modal */
 
 .tob-analytics-anchor {
   scroll-margin-top: 86px;
@@ -8624,9 +8615,7 @@ html[data-reduce-motion="1"] .tob-analytics-anchor {
   transition: none !important;
 }
 
-/* =========================================================================
-   TUR SPOTLIGHT INTERAKTIF RAKA (GAYA GAME EA FC MOBILE — BERANDA SISWA)
-   ========================================================================= */
+/* Interactive spotlight tour overlay */
 .ob-guide-foot-left {
   display: flex;
   align-items: center;
@@ -9334,9 +9323,7 @@ html[data-reduce-motion="1"] .ob-spot-card {
   transition: none !important;
 }
 
-/* ============================================================================
-   MODAL VERIFIKASI ULANG HAPUS AKUN PERMANEN (Mode Terang & Gelap, WCAG AA)
-   ============================================================================ */
+/* Permanent account deletion re-auth modal */
 .del-acc-modal {
   max-width: 470px !important;
   width: calc(100vw - 24px);

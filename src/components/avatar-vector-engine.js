@@ -1,11 +1,11 @@
-// Mesin Avatar Vektor Modern 2D Soft-Shaded (vector_v3)
+// 2D vector avatar renderer (vector_v3)
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 
 (function () {
   const INK = '#2A2421';
 
-  // WARNA & UTILITAS SHADING
+  // Color shading helpers
   function clampByte(n) {
     return Math.max(0, Math.min(255, Math.round(n)));
   }
@@ -42,7 +42,7 @@ window.EK = window.EkoPuncak;
   const el = (tag, attrs = {}, children = null) =>
     children && children.length ? { tag, attrs, children } : { tag, attrs };
 
-  // KATALOG LENGKAP VECTOR_V3
+  // Vector v3 catalog
   const SKIN_TONES = [
     { id: 'porcelain', name: 'Porcelain', base: '#FDE2D1', shadow: '#E8BEA5', earInner: '#DFA88D', blush: '#F89B9B' },
     { id: 'ivory', name: 'Ivory', base: '#F7D3BA', shadow: '#DFAD8C', earInner: '#D39773', blush: '#F2918B' },
@@ -363,10 +363,7 @@ window.EK = window.EkoPuncak;
     };
   }
 
-  /**
-   * Migrasi aman avatar_config lama (v1 SVG atau v2 PNG) -> skema baku vector_v3.
-   * Mempertahankan bg_01..07, frame_gold/emerald, dan prop_06/08/09 jika sudah dipakai!
-   */
+  // Migrate legacy v1 SVG / v2 PNG avatar_config into vector_v3 while keeping PNG bg/frame/pet.
   function normalizeVectorConfig(raw) {
     const def = defaultVectorConfig();
     if (!raw || typeof raw !== 'object') return def;
@@ -433,9 +430,7 @@ window.EK = window.EkoPuncak;
     };
   }
 
-  /**
-   * Generator Acak Cerdas (masuk akal: hormati gender, tidak menumpuk janggut/kumis dgn hijab/wanita!)
-   */
+  // Randomize avatar traits while keeping gender-compatible facial hair / hijab rules.
   function randomizeVectorConfig(current = null, unlockedRewards = null) {
     const r = (arr) => arr[Math.floor(Math.random() * arr.length)];
     const unlockedSet = unlockedRewards instanceof Set
@@ -511,7 +506,7 @@ window.EK = window.EkoPuncak;
     };
   }
 
-  // GEOMETRI ANATOMI BAKU (viewBox="0 0 240 240")
+  // Shared base geometry (viewBox 0 0 240 240)
   function getBodyGeom(gender) {
     const isFemale = gender === 'female';
     return {
@@ -525,7 +520,7 @@ window.EK = window.EkoPuncak;
       armR: isFemale ? 178 : 188,
       chestL: isFemale ? 84 : 78,
       chestR: isFemale ? 156 : 162,
-      // Kontur penuh bahu-torso (identik dipakai semua 12 outfit & 10 kostum -> 0% bahu bocor!)
+      // Shared shoulder-torso contour reused by all outfits and costumes to prevent edge gaps
       torsoPath: isFemale
         ? 'M 107 160 C 90 164 74 170 66 184 C 60 196 58 218 58 244 L 182 244 C 182 218 180 196 174 184 C 166 170 150 164 133 160 Z'
         : 'M 104 160 C 86 164 66 169 58 183 C 51 196 50 218 50 244 L 190 244 C 190 218 189 196 182 183 C 174 169 154 164 136 160 Z',
@@ -535,7 +530,7 @@ window.EK = window.EkoPuncak;
     };
   }
 
-  // 1. LEHER, TELINGA & KEPALA SOFT-SHADED
+  // Neck, ears, and head base
   function buildNeckNodes(skin, g) {
     return [
       // Batang leher + dasar tulang selangka
@@ -602,7 +597,7 @@ window.EK = window.EkoPuncak;
     ];
   }
 
-  // 2. MATA (10 GAYA + 8 WARNA IRIS + KILAU)
+  // Eyes (10 styles, 8 iris colors)
   function buildEyeSingle(cx, cy, styleId, eyeColor, isFemale, isRight) {
     const irisDark = shadeHex(eyeColor, -0.35);
     const irisLight = shadeHex(eyeColor, 0.25);
@@ -702,7 +697,7 @@ window.EK = window.EkoPuncak;
       el('ellipse', { cx, cy: cy + irisR * 0.45, rx: irisR * 0.55, ry: irisR * 0.25, fill: irisLight, opacity: 0.55 }),
       // Pupil
       el('circle', { cx, cy: cy + 0.5, r: pupilR, fill: '#141210' }),
-      // Specular highlights (double catchlight!)
+      // Specular catchlights
       el('circle', { cx: cx - irisR * 0.38, cy: cy - irisR * 0.35, r: styleId === 'sparkle' ? 2.4 : 1.9, fill: '#FFFFFF' }),
       el('circle', { cx: cx + irisR * 0.34, cy: cy + irisR * 0.32, r: styleId === 'sparkle' ? 1.3 : 0.95, fill: '#FFFFFF', opacity: 0.92 }),
     ];
@@ -761,7 +756,7 @@ window.EK = window.EkoPuncak;
     ];
   }
 
-  // 3. ALIS (6 GAYA · y = 92)
+  // Eyebrows (6 styles, y = 92)
   function buildBrowsNodes(cfg) {
     const browColor = shadeHex(cfg.hairColor, -0.18);
     const isFemale = cfg.gender === 'female';
@@ -797,7 +792,7 @@ window.EK = window.EkoPuncak;
     ];
   }
 
-  // 4. MULUT (10 GAYA · x = 120, y = 127)
+  // Mouth (10 styles, x = 120, y = 127)
   function buildMouthNodes(mouthId, skin) {
     const dimple = el('path', {
       d: 'M 116.5 133.2 Q 120 135 123.5 133.2',
@@ -862,7 +857,7 @@ window.EK = window.EkoPuncak;
     }
   }
 
-  // 5. RAMBUT VEKTOR 2-LAPIS (18 GAYA · BACK & FRONT)
+  // Hair (back and front layers)
   function buildHairLayers(hairId, hairColor, accentColor) {
     if (!hairId) return { back: [], front: [] };
     const base = hairColor || '#1F242D';
@@ -879,7 +874,7 @@ window.EK = window.EkoPuncak;
       });
 
     switch (hairId) {
-      // 9 PRIA / UNISEX
+      // Male / unisex styles
       case 'wavy_fade':
         return {
           back: [baseSkullDome()],
@@ -988,7 +983,7 @@ window.EK = window.EkoPuncak;
         };
       }
 
-      // 9 WANITA / PANJANG (2-LAPIS BACK + FRONT PRESISI!)
+      // Female / long styles (back + front layers)
       case 'bob_bangs':
         return {
           back: [
@@ -1223,7 +1218,7 @@ window.EK = window.EkoPuncak;
           ],
         };
 
-      // 12 VARIASI RAMBUT MODERN BARU
+      // Additional modern hair variations
       case 'low_fade_wavy_v2':
         return {
           back: [el('path', { d: 'M 80 96 C 78 62 94 46 120 46 C 146 46 162 62 160 96 Z', ...backAttr })],
@@ -1430,7 +1425,7 @@ window.EK = window.EkoPuncak;
     }
   }
 
-  // 6. HIJAB & TOPI (12 ITEM · 2-LAPIS)
+  // Hijab and headwear (back and front layers)
   function buildHeadwearLayers(hwId, hwColor, g) {
     if (!hwId) return { back: [], front: [] };
     const col = hwId === 'hijab_sma' ? '#F8FAFC' : (hwColor || '#059669');
@@ -1571,7 +1566,7 @@ window.EK = window.EkoPuncak;
             el('rect', { x: 157, y: 95, width: 6, height: 22, rx: 3, fill: '#E2E8F0', stroke: INK, strokeWidth: 1.8 }),
           ],
         };
-      /* === 6 HADIAH EKSPEDISI GUNUNG (HEADWEAR) === */
+      // Mountain expedition headwear rewards
       case 'headwear_14': // Bandana Petualang (Mount Wycheproof)
         return {
           back: [
@@ -1649,7 +1644,7 @@ window.EK = window.EkoPuncak;
     }
   }
 
-  // 7. PAKAIAN HARIAN (12 OUTFIT · GENDER-ADAPTIVE)
+  // Daily outfits
   function buildOutfitNodes(outfitId, outfitColor, g, skin) {
     const col = outfitColor || '#059669';
     const dark = shadeHex(col, -0.25);
@@ -1772,7 +1767,7 @@ window.EK = window.EkoPuncak;
       case 'varsity':
         return [
           el('path', { d: g.torsoPath, fill: '#F8FAFC', ...tAttr }),
-          // Badan jaket warna aksen (lengan tetap putih!)
+          // Jacket torso uses accent color while sleeves stay white
           el('path', { d: `M ${g.neckL - 2} 161 L ${g.chestL} 175 L ${g.chestL - 2} 244 L ${g.chestR + 2} 244 L ${g.chestR} 175 L ${g.neckR + 2} 161 Z`, fill: col, ...tAttr }),
           // Kerah bergaris
           el('path', { d: `M ${g.neckL - 4} 158 Q 120 176 ${g.neckR + 4} 158 L ${g.neckR + 2} 168 Q 120 184 ${g.neckL - 2} 168 Z`, fill: dark, stroke: INK, strokeWidth: 2.2 }),
@@ -1823,7 +1818,7 @@ window.EK = window.EkoPuncak;
           ...sleeveFolds,
         ];
 
-      /* === 12 VARIASI PAKAIAN MODERN BARU === */
+      // Additional modern outfits
       case 'sma_putih_abu':
         return [
           el('path', { d: g.torsoPath, fill: '#FFFFFF', ...tAttr }),
@@ -2050,7 +2045,7 @@ window.EK = window.EkoPuncak;
           ...sleeveFolds,
         ];
 
-      /* === 2 HADIAH EKSPEDISI GUNUNG (OUTFIT) === */
+      // Mountain expedition outfit rewards
       case 'outfit_05': // Jaket Fleece Krem (Gunung Papandayan)
         return [
           el('path', { d: g.torsoPath, fill: '#FEF3C7', ...tAttr }),
@@ -2078,7 +2073,7 @@ window.EK = window.EkoPuncak;
       default:
         return [
           el('path', { d: g.torsoPath, fill: col, ...tAttr }),
-          // Panel bahu atas lebih gelap (colorblock outdoor!)
+          // Darker upper shoulder panel
           el('path', { d: `M ${g.neckL - 3} 160 C ${g.shL + 16} 164 ${g.shL + 2} 172 ${g.shL - 2} 194 L ${g.shR + 2} 194 C ${g.shR - 2} 172 ${g.shR - 16} 164 ${g.neckR + 3} 160 Z`, fill: dark, stroke: INK, strokeWidth: 2.2 }),
           // Kerah tinggi windbreaker
           el('path', { d: `M ${g.neckL - 5} 155 L ${g.neckL - 4} 174 Q 120 184 ${g.neckR + 4} 174 L ${g.neckR + 5} 155 Q 120 165 ${g.neckL - 5} 155 Z`, fill: dark, stroke: INK, strokeWidth: 2.5, strokeLinejoin: 'round' }),
@@ -2090,7 +2085,7 @@ window.EK = window.EkoPuncak;
     }
   }
 
-  // 8. AKSESORI PRESISI (14 ITEM)
+  // Accessories (14 items)
   function buildAccessoryNodes(accId, g, skin) {
     if (!accId) return [];
     switch (accId) {
@@ -2191,7 +2186,7 @@ window.EK = window.EkoPuncak;
           el('line', { x1: 114, y1: 211, x2: 126, y2: 211, stroke: '#94A3B8', strokeWidth: 2 }),
           el('line', { x1: 114, y1: 216, x2: 122, y2: 216, stroke: '#CBD5E1', strokeWidth: 2 }),
         ];
-      /* === 6 HADIAH EKSPEDISI GUNUNG (AKSESORI & PROP) === */
+      // Mountain expedition accessory and prop rewards
       case 'acc_19': // Kalung Kompas (Gunung Nglanggeran)
         return [
           el('path', { d: `M ${g.neckL + 1} 158 Q 120 198 ${g.neckR - 1} 158`, fill: 'none', stroke: '#78350F', strokeWidth: 3, strokeLinecap: 'round' }),
@@ -2273,7 +2268,7 @@ window.EK = window.EkoPuncak;
     }
   }
 
-  // 9. 10 KOSTUM SPESIAL EKSPEDISI (2-LAPIS · 240x240)
+  // Expedition costumes (back and front layers, 240x240)
   function buildCostumeLayers(costumeId, g) {
     if (!costumeId) return { back: [], torso: [], front: [] };
     const tAttr = { stroke: INK, strokeWidth: 2.6, strokeLinecap: 'round', strokeLinejoin: 'round' };
@@ -2349,7 +2344,7 @@ window.EK = window.EkoPuncak;
       case 'onesie_eagle':
         return {
           back: [
-            // Jambul Elang Jawa ikonik di atas tudung!
+            // Javan hawk-eagle crest on hood
             el('path', { d: 'M 111 46 L 106 24 L 118 39 L 122 18 L 128 39 L 138 26 L 131 46 Z', fill: '#B45309', stroke: INK, strokeWidth: 2.4, strokeLinejoin: 'round' }),
             el('ellipse', { cx: 120, cy: 102, rx: 55, ry: 58, fill: '#D97706', stroke: INK, strokeWidth: 2.7 }),
           ],
@@ -2426,7 +2421,7 @@ window.EK = window.EkoPuncak;
             el('rect', { x: 86, y: 155, width: 68, height: 12, rx: 6, fill: '#F59E0B', stroke: INK, strokeWidth: 2.4 }),
           ],
           front: [
-            // Inner Astro Snoopy comm-cap di dahi & pelipis (rapi seperti astronot asli!)
+            // Inner astronaut comm-cap around forehead and temples
             el('path', { d: 'M 81 96 C 81 66 96 58 120 58 C 144 58 159 66 159 96 C 154 80 140 73 120 73 C 100 73 86 80 81 96 Z', fill: '#334155', stroke: INK, strokeWidth: 2 }),
             // Kaca visor helm transparan + kilau lengkung
             el('circle', { cx: 120, cy: 103, r: 46, fill: 'rgba(186,230,253,0.16)', stroke: '#F59E0B', strokeWidth: 3.4 }),
@@ -2510,7 +2505,7 @@ window.EK = window.EkoPuncak;
           ],
         };
 
-      /* === 6 HADIAH EKSPEDISI GUNUNG (KOSTUM SPESIAL) === */
+      // Mountain expedition costume rewards
       case 'costume_03': // Batik Hoodie Zamrud (Gunung Rinjani)
         return {
           back: [
@@ -2626,7 +2621,7 @@ window.EK = window.EkoPuncak;
     }
   }
 
-  // PEMBANGUN LAYER DECLARATIVE UTAMA (Identik 100% Web & React Native!)
+  // Declarative layer builder (shared structure with React Native)
   function buildAvatarVectorLayers(rawConfig) {
     const cfg = normalizeVectorConfig(rawConfig);
     const skin = SKIN_MAP[cfg.skinTone] || SKIN_TONES[4];
@@ -2658,12 +2653,11 @@ window.EK = window.EkoPuncak;
     return {
       config: cfg,
       canBlink: !CLOSED_EYES_SET.has(cfg.eyes),
-      // Urutan kedalaman 2-lapis sempurna:
-      // 1. Back layers (di BELAKANG leher, bahu & telinga)
+      // Paint order: back layers -> body group -> head front group
       headBack: [...backAccNodes, ...costumeLayers.back, ...hairLayers.back, ...hwLayers.back],
-      // 2. Body group (torso pakaian/kostum + leher + aksesori leher)
+      // Body group: outfit/costume torso, neck, and neck accessories
       body: [...torsoNodes, ...buildNeckNodes(skin, g), ...neckAccNodes],
-      // 3. Head front group (telinga + kepala + mata + blink + alis + mulut + rambut depan + aksesori wajah + hijab/topi depan + tudung/helm depan)
+      // Head front group: ears, head, facial features, front hair, face accessories, headwear/hood front
       headBase: buildHeadNodes(skin, g),
       eyes: buildEyesNodes(cfg),
       blinkLids: buildBlinkEyelids(skin),
@@ -2673,7 +2667,7 @@ window.EK = window.EkoPuncak;
     };
   }
 
-  // SERIALIZER HTML SVG (Web) — Mendukung Avatar Penuh & Thumbnail Picker!
+  // Web HTML SVG serializer (full avatar & picker thumbnails)
   const ATTR_MAP = {
     strokeWidth: 'stroke-width',
     strokeLinecap: 'stroke-linecap',
@@ -2715,10 +2709,7 @@ window.EK = window.EkoPuncak;
     </svg>`;
   }
 
-  /**
-   * Render thumbnail SVG mini untuk tombol pemilih kategori di Studio Avatar
-   * (otomatis mengikuti skinTone, hairColor, eyeColor, gender & warna aksen draft user!)
-   */
+  // Render live SVG thumbnail synced with the user's current avatar draft traits.
   function renderItemPreviewSvgHtml(category, itemId, draftBuilder) {
     const b = normalizeVectorConfig(draftBuilder);
     let previewCfg = { ...b, bg: '', frame: '', pet: '' };

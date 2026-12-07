@@ -1,5 +1,4 @@
-// Sistem Tutorial & Onboarding "Pendaki Pemula" — Zero-Schema (user_metadata + localStorage)
-// Anti-Flicker, Auto-Skip (Guru & Siswa Lama XP > 0), Anti-Loop USER_UPDATED
+// Onboarding & interactive spotlight tour state (persisted in user_metadata + localStorage).
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 
@@ -337,7 +336,7 @@ window.EK = window.EkoPuncak;
   function queueTeacherCloudMetadataUpdate(payload) {
     const normalized = normalizeTeacherState(payload);
     const sig = canonicalTeacherJson(normalized);
-    // Anti-loop ketat: JANGAN pernah memanggil updateUser jika identik dengan snapshot cloud terakhir
+    // Avoid updateUser loops when state matches the last synced cloud snapshot
     if (sig === lastTeacherCloudSig) return Promise.resolve({ ok: true, skipped: true });
     if (!isTeacher || teacherAutoSkipped || !currentUid) return Promise.resolve({ ok: false, skipped: true });
 
@@ -512,7 +511,7 @@ window.EK = window.EkoPuncak;
     }
   }
 
-  // KARTU "MULAI CEPAT PENDIDIK" (3 LANGKAH PRAKTIS DI ATAS PORTAL GURU)
+  // Teacher quickstart card (portal dashboard)
   function renderTeacherQuickstartCard(containerEl) {
     const u = EK.u;
     if (!containerEl || !u) return;
@@ -949,7 +948,7 @@ window.EK = window.EkoPuncak;
     teacherState = normalizeTeacherState(merged);
     const afterSig = canonicalTeacherJson(teacherState);
 
-    // Anti-loop ketat: hanya tulis ke localStorage/Supabase jika benar-benar ada perubahan nyata
+    // Skip writes when state did not change to avoid USER_UPDATED loops
     if (stepAutoUpdated || afterSig !== beforeSig || (localTob && !cloudTob)) {
       writeTeacherLocalCache(uid, teacherState);
       if (afterSig !== lastTeacherCloudSig) {
@@ -963,7 +962,7 @@ window.EK = window.EkoPuncak;
     notify();
   }
 
-  // MODAL PANDUAN KHUSUS PENDIDIK (ADAPTIF UNTUK role === 'teacher')
+  // Teacher guide modal
   function openTeacherGuideModal() {
     const u = EK.u;
     if (!u || typeof u.modal !== 'function') return;
@@ -1139,7 +1138,7 @@ window.EK = window.EkoPuncak;
   function queueCloudMetadataUpdate(payload) {
     const normalized = normalizeState(payload);
     const sig = canonicalJson(normalized);
-    // Anti-loop ketat: JANGAN pernah memanggil updateUser jika identik dengan snapshot cloud terakhir
+    // Avoid updateUser loops when state matches the last synced cloud snapshot
     if (sig === lastCloudSig) return Promise.resolve({ ok: true, skipped: true });
     if (isTeacher || autoSkipped || !currentUid) return Promise.resolve({ ok: false, skipped: true });
 
@@ -1272,7 +1271,7 @@ window.EK = window.EkoPuncak;
     } catch (e) {}
   }
 
-  // 4. SINGLE-SCREEN RAKA SETUP CARD (< 5 detik)
+  // Initial student grade setup card
   function openSetupCard(opts = {}) {
     const u = EK.u;
     if (!u || typeof u.modal !== 'function') return;
@@ -1420,7 +1419,7 @@ window.EK = window.EkoPuncak;
     });
   }
 
-  // 5. KARTU "MISI PENDAKI PEMULA" DI BERANDA (#dashboard)
+  // Dashboard starter mission card
   function renderMissionCard(containerEl) {
     const u = EK.u;
     if (!containerEl || !u) return;
@@ -1631,7 +1630,7 @@ window.EK = window.EkoPuncak;
     }
   }
 
-  // 6. MODAL PANDUAN ULANG (?) ADAPTIF (SISWA vs PENDIDIK)
+  // Role-adaptive guide modal (?)
   function openGuideModal() {
     const liveRole =
       (EK.store && typeof EK.store.get === 'function' && EK.store.get()?.user?.role) ||
@@ -1826,7 +1825,7 @@ window.EK = window.EkoPuncak;
     });
   }
 
-  // 7. TUR SPOTLIGHT INTERAKTIF LINTAS HALAMAN ALA EA FC MOBILE (4-PANEL CLICK-THROUGH + 5 TAHAP)
+  // Cross-page spotlight tour (4-panel scrim cutout)
   function buildSpotlightSteps() {
     const pos1 = t('mtn.posNodeLabel', { pos: 1 });
     const wyche = locMtn({ id: 'wycheproof', name: 'Mount Wycheproof' });
@@ -2389,7 +2388,7 @@ window.EK = window.EkoPuncak;
       closeSpotlightTour({ markDone: true, showCelebration: true });
     };
 
-    // Blokir klik nyasar pada 4 panel gelap di luar lubang sorotan (sementara lubang sorotan click-through asli!)
+    // Block stray clicks on the four scrim panels while keeping the spotlight cutout interactive
     [scrimTop, scrimBottom, scrimLeft, scrimRight].forEach((panel) => {
       panel.addEventListener('click', (e) => {
         e.preventDefault();
@@ -2449,7 +2448,7 @@ window.EK = window.EkoPuncak;
       }
       rt.activeTargetEl = target;
 
-      // Sinkronkan variasi tombol & salinan Tahap 5 (chip terlihat -> ghost, chat tidak kosong -> primary) sebelum ukur kartu
+      // Sync step 5 CTA variant (ghost while starter chips are visible, primary once chat starts) before measuring
       if (step.id === 'tutor-chip') {
         const hasStarterChipNow = Boolean(target && isStarterChipElement(target));
         if (rt.lastTutorChipState !== hasStarterChipNow) {
@@ -2758,7 +2757,7 @@ window.EK = window.EkoPuncak;
         if (Date.now() - startTime < deadlineMs) {
           rt.waitTimer = setTimeout(attemptLock, 120);
         } else {
-          // Fallback aman bila target tidak muncul setelah 2.5 detik -> jangan pernah macet!
+          // Bail out cleanly if the target never mounts within 2.5s
           if (rt.viewObserver) {
             rt.viewObserver.disconnect();
             rt.viewObserver = null;
@@ -2823,7 +2822,7 @@ window.EK = window.EkoPuncak;
       rt.modalObserver.observe(modalRootEl, { childList: true });
     }
 
-    // Deteksi klik asli (click-through) pada elemen target (materi bab, latihan HOTS, atau starter chip EkoTutor AI!)
+    // Detect click-through on highlighted action targets (chapter card, HOTS practice, or tutor chip)
     rt.onDocumentClickCapture = (e) => {
       if (!spotlightRuntime || spotlightRuntime !== rt || rt.pausedByModal) return;
       const step = getSpotlightStep(rt.stepIdx);
@@ -2850,13 +2849,13 @@ window.EK = window.EkoPuncak;
 
       if (step.completeOnTargetClick) {
         if (!closestChip && !isStarterChipElement(liveTarget)) return;
-        // Biarkan klik asli menembus ke starter chip EkoTutor AI lalu tampilkan selebrasi penutup!
+        // Let the native click reach the tutor chip, then show completion modal
         if (rt.clickAdvanceTimer) clearTimeout(rt.clickAdvanceTimer);
         rt.clickAdvanceTimer = setTimeout(() => {
           finishWithCelebration();
         }, 200);
       } else if (step.advanceOnTargetClick) {
-        // Biarkan klik asli menembus ke kartu materi / Mode Latihan lalu lanjut ke langkah sorotan navigasi berikutnya!
+        // Let the native click through, then advance to the next navigation step
         if (rt.clickAdvanceTimer) clearTimeout(rt.clickAdvanceTimer);
         rt.clickAdvanceTimer = setTimeout(() => {
           if (!spotlightRuntime || spotlightRuntime !== rt) return;
@@ -3023,13 +3022,13 @@ window.EK = window.EkoPuncak;
           return;
         }
 
-        // 1. Muat user_metadata dari Supabase Auth (tahan render sampai selesai -> anti-flicker)
+        // Load user_metadata before rendering onboarding UI to avoid flicker
         const authUser = await resolveAuthUserSafe();
         const meta = (authUser && authUser.user_metadata && typeof authUser.user_metadata === 'object')
           ? authUser.user_metadata
           : {};
 
-        // 2. Cek Portal Guru -> auto-skip penuh onboarding Siswa, lalu jalankan onboarding khusus Pendidik
+        // Teacher accounts skip student onboarding and run teacher quickstart instead
         const roleNow = (S && S.user && S.user.role) || (sess && sess.user && sess.user.role) || meta.role || 'student';
         if (roleNow === 'teacher' || meta.role === 'teacher') {
           isTeacher = true;
@@ -3047,7 +3046,7 @@ window.EK = window.EkoPuncak;
           lastCloudSig = canonicalJson(cloudOb);
         }
 
-        // 3. Cek Auto-Skip akun siswa lama (XP > 0 dan belum punya state ekopuncak_onboarding aktif)
+        // Auto-skip returning students with existing XP and no onboarding flag yet
         const totalXp = getTotalUserXp(S, sess);
         if (totalXp > 0 && !cloudOb && !localOb) {
           autoSkipped = true;
@@ -3056,7 +3055,7 @@ window.EK = window.EkoPuncak;
           return;
         }
 
-        // 4. Gabungkan state cloud & cache lokal secara aman (cloud authoritative untuk flag toggle, OR untuk progres misi)
+        // Merge cloud and local state (cloud wins on flags, OR on completed missions)
         let merged = defaultState();
         if (cloudOb && localOb) {
           merged = normalizeState({
@@ -3082,7 +3081,7 @@ window.EK = window.EkoPuncak;
         let shouldPersist = false;
         let shouldClearLpDemo = false;
 
-        // 5. Kontinuitas Kuis Demo Landing Page (localStorage < 24 jam)
+        // Carry over landing page demo quiz completion (< 24h)
         const lpDemo = readValidLpHotsDemo();
         if (lpDemo.valid) {
           fromLpHotsDemo = true;
@@ -3095,7 +3094,7 @@ window.EK = window.EkoPuncak;
           clearLpHotsDemo();
         }
 
-        // 6. Deteksi pasif misi yang sudah tuntas di store/local
+        // Detect missions already satisfied in local store
         if (!merged.missions.pos1 && hasPassivePos1Progress(S)) {
           merged.missions.pos1 = true;
           shouldPersist = true;
@@ -3113,8 +3112,7 @@ window.EK = window.EkoPuncak;
           shouldPersist = true;
         }
 
-        // 7. Khusus Setup Card 1 layar: bila profil siswa sudah punya pilihan kelas (10/11/12) sejak registrasi,
-        // lewati pertanyaan pilih kelas dan tandai onboarding_done: true
+        // Skip grade picker if the student already chose a grade during registration
         if (!merged.onboarding_done) {
           const regGrade = extractExplicitRegistrationGrade(authUser, sess);
           if (regGrade) {
@@ -3158,8 +3156,7 @@ window.EK = window.EkoPuncak;
         ready = true;
         notify();
 
-        // Tampilkan Setup Card 1 layar tepat saat pertama kali siswa baru masuk app.html (bila belum onboarding_done).
-        // Bila ada tur aktif di sessionStorage tab ini, lanjutkan mulus; bila siswa baru sudah punya kelas, langsung mulai Tahap 1 di Beranda!
+        // Resume active tour from sessionStorage, or start spotlight/setup card for new students
         if (!isTeacher) {
           const resumed = readSpotlightSession(uid);
           if (resumed && (resumed.force || (!autoSkipped && !state.spotlight_done))) {

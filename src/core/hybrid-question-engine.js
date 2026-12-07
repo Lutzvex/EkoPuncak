@@ -1,4 +1,4 @@
-// Mesin Soal Hibrida Anti-Berulang (Web)
+// Hybrid question bank archive and expedition question selector (Web)
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 
@@ -11,9 +11,9 @@ window.EK = window.EkoPuncak;
   const fmtRp = (n) => 'Rp' + Math.round(Number(n) || 0).toLocaleString('id-ID');
   const fmtNum = (n) => Number(n || 0).toLocaleString('id-ID');
 
-  // 1. OFFICIAL ARCHIVE SEED (54 Soal Terkurasi: Kelas 10, 11, 12 · Lv. 1–10)
+  // Curated official archive seed (54 questions, grades 10–12, Lv. 1–10)
   const OFFICIAL_ARCHIVE_SEED = [
-    // KELAS 10 (18 SOAL)
+    // Kelas 10 (18 soal)
     {
       id: 'arc-k10-01',
       grade: 10,
@@ -393,7 +393,7 @@ window.EK = window.EkoPuncak;
       is_verified: true,
     },
 
-    // KELAS 11 (18 SOAL)
+    // Kelas 11 (18 soal)
     {
       id: 'arc-k11-01',
       grade: 11,
@@ -773,7 +773,7 @@ window.EK = window.EkoPuncak;
       is_verified: true,
     },
 
-    // KELAS 12 (18 SOAL)
+    // Kelas 12 (18 soal)
     {
       id: 'arc-k12-01',
       grade: 12,
@@ -1154,7 +1154,7 @@ window.EK = window.EkoPuncak;
     },
   ];
 
-  // 2. PURE-JS PARAMETRIC DYNAMIC GENERATORS (100% Exact Math, Infinite Pool)
+  // Parametric dynamic math generators
   const randPick = (arr) => arr[Math.floor(Math.random() * arr.length)];
   const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
 
@@ -1197,7 +1197,7 @@ window.EK = window.EkoPuncak;
     return 'C5';
   }
 
-  /* -- Kls 10 Gen A: Elastisitas Harga Permintaan -- */
+  // Kls 10 Gen A: Elastisitas Harga Permintaan
   function genK10Elastisitas(diff) {
     const templates = [
       { p1: 10000, p2: 12000, q1: 100, q2: 80, ed: 1.0, kind: 'Elastis Uniter' },
@@ -1247,7 +1247,7 @@ window.EK = window.EkoPuncak;
     };
   }
 
-  /* -- Kls 10 Gen B: Keseimbangan Pasar Qd = Qs (dengan pajak spesifik di Lv.7+) -- */
+  // Kls 10 Gen B: Keseimbangan Pasar Qd = Qs (dengan pajak spesifik di Lv.7+)
   function genK10Keseimbangan(diff) {
     const b = randPick([2, 3, 4, 5]);
     const d = randPick([2, 3, 4]);
@@ -1258,7 +1258,7 @@ window.EK = window.EkoPuncak;
     const signC = c >= 0 ? `${c} + ${d}P` : `${d}P - ${Math.abs(c)}`;
 
     if (diff >= 7) {
-      // Keseimbangan setelah pajak spesifik t (pilih t kelipatan (b+d) agar Pe' bulat sempurna!)
+      // Pick tax t as a multiple of (b+d) so post-tax equilibrium price Pe' stays an integer
       const k = randInt(1, 3);
       const t = k * (b + d);
       const peAfter = pe + (d * t) / (b + d); // = pe + d*k (bulat!)
@@ -1311,7 +1311,7 @@ window.EK = window.EkoPuncak;
     };
   }
 
-  /* -- Kls 10 Gen C: Biaya Produksi & BEP -- */
+  // Kls 10 Gen C: Biaya Produksi & BEP
   function genK10Bep(diff) {
     const margin = randPick([10000, 15000, 20000, 25000]);
     const vc = randPick([15000, 20000, 30000, 35000]);
@@ -1343,7 +1343,7 @@ window.EK = window.EkoPuncak;
     };
   }
 
-  /* -- Kls 11 Gen A: Pendapatan Nasional (PDB Pengeluaran & NNP/NNI/DI) -- */
+  // Kls 11 Gen A: Pendapatan Nasional (PDB Pengeluaran & NNP/NNI/DI)
   function genK11Pdb(diff) {
     if (diff >= 6) {
       const pdb = randInt(1200, 2400) * 10;
@@ -1408,7 +1408,7 @@ window.EK = window.EkoPuncak;
     };
   }
 
-  /* -- Kls 11 Gen B: IHK & Laju Inflasi -- */
+  // Kls 11 Gen B: IHK & Laju Inflasi
   function genK11Inflasi(diff) {
     const baseOptions = [
       { ihk0: 100, rate: randPick([4, 6, 8, 12, 15]) },
@@ -1446,7 +1446,7 @@ window.EK = window.EkoPuncak;
     };
   }
 
-  /* -- Kls 11 Gen C: Kurs Valuta Asing (Kurs Beli vs Kurs Jual) -- */
+  // Kls 11 Gen C: Kurs Valuta Asing (Kurs Beli vs Kurs Jual)
   function genK11Kurs(diff) {
     const kursBeli = randPick([15200, 15400, 15500, 15800, 16000]);
     const spread = randPick([200, 300, 400]);
@@ -1536,7 +1536,7 @@ window.EK = window.EkoPuncak;
     }
   }
 
-  /* -- Kls 12 Gen A: Persamaan Dasar Akuntansi (H = U + M) -- */
+  // Kls 12 Gen A: Persamaan Dasar Akuntansi (H = U + M)
   function genK12Pda(diff) {
     const modalAwal = randInt(30, 80) * 1000000;
     const utangBank = randInt(10, 30) * 1000000;
@@ -1580,7 +1580,7 @@ window.EK = window.EkoPuncak;
     };
   }
 
-  /* -- Kls 12 Gen B: Jurnal Penyesuaian (Sewa Dibayar di Muka / Penyusutan) -- */
+  // Kls 12 Gen B: Jurnal Penyesuaian (Sewa Dibayar di Muka / Penyusutan)
   function genK12Penyesuaian(diff) {
     const useDepr = Math.random() < 0.5;
     if (useDepr) {
@@ -1647,7 +1647,7 @@ window.EK = window.EkoPuncak;
     };
   }
 
-  /* -- Kls 12 Gen C: Harga Pokok Penjualan (HPP) & Laba Bersih Perusahaan Dagang -- */
+  // Kls 12 Gen C: Harga Pokok Penjualan (HPP) & Laba Bersih Perusahaan Dagang
   function genK12Hpp(diff) {
     const persAwal = randInt(15, 40) * 1000000;
     const pembelian = randInt(60, 120) * 1000000;
@@ -1726,7 +1726,7 @@ window.EK = window.EkoPuncak;
     return normalizeQuestion(fn(d));
   }
 
-  // 3. NORMALIZER & STRICT ANTI-FABRICATION AI SANITIZER
+  // Question normalizer and AI output sanitizer
   function normalizeQuestion(raw) {
     if (!raw || typeof raw !== 'object') return null;
     const text = String(raw.question_text || raw.stem || raw.q || '').trim();
@@ -1752,7 +1752,7 @@ window.EK = window.EkoPuncak;
       ? String(raw.bloom_level).toUpperCase()
       : bloomForDiff(diff);
 
-    /* ATURAN MUTLAK: AI TIDAK BOLEH PERNAH memalsukan source_label resmi */
+    // Never allow AI output to forge an official exam source_label
     const safeSourceLabel =
       st === 'ai_generated'
         ? AI_SOURCE_LABEL
@@ -1786,10 +1786,7 @@ window.EK = window.EkoPuncak;
     };
   }
 
-  /**
-   * Sanitasi ketat hasil output AI: memaksa source_type='ai_generated',
-   * source_label='Soal Adaptif EkoTutor AI', source_url=null, is_verified=false!
-   */
+  // Force AI outputs to source_type='ai_generated' and is_verified=false
   function sanitizeAiQuestion(rawObj, grade, difficultyLevel) {
     if (!rawObj || typeof rawObj !== 'object') return null;
     const forced = {
@@ -1805,7 +1802,7 @@ window.EK = window.EkoPuncak;
     return normalizeQuestion(forced);
   }
 
-  // 4. SUPABASE CLOUD FETCH & AI ADAPTIVE CACHE
+  // Cloud fetch and AI question cache helpers
   async function fetchCloudQuestions(grade, difficultyLevel, limit = 15) {
     try {
       const dbRef = EK.db;
@@ -1894,7 +1891,7 @@ window.EK = window.EkoPuncak;
     }
   }
 
-  // 5. SELECTOR 100% SOAL STATIS TERKURASI + ANTI-REPEAT (NOL PARAMETRIK)
+  // Curated anti-repeat selector for expedition checkpoints
   function getMixPlan(difficultyLevel, totalCount) {
     const d = Math.max(1, Math.min(10, Number(difficultyLevel) || 1));
     const n = Math.max(5, Math.min(7, Number(totalCount) || (d <= 3 ? 5 : d <= 7 ? 6 : 7)));

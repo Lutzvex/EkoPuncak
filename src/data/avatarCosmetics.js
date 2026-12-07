@@ -371,7 +371,7 @@ window.EK = window.EkoPuncak;
     const usr = (S && S.user) || {};
     const isTeacher = usr.role === 'teacher';
 
-    // 1. Gunung selesai hingga puncak, gunung 3 bintang, Everest & Olympus Mons
+    // Summit completions, 3-star mountains, Everest & Olympus Mons
     const expProg = S.mountainExpeditionProgress || usr.mountain_expedition_progress || {};
     const mtnBag = expProg && expProg.mountains && typeof expProg.mountains === 'object' ? expProg.mountains : expProg;
     let conqueredMountains = 0;
@@ -422,10 +422,10 @@ window.EK = window.EkoPuncak;
       });
     }
 
-    // 2. Streak belajar
+    // Study streak
     const streak = Math.max(0, Number(usr.streak) || 0, Number(usr.streak_days) || 0);
 
-    // 3. Bank Soal HOTS & Tryout attempts
+    // HOTS question bank & tryout attempts
     const qa = S.questionAttempts && typeof S.questionAttempts === 'object' ? S.questionAttempts : {};
     let hotsAnswered = 0;
     let hotsCorrect = 0;
@@ -449,7 +449,7 @@ window.EK = window.EkoPuncak;
     const hotsAccuracy = hotsAnswered > 0 ? Math.round((hotsCorrect / hotsAnswered) * 100) : 0;
     const tryoutAttemptAcc = tryoutAnswered > 0 ? Math.round((tryoutCorrect / tryoutAnswered) * 100) : 0;
 
-    // 4. Kilat Speedrun
+    // Speedrun records
     const ch = S.challenges && typeof S.challenges === 'object' ? S.challenges : {};
     if (ch.speedrunFastWin) speedrunWin = true;
     const srBest = ch.speedrunBest && typeof ch.speedrunBest === 'object' ? Object.values(ch.speedrunBest) : [];
@@ -457,7 +457,7 @@ window.EK = window.EkoPuncak;
       speedrunWin = true;
     }
 
-    // 5. Juara Quiz Battle & Ruang Belajar
+    // Quiz battle & study room wins
     const badgesList = Array.isArray(S.badges) ? S.badges : [];
     const counters = S.counters && typeof S.counters === 'object' ? S.counters : {};
     const battleWins = Math.max(
@@ -474,7 +474,7 @@ window.EK = window.EkoPuncak;
       customRoomsCount
     );
 
-    // 6. Cendekiawan Ekonomi (minimal 5 bab Buku Paket / Materi tuntas)
+    // Completed curriculum chapters (min. 5 chapters)
     const pdfsRead = Array.isArray(S.pdfsRead) ? S.pdfsRead : [];
     const chaptersMap = S.chapters && typeof S.chapters === 'object' ? S.chapters : {};
     const completedChapterKeys = new Set();
@@ -496,7 +496,7 @@ window.EK = window.EkoPuncak;
       Math.min(completedChapterKeys.size, pdfsRead.length + masteredChapters)
     );
 
-    // 7. Akurasi Sempurna & Simulasi UTBK-SNBT / Tryout
+    // Perfect accuracy & UTBK-SNBT tryout milestones
     const subRes = S.subchapterResults && typeof S.subchapterResults === 'object' ? S.subchapterResults : {};
     let utbkBestPct = Number(counters.utbkTryoutBestPct) || 0;
     Object.entries(subRes).forEach(([code, rec]) => {
@@ -516,7 +516,7 @@ window.EK = window.EkoPuncak;
     bestSessionPct = Math.min(100, Math.round(bestSessionPct));
     utbkBestPct = Math.min(100, Math.round(utbkBestPct));
 
-    // 8. Total XP & Season XP / Riwayat Season (7 Kasta Liga — murni berdasarkan Season XP numerik)
+    // Total XP, Season XP, and league history (7-tier numeric thresholds)
     const xp = Math.max(0, Number(usr.xp) || 0, Number(usr.xp_total) || 0);
     const seasonObj = S.season && typeof S.season === 'object' ? S.season : {};
     const seasonHistory = Array.isArray(seasonObj.history)

@@ -1,4 +1,4 @@
-// Authentication Page Controller (src/pages/auth-page.js)
+// Auth page controller (login, registration, OTP, and Google OAuth)
 window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 (function () {
   const EK = window.EK;
@@ -50,7 +50,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     const isDesktopApp = Boolean(window.EKOPUNCAK_DESKTOP && window.EKOPUNCAK_DESKTOP.isDesktop === true);
     const DESKTOP_ONBOARDING_DRAFT_KEY = 'ekopuncak_onboarding_draft';
 
-    /* Tepat 2 state deterministik terpisah: authMode ('login'|'register') & authRole ('student'|'teacher') */
+    // Independent auth state: authMode ('login'|'register') and authRole ('student'|'teacher')
     let authMode = modeQuery === 'register' ? 'register' : 'login';
     let authRole = roleQuery === 'teacher' ? 'teacher' : 'student';
 
@@ -388,7 +388,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       el.style.display = 'none';
     }
 
-    // Single Source of Truth untuk seluruh tampilan Auth Web berdasarkan:
+    // Derive form visibility, role toggle, and tabs from (authMode, authRole)
     function renderAuthView(options = {}) {
       const isLogin = authMode === 'login';
       const isTeacher = authRole === 'teacher';
@@ -411,7 +411,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         }
       }
 
-      /* Sinkronisasi Tab Atas (Klik tab hanya mengubah authMode, TIDAK mereset authRole) */
+      // Tab switches only update authMode without resetting authRole
       tabLoginBtn?.classList.toggle('active', isLogin);
       tabRegBtn?.classList.toggle('active', !isLogin);
       tabLoginBtn?.setAttribute('aria-selected', isLogin ? 'true' : 'false');
@@ -419,7 +419,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       if (tabLoginBtn) tabLoginBtn.textContent = isTeacher ? 'Masuk Portal Guru' : 'Masuk Akun';
       if (tabRegBtn) tabRegBtn.textContent = isTeacher ? 'Daftar Akun Guru' : 'Daftar Pendaki Baru';
 
-      /* Sinkronisasi Badge & Tombol Peran pada Form Login (EXACT 1 tombol tampil) */
+      // Keep exactly one role switch button visible on the login form
       if (isTeacher) {
         showEl(teacherLoginBadge, 'inline-flex');
         hideEl(btnSwitchTeacherLogin);
@@ -465,7 +465,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           : '<i data-lucide="log-in" class="ic-sm"></i> Masuk &amp; Lanjut Mendaki';
       }
 
-      /* Tampilkan TEPAT 1 form sesuai (authMode, authRole) */
+      // Show only the form matching (authMode, authRole)
       if (isLogin) {
         showEl(loginForm, 'block');
         hideEl(regForm);
@@ -486,7 +486,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         }
       }
 
-      /* Sinkronkan URL query secara halus tanpa reload agar deep-link konsisten (JANGAN hapus token/code callback OAuth!) */
+      // Keep URL query in sync without stripping OAuth callback params (code/token)
       try {
         const hasPendingCb = Boolean(
           EK.db && EK.db.auth && typeof EK.db.auth.hasUrlAuthCallback === 'function' && EK.db.auth.hasUrlAuthCallback()
@@ -527,7 +527,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       renderAuthView(options);
     }
 
-    /* Klik Tab Atas HANYA ubah authMode — TIDAK PERNAH mereset authRole! */
+    // Switching login/register tab preserves the currently selected authRole
     tabLoginBtn?.addEventListener('click', () => {
       if (!isLaunching && authMode !== 'login') setTab('login');
     });
@@ -561,7 +561,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     });
     loginEmailInp?.addEventListener('input', hideUnverifiedBox);
 
-    /* 1. Attach Searchable Autocomplete Seluruh SMA / MA Indonesia (Siswa & Guru) */
+    // School autocomplete for student and teacher registration
     if (regSchoolInp && EK.schools && typeof EK.schools.attachCombobox === 'function') {
       EK.schools.attachCombobox(regSchoolInp, { popularLimit: 50, limit: 60, debounceMs: 100 });
     }
@@ -572,7 +572,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       EK.schools.attachCombobox(oauthSchoolInp, { popularLimit: 50, limit: 60, debounceMs: 100 });
     }
 
-    /* Live NIP BKN (18 digit), NUPTK anti-ngasal (16 digit) & deteksi email belajar.id */
+    // Live NIP (18-digit), NUPTK (16-digit), and belajar.id domain checks
     tRegNipInp?.addEventListener('input', () => {
       const ts = EK.teacherService;
       if (!ts) return;
@@ -663,7 +663,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     };
     tRegEmailInp?.addEventListener('input', syncTeacherEmailUI);
 
-    // 2. Show / Hide Password Toggle (Independen di Login, Password, & Konfirmasi Password)
+    // Password visibility toggles (login, register, confirm)
     document.querySelectorAll('[data-toggle-pw]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const targetId = btn.getAttribute('data-toggle-pw');
@@ -676,7 +676,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       });
     });
 
-    /* 2B. Real-Time Validation: Email Format, Password Strength (Min. 6), & Confirm Password Match */
+    // Live email, password strength (min 6), and confirm-match validation
     function validateEmailField(forceShowEmpty = false) {
       const val = (regEmailInp?.value || '').trim();
       if (!val) {
@@ -761,7 +761,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     });
     regConfirmInp?.addEventListener('input', () => validateConfirmField(false));
 
-    /* 3. Interactive Grade Cards (Kelas 10 / 11 / 12) with Spring Pop */
+    // Grade picker (Kelas 10 / 11 / 12)
     function selectGradeCard(gradeVal, animate = true) {
       const safe = ['10', '11', '12'].includes(String(gradeVal)) ? String(gradeVal) : '11';
       if (regGradeInp) regGradeInp.value = safe;
@@ -782,7 +782,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       });
     });
 
-    /* 4. Interactive Daily Target Pills (100 / 200 / 300 / 500 XP) with Spring Bounce */
+    // Daily XP target pills (100 / 200 / 300 / 500)
     function selectTargetPill(targetVal, animate = true) {
       const safe = ['100', '200', '300', '500'].includes(String(targetVal)) ? String(targetVal) : '200';
       if (regTargetInp) regTargetInp.value = safe;
@@ -815,7 +815,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       renderDesktopOnboardingBanner();
     }
 
-    /* 5. Studio Avatar Pendaki (3 Mode: Inisial, Studio Karakter/Ikon, & Upload Foto) saat Pendaftaran */
+    // Registration avatar studio (initials, vector character, photo upload)
     const syncSignupAvatarPreview = () => {
       const nm = regNameInp?.value.trim() || 'NP';
       if (regAvatarTypeInp) regAvatarTypeInp.value = signupAvatarCfg.type || 'initial';
@@ -949,7 +949,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     });
     syncSignupAvatarPreview();
 
-    // 6. 6-Digit Email OTP Verification Controller (In-Place Smooth Screen)
+    // 6-digit email OTP verification controller
     function getOtpCode() {
       return otpBoxes.map((b) => String(b.value || '').replace(/\D/g, '').slice(0, 1)).join('');
     }
@@ -1170,7 +1170,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       const verifiedUser = res.user || {};
       const isTeacher = verifiedUser.role === 'teacher';
 
-      /* TEPAT SETELAH verifyOtp() berhasil & session aktif -> upsert lengkap ke public.profiles (aman RLS) */
+      // Upsert full profile immediately after verifyOtp() succeeds (RLS requires active session)
       if (EK.store && verifiedUser.id) {
         const avCfg = verifiedUser.avatarConfig || (isTeacher ? {
           version: 3,
@@ -1405,7 +1405,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       });
     });
 
-    /* 7. Handle Login Form Submit (Real Accounts + Unverified Email Shortcut) */
+    // Login form submit handler
     loginForm?.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (isLaunching || isSubmitting) return;
@@ -1529,7 +1529,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       launchSummitTransition(submitBtn, finalUser);
     });
 
-    /* 8. Handle Register Form Submit (Confirm Password Guard + 6-Digit Email OTP) */
+    // Student registration form submit handler
     regForm?.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (isLaunching || isSubmitting) return;
@@ -1668,7 +1668,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       launchSummitTransition(submitBtn, res.user);
     });
 
-    /* 8B. Handle Form Daftar Portal Guru (Ringkas: NUPTK 16 Digit + Avatar Inisial Otomatis) */
+    // Teacher registration form submit handler
     teacherRegForm?.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (isLaunching || isSubmitting) return;
@@ -1900,7 +1900,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       launchSummitTransition(tRegSubmitBtn, { ...(res.user || {}), role: 'teacher' });
     });
 
-    /* 9. Google OAuth (Siswa) + Modal Lengkapi Profil Pendaki + Deteksi Callback OAuth / Verifikasi Email */
+    // Google OAuth, profile completion modal, and callback handling
     function saveOAuthIntent(intent) {
       try {
         if (typeof sessionStorage !== 'undefined') {
@@ -2283,7 +2283,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       };
 
       try {
-        /* 1. Perbarui user_metadata Supabase Auth agar konsisten lintas perangkat */
+        // Update Supabase user_metadata so profile fields sync across devices
         if (EK.db && EK.db.auth && typeof EK.db.auth.updateAuthMetadata === 'function') {
           await EK.db.auth.updateAuthMetadata({
             full_name: name,
@@ -2302,7 +2302,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           }).catch(() => {});
         }
 
-        /* 2. Simpan sesi lengkap di LocalStorage (profileIncomplete = false) */
+        // Persist completed session in localStorage
         if (EK.db && typeof EK.db.setSession === 'function') {
           EK.db.setSession({
             userId: uid,
@@ -2317,7 +2317,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           });
         }
 
-        /* 3. Hydrate / inisialisasi state store tanpa menimpa progres lama bila ada */
+        // Hydrate store without overwriting existing progress
         const pulled = pendingOAuthCtx.pulled || null;
         const hasPriorCloudProgress = Boolean(
           pulled && (pulled.userSyncState || Number((pulled.profile && (pulled.profile.xp_total || pulled.profile.xp)) || 0) > 0)
@@ -2357,7 +2357,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           }
         }
 
-        /* 4. Wajib simpan ke Supabase (public.profiles & public.user_sync_state) SEBELUM masuk dasbor */
+        // Persist profiles and user_sync_state to Supabase before redirecting to app.html
         let pushRes = { ok: false };
         if (EK.db && EK.db.sync && typeof EK.db.sync.pushNow === 'function' && EK.store) {
           pushRes = await EK.db.sync.pushNow(EK.store.get());
@@ -2423,7 +2423,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       const meta = (authUser && authUser.user_metadata) || {};
       const dbRole = (p && p.role === 'teacher') ? 'teacher' : ((meta.role === 'teacher' && !isGoogle) ? 'teacher' : 'student');
 
-      /* Keamanan Portal Guru: Tolak otomatis jika login Google dipakai untuk Portal Guru oleh akun yang role-nya bukan guru */
+      // Reject non-teacher accounts attempting Google login on the Teacher Portal
       if (isGoogle && (intentRole === 'teacher' || roleQuery === 'teacher') && dbRole !== 'teacher') {
         if (EK.db && EK.db.auth && typeof EK.db.auth.signOut === 'function') {
           await EK.db.auth.signOut();
@@ -2519,7 +2519,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         return;
       }
 
-      /* Profil SUDAH LENGKAP (termasuk akun lama yang emailnya sama dengan Gmail) -> langsung masuk dasbor! */
+      // Profile complete — redirect straight into the app
       const resolvedName = String(
         (p && p.full_name) || (uss && uss.full_name) || meta.full_name || meta.name || (cbUser && cbUser.name) || 'Pendaki'
       ).trim();
@@ -2669,7 +2669,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     async function handleEmailConfirmRedirect() {
       if (!(EK.db && EK.db.auth)) return;
 
-      /* Prioritas 1 (Desktop Electron): cek callback deep-link ekopuncak://auth-callback yang tertunda di main process */
+      // Check pending Electron deep-link callback (ekopuncak://auth-callback) first
       if (isDesktopApp && window.EKOPUNCAK_DESKTOP && typeof window.EKOPUNCAK_DESKTOP.consumePendingAuthCallback === 'function') {
         try {
           const pendingDesktopUrl = await window.EKOPUNCAK_DESKTOP.consumePendingAuthCallback();

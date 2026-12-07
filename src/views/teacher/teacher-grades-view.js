@@ -1,4 +1,4 @@
-// EkoPuncak Portal Guru (Web) — Modul 4: Rekap & Ekspor Nilai (KKTP + CSV)
+// Teacher portal grades & CSV export (#teacher-grades)
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 EK.views = EK.views || {};

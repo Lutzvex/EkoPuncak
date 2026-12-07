@@ -1,4 +1,4 @@
-// EkoPuncak Portal Guru (Web) — Modul 3: Buat Tugas & Ujian Kuis
+// Teacher portal assignments & quiz builder (#teacher-assignments)
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 EK.views = EK.views || {};

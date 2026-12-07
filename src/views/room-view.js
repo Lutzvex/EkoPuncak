@@ -1,4 +1,4 @@
-// Module 5 — Study Room Kolaboratif & Teater Belajar Bersama (Grade-Locked 100%)
+// Collaborative Study Room view (#room)
 window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 EK.views = EK.views || {};
 
@@ -15,7 +15,7 @@ EK.views = EK.views || {};
     const rt = EK.db && EK.db.realtime;
     let destroyed = false;
 
-    /* State Lobby vs Di Dalam Room (TIDAK pernah auto-join!) */
+    // Lobby vs active room state (never auto-join on render)
     let rooms = [];
     let isLoadingRooms = true;
     let activeRoom = null;
@@ -96,7 +96,7 @@ EK.views = EK.views || {};
       }).join('');
     };
 
-    /* Sinkronisasi parsial UI room tanpa memuat ulang iframe video atau mengganggu input chat */
+    // Partial room UI refresh without reloading the video iframe or disrupting chat input
     const patchActiveRoomLiveDom = () => {
       if (!activeRoom || destroyed) return;
       const teamTarget = Math.max(100, Number(activeRoom.teamTarget) || 500);

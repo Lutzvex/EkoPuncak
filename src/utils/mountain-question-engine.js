@@ -1,4 +1,4 @@
-// Engine Anti-Repeat Ketat Mode Naik Gunung
+// Anti-repeat question selector for Mountain Expedition mode
 (function (root, factory) {
   const schema =
     typeof module !== 'undefined' && module.exports
@@ -173,7 +173,7 @@
     const tot = Math.max(pos, Number(totalPos) || 3);
     const isSummitPos = pos >= tot;
 
-    // 1. Gunung Level Rendah (Pemula: Lv. 1–3)
+    // Beginner mountains (Lv. 1–3)
     if (lv <= 3) {
       if (isSummitPos) {
         return {
@@ -195,7 +195,7 @@
       };
     }
 
-    // 2. Gunung Level Menengah (Lv. 4–7)
+    // Intermediate mountains (Lv. 4–7)
     if (lv <= 7) {
       return {
         tierName: isSummitPos ? 'Menengah (Pos Puncak)' : 'Menengah',
@@ -207,7 +207,7 @@
       };
     }
 
-    // 3. Gunung Level Tinggi / Puncak (Lv. 8–11)
+    // Summit / high-level mountains (Lv. 8–11)
     return {
       tierName: 'Tinggi / HOTS Puncak',
       primary: [4, 5],
@@ -253,19 +253,19 @@
     const EK = root && root.EK;
 
     if (EK && EK.data) {
-      // 1. Soal asli Buku Paket Kemendikbudristek (kaya tabel/kurva/matrix_tf)
+      // Official Kemendikbudristek textbook questions (tables/charts/matrix_tf)
       if (Array.isArray(EK.data.hotsTextbookQuestions)) {
         EK.data.hotsTextbookQuestions
           .filter((q) => Number(q && q.grade) === g)
           .forEach((q) => rawItems.push(q));
       }
-      // 2. Soal Arsip Internet (UTBK/OSN/BI/BPS — kaya SVG chart/diagram/matrix_tf)
+      // Internet archive questions (UTBK/OSN/BI/BPS)
       if (Array.isArray(EK.data.hotsInternetQuestions)) {
         EK.data.hotsInternetQuestions
           .filter((q) => Number(q && q.grade) === g)
           .forEach((q) => rawItems.push(q));
       }
-      // 2b. Bank Soal Terkurasi Universal per Kelas (curated-bank-kelas10/11/12.js)
+      // Grade-curated question banks (curated-bank-kelas10/11/12.js)
       if (g === 10 && Array.isArray(EK.data.curatedBankKelas10)) {
         EK.data.curatedBankKelas10.forEach((q) => rawItems.push(q));
       }
@@ -275,11 +275,11 @@
       if (g === 12 && Array.isArray(EK.data.curatedBankKelas12)) {
         EK.data.curatedBankKelas12.forEach((q) => rawItems.push(q));
       }
-      // 3. Curated HOTS pool per kelas
+      // Curated HOTS pool per grade
       if (EK.data.hotsBank && typeof EK.data.hotsBank.getCuratedPoolByGrade === 'function') {
         EK.data.hotsBank.getCuratedPoolByGrade(g).forEach((q) => rawItems.push({ ...q, grade: g }));
       }
-      // 4. Soal kuis kurikulum per bab (sangat baik untuk LOTS/dasar Lv. 1–2!)
+      // Chapter quiz questions (good fit for Lv. 1–2 basics)
       if (Array.isArray(EK.data.chapters)) {
         EK.data.chapters
           .filter((ch) => Number(ch && ch.kelas) === g)
@@ -305,7 +305,7 @@
       }
     }
 
-    // 5. Arsip resmi dari Hybrid Question Engine (54 soal terkurasi Lv. 1–10)
+    // Curated official archive seed from hybrid-question-engine.js
     if (EK && EK.hybridQuestions && Array.isArray(EK.hybridQuestions.OFFICIAL_ARCHIVE_SEED)) {
       EK.hybridQuestions.OFFICIAL_ARCHIVE_SEED
         .filter((q) => Number(q && q.grade) === g)
@@ -353,7 +353,7 @@
       lastAttemptConcepts: [],
     };
 
-    /* Blokir KERAS percobaan terakhir (wajib terutama saat `isRetry: true` / oksigen habis) */
+    // Always block the immediately preceding attempt (especially on retries)
     const hardBlockedIds = new Set(prevPosAttempt.lastAttemptIds || []);
     const hardBlockedConcepts = new Set(prevPosAttempt.lastAttemptConcepts || []);
 
@@ -453,8 +453,8 @@
       pickFromCandidates(pool.filter((q) => tertiarySet.has(q.difficulty)));
     }
 
-    /* Tier 4 (Fallback Aman): HANYA jika pool unik 100% habis terpakai di sesi-sesi lama!
-       Reset HANYA riwayat TERLAMA sambil TETAP memblokir `lastAttemptIds` & `lastAttemptConcepts`. */
+    // Tier 4 fallback: when the unseen pool is exhausted, trim only the oldest history
+    // while keeping lastAttemptIds and lastAttemptConcepts blocked.
     let historyResetOldest = false;
     if (picked.length < targetCount && pool.length > 0) {
       historyResetOldest = true;
@@ -481,7 +481,7 @@
       if (picked.length < targetCount) tryAfterOldestTrim(pool.filter((q) => secondarySet.has(q.difficulty)));
       if (picked.length < targetCount) tryAfterOldestTrim(pool);
 
-      // Jika pool kecil sekali sehingga retainedIds juga habis, izinkan selain lastAttempt (TETAP blokir lastAttempt!)
+      // If a small pool still runs out, allow anything outside lastAttempt
       if (picked.length < targetCount) {
         pickFromCandidates(pool.filter((q) => primarySet.has(q.difficulty)), { ignoreGlobalSeen: true });
       }
@@ -494,8 +494,7 @@
       history.seenConceptKeys = history.seenConceptKeys.slice(-keepNewestConcepts);
     }
 
-    /* Tier 5 Dinonaktifkan: 100% menggunakan pool 840 soal statis terkurasi (280/kelas)
-       tanpa generator parametrik ganti angka agar nol kloningan soal. */
+    // Parametric fallback is intentionally disabled; draw strictly from the 840-question curated pool.
 
     const finalBatch = shuffleCopy(picked).slice(0, targetCount);
 

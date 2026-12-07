@@ -1,4 +1,4 @@
-// Module 8 — Bank Soal HOTS Ekonomi & Persiapan TKA / UTBK-SNBT (`#question-bank`)
+// HOTS question bank & UTBK-SNBT practice view (#question-bank)
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 EK.views = EK.views || {};
@@ -2465,7 +2465,7 @@ EK.views = EK.views || {};
       if (!destroyed) render();
     });
 
-    // Anti-kedip mutlak: hasil terjemahan soal N ditempel in-place oleh content-translator.js tanpa render ulang workspace!
+    // Async translations patch the active question in-place; skip full workspace re-render
 
     let _inProgressRender = false;
     const onProgressUpdated = () => {

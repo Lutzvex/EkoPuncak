@@ -965,7 +965,7 @@ async function handler(req, res) {
     });
   }
 
-  // Tahap 1: Transkripsi cepat Groq Whisper (terkunci ke Bahasa Indonesia, maks 4000ms)
+  // Transcribe via Groq Whisper (locked to Indonesian, 4000ms cap)
   const sttBudget = Math.min(TRANSCRIBE_TIMEOUT_MS, Math.max(0, requestDeadline - Date.now() - 1200));
   if (sttBudget <= 400) {
     console.error(`[EkoTutor Voice] stt_budget_exhausted elapsedMs=${Date.now() - requestStartedAt}`);
@@ -1019,7 +1019,7 @@ async function handler(req, res) {
     });
   }
 
-  // Tahap 2: Jawaban ngobrol instan (Groq primary -> Gemini 3.5 Flash Lite fallback, total < 8.5s)
+  // Generate spoken reply (Groq primary, Gemini Flash Lite fallback, < 8.5s total)
   const history = sanitizeVoiceHistory(body.history);
   const studentContext = sanitizeStudentContext(body.studentContext);
   const rawRole = String(body.userRole || body.role || '').trim().toLowerCase();

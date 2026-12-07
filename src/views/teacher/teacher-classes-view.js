@@ -1,4 +1,4 @@
-// EkoPuncak Portal Guru (Web) — Modul 2: Kelola Kelas & Rombel
+// Teacher portal classes & rosters (#teacher-classes)
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 EK.views = EK.views || {};

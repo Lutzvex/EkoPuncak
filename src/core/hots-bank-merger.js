@@ -119,7 +119,7 @@ EK.core = EK.core || {};
       bloom_level: raw.bloom_level || raw.cognitive || 'C4',
       cognitive: raw.cognitive || raw.bloom_level || 'C4',
       stimulus_media: Array.isArray(raw.stimulus_media) ? raw.stimulus_media : [],
-      /* ATURAN ANTI-PEMALSUAN: Soal dari generator/AI tidak pernah boleh mengaku textbook/internet_archive */
+      // AI-generated items must never claim textbook or internet_archive attribution
       source_type: 'ai_generated',
       source_name: 'Soal Adaptif EkoTutor AI',
       source_detail: '',
@@ -127,7 +127,7 @@ EK.core = EK.core || {};
     };
   }
 
-  /* 1. Kumpulkan 100% Bank Soal Statis Terkurasi (840 Soal Unik — Nol Kloningan Parametrik) */
+  // Collect the 840 curated static questions across grades 10–12
   const SEED_CHAPTER_TO_SUB = Object.freeze({
     'k10-kelangkaan': '10.01.01',
     'k10-pasar': '10.02.03',
@@ -368,7 +368,7 @@ EK.core = EK.core || {};
     RICH_BY_SUB.set(sc, combined);
   });
 
-  /* 2. Perbarui katalog PACKAGES, SUBCHAPTER_MAP, & totalQuestions = 100% 840 Soal Statis Terkurasi (baseCount = 0) */
+  // Rebuild PACKAGES, SUBCHAPTER_MAP, and totals strictly from curated questions
   const SUB_META_EXTRA = new Map();
 
   hb.PACKAGES.forEach((pkg) => {
@@ -451,7 +451,7 @@ EK.core = EK.core || {};
 
   hb.TOTAL_ALL_QUESTIONS = hb.PACKAGES.reduce((sum, p) => sum + (Number(p.computedTotal) || 0), 0);
 
-  /* 3. Resolver Terpadu — 100% Soal Statis Terkurasi (Nol Fallback Generator Parametrik) */
+  // Unified question resolver (curated static pool only)
   function getRichEntryAt(subCode, questionIndex) {
     const extra = SUB_META_EXTRA.get(subCode);
     const richList = extra ? extra.richList : (RICH_BY_SUB.get(subCode) || []);
@@ -730,7 +730,7 @@ EK.core = EK.core || {};
     };
   }
 
-  /* 4. Patch EK.data.hotsBank agar semua consumer (Bank Soal, Dashboard, ProgressEngine) otomatis pakai 3 sumber terpadu */
+  // Patch EK.data.hotsBank so Bank Soal, Dashboard, and ProgressEngine share the merged catalog
   hb.getInstantQuestion = getMergedInstantQuestion;
   hb.fetchOrGenerateQuestion = fetchMergedQuestion;
   hb.ensureSubchapterBatch = ensureMergedBatch;

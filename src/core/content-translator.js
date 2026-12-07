@@ -411,7 +411,7 @@ window.EK = window.EkoPuncak;
     return () => listeners.delete(fn);
   }
 
-  // Batched/debounced (~100ms) in-place DOM patching — NEVER clears innerHTML of parent containers
+  // Batched (~100ms) in-place DOM patching without clearing parent innerHTML
   function patchSingleElementInPlace(el, trVal, lang) {
     if (!el || el.isConnected === false) return false;
     if (el.closest && el.closest('[data-no-translate="true"]')) return false;
@@ -465,7 +465,7 @@ window.EK = window.EkoPuncak;
         const trVal = cacheGetSyncByKey(activeLang, ck);
         if (!trVal) continue;
 
-        // 1. Patch explicitly bound [data-tr-key] elements
+        // Patch explicitly bound [data-tr-key] elements
         const els = domElementsByKey.get(ck);
         if (els && els.size) {
           els.forEach((el) => {
@@ -490,7 +490,7 @@ window.EK = window.EkoPuncak;
           } catch (e) {}
         }
 
-        // 2. Patch tracked DOM TextNodes
+        // Patch tracked DOM TextNodes
         const nodes = domNodesByKey.get(ck);
         if (nodes && nodes.size) {
           nodes.forEach((node) => {
@@ -633,7 +633,7 @@ window.EK = window.EkoPuncak;
   async function sendBatch(lang, batchItems, { signal = null } = {}) {
     if (!batchItems.length) return { ok: false, reason: 'empty' };
 
-    // 1. Resolve L1 / IndexedDB / L2 Remote Provider BEFORE calling /api/translate
+    // Resolve L1 / IndexedDB / L2 remote cache before calling /api/translate
     const adapter = getCacheAdapter();
     let apiItems = batchItems;
     const preUpdatedKeys = [];
@@ -1798,7 +1798,7 @@ window.EK = window.EkoPuncak;
       if (typeof onStatus === 'function') onStatus({ translating: false, fromCache: true });
       return { ok: true, fromCache: true };
     }
-    // Cancel stale background queues so this opened chapter jumps immediately to front of network!
+    // Cancel stale background queues so the opened chapter gets priority
     cancelLowPriorityQueues();
     if (containerEl) {
       bindExplicitElements(containerEl, norm);

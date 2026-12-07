@@ -1,4 +1,4 @@
-// EkoPuncak Portal Guru (Web) — Modul 5: Materi & Pengumuman Kelas
+// Teacher portal announcements & attachments (#teacher-announcements)
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 EK.views = EK.views || {};

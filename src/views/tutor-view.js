@@ -1,4 +1,4 @@
-// Module 4 — Interactive AI Tutor (`#tutor`) · EkoTutor AI (Modern Editorial UI)
+// Interactive AI Tutor view (#tutor and #teacher-tutor)
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 EK.views = EK.views || {};
@@ -408,7 +408,7 @@ EK.views = EK.views || {};
     let thinkingMode = false;
     let plusMenuOpen = false;
 
-    /* State Dikte dengan manajemen timer, Mic Meter & pembatalan ketat (anti-macet!) */
+    // Dictation state (timer, mic meter, and cancellation guards)
     const dictateState = {
       isDictating: false,
       isTranscribing: false,
@@ -2037,7 +2037,7 @@ EK.views = EK.views || {};
 
       triggerRegenerateMsg = regenerateBotMessage;
 
-      // PEMILIH BAB KURIKULUM (KELAS 10, 11, 12)
+      // Curriculum chapter picker (Grades 10–12)
       const openCurriculumPickerModal = () => {
         if (!u || !u.modal) return;
         let pickGrade = getMyGrade();
@@ -2112,7 +2112,7 @@ EK.views = EK.views || {};
         });
       };
 
-      // MODE DIKTE (LIFECYCLE BERSIH, MIC METER & ANTI-HALUSINASI)
+      // Speech dictation controller
       const startDictationFallbackMediaRecorder = async () => {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
           u.toast?.('Browser ini tidak mendukung perekaman mikrofon.', { type: 'error' });
@@ -2363,7 +2363,7 @@ EK.views = EK.views || {};
         }
       };
 
-      // MODE SUARA 2 ARAH (MIC METER + PILIH MIC + ANTI-HALUSINASI)
+      // Two-way voice mode controller
       const renderVoiceOverlayDom = () => {
         if (!voiceOverlayOpen) return;
         let ov = document.getElementById('ekoVoiceModeOverlay');
@@ -2763,7 +2763,7 @@ EK.views = EK.views || {};
         renderVoiceOverlayDom();
       };
 
-      // KALKULATOR EKONOMI (DRAWER KANAN)
+      // Economics formula calculator drawer
       const updateCalcPreview = () => {
         const ct = calcType.value;
         const val = (k) => +u.$(`[data-f="${k}"]`, calcFields)?.value || 0;

@@ -1,4 +1,4 @@
-// Module 1 — Dashboard Akademik & Gamifikasi (Grade-Locked 100%)
+// Student dashboard view (#dashboard)
 window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 EK.views = EK.views || {};
 
@@ -148,7 +148,7 @@ EK.views = EK.views || {};
         const totalBadgeCount = prog ? prog.totalBadges : 24;
         const liveDailyQuests = prog && prog.dailyQuests && prog.dailyQuests.length ? prog.dailyQuests : [];
 
-        /* Peringkat & Top 5 leaderboard dinamis khusus satu angkatan (user.grade) */
+        // Grade-scoped top 5 leaderboard
         const entrySeasonXp = (e) => (
           e && e.seasonXp !== undefined && e.seasonXp !== null
             ? Math.max(0, Number(e.seasonXp) || 0)
@@ -160,7 +160,7 @@ EK.views = EK.views || {};
         const top5 = sortedEntries.slice(0, 5);
         const myRank = sortedEntries.findIndex((x) => x.me) + 1;
 
-        /* Bab yang perlu diperkuat KHUSUS kelas aktif siswa */
+        // Chapters needing review for the active grade
         const weakIds = Object.keys(S.weak || {});
         const weakChapters = (weakIds.length
           ? weakIds.map((id) => chapterDetails.find((c) => c.id === id)).filter(Boolean)
@@ -582,7 +582,7 @@ EK.views = EK.views || {};
     const unsubSubRes = store.on('subchapterResults', render);
     const unsubLb = store.on('leaderboard', render);
     const unsubLang = store.on('language', render);
-    // Anti-kedip: tidak memanggil render() penuh saat terjemahan asinkron masuk (DOM ditambal in-place)
+    // Async translations patch DOM in-place; skip full re-render to avoid flicker
     const unsubRt = (EK.db && EK.db.realtime && typeof EK.db.realtime.subscribeProfilesAndMountain === 'function')
       ? EK.db.realtime.subscribeProfilesAndMountain(({ table }) => {
           if (table === 'profiles' && EK.db && EK.db.community) {

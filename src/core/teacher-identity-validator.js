@@ -1,4 +1,4 @@
-// Shared Validator Identitas & Verifikasi Guru Anti-Ngasal (Web)
+// Teacher identity validator (NIP 18-digit, NUPTK 16-digit, and belajar.id domain)
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 
@@ -30,7 +30,7 @@ window.EK = window.EkoPuncak;
     return `${d.slice(0, 8)} ${d.slice(8, 14)} ${d.slice(14, 15)} ${d.slice(15, 18)}`;
   }
 
-  /* A. Validasi Rumus Struktur Resmi NIP (PNS) & NI PPPK — 18 Digit */
+  // NIP (PNS) & NI PPPK 18-digit structure validation
   function validateNipOrNiPppk(raw, refYear) {
     const digits = String(raw || '').replace(/\D/g, '');
     if (!digits) {
@@ -52,7 +52,7 @@ window.EK = window.EkoPuncak;
 
     const currentYear = Number(refYear) || new Date().getFullYear();
 
-    // 1. Digit 1-8: YYYYMMDD (Tanggal Lahir)
+    // Digits 1-8: YYYYMMDD (date of birth)
     const birthYear = parseInt(digits.slice(0, 4), 10);
     const birthMonth = parseInt(digits.slice(4, 6), 10);
     const birthDay = parseInt(digits.slice(6, 8), 10);
@@ -87,7 +87,7 @@ window.EK = window.EkoPuncak;
       };
     }
 
-    // 2. Digit 9-12: YYYY (Tahun Pengangkatan)
+    // Digits 9-12: YYYY (appointment year)
     const apptYear = parseInt(digits.slice(8, 12), 10);
     if (apptYear < birthYear + 18 || apptYear > currentYear) {
       return {
@@ -98,7 +98,7 @@ window.EK = window.EkoPuncak;
       };
     }
 
-    // 3. Digit 13-14: MM (01-12 untuk PNS) atau '21' (untuk PPPK)
+    // Digits 13-14: MM (01-12 for PNS) or '21' (for PPPK)
     const apptCodeStr = digits.slice(12, 14);
     const apptCodeNum = parseInt(apptCodeStr, 10);
     let asnType = null;
@@ -118,7 +118,7 @@ window.EK = window.EkoPuncak;
       };
     }
 
-    // 4. Digit 15: Jenis Kelamin ('1' Laki-laki / '2' Perempuan)
+    // Digit 15: gender ('1' male / '2' female)
     const genderDigit = digits.slice(14, 15);
     if (genderDigit !== '1' && genderDigit !== '2') {
       return {
@@ -129,7 +129,7 @@ window.EK = window.EkoPuncak;
       };
     }
 
-    // 5. Digit 16-18: Nomor Urut (001-999, tidak boleh 000)
+    // Digits 16-18: sequence number (001-999, cannot be 000)
     const seqStr = digits.slice(15, 18);
     if (seqStr === '000') {
       return {
@@ -178,7 +178,7 @@ window.EK = window.EkoPuncak;
     return false;
   }
 
-  /* B. Validasi Anti-Pola Ngasal NUPTK — 16 Digit */
+  // NUPTK 16-digit pattern validation (rejects repeated/sequential dummy inputs)
   function validateNuptk(raw) {
     const digits = String(raw || '').replace(/\D/g, '');
     if (!digits) {
@@ -201,17 +201,17 @@ window.EK = window.EkoPuncak;
     const FAKE_NUPTK_MSG =
       'Nomor NUPTK tidak valid (terdeteksi pola angka tidak wajar). Periksa kembali 16 digit NUPTK Anda.';
 
-    // 1. Semua digit sama (mis. 1111111111111111 atau 0000000000000000)
+    // Reject all identical digits (e.g. 1111111111111111)
     if (/^(\d)\1{15}$/.test(digits)) {
       return { ok: false, clean: digits, formatted: formatNuptk(digits), error: FAKE_NUPTK_MSG };
     }
 
-    // 2. Pola berurutan naik / turun (0123456789..., 1234567890..., 9876543210...)
+    // Reject ascending/descending sequences (0123456789..., 9876543210...)
     if (hasSequentialRun(digits, 8)) {
       return { ok: false, clean: digits, formatted: formatNuptk(digits), error: FAKE_NUPTK_MSG };
     }
 
-    // 3. Pola berulang blok 2-4 digit (mis. 1234123412341234, 1212121212121212, 1231231231231231)
+    // Reject repeating 2-4 digit blocks (e.g. 12341234..., 12121212...)
     if (/^(\d{2,4})\1+$/.test(digits)) {
       return { ok: false, clean: digits, formatted: formatNuptk(digits), error: FAKE_NUPTK_MSG };
     }
@@ -222,7 +222,7 @@ window.EK = window.EkoPuncak;
       }
     }
 
-    // 4. Diawali 0000 atau diakhiri 000000
+    // Reject leading 0000 or trailing 000000
     if (/^0000/.test(digits) || /000000$/.test(digits)) {
       return { ok: false, clean: digits, formatted: formatNuptk(digits), error: FAKE_NUPTK_MSG };
     }
@@ -294,7 +294,7 @@ window.EK = window.EkoPuncak;
     };
   }
 
-  /* C. Klasifikasi Domain Email Guru (`belajar.id` Guru vs Siswa vs Email Biasa) */
+  // Teacher email domain classification (teacher belajar.id vs student vs general)
   function classifyTeacherEmail(rawEmail) {
     const email = String(rawEmail || '').trim().toLowerCase();
     if (!email) {
@@ -349,7 +349,7 @@ window.EK = window.EkoPuncak;
     };
   }
 
-  /* D. Penentuan Otomatis Status Verifikasi Guru (2 Jalur Alami: belajar.id atau Pending Admin) */
+  // Derive verification status (auto-verified for teacher belajar.id, otherwise pending admin)
   function resolveTeacherVerification({ email = '' } = {}) {
     const emailInfo = classifyTeacherEmail(email);
     if (emailInfo.isOfficialTeacherEmail) {

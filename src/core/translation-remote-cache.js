@@ -1,13 +1,7 @@
-// Supabase L2 Shared Translation Cache Provider (src/core/translation-remote-cache.js)
-// Registers into `EK.translationCache.registerRemoteProvider({ getBatch, setBatch })`
-// to complete the 3-tier lookup flow: L1 (Memory+IndexedDB) -> L2 (Supabase RPC) -> L3 (/api/translate).
-//
-// Security & Resilience:
-//   - Reads use `public.get_translation_cache_batch` (anon + authenticated, max 100 hashes/call, ~2.5s timeout).
-//   - Fallback writes use `public.put_translation_cache_batch` (authenticated ONLY, never guests/anon,
-//     max 40 entries/call, ON CONFLICT DO NOTHING, skipped when `/api/translate` already wrote server-side).
-//   - Lightweight circuit breaker disables L2 temporarily on PGRST202/404 or consecutive network/timeout errors,
-//     ensuring 0 console errors and 0 added latency on graceful fallback.
+// Supabase L2 shared translation cache provider registered into EK.translationCache.
+// Reads via get_translation_cache_batch (anon+auth, 2.5s timeout); fallback writes via
+// put_translation_cache_batch (auth-only, skipped when /api/translate already persisted).
+// Includes a transient circuit breaker on PGRST202/404 or consecutive network failures.
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 
@@ -95,7 +89,7 @@ window.EK = window.EkoPuncak;
   }
 
   async function getAuthenticatedUserJwt(anonKey) {
-    // 1. Check live supabase-js session if already initialized (never triggers network refresh)
+    // Check live supabase-js session if initialized (avoids triggering a network refresh)
     try {
       const sbClient = EK.db && typeof EK.db.getClient === 'function' ? EK.db.getClient() : null;
       if (sbClient && sbClient.auth && typeof sbClient.auth.getSession === 'function') {
@@ -105,7 +99,7 @@ window.EK = window.EkoPuncak;
       }
     } catch (e) {}
 
-    // 2. Check stored Supabase auth record
+    // Check persisted Supabase auth token in storage
     try {
       if (typeof localStorage !== 'undefined') {
         const raw = localStorage.getItem('ekopuncak-sb-auth');
@@ -120,7 +114,7 @@ window.EK = window.EkoPuncak;
       }
     } catch (e) {}
 
-    // 3. Check EK.db session (only cloud sessions, never pure local/guest)
+    // Fall back to EK.db cloud session (exclude pure local/guest accounts)
     try {
       const dbSess = EK.db && typeof EK.db.getSession === 'function' ? EK.db.getSession() : EK.session;
       if (dbSess && dbSess.mode !== 'local' && dbSess.accessToken) {
@@ -335,7 +329,7 @@ window.EK = window.EkoPuncak;
       return { ok: false, skipped: 'invalid_args' };
     }
 
-    // Strict guest guard: NEVER call put_translation_cache_batch for unauthenticated / guest users
+    // Never invoke write RPC for unauthenticated/guest sessions
     const userJwt = await getAuthenticatedUserJwt(cfg.anonKey);
     if (!userJwt) {
       return { ok: false, skipped: 'unauthenticated' };
