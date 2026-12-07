@@ -840,7 +840,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         title: 'Widget Layar Utama Android "Raka" (4 Ekspresi)',
         html: (() => {
           const dlCfg = window.EKOPUNCAK_DOWNLOADS || {};
-          const androidVer = String(dlCfg.version || 'v1.4.0');
+          const androidVer = String(dlCfg.version || 'v1.5.0');
           const androidUrl = String(dlCfg.androidApkUrl || '');
           const androidFile = (androidUrl ? androidUrl.split('/').pop().split('?')[0] : '') || `EkoPuncak-${androidVer}.apk`;
           return `
@@ -867,7 +867,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           </div>
           <div class="lp-fp-note">
             <i data-lucide="smartphone" class="ic-xs"></i>
-            <span>Unduh <b>${u.esc(androidFile)}</b> di bagian Unduh App untuk mengaktifkan Widget Raka &amp; Live Voice EkoTutor AI di HP Android.</span>
+            <span>Unduh <b>${u.esc(androidFile)}</b> di bagian Unduh App untuk mengaktifkan Soluna 3D, Widget Raka &amp; Live Voice EkoTutor AI di HP Android.</span>
           </div>
         `;
         })(),
