@@ -14,6 +14,8 @@ jobs:
     name: Prepare Draft Release
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/v')
+    outputs:
+      has_all_desktop: ${{ steps.check-desktop.outputs.has_all_desktop }}
     steps:
       - name: Ensure draft GitHub Release exists
         env:
@@ -57,10 +59,29 @@ jobs:
               --notes-file /tmp/release-notes.md
           fi
 
+      - name: Check whether all 4 Desktop binaries already exist
+        id: check-desktop
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          ASSETS_JSON=$(gh release view "$TAG" --repo "$REPO" --json assets 2>/dev/null || echo '{"assets":[]}')
+          ALL_OK=true
+          for REQUIRED in EkoPuncak-Setup-Windows.exe EkoPuncak-macOS-arm64.dmg EkoPuncak-macOS-x64.dmg EkoPuncak-Linux.AppImage; do
+            SIZE=$(echo "$ASSETS_JSON" | jq -r --arg name "$REQUIRED" '.assets[] | select(.name == $name) | .size' | head -n 1)
+            if [ -z "$SIZE" ] || [ "$SIZE" -lt 50000000 ]; then
+              ALL_OK=false
+              break
+            fi
+          done
+          echo "has_all_desktop=$ALL_OK" >> "$GITHUB_OUTPUT"
+          echo "All 4 Desktop binaries already present on $TAG: $ALL_OK"
+
   build:
     name: Build (${{ matrix.label }})
     needs: [prepare-release]
-    if: always() && (needs.prepare-release.result == 'success' || needs.prepare-release.result == 'skipped')
+    if: always() && (needs.prepare-release.result == 'success' || needs.prepare-release.result == 'skipped') && needs.prepare-release.outputs.has_all_desktop != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -148,9 +169,9 @@ jobs:
 
   publish-release:
     name: Publish GitHub Release
-    needs: [build]
+    needs: [prepare-release, build]
     runs-on: ubuntu-latest
-    if: always() && startsWith(github.ref, 'refs/tags/v') && (needs.build.result == 'success' || needs.build.result == 'cancelled')
+    if: always() && startsWith(github.ref, 'refs/tags/v') && (needs.build.result == 'success' || needs.build.result == 'cancelled' || (needs.build.result == 'skipped' && needs.prepare-release.outputs.has_all_desktop == 'true'))
     steps:
       - name: Verify all 4 Desktop binaries exist on Release before publishing
         env:
@@ -175,7 +196,9 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           APK_URL=""
-          if [ "$TAG" = "v1.4.0" ]; then
+          if [ "$TAG" = "v1.5.0" ]; then
+            APK_URL="https://expo.dev/artifacts/eas/xvHNiipsZoaaJChFKOKQQJBKOUpp6bq903pBD8O0aIE.apk"
+          elif [ "$TAG" = "v1.4.0" ]; then
             APK_URL="https://expo.dev/artifacts/eas/z1dd5jsfr8Yri8woNelfmKbhpfHxcwLk4lQIei-62l4.apk"
           elif [ "$TAG" = "v1.3.0" ]; then
             APK_URL="https://expo.dev/artifacts/eas/VdAtv65EE3WQ6LGB60MQJ-kuDl0mR0-w5rAZuN0b4lU.apk"
