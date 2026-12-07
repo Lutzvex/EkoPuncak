@@ -21,16 +21,13 @@ jobs:
           TAG: ${{ github.ref_name }}
           REPO: ${{ github.repository }}
         run: |
-          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
-            echo "Release $TAG already exists — reusing existing release."
-          else
-            cat <<'EOF' > /tmp/release-notes.md
+          cat <<'EOF' > /tmp/release-notes.md
           ## EkoPuncak Desktop & Android
 
           Rilis resmi **EkoPuncak — Platform Belajar & Gamifikasi Ekonomi SMA (Kelas 10–12)** untuk Windows, macOS, Linux, dan Android.
 
           ### Pembaruan Utama v1.5.0
-          - **Soluna 3D AI Companion + 6 Stat Dinamis (Luna & Ren):** Pendamping belajar 3D VRM interaktif dengan Live Voice real-time, Mode Kuis Lisan (*Oral Drill*), Timer Pomodoro, 6 statistik dinamis (*Energy, Focus, Mood, Bond, Knowledge, Streak*), dan dukungan penuh di Web, Electron Desktop, serta Mobile (aset lokal terbundel).
+          - **Soluna 3D AI Companion + 6 Stat Dinamis (Luna & Ren):** Pendamping belajar 3D VRM interaktif dengan Live Voice real-time, Mode Kuis Lisan (*Oral Drill*), Timer Pomodoro, kostum **Seragam / Dress & Tuxedo**, **6 statistik dinamis (Bond, Trust, Synergy, Comfort, Energy, Respect)**, serta dukungan penuh di Web, Electron Desktop, dan Mobile (aset lokal terbundel).
           - **Hybrid Cloud Sync Supabase:** Sinkronisasi progres Soluna, memori belajar, dan pencapaian lintas perangkat secara otomatis via tabel `soluna_progress` ber-RLS ketat.
           - **Chat Guru-Siswa Real-Time & Moderasi:** Ruang Belajar terintegrasi dengan **Diskusi Kelas** real-time, **Pesan Privat Guru–Siswa** terisolasi, serta kontrol moderasi khusus Guru (**Kunci/Buka Diskusi** & **Hapus Pesan**).
           - **Kelas Live Terintegrasi (Zoom / Google Meet / Teams / LiveKit) & Absensi Otomatis:** Jadwal Kelas Live lintas kelas dengan validasi tautan `https://` ketat, absensi idempoten otomatis saat siswa menekan **Gabung Kelas**, serta rekap & ekspor kehadiran CSV untuk Guru.
@@ -46,6 +43,13 @@ jobs:
           - **Android (`EkoPuncak-v1.5.0.apk`):** Unduh file `.apk`, izinkan *Instal dari sumber tidak dikenal* bila diminta, lalu pasang langsung di HP/Tablet Android 8.0+ (dapat langsung menimpa/upgrade dari versi sebelumnya).
           EOF
 
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            echo "Release $TAG already exists — updating release notes and preserving assets."
+            gh release edit "$TAG" \
+              --repo "$REPO" \
+              --title "EkoPuncak $TAG (Desktop & Android)" \
+              --notes-file /tmp/release-notes.md
+          else
             gh release create "$TAG" \
               --repo "$REPO" \
               --draft \
@@ -64,7 +68,7 @@ jobs:
           - os: windows-latest
             label: Windows x64
             builder_args: --win --x64
-          - os: macos-latest
+          - os: macos-14
             label: macOS arm64 & x64
             builder_args: --mac --arm64 --x64
           - os: ubuntu-latest
@@ -146,8 +150,24 @@ jobs:
     name: Publish GitHub Release
     needs: [build]
     runs-on: ubuntu-latest
-    if: startsWith(github.ref, 'refs/tags/v') && needs.build.result == 'success'
+    if: always() && startsWith(github.ref, 'refs/tags/v') && (needs.build.result == 'success' || needs.build.result == 'cancelled')
     steps:
+      - name: Verify all 4 Desktop binaries exist on Release before publishing
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          ASSETS_JSON=$(gh release view "$TAG" --repo "$REPO" --json assets)
+          echo "$ASSETS_JSON" | jq -r '.assets[] | "  - \(.name) (\(.size) bytes)"'
+          for REQUIRED in EkoPuncak-Setup-Windows.exe EkoPuncak-macOS-arm64.dmg EkoPuncak-macOS-x64.dmg EkoPuncak-Linux.AppImage; do
+            SIZE=$(echo "$ASSETS_JSON" | jq -r --arg name "$REQUIRED" '.assets[] | select(.name == $name) | .size' | head -n 1)
+            if [ -z "$SIZE" ] || [ "$SIZE" -lt 50000000 ]; then
+              echo "ERROR: Required Desktop binary $REQUIRED is missing or too small (size=${SIZE:-0})."
+              exit 1
+            fi
+            echo "Verified $REQUIRED ($SIZE bytes)"
+          done
       - name: Attach Android APK asset for matching release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
