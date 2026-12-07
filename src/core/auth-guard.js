@@ -34,7 +34,13 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       }
 
       const sess = EK.db ? EK.db.getSession() : null;
-      if (!sess || !sess.user || (EK.db && EK.db.isLegacyDemoIdentity && EK.db.isLegacyDemoIdentity(sess.user.id, sess.user.email))) {
+      if (
+        !sess ||
+        !sess.user ||
+        !sess.user.id ||
+        !String(sess.user.id).trim() ||
+        (EK.db && EK.db.isLegacyDemoIdentity && EK.db.isLegacyDemoIdentity(sess.user.id, sess.user.email))
+      ) {
         if (EK.db) EK.db.clearSession();
         resetPublicSurfaceOnLogout();
         window.location.replace('login.html');
@@ -165,13 +171,36 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         const email = (sess && sess.user && sess.user.email) || (storeState && storeState.user && storeState.user.email) || '';
         if (uid && (pingRes.ok || (EK.db.canWriteCloud && EK.db.canWriteCloud()))) {
           let verifiedAuthEmail = '';
+          let cloudAuthRejected = false;
           if (EK.db.auth && typeof EK.db.auth.getSecurityInfo === 'function') {
             try {
               const sec = await EK.db.auth.getSecurityInfo();
               if (sec && sec.isCloudSession && sec.email) {
                 verifiedAuthEmail = sec.email;
+              } else if (sec && sec.authRejected === true && !sec.isCloudSession) {
+                cloudAuthRejected = true;
               }
             } catch (e) {}
+          }
+          // Jika server online secara eksplisit menolak sesi cloud (token expired tak bisa di-refresh / akun sudah dihapus),
+          // bersihkan sesi lokal dan arahkan bersih ke halaman login tanpa loop.
+          if (cloudAuthRejected && sess && sess.mode === 'cloud' && !this._redirectingExpiredSession) {
+            this._redirectingExpiredSession = true;
+            try {
+              if (EK.db.auth && typeof EK.db.auth.signOut === 'function') {
+                await EK.db.auth.signOut();
+              } else if (typeof EK.db.clearSession === 'function') {
+                EK.db.clearSession();
+              }
+              try { localStorage.removeItem('ekopuncak-sb-auth'); } catch (e) {}
+              resetPublicSurfaceOnLogout();
+            } catch (e) {}
+            const isDesktop = Boolean(
+              (window.EKOPUNCAK_DESKTOP && window.EKOPUNCAK_DESKTOP.isDesktop === true) ||
+              (window.location && window.location.protocol === 'app:')
+            );
+            window.location.replace(isDesktop ? 'login.html?mode=login&reason=session_expired' : 'login.html');
+            return { ok: false, mode: 'expired' };
           }
           const pulled = await EK.db.sync.pullUser(uid, verifiedAuthEmail || email);
           if (pulled && (pulled.profile || pulled.userSyncState) && EK.store && typeof EK.store.hydrateFromCloud === 'function') {

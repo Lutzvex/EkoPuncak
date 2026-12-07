@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>EkoPuncak — Koneksi Terputus</title>
+  <title>EkoPuncak — Pemulihan Aplikasi</title>
   <script>
     (function () {
       try {
@@ -46,6 +46,10 @@
       --badge-bg: #ecfdf5;
       --badge-border: #a7f3d0;
       --badge-ink: #047857;
+      --sec-bg: #f1f5f9;
+      --sec-border: #cbd5e1;
+      --sec-ink: #0f172a;
+      --detail-bg: #f8fafc;
     }
     html[data-theme="dark"],
     html.dark {
@@ -59,6 +63,10 @@
       --badge-bg: rgba(16, 185, 129, 0.16);
       --badge-border: rgba(52, 211, 153, 0.35);
       --badge-ink: #6ee7b7;
+      --sec-bg: #1e293b;
+      --sec-border: #334155;
+      --sec-ink: #f8fafc;
+      --detail-bg: rgba(15, 23, 42, 0.72);
     }
     * { box-sizing: border-box; }
     html, body {
@@ -98,23 +106,47 @@
       font-weight: 900;
     }
     p {
-      margin: 0 0 22px;
+      margin: 0 0 18px;
       font-size: 14px;
       line-height: 1.6;
       color: var(--sub);
+    }
+    .detail-box {
+      display: none;
+      margin: 0 0 18px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--detail-bg);
+      border: 1px solid var(--card-border);
+      color: var(--sub);
+      font-size: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      word-break: break-word;
+    }
+    .actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
     }
     button {
       width: 100%;
       padding: 13px 18px;
       border: none;
       border-radius: 14px;
-      background: linear-gradient(135deg, #10b981, #059669);
-      color: #ffffff;
-      font-size: 15px;
+      font-size: 14.5px;
       font-weight: 800;
       cursor: pointer;
-      box-shadow: 0 10px 24px -8px rgba(16, 185, 129, 0.65);
       transition: transform 0.14s ease, filter 0.14s ease;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #ffffff;
+      box-shadow: 0 10px 24px -8px rgba(16, 185, 129, 0.65);
+    }
+    .btn-secondary {
+      background: var(--sec-bg);
+      color: var(--sec-ink);
+      border: 1px solid var(--sec-border);
     }
     button:hover {
       filter: brightness(1.06);
@@ -123,33 +155,86 @@
     button:active {
       transform: translateY(1px);
     }
+    button:disabled {
+      opacity: 0.65;
+      cursor: wait;
+      transform: none;
+    }
   </style>
 </head>
 <body>
   <main class="card">
     <span class="badge">EkoPuncak Desktop</span>
-    <h1 data-i18n="desktop.offlineTitle">Gagal Memuat Aplikasi</h1>
-    <p data-i18n="desktop.offlineDesc">
+    <h1 id="recoveryTitle" data-i18n="desktop.offlineTitle">Gagal Memuat Aplikasi</h1>
+    <p id="recoveryDesc" data-i18n="desktop.offlineDesc">
       Terjadi kendala saat memuat halaman atau koneksi internet sedang terputus.
-      Pastikan jaringan stabil lalu klik tombol di bawah untuk memuat ulang EkoPuncak.
+      Akun dan progres cloud Anda tetap aman. Pilih tombol di bawah untuk memulihkan EkoPuncak.
     </p>
-    <button type="button" id="retryBtn" data-i18n="desktop.offlineRetry">Coba Lagi</button>
+    <div id="recoveryDetail" class="detail-box" role="status"></div>
+    <div class="actions">
+      <button type="button" id="retryBtn" class="btn-primary" data-i18n="desktop.offlineRetry">Coba Muat Ulang</button>
+      <button type="button" id="resetLoginBtn" class="btn-secondary">Bersihkan Cache &amp; Buka Halaman Masuk</button>
+    </div>
   </main>
-  <script src="web-dist/src/i18n/dictionaries.js?v=1.0"></script>
-  <script src="web-dist/src/core/i18n.js?v=9.0"></script>
+  <script src="/src/i18n/dictionaries.js?v=3.0"></script>
+  <script src="/src/core/i18n.js?v=9.3"></script>
   <script>
-    document.getElementById('retryBtn').addEventListener('click', function () {
-      window.location.href = 'app://ekopuncak/app.html';
-    });
-    window.addEventListener('storage', function (e) {
-      if (!e || e.key !== 'ekopuncak_theme') return;
-      var next = e.newValue === 'dark' ? 'dark' : 'light';
-      var root = document.documentElement;
-      root.setAttribute('data-theme', next);
-      root.setAttribute('data-theme-mode', next);
-      root.classList.toggle('dark', next === 'dark');
-      root.style.colorScheme = next;
-    });
+    (function () {
+      var params = new URLSearchParams(window.location.search || '');
+      var reason = params.get('reason') || '';
+      var detail = params.get('detail') || '';
+      var titleEl = document.getElementById('recoveryTitle');
+      var descEl = document.getElementById('recoveryDesc');
+      var detailEl = document.getElementById('recoveryDetail');
+
+      if (reason === 'renderer_crash') {
+        if (titleEl) {
+          titleEl.removeAttribute('data-i18n');
+          titleEl.textContent = 'Tampilan Aplikasi Terhenti';
+        }
+        if (descEl) {
+          descEl.removeAttribute('data-i18n');
+          descEl.textContent = 'Proses tampilan EkoPuncak berhenti tak terduga. Aplikasi tidak diulang otomatis agar tidak terjadi loop. Klik tombol di bawah untuk melanjutkan dengan aman.';
+        }
+      }
+      if (detail && detailEl) {
+        detailEl.textContent = detail;
+        detailEl.style.display = 'block';
+      }
+
+      var retryBtn = document.getElementById('retryBtn');
+      var resetLoginBtn = document.getElementById('resetLoginBtn');
+
+      if (retryBtn) {
+        retryBtn.addEventListener('click', function () {
+          retryBtn.disabled = true;
+          window.location.replace('/app.html');
+        });
+      }
+
+      if (resetLoginBtn) {
+        resetLoginBtn.addEventListener('click', function () {
+          resetLoginBtn.disabled = true;
+          if (window.EKOPUNCAK_DESKTOP && typeof window.EKOPUNCAK_DESKTOP.recoverApp === 'function') {
+            window.EKOPUNCAK_DESKTOP.recoverApp({ target: 'login' }).catch(function () {
+              window.location.replace('/login.html?mode=login');
+            });
+          } else {
+            window.location.replace('/login.html?mode=login');
+          }
+        });
+      }
+
+      window.addEventListener('storage', function (e) {
+        if (!e || e.key !== 'ekopuncak_theme') return;
+        var next = e.newValue === 'dark' ? 'dark' : 'light';
+        var root = document.documentElement;
+        root.setAttribute('data-theme', next);
+        root.setAttribute('data-theme-mode', next);
+        root.classList.toggle('dark', next === 'dark');
+        root.style.colorScheme = next;
+      });
+    })();
   </script>
 </body>
 </html>

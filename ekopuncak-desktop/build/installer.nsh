@@ -1,7 +1,13 @@
-; Custom NSIS uninstaller hooks for EkoPuncak Desktop.
-; Shows a reassuring Indonesian confirmation before interactive uninstall
-; and opens the post-uninstall survey page after removal completes.
-; Both hooks are skipped during auto-updates (--updated) and silent uninstall (/S).
+; Custom NSIS installer & uninstaller hooks for EkoPuncak Desktop.
+; - Ensures any lingering/hung EkoPuncak.exe process is closed cleanly before install/upgrade/uninstall.
+; - Shows a reassuring Indonesian confirmation before interactive uninstall
+;   and opens the post-uninstall survey page after removal completes.
+; Both interactive prompts/survey are skipped during auto-updates (--updated) and silent uninstall (/S).
+
+!macro customInit
+  nsExec::ExecToLog 'taskkill /F /IM "${APP_EXECUTABLE_FILENAME}" /T'
+  Sleep 400
+!macroend
 
 !macro customUnInit
   ${ifNot} ${isUpdated}
@@ -10,6 +16,8 @@
     Abort
     _ekopuncak_uninit_done:
   ${endIf}
+  nsExec::ExecToLog 'taskkill /F /IM "${APP_EXECUTABLE_FILENAME}" /T'
+  Sleep 400
 !macroend
 
 !macro customUnInstall

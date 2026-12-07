@@ -1204,23 +1204,65 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       const sess = getSession();
       let authUser = null;
       let freshToken = '';
+      let authRejected = false;
+      let authRejectReason = '';
+
+      const isExplicitAuthRejection = (err, httpStatus = 0) => {
+        if (httpStatus === 401 || httpStatus === 403) return true;
+        if (!err) return false;
+        const st = Number(err.status || err.statusCode || 0);
+        if (st === 401 || st === 403) return true;
+        const code = String(err.code || err.error_code || '').toLowerCase();
+        const msg = String(err.message || err.msg || err.error_description || '').toLowerCase();
+        if (
+          code === 'user_not_found' ||
+          code === 'session_not_found' ||
+          code === 'bad_jwt' ||
+          code === 'invalid_jwt' ||
+          code === 'invalid_grant'
+        ) {
+          return true;
+        }
+        return /user from sub claim in jwt does not exist|session_not_found|user_not_found|invalid jwt|jwt expired|invalid_grant|refresh token not found|invalid refresh token/i.test(msg);
+      };
 
       if (client && client.auth) {
         try {
-          const { data: uData } = await withTimeout(client.auth.getUser(), 5000);
-          if (uData && uData.user && uData.user.id) {
-            authUser = uData.user;
+          const { data: sData, error: sErr } = await withTimeout(client.auth.getSession(), 4000);
+          if (sData && sData.session) {
+            freshToken = sData.session.access_token || '';
+          } else if (sErr && isExplicitAuthRejection(sErr)) {
+            authRejected = true;
+            authRejectReason = String(sErr.code || sErr.message || 'session_rejected');
           }
         } catch (e) {}
         try {
-          const { data: sData } = await withTimeout(client.auth.getSession(), 4000);
-          if (sData && sData.session) {
-            freshToken = sData.session.access_token || '';
-            if (!authUser && sData.session.user && sData.session.user.id) {
-              authUser = sData.session.user;
-            }
+          const { data: uData, error: uErr } = await withTimeout(client.auth.getUser(), 5000);
+          if (uData && uData.user && uData.user.id) {
+            authUser = uData.user;
+            authRejected = false;
+            authRejectReason = '';
+          } else if (uErr && isExplicitAuthRejection(uErr)) {
+            authRejected = true;
+            authRejectReason = String(uErr.code || uErr.message || 'user_rejected');
           }
         } catch (e) {}
+        if (!authUser && !authRejected && sess && sess.mode === 'cloud' && sess.accessToken) {
+          freshToken = sess.accessToken;
+          try {
+            const res = await withTimeout(fetch(`${CFG.SUPABASE_URL}/auth/v1/user`, {
+              method: 'GET',
+              headers: { apikey: CFG.SUPABASE_ANON_KEY, Authorization: `Bearer ${sess.accessToken}` },
+            }), 5000);
+            if (res && res.ok) {
+              const json = await res.json().catch(() => null);
+              if (json && json.id) authUser = json;
+            } else if (res && (res.status === 401 || res.status === 403)) {
+              authRejected = true;
+              authRejectReason = `http_${res.status}`;
+            }
+          } catch (e) {}
+        }
       } else if (sess && sess.accessToken) {
         freshToken = sess.accessToken;
         try {
@@ -1231,6 +1273,9 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           if (res && res.ok) {
             const json = await res.json().catch(() => null);
             if (json && json.id) authUser = json;
+          } else if (res && (res.status === 401 || res.status === 403)) {
+            authRejected = true;
+            authRejectReason = `http_${res.status}`;
           }
         } catch (e) {}
       }
@@ -1276,6 +1321,8 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
       return {
         isCloudSession: Boolean(authUser && authUser.id),
+        authRejected: Boolean(authRejected && !authUser),
+        authRejectReason,
         userId: (authUser && authUser.id) || (sess && sess.user && sess.user.id) || '',
         email: verifiedEmail,
         pendingNewEmail,
@@ -2806,7 +2853,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
   }
 
   const feedbackCloud = {
-    async submit({ category = 'feature', rating = 5, message = '', platform = '', appVersion = '2.0', currentView = 'settings' } = {}) {
+    async submit({ category = 'feature', rating = 5, message = '', platform = '', appVersion = '1.4.0', currentView = 'settings' } = {}) {
       const cleanMsg = String(message || '').trim();
       if (cleanMsg.length < 10) {
         return { ok: false, code: 'MIN_LENGTH', error: 'Pesan masukan minimal 10 karakter.' };
@@ -2846,7 +2893,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
               rating: intRating,
               message: cleanMsg,
               platform: resolvedPlatform,
-              appVersion: String(appVersion || '2.0').slice(0, 32),
+              appVersion: String(appVersion || '1.4.0').slice(0, 32),
               currentView: String(currentView || 'settings').slice(0, 80),
             }),
           }),

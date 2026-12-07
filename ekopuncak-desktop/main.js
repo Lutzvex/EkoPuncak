@@ -1,5 +1,6 @@
 // Electron main process: serves web-dist via app://ekopuncak with path-traversal guard,
-// injects HTTPS Referer for YouTube embeds, and runs electron-updater on packaged builds.
+// disables Service Workers, cleans stale caches on version change, handles navigation aborts
+// safely without cross-scheme races, and provides non-looping crash/load recovery.
 'use strict';
 
 const fs = require('node:fs');
@@ -14,6 +15,12 @@ const AUTH_CALLBACK_IPC_CHANNEL = 'ekopuncak:auth-callback';
 const DESKTOP_WEB_ORIGIN = 'https://www.ekopuncak.my.id';
 const DESKTOP_WEB_REFERER = `${DESKTOP_WEB_ORIGIN}/`;
 const START_URL = `${APP_ORIGIN}/app.html`;
+const LOGIN_URL = `${APP_ORIGIN}/login.html?mode=login`;
+const OFFLINE_URL = `${APP_ORIGIN}/offline.html`;
+const RUNTIME_STATE_FILE = '.desktop-runtime-state.json';
+const CACHE_SCHEMA_VERSION = 2;
+const MAX_LOG_BYTES = 256 * 1024;
+
 const ALLOWED_OAUTH_HOSTS = new Set([
   'tpmlnvzildurclxxdqkj.supabase.co',
   'accounts.google.com',
@@ -31,6 +38,7 @@ const RELEASES_URL = 'https://github.com/Lutzvex/EkoPuncak/releases/latest';
 const WEB_DIST_DIR = path.resolve(__dirname, 'web-dist');
 const WELCOME_HTML_FILE = path.resolve(__dirname, 'welcome.html');
 const ONBOARDING_HTML_FILE = path.resolve(__dirname, 'onboarding.html');
+const OFFLINE_HTML_FILE = path.resolve(__dirname, 'offline.html');
 
 const MIME_TYPES = Object.freeze({
   '.html': 'text/html; charset=utf-8',
@@ -72,8 +80,61 @@ protocol.registerSchemesAsPrivileged([
   },
 ]);
 
+if (process.platform === 'win32') {
+  try {
+    app.setAppUserModelId('com.ekopuncak.desktop');
+  } catch (e) {}
+}
+
 let mainWindow = null;
 let pendingAuthCallbackUrl = '';
+let consecutiveRecoveryLoads = 0;
+let lastRecoveryAt = 0;
+let recoveryInFlight = false;
+let unresponsiveDialogOpen = false;
+let gpuCrashCount = 0;
+
+function appendDesktopLog(level, message, meta) {
+  try {
+    const logDir = path.join(app.getPath('userData'), 'logs');
+    fs.mkdirSync(logDir, { recursive: true });
+    const logFile = path.join(logDir, 'desktop-main.log');
+    try {
+      const st = fs.statSync(logFile);
+      if (st.size > MAX_LOG_BYTES) {
+        const oldFile = path.join(logDir, 'desktop-main.old.log');
+        try { fs.unlinkSync(oldFile); } catch (e) {}
+        fs.renameSync(logFile, oldFile);
+      }
+    } catch (e) {}
+    const ts = new Date().toISOString();
+    const extra = meta !== undefined ? ` ${JSON.stringify(meta)}` : '';
+    fs.appendFileSync(logFile, `[${ts}] [${level}] ${message}${extra}\n`, 'utf8');
+  } catch (e) {}
+}
+
+function withTimeout(promise, ms) {
+  return Promise.race([
+    promise,
+    new Promise((resolve) => setTimeout(resolve, ms)),
+  ]);
+}
+
+function isAbortedNavigationError(err) {
+  if (!err) return false;
+  if (err.errno === -3 || err.code === 'ERR_ABORTED') return true;
+  const msg = String(err.message || err || '');
+  return /ERR_ABORTED|\(-3\)/i.test(msg);
+}
+
+function isRecoveryUrl(rawUrl) {
+  const s = String(rawUrl || '').toLowerCase();
+  return (
+    s.startsWith(`${OFFLINE_URL}`) ||
+    s.includes('/offline.html') ||
+    s.startsWith('data:text/html')
+  );
+}
 
 function isValidAuthCallbackUrl(rawUrl) {
   const str = String(rawUrl || '').trim();
@@ -127,7 +188,7 @@ function registerDeepLinkProtocol() {
       app.setAsDefaultProtocolClient(AUTH_PROTOCOL_SCHEME);
     }
   } catch (e) {
-    console.warn('[EkoPuncak Desktop] Gagal mendaftarkan protokol ekopuncak://:', e && e.message);
+    appendDesktopLog('WARN', 'Gagal mendaftarkan protokol ekopuncak://', { error: e && e.message });
   }
 }
 
@@ -148,6 +209,170 @@ function focusMainWindow() {
   }
 }
 
+function safeLoadUrl(win, targetUrl, opts = {}) {
+  if (!win || win.isDestroyed()) return Promise.resolve(false);
+  return win
+    .loadURL(targetUrl)
+    .then(() => true)
+    .catch((err) => {
+      if (isAbortedNavigationError(err)) {
+        // Redirect cepat (mis. app.html -> login.html -> welcome.html) membatalkan load sebelumnya secara normal.
+        // Jangan pernah memanggil loadFile/loadURL lain pada ERR_ABORTED agar tidak memicu race navigation crash.
+        return false;
+      }
+      appendDesktopLog('ERROR', 'safeLoadUrl gagal', {
+        targetUrl,
+        code: err && err.code,
+        errno: err && err.errno,
+        message: err && err.message,
+      });
+      if (!opts.isRecovery && !isRecoveryUrl(targetUrl)) {
+        scheduleRecoveryPage(win, 'load_error', (err && (err.code || err.message)) || 'Gagal memuat halaman');
+      }
+      return false;
+    });
+}
+
+function buildFallbackRecoveryDataUrl(reason, detail) {
+  const esc = (v) =>
+    String(v || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  const title = reason === 'renderer_crash'
+    ? 'Tampilan Aplikasi Terhenti'
+    : 'Gagal Memuat EkoPuncak';
+  const desc = detail
+    ? `Kendala: ${esc(detail)}. Klik tombol di bawah untuk memuat ulang tanpa kehilangan akun cloud Anda.`
+    : 'Terjadi kendala saat memuat halaman aplikasi. Klik tombol di bawah untuk mencoba kembali.';
+  const html = `<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>EkoPuncak — Pemulihan</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#0b1220;color:#f8fafc;padding:24px}.card{max-width:440px;width:100%;background:#111c33;border:1px solid rgba(148,163,184,.25);border-radius:18px;padding:28px;text-align:center}h1{margin:0 0 10px;font-size:20px}p{margin:0 0 20px;font-size:14px;line-height:1.6;color:#cbd5e1}button{width:100%;padding:12px 16px;border:0;border-radius:12px;font-size:14px;font-weight:700;cursor:pointer;margin-top:8px}.primary{background:#10b981;color:#fff}.secondary{background:#1e293b;color:#e2e8f0;border:1px solid rgba(148,163,184,.3)}</style></head><body><main class="card"><h1>${title}</h1><p>${desc}</p><button class="primary" onclick="location.replace('${START_URL}')">Coba Muat Ulang</button><button class="secondary" onclick="location.replace('${LOGIN_URL}')">Buka Halaman Masuk</button></main></body></html>`;
+  return `data:text/html;charset=utf-8,${encodeURIComponent(html)}`;
+}
+
+function scheduleRecoveryPage(win, reason, detail) {
+  if (!win || win.isDestroyed() || recoveryInFlight) return;
+  const now = Date.now();
+  if (now - lastRecoveryAt < 1500) {
+    return;
+  }
+  if (now - lastRecoveryAt > 30000) {
+    consecutiveRecoveryLoads = 0;
+  }
+  consecutiveRecoveryLoads += 1;
+  lastRecoveryAt = now;
+
+  // Cegah infinite recovery loop: bila halaman pemulihan gagal berulang, tampilkan halaman data: statis sekali saja.
+  if (consecutiveRecoveryLoads > 3) {
+    appendDesktopLog('WARN', 'Recovery limit tercapai, menghentikan pemuatan ulang otomatis', {
+      reason,
+      detail,
+      consecutiveRecoveryLoads,
+    });
+    return;
+  }
+
+  recoveryInFlight = true;
+  setTimeout(() => {
+    recoveryInFlight = false;
+    if (!win || win.isDestroyed()) return;
+    if (!win.isVisible()) win.show();
+
+    const params = new URLSearchParams();
+    if (reason) params.set('reason', String(reason).slice(0, 64));
+    if (detail) params.set('detail', String(detail).slice(0, 180));
+    const recoveryUrl = `${OFFLINE_URL}?${params.toString()}`;
+
+    if (consecutiveRecoveryLoads >= 3) {
+      safeLoadUrl(win, buildFallbackRecoveryDataUrl(reason, detail), { isRecovery: true });
+      return;
+    }
+
+    safeLoadUrl(win, recoveryUrl, { isRecovery: true }).then((ok) => {
+      if (!ok && win && !win.isDestroyed()) {
+        const cur = String(win.webContents.getURL() || '');
+        if (!isRecoveryUrl(cur)) {
+          safeLoadUrl(win, buildFallbackRecoveryDataUrl(reason, detail), { isRecovery: true });
+        }
+      }
+    });
+  }, 50);
+}
+
+async function clearDesktopCaches({ includeHttpAndCodeCache = false } = {}) {
+  const ses = session.defaultSession;
+  if (!ses) return;
+
+  // Selalu bersihkan Service Worker & CacheStorage (aset desktop sudah lokal di web-dist/)
+  const storages = includeHttpAndCodeCache
+    ? ['serviceworkers', 'cachestorage', 'shadercache']
+    : ['serviceworkers', 'cachestorage'];
+
+  const tasks = [
+    ses.clearStorageData({ storages }).catch((e) => {
+      appendDesktopLog('WARN', 'clearStorageData gagal', { error: e && e.message });
+    }),
+  ];
+
+  if (includeHttpAndCodeCache) {
+    tasks.push(
+      ses.clearCache().catch((e) => {
+        appendDesktopLog('WARN', 'clearCache gagal', { error: e && e.message });
+      })
+    );
+    if (typeof ses.clearCodeCaches === 'function') {
+      tasks.push(
+        ses.clearCodeCaches({}).catch((e) => {
+          appendDesktopLog('WARN', 'clearCodeCaches gagal', { error: e && e.message });
+        })
+      );
+    }
+  }
+
+  await withTimeout(Promise.all(tasks), 4000);
+}
+
+async function ensureCleanCacheOnStartup() {
+  const currentVersion = app.getVersion();
+  const statePath = path.join(app.getPath('userData'), RUNTIME_STATE_FILE);
+  let prevState = null;
+
+  try {
+    if (fs.existsSync(statePath)) {
+      prevState = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+    }
+  } catch (e) {
+    prevState = null;
+  }
+
+  const versionChanged =
+    !prevState ||
+    prevState.version !== currentVersion ||
+    Number(prevState.cacheSchema) !== CACHE_SCHEMA_VERSION;
+
+  await clearDesktopCaches({ includeHttpAndCodeCache: versionChanged });
+
+  if (versionChanged) {
+    appendDesktopLog('INFO', 'Cache lama & Service Worker dibersihkan saat pergantian versi/skema', {
+      previousVersion: (prevState && prevState.version) || null,
+      currentVersion,
+      cacheSchema: CACHE_SCHEMA_VERSION,
+    });
+    try {
+      const nextState = {
+        version: currentVersion,
+        cacheSchema: CACHE_SCHEMA_VERSION,
+        updatedAt: new Date().toISOString(),
+      };
+      const tmpPath = `${statePath}.tmp`;
+      fs.writeFileSync(tmpPath, JSON.stringify(nextState, null, 2), 'utf8');
+      fs.renameSync(tmpPath, statePath);
+    } catch (e) {
+      appendDesktopLog('WARN', 'Gagal menyimpan runtime state versi', { error: e && e.message });
+    }
+  }
+}
+
 function handleIncomingAuthCallback(rawUrl) {
   if (!isValidAuthCallbackUrl(rawUrl)) return false;
   pendingAuthCallbackUrl = String(rawUrl).trim();
@@ -162,9 +387,7 @@ function handleIncomingAuthCallback(rawUrl) {
   if (onLoginPage && !mainWindow.webContents.isLoading()) {
     mainWindow.webContents.send(AUTH_CALLBACK_IPC_CHANNEL, pendingAuthCallbackUrl);
   } else if (!onLoginPage) {
-    mainWindow
-      .loadURL(`${APP_ORIGIN}/login.html?mode=login&oauth_callback=1`)
-      .catch(() => {});
+    safeLoadUrl(mainWindow, `${APP_ORIGIN}/login.html?mode=login&oauth_callback=1`);
   }
   return true;
 }
@@ -189,6 +412,24 @@ function registerAuthIpcHandlers() {
     const url = pendingAuthCallbackUrl;
     pendingAuthCallbackUrl = '';
     return url;
+  });
+
+  ipcMain.handle('ekopuncak:recover-app', async (_event, opts = {}) => {
+    try {
+      await clearDesktopCaches({ includeHttpAndCodeCache: true });
+      consecutiveRecoveryLoads = 0;
+      const target = opts && opts.target === 'app' ? START_URL : LOGIN_URL;
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        setTimeout(() => {
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            safeLoadUrl(mainWindow, target);
+          }
+        }, 40);
+      }
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: (err && err.message) || 'Gagal memulihkan cache aplikasi.' };
+    }
   });
 }
 
@@ -241,6 +482,18 @@ function resolveSafeWebDistFile(rawPathname) {
       return null;
     }
   }
+  if (
+    cleanRoute === '/offline' ||
+    cleanRoute === '/offline/' ||
+    cleanRoute === '/offline.html'
+  ) {
+    try {
+      const stat = fs.statSync(OFFLINE_HTML_FILE);
+      return stat.isFile() ? OFFLINE_HTML_FILE : null;
+    } catch (e) {
+      return null;
+    }
+  }
 
   let mappedPath = cleanRoute;
   if (
@@ -254,10 +507,17 @@ function resolveSafeWebDistFile(rawPathname) {
     mappedPath = '/login.html';
   } else if (cleanRoute === '/privacy' || cleanRoute === '/privacy/') {
     mappedPath = '/privacy.html';
+  } else if (cleanRoute === '/terms' || cleanRoute === '/terms/') {
+    mappedPath = '/terms.html';
   }
 
   const relPath = mappedPath.replace(/^\/+/, '');
   if (!relPath || relPath.includes('\0')) return null;
+
+  // Blokir Service Worker di lingkungan Electron Desktop
+  if (relPath.toLowerCase() === 'sw.js') {
+    return null;
+  }
 
   // Tolak akses ke file tersembunyi / .env / path traversal
   const segments = relPath.split('/');
@@ -287,6 +547,30 @@ function registerAppProtocol() {
       return new Response('Not Found', { status: 404 });
     }
 
+    const pathnameLower = String(parsed.pathname || '').toLowerCase();
+
+    // Service Worker tidak pernah aktif di Desktop Electron (seluruh aset sudah lokal)
+    if (pathnameLower === '/sw.js') {
+      return new Response('/* Service Worker disabled in EkoPuncak Desktop */', {
+        status: 404,
+        headers: {
+          'Content-Type': 'text/javascript; charset=utf-8',
+          'Cache-Control': 'no-store',
+        },
+      });
+    }
+
+    // Stub ringan untuk Vercel Web Analytics agar tidak menghasilkan 404 di DevTools Desktop
+    if (pathnameLower === '/_vercel/insights/script.js') {
+      return new Response('/* analytics disabled in desktop shell */', {
+        status: 200,
+        headers: {
+          'Content-Type': 'text/javascript; charset=utf-8',
+          'Cache-Control': 'no-store',
+        },
+      });
+    }
+
     const targetFile = resolveSafeWebDistFile(parsed.pathname);
     if (!targetFile) {
       return new Response('Not Found', {
@@ -300,14 +584,18 @@ function registerAppProtocol() {
 
     try {
       const data = await fs.promises.readFile(targetFile);
-      return new Response(data, {
+      return new Response(request.method === 'HEAD' ? null : data, {
         status: 200,
         headers: {
           'Content-Type': contentType,
-          'Cache-Control': 'no-cache',
+          'Cache-Control': 'no-store',
         },
       });
     } catch (err) {
+      appendDesktopLog('ERROR', 'Gagal membaca aset web-dist', {
+        pathname: parsed.pathname,
+        error: err && err.message,
+      });
       return new Response('Internal Server Error', { status: 500 });
     }
   });
@@ -342,8 +630,16 @@ function createMainWindow() {
     },
   });
 
+  // Safety fallback agar jendela selalu muncul walau terjadi redirect cepat sebelum first paint
+  const showFallbackTimer = setTimeout(() => {
+    if (win && !win.isDestroyed() && !win.isVisible()) {
+      win.show();
+    }
+  }, 2500);
+
   win.once('ready-to-show', () => {
-    win.show();
+    clearTimeout(showFallbackTimer);
+    if (!win.isDestroyed()) win.show();
   });
 
   // Link eksternal (target="_blank" atau window.open ke https://) dibuka di browser bawaan OS
@@ -353,7 +649,7 @@ function createMainWindow() {
       return { action: 'deny' };
     }
     if (String(url || '').startsWith(APP_ORIGIN)) {
-      win.loadURL(url).catch(() => {});
+      safeLoadUrl(win, url);
       return { action: 'deny' };
     }
     return { action: 'deny' };
@@ -371,23 +667,87 @@ function createMainWindow() {
     }
   });
 
-  // Fallback ke offline.html jika main frame gagal dimuat
-  win.webContents.on('did-fail-load', (_event, errorCode, _errorDesc, validatedURL, isMainFrame) => {
+  // Reset penghitung recovery setiap kali halaman normal berhasil dimuat
+  win.webContents.on('did-finish-load', () => {
+    const currentUrl = String(win.webContents.getURL() || '');
+    if (currentUrl.startsWith(APP_ORIGIN) && !isRecoveryUrl(currentUrl)) {
+      consecutiveRecoveryLoads = 0;
+    }
+  });
+
+  // Fallback ke offline.html via protokol app:// (bukan file://) jika main frame gagal dimuat (bukan ERR_ABORTED)
+  win.webContents.on('did-fail-load', (_event, errorCode, errorDesc, validatedURL, isMainFrame) => {
     if (!isMainFrame || errorCode === -3) return;
-    if (String(validatedURL || '').endsWith('offline.html')) return;
-    win.loadFile(path.join(__dirname, 'offline.html')).catch(() => {});
+    if (isRecoveryUrl(validatedURL)) return;
+    appendDesktopLog('ERROR', 'did-fail-load main frame', {
+      errorCode,
+      errorDesc,
+      validatedURL,
+    });
+    scheduleRecoveryPage(win, 'load_error', `${errorDesc || 'Gagal memuat'} (${errorCode})`);
+  });
+
+  // Tangani renderer crash secara terkendali tanpa auto-relaunch loop
+  win.webContents.on('render-process-gone', (_event, details) => {
+    const reason = (details && details.reason) || 'crashed';
+    const exitCode = details && details.exitCode;
+    appendDesktopLog('ERROR', 'render-process-gone', { reason, exitCode });
+    if (reason === 'clean-exit') return;
+    scheduleRecoveryPage(win, 'renderer_crash', `Renderer terhenti (${reason})`);
+  });
+
+  // Deteksi window freeze secara elegan tanpa auto-kill/restart loop
+  let unresponsiveTimer = null;
+  win.on('unresponsive', () => {
+    appendDesktopLog('WARN', 'Window menjadi tidak responsif');
+    if (unresponsiveTimer || unresponsiveDialogOpen) return;
+    unresponsiveTimer = setTimeout(() => {
+      unresponsiveTimer = null;
+      if (!win || win.isDestroyed() || unresponsiveDialogOpen) return;
+      unresponsiveDialogOpen = true;
+      dialog
+        .showMessageBox(win, {
+          type: 'warning',
+          title: 'EkoPuncak Sedang Sibuk',
+          message: 'Halaman EkoPuncak tidak merespons sementara waktu.',
+          detail: 'Anda dapat menunggu beberapa detik atau memuat ulang ke halaman masuk dengan cache bersih.',
+          buttons: ['Tunggu', 'Bersihkan Cache & Muat Ulang'],
+          defaultId: 0,
+          cancelId: 0,
+        })
+        .then(async ({ response }) => {
+          unresponsiveDialogOpen = false;
+          if (response === 1 && win && !win.isDestroyed()) {
+            await clearDesktopCaches({ includeHttpAndCodeCache: true });
+            safeLoadUrl(win, LOGIN_URL);
+          }
+        })
+        .catch(() => {
+          unresponsiveDialogOpen = false;
+        });
+    }, 8000);
+  });
+
+  win.on('responsive', () => {
+    if (unresponsiveTimer) {
+      clearTimeout(unresponsiveTimer);
+      unresponsiveTimer = null;
+    }
   });
 
   win.on('closed', () => {
+    clearTimeout(showFallbackTimer);
+    if (unresponsiveTimer) {
+      clearTimeout(unresponsiveTimer);
+      unresponsiveTimer = null;
+    }
     if (mainWindow === win) mainWindow = null;
   });
 
   const initialUrl = pendingAuthCallbackUrl
     ? `${APP_ORIGIN}/login.html?mode=login&oauth_callback=1`
     : START_URL;
-  win.loadURL(initialUrl).catch(() => {
-    win.loadFile(path.join(__dirname, 'offline.html')).catch(() => {});
-  });
+  safeLoadUrl(win, initialUrl);
 
   mainWindow = win;
   return win;
@@ -409,12 +769,13 @@ function setupAutoUpdater(win) {
   autoUpdater.autoInstallOnAppQuit = !isMac;
 
   // Tangani error jaringan/offline diam-diam agar tidak mengganggu pengguna
-  autoUpdater.on('error', () => {});
+  autoUpdater.on('error', (err) => {
+    appendDesktopLog('WARN', 'autoUpdater error', { error: err && err.message });
+  });
 
   autoUpdater.on('update-available', (info) => {
     const ver = (info && info.version) ? `v${info.version}` : 'versi terbaru';
     if (isMac) {
-      // Di macOS unsigned build, tawarkan buka halaman GitHub Releases
       dialog
         .showMessageBox(win || undefined, {
           type: 'info',
@@ -456,7 +817,7 @@ function setupAutoUpdater(win) {
 
   setTimeout(() => {
     autoUpdater.checkForUpdates().catch(() => {});
-  }, 4500);
+  }, 5000);
 }
 
 function setupYoutubeEmbedHeaders() {
@@ -517,11 +878,19 @@ if (!gotSingleInstanceLock) {
     }
   });
 
-  app.whenReady().then(() => {
+  app.on('child-process-gone', (_event, details) => {
+    appendDesktopLog('WARN', 'child-process-gone', details || {});
+    if (details && details.type === 'GPU') {
+      gpuCrashCount += 1;
+    }
+  });
+
+  app.whenReady().then(async () => {
     registerDeepLinkProtocol();
     registerAppProtocol();
     registerAuthIpcHandlers();
     setupYoutubeEmbedHeaders();
+    await ensureCleanCacheOnStartup();
     const win = createMainWindow();
     setupAutoUpdater(win);
 

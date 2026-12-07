@@ -840,7 +840,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         title: 'Widget Layar Utama Android "Raka" (4 Ekspresi)',
         html: `
           <p class="lp-fp-intro">
-            Khusus aplikasi Android <b>EkoPuncak v1.3.0</b>, pasang Widget Raka ukuran <b>Small, Medium, atau Large</b> di Home Screen dalam 1 ketuk untuk memantau streak dan target XP harianmu.
+            Khusus aplikasi Android <b>EkoPuncak v1.4.0</b>, pasang Widget Raka ukuran <b>Small, Medium, atau Large</b> di Home Screen dalam 1 ketuk untuk memantau streak dan target XP harianmu.
           </p>
           <div class="lp-fp-widget-grid">
             <div class="lp-fp-widget-tile">
@@ -862,7 +862,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           </div>
           <div class="lp-fp-note">
             <i data-lucide="smartphone" class="ic-xs"></i>
-            <span>Unduh <b>EkoPuncak-v1.3.0.apk</b> di bagian Unduh App untuk mengaktifkan Widget Raka &amp; Live Voice di HP Android.</span>
+            <span>Unduh <b>EkoPuncak-v1.4.0.apk</b> di bagian Unduh App untuk mengaktifkan Widget Raka &amp; Live Voice di HP Android.</span>
           </div>
         `,
       },

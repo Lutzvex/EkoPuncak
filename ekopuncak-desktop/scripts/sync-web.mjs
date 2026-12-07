@@ -12,14 +12,15 @@ const REPO_ROOT = path.resolve(DESKTOP_ROOT, '..');
 const WEB_DIST_DIR = path.join(DESKTOP_ROOT, 'web-dist');
 const BUILD_DIR = path.join(DESKTOP_ROOT, 'build');
 
-const ALLOWED_ROOT_FILES = ['app.html', 'login.html', 'privacy.html'];
-const OPTIONAL_ROOT_FILES = ['favicon.ico'];
+const ALLOWED_ROOT_FILES = ['app.html', 'login.html', 'privacy.html', 'terms.html'];
+const OPTIONAL_ROOT_FILES = ['favicon.ico', 'manifest.webmanifest'];
 const ALLOWED_ROOT_DIRS = ['src', 'assets'];
 const OPTIONAL_ROOT_DIRS = ['public'];
 
 const BLOCKED_NAMES = new Set([
   'index.html',
   'uninstall.html',
+  'sw.js',
   'api',
   'ekopuncak-mobile',
   'ekopuncak-desktop',
@@ -111,7 +112,7 @@ function main() {
   }
 
   // 5. Verifikasi pagar keamanan pasca-salin
-  const forbiddenCheck = ['index.html', 'uninstall.html', '.env', '.env.local', 'api', 'downloads', 'ekopuncak-mobile'];
+  const forbiddenCheck = ['index.html', 'uninstall.html', 'sw.js', '.env', '.env.local', 'api', 'downloads', 'ekopuncak-mobile'];
   for (const f of forbiddenCheck) {
     if (fs.existsSync(path.join(WEB_DIST_DIR, f))) {
       throw new Error(`Pelanggaran keamanan sync-web: ${f} tidak boleh ada di web-dist!`);
