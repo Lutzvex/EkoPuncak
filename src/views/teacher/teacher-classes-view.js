@@ -16,9 +16,27 @@ EK.views = EK.views || {};
     let activeClassId = '';
     let roster = [];
     let activeSubTab = 'classes';
+    let activeDetailTab = 'roster'; // 'roster' | 'chat'
+    let pendingChatStudentId = '';
+    let classChatCtrl = null;
     let schoolOverview = null;
     let loading = true;
     let disposed = false;
+
+    const unmountClassChat = () => {
+      if (classChatCtrl) {
+        try { classChatCtrl.destroy(); } catch (e) {}
+        classChatCtrl = null;
+      }
+    };
+
+    const tr = (key, params, fallback) => {
+      if (EK.t) {
+        const val = EK.t(key, params);
+        if (val && val !== key) return val;
+      }
+      return fallback || key;
+    };
 
     const renderEmblem = (xp) => {
       if (EK.leagueEmblem && typeof EK.leagueEmblem.render === 'function') {
@@ -197,6 +215,7 @@ EK.views = EK.views || {};
     };
 
     const paint = () => {
+      unmountClassChat();
       if (disposed || (root.dataset.routeKey && root.dataset.routeKey !== 'teacher-classes')) return;
       const activeCls = classes.find((c) => c.id === activeClassId) || classes[0] || null;
       const schoolTotal = schoolOverview?.counts?.total ?? 0;
@@ -251,7 +270,12 @@ EK.views = EK.views || {};
                         <div class="tp-class-card ${isAct ? 'active' : ''}" data-select-class="${u.esc(c.id)}">
                           <div class="flex items-start justify-between gap-2">
                             <div class="min-w-0">
-                              <span class="tp-grade-chip">Kelas ${c.grade} · ${u.esc(c.academic_year || '2026/2027')}</span>
+                              <div class="flex items-center gap-1 flex-wrap">
+                                <span class="tp-grade-chip">Kelas ${c.grade} · ${u.esc(c.academic_year || '2026/2027')}</span>
+                                <span class="cc-status-badge is-locked ${c.is_chat_locked ? '' : 'hidden'}" data-tp-cls-lock="${u.esc(c.id)}">
+                                  <i data-lucide="lock" class="ic-xs"></i> ${u.esc(tr('classChat.lockedShort', null, 'Terkunci'))}
+                                </span>
+                              </div>
                               <h3 class="h-card c-ink mt-1 truncate">${u.esc(c.name)}</h3>
                             </div>
                             <button type="button" class="icon-btn" data-archive-class="${u.esc(c.id)}" title="Arsipkan Kelas">
@@ -263,7 +287,10 @@ EK.views = EK.views || {};
                               <div class="t-xs fw-7 c-muted">Kode Gabung</div>
                               <div class="tp-code-val" data-no-translate="true">${u.esc(c.join_code)}</div>
                             </div>
-                            <div class="flex gap-1">
+                            <div class="flex gap-1 flex-wrap">
+                              <button type="button" class="btn btn-secondary btn-xs" data-open-class-chat="${u.esc(c.id)}" title="${u.esc(tr('classChat.openChatBtn', null, 'Buka Chat'))}">
+                                <i data-lucide="message-square" class="ic-xs"></i> Chat
+                              </button>
                               <button type="button" class="btn btn-secondary btn-xs" data-copy-code="${u.esc(c.join_code)}" title="Salin Kode">
                                 <i data-lucide="copy" class="ic-xs"></i> Salin
                               </button>
@@ -277,22 +304,41 @@ EK.views = EK.views || {};
                     .join('')}
                 </section>
 
-                <!-- Tabel Siswa Kelas Terpilih -->
+                <!-- Detail Kelas Terpilih: Daftar Siswa & Chat Kelas Real-Time -->
                 ${
                   activeCls
                     ? `<section class="card p-5 stack-4">
                          <div class="flex items-center justify-between gap-3 flex-wrap">
                            <div>
-                             <h3 class="h-card c-ink">Daftar Siswa — ${u.esc(activeCls.name)} (${roster.length} siswa)</h3>
-                             <p class="t-xs fw-6 c-muted">Kode Gabung: <strong data-no-translate="true">${u.esc(activeCls.join_code)}</strong> · Klik "Detail Progres" untuk melihat rincian bab &amp; PDF siswa.</p>
+                             <h3 class="h-card c-ink">${u.esc(activeCls.name)} · Kelas ${activeCls.grade} (${roster.length} siswa)</h3>
+                             <p class="t-xs fw-6 c-muted">Kode Gabung: <strong data-no-translate="true">${u.esc(activeCls.join_code)}</strong> · Pantau progres siswa atau kelola Diskusi Kelas &amp; Chat Privat.</p>
                            </div>
-                           <button type="button" id="tpRefreshRosterBtn" class="btn btn-secondary btn-xs">
-                             <i data-lucide="refresh-cw" class="ic-xs"></i> Muat Ulang
-                           </button>
+                           <div class="flex items-center gap-2 flex-wrap">
+                             <div class="tp-subtab-bar" role="tablist">
+                               <button type="button" role="tab" aria-selected="${activeDetailTab === 'roster' ? 'true' : 'false'}" class="tp-subtab-btn ${activeDetailTab === 'roster' ? 'active' : ''}" data-tp-cls-detail-tab="roster">
+                                 <i data-lucide="users" class="ic-xs"></i>
+                                 <span>${u.esc(tr('classChat.detailTabRoster', null, 'Daftar Siswa'))}</span>
+                                 <span class="tp-subtab-cnt">${roster.length}</span>
+                               </button>
+                               <button type="button" role="tab" aria-selected="${activeDetailTab === 'chat' ? 'true' : 'false'}" class="tp-subtab-btn ${activeDetailTab === 'chat' ? 'active' : ''}" data-tp-cls-detail-tab="chat">
+                                 <i data-lucide="messages-square" class="ic-xs"></i>
+                                 <span>${u.esc(tr('classChat.detailTabChat', null, 'Chat Kelas'))}</span>
+                               </button>
+                             </div>
+                             ${
+                               activeDetailTab === 'roster'
+                                 ? `<button type="button" id="tpRefreshRosterBtn" class="btn btn-secondary btn-xs">
+                                      <i data-lucide="refresh-cw" class="ic-xs"></i> Muat Ulang
+                                    </button>`
+                                 : ''
+                             }
+                           </div>
                          </div>
 
                          ${
-                           loading
+                           activeDetailTab === 'chat'
+                             ? `<div id="tpClassChatMount"></div>`
+                             : loading
                              ? `<div class="t-sm fw-7 c-muted p-4 text-center">Memuat daftar siswa…</div>`
                              : !roster.length
                                ? `<div class="tp-empty-mini">
@@ -341,7 +387,10 @@ EK.views = EK.views || {};
                                                   <div class="t-xs fw-6 c-muted">${st.completed_pdfs.length} PDF · ${st.completed_videos.length} Vid</div>
                                                 </td>
                                                 <td style="text-align:right;white-space:nowrap">
-                                                  <button type="button" class="btn btn-secondary btn-xs" data-detail-student="${u.esc(st.student_id)}">Lihat Detail Progres</button>
+                                                  <button type="button" class="btn btn-secondary btn-xs" data-chat-student="${u.esc(st.student_id)}" title="Chat Privat dengan ${u.esc(st.full_name)}">
+                                                    <i data-lucide="message-circle" class="ic-xs"></i> Chat
+                                                  </button>
+                                                  <button type="button" class="btn btn-secondary btn-xs" style="margin-left:4px" data-detail-student="${u.esc(st.student_id)}">Lihat Detail Progres</button>
                                                   <button type="button" class="btn btn-xs" style="background:#FEF2F2;color:#DC2626;border:1px solid #FECACA;margin-left:4px" data-remove-student="${u.esc(st.student_id)}" title="Keluarkan dari kelas">Keluarkan</button>
                                                 </td>
                                               </tr>`
@@ -422,6 +471,43 @@ EK.views = EK.views || {};
         });
       });
 
+      u.$$('[data-tp-cls-detail-tab]', root).forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const next = btn.getAttribute('data-tp-cls-detail-tab');
+          if ((next === 'roster' || next === 'chat') && next !== activeDetailTab) {
+            pendingChatStudentId = '';
+            activeDetailTab = next;
+            paint();
+          }
+        });
+      });
+
+      u.$$('[data-open-class-chat]', root).forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const cid = btn.getAttribute('data-open-class-chat');
+          if (!cid) return;
+          pendingChatStudentId = '';
+          activeDetailTab = 'chat';
+          if (cid !== activeClassId) {
+            activeClassId = cid;
+            loadRoster();
+          } else {
+            paint();
+          }
+        });
+      });
+
+      u.$$('[data-chat-student]', root).forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const sid = btn.getAttribute('data-chat-student');
+          if (!sid) return;
+          pendingChatStudentId = sid;
+          activeDetailTab = 'chat';
+          paint();
+        });
+      });
+
       u.$$('[data-detail-student]', root).forEach((btn) => {
         btn.addEventListener('click', () => {
           const st = roster.find((s) => s.student_id === btn.getAttribute('data-detail-student'));
@@ -442,6 +528,30 @@ EK.views = EK.views || {};
       });
 
       u.icons(root);
+
+      if (activeSubTab === 'classes' && activeCls && activeDetailTab === 'chat' && EK.classChatPanel) {
+        const chatMount = u.$('#tpClassChatMount', root);
+        if (chatMount) {
+          if (loading) {
+            chatMount.innerHTML = `<div class="t-sm fw-7 c-muted p-4 text-center">${u.esc(tr('classChat.loading', null, 'Memuat percakapan…'))}</div>`;
+          } else {
+            const initSid = pendingChatStudentId;
+            pendingChatStudentId = '';
+            classChatCtrl = EK.classChatPanel.mount(chatMount, {
+              classObj: activeCls,
+              user: store.get().user || user,
+              roster,
+              initialMode: initSid ? 'private' : 'group',
+              initialStudentId: initSid,
+              onLockChanged: (locked) => {
+                activeCls.is_chat_locked = locked;
+                const lockBadge = u.$(`[data-tp-cls-lock="${activeCls.id}"]`, root);
+                if (lockBadge) lockBadge.classList.toggle('hidden', !locked);
+              },
+            });
+          }
+        }
+      }
     };
 
     const loadRoster = async () => {
@@ -493,6 +603,7 @@ EK.views = EK.views || {};
     }
     return () => {
       disposed = true;
+      unmountClassChat();
     };
   };
 })();

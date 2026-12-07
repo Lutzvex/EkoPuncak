@@ -53,6 +53,7 @@ window.EK = window.EkoPuncak;
       teacherAssignments: 'teacher_assignments',
       assignmentSubmissions: 'assignment_submissions',
       classAnnouncements: 'class_announcements',
+      classMessages: 'class_messages',
     }),
   });
 })();
