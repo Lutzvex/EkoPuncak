@@ -838,9 +838,14 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         badge: 'Pratinjau Read-Only · Widget Android',
         badgeClass: 'is-emerald',
         title: 'Widget Layar Utama Android "Raka" (4 Ekspresi)',
-        html: `
+        html: (() => {
+          const dlCfg = window.EKOPUNCAK_DOWNLOADS || {};
+          const androidVer = String(dlCfg.version || 'v1.4.0');
+          const androidUrl = String(dlCfg.androidApkUrl || '');
+          const androidFile = (androidUrl ? androidUrl.split('/').pop().split('?')[0] : '') || `EkoPuncak-${androidVer}.apk`;
+          return `
           <p class="lp-fp-intro">
-            Khusus aplikasi Android <b>EkoPuncak v1.5.0</b>, pasang Widget Raka ukuran <b>Small, Medium, atau Large</b> di Home Screen dalam 1 ketuk untuk memantau streak dan target XP harianmu.
+            Khusus aplikasi Android <b>EkoPuncak ${u.esc(androidVer)}</b>, pasang Widget Raka ukuran <b>Small, Medium, atau Large</b> di Home Screen dalam 1 ketuk untuk memantau streak dan target XP harianmu.
           </p>
           <div class="lp-fp-widget-grid">
             <div class="lp-fp-widget-tile">
@@ -862,9 +867,10 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           </div>
           <div class="lp-fp-note">
             <i data-lucide="smartphone" class="ic-xs"></i>
-            <span>Unduh <b>EkoPuncak-v1.5.0.apk</b> di bagian Unduh App untuk mengaktifkan Soluna 3D, Widget Raka &amp; Live Voice di HP Android.</span>
+            <span>Unduh <b>${u.esc(androidFile)}</b> di bagian Unduh App untuk mengaktifkan Widget Raka &amp; Live Voice EkoTutor AI di HP Android.</span>
           </div>
-        `,
+        `;
+        })(),
       },
     };
 

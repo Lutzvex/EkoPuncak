@@ -68,7 +68,7 @@ jobs:
           - os: windows-latest
             label: Windows x64
             builder_args: --win --x64
-          - os: macos-14
+          - os: macos-latest
             label: macOS arm64 & x64
             builder_args: --mac --arm64 --x64
           - os: ubuntu-latest
