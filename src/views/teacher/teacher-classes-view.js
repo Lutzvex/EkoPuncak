@@ -16,9 +16,11 @@ EK.views = EK.views || {};
     let activeClassId = '';
     let roster = [];
     let activeSubTab = 'classes';
-    let activeDetailTab = 'roster'; // 'roster' | 'chat'
+    let activeDetailTab = 'roster'; // 'roster' | 'chat' | 'live'
     let pendingChatStudentId = '';
     let classChatCtrl = null;
+    let classLiveCtrl = null;
+    let liveSessionsByClass = new Map();
     let schoolOverview = null;
     let loading = true;
     let disposed = false;
@@ -27,6 +29,13 @@ EK.views = EK.views || {};
       if (classChatCtrl) {
         try { classChatCtrl.destroy(); } catch (e) {}
         classChatCtrl = null;
+      }
+    };
+
+    const unmountClassLive = () => {
+      if (classLiveCtrl) {
+        try { classLiveCtrl.destroy(); } catch (e) {}
+        classLiveCtrl = null;
       }
     };
 
@@ -216,6 +225,7 @@ EK.views = EK.views || {};
 
     const paint = () => {
       unmountClassChat();
+      unmountClassLive();
       if (disposed || (root.dataset.routeKey && root.dataset.routeKey !== 'teacher-classes')) return;
       const activeCls = classes.find((c) => c.id === activeClassId) || classes[0] || null;
       const schoolTotal = schoolOverview?.counts?.total ?? 0;
@@ -272,6 +282,9 @@ EK.views = EK.views || {};
                             <div class="min-w-0">
                               <div class="flex items-center gap-1 flex-wrap">
                                 <span class="tp-grade-chip">Kelas ${c.grade} · ${u.esc(c.academic_year || '2026/2027')}</span>
+                                <span class="cl-live-pill is-sm ${liveSessionsByClass.has(c.id) ? '' : 'hidden'}" data-tp-cls-live="${u.esc(c.id)}">
+                                  <span class="cl-live-pulse"></span> LIVE
+                                </span>
                                 <span class="cc-status-badge is-locked ${c.is_chat_locked ? '' : 'hidden'}" data-tp-cls-lock="${u.esc(c.id)}">
                                   <i data-lucide="lock" class="ic-xs"></i> ${u.esc(tr('classChat.lockedShort', null, 'Terkunci'))}
                                 </span>
@@ -288,6 +301,9 @@ EK.views = EK.views || {};
                               <div class="tp-code-val" data-no-translate="true">${u.esc(c.join_code)}</div>
                             </div>
                             <div class="flex gap-1 flex-wrap">
+                              <button type="button" class="btn btn-secondary btn-xs" data-open-class-live="${u.esc(c.id)}" title="${u.esc(tr('classLive.tabLabel', null, 'Kelas Live'))}">
+                                <i data-lucide="video" class="ic-xs"></i> Live
+                              </button>
                               <button type="button" class="btn btn-secondary btn-xs" data-open-class-chat="${u.esc(c.id)}" title="${u.esc(tr('classChat.openChatBtn', null, 'Buka Chat'))}">
                                 <i data-lucide="message-square" class="ic-xs"></i> Chat
                               </button>
@@ -324,6 +340,11 @@ EK.views = EK.views || {};
                                  <i data-lucide="messages-square" class="ic-xs"></i>
                                  <span>${u.esc(tr('classChat.detailTabChat', null, 'Chat Kelas'))}</span>
                                </button>
+                               <button type="button" role="tab" aria-selected="${activeDetailTab === 'live' ? 'true' : 'false'}" class="tp-subtab-btn ${activeDetailTab === 'live' ? 'active' : ''}" data-tp-cls-detail-tab="live">
+                                 <i data-lucide="video" class="ic-xs"></i>
+                                 <span>${u.esc(tr('classLive.tabLabel', null, 'Kelas Live'))}</span>
+                                 <span class="cl-live-dot ${liveSessionsByClass.has(activeCls.id) ? '' : 'hidden'}" data-tp-live-tab-dot></span>
+                               </button>
                              </div>
                              ${
                                activeDetailTab === 'roster'
@@ -338,7 +359,9 @@ EK.views = EK.views || {};
                          ${
                            activeDetailTab === 'chat'
                              ? `<div id="tpClassChatMount"></div>`
-                             : loading
+                             : activeDetailTab === 'live'
+                               ? `<div id="tpClassLiveMount"></div>`
+                               : loading
                              ? `<div class="t-sm fw-7 c-muted p-4 text-center">Memuat daftar siswa…</div>`
                              : !roster.length
                                ? `<div class="tp-empty-mini">
@@ -474,9 +497,25 @@ EK.views = EK.views || {};
       u.$$('[data-tp-cls-detail-tab]', root).forEach((btn) => {
         btn.addEventListener('click', () => {
           const next = btn.getAttribute('data-tp-cls-detail-tab');
-          if ((next === 'roster' || next === 'chat') && next !== activeDetailTab) {
+          if ((next === 'roster' || next === 'chat' || next === 'live') && next !== activeDetailTab) {
             pendingChatStudentId = '';
             activeDetailTab = next;
+            paint();
+          }
+        });
+      });
+
+      u.$$('[data-open-class-live]', root).forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const cid = btn.getAttribute('data-open-class-live');
+          if (!cid) return;
+          pendingChatStudentId = '';
+          activeDetailTab = 'live';
+          if (cid !== activeClassId) {
+            activeClassId = cid;
+            loadRoster();
+          } else {
             paint();
           }
         });
@@ -551,6 +590,30 @@ EK.views = EK.views || {};
             });
           }
         }
+      } else if (activeSubTab === 'classes' && activeCls && activeDetailTab === 'live' && EK.classLivePanel) {
+        const liveMount = u.$('#tpClassLiveMount', root);
+        if (liveMount) {
+          if (loading) {
+            liveMount.innerHTML = `<div class="t-sm fw-7 c-muted p-4 text-center">${u.esc(tr('classLive.loading', null, 'Memuat status Kelas Live…'))}</div>`;
+          } else {
+            classLiveCtrl = EK.classLivePanel.mount(liveMount, {
+              classObj: activeCls,
+              user: store.get().user || user,
+              roster,
+              onSessionStateChanged: (sess) => {
+                if (sess && sess.status === 'live') {
+                  liveSessionsByClass.set(activeCls.id, sess);
+                } else {
+                  liveSessionsByClass.delete(activeCls.id);
+                }
+                const liveBadge = u.$(`[data-tp-cls-live="${activeCls.id}"]`, root);
+                if (liveBadge) liveBadge.classList.toggle('hidden', !liveSessionsByClass.has(activeCls.id));
+                const liveDot = u.$('[data-tp-live-tab-dot]', root);
+                if (liveDot) liveDot.classList.toggle('hidden', !liveSessionsByClass.has(activeCls.id));
+              },
+            });
+          }
+        }
       }
     };
 
@@ -585,6 +648,14 @@ EK.views = EK.views || {};
           activeClassId = classes[0]?.id || '';
         }
         roster = activeClassId ? await ts.getClassStudentsWithProgress(activeClassId) : [];
+        if (classes.length && EK.classLiveService) {
+          const liveRes = await EK.classLiveService.fetchActiveSessionsForClasses(classes.map((c) => c.id));
+          if (!disposed && liveRes && liveRes.ok && liveRes.map) {
+            liveSessionsByClass = liveRes.map;
+          }
+        } else {
+          liveSessionsByClass.clear();
+        }
       } finally {
         loading = false;
         if (EK.onboarding && typeof EK.onboarding.syncTeacherContext === 'function') {
@@ -604,6 +675,7 @@ EK.views = EK.views || {};
     return () => {
       disposed = true;
       unmountClassChat();
+      unmountClassLive();
     };
   };
 })();

@@ -20,9 +20,14 @@ EK.views = EK.views || {};
     let studentFeed = { classes: [], assignments: [], submissions: [], announcements: [] };
     let isLoadingClasses = true;
     let selectedClassId = '';
-    let classDetailTab = 'chat'; // 'chat' | 'info'
+    let classDetailTab = 'chat'; // 'chat' | 'live' | 'info'
     let showJoinAnotherForm = false;
     let classChatCtrl = null;
+    let classLiveCtrl = null;
+    let liveBannerCtrl = null;
+    let unsubLiveOverview = null;
+    let liveSessionsByClass = new Map();
+    let myAttendanceBySession = new Map();
 
     let rooms = [];
     let isLoadingRooms = true;
@@ -42,12 +47,166 @@ EK.views = EK.views || {};
       }
     };
 
+    const unmountClassLive = () => {
+      if (classLiveCtrl) {
+        try { classLiveCtrl.destroy(); } catch (e) {}
+        classLiveCtrl = null;
+      }
+    };
+
+    const unmountLiveBanner = () => {
+      if (liveBannerCtrl) {
+        try { liveBannerCtrl.destroy(); } catch (e) {}
+        liveBannerCtrl = null;
+      }
+    };
+
+    const stopLiveOverview = () => {
+      if (unsubLiveOverview) {
+        try { unsubLiveOverview(); } catch (e) {}
+        unsubLiveOverview = null;
+      }
+    };
+
+    const syncLiveBadgesDom = () => {
+      const joinedClasses = Array.isArray(studentFeed.classes) ? studentFeed.classes : [];
+      joinedClasses.forEach((c) => {
+        const badge = u.$(`[data-room-cls-live="${c.id}"]`, root);
+        if (badge) badge.classList.toggle('hidden', !liveSessionsByClass.has(c.id));
+      });
+      const tabDot = u.$('[data-room-live-tab-dot]', root);
+      if (tabDot) {
+        tabDot.classList.toggle('hidden', !(selectedClassId && liveSessionsByClass.has(selectedClassId)));
+      }
+    };
+
+    const mountLiveBannerForClass = (activeCls) => {
+      unmountLiveBanner();
+      const slot = u.$('#roomLiveBannerSlot', root);
+      if (!slot) return;
+      if (!activeCls || classDetailTab === 'live' || !EK.classLivePanel) {
+        slot.innerHTML = '';
+        slot.classList.add('hidden');
+        return;
+      }
+      const sess = liveSessionsByClass.get(activeCls.id) || null;
+      if (!sess || sess.status !== 'live') {
+        slot.innerHTML = '';
+        slot.classList.add('hidden');
+        return;
+      }
+      const myAtt = myAttendanceBySession.get(sess.id) || null;
+      liveBannerCtrl = EK.classLivePanel.renderStudentLiveBanner(slot, {
+        session: sess,
+        classObj: activeCls,
+        user: store.get().user,
+        myAttendance: myAtt,
+        onAttendanceRecorded: (att) => {
+          if (att && att.session_id) {
+            myAttendanceBySession.set(att.session_id, att);
+          } else if (att) {
+            myAttendanceBySession.set(sess.id, att);
+          }
+          if (!destroyed) {
+            mountLiveBannerForClass(activeCls);
+            if (classLiveCtrl && typeof classLiveCtrl.syncExternalAttendance === 'function') {
+              classLiveCtrl.syncExternalAttendance(att);
+            }
+          }
+        },
+      });
+    };
+
+    const startLiveOverview = (classIds) => {
+      stopLiveOverview();
+      const liveSvc = EK.classLiveService;
+      if (destroyed || activeRoom || lobbySection !== 'classes' || !liveSvc) return;
+      const ids = Array.isArray(classIds) ? classIds.filter(Boolean) : [];
+      if (!ids.length) return;
+
+      unsubLiveOverview = liveSvc.subscribeClassesLiveOverview(ids, {
+        onSessionChange: async (payload) => {
+          if (destroyed || !payload) return;
+          const evt = payload.eventType;
+          const nextRow = payload.new || null;
+          const oldRow = payload.old || null;
+          const cid = String((nextRow && nextRow.class_id) || (oldRow && oldRow.class_id) || '');
+          if (!cid) return;
+
+          const hadLive = liveSessionsByClass.has(cid);
+          if (evt === 'DELETE') {
+            liveSessionsByClass.delete(cid);
+          } else if (nextRow) {
+            if (nextRow.status === 'live') {
+              liveSessionsByClass.set(cid, nextRow);
+              const curUser = store.get().user || {};
+              if (curUser.id && !myAttendanceBySession.has(nextRow.id)) {
+                const attRes = await liveSvc.fetchMyAttendance(nextRow.id, curUser.id);
+                if (!destroyed && attRes && attRes.ok && attRes.attendance) {
+                  myAttendanceBySession.set(nextRow.id, attRes.attendance);
+                }
+              }
+            } else {
+              const prev = liveSessionsByClass.get(cid);
+              if (!prev || prev.id === nextRow.id) {
+                liveSessionsByClass.delete(cid);
+              }
+            }
+          }
+
+          if (destroyed || activeRoom || lobbySection !== 'classes') return;
+          syncLiveBadgesDom();
+
+          if (cid === selectedClassId) {
+            const activeCls = (studentFeed.classes || []).find((c) => c.id === selectedClassId) || null;
+            mountLiveBannerForClass(activeCls);
+            if (hadLive && !liveSessionsByClass.has(cid) && classDetailTab !== 'live') {
+              const endedMsg =
+                (EK.t && EK.t('classLive.endedByTeacherToast') !== 'classLive.endedByTeacherToast'
+                  ? EK.t('classLive.endedByTeacherToast')
+                  : null) || 'Sesi Kelas Live telah diakhiri oleh Guru.';
+              u.toast(endedMsg, { type: 'info' });
+            }
+          }
+        },
+      });
+    };
+
+    const refreshLiveOverviewState = async () => {
+      const liveSvc = EK.classLiveService;
+      const clsList = Array.isArray(studentFeed.classes) ? studentFeed.classes : [];
+      if (!liveSvc || !clsList.length) {
+        liveSessionsByClass.clear();
+        stopLiveOverview();
+        return;
+      }
+      const classIds = clsList.map((c) => c.id);
+      const res = await liveSvc.fetchActiveSessionsForClasses(classIds);
+      if (destroyed) return;
+      if (res && res.ok && res.map) {
+        liveSessionsByClass = res.map;
+      }
+      const curUser = store.get().user || {};
+      const selSess = selectedClassId ? liveSessionsByClass.get(selectedClassId) : null;
+      if (selSess && curUser.id && !myAttendanceBySession.has(selSess.id)) {
+        const myAttRes = await liveSvc.fetchMyAttendance(selSess.id, curUser.id);
+        if (!destroyed && myAttRes && myAttRes.ok && myAttRes.attendance) {
+          myAttendanceBySession.set(selSess.id, myAttRes.attendance);
+        }
+      }
+      if (!destroyed && !activeRoom && lobbySection === 'classes') {
+        startLiveOverview(classIds);
+      }
+    };
+
     const loadStudentClasses = async (silent = false) => {
       const ts = EK.teacherService;
       const curUser = store.get().user || {};
       if (!ts || !curUser.id || curUser.role === 'teacher') {
         isLoadingClasses = false;
         studentFeed = { classes: [], assignments: [], submissions: [], announcements: [] };
+        liveSessionsByClass.clear();
+        stopLiveOverview();
         return;
       }
       if (!silent) {
@@ -62,6 +221,7 @@ EK.views = EK.views || {};
         if (!selectedClassId || !clsList.some((c) => c.id === selectedClassId)) {
           selectedClassId = clsList[0] ? clsList[0].id : '';
         }
+        await refreshLiveOverviewState();
       } catch (e) {
         if (!destroyed && !silent) {
           studentFeed = { classes: [], assignments: [], submissions: [], announcements: [] };
@@ -198,6 +358,9 @@ EK.views = EK.views || {};
       stopRoomSubscriptions();
       pomoRunning = false;
       activeRoom = null;
+      if (lobbySection === 'classes' && (studentFeed.classes || []).length) {
+        startLiveOverview((studentFeed.classes || []).map((c) => c.id));
+      }
       render();
       loadRooms();
       u.toast(`Room "${closedName}" telah ditutup oleh Host`, {
@@ -347,6 +510,9 @@ EK.views = EK.views || {};
       }
 
       unmountClassChat();
+      unmountClassLive();
+      unmountLiveBanner();
+      stopLiveOverview();
       activeRoom = joined;
       pomoRunning = false;
       pomoSec = 25 * 60;
@@ -387,6 +553,9 @@ EK.views = EK.views || {};
       }
 
       activeRoom = null;
+      if (lobbySection === 'classes' && (studentFeed.classes || []).length) {
+        startLiveOverview((studentFeed.classes || []).map((c) => c.id));
+      }
       render();
       loadRooms();
       u.toast(amHost ? `Room "${roomName}" berhasil ditutup` : `Keluar dari Study Room "${roomName}"`, {
@@ -492,6 +661,9 @@ EK.views = EK.views || {};
           rooms = [created, ...rooms];
         }
         unmountClassChat();
+        unmountClassLive();
+        unmountLiveBanner();
+        stopLiveOverview();
         activeRoom = created;
         pomoRunning = false;
         pomoSec = 25 * 60;
@@ -691,6 +863,8 @@ EK.views = EK.views || {};
 
     const renderLobby = () => {
       unmountClassChat();
+      unmountClassLive();
+      unmountLiveBanner();
       const t = (k, p, fb) => {
         if (EK.t) {
           const val = EK.t(k, p);
@@ -793,7 +967,10 @@ EK.views = EK.views || {};
                               <button type="button" class="room-class-card ${isAct ? 'active' : ''}" data-room-pick-class="${u.esc(c.id)}">
                                 <div class="flex items-center justify-between gap-2 mb-2">
                                   <span class="tp-grade-chip">${u.esc(t('common.gradeLabel', { grade: c.grade }))}</span>
-                                  <div class="flex items-center gap-1">
+                                  <div class="flex items-center gap-1 flex-wrap justify-end">
+                                    <span class="cl-live-pill is-sm ${liveSessionsByClass.has(c.id) ? '' : 'hidden'}" data-room-cls-live="${u.esc(c.id)}">
+                                      <span class="cl-live-pulse"></span> LIVE
+                                    </span>
                                     <span class="cc-status-badge is-locked ${c.is_chat_locked ? '' : 'hidden'}" data-room-cls-lock="${u.esc(c.id)}">
                                       <i data-lucide="lock" class="ic-xs"></i> ${u.esc(t('classChat.lockedShort', null, 'Terkunci'))}
                                     </span>
@@ -831,62 +1008,71 @@ EK.views = EK.views || {};
                     ${
                       activeCls
                         ? `<section class="card p-5 stack-4">
-                             <div class="flex items-center justify-between gap-3 flex-wrap">
-                               <div class="flex items-center gap-3 min-w-0">
-                                 ${
-                                   EK.teacherAvatar
-                                     ? EK.teacherAvatar.render(
-                                         {
-                                           role: 'teacher',
-                                           name: activeCls.teacher_name,
-                                           teacherAvatarBg: activeCls.teacher_avatar_bg,
-                                           avatarUrl: activeCls.teacher_avatar_url,
-                                           avatarConfig: activeCls.teacher_avatar_config,
-                                         },
-                                         42,
-                                         { showBadge: true }
-                                       )
-                                     : ''
-                                 }
-                                 <div class="min-w-0">
-                                   <div class="flex items-center gap-2 flex-wrap">
-                                     <h3 class="h-card c-ink truncate">${u.esc(activeCls.name)}</h3>
-                                     <span class="tp-grade-chip">${u.esc(t('common.gradeLabel', { grade: activeCls.grade }))}</span>
+                               <div id="roomLiveBannerSlot" class="hidden"></div>
+
+                               <div class="flex items-center justify-between gap-3 flex-wrap">
+                                 <div class="flex items-center gap-3 min-w-0">
+                                   ${
+                                     EK.teacherAvatar
+                                       ? EK.teacherAvatar.render(
+                                           {
+                                             role: 'teacher',
+                                             name: activeCls.teacher_name,
+                                             teacherAvatarBg: activeCls.teacher_avatar_bg,
+                                             avatarUrl: activeCls.teacher_avatar_url,
+                                             avatarConfig: activeCls.teacher_avatar_config,
+                                           },
+                                           42,
+                                           { showBadge: true }
+                                         )
+                                       : ''
+                                   }
+                                   <div class="min-w-0">
+                                     <div class="flex items-center gap-2 flex-wrap">
+                                       <h3 class="h-card c-ink truncate">${u.esc(activeCls.name)}</h3>
+                                       <span class="tp-grade-chip">${u.esc(t('common.gradeLabel', { grade: activeCls.grade }))}</span>
+                                     </div>
+                                     <div class="flex items-center gap-2 flex-wrap mt-1">
+                                       <span class="t-xs fw-7 c-muted" data-no-translate="true">${u.esc(activeCls.teacher_name || t('common.teacher', null, 'Guru'))}</span>
+                                       ${
+                                         ts && typeof ts.renderVerificationBadgeHtml === 'function'
+                                           ? ts.renderVerificationBadgeHtml(
+                                               {
+                                                 verificationStatus: activeCls.teacher_verification_status,
+                                                 teacherAsnType: activeCls.teacher_asn_type,
+                                               },
+                                               { compact: true }
+                                             )
+                                           : ''
+                                       }
+                                     </div>
                                    </div>
-                                   <div class="flex items-center gap-2 flex-wrap mt-1">
-                                     <span class="t-xs fw-7 c-muted" data-no-translate="true">${u.esc(activeCls.teacher_name || t('common.teacher', null, 'Guru'))}</span>
-                                     ${
-                                       ts && typeof ts.renderVerificationBadgeHtml === 'function'
-                                         ? ts.renderVerificationBadgeHtml(
-                                             {
-                                               verificationStatus: activeCls.teacher_verification_status,
-                                               teacherAsnType: activeCls.teacher_asn_type,
-                                             },
-                                             { compact: true }
-                                           )
-                                         : ''
-                                     }
-                                   </div>
+                                 </div>
+
+                                 <div class="tp-subtab-bar" role="tablist">
+                                   <button type="button" role="tab" aria-selected="${classDetailTab === 'chat' ? 'true' : 'false'}" class="tp-subtab-btn ${classDetailTab === 'chat' ? 'active' : ''}" data-room-cls-tab="chat">
+                                     <i data-lucide="messages-square" class="ic-xs"></i>
+                                     <span>${u.esc(t('classChat.detailTabChat', null, 'Chat Kelas'))}</span>
+                                   </button>
+                                   <button type="button" role="tab" aria-selected="${classDetailTab === 'live' ? 'true' : 'false'}" class="tp-subtab-btn ${classDetailTab === 'live' ? 'active' : ''}" data-room-cls-tab="live">
+                                     <i data-lucide="video" class="ic-xs"></i>
+                                     <span>${u.esc(t('classLive.tabLabel', null, 'Kelas Live'))}</span>
+                                     <span class="cl-live-dot ${liveSessionsByClass.has(activeCls.id) ? '' : 'hidden'}" data-room-live-tab-dot></span>
+                                   </button>
+                                   <button type="button" role="tab" aria-selected="${classDetailTab === 'info' ? 'true' : 'false'}" class="tp-subtab-btn ${classDetailTab === 'info' ? 'active' : ''}" data-room-cls-tab="info">
+                                     <i data-lucide="clipboard-list" class="ic-xs"></i>
+                                     <span>${u.esc(t('classChat.detailTabInfo', null, 'Tugas & Pengumuman'))}</span>
+                                     <span class="tp-subtab-cnt">${activeClassAsg.length + activeClassAnn.length}</span>
+                                   </button>
                                  </div>
                                </div>
 
-                               <div class="tp-subtab-bar" role="tablist">
-                                 <button type="button" role="tab" aria-selected="${classDetailTab === 'chat' ? 'true' : 'false'}" class="tp-subtab-btn ${classDetailTab === 'chat' ? 'active' : ''}" data-room-cls-tab="chat">
-                                   <i data-lucide="messages-square" class="ic-xs"></i>
-                                   <span>${u.esc(t('classChat.detailTabChat', null, 'Chat Kelas'))}</span>
-                                 </button>
-                                 <button type="button" role="tab" aria-selected="${classDetailTab === 'info' ? 'true' : 'false'}" class="tp-subtab-btn ${classDetailTab === 'info' ? 'active' : ''}" data-room-cls-tab="info">
-                                   <i data-lucide="clipboard-list" class="ic-xs"></i>
-                                   <span>${u.esc(t('classChat.detailTabInfo', null, 'Tugas & Pengumuman'))}</span>
-                                   <span class="tp-subtab-cnt">${activeClassAsg.length + activeClassAnn.length}</span>
-                                 </button>
-                               </div>
-                             </div>
-
-                             ${
-                               classDetailTab === 'chat'
-                                 ? `<div id="roomClassChatMount"></div>`
-                                 : `<div class="stack-4">
+                               ${
+                                 classDetailTab === 'chat'
+                                   ? `<div id="roomClassChatMount"></div>`
+                                   : classDetailTab === 'live'
+                                     ? `<div id="roomClassLiveMount"></div>`
+                                     : `<div class="stack-4">
                                       <div class="stack-2">
                                         <div class="fw-8 t-sm c-ink">${u.esc(t('nav.teacherAssignments', null, 'Tugas & Ujian Kuis'))} (${activeClassAsg.length})</div>
                                         ${
@@ -946,6 +1132,10 @@ EK.views = EK.views || {};
 
         u.icons(root);
 
+        if (activeCls) {
+          mountLiveBannerForClass(activeCls);
+        }
+
         if (activeCls && classDetailTab === 'chat' && EK.classChatPanel) {
           const mountEl = u.$('#roomClassChatMount', root);
           if (mountEl) {
@@ -956,6 +1146,23 @@ EK.views = EK.views || {};
                 activeCls.is_chat_locked = locked;
                 const badge = u.$(`[data-room-cls-lock="${activeCls.id}"]`, root);
                 if (badge) badge.classList.toggle('hidden', !locked);
+              },
+            });
+          }
+        } else if (activeCls && classDetailTab === 'live' && EK.classLivePanel) {
+          const liveMount = u.$('#roomClassLiveMount', root);
+          if (liveMount) {
+            classLiveCtrl = EK.classLivePanel.mount(liveMount, {
+              classObj: activeCls,
+              user: store.get().user,
+              onSessionStateChanged: (sess, myAtt) => {
+                if (sess && sess.status === 'live') {
+                  liveSessionsByClass.set(activeCls.id, sess);
+                  if (myAtt) myAttendanceBySession.set(sess.id, myAtt);
+                } else {
+                  liveSessionsByClass.delete(activeCls.id);
+                }
+                syncLiveBadgesDom();
               },
             });
           }
@@ -1306,8 +1513,16 @@ EK.views = EK.views || {};
       const next = btn.getAttribute('data-room-section');
       if ((next === 'classes' || next === 'study') && next !== lobbySection) {
         unmountClassChat();
+        unmountClassLive();
+        unmountLiveBanner();
+        if (next === 'study') {
+          stopLiveOverview();
+        }
         lobbySection = next;
         render();
+        if (next === 'classes' && (studentFeed.classes || []).length) {
+          startLiveOverview((studentFeed.classes || []).map((c) => c.id));
+        }
       }
     });
 
@@ -1316,19 +1531,31 @@ EK.views = EK.views || {};
       render();
     });
 
-    u.on(root, 'click', '[data-room-pick-class]', (_, btn) => {
+    u.on(root, 'click', '[data-room-pick-class]', async (_, btn) => {
       const cid = btn.getAttribute('data-room-pick-class');
       if (cid && cid !== selectedClassId) {
         unmountClassChat();
+        unmountClassLive();
+        unmountLiveBanner();
         selectedClassId = cid;
-        render();
+        const sess = liveSessionsByClass.get(cid);
+        const curUser = store.get().user || {};
+        if (sess && curUser.id && !myAttendanceBySession.has(sess.id) && EK.classLiveService) {
+          const attRes = await EK.classLiveService.fetchMyAttendance(sess.id, curUser.id);
+          if (!destroyed && attRes && attRes.ok && attRes.attendance) {
+            myAttendanceBySession.set(sess.id, attRes.attendance);
+          }
+        }
+        if (!destroyed) render();
       }
     });
 
     u.on(root, 'click', '[data-room-cls-tab]', (_, btn) => {
       const nextTab = btn.getAttribute('data-room-cls-tab');
-      if ((nextTab === 'chat' || nextTab === 'info') && nextTab !== classDetailTab) {
+      if ((nextTab === 'chat' || nextTab === 'live' || nextTab === 'info') && nextTab !== classDetailTab) {
         unmountClassChat();
+        unmountClassLive();
+        unmountLiveBanner();
         classDetailTab = nextTab;
         render();
       }
@@ -1506,17 +1733,26 @@ EK.views = EK.views || {};
     const unsubGrade = store.on('grade', () => {
       if (destroyed) return;
       unmountClassChat();
+      unmountClassLive();
+      unmountLiveBanner();
+      stopLiveOverview();
       stopRoomSubscriptions();
       pomoRunning = false;
       activeRoom = null;
       roomChapterId = resolveGradeChapterId(null, getMyGrade());
       render();
       loadRooms();
+      if (lobbySection === 'classes' && (studentFeed.classes || []).length) {
+        startLiveOverview((studentFeed.classes || []).map((c) => c.id));
+      }
     });
 
     return () => {
       destroyed = true;
       unmountClassChat();
+      unmountClassLive();
+      unmountLiveBanner();
+      stopLiveOverview();
       stopRoomSubscriptions();
       if (unsubLobbyRt) {
         try { unsubLobbyRt(); } catch (e) {}

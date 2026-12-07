@@ -408,6 +408,25 @@ function registerAuthIpcHandlers() {
     }
   });
 
+  ipcMain.handle('ekopuncak:open-meeting-url', async (_event, rawUrl) => {
+    const validUrl = validateAllowedMeetingUrl(rawUrl);
+    if (!validUrl) {
+      return {
+        ok: false,
+        error: 'Tautan rapat tidak diizinkan. Gunakan HTTPS Google Meet, Zoom, Microsoft Teams, atau LiveKit.',
+      };
+    }
+    try {
+      await shell.openExternal(validUrl);
+      return { ok: true };
+    } catch (err) {
+      return {
+        ok: false,
+        error: (err && err.message) || 'Gagal membuka browser bawaan untuk ruang rapat.',
+      };
+    }
+  });
+
   ipcMain.handle('ekopuncak:consume-pending-auth-callback', () => {
     const url = pendingAuthCallbackUrl;
     pendingAuthCallbackUrl = '';
@@ -601,6 +620,51 @@ function registerAppProtocol() {
   });
 }
 
+const MEETING_SUBDOMAIN_LABEL_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;
+
+function validateAllowedMeetingUrl(rawUrl) {
+  const raw = String(rawUrl ?? '');
+  if (/[\u0000-\u001F\u007F]/.test(raw)) return null;
+  const cleaned = raw.trim();
+  if (!cleaned || cleaned.length > 500 || /\s/.test(cleaned)) return null;
+  let parsed;
+  try {
+    parsed = new URL(cleaned);
+  } catch (e) {
+    return null;
+  }
+  if (parsed.protocol !== 'https:') return null;
+  if (parsed.username || parsed.password) return null;
+  if (parsed.port && parsed.port !== '443') return null;
+
+  const host = String(parsed.hostname || '').toLowerCase().replace(/\.$/, '');
+  if (!host) return null;
+
+  const allowedExact =
+    host === 'meet.google.com' ||
+    host === 'teams.microsoft.com' ||
+    host === 'teams.live.com' ||
+    host === 'meet.livekit.io' ||
+    host === 'zoom.us';
+
+  const allowedZoomSub =
+    host.endsWith('.zoom.us') &&
+    host
+      .slice(0, -'.zoom.us'.length)
+      .split('.')
+      .every((label) => MEETING_SUBDOMAIN_LABEL_RE.test(label));
+
+  const allowedLiveKitSub =
+    host.endsWith('.livekit.cloud') &&
+    host
+      .slice(0, -'.livekit.cloud'.length)
+      .split('.')
+      .every((label) => MEETING_SUBDOMAIN_LABEL_RE.test(label));
+
+  if (!allowedExact && !allowedZoomSub && !allowedLiveKitSub) return null;
+  return parsed.toString();
+}
+
 function isExternalHttpUrl(rawUrl) {
   try {
     const parsed = new URL(rawUrl);
@@ -642,8 +706,13 @@ function createMainWindow() {
     if (!win.isDestroyed()) win.show();
   });
 
-  // Link eksternal (target="_blank" atau window.open ke https://) dibuka di browser bawaan OS
+  // Link eksternal & rapat live (target="_blank" atau window.open ke https://) dibuka di browser bawaan OS
   win.webContents.setWindowOpenHandler(({ url }) => {
+    const validMeetingUrl = validateAllowedMeetingUrl(url);
+    if (validMeetingUrl) {
+      shell.openExternal(validMeetingUrl).catch(() => {});
+      return { action: 'deny' };
+    }
     if (isExternalHttpUrl(url)) {
       shell.openExternal(url).catch(() => {});
       return { action: 'deny' };

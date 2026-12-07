@@ -51,6 +51,9 @@ contextBridge.exposeInMainWorld(
     openExternalOAuth(url) {
       return ipcRenderer.invoke('ekopuncak:open-external-oauth', String(url || ''));
     },
+    openMeetingUrl(url) {
+      return ipcRenderer.invoke('ekopuncak:open-meeting-url', String(url || ''));
+    },
     consumePendingAuthCallback() {
       return ipcRenderer.invoke('ekopuncak:consume-pending-auth-callback');
     },
