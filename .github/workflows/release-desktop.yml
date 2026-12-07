@@ -119,15 +119,26 @@ jobs:
           TAG: ${{ github.ref_name }}
           REPO: ${{ github.repository }}
         run: |
+          set +o pipefail
           EXISTING_ASSETS=$(gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[].name' 2>/dev/null || true)
           shopt -s nullglob
           for f in dist/*.exe dist/*.exe.blockmap dist/latest.yml dist/*.dmg dist/*.dmg.blockmap dist/latest-mac.yml dist/*.AppImage dist/latest-linux.yml; do
             BASE=$(basename "$f")
-            if echo "$EXISTING_ASSETS" | grep -Fxq "$BASE"; then
+            if printf '%s\n' "$EXISTING_ASSETS" | grep -Fx -- "$BASE" >/dev/null 2>&1; then
               echo "Asset $BASE already present on release $TAG — preserving verified asset."
             else
-              echo "Uploading missing asset $BASE to release $TAG..."
-              gh release upload "$TAG" "$f" --repo "$REPO"
+              echo "Uploading asset $BASE to release $TAG..."
+              for attempt in 1 2 3; do
+                if gh release upload "$TAG" "$f" --repo "$REPO" --clobber; then
+                  break
+                fi
+                if [ "$attempt" -eq 3 ]; then
+                  echo "ERROR: Failed to upload $BASE after 3 attempts."
+                  exit 1
+                fi
+                echo "Upload attempt $attempt for $BASE failed, retrying in 4s..."
+                sleep 4
+              done
             fi
           done
 
@@ -152,7 +163,7 @@ jobs:
           if [ -n "$APK_URL" ]; then
             APK_FILE="EkoPuncak-${TAG}.apk"
             EXISTING_ASSETS=$(gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[].name' 2>/dev/null || true)
-            if echo "$EXISTING_ASSETS" | grep -Fxq "$APK_FILE"; then
+            if printf '%s\n' "$EXISTING_ASSETS" | grep -Fx -- "$APK_FILE" >/dev/null 2>&1; then
               echo "Android APK $APK_FILE already present on release $TAG — preserving verified asset."
             else
               echo "Downloading verified Android APK for ${TAG}..."
