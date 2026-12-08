@@ -1,9 +1,81 @@
-import React, { Suspense, lazy } from "react";
+import React, { Component, type ReactNode, Suspense, lazy, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import "./soluna.css";
 
 // Pisahkan bundle Three.js/WebGL dari entry awal
 const SolunaApp = lazy(() => import("./components/SolunaApp"));
+
+type RnWebViewWindow = Window & {
+  ReactNativeWebView?: {
+    postMessage?: (message: string) => void;
+  };
+};
+
+function postRnBridgeEvent(payload: Record<string, unknown>): void {
+  try {
+    const rn = (window as RnWebViewWindow).ReactNativeWebView;
+    if (typeof rn?.postMessage === "function") {
+      rn.postMessage(JSON.stringify(payload));
+    }
+  } catch {
+    // Abaikan di luar ReactNativeWebView
+  }
+}
+
+interface ErrorBoundaryState {
+  hasError: boolean;
+  message: string;
+}
+
+class SolunaRootErrorBoundary extends Component<
+  { children: ReactNode },
+  ErrorBoundaryState
+> {
+  state: ErrorBoundaryState = { hasError: false, message: "" };
+
+  static getDerivedStateFromError(error: unknown): ErrorBoundaryState {
+    const msg =
+      error instanceof Error
+        ? error.message
+        : String(error || "Terjadi kesalahan saat merender Soluna 3D.");
+    return { hasError: true, message: msg };
+  }
+
+  componentDidCatch(error: unknown): void {
+    const msg =
+      error instanceof Error
+        ? error.message
+        : String(error || "Terjadi kesalahan saat merender Soluna 3D.");
+    postRnBridgeEvent({
+      type: "SOLUNA_ERROR",
+      message: msg.slice(0, 320),
+      source: "ReactErrorBoundary",
+    });
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="soluna-root flex h-dvh w-screen flex-col items-center justify-center gap-3 bg-[#050814] px-6 text-center text-slate-200">
+          <p className="text-sm font-bold text-rose-300">
+            Soluna 3D mengalami kendala tampilan
+          </p>
+          <p className="max-w-sm text-xs leading-relaxed text-slate-400">
+            {this.state.message}
+          </p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="mt-2 rounded-xl bg-sky-400 px-4 py-2 text-xs font-bold text-slate-950"
+          >
+            Muat Ulang Soluna
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 function SolunaBootFallback() {
   return (
@@ -16,13 +88,23 @@ function SolunaBootFallback() {
   );
 }
 
+function SolunaMountNotifier() {
+  useEffect(() => {
+    postRnBridgeEvent({ type: "SOLUNA_READY" });
+  }, []);
+  return null;
+}
+
 const rootEl = document.getElementById("soluna-root");
 if (rootEl) {
   createRoot(rootEl).render(
     <React.StrictMode>
-      <Suspense fallback={<SolunaBootFallback />}>
-        <SolunaApp />
-      </Suspense>
+      <SolunaRootErrorBoundary>
+        <SolunaMountNotifier />
+        <Suspense fallback={<SolunaBootFallback />}>
+          <SolunaApp />
+        </Suspense>
+      </SolunaRootErrorBoundary>
     </React.StrictMode>
   );
 }

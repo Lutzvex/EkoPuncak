@@ -58,8 +58,19 @@ const TeacherTab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
 const navigationRef = createNavigationContainerRef();
 
-function SolunaTabPlaceholder() {
-  return null;
+function SolunaTabPlaceholder({ navigation }) {
+  useEffect(() => {
+    const parent = navigation?.getParent?.();
+    if (parent && typeof parent.navigate === 'function') {
+      parent.navigate('Soluna');
+    }
+  }, [navigation]);
+
+  return (
+    <View style={styles.solunaRedirectFallback}>
+      <ActivityIndicator size="small" color="#38BDF8" />
+    </View>
+  );
 }
 
 const isOAuthCallbackUrl = (url) =>
@@ -145,7 +156,13 @@ function TeacherTabs() {
         ],
         tabBarItemStyle: styles.tabItem,
         tabBarLabel: ({ focused, color }) => (
-          <Text style={[styles.tabLabel, { color, fontWeight: focused ? '700' : '600' }]} numberOfLines={1}>
+          <Text
+            style={[styles.tabLabel, { color, fontWeight: focused ? '700' : '600' }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.8}
+            maxFontSizeMultiplier={1.05}
+          >
             {teacherTabLabels[route.name] || route.name}
           </Text>
         ),
@@ -195,8 +212,8 @@ function MainTabs() {
     Beranda: t('nav.home'),
     Gunung: t('nav.mountainShort'),
     BankSoal: t('nav.questionBankShort'),
-    EkoTutor: t('nav.tutor'),
-    Soluna: 'Soluna',
+    EkoTutor: 'Tutor',
+    SolunaTab: 'Soluna',
     Room: t('nav.roomShort'),
     Liga: t('nav.leagueShort'),
   };
@@ -218,7 +235,7 @@ function MainTabs() {
         ],
         tabBarItemStyle: styles.tabItem,
         tabBarLabel: ({ focused, color }) => {
-          const isSoluna = route.name === 'Soluna';
+          const isSoluna = route.name === 'SolunaTab';
           const labelColor = isSoluna ? (theme.isDark ? '#C4B5FD' : '#6D28D9') : color;
           return (
             <Text
@@ -227,13 +244,17 @@ function MainTabs() {
                 { color: labelColor, fontWeight: focused || isSoluna ? '700' : '600' },
               ]}
               numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.78}
+              maxFontSizeMultiplier={1.05}
+              ellipsizeMode="clip"
             >
               {tabLabels[route.name] || route.name}
             </Text>
           );
         },
         tabBarIcon: ({ color, focused }) => {
-          if (route.name === 'Soluna') {
+          if (route.name === 'SolunaTab') {
             return (
               <View
                 style={[
@@ -280,24 +301,28 @@ function MainTabs() {
         },
       }}
     >
-      <Tab.Screen name="Beranda" component={DashboardScreen} options={{ tabBarLabel: t('nav.home') }} />
-      <Tab.Screen name="Gunung" component={MountainScreen} options={{ tabBarLabel: t('nav.mountainShort') }} />
-      <Tab.Screen name="BankSoal" component={QuestionBankScreen} options={{ tabBarLabel: t('nav.questionBankShort') }} />
-      <Tab.Screen name="EkoTutor" component={TutorScreen} options={{ tabBarLabel: t('nav.tutor') }} />
+      <Tab.Screen name="Beranda" component={DashboardScreen} />
+      <Tab.Screen name="Gunung" component={MountainScreen} />
+      <Tab.Screen name="BankSoal" component={QuestionBankScreen} />
+      <Tab.Screen name="EkoTutor" component={TutorScreen} />
       <Tab.Screen
-        name="Soluna"
+        name="SolunaTab"
         component={SolunaTabPlaceholder}
-        options={{ tabBarLabel: 'Soluna' }}
         listeners={({ navigation }) => ({
           tabPress: (e) => {
             e.preventDefault();
             Haptics.selectionAsync().catch(() => {});
-            navigation.navigate('Soluna');
+            const parentNav = navigation.getParent?.();
+            if (parentNav && typeof parentNav.navigate === 'function') {
+              parentNav.navigate('Soluna');
+            } else {
+              navigation.navigate('Soluna');
+            }
           },
         })}
       />
-      <Tab.Screen name="Room" component={StudyRoomScreen} options={{ tabBarLabel: t('nav.roomShort') }} />
-      <Tab.Screen name="Liga" component={LeaderboardScreen} options={{ tabBarLabel: t('nav.leagueShort') }} />
+      <Tab.Screen name="Room" component={StudyRoomScreen} />
+      <Tab.Screen name="Liga" component={LeaderboardScreen} />
     </Tab.Navigator>
   );
 }
@@ -543,9 +568,17 @@ const styles = StyleSheet.create({
   },
   tabItem: {
     paddingTop: 2,
+    paddingHorizontal: 0,
+    minWidth: 0,
+  },
+  solunaRedirectFallback: {
+    flex: 1,
+    backgroundColor: '#050814',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   tabIconPill: {
-    width: 38,
+    width: 36,
     height: 29,
     borderRadius: 15,
     alignItems: 'center',
@@ -573,7 +606,11 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
   },
   tabLabel: {
-    fontSize: 9.5,
+    fontSize: 9,
+    lineHeight: 12,
     marginTop: 2,
+    letterSpacing: -0.2,
+    textAlign: 'center',
+    width: '100%',
   },
 });

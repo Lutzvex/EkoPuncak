@@ -182,7 +182,7 @@ export default function SettingsScreen({ navigation }) {
           { id: 'feedback', icon: 'chatbox-ellipses-outline', label: t('settings.item.feedback'), value: '' },
           { id: 'terms', icon: 'document-text-outline', label: t('settings.item.terms'), value: '' },
           { id: 'privacyPolicy', icon: 'shield-checkmark-outline', label: t('settings.item.privacyPolicy'), value: '' },
-          { id: 'about', icon: 'information-circle-outline', label: t('settings.item.about'), value: 'v1.5.0' },
+          { id: 'about', icon: 'information-circle-outline', label: t('settings.item.about'), value: 'v1.5.1' },
         ],
       },
     ],
@@ -1075,7 +1075,7 @@ export default function SettingsScreen({ navigation }) {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <BrandLogo size="md" onDark={theme.isDark} />
               <View style={{ flex: 1 }}>
-                <Text style={[styles.sectionTitle, { color: theme.text }]}>EkoPuncak v1.5.0</Text>
+                <Text style={[styles.sectionTitle, { color: theme.text }]}>EkoPuncak v1.5.1</Text>
                 <T style={{ fontSize: 11.5, fontWeight: '700', color: theme.muted }}>
                   Platform Gamifikasi &amp; Ekspedisi Ekonomi SMA
                 </T>

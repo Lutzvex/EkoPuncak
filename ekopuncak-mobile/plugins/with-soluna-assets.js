@@ -14,13 +14,39 @@ const BUNDLE_FOLDER_NAME = 'soluna-bundle';
 
 const NETWORK_SECURITY_CONFIG_XML = `<?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
-  <base-config cleartextTrafficPermitted="false" />
+  <base-config cleartextTrafficPermitted="false">
+    <trust-anchors>
+      <certificates src="system" />
+    </trust-anchors>
+  </base-config>
   <domain-config cleartextTrafficPermitted="true">
     <domain includeSubdomains="false">127.0.0.1</domain>
     <domain includeSubdomains="false">localhost</domain>
   </domain-config>
 </network-security-config>
 `;
+
+const REQUIRED_BUNDLE_REL_FILES = [
+  'soluna.html',
+  'soluna-manifest.json',
+  'assets/soluna/soluna.js',
+  'assets/soluna/soluna.css',
+  'models/Luna_Uniform.vrm',
+  'models/Luna_Dress.vrm',
+  'models/Ren_Uniform.vrm',
+  'models/Ren_Tuxedo.vrm',
+];
+
+function assertSolunaBundleComplete(bundleDir) {
+  for (const rel of REQUIRED_BUNDLE_REL_FILES) {
+    const abs = path.join(bundleDir, ...rel.split('/'));
+    if (!fs.existsSync(abs) || fs.statSync(abs).size === 0) {
+      throw new Error(
+        `[with-soluna-assets] Aset wajib Soluna tidak ditemukan atau kosong: ${rel}. Jalankan "npm run sync:soluna" sebelum prebuild/EAS Build.`
+      );
+    }
+  }
+}
 
 function copyDirSync(src, dest) {
   fs.rmSync(dest, { recursive: true, force: true });
@@ -66,10 +92,11 @@ function withSolunaAndroidAssetsAndNetworkConfig(config) {
       const srcBundle = path.join(projectRoot, 'assets', BUNDLE_FOLDER_NAME);
       const destBundle = path.join(platformRoot, 'app', 'src', 'main', 'assets', BUNDLE_FOLDER_NAME);
       if (fs.existsSync(srcBundle)) {
+        assertSolunaBundleComplete(srcBundle);
         copyDirSync(srcBundle, destBundle);
       } else {
-        console.warn(
-          '[with-soluna-assets] assets/soluna-bundle belum ada. Jalankan "npm run sync:soluna" sebelum prebuild.'
+        throw new Error(
+          '[with-soluna-assets] Folder assets/soluna-bundle belum ada. Jalankan "npm run sync:soluna" sebelum prebuild/EAS Build.'
         );
       }
 
@@ -91,10 +118,11 @@ function withSolunaIosAssets(config) {
       const destBundle = path.join(platformRoot, appName, BUNDLE_FOLDER_NAME);
 
       if (fs.existsSync(srcBundle)) {
+        assertSolunaBundleComplete(srcBundle);
         copyDirSync(srcBundle, destBundle);
       } else {
-        console.warn(
-          '[with-soluna-assets] assets/soluna-bundle belum ada. Jalankan "npm run sync:soluna" sebelum prebuild.'
+        throw new Error(
+          '[with-soluna-assets] Folder assets/soluna-bundle belum ada. Jalankan "npm run sync:soluna" sebelum prebuild/EAS Build.'
         );
       }
       return modConfig;

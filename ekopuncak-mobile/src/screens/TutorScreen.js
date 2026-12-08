@@ -443,7 +443,12 @@ export default function TutorScreen({ navigation, route }) {
       chapterFallback ||
       `Ekonomi Kelas ${userGrade}`;
     const topic = topicSource.replace(/\s+/g, ' ').slice(0, 100);
-    navigation?.navigate?.('Soluna', { topic, mode: 'drill' });
+    const parentNav = navigation?.getParent?.();
+    if (parentNav && typeof parentNav.navigate === 'function') {
+      parentNav.navigate('Soluna', { topic, mode: 'drill' });
+    } else {
+      navigation?.navigate?.('Soluna', { topic, mode: 'drill' });
+    }
   }, [activeSession, activeChapter, userGrade, navigation]);
 
   const handleResetActiveChat = () => {

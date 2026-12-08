@@ -6,8 +6,19 @@ export const SOLUNA_BUNDLE_DIR_NAME = 'soluna-bundle';
 export const SOLUNA_LOOPBACK_SCHEME = 'http';
 export const SOLUNA_LOOPBACK_HOST = '127.0.0.1';
 export const SOLUNA_PROD_API_ORIGIN = 'https://www.ekopuncak.my.id';
+export const SOLUNA_ONLINE_FALLBACK_URL = 'https://www.ekopuncak.my.id/soluna';
 export const SOLUNA_FALLBACK_API_ORIGIN = 'https://ekopuncak.vercel.app';
 export const SOLUNA_TOKEN_PATH = '/api/soluna/token';
+
+const REQUIRED_BUNDLE_FILES = [
+  'soluna.html',
+  'assets/soluna/soluna.js',
+  'assets/soluna/soluna.css',
+  'models/Luna_Uniform.vrm',
+  'models/Luna_Dress.vrm',
+  'models/Ren_Uniform.vrm',
+  'models/Ren_Tuxedo.vrm',
+];
 
 const ALLOWED_TOKEN_HOSTS = new Set([
   'www.ekopuncak.my.id',
@@ -67,28 +78,97 @@ function loadFsModule() {
   }
 }
 
-async function copyAssetDirectoryRecursive(fsMod, assetRelPath, targetAbsPath, progressState) {
+function getParentDirPath(filePath) {
+  const idx = String(filePath || '').lastIndexOf('/');
+  return idx > 0 ? filePath.slice(0, idx) : '';
+}
+
+async function verifyExtractedFile(fsMod, absPath, expectedMinBytes = 1) {
+  try {
+    const exists = await fsMod.exists(absPath);
+    if (!exists) return false;
+    if (typeof fsMod.stat === 'function') {
+      const info = await fsMod.stat(absPath);
+      return Number(info?.size || 0) >= expectedMinBytes;
+    }
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+async function copyAssetDirectoryFromManifest(fsMod, manifest, targetAbsPath, onProgress) {
   await fsMod.mkdir(targetAbsPath);
-  const items = await fsMod.readDirAssets(assetRelPath);
-  for (let i = 0; i < items.length; i += 1) {
-    const item = items[i];
-    if (!item || !item.name) continue;
-    const nextAssetPath = item.path || `${assetRelPath}/${item.name}`;
-    const nextTargetPath = `${targetAbsPath}/${item.name}`;
-    if (typeof item.isDirectory === 'function' ? item.isDirectory() : Boolean(item.isDirectory)) {
-      await copyAssetDirectoryRecursive(fsMod, nextAssetPath, nextTargetPath, progressState);
-    } else {
-      await fsMod.copyFileAssets(nextAssetPath, nextTargetPath);
-      progressState.copied += 1;
-      if (typeof progressState.onProgress === 'function') {
-        progressState.onProgress({
-          copied: progressState.copied,
-          total: progressState.total,
-          file: item.name,
-        });
-      }
+  const files = Array.isArray(manifest?.files) ? manifest.files : [];
+  const total = files.length + 1;
+  let copied = 0;
+
+  for (let i = 0; i < files.length; i += 1) {
+    const entry = files[i];
+    const relPath = String(entry?.path || '').replace(/^\/+/, '');
+    if (!relPath || relPath.includes('..')) continue;
+
+    const srcAssetPath = `${SOLUNA_BUNDLE_DIR_NAME}/${relPath}`;
+    const destPath = `${targetAbsPath}/${relPath}`;
+    const parentDir = getParentDirPath(destPath);
+    if (parentDir) {
+      await fsMod.mkdir(parentDir);
+    }
+    await fsMod.copyFileAssets(srcAssetPath, destPath);
+
+    const expectedSize = Number(entry?.size) || 1;
+    const valid = await verifyExtractedFile(fsMod, destPath, Math.min(expectedSize, 1));
+    if (!valid) {
+      throw new Error(`Berkas aset lokal Soluna gagal disalin atau 0 byte: ${relPath}`);
+    }
+
+    copied += 1;
+    if (typeof onProgress === 'function') {
+      onProgress({
+        copied,
+        total,
+        file: relPath.split('/').pop() || relPath,
+      });
     }
   }
+
+  // Tulis soluna-manifest.json paling akhir sebagai penanda ekstraksi atomik selesai
+  await fsMod.copyFileAssets(
+    `${SOLUNA_BUNDLE_DIR_NAME}/soluna-manifest.json`,
+    `${targetAbsPath}/soluna-manifest.json`
+  );
+  copied += 1;
+  if (typeof onProgress === 'function') {
+    onProgress({ copied, total, file: 'soluna-manifest.json' });
+  }
+}
+
+async function copyAssetDirectoryNativeFallback(fsMod, assetRelPath, targetAbsPath, onProgress) {
+  // ReactNativeFsModule.copyFileAssets() mendukung penyalinan direktori rekursif langsung via AssetManager.list()
+  // tanpa bergantung pada heuristik readDirAssets/openFd yang rawan gagal pada berkas terkompresi di APK rilis.
+  await fsMod.mkdir(targetAbsPath);
+  await fsMod.copyFileAssets(assetRelPath, targetAbsPath);
+  if (typeof onProgress === 'function') {
+    onProgress({ copied: 1, total: 1, file: 'soluna-bundle' });
+  }
+}
+
+async function verifyExtractedSolunaBundle(fsMod, resolvedDir, bundledManifest) {
+  const requiredSet = new Set(REQUIRED_BUNDLE_FILES);
+  if (Array.isArray(bundledManifest?.files)) {
+    for (let i = 0; i < bundledManifest.files.length; i += 1) {
+      const rel = String(bundledManifest.files[i]?.path || '').replace(/^\/+/, '');
+      if (rel) requiredSet.add(rel);
+    }
+  }
+
+  for (const rel of requiredSet) {
+    const ok = await verifyExtractedFile(fsMod, `${resolvedDir}/${rel}`, 1);
+    if (!ok) {
+      return { ok: false, missing: rel };
+    }
+  }
+  return { ok: true, missing: '' };
 }
 
 async function prepareSolunaAssetDirectory(staticMod, fsMod, onProgress) {
@@ -99,10 +179,10 @@ async function prepareSolunaAssetDirectory(staticMod, fsMod, onProgress) {
 
   // Di iOS, soluna-bundle dibundel langsung sebagai folder reference di MainBundlePath (tanpa ekstraksi)
   if (Platform.OS !== 'android') {
-    const htmlOk = await fsMod.exists(`${resolvedDir}/soluna.html`).catch(() => false);
-    if (!htmlOk) {
+    const check = await verifyExtractedSolunaBundle(fsMod, resolvedDir, null);
+    if (!check.ok) {
       throw new Error(
-        'Aset lokal Soluna belum tertanam di bundle iOS. Jalankan "npm run sync:soluna" lalu "npx expo prebuild".'
+        `Aset lokal Soluna (${check.missing || 'soluna.html'}) belum lengkap di bundle iOS. Jalankan "npm run sync:soluna" lalu "npx expo prebuild".`
       );
     }
     return resolvedDir;
@@ -111,8 +191,6 @@ async function prepareSolunaAssetDirectory(staticMod, fsMod, onProgress) {
   // Di Android, Lighttpd membutuhkan berkas reguler pada filesystem, sehingga ekstrak 1x per versi hash
   const manifestAssetPath = `${SOLUNA_BUNDLE_DIR_NAME}/soluna-manifest.json`;
   const targetManifestPath = `${resolvedDir}/soluna-manifest.json`;
-  const targetHtmlPath = `${resolvedDir}/soluna.html`;
-  const targetModelPath = `${resolvedDir}/models/Luna_Uniform.vrm`;
 
   let bundledManifest;
   try {
@@ -125,22 +203,21 @@ async function prepareSolunaAssetDirectory(staticMod, fsMod, onProgress) {
   const hasBundledHtml = await fsMod.existsAssets(`${SOLUNA_BUNDLE_DIR_NAME}/soluna.html`).catch(() => false);
   if (!hasBundledHtml) {
     throw new Error(
-      'Aset lokal Soluna belum ditemukan di APK Android. Jalankan "npm run sync:soluna" lalu bangun ulang Development Build (npx expo prebuild / eas build).'
+      'Aset lokal Soluna belum ditemukan di APK Android. Jalankan "npm run sync:soluna" lalu bangun ulang APK (npx expo prebuild / eas build).'
     );
   }
 
   let needsExtract = true;
   try {
-    const [hasHtml, hasModel, hasManifest] = await Promise.all([
-      fsMod.exists(targetHtmlPath),
-      fsMod.exists(targetModelPath),
-      fsMod.exists(targetManifestPath),
-    ]);
-    if (hasHtml && hasModel && hasManifest && bundledManifest?.bundleHash) {
+    const hasManifest = await fsMod.exists(targetManifestPath);
+    if (hasManifest && bundledManifest?.bundleHash) {
       const rawExisting = await fsMod.readFile(targetManifestPath, 'utf8');
       const existingManifest = JSON.parse(rawExisting);
       if (existingManifest?.bundleHash === bundledManifest.bundleHash) {
-        needsExtract = false;
+        const integrity = await verifyExtractedSolunaBundle(fsMod, resolvedDir, bundledManifest);
+        if (integrity.ok) {
+          needsExtract = false;
+        }
       }
     }
   } catch (e) {
@@ -152,15 +229,52 @@ async function prepareSolunaAssetDirectory(staticMod, fsMod, onProgress) {
     if (dirExists) {
       await fsMod.unlink(resolvedDir).catch(() => {});
     }
-    const totalFiles = Number(bundledManifest?.totalFiles) || 14;
-    await copyAssetDirectoryRecursive(fsMod, SOLUNA_BUNDLE_DIR_NAME, resolvedDir, {
-      copied: 0,
-      total: totalFiles + 1,
-      onProgress,
-    });
+    if (bundledManifest && Array.isArray(bundledManifest.files) && bundledManifest.files.length > 0) {
+      await copyAssetDirectoryFromManifest(fsMod, bundledManifest, resolvedDir, onProgress);
+    } else {
+      await copyAssetDirectoryNativeFallback(fsMod, SOLUNA_BUNDLE_DIR_NAME, resolvedDir, onProgress);
+    }
+
+    const postCheck = await verifyExtractedSolunaBundle(fsMod, resolvedDir, bundledManifest);
+    if (!postCheck.ok) {
+      throw new Error(
+        `Ekstraksi aset lokal Soluna tidak lengkap (berkas hilang: ${postCheck.missing}).`
+      );
+    }
   }
 
   return resolvedDir;
+}
+
+async function verifyLoopbackServerReady(origin) {
+  const cleanOrigin = String(origin || '').trim().replace(/\/+$/, '');
+  if (!cleanOrigin) {
+    throw new Error('Origin server lokal Soluna kosong.');
+  }
+
+  const probe = async (pathName, expectedMimeFragment, method = 'GET') => {
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 3500) : null;
+    try {
+      const res = await fetch(`${cleanOrigin}${pathName}`, {
+        method,
+        signal: controller?.signal,
+      });
+      if (!res.ok) {
+        throw new Error(`Server lokal merespons HTTP ${res.status} untuk ${pathName}.`);
+      }
+      const ct = String(res.headers?.get?.('content-type') || '').toLowerCase();
+      if (expectedMimeFragment && ct && !ct.includes(expectedMimeFragment)) {
+        throw new Error(`MIME type tidak sesuai untuk ${pathName}: ${ct}`);
+      }
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
+
+  await probe('/soluna.html', 'text/html', 'GET');
+  await probe('/assets/soluna/soluna.js', 'javascript', 'HEAD');
+  await probe('/models/Luna_Uniform.vrm', 'model/gltf-binary', 'HEAD');
 }
 
 export function buildSolunaEntryUrl(origin, { topic = '', mode = '' } = {}) {
@@ -179,8 +293,41 @@ export function buildSolunaEntryUrl(origin, { topic = '', mode = '' } = {}) {
   return `${cleanOrigin}/soluna.html${qs}`;
 }
 
+export function buildSolunaOnlineFallbackUrl({ topic = '', mode = '' } = {}) {
+  const queryParts = [];
+  const safeTopic = String(topic || '').trim().slice(0, 140);
+  const safeMode = String(mode || '').trim().toLowerCase();
+  if (safeTopic) {
+    queryParts.push(`topic=${encodeURIComponent(safeTopic)}`);
+  }
+  if (safeMode === 'drill') {
+    queryParts.push('mode=drill');
+  }
+  const qs = queryParts.length > 0 ? `?${queryParts.join('&')}` : '';
+  return `${SOLUNA_ONLINE_FALLBACK_URL}${qs}`;
+}
+
 export function buildSolunaOriginWhitelist() {
-  return [`${SOLUNA_LOOPBACK_SCHEME}://${SOLUNA_LOOPBACK_HOST}:*`, 'https://*'];
+  // Gunakan ['*'] di level WebView agar tidak memblokir port dinamis 127.0.0.1/about/blob;
+  // pembatasan navigasi ketat tetap ditegakkan di onShouldStartLoadWithRequest.
+  return ['*'];
+}
+
+export function isTrustedSolunaOnlineUrl(rawUrl) {
+  const url = String(rawUrl || '').trim();
+  if (!url) return false;
+  try {
+    const parsed = new URL(url);
+    return (
+      parsed.protocol === 'https:' &&
+      ALLOWED_TOKEN_HOSTS.has(parsed.hostname.toLowerCase()) &&
+      (parsed.pathname === '/soluna' ||
+        parsed.pathname === '/soluna.html' ||
+        parsed.pathname.startsWith('/soluna/'))
+    );
+  } catch (e) {
+    return false;
+  }
 }
 
 export function isLoopbackSolunaUrl(rawUrl, activeOrigin = '') {
@@ -339,6 +486,102 @@ export function buildSolunaBridgeInjectionScript({
           }
         } catch (e) {}
 
+        var postSolunaDiag = function (type, payload) {
+          try {
+            if (window.ReactNativeWebView && typeof window.ReactNativeWebView.postMessage === 'function') {
+              window.ReactNativeWebView.postMessage(
+                JSON.stringify(Object.assign({ type: type }, payload || {}))
+              );
+            }
+          } catch (e) {}
+        };
+
+        window.addEventListener('error', function (ev) {
+          try {
+            var msg = (ev && (ev.message || (ev.error && ev.error.message))) || 'Kesalahan runtime JavaScript di Soluna 3D.';
+            var target = ev && ev.target;
+            if (!ev.message && target && target.tagName) {
+              var resUrl = String(target.src || target.href || '');
+              var lowerResUrl = resUrl.toLowerCase();
+              if (
+                lowerResUrl &&
+                (lowerResUrl.indexOf('soluna.js') !== -1 ||
+                  lowerResUrl.indexOf('soluna.css') !== -1 ||
+                  lowerResUrl.indexOf('chunks/') !== -1 ||
+                  lowerResUrl.indexOf('.vrm') !== -1)
+              ) {
+                msg = 'Gagal memuat aset Soluna: ' + resUrl;
+              } else {
+                return;
+              }
+            }
+            postSolunaDiag('SOLUNA_ERROR', {
+              message: String(msg).slice(0, 320),
+              source: String((ev && ev.filename) || '').slice(0, 200),
+              lineno: Number((ev && ev.lineno) || 0)
+            });
+          } catch (e) {}
+        }, true);
+
+        var readyPosted = false;
+        var markSolunaReady = function () {
+          if (readyPosted) return;
+          readyPosted = true;
+          postSolunaDiag('SOLUNA_READY', { href: String(window.location && window.location.href || '') });
+        };
+
+        var checkSolunaDomMounted = function () {
+          try {
+            var root = document.getElementById('soluna-root');
+            if (!root) return false;
+            if (root.querySelector('main.soluna-root, canvas, header')) {
+              markSolunaReady();
+              return true;
+            }
+          } catch (e) {}
+          return false;
+        };
+
+        if (typeof document !== 'undefined') {
+          var startReadyWatch = function () {
+            if (checkSolunaDomMounted()) return;
+            try {
+              var root = document.getElementById('soluna-root');
+              if (root && typeof MutationObserver === 'function') {
+                var mo = new MutationObserver(function () {
+                  if (checkSolunaDomMounted()) {
+                    try { mo.disconnect(); } catch (e) {}
+                  }
+                });
+                mo.observe(root, { childList: true, subtree: true });
+                setTimeout(function () {
+                  try { mo.disconnect(); } catch (e) {}
+                }, 12000);
+              }
+            } catch (e) {}
+          };
+          if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', startReadyWatch, { once: true });
+          } else {
+            startReadyWatch();
+          }
+        }
+
+        window.addEventListener('unhandledrejection', function (ev) {
+          try {
+            var reason = ev && ev.reason;
+            var msg =
+              (reason && typeof reason === 'object' && reason.message)
+                ? reason.message
+                : String(reason || 'Unhandled Promise rejection di Soluna 3D.');
+            postSolunaDiag('SOLUNA_ERROR', {
+              message: String(msg).slice(0, 320),
+              source: 'unhandledrejection',
+              lineno: 0
+            });
+          } catch (e) {}
+        });
+
         var pendingTokens = {};
         var tokenSeq = 0;
 
@@ -412,9 +655,10 @@ export function startSolunaLocalServer({ onProgress = null } = {}) {
 
     activeServerInstance = server;
     try {
-      const origin = await server.start();
+      const origin = String((await server.start()) || '').replace(/\/+$/, '');
+      await verifyLoopbackServerReady(origin);
       return {
-        origin: String(origin || '').replace(/\/+$/, ''),
+        origin,
         fileDir,
         server,
       };

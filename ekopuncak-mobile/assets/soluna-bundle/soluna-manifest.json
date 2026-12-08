@@ -1,9 +1,9 @@
 {
-  "appVersion": "1.5.0",
-  "bundleHash": "9e05232193207fa5",
-  "syncedAt": "2026-12-07T20:21:35.762Z",
+  "appVersion": "1.5.1",
+  "bundleHash": "1eb911a3390067ed",
+  "syncedAt": "2026-12-08T04:19:41.011Z",
   "totalFiles": 14,
-  "totalBytes": 73707467,
+  "totalBytes": 73708765,
   "files": [
     {
       "path": "assets/brand/apple-touch-icon.png",
@@ -31,7 +31,7 @@
     },
     {
       "path": "assets/soluna/soluna.js",
-      "size": 221371
+      "size": 222669
     },
     {
       "path": "favicon.ico",

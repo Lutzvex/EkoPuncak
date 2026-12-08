@@ -1,4 +1,5 @@
 // Soluna 3D AI Companion Screen — Local Bundled Assets (Opsi B) via 127.0.0.1 + react-native-webview
+// Dilengkapi watchdog anti-layar-putih, penangkap error WebView/JS, serta fallback Mode Online aman.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -24,12 +25,16 @@ import {
   SOLUNA_PROD_API_ORIGIN,
   buildSolunaBridgeInjectionScript,
   buildSolunaEntryUrl,
+  buildSolunaOnlineFallbackUrl,
   buildSolunaOriginWhitelist,
   fetchSolunaTokenNative,
   isLoopbackSolunaUrl,
+  isTrustedSolunaOnlineUrl,
   startSolunaLocalServer,
   stopSolunaLocalServer,
 } from '../utils/soluna-local-server';
+
+const WEBVIEW_LOAD_TIMEOUT_MS = 8000;
 
 async function requestSolunaMicPermission() {
   if (Platform.OS === 'android') {
@@ -67,19 +72,24 @@ export default function SolunaScreen({ navigation, route }) {
   const topic = typeof route?.params?.topic === 'string' ? route.params.topic.trim() : '';
   const mode = typeof route?.params?.mode === 'string' ? route.params.mode.trim().toLowerCase() : '';
 
+  const [sourceMode, setSourceMode] = useState('local'); // 'local' | 'online'
   const [bootPhase, setBootPhase] = useState('preparing'); // 'preparing' | 'ready' | 'error'
   const [statusLabel, setStatusLabel] = useState('Meminta izin mikrofon & menyiapkan Soluna 3D…');
   const [errorMessage, setErrorMessage] = useState('');
+  const [errorDetail, setErrorDetail] = useState('');
   const [serverOrigin, setServerOrigin] = useState('');
   const [solunaUrl, setSolunaUrl] = useState('');
   const [bridgeScript, setBridgeScript] = useState('');
   const [micGranted, setMicGranted] = useState(false);
   const [webLoaded, setWebLoaded] = useState(false);
+  const [solunaMounted, setSolunaMounted] = useState(false);
   const [bootRetryTick, setBootRetryTick] = useState(0);
 
   const webViewRef = useRef(null);
   const mountedRef = useRef(true);
   const exitingRef = useRef(false);
+  const micPromptedRef = useRef(false);
+  const solunaMountedRef = useRef(false);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -89,6 +99,13 @@ export default function SolunaScreen({ navigation, route }) {
   }, []);
 
   const originWhitelist = useMemo(() => buildSolunaOriginWhitelist(), []);
+
+  const triggerErrorState = useCallback((message, detail = '') => {
+    if (!mountedRef.current) return;
+    setErrorMessage(String(message || 'Gagal memuat antarmuka Soluna 3D.'));
+    setErrorDetail(String(detail || '').slice(0, 260));
+    setBootPhase('error');
+  }, []);
 
   const exitSoluna = useCallback(
     async (targetTab = '') => {
@@ -115,7 +132,17 @@ export default function SolunaScreen({ navigation, route }) {
     [navigation, state?.user?.role]
   );
 
-  // Boot: 1) Minta izin mikrofon runtime, 2) Baca sesi Supabase aktif, 3) Jalankan local HTTP server 127.0.0.1
+  const handleRetryLocal = useCallback(() => {
+    setSourceMode('local');
+    setBootRetryTick((n) => n + 1);
+  }, []);
+
+  const handleSwitchOnlineFallback = useCallback(() => {
+    setSourceMode('online');
+    setBootRetryTick((n) => n + 1);
+  }, []);
+
+  // Boot: 1) Minta izin mikrofon runtime, 2) Baca sesi Supabase aktif, 3) Jalankan local HTTP server (atau Mode Online)
   useEffect(() => {
     exitingRef.current = false;
     let cancelled = false;
@@ -123,22 +150,28 @@ export default function SolunaScreen({ navigation, route }) {
     const boot = async () => {
       setBootPhase('preparing');
       setErrorMessage('');
+      setErrorDetail('');
       setWebLoaded(false);
-      setStatusLabel('Memeriksa izin mikrofon untuk Live Voice Soluna…');
+      setSolunaMounted(false);
+      solunaMountedRef.current = false;
 
-      const granted = await requestSolunaMicPermission();
-      if (cancelled || !mountedRef.current) return;
-      setMicGranted(granted);
+      if (!micPromptedRef.current) {
+        micPromptedRef.current = true;
+        setStatusLabel('Memeriksa izin mikrofon untuk Live Voice Soluna…');
+        const granted = await requestSolunaMicPermission();
+        if (cancelled || !mountedRef.current) return;
+        setMicGranted(granted);
 
-      if (!granted) {
-        Alert.alert(
-          'Izin Mikrofon Belum Aktif',
-          'Soluna 3D tetap bisa dibuka, tetapi fitur Live Voice & Kuis Lisan memerlukan izin mikrofon di Pengaturan perangkat.',
-          [
-            { text: 'Buka Pengaturan', onPress: () => Linking.openSettings().catch(() => {}) },
-            { text: 'Lanjutkan', style: 'cancel' },
-          ]
-        );
+        if (!granted) {
+          Alert.alert(
+            'Izin Mikrofon Belum Aktif',
+            'Soluna 3D tetap bisa dibuka, tetapi fitur Live Voice & Kuis Lisan memerlukan izin mikrofon di Pengaturan perangkat.',
+            [
+              { text: 'Buka Pengaturan', onPress: () => Linking.openSettings().catch(() => {}) },
+              { text: 'Lanjutkan', style: 'cancel' },
+            ]
+          );
+        }
       }
 
       setStatusLabel('Menyambungkan sesi akun EkoPuncak…');
@@ -167,6 +200,17 @@ export default function SolunaScreen({ navigation, route }) {
       });
       setBridgeScript(injected);
 
+      if (sourceMode === 'online') {
+        await stopSolunaLocalServer().catch(() => {});
+        if (cancelled || !mountedRef.current) return;
+        setStatusLabel('Membuka Soluna 3D Mode Online…');
+        const onlineUrl = buildSolunaOnlineFallbackUrl({ topic, mode });
+        setServerOrigin(SOLUNA_PROD_API_ORIGIN);
+        setSolunaUrl(onlineUrl);
+        setBootPhase('ready');
+        return;
+      }
+
       setStatusLabel('Menyiapkan aset lokal & server 3D Soluna…');
       try {
         const { origin } = await startSolunaLocalServer({
@@ -180,15 +224,18 @@ export default function SolunaScreen({ navigation, route }) {
           return;
         }
         const entryUrl = buildSolunaEntryUrl(origin, { topic, mode });
+        if (!entryUrl) {
+          throw new Error('URL lokal Soluna 3D tidak valid.');
+        }
         setServerOrigin(origin);
         setSolunaUrl(entryUrl);
         setBootPhase('ready');
       } catch (err) {
         if (cancelled || !mountedRef.current) return;
-        setErrorMessage(
-          err?.message || 'Gagal menjalankan local HTTP server untuk Soluna 3D.'
+        triggerErrorState(
+          err?.message || 'Gagal menjalankan local HTTP server untuk Soluna 3D.',
+          'Mode Lokal (127.0.0.1) gagal diinisialisasi. Anda bisa mencoba ulang atau beralih ke Fallback Mode Online.'
         );
-        setBootPhase('error');
       }
     };
 
@@ -198,7 +245,32 @@ export default function SolunaScreen({ navigation, route }) {
       cancelled = true;
       stopSolunaLocalServer().catch(() => {});
     };
-  }, [bootRetryTick, mode, topic]);
+  }, [bootRetryTick, mode, sourceMode, topic, triggerErrorState]);
+
+  // Watchdog anti-layar-putih 8 detik: jika WebView gagal selesai memuat atau React gagal mount
+  useEffect(() => {
+    if (bootPhase !== 'ready' || !solunaUrl) return undefined;
+    if (webLoaded && solunaMounted) return undefined;
+
+    const timer = setTimeout(() => {
+      if (!mountedRef.current) return;
+      if (!webLoaded) {
+        triggerErrorState(
+          sourceMode === 'local'
+            ? 'Halaman lokal Soluna 3D tidak merespons dalam 8 detik.'
+            : 'Halaman Soluna 3D Mode Online melebihi batas waktu muat (8 detik).',
+          `URL: ${solunaUrl}`
+        );
+      } else if (!solunaMounted) {
+        triggerErrorState(
+          'Modul JavaScript Soluna 3D gagal dijalankan di WebView.',
+          `Mode: ${sourceMode === 'local' ? 'Aset Lokal (127.0.0.1)' : 'Mode Online'}`
+        );
+      }
+    }, WEBVIEW_LOAD_TIMEOUT_MS);
+
+    return () => clearTimeout(timer);
+  }, [bootPhase, solunaMounted, solunaUrl, sourceMode, triggerErrorState, webLoaded]);
 
   // Tangani tombol Back hardware Android agar server lokal berhenti rapi sebelum keluar
   useEffect(() => {
@@ -209,7 +281,7 @@ export default function SolunaScreen({ navigation, route }) {
     return () => sub.remove();
   }, [exitSoluna]);
 
-  // Handler pesan bridge dari Soluna WebView (SOLUNA_EXIT, SOLUNA_OPEN_TUTOR, SOLUNA_FETCH_TOKEN)
+  // Handler pesan bridge dari Soluna WebView (SOLUNA_EXIT, SOLUNA_OPEN_TUTOR, SOLUNA_READY, SOLUNA_ERROR, SOLUNA_FETCH_TOKEN)
   const handleWebViewMessage = useCallback(
     async (event) => {
       const raw = String(event?.nativeEvent?.data || '').trim();
@@ -226,7 +298,28 @@ export default function SolunaScreen({ navigation, route }) {
 
       try {
         const msg = JSON.parse(raw);
-        if (msg && msg.type === 'SOLUNA_FETCH_TOKEN' && msg.requestId) {
+        if (!msg || typeof msg !== 'object') return;
+
+        if (msg.type === 'SOLUNA_READY') {
+          solunaMountedRef.current = true;
+          setSolunaMounted(true);
+          setWebLoaded(true);
+          return;
+        }
+
+        if (msg.type === 'SOLUNA_ERROR') {
+          const errText = String(msg.message || 'Kesalahan runtime saat memuat Soluna 3D.');
+          const srcInfo = msg.source
+            ? `${msg.source}${msg.lineno ? `:${msg.lineno}` : ''}`
+            : '';
+          // Hanya jatuh ke kartu error penuh jika Soluna belum berhasil mount
+          if (!solunaMountedRef.current) {
+            triggerErrorState(errText, srcInfo);
+          }
+          return;
+        }
+
+        if (msg.type === 'SOLUNA_FETCH_TOKEN' && msg.requestId) {
           const result = await fetchSolunaTokenNative(msg.endpoint);
           if (!mountedRef.current || !webViewRef.current) return;
           const callbackJs = `
@@ -241,7 +334,7 @@ export default function SolunaScreen({ navigation, route }) {
         }
       } catch (e) {}
     },
-    [exitSoluna]
+    [exitSoluna, triggerErrorState]
   );
 
   // Handler izin audio/mikrofon pada WebView (cek ulang izin runtime bila baru diaktifkan dari Pengaturan)
@@ -250,7 +343,10 @@ export default function SolunaScreen({ navigation, route }) {
       const req = event?.nativeEvent || event;
       if (!req) return;
       const origin = String(req.origin || '');
-      const allowedOrigin = !origin || isLoopbackSolunaUrl(origin, serverOrigin);
+      const allowedOrigin =
+        !origin ||
+        isLoopbackSolunaUrl(origin, serverOrigin) ||
+        (sourceMode === 'online' && origin.startsWith(SOLUNA_PROD_API_ORIGIN));
       const resources = Array.isArray(req.resources) ? req.resources : [];
       if (allowedOrigin && typeof req.grant === 'function') {
         let hasMic = micGranted;
@@ -274,7 +370,7 @@ export default function SolunaScreen({ navigation, route }) {
         req.deny();
       }
     },
-    [micGranted, serverOrigin]
+    [micGranted, serverOrigin, sourceMode]
   );
 
   const handleShouldStartLoad = useCallback(
@@ -286,16 +382,53 @@ export default function SolunaScreen({ navigation, route }) {
       if (isLoopbackSolunaUrl(url, serverOrigin)) {
         return true;
       }
+      if (sourceMode === 'online' && isTrustedSolunaOnlineUrl(url)) {
+        return true;
+      }
       // Jika tautan HTTPS eksternal diklik di dalam WebView, buka secara aman di luar WebView
       if (/^https:\/\//i.test(url)) {
         Linking.openURL(url).catch(() => {});
       }
       return false;
     },
-    [serverOrigin]
+    [serverOrigin, sourceMode]
+  );
+
+  const handleWebViewHttpError = useCallback(
+    (ev) => {
+      const statusCode = Number(ev?.nativeEvent?.statusCode || 0);
+      const failingUrl = String(ev?.nativeEvent?.url || '');
+      const desc = String(ev?.nativeEvent?.description || '');
+      // Abaikan 404 sub-resource opsional seperti favicon jika dokumen utama sehat
+      const isCritical =
+        !failingUrl ||
+        failingUrl === solunaUrl ||
+        /soluna\.html|\/soluna(?:\?|$)|soluna\.(js|css)|chunks\//i.test(failingUrl);
+      if (statusCode >= 400 && isCritical) {
+        triggerErrorState(
+          `Server Soluna mengembalikan HTTP ${statusCode}.`,
+          desc || failingUrl
+        );
+      }
+    },
+    [solunaUrl, triggerErrorState]
+  );
+
+  const handleRenderProcessGone = useCallback(
+    (ev) => {
+      const didCrash = Boolean(ev?.nativeEvent?.didCrash);
+      triggerErrorState(
+        didCrash
+          ? 'Proses grafis WebView (WebGL 3D) berhenti mendadak.'
+          : 'Renderer WebView dimuat ulang oleh sistem Android.',
+        'Tekan Coba Lagi atau gunakan Mode Online untuk memuat ulang Soluna 3D.'
+      );
+    },
+    [triggerErrorState]
   );
 
   const topPad = Math.max(insets.top, Platform.OS === 'android' ? StatusBar.currentHeight || 24 : 20);
+  const showLoadingOverlay = !webLoaded || !solunaMounted;
 
   return (
     <View style={styles.root}>
@@ -304,14 +437,19 @@ export default function SolunaScreen({ navigation, route }) {
       {bootPhase === 'ready' && solunaUrl ? (
         <View style={[styles.webWrap, { paddingTop: topPad, paddingBottom: insets.bottom }]}>
           <WebView
+            key={`${sourceMode}-${bootRetryTick}-${solunaUrl}`}
             ref={webViewRef}
             source={{ uri: solunaUrl }}
             originWhitelist={originWhitelist}
             injectedJavaScriptBeforeContentLoaded={bridgeScript}
             injectedJavaScriptBeforeContentLoadedForMainFrameOnly
-            javaScriptEnabled
-            domStorageEnabled
-            allowsInlineMediaPlayback
+            javaScriptEnabled={true}
+            domStorageEnabled={true}
+            allowFileAccess={true}
+            mixedContentMode="compatibility"
+            androidLayerType="hardware"
+            webviewDebuggingEnabled={__DEV__}
+            allowsInlineMediaPlayback={true}
             mediaPlaybackRequiresUserAction={false}
             mediaCapturePermissionGrantType="grantIfSameHostElsePrompt"
             onPermissionRequest={handleWebViewPermissionRequest}
@@ -319,29 +457,46 @@ export default function SolunaScreen({ navigation, route }) {
             onMessage={handleWebViewMessage}
             onLoadEnd={() => setWebLoaded(true)}
             onError={(ev) => {
+              const code = ev?.nativeEvent?.code;
               const desc = ev?.nativeEvent?.description || 'Gagal memuat antarmuka Soluna 3D.';
-              setErrorMessage(desc);
-              setBootPhase('error');
+              triggerErrorState(desc, code !== undefined ? `WebView Error (${code})` : '');
             }}
+            onHttpError={handleWebViewHttpError}
+            onRenderProcessGone={handleRenderProcessGone}
             style={styles.webview}
-            containerStyle={styles.webview}
-            androidLayerType="hardware"
+            containerStyle={styles.webviewContainer}
             setSupportMultipleWindows={false}
             allowsFullscreenVideo={false}
             bounces={false}
             overScrollMode="never"
           />
 
-          {!webLoaded ? (
-            <View style={styles.loadingOverlay} pointerEvents="none">
+          {showLoadingOverlay ? (
+            <View style={styles.loadingOverlay} pointerEvents="box-none">
               <View style={styles.logoRing}>
                 <SunMoonIcon size={34} color="#38BDF8" strokeWidth={2} />
               </View>
               <ActivityIndicator size="large" color="#38BDF8" style={{ marginTop: 14 }} />
-              <Text style={styles.loadingTitle}>Memuat Studio 3D Soluna…</Text>
-              <Text style={styles.loadingSub}>
-                {topic ? `Topik: ${topic}` : 'Menyiapkan Luna & Ren dari aset lokal perangkat'}
+              <Text style={styles.loadingTitle}>
+                {sourceMode === 'online'
+                  ? 'Memuat Soluna 3D (Mode Online)…'
+                  : 'Memuat Studio 3D Soluna…'}
               </Text>
+              <Text style={styles.loadingSub}>
+                {topic
+                  ? `Topik: ${topic}`
+                  : sourceMode === 'online'
+                    ? 'Terhubung ke www.ekopuncak.my.id/soluna'
+                    : 'Menyiapkan Luna & Ren dari aset lokal perangkat'}
+              </Text>
+              <TouchableOpacity
+                onPress={() => exitSoluna()}
+                style={[styles.backBtn, { marginTop: 22 }]}
+                activeOpacity={0.85}
+              >
+                <Ionicons name="arrow-back" size={15} color="#CBD5E1" />
+                <Text style={styles.backBtnTxt}>Batal &amp; Kembali</Text>
+              </TouchableOpacity>
             </View>
           ) : null}
         </View>
@@ -352,14 +507,29 @@ export default function SolunaScreen({ navigation, route }) {
           </View>
           <Text style={styles.errorTitle}>Soluna 3D Belum Dapat Dijalankan</Text>
           <Text style={styles.errorMsg}>{errorMessage}</Text>
+          {errorDetail ? (
+            <View style={styles.diagBox}>
+              <Text style={styles.diagTxt} numberOfLines={4}>
+                {errorDetail}
+              </Text>
+            </View>
+          ) : null}
           <View style={styles.errorActions}>
             <TouchableOpacity
-              onPress={() => setBootRetryTick((n) => n + 1)}
+              onPress={handleRetryLocal}
               style={styles.retryBtn}
               activeOpacity={0.85}
             >
               <Ionicons name="refresh" size={16} color="#050814" />
               <Text style={styles.retryBtnTxt}>Coba Lagi</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={handleSwitchOnlineFallback}
+              style={styles.onlineBtn}
+              activeOpacity={0.85}
+            >
+              <Ionicons name="cloud-outline" size={16} color="#E0F2FE" />
+              <Text style={styles.onlineBtnTxt}>Fallback Mode Online</Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => exitSoluna()}
@@ -403,18 +573,32 @@ export default function SolunaScreen({ navigation, route }) {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
+    width: '100%',
+    height: '100%',
     backgroundColor: '#050814',
   },
   webWrap: {
     flex: 1,
+    width: '100%',
+    height: '100%',
+    backgroundColor: '#050814',
+  },
+  webviewContainer: {
+    flex: 1,
+    width: '100%',
+    height: '100%',
     backgroundColor: '#050814',
   },
   webview: {
     flex: 1,
+    width: '100%',
+    height: '100%',
     backgroundColor: '#050814',
   },
   loadingOverlay: {
     ...StyleSheet.absoluteFillObject,
+    zIndex: 10,
+    elevation: 10,
     backgroundColor: '#050814',
     alignItems: 'center',
     justifyContent: 'center',
@@ -422,9 +606,11 @@ const styles = StyleSheet.create({
   },
   centerBox: {
     flex: 1,
+    width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 28,
+    backgroundColor: '#050814',
   },
   logoRing: {
     width: 72,
@@ -481,6 +667,23 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     marginTop: 8,
   },
+  diagBox: {
+    marginTop: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: 'rgba(15, 23, 42, 0.9)',
+    borderWidth: 1,
+    borderColor: 'rgba(148, 163, 184, 0.2)',
+    maxWidth: '100%',
+  },
+  diagTxt: {
+    color: '#94A3B8',
+    fontSize: 11,
+    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    textAlign: 'center',
+    lineHeight: 16,
+  },
   errorActions: {
     flexDirection: 'row',
     gap: 10,
@@ -499,6 +702,22 @@ const styles = StyleSheet.create({
   },
   retryBtnTxt: {
     color: '#050814',
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  onlineBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(56, 189, 248, 0.18)',
+    borderWidth: 1,
+    borderColor: 'rgba(56, 189, 248, 0.45)',
+    paddingHorizontal: 15,
+    paddingVertical: 10,
+    borderRadius: 12,
+  },
+  onlineBtnTxt: {
+    color: '#E0F2FE',
     fontSize: 13,
     fontWeight: '800',
   },
