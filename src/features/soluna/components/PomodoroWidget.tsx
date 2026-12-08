@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { ArrowLeft, Coffee, Flame, Pause, Play, RotateCcw } from "lucide-react";
 import {
   CHARACTER_PROFILES,
@@ -47,8 +48,36 @@ export default function PomodoroWidget({
   onSwitchMode,
   onBackToEkoPuncak,
 }: PomodoroWidgetProps) {
+  const headerBarRef = useRef<HTMLDivElement | null>(null);
   const profile = CHARACTER_PROFILES[activeCharacter];
   const totalDuration = POMODORO_DURATIONS[pomodoro.mode];
+
+  useEffect(() => {
+    const barEl = headerBarRef.current;
+    if (!barEl || typeof window === "undefined") return;
+
+    const updateHeaderBottom = () => {
+      const rect = barEl.getBoundingClientRect();
+      if (rect.height <= 0) return;
+      const bottomPx = Math.max(52, Math.ceil(rect.bottom));
+      document.documentElement.style.setProperty(
+        "--soluna-header-bottom",
+        `${bottomPx}px`
+      );
+    };
+
+    updateHeaderBottom();
+    const ro =
+      typeof ResizeObserver === "function"
+        ? new ResizeObserver(updateHeaderBottom)
+        : null;
+    ro?.observe(barEl);
+    window.addEventListener("resize", updateHeaderBottom, { passive: true });
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", updateHeaderBottom);
+    };
+  }, []);
   const progressRatio =
     totalDuration > 0
       ? Math.max(
@@ -78,7 +107,10 @@ export default function PomodoroWidget({
       </button>
 
       <header className="pointer-events-none fixed top-3.5 right-0 left-0 z-30 flex justify-center px-3">
-        <div className="pointer-events-auto relative flex w-full max-w-[600px] flex-col gap-2.5 rounded-2xl border border-white/10 bg-slate-950/65 px-4 py-2.5 shadow-2xl backdrop-blur-xl sm:w-auto sm:flex-row sm:items-center sm:gap-3.5 sm:rounded-full sm:px-5 sm:py-2">
+        <div
+          ref={headerBarRef}
+          className="pointer-events-auto relative flex w-full max-w-[600px] flex-col gap-2.5 rounded-2xl border border-white/10 bg-slate-950/65 px-4 py-2.5 shadow-2xl backdrop-blur-xl sm:w-auto sm:flex-row sm:items-center sm:gap-3.5 sm:rounded-full sm:px-5 sm:py-2"
+        >
           <div className="flex items-center justify-between gap-2.5 sm:justify-start">
             <div className="flex items-center gap-2">
               <button

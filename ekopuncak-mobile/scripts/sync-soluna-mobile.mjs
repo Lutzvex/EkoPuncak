@@ -149,7 +149,7 @@ function main() {
   const pkg = JSON.parse(fs.readFileSync(path.join(MOBILE_ROOT, 'package.json'), 'utf8'));
   const bundleHash = hashCtx.digest('hex').slice(0, 16);
   const manifest = {
-    appVersion: pkg.version || '1.5.1',
+    appVersion: pkg.version || '1.5.2',
     bundleHash,
     syncedAt: new Date().toISOString(),
     totalFiles: copiedManifestEntries.length,

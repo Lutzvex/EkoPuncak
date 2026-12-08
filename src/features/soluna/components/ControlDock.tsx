@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   AudioLines,
@@ -154,10 +154,54 @@ export default function ControlDock({
     initialDrillTopic.trim().slice(0, 120)
   );
   const dockRootRef = useRef<HTMLDivElement | null>(null);
+  const dockNavRef = useRef<HTMLElement | null>(null);
+
+  const canScreenShare = useMemo(() => {
+    if (typeof window === "undefined") return false;
+    const rnWebView = (
+      window as Window & {
+        ReactNativeWebView?: { postMessage?: (message: string) => void };
+      }
+    ).ReactNativeWebView;
+    if (typeof rnWebView?.postMessage === "function") {
+      return false;
+    }
+    return (
+      typeof navigator !== "undefined" &&
+      typeof navigator.mediaDevices?.getDisplayMedia === "function"
+    );
+  }, []);
 
   const profile = CHARACTER_PROFILES[character];
   const currentOutfitMeta = getOutfitMetadata(character, progress.selectedOutfit);
   const unlockInfo = getCasualUnlockProgress(progress);
+
+  useEffect(() => {
+    const navEl = dockNavRef.current;
+    if (!navEl || typeof window === "undefined") return;
+
+    const updateDockOffset = () => {
+      const rect = navEl.getBoundingClientRect();
+      if (rect.height <= 0) return;
+      const offsetPx = Math.max(64, Math.ceil(window.innerHeight - rect.top));
+      document.documentElement.style.setProperty(
+        "--soluna-dock-offset",
+        `${offsetPx}px`
+      );
+    };
+
+    updateDockOffset();
+    const ro =
+      typeof ResizeObserver === "function"
+        ? new ResizeObserver(updateDockOffset)
+        : null;
+    ro?.observe(navEl);
+    window.addEventListener("resize", updateDockOffset, { passive: true });
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", updateDockOffset);
+    };
+  }, [voiceStatus, canScreenShare]);
 
   useEffect(() => {
     if (!openPanel) return;
@@ -229,10 +273,10 @@ export default function ControlDock({
   const displayedGoalValue = goalDraft ?? currentGoal;
 
   return (
-    <div className="pointer-events-none fixed right-0 bottom-3.5 left-0 z-30 flex flex-col items-center px-3 md:bottom-5">
+    <div className="pointer-events-none fixed right-0 bottom-3 left-0 z-30 flex flex-col items-center px-2 sm:bottom-3.5 sm:px-3 md:bottom-5">
       <div
         ref={dockRootRef}
-        className="flex max-w-full flex-col items-center"
+        className="soluna-dock-shell box-border flex w-full max-w-[calc(100vw-16px)] flex-col items-center sm:w-auto sm:max-w-full"
       >
         {isVoiceConnected && visionError && (
           <div
@@ -264,7 +308,7 @@ export default function ControlDock({
         )}
 
         {openPanel && (
-          <div className="animate-panel-in pointer-events-auto mb-3 w-[min(92vw,400px)] rounded-2xl border border-white/10 bg-slate-950/75 p-4 shadow-2xl backdrop-blur-xl">
+          <div className="animate-panel-in pointer-events-auto mb-2.5 box-border max-h-[58dvh] w-[min(calc(100vw-16px),400px)] overflow-y-auto rounded-2xl border border-white/10 bg-slate-950/85 p-3.5 shadow-2xl backdrop-blur-xl sm:mb-3 sm:max-h-[72dvh] sm:bg-slate-950/75 sm:p-4">
             <div className="mb-3 flex items-center justify-between border-b border-white/8 pb-2.5">
               <h3 className="text-xs font-semibold tracking-wide text-slate-100">
                 {openPanel === "ambience" && "Suasana Ruang & Lo-Fi"}
@@ -650,33 +694,35 @@ export default function ControlDock({
                       </div>
                     </form>
 
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleLaunchDrill({
-                          topic: "Materi di Layar Aktif",
-                          source: "screen",
-                        })
-                      }
-                      className="flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl border border-cyan-400/30 bg-cyan-500/12 px-3 py-2.5 text-left transition hover:border-cyan-400/55 hover:bg-cyan-500/20"
-                    >
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <Monitor className="h-4 w-4 shrink-0 text-cyan-300" />
-                        <div className="min-w-0">
-                          <p className="text-xs font-semibold text-cyan-100">
-                            Kuis dari Layar Aktif
-                          </p>
-                          <p className="text-[10px] text-cyan-200/75">
-                            {visionMode === "screen"
-                              ? "Share Screen sudah aktif — langsung mulai"
-                              : "Otomatis buka Share Screen & uji soal di layar"}
-                          </p>
+                    {canScreenShare && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleLaunchDrill({
+                            topic: "Materi di Layar Aktif",
+                            source: "screen",
+                          })
+                        }
+                        className="flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl border border-cyan-400/30 bg-cyan-500/12 px-3 py-2.5 text-left transition hover:border-cyan-400/55 hover:bg-cyan-500/20"
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <Monitor className="h-4 w-4 shrink-0 text-cyan-300" />
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold text-cyan-100">
+                              Kuis dari Layar Aktif
+                            </p>
+                            <p className="text-[10px] text-cyan-200/75">
+                              {visionMode === "screen"
+                                ? "Share Screen sudah aktif — langsung mulai"
+                                : "Otomatis buka Share Screen & uji soal di layar"}
+                            </p>
+                          </div>
                         </div>
-                      </div>
-                      <span className="shrink-0 rounded-full bg-cyan-400/20 px-2 py-0.5 text-[10px] font-semibold text-cyan-200">
-                        {visionMode === "screen" ? "Siap" : "Share"}
-                      </span>
-                    </button>
+                        <span className="shrink-0 rounded-full bg-cyan-400/20 px-2 py-0.5 text-[10px] font-semibold text-cyan-200">
+                          {visionMode === "screen" ? "Siap" : "Share"}
+                        </span>
+                      </button>
+                    )}
 
                     {(currentGoal.trim() || studyMemories.length > 0) && (
                       <div className="space-y-1.5">
@@ -833,213 +879,234 @@ export default function ControlDock({
         )}
 
         <nav
+          ref={dockNavRef}
           aria-label="Kontrol utama Soluna"
-          className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-white/10 bg-slate-950/70 p-1.5 shadow-2xl backdrop-blur-xl sm:gap-2 sm:p-2"
+          className={`soluna-dock-nav pointer-events-auto box-border flex max-w-[calc(100vw-16px)] items-center border border-white/10 bg-slate-950/75 shadow-2xl backdrop-blur-xl sm:flex-row sm:gap-2 sm:rounded-full sm:bg-slate-950/70 sm:p-2 ${
+            isVoiceConnected
+              ? "flex-col gap-1.5 rounded-3xl px-2.5 py-2"
+              : "flex-row gap-1 rounded-full p-1.5"
+          }`}
         >
-          <button
-            type="button"
-            onClick={() => togglePanel("ambience")}
-            title="Suasana Ruang & Lo-Fi"
-            className={`relative flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-2 text-xs font-medium transition ${
-              openPanel === "ambience" || ambientPlaying
-                ? profile.accentPillActiveClass
-                : "text-slate-300 hover:bg-white/10 hover:text-white"
-            }`}
-          >
-            <Music className="h-4 w-4" />
-            <span className="hidden sm:inline">Suasana</span>
-            {ambientPlaying && (
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
-            )}
-          </button>
+          <div className="flex items-center justify-center gap-1 sm:gap-2">
+            <button
+              type="button"
+              onClick={() => togglePanel("ambience")}
+              title="Suasana Ruang & Lo-Fi"
+              aria-label="Suasana Ruang & Lo-Fi"
+              className={`relative flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-2 text-xs font-medium transition sm:px-3 ${
+                openPanel === "ambience" || ambientPlaying
+                  ? profile.accentPillActiveClass
+                  : "text-slate-300 hover:bg-white/10 hover:text-white"
+              }`}
+            >
+              <Music className="h-4 w-4 shrink-0" />
+              <span className="hidden sm:inline">Suasana</span>
+              {ambientPlaying && (
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+              )}
+            </button>
 
-          <button
-            type="button"
-            onClick={() => togglePanel("memory")}
-            title="Memori & Target Belajar"
-            className={`flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-2 text-xs font-medium transition ${
-              openPanel === "memory"
-                ? profile.accentPillActiveClass
-                : "text-slate-300 hover:bg-white/10 hover:text-white"
-            }`}
-          >
-            <BookOpen className="h-4 w-4" />
-            <span className="hidden sm:inline">Memori</span>
-            {studyMemories.length > 0 && (
-              <span className="rounded-full bg-white/12 px-1.5 py-0.2 font-mono text-[10px] font-semibold text-slate-100 tabular-nums">
-                {studyMemories.length}
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => togglePanel("drill")}
-            title="Mode Drill & Kuis Lisan"
-            className={`relative flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-2 text-xs font-medium transition ${
-              openPanel === "drill" || drill.active
-                ? profile.accentPillActiveClass
-                : "text-slate-300 hover:bg-white/10 hover:text-white"
-            }`}
-          >
-            <GraduationCap className="h-4 w-4" />
-            <span className="hidden sm:inline">Drill</span>
-            {drill.active && (
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => togglePanel("outfit")}
-            title={`Kostum: ${currentOutfitMeta.name}`}
-            className={`flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-2 text-xs font-medium transition ${
-              openPanel === "outfit"
-                ? profile.accentPillActiveClass
-                : "text-slate-300 hover:bg-white/10 hover:text-white"
-            }`}
-          >
-            <Shirt className="h-4 w-4" />
-            <span className="hidden sm:inline">Kostum</span>
-            <span className="hidden rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-slate-200 md:inline">
-              {currentOutfitMeta.shortName}
-            </span>
-          </button>
-
-          <div className="h-6 w-px bg-white/10" />
-
-          <button
-            type="button"
-            disabled={isVoiceConnecting}
-            onClick={onToggleVoiceConnect}
-            title={
-              isVoiceConnected
-                ? `Akhiri obrolan suara dengan ${profile.name}`
-                : isVoiceConnecting
-                  ? "Menyambungkan ke Live Voice..."
-                  : `Mulai obrolan suara dengan ${profile.name}`
-            }
-            className={`flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition ${
-              isVoiceConnected
-                ? "cursor-pointer border border-emerald-400/45 bg-emerald-500/20 text-emerald-100 shadow-lg shadow-emerald-500/15 hover:bg-emerald-500/30"
-                : isVoiceConnecting
-                  ? "cursor-wait border border-amber-400/40 bg-amber-500/18 text-amber-100"
-                  : isVoiceError
-                    ? "cursor-pointer border border-rose-400/45 bg-rose-500/20 text-rose-100 hover:bg-rose-500/30"
-                    : `cursor-pointer ${profile.accentButtonClass}`
-            }`}
-          >
-            {isVoiceConnecting ? (
-              <Loader2 className="h-4 w-4 animate-spin text-amber-300" />
-            ) : isVoiceConnected ? (
-              isVoiceSpeaking ? (
-                <AudioLines className="h-4 w-4 animate-pulse text-emerald-300" />
-              ) : (
-                <span className="relative flex h-2.5 w-2.5">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                  <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400" />
+            <button
+              type="button"
+              onClick={() => togglePanel("memory")}
+              title="Memori & Target Belajar"
+              aria-label="Memori & Target Belajar"
+              className={`flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-2 text-xs font-medium transition sm:px-3 ${
+                openPanel === "memory"
+                  ? profile.accentPillActiveClass
+                  : "text-slate-300 hover:bg-white/10 hover:text-white"
+              }`}
+            >
+              <BookOpen className="h-4 w-4 shrink-0" />
+              <span className="hidden sm:inline">Memori</span>
+              {studyMemories.length > 0 && (
+                <span className="rounded-full bg-white/12 px-1.5 py-0.2 font-mono text-[10px] font-semibold text-slate-100 tabular-nums">
+                  {studyMemories.length}
                 </span>
-              )
-            ) : isVoiceError ? (
-              <AlertCircle className="h-4 w-4 text-rose-300" />
-            ) : (
-              <Radio className="h-4 w-4" />
-            )}
+              )}
+            </button>
 
-            <span>
-              {isVoiceConnecting
-                ? "Menyambung..."
-                : isVoiceConnected
-                  ? "Akhiri Live"
-                  : isVoiceError
-                    ? "Coba Live Lagi"
-                    : "Live Voice"}
-            </span>
+            <button
+              type="button"
+              onClick={() => togglePanel("drill")}
+              title="Mode Drill & Kuis Lisan"
+              aria-label="Mode Drill & Kuis Lisan"
+              className={`relative flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-2 text-xs font-medium transition sm:px-3 ${
+                openPanel === "drill" || drill.active
+                  ? profile.accentPillActiveClass
+                  : "text-slate-300 hover:bg-white/10 hover:text-white"
+              }`}
+            >
+              <GraduationCap className="h-4 w-4 shrink-0" />
+              <span className="hidden sm:inline">Drill</span>
+              {drill.active && (
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => togglePanel("outfit")}
+              title={`Kostum: ${currentOutfitMeta.name}`}
+              aria-label={`Kostum: ${currentOutfitMeta.name}`}
+              className={`flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-2 text-xs font-medium transition sm:px-3 ${
+                openPanel === "outfit"
+                  ? profile.accentPillActiveClass
+                  : "text-slate-300 hover:bg-white/10 hover:text-white"
+              }`}
+            >
+              <Shirt className="h-4 w-4 shrink-0" />
+              <span className="hidden sm:inline">Kostum</span>
+              <span className="hidden rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-slate-200 md:inline">
+                {currentOutfitMeta.shortName}
+              </span>
+            </button>
+          </div>
+
+          <div
+            className={
+              isVoiceConnected
+                ? "h-px w-full bg-white/10 sm:h-6 sm:w-px"
+                : "h-6 w-px shrink-0 bg-white/10"
+            }
+          />
+
+          <div className="flex items-center justify-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              disabled={isVoiceConnecting}
+              onClick={onToggleVoiceConnect}
+              title={
+                isVoiceConnected
+                  ? `Akhiri obrolan suara dengan ${profile.name}`
+                  : isVoiceConnecting
+                    ? "Menyambungkan ke Live Voice..."
+                    : `Mulai obrolan suara dengan ${profile.name}`
+              }
+              className={`soluna-live-cta flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-semibold transition sm:gap-2 sm:px-4 ${
+                isVoiceConnected
+                  ? "cursor-pointer border border-emerald-400/45 bg-emerald-500/20 text-emerald-100 shadow-lg shadow-emerald-500/15 hover:bg-emerald-500/30"
+                  : isVoiceConnecting
+                    ? "cursor-wait border border-amber-400/40 bg-amber-500/18 text-amber-100"
+                    : isVoiceError
+                      ? "cursor-pointer border border-rose-400/45 bg-rose-500/20 text-rose-100 hover:bg-rose-500/30"
+                      : `cursor-pointer ${profile.accentButtonClass}`
+              }`}
+            >
+              {isVoiceConnecting ? (
+                <Loader2 className="h-4 w-4 shrink-0 animate-spin text-amber-300" />
+              ) : isVoiceConnected ? (
+                isVoiceSpeaking ? (
+                  <AudioLines className="h-4 w-4 shrink-0 animate-pulse text-emerald-300" />
+                ) : (
+                  <span className="relative flex h-2.5 w-2.5 shrink-0">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                    <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400" />
+                  </span>
+                )
+              ) : isVoiceError ? (
+                <AlertCircle className="h-4 w-4 shrink-0 text-rose-300" />
+              ) : (
+                <Radio className="h-4 w-4 shrink-0" />
+              )}
+
+              <span className="whitespace-nowrap">
+                {isVoiceConnecting
+                  ? "Menyambung..."
+                  : isVoiceConnected
+                    ? "Akhiri Live"
+                    : isVoiceError
+                      ? "Coba Live Lagi"
+                      : "Live Voice"}
+              </span>
+
+              {isVoiceConnected && (
+                <PhoneOff className="h-3.5 w-3.5 shrink-0 text-emerald-200/80" />
+              )}
+            </button>
 
             {isVoiceConnected && (
-              <PhoneOff className="h-3.5 w-3.5 text-emerald-200/80" />
+              <div className="animate-panel-in flex shrink-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={onToggleVoiceMute}
+                  aria-label={
+                    isVoiceMuted ? "Nyalakan mikrofon" : "Bisukan mikrofon"
+                  }
+                  title={isVoiceMuted ? "Nyalakan mikrofon" : "Bisukan mikrofon"}
+                  className={`flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border transition ${
+                    isVoiceMuted
+                      ? "border-rose-400/50 bg-rose-500/25 text-rose-100 hover:bg-rose-500/35"
+                      : "border-white/12 bg-white/[0.06] text-slate-100 hover:bg-white/14"
+                  }`}
+                >
+                  {isVoiceMuted ? (
+                    <MicOff className="h-4 w-4" />
+                  ) : (
+                    <Mic className="h-4 w-4" />
+                  )}
+                </button>
+
+                {canScreenShare && (
+                  <button
+                    type="button"
+                    onClick={onToggleScreenShare}
+                    aria-label={
+                      visionMode === "screen"
+                        ? "Hentikan berbagi layar"
+                        : "Bagikan layar"
+                    }
+                    aria-pressed={visionMode === "screen"}
+                    title={
+                      visionMode === "screen"
+                        ? "Hentikan berbagi layar"
+                        : "Bagikan layar"
+                    }
+                    className={`flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition ${
+                      visionMode === "screen"
+                        ? "border-cyan-400/55 bg-cyan-500/25 text-cyan-100 hover:bg-cyan-500/35"
+                        : "border-white/12 bg-white/[0.06] text-slate-200 hover:bg-white/14 hover:text-white"
+                    }`}
+                  >
+                    {visionMode === "screen" ? (
+                      <MonitorOff className="h-4 w-4" />
+                    ) : (
+                      <Monitor className="h-4 w-4" />
+                    )}
+                    <span className="hidden md:inline">
+                      {visionMode === "screen" ? "Stop Layar" : "Layar"}
+                    </span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={onToggleCamera}
+                  aria-label={
+                    visionMode === "camera" ? "Matikan kamera" : "Nyalakan kamera"
+                  }
+                  aria-pressed={visionMode === "camera"}
+                  title={
+                    visionMode === "camera" ? "Matikan kamera" : "Nyalakan kamera"
+                  }
+                  className={`flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition ${
+                    visionMode === "camera"
+                      ? "border-violet-400/55 bg-violet-500/25 text-violet-100 hover:bg-violet-500/35"
+                      : "border-white/12 bg-white/[0.06] text-slate-200 hover:bg-white/14 hover:text-white"
+                  }`}
+                >
+                  {visionMode === "camera" ? (
+                    <CameraOff className="h-4 w-4" />
+                  ) : (
+                    <Camera className="h-4 w-4" />
+                  )}
+                  <span className="hidden md:inline">
+                    {visionMode === "camera" ? "Stop Cam" : "Kamera"}
+                  </span>
+                </button>
+              </div>
             )}
-          </button>
-
-          {isVoiceConnected && (
-            <div className="animate-panel-in flex items-center gap-1.5 pl-0.5">
-              <button
-                type="button"
-                onClick={onToggleVoiceMute}
-                aria-label={
-                  isVoiceMuted ? "Nyalakan mikrofon" : "Bisukan mikrofon"
-                }
-                title={isVoiceMuted ? "Nyalakan mikrofon" : "Bisukan mikrofon"}
-                className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border transition ${
-                  isVoiceMuted
-                    ? "border-rose-400/50 bg-rose-500/25 text-rose-100 hover:bg-rose-500/35"
-                    : "border-white/12 bg-white/[0.06] text-slate-100 hover:bg-white/14"
-                }`}
-              >
-                {isVoiceMuted ? (
-                  <MicOff className="h-4 w-4" />
-                ) : (
-                  <Mic className="h-4 w-4" />
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={onToggleScreenShare}
-                aria-label={
-                  visionMode === "screen"
-                    ? "Hentikan berbagi layar"
-                    : "Bagikan layar"
-                }
-                aria-pressed={visionMode === "screen"}
-                title={
-                  visionMode === "screen"
-                    ? "Hentikan berbagi layar"
-                    : "Bagikan layar"
-                }
-                className={`flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition ${
-                  visionMode === "screen"
-                    ? "border-cyan-400/55 bg-cyan-500/25 text-cyan-100 hover:bg-cyan-500/35"
-                    : "border-white/12 bg-white/[0.06] text-slate-200 hover:bg-white/14 hover:text-white"
-                }`}
-              >
-                {visionMode === "screen" ? (
-                  <MonitorOff className="h-4 w-4" />
-                ) : (
-                  <Monitor className="h-4 w-4" />
-                )}
-                <span className="hidden md:inline">
-                  {visionMode === "screen" ? "Stop Layar" : "Layar"}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={onToggleCamera}
-                aria-label={
-                  visionMode === "camera" ? "Matikan kamera" : "Nyalakan kamera"
-                }
-                aria-pressed={visionMode === "camera"}
-                title={
-                  visionMode === "camera" ? "Matikan kamera" : "Nyalakan kamera"
-                }
-                className={`flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition ${
-                  visionMode === "camera"
-                    ? "border-violet-400/55 bg-violet-500/25 text-violet-100 hover:bg-violet-500/35"
-                    : "border-white/12 bg-white/[0.06] text-slate-200 hover:bg-white/14 hover:text-white"
-                }`}
-              >
-                {visionMode === "camera" ? (
-                  <CameraOff className="h-4 w-4" />
-                ) : (
-                  <Camera className="h-4 w-4" />
-                )}
-                <span className="hidden md:inline">
-                  {visionMode === "camera" ? "Stop Cam" : "Kamera"}
-                </span>
-              </button>
-            </div>
-          )}
+          </div>
         </nav>
       </div>
     </div>

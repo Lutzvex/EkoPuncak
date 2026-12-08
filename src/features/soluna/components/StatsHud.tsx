@@ -1,7 +1,8 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Award,
   BatteryLow,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Cloud,
@@ -14,6 +15,7 @@ import {
   Sparkles,
   Sun,
   Users,
+  X,
   Zap,
 } from "lucide-react";
 import {
@@ -404,6 +406,17 @@ export default function StatsHud({
   const [mobileExpanded, setMobileExpanded] = useState(false);
   const [desktopCollapsed, setDesktopCollapsed] = useState(false);
 
+  useEffect(() => {
+    if (!mobileExpanded) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMobileExpanded(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [mobileExpanded]);
+
   const profile = CHARACTER_PROFILES[character];
   const hudSummary = getCharacterHudSummary(progress);
   const lowEnergy = hudSummary.stats.energy < LOW_ENERGY_THRESHOLD;
@@ -561,37 +574,73 @@ export default function StatsHud({
         )}
       </aside>
 
-      <div className="pointer-events-none fixed top-24 left-3 z-30 md:hidden">
-        {!mobileExpanded ? (
-          <button
-            type="button"
-            onClick={() => setMobileExpanded(true)}
-            className="pointer-events-auto flex cursor-pointer items-center gap-1.5 rounded-full border border-white/12 bg-slate-950/75 px-3 py-1.5 text-[11px] font-medium text-slate-100 shadow-xl backdrop-blur-xl"
-          >
-            <span
-              className={`h-2 w-2 rounded-full ${liveStatus.dotClass} ${
-                liveStatus.pulse ? "animate-pulse" : ""
-              }`}
-            />
-            <span>{liveStatus.label}</span>
-            {lowEnergy && (
-              <BatteryLow className="h-3.5 w-3.5 animate-pulse text-amber-400" />
-            )}
+      <div
+        className="pointer-events-none fixed left-3 z-30 md:hidden"
+        style={{ top: "calc(var(--soluna-header-bottom, 112px) + 10px)" }}
+      >
+        <button
+          type="button"
+          onClick={() => setMobileExpanded((open) => !open)}
+          aria-expanded={mobileExpanded}
+          aria-label={
+            mobileExpanded ? "Tutup ringkasan 6 stat" : "Buka ringkasan 6 stat"
+          }
+          className="pointer-events-auto flex cursor-pointer items-center gap-1.5 rounded-full border border-white/12 bg-slate-950/75 px-3 py-1.5 text-[11px] font-medium text-slate-100 shadow-xl backdrop-blur-xl transition hover:border-white/25"
+        >
+          <span
+            className={`h-2 w-2 rounded-full ${liveStatus.dotClass} ${
+              liveStatus.pulse ? "animate-pulse" : ""
+            }`}
+          />
+          <span className="whitespace-nowrap">{liveStatus.label}</span>
+          {lowEnergy && (
+            <BatteryLow className="h-3.5 w-3.5 animate-pulse text-amber-400" />
+          )}
+          {mobileExpanded ? (
+            <ChevronDown className="h-3.5 w-3.5 text-slate-300" />
+          ) : (
             <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
-          </button>
-        ) : (
-          <div className="pointer-events-auto w-[276px] max-w-[calc(100vw-24px)] rounded-2xl border border-white/12 bg-slate-950/85 p-3.5 shadow-2xl backdrop-blur-xl">
-            <div className="mb-2.5 flex items-center justify-between border-b border-white/10 pb-2">
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
+          )}
+        </button>
+      </div>
+
+      {mobileExpanded && (
+        <div className="md:hidden">
+          <div
+            role="presentation"
+            onClick={() => setMobileExpanded(false)}
+            className="fixed inset-0 z-30 bg-slate-950/25"
+          />
+
+          <div
+            role="dialog"
+            aria-label="Ringkasan 6 Stat Soluna"
+            style={{
+              bottom: "calc(var(--soluna-dock-offset, 82px) + 10px)",
+            }}
+            className="animate-panel-in fixed right-2 left-2 z-40 mx-auto box-border max-h-[46dvh] w-auto max-w-[400px] overflow-y-auto rounded-2xl border border-white/14 bg-slate-950/90 p-3 shadow-2xl backdrop-blur-xl"
+          >
+            <div className="mx-auto mb-2 h-1 w-9 rounded-full bg-white/18" />
+
+            <div className="mb-2.5 flex items-center justify-between gap-2 border-b border-white/10 pb-2">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <span
-                    className={`h-2 w-2 rounded-full ${liveStatus.dotClass} ${
+                    className={`h-2 w-2 shrink-0 rounded-full ${liveStatus.dotClass} ${
                       liveStatus.pulse ? "animate-pulse" : ""
                     }`}
                   />
                   <span className="truncate text-xs font-semibold text-slate-100">
                     {liveStatus.label}
                   </span>
+                  {voiceStatus === "connected" && (
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.2 text-[9px] font-medium ${emotionPill.className}`}
+                    >
+                      <Sparkles className="h-2.5 w-2.5" />
+                      {emotionPill.label}
+                    </span>
+                  )}
                 </div>
                 <p className="mt-0.5 text-[10px] text-slate-400 tabular-nums">
                   {todaySessions} sesi • {todayFocusMinutes} mnt hari ini
@@ -601,9 +650,9 @@ export default function StatsHud({
                 type="button"
                 onClick={() => setMobileExpanded(false)}
                 aria-label="Tutup panel status"
-                className="cursor-pointer rounded-lg p-1 text-slate-400 hover:bg-white/10 hover:text-slate-100"
+                className="shrink-0 cursor-pointer rounded-lg p-1 text-slate-400 transition hover:bg-white/10 hover:text-slate-100"
               >
-                <ChevronLeft className="h-4 w-4" />
+                <X className="h-4 w-4" />
               </button>
             </div>
 
@@ -632,9 +681,17 @@ export default function StatsHud({
                 </span>
               </div>
               {!unlockInfo.unlocked && (
-                <p className="mt-1 text-[10px] text-slate-300/90 tabular-nums">
-                  {formatUnlockSyncDetail(unlockInfo)}
-                </p>
+                <>
+                  <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-white/10">
+                    <div
+                      className={`h-full rounded-full bg-gradient-to-r transition-all duration-700 ${profile.accentProgressGradient}`}
+                      style={{ width: `${unlockInfo.percent}%` }}
+                    />
+                  </div>
+                  <p className="mt-1 text-[10px] text-slate-300/90 tabular-nums">
+                    {formatUnlockSyncDetail(unlockInfo)}
+                  </p>
+                </>
               )}
             </div>
 
@@ -659,8 +716,8 @@ export default function StatsHud({
               <SyncStatusPill status={syncStatus} lastSyncedAt={lastSyncedAt} />
             </div>
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </>
   );
 }

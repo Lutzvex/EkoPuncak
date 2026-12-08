@@ -1718,7 +1718,7 @@ export default function SolunaApp() {
       />
 
       {drill.active && (
-        <div className="pointer-events-none fixed top-[104px] right-0 left-0 z-30 flex justify-center px-3 sm:top-[66px]">
+        <div className="soluna-mobile-below-chip pointer-events-none fixed top-[156px] right-0 left-0 z-30 flex justify-center px-3 sm:top-[66px]">
           <div className="animate-panel-in pointer-events-auto flex max-w-lg flex-col gap-1.5 rounded-2xl border border-white/10 bg-slate-950/75 px-3.5 py-2 shadow-2xl backdrop-blur-xl">
             <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex min-w-0 items-center gap-2">
@@ -1835,7 +1835,7 @@ export default function SolunaApp() {
       {toasts.length > 0 && (
         <div
           aria-live="polite"
-          className="pointer-events-none fixed top-24 right-3 z-40 flex w-[calc(100vw-24px)] max-w-xs flex-col gap-2 md:top-16 md:right-4"
+          className="soluna-mobile-below-chip pointer-events-none fixed top-[156px] right-3 z-40 flex w-[calc(100vw-24px)] max-w-xs flex-col gap-2 sm:top-20 md:top-16 md:right-4"
         >
           {toasts.map((toast) => {
             const borderClass =

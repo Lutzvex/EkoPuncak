@@ -6,6 +6,8 @@ html[data-page-scope="soluna"],
 html[data-page-scope="soluna"] body {
   --soluna-bg: #050814;
   --soluna-fg: #f1f5f9;
+  --soluna-header-bottom: 68px;
+  --soluna-dock-offset: 78px;
   margin: 0;
   padding: 0;
   width: 100%;
@@ -16,6 +18,28 @@ html[data-page-scope="soluna"] body {
   color-scheme: dark;
   font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+@media (max-width: 640px) {
+  html[data-page-scope="soluna"],
+  html[data-page-scope="soluna"] body {
+    --soluna-header-bottom: 112px;
+    --soluna-dock-offset: 82px;
+  }
+
+  .soluna-root .soluna-dock-shell,
+  .soluna-root .soluna-dock-nav {
+    max-width: calc(100vw - 16px);
+    box-sizing: border-box;
+  }
+
+  .soluna-root .soluna-live-cta {
+    white-space: nowrap;
+  }
+
+  .soluna-root .soluna-mobile-below-chip {
+    top: calc(var(--soluna-header-bottom, 112px) + 48px);
+  }
 }
 
 .soluna-root {

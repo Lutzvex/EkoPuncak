@@ -454,6 +454,7 @@ export default function VrmStage({
     const width = Math.max(container.clientWidth, 1);
     const height = Math.max(container.clientHeight, 1);
     const aspect = width / height;
+    const isPortrait = aspect < 0.75;
     const isNarrow = aspect < 0.85;
 
     let headY = 1.48;
@@ -488,13 +489,33 @@ export default function VrmStage({
     }
 
     const upperBodySpan = Math.max(0.45, headY - hipsY);
-    const targetY = hipsY + upperBodySpan * 0.72;
+    const targetY = isPortrait
+      ? hipsY + upperBodySpan * 0.68
+      : hipsY + upperBodySpan * 0.72;
     const baseDistance = upperBodySpan * 2.55;
-    const distance = isNarrow ? baseDistance * 1.24 : baseDistance;
+    const portraitFov = 34;
+    const targetFov = isPortrait ? portraitFov : 30;
 
+    let distance = baseDistance;
+    if (isPortrait) {
+      // Pada layar potret mobile (aspect < 0.75), mundurkan jarak & lebarkan FOV sedikit
+      // agar kepala punya ruang napas di bawah header Pomodoro & kedua lengan tidak terpotong.
+      const halfFovRad = THREE.MathUtils.degToRad(portraitFov * 0.5);
+      const requiredDistForArms =
+        0.36 / (Math.tan(halfFovRad) * Math.max(aspect, 0.42));
+      distance = THREE.MathUtils.clamp(
+        requiredDistForArms,
+        baseDistance * 1.35,
+        baseDistance * 1.62
+      );
+    } else if (isNarrow) {
+      distance = baseDistance * 1.24;
+    }
+
+    camera.fov = targetFov;
     camera.aspect = aspect;
     camera.updateProjectionMatrix();
-    camera.position.set(0, targetY + 0.04, distance);
+    camera.position.set(0, targetY + (isPortrait ? 0.02 : 0.04), distance);
     controls.target.set(0, targetY, 0);
     controls.minDistance = Math.max(0.75, distance * 0.55);
     controls.maxDistance = Math.max(2.6, distance * 1.65);
@@ -519,8 +540,14 @@ export default function VrmStage({
     scene.fog = liteModeRef.current ? null : sceneFog;
     sceneRef.current = scene;
 
-    const camera = new THREE.PerspectiveCamera(30, width / height, 0.1, 40);
-    camera.position.set(0, 1.35, 1.65);
+    const initAspect = width / height;
+    const camera = new THREE.PerspectiveCamera(
+      initAspect < 0.75 ? 34 : 30,
+      initAspect,
+      0.1,
+      40
+    );
+    camera.position.set(0, initAspect < 0.75 ? 1.3 : 1.35, initAspect < 0.75 ? 2.25 : 1.65);
     cameraRef.current = camera;
 
     let renderer: THREE.WebGLRenderer;
@@ -752,13 +779,37 @@ export default function VrmStage({
     window.addEventListener("blur", handlePointerReset);
     document.addEventListener("mouseleave", handlePointerReset);
 
+    let lastAspect = width / height;
+    let lastAspectBucket: "portrait" | "narrow" | "landscape" =
+      lastAspect < 0.75 ? "portrait" : lastAspect < 0.85 ? "narrow" : "landscape";
+
     const handleResize = () => {
       if (!container || !cameraRef.current || !rendererRef.current) return;
       const nextW = Math.max(container.clientWidth, 1);
       const nextH = Math.max(container.clientHeight, 1);
-      cameraRef.current.aspect = nextW / nextH;
-      cameraRef.current.updateProjectionMatrix();
+      const nextAspect = nextW / nextH;
+      const nextBucket: "portrait" | "narrow" | "landscape" =
+        nextAspect < 0.75
+          ? "portrait"
+          : nextAspect < 0.85
+            ? "narrow"
+            : "landscape";
+
       rendererRef.current.setSize(nextW, nextH);
+
+      if (
+        nextBucket !== lastAspectBucket ||
+        (nextBucket === "portrait" && Math.abs(nextAspect - lastAspect) > 0.06)
+      ) {
+        lastAspectBucket = nextBucket;
+        lastAspect = nextAspect;
+        frameUpperBody(vrmRef.current);
+        return;
+      }
+
+      lastAspect = nextAspect;
+      cameraRef.current.aspect = nextAspect;
+      cameraRef.current.updateProjectionMatrix();
     };
 
     const resizeObserver = new ResizeObserver(handleResize);

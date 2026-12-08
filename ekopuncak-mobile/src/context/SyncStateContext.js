@@ -3267,7 +3267,7 @@ export function SyncStateProvider({ children }) {
             rating: intRating,
             message: cleanMsg,
             platform: 'mobile',
-            appVersion: '1.5.1',
+            appVersion: '1.5.2',
             currentView: String(currentView || 'settings').slice(0, 80),
           }),
         });
