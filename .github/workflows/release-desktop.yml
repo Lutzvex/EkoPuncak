@@ -189,45 +189,6 @@ jobs:
             fi
             echo "Verified $REQUIRED ($SIZE bytes)"
           done
-      - name: Attach Android APK asset for matching release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.ref_name }}
-          REPO: ${{ github.repository }}
-        run: |
-          APK_URL=""
-          if [ "$TAG" = "v1.5.0" ]; then
-            APK_URL="https://expo.dev/artifacts/eas/xvHNiipsZoaaJChFKOKQQJBKOUpp6bq903pBD8O0aIE.apk"
-          elif [ "$TAG" = "v1.4.0" ]; then
-            APK_URL="https://expo.dev/artifacts/eas/z1dd5jsfr8Yri8woNelfmKbhpfHxcwLk4lQIei-62l4.apk"
-          elif [ "$TAG" = "v1.3.0" ]; then
-            APK_URL="https://expo.dev/artifacts/eas/VdAtv65EE3WQ6LGB60MQJ-kuDl0mR0-w5rAZuN0b4lU.apk"
-          fi
-          if [ -n "$APK_URL" ]; then
-            APK_FILE="EkoPuncak-${TAG}.apk"
-            EXISTING_ASSETS=$(gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[].name' 2>/dev/null || true)
-            if printf '%s\n' "$EXISTING_ASSETS" | grep -Fx -- "$APK_FILE" >/dev/null 2>&1; then
-              echo "Android APK $APK_FILE already present on release $TAG — preserving verified asset."
-            else
-              echo "Downloading verified Android APK for ${TAG}..."
-              curl -fL --retry 3 --retry-delay 5 -o "$APK_FILE" "$APK_URL"
-              SIZE_BYTES=$(stat -c%s "$APK_FILE")
-              echo "Downloaded $APK_FILE ($SIZE_BYTES bytes)"
-              if [ "$SIZE_BYTES" -lt 50000000 ]; then
-                echo "ERROR: APK file unexpectedly small ($SIZE_BYTES bytes)"
-                exit 1
-              fi
-              MAGIC=$(head -c 2 "$APK_FILE")
-              if [ "$MAGIC" != "PK" ]; then
-                echo "ERROR: Downloaded file is not a valid APK/ZIP archive"
-                exit 1
-              fi
-              gh release upload "$TAG" "$APK_FILE" --repo "$REPO" --clobber
-              echo "Uploaded $APK_FILE to GitHub Release $TAG"
-            fi
-          else
-            echo "No Android APK URL configured for $TAG — skipping APK upload."
-          fi
 
       - name: Mark release as published
         env:
