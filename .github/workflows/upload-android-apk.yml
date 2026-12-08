@@ -1,0 +1,40 @@
+name: Upload Android APK v1.5.2 to Release v1.5.0
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/upload-android-apk.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  upload-apk:
+    name: Upload EkoPuncak-v1.5.2.apk
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download, validate, and upload EkoPuncak-v1.5.2.apk to Release v1.5.0
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          APK_URL: https://expo.dev/artifacts/eas/OiykMzozBFOKMjvv36CixF-s7TLG8fEA_s2-gSY7n0o.apk
+          APK_FILE: EkoPuncak-v1.5.2.apk
+          RELEASE_TAG: v1.5.0
+        run: |
+          curl -fL --retry 3 --retry-delay 5 -o "$APK_FILE" "$APK_URL"
+          SIZE_BYTES=$(stat -c%s "$APK_FILE")
+          echo "Downloaded $APK_FILE ($SIZE_BYTES bytes)"
+          if [ "$SIZE_BYTES" -lt 50000000 ]; then
+            echo "ERROR: APK unexpectedly small ($SIZE_BYTES bytes)"
+            exit 1
+          fi
+          MAGIC_HEX=$(od -An -tx1 -N4 "$APK_FILE" | tr -d ' \n')
+          echo "APK magic hex: $MAGIC_HEX"
+          if [ "$MAGIC_HEX" != "504b0304" ]; then
+            echo "ERROR: Invalid APK magic bytes ($MAGIC_HEX)"
+            exit 1
+          fi
+          gh release upload "$RELEASE_TAG" "$APK_FILE" --repo "$REPO" --clobber
+          echo "Successfully uploaded $APK_FILE to GitHub Release $RELEASE_TAG"
