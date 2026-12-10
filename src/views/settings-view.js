@@ -132,7 +132,7 @@ window.EK = window.EkoPuncak;
             { id: 'feedback', icon: 'message-square-text', label: t('settings.item.feedback'), value: '' },
             { id: 'terms', icon: 'file-text', label: t('settings.item.terms'), value: '' },
             { id: 'privacyPolicy', icon: 'shield-check', label: t('settings.item.privacyPolicy'), value: '' },
-            { id: 'about', icon: 'info', label: t('settings.item.about'), value: 'v1.5.0' },
+            { id: 'about', icon: 'info', label: t('settings.item.about'), value: 'v1.5.3' },
           ],
         },
       ];
@@ -903,12 +903,12 @@ window.EK = window.EkoPuncak;
                 <span class="set-detail-ico"><img src="assets/brand/logo-192.png?v=2" alt="Logo EkoPuncak" class="eko-brand-logo-img" width="44" height="44" loading="lazy" decoding="async" /></span>
                 <div>
                   <div class="set-detail-title">${u.esc(t('settings.item.about'))}</div>
-                  <div class="set-detail-sub">EkoPuncak v1.5.0 · Platform Gamifikasi &amp; Ekspedisi Ekonomi SMA Indonesia</div>
+                  <div class="set-detail-sub">EkoPuncak v1.5.3 · Platform Gamifikasi &amp; Ekspedisi Ekonomi SMA Indonesia</div>
                 </div>
               </div>
               <div class="legal-doc-box">
                 <div>
-                  <h4>Tentang EkoPuncak v1.5.0</h4>
+                  <h4>Tentang EkoPuncak v1.5.3</h4>
                   <p>EkoPuncak dirancang untuk membuat pembelajaran Ekonomi SMA (Mikroekonomi Kelas 10, Makroekonomi &amp; Moneter Kelas 11, serta Akuntansi &amp; TKA/UTBK-SNBT Kelas 12) menjadi visual, analitis, dan menyenangkan seperti ekspedisi pendakian gunung.</p>
                 </div>
                 <div>
@@ -916,7 +916,7 @@ window.EK = window.EkoPuncak;
                   <p>Terima kasih kepada seluruh pendidik Ekonomi SMA Indonesia, komunitas pelajar, serta kontributor konten kurikulum yang telah membantu menyusun 31 Bab, 113 Video Pembelajaran, 93 Modul PDF, dan 840 Soal HOTS terstruktur.</p>
                 </div>
                 <div class="flex flex-wrap gap-2 pt-1">
-                  <span class="badge badge-emerald">EkoPuncak v1.5.0</span>
+                  <span class="badge badge-emerald">EkoPuncak v1.5.3</span>
                   <span class="badge badge-indigo">${u.esc(t('settings.aboutPhaseBadge'))}</span>
                   <span class="badge badge-slate">${u.esc(t('settings.aboutLangBadge'))}</span>
                 </div>
@@ -1331,7 +1331,7 @@ window.EK = window.EkoPuncak;
         const curS = store.get();
         const report = {
           exportedAt: new Date().toISOString(),
-          platform: 'EkoPuncak v1.5.0',
+          platform: 'EkoPuncak v1.5.3',
           profile: curS.user,
           level: store.level(),
           overallMasteryPct: store.overallMastery(),

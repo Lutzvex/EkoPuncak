@@ -840,7 +840,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         title: 'Widget Layar Utama Android "Raka" (4 Ekspresi)',
         html: (() => {
           const dlCfg = window.EKOPUNCAK_DOWNLOADS || {};
-          const androidVer = String(dlCfg.version || 'v1.5.2');
+          const androidVer = String(dlCfg.version || 'v1.5.3');
           const androidUrl = String(dlCfg.androidApkUrl || '');
           const androidFile = (androidUrl ? androidUrl.split('/').pop().split('?')[0] : '') || `EkoPuncak-${androidVer}.apk`;
           return `
