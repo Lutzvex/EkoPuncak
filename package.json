@@ -1,6 +1,6 @@
 {
   "name": "ekopuncak-web",
-  "version": "1.5.0",
+  "version": "1.5.3",
   "private": true,
   "description": "EkoPuncak — Platform Gamifikasi & Kurikulum Ekonomi SMA dengan Soluna 3D AI Study Buddy",
   "scripts": {
@@ -17,6 +17,7 @@
     "@google/genai": "^3.7.0",
     "@pixiv/three-vrm": "^3.6.1",
     "@types/three": "^0.187.0",
+    "katex": "^0.19.1",
     "lucide-react": "^1.88.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",

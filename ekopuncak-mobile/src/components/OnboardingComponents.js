@@ -21,6 +21,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { useOnboarding } from '../context/OnboardingContext';
+import { AnimatedProgressBar } from './ui';
 
 const RAKA_ASSETS = {
   wave1: require('../../assets/mascot/raka-wave-1.webp'),
@@ -184,6 +185,19 @@ export function StudentSetupModal() {
           </TouchableOpacity>
 
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 4 }}>
+            {/* Endowed Progress Header — never starts at 0% (account creation = Step 1/2 done) */}
+            <View style={{ marginBottom: 12, gap: 6, paddingRight: 36 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <Text style={{ fontSize: 11.5, fontWeight: '800', color: theme.accent }}>
+                  Langkah 1/2 selesai · Akun siap!
+                </Text>
+                <Text style={{ fontSize: 11.5, fontWeight: '800', color: theme.muted, fontVariant: ['tabular-nums'] }}>
+                  50%
+                </Text>
+              </View>
+              <AnimatedProgressBar progress={50} height={6} />
+            </View>
+
             <View
               style={[
                 styles.setupHero,
@@ -213,32 +227,45 @@ export function StudentSetupModal() {
               Kamu sekarang kelas berapa?
             </Text>
             <Text style={[styles.setupHint, { color: theme.muted }]}>
-              Materi Belajar &amp; Bank Soal HOTS langsung disesuaikan untukmu.
+              Kelas 11 disiapkan sebagai awal cepat — ketuk kelasmu untuk langsung masuk.
             </Text>
 
             <View style={{ gap: 10, marginTop: 14 }}>
-              {grades.map((g) => (
-                <TouchableOpacity
-                  key={g.grade}
-                  activeOpacity={0.85}
-                  onPress={() => ob.completeStudentGradeSetup(g.grade)}
-                  style={[
-                    styles.gradeBtn,
-                    { backgroundColor: theme.elevated, borderColor: theme.border },
-                  ]}
-                >
-                  <View style={[styles.gradeIconBox, { backgroundColor: g.bg }]}>
-                    <Ionicons name={g.icon} size={22} color={g.accent} />
-                  </View>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={[styles.gradeTitle, { color: theme.text }]}>{g.title}</Text>
-                    <Text style={[styles.gradeSub, { color: theme.muted }]} numberOfLines={2}>
-                      {g.sub}
-                    </Text>
-                  </View>
-                  <Ionicons name="chevron-forward" size={18} color={theme.muted} />
-                </TouchableOpacity>
-              ))}
+              {grades.map((g) => {
+                const isRecommended = g.grade === 11;
+                return (
+                  <TouchableOpacity
+                    key={g.grade}
+                    activeOpacity={0.85}
+                    onPress={() => ob.completeStudentGradeSetup(g.grade)}
+                    style={[
+                      styles.gradeBtn,
+                      {
+                        backgroundColor: isRecommended ? theme.surfaceTinted : theme.elevated,
+                        borderColor: isRecommended ? theme.accentBorder : theme.border,
+                      },
+                    ]}
+                  >
+                    <View style={[styles.gradeIconBox, { backgroundColor: g.bg }]}>
+                      <Ionicons name={g.icon} size={22} color={g.accent} />
+                    </View>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <Text style={[styles.gradeTitle, { color: theme.text }]}>{g.title}</Text>
+                        {isRecommended ? (
+                          <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 99, backgroundColor: theme.accentSoft }}>
+                            <Text style={{ fontSize: 10, fontWeight: '800', color: theme.accent }}>Siap pakai</Text>
+                          </View>
+                        ) : null}
+                      </View>
+                      <Text style={[styles.gradeSub, { color: theme.muted }]} numberOfLines={2}>
+                        {g.sub}
+                      </Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={18} color={isRecommended ? theme.accent : theme.muted} />
+                  </TouchableOpacity>
+                );
+              })}
             </View>
 
             <TouchableOpacity
@@ -275,7 +302,7 @@ export function StudentMissionCard({ navigation }) {
       sub: 'Buka Peta Naik Gunung & selesaikan pos pertamamu',
       done: Boolean(st.missions.pos1),
       cta: 'Mulai',
-      onPress: () => navigation?.navigate?.('Gunung'),
+      onPress: () => navigation?.navigate?.('Belajar', { initialSegment: 'gunung', nonce: Date.now() }),
     },
     {
       id: 'materi',
@@ -283,7 +310,7 @@ export function StudentMissionCard({ navigation }) {
       sub: 'Lihat ringkasan bab atau buku paket Ekonomi kelasmu',
       done: Boolean(st.missions.materi),
       cta: 'Buka',
-      onPress: () => navigation?.navigate?.('Learning'),
+      onPress: () => navigation?.navigate?.('Belajar', { initialSegment: 'materi', nonce: Date.now() }),
     },
     {
       id: 'hots',
@@ -291,7 +318,7 @@ export function StudentMissionCard({ navigation }) {
       sub: 'Kerjakan minimal 1 soal latihan HOTS di Bank Soal',
       done: Boolean(st.missions.hots),
       cta: 'Latihan',
-      onPress: () => navigation?.navigate?.('BankSoal'),
+      onPress: () => navigation?.navigate?.('Belajar', { initialSegment: 'hots', nonce: Date.now() }),
     },
     {
       id: 'ekotutor',
@@ -299,24 +326,27 @@ export function StudentMissionCard({ navigation }) {
       sub: 'Kirim 1 pertanyaan konsep, rumus, atau jurnal akuntansi',
       done: Boolean(st.missions.ekotutor),
       cta: 'Tanya',
-      onPress: () => navigation?.navigate?.('EkoTutor'),
+      onPress: () => navigation?.navigate?.('EkoTutor', { nonce: Date.now() }),
     },
   ];
 
   const doneCount = missions.filter((m) => m.done).length;
-  const pct = Math.round((doneCount / 4) * 100);
+  // Endowed Progress: account setup counts as Step 1/5 (starts at 20%, never 0%)
+  const endowedDone = 1 + doneCount;
+  const endowedTotal = 5;
+  const pct = Math.round((endowedDone / endowedTotal) * 100);
   const allDone = doneCount === 4;
 
   const dynamicGreet =
     doneCount === 0
-      ? 'Yuk selesaikan 4 misi singkat agar makin siap mendaki!'
+      ? 'Langkah 1/5 selesai! Akunmu sudah siap — selesaikan 4 langkah ringan berikutnya.'
       : doneCount === 1
-        ? 'Awal bagus! Tinggal 3 misi lagi menuju Pendaki Siap Tempur.'
+        ? 'Langkah 2/5 tuntas! Tinggal 3 misi lagi menuju Pendaki Siap Tempur.'
         : doneCount === 2
-          ? 'Setengah jalan! Lanjutkan 2 misi tersisa bareng Raka.'
+          ? 'Langkah 3/5! Lebih dari setengah jalan — lanjutkan 2 misi tersisa.'
           : doneCount === 3
-            ? 'Sedikit lagi! Tinggal 1 misi terakhir lagi.'
-            : 'Luar biasa! Semua 4/4 Misi Pendaki Pemula telah tuntas!';
+            ? 'Langkah 4/5! Tinggal 1 misi terakhir lagi.'
+            : 'Luar biasa! Semua 5/5 Misi Pendaki Pemula telah tuntas!';
 
   return (
     <View
@@ -352,8 +382,8 @@ export function StudentMissionCard({ navigation }) {
                 },
               ]}
             >
-              <Text style={[styles.missionPillTxt, { color: isDark ? '#6EE7B7' : '#047857' }]}>
-                {doneCount}/4
+              <Text style={[styles.missionPillTxt, { color: isDark ? '#6EE7B7' : '#047857', fontVariant: ['tabular-nums'] }]}>
+                {endowedDone}/{endowedTotal}
               </Text>
             </View>
           </View>
@@ -372,17 +402,12 @@ export function StudentMissionCard({ navigation }) {
         </TouchableOpacity>
       </View>
 
-      <View style={[styles.progTrack, { backgroundColor: isDark ? '#1E293B' : '#E2E8F0' }]}>
-        <View
-          style={[
-            styles.progFill,
-            {
-              width: `${Math.max(4, pct)}%`,
-              backgroundColor: isDark ? '#34D399' : '#059669',
-            },
-          ]}
-        />
-      </View>
+      <AnimatedProgressBar
+        progress={Math.max(20, pct)}
+        height={8}
+        trackColor={theme.bgSoft}
+        fillColor={theme.accent}
+      />
 
       {allDone ? (
         <View
@@ -1064,31 +1089,31 @@ export function AdaptiveGuideModal({ navigationRef }) {
       icon: 'trail-sign-outline',
       title: 'Naik Gunung (Peta Pos)',
       desc: 'Taklukkan pos demi pos untuk naik level, kumpulkan bintang & buka puncak baru.',
-      onPress: () => navigateSafe('MainTabs', { screen: 'Gunung' }),
+      onPress: () => navigateSafe('MainTabs', { screen: 'Belajar', params: { initialSegment: 'gunung', nonce: Date.now() } }),
     },
     {
       icon: 'book-outline',
       title: 'Belajar & Buku Paket Resmi',
       desc: 'Pelajari ringkasan bab, video kurikulum, dan PDF Kemendikbudristek kelasmu.',
-      onPress: () => navigateSafe('Learning'),
+      onPress: () => navigateSafe('MainTabs', { screen: 'Belajar', params: { initialSegment: 'materi', nonce: Date.now() } }),
     },
     {
       icon: 'library-outline',
       title: 'Bank Soal HOTS & UTBK',
       desc: 'Latihan drilling sub-bab, pembahasan tuntas, dan simulasi tryout berbatas waktu.',
-      onPress: () => navigateSafe('MainTabs', { screen: 'BankSoal' }),
+      onPress: () => navigateSafe('MainTabs', { screen: 'Belajar', params: { initialSegment: 'hots', nonce: Date.now() } }),
     },
     {
       icon: 'sparkles-outline',
       title: 'EkoTutor AI 24/7',
       desc: 'Tanya konsep Ekonomi, bedah rumus, foto soal, hingga cek jurnal akuntansi.',
-      onPress: () => navigateSafe('MainTabs', { screen: 'EkoTutor' }),
+      onPress: () => navigateSafe('EkoTutor', { nonce: Date.now() }),
     },
     {
       icon: 'trophy-outline',
-      title: 'Study Room & Liga Zamrud',
+      title: 'Ruang Belajar & Liga Zamrud',
       desc: 'Belajar bareng teman, ikut Quiz Battle, dan kejar promosi liga mingguan.',
-      onPress: () => navigateSafe('MainTabs', { screen: 'Liga' }),
+      onPress: () => navigateSafe('MainTabs', { screen: 'Profil', params: { section: 'league', nonce: Date.now() } }),
     },
   ];
 

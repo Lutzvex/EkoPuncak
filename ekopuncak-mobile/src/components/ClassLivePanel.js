@@ -14,11 +14,11 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
 import * as Sharing from 'expo-sharing';
 import { File as ExpoFile, Paths } from 'expo-file-system';
 import { UI } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
+import { AppCard, ErrorState, ListCardSkeleton, triggerHaptic } from './ui';
 import AvatarRenderer from './AvatarRenderer';
 import {
   HISTORY_LIMIT,
@@ -169,7 +169,7 @@ export function StudentLiveQuickBanner({
   const handleJoin = async () => {
     if (joiningRef.current || joining) return;
     joiningRef.current = true;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    triggerHaptic('light');
     setJoining(true);
     try {
       await executeStudentJoinLiveClass({
@@ -652,7 +652,7 @@ export default function ClassLivePanel({
       return;
     }
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    triggerHaptic('light');
     setSubmitting(true);
     const res = await startLiveSession({
       classId,
@@ -730,7 +730,7 @@ export default function ClassLivePanel({
   const handleStudentJoin = async (session) => {
     if (!session || joiningRef.current || joiningSessionId) return;
     joiningRef.current = true;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    triggerHaptic('light');
     setJoiningSessionId(session.id);
     try {
       await executeStudentJoinLiveClass({
@@ -774,31 +774,23 @@ export default function ClassLivePanel({
 
   if (migrationRequired) {
     return (
-      <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, alignItems: 'center', paddingVertical: 24 }]}>
-        <View style={[styles.icoCircle, { backgroundColor: theme.amberSoft }]}>
-          <Ionicons name="server-outline" size={26} color={theme.amberDark} />
-        </View>
-        <Text style={{ fontSize: 14.5, fontWeight: '800', color: theme.text, marginTop: 10 }}>
-          Database Kelas Live Belum Aktif
-        </Text>
-        <Text style={{ fontSize: 12, color: theme.muted, textAlign: 'center', marginTop: 4, lineHeight: 18 }}>
-          {errorBanner || 'Jalankan migrasi supabase/migration_v151_class_live.sql di Supabase SQL Editor.'}
-        </Text>
-        <TouchableOpacity onPress={loadAll} style={[styles.secBtn, { borderColor: theme.border, marginTop: 12 }]}>
-          <Ionicons name="refresh" size={14} color={theme.text} />
-          <Text style={{ fontSize: 12, fontWeight: '800', color: theme.text }}>Coba Lagi</Text>
-        </TouchableOpacity>
-      </View>
+      <AppCard padding="comfortable">
+        <ErrorState
+          compact
+          icon="server-outline"
+          title="Jadwal Kelas Live belum tersedia"
+          reason={errorBanner || 'Layanan Kelas Live sedang belum tersambung atau koneksi internet terganggu.'}
+          retryLabel="Coba Lagi"
+          onRetry={loadAll}
+        />
+      </AppCard>
     );
   }
 
   if (loading) {
     return (
-      <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, alignItems: 'center', paddingVertical: 28 }]}>
-        <ActivityIndicator size="small" color={theme.accent} />
-        <Text style={{ fontSize: 12.5, fontWeight: '700', color: theme.muted, marginTop: 8 }}>
-          Memuat jadwal Kelas Live…
-        </Text>
+      <View style={{ paddingVertical: 4 }}>
+        <ListCardSkeleton count={2} />
       </View>
     );
   }

@@ -10,6 +10,22 @@ window.EK = window.EkoPuncak;
   const LS_KEY = 'ekopuncak_teacher_portal_local_v1';
   const NUPTK_LOCAL_KEY = 'ekopuncak_teacher_nuptk_registry_v1';
 
+  function getActiveUidForCache() {
+    try {
+      const storeUid = EK.store && typeof EK.store.get === 'function' ? EK.store.get()?.user?.id : '';
+      if (storeUid) return String(storeUid).trim();
+      const sess = EK.db && typeof EK.db.getSession === 'function' ? EK.db.getSession() : null;
+      return String((sess && sess.user && sess.user.id) || (sess && sess.userId) || '').trim();
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function getScopedLocalDbKey() {
+    const uid = getActiveUidForCache();
+    return uid ? `${LS_KEY}_${uid}` : LS_KEY;
+  }
+
   const readJson = (k, fb) => {
     try {
       const raw = localStorage.getItem(k);
@@ -25,7 +41,7 @@ window.EK = window.EkoPuncak;
   };
 
   function getLocalDb() {
-    const db = readJson(LS_KEY, null);
+    const db = readJson(getScopedLocalDbKey(), null);
     if (db && typeof db === 'object') {
       return {
         classes: Array.isArray(db.classes) ? db.classes : [],
@@ -40,7 +56,8 @@ window.EK = window.EkoPuncak;
   }
 
   function saveLocalDb(db) {
-    writeJson(LS_KEY, db);
+    if (EK._sessionFrozen) return;
+    writeJson(getScopedLocalDbKey(), db);
   }
 
   // Validasi & Utilitas NUPTK (16 digit) & NIP / NI PPPK (18 digit)
@@ -334,32 +351,54 @@ window.EK = window.EkoPuncak;
 
     let lastErr = null;
     try {
+      if (EK._sessionFrozen) {
+        return { ok: false, blocked: true, cloud: false, error: 'SESSION_FROZEN' };
+      }
       const cli = getClient();
       if (cli) {
+        if (cli.auth && typeof cli.auth.getSession === 'function') {
+          const { data: sessData } = await cli.auth.getSession();
+          const authUid = String(sessData?.session?.user?.id || '').trim();
+          if (!authUid || authUid !== String(userId).trim()) {
+            console.warn('[EkoPuncak TeacherService] Menolak updateTeacherProfile: userId tidak cocok dengan session.user.id aktif.', {
+              userId,
+              authUid,
+            });
+            return { ok: false, blocked: true, cloud: false, error: 'AUTH_USER_MISMATCH' };
+          }
+        }
+        const safePatch = { ...cleanPatch };
+        delete safePatch.role;
         const upsertRow = { id: userId, ...cleanPatch, updated_at: new Date().toISOString() };
-        const { error } = await cli.from(T.profiles || 'profiles').upsert(upsertRow, { onConflict: 'id' });
-        if (!error) return { ok: true, cloud: true };
-        lastErr = error;
-        console.error('[EkoPuncak TeacherService] upsert public.profiles gagal:', error.code || '', error.message || error, upsertRow);
+        const { data: updRows, error: updErrFirst } = await cli
+          .from(T.profiles || 'profiles')
+          .update({ ...safePatch, updated_at: new Date().toISOString() })
+          .eq('id', userId)
+          .select('id');
+        if (!updErrFirst && Array.isArray(updRows) && updRows.length > 0) return { ok: true, cloud: true };
+        lastErr = updErrFirst;
 
-        const { error: updErr } = await cli.from(T.profiles || 'profiles').update({ ...cleanPatch, updated_at: new Date().toISOString() }).eq('id', userId);
-        if (!updErr) return { ok: true, cloud: true };
-        lastErr = updErr;
-        console.error('[EkoPuncak TeacherService] update public.profiles gagal:', updErr.code || '', updErr.message || updErr);
+        if (!updErrFirst && (!Array.isArray(updRows) || updRows.length === 0)) {
+          const { error } = await cli.from(T.profiles || 'profiles').upsert(upsertRow, { onConflict: 'id' });
+          if (!error) return { ok: true, cloud: true };
+          lastErr = error;
+          console.error('[EkoPuncak TeacherService] upsert public.profiles gagal:', error.code || '', error.message || error, upsertRow);
+        } else if (updErrFirst) {
+          console.error('[EkoPuncak TeacherService] update public.profiles gagal:', updErrFirst.code || '', updErrFirst.message || updErrFirst);
+        }
 
         // Fallback minimal bila kolom tambahan guru belum dimigrasi di DB
-        if (updErr.code === 'PGRST204' || updErr.code === '42703' || /column|schema cache/i.test(String(updErr.message || ''))) {
+        if (lastErr && (lastErr.code === 'PGRST204' || lastErr.code === '42703' || /column|schema cache/i.test(String(lastErr.message || '')))) {
           const minimalRow = {
-            id: userId,
-            ...(cleanPatch.email !== undefined ? { email: cleanPatch.email } : {}),
-            ...(cleanPatch.full_name !== undefined ? { full_name: cleanPatch.full_name } : {}),
-            ...(cleanPatch.school !== undefined ? { school: cleanPatch.school } : {}),
+            ...(safePatch.email !== undefined ? { email: safePatch.email } : {}),
+            ...(safePatch.full_name !== undefined ? { full_name: safePatch.full_name } : {}),
+            ...(safePatch.school !== undefined ? { school: safePatch.school } : {}),
             updated_at: new Date().toISOString(),
           };
-          const { error: minErr } = await cli.from(T.profiles || 'profiles').upsert(minimalRow, { onConflict: 'id' });
+          const { error: minErr } = await cli.from(T.profiles || 'profiles').update(minimalRow).eq('id', userId);
           if (!minErr) return { ok: true, cloud: true, partial: true };
           lastErr = minErr;
-          console.error('[EkoPuncak TeacherService] fallback minimal upsert public.profiles gagal:', minErr.code || '', minErr.message || minErr);
+          console.error('[EkoPuncak TeacherService] fallback minimal update public.profiles gagal:', minErr.code || '', minErr.message || minErr);
         }
       } else {
         console.error('[EkoPuncak TeacherService] Supabase client belum siap saat updateTeacherProfile.');
@@ -480,7 +519,7 @@ window.EK = window.EkoPuncak;
   function normalizeStudentRosterRow(r) {
     const expProg = r.mountain_expedition_progress || {};
     const xp = Number(r.xp || r.xp_total || 0);
-    const league = EK.u && EK.u.getLeagueForXP ? EK.u.getLeagueForXP(xp) : { id: 'bronze', name: 'Liga Perunggu' };
+    const league = getLeagueMetaForXp(xp);
     const chapters = r.chapter_quiz_scores && typeof r.chapter_quiz_scores === 'object' ? r.chapter_quiz_scores : {};
     const masteredChapters = Object.values(chapters).filter((c) => Number(c?.score || c?.bestScore || 0) >= 80).length;
     const totalCh = Number(r.grade) === 10 ? 12 : Number(r.grade) === 12 ? 9 : 10;
@@ -1323,27 +1362,91 @@ window.EK = window.EkoPuncak;
   }
 
   // Progres Siswa Satu Sekolah (Otomatis Lintas Kelas 10, 11, 12)
+  // Menggunakan satu sumber kebenaran terpusat dari EK.seasonEngine / EK.getLeagueForXP (7 tier resmi)
   const SCHOOL_LEAGUE_TIERS = {
     bronze: { id: 'bronze', name: 'Liga Perunggu', color: '#B45309', bg: '#FEF3C7', border: '#FDE68A' },
     silver: { id: 'silver', name: 'Liga Perak', color: '#475569', bg: '#F1F5F9', border: '#CBD5E1' },
     gold: { id: 'gold', name: 'Liga Emas', color: '#A16207', bg: '#FEF9C3', border: '#FDE047' },
     sapphire: { id: 'sapphire', name: 'Liga Safir', color: '#0369A1', bg: '#E0F2FE', border: '#7DD3FC' },
     emerald: { id: 'emerald', name: 'Liga Zamrud', color: '#047857', bg: '#ECFDF5', border: '#6EE7B7' },
+    diamond: { id: 'diamond', name: 'Liga Berlian', color: '#0284C7', bg: '#E0F2FE', border: '#38BDF8' },
+    zenith: { id: 'zenith', name: 'Liga Zenit', color: '#7E22CE', bg: '#F3E8FF', border: '#C084FC' },
   };
 
   function getLeagueMetaForXp(xp) {
     const val = Math.max(0, Number(xp) || 0);
-    if (EK.u && typeof EK.u.getLeagueForXP === 'function') {
-      const fromUtil = EK.u.getLeagueForXP(val);
-      if (fromUtil && fromUtil.id && SCHOOL_LEAGUE_TIERS[fromUtil.id]) {
-        return { ...SCHOOL_LEAGUE_TIERS[fromUtil.id], name: fromUtil.name || SCHOOL_LEAGUE_TIERS[fromUtil.id].name };
-      }
+    const centralized =
+      (EK.seasonEngine && typeof EK.seasonEngine.getTierBySeasonXp === 'function'
+        ? EK.seasonEngine.getTierBySeasonXp(val)
+        : null) ||
+      (typeof EK.getLeagueForXP === 'function' ? EK.getLeagueForXP(val) : null) ||
+      (EK.u && typeof EK.u.getLeagueForXP === 'function' ? EK.u.getLeagueForXP(val) : null);
+
+    if (centralized && centralized.id && SCHOOL_LEAGUE_TIERS[centralized.id]) {
+      const base = SCHOOL_LEAGUE_TIERS[centralized.id];
+      return {
+        ...base,
+        name: centralized.name || base.name,
+        color: centralized.color || base.color,
+        bg: centralized.bg || base.bg,
+        border: centralized.border || base.border,
+      };
     }
-    if (val >= 5000) return SCHOOL_LEAGUE_TIERS.emerald;
-    if (val >= 3000) return SCHOOL_LEAGUE_TIERS.sapphire;
-    if (val >= 1500) return SCHOOL_LEAGUE_TIERS.gold;
-    if (val >= 500) return SCHOOL_LEAGUE_TIERS.silver;
+    if (val >= 40000) return SCHOOL_LEAGUE_TIERS.zenith;
+    if (val >= 25000) return SCHOOL_LEAGUE_TIERS.diamond;
+    if (val >= 15000) return SCHOOL_LEAGUE_TIERS.emerald;
+    if (val >= 8000) return SCHOOL_LEAGUE_TIERS.sapphire;
+    if (val >= 4000) return SCHOOL_LEAGUE_TIERS.gold;
+    if (val >= 1500) return SCHOOL_LEAGUE_TIERS.silver;
     return SCHOOL_LEAGUE_TIERS.bronze;
+  }
+
+  function subscribeClassMembers(classIds = [], onChange) {
+    const ids = Array.isArray(classIds) ? classIds.map((id) => String(id || '').trim()).filter(Boolean) : [];
+    const cli = getClient();
+    if (!ids.length || !cli || typeof cli.channel !== 'function') {
+      return () => {};
+    }
+    const idSet = new Set(ids);
+    let closed = false;
+    const chName = `ek-teacher-members-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    let ch = null;
+    try {
+      ch = cli
+        .channel(chName)
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: T.classMembers || 'class_members',
+          },
+          (payload) => {
+            if (closed) return;
+            const rowNew = payload && payload.new;
+            const rowOld = payload && payload.old;
+            const cid = String((rowNew && rowNew.class_id) || (rowOld && rowOld.class_id) || '').trim();
+            if (cid && !idSet.has(cid)) return;
+            if (typeof onChange === 'function') {
+              try {
+                onChange({ classId: cid, eventType: payload && payload.eventType, payload });
+              } catch (e) {}
+            }
+          }
+        )
+        .subscribe();
+    } catch (e) {
+      return () => {};
+    }
+    return () => {
+      if (closed) return;
+      closed = true;
+      if (ch) {
+        try { if (typeof ch.unsubscribe === 'function') Promise.resolve(ch.unsubscribe()).catch(() => {}); } catch (e) {}
+        try { if (typeof cli.removeChannel === 'function') Promise.resolve(cli.removeChannel(ch)).catch(() => {}); } catch (e) {}
+        ch = null;
+      }
+    };
   }
 
   function formatRelativeTimeId(iso) {
@@ -1489,8 +1592,8 @@ window.EK = window.EkoPuncak;
       avatar_initials: avatarInitials,
       avatar_config: raw.avatar_config && typeof raw.avatar_config === 'object' ? raw.avatar_config : {},
       total_xp: totalXp,
-      rank_tier: raw.rank_tier || league.id,
-      league_rank: raw.league_rank || league.name,
+      rank_tier: league.id,
+      league_rank: league.name,
       league,
       school_rank: Number(raw.school_rank) || 0,
       streak_days: Math.max(0, Number(raw.streak_days ?? raw.streak ?? 0)),
@@ -2139,6 +2242,8 @@ window.EK = window.EkoPuncak;
     createClass,
     archiveClass,
     getClassStudentsWithProgress,
+    subscribeClassMembers,
+    getLeagueMetaForXp,
     removeClassMember,
     listClassAssignments,
     createAssignment,

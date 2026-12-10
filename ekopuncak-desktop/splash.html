@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline';"
+  />
+  <title>EkoPuncak — Pembaruan</title>
+  <style>
+    :root {
+      --bg-top: #0B1210;
+      --bg-bottom: #111E19;
+      --border: #253D34;
+      --border-soft: rgba(37, 61, 52, 0.72);
+      --text-primary: #F2FAF6;
+      --text-secondary: #98B6AA;
+      --text-muted: #648276;
+      --emerald: #10B981;
+      --emerald-bright: #34D399;
+      --gold: #FBBF24;
+      --surface-subtle: rgba(17, 30, 25, 0.85);
+      --track-bg: rgba(25, 43, 36, 0.92);
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-top);
+      color: var(--text-primary);
+      font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Inter', Roboto, Helvetica, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    .shell {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      background:
+        radial-gradient(240px 200px at 50% 34%, rgba(16, 185, 129, 0.13) 0%, rgba(16, 185, 129, 0) 72%),
+        radial-gradient(180px 140px at 50% 28%, rgba(251, 191, 36, 0.06) 0%, rgba(251, 191, 36, 0) 75%),
+        linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bottom) 100%);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      -webkit-app-region: drag;
+    }
+
+    /* Siluet puncak alpine tipis khas EkoPuncak di latar belakang */
+    .alpine-backdrop {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+    }
+
+    .alpine-backdrop svg {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      width: 100%;
+      height: 165px;
+      opacity: 0.42;
+    }
+
+    /* Top drag bar + tombol tutup */
+    .topbar {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 40px;
+      padding: 10px 10px 0 16px;
+      -webkit-app-region: drag;
+    }
+
+    .launcher-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .launcher-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 8px rgba(16, 185, 129, 0.85);
+      animation: dotBreath 2.4s ease-in-out infinite;
+    }
+
+    .shell[data-state="applying"] .launcher-dot {
+      background: var(--gold);
+      box-shadow: 0 0 10px rgba(251, 191, 36, 0.9);
+    }
+
+    .shell[data-state="manual-update"] .launcher-dot {
+      background: var(--gold);
+      box-shadow: 0 0 8px rgba(251, 191, 36, 0.85);
+    }
+
+    .close-btn {
+      -webkit-app-region: no-drag;
+      width: 28px;
+      height: 28px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+      transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+    }
+
+    .close-btn:hover {
+      background: rgba(239, 68, 68, 0.14);
+      border-color: rgba(239, 68, 68, 0.32);
+      color: #FCA5A5;
+    }
+
+    .close-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Area konten utama */
+    .main {
+      position: relative;
+      z-index: 2;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 6px 28px 10px;
+      text-align: center;
+    }
+
+    /* Emblem Logo EkoPuncak / Raka + Animasi Pulse/Glow */
+    .logo-stage {
+      position: relative;
+      width: 112px;
+      height: 112px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 16px;
+    }
+
+    .logo-glow {
+      position: absolute;
+      inset: -12px;
+      border-radius: 50%;
+      background: radial-gradient(
+        circle,
+        rgba(16, 185, 129, 0.34) 0%,
+        rgba(251, 191, 36, 0.14) 44%,
+        rgba(16, 185, 129, 0) 72%
+      );
+      filter: blur(12px);
+      animation: pulseGlow 2.8s ease-in-out infinite;
+      pointer-events: none;
+    }
+
+    .shell[data-state="downloading"] .logo-glow {
+      animation-duration: 1.9s;
+    }
+
+    .shell[data-state="applying"] .logo-glow {
+      background: radial-gradient(
+        circle,
+        rgba(251, 191, 36, 0.38) 0%,
+        rgba(16, 185, 129, 0.24) 48%,
+        rgba(16, 185, 129, 0) 74%
+      );
+      animation-duration: 1.4s;
+    }
+
+    .logo-ring {
+      position: absolute;
+      inset: 2px;
+      border-radius: 28px;
+      padding: 1.5px;
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.65), rgba(37, 61, 52, 0.35), rgba(251, 191, 36, 0.55));
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      animation: ringPulse 2.8s ease-in-out infinite;
+      pointer-events: none;
+    }
+
+    .logo-frame {
+      position: relative;
+      width: 92px;
+      height: 92px;
+      border-radius: 23px;
+      overflow: hidden;
+      background: linear-gradient(145deg, #0F2720 0%, #091713 100%);
+      border: 1px solid rgba(52, 211, 153, 0.34);
+      box-shadow:
+        0 14px 32px rgba(0, 0, 0, 0.48),
+        0 0 24px rgba(16, 185, 129, 0.22);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      animation: floatGentle 3.6s ease-in-out infinite;
+    }
+
+    .logo-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .logo-fallback {
+      display: none;
+      width: 54px;
+      height: 54px;
+    }
+
+    .logo-frame.is-fallback img {
+      display: none;
+    }
+
+    .logo-frame.is-fallback .logo-fallback {
+      display: block;
+    }
+
+    .brand-title {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      color: var(--text-primary);
+      line-height: 1.15;
+    }
+
+    .brand-title span {
+      background: linear-gradient(90deg, #34D399 0%, #FBBF24 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .brand-sub {
+      margin-top: 4px;
+      font-size: 11.5px;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      color: var(--text-muted);
+    }
+
+    /* Panel Status & Progress Bar */
+    .updater-panel {
+      width: 100%;
+      margin-top: 26px;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .shell[data-manual="true"] .updater-panel {
+      margin-top: 18px;
+    }
+
+    .status-label {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+      letter-spacing: -0.005em;
+      line-height: 1.35;
+      min-height: 19px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .status-detail {
+      margin-top: 4px;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      line-height: 1.4;
+      min-height: 16px;
+    }
+
+    .metrics-row {
+      margin-top: 12px;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 16px;
+      font-size: 11.5px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .progress-stats {
+      color: #A7F3D0;
+      letter-spacing: 0.01em;
+    }
+
+    .progress-size {
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .progress-track {
+      position: relative;
+      width: 100%;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--track-bg);
+      border: 1px solid var(--border-soft);
+      overflow: hidden;
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.55);
+    }
+
+    .progress-fill {
+      position: relative;
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--emerald) 0%, var(--emerald-bright) 52%, var(--gold) 100%);
+      box-shadow: 0 0 14px rgba(16, 185, 129, 0.45), 0 0 8px rgba(251, 191, 36, 0.25);
+      transition: width 200ms cubic-bezier(0.22, 1, 0.36, 1);
+      overflow: hidden;
+    }
+
+    .progress-fill::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        110deg,
+        rgba(255, 255, 255, 0) 20%,
+        rgba(255, 255, 255, 0.34) 50%,
+        rgba(255, 255, 255, 0) 80%
+      );
+      transform: translateX(-100%);
+      animation: shimmerSweep 1.6s ease-in-out infinite;
+    }
+
+    .progress-track.is-indeterminate .progress-fill {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 38%;
+      transition: none;
+      animation: indeterminateSlide 1.35s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+    }
+
+    .progress-track.is-indeterminate .progress-fill::after {
+      animation: none;
+      opacity: 0;
+    }
+
+    /* Slot tombol aksi tersembunyi (fallback macOS unsigned / Linux non-AppImage) */
+    .manual-actions {
+      -webkit-app-region: no-drag;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .manual-actions[hidden] {
+      display: none;
+    }
+
+    .action-btn {
+      -webkit-app-region: no-drag;
+      height: 36px;
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: transform 140ms ease, filter 150ms ease, background-color 150ms ease, border-color 150ms ease;
+    }
+
+    .action-btn:active {
+      transform: scale(0.97);
+    }
+
+    .action-btn--primary {
+      flex: 1;
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      background: linear-gradient(135deg, #10B981 0%, #059669 75%, #047857 100%);
+      color: #FFFFFF;
+      box-shadow: 0 6px 18px rgba(16, 185, 129, 0.28);
+    }
+
+    .action-btn--primary:hover {
+      filter: brightness(1.08);
+    }
+
+    .action-btn--secondary {
+      min-width: 96px;
+      padding: 0 14px;
+      border: 1px solid var(--border);
+      background: rgba(17, 30, 25, 0.9);
+      color: var(--text-secondary);
+    }
+
+    .action-btn--secondary:hover {
+      background: rgba(37, 61, 52, 0.55);
+      color: var(--text-primary);
+      border-color: rgba(152, 182, 170, 0.35);
+    }
+
+    /* Footer kecil */
+    .footer {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px 12px;
+      font-size: 10.5px;
+      font-weight: 500;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .footer-right {
+      color: var(--text-muted);
+      opacity: 0.9;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% {
+        opacity: 0.62;
+        transform: scale(0.95);
+      }
+      50% {
+        opacity: 1;
+        transform: scale(1.07);
+      }
+    }
+
+    @keyframes ringPulse {
+      0%, 100% {
+        opacity: 0.58;
+      }
+      50% {
+        opacity: 1;
+      }
+    }
+
+    @keyframes floatGentle {
+      0%, 100% {
+        transform: translateY(0);
+      }
+      50% {
+        transform: translateY(-2.5px);
+      }
+    }
+
+    @keyframes dotBreath {
+      0%, 100% {
+        opacity: 0.6;
+        transform: scale(0.92);
+      }
+      50% {
+        opacity: 1;
+        transform: scale(1.1);
+      }
+    }
+
+    @keyframes indeterminateSlide {
+      0% {
+        transform: translateX(-110%);
+      }
+      100% {
+        transform: translateX(300%);
+      }
+    }
+
+    @keyframes shimmerSweep {
+      0% {
+        transform: translateX(-110%);
+      }
+      100% {
+        transform: translateX(130%);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="shell" class="shell" data-state="checking" data-manual="false">
+    <div class="alpine-backdrop" aria-hidden="true">
+      <svg viewBox="0 0 400 165" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="mBack" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#1A352C" stop-opacity="0.45" />
+            <stop offset="100%" stop-color="#0B1210" stop-opacity="0" />
+          </linearGradient>
+          <linearGradient id="mFront" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#10B981" stop-opacity="0.14" />
+            <stop offset="100%" stop-color="#0B1210" stop-opacity="0" />
+          </linearGradient>
+        </defs>
+        <polygon points="0,165 68,82 146,136 244,48 338,122 400,76 400,165" fill="url(#mBack)" />
+        <polygon points="0,165 112,102 204,148 308,80 400,132 400,165" fill="url(#mFront)" />
+      </svg>
+    </div>
+
+    <header class="topbar">
+      <div class="launcher-pill">
+        <span class="launcher-dot" aria-hidden="true"></span>
+        <span id="modeBadge">EKOPUNCAK LAUNCHER</span>
+      </div>
+      <button
+        id="btnClose"
+        class="close-btn"
+        type="button"
+        title="Tutup"
+        aria-label="Tutup jendela pembaruan"
+      >&times;</button>
+    </header>
+
+    <main class="main">
+      <div class="logo-stage">
+        <div class="logo-glow" aria-hidden="true"></div>
+        <div class="logo-ring" aria-hidden="true"></div>
+        <div id="logoFrame" class="logo-frame">
+          <img
+            id="logoImg"
+            src="./build/icon.png"
+            alt="Logo EkoPuncak"
+            draggable="false"
+          />
+          <svg
+            class="logo-fallback"
+            viewBox="0 0 64 64"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            aria-hidden="true"
+          >
+            <path d="M8 50L26 16L37 35L44 24L56 50H8Z" fill="url(#epPeakGrad)" />
+            <path d="M26 16L31.5 25.5L26 23L21 26L26 16Z" fill="#FEF3C7" />
+            <defs>
+              <linearGradient id="epPeakGrad" x1="8" y1="50" x2="56" y2="16" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#10B981" />
+                <stop offset="1" stop-color="#FBBF24" />
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+      </div>
+
+      <h1 class="brand-title">Eko<span>Puncak</span></h1>
+      <p class="brand-sub">Platform Belajar &amp; Gamifikasi Ekonomi SMA</p>
+
+      <section class="updater-panel" aria-live="polite">
+        <div id="statusLabel" class="status-label">Memeriksa pembaruan...</div>
+        <div id="statusDetail" class="status-detail">Menghubungkan ke server rilis</div>
+
+        <div class="metrics-row">
+          <span id="progressStats" class="progress-stats"></span>
+          <span id="progressSize" class="progress-size"></span>
+        </div>
+
+        <div
+          id="progressTrack"
+          class="progress-track is-indeterminate"
+          role="progressbar"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="0"
+        >
+          <div id="progressFill" class="progress-fill"></div>
+        </div>
+
+        <div id="manualActions" class="manual-actions" hidden>
+          <button id="btnDownload" class="action-btn action-btn--primary" type="button">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            <span>Unduh Pembaruan</span>
+          </button>
+          <button id="btnSkip" class="action-btn action-btn--secondary" type="button">Lewati</button>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span id="versionText">v1.5.3</span>
+      <span id="footerRight" class="footer-right">GitHub Releases</span>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var shell = document.getElementById('shell');
+      var modeBadge = document.getElementById('modeBadge');
+      var logoFrame = document.getElementById('logoFrame');
+      var logoImg = document.getElementById('logoImg');
+      var statusLabel = document.getElementById('statusLabel');
+      var statusDetail = document.getElementById('statusDetail');
+      var progressStats = document.getElementById('progressStats');
+      var progressSize = document.getElementById('progressSize');
+      var progressTrack = document.getElementById('progressTrack');
+      var progressFill = document.getElementById('progressFill');
+      var manualActions = document.getElementById('manualActions');
+      var btnClose = document.getElementById('btnClose');
+      var btnDownload = document.getElementById('btnDownload');
+      var btnSkip = document.getElementById('btnSkip');
+      var versionText = document.getElementById('versionText');
+      var footerRight = document.getElementById('footerRight');
+
+      var bridge = window.EKOPUNCAK_SPLASH || null;
+      var currentVersion = bridge && bridge.version ? String(bridge.version) : '1.5.3';
+      versionText.textContent = 'v' + currentVersion.replace(/^v/i, '');
+
+      if (logoImg) {
+        logoImg.addEventListener('error', function () {
+          logoFrame.classList.add('is-fallback');
+        });
+      }
+
+      function formatSpeed(bytesPerSecond) {
+        var bps = Number(bytesPerSecond);
+        if (!Number.isFinite(bps) || bps <= 0) return '';
+        if (bps >= 1024 * 1024) {
+          return (bps / (1024 * 1024)).toFixed(1) + ' MB/s';
+        }
+        if (bps >= 1024) {
+          return Math.round(bps / 1024) + ' KB/s';
+        }
+        return Math.round(bps) + ' B/s';
+      }
+
+      function formatBytes(bytes) {
+        var b = Number(bytes);
+        if (!Number.isFinite(b) || b <= 0) return '';
+        if (b >= 1024 * 1024) {
+          return (b / (1024 * 1024)).toFixed(1) + ' MB';
+        }
+        if (b >= 1024) {
+          return Math.round(b / 1024) + ' KB';
+        }
+        return Math.round(b) + ' B';
+      }
+
+      function clampPercent(value) {
+        var n = Number(value);
+        if (!Number.isFinite(n)) return 0;
+        if (n < 0) return 0;
+        if (n > 100) return 100;
+        return n;
+      }
+
+      function applyUpdaterStatus(payload) {
+        if (!payload || typeof payload !== 'object') return;
+
+        var state = String(payload.state || 'checking');
+        var version = payload.version ? String(payload.version).replace(/^v/i, '') : '';
+        var isManual = Boolean(payload.manualAction);
+        var isIndeterminate = payload.indeterminate === true;
+
+        shell.setAttribute('data-state', state);
+        shell.setAttribute('data-manual', isManual ? 'true' : 'false');
+
+        if (payload.isPreview) {
+          modeBadge.textContent = 'MODE SIMULASI UPDATER';
+        }
+
+        if (typeof payload.status === 'string' && payload.status.trim()) {
+          statusLabel.textContent = payload.status.trim();
+        } else if (state === 'downloading') {
+          statusLabel.textContent = version
+            ? 'Mengunduh EkoPuncak v' + version + '...'
+            : 'Mengunduh pembaruan EkoPuncak...';
+        } else if (state === 'applying') {
+          statusLabel.textContent = 'Menerapkan pembaruan...';
+        } else if (state === 'manual-update') {
+          statusLabel.textContent = version
+            ? 'Pembaruan EkoPuncak v' + version + ' tersedia'
+            : 'Pembaruan EkoPuncak tersedia';
+        } else {
+          statusLabel.textContent = 'Memeriksa pembaruan...';
+        }
+
+        if (typeof payload.detail === 'string') {
+          statusDetail.textContent = payload.detail;
+        } else if (state === 'downloading') {
+          statusDetail.textContent = 'Mengunduh paket pembaruan secara aman';
+        } else if (state === 'applying') {
+          statusDetail.textContent = 'Menyiapkan instalasi otomatis...';
+        } else if (state === 'manual-update') {
+          statusDetail.textContent = 'Unduh installer terbaru melalui GitHub Releases';
+        } else if (state === 'launching') {
+          statusDetail.textContent = 'Menyiapkan ruang belajar...';
+        } else {
+          statusDetail.textContent = 'Menghubungkan ke server rilis';
+        }
+
+        if (version) {
+          footerRight.textContent = 'v' + currentVersion.replace(/^v/i, '') + ' \u2192 v' + version;
+        } else if (payload.isPreview) {
+          footerRight.textContent = 'Pratinjau Lokal';
+        }
+
+        if (isManual) {
+          manualActions.hidden = false;
+        } else {
+          manualActions.hidden = true;
+        }
+
+        if (isIndeterminate) {
+          progressTrack.classList.add('is-indeterminate');
+          progressTrack.removeAttribute('aria-valuenow');
+          progressFill.style.width = '';
+          progressStats.textContent = '';
+          progressSize.textContent = '';
+        } else {
+          var pct = clampPercent(payload.percent);
+          var roundedPct = Math.round(pct);
+          progressTrack.classList.remove('is-indeterminate');
+          progressTrack.setAttribute('aria-valuenow', String(roundedPct));
+          progressFill.style.width = pct.toFixed(1) + '%';
+
+          if (state === 'downloading') {
+            var speedStr = formatSpeed(payload.bytesPerSecond);
+            progressStats.textContent = speedStr
+              ? roundedPct + '% \u2022 ' + speedStr
+              : roundedPct + '%';
+
+            var transferred = Number(payload.transferred || 0);
+            var total = Number(payload.total || 0);
+            if (total > 0) {
+              progressSize.textContent = formatBytes(transferred) + ' / ' + formatBytes(total);
+            } else {
+              progressSize.textContent = '';
+            }
+          } else if (state === 'applying') {
+            progressStats.textContent = '100% \u2022 Selesai diunduh';
+            progressSize.textContent = '';
+          } else if (state === 'manual-update') {
+            progressStats.textContent = 'Pembaruan manual tersedia';
+            progressSize.textContent = '';
+          } else {
+            progressStats.textContent = '';
+            progressSize.textContent = '';
+          }
+        }
+      }
+
+      if (btnClose) {
+        btnClose.addEventListener('click', function () {
+          if (bridge && typeof bridge.closeWindow === 'function') {
+            bridge.closeWindow();
+          } else {
+            window.close();
+          }
+        });
+      }
+
+      if (btnDownload) {
+        btnDownload.addEventListener('click', function () {
+          if (bridge && typeof bridge.openDownloadPage === 'function') {
+            bridge.openDownloadPage();
+          }
+        });
+      }
+
+      if (btnSkip) {
+        btnSkip.addEventListener('click', function () {
+          if (bridge && typeof bridge.skipUpdate === 'function') {
+            bridge.skipUpdate();
+          }
+        });
+      }
+
+      if (bridge && typeof bridge.onUpdaterStatus === 'function') {
+        bridge.onUpdaterStatus(applyUpdaterStatus);
+      }
+
+      if (bridge && typeof bridge.notifyReady === 'function') {
+        bridge.notifyReady();
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -84,13 +84,22 @@ window.EK = window.EkoPuncak;
     };
   }
 
+  function withChatTimeout(promise, ms = 10000) {
+    return Promise.race([
+      Promise.resolve(promise),
+      new Promise((_, reject) =>
+        setTimeout(() => reject(Object.assign(new Error('Waktu muat percakapan habis. Coba lagi.'), { code: 'TIMEOUT' })), ms)
+      ),
+    ]);
+  }
+
   function normalizeParticipant(raw, classTeacherId = '') {
     if (!raw || !raw.id) return null;
     const id = String(raw.id);
-    const isTeacher =
-      raw.is_class_teacher === true ||
-      raw.role === 'teacher' ||
-      (classTeacherId && id === String(classTeacherId));
+    const hasTeacherId = Boolean(classTeacherId);
+    const isTeacher = hasTeacherId
+      ? id === String(classTeacherId)
+      : (raw.is_class_teacher === true || raw.role === 'teacher');
     return {
       id,
       full_name: String(raw.full_name || raw.name || (isTeacher ? 'Guru Ekonomi' : 'Siswa EkoPuncak')).trim(),
@@ -170,30 +179,64 @@ window.EK = window.EkoPuncak;
 
     if (isUuid(classId)) {
       const cli = await waitForClient(2500);
+      let rpcGotStudents = false;
       if (cli && typeof cli.rpc === 'function') {
         try {
-          const { data, error } = await cli.rpc('get_class_chat_participants', {
-            p_class_id: classId,
-          });
+          const { data, error } = await withChatTimeout(
+            cli.rpc('get_class_chat_participants', { p_class_id: classId }),
+            8000
+          );
           if (!error && Array.isArray(data)) {
             data.forEach((row) => {
               const p = normalizeParticipant(row, teacherId);
-              if (p) map.set(p.id, p);
+              if (p) {
+                map.set(p.id, p);
+                if (!p.is_class_teacher) rpcGotStudents = true;
+              }
             });
           }
         } catch (e) {
-          // Fallback diam-diam jika RPC belum terpasang
+          // Fallback diam-diam jika RPC belum terpasang atau timeout
         }
+      }
+
+      // Fallback langsung dari class_members + profiles bila RPC belum mengembalikan siswa terdaftar
+      if (cli && !rpcGotStudents) {
+        try {
+          const { data: memRows } = await withChatTimeout(
+            cli.from(T.classMembers || 'class_members').select('student_id').eq('class_id', classId),
+            7000
+          );
+          const sIds = Array.isArray(memRows)
+            ? Array.from(new Set(memRows.map((m) => String(m.student_id || '').trim()).filter((id) => id && id !== teacherId)))
+            : [];
+          if (sIds.length) {
+            const { data: profRows } = await withChatTimeout(
+              cli
+                .from(TABLE_PROFILES)
+                .select('id, full_name, role, avatar_url, avatar_config, teacher_avatar_bg, verification_status, teacher_asn_type')
+                .in('id', sIds),
+              7000
+            );
+            (Array.isArray(profRows) ? profRows : []).forEach((pr) => {
+              const p = normalizeParticipant(pr, teacherId);
+              if (p) map.set(p.id, p);
+            });
+          }
+        } catch (e) {}
       }
 
       // Fallback tambahan untuk profil guru jika belum lengkap
       if (cli && isUuid(teacherId) && (!map.has(teacherId) || map.get(teacherId).full_name === 'Guru Ekonomi')) {
         try {
-          const { data: tp } = await cli
-            .from(TABLE_PROFILES)
-            .select('id, full_name, role, avatar_url, avatar_config, teacher_avatar_bg, verification_status, teacher_asn_type')
-            .eq('id', teacherId)
-            .maybeSingle();
+          const { data: tp } = await withChatTimeout(
+            cli
+              .from(TABLE_PROFILES)
+              .select('id, full_name, role, avatar_url, avatar_config, teacher_avatar_bg, verification_status, teacher_asn_type')
+              .eq('id', teacherId)
+              .maybeSingle(),
+            7000
+          );
           if (tp) {
             const p = normalizeParticipant({ ...tp, is_class_teacher: true }, teacherId);
             if (p) map.set(p.id, p);
@@ -217,11 +260,14 @@ window.EK = window.EkoPuncak;
     const cli = await waitForClient(2500);
     if (!cli) return { ok: false, isChatLocked: false, errorCode: 'OFFLINE' };
     try {
-      const { data, error } = await cli
-        .from(TABLE_CLASSES)
-        .select('id, is_chat_locked')
-        .eq('id', classId)
-        .maybeSingle();
+      const { data, error } = await withChatTimeout(
+        cli
+          .from(TABLE_CLASSES)
+          .select('id, is_chat_locked')
+          .eq('id', classId)
+          .maybeSingle(),
+        8000
+      );
       if (error) {
         const cls = classifyError(error);
         return { ok: false, isChatLocked: false, error: cls.message, errorCode: cls.code };
@@ -324,9 +370,10 @@ window.EK = window.EkoPuncak;
         qb = qb.lt('created_at', beforeCreatedAt);
       }
 
-      const { data, error } = await qb
-        .order('created_at', { ascending: false })
-        .limit(safeLimit + 1);
+      const { data, error } = await withChatTimeout(
+        qb.order('created_at', { ascending: false }).limit(safeLimit + 1),
+        10000
+      );
 
       if (error) {
         const cls = classifyError(error);

@@ -303,7 +303,7 @@ function countMountainsConquered(expProg) {
 function normalizeStudentRow(r) {
   const expProg = r.mountain_expedition_progress || {};
   const xp = Number(r.xp || r.xp_total || 0);
-  const league = getLeagueForXP(xp);
+  const league = getLeagueMetaForXp(xp);
   const chScores = r.chapter_quiz_scores && typeof r.chapter_quiz_scores === 'object' ? r.chapter_quiz_scores : {};
   const masteredChapters = Object.values(chScores).filter((c) => Number(c?.score || c?.bestScore || 0) >= 80).length;
   const totalCh = Number(r.grade) === 10 ? 12 : Number(r.grade) === 12 ? 9 : 10;
@@ -430,6 +430,49 @@ export async function getClassStudentsWithProgress(classId) {
     });
   } catch (e) {}
   return [];
+}
+
+export function subscribeClassMembersMobile(classIds = [], onChange) {
+  const ids = Array.isArray(classIds) ? classIds.map((id) => String(id || '').trim()).filter(Boolean) : [];
+  if (!ids.length || !supabase || typeof supabase.channel !== 'function') {
+    return () => {};
+  }
+  const idSet = new Set(ids);
+  let closed = false;
+  const topic = `ekopuncak-mobile-members-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  let ch = null;
+  try {
+    ch = supabase
+      .channel(topic)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: TABLES.classMembers || 'class_members' },
+        (payload) => {
+          if (closed) return;
+          const nextRow = payload && payload.new;
+          const oldRow = payload && payload.old;
+          const cid = String((nextRow && nextRow.class_id) || (oldRow && oldRow.class_id) || '').trim();
+          if (cid && !idSet.has(cid)) return;
+          if (typeof onChange === 'function') {
+            try {
+              onChange({ classId: cid, eventType: payload && payload.eventType, payload });
+            } catch (e) {}
+          }
+        }
+      )
+      .subscribe();
+  } catch (e) {
+    return () => {};
+  }
+  return () => {
+    if (closed) return;
+    closed = true;
+    if (ch) {
+      try { if (typeof ch.unsubscribe === 'function') Promise.resolve(ch.unsubscribe()).catch(() => {}); } catch (e) {}
+      try { if (typeof supabase.removeChannel === 'function') Promise.resolve(supabase.removeChannel(ch)).catch(() => {}); } catch (e) {}
+      ch = null;
+    }
+  };
 }
 
 export async function listTeacherAssignments(teacherId, classId = '') {
@@ -768,8 +811,8 @@ export function enrichSchoolStudentMobile(raw = {}) {
     avatar_initials: String(raw.avatar_initials || 'EP'),
     avatar_config: raw.avatar_config && typeof raw.avatar_config === 'object' ? raw.avatar_config : {},
     total_xp: totalXp,
-    rank_tier: raw.rank_tier || league.id,
-    league_rank: raw.league_rank || league.name,
+    rank_tier: league.id,
+    league_rank: league.name,
     league,
     school_rank: Number(raw.school_rank) || 0,
     streak_days: Math.max(0, Number(raw.streak_days ?? raw.streak ?? 0)),

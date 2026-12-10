@@ -1,36 +1,100 @@
-import React, { useEffect, useRef, useState } from 'react';
+// QuizBattleModal — Flagship 60 FPS Game Loop (Duolingo + Brilliant + Yousician).
+// Features:
+// - Solid StatusBarShield outside ScrollView
+// - Gamified Top HUD: Close, Thick Progress Bar (Pine -> Gold), Counter (3/5), Live Combo Pop, Floating +XP
+// - Deduplicated source badge (zero "Adaptif AI: Adaptif AI")
+// - Tactile 3D A-E cards with two-step "Pilih Jawaban" -> "Periksa Jawaban" -> Brilliant Feedback Tray
+// - Feedback Tray slides up via Reanimated spring with mini RakaMascot (cheering / encouraging),
+//   1-2 concise explanation sentences, "Tanya EkoTutor" secondary CTA when wrong, and 3D "Lanjut" CTA
+// - Peak-End 1-3 Slam-In Stars & Best Combo Summary + Micro-SFX via expedition-audio (respects mute)
+
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Image,
   Linking,
   Modal,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
-  useWindowDimensions,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as Haptics from 'expo-haptics';
+import useResponsive from '../hooks/useResponsive';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
+import { hitSlop, MIN_TOUCH_TARGET, radius, spacing, typography } from '../theme/tokens';
+import {
+  AnimatedProgressBar,
+  AppButton,
+  LottieEffect,
+  QuizCardSkeleton,
+  RakaMascot,
+  RollingNumber,
+  StatusBarShield,
+  triggerHaptic,
+  useUiRuntime,
+} from './ui';
 import { T, useContentTranslationTick, useLiveTranslator } from '../i18n/LiveTranslatorContext';
-import { getDynamicText, translateQuestionObject } from '../i18n/content-translator';
+import { translateQuestionObject } from '../i18n/content-translator';
 import { MOUNTAIN_ICONS } from '../data/mountain-manifest';
 import { calcStars } from '../data/mountains-expedition';
 import { playExpeditionSfx } from '../core/expedition-audio';
 import { evaluateQuestionAnswer } from '../core/hots-bank-merger';
-import { getMediaArray, stripRawLatex } from '../utils/question-text-cleaner';
+import { extractQuestionCodeTag, getMediaArray, stripRawLatex } from '../utils/question-text-cleaner';
+import {
+  TACTILE_SPRING,
+  triggerComboPop,
+  triggerFloatXp,
+  useStarSlamIn,
+} from '../utils/motion-presets';
 import QuestionMediaRenderer from './QuestionMediaRenderer';
 import QuestionInteractionPanel, {
+  dedupeSourceText,
   DifficultyStars,
+  QuestionCodeBadge,
   SolutionToggleBlock,
 } from './QuestionInteractionPanel';
-import TactileButton from './TactileButton';
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E'];
+
+function extractConciseExplanation(item) {
+  if (!item) return '';
+  const raw =
+    item.solution !== undefined && item.solution !== ''
+      ? item.solution
+      : item.explanation || item.exp || '';
+  const joined = Array.isArray(raw)
+    ? raw.map((s) => stripRawLatex(s)).filter(Boolean).join(' ')
+    : stripRawLatex(raw).replace(/\s+/g, ' ').trim();
+  if (!joined) return '';
+  // Extract first 1-2 sentences cleanly without chopping mid-word
+  const sentences = joined.match(/[^.!?]+[.!?]+/g);
+  if (sentences && sentences.length > 0) {
+    const picked = sentences.slice(0, 2).join(' ').trim();
+    return picked.length > 210 ? `${picked.slice(0, 207).trim()}...` : picked;
+  }
+  return joined.length > 190 ? `${joined.slice(0, 187).trim()}...` : joined;
+}
+
+function FinishSlamStar({ index, earned, visible, reduceMotion, theme }) {
+  const starStyle = useStarSlamIn(index, earned, visible, reduceMotion);
+  return (
+    <Animated.View style={[index === 1 ? { marginBottom: 8 } : null, starStyle]}>
+      <Ionicons
+        name={earned ? 'star' : 'star-outline'}
+        size={index === 1 ? 38 : 30}
+        color={earned ? theme.gold || '#F59E0B' : theme.borderStrong}
+      />
+    </Animated.View>
+  );
+}
 
 export default function QuizBattleModal({
   visible,
@@ -55,20 +119,23 @@ export default function QuizBattleModal({
   onClose,
   finishBanner = null,
 }) {
-  const { theme, isDark, languageCode, t } = useTheme();
+  const { languageCode, t } = useTheme();
+  const { theme, isDark, reduceMotion } = useUiRuntime();
   const { tr } = useLiveTranslator();
   useContentTranslationTick();
-  const { width: screenW } = useWindowDimensions();
-  const isTablet = screenW >= 768;
-  const insets = useSafeAreaInsets();
-  const topHeaderPad = Math.max(insets.top, 16) + 8;
-  const bottomScrollPad = Math.max(insets.bottom, 16) + 24;
+  const { isTablet, contentMaxWidth, insets } = useResponsive();
+  const readingCenterStyle = isTablet
+    ? { maxWidth: contentMaxWidth.reading, width: '100%', alignSelf: 'center' }
+    : null;
+  const bottomFooterPad = Math.max(insets.bottom, 14);
 
   const [idx, setIdx] = useState(0);
-  const [picked, setPicked] = useState(null);
+  const [draftPick, setDraftPick] = useState(null); // Selected MCQ index before checking
+  const [checkedPg, setCheckedPg] = useState(false); // Whether MCQ has been checked
   const [matrixDraft, setMatrixDraft] = useState([]);
   const [matrixEval, setMatrixEval] = useState(null);
   const [answeredCorrect, setAnsweredCorrect] = useState(false);
+  const [lastXpGain, setLastXpGain] = useState(0);
   const [correctCount, setCorrectCount] = useState(0);
   const [oxygen, setOxygen] = useState(maxOxygen || 0);
   const [oxygenDepleted, setOxygenDepleted] = useState(false);
@@ -78,22 +145,69 @@ export default function QuizBattleModal({
   const [wrongItems, setWrongItems] = useState([]);
   const [done, setDone] = useState(false);
   const [timeLeft, setTimeLeft] = useState(timeLimitSec);
+  const [showFullSolution, setShowFullSolution] = useState(false);
+  const [correctFxKey, setCorrectFxKey] = useState(0);
+  const [correctFxVisible, setCorrectFxVisible] = useState(false);
+  const [wrongOopsActive, setWrongOopsActive] = useState(false);
+  const [rakaReactKey, setRakaReactKey] = useState(0);
+
   const answeredIdsRef = useRef([]);
   const finishCalledRef = useRef(false);
+  const quizStartedAtRef = useRef(Date.now());
+  const scrollRef = useRef(null);
+  const oopsTimerRef = useRef(null);
+  const correctFxTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (oopsTimerRef.current) clearTimeout(oopsTimerRef.current);
+      if (correctFxTimerRef.current) clearTimeout(correctFxTimerRef.current);
+    };
+  }, []);
+
+  // Reanimated HUD & Feedback Tray values
+  const comboScale = useSharedValue(1);
+  const floatXpY = useSharedValue(0);
+  const floatXpOpacity = useSharedValue(0);
+  const trayTranslateY = useSharedValue(36);
+  const trayOpacity = useSharedValue(0);
+
+  const comboAnimStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: comboScale.value }],
+  }));
+
+  const floatXpAnimStyle = useAnimatedStyle(() => ({
+    opacity: floatXpOpacity.value,
+    transform: [{ translateY: floatXpY.value }],
+  }));
+
+  const trayAnimStyle = useAnimatedStyle(() => ({
+    opacity: trayOpacity.value,
+    transform: [{ translateY: trayTranslateY.value }],
+  }));
 
   const emitFinishOnce = (scoreVal, totalVal, idsVal, metaVal) => {
     if (finishCalledRef.current) return;
     finishCalledRef.current = true;
-    onFinish?.(scoreVal, totalVal, idsVal, metaVal);
+    const durationSec = Math.max(1, Math.round((Date.now() - quizStartedAtRef.current) / 1000));
+    onFinish?.(scoreVal, totalVal, idsVal, { durationSec, ...(metaVal || {}) });
   };
+
+  useEffect(() => {
+    if (visible) {
+      quizStartedAtRef.current = Date.now();
+    }
+  }, [visible]);
 
   useEffect(() => {
     if (!visible) return;
     setIdx(0);
-    setPicked(null);
+    setDraftPick(null);
+    setCheckedPg(false);
     setMatrixDraft([]);
     setMatrixEval(null);
     setAnsweredCorrect(false);
+    setLastXpGain(0);
     setCorrectCount(0);
     setOxygen(maxOxygen || 0);
     setOxygenDepleted(false);
@@ -103,12 +217,15 @@ export default function QuizBattleModal({
     setWrongItems([]);
     setDone(false);
     setTimeLeft(timeLimitSec);
+    setShowFullSolution(false);
+    setCorrectFxVisible(false);
+    setWrongOopsActive(false);
     answeredIdsRef.current = [];
     finishCalledRef.current = false;
   }, [visible, timeLimitSec, maxOxygen, questions]);
 
   useEffect(() => {
-    if (!visible || loading || !timeLimitSec || done || oxygenDepleted) return;
+    if (!visible || loading || !timeLimitSec || done || oxygenDepleted) return undefined;
     if (timeLeft <= 0) {
       setDone(true);
       emitFinishOnce(correctCount, questions.length, answeredIdsRef.current, {
@@ -118,11 +235,24 @@ export default function QuizBattleModal({
         oxygenLeft: oxygen,
         oxygenDepleted: false,
       });
-      return;
+      return undefined;
     }
-    const id = setTimeout(() => setTimeLeft((t) => t - 1), 1000);
+    const id = setTimeout(() => setTimeLeft((prev) => prev - 1), 1000);
     return () => clearTimeout(id);
-  }, [visible, loading, timeLimitSec, timeLeft, done, oxygenDepleted, correctCount, questions.length, onFinish, comboBonusXp, maxCombo, wrongItems, oxygen]);
+  }, [
+    visible,
+    loading,
+    timeLimitSec,
+    timeLeft,
+    done,
+    oxygenDepleted,
+    correctCount,
+    questions.length,
+    comboBonusXp,
+    maxCombo,
+    wrongItems,
+    oxygen,
+  ]);
 
   const rawCurQ = questions[idx] || null;
   const curQ = rawCurQ
@@ -130,27 +260,57 @@ export default function QuizBattleModal({
     : null;
 
   const isMatrix = curQ?.questionType === 'matrix_tf' || curQ?.question_type === 'true_false_table';
-  const qText = stripRawLatex(curQ?.question_text || curQ?.q || curQ?.stem || '');
-  const qOpts = Array.isArray(curQ?.options) ? curQ.options : (Array.isArray(curQ?.opts) ? curQ.opts : []);
-  const qAnswerIdx = curQ?.answerIndex !== undefined
-    ? Number(curQ.answerIndex)
-    : curQ?.correct_index !== undefined
-      ? Number(curQ.correct_index)
-      : curQ?.correctIndex !== undefined
-        ? Number(curQ.correctIndex)
-        : Number(curQ?.a);
+  const rawStemClean = stripRawLatex(curQ?.question_text || curQ?.q || curQ?.stem || '');
+  const { codeTag: qCodeTag, cleanText: qText } = extractQuestionCodeTag(rawStemClean);
+  const qOpts = Array.isArray(curQ?.options) ? curQ.options : Array.isArray(curQ?.opts) ? curQ.opts : [];
+  const qAnswerIdx =
+    curQ?.answerIndex !== undefined
+      ? Number(curQ.answerIndex)
+      : curQ?.correct_index !== undefined
+        ? Number(curQ.correct_index)
+        : curQ?.correctIndex !== undefined
+          ? Number(curQ.correctIndex)
+          : Number(curQ?.a);
   const qMedia = getMediaArray(curQ);
-  const sourceType = curQ?.source_type || (curQ?.sourceType === 'buku_paket' ? 'textbook' : curQ?.sourceType === 'arsip_internet' ? 'internet_archive' : 'ai_generated');
+  const sourceType =
+    curQ?.source_type ||
+    (curQ?.sourceType === 'buku_paket'
+      ? 'textbook'
+      : curQ?.sourceType === 'arsip_internet'
+        ? 'internet_archive'
+        : 'ai_generated');
   const sourceLabel = curQ?.source_label || curQ?.sourceLabel || curQ?.source_name || '';
   const sourceUrl = curQ?.source_url || null;
   const hasOxygen = maxOxygen > 0;
 
-  const isAnswered = isMatrix ? Boolean(matrixEval) : picked !== null;
-  const matrixReady = isMatrix
-    && Array.isArray(rawCurQ?.statements)
-    && rawCurQ.statements.length > 0
-    && matrixDraft.length === rawCurQ.statements.length
-    && matrixDraft.every((v) => typeof v === 'boolean');
+  const isAnswered = isMatrix ? Boolean(matrixEval) : checkedPg;
+  const matrixReady =
+    isMatrix &&
+    Array.isArray(rawCurQ?.statements) &&
+    rawCurQ.statements.length > 0 &&
+    matrixDraft.length === rawCurQ.statements.length &&
+    matrixDraft.every((v) => typeof v === 'boolean');
+  const canCheckAnswer = isMatrix ? matrixReady : draftPick !== null;
+
+  // Animate Brilliant Feedback Tray spring slide-in whenever answer is checked
+  useEffect(() => {
+    if (!isAnswered) {
+      trayTranslateY.value = reduceMotion ? 0 : 36;
+      trayOpacity.value = 0;
+      return;
+    }
+    if (reduceMotion) {
+      trayTranslateY.value = 0;
+      trayOpacity.value = 1;
+      return;
+    }
+    trayTranslateY.value = 36;
+    trayOpacity.value = 0;
+    trayOpacity.value = withTiming(1, { duration: 160 });
+    trayTranslateY.value = withSpring(0, TACTILE_SPRING);
+  }, [isAnswered, reduceMotion, trayOpacity, trayTranslateY]);
+
+  const conciseExplanation = useMemo(() => extractConciseExplanation(curQ || rawCurQ), [curQ, rawCurQ]);
 
   const recordScoreOutcome = (isOk, pickedMeta) => {
     setAnsweredCorrect(isOk);
@@ -159,44 +319,66 @@ export default function QuizBattleModal({
     }
     if (isOk) {
       const nextCombo = combo + 1;
+      const gainXp = 20 + (nextCombo >= 2 ? (nextCombo - 1) * 5 : 0);
       setCorrectCount((c) => c + 1);
       setCombo(nextCombo);
       setMaxCombo((prev) => Math.max(prev, nextCombo));
+      setLastXpGain(gainXp);
+      setWrongOopsActive(false);
+      setCorrectFxKey((prev) => prev + 1);
+      setCorrectFxVisible(true);
+      setRakaReactKey((prev) => prev + 1);
+      if (correctFxTimerRef.current) clearTimeout(correctFxTimerRef.current);
+      correctFxTimerRef.current = setTimeout(() => setCorrectFxVisible(false), 760);
       if (nextCombo >= 2) {
         setComboBonusXp((prev) => prev + (nextCombo - 1) * 10);
-        playExpeditionSfx('combo');
+        triggerComboPop(comboScale, reduceMotion);
+        if (sfxEnabled) playExpeditionSfx('combo');
       } else {
-        playExpeditionSfx('correct');
+        if (sfxEnabled) playExpeditionSfx('correct');
       }
+      triggerFloatXp(floatXpY, floatXpOpacity, reduceMotion);
       if (hapticsEnabled) {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+        triggerHaptic('success');
       }
       onQuestionCorrect?.(idx);
     } else {
       setCombo(0);
+      setLastXpGain(0);
+      setCorrectFxVisible(false);
+      setWrongOopsActive(true);
+      setRakaReactKey((prev) => prev + 1);
+      if (oopsTimerRef.current) clearTimeout(oopsTimerRef.current);
+      oopsTimerRef.current = setTimeout(() => {
+        setWrongOopsActive(false);
+      }, 450);
       if (hasOxygen) {
         setOxygen((o) => Math.max(0, o - 1));
       }
       setWrongItems((prev) => [...prev, { question: rawCurQ || curQ, pickedIndex: pickedMeta }]);
-      playExpeditionSfx('wrong');
+      if (sfxEnabled) playExpeditionSfx('wrong');
       if (hapticsEnabled) {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
+        triggerHaptic('error');
       }
     }
   };
 
-  const handleAnswerPg = (optIndex) => {
+  const handleSelectPgDraft = (optIndex) => {
     if (!curQ || isAnswered) return;
-    setPicked(optIndex);
-    recordScoreOutcome(optIndex === qAnswerIdx, optIndex);
+    setDraftPick(optIndex);
   };
 
-  const handleSubmitMatrix = () => {
-    if (!rawCurQ || isAnswered || !matrixReady) return;
-    const ev = evaluateQuestionAnswer(rawCurQ, matrixDraft);
-    if (!ev?.isValid) return;
-    setMatrixEval(ev);
-    recordScoreOutcome(Boolean(ev.isCorrect), matrixDraft);
+  const handleCheckAnswer = () => {
+    if (!curQ || isAnswered || !canCheckAnswer) return;
+    if (isMatrix) {
+      const ev = evaluateQuestionAnswer(rawCurQ, matrixDraft);
+      if (!ev?.isValid) return;
+      setMatrixEval(ev);
+      recordScoreOutcome(Boolean(ev.isCorrect), matrixDraft);
+    } else {
+      setCheckedPg(true);
+      recordScoreOutcome(draftPick === qAnswerIdx, draftPick);
+    }
   };
 
   const handleNext = () => {
@@ -214,6 +396,7 @@ export default function QuizBattleModal({
     }
     if (idx + 1 >= questions.length) {
       setDone(true);
+      if (sfxEnabled) playExpeditionSfx('summit_fanfare');
       emitFinishOnce(correctCount, questions.length, answeredIdsRef.current, {
         comboBonusXp,
         maxCombo,
@@ -223,10 +406,17 @@ export default function QuizBattleModal({
       });
     } else {
       setIdx((i) => i + 1);
-      setPicked(null);
+      setDraftPick(null);
+      setCheckedPg(false);
       setMatrixDraft([]);
       setMatrixEval(null);
       setAnsweredCorrect(false);
+      setLastXpGain(0);
+      setShowFullSolution(false);
+      setCorrectFxVisible(false);
+      setWrongOopsActive(false);
+      if (oopsTimerRef.current) clearTimeout(oopsTimerRef.current);
+      scrollRef.current?.scrollTo?.({ y: 0, animated: !reduceMotion });
     }
   };
 
@@ -234,20 +424,21 @@ export default function QuizBattleModal({
     if (!sourceType) return null;
 
     if (sourceType === 'textbook') {
+      const { prefix, body } = dedupeSourceText(t('qb.sourceTextbook'), sourceLabel);
       return (
         <View
           style={[
             styles.sourceRow,
             {
-              backgroundColor: isDark ? 'rgba(6,95,70,0.28)' : '#ECFDF5',
-              borderColor: isDark ? 'rgba(52,211,153,0.45)' : '#A7F3D0',
+              backgroundColor: theme.accentSoft,
+              borderColor: theme.accentBorder,
             },
           ]}
         >
           <View style={styles.sourceLeft}>
-            <Ionicons name="book-outline" size={15} color={isDark ? '#A7F3D0' : '#065F46'} />
+            <Ionicons name="book-outline" size={14} color={theme.accent} />
             <Text style={[styles.sourceTxt, { color: isDark ? '#A7F3D0' : '#065F46' }]}>
-              {t('qb.sourceTextbook')}: {sourceLabel || t('qb.sourceTextbook')}
+              {body ? `${prefix}: ${body}` : prefix}
             </Text>
           </View>
         </View>
@@ -255,49 +446,53 @@ export default function QuizBattleModal({
     }
 
     if (sourceType === 'official_archive' || sourceType === 'internet_archive') {
+      const { prefix, body } = dedupeSourceText(t('qb.sourceArchive'), sourceLabel);
       return (
         <View
           style={[
             styles.sourceRow,
             {
-              backgroundColor: isDark ? 'rgba(30,64,175,0.24)' : '#EFF6FF',
-              borderColor: isDark ? 'rgba(96,165,250,0.45)' : '#BFDBFE',
+              backgroundColor: theme.skySoft || theme.infoSoft,
+              borderColor: theme.skyBorder || theme.infoBorder,
             },
           ]}
         >
           <View style={styles.sourceLeft}>
-            <Ionicons name="globe-outline" size={15} color={isDark ? '#BFDBFE' : '#1E40AF'} />
-            <Text style={[styles.sourceTxt, { color: isDark ? '#BFDBFE' : '#1E40AF' }]}>
-              {t('qb.sourceArchive')}: {sourceLabel || t('qb.sourceArchive')}
+            <Ionicons name="globe-outline" size={14} color={theme.sky || theme.info} />
+            <Text style={[styles.sourceTxt, { color: isDark ? '#BAE6FD' : '#0369A1' }]}>
+              {body ? `${prefix}: ${body}` : prefix}
             </Text>
           </View>
-          {Boolean(sourceUrl) && /^https:\/\//i.test(String(sourceUrl)) && (
+          {Boolean(sourceUrl) && /^https:\/\//i.test(String(sourceUrl)) ? (
             <TouchableOpacity
               onPress={() => Linking.openURL(sourceUrl).catch(() => {})}
               style={styles.sourceLinkBtn}
             >
-              <Text style={[styles.sourceLinkTxt, { color: isDark ? '#93C5FD' : '#1D4ED8' }]}>{t('common.openSource')}</Text>
-              <Ionicons name="open-outline" size={13} color={isDark ? '#93C5FD' : '#1D4ED8'} />
+              <Text style={[styles.sourceLinkTxt, { color: theme.sky || theme.info }]}>
+                {t('common.openSource')}
+              </Text>
+              <Ionicons name="open-outline" size={13} color={theme.sky || theme.info} />
             </TouchableOpacity>
-          )}
+          ) : null}
         </View>
       );
     }
 
+    const { prefix, body } = dedupeSourceText(t('qb.sourceAi'), sourceLabel);
     return (
       <View
         style={[
           styles.sourceRow,
           {
-            backgroundColor: isDark ? 'rgba(91,33,182,0.28)' : '#F5F3FF',
-            borderColor: isDark ? 'rgba(167,139,250,0.45)' : '#DDD6FE',
+            backgroundColor: theme.surfaceTinted || theme.accentSoft,
+            borderColor: theme.accentBorder,
           },
         ]}
       >
         <View style={styles.sourceLeft}>
-          <Ionicons name="sparkles-outline" size={15} color={isDark ? '#DDD6FE' : '#5B21B6'} />
-          <Text style={[styles.sourceTxt, { color: isDark ? '#DDD6FE' : '#5B21B6' }]}>
-            {t('qb.sourceAi')}: {sourceLabel || t('qb.sourceAi')}
+          <Ionicons name="sparkles-outline" size={14} color={theme.accent} />
+          <Text style={[styles.sourceTxt, { color: isDark ? '#A7F3D0' : '#065F46' }]}>
+            {body ? `${prefix}: ${body}` : prefix}
           </Text>
         </View>
       </View>
@@ -311,35 +506,45 @@ export default function QuizBattleModal({
         style={[
           styles.wrongCard,
           {
-            backgroundColor: isDark ? 'rgba(109,40,217,0.16)' : '#F5F3FF',
-            borderColor: isDark ? 'rgba(167,139,250,0.45)' : '#DDD6FE',
+            backgroundColor: theme.dangerSoft,
+            borderColor: theme.dangerBorder,
           },
         ]}
       >
-        <Text style={[styles.wrongTitle, { color: isDark ? '#DDD6FE' : '#5B21B6' }]}>
-          Ringkasan Soal Salah ({wrongItems.length} Soal)
+        <Text style={[styles.wrongTitle, { color: theme.danger }]}>
+          Ringkasan Soal Perlu Diulang ({wrongItems.length} Soal)
         </Text>
         {wrongItems.slice(0, 4).map((wi, wIdx) => {
           const qObj = wi.question || {};
           const isM = qObj.questionType === 'matrix_tf' || qObj.question_type === 'true_false_table';
-          const opts = Array.isArray(qObj.options) ? qObj.options : (Array.isArray(qObj.opts) ? qObj.opts : []);
-          const ci = qObj.answerIndex !== undefined ? Number(qObj.answerIndex) : (qObj.correct_index !== undefined ? Number(qObj.correct_index) : Number(qObj.a));
-          const stem = stripRawLatex(String(qObj.question_text || qObj.q || qObj.stem || ''));
+          const opts = Array.isArray(qObj.options) ? qObj.options : Array.isArray(qObj.opts) ? qObj.opts : [];
+          const ci =
+            qObj.answerIndex !== undefined
+              ? Number(qObj.answerIndex)
+              : qObj.correct_index !== undefined
+                ? Number(qObj.correct_index)
+                : Number(qObj.a);
+          const stem = extractQuestionCodeTag(
+            stripRawLatex(String(qObj.question_text || qObj.q || qObj.stem || ''))
+          ).cleanText;
           return (
             <View key={wIdx} style={[styles.wrongItem, { backgroundColor: theme.card, borderColor: theme.border }]}>
               <Text style={[styles.wrongStem, { color: theme.text }]} numberOfLines={2}>
                 {wIdx + 1}. {stem}
               </Text>
               {isM ? (
-                <Text style={styles.wrongCorrect} numberOfLines={1}>
-                  Kunci Matriks: {(qObj.statements || []).map((s) => ((typeof s.answer === 'boolean' ? s.answer : s.isTrue) ? 'B' : 'S')).join('-')}
+                <Text style={[styles.wrongCorrect, { color: theme.accent }]} numberOfLines={1}>
+                  Kunci Matriks:{' '}
+                  {(qObj.statements || [])
+                    .map((s) => ((typeof s.answer === 'boolean' ? s.answer : s.isTrue) ? 'B' : 'S'))
+                    .join('-')}
                 </Text>
               ) : (
                 <>
-                  <Text style={styles.wrongPicked} numberOfLines={1}>
+                  <Text style={[styles.wrongPicked, { color: theme.danger }]} numberOfLines={1}>
                     Pilihanmu: {LETTERS[wi.pickedIndex] || '?'}. {stripRawLatex(opts[wi.pickedIndex] || '-')}
                   </Text>
-                  <Text style={styles.wrongCorrect} numberOfLines={1}>
+                  <Text style={[styles.wrongCorrect, { color: theme.accent }]} numberOfLines={1}>
                     Kunci Benar: {LETTERS[ci] || '?'}. {stripRawLatex(opts[ci] || '-')}
                   </Text>
                 </>
@@ -348,439 +553,776 @@ export default function QuizBattleModal({
           );
         })}
 
-        {typeof onReviewWithTutor === 'function' && (
-          <TactileButton
+        {typeof onReviewWithTutor === 'function' ? (
+          <AppButton
             title="Bedah Soal Salah bareng EkoTutor AI"
+            variant="secondary"
+            fullWidth
+            leftIcon="sparkles-outline"
             onPress={() => onReviewWithTutor(wrongItems)}
-            color="#7C3AED"
-            borderBottomColor="#5B21B6"
-            size="md"
-            style={{ width: '100%', marginTop: 4 }}
+            style={{ marginTop: 4 }}
           />
-        )}
+        ) : null}
       </View>
     );
   };
 
   const finalAccuracy = questions.length > 0 ? Math.round((correctCount / questions.length) * 100) : 0;
   const finalStars = calcStars(finalAccuracy);
+  const progressPct = ((idx + (isAnswered ? 1 : 0)) / Math.max(1, questions.length)) * 100;
+  const isPlayingActive = !loading && !oxygenDepleted && !done && Boolean(curQ);
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={onClose}>
       <View style={[styles.root, { backgroundColor: theme.bg }]}>
+        {/* Solid StatusBarShield OUTSIDE ScrollView */}
+        <StatusBarShield backgroundColor={theme.surface} />
+
+        {/* GAMIFIED TOP HUD */}
         <View
           style={[
-            styles.header,
+            styles.hudHeader,
             {
-              backgroundColor: theme.card,
-              borderBottomColor: theme.border,
-              paddingTop: topHeaderPad,
+              backgroundColor: theme.surface,
+              borderBottomColor: theme.borderSubtle,
             },
           ]}
         >
-          <View style={{ flex: 1 }}>
-            <T style={[styles.eyebrow, { color: theme.text }]}>{title}</T>
-            <T style={[styles.sub, { color: theme.muted }]}>{subtitle}</T>
+          {/* Row 1: Close × | Thick Animated Progress Bar (Pine -> Gold) | Counter + Live Combo + Floating +XP */}
+          <View style={styles.hudTopRow}>
+            <Pressable
+              onPress={onClose}
+              hitSlop={hitSlop.sm}
+              accessibilityRole="button"
+              accessibilityLabel="Tutup Kuis"
+              style={({ pressed }) => [
+                styles.closeBtn,
+                {
+                  backgroundColor: theme.bgSoft,
+                  borderColor: theme.border,
+                  opacity: pressed ? 0.78 : 1,
+                },
+              ]}
+            >
+              <Ionicons name="close" size={20} color={theme.text} />
+            </Pressable>
+
+            <View style={styles.hudProgressCol}>
+              <AnimatedProgressBar
+                progress={isPlayingActive ? Math.max(6, progressPct) : 100}
+                height={11}
+                trackColor={theme.bgSoft}
+                fillColor={combo >= 2 ? theme.gold || '#F59E0B' : theme.accent}
+              />
+            </View>
+
+            {/* Counter + Live Combo + Floating +XP */}
+            <View style={styles.hudRightCluster}>
+              {isPlayingActive ? (
+                <Text style={[typography.label, typography.tabularNums, { color: theme.text, fontWeight: '800' }]}>
+                  {`${idx + 1}/${questions.length}`}
+                </Text>
+              ) : null}
+
+              {combo >= 2 && isPlayingActive ? (
+                <Animated.View
+                  style={[
+                    styles.comboHudPill,
+                    {
+                      backgroundColor: theme.goldSoft || theme.warningSoft,
+                      borderColor: theme.gold || '#F59E0B',
+                    },
+                    comboAnimStyle,
+                  ]}
+                >
+                  <View style={styles.comboInnerRow}>
+                    <LottieEffect
+                      name="streak-flame"
+                      size={16}
+                      loop
+                      style={{ marginVertical: -2, marginLeft: -2 }}
+                      fallback={<Text style={styles.comboHudTxt}>🔥</Text>}
+                    />
+                    <Text
+                      style={[
+                        styles.comboHudTxt,
+                        typography.tabularNums,
+                        { color: isDark ? theme.gold : theme.goldDark || '#B45309' },
+                      ]}
+                    >
+                      {`${combo}x`}
+                    </Text>
+                  </View>
+                </Animated.View>
+              ) : null}
+
+              {/* Non-blocking Lottie Sparkle Burst around HUD score/combo on correct answer */}
+              {correctFxVisible && isPlayingActive ? (
+                <View pointerEvents="none" style={styles.hudSparkleOverlay}>
+                  <LottieEffect
+                    name="sparkle-burst"
+                    size={86}
+                    loop={false}
+                    playKey={correctFxKey}
+                  />
+                </View>
+              ) : null}
+
+              {/* Floating +XP rise & fade */}
+              <Animated.View pointerEvents="none" style={[styles.floatXpWrap, floatXpAnimStyle]}>
+                <Text style={[styles.floatXpTxt, typography.tabularNums, { color: theme.gold || '#F59E0B' }]}>
+                  {lastXpGain > 0 ? `+${lastXpGain} XP` : ''}
+                </Text>
+              </Animated.View>
+            </View>
           </View>
-          {timeLimitSec > 0 && !done && !loading && !oxygenDepleted && (
-            <View style={[styles.timerPill, { backgroundColor: theme.elevated }, timeLeft <= 15 && { backgroundColor: COLORS.redSoft }]}>
-              <Ionicons name="timer-outline" size={16} color={timeLeft <= 15 ? COLORS.redDark : theme.text} />
-              <Text style={[styles.timerTxt, { color: theme.text }, timeLeft <= 15 && { color: COLORS.redDark }]}>
-                {String(Math.floor(timeLeft / 60)).padStart(2, '0')}:
-                {String(timeLeft % 60).padStart(2, '0')}
-              </Text>
+
+          {/* Row 2: Compact Title + Timer + Oxygen + Audio controls */}
+          <View style={styles.hudMetaRow}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <T style={[typography.caption, { color: theme.muted, fontWeight: '700' }]} numberOfLines={1}>
+                {title}
+              </T>
             </View>
-          )}
-          {showAudioControls && (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <TouchableOpacity
-                onPress={onToggleSfx}
-                accessibilityLabel="Toggle SFX"
+
+            {hasOxygen && isPlayingActive ? (
+              <View style={styles.o2CompactRow}>
+                {Array.from({ length: maxOxygen }).map((_, i) => {
+                  const filled = i < oxygen;
+                  const crit = filled && oxygen === 1;
+                  return (
+                    <View
+                      key={i}
+                      style={[
+                        styles.o2Dot,
+                        {
+                          backgroundColor: filled
+                            ? crit
+                              ? theme.dangerSoft
+                              : theme.skySoft
+                            : theme.bgSoft,
+                          borderColor: filled ? (crit ? theme.danger : theme.sky) : theme.border,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 9.5,
+                          fontWeight: '900',
+                          color: filled ? (crit ? theme.danger : theme.sky) : theme.muted,
+                        }}
+                      >
+                        O₂
+                      </Text>
+                    </View>
+                  );
+                })}
+              </View>
+            ) : null}
+
+            {timeLimitSec > 0 && isPlayingActive ? (
+              <View
                 style={[
-                  styles.quizAudioBtn,
+                  styles.timerPill,
                   {
-                    backgroundColor: sfxEnabled ? (isDark ? 'rgba(16,185,129,0.22)' : '#ECFDF5') : theme.elevated,
-                    borderColor: sfxEnabled ? '#10B981' : theme.border,
+                    backgroundColor: timeLeft <= 15 ? theme.dangerSoft : theme.bgSoft,
+                    borderColor: timeLeft <= 15 ? theme.dangerBorder : theme.border,
                   },
                 ]}
               >
-                <Ionicons
-                  name={sfxEnabled ? 'volume-high' : 'volume-mute'}
-                  size={14}
-                  color={sfxEnabled ? '#059669' : theme.muted}
-                />
-                <Text style={[styles.quizAudioTxt, { color: sfxEnabled ? '#059669' : theme.muted }]}>SFX</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={onToggleBgm}
-                accessibilityLabel="Toggle BGM"
-                style={[
-                  styles.quizAudioBtn,
-                  {
-                    backgroundColor: bgmEnabled ? (isDark ? 'rgba(16,185,129,0.22)' : '#ECFDF5') : theme.elevated,
-                    borderColor: bgmEnabled ? '#10B981' : theme.border,
-                  },
-                ]}
-              >
-                <Ionicons
-                  name={bgmEnabled ? 'musical-notes' : 'musical-note-outline'}
-                  size={14}
-                  color={bgmEnabled ? '#059669' : theme.muted}
-                />
-                <Text style={[styles.quizAudioTxt, { color: bgmEnabled ? '#059669' : theme.muted }]}>BGM</Text>
-              </TouchableOpacity>
-            </View>
-          )}
-          <TouchableOpacity onPress={onClose} style={[styles.closeBtn, { backgroundColor: theme.elevated }]}>
-            <Ionicons name="close" size={22} color={theme.text} />
-          </TouchableOpacity>
+                <Ionicons name="timer-outline" size={14} color={timeLeft <= 15 ? theme.danger : theme.text} />
+                <Text
+                  style={[
+                    styles.timerTxt,
+                    typography.tabularNums,
+                    { color: timeLeft <= 15 ? theme.danger : theme.text },
+                  ]}
+                >
+                  {`${String(Math.floor(timeLeft / 60)).padStart(2, '0')}:${String(timeLeft % 60).padStart(2, '0')}`}
+                </Text>
+              </View>
+            ) : null}
+
+            {showAudioControls ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                <TouchableOpacity
+                  onPress={onToggleSfx}
+                  accessibilityLabel="Toggle SFX"
+                  style={[
+                    styles.quizAudioBtn,
+                    {
+                      backgroundColor: sfxEnabled ? theme.accentSoft : theme.bgSoft,
+                      borderColor: sfxEnabled ? theme.accent : theme.border,
+                    },
+                  ]}
+                >
+                  <Ionicons
+                    name={sfxEnabled ? 'volume-high' : 'volume-mute'}
+                    size={13}
+                    color={sfxEnabled ? theme.accent : theme.muted}
+                  />
+                  <Text style={[styles.quizAudioTxt, { color: sfxEnabled ? theme.accent : theme.muted }]}>
+                    SFX
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={onToggleBgm}
+                  accessibilityLabel="Toggle BGM"
+                  style={[
+                    styles.quizAudioBtn,
+                    {
+                      backgroundColor: bgmEnabled ? theme.accentSoft : theme.bgSoft,
+                      borderColor: bgmEnabled ? theme.accent : theme.border,
+                    },
+                  ]}
+                >
+                  <Ionicons
+                    name={bgmEnabled ? 'musical-notes' : 'musical-note-outline'}
+                    size={13}
+                    color={bgmEnabled ? theme.accent : theme.muted}
+                  />
+                  <Text style={[styles.quizAudioTxt, { color: bgmEnabled ? theme.accent : theme.muted }]}>
+                    BGM
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
+          </View>
         </View>
 
+        {/* MAIN SCROLL CONTENT (centered at 720dp maxWidth on Tablet for comfortable reading) */}
         <ScrollView
+          ref={scrollRef}
+          style={{ flex: 1 }}
           contentContainerStyle={[
-            { padding: 18, paddingBottom: bottomScrollPad },
-            isTablet && { maxWidth: 820, width: '100%', alignSelf: 'center' },
+            { padding: spacing.screen, paddingBottom: spacing.xl },
+            readingCenterStyle,
           ]}
+          showsVerticalScrollIndicator={false}
         >
           {loading ? (
-            <View style={[styles.finishCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              <Image source={MOUNTAIN_ICONS.icon_compass} style={{ width: 64, height: 64 }} resizeMode="contain" />
-              <ActivityIndicator size="small" color={COLORS.green} style={{ marginTop: 12 }} />
-              <Text style={[styles.finishTitle, { color: theme.text }]}>Menyiapkan Soal Anti-Berulang…</Text>
-              <Text style={[styles.finishSub, { color: theme.muted, textAlign: 'center' }]}>
-                Memilih paket soal terkurasi sesuai kelas dan level gunungmu.
-              </Text>
-            </View>
+            <QuizCardSkeleton />
           ) : oxygenDepleted ? (
-            <View style={[styles.finishCard, { backgroundColor: theme.card, borderColor: '#F43F5E' }]}>
-              <View style={styles.o2EmptyBadge}>
-                <Ionicons name="warning" size={16} color="#BE123C" />
-                <Text style={styles.o2EmptyBadgeTxt}>OKSIGEN HABIS (0/{maxOxygen} TABUNG)</Text>
+            <View style={[styles.finishCard, { backgroundColor: theme.card, borderColor: theme.dangerBorder }]}>
+              <RakaMascot mood="encouraging" size={96} />
+              <View style={[styles.o2EmptyBadge, { backgroundColor: theme.dangerSoft, borderColor: theme.dangerBorder }]}>
+                <Ionicons name="warning" size={15} color={theme.danger} />
+                <Text style={[styles.o2EmptyBadgeTxt, { color: theme.danger }]}>
+                  {`OKSIGEN HABIS (0/${maxOxygen} TABUNG)`}
+                </Text>
               </View>
-              <Text style={[styles.finishTitle, { color: theme.text }]}>
-                Oksigen Habis — Turun ke Pos Sebelumnya untuk Isi Ulang
+              <Text style={[typography.h2, styles.finishTitle, { color: theme.text }]}>
+                Oksigen Habis — Isi Ulang & Coba Lagi
               </Text>
-              <Text style={[styles.finishSub, { color: theme.muted, textAlign: 'center' }]}>
-                Tanpa hukuman waktu tunggu! Evaluasi kekeliruanmu lalu langsung coba lagi dengan 100% soal baru.
+              <Text style={[typography.bodySmall, styles.finishSub, { color: theme.textSecondary }]}>
+                Tanpa waktu tunggu! Pelajari sebentar soal yang keliru lalu langsung coba lagi dengan soal baru.
               </Text>
 
               {renderWrongReviewCard()}
 
-              {typeof onRetry === 'function' && (
-                <TactileButton
+              {typeof onRetry === 'function' ? (
+                <AppButton
                   title="Coba Lagi Pos Ini (Soal Baru)"
-                  onPress={onRetry}
+                  variant="primary"
                   size="lg"
-                  style={{ width: '100%', marginTop: 16 }}
+                  fullWidth
+                  onPress={onRetry}
+                  style={{ marginTop: spacing.base }}
                 />
-              )}
-              <TouchableOpacity onPress={onClose} style={{ marginTop: 12, padding: 8 }}>
-                <Text style={{ fontSize: 13.5, fontWeight: '800', color: theme.muted }}>Kembali ke Peta Pos</Text>
-              </TouchableOpacity>
+              ) : null}
+              <AppButton
+                title="Kembali ke Peta Pos"
+                variant="ghost"
+                fullWidth
+                onPress={onClose}
+                style={{ marginTop: spacing.xs }}
+              />
             </View>
           ) : done || !curQ ? (
             <View style={[styles.finishCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              {finalStars === 3 ? (
-                <Image source={MOUNTAIN_ICONS.icon_stars3} style={{ width: 92, height: 54 }} resizeMode="contain" />
-              ) : (
-                <Ionicons
-                  name={finalStars >= 1 ? 'trophy' : 'fitness-outline'}
-                  size={48}
-                  color={finalStars >= 1 ? COLORS.amberDark : COLORS.indigo}
-                />
-              )}
-              <T style={[styles.finishTitle, { color: theme.text }]}>
-                {finalStars >= 1 ? 'Kerja Bagus! Pos Ditaklukkan' : 'Belum Lulus (Min. 60%)'}
-              </T>
-              <Text style={[styles.finishSub, { color: theme.muted, textAlign: 'center' }]}>
-                {tr('Skor Benar')}: {correctCount} {tr('dari')} {questions.length} {tr('soal')} ({finalAccuracy}% • {finalStars}★)
-                {hasOxygen ? ` • Sisa O₂: ${oxygen}/${maxOxygen}` : ''}
-              </Text>
-
-              {maxCombo >= 2 && (
-                <View style={styles.comboPillSummary}>
-                  <Text style={styles.comboPillTxt}>🔥 Combo Terbaik ×{maxCombo} (+{comboBonusXp} Bonus XP)</Text>
-                </View>
-              )}
-
+              {/* 1-3 Slam-In Stars */}
               <View style={styles.starSummaryRow}>
-                {[1, 2, 3].map((s) => (
-                  <Ionicons
-                    key={s}
-                    name={s <= finalStars ? 'star' : 'star-outline'}
-                    size={26}
-                    color={s <= finalStars ? '#F59E0B' : theme.muted}
+                {[0, 1, 2].map((sIdx) => (
+                  <FinishSlamStar
+                    key={sIdx}
+                    index={sIdx}
+                    earned={sIdx < finalStars}
+                    visible={done}
+                    reduceMotion={reduceMotion}
+                    theme={theme}
                   />
                 ))}
               </View>
 
+              <RakaMascot mood={finalStars >= 1 ? 'cheering' : 'encouraging'} size={98} />
+
+              <T style={[typography.h1, styles.finishTitle, { color: theme.text }]}>
+                {finalStars >= 1 ? 'Kerja Bagus! Sesi Ditaklukkan' : 'Sedikit Lagi! (Target 60%)'}
+              </T>
+
+              <View style={styles.finishStatsRow}>
+                <View style={[styles.finishStatPill, { backgroundColor: theme.bgSoft, borderColor: theme.border }]}>
+                  <RollingNumber
+                    value={finalAccuracy}
+                    startFrom={0}
+                    suffix="%"
+                    style={[typography.h3, { color: theme.accent }]}
+                  />
+                  <Text style={[typography.caption, { color: theme.muted }]}>
+                    {`${correctCount}/${questions.length} benar`}
+                  </Text>
+                </View>
+
+                {maxCombo >= 2 ? (
+                  <View
+                    style={[
+                      styles.finishStatPill,
+                      {
+                        backgroundColor: theme.goldSoft || theme.warningSoft,
+                        borderColor: theme.goldBorder || theme.warningBorder,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        typography.h3,
+                        typography.tabularNums,
+                        { color: isDark ? theme.gold : theme.goldDark || '#B45309' },
+                      ]}
+                    >
+                      {`🔥 ×${maxCombo}`}
+                    </Text>
+                    <Text style={[typography.caption, { color: theme.muted }]}>
+                      {`+${comboBonusXp} Bonus XP`}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+
               {finishBanner ? (
-                <View style={[styles.rewardBanner, { backgroundColor: isDark ? 'rgba(245,158,11,0.16)' : '#FFFBEB', borderColor: '#F59E0B' }]}>
+                <View
+                  style={[
+                    styles.rewardBanner,
+                    {
+                      backgroundColor: theme.goldSoft || theme.warningSoft,
+                      borderColor: theme.gold || '#F59E0B',
+                    },
+                  ]}
+                >
                   <Image source={MOUNTAIN_ICONS.icon_chest} style={{ width: 38, height: 38 }} resizeMode="contain" />
                   <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 11, fontWeight: '900', color: '#B45309' }}>HADIAH PUNCAK TERBUKA!</Text>
-                    <Text style={{ fontSize: 14, fontWeight: '900', color: isDark ? '#FDE68A' : '#78350F' }}>{finishBanner}</Text>
+                    <Text style={{ fontSize: 11, fontWeight: '900', color: isDark ? theme.gold : '#B45309' }}>
+                      HADIAH PUNCAK TERBUKA!
+                    </Text>
+                    <Text style={{ fontSize: 14, fontWeight: '800', color: theme.text }}>{finishBanner}</Text>
                   </View>
                 </View>
               ) : null}
 
               {renderWrongReviewCard()}
 
-              {typeof onRetry === 'function' && (
-                <TactileButton
-                  title="Ulangi Pos (Soal Baru Anti-Berulang)"
+              {typeof onRetry === 'function' ? (
+                <AppButton
+                  title="Ulangi Pos (Soal Baru)"
+                  variant="secondary"
+                  fullWidth
                   onPress={onRetry}
-                  color={COLORS.indigo}
-                  borderBottomColor={COLORS.indigoDark}
-                  size="md"
-                  style={{ width: '100%', marginTop: 14 }}
+                  style={{ marginTop: spacing.base }}
                 />
-              )}
-              <TactileButton
+              ) : null}
+              <AppButton
                 title={finishPrimaryLabel || tr('Selesai & Tutup')}
-                onPress={onPrimaryFinish || onClose}
+                variant="primary"
                 size="lg"
-                style={{ width: '100%', marginTop: 10 }}
+                fullWidth
+                onPress={onPrimaryFinish || onClose}
+                style={{ marginTop: spacing.sm }}
               />
             </View>
           ) : (
             <>
-              {/* Bar Oksigen Pendakian + Combo Badge */}
-              {hasOxygen && (
-                <View style={[styles.hudBar, { backgroundColor: theme.card, borderColor: theme.border }]}>
-                  <View style={styles.o2Row}>
-                    <Text style={[styles.o2Label, { color: theme.muted }]}>O₂:</Text>
-                    {Array.from({ length: maxOxygen }).map((_, i) => {
-                      const filled = i < oxygen;
-                      const crit = filled && oxygen === 1;
-                      return (
-                        <View
-                          key={i}
-                          style={[
-                            styles.o2Tank,
-                            filled ? (crit ? styles.o2TankCrit : styles.o2TankOn) : styles.o2TankOff,
-                          ]}
-                        >
-                          <Text style={[styles.o2TankTxt, filled ? (crit ? { color: '#E11D48' } : { color: '#0891B2' }) : { color: '#94A3B8' }]}>
-                            O₂
-                          </Text>
-                        </View>
-                      );
-                    })}
-                    <Text style={[styles.o2Count, { color: theme.text }]}>{oxygen}/{maxOxygen}</Text>
-                  </View>
-
-                  {combo >= 2 ? (
-                    <View style={styles.comboPill}>
-                      <Text style={styles.comboPillTxt}>🔥 Combo ×{combo}</Text>
-                    </View>
-                  ) : (
-                    <Text style={{ fontSize: 11, fontWeight: '700', color: theme.muted }}>Kejar Combo!</Text>
-                  )}
+              {/* Question Card + Code Pill + Difficulty + Media + Deduplicated Source */}
+              <View style={[styles.qCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                <View style={styles.qMetaTop}>
+                  <DifficultyStars item={rawCurQ} size={12.5} showTier />
+                  <QuestionCodeBadge codeTag={qCodeTag} />
                 </View>
-              )}
-
-              <View style={styles.progressRow}>
-                <Text style={[styles.stepTxt, { color: theme.muted }]}>
-                  {tr('Soal')} {idx + 1} / {questions.length}
-                </Text>
-                <View style={[styles.progTrack, { backgroundColor: theme.border }]}>
-                  <View
-                    style={[
-                      styles.progFill,
-                      { width: `${((idx + (isAnswered ? 1 : 0)) / Math.max(1, questions.length)) * 100}%` },
-                    ]}
-                  />
-                </View>
-                <DifficultyStars item={rawCurQ} size={12} showTier={true} />
-              </View>
-
-              {/* Kotak Teks Soal + Media Visual (Tabel/Kurva/Grafik SVG) + Sumber */}
-              <View style={[styles.qCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
-                <Text style={[styles.qText, { color: theme.text }]}>{qText}</Text>
+                <Text style={[typography.body, styles.qText, { color: theme.text }]}>{qText}</Text>
                 {qMedia.length > 0 ? (
-                  <View style={{ marginTop: 10 }}>
+                  <View style={{ marginTop: 12 }}>
                     <QuestionMediaRenderer media={qMedia} />
                   </View>
                 ) : null}
                 {renderSourceLine()}
               </View>
 
-              {/* Panel Jawaban: Matriks B/S atau Pilihan Ganda ala GO Expert */}
-              <View style={{ marginTop: 14 }}>
+              {/* Tactile 3D Answer Options */}
+              <View style={{ marginTop: spacing.base }}>
                 {isMatrix ? (
-                  <View style={{ gap: 10 }}>
-                    <QuestionInteractionPanel
-                      item={rawCurQ}
-                      answer={matrixDraft}
-                      onChangeAnswer={(nextArr) => setMatrixDraft(nextArr)}
-                      checked={Boolean(matrixEval)}
-                      evaluation={matrixEval}
-                      mode="latihan"
-                    />
-                    {!matrixEval && (
-                      <TactileButton
-                        title={matrixReady ? 'Periksa Jawaban Matriks' : 'Lengkapi Semua Baris Benar/Salah'}
-                        disabled={!matrixReady}
-                        onPress={handleSubmitMatrix}
-                        color={COLORS.green}
-                        borderBottomColor={COLORS.greenDark}
-                      />
-                    )}
-                  </View>
+                  <QuestionInteractionPanel
+                    item={rawCurQ}
+                    answer={matrixDraft}
+                    onChangeAnswer={(nextArr) => setMatrixDraft(nextArr)}
+                    checked={Boolean(matrixEval)}
+                    evaluation={matrixEval}
+                    mode="latihan"
+                  />
                 ) : (
                   <QuestionInteractionPanel
-                    item={{ ...rawCurQ, opts: qOpts, options: qOpts, correctIndex: qAnswerIdx, answerIndex: qAnswerIdx }}
-                    answer={picked}
-                    onChangeAnswer={handleAnswerPg}
-                    checked={isAnswered}
+                    item={{
+                      ...rawCurQ,
+                      opts: qOpts,
+                      options: qOpts,
+                      correctIndex: qAnswerIdx,
+                      answerIndex: qAnswerIdx,
+                    }}
+                    answer={draftPick}
+                    onChangeAnswer={handleSelectPgDraft}
+                    checked={checkedPg}
                     mode="latihan"
+                    optionHaptic="light"
                   />
                 )}
               </View>
 
-              {isAnswered && (
-                <View
-                  style={[
-                    styles.fbCard,
-                    { backgroundColor: answeredCorrect ? theme.accentSoft : theme.dangerSoft },
-                  ]}
-                >
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Ionicons
-                      name={answeredCorrect ? 'checkmark-circle' : 'close-circle'}
-                      size={18}
-                      color={answeredCorrect ? theme.accentDark : theme.danger}
-                    />
-                    <Text
-                      style={{
-                        fontWeight: '900',
-                        fontSize: 13.5,
-                        flex: 1,
-                        color: answeredCorrect ? theme.accentDark : theme.danger,
-                      }}
-                    >
-                      {answeredCorrect
-                        ? (combo >= 2 ? `Jawaban Benar! 🔥 Combo ×${combo} (+${(combo - 1) * 10} XP)` : tr('Jawaban Benar!'))
-                        : isMatrix
-                          ? `${hasOxygen ? 'Belum Tepat (-1 O₂) • ' : ''}${matrixEval?.summary || 'Cek koreksi matriks di atas'}`
-                          : `${hasOxygen ? 'Salah (-1 O₂) • ' : ''}${tr('Jawaban Tepat')}: ${LETTERS[qAnswerIdx]}`}
-                    </Text>
-                  </View>
-
-                  <SolutionToggleBlock item={curQ || rawCurQ} defaultOpen={true} />
-
-                  <TactileButton
-                    title={
-                      hasOxygen && oxygen <= 0
-                        ? 'Lihat Status Oksigen'
-                        : idx + 1 >= questions.length
-                          ? tr('Lihat Hasil Akhir')
-                          : tr('Soal Berikutnya')
-                    }
-                    onPress={handleNext}
-                    color={answeredCorrect ? COLORS.green : COLORS.indigo}
-                    borderBottomColor={answeredCorrect ? COLORS.greenDark : COLORS.indigoDark}
-                    style={{ marginTop: 12 }}
-                  />
+              {/* Expandable Full Solution when user asks for deeper breakdown */}
+              {isAnswered && showFullSolution ? (
+                <View style={{ marginTop: spacing.sm }}>
+                  <SolutionToggleBlock item={curQ || rawCurQ} defaultOpen />
                 </View>
-              )}
+              ) : null}
             </>
           )}
         </ScrollView>
+
+        {/* STICKY BOTTOM ACTION & BRILLIANT-STYLE FEEDBACK TRAY (Protected by insets.bottom) */}
+        {isPlayingActive ? (
+          isAnswered ? (
+            <Animated.View
+              style={[
+                styles.feedbackTray,
+                {
+                  paddingBottom: bottomFooterPad,
+                  backgroundColor: answeredCorrect
+                    ? isDark
+                      ? '#102920'
+                      : '#E8F7F1'
+                    : isDark
+                      ? '#2B1517'
+                      : '#FEF2F2',
+                  borderTopColor: answeredCorrect
+                    ? isDark
+                      ? '#34D399'
+                      : '#047857'
+                    : isDark
+                      ? '#F87171'
+                      : '#DC2626',
+                },
+                trayAnimStyle,
+              ]}
+            >
+              <View style={[styles.trayInner, readingCenterStyle]}>
+                <View style={styles.trayTopRow}>
+                  <RakaMascot
+                    mood={answeredCorrect ? 'cheering' : wrongOopsActive ? 'oops' : 'encouraging'}
+                    size={62}
+                    triggerKey={rakaReactKey}
+                  />
+                  <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+                    <View style={styles.trayHeadlineRow}>
+                      {answeredCorrect ? (
+                        <LottieEffect
+                          name="check-pop"
+                          size={24}
+                          loop={false}
+                          playKey={correctFxKey}
+                          fallback={
+                            <Ionicons
+                              name="checkmark-circle"
+                              size={19}
+                              color={isDark ? '#34D399' : '#059669'}
+                            />
+                          }
+                        />
+                      ) : null}
+                      <Text
+                        style={[
+                          typography.h3,
+                          {
+                            flex: 1,
+                            color: answeredCorrect
+                              ? isDark
+                                ? '#6EE7B7'
+                                : '#065F46'
+                              : isDark
+                                ? '#FCA5A5'
+                                : '#B91C1C',
+                          },
+                        ]}
+                      >
+                        {answeredCorrect
+                          ? combo >= 2
+                            ? `Tepat sekali! ${combo}x (+${lastXpGain} XP)`
+                            : `Tepat sekali! +${lastXpGain} XP`
+                          : 'Hampir tepat — cek konsepnya'}
+                      </Text>
+                    </View>
+
+                    {!answeredCorrect && !isMatrix && Number.isFinite(qAnswerIdx) ? (
+                      <Text
+                        style={[
+                          typography.caption,
+                          { color: isDark ? '#FECACA' : '#991B1B', fontWeight: '800' },
+                        ]}
+                      >
+                        {`${hasOxygen ? '-1 O₂ · ' : ''}Kunci tepat: ${LETTERS[qAnswerIdx] || ''}`}
+                      </Text>
+                    ) : null}
+
+                    {conciseExplanation ? (
+                      <Text
+                        style={[
+                          typography.bodySmall,
+                          {
+                            color: isDark ? '#E2EFE9' : '#1F302A',
+                            lineHeight: 19,
+                          },
+                        ]}
+                        numberOfLines={3}
+                      >
+                        {conciseExplanation}
+                      </Text>
+                    ) : null}
+
+                    {!showFullSolution && conciseExplanation.length > 140 ? (
+                      <Pressable
+                        onPress={() => {
+                          setShowFullSolution(true);
+                          setTimeout(() => scrollRef.current?.scrollToEnd?.({ animated: true }), 80);
+                        }}
+                        hitSlop={hitSlop.sm}
+                        style={{ alignSelf: 'flex-start', marginTop: 2 }}
+                      >
+                        <Text
+                          style={[
+                            typography.caption,
+                            {
+                              color: answeredCorrect ? theme.accent : theme.danger,
+                              fontWeight: '800',
+                              textDecorationLine: 'underline',
+                            },
+                          ]}
+                        >
+                          Lihat pembahasan lengkap
+                        </Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                </View>
+
+                {/* Tray Action Buttons */}
+                <View style={styles.trayActionsRow}>
+                  {!answeredCorrect && typeof onReviewWithTutor === 'function' ? (
+                    <AppButton
+                      title="Tanya EkoTutor"
+                      variant="secondary"
+                      size="md"
+                      leftIcon="sparkles-outline"
+                      noTranslate
+                      onPress={() =>
+                        onReviewWithTutor([{ question: rawCurQ || curQ, pickedIndex: draftPick }])
+                      }
+                      style={{ flex: 1 }}
+                    />
+                  ) : null}
+
+                  <AppButton
+                    title={
+                      hasOxygen && oxygen <= 0
+                        ? 'Lihat Status O₂'
+                        : idx + 1 >= questions.length
+                          ? 'Lihat Hasil'
+                          : 'Lanjut'
+                    }
+                    variant={answeredCorrect ? 'primary' : 'danger'}
+                    size="md"
+                    rightIcon="arrow-forward"
+                    noTranslate
+                    onPress={handleNext}
+                    style={{ flex: !answeredCorrect && typeof onReviewWithTutor === 'function' ? 1 : undefined }}
+                    fullWidth={answeredCorrect || typeof onReviewWithTutor !== 'function'}
+                  />
+                </View>
+              </View>
+            </Animated.View>
+          ) : (
+            <View
+              style={[
+                styles.stickyFooter,
+                {
+                  paddingBottom: bottomFooterPad,
+                  backgroundColor: theme.surface,
+                  borderTopColor: theme.borderSubtle,
+                },
+              ]}
+            >
+              <View style={readingCenterStyle}>
+                <AppButton
+                  title={
+                    canCheckAnswer
+                      ? 'Periksa Jawaban'
+                      : isMatrix
+                        ? 'Lengkapi Semua Baris'
+                        : 'Pilih Jawaban'
+                  }
+                  variant="primary"
+                  size="lg"
+                  fullWidth
+                  disabled={!canCheckAnswer}
+                  noTranslate
+                  onPress={handleCheckAnswer}
+                />
+              </View>
+            </View>
+          )
+        ) : null}
       </View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: COLORS.bg },
-  header: {
+  root: { flex: 1 },
+  hudHeader: {
+    paddingHorizontal: spacing.base,
+    paddingTop: 10,
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+    gap: 8,
+  },
+  hudTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1.5,
-    borderBottomColor: COLORS.border,
   },
-  eyebrow: { fontSize: 15, fontWeight: '900', color: COLORS.ink },
-  sub: { fontSize: 11.5, fontWeight: '600', color: COLORS.muted },
-  timerPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 10,
-    backgroundColor: COLORS.bg,
-  },
-  timerTxt: { fontSize: 13, fontWeight: '900', color: COLORS.ink },
   closeBtn: {
-    width: 36,
-    height: 36,
+    width: 40,
+    height: 40,
     borderRadius: 12,
-    backgroundColor: COLORS.bg,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  hudBar: {
+  hudProgressCol: {
+    flex: 1,
+    minWidth: 0,
+  },
+  hudRightCluster: {
+    position: 'relative',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  comboHudPill: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+    borderWidth: 1.5,
+  },
+  comboInnerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+  },
+  hudSparkleOverlay: {
+    position: 'absolute',
+    right: -18,
+    top: -26,
+    width: 86,
+    height: 86,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 8,
+  },
+  trayHeadlineRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  comboHudTxt: {
+    fontSize: 12,
+    fontWeight: '900',
+  },
+  floatXpWrap: {
+    position: 'absolute',
+    right: 0,
+    top: -16,
+  },
+  floatXpTxt: {
+    fontSize: 13.5,
+    fontWeight: '900',
+  },
+  hudMetaRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    marginBottom: 12,
   },
-  o2Row: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  o2Label: { fontSize: 11.5, fontWeight: '900' },
-  o2Tank: {
-    width: 26,
-    height: 26,
-    borderRadius: 8,
-    borderWidth: 1.5,
+  o2CompactRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  o2Dot: {
+    width: 24,
+    height: 22,
+    borderRadius: 7,
+    borderWidth: 1.2,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  o2TankOn: { backgroundColor: 'rgba(6,182,212,0.16)', borderColor: '#06B6D4' },
-  o2TankCrit: { backgroundColor: 'rgba(244,63,94,0.18)', borderColor: '#F43F5E' },
-  o2TankOff: { backgroundColor: 'rgba(148,163,184,0.12)', borderColor: 'rgba(148,163,184,0.4)', opacity: 0.48 },
-  o2TankTxt: { fontSize: 10.5, fontWeight: '900' },
-  o2Count: { fontSize: 12, fontWeight: '900', marginLeft: 3 },
-  comboPill: {
-    paddingHorizontal: 10,
+  timerPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
     paddingVertical: 4,
-    borderRadius: 99,
-    backgroundColor: '#EA580C',
+    borderRadius: 10,
+    borderWidth: 1,
   },
-  comboPillSummary: {
-    marginTop: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 99,
-    backgroundColor: '#EA580C',
+  timerTxt: { fontSize: 12.5, fontWeight: '800' },
+  quizAudioBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 9,
+    borderWidth: 1,
   },
-  comboPillTxt: { color: '#FFFFFF', fontSize: 11.5, fontWeight: '900' },
-  progressRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 },
-  stepTxt: { fontSize: 12, fontWeight: '800', color: COLORS.muted },
-  progTrack: { flex: 1, height: 8, borderRadius: 99, backgroundColor: COLORS.border, overflow: 'hidden' },
-  progFill: { height: '100%', backgroundColor: COLORS.green, borderRadius: 99 },
+  quizAudioTxt: { fontSize: 11, fontWeight: '800' },
   qCard: {
-    padding: 16,
-    borderRadius: 16,
+    padding: spacing.base + 2,
+    borderRadius: radius.card - 4,
     borderWidth: 1.5,
+    gap: 8,
   },
-  qText: { fontSize: 15, fontWeight: '700', lineHeight: 23 },
+  qMetaTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  qText: {
+    fontSize: 15.5,
+    fontWeight: '700',
+    lineHeight: 24,
+  },
   sourceRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
-    marginTop: 12,
+    marginTop: 6,
     paddingHorizontal: 10,
     paddingVertical: 7,
     borderRadius: 10,
@@ -790,32 +1332,63 @@ const styles = StyleSheet.create({
   sourceTxt: { fontSize: 11.5, fontWeight: '800', flex: 1 },
   sourceLinkBtn: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 6, paddingVertical: 2 },
   sourceLinkTxt: { fontSize: 11, fontWeight: '800' },
-  fbCard: {
-    marginTop: 14,
-    padding: 14,
-    borderRadius: 16,
+  stickyFooter: {
+    paddingHorizontal: spacing.screen,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+  },
+  feedbackTray: {
+    paddingHorizontal: spacing.screen,
+    paddingTop: spacing.base,
+    borderTopWidth: 2,
+  },
+  trayInner: {
+    gap: spacing.md,
+  },
+  trayTopRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.md,
+  },
+  trayActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm + 2,
   },
   finishCard: {
-    padding: 20,
-    borderRadius: 20,
+    padding: spacing.screen,
+    borderRadius: radius.card,
     borderWidth: 1.5,
     alignItems: 'center',
+    gap: spacing.sm,
   },
-  finishTitle: { fontSize: 18, fontWeight: '900', textAlign: 'center', marginTop: 10 },
-  finishSub: { fontSize: 13, fontWeight: '600', marginTop: 6, lineHeight: 19 },
-  starSummaryRow: { flexDirection: 'row', gap: 6, marginTop: 10 },
+  finishTitle: { textAlign: 'center', marginTop: 4 },
+  finishSub: { textAlign: 'center', lineHeight: 20 },
+  starSummaryRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, marginBottom: -4 },
+  finishStatsRow: {
+    flexDirection: 'row',
+    gap: spacing.sm + 2,
+    marginTop: spacing.xs,
+    width: '100%',
+  },
+  finishStatPill: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: spacing.md,
+    borderRadius: radius.inner,
+    borderWidth: 1,
+    gap: 2,
+  },
   o2EmptyBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#FFE4E6',
-    borderColor: '#FDA4AF',
     borderWidth: 1,
     paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: 99,
   },
-  o2EmptyBadgeTxt: { fontSize: 11, fontWeight: '900', color: '#BE123C' },
+  o2EmptyBadgeTxt: { fontSize: 11, fontWeight: '900' },
   rewardBanner: {
     width: '100%',
     flexDirection: 'row',
@@ -824,29 +1397,19 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderRadius: 14,
     padding: 12,
-    marginTop: 14,
+    marginTop: 6,
   },
   wrongCard: {
     width: '100%',
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: 1.2,
     padding: 12,
-    marginTop: 14,
+    marginTop: 8,
     gap: 8,
   },
   wrongTitle: { fontSize: 12.5, fontWeight: '900' },
-  wrongItem: { borderRadius: 10, borderWidth: 1, padding: 10, gap: 3 },
-  wrongStem: { fontSize: 12, fontWeight: '700', lineHeight: 17 },
-  wrongPicked: { fontSize: 11.5, fontWeight: '700', color: '#DC2626' },
-  wrongCorrect: { fontSize: 11.5, fontWeight: '800', color: '#059669' },
-  quizAudioBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    borderRadius: 9,
-    borderWidth: 1,
-  },
-  quizAudioTxt: { fontSize: 11, fontWeight: '800' },
+  wrongItem: { borderRadius: 12, borderWidth: 1, padding: 10, gap: 3 },
+  wrongStem: { fontSize: 12.5, fontWeight: '700', lineHeight: 18 },
+  wrongPicked: { fontSize: 11.5, fontWeight: '700' },
+  wrongCorrect: { fontSize: 11.5, fontWeight: '800' },
 });

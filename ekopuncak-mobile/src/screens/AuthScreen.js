@@ -24,6 +24,7 @@ import MountainSvgHero from '../components/MountainSvgHero';
 import BrandLogo from '../components/BrandLogo';
 import TactileButton from '../components/TactileButton';
 import AvatarRenderer, { autoInitials, defaultBuilder } from '../components/AvatarRenderer';
+import { ErrorState } from '../components/ui';
 import AvatarStudioModal from '../components/AvatarStudioModal';
 import { extractTeacherInitials } from '../components/TeacherAvatar';
 import SchoolPickerModal from '../components/SchoolPickerModal';
@@ -100,6 +101,7 @@ export default function AuthScreen({ navigation, route }) {
   const [loginPass, setLoginPass] = useState('');
   const [showLoginPass, setShowLoginPass] = useState(false);
   const [unverifiedEmail, setUnverifiedEmail] = useState('');
+  const [authRecoveryErr, setAuthRecoveryErr] = useState(null); // { title, reason, kind }
   const [busy, setBusy] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
 
@@ -253,6 +255,7 @@ export default function AuthScreen({ navigation, route }) {
       );
       return;
     }
+    setAuthRecoveryErr(null);
     setBusy(true);
     const res = await signIn({ email: loginEmail, identifier: loginEmail, password: loginPass });
     setBusy(false);
@@ -263,7 +266,13 @@ export default function AuthScreen({ navigation, route }) {
         showToast?.('Email belum diverifikasi. Klik Verifikasi Email Sekarang.');
         return;
       }
-      Alert.alert('Gagal Masuk', res.error || 'Periksa kembali email/NUPTK dan kata sandi kamu.');
+      setAuthRecoveryErr({
+        title: 'Masuk ke akun belum berhasil',
+        reason:
+          res.error ||
+          'Email/NUPTK atau kata sandi belum cocok, atau koneksi internet sedang tidak stabil.',
+        kind: 'password',
+      });
     }
   };
 
@@ -271,6 +280,7 @@ export default function AuthScreen({ navigation, route }) {
   const handleGoogleAuth = async () => {
     if (busy || googleBusy) return;
     setUnverifiedEmail('');
+    setAuthRecoveryErr(null);
     setGoogleBusy(true);
     try {
       const res = await signInWithGoogle({
@@ -280,10 +290,13 @@ export default function AuthScreen({ navigation, route }) {
       if (!res.ok) {
         if (res.cancelled) return;
         triggerShake();
-        Alert.alert(
-          'Login Google Gagal',
-          res.error || 'Tidak dapat melanjutkan dengan Google. Silakan coba lagi.'
-        );
+        setAuthRecoveryErr({
+          title: 'Login dengan Google belum berhasil',
+          reason:
+            res.error ||
+            'Koneksi internet sempat terputus atau jendela login Google ditutup sebelum selesai.',
+          kind: 'google',
+        });
         return;
       }
       if (res.needsProfileCompletion) {
@@ -975,6 +988,20 @@ export default function AuthScreen({ navigation, route }) {
                   </TouchableOpacity>
                 </View>
               )}
+
+              {authRecoveryErr ? (
+                <View style={{ marginTop: 14 }}>
+                  <ErrorState
+                    compact
+                    icon="alert-circle-outline"
+                    title={authRecoveryErr.title}
+                    reason={authRecoveryErr.reason}
+                    retryLabel="Coba Lagi"
+                    onRetry={authRecoveryErr.kind === 'google' ? handleGoogleAuth : handleLogin}
+                    retrying={busy || googleBusy}
+                  />
+                </View>
+              ) : null}
 
               <TactileButton
                 title={tr(

@@ -1,8 +1,8 @@
 import React, { useRef } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
-import * as Haptics from 'expo-haptics';
 import { COLORS } from '../theme/colors';
 import { T } from '../i18n/LiveTranslatorContext';
+import { triggerHaptic, useUiRuntime } from './ui/uiRuntime';
 
 export default function TactileButton({
   title,
@@ -20,18 +20,11 @@ export default function TactileButton({
   noTranslate = false,
   children,
 }) {
+  const { reduceMotion } = useUiRuntime();
   const pressAnim = useRef(new Animated.Value(0)).current;
 
   const handlePressIn = () => {
-    if (disabled) return;
-    if (haptic) {
-      const styleMap = {
-        light: Haptics.ImpactFeedbackStyle.Light,
-        medium: Haptics.ImpactFeedbackStyle.Medium,
-        heavy: Haptics.ImpactFeedbackStyle.Heavy,
-      };
-      Haptics.impactAsync(styleMap[hapticType] || Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    }
+    if (disabled || reduceMotion) return;
     Animated.spring(pressAnim, {
       toValue: 1,
       useNativeDriver: true,
@@ -41,12 +34,21 @@ export default function TactileButton({
   };
 
   const handlePressOut = () => {
+    if (reduceMotion) return;
     Animated.spring(pressAnim, {
       toValue: 0,
       useNativeDriver: true,
       speed: 40,
       bounciness: 8,
     }).start();
+  };
+
+  const handlePress = (event) => {
+    if (disabled) return;
+    if (haptic) {
+      triggerHaptic(hapticType === 'medium' ? 'medium' : 'light');
+    }
+    onPress?.(event);
   };
 
   const translateY = pressAnim.interpolate({
@@ -62,7 +64,7 @@ export default function TactileButton({
       disabled={disabled}
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
-      onPress={disabled ? undefined : onPress}
+      onPress={disabled ? undefined : handlePress}
       style={[styles.wrapper, { opacity: disabled ? 0.55 : 1 }, style]}
     >
       <View

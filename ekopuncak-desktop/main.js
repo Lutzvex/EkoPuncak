@@ -35,7 +35,17 @@ const YOUTUBE_EMBED_URLS = Object.freeze([
   'https://m.youtube.com/*',
 ]);
 const RELEASES_URL = 'https://github.com/Lutzvex/EkoPuncak/releases/latest';
+const RELEASES_BASE_PREFIX = 'https://github.com/Lutzvex/EkoPuncak/releases/';
+const GITHUB_RELEASES_API_URL = 'https://api.github.com/repos/Lutzvex/EkoPuncak/releases/latest';
+const UPDATER_STATUS_CHANNEL = 'updater-status';
+const CHECK_UPDATE_TIMEOUT_MS = 4000;
+const DEV_SPLASH_MS = 600;
+const APPLY_UPDATE_DELAY_MS = 600;
+const PREVIEW_UPDATER_FLAG = '--preview-updater';
+const PREVIEW_UPDATER_MANUAL_FLAG = '--preview-updater-manual';
 const WEB_DIST_DIR = path.resolve(__dirname, 'web-dist');
+const SPLASH_HTML_FILE = path.resolve(__dirname, 'splash.html');
+const SPLASH_PRELOAD_FILE = path.resolve(__dirname, 'splash-preload.js');
 const WELCOME_HTML_FILE = path.resolve(__dirname, 'welcome.html');
 const ONBOARDING_HTML_FILE = path.resolve(__dirname, 'onboarding.html');
 const OFFLINE_HTML_FILE = path.resolve(__dirname, 'offline.html');
@@ -89,6 +99,16 @@ if (process.platform === 'win32') {
 }
 
 let mainWindow = null;
+let splashWindow = null;
+let mainWindowLaunched = false;
+let splashClosedByUser = false;
+let isQuittingForUpdate = false;
+let waitingForManualAction = false;
+let latestSplashStatus = null;
+let manualDownloadUrl = RELEASES_URL;
+let startupPrepPromise = Promise.resolve();
+let updaterCheckTimeout = null;
+const activeSplashTimers = new Set();
 let pendingAuthCallbackUrl = '';
 let consecutiveRecoveryLoads = 0;
 let lastRecoveryAt = 0;
@@ -195,19 +215,25 @@ function registerDeepLinkProtocol() {
 }
 
 function focusMainWindow() {
-  if (!mainWindow || mainWindow.isDestroyed()) return;
-  if (mainWindow.isMinimized()) mainWindow.restore();
-  if (!mainWindow.isVisible()) mainWindow.show();
+  const targetWin =
+    mainWindow && !mainWindow.isDestroyed()
+      ? mainWindow
+      : splashWindow && !splashWindow.isDestroyed()
+        ? splashWindow
+        : null;
+  if (!targetWin) return;
+  if (targetWin.isMinimized()) targetWin.restore();
+  if (!targetWin.isVisible()) targetWin.show();
   if (process.platform === 'win32') {
     try {
-      mainWindow.setAlwaysOnTop(true);
-      mainWindow.focus();
-      mainWindow.setAlwaysOnTop(false);
+      targetWin.setAlwaysOnTop(true);
+      targetWin.focus();
+      targetWin.setAlwaysOnTop(false);
     } catch (e) {
-      mainWindow.focus();
+      targetWin.focus();
     }
   } else {
-    mainWindow.focus();
+    targetWin.focus();
   }
 }
 
@@ -677,8 +703,11 @@ function isExternalHttpUrl(rawUrl) {
   }
 }
 
-function createMainWindow() {
+function createMainWindow(opts = {}) {
   const iconPath = path.join(__dirname, 'build', 'icon.png');
+  const onBeforeShow = typeof opts.onBeforeShow === 'function' ? opts.onBeforeShow : null;
+  let didShowMain = false;
+
   const win = new BrowserWindow({
     width: 1280,
     height: 820,
@@ -697,17 +726,27 @@ function createMainWindow() {
     },
   });
 
-  // Safety fallback agar jendela selalu muncul walau terjadi redirect cepat sebelum first paint
-  const showFallbackTimer = setTimeout(() => {
-    if (win && !win.isDestroyed() && !win.isVisible()) {
-      win.show();
+  let showFallbackTimer = null;
+  const revealMainWindow = () => {
+    if (didShowMain || !win || win.isDestroyed()) return;
+    didShowMain = true;
+    if (showFallbackTimer) {
+      clearTimeout(showFallbackTimer);
+      showFallbackTimer = null;
     }
-  }, 2500);
+    if (onBeforeShow) {
+      try {
+        onBeforeShow();
+      } catch (e) {}
+    }
+    if (!win.isVisible()) win.show();
+    win.focus();
+  };
 
-  win.once('ready-to-show', () => {
-    clearTimeout(showFallbackTimer);
-    if (!win.isDestroyed()) win.show();
-  });
+  // Safety fallback agar jendela selalu muncul walau terjadi redirect cepat sebelum first paint
+  showFallbackTimer = setTimeout(revealMainWindow, 2000);
+
+  win.once('ready-to-show', revealMainWindow);
 
   // Link eksternal & rapat live (target="_blank" atau window.open ke https://) dibuka di browser bawaan OS
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -808,7 +847,16 @@ function createMainWindow() {
   });
 
   win.on('closed', () => {
-    clearTimeout(showFallbackTimer);
+    if (showFallbackTimer) {
+      clearTimeout(showFallbackTimer);
+      showFallbackTimer = null;
+    }
+    if (onBeforeShow && !didShowMain) {
+      didShowMain = true;
+      try {
+        onBeforeShow();
+      } catch (e) {}
+    }
     if (unresponsiveTimer) {
       clearTimeout(unresponsiveTimer);
       unresponsiveTimer = null;
@@ -825,71 +873,610 @@ function createMainWindow() {
   return win;
 }
 
-function setupAutoUpdater(win) {
-  if (!app.isPackaged) return;
-
-  let autoUpdater;
-  try {
-    ({ autoUpdater } = require('electron-updater'));
-  } catch (e) {
-    return;
+function sanitizeVersionString(raw) {
+  const cleaned = String(raw || '').trim().replace(/^v/i, '');
+  if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(cleaned)) {
+    return '';
   }
-  if (!autoUpdater) return;
+  return cleaned;
+}
 
-  const isMac = process.platform === 'darwin';
-  autoUpdater.autoDownload = !isMac;
-  autoUpdater.autoInstallOnAppQuit = !isMac;
+function compareSemverStrings(latestRaw, currentRaw) {
+  const latest = sanitizeVersionString(latestRaw);
+  const current = sanitizeVersionString(currentRaw);
+  if (!latest || !current) return 0;
+  const parseCore = (v) => v.split('-')[0].split('.').map((n) => parseInt(n, 10) || 0);
+  const a = parseCore(latest);
+  const b = parseCore(current);
+  for (let i = 0; i < 3; i += 1) {
+    if (a[i] > b[i]) return 1;
+    if (a[i] < b[i]) return -1;
+  }
+  const aPre = latest.includes('-');
+  const bPre = current.includes('-');
+  if (!aPre && bPre) return 1;
+  if (aPre && !bPre) return -1;
+  return 0;
+}
 
-  // Tangani error jaringan/offline diam-diam agar tidak mengganggu pengguna
-  autoUpdater.on('error', (err) => {
-    appendDesktopLog('WARN', 'autoUpdater error', { error: err && err.message });
+function resolveSafeReleaseUrl(version) {
+  const cleanVer = sanitizeVersionString(version);
+  if (!cleanVer) return RELEASES_URL;
+  const candidate = `${RELEASES_BASE_PREFIX}tag/v${cleanVer}`;
+  return candidate.startsWith(RELEASES_BASE_PREFIX) ? candidate : RELEASES_URL;
+}
+
+function clampUpdaterPercent(value) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return 0;
+  if (num < 0) return 0;
+  if (num > 100) return 100;
+  return num;
+}
+
+function scheduleSplashTimer(fn, delayMs) {
+  const id = setTimeout(() => {
+    activeSplashTimers.delete(id);
+    fn();
+  }, delayMs);
+  activeSplashTimers.add(id);
+  return id;
+}
+
+function cancelUpdaterCheckTimeout() {
+  if (updaterCheckTimeout) {
+    clearTimeout(updaterCheckTimeout);
+    updaterCheckTimeout = null;
+  }
+}
+
+function clearAllSplashTimers() {
+  cancelUpdaterCheckTimeout();
+  for (const id of activeSplashTimers) {
+    clearTimeout(id);
+    clearInterval(id);
+  }
+  activeSplashTimers.clear();
+}
+
+function sendUpdaterStatus(payload) {
+  if (!payload || typeof payload !== 'object') return;
+  latestSplashStatus = payload;
+  if (!splashWindow || splashWindow.isDestroyed()) return;
+  try {
+    if (!splashWindow.webContents.isLoading()) {
+      splashWindow.webContents.send(UPDATER_STATUS_CHANNEL, payload);
+    }
+  } catch (e) {}
+}
+
+function closeSplashWindowSilently() {
+  const win = splashWindow;
+  splashWindow = null;
+  if (!win || win.isDestroyed()) return;
+  try {
+    win.destroy();
+  } catch (e) {
+    try {
+      win.close();
+    } catch (_ignored) {}
+  }
+}
+
+function createSplashWindow() {
+  const iconPath = path.join(__dirname, 'build', 'icon.png');
+  const win = new BrowserWindow({
+    width: 400,
+    height: 420,
+    frame: false,
+    resizable: false,
+    maximizable: false,
+    center: true,
+    transparent: false,
+    backgroundColor: '#0B1210',
+    show: true,
+    title: 'EkoPuncak',
+    icon: fs.existsSync(iconPath) ? iconPath : undefined,
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: SPLASH_PRELOAD_FILE,
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
   });
 
-  autoUpdater.on('update-available', (info) => {
-    const ver = (info && info.version) ? `v${info.version}` : 'versi terbaru';
-    if (isMac) {
-      dialog
-        .showMessageBox(win || undefined, {
-          type: 'info',
-          title: 'Pembaruan EkoPuncak Tersedia',
-          message: `EkoPuncak ${ver} sudah tersedia untuk macOS.`,
-          detail: 'Klik "Buka Halaman Rilis" untuk mengunduh installer .dmg versi terbaru.',
-          buttons: ['Buka Halaman Rilis', 'Nanti Saja'],
-          defaultId: 0,
-          cancelId: 1,
-        })
-        .then(({ response }) => {
-          if (response === 0) {
-            shell.openExternal(RELEASES_URL).catch(() => {});
-          }
-        })
-        .catch(() => {});
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (event) => {
+    event.preventDefault();
+  });
+
+  win.webContents.on('did-finish-load', () => {
+    if (latestSplashStatus && !win.isDestroyed()) {
+      try {
+        win.webContents.send(UPDATER_STATUS_CHANNEL, latestSplashStatus);
+      } catch (e) {}
     }
   });
 
-  autoUpdater.on('update-downloaded', (info) => {
-    const ver = (info && info.version) ? `v${info.version}` : 'versi terbaru';
-    dialog
-      .showMessageBox(win || undefined, {
-        type: 'info',
-        title: 'Pembaruan Siap Dipasang',
-        message: `EkoPuncak ${ver} selesai diunduh.`,
-        detail: 'Mulai ulang aplikasi sekarang untuk memasang pembaruan terbaru.',
-        buttons: ['Mulai Ulang & Pasang', 'Nanti Saat Tutup'],
-        defaultId: 0,
-        cancelId: 1,
-      })
-      .then(({ response }) => {
-        if (response === 0) {
-          autoUpdater.quitAndInstall();
-        }
-      })
-      .catch(() => {});
+  win.on('closed', () => {
+    if (splashWindow === win) splashWindow = null;
+    if (!mainWindowLaunched && !isQuittingForUpdate) {
+      splashClosedByUser = true;
+      clearAllSplashTimers();
+      app.quit();
+    }
   });
 
-  setTimeout(() => {
-    autoUpdater.checkForUpdates().catch(() => {});
-  }, 5000);
+  splashWindow = win;
+  win.loadFile(SPLASH_HTML_FILE).catch((err) => {
+    appendDesktopLog('WARN', 'Gagal memuat splash.html, membuka aplikasi langsung', {
+      error: err && err.message,
+    });
+    launchMainWindow();
+  });
+
+  return win;
+}
+
+function launchMainWindow() {
+  if (mainWindowLaunched || splashClosedByUser || isQuittingForUpdate) {
+    return mainWindow;
+  }
+  mainWindowLaunched = true;
+  waitingForManualAction = false;
+  clearAllSplashTimers();
+
+  sendUpdaterStatus({
+    state: 'launching',
+    status: 'Membuka EkoPuncak...',
+    detail: 'Menyiapkan ruang belajar...',
+    percent: 100,
+    indeterminate: false,
+  });
+
+  const openNow = () => {
+    if (splashClosedByUser || isQuittingForUpdate) return;
+    const win = createMainWindow({
+      onBeforeShow: () => {
+        closeSplashWindowSilently();
+      },
+    });
+    if (win && !win.isDestroyed() && win.isVisible()) {
+      closeSplashWindowSilently();
+    }
+  };
+
+  Promise.resolve(startupPrepPromise)
+    .catch(() => {})
+    .finally(openNow);
+
+  return mainWindow;
+}
+
+function registerSplashIpcHandlers() {
+  ipcMain.on('splash:ready', (event) => {
+    if (!latestSplashStatus || !splashWindow || splashWindow.isDestroyed()) return;
+    if (event.sender !== splashWindow.webContents) return;
+    try {
+      splashWindow.webContents.send(UPDATER_STATUS_CHANNEL, latestSplashStatus);
+    } catch (e) {}
+  });
+
+  ipcMain.on('splash:close', (event) => {
+    if (!splashWindow || splashWindow.isDestroyed()) return;
+    if (event.sender !== splashWindow.webContents) return;
+    splashClosedByUser = true;
+    clearAllSplashTimers();
+    closeSplashWindowSilently();
+    if (!mainWindowLaunched) {
+      app.quit();
+    }
+  });
+
+  ipcMain.on('splash:skip-update', (event) => {
+    if (!splashWindow || splashWindow.isDestroyed()) return;
+    if (event.sender !== splashWindow.webContents) return;
+    waitingForManualAction = false;
+    launchMainWindow();
+  });
+
+  ipcMain.on('splash:open-download', (event) => {
+    if (!splashWindow || splashWindow.isDestroyed()) return;
+    if (event.sender !== splashWindow.webContents) return;
+    const targetUrl =
+      typeof manualDownloadUrl === 'string' && manualDownloadUrl.startsWith(RELEASES_BASE_PREFIX)
+        ? manualDownloadUrl
+        : RELEASES_URL;
+    shell.openExternal(targetUrl).catch((err) => {
+      appendDesktopLog('WARN', 'Gagal membuka halaman GitHub Releases', {
+        error: err && err.message,
+      });
+    });
+    waitingForManualAction = false;
+    scheduleSplashTimer(() => {
+      launchMainWindow();
+    }, 250);
+  });
+}
+
+function runPreviewUpdaterSimulation() {
+  const previewVersion = '1.5.3';
+  const showManualFallback = process.argv.includes(PREVIEW_UPDATER_MANUAL_FLAG);
+
+  sendUpdaterStatus({
+    state: 'checking',
+    status: 'Memeriksa pembaruan...',
+    detail: 'Simulasi koneksi ke GitHub Releases',
+    indeterminate: true,
+    isPreview: true,
+  });
+
+  if (showManualFallback) {
+    scheduleSplashTimer(() => {
+      if (mainWindowLaunched || splashClosedByUser) return;
+      waitingForManualAction = true;
+      manualDownloadUrl = resolveSafeReleaseUrl(previewVersion);
+      sendUpdaterStatus({
+        state: 'manual-update',
+        version: previewVersion,
+        status: `Pembaruan EkoPuncak v${previewVersion} tersedia`,
+        detail: 'Simulasi fallback manual macOS / Linux non-AppImage',
+        manualAction: true,
+        percent: 100,
+        indeterminate: false,
+        isPreview: true,
+      });
+    }, 1200);
+    return;
+  }
+
+  scheduleSplashTimer(() => {
+    if (mainWindowLaunched || splashClosedByUser) return;
+    const totalBytes = Math.round(42.6 * 1024 * 1024);
+    const totalSteps = 44;
+    let step = 0;
+
+    sendUpdaterStatus({
+      state: 'downloading',
+      version: previewVersion,
+      status: `Mengunduh EkoPuncak v${previewVersion}...`,
+      detail: 'Mengunduh paket pembaruan secara aman',
+      percent: 0,
+      bytesPerSecond: Math.round(2.9 * 1024 * 1024),
+      transferred: 0,
+      total: totalBytes,
+      indeterminate: false,
+      isPreview: true,
+    });
+
+    const intervalId = setInterval(() => {
+      if (mainWindowLaunched || splashClosedByUser) {
+        clearInterval(intervalId);
+        activeSplashTimers.delete(intervalId);
+        return;
+      }
+
+      step += 1;
+      const progress = Math.min(1, step / totalSteps);
+      const percent = progress * 100;
+      const transferred = Math.round(totalBytes * progress);
+      const speedMb = 3.1 + Math.sin(step * 0.45) * 0.55 + progress * 0.55;
+      const bytesPerSecond = Math.round(speedMb * 1024 * 1024);
+
+      sendUpdaterStatus({
+        state: 'downloading',
+        version: previewVersion,
+        status: `Mengunduh EkoPuncak v${previewVersion}...`,
+        detail: 'Mengunduh paket pembaruan secara aman',
+        percent,
+        bytesPerSecond,
+        transferred,
+        total: totalBytes,
+        indeterminate: false,
+        isPreview: true,
+      });
+
+      if (step >= totalSteps) {
+        clearInterval(intervalId);
+        activeSplashTimers.delete(intervalId);
+
+        sendUpdaterStatus({
+          state: 'applying',
+          version: previewVersion,
+          status: 'Menerapkan pembaruan...',
+          detail: 'Simulasi selesai — membuka EkoPuncak Desktop',
+          percent: 100,
+          indeterminate: false,
+          isPreview: true,
+        });
+
+        scheduleSplashTimer(() => {
+          launchMainWindow();
+        }, 900);
+      }
+    }, 75);
+
+    activeSplashTimers.add(intervalId);
+  }, 1200);
+}
+
+async function checkManualReleaseViaGithubApi(platformLabel) {
+  const controller = new AbortController();
+  const abortTimer = scheduleSplashTimer(() => {
+    try {
+      controller.abort();
+    } catch (e) {}
+  }, CHECK_UPDATE_TIMEOUT_MS);
+
+  try {
+    const response = await fetch(GITHUB_RELEASES_API_URL, {
+      headers: {
+        Accept: 'application/vnd.github+json',
+        'User-Agent': `EkoPuncak-Desktop/${app.getVersion()}`,
+      },
+      signal: controller.signal,
+    });
+    clearTimeout(abortTimer);
+    activeSplashTimers.delete(abortTimer);
+
+    if (!response.ok || mainWindowLaunched || splashClosedByUser) {
+      cancelUpdaterCheckTimeout();
+      launchMainWindow();
+      return;
+    }
+
+    const releaseData = await response.json();
+    const latestVersion = sanitizeVersionString(releaseData && releaseData.tag_name);
+    if (latestVersion && compareSemverStrings(latestVersion, app.getVersion()) > 0) {
+      cancelUpdaterCheckTimeout();
+      waitingForManualAction = true;
+      manualDownloadUrl = resolveSafeReleaseUrl(latestVersion);
+      sendUpdaterStatus({
+        state: 'manual-update',
+        version: latestVersion,
+        status: `Pembaruan EkoPuncak v${latestVersion} tersedia`,
+        detail: `Unduh paket ${platformLabel} terbaru melalui GitHub Releases`,
+        manualAction: true,
+        percent: 100,
+        indeterminate: false,
+      });
+      return;
+    }
+  } catch (err) {
+    appendDesktopLog('INFO', 'Pengecekan rilis fallback dilewati', {
+      error: err && err.message,
+    });
+  } finally {
+    clearTimeout(abortTimer);
+    activeSplashTimers.delete(abortTimer);
+  }
+
+  cancelUpdaterCheckTimeout();
+  launchMainWindow();
+}
+
+function startSplashAutoUpdater() {
+  const isPreviewMode = !app.isPackaged && process.argv.includes(PREVIEW_UPDATER_FLAG);
+
+  // Mode dev: simulasi lengkap bila --preview-updater diberikan, atau splash singkat ~600 ms
+  if (!app.isPackaged) {
+    if (isPreviewMode) {
+      runPreviewUpdaterSimulation();
+      return;
+    }
+
+    sendUpdaterStatus({
+      state: 'checking',
+      status: 'Memeriksa pembaruan...',
+      detail: 'Mode pengembangan lokal',
+      indeterminate: true,
+    });
+    scheduleSplashTimer(() => {
+      launchMainWindow();
+    }, DEV_SPLASH_MS);
+    return;
+  }
+
+  // Mode produksi (app.isPackaged === true)
+  let autoUpdater;
+  try {
+    ({ autoUpdater } = require('electron-updater'));
+  } catch (err) {
+    appendDesktopLog('WARN', 'electron-updater tidak tersedia', { error: err && err.message });
+    launchMainWindow();
+    return;
+  }
+  if (!autoUpdater) {
+    launchMainWindow();
+    return;
+  }
+
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.logger = {
+    info: (msg) => appendDesktopLog('INFO', `[updater] ${String(msg || '')}`),
+    warn: (msg) => appendDesktopLog('WARN', `[updater] ${String(msg || '')}`),
+    error: (msg) => appendDesktopLog('ERROR', `[updater] ${String(msg || '')}`),
+    debug: () => {},
+  };
+
+  const isMacUnsigned = process.platform === 'darwin';
+  const isLinuxNonAppImage = process.platform === 'linux' && !process.env.APPIMAGE;
+
+  let checkTimedOut = false;
+  let updateFound = false;
+  let activeUpdateVersion = '';
+
+  const armCheckTimeout = () => {
+    cancelUpdaterCheckTimeout();
+    updaterCheckTimeout = setTimeout(() => {
+      updaterCheckTimeout = null;
+      if (updateFound || waitingForManualAction || mainWindowLaunched || splashClosedByUser) {
+        return;
+      }
+      checkTimedOut = true;
+      autoUpdater.autoDownload = false;
+      appendDesktopLog('INFO', 'Pemeriksaan pembaruan melebihi 4 detik, melanjutkan ke aplikasi utama');
+      launchMainWindow();
+    }, CHECK_UPDATE_TIMEOUT_MS);
+  };
+
+  // Linux non-AppImage: AppImageUpdater menonaktifkan auto-update secara internal,
+  // lakukan pengecekan ringan ke GitHub Releases dengan tombol fallback manual.
+  if (isLinuxNonAppImage) {
+    sendUpdaterStatus({
+      state: 'checking',
+      status: 'Memeriksa pembaruan...',
+      detail: 'Menghubungkan ke GitHub Releases',
+      indeterminate: true,
+    });
+    armCheckTimeout();
+    checkManualReleaseViaGithubApi('Linux AppImage');
+    return;
+  }
+
+  autoUpdater.on('checking-for-update', () => {
+    if (mainWindowLaunched || splashClosedByUser) return;
+    sendUpdaterStatus({
+      state: 'checking',
+      status: 'Memeriksa pembaruan...',
+      detail: 'Menghubungkan ke GitHub Releases',
+      indeterminate: true,
+    });
+  });
+
+  autoUpdater.on('update-available', (info) => {
+    cancelUpdaterCheckTimeout();
+    if (mainWindowLaunched || checkTimedOut || splashClosedByUser) {
+      autoUpdater.autoDownload = false;
+      return;
+    }
+
+    updateFound = true;
+    activeUpdateVersion = sanitizeVersionString(info && info.version);
+    const versionLabel = activeUpdateVersion ? `v${activeUpdateVersion}` : 'versi terbaru';
+
+    // macOS unsigned tidak dapat menerapkan auto-install Squirrel.Mac tanpa Apple Developer ID
+    if (isMacUnsigned) {
+      autoUpdater.autoDownload = false;
+      waitingForManualAction = true;
+      manualDownloadUrl = resolveSafeReleaseUrl(activeUpdateVersion);
+      sendUpdaterStatus({
+        state: 'manual-update',
+        version: activeUpdateVersion,
+        status: `Pembaruan EkoPuncak ${versionLabel} tersedia`,
+        detail: 'Unduh installer .dmg terbaru melalui GitHub Releases',
+        manualAction: true,
+        percent: 100,
+        indeterminate: false,
+      });
+      return;
+    }
+
+    // Windows NSIS & Linux AppImage: lanjut unduh otomatis via electron-updater
+    sendUpdaterStatus({
+      state: 'downloading',
+      version: activeUpdateVersion,
+      status: `Mengunduh EkoPuncak ${versionLabel}...`,
+      detail: 'Menyiapkan paket pembaruan...',
+      percent: 0,
+      bytesPerSecond: 0,
+      transferred: 0,
+      total: 0,
+      indeterminate: false,
+    });
+  });
+
+  autoUpdater.on('download-progress', (progressObj) => {
+    cancelUpdaterCheckTimeout();
+    if (mainWindowLaunched || splashClosedByUser || waitingForManualAction) return;
+
+    const versionLabel = activeUpdateVersion ? `v${activeUpdateVersion}` : 'versi terbaru';
+    sendUpdaterStatus({
+      state: 'downloading',
+      version: activeUpdateVersion,
+      status: `Mengunduh EkoPuncak ${versionLabel}...`,
+      detail: 'Mengunduh paket pembaruan secara aman',
+      percent: clampUpdaterPercent(progressObj && progressObj.percent),
+      bytesPerSecond: Number((progressObj && progressObj.bytesPerSecond) || 0),
+      transferred: Number((progressObj && progressObj.transferred) || 0),
+      total: Number((progressObj && progressObj.total) || 0),
+      indeterminate: false,
+    });
+  });
+
+  autoUpdater.on('update-downloaded', (info) => {
+    cancelUpdaterCheckTimeout();
+    if (mainWindowLaunched || splashClosedByUser || waitingForManualAction) return;
+
+    const ver = activeUpdateVersion || sanitizeVersionString(info && info.version);
+    isQuittingForUpdate = true;
+    sendUpdaterStatus({
+      state: 'applying',
+      version: ver,
+      status: 'Menerapkan pembaruan...',
+      detail: 'Memasang versi terbaru & memulai ulang aplikasi',
+      percent: 100,
+      indeterminate: false,
+    });
+
+    scheduleSplashTimer(() => {
+      try {
+        autoUpdater.quitAndInstall(true, true);
+      } catch (err) {
+        appendDesktopLog('ERROR', 'autoUpdater.quitAndInstall gagal', {
+          error: err && err.message,
+        });
+        isQuittingForUpdate = false;
+        launchMainWindow();
+      }
+    }, APPLY_UPDATE_DELAY_MS);
+  });
+
+  autoUpdater.on('update-not-available', (info) => {
+    cancelUpdaterCheckTimeout();
+    appendDesktopLog('INFO', 'EkoPuncak sudah versi terbaru', {
+      version: info && info.version,
+    });
+    launchMainWindow();
+  });
+
+  autoUpdater.on('error', (err) => {
+    cancelUpdaterCheckTimeout();
+    appendDesktopLog('WARN', 'autoUpdater error (melanjutkan ke aplikasi utama)', {
+      error: err && err.message,
+    });
+    if (!waitingForManualAction) {
+      launchMainWindow();
+    }
+  });
+
+  sendUpdaterStatus({
+    state: 'checking',
+    status: 'Memeriksa pembaruan...',
+    detail: 'Menghubungkan ke GitHub Releases',
+    indeterminate: true,
+  });
+  armCheckTimeout();
+
+  autoUpdater
+    .checkForUpdates()
+    .then((result) => {
+      if (result == null && !updateFound && !waitingForManualAction) {
+        cancelUpdaterCheckTimeout();
+        launchMainWindow();
+      }
+    })
+    .catch((err) => {
+      cancelUpdaterCheckTimeout();
+      appendDesktopLog('WARN', 'checkForUpdates gagal (melanjutkan ke aplikasi utama)', {
+        error: err && err.message,
+      });
+      if (!waitingForManualAction) {
+        launchMainWindow();
+      }
+    });
 }
 
 function setupYoutubeEmbedHeaders() {
@@ -1019,18 +1606,26 @@ if (!gotSingleInstanceLock) {
     }
   });
 
-  app.whenReady().then(async () => {
+  app.whenReady().then(() => {
+    registerSplashIpcHandlers();
+    createSplashWindow();
+
     registerDeepLinkProtocol();
     registerAppProtocol();
     registerAuthIpcHandlers();
     setupYoutubeEmbedHeaders();
     setupMediaAndScreenPermissions();
-    await ensureCleanCacheOnStartup();
-    const win = createMainWindow();
-    setupAutoUpdater(win);
+    startupPrepPromise = ensureCleanCacheOnStartup().catch((err) => {
+      appendDesktopLog('WARN', 'ensureCleanCacheOnStartup gagal', {
+        error: err && err.message,
+      });
+    });
+
+    startSplashAutoUpdater();
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) {
+        mainWindowLaunched = true;
         createMainWindow();
       }
     });

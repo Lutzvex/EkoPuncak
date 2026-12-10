@@ -1,10 +1,10 @@
 import './src/config/expo-runtime-shim';
 import 'react-native-gesture-handler';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Platform, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { createNavigationContainerRef, NavigationContainer } from '@react-navigation/native';
+import { createNavigationContainerRef, DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
@@ -24,6 +24,16 @@ try {
 import { SyncStateProvider, useSyncState } from './src/context/SyncStateContext';
 import { ThemeProvider, useTheme } from './src/context/ThemeContext';
 import { OnboardingProvider } from './src/context/OnboardingContext';
+import { MIN_TOUCH_TARGET, radius, shadows } from './src/theme/tokens';
+import {
+  AdaptiveStudentTabBar,
+  DashboardSkeleton,
+  setHapticPreferences,
+  SkeletonBox,
+  triggerHaptic,
+} from './src/components/ui';
+import useResponsive from './src/hooks/useResponsive';
+import { setAudioPreferences } from './src/core/expedition-audio';
 import { AdaptiveGuideModal, StudentSetupModal } from './src/components/OnboardingComponents';
 import AvatarStudioModal from './src/components/AvatarStudioModal';
 import BrandLogo from './src/components/BrandLogo';
@@ -38,9 +48,9 @@ import { refreshAllEkoPuncakWidgets } from './src/widgets/widgetTaskHandler';
 import AuthScreen from './src/screens/AuthScreen';
 import WelcomeOnboardingScreen from './src/screens/WelcomeOnboardingScreen';
 import DashboardScreen from './src/screens/DashboardScreen';
+import StudyHubScreen from './src/screens/StudyHubScreen';
+import ProfileScreen from './src/screens/ProfileScreen';
 import LearningScreen from './src/screens/LearningScreen';
-import MountainScreen from './src/screens/MountainScreen';
-import QuestionBankScreen from './src/screens/QuestionBankScreen';
 import TutorScreen from './src/screens/TutorScreen';
 import StudyRoomScreen from './src/screens/StudyRoomScreen';
 import LeaderboardScreen from './src/screens/LeaderboardScreen';
@@ -58,7 +68,41 @@ const TeacherTab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
 const navigationRef = createNavigationContainerRef();
 
+function createLegacyBridge(targetScreen, buildParams) {
+  return function LegacyRouteBridge({ navigation, route }) {
+    useEffect(() => {
+      const incoming = route?.params || {};
+      const nextParams = buildParams ? buildParams(incoming) : incoming;
+      navigation.replace(targetScreen, nextParams);
+    }, [navigation, route]);
+    return null;
+  };
+}
+
+const LegacyGunungBridge = createLegacyBridge('MainTabs', (p) => ({
+  screen: 'Belajar',
+  params: { ...p, initialSegment: 'gunung', nonce: Date.now() },
+}));
+const LegacyMaterialsBridge = createLegacyBridge('MainTabs', (p) => ({
+  screen: 'Belajar',
+  params: { ...p, initialSegment: 'materi', nonce: Date.now() },
+}));
+const LegacyBankSoalBridge = createLegacyBridge('MainTabs', (p) => ({
+  screen: 'Belajar',
+  params: { ...p, initialSegment: 'hots', nonce: Date.now() },
+}));
+const LegacyRoomBridge = createLegacyBridge('MainTabs', (p) => ({
+  screen: 'Ruang',
+  params: p,
+}));
+const LegacyLigaBridge = createLegacyBridge('MainTabs', (p) => ({
+  screen: 'Profil',
+  params: { ...p, section: 'league', nonce: Date.now() },
+}));
+const LegacyTutorBridge = createLegacyBridge('EkoTutor', (p) => p);
+
 function SolunaTabPlaceholder({ navigation }) {
+  const { theme } = useTheme();
   useEffect(() => {
     const parent = navigation?.getParent?.();
     if (parent && typeof parent.navigate === 'function') {
@@ -67,8 +111,8 @@ function SolunaTabPlaceholder({ navigation }) {
   }, [navigation]);
 
   return (
-    <View style={styles.solunaRedirectFallback}>
-      <ActivityIndicator size="small" color="#38BDF8" />
+    <View style={[styles.solunaRedirectFallback, { backgroundColor: theme.bg }]}>
+      <SkeletonBox variant="circle" size={44} />
     </View>
   );
 }
@@ -103,11 +147,9 @@ const NAV_LINKING = {
       MainTabs: {
         screens: {
           Beranda: 'dashboard',
-          Gunung: 'mountain',
-          BankSoal: 'question-bank',
-          EkoTutor: 'tutor',
-          Room: 'room',
-          Liga: 'leaderboard',
+          Belajar: 'study',
+          Ruang: 'room',
+          Profil: 'profile',
         },
       },
       TeacherTabs: {
@@ -120,9 +162,16 @@ const NAV_LINKING = {
           Profil: 'teacher/profile',
         },
       },
+      EkoTutor: 'tutor',
       Learning: 'learning',
+      Leaderboard: 'leaderboard',
       Settings: 'settings',
       Soluna: 'soluna',
+      Gunung: 'mountain',
+      BankSoal: 'question-bank',
+      Materials: 'materials',
+      Room: 'study-room',
+      Liga: 'liga',
     },
   },
 };
@@ -142,6 +191,7 @@ function TeacherTabs() {
     <TeacherTab.Navigator
       screenOptions={({ route }) => ({
         headerShown: false,
+        sceneStyle: { backgroundColor: theme.bg },
         tabBarHideOnKeyboard: true,
         tabBarActiveTintColor: theme.isDark ? '#34D399' : '#059669',
         tabBarInactiveTintColor: theme.muted,
@@ -206,123 +256,33 @@ function TeacherTabs() {
 }
 
 function MainTabs() {
-  const { theme, t } = useTheme();
-  const insets = useSafeAreaInsets();
-  const tabLabels = {
-    Beranda: t('nav.home'),
-    Gunung: t('nav.mountainShort'),
-    BankSoal: t('nav.questionBankShort'),
-    EkoTutor: 'Tutor',
-    SolunaTab: 'Soluna',
-    Room: t('nav.roomShort'),
-    Liga: t('nav.leagueShort'),
-  };
+  const { theme } = useTheme();
+  const { isExpanded } = useResponsive();
   return (
     <Tab.Navigator
-      screenOptions={({ route }) => ({
+      tabBar={(props) => <AdaptiveStudentTabBar {...props} />}
+      screenOptions={{
         headerShown: false,
+        tabBarPosition: isExpanded ? 'left' : 'bottom',
+        tabBarStyle: { overflow: 'visible' },
+        sceneStyle: { backgroundColor: theme.bg },
+        animation: 'none',
         tabBarHideOnKeyboard: true,
-        tabBarActiveTintColor: theme.isDark ? '#34D399' : '#059669',
-        tabBarInactiveTintColor: theme.muted,
-        tabBarStyle: [
-          styles.tabBar,
-          {
-            backgroundColor: theme.tabBg,
-            borderTopColor: theme.border,
-            height: 64 + insets.bottom,
-            paddingBottom: Math.max(insets.bottom, 8),
-          },
-        ],
-        tabBarItemStyle: styles.tabItem,
-        tabBarLabel: ({ focused, color }) => {
-          const isSoluna = route.name === 'SolunaTab';
-          const labelColor = isSoluna ? (theme.isDark ? '#C4B5FD' : '#6D28D9') : color;
-          return (
-            <Text
-              style={[
-                styles.tabLabel,
-                { color: labelColor, fontWeight: focused || isSoluna ? '700' : '600' },
-              ]}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.78}
-              maxFontSizeMultiplier={1.05}
-              ellipsizeMode="clip"
-            >
-              {tabLabels[route.name] || route.name}
-            </Text>
-          );
-        },
-        tabBarIcon: ({ color, focused }) => {
-          if (route.name === 'SolunaTab') {
-            return (
-              <View
-                style={[
-                  styles.tabIconPill,
-                  styles.solunaTabPill,
-                  {
-                    backgroundColor: theme.isDark ? 'rgba(139, 92, 246, 0.22)' : '#F5F3FF',
-                    borderColor: theme.isDark ? 'rgba(167, 139, 250, 0.4)' : '#DDD6FE',
-                  },
-                ]}
-              >
-                <SunMoonIcon size={18} color={theme.isDark ? '#C4B5FD' : '#7C3AED'} strokeWidth={2.1} />
-                <View style={[styles.badge3D, { backgroundColor: theme.isDark ? '#7C3AED' : '#6D28D9' }]}>
-                  <Text style={styles.badge3DTxt}>3D</Text>
-                </View>
-              </View>
-            );
-          }
-          const iconMap = {
-            Beranda: focused ? 'home' : 'home-outline',
-            Gunung: focused ? 'trail-sign' : 'trail-sign-outline',
-            BankSoal: focused ? 'library' : 'library-outline',
-            EkoTutor: focused ? 'sparkles' : 'sparkles-outline',
-            Room: focused ? 'people' : 'people-outline',
-            Liga: focused ? 'trophy' : 'trophy-outline',
-          };
-          return (
-            <View
-              style={[
-                styles.tabIconPill,
-                focused && {
-                  backgroundColor: theme.isDark ? 'rgba(16, 185, 129, 0.22)' : '#ECFDF5',
-                },
-              ]}
-            >
-              <Ionicons name={iconMap[route.name] || 'ellipse'} size={20} color={color} />
-            </View>
-          );
-        },
-      })}
-      screenListeners={{
-        tabPress: () => {
-          Haptics.selectionAsync().catch(() => {});
-        },
       }}
     >
       <Tab.Screen name="Beranda" component={DashboardScreen} />
-      <Tab.Screen name="Gunung" component={MountainScreen} />
-      <Tab.Screen name="BankSoal" component={QuestionBankScreen} />
-      <Tab.Screen name="EkoTutor" component={TutorScreen} />
+      <Tab.Screen name="Belajar" component={StudyHubScreen} />
       <Tab.Screen
         name="SolunaTab"
         component={SolunaTabPlaceholder}
-        listeners={({ navigation }) => ({
+        listeners={{
           tabPress: (e) => {
             e.preventDefault();
-            Haptics.selectionAsync().catch(() => {});
-            const parentNav = navigation.getParent?.();
-            if (parentNav && typeof parentNav.navigate === 'function') {
-              parentNav.navigate('Soluna');
-            } else {
-              navigation.navigate('Soluna');
-            }
           },
-        })}
+        }}
       />
-      <Tab.Screen name="Room" component={StudyRoomScreen} />
-      <Tab.Screen name="Liga" component={LeaderboardScreen} />
+      <Tab.Screen name="Ruang" component={StudyRoomScreen} />
+      <Tab.Screen name="Profil" component={ProfileScreen} />
     </Tab.Navigator>
   );
 }
@@ -430,10 +390,18 @@ function RootNavigator() {
     }
     if ((leagueInfo.order || 1) > prevLeagueRef.current.order) {
       setRankUpInfo({ newTier: leagueInfo, prevTierName: prevLeagueRef.current.name });
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      triggerHaptic('success');
     }
     prevLeagueRef.current = { userId: uid, order: leagueInfo.order || 1, name: leagueInfo.name };
   }, [booting, state?.user?.id, leagueInfo]);
+
+  /* Sinkronkan preferensi Haptics & SFX ke pengendali terpusat */
+  useEffect(() => {
+    setHapticPreferences({ enabled: state?.prefs?.haptics !== false });
+    if (typeof state?.prefs?.sound === 'boolean') {
+      setAudioPreferences({ sfx: state.prefs.sound });
+    }
+  }, [state?.prefs?.haptics, state?.prefs?.sound]);
 
   /* Sinkronkan preferensi cloud (theme_mode, language / language_code, accessibility) ke ThemeContext */
   useEffect(() => {
@@ -447,25 +415,48 @@ function RootNavigator() {
     }
   }, [state?.prefs?.theme_mode, state?.prefs?.language, state?.prefs?.language_code, state?.prefs?.accessibility?.textSize, state?.prefs?.accessibility?.highContrast, state?.prefs?.accessibility?.reduceMotion, setThemeMode, syncLanguageFromCloud, updateAccessibility]);
 
+  const navTheme = useMemo(
+    () => ({
+      ...DefaultTheme,
+      dark: Boolean(theme.isDark),
+      colors: {
+        ...DefaultTheme.colors,
+        primary: theme.accent,
+        background: theme.bg,
+        card: theme.tabBg,
+        text: theme.text,
+        border: theme.borderSubtle || theme.border,
+        notification: theme.accent,
+      },
+    }),
+    [theme]
+  );
+
   if (booting) {
     return (
       <View
         onLayout={hideNativeSplashOnce}
-        style={[styles.bootWrap, { backgroundColor: theme.isDark ? '#0B1120' : '#FFFFFF' }]}
+        style={[styles.bootWrap, { backgroundColor: theme.bg }]}
       >
         <StatusBar style={theme.statusBarStyle} />
-        <BrandLogo size="xl" onDark={theme.isDark} style={{ marginBottom: 6 }} />
-        <ActivityIndicator size="large" color={theme.accent} />
-        <Text style={[styles.bootTxt, { color: theme.muted }]}>{t('mobile.booting')}</Text>
+        <View style={styles.bootBrandRow}>
+          <BrandLogo size="lg" onDark={theme.isDark} />
+        </View>
+        <DashboardSkeleton />
       </View>
     );
   }
 
   return (
-    <>
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <StatusBar style={theme.statusBarStyle} />
-      <NavigationContainer ref={navigationRef} linking={NAV_LINKING}>
-        <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <NavigationContainer ref={navigationRef} linking={NAV_LINKING} theme={navTheme}>
+        <Stack.Navigator
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: theme.bg },
+          }}
+        >
           {!state?.user?.id ? (
             <>
               <Stack.Screen name="WelcomeOnboarding" component={WelcomeOnboardingScreen} />
@@ -483,13 +474,24 @@ function RootNavigator() {
           ) : (
             <>
               <Stack.Screen name="MainTabs" component={MainTabs} />
+              <Stack.Screen name="EkoTutor" component={TutorScreen} />
               <Stack.Screen name="Learning" component={LearningScreen} />
+              <Stack.Screen name="Leaderboard" component={LeaderboardScreen} />
               <Stack.Screen name="Settings" component={SettingsScreen} />
               <Stack.Screen
                 name="Soluna"
                 component={SolunaScreen}
                 options={{ animation: 'fade_from_bottom', gestureEnabled: false }}
               />
+              {/* Backward-compatible legacy route bridges (zero dead routes) */}
+              <Stack.Screen name="Gunung" component={LegacyGunungBridge} options={{ animation: 'none' }} />
+              <Stack.Screen name="Mountain" component={LegacyGunungBridge} options={{ animation: 'none' }} />
+              <Stack.Screen name="Materials" component={LegacyMaterialsBridge} options={{ animation: 'none' }} />
+              <Stack.Screen name="BankSoal" component={LegacyBankSoalBridge} options={{ animation: 'none' }} />
+              <Stack.Screen name="QuestionBank" component={LegacyBankSoalBridge} options={{ animation: 'none' }} />
+              <Stack.Screen name="Room" component={LegacyRoomBridge} options={{ animation: 'none' }} />
+              <Stack.Screen name="Liga" component={LegacyLigaBridge} options={{ animation: 'none' }} />
+              <Stack.Screen name="Tutor" component={LegacyTutorBridge} options={{ animation: 'none' }} />
             </>
           )}
         </Stack.Navigator>
@@ -527,7 +529,7 @@ function RootNavigator() {
       ) : null}
 
       {state?.user?.id ? <AdaptiveGuideModal navigationRef={navigationRef} /> : null}
-    </>
+    </View>
   );
 }
 
@@ -550,11 +552,13 @@ export default function App() {
 const styles = StyleSheet.create({
   bootWrap: {
     flex: 1,
+    paddingTop: 56,
+    gap: 16,
+  },
+  bootBrandRow: {
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 12,
   },
-  bootTxt: { fontSize: 14, fontWeight: '800' },
   tabBar: {
     height: 64,
     paddingTop: 6,
@@ -565,6 +569,44 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.06,
     shadowRadius: 10,
     shadowOffset: { width: 0, height: -2 },
+  },
+  studentTabBar: {
+    height: 68,
+    paddingTop: 6,
+    paddingBottom: 10,
+    borderTopWidth: 1,
+  },
+  studentTabShadow: {
+    elevation: 6,
+    shadowColor: '#0F1B17',
+    shadowOpacity: 0.05,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: -3 },
+  },
+  studentTabItem: {
+    minHeight: MIN_TOUCH_TARGET,
+    minWidth: MIN_TOUCH_TARGET,
+    paddingTop: 2,
+    paddingHorizontal: 2,
+  },
+  studentIconPill: {
+    width: 44,
+    height: 30,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  solunaPinePill: {
+    width: 48,
+    height: 32,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+  },
+  studentTabLabel: {
+    fontSize: 11,
+    lineHeight: 14,
+    marginTop: 3,
+    textAlign: 'center',
   },
   tabItem: {
     paddingTop: 2,

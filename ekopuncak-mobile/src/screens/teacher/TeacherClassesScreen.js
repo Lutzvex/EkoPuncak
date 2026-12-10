@@ -29,6 +29,7 @@ import {
   createTeacherClass,
   getClassStudentsWithProgress,
   listTeacherClasses,
+  subscribeClassMembersMobile,
 } from '../../utils/teacher-service';
 import {
   fetchActiveSessionsForClasses,
@@ -121,6 +122,32 @@ export default function TeacherClassesScreen({ route }) {
         .join(','),
     [classes]
   );
+
+  // Realtime daftar siswa bergabung / keluar kelas (class_members) + refresh otomatis saat fokus tab
+  useEffect(() => {
+    if (!isFocused || !classIdsKey) return undefined;
+    const ids = classIdsKey.split(',').filter(Boolean);
+    let timer = null;
+    const unsub = subscribeClassMembersMobile(ids, () => {
+      if (!mountedRef.current) return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (mountedRef.current && activeClassId) {
+          loadRoster(activeClassId);
+        }
+      }, 350);
+    });
+    return () => {
+      if (timer) clearTimeout(timer);
+      unsub();
+    };
+  }, [activeClassId, classIdsKey, isFocused, loadRoster]);
+
+  useEffect(() => {
+    if (isFocused && activeClassId) {
+      loadRoster(activeClassId);
+    }
+  }, [activeClassId, isFocused, loadRoster]);
 
   // Realtime overview untuk badge LIVE per kelas Guru (dibersihkan via removeChannel saat unmount / pindah tab)
   useEffect(() => {

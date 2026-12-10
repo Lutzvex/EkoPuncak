@@ -28,21 +28,24 @@ jobs:
 
           Rilis resmi **EkoPuncak — Platform Belajar & Gamifikasi Ekonomi SMA (Kelas 10–12)** untuk Windows, macOS, Linux, dan Android.
 
-          ### Pembaruan Utama v1.5.0
-          - **Soluna 3D AI Companion + 6 Stat Dinamis (Luna & Ren):** Pendamping belajar 3D VRM interaktif dengan Live Voice real-time, Mode Kuis Lisan (*Oral Drill*), Timer Pomodoro, kostum **Seragam / Dress & Tuxedo**, **6 statistik dinamis (Bond, Trust, Synergy, Comfort, Energy, Respect)**, serta dukungan penuh di Web, Electron Desktop, dan Mobile (aset lokal terbundel).
-          - **Hybrid Cloud Sync Supabase:** Sinkronisasi progres Soluna, memori belajar, dan pencapaian lintas perangkat secara otomatis via tabel `soluna_progress` ber-RLS ketat.
-          - **Chat Guru-Siswa Real-Time & Moderasi:** Ruang Belajar terintegrasi dengan **Diskusi Kelas** real-time, **Pesan Privat Guru–Siswa** terisolasi, serta kontrol moderasi khusus Guru (**Kunci/Buka Diskusi** & **Hapus Pesan**).
-          - **Kelas Live Terintegrasi (Zoom / Google Meet / Teams / LiveKit) & Absensi Otomatis:** Jadwal Kelas Live lintas kelas dengan validasi tautan `https://` ketat, absensi idempoten otomatis saat siswa menekan **Gabung Kelas**, serta rekap & ekspor kehadiran CSV untuk Guru.
+          ### Pembaruan Utama ${{ github.ref_name }}
+          - **Mobile (Android & iOS):**
+            - **Navbar *Floating Tactile Dock* 60 FPS + *Soluna 3D Orb*:** Navigasi adaptif yang mulus untuk HP, Tablet Potret, dan Navigation Rail Tablet Lanskap dengan animasi *magnetic pill* Reanimated.
+            - **Maskot Raka (*State Machine* 6 Ekspresi) & Efek Lottie:** Dilengkapi *auto-blink* natural, interaksi *tap-to-poke*, dan efek animasi Lottie (*streak-flame*, *sparkle-burst*, *confetti-celebration*, *check-pop*) yang menghormati *Reduce Motion*.
+            - **Polesan *Hero Card* & Sinkronisasi Ekspedisi Gunung:** Latar *Hero Card* bebas celah berlebih dan membaca progres ekspedisi gunung yang 100% sinkron dengan Peta Gunung.
+            - **Bank Soal HOTS Terkunci Kelas Akun & Perbaikan Cloud Sync:** Filter kelas otomatis mengikuti kelas akun siswa dengan hitungan paket sinkron, serta perbaikan hidrasi riwayat chat EkoTutor dari cloud Supabase.
+          - **Desktop (Electron — Windows, macOS, Linux):**
+            - ***Splash-Screen Auto-Updater* Otomatis:** Pembaruan otomatis bergaya aplikasi industri dengan *differential update* via GitHub Releases (`latest.yml` & `.blockmap`), *timeout* offline aman 4 detik, serta fallback unduhan manual untuk macOS unsigned dan Linux non-AppImage.
 
           ### Panduan Instalasi Singkat
-          - **Windows (`EkoPuncak-Setup-Windows.exe`):** Jika muncul peringatan *Windows protected your PC (SmartScreen)* karena rilis independen belum menggunakan sertifikat komersial, klik **More info** lalu pilih **Run anyway**.
+          - **Windows (`EkoPuncak-Setup-Windows.exe`):** Jika muncul peringatan *Windows protected your PC (SmartScreen)* karena rilis independen belum menggunakan sertifikat komersial, klik **More info** lalu pilih **Run anyway**. Pembaruan berikutnya akan terpasang otomatis lewat *Splash-Screen Auto-Updater*.
           - **macOS (`EkoPuncak-macOS-arm64.dmg` untuk Apple Silicon M1/M2/M3/M4 atau `EkoPuncak-macOS-x64.dmg` untuk Intel):** Buka file `.dmg`, seret **EkoPuncak** ke folder **Applications**. Jika muncul peringatan *Gatekeeper*, klik kanan aplikasi lalu pilih **Open**, atau buka **System Settings → Privacy & Security → Open Anyway**.
           - **Linux (`EkoPuncak-Linux.AppImage`):** Beri izin eksekusi terlebih dahulu di terminal lalu jalankan:
             ```bash
             chmod +x EkoPuncak-Linux.AppImage
             ./EkoPuncak-Linux.AppImage
             ```
-          - **Android (`EkoPuncak-v1.5.0.apk`):** Unduh file `.apk`, izinkan *Instal dari sumber tidak dikenal* bila diminta, lalu pasang langsung di HP/Tablet Android 8.0+ (dapat langsung menimpa/upgrade dari versi sebelumnya).
+          - **Android (`EkoPuncak-${{ github.ref_name }}.apk`):** Unduh file `.apk`, izinkan *Instal dari sumber tidak dikenal* bila diminta, lalu pasang langsung di HP/Tablet Android 8.0+ (dapat langsung menimpa/upgrade dari versi sebelumnya).
           EOF
 
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
@@ -59,7 +62,7 @@ jobs:
               --notes-file /tmp/release-notes.md
           fi
 
-      - name: Check whether all 4 Desktop binaries already exist
+      - name: Check whether all Desktop binaries and updater metadata already exist
         id: check-desktop
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -75,8 +78,17 @@ jobs:
               break
             fi
           done
+          if [ "$ALL_OK" = "true" ]; then
+            for META in latest.yml EkoPuncak-Setup-Windows.exe.blockmap latest-mac.yml latest-linux.yml; do
+              SIZE=$(echo "$ASSETS_JSON" | jq -r --arg name "$META" '.assets[] | select(.name == $name) | .size' | head -n 1)
+              if [ -z "$SIZE" ] || [ "$SIZE" -le 0 ]; then
+                ALL_OK=false
+                break
+              fi
+            done
+          fi
           echo "has_all_desktop=$ALL_OK" >> "$GITHUB_OUTPUT"
-          echo "All 4 Desktop binaries already present on $TAG: $ALL_OK"
+          echo "All Desktop binaries and auto-updater metadata already present on $TAG: $ALL_OK"
 
   build:
     name: Build (${{ matrix.label }})
@@ -135,7 +147,7 @@ jobs:
           echo "Running electron-builder (${{ matrix.builder_args }}) with --publish ${PUBLISH_MODE}"
           npx electron-builder ${{ matrix.builder_args }} --publish "$PUBLISH_MODE"
 
-      - name: Upload missing platform assets to existing published release
+      - name: Upload missing platform assets and updater metadata to release
         if: startsWith(github.ref, 'refs/tags/v')
         working-directory: ekopuncak-desktop
         shell: bash
@@ -145,9 +157,11 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set +o pipefail
+          echo "Generated desktop release artifacts in dist/:"
+          ls -lh dist/*.exe dist/*.dmg dist/*.AppImage dist/*.blockmap dist/latest*.yml 2>/dev/null || true
           EXISTING_ASSETS=$(gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[].name' 2>/dev/null || true)
           shopt -s nullglob
-          for f in dist/*.exe dist/*.exe.blockmap dist/latest.yml dist/*.dmg dist/*.dmg.blockmap dist/latest-mac.yml dist/*.AppImage dist/latest-linux.yml; do
+          for f in dist/*.exe dist/*.dmg dist/*.AppImage dist/*.blockmap dist/latest*.yml; do
             BASE=$(basename "$f")
             if printf '%s\n' "$EXISTING_ASSETS" | grep -Fx -- "$BASE" >/dev/null 2>&1; then
               echo "Asset $BASE already present on release $TAG — preserving verified asset."
@@ -173,7 +187,7 @@ jobs:
     runs-on: ubuntu-latest
     if: always() && startsWith(github.ref, 'refs/tags/v') && (needs.build.result == 'success' || needs.build.result == 'cancelled' || (needs.build.result == 'skipped' && needs.prepare-release.outputs.has_all_desktop == 'true'))
     steps:
-      - name: Verify all 4 Desktop binaries exist on Release before publishing
+      - name: Verify Desktop binaries and auto-updater metadata exist on Release before publishing
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.ref_name }}
@@ -188,6 +202,14 @@ jobs:
               exit 1
             fi
             echo "Verified $REQUIRED ($SIZE bytes)"
+          done
+          for META in latest.yml EkoPuncak-Setup-Windows.exe.blockmap latest-mac.yml latest-linux.yml; do
+            SIZE=$(echo "$ASSETS_JSON" | jq -r --arg name "$META" '.assets[] | select(.name == $name) | .size' | head -n 1)
+            if [ -z "$SIZE" ] || [ "$SIZE" -le 0 ]; then
+              echo "ERROR: Required auto-updater metadata $META is missing or empty (size=${SIZE:-0})."
+              exit 1
+            fi
+            echo "Verified updater metadata $META ($SIZE bytes)"
           done
 
       - name: Mark release as published

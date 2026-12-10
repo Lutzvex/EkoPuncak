@@ -3,14 +3,14 @@
     "name": "EkoPuncak",
     "slug": "ekopuncak-mobile",
     "scheme": "ekopuncak",
-    "version": "1.5.2",
+    "version": "1.5.3",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.ekopuncak.app",
-      "buildNumber": "5",
+      "buildNumber": "6",
       "infoPlist": {
         "NSPhotoLibraryUsageDescription": "EkoPuncak memerlukan akses galeri foto untuk memilih foto profil Pendaki dan mengunggah foto soal Ekonomi ke EkoTutor AI.",
         "NSCameraUsageDescription": "EkoPuncak memerlukan akses kamera untuk memotret soal Ekonomi yang ingin dibahas bersama EkoTutor AI atau mengambil foto avatar Pendaki.",
@@ -23,11 +23,11 @@
     },
     "android": {
       "package": "com.ekopuncak.app",
-      "versionCode": 5,
+      "versionCode": 6,
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#10B981"
+        "backgroundColor": "#0F9B7B"
       },
       "permissions": [
         "android.permission.RECORD_AUDIO",
@@ -65,10 +65,10 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#FFFFFF",
+          "backgroundColor": "#064E3B",
           "dark": {
             "image": "./assets/splash-icon.png",
-            "backgroundColor": "#0B1120"
+            "backgroundColor": "#0B1210"
           }
         }
       ],
@@ -76,7 +76,7 @@
         "expo-notifications",
         {
           "icon": "./assets/notification-icon.png",
-          "color": "#10B981"
+          "color": "#047857"
         }
       ],
       "expo-asset",
@@ -142,7 +142,8 @@
           ]
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      "expo-status-bar"
     ],
     "extra": {
       "eas": {

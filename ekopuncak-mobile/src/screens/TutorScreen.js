@@ -23,7 +23,8 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as Haptics from 'expo-haptics';
+import { AppButton, AppCard, ErrorState, OfflineBanner, QuotaBadge, StatusBarShield, triggerHaptic } from '../components/ui';
+import useResponsive from '../hooks/useResponsive';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as DocumentPicker from 'expo-document-picker';
@@ -138,6 +139,7 @@ export default function TutorScreen({ navigation, route }) {
   const {
     state,
     userGrade,
+    syncOnline,
     chatSessions,
     activeChatId,
     setActiveChatId,
@@ -159,6 +161,28 @@ export default function TutorScreen({ navigation, route }) {
   const [input, setInput] = useState('');
   const [thinkingThreadId, setThinkingThreadId] = useState(null);
   const [thinkingIsDeep, setThinkingIsDeep] = useState(false);
+  const [quotaInfoOpen, setQuotaInfoOpen] = useState(false);
+
+  // Uniform AI Text Quota tracking (Gratis: 30 pesan/hari · Pro: 200 pesan/hari)
+  const planTier = String(state?.user?.plan_tier || state?.prefs?.plan_tier || 'free').toLowerCase();
+  const isProPlan = planTier === 'pro' || planTier === 'plus' || planTier === 'premium';
+  const tutorDailyLimit = isProPlan ? 200 : 30;
+  const tutorUsedToday = useMemo(() => {
+    const todayPrefix = new Date().toISOString().slice(0, 10);
+    let count = 0;
+    const allSessions = Array.isArray(chatSessions) ? chatSessions : [];
+    for (const s of allSessions) {
+      const updated = String(s?.updatedAt || s?.createdAt || '');
+      if (updated && !updated.startsWith(todayPrefix)) continue;
+      const msgs = Array.isArray(s?.messages) ? s.messages : [];
+      for (const msg of msgs) {
+        if (msg?.role === 'user') count += 1;
+      }
+    }
+    return Math.min(tutorDailyLimit, count);
+  }, [chatSessions, tutorDailyLimit]);
+  const tutorQuotaLow = !isTeacher && tutorUsedToday >= Math.floor(tutorDailyLimit * 0.8);
+  const tutorQuotaExhausted = !isTeacher && tutorUsedToday >= tutorDailyLimit;
   const [editingMsgIdx, setEditingMsgIdx] = useState(null);
   const [editingDraft, setEditingDraft] = useState('');
   const [toastMsg, setToastMsg] = useState('');
@@ -416,7 +440,7 @@ export default function TutorScreen({ navigation, route }) {
   };
 
   const handleNewChat = () => {
-    Haptics.selectionAsync().catch(() => {});
+    triggerHaptic('selection');
     cancelInFlightChat({ showStoppedNotice: false });
     setEditingMsgIdx(null);
     setEditingDraft('');
@@ -425,7 +449,7 @@ export default function TutorScreen({ navigation, route }) {
   };
 
   const handleOpenSolunaDrill = useCallback(() => {
-    Haptics.selectionAsync().catch(() => {});
+    triggerHaptic('selection');
     const msgs = Array.isArray(activeSession?.messages) ? activeSession.messages : [];
     let latestUserText = '';
     for (let i = msgs.length - 1; i >= 0; i -= 1) {
@@ -453,7 +477,7 @@ export default function TutorScreen({ navigation, route }) {
 
   const handleResetActiveChat = () => {
     if (!activeSession) return;
-    Haptics.selectionAsync().catch(() => {});
+    triggerHaptic('selection');
     Alert.alert(
       tr('Atur Ulang Obrolan'),
       tr('Bersihkan pesan pada obrolan ini dan mulai ulang dari sapaan awal?'),
@@ -477,13 +501,13 @@ export default function TutorScreen({ navigation, route }) {
   const handleCopyUserPrompt = async (text) => {
     const ok = await copyTextToClipboardSafe(text);
     if (ok) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      triggerHaptic('success');
       showFloatingToast(t('tutor.copiedToast'));
     }
   };
 
   const handleStartEditUserMsg = (idx, origText) => {
-    Haptics.selectionAsync().catch(() => {});
+    triggerHaptic('selection');
     setEditingMsgIdx(idx);
     setEditingDraft(String(origText || ''));
   };
@@ -594,7 +618,7 @@ export default function TutorScreen({ navigation, route }) {
         thumbUrl: `data:image/jpeg;base64,${thumb.base64 || manip.base64}`,
         sizeKb: Math.max(1, Math.round((manip.base64.length * 0.75) / 1024)),
       });
-      Haptics.selectionAsync().catch(() => {});
+      triggerHaptic('selection');
     } catch (err) {
       Alert.alert('Gagal Memuat Foto', 'Terjadi kendala saat membuka foto soal. Coba ulangi.');
     }
@@ -642,7 +666,7 @@ export default function TutorScreen({ navigation, route }) {
         return;
       }
       setAttachedDoc({ filename: fname, text: trimmed, charCount: trimmed.length });
-      Haptics.selectionAsync().catch(() => {});
+      triggerHaptic('selection');
     } catch (err) {
       Alert.alert('Gagal Membaca Dokumen', 'Pastikan file berformat .txt atau .md yang valid.');
     }
@@ -782,7 +806,7 @@ export default function TutorScreen({ navigation, route }) {
       setAttachedDoc(null);
       setAttachedChapter(null);
     }
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    triggerHaptic('light');
 
     if (!isTeacher && ob && typeof ob.completeMission === 'function') {
       ob.completeMission('ekotutor');
@@ -869,7 +893,7 @@ export default function TutorScreen({ navigation, route }) {
         ? 'Tolong baca dan jelaskan foto soal Ekonomi ini langkah demi langkah.'
         : `Tolong ringkas poin utama dari file ${preservedDoc.filename}.`);
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    triggerHaptic('light');
     cancelInFlightChat({ showStoppedNotice: false });
 
     const reqThreadId = activeSession.id;
@@ -935,7 +959,7 @@ export default function TutorScreen({ navigation, route }) {
       const stt = await transcribeAudio({ audioBase64, mimeType: 'audio/m4a' });
       if (stt?.ok && stt.text) {
         setInput((prev) => (prev.trim() ? `${prev.trim()} ${stt.text}` : stt.text));
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+        triggerHaptic('success');
       } else {
         Alert.alert('Suara Belum Terbaca', stt?.error || 'Suara tidak terdengar jelas. Coba rekam lebih dekat ke mikrofon.');
       }
@@ -964,7 +988,7 @@ export default function TutorScreen({ navigation, route }) {
       activeRecTargetRef.current = 'dictate';
       setDictatePhase('recording');
       setDictateSec(0);
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+      triggerHaptic('medium');
 
       let sec = 0;
       clearInterval(recTimerRef.current);
@@ -1017,7 +1041,7 @@ export default function TutorScreen({ navigation, route }) {
   const handleGenerateHotsQuiz = (chapterObj = activeChapter) => {
     const ch = chapterObj || activeChapter;
     setQuizGenOpen(false);
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    triggerHaptic('light');
     const cleanTitle = cleanChapterTitle(ch?.title || `Kelas ${userGrade}`);
     sendMessage(
       isTeacher
@@ -1036,9 +1060,10 @@ export default function TutorScreen({ navigation, route }) {
   }, [route?.params?.prefillPrompt, route?.params?.nonce, activeSession?.id]);
 
   const firstName = getPreferredFirstName(state?.user?.name, 'Pendaki');
-  const { width: screenW } = useWindowDimensions();
-  const isTablet = screenW >= 768;
-  const tabletWrapStyle = isTablet ? styles.tabletCenter : null;
+  const { isTablet, contentMaxWidth } = useResponsive();
+  const tabletWrapStyle = isTablet
+    ? { maxWidth: contentMaxWidth.reading, width: '100%', alignSelf: 'center' }
+    : null;
   const hasInputOrAttach = Boolean(input.trim() || attachedImage || attachedDoc || attachedChapter);
   const fmtTimer = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
@@ -1062,17 +1087,46 @@ export default function TutorScreen({ navigation, route }) {
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]} {...panResponder.panHandlers}>
+      <StatusBarShield backgroundColor={theme.card} />
       {/* Top Chat Header + Riwayat, Baru, Atur Ulang, Kuis AI & Kalkulator */}
-      <View style={[styles.headerWrap, { paddingTop: topHeaderPad, backgroundColor: theme.card, borderBottomColor: theme.border }]}>
+      <View style={[styles.headerWrap, { paddingTop: 10, backgroundColor: theme.card, borderBottomColor: theme.border }]}>
         <View style={[styles.headerTopRow, tabletWrapStyle]}>
+          {!isTeacher && navigation?.canGoBack?.() ? (
+            <TouchableOpacity
+              onPress={() => {
+                triggerHaptic('selection');
+                navigation.goBack();
+              }}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              accessibilityRole="button"
+              accessibilityLabel="Kembali"
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 12,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: theme.elevated,
+                borderWidth: 1,
+                borderColor: theme.border,
+              }}
+            >
+              <Ionicons name="chevron-back" size={20} color={theme.text} />
+            </TouchableOpacity>
+          ) : null}
           <View style={styles.rakaHeaderRing}>
             <Image source={RAKA_MASCOT_IMG} style={styles.rakaHeaderAvatar} resizeMode="cover" />
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={[styles.headerTitle, { color: theme.text, fontSize: fs(15.5) }]} numberOfLines={1}>
+            <Text
+              style={[styles.headerTitle, { color: theme.text, fontSize: fs(15.5) }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.86}
+            >
               {isTeacher
                 ? t('tutor.teacherHeaderTitle')
-                : `Raka · EkoTutor AI (${t('common.gradeLabel', { grade: userGrade })})`}
+                : 'Raka • EkoTutor AI'}
             </Text>
             {isTeacher ? (
               <Text style={[styles.headerSub, { color: theme.muted }]} numberOfLines={1}>
@@ -1082,17 +1136,27 @@ export default function TutorScreen({ navigation, route }) {
               </Text>
             ) : (
               <Text style={[styles.headerSub, { color: theme.muted }]} numberOfLines={1}>
-                {t('tutor.subtitle', { grade: userGrade })}
+                {`Kelas ${userGrade} · ${t('tutor.subtitle', { grade: userGrade })}`}
               </Text>
             )}
           </View>
           <TouchableOpacity
             onPress={handleResetActiveChat}
-            style={[styles.resetIconBtn, { backgroundColor: theme.elevated, borderColor: theme.border }]}
-            accessibilityLabel={t('tutor.resetChat')}
+            style={{
+              minWidth: 44,
+              minHeight: 44,
+              borderRadius: 12,
+              borderWidth: 1,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: theme.elevated,
+              borderColor: theme.border,
+              flexShrink: 0,
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Atur ulang percakapan"
           >
-            <Ionicons name="refresh-outline" size={15} color={theme.textSecondary} />
-            <Text style={[styles.resetBtnTxt, { color: theme.textSecondary }]}>{t('common.reset')}</Text>
+            <Ionicons name="refresh-outline" size={19} color={theme.textSecondary} />
           </TouchableOpacity>
         </View>
 
@@ -1156,20 +1220,52 @@ export default function TutorScreen({ navigation, route }) {
             style={[
               styles.actionPill,
               {
-                backgroundColor: isDark ? 'rgba(139,92,246,0.2)' : '#F5F3FF',
-                borderColor: isDark ? 'rgba(167,139,250,0.45)' : '#DDD6FE',
+                backgroundColor: theme.surfaceTinted || theme.accentSoft,
+                borderColor: theme.accentBorder || theme.border,
               },
             ]}
             accessibilityLabel="Buka Soluna 3D Kuis Lisan"
           >
-            <SunMoonIcon size={14} color={isDark ? '#C4B5FD' : '#6D28D9'} strokeWidth={2.2} />
-            <Text style={[styles.actionPillTxt, { color: isDark ? '#C4B5FD' : '#6D28D9' }]}>Soluna</Text>
-            <View style={[styles.solunaBadge3D, { backgroundColor: isDark ? '#7C3AED' : '#6D28D9' }]}>
-              <Text style={styles.solunaBadge3DTxt}>3D</Text>
-            </View>
+            <SunMoonIcon size={14} color={theme.accent} strokeWidth={2.2} />
+            <Text style={[styles.actionPillTxt, { color: theme.accent }]}>Soluna</Text>
           </TouchableOpacity>
+
+          {!isTeacher ? (
+            <QuotaBadge
+              used={tutorUsedToday}
+              limit={tutorDailyLimit}
+              unit="pesan AI"
+              resetDate="besok 00:00"
+              icon="sparkles-outline"
+              onPress={() => setQuotaInfoOpen(true)}
+            />
+          ) : null}
         </ScrollView>
       </View>
+
+      {/* Banner Offline Tenang + Kartu Kuota Menipis/Habis (tidak tumpang tindih header) */}
+      {!syncOnline ? (
+        <View style={{ paddingHorizontal: 14, paddingTop: 10 }}>
+          <OfflineBanner
+            visible={!syncOnline}
+            subtitle="EkoTutor AI butuh internet · Bank Soal HOTS, Materi tersimpan & Soluna Pomodoro tetap aktif lokal."
+          />
+        </View>
+      ) : null}
+
+      {tutorQuotaExhausted || tutorQuotaLow ? (
+        <View style={{ paddingHorizontal: 14, paddingTop: 10 }}>
+          <QuotaBadge
+            variant="card"
+            label={tutorQuotaExhausted ? 'Kuota EkoTutor Harian Penuh' : 'Kuota EkoTutor Harian Hampir Penuh'}
+            used={tutorUsedToday}
+            limit={tutorDailyLimit}
+            unit="pesan AI"
+            resetDate="besok 00:00"
+            onPress={() => setQuotaInfoOpen(true)}
+          />
+        </View>
+      ) : null}
 
       {/* Quick Chips Khusus Kelas Aktif */}
       <ScrollView
@@ -1591,7 +1687,7 @@ export default function TutorScreen({ navigation, route }) {
               <View style={styles.composerLeft}>
                 <TouchableOpacity
                   onPress={() => {
-                    Haptics.selectionAsync().catch(() => {});
+                    triggerHaptic('selection');
                     setPlusSheetOpen(true);
                   }}
                   style={[
@@ -1608,7 +1704,7 @@ export default function TutorScreen({ navigation, route }) {
 
                 <TouchableOpacity
                   onPress={() => {
-                    Haptics.selectionAsync().catch(() => {});
+                    triggerHaptic('selection');
                     setThinkingMode((v) => !v);
                   }}
                   style={[
@@ -1672,7 +1768,7 @@ export default function TutorScreen({ navigation, route }) {
                 {isThinkingInActiveThread ? (
                   <TouchableOpacity
                     onPress={() => {
-                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+                      triggerHaptic('medium');
                       cancelInFlightChat({ showStoppedNotice: true, targetThreadId: activeSession?.id });
                     }}
                     style={[
@@ -1836,7 +1932,7 @@ export default function TutorScreen({ navigation, route }) {
                         summary: String(ch.summary || ch.subtopics_text || '').slice(0, 1600),
                       });
                       setCurrPickerOpen(false);
-                      Haptics.selectionAsync().catch(() => {});
+                      triggerHaptic('selection');
                     }}
                     style={[styles.quizChapRow, { backgroundColor: isDark ? '#1E293B' : theme.elevated, borderColor: theme.border }]}
                   >
@@ -2256,6 +2352,59 @@ export default function TutorScreen({ navigation, route }) {
         onClose={() => setCalcOpen(false)}
         onSendToChat={(promptText) => sendMessage(promptText)}
       />
+
+      {/* Modal Info Kuota EkoTutor (Transparansi Angka + Reset + Aksi Lanjut) */}
+      <Modal
+        visible={quotaInfoOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setQuotaInfoOpen(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: theme.scrim || 'rgba(11,20,17,0.52)', justifyContent: 'center', padding: 20 }}>
+          <AppCard variant="elevated" padding="comfortable" style={{ gap: 14 }}>
+            <QuotaBadge
+              variant="card"
+              label={isProPlan ? 'EkoTutor AI · Paket Pro' : 'EkoTutor AI · Paket Gratis'}
+              used={tutorUsedToday}
+              limit={tutorDailyLimit}
+              unit="pesan AI"
+              resetDate="besok 00:00"
+            />
+            <Text style={{ fontSize: 13.5, lineHeight: 21, color: theme.textSecondary }}>
+              {tutorQuotaExhausted
+                ? 'Batas pesan harian EkoTutor telah tercapai. Kuota otomatis direset besok pukul 00:00, atau kamu tetap bisa lanjut berlatih di Bank Soal HOTS dan Materi gratis.'
+                : `Kamu masih punya ${Math.max(0, tutorDailyLimit - tutorUsedToday)} pesan AI hari ini. Kuota otomatis direset setiap hari pukul 00:00.`}
+            </Text>
+            <View style={{ gap: 10 }}>
+              <AppButton
+                title={isProPlan ? 'Lanjut Belajar' : 'Lihat Paket EkoPuncak Pro'}
+                variant="primary"
+                fullWidth
+                noTranslate
+                onPress={() => {
+                  setQuotaInfoOpen(false);
+                  if (!isProPlan) {
+                    navigation?.navigate?.('MainTabs', { screen: 'Profil' });
+                  }
+                }}
+              />
+              <AppButton
+                title="Lanjut Latihan Bank HOTS"
+                variant="secondary"
+                fullWidth
+                noTranslate
+                onPress={() => {
+                  setQuotaInfoOpen(false);
+                  navigation?.navigate?.('MainTabs', {
+                    screen: 'Belajar',
+                    params: { initialSegment: 'hots', nonce: Date.now() },
+                  });
+                }}
+              />
+            </View>
+          </AppCard>
+        </View>
+      </Modal>
     </View>
   );
 }

@@ -4,9 +4,30 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
   const EK = window.EK;
   const u = EK.u;
   const KEY = 'ekopuncak-state-v2';
+  const STATE_KEY_PREFIX = 'ekopuncak-state-v2-';
+  const ACTIVE_UID_KEY = 'ekopuncak-active-uid';
   const STATE_VERSION = 'v3_clean_zero';
   const VERSION_KEY = 'ekopuncak_state_version';
   const USER_CACHE_PREFIX = 'ekopuncak-user-progress-';
+
+  function getActiveSessionUidFromStorage() {
+    try {
+      const raw = localStorage.getItem('ekopuncak-session-v1') || localStorage.getItem('ekopuncak_session');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const uid = String((parsed && parsed.user && parsed.user.id) || (parsed && parsed.userId) || '').trim();
+        if (uid) return uid;
+      }
+      return String(localStorage.getItem(ACTIVE_UID_KEY) || '').trim();
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function stateStorageKeyFor(uid) {
+    const clean = String(uid || '').trim();
+    return clean ? `${STATE_KEY_PREFIX}${clean}` : `${STATE_KEY_PREFIX}guest`;
+  }
   const XP_PER_LEVEL = (EK.appConfig && EK.appConfig.XP_PER_LEVEL) || (EK.config && EK.config.XP_PER_LEVEL) || 500;
   const listeners = {};
 
@@ -633,7 +654,32 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
   let S;
   try {
     const savedVer = localStorage.getItem(VERSION_KEY);
-    const parsed = JSON.parse(localStorage.getItem(KEY));
+    const activeUid = getActiveSessionUidFromStorage();
+    let parsed = null;
+    if (activeUid) {
+      try {
+        parsed = JSON.parse(localStorage.getItem(stateStorageKeyFor(activeUid)));
+      } catch (e) { parsed = null; }
+      if (!parsed) {
+        try {
+          parsed = JSON.parse(localStorage.getItem(`${USER_CACHE_PREFIX}${activeUid}`));
+        } catch (e) { parsed = null; }
+      }
+      if (!parsed) {
+        /* Migrasi aman dari key legacy hanya jika user.id benar-benar cocok dengan sesi aktif */
+        try {
+          const legacyParsed = JSON.parse(localStorage.getItem(KEY));
+          const legUid = String((legacyParsed && legacyParsed.user && legacyParsed.user.id) || '').trim();
+          if (legacyParsed && legUid && legUid === activeUid) {
+            parsed = legacyParsed;
+          }
+        } catch (e) {}
+      }
+    } else {
+      try {
+        parsed = JSON.parse(localStorage.getItem(stateStorageKeyFor('')));
+      } catch (e) { parsed = null; }
+    }
     if (savedVer !== STATE_VERSION && parsed) {
       parsed.stateVersion = savedVer || 'legacy';
     }
@@ -806,6 +852,49 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
             : { code: nextLang, name: nextLang };
           store.emit('language', meta);
           store.emit('prefs', S && S.prefs);
+          return;
+        }
+        /* Isolasi sesi lintas tab: jika akun logout atau akun berbeda login di tab lain,
+           segera bekukan penulisan cloud tab ini lalu reload/arahkan agar profil tidak pernah tertimpa! */
+        if (
+          ev.key === 'ekopuncak-session-v1' ||
+          ev.key === 'ekopuncak_session' ||
+          ev.key === ACTIVE_UID_KEY ||
+          ev.key === 'ekopuncak-sb-auth'
+        ) {
+          if (isPublicPageScope()) return;
+          const curUid = String((S && S.user && S.user.id) || '').trim();
+          let nextUid = '';
+          if (ev.key === 'ekopuncak-sb-auth') {
+            try {
+              const sbObj = ev.newValue ? JSON.parse(ev.newValue) : null;
+              nextUid = String(
+                (sbObj && sbObj.user && sbObj.user.id) ||
+                (sbObj && sbObj.currentSession && sbObj.currentSession.user && sbObj.currentSession.user.id) ||
+                ''
+              ).trim();
+            } catch (e) {}
+            if (!nextUid) nextUid = getActiveSessionUidFromStorage();
+          } else {
+            nextUid = getActiveSessionUidFromStorage();
+          }
+          if (curUid && !nextUid) {
+            EK._sessionFrozen = true;
+            if (EK.db && EK.db.sync && typeof EK.db.sync.cancelPendingSync === 'function') {
+              EK.db.sync.cancelPendingSync();
+            }
+            if (EK.crossSync && typeof EK.crossSync.stop === 'function') EK.crossSync.stop();
+            window.location.replace('login.html');
+            return;
+          }
+          if (curUid && nextUid && nextUid !== curUid) {
+            EK._sessionFrozen = true;
+            if (EK.db && EK.db.sync && typeof EK.db.sync.cancelPendingSync === 'function') {
+              EK.db.sync.cancelPendingSync();
+            }
+            if (EK.crossSync && typeof EK.crossSync.stop === 'function') EK.crossSync.stop();
+            window.location.reload();
+          }
         }
       });
     }
@@ -816,13 +905,31 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     get: () => S,
     get currentUser() { return S.user; },
 
+    clearActiveUserState() {
+      S = attachComputedProps(defaults());
+      try { localStorage.removeItem(KEY); } catch (e) {}
+      store.emit('change');
+      return S;
+    },
+
     save(skipCloud) {
+      if (EK._sessionFrozen) return;
+      const curUid = String((S && S.user && S.user.id) || '').trim();
+      const activeSessUid = getActiveSessionUidFromStorage();
+      if (curUid && activeSessUid && curUid !== activeSessUid) {
+        console.warn('[EkoPuncak State] Menahan save(): user.id tidak cocok dengan sesi aktif.', { curUid, activeSessUid });
+        EK._sessionFrozen = true;
+        return;
+      }
       S.stateVersion = STATE_VERSION;
       S.v = 3;
       syncMirroredUserFields(S.user);
       try {
-        localStorage.setItem(KEY, JSON.stringify(S));
+        const targetKey = stateStorageKeyFor(curUid);
+        localStorage.setItem(targetKey, JSON.stringify(S));
         localStorage.setItem(VERSION_KEY, STATE_VERSION);
+        /* Hapus key legacy bersama agar dua akun tidak pernah berbagi satu slot state */
+        localStorage.removeItem(KEY);
       } catch (e) {}
       saveUserSnapshot();
       applyDomPrefs();
@@ -1175,7 +1282,11 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       return { ok: false, code: 'UNAVAILABLE', error: 'Layanan masukan belum siap.' };
     },
 
-    hydrateFromSession(sessionUser) {
+    hydrateFromSession(rawSessionOrUser) {
+      const sessionUser =
+        rawSessionOrUser && rawSessionOrUser.user && typeof rawSessionOrUser.user === 'object' && !rawSessionOrUser.id
+          ? rawSessionOrUser.user
+          : rawSessionOrUser;
       if (!sessionUser || isLegacyDemoUser(sessionUser)) return;
       const incomingId = sessionUser.id || '';
       if (incomingId && incomingId !== S.user.id) {
@@ -1260,15 +1371,11 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     },
 
     hydrateFromCloud(pulled) {
-      if (!pulled || (!pulled.profile && !pulled.userSyncState)) return;
+      if (EK._sessionFrozen || !pulled || (!pulled.profile && !pulled.userSyncState)) return;
       const p = pulled.profile || {};
       const uss = pulled.userSyncState && typeof pulled.userSyncState === 'object' ? pulled.userSyncState : null;
-      const sameEmail = Boolean(
-        S.user.email &&
-        (p.email || (uss && uss.email)) &&
-        String(S.user.email).trim().toLowerCase() === String(p.email || (uss && uss.email)).trim().toLowerCase()
-      );
-      if (p.id && S.user.id && p.id !== S.user.id && !sameEmail) return;
+      if (p.id && S.user.id && String(p.id) !== String(S.user.id)) return;
+      if (uss && uss.user_id && S.user.id && String(uss.user_id) !== String(S.user.id)) return;
       if (isLegacyDemoUser({ id: p.id || (uss && uss.user_id), email: p.email || (uss && uss.email) })) return;
 
       const cloudPrefsJson = (p.prefs_json && typeof p.prefs_json === 'object') ? { ...p.prefs_json } : {};
@@ -3080,6 +3187,31 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       store.emit('subchapterResults', S.subchapterResults);
       return resultSummary;
     },
+    resetSubchapterProgress(subchapterCode) {
+      if (!subchapterCode) return false;
+      S.questionAttempts = S.questionAttempts && typeof S.questionAttempts === 'object' ? S.questionAttempts : {};
+      S.subchapterResults = S.subchapterResults && typeof S.subchapterResults === 'object' ? S.subchapterResults : {};
+      delete S.questionAttempts[subchapterCode];
+      delete S.subchapterResults[subchapterCode];
+      if (S.prefs && typeof S.prefs === 'object') {
+        if (S.prefs.qbAttempts && typeof S.prefs.qbAttempts === 'object') {
+          delete S.prefs.qbAttempts[subchapterCode];
+        }
+        if (S.prefs.qbResults && typeof S.prefs.qbResults === 'object') {
+          delete S.prefs.qbResults[subchapterCode];
+        }
+      }
+      store.commitProgressUpdate('hots_subchapter_reset', { immediateCloud: true, detail: { subchapterCode } });
+      if (EK.db && EK.db.questionBank && typeof EK.db.questionBank.clearSubchapterAttempts === 'function' && S.user.id) {
+        EK.db.questionBank.clearSubchapterAttempts(S.user.id, subchapterCode).catch(() => {});
+      }
+      if (EK.crossSync && typeof EK.crossSync.broadcastPulse === 'function') {
+        EK.crossSync.broadcastPulse('question_attempts', { subchapterCode, reset: true });
+      }
+      store.emit('questionAttempts', S.questionAttempts);
+      store.emit('subchapterResults', S.subchapterResults);
+      return true;
+    },
 
     // Leaderboard (Murni Akun Asli)
     me() {
@@ -3158,6 +3290,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
   EK.STATE_VERSION = STATE_VERSION;
   EK.getLeagueForXP = (xp) => store.league(xp);
+  if (EK.u) EK.u.getLeagueForXP = EK.getLeagueForXP;
   EK.theme = {
     getMode: () => store.getThemeMode().mode,
     getResolved: () => store.getThemeMode().resolved,

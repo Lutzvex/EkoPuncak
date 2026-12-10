@@ -391,20 +391,26 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       .replace(/\u2011/g, '-')
       .replace(/[\u200B-\u200D\uFEFF]/g, '');
 
+  const SUB_DIGITS = { '0': '₀', '1': '₁', '2': '₂', '3': '₃', '4': '₄', '5': '₅', '6': '₆', '7': '₇', '8': '₈', '9': '₉' };
+  const SUP_DIGITS = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹' };
+
   const cleanLatexLine = (val) => {
     let out = String(val ?? '');
-    if (!out.includes('\\') && !out.includes('&=')) return out;
+    if (!out.includes('\\') && !out.includes('&=') && !/[_^]/.test(out)) return out;
     out = out
       .replace(/\\begin\{(?:aligned|align\*?|equation\*?|gather\*?|cases)\}/gi, '')
       .replace(/\\end\{(?:aligned|align\*?|equation\*?|gather\*?|cases)\}/gi, '')
+      .replace(/\\left\b/g, '')
+      .replace(/\\right\b/g, '')
       .replace(/\\\[/g, '')
       .replace(/\\\]/g, '')
       .replace(/\\\(/g, '')
       .replace(/\\\)/g, '');
     for (let k = 0; k < 3; k++) {
       out = out
-        .replace(/\\(?:text|textbf|textit|mathrm|mathbf|operatorname)\{([^{}]*)\}/g, '$1')
-        .replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, '($1) ÷ ($2)');
+        .replace(/\\(?:text|textbf|textit|mathrm|mathbf|operatorname|boldsymbol|mathit)\{([^{}]*)\}/g, '$1')
+        .replace(/\\(?:d?frac)\{([^{}]+)\}\{([^{}]+)\}/g, '($1) / ($2)')
+        .replace(/\\sqrt\{([^{}]+)\}/g, '√($1)');
     }
     return out
       .replace(/&=/g, ' = ')
@@ -422,15 +428,178 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       .replace(/\\Delta\b/g, 'Δ')
       .replace(/\\sum\b/g, 'Σ')
       .replace(/\\pi\b/g, 'π')
+      .replace(/\\alpha\b/g, 'α')
+      .replace(/\\beta\b/g, 'β')
+      .replace(/\\sigma\b/g, 'σ')
+      .replace(/\\infty\b/g, '∞')
       .replace(/\\%/g, '%')
+      .replace(/\\\$/g, '$')
       .replace(/\\(?:q?quad|,|;|:|!)/g, ' ')
       .replace(/\\\\\s*$/g, '')
-      .replace(/\s*\\\\\s*/g, ' — ');
+      .replace(/\s*\\\\\s*/g, ' — ')
+      .replace(/([A-Za-z])_\{(\d+)\}/g, (_, base, d) => base + d.replace(/\d/g, (c) => SUB_DIGITS[c] || c))
+      .replace(/([A-Za-z])_(\d)\b/g, (_, base, d) => base + (SUB_DIGITS[d] || d))
+      .replace(/([A-Za-z])_\{([A-Za-z0-9]+)\}/g, '$1_$2')
+      .replace(/\^\{(\d+)\}/g, (_, d) => d.replace(/\d/g, (c) => SUP_DIGITS[c] || c))
+      .replace(/\^(\d)\b/g, (_, d) => SUP_DIGITS[d] || d);
+  };
+
+  // XSS-safe KaTeX math renderer (trust: false disables \href/\htmlClass/raw HTML injection)
+  u.renderMath = (rawTex, displayMode = false) => {
+    const expr = String(rawTex ?? '').trim();
+    if (!expr) return '';
+    const isDisplay = Boolean(displayMode);
+    const katexApi = typeof window !== 'undefined' && window.katex && typeof window.katex.renderToString === 'function'
+      ? window.katex
+      : null;
+    if (katexApi) {
+      try {
+        const rendered = katexApi.renderToString(expr, {
+          displayMode: isDisplay,
+          throwOnError: false,
+          strict: false,
+          trust: false,
+          maxSize: 500,
+          maxExpand: 300,
+        });
+        return isDisplay
+          ? `<div class="md-math-block" data-no-translate="true">${rendered}</div>`
+          : `<span class="md-math-inline" data-no-translate="true">${rendered}</span>`;
+      } catch (e) { /* fallback to escaped unicode */ }
+    }
+    const safeText = u.esc(cleanLatexLine(expr));
+    return isDisplay
+      ? `<div class="md-math-block md-math-fallback" data-no-translate="true">${safeText}</div>`
+      : `<span class="md-math-inline md-math-fallback" data-no-translate="true">${safeText}</span>`;
+  };
+
+  const looksLikeCurrencyInner = (inner) => {
+    const t = String(inner || '').trim();
+    if (!t) return true;
+    // Contoh: "$100 hingga $200" atau "$50,000 dan $60,000" -> diawali angka + teks biasa tanpa operator LaTeX
+    if (/^\d[\d.,]*\s+[A-Za-z]{2,}/.test(t) && !/[\\=^_{}]/.test(t)) return true;
+    // Contoh: "$100" diikuti kata mata uang
+    if (/^\d[\d.,]*(?:\s*(?:juta|ribu|miliar|triliun|USD|SGD|AUD|EUR|per\b|sampai\b|hingga\b|dan\b|atau\b))/i.test(t) && !/[\\=^_{}]/.test(t)) return true;
+    return false;
+  };
+
+  const extractInlineMathAndCode = (src) => {
+    const str = String(src ?? '');
+    const slots = [];
+    const pushSlot = (html) => {
+      const idx = slots.length;
+      slots.push(html);
+      return `EKSLOT${idx}XTOKEN`;
+    };
+
+    let out = '';
+    let i = 0;
+    const len = str.length;
+    while (i < len) {
+      const ch = str[i];
+
+      // 1. Inline code `...` — jangan sentuh delimiter LaTeX di dalamnya
+      if (ch === '`') {
+        const end = str.indexOf('`', i + 1);
+        if (end > i + 1) {
+          out += pushSlot(`<code>${u.esc(str.slice(i + 1, end))}</code>`);
+          i = end + 1;
+          continue;
+        }
+      }
+
+      // 2. Escaped dollar \$ -> biarkan sebagai karakter $ biasa
+      if (ch === '\\' && str[i + 1] === '$') {
+        out += '$';
+        i += 2;
+        continue;
+      }
+
+      // 3. Inline LaTeX \( ... \)
+      if (ch === '\\' && str[i + 1] === '(') {
+        const end = str.indexOf('\\)', i + 2);
+        if (end > i + 2) {
+          const inner = str.slice(i + 2, end);
+          if (inner.trim()) {
+            out += pushSlot(u.renderMath(inner, false));
+            i = end + 2;
+            continue;
+          }
+        }
+      }
+
+      // 4. Display LaTeX \[ ... \] (inline occurrence)
+      if (ch === '\\' && str[i + 1] === '[') {
+        const end = str.indexOf('\\]', i + 2);
+        if (end > i + 2) {
+          const inner = str.slice(i + 2, end);
+          if (inner.trim()) {
+            out += pushSlot(u.renderMath(inner, true));
+            i = end + 2;
+            continue;
+          }
+        }
+      }
+
+      // 5. Display LaTeX $$ ... $$ (same-line)
+      if (ch === '$' && str[i + 1] === '$') {
+        const end = str.indexOf('$$', i + 2);
+        if (end > i + 2) {
+          const inner = str.slice(i + 2, end);
+          if (inner.trim()) {
+            out += pushSlot(u.renderMath(inner, true));
+            i = end + 2;
+            continue;
+          }
+        }
+      }
+
+      // 6. Inline LaTeX $ ... $ (ketat: lindungi mata uang seperti Rp10.000, $100, US$50, $50 hingga $100)
+      if (ch === '$' && str[i + 1] !== '$') {
+        const prevCh = i > 0 ? str[i - 1] : '';
+        const nextCh = i + 1 < len ? str[i + 1] : '';
+        const isCurrencyPrefix = /[A-Za-z0-9]/.test(prevCh);
+        if (!isCurrencyPrefix && nextCh && !/\s/.test(nextCh)) {
+          let j = i + 1;
+          let found = -1;
+          while (j < len) {
+            if (str[j] === '\\' && j + 1 < len) {
+              j += 2;
+              continue;
+            }
+            if (str[j] === '$') {
+              if (str[j + 1] === '$') break;
+              const beforeClose = str[j - 1];
+              const afterClose = j + 1 < len ? str[j + 1] : '';
+              if (!/\s/.test(beforeClose) && !/\d/.test(afterClose)) {
+                found = j;
+              }
+              break;
+            }
+            j += 1;
+          }
+          if (found > i + 1) {
+            const inner = str.slice(i + 1, found);
+            if (!looksLikeCurrencyInner(inner)) {
+              out += pushSlot(u.renderMath(inner, false));
+              i = found + 1;
+              continue;
+            }
+          }
+        }
+      }
+
+      out += ch;
+      i += 1;
+    }
+
+    return { text: out, slots };
   };
 
   const inline = (s, { allowSafeBr = false } = {}) => {
-    const cleaned = cleanLatexLine(normalizeMdSpaces(s));
-    const escaped = u.esc(cleaned);
+    const normalized = normalizeMdSpaces(s);
+    const { text: tokenized, slots } = extractInlineMathAndCode(normalized);
+    const escaped = u.esc(tokenized);
     let html = escaped
       .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (match, label, rawHref) => {
         /* Unescape only &amp; inside query string before validating strict http/https scheme */
@@ -440,11 +609,13 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         return `<a href="${u.esc(safeHref)}" target="_blank" rel="noopener noreferrer">${label}</a>`;
       })
       .replace(/\*\*([^*\n]+?)\*\*/g, '<strong>$1</strong>')
-      .replace(/(^|[^\w*])\*([^*\n]+?)\*(?!\*)/g, '$1<em>$2</em>')
-      .replace(/`([^`]+)`/g, '<code>$1</code>');
+      .replace(/(^|[^\w*])\*([^*\n]+?)\*(?!\*)/g, '$1<em>$2</em>');
     if (allowSafeBr) {
       // Hanya ubah tag <br> / <br/> murni tanpa atribut (tetap 100% kebal XSS)
       html = html.replace(/&lt;br\s*\/?&gt;/gi, '<br>');
+    }
+    if (slots.length) {
+      html = html.replace(/EKSLOT(\d+)XTOKEN/g, (_, idx) => slots[Number(idx)] || '');
     }
     return html;
   };
@@ -459,10 +630,81 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
     while (i < rawLines.length) {
       const l = rawLines[i];
-      if (l.trim().startsWith('```')) {
+      const trimmed = l.trim();
+      if (trimmed.startsWith('```')) {
         const buf = []; i++;
         while (i < rawLines.length && !rawLines[i].trim().startsWith('```')) buf.push(rawLines[i++]);
         i++; out.push(`<div class="formula-block">${u.esc(buf.join('\n'))}</div>`); continue;
+      }
+      // Block math: $$ ... $$ (single-line atau multi-line)
+      if (trimmed.startsWith('$$')) {
+        const restAfterOpen = trimmed.slice(2);
+        const closeSameLine = restAfterOpen.lastIndexOf('$$');
+        if (closeSameLine >= 0 && restAfterOpen.slice(closeSameLine + 2).trim() === '') {
+          const expr = restAfterOpen.slice(0, closeSameLine).trim();
+          if (expr) out.push(u.renderMath(expr, true));
+          i++;
+          continue;
+        }
+        if (restAfterOpen.trim() === '' || closeSameLine < 0) {
+          const buf = [];
+          if (restAfterOpen.trim()) buf.push(restAfterOpen);
+          let j = i + 1;
+          let closed = false;
+          while (j < rawLines.length) {
+            const cur = rawLines[j];
+            const cIdx = cur.indexOf('$$');
+            if (cIdx >= 0) {
+              const beforeClose = cur.slice(0, cIdx);
+              if (beforeClose.trim()) buf.push(beforeClose);
+              closed = true;
+              j++;
+              break;
+            }
+            buf.push(cur);
+            j++;
+          }
+          if (closed) {
+            const expr = buf.join('\n').trim();
+            if (expr) out.push(u.renderMath(expr, true));
+            i = j;
+            continue;
+          }
+        }
+      }
+      // Block math: \[ ... \] (single-line atau multi-line)
+      if (trimmed.startsWith('\\[')) {
+        const restAfterOpen = trimmed.slice(2);
+        const closeSameLine = restAfterOpen.lastIndexOf('\\]');
+        if (closeSameLine >= 0 && restAfterOpen.slice(closeSameLine + 2).trim() === '') {
+          const expr = restAfterOpen.slice(0, closeSameLine).trim();
+          if (expr) out.push(u.renderMath(expr, true));
+          i++;
+          continue;
+        }
+        const buf = [];
+        if (restAfterOpen.trim()) buf.push(restAfterOpen);
+        let j = i + 1;
+        let closed = false;
+        while (j < rawLines.length) {
+          const cur = rawLines[j];
+          const cIdx = cur.indexOf('\\]');
+          if (cIdx >= 0) {
+            const beforeClose = cur.slice(0, cIdx);
+            if (beforeClose.trim()) buf.push(beforeClose);
+            closed = true;
+            j++;
+            break;
+          }
+          buf.push(cur);
+          j++;
+        }
+        if (closed) {
+          const expr = buf.join('\n').trim();
+          if (expr) out.push(u.renderMath(expr, true));
+          i = j;
+          continue;
+        }
       }
       if (/^\s*\|/.test(l)) {
         const rows = []; while (i < rawLines.length && /^\s*\|/.test(rawLines[i])) rows.push(rawLines[i++]);
@@ -538,9 +780,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         continue;
       }
       if (!l.trim()) { i++; continue; }
-      const cleanedLine = cleanLatexLine(l);
-      if (!cleanedLine.trim()) { i++; continue; }
-      out.push(`<p>${inline(cleanedLine)}</p>`);
+      out.push(`<p>${inline(l)}</p>`);
       i++;
     }
     return `<div class="md">${out.join('')}</div>`;

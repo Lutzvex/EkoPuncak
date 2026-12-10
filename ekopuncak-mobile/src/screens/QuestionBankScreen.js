@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Alert,
   Animated,
   Modal,
   Platform,
@@ -11,20 +12,25 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle } from 'react-native-svg';
 import { COLORS, toSmartTitleCase, UI } from '../theme/colors';
+import { MIN_TOUCH_TARGET, radius, spacing, typography } from '../theme/tokens';
 import { useSyncState } from '../context/SyncStateContext';
+import useResponsive from '../hooks/useResponsive';
 import { useTheme } from '../context/ThemeContext';
 import { T, useContentTranslationTick } from '../i18n/LiveTranslatorContext';
 import { getDynamicText, translateQuestionObject } from '../i18n/content-translator';
+import { AppButton, AppCard, CelebrationModal, EmptyState, StatusBarShield, triggerHaptic } from '../components/ui';
+import { readCachedSolunaSnapshot } from '../utils/soluna-companion-snapshot';
 import TactileButton from '../components/TactileButton';
 import AvatarRenderer from '../components/AvatarRenderer';
 import QuestionMediaRenderer from '../components/QuestionMediaRenderer';
 import QuestionInteractionPanel, {
   DifficultyStars,
+  QuestionCodeBadge,
   QuestionMediaBadges,
   QuestionSourceBar,
   SolutionToggleBlock,
@@ -48,7 +54,7 @@ import {
   getMergedInstantQuestion,
   getSubchapterQuestionIndices,
 } from '../core/hots-bank-merger';
-import { getMediaArray, stripRawLatex } from '../utils/question-text-cleaner';
+import { extractQuestionCodeTag, getMediaArray, stripRawLatex } from '../utils/question-text-cleaner';
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E'];
 const GRADE_PACKAGE_CODES = {
@@ -136,34 +142,36 @@ function getScorePredicate(scorePct, t = (k) => k) {
   };
 }
 
-export default function QuestionBankScreen({ navigation }) {
+export default function QuestionBankScreen({ navigation, route, embedded = false }) {
   const {
     state,
     userGrade,
+    seasonState,
+    unifiedProgress,
     recordQuestionAttempt,
     commitExamBatch,
     toggleQuestionFlag,
     completeSubchapterSession,
+    resetSubchapterProgress,
   } = useSyncState();
   const { theme, isDark, languageCode, t, tr, fs, getLocalizedQuestion, localizeContent } = useTheme();
   const _trTick = useContentTranslationTick();
   const [showOriginalId, setShowOriginalId] = useState(false);
-  const insets = useSafeAreaInsets();
-  const { width: screenW } = useWindowDimensions();
-  const isTablet = screenW >= 768;
-  const tabletContainerStyle = isTablet ? { maxWidth: 860, width: '100%', alignSelf: 'center' } : null;
+  const { isTablet, contentMaxWidth, insets } = useResponsive();
+  const tabletContainerStyle = isTablet
+    ? { maxWidth: contentMaxWidth.hub, width: '100%', alignSelf: 'center' }
+    : null;
+  const readingContainerStyle = isTablet
+    ? { maxWidth: contentMaxWidth.reading, width: '100%', alignSelf: 'center' }
+    : null;
   const androidTop = Platform.OS === 'android' ? (StatusBar.currentHeight || 30) : 0;
   const safeTopInset = Math.max(insets.top, androidTop, 22);
   const topHeaderPad = safeTopInset + 10;
   const bottomDockPad = Math.max(insets.bottom, 16);
   const bottomScrollPad = Math.max(insets.bottom, 16) + 26;
 
-  const [selectedGrade, setSelectedGrade] = useState(() => ([10, 11, 12].includes(Number(userGrade)) ? Number(userGrade) : 11));
-  useEffect(() => {
-    if ([10, 11, 12].includes(Number(userGrade))) setSelectedGrade(Number(userGrade));
-  }, [userGrade]);
-
-  const activeGrade = selectedGrade;
+  // Strictly locked to the active student account grade (changes only via Profil -> Kelas & Kurikulum)
+  const activeGrade = [10, 11, 12].includes(Number(userGrade)) ? Number(userGrade) : 11;
   const attemptsBag = useMemo(() => state?.questionAttempts || {}, [state?.questionAttempts]);
   const subchapterResultsBag = useMemo(() => state?.subchapterResults || {}, [state?.subchapterResults]);
 
@@ -195,12 +203,35 @@ export default function QuestionBankScreen({ navigation }) {
   const [formatFilter, setFormatFilter] = useState('all'); // 'all' | 'pg' | 'table' | 'visual' | 'matrix_tf'
   const [allSolutionsOpen, setAllSolutionsOpen] = useState(null);
   const [filterModalOpen, setFilterModalOpen] = useState(false);
+  const [draftFilterId, setDraftFilterId] = useState('all');
+  const [draftDifficulty, setDraftDifficulty] = useState('all');
+  const [draftFormat, setDraftFormat] = useState('all');
+  const [draftSource, setDraftSource] = useState('all');
   const [tryoutPickerOpen, setTryoutPickerOpen] = useState(false);
+
+  const openFilterSheet = useCallback(() => {
+    triggerHaptic('selection');
+    setDraftFilterId(filterId);
+    setDraftDifficulty(difficultyFilter);
+    setDraftFormat(formatFilter);
+    setDraftSource(sourceFilter);
+    setFilterModalOpen(true);
+  }, [difficultyFilter, filterId, formatFilter, sourceFilter]);
+
+  const activeFilterCount =
+    (filterId !== 'all' ? 1 : 0) +
+    (difficultyFilter !== 'all' ? 1 : 0) +
+    (formatFilter !== 'all' ? 1 : 0) +
+    (sourceFilter !== 'all' ? 1 : 0);
   const [screenMode, setScreenMode] = useState('list'); // 'list' | 'recap' | 'workspace'
   const [recapPkgCode, setRecapPkgCode] = useState(null);
 
   const defaultOpenPkg = allowedCodes[0];
-  const [openPackages, setOpenPackages] = useState(() => ({ [defaultOpenPkg]: true }));
+  const initialOpenPackages = useCallback(
+    () => (allowedCodes.length === 1 ? { [defaultOpenPkg]: true } : {}),
+    [allowedCodes.length, defaultOpenPkg]
+  );
+  const [openPackages, setOpenPackages] = useState(initialOpenPackages);
   const [openChapters, setOpenChapters] = useState({});
 
   useEffect(() => {
@@ -210,9 +241,9 @@ export default function QuestionBankScreen({ navigation }) {
     setDifficultyFilter('all');
     setRecapPkgCode(null);
     setScreenMode('list');
-    setOpenPackages({ [defaultOpenPkg]: true });
+    setOpenPackages(initialOpenPackages());
     setOpenChapters({});
-  }, [activeGrade, defaultOpenPkg]);
+  }, [activeGrade, initialOpenPackages]);
 
   /* Active Workspace State */
   const [wsSub, setWsSub] = useState(null);
@@ -236,6 +267,16 @@ export default function QuestionBankScreen({ navigation }) {
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [secondsTotal, setSecondsTotal] = useState(0);
   const [gridModalOpen, setGridModalOpen] = useState(false);
+  const [hotsCelebration, setHotsCelebration] = useState(null);
+  const [solunaName, setSolunaName] = useState('Luna');
+
+  useEffect(() => {
+    const uid = state?.user?.id;
+    if (!uid) return;
+    readCachedSolunaSnapshot(uid).then((snap) => {
+      if (snap?.name) setSolunaName(snap.name);
+    });
+  }, [state?.user?.id]);
 
   const timerRef = useRef(null);
   const startedAtRef = useRef(Date.now());
@@ -320,6 +361,8 @@ export default function QuestionBankScreen({ navigation }) {
 
   const gradeSourceCounts = useMemo(() => getGradeSourceBreakdown(activeGrade), [activeGrade]);
 
+  // Computed strictly from actual visible subchapters in `filteredPackages`
+  // so top progress total is ALWAYS 100% identical to the sum of package cards below.
   const globalStats = useMemo(() => {
     let attempted = 0;
     let correct = 0;
@@ -328,12 +371,11 @@ export default function QuestionBankScreen({ navigation }) {
     const wrongList = [];
     const subBreakdown = [];
 
-    allowedPackages.forEach((p) => {
-      if (sourceFilter === 'all') total += p.totalQuestions || 0;
+    filteredPackages.forEach((p) => {
       p.chapters.forEach((c) =>
         c.subchapters.forEach((sc) => {
           const st = subStats(sc.code, sourceFilter);
-          if (sourceFilter !== 'all') total += st.total;
+          total += st.total;
           attempted += st.attempted;
           correct += st.correct;
           wrong += st.wrong;
@@ -377,7 +419,7 @@ export default function QuestionBankScreen({ navigation }) {
       wrongList,
       subBreakdown,
     };
-  }, [allowedPackages, attemptsBag, subStats, sourceFilter]);
+  }, [filteredPackages, attemptsBag, subStats, sourceFilter]);
 
   // Instant 0ms HOTS question loader (official Indonesian curriculum text kept intact without runtime translation)
   const loadQuestionAt = useCallback((subCode, idx, forcedItem = null) => {
@@ -399,7 +441,7 @@ export default function QuestionBankScreen({ navigation }) {
     : '';
 
   const openMixedTryout = useCallback(
-    (count = 15) => {
+    (count = 15, customTitle = null) => {
       const pool = buildMergedTryoutPool(activeGrade, {
         count,
         sourceFilter,
@@ -419,7 +461,7 @@ export default function QuestionBankScreen({ navigation }) {
         code: `TRYOUT-K${activeGrade}`,
         packageCode: allowedCodes[0],
         grade: activeGrade,
-        title: `Simulasi Ujian Terkurasi · Kelas ${activeGrade}`,
+        title: customTitle || `Simulasi Ujian Terkurasi · Kelas ${activeGrade}`,
         questionCount: pool.length,
         difficulty: difficultyFilter === 'all' ? 'menengah' : difficultyFilter,
       };
@@ -446,17 +488,26 @@ export default function QuestionBankScreen({ navigation }) {
       setSecondsLeft(pool.length * 90);
       setSecondsTotal(pool.length * 90);
       setScreenMode('workspace');
-      Haptics.selectionAsync().catch(() => {});
+      triggerHaptic('selection');
     },
     [allowedCodes, difficultyFilter, formatFilter, sourceFilter, activeGrade]
   );
 
+  const activeResumeSub = useMemo(() => {
+    for (const sc of orderedSubchapters) {
+      const st = subStats(sc.code);
+      if (st.attempted > 0 && st.attempted < st.total) return sc;
+    }
+    return orderedSubchapters[0] || null;
+  }, [orderedSubchapters, subStats]);
+
   const openWorkspace = useCallback(
-    (subCode, mode = 'latihan', startIdx = 1, opts = {}) => {
+    (subCode, mode = 'latihan', startIdx = null, opts = {}) => {
       const sc = SUBCHAPTER_MAP.get(subCode);
       if (!sc) return;
       if (timerRef.current) clearInterval(timerRef.current);
       const total = sc.questionCount;
+      const freshReset = Boolean(opts.freshReset);
       const filteredIdx = getSubchapterQuestionIndices(
         sc.code,
         opts.sourceFilter !== undefined ? opts.sourceFilter : sourceFilter,
@@ -466,9 +517,38 @@ export default function QuestionBankScreen({ navigation }) {
         ? opts.retryWrongQueue
         : null;
       const activeIndices = retryQueue || (filteredIdx.length ? filteredIdx : Array.from({ length: total }, (_, i) => i + 1));
-      const clampedIdx = retryQueue
-        ? retryQueue[0]
-        : (activeIndices.includes(startIdx) ? startIdx : activeIndices[0]);
+
+      const subAttMap = freshReset ? {} : (attemptsBag[sc.code] || {});
+      const restoredChecked = {};
+      const restoredEvals = {};
+      if (!freshReset && !retryQueue && mode === 'latihan') {
+        activeIndices.forEach((idx) => {
+          const att = subAttMap[String(idx)];
+          if (att && att.selected !== null && att.selected !== undefined && Number(att.selected) >= 0) {
+            restoredChecked[idx] = true;
+            const payload = att.answerPayload !== undefined && att.answerPayload !== null ? att.answerPayload : Number(att.selected);
+            const qObj = getMergedInstantQuestion(sc.code, idx);
+            if (qObj) {
+              const ev = evaluateQuestionAnswer(qObj, payload);
+              if (ev?.isValid) restoredEvals[idx] = ev;
+            }
+          }
+        });
+      }
+
+      let clampedIdx = activeIndices[0];
+      if (retryQueue) {
+        clampedIdx = retryQueue[0];
+      } else if (startIdx !== null && startIdx !== undefined && activeIndices.includes(Number(startIdx))) {
+        clampedIdx = Number(startIdx);
+      } else if (!opts.openResult && !freshReset) {
+        const firstUnanswered = activeIndices.find((idx) => {
+          const att = subAttMap[String(idx)];
+          return !(att && att.selected !== null && att.selected !== undefined && Number(att.selected) >= 0);
+        });
+        clampedIdx = firstUnanswered !== undefined ? firstUnanswered : activeIndices[0];
+      }
+
       const totalSec = activeIndices.length * 90;
 
       const firstItem = getMergedInstantQuestion(sc.code, clampedIdx);
@@ -509,8 +589,8 @@ export default function QuestionBankScreen({ navigation }) {
       setWsIndices(activeIndices);
       setQIndex(clampedIdx);
       setLoadedItems({ [clampedIdx]: firstItem });
-      setCheckedMap({});
-      setEvalMap({});
+      setCheckedMap(restoredChecked);
+      setEvalMap(restoredEvals);
       setExamAnswers({});
       setSessionFinished(Boolean(opts.openResult));
       setResultSummary(savedResult);
@@ -523,7 +603,7 @@ export default function QuestionBankScreen({ navigation }) {
       setSecondsLeft(totalSec);
       setSecondsTotal(totalSec);
 
-      const att = attemptsBag[sc.code]?.[String(clampedIdx)];
+      const att = subAttMap[String(clampedIdx)];
       if (
         !opts.openResult &&
         !retryQueue &&
@@ -535,24 +615,66 @@ export default function QuestionBankScreen({ navigation }) {
       ) {
         const restored = att.answerPayload !== undefined && att.answerPayload !== null ? att.answerPayload : Number(att.selected);
         setPendingOption(restored);
-        setCheckedMap({ [clampedIdx]: true });
-        if (firstItem) {
-          const ev = evaluateQuestionAnswer(firstItem, restored);
-          if (ev?.isValid) setEvalMap({ [clampedIdx]: ev });
-        }
       } else {
         setPendingOption(null);
       }
 
       setScreenMode('workspace');
-      Haptics.selectionAsync().catch(() => {});
+      triggerHaptic('selection');
       if (!opts.openResult) {
         loadQuestionAt(sc.code, clampedIdx, firstItem);
         ensureMergedBatch(sc.code, 1, 10).catch(() => {});
+        const uid = state?.user?.id || 'anon';
+        if (!freshReset) {
+          AsyncStorage.getItem(`@ekopuncak_hots_progress_v1_${uid}`)
+            .then((raw) => {
+              if (!raw) return;
+              const all = JSON.parse(raw);
+              const draft = all && all[sc.code];
+              if (draft && mode === 'tryout' && draft.examAnswers && typeof draft.examAnswers === 'object') {
+                setExamAnswers(draft.examAnswers);
+              }
+            })
+            .catch(() => {});
+        }
       }
     },
-    [attemptsBag, difficultyFilter, formatFilter, loadQuestionAt, sourceFilter, subStats, subchapterResultsBag]
+    [attemptsBag, difficultyFilter, formatFilter, loadQuestionAt, sourceFilter, state?.user?.id, subStats, subchapterResultsBag]
   );
+
+  const handleResetPackageProgress = useCallback(() => {
+    if (!wsSub || isMixedTryout) return;
+    const subCode = wsSub.code;
+    Alert.alert(
+      'Ulangi Paket dari Awal?',
+      `Semua jawaban pada paket (${subCode}) akan dihapus agar kamu dapat mengerjakan ulang dari Soal No. 1. XP yang sudah diperoleh tidak akan berkurang.`,
+      [
+        { text: 'Batal', style: 'cancel' },
+        {
+          text: 'Ya, Ulangi dari Awal',
+          style: 'destructive',
+          onPress: async () => {
+            setGridModalOpen(false);
+            const uid = state?.user?.id || 'anon';
+            try {
+              const raw = await AsyncStorage.getItem(`@ekopuncak_hots_progress_v1_${uid}`);
+              if (raw) {
+                const all = JSON.parse(raw);
+                if (all && all[subCode]) {
+                  delete all[subCode];
+                  await AsyncStorage.setItem(`@ekopuncak_hots_progress_v1_${uid}`, JSON.stringify(all));
+                }
+              }
+            } catch (e) {}
+            if (typeof resetSubchapterProgress === 'function') {
+              await resetSubchapterProgress(subCode);
+            }
+            openWorkspace(subCode, 'latihan', 1, { freshReset: true });
+          },
+        },
+      ]
+    );
+  }, [isMixedTryout, openWorkspace, resetSubchapterProgress, state?.user?.id, wsSub]);
 
   const autoGradePendingLatihan = useCallback(() => {
     if (!wsSub || wsMode !== 'latihan' || isMixedTryout) return null;
@@ -725,11 +847,27 @@ export default function QuestionBankScreen({ navigation }) {
       setExpandedExps({});
       setSessionFinished(true);
 
-      Haptics.notificationAsync(
-        finalSummary.scorePercent >= 60
-          ? Haptics.NotificationFeedbackType.Success
-          : Haptics.NotificationFeedbackType.Warning
-      ).catch(() => {});
+      // Show Peak-End CelebrationModal (owns the SINGLE success haptic — zero double-haptic)
+      if ((finalSummary.answeredCount || 0) > 0) {
+        setHotsCelebration({
+          title:
+            finalSummary.scorePercent >= 80
+              ? 'Hasil Luar Biasa!'
+              : finalSummary.answeredCount >= 3
+                ? 'Sesi HOTS Tuntas!'
+                : 'Latihan Tersimpan!',
+          subtitle: wsSub?.title || `Paket ${wsSub?.code || 'HOTS'}`,
+          xpEarned: Math.max(0, Number(finalSummary.xpEarned) || 0),
+          correctCount: Number(finalSummary.correctCount) || 0,
+          totalCount: Number(finalSummary.totalQuestions) || total,
+          accuracyPct: Number(finalSummary.scorePercent) || 0,
+          durationSec: Number(finalSummary.durationSec) || elapsedSec,
+          wrongCount: Number(finalSummary.wrongCount) || 0,
+          streakProtectedNow: Number(finalSummary.answeredCount) >= 3,
+        });
+      } else {
+        triggerHaptic('selection');
+      }
     },
     [
       attemptsBag,
@@ -848,6 +986,37 @@ export default function QuestionBankScreen({ navigation }) {
       detailLines = `${optsLines}${chosenNote}`;
     }
     const prompt = `Tolong bantu bedah soal HOTS Ekonomi (${sc ? `${sc.code} - ${sc.title}` : item.subchapterCode}) nomor #${item.questionIndex} langkah demi langkah:\n\n${item.stem}\n\n${detailLines}\n\nJelaskan cara berpikir/hitungannya dan kenapa opsi/pernyataan lain keliru.`;
+    navigation.navigate('EkoTutor', { prefillPrompt: prompt, nonce: Date.now() });
+  };
+
+  const lastResumeNonceRef = useRef(null);
+  useEffect(() => {
+    const code = route?.params?.resumeSubchapterCode;
+    const presetCount = Number(route?.params?.quickPresetCount) || 0;
+    const nonce = route?.params?.nonce ?? code ?? presetCount;
+    if ((!code && !presetCount) || lastResumeNonceRef.current === nonce) return;
+    lastResumeNonceRef.current = nonce;
+    if (presetCount > 0) {
+      openMixedTryout(presetCount, `Latihan Kilat ${presetCount} Soal HOTS`);
+      return;
+    }
+    if (code && SUBCHAPTER_MAP.get(code)) {
+      openWorkspace(code, 'latihan');
+    }
+  }, [route?.params?.resumeSubchapterCode, route?.params?.quickPresetCount, route?.params?.nonce, openWorkspace, openMixedTryout]);
+
+  const askTutorAboutWrongBatch = (wrongRows = []) => {
+    if (!wrongRows.length) return;
+    const subset = wrongRows.slice(0, 4);
+    const lines = subset
+      .map((row, idx) => {
+        const stem = stripRawLatex(row?.it?.stem || '').slice(0, 180);
+        const keyIdx = Number(row?.it?.correctIndex);
+        const keyLetter = Number.isInteger(keyIdx) && LETTERS[keyIdx] ? ` (Kunci: ${LETTERS[keyIdx]})` : '';
+        return `${idx + 1}. [Soal #${row.num}] ${stem}${keyLetter}`;
+      })
+      .join('\n');
+    const prompt = `Tolong bantu bedah ${wrongRows.length} soal HOTS yang masih keliru di ${wsSub?.title || 'Bank Soal HOTS'} (Ekonomi Kelas ${activeGrade}) langkah demi langkah agar aku paham jebakannya:\n\n${lines}`;
     navigation.navigate('EkoTutor', { prefillPrompt: prompt, nonce: Date.now() });
   };
 
@@ -1037,7 +1206,7 @@ export default function QuestionBankScreen({ navigation }) {
                 {languageCode !== 'id' && (
                   <TouchableOpacity
                     onPress={() => {
-                      Haptics.selectionAsync().catch(() => {});
+                      triggerHaptic('selection');
                       setShowOriginalId((prev) => !prev);
                     }}
                     style={[
@@ -1060,7 +1229,7 @@ export default function QuestionBankScreen({ navigation }) {
                 )}
                 <TouchableOpacity
                   onPress={() => {
-                    Haptics.selectionAsync().catch(() => {});
+                    triggerHaptic('selection');
                     setAllSolutionsOpen((prev) => !(prev === true));
                   }}
                   style={[
@@ -1094,7 +1263,7 @@ export default function QuestionBankScreen({ navigation }) {
                   <TouchableOpacity
                     key={tabItem.id}
                     onPress={() => {
-                      Haptics.selectionAsync().catch(() => {});
+                      triggerHaptic('selection');
                       setReviewFilter(tabItem.id);
                     }}
                     style={[styles.revTabBtn, active && [styles.revTabBtnActive, { backgroundColor: theme.card }]]}
@@ -1108,13 +1277,22 @@ export default function QuestionBankScreen({ navigation }) {
             </View>
 
             {visibleRows.length === 0 ? (
-              <View style={[styles.emptyRevBox, { backgroundColor: theme.elevated }]}>
-                <T style={{ fontSize: 12.5, fontWeight: '700', color: theme.muted, textAlign: 'center' }}>
-                  {reviewFilter === 'wrong'
-                    ? 'Tidak ada jawaban salah pada sesi ini!'
-                    : 'Belum ada soal yang masuk kategori filter ini.'}
-                </T>
-              </View>
+              <EmptyState
+                compact
+                icon={reviewFilter === 'wrong' ? 'checkmark-circle-outline' : 'filter-outline'}
+                title={
+                  reviewFilter === 'wrong'
+                    ? 'Tidak ada jawaban salah!'
+                    : 'Belum ada soal di filter ini'
+                }
+                description={
+                  reviewFilter === 'wrong'
+                    ? 'Semua jawabanmu pada sesi ini tepat sasaran.'
+                    : 'Pilih tab Semua untuk melihat seluruh soal dan pembahasan sesi ini.'
+                }
+                actionLabel="Tampilkan Semua Soal"
+                onAction={() => setReviewFilter('all')}
+              />
             ) : (
               visibleRows.map((row) => {
                 const { num, it, chosen, ev, isBlank, isOk } = row;
@@ -1164,27 +1342,75 @@ export default function QuestionBankScreen({ navigation }) {
                         {qMedia.length > 0 ? <QuestionMediaRenderer media={qMedia} /> : null}
                         <QuestionSourceBar item={dispIt} />
 
-                        {/* Review Interaktif ala GO Expert: check/cross pada PG & blok hijau/merah pada Matriks B/S */}
+                        {/* Review Interaktif ala GO Expert: anti-bocor untuk Belum Dijawab */}
                         <QuestionInteractionPanel
                           item={dispIt}
-                          answer={chosen}
-                          checked={true}
-                          evaluation={ev}
-                          mode="review"
+                          answer={isBlank ? null : chosen}
+                          checked={!isBlank}
+                          evaluation={isBlank ? null : ev}
+                          mode={isBlank ? 'locked_unanswered' : 'review'}
                         />
 
-                        {/* Collapsible "Tampilkan Solusi" -> "Solusi :" bersih tanpa LaTeX */}
-                        <SolutionToggleBlock item={dispIt} forcedOpen={allSolutionsOpen} />
-
-                        <View style={styles.revActionRow}>
-                          <TouchableOpacity
-                            onPress={() => askTutorAboutQuestion(dispIt, chosen)}
-                            style={[styles.askTutorMini, { flexDirection: 'row', alignItems: 'center', gap: 5 }]}
+                        {isBlank ? (
+                          <View
+                            style={{
+                              marginTop: 10,
+                              padding: 12,
+                              borderRadius: 12,
+                              borderWidth: 1,
+                              borderStyle: 'dashed',
+                              borderColor: theme.border,
+                              backgroundColor: isDark ? 'rgba(30,41,59,0.65)' : '#F8FAFC',
+                              gap: 10,
+                            }}
                           >
-                            <Ionicons name="chatbubble-ellipses-outline" size={13} color={COLORS.indigoDark} />
-                            <T style={styles.askTutorMiniTxt}>Tanya Soal Ini ke EkoTutor AI</T>
-                          </TouchableOpacity>
-                        </View>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                              <Ionicons name="lock-closed-outline" size={16} color={theme.muted} />
+                              <Text style={{ flex: 1, fontSize: 12.5, fontWeight: '700', color: theme.muted, lineHeight: 18 }}>
+                                Soal ini belum dikerjakan. Jawab terlebih dahulu untuk membuka kunci jawaban &amp; pembahasan.
+                              </Text>
+                            </View>
+                            <TouchableOpacity
+                              onPress={() => {
+                                if (isMixedTryout) {
+                                  setSessionFinished(false);
+                                  setWsMode('latihan');
+                                  setQIndex(num);
+                                  return;
+                                }
+                                openWorkspace(wsSub.code, 'latihan', num);
+                              }}
+                              style={{
+                                alignSelf: 'flex-start',
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                gap: 6,
+                                paddingHorizontal: 12,
+                                paddingVertical: 8,
+                                borderRadius: 10,
+                                backgroundColor: COLORS.green,
+                              }}
+                            >
+                              <Ionicons name="create-outline" size={14} color="#FFFFFF" />
+                              <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>Kerjakan Soal Ini</Text>
+                            </TouchableOpacity>
+                          </View>
+                        ) : (
+                          <>
+                            {/* Collapsible "Tampilkan Solusi" -> "Solusi :" bersih tanpa LaTeX */}
+                            <SolutionToggleBlock item={dispIt} forcedOpen={allSolutionsOpen} />
+
+                            <View style={styles.revActionRow}>
+                              <TouchableOpacity
+                                onPress={() => askTutorAboutQuestion(dispIt, chosen)}
+                                style={[styles.askTutorMini, { flexDirection: 'row', alignItems: 'center', gap: 5 }]}
+                              >
+                                <Ionicons name="chatbubble-ellipses-outline" size={13} color={COLORS.indigoDark} />
+                                <T style={styles.askTutorMiniTxt}>Tanya Soal Ini ke EkoTutor AI</T>
+                              </TouchableOpacity>
+                            </View>
+                          </>
+                        )}
                       </>
                     )}
                   </View>
@@ -1193,52 +1419,97 @@ export default function QuestionBankScreen({ navigation }) {
             )}
           </View>
 
-          {/* 3 Tombol Aksi Utama Bawah */}
-          <View style={[styles.card, { gap: 10, backgroundColor: theme.card, borderColor: theme.border }]}>
+          {/* Zero Dead-End Action Card (Bawah Hasil Pengerjaan HOTS — ramah jempol) */}
+          <AppCard padding="comfortable" style={{ gap: spacing.md }}>
             {wrongNums.length > 0 ? (
-              <TactileButton
-                title={`${tr('Latih Ulang Soal yang Salah')} (${wrongNums.length})`}
-                color={COLORS.amber}
-                borderBottomColor={COLORS.amberDark}
-                onPress={() =>
-                  openWorkspace(wsSub.code, 'latihan', wrongNums[0], { retryWrongQueue: wrongNums })
-                }
-              />
+              <>
+                <AppButton
+                  title={`Bahas ${wrongNums.length} Soal Salah bareng EkoTutor`}
+                  variant="primary"
+                  fullWidth
+                  leftIcon="sparkles-outline"
+                  noTranslate
+                  onPress={() => {
+                    const wrongRows = allItems.filter((r) => !r.isBlank && !r.isOk && r.it);
+                    askTutorAboutWrongBatch(wrongRows);
+                  }}
+                />
+                {nextSub ? (
+                  <AppButton
+                    title={`Lanjut Paket Berikutnya (${nextSub.code})`}
+                    variant="secondary"
+                    fullWidth
+                    rightIcon="arrow-forward"
+                    noTranslate
+                    onPress={() => openWorkspace(nextSub.code, 'latihan', 1)}
+                  />
+                ) : (
+                  <AppButton
+                    title={`Latih Ulang ${wrongNums.length} Soal Salah`}
+                    variant="secondary"
+                    fullWidth
+                    leftIcon="refresh-outline"
+                    noTranslate
+                    onPress={() =>
+                      openWorkspace(wsSub.code, 'latihan', wrongNums[0], { retryWrongQueue: wrongNums })
+                    }
+                  />
+                )}
+                <AppButton
+                  title="Uji Bab Lain"
+                  variant="ghost"
+                  fullWidth
+                  noTranslate
+                  onPress={() => {
+                    if (timerRef.current) clearInterval(timerRef.current);
+                    setScreenMode('list');
+                    setWsSub(null);
+                  }}
+                />
+              </>
             ) : (
-              <TactileButton
-                title={tr('Kerjakan Ulang Sub-Bab Ini')}
-                color={COLORS.indigo}
-                borderBottomColor={COLORS.indigoDark}
-                onPress={() => openWorkspace(wsSub.code, wsMode, 1)}
-              />
+              <>
+                {nextSub ? (
+                  <AppButton
+                    title={`Lanjut Paket Berikutnya (${nextSub.code})`}
+                    variant="primary"
+                    fullWidth
+                    rightIcon="arrow-forward"
+                    noTranslate
+                    onPress={() => openWorkspace(nextSub.code, 'latihan', 1)}
+                  />
+                ) : (
+                  <AppButton
+                    title="Latihan 5 Soal Kilat Berikutnya"
+                    variant="primary"
+                    fullWidth
+                    leftIcon="flash-outline"
+                    noTranslate
+                    onPress={() => openMixedTryout(5, 'Latihan Kilat 5 Soal HOTS')}
+                  />
+                )}
+                <AppButton
+                  title="Uji Bab Lain"
+                  variant="secondary"
+                  fullWidth
+                  leftIcon="library-outline"
+                  noTranslate
+                  onPress={() => {
+                    if (timerRef.current) clearInterval(timerRef.current);
+                    setScreenMode('list');
+                    setWsSub(null);
+                  }}
+                />
+              </>
             )}
-
-            <TactileButton
-              title={tr('Kembali ke Daftar Paket')}
-              color="#64748B"
-              borderBottomColor="#475569"
-              onPress={() => {
-                if (timerRef.current) clearInterval(timerRef.current);
-                setScreenMode('list');
-                setWsSub(null);
-              }}
-            />
-
-            {nextSub && (
-              <TactileButton
-                title={`${tr('Lanjut ke Sub-Bab Berikutnya')} (${nextSub.code})`}
-                color={COLORS.green}
-                borderBottomColor={COLORS.greenDark}
-                onPress={() => openWorkspace(nextSub.code, 'latihan', 1)}
-              />
-            )}
-          </View>
+          </AppCard>
         </View>
       );
     }
 
     return (
       <View style={[styles.root, { backgroundColor: theme.bg }]}>
+        {!embedded ? <StatusBarShield backgroundColor={theme.card} /> : null}
         {/* Workspace Header */}
         <View
           style={[
@@ -1246,7 +1517,7 @@ export default function QuestionBankScreen({ navigation }) {
             {
               backgroundColor: theme.card,
               borderBottomColor: theme.border,
-              paddingTop: topHeaderPad,
+              paddingTop: embedded ? 10 : 10,
             },
           ]}
         >
@@ -1324,7 +1595,7 @@ export default function QuestionBankScreen({ navigation }) {
           )}
         </View>
 
-        <ScrollView contentContainerStyle={[styles.wsScroll, tabletContainerStyle]}>
+        <ScrollView contentContainerStyle={[styles.wsScroll, readingContainerStyle]}>
           {sessionFinished && resultView ? (
             resultView
           ) : (
@@ -1361,7 +1632,7 @@ export default function QuestionBankScreen({ navigation }) {
                   {languageCode !== 'id' && (
                     <TouchableOpacity
                       onPress={() => {
-                        Haptics.selectionAsync().catch(() => {});
+                        triggerHaptic('selection');
                         setShowOriginalId((prev) => !prev);
                       }}
                       style={[
@@ -1388,7 +1659,7 @@ export default function QuestionBankScreen({ navigation }) {
                   )}
                   <TouchableOpacity
                     onPress={() => {
-                      Haptics.selectionAsync().catch(() => {});
+                      triggerHaptic('selection');
                       toggleQuestionFlag(wsSub.code, qIndex);
                     }}
                     style={[
@@ -1409,12 +1680,16 @@ export default function QuestionBankScreen({ navigation }) {
                 </View>
               </View>
 
-              <View style={{ marginTop: 6, marginBottom: 4 }}>
+              <View style={{ marginTop: 6, marginBottom: 4, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+                {(() => {
+                  const parsedStem = extractQuestionCodeTag(stripRawLatex(qItem.stem));
+                  return <QuestionCodeBadge codeTag={parsedStem.codeTag} />;
+                })()}
                 <QuestionMediaBadges item={qItem} maxCount={4} />
               </View>
 
               <Text style={[styles.stemTxt, { color: theme.text, fontSize: fs(14.5), lineHeight: fs(22) }]}>
-                {stripRawLatex(qItem.stem)}
+                {extractQuestionCodeTag(stripRawLatex(qItem.stem)).cleanText}
               </Text>
 
               {/* Stimulus Visual tepat di bawah stem: Gambar (+Zoom), Tabel, Grafik/Kurva SVG, Diagram */}
@@ -1428,7 +1703,7 @@ export default function QuestionBankScreen({ navigation }) {
                 item={qItem}
                 answer={pendingOption}
                 onChangeAnswer={(nextVal) => {
-                  Haptics.selectionAsync().catch(() => {});
+                  triggerHaptic('selection');
                   setPendingOption(nextVal);
                   if (wsMode === 'tryout') {
                     setExamAnswers((prev) => ({ ...prev, [qIndex]: nextVal }));
@@ -1512,14 +1787,11 @@ export default function QuestionBankScreen({ navigation }) {
                         color={COLORS.indigo}
                         borderBottomColor={COLORS.indigoDark}
                         style={{ minWidth: 96 }}
+                        haptic={false}
                         onPress={() => {
                           const graded = autoGradePendingLatihan();
                           if (graded) {
-                            Haptics.notificationAsync(
-                              graded.isCorrect
-                                ? Haptics.NotificationFeedbackType.Success
-                                : Haptics.NotificationFeedbackType.Error
-                            ).catch(() => {});
+                            triggerHaptic(graded.isCorrect ? 'success' : 'error');
                           }
                         }}
                       />
@@ -1529,6 +1801,7 @@ export default function QuestionBankScreen({ navigation }) {
                       color={COLORS.green}
                       borderBottomColor={COLORS.greenDark}
                       style={{ flex: 1 }}
+                      haptic={false}
                       onPress={requestFinishSession}
                     />
                   </>
@@ -1539,6 +1812,7 @@ export default function QuestionBankScreen({ navigation }) {
                     borderBottomColor={revealed ? COLORS.indigoDark : COLORS.greenDark}
                     disabled={!revealed && !canSubmitNow}
                     style={{ flex: 1 }}
+                    haptic={revealed}
                     onPress={() => {
                       if (revealed) {
                         handleNextStep();
@@ -1546,11 +1820,7 @@ export default function QuestionBankScreen({ navigation }) {
                       }
                       const graded = autoGradePendingLatihan();
                       if (graded) {
-                        Haptics.notificationAsync(
-                          graded.isCorrect
-                            ? Haptics.NotificationFeedbackType.Success
-                            : Haptics.NotificationFeedbackType.Error
-                        ).catch(() => {});
+                        triggerHaptic(graded.isCorrect ? 'success' : 'error');
                       }
                     }}
                   />
@@ -1653,6 +1923,27 @@ export default function QuestionBankScreen({ navigation }) {
                   style={{ marginTop: 14 }}
                   onPress={requestFinishSession}
                 />
+                {!isMixedTryout ? (
+                  <TouchableOpacity
+                    onPress={handleResetPackageProgress}
+                    style={{
+                      marginTop: 10,
+                      paddingVertical: 10,
+                      borderRadius: 12,
+                      borderWidth: 1,
+                      borderColor: theme.border,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexDirection: 'row',
+                      gap: 6,
+                    }}
+                  >
+                    <Ionicons name="refresh-outline" size={15} color="#DC2626" />
+                    <Text style={{ fontWeight: '800', fontSize: 12.5, color: '#DC2626' }}>
+                      Ulangi Paket dari Awal
+                    </Text>
+                  </TouchableOpacity>
+                ) : null}
               </ScrollView>
             </View>
           </View>
@@ -1695,6 +1986,7 @@ export default function QuestionBankScreen({ navigation }) {
                   color={COLORS.green}
                   borderBottomColor={COLORS.greenDark}
                   size="sm"
+                  haptic={false}
                   style={{ flex: 1 }}
                   onPress={() => finalizeSubchapterSession(false, confirmFinishModal.extraItem)}
                 />
@@ -1702,6 +1994,60 @@ export default function QuestionBankScreen({ navigation }) {
             </View>
           </View>
         </Modal>
+
+        {/* Peak-End Celebration Modal setelah menyelesaikan paket / preset Bank Soal HOTS */}
+        <CelebrationModal
+          visible={Boolean(hotsCelebration)}
+          kind={hotsCelebration?.streakProtectedNow ? 'streak' : 'hots'}
+          title={hotsCelebration?.title || 'Sesi HOTS Selesai!'}
+          subtitle={hotsCelebration?.subtitle || ''}
+          xpEarned={hotsCelebration?.xpEarned || 0}
+          correctCount={hotsCelebration?.correctCount || 0}
+          totalCount={hotsCelebration?.totalCount || 0}
+          accuracyPct={hotsCelebration?.accuracyPct}
+          durationSec={hotsCelebration?.durationSec || 0}
+          streak={Math.max(1, Number(unifiedProgress?.streak ?? state?.user?.streak) || 0)}
+          streakProtectedNow={Boolean(hotsCelebration?.streakProtectedNow)}
+          seasonXp={Number(seasonState?.seasonXp ?? state?.user?.seasonXp) || 0}
+          characterName={solunaName}
+          primaryActionLabel={
+            (hotsCelebration?.wrongCount || 0) > 0
+              ? `Bahas ${hotsCelebration.wrongCount} Soal Salah bareng EkoTutor`
+              : nextSub
+                ? `Lanjut Paket (${nextSub.code})`
+                : 'Latihan 5 Soal Kilat'
+          }
+          primaryActionIcon={(hotsCelebration?.wrongCount || 0) > 0 ? 'sparkles-outline' : 'arrow-forward'}
+          onPrimaryAction={() => {
+            const snap = hotsCelebration;
+            setHotsCelebration(null);
+            if (!snap) return;
+            if ((snap.wrongCount || 0) > 0) {
+              const wrongRows = (wsIndices.length ? wsIndices : Array.from({ length: wsSub?.questionCount || 0 }, (_, i) => i + 1))
+                .map((num) => ({ num, it: loadedItems[num] || (wsSub ? getMergedInstantQuestion(wsSub.code, num) : null) }))
+                .filter((r) => {
+                  if (!r.it) return false;
+                  const att = isMixedTryout ? null : attemptsBag[wsSub?.code]?.[String(r.num)];
+                  const ans = isMixedTryout ? examAnswers[r.num] : (att?.answerPayload ?? att?.selected);
+                  if (ans === null || ans === undefined || ans === -1) return false;
+                  const ev = evaluateQuestionAnswer(r.it, ans);
+                  return ev?.isValid ? !ev.isCorrect : !att?.isCorrect;
+                });
+              if (wrongRows.length > 0) {
+                askTutorAboutWrongBatch(wrongRows);
+                return;
+              }
+            }
+            if (nextSub) {
+              openWorkspace(nextSub.code, 'latihan', 1);
+            } else {
+              openMixedTryout(5, 'Latihan Kilat 5 Soal HOTS');
+            }
+          }}
+          secondaryActionLabel="Lihat Review Jawaban"
+          onSecondaryAction={() => setHotsCelebration(null)}
+          onClose={() => setHotsCelebration(null)}
+        />
       </View>
     );
   }
@@ -1731,271 +2077,187 @@ export default function QuestionBankScreen({ navigation }) {
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
-      {/* Dedicated Android Edge-to-Edge Safe Area Bar (mencegah header bertabrakan dengan jam status bar) */}
-      <View style={{ height: safeTopInset + 4, backgroundColor: theme.bg }} />
+      {!embedded ? <StatusBarShield backgroundColor={theme.bg} /> : null}
       <ScrollView
         contentContainerStyle={[
           styles.scroll,
           tabletContainerStyle,
-          { paddingTop: 10, paddingBottom: bottomScrollPad + 12 },
+          { paddingTop: 12, paddingBottom: bottomScrollPad + 12 },
         ]}
       >
-        {/* Header & Area Filter Lengkap (Kelas 10/11/12 · Sumber · Format · Bintang 1–5) */}
-        <View style={[styles.topCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
-          <View style={styles.rowBetween}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
-              <View style={[styles.titleIconBadge, { backgroundColor: theme.isDark ? 'rgba(16,185,129,0.18)' : '#ECFDF5' }]}>
-                <Ionicons name="library-outline" size={18} color="#059669" />
-              </View>
-              <Text style={[styles.pageTitle, { color: theme.text, marginTop: 0, fontSize: fs(18.5), flexShrink: 1 }]} numberOfLines={2}>
-                {t('qb.heroTitle', { grade: activeGrade })}
-              </Text>
-            </View>
-            <View style={[styles.globalProgressPill, { backgroundColor: theme.accentSoft, borderColor: theme.isDark ? 'rgba(52,211,153,0.35)' : '#A7F3D0' }]}>
-              <Text style={[styles.globalProgressTxt, { color: theme.accentDark, fontSize: fs(11.5) }]} numberOfLines={1}>
-                {`${globalStats.attempted}/${globalStats.total} ${t('qb.doneWord')}`}
-              </Text>
-            </View>
-          </View>
-
-          <Text style={[styles.pageSub, { color: theme.muted }]} numberOfLines={2}>
-            {gradePillTxt}
-          </Text>
-
-          {/* Pemilih Kelas 10 / 11 / 12 (Total 840 Soal Unik) */}
-          <View style={styles.gradeSwitcherRow}>
-            {[10, 11, 12].map((g) => {
-              const active = activeGrade === g;
-              return (
-                <TouchableOpacity
-                  key={g}
-                  onPress={() => {
-                    Haptics.selectionAsync().catch(() => {});
-                    setSelectedGrade(g);
-                  }}
-                  style={[
-                    styles.gradeSwitchPill,
-                    {
-                      backgroundColor: active ? COLORS.greenDark : theme.elevated,
-                      borderColor: active ? COLORS.greenDark : theme.border,
-                    },
-                  ]}
-                >
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: active ? '#FFFFFF' : theme.textSecondary }}>
-                    {t('common.gradeLabel', { grade: g })}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-
-          {/* Baris Filter 1: Paket + Tingkat Kesulitan (LOTS/MOTS/HOTS & 1-5 stars) */}
-          <View style={styles.compactFilterRow}>
-            <TouchableOpacity
-              onPress={() => setFilterModalOpen(true)}
-              style={[styles.pkgTriggerChip, { backgroundColor: theme.elevated, borderColor: theme.border }]}
-            >
-              <Ionicons name="funnel-outline" size={14} color={theme.accentDark} />
-              <Text style={[styles.pkgTriggerTxt, { color: theme.text }]} numberOfLines={1}>
-                {shortPkgLabel}
-              </Text>
-              <Ionicons name="chevron-down" size={14} color={theme.muted} />
-            </TouchableOpacity>
-
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={{ flex: 1 }}
-              contentContainerStyle={{ paddingRight: 18, gap: 6, alignItems: 'center' }}
-            >
-              {DIFFICULTY_FILTERS.map((d) => {
-                const active = difficultyFilter === d.id;
-                return (
-                  <TouchableOpacity
-                    key={d.id}
-                    onPress={() => {
-                      Haptics.selectionAsync().catch(() => {});
-                      setDifficultyFilter(d.id);
-                      if (screenMode === 'recap') setScreenMode('list');
-                    }}
-                    style={[
-                      styles.diffChip,
-                      {
-                        backgroundColor: active ? COLORS.greenDark : theme.elevated,
-                        borderColor: active ? COLORS.greenDark : theme.border,
-                      },
-                    ]}
-                  >
-                    <Text style={{ fontSize: 11.5, fontWeight: '700', color: active ? '#FFFFFF' : theme.textSecondary }}>
-                      {d.id === 'all' ? t('qb.allLevels') : tr(d.label)}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          </View>
-
-          {/* Baris Filter 2: Format Soal (Semua · PG · Tabel · Grafik & Diagram · Matriks B/S) */}
-          <View style={[styles.sourceBarWrap, { borderTopColor: theme.border }]}>
-            <Text style={[styles.sourceLabelTxt, { color: theme.muted }]}>{t('qb.formatLabel')}</Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ paddingRight: 16, gap: 6 }}
-            >
-              {FORMAT_FILTERS.map((ff) => {
-                const active = formatFilter === ff.id;
-                return (
-                  <TouchableOpacity
-                    key={ff.id}
-                    onPress={() => {
-                      Haptics.selectionAsync().catch(() => {});
-                      setFormatFilter(ff.id);
-                      if (screenMode === 'recap') setScreenMode('list');
-                    }}
-                    style={[
-                      styles.diffChip,
-                      {
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: 4,
-                        backgroundColor: active ? theme.indigo : theme.elevated,
-                        borderColor: active ? theme.indigo : theme.border,
-                      },
-                    ]}
-                  >
-                    <Ionicons name={ff.icon} size={12} color={active ? '#FFFFFF' : theme.muted} />
-                    <Text style={{ fontSize: 11.5, fontWeight: '700', color: active ? '#FFFFFF' : theme.textSecondary }}>
-                      {formatLabelById[ff.id] || ff.label}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          </View>
-
-          {/* Baris Filter 3: Sumber Soal (Semua · Buku Paket · Arsip Internet · Adaptif AI) */}
-          <View style={[styles.sourceBarWrap, { borderTopColor: theme.border }]}>
-            <Text style={[styles.sourceLabelTxt, { color: theme.muted }]}>{t('qb.sourceLabel')}</Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ paddingRight: 16, gap: 6 }}
-            >
-              {SOURCE_FILTERS.map((sf) => {
-                const active = sourceFilter === sf.id;
-                const cnt = gradeSourceCounts[sf.id] ?? 0;
-                return (
-                  <TouchableOpacity
-                    key={sf.id}
-                    onPress={() => {
-                      Haptics.selectionAsync().catch(() => {});
-                      setSourceFilter(sf.id);
-                      if (screenMode === 'recap') setScreenMode('list');
-                    }}
-                    style={[
-                      styles.sourceTabPill,
-                      active && [
-                        styles.sourceTabPillActive,
-                        { backgroundColor: theme.accentSoft, borderBottomColor: COLORS.greenDark },
-                      ],
-                    ]}
-                  >
-                    <Ionicons
-                      name={sf.icon}
-                      size={13}
-                      color={active ? theme.accentDark : theme.muted}
-                    />
-                    <Text
-                      style={{
-                        fontSize: 12,
-                        fontWeight: active ? '800' : '600',
-                        color: active ? theme.accentDark : theme.textSecondary,
-                      }}
-                    >
-                      {sourceLabelById[sf.id] || sf.short}
-                    </Text>
-                    <Text
-                      style={{
-                        fontSize: 11,
-                        fontWeight: '700',
-                        color: active ? theme.accentDark : theme.faint,
-                      }}
-                    >
-                      {cnt}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          </View>
+        {/* Strip Ringkas Mulai Cepat: Kilat 5 Soal & Lanjut Paket (daftar paket langsung terlihat!) */}
+        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+          <AppButton
+            title="Kilat 5 Soal"
+            variant="secondary"
+            size="sm"
+            leftIcon="flash-outline"
+            noTranslate
+            onPress={() => openMixedTryout(5, 'Latihan Kilat 5 Soal HOTS')}
+            style={{ flex: 1 }}
+          />
+          <AppButton
+            title="Lanjut Paket"
+            variant="primary"
+            size="sm"
+            leftIcon="play"
+            noTranslate
+            onPress={() => {
+              if (activeResumeSub) {
+                openWorkspace(activeResumeSub.code, 'latihan');
+              } else {
+                openMixedTryout(5, 'Latihan Kilat 5 Soal HOTS');
+              }
+            }}
+            style={{ flex: 1 }}
+          />
         </View>
 
-        {/* 3 Quick Hub Mode Latihan (Responsif 3 Kolom di Tablet, Horizontal Scroll di HP) */}
-        <ScrollView
-          horizontal={!isTablet}
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={
-            isTablet
-              ? { flexDirection: 'row', gap: 10, paddingVertical: 2 }
-              : [styles.hubScroll, { paddingRight: 16 }]
-          }
+        {/* 1 Baris Kontrol Ringkas (Terkunci ke Kelas Akun): Info Progres kiri + Filter, Tryout, Rekap kanan */}
+        <View
+          style={[
+            styles.topCard,
+            {
+              backgroundColor: theme.card,
+              borderColor: theme.border,
+              paddingHorizontal: 12,
+              paddingVertical: 10,
+              gap: 0,
+            },
+          ]}
         >
-          <TouchableOpacity
-            onPress={() => {
-              setScreenMode('list');
-              const pk = PACKAGE_MAP.get(defaultOpenPkg);
-              setOpenPackages((prev) => ({ ...prev, [defaultOpenPkg]: true }));
-              if (pk?.chapters?.[0]) setOpenChapters((prev) => ({ ...prev, [pk.chapters[0].code]: true }));
-              Haptics.selectionAsync().catch(() => {});
-            }}
-            style={[styles.hubCard, isTablet && { flex: 1, width: undefined }, { backgroundColor: theme.card, borderColor: theme.border }]}
-          >
-            <View style={[styles.hubIconCircle, { backgroundColor: theme.isDark ? 'rgba(16,185,129,0.18)' : '#ECFDF5' }]}>
-              <Ionicons name="book-outline" size={19} color="#059669" />
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            {/* Info Progres Kelas Aktif (Terkunci otomatis mengikuti kelas akun siswa) */}
+            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+              <Text
+                style={[typography.label, typography.tabularNums, { color: theme.text, fontWeight: '800', fontSize: 12.5 }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.86}
+              >
+                {filteredPackages.length > 1
+                  ? `Kelas ${activeGrade} · ${filteredPackages.length} Paket`
+                  : `Kelas ${activeGrade}`}
+              </Text>
+              <Text
+                style={[typography.caption, typography.tabularNums, { color: theme.muted, fontWeight: '600', fontSize: 11 }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.84}
+              >
+                {`${globalStats.attempted}/${globalStats.total} selesai · ${globalStats.acc}%`}
+              </Text>
             </View>
-            <Text style={[styles.hubTitle, { color: theme.text }]}>{t('qb.hubDrillTitle')}</Text>
-            <Text style={[styles.hubSub, { color: theme.muted }]}>{t('qb.drillSubShort')}</Text>
-          </TouchableOpacity>
 
-          <TouchableOpacity
-            onPress={() => {
-              setTryoutPickerOpen(true);
-              Haptics.selectionAsync().catch(() => {});
-            }}
-            style={[styles.hubCard, isTablet && { flex: 1, width: undefined }, { backgroundColor: theme.card, borderColor: theme.border }]}
-          >
-            <View style={[styles.hubIconCircle, { backgroundColor: theme.isDark ? 'rgba(245,158,11,0.18)' : '#FEF3C7' }]}>
-              <Ionicons name="timer-outline" size={19} color="#D97706" />
-            </View>
-            <Text style={[styles.hubTitle, { color: theme.text }]}>{t('qb.examSimTitle')}</Text>
-            <Text style={[styles.hubSub, { color: theme.muted }]}>{t('qb.examSimSub')}</Text>
-          </TouchableOpacity>
+            {/* 3 Tombol Aksi Ringkas: Filter, Tryout, Rekap */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 0 }}>
+              <TouchableOpacity
+                onPress={openFilterSheet}
+                hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}
+                accessibilityRole="button"
+                accessibilityLabel="Buka Filter Bank Soal HOTS"
+                style={{
+                  minHeight: 36,
+                  paddingHorizontal: 9,
+                  borderRadius: 10,
+                  borderWidth: 1,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 4,
+                  backgroundColor: activeFilterCount > 0 ? theme.accentSoft : theme.elevated,
+                  borderColor: activeFilterCount > 0 ? theme.accent : theme.border,
+                }}
+              >
+                <Ionicons
+                  name="options-outline"
+                  size={13.5}
+                  color={activeFilterCount > 0 ? theme.accent : theme.text}
+                />
+                <Text
+                  style={{
+                    fontSize: 11.5,
+                    fontWeight: '800',
+                    color: activeFilterCount > 0 ? theme.accent : theme.text,
+                  }}
+                  numberOfLines={1}
+                >
+                  {activeFilterCount > 0 ? `Filter (${activeFilterCount})` : 'Filter'}
+                </Text>
+              </TouchableOpacity>
 
-          <TouchableOpacity
-            onPress={() => {
-              setRecapPkgCode(null);
-              setScreenMode(screenMode === 'recap' ? 'list' : 'recap');
-              Haptics.selectionAsync().catch(() => {});
-            }}
-            style={[
-              styles.hubCard,
-              isTablet && { flex: 1, width: undefined },
-              { backgroundColor: theme.card, borderColor: theme.border },
-              screenMode === 'recap' && { borderColor: COLORS.greenDark, backgroundColor: theme.accentSoft },
-            ]}
-          >
-            <View style={[styles.hubIconCircle, { backgroundColor: theme.isDark ? 'rgba(37,99,235,0.18)' : '#EFF6FF' }]}>
-              <Ionicons name="bar-chart-outline" size={19} color="#2563EB" />
+              <TouchableOpacity
+                onPress={() => {
+                  triggerHaptic('selection');
+                  setTryoutPickerOpen(true);
+                }}
+                hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}
+                accessibilityRole="button"
+                accessibilityLabel="Buka Simulasi Tryout"
+                style={{
+                  minHeight: 36,
+                  paddingHorizontal: 9,
+                  borderRadius: 10,
+                  borderWidth: 1,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 4,
+                  backgroundColor: theme.goldSoft || theme.amberSoft,
+                  borderColor: theme.goldBorder || '#FDE68A',
+                }}
+              >
+                <Ionicons name="timer-outline" size={13.5} color={theme.isDark ? theme.gold : '#B45309'} />
+                <Text
+                  style={{
+                    fontSize: 11.5,
+                    fontWeight: '800',
+                    color: theme.isDark ? theme.gold : '#B45309',
+                  }}
+                  numberOfLines={1}
+                >
+                  Tryout
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => {
+                  triggerHaptic('selection');
+                  setRecapPkgCode(null);
+                  setScreenMode(screenMode === 'recap' ? 'list' : 'recap');
+                }}
+                hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}
+                accessibilityRole="button"
+                accessibilityLabel="Buka Rekap Progres Bank Soal"
+                style={{
+                  minHeight: 36,
+                  paddingHorizontal: 9,
+                  borderRadius: 10,
+                  borderWidth: 1,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 4,
+                  backgroundColor: screenMode === 'recap' ? theme.accent : theme.elevated,
+                  borderColor: screenMode === 'recap' ? theme.accent : theme.border,
+                }}
+              >
+                <Ionicons
+                  name="bar-chart-outline"
+                  size={13.5}
+                  color={screenMode === 'recap' ? theme.onAccent : theme.textSecondary}
+                />
+                <Text
+                  style={{
+                    fontSize: 11.5,
+                    fontWeight: '800',
+                    color: screenMode === 'recap' ? theme.onAccent : theme.textSecondary,
+                  }}
+                  numberOfLines={1}
+                >
+                  {globalStats.wrong > 0 ? `Salah (${globalStats.wrong})` : 'Rekap'}
+                </Text>
+              </TouchableOpacity>
             </View>
-            <Text style={[styles.hubTitle, { color: theme.text }]}>{t('qb.recapShortTitle')}</Text>
-            <Text style={[styles.hubSub, { color: theme.muted }]}>
-              {globalStats.wrong > 0
-                ? t('qb.wrongReadyRetry', { count: globalStats.wrong })
-                : t('qb.accuracyXp', { acc: globalStats.acc, xp: globalStats.xpEarned })}
-            </Text>
-          </TouchableOpacity>
-        </ScrollView>
+          </View>
+        </View>
 
         {screenMode === 'recap' ? (
           <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
@@ -2023,37 +2285,70 @@ export default function QuestionBankScreen({ navigation }) {
             <Text style={[styles.sectionH, { color: theme.text, marginTop: 14, marginBottom: 8 }]}>
               {t('mobile.qbWrongList')} ({globalStats.wrongList.length})
             </Text>
-            {globalStats.wrongList.length === 0 ? (
-              <Text style={{ fontSize: 13, color: theme.muted, fontWeight: '600' }}>
-                {t('qb.recapWeaknessSub')}
-              </Text>
-            ) : (
-              globalStats.wrongList
+            {(() => {
+              const filteredWrong = globalStats.wrongList
                 .filter((w) => !recapPkgCode || w.packageCode === recapPkgCode)
-                .slice(0, 15)
-                .map((w) => (
-                  <View key={`${w.subchapterCode}-${w.questionIndex}`} style={[styles.wrongRow, { borderBottomColor: theme.border }]}>
-                    <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text style={{ fontWeight: '900', fontSize: 13, color: theme.text }}>
-                        ({w.subchapterCode}) #{w.questionIndex}
-                      </Text>
-                      <Text style={{ fontSize: 11.5, color: theme.muted }} numberOfLines={1}>
-                        {getDynamicText(`qb:sub:${w.subchapterCode}:t`, w.title, { lang: languageCode, autoQueue: true })} · {t('common.yourAnswer')}: {LETTERS[w.selected] || '-'}
-                      </Text>
-                    </View>
-                    <TouchableOpacity
-                      onPress={() => openWorkspace(w.subchapterCode, 'latihan', w.questionIndex)}
-                      style={styles.retryPill}
-                    >
-                      <Text style={{ color: '#fff', fontWeight: '900', fontSize: 11.5 }}>{t('qb.practiceAgainBtn')}</Text>
-                    </TouchableOpacity>
+                .slice(0, 15);
+              if (filteredWrong.length === 0) {
+                return (
+                  <EmptyState
+                    compact
+                    mascotMood="cheering"
+                    icon="checkmark-circle-outline"
+                    title="Belum ada catatan soal salah"
+                    description={t('qb.recapWeaknessSub')}
+                    actionLabel="Pilih Paket Soal"
+                    onAction={() => setScreenMode('list')}
+                  />
+                );
+              }
+              return filteredWrong.map((w) => (
+                <View key={`${w.subchapterCode}-${w.questionIndex}`} style={[styles.wrongRow, { borderBottomColor: theme.border }]}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={{ fontWeight: '900', fontSize: 13, color: theme.text }}>
+                      ({w.subchapterCode}) #{w.questionIndex}
+                    </Text>
+                    <Text style={{ fontSize: 11.5, color: theme.muted }} numberOfLines={1}>
+                      {getDynamicText(`qb:sub:${w.subchapterCode}:t`, w.title, { lang: languageCode, autoQueue: true })} · {t('common.yourAnswer')}: {LETTERS[w.selected] || '-'}
+                    </Text>
                   </View>
-                ))
-            )}
+                  <TouchableOpacity
+                    onPress={() => openWorkspace(w.subchapterCode, 'latihan', w.questionIndex)}
+                    style={styles.retryPill}
+                  >
+                    <Text style={{ color: '#fff', fontWeight: '900', fontSize: 11.5 }}>{t('qb.practiceAgainBtn')}</Text>
+                  </TouchableOpacity>
+                </View>
+              ));
+            })()}
           </View>
+        ) : filteredPackages.length === 0 ? (
+          <AppCard padding="comfortable">
+            <EmptyState
+              compact
+              icon="funnel-outline"
+              title="Tidak ada soal pada filter ini"
+              description="Reset kombinasi filter untuk melihat seluruh paket Bank Soal HOTS kelasmu."
+              actionLabel="Reset Semua Filter"
+              onAction={() => {
+                setFilterId('all');
+                setSourceFilter('all');
+                setFormatFilter('all');
+                setDifficultyFilter('all');
+              }}
+              secondaryActionLabel="Mulai 5 Soal Kilat"
+              onSecondaryAction={() => {
+                setFilterId('all');
+                setSourceFilter('all');
+                setFormatFilter('all');
+                setDifficultyFilter('all');
+                openMixedTryout(5, 'Latihan Kilat 5 Soal HOTS');
+              }}
+            />
+          </AppCard>
         ) : (
-          /* 3-Level Accordion: Paket -> Bab -> Sub-Bab */
-          <View style={{ gap: 12 }}>
+          /* 3-Level Accordion: Paket -> Bab -> Sub-Bab (2-col on Tablet when collapsed, full-width when expanded) */
+          <View style={isTablet ? { flexDirection: 'row', flexWrap: 'wrap', gap: 12 } : { gap: 12 }}>
             {filteredPackages.map((pkg) => {
               let pkgAtt = 0;
               let pkgTot = 0;
@@ -2064,7 +2359,7 @@ export default function QuestionBankScreen({ navigation }) {
                   pkgTot += s.total;
                 })
               );
-              const totalDisplay = (filterId === 'accounting_quant' || difficultyFilter !== 'all' || sourceFilter !== 'all' || formatFilter !== 'all') ? pkgTot : pkg.totalQuestions;
+              const totalDisplay = pkgTot;
               const pct = totalDisplay > 0 ? Math.min(100, Math.round((pkgAtt / totalDisplay) * 100)) : 0;
               const isOpen = Boolean(openPackages[pkg.code]);
 
@@ -2073,6 +2368,7 @@ export default function QuestionBankScreen({ navigation }) {
                   key={pkg.code}
                   style={[
                     styles.pkgCard,
+                    isTablet && !isOpen ? { width: '48.8%' } : { width: '100%' },
                     { backgroundColor: theme.card, borderColor: theme.border },
                     isOpen && { borderColor: pkg.tone },
                   ]}
@@ -2080,7 +2376,7 @@ export default function QuestionBankScreen({ navigation }) {
                   <TouchableOpacity
                     activeOpacity={0.8}
                     onPress={() => {
-                      Haptics.selectionAsync().catch(() => {});
+                      triggerHaptic('selection');
                       setOpenPackages((prev) => ({ ...prev, [pkg.code]: !prev[pkg.code] }));
                     }}
                     style={styles.pkgHead}
@@ -2149,7 +2445,7 @@ export default function QuestionBankScreen({ navigation }) {
                           >
                             <TouchableOpacity
                               onPress={() => {
-                                Haptics.selectionAsync().catch(() => {});
+                                triggerHaptic('selection');
                                 setOpenChapters((prev) => ({ ...prev, [ch.code]: !prev[ch.code] }));
                               }}
                               style={styles.chapHead}
@@ -2186,7 +2482,7 @@ export default function QuestionBankScreen({ navigation }) {
                                   return (
                                     <TouchableOpacity
                                       key={sc.code}
-                                      onPress={() => openWorkspace(sc.code, 'latihan', 1)}
+                                      onPress={() => openWorkspace(sc.code, 'latihan', null)}
                                       style={[styles.subRow, { borderBottomColor: theme.border }]}
                                     >
                                       <View style={{ flex: 1, minWidth: 0 }}>
@@ -2273,39 +2569,251 @@ export default function QuestionBankScreen({ navigation }) {
         )}
       </ScrollView>
 
-      {/* Filter Paket Modal */}
-      <Modal visible={filterModalOpen} transparent animationType="fade" onRequestClose={() => setFilterModalOpen(false)}>
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, { backgroundColor: theme.card }]}>
-            <Text style={{ fontWeight: '900', fontSize: 16, color: theme.text, marginBottom: 10 }}>
-              {t('qb.filterPackageLabel')} · {t('common.gradeLabel', { grade: activeGrade })}
-            </Text>
-            {gradeFilterOptions.map((opt) => (
+      {/* Bottom Sheet Filter Lengkap (flexWrap: 'wrap'; centered 540dp dialog on Tablet) */}
+      <Modal visible={filterModalOpen} transparent animationType={isTablet ? 'fade' : 'slide'} onRequestClose={() => setFilterModalOpen(false)}>
+        <View style={[styles.modalBackdrop, { justifyContent: isTablet ? 'center' : 'flex-end', padding: isTablet ? 24 : 0 }]}>
+          {!isTablet ? <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={() => setFilterModalOpen(false)} /> : null}
+          <View
+            style={{
+              backgroundColor: theme.surfaceElevated || theme.card,
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              borderBottomLeftRadius: isTablet ? 24 : 0,
+              borderBottomRightRadius: isTablet ? 24 : 0,
+              borderWidth: isTablet ? 1 : 0,
+              borderTopWidth: 1,
+              borderColor: theme.border,
+              maxHeight: '84%',
+              maxWidth: isTablet ? 540 : undefined,
+              width: '100%',
+              alignSelf: 'center',
+              paddingTop: 12,
+              paddingBottom: isTablet ? 16 : Math.max(insets.bottom, 16),
+            }}
+          >
+            {/* Sheet Handle + Header */}
+            <View style={{ alignItems: 'center', marginBottom: 8 }}>
+              <View style={{ width: 40, height: 4, borderRadius: 99, backgroundColor: theme.borderStrong || theme.border }} />
+            </View>
+            <View style={[styles.rowBetween, { paddingHorizontal: 20, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: theme.borderSubtle || theme.border }]}>
+              <Text style={[typography.h3, { color: theme.text }]}>
+                {`Filter Bank Soal · Kelas ${activeGrade}`}
+              </Text>
               <TouchableOpacity
-                key={opt.id}
+                onPress={() => setFilterModalOpen(false)}
+                style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: theme.bgSoft || theme.elevated, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <Ionicons name="close" size={19} color={theme.text} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView
+              contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 16, gap: 18 }}
+              showsVerticalScrollIndicator={false}
+            >
+              {/* 1. Paket */}
+              <View style={{ gap: 8 }}>
+                <Text style={[typography.label, { color: theme.text, fontWeight: '800' }]}>Paket Soal</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                  {gradeFilterOptions.map((opt) => {
+                    const active = draftFilterId === opt.id;
+                    return (
+                      <TouchableOpacity
+                        key={opt.id}
+                        onPress={() => {
+                          triggerHaptic('selection');
+                          setDraftFilterId(opt.id);
+                        }}
+                        style={{
+                          paddingHorizontal: 12,
+                          paddingVertical: 9,
+                          borderRadius: 12,
+                          borderWidth: 1.5,
+                          backgroundColor: active ? theme.accentSoft : theme.elevated,
+                          borderColor: active ? theme.accent : theme.border,
+                        }}
+                      >
+                        <Text style={{ fontSize: 12.5, fontWeight: '700', color: active ? theme.accent : theme.text }}>
+                          {opt.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+
+              {/* 2. Level Kesulitan (LOTS / MOTS / HOTS) */}
+              <View style={{ gap: 8 }}>
+                <Text style={[typography.label, { color: theme.text, fontWeight: '800' }]}>Level Kesulitan</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                  {DIFFICULTY_FILTERS.map((d) => {
+                    const active = draftDifficulty === d.id;
+                    return (
+                      <TouchableOpacity
+                        key={d.id}
+                        onPress={() => {
+                          triggerHaptic('selection');
+                          setDraftDifficulty(d.id);
+                        }}
+                        style={{
+                          paddingHorizontal: 12,
+                          paddingVertical: 9,
+                          borderRadius: 12,
+                          borderWidth: 1.5,
+                          backgroundColor: active ? theme.accentSoft : theme.elevated,
+                          borderColor: active ? theme.accent : theme.border,
+                        }}
+                      >
+                        <Text style={{ fontSize: 12.5, fontWeight: '700', color: active ? theme.accent : theme.text }}>
+                          {d.id === 'all' ? 'Semua Level' : d.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+
+              {/* 3. Format Soal (Pilihan Ganda / Tabel / Grafik & Kurva / Matriks B/S) */}
+              <View style={{ gap: 8 }}>
+                <Text style={[typography.label, { color: theme.text, fontWeight: '800' }]}>Format Soal</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                  {FORMAT_FILTERS.map((ff) => {
+                    const active = draftFormat === ff.id;
+                    const cleanLabel =
+                      ff.id === 'pg'
+                        ? 'Pilihan Ganda'
+                        : ff.id === 'visual'
+                          ? 'Grafik & Kurva'
+                          : ff.id === 'table'
+                            ? 'Tabel'
+                            : ff.id === 'matrix_tf'
+                              ? 'Matriks B/S'
+                              : 'Semua Format';
+                    return (
+                      <TouchableOpacity
+                        key={ff.id}
+                        onPress={() => {
+                          triggerHaptic('selection');
+                          setDraftFormat(ff.id);
+                        }}
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 6,
+                          paddingHorizontal: 12,
+                          paddingVertical: 9,
+                          borderRadius: 12,
+                          borderWidth: 1.5,
+                          backgroundColor: active ? theme.accentSoft : theme.elevated,
+                          borderColor: active ? theme.accent : theme.border,
+                        }}
+                      >
+                        <Ionicons name={ff.icon} size={14} color={active ? theme.accent : theme.muted} />
+                        <Text style={{ fontSize: 12.5, fontWeight: '700', color: active ? theme.accent : theme.text }}>
+                          {cleanLabel}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+
+              {/* 4. Sumber Soal (Buku Paket / Arsip Internet / Adaptif AI) */}
+              <View style={{ gap: 8 }}>
+                <Text style={[typography.label, { color: theme.text, fontWeight: '800' }]}>Sumber Soal</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                  {SOURCE_FILTERS.map((sf) => {
+                    const active = draftSource === sf.id;
+                    const cnt = gradeSourceCounts[sf.id] ?? 0;
+                    const cleanSource =
+                      sf.id === 'textbook'
+                        ? 'Buku Paket'
+                        : sf.id === 'internet_archive'
+                          ? 'Arsip Internet'
+                          : sf.id === 'ai_generated'
+                            ? 'Adaptif AI'
+                            : 'Semua Sumber';
+                    return (
+                      <TouchableOpacity
+                        key={sf.id}
+                        onPress={() => {
+                          triggerHaptic('selection');
+                          setDraftSource(sf.id);
+                        }}
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 6,
+                          paddingHorizontal: 12,
+                          paddingVertical: 9,
+                          borderRadius: 12,
+                          borderWidth: 1.5,
+                          backgroundColor: active ? theme.accentSoft : theme.elevated,
+                          borderColor: active ? theme.accent : theme.border,
+                        }}
+                      >
+                        <Ionicons name={sf.icon} size={14} color={active ? theme.accent : theme.muted} />
+                        <Text style={{ fontSize: 12.5, fontWeight: '700', color: active ? theme.accent : theme.text }}>
+                          {`${cleanSource} (${cnt})`}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+            </ScrollView>
+
+            {/* Footer Actions: Reset & Terapkan Filter */}
+            <View
+              style={{
+                flexDirection: 'row',
+                gap: 10,
+                paddingHorizontal: 20,
+                paddingTop: 12,
+                borderTopWidth: 1,
+                borderTopColor: theme.borderSubtle || theme.border,
+              }}
+            >
+              <AppButton
+                title="Reset"
+                variant="secondary"
+                noTranslate
                 onPress={() => {
-                  setFilterId(opt.id);
+                  setDraftFilterId('all');
+                  setDraftDifficulty('all');
+                  setDraftFormat('all');
+                  setDraftSource('all');
+                  setFilterId('all');
+                  setDifficultyFilter('all');
+                  setFormatFilter('all');
+                  setSourceFilter('all');
+                  if (screenMode === 'recap') setScreenMode('list');
                   setFilterModalOpen(false);
                 }}
-                style={[
-                  styles.filterOptRow,
-                  { borderColor: theme.border },
-                  filterId === opt.id && { backgroundColor: theme.accentSoft, borderColor: theme.accent },
-                ]}
-              >
-                <Text style={{ fontWeight: '800', flex: 1, color: filterId === opt.id ? theme.accentDark : theme.text }}>
-                  {opt.label}
-                </Text>
-                {filterId === opt.id && <Ionicons name="checkmark-circle" size={18} color={COLORS.green} />}
-              </TouchableOpacity>
-            ))}
+                style={{ flex: 0.42 }}
+              />
+              <AppButton
+                title="Terapkan Filter"
+                variant="primary"
+                noTranslate
+                onPress={() => {
+                  setFilterId(draftFilterId);
+                  setDifficultyFilter(draftDifficulty);
+                  setFormatFilter(draftFormat);
+                  setSourceFilter(draftSource);
+                  if (screenMode === 'recap') setScreenMode('list');
+                  setFilterModalOpen(false);
+                }}
+                style={{ flex: 0.58 }}
+              />
+            </View>
           </View>
         </View>
       </Modal>
 
-      <Modal visible={tryoutPickerOpen} transparent animationType="slide" onRequestClose={() => setTryoutPickerOpen(false)}>
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, { maxHeight: '78%', backgroundColor: theme.card }]}>
+      <Modal visible={tryoutPickerOpen} transparent animationType={isTablet ? 'fade' : 'slide'} onRequestClose={() => setTryoutPickerOpen(false)}>
+        <View style={[styles.modalBackdrop, isTablet && { justifyContent: 'center', padding: 24 }]}>
+          <View style={[styles.modalCard, isTablet && { maxWidth: 540, width: '100%', alignSelf: 'center', borderRadius: 24 }, { maxHeight: '78%', backgroundColor: theme.card }]}>
             <View style={styles.rowBetween}>
               <Text style={{ fontWeight: '900', fontSize: 16, color: theme.text }}>
                 {t('qb.mixedTryoutTitle')} · {t('common.gradeLabel', { grade: activeGrade })}

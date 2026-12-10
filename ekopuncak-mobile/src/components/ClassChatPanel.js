@@ -18,9 +18,9 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
 import { UI } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
+import { EmptyState, ErrorState, ListCardSkeleton, triggerHaptic } from './ui';
 import AvatarRenderer from './AvatarRenderer';
 import TeacherAvatar from './TeacherAvatar';
 import {
@@ -269,20 +269,25 @@ export default function ClassChatPanel({
       return;
     }
 
-    const res = await fetchMessages({
-      classId,
-      mode: activeMode,
-      myUserId,
-      peerId: activePeerId,
-      limit: PAGE_SIZE,
-    });
+    let res = null;
+    try {
+      res = await fetchMessages({
+        classId,
+        mode: activeMode,
+        myUserId,
+        peerId: activePeerId,
+        limit: PAGE_SIZE,
+      });
+    } catch (err) {
+      res = { ok: false, messages: [], hasMore: false, error: err?.message || 'Gagal memuat pesan.' };
+    }
 
     if (!mountedRef.current || seq !== loadSeqRef.current) return;
     setLoadingInitial(false);
 
-    if (!res.ok) {
-      setErrorBanner(res.error || 'Gagal memuat pesan.');
-      setMigrationRequired(res.errorCode === 'MIGRATION_REQUIRED');
+    if (!res || !res.ok) {
+      setErrorBanner((res && res.error) || 'Gagal memuat pesan.');
+      setMigrationRequired(Boolean(res && res.errorCode === 'MIGRATION_REQUIRED'));
       return;
     }
 
@@ -477,7 +482,7 @@ export default function ClassChatPanel({
     const recipientId = activeMode === 'private' ? activePeerId : null;
     if (activeMode === 'private' && !recipientId) return;
 
-    Haptics.selectionAsync().catch(() => {});
+    triggerHaptic('selection');
     setSending(true);
     const res = await sendMessage({
       classId,
@@ -522,7 +527,7 @@ export default function ClassChatPanel({
   // Kontrol moderasi khusus Guru: Kunci / Buka Diskusi Kelas
   const handleToggleLock = async () => {
     if (!isTeacher || togglingLock) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    triggerHaptic('light');
     const targetLocked = !isChatLocked;
     setTogglingLock(true);
     const res = await setClassChatLocked(classId, targetLocked);
@@ -677,8 +682,9 @@ export default function ClassChatPanel({
   const renderMessageItem = ({ item }) => {
     const isMe = String(item.sender_id) === myUserId;
     const sender = resolveSender(item.sender_id);
-    const isMsgTeacher =
-      String(item.sender_id) === teacherId || sender.is_class_teacher || sender.role === 'teacher';
+    const isMsgTeacher = teacherId
+      ? String(item.sender_id) === String(teacherId)
+      : Boolean(sender.is_class_teacher);
     const isDeleting = deletingIds.has(item.id);
     const timeStr = formatChatTimestamp(item.created_at);
 
@@ -775,48 +781,41 @@ export default function ClassChatPanel({
 
     if (loadingInitial) {
       return (
-        <View style={styles.emptyWrap}>
-          <ActivityIndicator size="small" color={theme.accent} />
-          <Text style={[styles.emptySub, { color: theme.muted, marginTop: 8 }]}>Memuat percakapan…</Text>
+        <View style={{ paddingHorizontal: 16, paddingTop: 14 }}>
+          <ListCardSkeleton count={4} compact />
         </View>
       );
     }
 
     if (errorBanner) {
       return (
-        <View style={styles.emptyWrap}>
-          <View style={[styles.emptyIco, { backgroundColor: theme.dangerSoft }]}>
-            <Ionicons name="cloud-offline-outline" size={28} color={theme.danger} />
-          </View>
-          <Text style={[styles.emptyTitle, { color: theme.text }]}>Gagal Memuat Pesan</Text>
-          <Text style={[styles.emptySub, { color: theme.muted }]}>{errorBanner}</Text>
-          <TouchableOpacity onPress={loadConversation} style={[styles.retryBtn, { borderColor: theme.border, backgroundColor: theme.card }]}>
-            <Ionicons name="refresh" size={14} color={theme.text} />
-            <Text style={{ fontSize: 12, fontWeight: '800', color: theme.text }}>Coba Lagi</Text>
-          </TouchableOpacity>
+        <View style={{ paddingHorizontal: 16, paddingVertical: 14 }}>
+          <ErrorState
+            compact
+            icon="cloud-offline-outline"
+            title="Pesan kelas belum berhasil dimuat"
+            reason={errorBanner || 'Koneksi internet sedang tidak stabil atau server diskusi sibuk.'}
+            retryLabel="Coba Lagi"
+            onRetry={loadConversation}
+          />
         </View>
       );
     }
 
     return (
-      <View style={styles.emptyWrap}>
-        <View style={[styles.emptyIco, { backgroundColor: theme.accentSoft }]}>
-          <Ionicons
-            name={activeMode === 'group' ? 'chatbubbles-outline' : 'chatbubble-ellipses-outline'}
-            size={28}
-            color={theme.accentDark}
-          />
-        </View>
-        <Text style={[styles.emptyTitle, { color: theme.text }]}>
-          {activeMode === 'group' ? 'Belum Ada Pesan di Diskusi Kelas' : 'Belum Ada Pesan Privat'}
-        </Text>
-        <Text style={[styles.emptySub, { color: theme.muted }]}>
-          {activeMode === 'group'
-            ? 'Mulai tanya jawab materi Ekonomi atau pengumuman kelas bersama Guru & teman sekelas.'
-            : isTeacher
-              ? 'Kirim bimbingan pribadi atau umpan balik langsung kepada siswa ini.'
-              : 'Tanyakan materi yang belum kamu pahami secara privat langsung ke Guru kelasmu.'}
-        </Text>
+      <View style={{ paddingHorizontal: 16, paddingVertical: 14 }}>
+        <EmptyState
+          compact
+          icon={activeMode === 'group' ? 'chatbubbles-outline' : 'chatbubble-ellipses-outline'}
+          title={activeMode === 'group' ? 'Belum ada pesan di diskusi kelas' : 'Belum ada pesan privat'}
+          description={
+            activeMode === 'group'
+              ? 'Mulai tanya jawab materi Ekonomi atau pengumuman kelas bersama Guru & teman sekelas.'
+              : isTeacher
+                ? 'Kirim bimbingan pribadi atau umpan balik langsung kepada siswa ini.'
+                : 'Tanyakan materi yang belum kamu pahami secara privat langsung ke Guru kelasmu.'
+          }
+        />
       </View>
     );
   };
@@ -876,7 +875,7 @@ export default function ClassChatPanel({
                 ]}
                 numberOfLines={1}
               >
-                Pesan Privat
+                {isTeacher ? 'Chat Privat Siswa' : 'Chat Privat Guru'}
               </Text>
               {(hasUnreadPrivate || unreadStudentIds.size > 0) && activeMode !== 'private' ? (
                 <View style={styles.unreadDot} />
@@ -920,7 +919,7 @@ export default function ClassChatPanel({
               <View style={{ flex: 1, minWidth: 0 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <Text style={[styles.threadTitle, { color: theme.text }]} numberOfLines={1}>
-                    {activePeerInfo ? activePeerInfo.full_name : 'Pesan Privat Guru-Siswa'}
+                    {activePeerInfo ? activePeerInfo.full_name : (isTeacher ? 'Chat Privat Siswa' : 'Chat Privat Guru')}
                   </Text>
                   {activePeerInfo ? (
                     <View

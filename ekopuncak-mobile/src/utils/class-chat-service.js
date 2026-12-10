@@ -63,13 +63,22 @@ export function classifyChatError(err) {
   };
 }
 
+function withChatTimeout(promise, ms = 10000) {
+  return Promise.race([
+    Promise.resolve(promise),
+    new Promise((_, reject) =>
+      setTimeout(() => reject(Object.assign(new Error('Waktu muat percakapan habis. Coba lagi.'), { code: 'TIMEOUT' })), ms)
+    ),
+  ]);
+}
+
 function normalizeParticipant(raw, classTeacherId = '') {
   if (!raw || !raw.id) return null;
   const id = String(raw.id);
-  const isTeacher =
-    raw.is_class_teacher === true ||
-    raw.role === 'teacher' ||
-    (Boolean(classTeacherId) && id === String(classTeacherId));
+  const hasTeacherId = Boolean(classTeacherId);
+  const isTeacher = hasTeacherId
+    ? id === String(classTeacherId)
+    : (raw.is_class_teacher === true || raw.role === 'teacher');
   return {
     id,
     full_name: String(raw.full_name || raw.name || (isTeacher ? 'Guru Ekonomi' : 'Siswa EkoPuncak')).trim(),
@@ -146,27 +155,60 @@ export async function fetchParticipants(classObj, { currentUser = null, fallback
   }
 
   if (isUuid(classId)) {
+    let rpcGotStudents = false;
     try {
-      const { data, error } = await supabase.rpc('get_class_chat_participants', {
-        p_class_id: classId,
-      });
+      const { data, error } = await withChatTimeout(
+        supabase.rpc('get_class_chat_participants', { p_class_id: classId }),
+        8000
+      );
       if (!error && Array.isArray(data)) {
         data.forEach((row) => {
           const p = normalizeParticipant(row, teacherId);
-          if (p) map.set(p.id, p);
+          if (p) {
+            map.set(p.id, p);
+            if (!p.is_class_teacher) rpcGotStudents = true;
+          }
         });
       }
     } catch (e) {
       // Fallback diam-diam jika RPC belum tersedia
     }
 
+    if (!rpcGotStudents) {
+      try {
+        const { data: memRows } = await withChatTimeout(
+          supabase.from(TABLES.classMembers || 'class_members').select('student_id').eq('class_id', classId),
+          7000
+        );
+        const sIds = Array.isArray(memRows)
+          ? Array.from(new Set(memRows.map((m) => String(m.student_id || '').trim()).filter((id) => id && id !== teacherId)))
+          : [];
+        if (sIds.length) {
+          const { data: profRows } = await withChatTimeout(
+            supabase
+              .from(TABLE_PROFILES)
+              .select('id, full_name, role, avatar_url, avatar_config, teacher_avatar_bg, verification_status, teacher_asn_type')
+              .in('id', sIds),
+            7000
+          );
+          (Array.isArray(profRows) ? profRows : []).forEach((pr) => {
+            const p = normalizeParticipant(pr, teacherId);
+            if (p) map.set(p.id, p);
+          });
+        }
+      } catch (e) {}
+    }
+
     if (isUuid(teacherId) && (!map.has(teacherId) || map.get(teacherId).full_name === 'Guru Ekonomi')) {
       try {
-        const { data: tp } = await supabase
-          .from(TABLE_PROFILES)
-          .select('id, full_name, role, avatar_url, avatar_config, teacher_avatar_bg, verification_status, teacher_asn_type')
-          .eq('id', teacherId)
-          .maybeSingle();
+        const { data: tp } = await withChatTimeout(
+          supabase
+            .from(TABLE_PROFILES)
+            .select('id, full_name, role, avatar_url, avatar_config, teacher_avatar_bg, verification_status, teacher_asn_type')
+            .eq('id', teacherId)
+            .maybeSingle(),
+          7000
+        );
         if (tp) {
           const p = normalizeParticipant({ ...tp, is_class_teacher: true }, teacherId);
           if (p) map.set(p.id, p);
@@ -282,9 +324,10 @@ export async function fetchMessages({
       qb = qb.lt('created_at', beforeCreatedAt);
     }
 
-    const { data, error } = await qb
-      .order('created_at', { ascending: false })
-      .limit(safeLimit + 1);
+    const { data, error } = await withChatTimeout(
+      qb.order('created_at', { ascending: false }).limit(safeLimit + 1),
+      10000
+    );
 
     if (error) {
       const cls = classifyChatError(error);

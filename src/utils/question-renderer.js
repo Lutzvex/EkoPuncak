@@ -553,6 +553,18 @@
         </div>`;
     }
 
+    const isLockedBlank = mode === 'locked_unanswered';
+    if (isLockedBlank) {
+      return `
+        <div class="qr-pg-list is-readonly is-locked-blank" aria-label="Opsi terkunci karena soal belum dijawab">
+          ${opts.slice(0, 5).map((optText, idx) => `
+            <div class="qr-pg-card is-static is-locked-blank" data-qr-pg-opt="${idx}">
+              <span class="qr-pg-letter">${LETTERS[idx] || idx + 1}</span>
+              <span class="qr-pg-text">${formatCleanMultiline(optText)}</span>
+            </div>`).join('')}
+        </div>`;
+    }
+
     const isTeacher = mode === 'teacher_key';
     return `
       <div class="qr-pg-list is-readonly">
@@ -606,6 +618,7 @@
     const resolvedMode = mode || (evaluation || disabled ? 'review' : 'attempt');
     const isAttempt = resolvedMode === 'attempt';
     const isTeacher = resolvedMode === 'teacher_key';
+    const isLockedBlank = resolvedMode === 'locked_unanswered';
     const isLocked = !isAttempt || Boolean(disabled);
     const allChosen = stmts.every((_, idx) => typeof selections[idx] === 'boolean');
 
@@ -614,6 +627,17 @@
         const expected = typeof st.answer === 'boolean' ? st.answer : Boolean(st.isTrue);
         const picked = Array.isArray(selections) && typeof selections[idx] === 'boolean' ? selections[idx] : null;
         const rowEval = evaluation && Array.isArray(evaluation.rows) ? evaluation.rows[idx] : null;
+
+        if (isLockedBlank) {
+          return `
+            <tr class="qr-tf-row is-blank is-locked-blank" data-tf-row="${idx}">
+              <td class="qr-tf-stmt">
+                <div class="qr-tf-stmt-txt"><span class="qr-tf-num">${idx + 1}.</span> ${formatCleanMultiline(st.text)}</div>
+              </td>
+              <td class="qr-tf-choice"><span class="qr-tf-cell-empty">—</span></td>
+              <td class="qr-tf-choice"><span class="qr-tf-cell-empty">—</span></td>
+            </tr>`;
+        }
 
         if (isAttempt) {
           const trueAttr =
@@ -699,7 +723,7 @@
       .join('');
 
     return `
-      <div class="qr-tf-wrap" data-qr-matrix-tf>
+      <div class="qr-tf-wrap${isLockedBlank ? ' is-locked-blank' : ''}" data-qr-matrix-tf>
         <div class="qr-table-wrap">
           <table class="qr-tf-table">
             <thead>
@@ -797,13 +821,33 @@
       </div>`;
   }
 
+  function renderLockedUnansweredBlock({
+    workQuestionAttr = '',
+    workQuestionValue = '',
+    workQuestionLabel = 'Kerjakan Soal Ini',
+  } = {}) {
+    const workBtnHtml = workQuestionAttr
+      ? `<button type="button" class="btn btn-primary btn-xs qr-locked-work-btn" ${workQuestionAttr}="${esc(workQuestionValue)}">
+           <i data-lucide="pencil-line" class="ic-xs"></i><span>${esc(workQuestionLabel)}</span>
+         </button>`
+      : '';
+    return `
+      <div class="qr-locked-solution-box" data-qr-locked-unanswered="true">
+        <div class="qr-locked-solution-msg">
+          <i data-lucide="lock" class="ic-sm shrink-0"></i>
+          <span>Soal ini belum dikerjakan. Jawab terlebih dahulu untuk membuka kunci jawaban &amp; pembahasan.</span>
+        </div>
+        ${workBtnHtml}
+      </div>`;
+  }
+
   /**
    * Kartu Soal Lengkap ala GO Expert (untuk Review Hasil Siswa & Bank Soal Kunci Guru).
    */
   function renderGoExpertQuestionCard(
     question,
     {
-      mode = 'review', // 'review' | 'teacher_key'
+      mode = 'review', // 'review' | 'teacher_key' | 'locked_unanswered'
       number = 1,
       total = 1,
       selectedAnswer = null,
@@ -816,11 +860,16 @@
       toggleValue = '',
       extraActionsHtml = '',
       cardId = '',
+      workQuestionAttr = '',
+      workQuestionValue = '',
+      workQuestionLabel = 'Kerjakan Soal Ini',
     } = {}
   ) {
     const q = normalizeQuestionSafe(question);
     if (!q) return '';
 
+    const isLockedBlank = mode === 'locked_unanswered' || (mode === 'review' && Boolean(isBlank));
+    const effectiveMode = isLockedBlank ? 'locked_unanswered' : mode;
     const isMatrix = q.questionType === 'matrix_tf' || q.question_type === 'true_false_table';
     const mediaHtml = renderQuestionMedia(q.media || q.stimulus_media);
     const starsHtml = renderDifficultyStars(q.difficulty || 3);
@@ -830,7 +879,7 @@
     const statusBadgeHtml =
       mode === 'teacher_key'
         ? `<span class="qr-status-pill is-key">${esc(tr('common.answerKeyLabel', 'Kunci Guru'))}</span>`
-        : isBlank
+        : isBlank || isLockedBlank
           ? `<span class="qr-status-pill is-blank">${esc(tr('qb.unanswered', 'Belum Dijawab'))}</span>`
           : isOk
             ? `<span class="qr-status-pill is-ok">✓ ${esc(tr('common.trueLabel', 'Benar'))}</span>`
@@ -838,22 +887,28 @@
 
     const interactionHtml = isMatrix
       ? renderMatrixTrueFalse(q, {
-          mode,
-          selections: Array.isArray(selectedAnswer) ? selectedAnswer : [],
-          evaluation,
+          mode: effectiveMode,
+          selections: isLockedBlank ? [] : (Array.isArray(selectedAnswer) ? selectedAnswer : []),
+          evaluation: isLockedBlank ? null : evaluation,
           showConfirm: false,
         })
       : renderPgOptions(q, {
-          mode,
-          selectedIndex: selectedAnswer,
+          mode: effectiveMode,
+          selectedIndex: isLockedBlank ? null : selectedAnswer,
         });
 
-    const solHtml = renderSolutionToggleBlock(q, {
-      expanded: solutionExpanded,
-      toggleAttr,
-      toggleValue: toggleValue !== '' ? toggleValue : String(number),
-      extraActionsHtml,
-    });
+    const solHtml = isLockedBlank
+      ? renderLockedUnansweredBlock({
+          workQuestionAttr,
+          workQuestionValue: workQuestionValue !== '' ? workQuestionValue : String(number),
+          workQuestionLabel,
+        })
+      : renderSolutionToggleBlock(q, {
+          expanded: solutionExpanded,
+          toggleAttr,
+          toggleValue: toggleValue !== '' ? toggleValue : String(number),
+          extraActionsHtml,
+        });
 
     const cardTone =
       mode === 'teacher_key'
@@ -978,6 +1033,7 @@
     renderPgOptions,
     renderMatrixTrueFalse,
     renderSolutionToggleBlock,
+    renderLockedUnansweredBlock,
     renderGoExpertQuestionCard,
     evaluateQuestionAnswer,
   });

@@ -17,10 +17,12 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
-import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { useSyncState } from '../context/SyncStateContext';
+import useResponsive from '../hooks/useResponsive';
 import { useTheme } from '../context/ThemeContext';
+import { AppCard, CelebrationModal, EmptyState, StatusBarShield, triggerHaptic } from '../components/ui';
+import { readCachedSolunaSnapshot } from '../utils/soluna-companion-snapshot';
 import { useContentTranslationTick } from '../i18n/LiveTranslatorContext';
 import { getDynamicText, translateQuestionObject, translateStoryObject } from '../i18n/content-translator';
 import {
@@ -119,10 +121,12 @@ function StarRow({ stars = 0, compact = false, mini = false }) {
   );
 }
 
-export default function MountainScreen({ navigation }) {
+export default function MountainScreen({ navigation, embedded = false }) {
   const {
     state,
     userGrade,
+    seasonState,
+    unifiedProgress,
     updatePreferences,
     recordExpeditionPosResult,
     markExpeditionStorySeen,
@@ -134,7 +138,7 @@ export default function MountainScreen({ navigation }) {
   const trTick = useContentTranslationTick();
   const insets = useSafeAreaInsets();
   const androidTop = Platform.OS === 'android' ? (StatusBar.currentHeight || 28) : 0;
-  const topHeaderPad = Math.max(insets.top, androidTop, 20) + 8;
+  const topHeaderPad = embedded ? 12 : Math.max(insets.top, androidTop, 20) + 8;
   const bottomScrollPad = Math.max(insets.bottom, 16) + 32;
 
   const [activeMountainId, setActiveMountainId] = useState(null);
@@ -152,11 +156,21 @@ export default function MountainScreen({ navigation }) {
 
   useEffect(() => () => clearTimeout(syncToastTimerRef.current), []);
 
-  /* Phase 2 Modals State */
+  /* Phase 2-3 Modals State */
   const [storyModal, setStoryModal] = useState(null);
   const [passportBookOpen, setPassportBookOpen] = useState(false);
   const [passportCelebration, setPassportCelebration] = useState(null);
   const [lastPosResult, setLastPosResult] = useState(null);
+  const [posCelebration, setPosCelebration] = useState(null);
+  const [solunaName, setSolunaName] = useState('Luna');
+
+  useEffect(() => {
+    const uid = state?.user?.id;
+    if (!uid) return;
+    readCachedSolunaSnapshot(uid).then((snap) => {
+      if (snap?.name) setSolunaName(snap.name);
+    });
+  }, [state?.user?.id]);
 
   /* Quiz Modal State */
   const [quizOpen, setQuizOpen] = useState(false);
@@ -248,7 +262,7 @@ export default function MountainScreen({ navigation }) {
   }, [swRunning]);
 
   const handleToggleStopwatch = () => {
-    if (hapticsOn) Haptics.selectionAsync().catch(() => {});
+    if (hapticsOn) triggerHaptic('selection');
     if (swRunning) {
       swAccumRef.current += Date.now() - swStartRef.current;
       setSwElapsedMs(swAccumRef.current);
@@ -260,7 +274,7 @@ export default function MountainScreen({ navigation }) {
   };
 
   const handleResetStopwatch = () => {
-    if (hapticsOn) Haptics.selectionAsync().catch(() => {});
+    if (hapticsOn) triggerHaptic('selection');
     setSwRunning(false);
     swAccumRef.current = 0;
     setSwElapsedMs(0);
@@ -300,7 +314,7 @@ export default function MountainScreen({ navigation }) {
 
   const handleToggleSfx = () => {
     const next = !sfxOn;
-    if (hapticsOn) Haptics.selectionAsync().catch(() => {});
+    if (hapticsOn) triggerHaptic('selection');
     setAudioPreferences({ sfx: next });
     updatePreferences?.({ expeditionSfx: next });
     if (next) playSfx('step_pos');
@@ -308,7 +322,7 @@ export default function MountainScreen({ navigation }) {
 
   const handleToggleBgm = (zoneLevel = 1) => {
     const next = !bgmOn;
-    if (hapticsOn) Haptics.selectionAsync().catch(() => {});
+    if (hapticsOn) triggerHaptic('selection');
     setAudioPreferences({ bgm: next });
     updatePreferences?.({ expeditionBgm: next });
     if (next) startExpeditionBgm(zoneLevel);
@@ -389,7 +403,7 @@ export default function MountainScreen({ navigation }) {
   const loadPosQuestionsAndOpen = useCallback(
     async (mtn, posNode, { isRetry = false } = {}) => {
       if (!mtn || !posNode || posNode.type === 'basecamp') return;
-      if (hapticsOn) Haptics.selectionAsync().catch(() => {});
+      if (hapticsOn) triggerHaptic('selection');
       playSfx('step_pos');
       if (bgmOn) ensureExpeditionBgm(mtn.level);
       if (!swRunning) {
@@ -473,9 +487,26 @@ export default function MountainScreen({ navigation }) {
         if (res.conqueredNow) {
           setTimeout(() => playSfx('chest_unlock'), 420);
         }
-        if (hapticsOn) {
-          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-        }
+        // Single `success` haptic is triggered by CelebrationModal below — do NOT stack a second haptic here
+        setQuizOpen(false);
+        const safeTotal = Math.max(1, Number(total) || 1);
+        const safeScore = Math.max(0, Number(score) || 0);
+        const xpGain = Math.max(
+          20,
+          Number(res?.xpAwarded ?? res?.xpGain) || safeScore * 20 + (Number(meta?.comboBonusXp) || 0)
+        );
+        const nextPosIdx = quizPosNode.index < activeMountain.postCount ? quizPosNode.index + 1 : null;
+        setPosCelebration({
+          mountain: activeMountain,
+          posIndex: quizPosNode.index,
+          nextPosIndex: nextPosIdx,
+          isSummitPass: Boolean(res.isSummitPass),
+          resultInfo: res,
+          xpEarned: xpGain,
+          correctCount: safeScore,
+          totalCount: safeTotal,
+          durationSec: Number(meta?.durationSec) || Math.round((swAccumRef.current || swElapsedMs) / 1000),
+        });
         setTimeout(() => setCelebrateVictory(false), 3200);
       }
     },
@@ -534,9 +565,10 @@ export default function MountainScreen({ navigation }) {
     });
   };
 
-  const { width: screenWidth } = useWindowDimensions();
-  const isTablet = screenWidth >= 768;
-  const tabletContainerStyle = isTablet ? { maxWidth: 860, width: '100%', alignSelf: 'center' } : null;
+  const { width: screenWidth, isTablet, contentMaxWidth } = useResponsive();
+  const tabletContainerStyle = isTablet
+    ? { maxWidth: contentMaxWidth.hub, width: '100%', alignSelf: 'center' }
+    : null;
   const cardWidth = isTablet
     ? '48.6%'
     : Math.min(276, Math.max(232, Math.round(screenWidth * 0.72)));
@@ -570,11 +602,12 @@ export default function MountainScreen({ navigation }) {
 
     return (
       <View style={[styles.root, { backgroundColor: theme.bg }]}>
+        {!embedded ? <StatusBarShield backgroundColor={theme.bg} /> : null}
         <ScrollView
           contentContainerStyle={[
             styles.scroll,
             tabletContainerStyle,
-            { paddingTop: topHeaderPad, paddingBottom: bottomScrollPad },
+            { paddingTop: 12, paddingBottom: bottomScrollPad },
           ]}
           refreshControl={
             <RefreshControl
@@ -590,7 +623,7 @@ export default function MountainScreen({ navigation }) {
             <View style={styles.insideTopRow}>
               <TouchableOpacity
                 onPress={() => {
-                  if (hapticsOn) Haptics.selectionAsync().catch(() => {});
+                  if (hapticsOn) triggerHaptic('selection');
                   setSwRunning(false);
                   setActiveMountainId(null);
                   if (bgmOn) startExpeditionBgm(1);
@@ -657,6 +690,7 @@ export default function MountainScreen({ navigation }) {
             <RakaMascot
               size={34}
               mood={activeMountain.level >= 8 ? 'epic' : activeMountain.level >= 5 ? 'think' : 'wave'}
+              animated={!reduceMotion}
             />
             <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
               <Text style={[styles.rakaTipLabel, { color: isDark ? '#6EE7B7' : '#047857' }]}>
@@ -747,11 +781,7 @@ export default function MountainScreen({ navigation }) {
                         activeOpacity={isLocked ? 0.95 : 0.84}
                         onPress={() => {
                           if (isLocked) {
-                            if (hapticsOn) {
-                              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(
-                                () => {}
-                              );
-                            }
+                            if (hapticsOn) triggerHaptic('warning');
                             Alert.alert(
                               t('mtn.lockedAlertTitle'),
                               t('mtn.unlockPrevPos', { pos: idx - 1 })
@@ -981,6 +1011,66 @@ export default function MountainScreen({ navigation }) {
           user={state?.user}
           onClose={() => setPassportBookOpen(false)}
         />
+
+        {/* Peak-End Celebration setelah menuntaskan Pos Gunung (Zero Dead Ends) */}
+        <CelebrationModal
+          visible={Boolean(posCelebration)}
+          kind="mountain"
+          title={
+            posCelebration?.isSummitPass
+              ? `Puncak ${posCelebration?.mountain?.name || 'Gunung'} Ditaklukkan!`
+              : `Pos ${posCelebration?.posIndex || 1} Selesai!`
+          }
+          subtitle={`${posCelebration?.mountain?.name || ''} · ${formatElevation(posCelebration?.mountain || activeMountain)}`}
+          xpEarned={posCelebration?.xpEarned || 0}
+          correctCount={posCelebration?.correctCount || 0}
+          totalCount={posCelebration?.totalCount || 0}
+          durationSec={posCelebration?.durationSec || 0}
+          streak={Math.max(1, Number(unifiedProgress?.streak ?? state?.user?.streak) || 0)}
+          streakProtectedNow
+          seasonXp={Number(seasonState?.seasonXp ?? state?.user?.seasonXp) || 0}
+          characterName={solunaName}
+          primaryActionLabel={
+            posCelebration?.isSummitPass
+              ? 'Buka Paspor Puncak'
+              : posCelebration?.nextPosIndex
+                ? `Lanjut Pos ${posCelebration.nextPosIndex}`
+                : 'Latihan Kilat 5 Soal HOTS'
+          }
+          primaryActionIcon={posCelebration?.isSummitPass ? 'ribbon-outline' : 'arrow-forward'}
+          onPrimaryAction={() => {
+            const snap = posCelebration;
+            setPosCelebration(null);
+            if (!snap) return;
+            if (snap.isSummitPass) {
+              handlePrimaryCloseQuiz();
+              return;
+            }
+            if (snap.nextPosIndex && snap.mountain) {
+              const allNodes = buildPosNodes(snap.mountain);
+              const targetNode = allNodes.find((n) => n.index === snap.nextPosIndex);
+              if (targetNode) {
+                loadPosQuestionsAndOpen(snap.mountain, targetNode);
+                return;
+              }
+            }
+            navigation?.navigate?.('Belajar', {
+              initialSegment: 'hots',
+              quickPresetCount: 5,
+              nonce: Date.now(),
+            });
+          }}
+          secondaryActionLabel="Latihan Kilat 5 Soal HOTS"
+          onSecondaryAction={() => {
+            setPosCelebration(null);
+            navigation?.navigate?.('Belajar', {
+              initialSegment: 'hots',
+              quickPresetCount: 5,
+              nonce: Date.now(),
+            });
+          }}
+          onClose={() => setPosCelebration(null)}
+        />
       </View>
     );
   }
@@ -1000,11 +1090,12 @@ export default function MountainScreen({ navigation }) {
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
+      {!embedded ? <StatusBarShield backgroundColor={theme.bg} /> : null}
       <ScrollView
         contentContainerStyle={[
           styles.scroll,
           tabletContainerStyle,
-          { paddingTop: topHeaderPad, paddingBottom: bottomScrollPad },
+          { paddingTop: 12, paddingBottom: bottomScrollPad },
         ]}
         refreshControl={
           <RefreshControl
@@ -1042,7 +1133,7 @@ export default function MountainScreen({ navigation }) {
           <TouchableOpacity
             activeOpacity={0.86}
             onPress={() => {
-              if (hapticsOn) Haptics.selectionAsync().catch(() => {});
+              if (hapticsOn) triggerHaptic('selection');
               playSfx('step_pos');
               setPassportBookOpen(true);
             }}
@@ -1106,7 +1197,7 @@ export default function MountainScreen({ navigation }) {
                 <TouchableOpacity
                   key={f.id}
                   onPress={() => {
-                    if (hapticsOn) Haptics.selectionAsync().catch(() => {});
+                    if (hapticsOn) triggerHaptic('selection');
                     setFilterMode(f.id);
                   }}
                   style={[styles.filterPill, act && styles.filterPillActive]}
@@ -1121,7 +1212,18 @@ export default function MountainScreen({ navigation }) {
         </View>
 
         {/* 10 Seksi Level Berurutan + Kartu Gunung Ber-layer Solid (height: 210) */}
-        {filteredLevels.map(({ lv, list }) => (
+        {filteredLevels.length === 0 ? (
+          <AppCard padding="comfortable">
+            <EmptyState
+              compact
+              icon="trail-sign-outline"
+              title="Belum ada gunung di filter ini"
+              description="Tampilkan semua 10 level ekspedisi untuk mulai menaklukkan puncak berikutnya."
+              actionLabel="Tampilkan Semua Gunung"
+              onAction={() => setFilterMode('all')}
+            />
+          </AppCard>
+        ) : filteredLevels.map(({ lv, list }) => (
           <View key={lv.level} style={styles.levelSection}>
             <View
               style={[
@@ -1194,15 +1296,11 @@ export default function MountainScreen({ navigation }) {
                     activeOpacity={isLocked ? 0.92 : 0.86}
                     onPress={() => {
                       if (isLocked) {
-                        if (hapticsOn) {
-                          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(
-                            () => {}
-                          );
-                        }
+                        if (hapticsOn) triggerHaptic('warning');
                         Alert.alert(t('mtn.lockedAlertTitle'), lockHint);
                         return;
                       }
-                      if (hapticsOn) Haptics.selectionAsync().catch(() => {});
+                      if (hapticsOn) triggerHaptic('selection');
                       openMountainById(mtn);
                     }}
                     style={[

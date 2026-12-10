@@ -49,7 +49,10 @@ EK.views = EK.views || {};
 
     const renderEmblem = (xp) => {
       if (EK.leagueEmblem && typeof EK.leagueEmblem.render === 'function') {
-        const tier = u.getLeagueForXP ? u.getLeagueForXP(xp) : { id: 'bronze' };
+        const tier =
+          (ts && typeof ts.getLeagueMetaForXp === 'function' ? ts.getLeagueMetaForXp(xp) : null) ||
+          (typeof EK.getLeagueForXP === 'function' ? EK.getLeagueForXP(xp) : null) ||
+          (u.getLeagueForXP ? u.getLeagueForXP(xp) : { id: 'bronze' });
         return EK.leagueEmblem.render(tier.id || 'bronze', { size: 22, showGlow: false });
       }
       return '';
@@ -326,7 +329,7 @@ EK.views = EK.views || {};
                     ? `<section class="card p-5 stack-4">
                          <div class="flex items-center justify-between gap-3 flex-wrap">
                            <div>
-                             <h3 class="h-card c-ink">${u.esc(activeCls.name)} · Kelas ${activeCls.grade} (${roster.length} siswa)</h3>
+                             <h3 class="h-card c-ink" data-tp-roster-heading>${u.esc(activeCls.name)} · Kelas ${activeCls.grade} (${roster.length} siswa)</h3>
                              <p class="t-xs fw-6 c-muted">Kode Gabung: <strong data-no-translate="true">${u.esc(activeCls.join_code)}</strong> · Pantau progres siswa atau kelola Diskusi Kelas &amp; Chat Privat.</p>
                            </div>
                            <div class="flex items-center gap-2 flex-wrap">
@@ -334,7 +337,7 @@ EK.views = EK.views || {};
                                <button type="button" role="tab" aria-selected="${activeDetailTab === 'roster' ? 'true' : 'false'}" class="tp-subtab-btn ${activeDetailTab === 'roster' ? 'active' : ''}" data-tp-cls-detail-tab="roster">
                                  <i data-lucide="users" class="ic-xs"></i>
                                  <span>${u.esc(tr('classChat.detailTabRoster', null, 'Daftar Siswa'))}</span>
-                                 <span class="tp-subtab-cnt">${roster.length}</span>
+                                 <span class="tp-subtab-cnt" data-tp-roster-cnt>${roster.length}</span>
                                </button>
                                <button type="button" role="tab" aria-selected="${activeDetailTab === 'chat' ? 'true' : 'false'}" class="tp-subtab-btn ${activeDetailTab === 'chat' ? 'active' : ''}" data-tp-cls-detail-tab="chat">
                                  <i data-lucide="messages-square" class="ic-xs"></i>
@@ -617,6 +620,86 @@ EK.views = EK.views || {};
       }
     };
 
+    let unsubClassMembers = null;
+    let silentRefreshTimer = null;
+    let lastSilentRefreshAt = 0;
+
+    const cleanupMembersSub = () => {
+      if (silentRefreshTimer) {
+        clearTimeout(silentRefreshTimer);
+        silentRefreshTimer = null;
+      }
+      if (unsubClassMembers) {
+        try { unsubClassMembers(); } catch (e) {}
+        unsubClassMembers = null;
+      }
+    };
+
+    const refreshRosterSilently = async ({ includeSchool = false } = {}) => {
+      if (disposed || !activeClassId) return;
+      lastSilentRefreshAt = Date.now();
+      try {
+        const nextRoster = await ts.getClassStudentsWithProgress(activeClassId);
+        if (disposed) return;
+        const prevIds = roster.map((s) => String(s.student_id)).sort().join(',');
+        const nextIds = (nextRoster || []).map((s) => String(s.student_id)).sort().join(',');
+        roster = Array.isArray(nextRoster) ? nextRoster : [];
+
+        if (includeSchool && typeof ts.getSchoolStudentsOverview === 'function') {
+          const nextSchool = await ts.getSchoolStudentsOverview(null).catch(() => null);
+          if (!disposed && nextSchool) schoolOverview = nextSchool;
+        }
+
+        const activeCls = classes.find((c) => c.id === activeClassId) || null;
+        if (activeSubTab === 'classes' && activeDetailTab === 'roster') {
+          paint();
+        } else {
+          /* Saat berada di tab Chat / Live, perbarui badge jumlah siswa & roster chat tanpa membongkar input chat */
+          if (activeCls) {
+            const headEl = u.$('[data-tp-roster-heading]', root);
+            if (headEl) headEl.textContent = `${activeCls.name} · Kelas ${activeCls.grade} (${roster.length} siswa)`;
+          }
+          const cntEl = u.$('[data-tp-roster-cnt]', root);
+          if (cntEl) cntEl.textContent = String(roster.length);
+          if (classChatCtrl && typeof classChatCtrl.updateRoster === 'function') {
+            classChatCtrl.updateRoster(roster);
+          }
+        }
+        if (prevIds !== nextIds && roster.length > 0 && prevIds.split(',').filter(Boolean).length < roster.length) {
+          u.toast(`Daftar siswa diperbarui (${roster.length} siswa bergabung).`, { type: 'success' });
+        }
+      } catch (e) {}
+    };
+
+    const scheduleSilentRefresh = ({ includeSchool = false } = {}) => {
+      if (disposed) return;
+      if (silentRefreshTimer) clearTimeout(silentRefreshTimer);
+      silentRefreshTimer = setTimeout(() => {
+        silentRefreshTimer = null;
+        refreshRosterSilently({ includeSchool });
+      }, 350);
+    };
+
+    const bindClassMembersRealtime = () => {
+      cleanupMembersSub();
+      if (disposed || !classes.length || typeof ts.subscribeClassMembers !== 'function') return;
+      unsubClassMembers = ts.subscribeClassMembers(
+        classes.map((c) => c.id),
+        () => {
+          scheduleSilentRefresh({ includeSchool: true });
+        }
+      );
+    };
+
+    const onWindowFocusOrVisible = () => {
+      if (disposed) return;
+      if (document.visibilityState === 'hidden') return;
+      if (Date.now() - lastSilentRefreshAt < 4000) return;
+      refreshRosterSilently({ includeSchool: activeSubTab === 'school' });
+    };
+    window.addEventListener('focus', onWindowFocusOrVisible);
+    document.addEventListener('visibilitychange', onWindowFocusOrVisible);
+
     const loadRoster = async () => {
       if (!activeClassId) {
         roster = [];
@@ -648,6 +731,7 @@ EK.views = EK.views || {};
           activeClassId = classes[0]?.id || '';
         }
         roster = activeClassId ? await ts.getClassStudentsWithProgress(activeClassId) : [];
+        bindClassMembersRealtime();
         if (classes.length && EK.classLiveService) {
           const liveRes = await EK.classLiveService.fetchActiveSessionsForClasses(classes.map((c) => c.id));
           if (!disposed && liveRes && liveRes.ok && liveRes.map) {
@@ -674,6 +758,9 @@ EK.views = EK.views || {};
     }
     return () => {
       disposed = true;
+      cleanupMembersSub();
+      window.removeEventListener('focus', onWindowFocusOrVisible);
+      document.removeEventListener('visibilitychange', onWindowFocusOrVisible);
       unmountClassChat();
       unmountClassLive();
     };

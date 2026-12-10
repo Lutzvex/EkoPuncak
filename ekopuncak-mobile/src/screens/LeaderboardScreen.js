@@ -11,11 +11,12 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, getLeagueForXP, LEAGUE_TIERS, UI } from '../theme/colors';
+import { AppCard, EmptyState, ListCardSkeleton, OfflineBanner, StatusBarShield, triggerHaptic } from '../components/ui';
 import { SEASON_CONFIG, getCurrentSeasonInfo, getTierById } from '../core/season-engine';
 import { useSyncState } from '../context/SyncStateContext';
+import useResponsive from '../hooks/useResponsive';
 import { useTheme } from '../context/ThemeContext';
 import { T, useContentTranslationTick, useLiveTranslator } from '../i18n/LiveTranslatorContext';
 import { getDynamicText, translateQuestionObject } from '../i18n/content-translator';
@@ -77,10 +78,11 @@ function streakMultiplier(s) {
   return 1;
 }
 
-export default function LeaderboardScreen({ navigation }) {
+export default function LeaderboardScreen({ navigation, route }) {
   const {
     state,
     userGrade,
+    syncOnline,
     leaderboard,
     leagueInfo,
     seasonInfo,
@@ -99,16 +101,26 @@ export default function LeaderboardScreen({ navigation }) {
   const { theme, isDark, languageCode, t, fs, localizeLeague } = useTheme();
   const { tr } = useLiveTranslator();
   const _trTick = useContentTranslationTick();
-  const insets = useSafeAreaInsets();
+  const { isTablet, contentMaxWidth, insets } = useResponsive();
+  const hubCenterStyle = isTablet
+    ? { maxWidth: contentMaxWidth.hub, width: '100%', alignSelf: 'center' }
+    : null;
   const androidTop = Platform.OS === 'android' ? (StatusBar.currentHeight || 28) : 0;
   const topHeaderPad = Math.max(insets.top, androidTop, 20) + 8;
   const bottomScrollPad = Math.max(insets.bottom, 16) + 24;
-  const [mainTab, setMainTab] = useState('challenge'); // 'challenge' | 'league'
+  const [mainTab, setMainTab] = useState(route?.params?.initialTab === 'league' ? 'league' : 'challenge'); // 'challenge' | 'league'
+
+  useEffect(() => {
+    if (route?.params?.initialTab === 'league' || route?.params?.initialTab === 'challenge') {
+      setMainTab(route.params.initialTab);
+    }
+  }, [route?.params?.initialTab, route?.params?.nonce]);
   const [chSubTab, setChSubTab] = useState('quests'); // 'quests' | 'modes' | 'boss' | 'badges'
   const [badgeFilter, setBadgeFilter] = useState('all');
   const [scope, setScope] = useState('league');
   const [selectedTierId, setSelectedTierId] = useState(leagueInfo.id);
   const [rulesModalOpen, setRulesModalOpen] = useState(false);
+  const [loadingLb, setLoadingLb] = useState(true);
   const [liveSeason, setLiveSeason] = useState(() => seasonInfo || getCurrentSeasonInfo());
 
   useEffect(() => {
@@ -124,7 +136,16 @@ export default function LeaderboardScreen({ navigation }) {
   const timerRef = useRef(null);
 
   useEffect(() => {
-    refreshLeaderboard(userGrade);
+    let active = true;
+    setLoadingLb(true);
+    Promise.resolve(refreshLeaderboard(userGrade))
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoadingLb(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [refreshLeaderboard, userGrade]);
 
   useEffect(() => {
@@ -257,7 +278,7 @@ export default function LeaderboardScreen({ navigation }) {
     if (!arenaMode || arenaMode.finished) return;
     const curQ = arenaMode.pool[arenaMode.idx % arenaMode.pool.length];
     const ok = optIdx === curQ.a;
-    Haptics.notificationAsync(ok ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Error).catch(() => {});
+    triggerHaptic(ok ? 'success' : 'error');
 
     if (arenaMode.kind === 'speedrun') {
       setArenaMode((prev) => ({
@@ -294,13 +315,13 @@ export default function LeaderboardScreen({ navigation }) {
     }
   };
 
-  const resolveQuestRoute = (q) => {
+  const resolveQuestTarget = (q) => {
     const m = String(q?.metric || '');
-    if (m.includes('hots')) return 'BankSoal';
-    if (m.includes('video') || m.includes('pdf')) return 'Beranda';
-    if (m.includes('pos') || m.includes('streak')) return 'Gunung';
-    if (m.includes('battle')) return 'Room';
-    return 'BankSoal';
+    if (m.includes('hots')) return { route: 'MainTabs', params: { screen: 'Belajar', params: { initialSegment: 'hots', nonce: Date.now() } } };
+    if (m.includes('video') || m.includes('pdf')) return { route: 'MainTabs', params: { screen: 'Belajar', params: { initialSegment: 'materi', nonce: Date.now() } } };
+    if (m.includes('pos') || m.includes('streak')) return { route: 'MainTabs', params: { screen: 'Belajar', params: { initialSegment: 'gunung', nonce: Date.now() } } };
+    if (m.includes('battle')) return { route: 'MainTabs', params: { screen: 'Ruang' } };
+    return { route: 'MainTabs', params: { screen: 'Belajar', params: { initialSegment: 'hots', nonce: Date.now() } } };
   };
 
   const renderQuestCard = (q) => {
@@ -308,7 +329,7 @@ export default function LeaderboardScreen({ navigation }) {
     const pct = typeof q.pct === 'number' ? q.pct : Math.min(100, Math.round((val / q.target) * 100));
     const done = typeof q.done === 'boolean' ? q.done : val >= q.target;
     const claimed = typeof q.claimed === 'boolean' ? q.claimed : isQuestClaimed(q.id, q.period);
-    const targetRoute = resolveQuestRoute(q);
+    const targetDest = resolveQuestTarget(q);
     const qKey = QUEST_KEY_MAP[q.id];
     const qTitle = qKey ? t(`quest.${qKey}.title`, { grade: userGrade }) : getDynamicText(`quest:${q.id}:t`, q.title, { lang: languageCode, autoQueue: true });
     const qDesc = qKey ? t(`quest.${qKey}.desc`, { grade: userGrade }) : getDynamicText(`quest:${q.id}:d`, q.desc, { lang: languageCode, autoQueue: true });
@@ -344,7 +365,7 @@ export default function LeaderboardScreen({ navigation }) {
             <TouchableOpacity
               onPress={() => {
                 if (claimQuest(q.id, q.period, q.xp)) {
-                  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+                  triggerHaptic('success');
                   Alert.alert(t('lb.claimedBtn'), t('dash.questClaimedToast', { xp: q.xp }));
                 }
               }}
@@ -357,8 +378,8 @@ export default function LeaderboardScreen({ navigation }) {
             <TouchableOpacity
               activeOpacity={0.82}
               onPress={() => {
-                Haptics.selectionAsync().catch(() => {});
-                navigation?.navigate?.(targetRoute);
+                triggerHaptic('selection');
+                navigation?.navigate?.(targetDest.route, targetDest.params);
               }}
               style={[styles.questActionBtn, { backgroundColor: theme.accentSoft, borderColor: isDark ? 'rgba(52,211,153,0.35)' : '#A7F3D0' }]}
             >
@@ -374,16 +395,30 @@ export default function LeaderboardScreen({ navigation }) {
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
+      <StatusBarShield backgroundColor={theme.card} />
       <View
         style={[
           styles.topHeader,
           {
             backgroundColor: theme.card,
             borderBottomColor: theme.border,
-            paddingTop: topHeaderPad,
+            paddingTop: 10,
           },
         ]}
       >
+        {navigation?.canGoBack?.() ? (
+          <TouchableOpacity
+            onPress={() => {
+              triggerHaptic('selection');
+              navigation.goBack();
+            }}
+            style={[styles.headBtn, { backgroundColor: theme.elevated }]}
+            accessibilityRole="button"
+            accessibilityLabel="Kembali"
+          >
+            <Ionicons name="chevron-back" size={20} color={theme.text} />
+          </TouchableOpacity>
+        ) : null}
         <View style={{ flex: 1, minWidth: 0 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
             <Ionicons name="trophy-outline" size={18} color={theme.accentDark} />
@@ -402,6 +437,17 @@ export default function LeaderboardScreen({ navigation }) {
           <Ionicons name="settings-outline" size={20} color={theme.text} />
         </TouchableOpacity>
       </View>
+
+      {/* Banner Offline Tenang (tidak tumpang tindih dengan header) */}
+      {!syncOnline ? (
+        <View style={{ paddingHorizontal: 16, paddingTop: 10 }}>
+          <OfflineBanner
+            visible={!syncOnline}
+            subtitle="Peringkat liga butuh internet · Progres latihanmu tetap tersimpan lokal dan akan sinkron otomatis."
+            onRetry={() => refreshLeaderboard(userGrade)}
+          />
+        </View>
+      ) : null}
 
       {/* Main Switcher: Misi & Tantangan vs Liga & Peringkat */}
       <View style={styles.mainSwitchRow}>
@@ -433,7 +479,7 @@ export default function LeaderboardScreen({ navigation }) {
         </TouchableOpacity>
       </View>
 
-      <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: bottomScrollPad + 28 }]}>
+      <ScrollView contentContainerStyle={[styles.scroll, hubCenterStyle, { paddingBottom: bottomScrollPad + 28 }]}>
         {mainTab === 'challenge' ? (
           <View style={{ gap: 14 }}>
             <ScrollView
@@ -481,8 +527,8 @@ export default function LeaderboardScreen({ navigation }) {
             )}
 
             {chSubTab === 'modes' && (
-              <View style={{ gap: 14 }}>
-                <View style={[styles.modeCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+              <View style={isTablet ? { flexDirection: 'row', gap: 14 } : { gap: 14 }}>
+                <View style={[styles.modeCard, isTablet && { flex: 1 }, { backgroundColor: theme.card, borderColor: theme.border }]}>
                   <View style={[styles.modeTagPill, { backgroundColor: theme.amberSoft }]}>
                     <Text style={[styles.modeTag, { color: theme.amberDark }]}>{`3 ${t('common.minutesShort')} (180s)`}</Text>
                   </View>
@@ -495,7 +541,7 @@ export default function LeaderboardScreen({ navigation }) {
                   <TactileButton title={t('lb.speedrunBtn')} color={COLORS.amber} borderBottomColor={COLORS.amberDark} onPress={startSpeedrun} style={{ marginTop: 12 }} />
                 </View>
 
-                <View style={[styles.modeCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                <View style={[styles.modeCard, isTablet && { flex: 1 }, { backgroundColor: theme.card, borderColor: theme.border }]}>
                   <View style={[styles.modeTagPill, { backgroundColor: theme.dangerSoft }]}>
                     <Text style={[styles.modeTag, { color: theme.danger }]}>{t('lb.suddenDeathLives')}</Text>
                   </View>
@@ -513,6 +559,7 @@ export default function LeaderboardScreen({ navigation }) {
             {chSubTab === 'boss' && (
               <View style={{ gap: 12 }}>
                 <Text style={[styles.secHeading, { color: theme.text }]}>{t('lb.bossBattleTitle')} · {t('lb.bossUnlockHint')}</Text>
+                <View style={isTablet ? { flexDirection: 'row', flexWrap: 'wrap', gap: 12 } : { gap: 12 }}>
                 {bosses.map((b) => {
                   const pct = unifiedProgress?.chaptersById?.[b.chapterId]?.progress ?? chapterProgress(b.chapterId);
                   const unlocked = pct >= b.unlockPct;
@@ -522,6 +569,7 @@ export default function LeaderboardScreen({ navigation }) {
                       key={b.id}
                       style={[
                         styles.questCard,
+                        isTablet ? { width: '48.8%' } : null,
                         { backgroundColor: theme.card, borderColor: cleared ? COLORS.green : theme.border },
                       ]}
                     >
@@ -560,6 +608,7 @@ export default function LeaderboardScreen({ navigation }) {
                     </View>
                   );
                 })}
+                </View>
               </View>
             )}
 
@@ -695,7 +744,7 @@ export default function LeaderboardScreen({ navigation }) {
               <TouchableOpacity
                 activeOpacity={0.84}
                 onPress={() => {
-                  Haptics.selectionAsync().catch(() => {});
+                  triggerHaptic('selection');
                   setRulesModalOpen(true);
                 }}
                 style={[
@@ -836,12 +885,25 @@ export default function LeaderboardScreen({ navigation }) {
               </View>
             )}
 
-            {filtered.length === 0 ? (
-              <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
-                <Text style={{ fontWeight: '800', fontSize: 14, color: theme.muted }}>
-                  {t('lb.emptyTier')}
-                </Text>
-              </View>
+            {loadingLb && filtered.length === 0 ? (
+              <ListCardSkeleton count={4} compact />
+            ) : filtered.length === 0 ? (
+              <AppCard padding="comfortable">
+                <EmptyState
+                  compact
+                  mascotMood="encouraging"
+                  icon="trophy-outline"
+                  title="Belum ada pendaki di liga ini"
+                  description="Kerjakan soal HOTS atau Pos Gunung untuk mengumpulkan XP musim dan naik peringkat."
+                  actionLabel="Mulai Latihan HOTS"
+                  onAction={() =>
+                    navigation?.navigate?.('MainTabs', {
+                      screen: 'Belajar',
+                      params: { initialSegment: 'hots', nonce: Date.now() },
+                    })
+                  }
+                />
+              </AppCard>
             ) : (
               filtered.map((p, idx) => {
                 const rank = idx + 1;
@@ -906,9 +968,19 @@ export default function LeaderboardScreen({ navigation }) {
               </View>
 
               {seasonHistory.length === 0 ? (
-                <Text style={[styles.historyEmptyTxt, { color: theme.muted }]}>
-                  {t('season.historyEmpty', { num: activeSeason.number })}
-                </Text>
+                <EmptyState
+                  compact
+                  icon="ribbon-outline"
+                  title="Belum ada arsip lencana season"
+                  description={t('season.historyEmpty', { num: activeSeason.number })}
+                  actionLabel="Kejar XP Season Ini"
+                  onAction={() =>
+                    navigation?.navigate?.('MainTabs', {
+                      screen: 'Belajar',
+                      params: { initialSegment: 'hots', nonce: Date.now() },
+                    })
+                  }
+                />
               ) : (
                 <View style={styles.historyGrid}>
                   {seasonHistory.map((h) => {
@@ -1129,7 +1201,7 @@ export default function LeaderboardScreen({ navigation }) {
                 <TactileButton
                   title={t('season.resetModalCta')}
                   onPress={() => {
-                    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+                    triggerHaptic('success');
                     dismissSeasonResetNotice?.();
                   }}
                 />

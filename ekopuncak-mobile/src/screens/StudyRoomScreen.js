@@ -19,6 +19,7 @@ import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, UI } from '../theme/colors';
 import { useSyncState } from '../context/SyncStateContext';
+import useResponsive from '../hooks/useResponsive';
 import { useTheme } from '../context/ThemeContext';
 import { CHAPTERS, MOUNTAIN_BANK } from '../data/curriculum-data';
 import { supabase } from '../config/supabase-mobile';
@@ -30,6 +31,8 @@ import TactileButton from '../components/TactileButton';
 import QuizBattleModal from '../components/QuizBattleModal';
 import ClassChatPanel from '../components/ClassChatPanel';
 import ClassLivePanel, { StudentLiveQuickBanner } from '../components/ClassLivePanel';
+import { AppButton, AppCard, EmptyState, ListCardSkeleton, OfflineBanner, StatusBarShield, triggerHaptic } from '../components/ui';
+import { hitSlop, MIN_TOUCH_TARGET, radius, spacing, typography } from '../theme/tokens';
 import {
   joinClassByCodeMobile,
   loadStudentClassFeedMobile,
@@ -40,10 +43,11 @@ import {
   subscribeClassesLiveOverview,
 } from '../utils/class-live-service';
 
-export default function StudyRoomScreen({ route }) {
+export default function StudyRoomScreen({ navigation, route }) {
   const {
     state,
     userGrade,
+    syncOnline,
     rooms,
     activeRoom,
     leaderboard,
@@ -58,7 +62,10 @@ export default function StudyRoomScreen({ route }) {
   const isFocused = useIsFocused();
   const { tr } = useLiveTranslator();
   useContentTranslationTick();
-  const insets = useSafeAreaInsets();
+  const { isTablet, contentMaxWidth, insets } = useResponsive();
+  const roomCenterStyle = isTablet
+    ? { maxWidth: contentMaxWidth.reading, width: '100%', alignSelf: 'center' }
+    : null;
   const androidTop = Platform.OS === 'android' ? StatusBar.currentHeight || 28 : 0;
   const topPad = Math.max(insets.top, androidTop, 20) + 6;
   const bottomPad = Math.max(insets.bottom, 16) + 24;
@@ -626,12 +633,13 @@ export default function StudyRoomScreen({ route }) {
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
+      <StatusBarShield backgroundColor={theme.card} />
       {/* Compact Sticky Header + Top Segmented Switcher */}
       <View
         style={[
           styles.stickyHeader,
           {
-            paddingTop: topPad,
+            paddingTop: 10,
             backgroundColor: theme.card,
             borderBottomColor: theme.border,
           },
@@ -648,11 +656,24 @@ export default function StudyRoomScreen({ route }) {
           </View>
           {section === 'classes' && studentClasses.length > 0 ? (
             <TouchableOpacity
-              onPress={() => setJoinClassModalOpen(true)}
-              style={[styles.joinPlusBtn, { backgroundColor: theme.accentSoft, borderColor: isDark ? 'rgba(52,211,153,0.35)' : '#A7F3D0' }]}
+              onPress={() => {
+                triggerHaptic('selection');
+                setJoinClassModalOpen(true);
+              }}
+              hitSlop={hitSlop.sm}
+              accessibilityRole="button"
+              accessibilityLabel="Gabung Kelas dengan Kode 6 Digit"
+              style={[
+                styles.joinPlusBtn,
+                {
+                  backgroundColor: theme.accentSoft,
+                  borderColor: theme.accentBorder || theme.border,
+                  minHeight: 38,
+                },
+              ]}
             >
-              <Ionicons name="add" size={14} color={theme.accentDark} />
-              <Text style={{ fontSize: 11.5, fontWeight: '800', color: theme.accentDark }}>Gabung Kelas</Text>
+              <Ionicons name="add" size={16} color={theme.accent} />
+              <Text style={{ fontSize: 12, fontWeight: '700', color: theme.accent }}>Gabung Kelas</Text>
             </TouchableOpacity>
           ) : null}
         </View>
@@ -792,67 +813,104 @@ export default function StudyRoomScreen({ route }) {
         ) : null}
       </View>
 
+      {/* Banner Offline Tenang (tidak tumpang tindih dengan header) */}
+      {!syncOnline ? (
+        <View style={{ paddingHorizontal: spacing.screen, paddingTop: spacing.sm }}>
+          <OfflineBanner
+            visible={!syncOnline}
+            subtitle="Diskusi & Kelas Live butuh internet · Bank Soal HOTS, Materi tersimpan & Soluna Pomodoro tetap siap dipakai."
+            onRetry={() => loadStudentClassesAndLive(true)}
+            retrying={refreshingClasses}
+          />
+        </View>
+      ) : null}
+
       {/* ================================================================= */}
       {/* KONTEN SECTION 1: KELAS & CHAT GURU + KELAS LIVE                  */}
       {/* ================================================================= */}
       {section === 'classes' ? (
         loadingClasses && studentClasses.length === 0 ? (
-          <View style={styles.centerEmpty}>
-            <ActivityIndicator size="small" color={theme.accent} />
-            <Text style={{ fontSize: 13, fontWeight: '700', color: theme.muted, marginTop: 8 }}>
-              Memuat kelas &amp; Ruang Belajar…
-            </Text>
+          <View style={{ paddingHorizontal: spacing.screen, paddingTop: spacing.base }}>
+            <ListCardSkeleton count={3} />
           </View>
         ) : studentClasses.length === 0 ? (
           <ScrollView
-            contentContainerStyle={[styles.scroll, { paddingBottom: bottomPad }]}
+            contentContainerStyle={[
+              styles.scroll,
+              roomCenterStyle,
+              {
+                paddingHorizontal: spacing.screen,
+                paddingTop: spacing.lg,
+                paddingBottom: bottomPad,
+              },
+            ]}
+            keyboardShouldPersistTaps="handled"
             refreshControl={
               <RefreshControl
                 refreshing={refreshingClasses}
                 onRefresh={() => loadStudentClassesAndLive(true)}
-                tintColor="#059669"
+                tintColor={theme.accent}
               />
             }
           >
-            <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.border, gap: 12 }]}>
-              <View style={[styles.emptyIconRing, { backgroundColor: theme.accentSoft }]}>
-                <Ionicons name="school-outline" size={32} color={theme.accentDark} />
-              </View>
-              <Text style={{ fontSize: 16, fontWeight: '900', color: theme.text, textAlign: 'center' }}>
-                Belum Tergabung ke Kelas Guru
-              </Text>
-              <Text style={{ fontSize: 12.5, fontWeight: '600', color: theme.muted, textAlign: 'center', lineHeight: 19 }}>
-                Masukkan kode 6 digit dari guru Ekonomimu untuk membuka Diskusi Kelas, Pesan Privat Guru–Siswa, dan jadwal Kelas Live (Zoom / Google Meet).
-              </Text>
+            <AppCard padding="comfortable">
+              <EmptyState
+                compact
+                icon="school-outline"
+                title="Belum ada kelas sekolah"
+                description="Masukkan kode 6 digit dari guru Ekonomimu untuk membuka diskusi kelas, tugas, dan jadwal kelas live."
+              />
 
-              <View style={{ flexDirection: 'row', gap: 8, width: '100%', marginTop: 4 }}>
+              <View style={{ gap: spacing.md, marginTop: spacing.xs }}>
                 <TextInput
                   value={classJoinCode}
                   onChangeText={(v) => setClassJoinCode(v.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 6))}
                   placeholder="Kode 6 digit (mis. EKO24A)"
                   placeholderTextColor={theme.faint}
                   autoCapitalize="characters"
+                  autoCorrect={false}
                   maxLength={6}
+                  accessibilityLabel="Masukkan kode kelas 6 digit"
                   style={[
-                    styles.chatInp,
+                    typography.h3,
+                    typography.tabularNums,
                     {
-                      flex: 1,
-                      fontWeight: '800',
-                      letterSpacing: 1.2,
+                      minHeight: MIN_TOUCH_TARGET,
+                      paddingHorizontal: spacing.base,
+                      borderRadius: radius.inner,
+                      borderWidth: 1,
+                      letterSpacing: 2.2,
+                      textAlign: 'center',
                       backgroundColor: theme.inputBg,
-                      borderColor: theme.border,
+                      borderColor: theme.borderStrong || theme.border,
                       color: theme.text,
                     },
                   ]}
                 />
-                <TactileButton
-                  title={joiningClass ? '…' : 'Gabung'}
-                  size="sm"
-                  disabled={joiningClass}
+
+                <AppButton
+                  title="Gabung Kelas"
+                  variant="primary"
+                  fullWidth
+                  loading={joiningClass}
+                  disabled={classJoinCode.trim().length < 4}
                   onPress={handleJoinTeacherClass}
                 />
+
+                <AppButton
+                  title="Kembali ke Bank Soal Mandiri"
+                  variant="ghost"
+                  fullWidth
+                  leftIcon="library-outline"
+                  onPress={() =>
+                    navigation?.navigate?.('Belajar', {
+                      initialSegment: 'hots',
+                      nonce: Date.now(),
+                    })
+                  }
+                />
               </View>
-            </View>
+            </AppCard>
           </ScrollView>
         ) : isChatMode && activeCls ? (
           /* Mode Chat (Diskusi Kelas / Pesan Privat): non-ScrollView container -> FlatList + KeyboardAvoidingView murni */
@@ -913,24 +971,26 @@ export default function StudyRoomScreen({ route }) {
         /* ================================================================= */
         /* KONTEN SECTION 2: STUDY ROOM KOLABORATIF (eksisting)              */
         /* ================================================================= */
-        <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: bottomPad }]}>
+        <ScrollView contentContainerStyle={[styles.scroll, roomCenterStyle, { paddingBottom: bottomPad }]}>
           <View style={{ gap: 6 }}>
             <Text style={[styles.pageSub, { color: theme.muted }]}>{t('room.subtitle')}</Text>
           </View>
 
-          {/* Join & Create Controls */}
+          {/* Join by Code (compact, zero placeholder truncation) — strictly 1 Primary CTA on screen */}
           <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <TextInput
                 value={joinCode}
-                onChangeText={setJoinCode}
-                placeholder={t('room.joinCodePlaceholder')}
+                onChangeText={(v) => setJoinCode(v.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 6))}
+                placeholder="Kode ruang (6 digit)"
                 placeholderTextColor={theme.muted}
                 autoCapitalize="characters"
+                maxLength={6}
                 style={[
                   styles.chatInp,
                   {
                     flex: 1,
+                    minHeight: MIN_TOUCH_TARGET,
                     fontWeight: '700',
                     backgroundColor: theme.inputBg,
                     borderColor: theme.border,
@@ -938,48 +998,58 @@ export default function StudyRoomScreen({ route }) {
                   },
                 ]}
               />
-              <TactileButton title={t('room.joinShort')} size="sm" onPress={handleJoinCode} />
-            </View>
-
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-              <TactileButton
-                title={t('room.createRoomBtn')}
-                onPress={() => setCreateOpen(true)}
-                style={{ flex: 1 }}
+              <AppButton
+                title="Gabung"
+                variant="secondary"
+                size="sm"
+                noTranslate
+                onPress={handleJoinCode}
               />
               <TouchableOpacity
-                onPress={() => refreshLobbyRooms(userGrade)}
-                style={[styles.refreshBtn, { backgroundColor: theme.elevated, borderColor: theme.border }]}
+                onPress={() => {
+                  triggerHaptic('selection');
+                  refreshLobbyRooms(userGrade);
+                }}
+                style={[styles.refreshBtn, { backgroundColor: theme.elevated, borderColor: theme.border, minHeight: MIN_TOUCH_TARGET, width: MIN_TOUCH_TARGET }]}
                 accessibilityLabel={t('room.refreshBtn')}
               >
                 <Ionicons name="refresh" size={20} color={theme.text} />
               </TouchableOpacity>
             </View>
+
+            {/* Tampilkan tombol Buat Ruang di sini HANYA jika daftar ruang tidak kosong (agar tidak duplikat dengan EmptyState!) */}
+            {gradeRooms.length > 0 ? (
+              <AppButton
+                title="+ Buat Ruang Belajar Baru"
+                variant="primary"
+                fullWidth
+                noTranslate
+                onPress={() => setCreateOpen(true)}
+                style={{ marginTop: 12 }}
+              />
+            ) : null}
           </View>
 
           {/* Lobby List Khusus Kelas Aktif */}
           {gradeRooms.length === 0 ? (
             <View style={{ gap: 14 }}>
-              <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
-                <View style={[styles.emptyIconRing, { backgroundColor: theme.accentSoft }]}>
-                  <Ionicons name="people-outline" size={34} color={theme.accentDark} />
-                </View>
-                <Text style={{ fontWeight: '800', fontSize: 16, color: theme.text, marginTop: 12, textAlign: 'center' }}>
-                  {t('room.emptyTitle')}
-                </Text>
-                <Text
-                  style={{
-                    fontWeight: '500',
-                    fontSize: 12.5,
-                    color: theme.muted,
-                    textAlign: 'center',
-                    marginTop: 4,
-                    lineHeight: 18,
-                  }}
-                >
-                  {t('room.emptyGradeSub', { grade: userGrade })}
-                </Text>
-              </View>
+              <AppCard padding="comfortable">
+                <EmptyState
+                  compact
+                  mascotMood="thinking"
+                  title={t('room.emptyTitle')}
+                  description={t('room.emptyGradeSub', { grade: userGrade })}
+                  actionLabel="+ Buat Ruang Belajar Baru"
+                  onAction={() => setCreateOpen(true)}
+                  secondaryActionLabel="Latihan Mandiri di Bank HOTS"
+                  onSecondaryAction={() =>
+                    navigation?.navigate?.('Belajar', {
+                      initialSegment: 'hots',
+                      nonce: Date.now(),
+                    })
+                  }
+                />
+              </AppCard>
 
               <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, gap: 12 }]}>
                 <Text style={{ fontSize: 13.5, fontWeight: '800', color: theme.text }}>
@@ -1071,13 +1141,13 @@ export default function StudyRoomScreen({ route }) {
         animationType="fade"
         onRequestClose={() => setJoinClassModalOpen(false)}
       >
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.modalBox, { backgroundColor: theme.card, borderColor: theme.border, borderWidth: 1, gap: 12 }]}>
-            <Text style={{ fontSize: 16.5, fontWeight: '800', color: theme.text }}>
+        <View style={[styles.modalBackdrop, { backgroundColor: theme.scrim || 'rgba(11, 20, 17, 0.5)' }]}>
+          <AppCard variant="elevated" padding="comfortable" style={{ width: '100%', maxWidth: 400, gap: spacing.md }}>
+            <Text style={[typography.h3, { color: theme.text }]}>
               Gabung Kelas Guru
             </Text>
-            <Text style={{ fontSize: 12, color: theme.muted, lineHeight: 17 }}>
-              Ketik kode 6 digit dari guru Ekonomimu untuk membuka Diskusi Kelas, Pesan Privat, dan Kelas Live.
+            <Text style={[typography.bodySmall, { color: theme.textSecondary }]}>
+              Masukkan kode 6 digit dari guru Ekonomimu untuk membuka diskusi kelas, tugas, dan jadwal kelas live.
             </Text>
             <TextInput
               value={classJoinCode}
@@ -1085,34 +1155,43 @@ export default function StudyRoomScreen({ route }) {
               placeholder="Kode 6 digit (mis. EKO24A)"
               placeholderTextColor={theme.faint}
               autoCapitalize="characters"
+              autoCorrect={false}
               maxLength={6}
               style={[
-                styles.chatInp,
+                typography.h3,
+                typography.tabularNums,
                 {
-                  fontWeight: '800',
-                  letterSpacing: 1.4,
+                  minHeight: MIN_TOUCH_TARGET,
+                  paddingHorizontal: spacing.base,
+                  borderRadius: radius.inner,
+                  borderWidth: 1,
+                  letterSpacing: 2.2,
+                  textAlign: 'center',
                   backgroundColor: theme.inputBg,
-                  borderColor: theme.border,
+                  borderColor: theme.borderStrong || theme.border,
                   color: theme.text,
                 },
               ]}
             />
-            <View style={{ flexDirection: 'row', gap: 10 }}>
-              <TouchableOpacity
+            <View style={{ flexDirection: 'row', gap: spacing.md }}>
+              <AppButton
+                title="Batal"
+                variant="secondary"
                 onPress={() => setJoinClassModalOpen(false)}
-                style={[styles.gradeChip, { flex: 1, alignItems: 'center', borderColor: theme.border }]}
-              >
-                <Text style={{ fontWeight: '700', color: theme.muted }}>Batal</Text>
-              </TouchableOpacity>
-              <TactileButton
-                title={joiningClass ? 'Menyimpan…' : 'Gabung Kelas'}
-                disabled={joiningClass}
+                style={{ flex: 1 }}
+                fullWidth
+              />
+              <AppButton
+                title="Gabung"
+                variant="primary"
+                loading={joiningClass}
+                disabled={classJoinCode.trim().length < 4}
                 onPress={handleJoinTeacherClass}
                 style={{ flex: 1 }}
-                size="sm"
+                fullWidth
               />
             </View>
-          </View>
+          </AppCard>
         </View>
       </Modal>
 

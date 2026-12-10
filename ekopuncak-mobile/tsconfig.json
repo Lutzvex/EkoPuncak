@@ -1,7 +1,10 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "lib": ["ES2022", "DOM"],
+    "lib": [
+      "ES2022",
+      "DOM"
+    ],
     "module": "ESNext",
     "moduleResolution": "bundler",
     "jsx": "react-native",
@@ -28,5 +31,6 @@
     "dist",
     ".expo",
     "assets"
-  ]
+  ],
+  "extends": "expo/tsconfig.base"
 }

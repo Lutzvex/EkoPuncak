@@ -557,6 +557,14 @@ html[data-reduce-motion="true"] .learn-tr-spin {
 .md code { display: inline; font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; font-size: 13px; padding: 1px 6px; border-radius: 6px; background: var(--indigo-s); color: var(--indigo-t); font-weight: 700; word-spacing: normal; letter-spacing: normal; }
 .md .md-hr { border: 0; border-top: 1px solid var(--line); margin: 12px 0; }
 .md .formula-block { margin: 10px 0; padding: 12px 14px; border-radius: 12px; background: var(--indigo-s); border: 2px solid #C7D2FE; font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; font-size: 13px; font-weight: 700; color: var(--indigo-t); white-space: pre-wrap; }
+.md .md-math-inline { display: inline-block; vertical-align: baseline; padding: 0 2px; color: inherit; }
+.md .md-math-inline .katex { font-size: 1.04em; color: inherit; }
+.md .md-math-block { margin: 10px 0; padding: 12px 16px; border-radius: 12px; background: var(--bg-soft, #F8FAFC); border: 1.5px solid var(--line, #E2E8F0); overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; text-align: center; color: var(--ink); }
+.md .md-math-block .katex-display { margin: 0; }
+.md .md-math-block .katex { font-size: 1.12em; color: inherit; }
+[data-theme="dark"] .md .md-math-block,
+.dark .md .md-math-block { background: rgba(15, 23, 42, 0.72); border-color: #334155; color: #F1F5F9; }
+.md .md-math-fallback { font-family: 'Cambria Math', 'STIX Two Math', Georgia, serif; font-weight: 700; }
 .md .md-table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px 0; border-radius: 12px; }
 .md table { width: 100%; min-width: 360px; margin: 0; border-collapse: separate; border-spacing: 0; font-size: 13px; border: 1.5px solid var(--line); border-radius: 12px; overflow: hidden; }
 .md th, .md td { padding: 9px 12px; text-align: left; vertical-align: top; border-bottom: 1.5px solid var(--line); word-break: normal; overflow-wrap: break-word; }

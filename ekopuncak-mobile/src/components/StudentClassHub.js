@@ -447,7 +447,7 @@ export function StudentClassBannerCard({ studentId, focusTick = 0 }) {
               key={btn.id}
               onPress={() => {
                 try {
-                  navigation.navigate('Room', {
+                  navigation.navigate('Ruang', {
                     section: 'classes',
                     detailTab: btn.id,
                     classId: cls.id,

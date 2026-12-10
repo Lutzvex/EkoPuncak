@@ -1,6 +1,6 @@
 {
   "name": "ekopuncak-desktop",
-  "version": "1.5.0",
+  "version": "1.5.3",
   "description": "EkoPuncak Desktop — Platform Gamifikasi & Kurikulum Ekonomi SMA (Kelas 10–12)",
   "main": "main.js",
   "author": "EkoPuncak Team",
@@ -8,6 +8,7 @@
   "scripts": {
     "sync": "node scripts/sync-web.mjs",
     "start": "npm run sync && electron .",
+    "preview:updater": "electron . --preview-updater",
     "build:win": "npm run sync && electron-builder --win nsis",
     "build:mac": "npm run sync && electron-builder --mac dmg",
     "build:linux": "npm run sync && electron-builder --linux AppImage"
@@ -38,6 +39,8 @@
     "files": [
       "main.js",
       "preload.js",
+      "splash.html",
+      "splash-preload.js",
       "welcome.html",
       "onboarding.html",
       "offline.html",
@@ -65,15 +68,14 @@
       "artifactName": "EkoPuncak-Setup-Windows.${ext}"
     },
     "nsis": {
-      "oneClick": false,
+      "oneClick": true,
       "perMachine": false,
-      "allowElevation": true,
-      "allowToChangeInstallationDirectory": true,
+      "allowElevation": false,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "EkoPuncak",
       "uninstallDisplayName": "EkoPuncak Desktop ${version}",
-      "deleteAppDataOnUninstall": true,
+      "deleteAppDataOnUninstall": false,
       "include": "build/installer.nsh"
     },
     "mac": {

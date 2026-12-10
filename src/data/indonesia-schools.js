@@ -812,14 +812,18 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         transform: translateY(-50%) scale(1.08);
       }
       .school-autocomplete-input-box > input.input {
-        padding-left: 40px !important;
-        padding-right: 36px !important;
+        width: 100%;
+        padding-left: 42px !important;
+        padding-right: 40px !important;
+        text-overflow: ellipsis;
+        overflow: hidden;
+        white-space: nowrap;
       }
       .school-clear-btn {
         position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
-        width: 22px; height: 22px; border-radius: 9999px; border: none;
+        width: 24px; height: 24px; border-radius: 9999px; border: none;
         background: #E2E8F0; color: #475569; font-weight: 900; font-size: 14px; line-height: 1;
-        display: none; align-items: center; justify-content: center; cursor: pointer; z-index: 2;
+        display: none; align-items: center; justify-content: center; cursor: pointer; z-index: 3;
         transition: background-color .15s ease, color .15s ease, transform .18s cubic-bezier(0.34, 1.56, 0.64, 1);
       }
       .school-clear-btn:hover { background: #CBD5E1; color: #0F172A; transform: translateY(-50%) scale(1.08); }
@@ -1012,6 +1016,127 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       .school-add-option.is-active {
         background: rgba(14, 165, 233, 0.1);
         color: #0369A1;
+      }
+
+      /* Dark Mode: kontras tinggi & konsisten pada dropdown pemilih sekolah */
+      [data-theme="dark"] .school-autocomplete-input-box > input.input,
+      .dark .school-autocomplete-input-box > input.input {
+        background: #0F172A;
+        border-color: #334155;
+        color: #F1F5F9;
+      }
+      [data-theme="dark"] .school-autocomplete-input-box > input.input::placeholder,
+      .dark .school-autocomplete-input-box > input.input::placeholder {
+        color: #94A3B8;
+      }
+      [data-theme="dark"] .school-input-ico,
+      .dark .school-input-ico {
+        color: #94A3B8;
+      }
+      [data-theme="dark"] .school-autocomplete-wrap.is-open .school-input-ico,
+      [data-theme="dark"] .school-autocomplete-wrap.has-value .school-input-ico,
+      [data-theme="dark"] .school-autocomplete-wrap:focus-within .school-input-ico,
+      .dark .school-autocomplete-wrap.is-open .school-input-ico,
+      .dark .school-autocomplete-wrap.has-value .school-input-ico,
+      .dark .school-autocomplete-wrap:focus-within .school-input-ico {
+        color: #34D399;
+      }
+      [data-theme="dark"] .school-clear-btn,
+      .dark .school-clear-btn {
+        background: #334155;
+        color: #CBD5E1;
+      }
+      [data-theme="dark"] .school-clear-btn:hover,
+      .dark .school-clear-btn:hover {
+        background: #475569;
+        color: #F8FAFC;
+      }
+      [data-theme="dark"] .school-autocomplete-dropdown,
+      .dark .school-autocomplete-dropdown {
+        background: #0F172A;
+        border-color: #334155;
+        box-shadow: 0 18px 38px -8px rgba(0, 0, 0, 0.65), 0 8px 16px -6px rgba(0, 0, 0, 0.45);
+      }
+      [data-theme="dark"] .school-autocomplete-hint,
+      .dark .school-autocomplete-hint {
+        background: #1E293B;
+        color: #CBD5E1;
+        border-bottom-color: #334155;
+      }
+      [data-theme="dark"] .school-dropdown-list,
+      .dark .school-dropdown-list {
+        background: #0F172A;
+        scrollbar-color: #475569 transparent;
+      }
+      [data-theme="dark"] .school-dropdown-list::-webkit-scrollbar-thumb,
+      .dark .school-dropdown-list::-webkit-scrollbar-thumb {
+        background: #475569;
+      }
+      [data-theme="dark"] .school-option-item,
+      .dark .school-option-item {
+        background: transparent;
+      }
+      [data-theme="dark"] .school-option-item:hover,
+      .dark .school-option-item:hover {
+        background: #1E293B;
+      }
+      [data-theme="dark"] .school-option-item.is-active,
+      .dark .school-option-item.is-active {
+        background: #334155;
+      }
+      [data-theme="dark"] .school-option-icon,
+      .dark .school-option-icon {
+        color: #34D399;
+      }
+      [data-theme="dark"] .school-option-item:hover .school-option-icon,
+      [data-theme="dark"] .school-option-item.is-active .school-option-icon,
+      .dark .school-option-item:hover .school-option-icon,
+      .dark .school-option-item.is-active .school-option-icon {
+        color: #6EE7B7;
+      }
+      [data-theme="dark"] .school-option-name,
+      .dark .school-option-name {
+        color: #F1F5F9;
+      }
+      [data-theme="dark"] .school-option-name mark,
+      .dark .school-option-name mark {
+        background: rgba(250, 204, 21, 0.28);
+        color: #FEF08A;
+      }
+      [data-theme="dark"] .school-option-location,
+      .dark .school-option-location {
+        color: #94A3B8;
+      }
+      [data-theme="dark"] .school-option-badge,
+      .dark .school-option-badge {
+        background: #1E293B;
+        color: #CBD5E1;
+        border: 1px solid #334155;
+      }
+      [data-theme="dark"] .school-option-item:hover .school-option-badge,
+      [data-theme="dark"] .school-option-item.is-active .school-option-badge,
+      .dark .school-option-item:hover .school-option-badge,
+      .dark .school-option-item.is-active .school-option-badge {
+        background: rgba(16, 185, 129, 0.22);
+        color: #6EE7B7;
+        border-color: rgba(52, 211, 153, 0.4);
+      }
+      [data-theme="dark"] .school-autocomplete-empty,
+      .dark .school-autocomplete-empty {
+        color: #94A3B8;
+      }
+      [data-theme="dark"] .school-add-option,
+      .dark .school-add-option {
+        background: #1E293B;
+        border-top-color: #334155;
+        color: #F1F5F9;
+      }
+      [data-theme="dark"] .school-add-option:hover,
+      [data-theme="dark"] .school-add-option.is-active,
+      .dark .school-add-option:hover,
+      .dark .school-add-option.is-active {
+        background: #334155;
+        color: #7DD3FC;
       }
       @media (max-width: 768px) {
         .school-autocomplete-wrap,

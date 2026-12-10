@@ -22,6 +22,24 @@ function hashString(str) {
 }
 
 /**
+ * Memisahkan tag kode soal mentah di awal paragraf seperti `[HOTS-POS-23]`
+ * tanpa mengubah data/ID soal asli.
+ * @param {string} rawText
+ * @returns {{ codeTag: string | null, cleanText: string }}
+ */
+export function extractQuestionCodeTag(rawText) {
+  const text = String(rawText ?? '');
+  const match = text.match(/^\s*\[([A-Z0-9_-]{3,})\]\s*/);
+  if (!match) {
+    return { codeTag: null, cleanText: text.trim() };
+  }
+  return {
+    codeTag: match[1].trim(),
+    cleanText: text.slice(match[0].length).trim(),
+  };
+}
+
+/**
  * Membersihkan sintaks LaTeX mentah & tag <br> dari teks AI/soal/pembahasan
  * sambil menjaga simbol mata uang seperti US$50 atau $1.200 tetap utuh.
  */
@@ -98,12 +116,16 @@ export function stripRawLatex(rawText) {
       .replace(/\\\\(?=\s*(?:\n|$))/g, '\n');
   }
 
-  // Rapikan subskrip/superskrip sederhana seperti P_1 -> P1, Q_{d} -> Qd
+  // Rapikan subskrip/superskrip matematika menjadi Unicode rapi (Q_2 - Q_1 -> Q₂ - Q₁, P_1 -> P₁, x^2 -> x²)
+  const SUB_MAP = { '0': '₀', '1': '₁', '2': '₂', '3': '₃', '4': '₄', '5': '₅', '6': '₆', '7': '₇', '8': '₈', '9': '₉' };
+  const SUP_MAP = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹' };
   out = out
+    .replace(/\b([A-Za-z])_\{(\d+)\}/g, (_, b, d) => b + d.replace(/\d/g, (c) => SUB_MAP[c] || c))
+    .replace(/\b([A-Za-z])_(\d)\b/g, (_, b, d) => b + (SUB_MAP[d] || d))
     .replace(/\b([A-Za-z])_\{([A-Za-z0-9]+)\}/g, '$1$2')
-    .replace(/\b([A-Za-z])_([A-Za-z0-9])\b/g, '$1$2')
-    .replace(/\^2\b/g, '²')
-    .replace(/\^3\b/g, '³');
+    .replace(/\b([A-Za-z])_([A-Za-z])\b/g, '$1$2')
+    .replace(/\^\{(\d+)\}/g, (_, d) => d.replace(/\d/g, (c) => SUP_MAP[c] || c))
+    .replace(/\^(\d)\b/g, (_, d) => SUP_MAP[d] || d);
 
   // Jaga baris baru (untuk markdown tabel/list), hanya kompres spasi horizontal berlebih
   return out

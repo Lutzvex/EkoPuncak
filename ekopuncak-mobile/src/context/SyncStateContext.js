@@ -626,14 +626,21 @@ export function SyncStateProvider({ children }) {
     }
     suppressPullRef.current = Date.now() + 1800;
     try {
-      /* WAJIB cek sesi JWT Supabase aktif sebelum menulis agar tidak pernah memicu RLS 42501 */
+      /* WAJIB cek sesi JWT Supabase aktif sebelum menulis agar tidak pernah memicu RLS 42501 atau menimpa akun lain */
       const { data: authSessData } = await supabase.auth.getSession();
-      const authUid = authSessData?.session?.user?.id || '';
+      const authUid = String(authSessData?.session?.user?.id || '').trim();
       if (!authUid) {
         return { ok: false, reason: 'no_session' };
       }
+      if (authUid !== String(S.user.id || '').trim()) {
+        devWarn('[EkoPuncak Mobile Sync] Menolak push profil: state.user.id tidak cocok dengan session.user.id aktif.', {
+          stateUid: S.user.id,
+          authUid,
+        });
+        return { ok: false, blocked: true, reason: 'user_id_mismatch' };
+      }
 
-      const SAuth = authUid === S.user.id ? S : { ...S, user: { ...S.user, id: authUid } };
+      const SAuth = S;
       const uni = computeUnifiedGradeProgress(SAuth, { grade: SAuth.user.kelas || SAuth.grade });
       const safeExtPatch = buildSafeProfileUpdatePayload(SAuth, true, uni, profHasSeasonColsRef.current);
       const isColErr = (e) =>
@@ -1644,7 +1651,7 @@ export function SyncStateProvider({ children }) {
           }
           chatSessionsRef.current = merged;
           setChatSessions(merged);
-          AsyncStorage.setItem(userChatKey(uid), JSON.stringify(merged)).catch(() => {});
+          AsyncStorage.setItem(userChatKey(effectiveUid), JSON.stringify(merged)).catch(() => {});
 
           const firstWithUserMsg = merged.find(
             (c) => Array.isArray(c.messages) && c.messages.some((m) => m && m.role === 'user')
@@ -2639,12 +2646,17 @@ export function SyncStateProvider({ children }) {
 
   const signOut = useCallback(async () => {
     const prevUid = stateRef.current?.user?.id;
+    if (syncTimerRef.current) {
+      clearTimeout(syncTimerRef.current);
+      syncTimerRef.current = null;
+    }
+    hasHydratedRef.current = false;
     pendingGoogleProfileRef.current = null;
     setPendingGoogleProfile(null);
     try {
       await supabase.auth.signOut();
     } catch (e) {}
-    const keysToRemove = [STATE_KEY, CHAT_KEY];
+    const keysToRemove = [STATE_KEY, CHAT_KEY, '@ekopuncak_teacher_portal_cache_v1'];
     if (prevUid) keysToRemove.push(userChatKey(prevUid));
     await AsyncStorage.multiRemove(keysToRemove);
     setState(null);
@@ -4031,6 +4043,57 @@ export function SyncStateProvider({ children }) {
     [refreshLeaderboard, updateState]
   );
 
+  const resetSubchapterProgress = useCallback(
+    async (subchapterCode) => {
+      if (!subchapterCode) return false;
+      const uid = stateRef.current?.user?.id || '';
+      updateState(
+        (prev) => {
+          const nextAttempts = { ...(prev.questionAttempts || {}) };
+          const nextResults = { ...(prev.subchapterResults || {}) };
+          delete nextAttempts[subchapterCode];
+          delete nextResults[subchapterCode];
+          const nextPrefs = { ...(prev.prefs || {}) };
+          if (nextPrefs.qbAttempts && typeof nextPrefs.qbAttempts === 'object') {
+            nextPrefs.qbAttempts = { ...nextPrefs.qbAttempts };
+            delete nextPrefs.qbAttempts[subchapterCode];
+          }
+          if (nextPrefs.qbResults && typeof nextPrefs.qbResults === 'object') {
+            nextPrefs.qbResults = { ...nextPrefs.qbResults };
+            delete nextPrefs.qbResults[subchapterCode];
+          }
+          return {
+            ...prev,
+            questionAttempts: nextAttempts,
+            subchapterResults: nextResults,
+            prefs: nextPrefs,
+          };
+        },
+        { immediateCloud: true }
+      );
+      if (uid) {
+        try {
+          const { data: sessData } = await supabase.auth.getSession();
+          const authUid = sessData?.session?.user?.id || '';
+          if (authUid && String(authUid) === String(uid)) {
+            await supabase
+              .from(TABLES.subchapterResults)
+              .delete()
+              .eq('user_id', uid)
+              .eq('subchapter_code', subchapterCode);
+            await supabase
+              .from(TABLES.userQuestionAttempts)
+              .delete()
+              .eq('user_id', uid)
+              .eq('subchapter_code', subchapterCode);
+          }
+        } catch (e) {}
+      }
+      return true;
+    },
+    [updateState]
+  );
+
   const completeSubchapterSession = useCallback(
     async ({
       subchapterCode,
@@ -5182,6 +5245,7 @@ export function SyncStateProvider({ children }) {
     toggleQuestionFlag,
     commitExamBatch,
     completeSubchapterSession,
+    resetSubchapterProgress,
     createNewChatSession,
     appendChatMessages,
     replaceChatMessages,

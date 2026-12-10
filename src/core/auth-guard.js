@@ -164,23 +164,47 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         return total;
       };
       try {
+        if (EK._sessionFrozen) return { ok: false, mode: 'frozen' };
         const pingRes = await EK.db.ping();
         const sess = EK.db.getSession();
-        const storeState = EK.store && typeof EK.store.get === 'function' ? EK.store.get() : null;
-        const uid = (sess && sess.user && sess.user.id) || (storeState && storeState.user && storeState.user.id) || '';
+        let storeState = EK.store && typeof EK.store.get === 'function' ? EK.store.get() : null;
+        const sessUid = String((sess && sess.user && sess.user.id) || (sess && sess.userId) || '').trim();
+        const storeUid = String((storeState && storeState.user && storeState.user.id) || '').trim();
+        /* Jika state di memori masih milik akun lain dibanding sesi aktif, pulihkan dari sesi terlebih dahulu */
+        if (sessUid && storeUid && sessUid !== storeUid) {
+          if (EK.store && typeof EK.store.hydrateFromSession === 'function' && sess && sess.user) {
+            EK.store.hydrateFromSession(sess.user);
+            storeState = EK.store.get();
+          } else {
+            return { ok: false, mode: 'user_mismatch' };
+          }
+        }
+        const uid = sessUid || (storeState && storeState.user && storeState.user.id) || '';
         const email = (sess && sess.user && sess.user.email) || (storeState && storeState.user && storeState.user.email) || '';
         if (uid && (pingRes.ok || (EK.db.canWriteCloud && EK.db.canWriteCloud()))) {
           let verifiedAuthEmail = '';
+          let verifiedAuthUid = '';
           let cloudAuthRejected = false;
           if (EK.db.auth && typeof EK.db.auth.getSecurityInfo === 'function') {
             try {
               const sec = await EK.db.auth.getSecurityInfo();
-              if (sec && sec.isCloudSession && sec.email) {
-                verifiedAuthEmail = sec.email;
+              if (sec && sec.isCloudSession) {
+                if (sec.email) verifiedAuthEmail = sec.email;
+                if (sec.userId) verifiedAuthUid = String(sec.userId).trim();
               } else if (sec && sec.authRejected === true && !sec.isCloudSession) {
                 cloudAuthRejected = true;
               }
             } catch (e) {}
+          }
+          /* Jika JWT cloud aktif milik user yang berbeda dari sesi lokal tab ini, bekukan & reload */
+          if (verifiedAuthUid && String(uid) !== verifiedAuthUid) {
+            console.warn('[EkoPuncak AuthGuard] Mismatch session.user.id vs JWT aktif — membatalkan sync.', {
+              localUid: uid,
+              verifiedAuthUid,
+            });
+            EK._sessionFrozen = true;
+            window.location.reload();
+            return { ok: false, mode: 'user_mismatch' };
           }
           // Jika server online secara eksplisit menolak sesi cloud (token expired tak bisa di-refresh / akun sudah dihapus),
           // bersihkan sesi lokal dan arahkan bersih ke halaman login tanpa loop.
@@ -242,8 +266,11 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           this.cloudProfileHydrated = true;
 
           // Push local state when cloud has no user_sync_state row or lags behind local progress
-          if (EK.store && typeof EK.store.get === 'function' && EK.db.sync && typeof EK.db.sync.pushNow === 'function') {
+          if (!EK._sessionFrozen && EK.store && typeof EK.store.get === 'function' && EK.db.sync && typeof EK.db.sync.pushNow === 'function') {
             const S = EK.store.get();
+            if (!S || !S.user || String(S.user.id || '').trim() !== String(uid).trim()) {
+              return { ok: false, mode: 'user_mismatch' };
+            }
             const p = pulled && pulled.profile ? pulled.profile : null;
             const uss = pulled && pulled.userSyncState ? pulled.userSyncState : null;
             const csUss = uss && uss.study_state && uss.study_state.canonicalSync ? uss.study_state.canonicalSync : null;

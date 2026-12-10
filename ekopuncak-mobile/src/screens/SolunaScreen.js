@@ -6,6 +6,7 @@ import {
   Alert,
   BackHandler,
   Linking,
+  Modal,
   PermissionsAndroid,
   Platform,
   StatusBar,
@@ -20,6 +21,7 @@ import { requestRecordingPermissionsAsync } from 'expo-audio';
 import { WebView } from 'react-native-webview';
 import { SUPABASE_CONFIG, supabase } from '../config/supabase-mobile';
 import { useSyncState } from '../context/SyncStateContext';
+import { AppButton, AppCard, ErrorState, QuotaBadge } from '../components/ui';
 import SunMoonIcon from '../components/SunMoonIcon';
 import {
   SOLUNA_PROD_API_ORIGIN,
@@ -84,6 +86,17 @@ export default function SolunaScreen({ navigation, route }) {
   const [webLoaded, setWebLoaded] = useState(false);
   const [solunaMounted, setSolunaMounted] = useState(false);
   const [bootRetryTick, setBootRetryTick] = useState(0);
+  const [voiceQuotaModalOpen, setVoiceQuotaModalOpen] = useState(false);
+
+  const planTier = String(state?.user?.plan_tier || state?.prefs?.plan_tier || 'free').toLowerCase();
+  const isProPlan = planTier === 'pro' || planTier === 'plus' || planTier === 'premium';
+  const voiceLimitMin = isProPlan ? 120 : 20;
+  const voiceUsedMin = Math.min(
+    voiceLimitMin,
+    Math.max(0, Math.round(Number(state?.prefs?.solunaVoiceMinutesUsed) || 0))
+  );
+  const monthNamesId = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  const nextResetLabel = `1 ${monthNamesId[(new Date().getMonth() + 1) % 12]}`;
 
   const webViewRef = useRef(null);
   const mountedRef = useRef(true);
@@ -118,9 +131,11 @@ export default function SolunaScreen({ navigation, route }) {
       if (!mountedRef.current) return;
       if (targetTab === 'EkoTutor') {
         const isTeacher = state?.user?.role === 'teacher';
-        navigation.navigate(isTeacher ? 'TeacherTabs' : 'MainTabs', {
-          screen: 'EkoTutor',
-        });
+        if (isTeacher) {
+          navigation.navigate('TeacherTabs', { screen: 'EkoTutor' });
+        } else {
+          navigation.navigate('EkoTutor');
+        }
         return;
       }
       if (navigation.canGoBack()) {
@@ -471,6 +486,27 @@ export default function SolunaScreen({ navigation, route }) {
             overScrollMode="never"
           />
 
+          {/* Non-intrusive Live Voice Quota Badge overlay (uniform format: X/Y menit Live Voice • Reset 1 Bulan) */}
+          {!showLoadingOverlay ? (
+            <View
+              pointerEvents="box-none"
+              style={[
+                styles.quotaOverlayWrap,
+                { top: topPad + 6, right: 14 },
+              ]}
+            >
+              <QuotaBadge
+                forceDark
+                used={voiceUsedMin}
+                limit={voiceLimitMin}
+                unit="menit Live Voice"
+                resetDate={nextResetLabel}
+                icon={micGranted ? 'mic-outline' : 'mic-off-outline'}
+                onPress={() => setVoiceQuotaModalOpen(true)}
+              />
+            </View>
+          ) : null}
+
           {showLoadingOverlay ? (
             <View style={styles.loadingOverlay} pointerEvents="box-none">
               <View style={styles.logoRing}>
@@ -502,44 +538,32 @@ export default function SolunaScreen({ navigation, route }) {
         </View>
       ) : bootPhase === 'error' ? (
         <View style={[styles.centerBox, { paddingTop: topPad + 20, paddingBottom: insets.bottom + 24 }]}>
-          <View style={[styles.logoRing, { borderColor: 'rgba(248,113,113,0.45)', backgroundColor: 'rgba(239,68,68,0.12)' }]}>
-            <Ionicons name="alert-circle-outline" size={34} color="#F87171" />
-          </View>
-          <Text style={styles.errorTitle}>Soluna 3D Belum Dapat Dijalankan</Text>
-          <Text style={styles.errorMsg}>{errorMessage}</Text>
-          {errorDetail ? (
-            <View style={styles.diagBox}>
-              <Text style={styles.diagTxt} numberOfLines={4}>
-                {errorDetail}
-              </Text>
-            </View>
-          ) : null}
-          <View style={styles.errorActions}>
-            <TouchableOpacity
-              onPress={handleRetryLocal}
-              style={styles.retryBtn}
-              activeOpacity={0.85}
-            >
-              <Ionicons name="refresh" size={16} color="#050814" />
-              <Text style={styles.retryBtnTxt}>Coba Lagi</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
+          <AppCard forceDark variant="elevated" padding="comfortable" style={{ width: '100%', maxWidth: 400, gap: 12 }}>
+            <ErrorState
+              forceDark
+              compact
+              icon="cloud-offline-outline"
+              title="Soluna 3D belum bisa dijalankan"
+              reason={
+                errorMessage ||
+                'Mesin 3D lokal sedang sibuk atau koneksi ke layanan suara terganggu. Kamu bisa mencoba ulang atau beralih ke Mode Online.'
+              }
+              retryLabel="Coba Lagi"
+              onRetry={handleRetryLocal}
+              offlineLabel="Kembali ke EkoPuncak"
+              onContinueOffline={() => exitSoluna()}
+              errorCode={errorDetail ? errorDetail.slice(0, 90) : undefined}
+            />
+            <AppButton
+              forceDark
+              title="Buka Mode Online Fallback"
+              variant="secondary"
+              fullWidth
+              leftIcon="cloud-outline"
+              noTranslate
               onPress={handleSwitchOnlineFallback}
-              style={styles.onlineBtn}
-              activeOpacity={0.85}
-            >
-              <Ionicons name="cloud-outline" size={16} color="#E0F2FE" />
-              <Text style={styles.onlineBtnTxt}>Fallback Mode Online</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => exitSoluna()}
-              style={styles.backBtn}
-              activeOpacity={0.85}
-            >
-              <Ionicons name="arrow-back" size={16} color="#E2E8F0" />
-              <Text style={styles.backBtnTxt}>Kembali ke EkoPuncak</Text>
-            </TouchableOpacity>
-          </View>
+            />
+          </AppCard>
         </View>
       ) : (
         <View style={[styles.centerBox, { paddingTop: topPad + 20, paddingBottom: insets.bottom + 24 }]}>
@@ -566,6 +590,67 @@ export default function SolunaScreen({ navigation, route }) {
           </TouchableOpacity>
         </View>
       )}
+
+      {/* Modal Info Kuota Live Voice & Izin Mikrofon Soluna */}
+      <Modal
+        visible={voiceQuotaModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setVoiceQuotaModalOpen(false)}
+      >
+        <View style={styles.quotaModalBackdrop}>
+          <AppCard forceDark variant="elevated" padding="comfortable" style={{ width: '100%', maxWidth: 390, gap: 14 }}>
+            <QuotaBadge
+              forceDark
+              variant="card"
+              label={isProPlan ? 'Live Voice Soluna · Pro' : 'Live Voice Soluna · Gratis'}
+              used={voiceUsedMin}
+              limit={voiceLimitMin}
+              unit="menit Live Voice"
+              resetDate={nextResetLabel}
+              icon="mic-outline"
+            />
+            {!micGranted ? (
+              <ErrorState
+                forceDark
+                compact
+                icon="mic-off-outline"
+                title="Izin mikrofon belum aktif"
+                reason="Live Voice & Kuis Lisan butuh izin mikrofon. Timer Pomodoro & animasi 3D Soluna tetap bisa dipakai penuh tanpa mikrofon."
+                retryLabel="Buka Pengaturan Izin"
+                onRetry={() => {
+                  setVoiceQuotaModalOpen(false);
+                  Linking.openSettings().catch(() => {});
+                }}
+                offlineLabel="Lanjut Mode Pomodoro"
+                onContinueOffline={() => setVoiceQuotaModalOpen(false)}
+              />
+            ) : (
+              <>
+                <Text style={{ fontSize: 13.5, lineHeight: 20, color: '#B8C7C0' }}>
+                  {voiceUsedMin >= voiceLimitMin
+                    ? `Kuota Live Voice bulan ini telah tercapai (${voiceUsedMin}/${voiceLimitMin} menit). Kuota otomatis direset tanggal ${nextResetLabel}, sementara Pomodoro & pendampingan 3D tetap gratis.`
+                    : `Sisa ${Math.max(0, voiceLimitMin - voiceUsedMin)} menit Live Voice bulan ini. Reset otomatis tanggal ${nextResetLabel}.`}
+                </Text>
+                <AppButton
+                  forceDark
+                  title={voiceUsedMin >= voiceLimitMin ? 'Lihat Paket Pro di Profil' : 'Lanjut Fokus bareng Soluna'}
+                  variant="primary"
+                  fullWidth
+                  noTranslate
+                  onPress={() => {
+                    setVoiceQuotaModalOpen(false);
+                    if (voiceUsedMin >= voiceLimitMin) {
+                      exitSoluna();
+                      navigation?.navigate?.('MainTabs', { screen: 'Profil' });
+                    }
+                  }}
+                />
+              </>
+            )}
+          </AppCard>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -594,6 +679,18 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
     backgroundColor: '#050814',
+  },
+  quotaOverlayWrap: {
+    position: 'absolute',
+    zIndex: 8,
+    elevation: 8,
+  },
+  quotaModalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(4, 10, 8, 0.72)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 20,
   },
   loadingOverlay: {
     ...StyleSheet.absoluteFillObject,

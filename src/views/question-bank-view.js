@@ -133,10 +133,87 @@ EK.views = EK.views || {};
     let timerHandle = null;
     let destroyed = false;
 
-    function getTryoutStorageKey() {
+    function getUserStorageSlug() {
       const uObj = (store.get && store.get().user) || {};
-      const uid = String(uObj.id || uObj.email || 'anon').replace(/[^a-zA-Z0-9_-]/g, '_');
-      return `ekopuncak_hots_tryout_v1_${uid}`;
+      return String(uObj.id || uObj.email || 'anon').replace(/[^a-zA-Z0-9_-]/g, '_');
+    }
+
+    function getTryoutStorageKey() {
+      return `ekopuncak_hots_tryout_v1_${getUserStorageSlug()}`;
+    }
+
+    function getProgressStorageKey() {
+      return `ekopuncak_hots_progress_v1_${getUserStorageSlug()}`;
+    }
+
+    function readAllSubchapterDrafts() {
+      try {
+        const raw = localStorage.getItem(getProgressStorageKey());
+        if (!raw) return {};
+        const parsed = JSON.parse(raw);
+        return parsed && typeof parsed === 'object' ? parsed : {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function writeAllSubchapterDrafts(map) {
+      try {
+        localStorage.setItem(getProgressStorageKey(), JSON.stringify(map || {}));
+      } catch (e) {}
+    }
+
+    function getSubchapterDraft(subCode) {
+      if (!subCode) return null;
+      const all = readAllSubchapterDrafts();
+      const entry = all[subCode];
+      return entry && typeof entry === 'object' ? entry : null;
+    }
+
+    function clearSubchapterDraft(subCode) {
+      if (!subCode) return;
+      const all = readAllSubchapterDrafts();
+      if (all[subCode]) {
+        delete all[subCode];
+        writeAllSubchapterDrafts(all);
+      }
+    }
+
+    function saveSubchapterDraft(wsOverride = null) {
+      const ws = wsOverride || uiState.ws;
+      if (!ws || !ws.subMeta || ws.isMixedTryout) return;
+      const subCode = ws.subMeta.code;
+      if (!subCode) return;
+      try {
+        const attempts = store.getQuestionAttempts()[subCode] || {};
+        const answeredMap = {};
+        Object.entries(attempts).forEach(([k, v]) => {
+          if (v && v.selected !== null && v.selected !== undefined && Number(v.selected) >= 0) {
+            answeredMap[k] = {
+              selected: Number(v.selected),
+              answerPayload: v.answerPayload !== undefined && v.answerPayload !== null ? v.answerPayload : Number(v.selected),
+              isCorrect: Boolean(v.isCorrect),
+              flagged: Boolean(v.flagged),
+              mode: v.mode || ws.mode || 'latihan',
+              ts: Number(v.ts) || Date.now(),
+            };
+          }
+        });
+        const all = readAllSubchapterDrafts();
+        all[subCode] = {
+          subCode,
+          mode: ws.mode || 'latihan',
+          lastIndex: Number(ws.qIndex) || 1,
+          pendingOptions: ws.pendingOptions && typeof ws.pendingOptions === 'object' ? ws.pendingOptions : {},
+          examAnswers: ws.examAnswers && typeof ws.examAnswers === 'object' ? ws.examAnswers : {},
+          answeredMap,
+          secondsLeft: Number(ws.secondsLeft) || 0,
+          secondsTotal: Number(ws.secondsTotal) || 0,
+          startedAt: Number(ws.startedAt) || Date.now(),
+          updatedAt: Date.now(),
+        };
+        writeAllSubchapterDrafts(all);
+      } catch (e) {}
     }
 
     function clearSavedTryout() {
@@ -562,10 +639,83 @@ EK.views = EK.views || {};
         ? opts.retryWrongQueue
         : null;
       const activeIndices = retryWrongQueue || (filteredIndices.length ? filteredIndices : Array.from({ length: total }, (_, i) => i + 1));
+      const freshReset = Boolean(opts.freshReset);
+      const savedDraft = freshReset ? null : getSubchapterDraft(subCode);
+
+      /* Pulihkan seluruh attempt dari store (+ mirror localStorage bila belum ter-hydrate) */
+      const storeAttempts = store.getQuestionAttempts()[subCode] || {};
+      const restoredChecked = {};
+      const restoredEvaluations = {};
+      const restoredPendingOptions = (savedDraft && savedDraft.pendingOptions && typeof savedDraft.pendingOptions === 'object')
+        ? { ...savedDraft.pendingOptions }
+        : {};
+      const restoredExamAnswers = (savedDraft && savedDraft.examAnswers && typeof savedDraft.examAnswers === 'object')
+        ? { ...savedDraft.examAnswers }
+        : {};
+
+      if (!freshReset && savedDraft && savedDraft.answeredMap && typeof savedDraft.answeredMap === 'object') {
+        Object.entries(savedDraft.answeredMap).forEach(([k, ent]) => {
+          if (!ent || ent.selected === null || ent.selected === undefined || Number(ent.selected) < 0) return;
+          if (!storeAttempts[k] || storeAttempts[k].selected === null || storeAttempts[k].selected === undefined) {
+            store.recordQuestionAttempt({
+              subchapterCode: subCode,
+              questionIndex: Number(k),
+              selectedOption: Number(ent.selected),
+              answerPayload: ent.answerPayload !== undefined ? ent.answerPayload : Number(ent.selected),
+              isCorrect: Boolean(ent.isCorrect),
+              mode: ent.mode || 'latihan',
+              silentXp: true,
+            });
+          }
+        });
+      }
+
+      const mergedAttempts = freshReset ? {} : (store.getQuestionAttempts()[subCode] || {});
+      if (!freshReset && !retryWrongQueue) {
+        activeIndices.forEach((idx) => {
+          const att = mergedAttempts[String(idx)];
+          if (att && att.selected !== null && att.selected !== undefined && Number(att.selected) >= 0) {
+            restoredChecked[idx] = true;
+            const payload = att.answerPayload !== undefined && att.answerPayload !== null
+              ? att.answerPayload
+              : Number(att.selected);
+            const qObj = typeof bank.getInstantQuestion === 'function'
+              ? bank.getInstantQuestion(subCode, idx)
+              : bank.generateParametricHotsQuestion(subCode, idx);
+            if (qObj) {
+              const ev = evaluateAns(qObj, payload);
+              if (ev && ev.isValid) restoredEvaluations[idx] = ev;
+            }
+          }
+        });
+      }
+
       const requestedStart = Number(opts.startIndex) || 0;
-      const startIdx = retryWrongQueue
-        ? retryWrongQueue[0]
-        : (requestedStart && activeIndices.includes(requestedStart) ? requestedStart : activeIndices[0]);
+      let startIdx = activeIndices[0];
+      if (retryWrongQueue) {
+        startIdx = retryWrongQueue[0];
+      } else if (requestedStart && activeIndices.includes(requestedStart)) {
+        startIdx = requestedStart;
+      } else if (!opts.openResult && !freshReset) {
+        /* Arahkan otomatis ke soal pertama yang belum dijawab (mis. No. 6 setelah 1–5 terjawab) */
+        const firstUnanswered = activeIndices.find((idx) => {
+          if (mode === 'tryout') {
+            const qObj = typeof bank.getInstantQuestion === 'function'
+              ? bank.getInstantQuestion(subCode, idx)
+              : bank.generateParametricHotsQuestion(subCode, idx);
+            return !isAnswerReady(qObj, restoredExamAnswers[idx]);
+          }
+          const att = mergedAttempts[String(idx)];
+          return !(att && att.selected !== null && att.selected !== undefined && Number(att.selected) >= 0);
+        });
+        if (firstUnanswered !== undefined) {
+          startIdx = firstUnanswered;
+        } else if (savedDraft && Number(savedDraft.lastIndex) && activeIndices.includes(Number(savedDraft.lastIndex))) {
+          startIdx = Number(savedDraft.lastIndex);
+        } else {
+          startIdx = activeIndices[0];
+        }
+      }
 
       let savedResult = opts.savedResult || null;
       if (opts.openResult && !savedResult) {
@@ -595,7 +745,11 @@ EK.views = EK.views || {};
 
       const nowMs = Date.now();
       const totalSec = activeIndices.length * 90;
-      if (mode !== 'tryout' || opts.openResult) clearSavedTryout();
+      const resumedLeftSec =
+        mode === 'tryout' && savedDraft && savedDraft.mode === 'tryout' && Number(savedDraft.secondsLeft) > 5
+          ? Math.min(totalSec, Number(savedDraft.secondsLeft))
+          : totalSec;
+      if (opts.openResult || freshReset) clearSavedTryout();
       uiState.ws = {
         isMixedTryout: false,
         subMeta,
@@ -604,15 +758,16 @@ EK.views = EK.views || {};
         questionIndices: activeIndices,
         qIndex: startIdx,
         startedAt: nowMs,
-        endsAt: nowMs + totalSec * 1000,
+        endsAt: nowMs + resumedLeftSec * 1000,
         sessionXpEarned: 0,
         loading: false,
         errorMsg: '',
         loadedItems: {}, // [qIndex] -> question object
         pendingOption: null, // scalar (mcq/ce) | boolean[] (true_false_table) | number[] (multi_select)
-        checked: {}, // [qIndex] -> boolean revealed in latihan
-        evaluations: {}, // [qIndex] -> evaluateQuestionAnswer result
-        examAnswers: {}, // [qIndex] -> answer payload in tryout
+        pendingOptions: restoredPendingOptions, // [qIndex] -> ungraded draft selection
+        checked: restoredChecked, // [qIndex] -> boolean revealed in latihan
+        evaluations: restoredEvaluations, // [qIndex] -> evaluateQuestionAnswer result
+        examAnswers: restoredExamAnswers, // [qIndex] -> answer payload in tryout
         examSubmitted: Boolean(opts.openResult),
         sessionFinished: Boolean(opts.openResult),
         resultSummary: savedResult,
@@ -621,7 +776,7 @@ EK.views = EK.views || {};
         expandedExps: new Set(),
         showOriginalIds: new Set(),
         retryWrongQueue,
-        secondsLeft: totalSec,
+        secondsLeft: resumedLeftSec,
         secondsTotal: totalSec,
       };
       if (mode === 'tryout' && !opts.openResult) {
@@ -631,6 +786,7 @@ EK.views = EK.views || {};
       if (!opts.openResult) {
         getQuestionSync(subCode, startIdx);
         syncPendingOptionFromAttempt();
+        saveSubchapterDraft(uiState.ws);
       }
       render();
       if (!opts.openResult) {
@@ -738,12 +894,79 @@ EK.views = EK.views || {};
             const ev = evaluateAns(qItem, restored);
             if (ev && ev.isValid) ws.evaluations[ws.qIndex] = ev;
           }
+        } else if (ws.pendingOptions && ws.pendingOptions[ws.qIndex] !== undefined) {
+          ws.pendingOption = ws.pendingOptions[ws.qIndex];
         } else {
           ws.pendingOption = null;
         }
       } else {
         ws.pendingOption = ws.examAnswers[ws.qIndex] !== undefined ? ws.examAnswers[ws.qIndex] : null;
       }
+    }
+
+    function requestResetPackageProgress() {
+      const ws = uiState.ws;
+      if (!ws || !ws.subMeta || ws.isMixedTryout) return;
+      const subCode = ws.subMeta.code;
+      const subTitle = lc(ws.subMeta.title, `qb:sub:${subCode}`);
+      const doReset = () => {
+        stopTimer();
+        clearSubchapterDraft(subCode);
+        clearSavedTryout();
+        if (typeof store.resetSubchapterProgress === 'function') {
+          store.resetSubchapterProgress(subCode);
+        }
+        if (u && typeof u.toast === 'function') {
+          u.toast(`Progres paket (${subCode}) direset. Mulai ulang dari Soal No. 1.`, 'info');
+        }
+        openSubchapterWorkspace(subCode, {
+          mode: 'latihan',
+          startIndex: 1,
+          freshReset: true,
+        });
+      };
+
+      if (u && typeof u.modal === 'function') {
+        const m = u.modal({
+          size: 'sm',
+          dismissible: true,
+          html: `
+            <div class="modal-head">
+              <div class="ic-box sm solid t-rose"><i data-lucide="rotate-ccw"></i></div>
+              <div class="min-w-0 flex-1">
+                <div class="eyebrow">Reset Progres Paket</div>
+                <h3 class="h-card c-ink">Ulangi Paket dari Awal?</h3>
+              </div>
+              <button type="button" data-close class="icon-btn" aria-label="Tutup"><i data-lucide="x"></i></button>
+            </div>
+            <div class="modal-body stack-3">
+              <p class="t-sm fw-7 c-ink2" style="line-height:1.55">
+                Seluruh jawaban tersimpan pada paket <b>(${u.esc(subCode)}) ${u.esc(subTitle)}</b> akan dihapus agar kamu bisa mengerjakan ulang dari <b>Soal No. 1</b>.
+              </p>
+              <div class="well p-3 t-xs fw-7 c-muted inline-flex items-center gap-2">
+                <i data-lucide="shield-check" class="ic-xs shrink-0"></i>
+                <span>XP yang sudah pernah kamu peroleh tetap aman dan tidak akan berkurang.</span>
+              </div>
+            </div>
+            <div class="modal-foot justify-end gap-2 flex-wrap">
+              <button type="button" class="btn btn-white btn-sm" data-close>Batal</button>
+              <button type="button" class="btn btn-rose btn-sm" data-qb-confirm-reset-pkg>
+                <i data-lucide="rotate-ccw" class="ic-xs"></i><span>Ya, Ulangi dari Awal</span>
+              </button>
+            </div>
+          `,
+        });
+        u.icons(m.el);
+        u.$('[data-qb-confirm-reset-pkg]', m.el)?.addEventListener('click', () => {
+          m.close();
+          doReset();
+        });
+        return;
+      }
+      if (typeof window !== 'undefined' && typeof window.confirm === 'function' && !window.confirm(`Ulangi paket (${subCode}) dari awal?`)) {
+        return;
+      }
+      doReset();
     }
 
     function autoGradePendingLatihan(anchorBtn = null) {
@@ -1366,7 +1589,8 @@ EK.views = EK.views || {};
       };
 
       const t = (k, p) => (EK.t ? EK.t(k, p) : k);
-      const allExpanded = visibleItems.length > 0 && visibleItems.every((it) => ws.expandedExps && ws.expandedExps.has(it.num));
+      const answeredVisibleItems = visibleItems.filter((it) => !it.isBlank);
+      const allExpanded = answeredVisibleItems.length > 0 && answeredVisibleItems.every((it) => ws.expandedExps && ws.expandedExps.has(it.num));
 
       const revNavStripHtml = `
         <div class="qb-rev-nav-strip" aria-label="Navigasi Nomor Hasil Soal">
@@ -1397,32 +1621,61 @@ EK.views = EK.views || {};
               : '';
 
             if (normQ && qRenderer && typeof qRenderer.renderGoExpertQuestionCard === 'function' && (qItem.question_type || 'mcq') !== 'multi_select') {
-              const askTutorBtn = `${origToggleHtml}
+              const askTutorBtn = isBlank
+                ? ''
+                : `${origToggleHtml}
                 <button type="button" class="btn btn-xs btn-indigo" data-qb-tutor-idx="${num}">
                   <i data-lucide="bot" class="ic-xs"></i><span>${u.esc(t('qb.askTutor'))}</span>
                 </button>`;
               return qRenderer.renderGoExpertQuestionCard(normQ, {
-                mode: 'review',
+                mode: isBlank ? 'locked_unanswered' : 'review',
                 number: num,
                 total,
                 selectedAnswer: isBlank ? null : chosen,
-                evaluation: evalRes,
+                evaluation: isBlank ? null : evalRes,
                 isBlank,
                 isOk,
                 flagged: it.flagged,
-                solutionExpanded: isExpanded,
+                solutionExpanded: isBlank ? false : isExpanded,
                 toggleAttr: 'data-qb-toggle-exp',
                 toggleValue: String(num),
                 extraActionsHtml: askTutorBtn,
                 cardId: `qbRevCard-${num}`,
+                workQuestionAttr: 'data-qb-work-question',
+                workQuestionValue: String(num),
+                workQuestionLabel: 'Kerjakan Soal Ini',
               });
             }
 
-            /* Fallback aman untuk multi_select kompleks */
+            /* Fallback aman untuk multi_select kompleks (anti-bocor untuk Belum Dijawab) */
             const chosenLetter = formatAnsSummary(qItem, chosen, isBlank);
             const keyLetter = formatKeySummary(qItem);
             const stemText = dispQ ? (dispQ.stem || dispQ.prompt || '') : '';
             const sourceBarHtml = dispQ && interactionPanel ? interactionPanel.renderSourceAttribution(dispQ) : '';
+            const lockedOptsHtml = isBlank && dispQ && Array.isArray(dispQ.opts) && dispQ.opts.length
+              ? `<div class="qr-pg-list is-readonly is-locked-blank mt-2" aria-label="Opsi terkunci karena soal belum dijawab">
+                  ${dispQ.opts.map((optText, oi) => `
+                    <div class="qr-pg-card is-static is-locked-blank">
+                      <span class="qr-pg-letter">${oi + 1}</span>
+                      <span class="qr-pg-text">${formatRichText(optText)}</span>
+                    </div>`).join('')}
+                </div>`
+              : '';
+            const lockedNoticeHtml = qRenderer && typeof qRenderer.renderLockedUnansweredBlock === 'function'
+              ? qRenderer.renderLockedUnansweredBlock({
+                  workQuestionAttr: 'data-qb-work-question',
+                  workQuestionValue: String(num),
+                  workQuestionLabel: 'Kerjakan Soal Ini',
+                })
+              : `<div class="qr-locked-solution-box" data-qr-locked-unanswered="true">
+                  <div class="qr-locked-solution-msg">
+                    <i data-lucide="lock" class="ic-sm shrink-0"></i>
+                    <span>Soal ini belum dikerjakan. Jawab terlebih dahulu untuk membuka kunci jawaban &amp; pembahasan.</span>
+                  </div>
+                  <button type="button" class="btn btn-primary btn-xs qr-locked-work-btn" data-qb-work-question="${num}">
+                    <i data-lucide="pencil-line" class="ic-xs"></i><span>Kerjakan Soal Ini</span>
+                  </button>
+                </div>`;
             return `
               <div class="qb-rev-item ${isBlank ? 'is-blank' : isOk ? 'is-ok' : 'is-err'}" id="qbRevCard-${num}" data-qb-rev-row="${num}">
                 <div class="qb-rev-head">
@@ -1435,21 +1688,21 @@ EK.views = EK.views || {};
                     ${it.flagged ? `<span class="badge badge-amber"><i data-lucide="flag" class="ic-xs"></i><span>${u.esc(t('common.flagUnsure'))}</span></span>` : ''}
                   </div>
                   <div class="qb-rev-ans-pair">
-                    ${origToggleHtml}
+                    ${isBlank ? '' : origToggleHtml}
                     <span class="qb-ans-chip ${isBlank ? 'is-blank' : isOk ? 'is-ok' : 'is-err'}">${u.esc(t('common.yourAnswer'))}: <b>${u.esc(chosenLetter)}</b></span>
-                    <span class="qb-ans-chip is-key">${u.esc(t('common.answerKeyLabel'))}: <b>${u.esc(keyLetter)}</b></span>
+                    ${isBlank ? '' : `<span class="qb-ans-chip is-key">${u.esc(t('common.answerKeyLabel'))}: <b>${u.esc(keyLetter)}</b></span>`}
                   </div>
                 </div>
                 ${dispQ ? `
                   <p class="qb-rev-snippet">${formatRichText(stemText)}</p>
                   ${normQ && qRenderer ? qRenderer.renderQuestionMedia(normQ.media || dispQ.stimulus_media) : ''}
                   ${sourceBarHtml}
-                  ${qRenderer ? qRenderer.renderSolutionToggleBlock(normQ || dispQ, {
+                  ${isBlank ? `${lockedOptsHtml}<div class="mt-2">${lockedNoticeHtml}</div>` : (qRenderer ? qRenderer.renderSolutionToggleBlock(normQ || dispQ, {
                     expanded: isExpanded,
                     toggleAttr: 'data-qb-toggle-exp',
                     toggleValue: String(num),
                     extraActionsHtml: `<button type="button" class="btn btn-xs btn-indigo" data-qb-tutor-idx="${num}"><i data-lucide="bot" class="ic-xs"></i><span>${u.esc(t('qb.askTutor'))}</span></button>`,
-                  }) : ''}
+                  }) : '')}
                 ` : ''}
               </div>`;
           }).join('')
@@ -1545,10 +1798,12 @@ EK.views = EK.views || {};
                 <p class="t-xs fw-7 c-muted mt-1">Klik nomor di bawah untuk melompat ke soal tertentu, atau klik <b>Tampilkan Solusi</b> di bawah tiap kartu.</p>
               </div>
               <div class="flex items-center gap-2 flex-wrap">
-                <button type="button" class="btn btn-xs btn-secondary" data-qb-rev-toggle-all-sol="${allExpanded ? 'close' : 'open'}">
-                  <i data-lucide="${allExpanded ? 'eye-off' : 'eye'}" class="ic-xs"></i>
-                  <span>${u.esc(allExpanded ? t('qb.closeAllSol') : t('qb.openAllSol'))}</span>
-                </button>
+                ${answeredVisibleItems.length > 0 ? `
+                  <button type="button" class="btn btn-xs btn-secondary" data-qb-rev-toggle-all-sol="${allExpanded ? 'close' : 'open'}">
+                    <i data-lucide="${allExpanded ? 'eye-off' : 'eye'}" class="ic-xs"></i>
+                    <span>${u.esc(allExpanded ? t('qb.closeAllSol') : t('qb.openAllSol'))}</span>
+                  </button>
+                ` : ''}
                 <div class="qb-rev-tabs" role="tablist" aria-label="Filter Tinjauan Soal">
                   <button type="button" class="qb-rev-tab ${activeFilter === 'all' ? 'is-active' : ''}" data-qb-rev-filter="all">
                     ${u.esc(t('qb.all'))} (${total})
@@ -1575,11 +1830,12 @@ EK.views = EK.views || {};
                 <button type="button" class="btn btn-amber btn-md" data-qb-retry-wrong>
                   ${u.esc(t('qb.retryWrong'))} (${wrongNums.length})
                 </button>
-              ` : `
-                <button type="button" class="btn btn-secondary btn-md" data-qb-restart-sub>
-                  <i data-lucide="rotate-ccw" class="ic-sm"></i><span>${u.esc(t('qb.retrySubchapter'))}</span>
+              ` : ''}
+              ${!ws.isMixedTryout ? `
+                <button type="button" class="btn btn-secondary btn-md" data-qb-reset-package>
+                  <i data-lucide="rotate-ccw" class="ic-sm"></i><span>Ulangi Paket dari Awal</span>
                 </button>
-              `}
+              ` : ''}
               <button type="button" class="btn btn-white btn-md" data-qb-back-list>
                 ${u.esc(t('qb.backPackages'))}
               </button>
@@ -1818,6 +2074,11 @@ EK.views = EK.views || {};
             <button type="button" class="btn btn-primary btn-sm qb-finish-sidebar-btn qb-btn-finish-3d" data-qb-finish-sidebar>
               <i data-lucide="flag" class="ic-xs"></i><span>${u.esc(t('qb.endAndView'))}</span>
             </button>
+            ${!ws.isMixedTryout && (answeredCountNow > 0 || (ws.pendingOptions && Object.keys(ws.pendingOptions).length > 0)) ? `
+              <button type="button" class="btn btn-white btn-xs qb-reset-pkg-btn" data-qb-reset-package>
+                <i data-lucide="rotate-ccw" class="ic-xs"></i><span>Ulangi Paket dari Awal</span>
+              </button>
+            ` : ''}
           </aside>
         </div>
       `;
@@ -1886,11 +2147,13 @@ EK.views = EK.views || {};
       u.$$('[data-qb-jump]', mount).forEach((b) =>
         b.addEventListener('click', () => {
           uiState.ws.qIndex = Number(b.getAttribute('data-qb-jump')) || 1;
+          saveSubchapterDraft();
           saveActiveTryout();
           syncPendingOptionFromAttempt();
           loadCurrentQuestion();
         })
       );
+      u.$('[data-qb-reset-package]', mount)?.addEventListener('click', requestResetPackageProgress);
       u.$('[data-qb-retry-load]', mount)?.addEventListener('click', loadCurrentQuestion);
       bindOrigToggles(mount);
       u.$('[data-qb-flag]', mount)?.addEventListener('click', () => {
@@ -1913,10 +2176,13 @@ EK.views = EK.views || {};
         b.addEventListener('click', () => {
           const picked = Number(b.getAttribute('data-qb-pick'));
           uiState.ws.pendingOption = picked;
+          if (!uiState.ws.pendingOptions) uiState.ws.pendingOptions = {};
+          uiState.ws.pendingOptions[uiState.ws.qIndex] = picked;
           if (uiState.ws.mode === 'tryout') {
             uiState.ws.examAnswers[uiState.ws.qIndex] = picked;
             saveActiveTryout();
           }
+          saveSubchapterDraft();
           renderWorkspaceBody();
         })
       );
@@ -1931,10 +2197,13 @@ EK.views = EK.views || {};
           while (prevArr.length < qItem.statements.length) prevArr.push(null);
           prevArr[rowIdx] = val;
           ws.pendingOption = prevArr;
+          if (!ws.pendingOptions) ws.pendingOptions = {};
+          ws.pendingOptions[ws.qIndex] = prevArr.slice();
           if (ws.mode === 'tryout') {
             ws.examAnswers[ws.qIndex] = prevArr.slice();
             saveActiveTryout();
           }
+          saveSubchapterDraft();
           renderWorkspaceBody();
         })
       );
@@ -1947,10 +2216,13 @@ EK.views = EK.views || {};
           else set.add(oi);
           const nextArr = Array.from(set).sort((a, b2) => a - b2);
           ws.pendingOption = nextArr;
+          if (!ws.pendingOptions) ws.pendingOptions = {};
+          ws.pendingOptions[ws.qIndex] = nextArr.slice();
           if (ws.mode === 'tryout') {
             ws.examAnswers[ws.qIndex] = nextArr.slice();
             saveActiveTryout();
           }
+          saveSubchapterDraft();
           renderWorkspaceBody();
         })
       );
@@ -1962,6 +2234,7 @@ EK.views = EK.views || {};
         if (!ev.isValid) return;
         ws.checked[ws.qIndex] = true;
         ws.evaluations[ws.qIndex] = ev;
+        if (ws.pendingOptions) delete ws.pendingOptions[ws.qIndex];
         const rec = store.recordQuestionAttempt({
           subchapterCode: ws.subMeta.code,
           questionIndex: ws.qIndex,
@@ -1971,6 +2244,7 @@ EK.views = EK.views || {};
           mode: 'latihan',
           anchor: u.$('[data-qb-check]', mount),
         });
+        saveSubchapterDraft();
         if (rec && rec.xpGain > 0) {
           ws.sessionXpEarned = (Number(ws.sessionXpEarned) || 0) + rec.xpGain;
         }
@@ -2006,6 +2280,7 @@ EK.views = EK.views || {};
           const pos = list.indexOf(ws.qIndex);
           if (pos > 0) {
             ws.qIndex = list[pos - 1];
+            saveSubchapterDraft();
             saveActiveTryout();
             syncPendingOptionFromAttempt();
             loadCurrentQuestion();
@@ -2014,6 +2289,7 @@ EK.views = EK.views || {};
         }
         if (ws.qIndex > 1) {
           ws.qIndex -= 1;
+          saveSubchapterDraft();
           saveActiveTryout();
           syncPendingOptionFromAttempt();
           loadCurrentQuestion();
@@ -2028,6 +2304,7 @@ EK.views = EK.views || {};
           const pos = list.indexOf(ws.qIndex);
           if (pos >= 0 && pos < list.length - 1) {
             ws.qIndex = list[pos + 1];
+            saveSubchapterDraft();
             saveActiveTryout();
             syncPendingOptionFromAttempt();
             loadCurrentQuestion();
@@ -2036,6 +2313,7 @@ EK.views = EK.views || {};
         }
         if (ws.qIndex < ws.subMeta.questionCount) {
           ws.qIndex += 1;
+          saveSubchapterDraft();
           saveActiveTryout();
           syncPendingOptionFromAttempt();
           loadCurrentQuestion();
@@ -2088,13 +2366,42 @@ EK.views = EK.views || {};
         if (action === 'close') {
           uiState.ws.expandedExps.clear();
         } else {
-          const indices = uiState.ws.isMixedTryout
-            ? (uiState.ws.questionIndices || [])
-            : Array.from({ length: Number(uiState.ws.resultSummary?.totalQuestions || uiState.ws.subMeta.questionCount) || 0 }, (_, i) => i + 1);
-          indices.forEach((n) => uiState.ws.expandedExps.add(n));
+          const ws = uiState.ws;
+          const attempts = ws.isMixedTryout ? {} : (store.getQuestionAttempts()[ws.subMeta.code] || {});
+          const indices = ws.isMixedTryout
+            ? (ws.questionIndices || [])
+            : Array.from({ length: Number(ws.resultSummary?.totalQuestions || ws.subMeta.questionCount) || 0 }, (_, i) => i + 1);
+          indices.forEach((n) => {
+            const att = attempts[String(n)];
+            const hasAns = ws.isMixedTryout
+              ? isAnswerReady(getQuestionSync(ws.subMeta.code, n), ws.examAnswers[n])
+              : Boolean((att && att.selected !== null && att.selected !== undefined && Number(att.selected) >= 0) || (ws.mode === 'tryout' && isAnswerReady(getQuestionSync(ws.subMeta.code, n), ws.examAnswers[n])));
+            if (hasAns) ws.expandedExps.add(n);
+          });
         }
         renderWorkspaceBody();
       });
+      u.$$('[data-qb-work-question]', mount).forEach((btn) =>
+        btn.addEventListener('click', () => {
+          const ws = uiState.ws;
+          if (!ws) return;
+          const num = Number(btn.getAttribute('data-qb-work-question')) || 1;
+          if (ws.isMixedTryout) {
+            ws.sessionFinished = false;
+            ws.examSubmitted = false;
+            ws.mode = 'latihan';
+            ws.qIndex = num;
+            syncPendingOptionFromAttempt();
+            render();
+            return;
+          }
+          openSubchapterWorkspace(ws.subMeta.code, {
+            mode: 'latihan',
+            startIndex: num,
+          });
+        })
+      );
+      u.$('[data-qb-reset-package]', mount)?.addEventListener('click', requestResetPackageProgress);
       u.$$('[data-qb-toggle-exp]', mount).forEach((btn) =>
         btn.addEventListener('click', () => {
           const num = Number(btn.getAttribute('data-qb-toggle-exp'));
@@ -2191,8 +2498,11 @@ EK.views = EK.views || {};
       if (uiState.screen === 'workspace' && uiState.ws) {
         root.innerHTML = renderWorkspaceShell();
         u.$('[data-qb-back-list]', root)?.addEventListener('click', () => {
+          saveSubchapterDraft();
+          if (uiState.ws && uiState.ws.mode === 'tryout' && !uiState.ws.sessionFinished) {
+            saveActiveTryout();
+          }
           stopTimer();
-          clearSavedTryout();
           uiState.screen = 'list';
           uiState.ws = null;
           render();

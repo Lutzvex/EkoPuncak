@@ -330,14 +330,14 @@ const ACCOUNT_ROLE_OPTIONS = [
 
 /* Progress bar HANYA untuk 6 Pertanyaan nyata (1/6 s/d 6/6) */
 const QUESTION_PROGRESS = {
-  '0': 0,
-  '1A': 0.06,
-  '1B': 0.11,
-  '2': 1 / 6,
-  '3': 2 / 6,
-  '4': 3 / 6,
-  '5': 4 / 6,
-  '6': 5 / 6,
+  '0': 0.2,
+  '1A': 0.22,
+  '1B': 0.28,
+  '2': 0.36,
+  '3': 0.48,
+  '4': 0.62,
+  '5': 0.76,
+  '6': 0.9,
   '7': 1.0,
 };
 
@@ -436,13 +436,17 @@ export default function WelcomeOnboardingScreen({ navigation }) {
   // Stages:
   const [stage, setStage] = useState('0');
   const [selectedTrack, setSelectedTrack] = useState('kelas11');
-  const [selectedLevel, setSelectedLevel] = useState(null);
-  const [selectedMotivations, setSelectedMotivations] = useState([]);
+  const [selectedLevel, setSelectedLevel] = useState(() => LEVEL_OPTIONS[1]?.id || null);
+  const [selectedMotivations, setSelectedMotivations] = useState(() =>
+    MOTIVATION_OPTIONS[0]?.id ? [MOTIVATION_OPTIONS[0].id] : []
+  );
   const [selectedXP, setSelectedXP] = useState(200);
-  const [selectedLearningStyle, setSelectedLearningStyle] = useState(null);
+  const [selectedLearningStyle, setSelectedLearningStyle] = useState(
+    () => LEARNING_STYLE_OPTIONS[0]?.id || null
+  );
   const [selectedAccountRole, setSelectedAccountRole] = useState(null);
 
-  const progressAnim = useRef(new Animated.Value(0)).current;
+  const progressAnim = useRef(new Animated.Value(0.2)).current;
   const analyzeAnim = useRef(new Animated.Value(0)).current;
   const stageSlide = useRef(new Animated.Value(0)).current;
   const scrollRef = useRef(null);

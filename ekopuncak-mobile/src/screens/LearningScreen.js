@@ -1,7 +1,6 @@
 // Layar Belajar & Materi (Grade-Locked · Expo SDK 58)
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   Alert,
   Linking,
   Modal,
@@ -15,12 +14,16 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 
 import { useSyncState } from '../context/SyncStateContext';
+import useResponsive from '../hooks/useResponsive';
 import { useTheme } from '../context/ThemeContext';
-import { CHAPTERS } from '../data/curriculum-data';
+import { CHAPTERS, DAILY_SPEED_QS, MOUNTAIN_BANK } from '../data/curriculum-data';
+import { radius, spacing, typography } from '../theme/tokens';
+import { AnimatedProgressBar, AppButton, AppCard, CelebrationModal, EmptyState, SkeletonBox, StatusBarShield, triggerHaptic } from '../components/ui';
+import QuizBattleModal from '../components/QuizBattleModal';
+import { readCachedSolunaSnapshot } from '../utils/soluna-companion-snapshot';
 import {
   getChapterSlices,
   getGradeTextbooks,
@@ -40,25 +43,33 @@ import { getDynamicText, translateChapterFullObject, translateChapterMetaObject,
 import TactileButton from '../components/TactileButton';
 import SunMoonIcon from '../components/SunMoonIcon';
 
-export default function LearningScreen({ navigation, route }) {
-  const insets = useSafeAreaInsets();
-  const { width: screenW } = useWindowDimensions();
-  const isTablet = screenW >= 768;
-  const tabletContainerStyle = isTablet ? { maxWidth: 860, width: '100%', alignSelf: 'center' } : null;
+export default function LearningScreen({ navigation, route, embedded = false }) {
+  const { isTablet, contentMaxWidth, insets } = useResponsive();
+  const tabletContainerStyle = isTablet
+    ? { maxWidth: contentMaxWidth.hub, width: '100%', alignSelf: 'center' }
+    : null;
+  const readingContainerStyle = isTablet
+    ? { maxWidth: contentMaxWidth.reading, width: '100%', alignSelf: 'center' }
+    : null;
+  const sheetTabletStyle = isTablet
+    ? { maxWidth: contentMaxWidth.sheet, width: '100%', alignSelf: 'center', borderRadius: 24 }
+    : null;
   const tabletCardWidth = isTablet ? { width: '48.8%' } : null;
   const topHeaderPad = Platform.OS === 'android' ? Math.max(insets.top + 8, 22) : Math.max(insets.top + 4, 16);
   const bottomPad = Math.max(insets.bottom, 16);
 
   const {
     state,
+    seasonState,
     unifiedProgress,
     markChapterStudied,
     watchVideoItem,
     toggleVideoBookmark,
     saveVideoNote,
     markPdfRead,
+    addXP,
   } = useSyncState();
-  const { theme, languageCode, t, tr } = useTheme();
+  const { theme, isDark, languageCode, t, tr } = useTheme();
   const trTick = useContentTranslationTick();
 
   const initialTab = route?.params?.initialTab === 'pdfs' ? 'pdfs' : 'curriculum';
@@ -73,6 +84,17 @@ export default function LearningScreen({ navigation, route }) {
   const [cheatSheetModal, setCheatSheetModal] = useState(null); // chapter object
   const [textbookModal, setTextbookModal] = useState(null); // textbook item
   const [busyAction, setBusyAction] = useState(false);
+  const [chapterQuiz, setChapterQuiz] = useState(null); // { chapter, questions }
+  const [materiCelebration, setMateriCelebration] = useState(null);
+  const [solunaName, setSolunaName] = useState('Luna');
+
+  useEffect(() => {
+    const uid = state?.user?.id;
+    if (!uid) return;
+    readCachedSolunaSnapshot(uid).then((snap) => {
+      if (snap?.name) setSolunaName(snap.name);
+    });
+  }, [state?.user?.id]);
 
   const userGrade = Number(state?.user?.kelas || state?.grade) || 11;
   const gTheme = GRADE_THEME[userGrade] || GRADE_THEME[11];
@@ -88,10 +110,33 @@ export default function LearningScreen({ navigation, route }) {
   };
 
   const openSolunaDrill = (chObj) => {
-    Haptics.selectionAsync().catch(() => {});
+    triggerHaptic('selection');
     const rawTitle = String(chObj?.title || '').trim();
     const topic = rawTitle ? `${rawTitle} (Ekonomi Kelas ${userGrade})` : `Ekonomi Kelas ${userGrade}`;
     navigation.navigate('Soluna', { topic, mode: 'drill' });
+  };
+
+  const openTutorForChapter = (chObj) => {
+    triggerHaptic('light');
+    const rawTitle = String(chObj?.title || '').trim();
+    const prompt = rawTitle
+      ? `Jelaskan konsep inti bab "${rawTitle}" (Ekonomi Kelas ${userGrade}) secara ringkas beserta 1 contoh soal HOTS dan pembahasannya.`
+      : `Bantu rangkum materi inti Ekonomi Kelas ${userGrade} beserta contoh soal HOTS.`;
+    navigation.navigate('EkoTutor', { prefillPrompt: prompt, nonce: Date.now() });
+  };
+
+  const openChapterQuickCheck = (chObj) => {
+    if (!chObj) return;
+    markChapterStudied(chObj.id);
+    const trailKey = userGrade === 10 ? 'mikro' : userGrade === 12 ? 'akuntansi' : 'makro';
+    const bankForTrail = MOUNTAIN_BANK?.[trailKey] || {};
+    const posKey = Number(chObj.pos || chObj.no || 1);
+    const directPool = Array.isArray(bankForTrail[posKey]) ? bankForTrail[posKey] : [];
+    const fallbackPool = Object.values(bankForTrail).flat();
+    const combined = [...directPool, ...fallbackPool, ...DAILY_SPEED_QS];
+    const picked3 = combined.slice(0, 3);
+    setReaderChapter(null);
+    setChapterQuiz({ chapter: chObj, questions: picked3 });
   };
 
   const gradeChapters = useMemo(
@@ -202,7 +247,7 @@ export default function LearningScreen({ navigation, route }) {
   const handleMarkTextbookRead = (tb) => {
     if (!tb) return;
     const added = markPdfRead(tb.id, tb.primaryChapterId || null);
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    triggerHaptic('success');
     Alert.alert(
       added ? tr('Tandai Selesai Dibaca (+15 XP)') : tr('Sudah Dibaca'),
       added
@@ -301,74 +346,82 @@ export default function LearningScreen({ navigation, route }) {
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
-      {/* Header Belajar & Materi */}
-      <View
-        style={[
-          styles.header,
-          {
-            paddingTop: topHeaderPad,
-            backgroundColor: theme.card,
-            borderBottomColor: theme.border,
-          },
-        ]}
-      >
-        {navigation?.canGoBack && navigation.canGoBack() ? (
-          <TouchableOpacity
-            onPress={() => {
-              if (navigation?.canGoBack?.()) {
-                navigation.goBack();
-              } else {
-                navigation?.navigate?.('MainTabs', { screen: 'Beranda' });
-              }
-            }}
-            style={[styles.backBtn, { backgroundColor: theme.elevated }]}
-          >
-            <Ionicons name="chevron-back" size={20} color={theme.text} />
-          </TouchableOpacity>
-        ) : null}
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={[styles.headerTitle, { color: theme.text }]}>{t('nav.learning')}</Text>
-          <Text style={[styles.headerSub, { color: theme.muted }]} numberOfLines={1}>
-            {t('learn.pdfReadSummary', {
-              grade: userGrade,
-              phase: t(userGrade === 10 ? 'common.phaseE' : userGrade === 11 ? 'common.phaseF1' : 'common.phaseF2'),
-              read: tbReadCount,
-              total: allGradeTextbooks.length,
-              pct: unifiedProgress?.classMasteryPct ?? 0,
-            })}
-          </Text>
+      {!embedded ? <StatusBarShield backgroundColor={theme.card} /> : null}
+      {/* Header Belajar & Materi (disembunyikan saat tersemat di StudyHubScreen) */}
+      {!embedded ? (
+        <View
+          style={[
+            styles.header,
+            {
+              paddingTop: 10,
+              backgroundColor: theme.card,
+              borderBottomColor: theme.border,
+            },
+          ]}
+        >
+          {navigation?.canGoBack && navigation.canGoBack() ? (
+            <TouchableOpacity
+              onPress={() => {
+                if (navigation?.canGoBack?.()) {
+                  navigation.goBack();
+                } else {
+                  navigation?.navigate?.('MainTabs', { screen: 'Beranda' });
+                }
+              }}
+              style={[styles.backBtn, { backgroundColor: theme.elevated }]}
+            >
+              <Ionicons name="chevron-back" size={20} color={theme.text} />
+            </TouchableOpacity>
+          ) : null}
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={[styles.headerTitle, { color: theme.text }]}>{t('nav.learning')}</Text>
+            <Text style={[styles.headerSub, { color: theme.muted }]} numberOfLines={1}>
+              {t('learn.pdfReadSummary', {
+                grade: userGrade,
+                phase: t(userGrade === 10 ? 'common.phaseE' : userGrade === 11 ? 'common.phaseF1' : 'common.phaseF2'),
+                read: tbReadCount,
+                total: allGradeTextbooks.length,
+                pct: unifiedProgress?.classMasteryPct ?? 0,
+              })}
+            </Text>
+          </View>
+          <View style={[styles.gradePill, { backgroundColor: gTheme.soft }]}>
+            <Text style={{ fontSize: 11, fontWeight: '900', color: gTheme.dark }}>{t('common.gradeLabel', { grade: userGrade })}</Text>
+          </View>
         </View>
-        <View style={[styles.gradePill, { backgroundColor: gTheme.soft }]}>
-          <Text style={{ fontSize: 11, fontWeight: '900', color: gTheme.dark }}>{t('common.gradeLabel', { grade: userGrade })}</Text>
-        </View>
-      </View>
+      ) : null}
 
-      {/* 2 Tab Utama Bersih & Fokus */}
+      {/* 2 Sub-Tab Utama Bersih & Utuh 100% (flex: 1, nol elipsis) */}
       <View style={[styles.topTabBar, { backgroundColor: theme.card, borderBottomColor: theme.border }]}>
         {[
-          { id: 'curriculum', icon: 'play-circle-outline', label: `${t('learn.tabCurriculum')} · ${t('common.gradeLabel', { grade: userGrade })}` },
-          { id: 'pdfs', icon: 'book-outline', label: `${t('learn.tabPdfs')} (${allGradeTextbooks.length})` },
+          { id: 'curriculum', icon: 'play-circle-outline', label: 'Kurikulum' },
+          { id: 'pdfs', icon: 'book-outline', label: 'Buku & Rangkuman' },
         ].map((tb) => {
           const active = mainTab === tb.id;
           return (
             <TouchableOpacity
               key={tb.id}
-              onPress={() => setMainTab(tb.id)}
+              onPress={() => {
+                triggerHaptic('selection');
+                setMainTab(tb.id);
+              }}
               style={[
                 styles.mainTabBtn,
                 {
-                  backgroundColor: active ? gTheme.color : theme.elevated,
-                  borderColor: active ? gTheme.dark : theme.border,
+                  backgroundColor: active ? theme.accent : theme.elevated,
+                  borderColor: active ? theme.accentDark : theme.border,
                 },
               ]}
             >
-              <Ionicons name={tb.icon} size={15} color={active ? '#FFFFFF' : theme.textSecondary} />
+              <Ionicons name={tb.icon} size={15} color={active ? theme.onAccent : theme.textSecondary} />
               <Text
                 style={[
                   styles.mainTabTxt,
-                  { color: active ? '#FFFFFF' : theme.textSecondary },
+                  { color: active ? theme.onAccent : theme.textSecondary },
                 ]}
                 numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.85}
               >
                 {tb.label}
               </Text>
@@ -405,63 +458,55 @@ export default function LearningScreen({ navigation, route }) {
           ) : null}
         </View>
 
-        {/* TAB 1: KURIKULUM & VIDEO */}
+        {/* TAB 1: KURIKULUM & VIDEO (Header ringkas agar daftar bab langsung lega) */}
         {mainTab === 'curriculum' ? (
           <View style={{ gap: 10 }}>
-            <View style={[styles.summaryStrip, { backgroundColor: gTheme.soft, borderColor: gTheme.color }]}>
-              <Text style={{ fontSize: 12, fontWeight: '700', color: gTheme.dark, marginBottom: 8, lineHeight: 17 }}>
-                {t(`learn.gradeDesc${userGrade}`)}
-              </Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                <View style={[styles.statTag, { backgroundColor: '#FFFFFF' }]}>
-                  <Text style={{ fontSize: 11, fontWeight: '900', color: gTheme.dark }}>
-                    {`${gradeChapters.length} ${t('common.chapterWord')} · ${videosWatchedCount}/${gradeVideos.length} ${t('common.videos')}`}
-                  </Text>
-                </View>
-                <View style={[styles.statTag, { backgroundColor: '#DCFCE7' }]}>
-                  <Text style={{ fontSize: 11, fontWeight: '900', color: '#15803D' }}>
-                    {t('learn.pdfReadBadge', { done: tbReadCount, total: allGradeTextbooks.length })}
-                  </Text>
-                </View>
-              </View>
-              <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
                 {[
-                  { id: 'all', label: `${t('qb.all')} (${gradeChapters.length})` },
-                  { id: 'bookmarks', label: t('learn.tabBookmarkCount', { count: bookmarkedGradeVideos.length }) },
+                  { id: 'all', label: `Semua (${gradeChapters.length})` },
+                  { id: 'bookmarks', label: `Tersimpan (${bookmarkedGradeVideos.length})` },
                 ].map((f) => {
                   const act = videoFilter === f.id;
                   return (
                     <TouchableOpacity
                       key={f.id}
-                      onPress={() => setVideoFilter(f.id)}
+                      onPress={() => {
+                        triggerHaptic('selection');
+                        setVideoFilter(f.id);
+                      }}
                       style={[
                         styles.filterChip,
                         {
-                          backgroundColor: act ? gTheme.color : '#FFFFFF',
-                          borderColor: act ? gTheme.dark : theme.border,
+                          backgroundColor: act ? theme.accent : theme.card,
+                          borderColor: act ? theme.accentDark : theme.border,
                         },
                       ]}
                     >
-                      <Text style={{ fontSize: 11.5, fontWeight: '800', color: act ? '#FFFFFF' : theme.text }}>
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: act ? theme.onAccent : theme.text }}>
                         {f.label}
                       </Text>
                     </TouchableOpacity>
                   );
                 })}
               </View>
+              <Text style={{ fontSize: 11.5, fontWeight: '700', color: theme.muted }} numberOfLines={1}>
+                {`${videosWatchedCount}/${gradeVideos.length} video`}
+              </Text>
             </View>
 
             {videoFilter === 'bookmarks' ? (
               bookmarkedGradeVideos.length === 0 ? (
-                <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
-                  <Ionicons name="bookmark-outline" size={26} color={theme.muted} />
-                  <Text style={{ fontWeight: '800', fontSize: 13.5, color: theme.text, marginTop: 6 }}>
-                    {t('learn.noBookmarks')}
-                  </Text>
-                  <Text style={{ fontSize: 12, color: theme.muted, marginTop: 4, textAlign: 'center' }}>
-                    {t('learn.noBookmarksHint')}
-                  </Text>
-                </View>
+                <AppCard padding="comfortable">
+                  <EmptyState
+                    compact
+                    icon="bookmark-outline"
+                    title={t('learn.noBookmarks')}
+                    description={t('learn.noBookmarksHint')}
+                    actionLabel="Jelajahi Semua Materi"
+                    onAction={() => setVideoFilter('all')}
+                  />
+                </AppCard>
               ) : (
                 bookmarkedGradeVideos.map((v) => {
                   const ch = gradeChapters.find((c) => c.id === v.chapterId);
@@ -490,6 +535,17 @@ export default function LearningScreen({ navigation, route }) {
                   );
                 })
               )
+            ) : visibleChapters.length === 0 ? (
+              <AppCard padding="comfortable">
+                <EmptyState
+                  compact
+                  icon="search-outline"
+                  title="Materi tidak ditemukan"
+                  description="Coba kata kunci lain atau reset pencarian untuk menampilkan seluruh bab Ekonomi kelasmu."
+                  actionLabel="Reset Pencarian"
+                  onAction={() => setSearchQuery('')}
+                />
+              </AppCard>
             ) : (
               <View style={isTablet ? { flexDirection: 'row', flexWrap: 'wrap', gap: 12 } : { gap: 10 }}>
                 {visibleChapters.map((ch) => {
@@ -507,84 +563,156 @@ export default function LearningScreen({ navigation, route }) {
                       style={[
                         styles.card,
                         tabletCardWidth,
-                        { backgroundColor: theme.card, borderColor: mastered ? COLORS.green : theme.border },
+                        { backgroundColor: theme.card, borderColor: mastered ? theme.accent : theme.border },
                       ]}
                     >
-                      <TouchableOpacity onPress={() => openChapterModal(ch)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                        <View style={[styles.posBadge, { backgroundColor: gTheme.soft }]}>
-                          <Text style={{ fontSize: 10.5, fontWeight: '900', color: gTheme.dark }} numberOfLines={1}>
-                            {`${t('common.chapterWord')} ${ch.no}`}
-                          </Text>
+                      {/* Seluruh area utama kartu bisa diketuk langsung untuk membuka materi/video */}
+                      <TouchableOpacity
+                        activeOpacity={0.82}
+                        onPress={() => {
+                          triggerHaptic('light');
+                          openChapterModal(ch);
+                        }}
+                        style={{ gap: 10 }}
+                      >
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                          <View style={[styles.posBadge, { backgroundColor: theme.accentSoft }]}>
+                            <Text style={{ fontSize: 11, fontWeight: '900', color: theme.accent }} numberOfLines={1}>
+                              {`Bab ${ch.no}`}
+                            </Text>
+                          </View>
+                          <View style={{ flex: 1, minWidth: 0 }}>
+                            <Text style={[styles.cardTitle, { color: theme.text }]} numberOfLines={2}>
+                              {ch.title}
+                            </Text>
+                            <Text style={{ fontSize: 11.5, fontWeight: '700', color: theme.muted, marginTop: 2 }} numberOfLines={1}>
+                              {`${doneV}/${chVids.length} video · ${chPct}%${mastered ? ' · Tuntas' : ''}${mappedTb ? ` · ${mappedTb.bookPageRange}` : ''}`}
+                            </Text>
+                          </View>
+                          <Ionicons
+                            name={mastered ? 'checkmark-circle' : 'chevron-forward'}
+                            size={21}
+                            color={mastered ? theme.accent : theme.faint}
+                          />
                         </View>
-                        <View style={{ flex: 1, minWidth: 0 }}>
-                          <Text style={[styles.cardTitle, { color: theme.text }]} numberOfLines={2}>
-                            {ch.title}
-                          </Text>
-                          <Text style={{ fontSize: 11.5, fontWeight: '700', color: theme.muted, marginTop: 2 }} numberOfLines={1}>
-                            {`${chPct}%${mastered ? ` · ${t('learn.doneShort')}` : ''} · ${doneV}/${chVids.length} ${t('common.videos')}${mappedTb ? ` · ${mappedTb.bookPageRange}` : ''}`}
-                          </Text>
-                        </View>
-                        <Ionicons
-                          name={mastered ? 'checkmark-circle' : 'chevron-forward'}
-                          size={22}
-                          color={mastered ? COLORS.green : theme.faint}
+
+                        <AnimatedProgressBar
+                          progress={chPct > 0 ? Math.max(8, chPct) : 0}
+                          height={6}
+                          trackColor={theme.bgSoft}
+                          fillColor={mastered ? theme.gold || '#F59E0B' : theme.accent}
                         />
                       </TouchableOpacity>
 
-                      <View style={[styles.chipRow, { borderTopColor: theme.border }]}>
+                      {/* Maksimal 2 aksi sejajar rapi (Buku Paket PDF + Cheat Sheet, atau Cheat Sheet + Tanya AI) */}
+                      <View style={[styles.chipRow, { borderTopColor: theme.borderSubtle || theme.border }]}>
                         {mappedTb ? (
                           <TouchableOpacity
-                            onPress={() => setTextbookModal(mappedTb)}
+                            onPress={() => {
+                              triggerHaptic('selection');
+                              setTextbookModal(mappedTb);
+                            }}
                             style={[
                               styles.quickChip,
                               {
-                                backgroundColor: tbDone ? '#DCFCE7' : gTheme.soft,
-                                borderColor: tbDone ? '#86EFAC' : gTheme.color,
                                 flex: 1,
+                                minHeight: 40,
+                                backgroundColor: tbDone
+                                  ? isDark
+                                    ? 'rgba(52, 211, 153, 0.20)'
+                                    : '#D1FAE5'
+                                  : isDark
+                                    ? 'rgba(56, 189, 248, 0.18)'
+                                    : '#E0F2FE',
+                                borderColor: tbDone
+                                  ? isDark
+                                    ? 'rgba(52, 211, 153, 0.46)'
+                                    : '#10B981'
+                                  : isDark
+                                    ? 'rgba(56, 189, 248, 0.44)'
+                                    : '#38BDF8',
                               },
                             ]}
                           >
-                            <Ionicons name="book-outline" size={13} color={tbDone ? '#15803D' : gTheme.dark} />
+                            <Ionicons
+                              name="book-outline"
+                              size={14}
+                              color={
+                                tbDone
+                                  ? isDark
+                                    ? '#6EE7B7'
+                                    : '#047857'
+                                  : isDark
+                                    ? '#7DD3FC'
+                                    : '#0369A1'
+                              }
+                            />
                             <Text
-                              style={{ fontSize: 11.5, fontWeight: '800', color: tbDone ? '#15803D' : gTheme.dark }}
+                              style={{
+                                fontSize: 12,
+                                fontWeight: '800',
+                                color: tbDone
+                                  ? isDark
+                                    ? '#6EE7B7'
+                                    : '#047857'
+                                  : isDark
+                                    ? '#7DD3FC'
+                                    : '#0369A1',
+                              }}
                               numberOfLines={1}
                             >
-                              {`${t('learn.readChapterPdf')}${tbDone ? ' ✓' : ''}`}
+                              {tbDone ? 'Buku PDF ✓' : 'Buku Paket PDF'}
                             </Text>
                           </TouchableOpacity>
                         ) : null}
+
                         <TouchableOpacity
-                          onPress={() => setCheatSheetModal(ch)}
+                          onPress={() => {
+                            triggerHaptic('selection');
+                            setCheatSheetModal(ch);
+                          }}
                           style={[
                             styles.quickChip,
                             {
-                              backgroundColor: theme.amberSoft,
-                              borderColor: '#FDE68A',
+                              flex: 1,
+                              minHeight: 40,
+                              backgroundColor: isDark ? 'rgba(251, 191, 36, 0.20)' : '#FEF3C7',
+                              borderColor: isDark ? 'rgba(251, 191, 36, 0.48)' : '#F59E0B',
                             },
                           ]}
                         >
-                          <Ionicons name="flash-outline" size={13} color="#B45309" />
-                          <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#B45309' }}>{t('learn.openCheatSheet')}</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          onPress={() => openSolunaDrill(ch)}
-                          style={[
-                            styles.quickChip,
-                            {
-                              backgroundColor: theme.isDark ? 'rgba(139, 92, 246, 0.2)' : '#F5F3FF',
-                              borderColor: theme.isDark ? 'rgba(167, 139, 250, 0.45)' : '#DDD6FE',
-                            },
-                          ]}
-                          accessibilityLabel={`Latihan Kuis Lisan 3D Soluna untuk ${ch.title}`}
-                        >
-                          <SunMoonIcon size={13} color={theme.isDark ? '#C4B5FD' : '#6D28D9'} strokeWidth={2.2} />
-                          <Text style={{ fontSize: 11.5, fontWeight: '800', color: theme.isDark ? '#C4B5FD' : '#6D28D9' }}>
-                            Soluna
+                          <Ionicons name="flash" size={14} color={isDark ? '#FCD34D' : '#92400E'} />
+                          <Text
+                            style={{ fontSize: 12, fontWeight: '800', color: isDark ? '#FCD34D' : '#92400E' }}
+                            numberOfLines={1}
+                          >
+                            Cheat Sheet
                           </Text>
-                          <View style={[styles.solunaMiniBadge, { backgroundColor: theme.isDark ? '#7C3AED' : '#6D28D9' }]}>
-                            <Text style={styles.solunaMiniBadgeTxt}>3D</Text>
-                          </View>
                         </TouchableOpacity>
+
+                        {!mappedTb ? (
+                          <TouchableOpacity
+                            onPress={() => openTutorForChapter(ch)}
+                            style={[
+                              styles.quickChip,
+                              {
+                                flex: 1,
+                                minHeight: 40,
+                                backgroundColor: isDark ? 'rgba(139, 92, 246, 0.22)' : '#EDE9FE',
+                                borderColor: isDark ? 'rgba(167, 139, 250, 0.46)' : '#A78BFA',
+                              },
+                            ]}
+                            accessibilityLabel={`Tanya AI tentang ${ch.title}`}
+                          >
+                            <Ionicons name="sparkles" size={14} color={isDark ? '#C4B5FD' : '#6D28D9'} />
+                            <Text
+                              style={{ fontSize: 12, fontWeight: '800', color: isDark ? '#C4B5FD' : '#6D28D9' }}
+                              numberOfLines={1}
+                            >
+                              Tanya AI
+                            </Text>
+                          </TouchableOpacity>
+                        ) : null}
                       </View>
                     </View>
                   );
@@ -771,6 +899,22 @@ export default function LearningScreen({ navigation, route }) {
                 </View>
               </View>
             ) : null}
+
+            {Boolean(q) && visibleSlices.length === 0 && visibleReviews.length === 0 && (!showCheatSheets || visibleChapters.length === 0) ? (
+              <AppCard padding="comfortable">
+                <EmptyState
+                  compact
+                  icon="search-outline"
+                  title="PDF & ringkasan tidak ditemukan"
+                  description={`Tidak ada modul atau cheat sheet yang cocok dengan "${searchQuery.trim()}".`}
+                  actionLabel="Reset Pencarian"
+                  onAction={() => {
+                    setSearchQuery('');
+                    setPdfFilter('all');
+                  }}
+                />
+              </AppCard>
+            ) : null}
           </View>
         )}
       </ScrollView>
@@ -782,8 +926,8 @@ export default function LearningScreen({ navigation, route }) {
         transparent
         onRequestClose={() => setTextbookModal(null)}
       >
-        <View style={styles.sheetBackdrop}>
-          <View style={[styles.sheetBox, { backgroundColor: theme.card, paddingBottom: bottomPad + 16 }]}>
+        <View style={[styles.sheetBackdrop, isTablet && { justifyContent: 'center', padding: 24 }]}>
+          <View style={[styles.sheetBox, sheetTabletStyle, { backgroundColor: theme.card, paddingBottom: bottomPad + 16 }]}>
             <View style={styles.rowBetween}>
               <View style={[styles.badgePill, { backgroundColor: gTheme.soft }]}>
                 <Ionicons name="book" size={12} color={gTheme.dark} />
@@ -812,9 +956,9 @@ export default function LearningScreen({ navigation, route }) {
             </Text>
 
             {busyAction ? (
-              <View style={{ paddingVertical: 14, alignItems: 'center', gap: 6 }}>
-                <ActivityIndicator color={gTheme.color} />
-                <Text style={{ fontSize: 12, fontWeight: '700', color: theme.muted }}>{t('common.translating')}</Text>
+              <View style={{ paddingVertical: 14, gap: 8 }}>
+                <SkeletonBox variant="line" lines={2} />
+                <Text style={{ fontSize: 12, fontWeight: '700', color: theme.muted, textAlign: 'center' }}>{t('common.translating')}</Text>
               </View>
             ) : null}
 
@@ -874,7 +1018,7 @@ export default function LearningScreen({ navigation, route }) {
             </TouchableOpacity>
           </View>
 
-          <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: bottomPad + 28, gap: 12 }}>
+          <ScrollView contentContainerStyle={[{ padding: 14, paddingBottom: bottomPad + 28, gap: 12 }, readingContainerStyle]}>
             {activeReaderChapter ? (() => {
               const chDet = unifiedProgress?.chaptersById?.[activeReaderChapter.id];
               const comp = chDet?.components || {};
@@ -1017,7 +1161,7 @@ export default function LearningScreen({ navigation, route }) {
                     <TouchableOpacity
                       onPress={() => {
                         const added = watchVideoItem(activeVid.id, activeReaderChapter.id);
-                        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+                        triggerHaptic('success');
                         Alert.alert(added ? t('learn.markWatched') : t('learn.watchedDone'), added ? tr('Progres video tersimpan!') : tr('Video sudah ditandai selesai.'));
                       }}
                       style={[styles.actBtn, { backgroundColor: COLORS.green, flex: 1 }]}
@@ -1046,17 +1190,15 @@ export default function LearningScreen({ navigation, route }) {
                     <TouchableOpacity
                       onPress={() => {
                         setReaderChapter(null);
-                        navigation.navigate('MainTabs', {
-                          screen: 'EkoTutor',
-                          params: {
-                            prefillPrompt: `Jelaskan konsep inti dari "${activeVid.title}" pada ${activeReaderChapter.title} beserta 1 contoh soal HOTS!`,
-                          },
+                        navigation.navigate('EkoTutor', {
+                          prefillPrompt: `Jelaskan konsep inti dari "${activeVid.title}" pada ${activeReaderChapter.title} beserta 1 contoh soal HOTS!`,
+                          nonce: Date.now(),
                         });
                       }}
-                      style={[styles.actBtn, { backgroundColor: theme.indigoSoft, flex: 1 }]}
+                      style={[styles.actBtn, { backgroundColor: theme.accentSoft, flex: 1 }]}
                     >
-                      <Ionicons name="sparkles-outline" size={14} color={theme.indigo} />
-                      <Text style={[styles.actBtnDark, { color: theme.indigo }]}>{t('learn.askTutorVideo')}</Text>
+                      <Ionicons name="sparkles-outline" size={14} color={theme.accent} />
+                      <Text style={[styles.actBtnDark, { color: theme.accent }]}>{t('learn.askTutorVideo')}</Text>
                     </TouchableOpacity>
                   </View>
 
@@ -1137,39 +1279,105 @@ export default function LearningScreen({ navigation, route }) {
               </View>
             ) : null}
 
-            <TouchableOpacity
-              onPress={() => {
-                const targetCh = activeReaderChapter;
-                setReaderChapter(null);
-                openSolunaDrill(targetCh);
-              }}
-              style={[
-                styles.solunaBannerBtn,
-                {
-                  backgroundColor: theme.isDark ? 'rgba(139, 92, 246, 0.2)' : '#F5F3FF',
-                  borderColor: theme.isDark ? 'rgba(167, 139, 250, 0.45)' : '#DDD6FE',
-                },
-              ]}
-            >
-              <SunMoonIcon size={18} color={theme.isDark ? '#C4B5FD' : '#6D28D9'} strokeWidth={2.2} />
-              <Text style={{ flex: 1, fontSize: 13, fontWeight: '800', color: theme.isDark ? '#EDE9FE' : '#5B21B6' }}>
-                Latihan Kuis Lisan 3D dengan Soluna
-              </Text>
-              <View style={[styles.solunaMiniBadge, { backgroundColor: theme.isDark ? '#7C3AED' : '#6D28D9' }]}>
-                <Text style={styles.solunaMiniBadgeTxt}>3D</Text>
+            {/* Zero Dead-End Closing Card (Akhir Materi -> Uji Pemahaman 3 Soal Kilat + Tanya EkoTutor) */}
+            <AppCard variant="tinted" padding="comfortable" style={{ gap: spacing.md }}>
+              <View style={{ gap: 4 }}>
+                <Text style={[typography.h3, { color: theme.text }]}>
+                  Selesai membaca bab ini?
+                </Text>
+                <Text style={[typography.bodySmall, { color: theme.textSecondary }]}>
+                  Uji pemahamanmu lewat 3 soal kilat atau tanyakan bagian yang masih mengganjal ke EkoTutor.
+                </Text>
               </View>
-            </TouchableOpacity>
 
-            <TactileButton
-              title={t('learn.markArticleDone')}
-              onPress={() => {
-                markChapterStudied(activeReaderChapter.id);
-                setReaderChapter(null);
-              }}
-            />
+              <AppButton
+                title="Uji Pemahaman (3 Soal Kilat)"
+                variant="primary"
+                fullWidth
+                leftIcon="flash-outline"
+                noTranslate
+                onPress={() => openChapterQuickCheck(activeReaderChapter)}
+              />
+
+              <AppButton
+                title="Tanya EkoTutor tentang Bab Ini"
+                variant="secondary"
+                fullWidth
+                leftIcon="sparkles-outline"
+                noTranslate
+                onPress={() => {
+                  const targetCh = activeReaderChapter;
+                  setReaderChapter(null);
+                  openTutorForChapter(targetCh);
+                }}
+              />
+
+              <AppButton
+                title="Latihan Kuis Lisan 3D dengan Soluna"
+                variant="ghost"
+                fullWidth
+                leftIcon={<SunMoonIcon size={17} color={theme.accent} strokeWidth={2.1} />}
+                noTranslate
+                onPress={() => {
+                  const targetCh = activeReaderChapter;
+                  setReaderChapter(null);
+                  openSolunaDrill(targetCh);
+                }}
+              />
+            </AppCard>
           </ScrollView>
         </View>
       </Modal>
+
+      {/* Mini Uji Pemahaman 3 Soal Kilat dari Akhir Materi */}
+      <QuizBattleModal
+        visible={Boolean(chapterQuiz)}
+        title={`Uji Pemahaman · ${chapterQuiz?.chapter?.title || 'Materi Ekonomi'}`}
+        subtitle="3 soal kilat untuk mengunci pemahaman bab ini"
+        questions={chapterQuiz?.questions || []}
+        onFinish={(score, total, _ids, meta) => {
+          const safeTotal = Math.max(1, Number(total) || 3);
+          const safeScore = Math.max(0, Number(score) || 0);
+          const xpEarned = Math.max(15, safeScore * 15);
+          const chTitle = chapterQuiz?.chapter?.title || `Materi Kelas ${userGrade}`;
+          addXP?.(xpEarned);
+          setChapterQuiz(null);
+          setMateriCelebration({
+            title: 'Pemahaman Terkunci!',
+            subtitle: chTitle,
+            xpEarned,
+            correctCount: safeScore,
+            totalCount: safeTotal,
+            durationSec: Number(meta?.durationSec) || 0,
+          });
+        }}
+        onClose={() => setChapterQuiz(null)}
+      />
+
+      {/* Peak-End Celebration setelah 3 Soal Uji Pemahaman */}
+      <CelebrationModal
+        visible={Boolean(materiCelebration)}
+        kind="streak"
+        title={materiCelebration?.title || 'Pemahaman Terkunci!'}
+        subtitle={materiCelebration?.subtitle || ''}
+        xpEarned={materiCelebration?.xpEarned || 0}
+        correctCount={materiCelebration?.correctCount || 0}
+        totalCount={materiCelebration?.totalCount || 0}
+        durationSec={materiCelebration?.durationSec || 0}
+        streak={Math.max(1, Number(unifiedProgress?.streak ?? state?.user?.streak) || 0)}
+        streakProtectedNow
+        seasonXp={Number(seasonState?.seasonXp ?? state?.user?.seasonXp) || 0}
+        characterName={solunaName}
+        primaryActionLabel="Lanjut ke Bank HOTS"
+        primaryActionIcon="library-outline"
+        onPrimaryAction={() => {
+          setMateriCelebration(null);
+          navigation.navigate('Belajar', { initialSegment: 'hots', nonce: Date.now() });
+        }}
+        secondaryActionLabel="Kembali ke Materi"
+        onSecondaryAction={() => setMateriCelebration(null)}
+        onClose={() => setMateriCelebration(null)}
+      />
 
       {/* MODAL CHEAT SHEET IN-APP READER */}
       <Modal
@@ -1248,7 +1456,7 @@ export default function LearningScreen({ navigation, route }) {
                 onPress={() => {
                   if (!activeCheatSheetDoc) return;
                   const added = markPdfRead(activeCheatSheetDoc.id, activeCheatSheetDoc.chapterId);
-                  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+                  triggerHaptic('success');
                   Alert.alert(added ? t('learn.markPdfDone') : t('learn.pdfAlreadyRead'), added ? tr('+15 XP ditambahkan!') : tr('Ringkasan ini sudah ditandai selesai.'));
                 }}
                 style={{ flex: 1 }}

@@ -51,7 +51,63 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
   // Client init
   let client = null;
+  let syncTimer = null;
   let authEmailSyncAttached = false;
+  let lastAuthUid = '';
+  const ACTIVE_UID_KEY = 'ekopuncak-active-uid';
+
+  const cancelPendingSync = () => {
+    if (syncTimer) {
+      clearTimeout(syncTimer);
+      syncTimer = null;
+    }
+  };
+
+  const purgeUserScopedStorage = ({ clearSupabaseAuth = false } = {}) => {
+    cancelPendingSync();
+    try {
+      if (EK.crossSync && typeof EK.crossSync.stop === 'function') {
+        EK.crossSync.stop();
+      }
+    } catch (e) {}
+    try {
+      if (EK.classChatService && typeof EK.classChatService.cleanupAllChannels === 'function') {
+        EK.classChatService.cleanupAllChannels();
+      }
+    } catch (e) {}
+    try {
+      const sharedKeys = [
+        'ekopuncak-state-v2',
+        ACTIVE_UID_KEY,
+        'ekopuncak-cloud-cache-v1',
+        'ekopuncak_study_rooms_v1',
+        'ekopuncak_chat_sessions',
+        'ekopuncak_chat_sessions_owner',
+        'ekopuncak_teacher_portal_local_v1',
+      ];
+      sharedKeys.forEach((k) => {
+        try { localStorage.removeItem(k); } catch (e) {}
+      });
+      if (clearSupabaseAuth) {
+        try { localStorage.removeItem('ekopuncak-sb-auth'); } catch (e) {}
+        for (let i = localStorage.length - 1; i >= 0; i -= 1) {
+          const k = localStorage.key(i);
+          if (k && (/^sb-.*-auth-token/i.test(k) || k === 'supabase.auth.token')) {
+            try { localStorage.removeItem(k); } catch (e) {}
+          }
+        }
+      }
+    } catch (e) {}
+  };
+
+  const getActiveStoreUid = () => {
+    try {
+      return String((EK.store && typeof EK.store.get === 'function' && EK.store.get()?.user?.id) || '').trim();
+    } catch (e) {
+      return '';
+    }
+  };
+
   const initClient = () => {
     if (client) return client;
     try {
@@ -64,12 +120,50 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           authEmailSyncAttached = true;
           try {
             client.auth.onAuthStateChange((event, session) => {
+              const nextUid = String((session && session.user && session.user.id) || '').trim();
+              const storeUid = getActiveStoreUid();
+              const sessObj = getSession();
+              const sessUid = String((sessObj && sessObj.user && sessObj.user.id) || (sessObj && sessObj.userId) || '').trim();
+              const currentUid = storeUid || sessUid || lastAuthUid;
+
+              if (event === 'SIGNED_OUT') {
+                EK._sessionFrozen = true;
+                cancelPendingSync();
+                purgeUserScopedStorage({ clearSupabaseAuth: false });
+                lastAuthUid = '';
+                return;
+              }
+
+              if (nextUid && currentUid && nextUid !== currentUid) {
+                /* Akun berbeda terdeteksi (mis. login akun lain di tab lain): bekukan sync tab lama agar tidak pernah menimpa profil akun baru! */
+                console.warn('[EkoPuncak Auth] Perubahan user.id terdeteksi pada onAuthStateChange — membekukan sync tab lama.', {
+                  currentUid,
+                  nextUid,
+                  event,
+                });
+                EK._sessionFrozen = true;
+                cancelPendingSync();
+                try {
+                  if (EK.crossSync && typeof EK.crossSync.stop === 'function') EK.crossSync.stop();
+                } catch (e) {}
+                try {
+                  const p = String((typeof window !== 'undefined' && window.location && window.location.pathname) || '').toLowerCase();
+                  if (p.includes('app.html')) {
+                    window.location.reload();
+                  }
+                } catch (e) {}
+                return;
+              }
+
+              if (nextUid) lastAuthUid = nextUid;
+
               if (
                 (event === 'USER_UPDATED' || event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') &&
                 session &&
                 session.user &&
                 session.user.id &&
-                session.user.email
+                session.user.email &&
+                (!storeUid || storeUid === String(session.user.id))
               ) {
                 syncVerifiedEmailToProfile(session.user.id, session.user.email, session.access_token).catch(() => {});
               }
@@ -133,17 +227,36 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     return s;
   };
   const setSession = (s) => {
+    const prevSess = getSession();
+    const prevUid = String((prevSess && prevSess.user && prevSess.user.id) || (prevSess && prevSess.userId) || '').trim();
+    const nextUid = String((s && s.user && s.user.id) || (s && s.userId) || '').trim();
+    if (prevUid && nextUid && prevUid !== nextUid) {
+      purgeUserScopedStorage({ clearSupabaseAuth: false });
+      try {
+        if (EK.store && typeof EK.store.clearActiveUserState === 'function') {
+          EK.store.clearActiveUserState();
+        }
+      } catch (e) {}
+    }
+    EK._sessionFrozen = false;
+    if (nextUid) lastAuthUid = nextUid;
     const payload = { ...s, savedAt: Date.now() };
     writeJSON(LS.session, payload);
     writeJSON(LS.sessionAlias, payload);
+    try {
+      if (nextUid) localStorage.setItem(ACTIVE_UID_KEY, nextUid);
+    } catch (e) {}
     EK.session = getSession();
     return EK.session;
   };
   const clearSession = () => {
+    purgeUserScopedStorage({ clearSupabaseAuth: false });
     try {
       localStorage.removeItem(LS.session);
       localStorage.removeItem(LS.sessionAlias);
+      localStorage.removeItem(ACTIVE_UID_KEY);
     } catch (e) {}
+    lastAuthUid = '';
     EK.session = null;
   };
 
@@ -1191,8 +1304,16 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     },
 
     async signOut() {
+      EK._sessionFrozen = true;
+      cancelPendingSync();
       try { if (client) await withTimeout(client.auth.signOut(), 3000); } catch (e) { /* abaikan */ }
+      purgeUserScopedStorage({ clearSupabaseAuth: true });
       clearSession();
+      try {
+        if (EK.store && typeof EK.store.clearActiveUserState === 'function') {
+          EK.store.clearActiveUserState();
+        }
+      } catch (e) {}
     },
 
     async syncVerifiedEmail(userId, verifiedEmail, freshAccessToken = '') {
@@ -2410,7 +2531,6 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     };
   };
 
-  let syncTimer = null;
   const pickRichestRow = (rows, prefId = '') => {
     if (!Array.isArray(rows) || !rows.length) return null;
     const score = (r) => {
@@ -2427,20 +2547,50 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
   const sync = {
     /** Dorong profil + user_sync_state + tabel opsional ke cloud sekarang juga. */
     async pushNow(S) {
+      if (EK._sessionFrozen) {
+        return { ok: false, blocked: true, reason: 'SESSION_FROZEN' };
+      }
       if (!S || !S.user || !S.user.id || isLegacyDemoIdentity(S.user.id, S.user.email) || !canWriteCloud()) {
         return { ok: false, skipped: true };
       }
+      const stateUid = String(S.user.id).trim();
+      const activeSess = getSession();
+      const sessUid = String((activeSess && activeSess.user && activeSess.user.id) || (activeSess && activeSess.userId) || '').trim();
+      if (sessUid && sessUid !== stateUid) {
+        console.warn('[EkoPuncak Sync] Menolak sync profil: state.user.id tidak cocok dengan sesi lokal aktif.', {
+          stateUid,
+          sessUid,
+        });
+        EK._sessionFrozen = true;
+        cancelPendingSync();
+        return { ok: false, blocked: true, reason: 'SESSION_USER_MISMATCH' };
+      }
+
       const sbClient = initClient();
-      /* Verifikasi sesi JWT Supabase aktif sebelum menulis ke public.profiles (mencegah RLS 42501) */
+      /* PENGAMAN KETAT: verifikasi sesi JWT Supabase aktif sebelum menulis ke public.profiles.
+         DILARANG KERAS menimpa/mengganti S.user.id dengan authUid yang berbeda! */
       let authUid = '';
       if (sbClient && sbClient.auth && typeof sbClient.auth.getSession === 'function') {
         try {
           const { data: sData } = await sbClient.auth.getSession();
-          authUid = sData?.session?.user?.id || '';
+          authUid = String(sData?.session?.user?.id || '').trim();
         } catch (e) {}
       }
-      const effectiveUid = authUid || S.user.id;
-      const SAuth = effectiveUid === S.user.id ? S : { ...S, user: { ...S.user, id: effectiveUid } };
+      if (sbClient && !authUid) {
+        return { ok: false, skipped: true, reason: 'NO_AUTH_SESSION' };
+      }
+      if (authUid && authUid !== stateUid) {
+        console.warn('[EkoPuncak Sync] Menolak sync profil: state.user.id tidak cocok dengan session.user.id Supabase aktif.', {
+          stateUid,
+          authUid,
+        });
+        EK._sessionFrozen = true;
+        cancelPendingSync();
+        return { ok: false, blocked: true, reason: 'AUTH_USER_MISMATCH' };
+      }
+
+      const effectiveUid = stateUid;
+      const SAuth = S;
       const lv = EK.state ? EK.state.level(SAuth.user.xp) : { level: Math.floor((SAuth.user.xp || 0) / 500) + 1 };
       let a = null;
       let profErrMsg = '';
@@ -2562,13 +2712,19 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     },
     /** Debounce: dipanggil setiap state.save() */
     schedule(S) {
-      if (!canWriteCloud()) return;
+      if (EK._sessionFrozen || !canWriteCloud()) return;
+      if (!S || !S.user || !S.user.id) return;
+      const sess = getSession();
+      const sessUid = String((sess && sess.user && sess.user.id) || (sess && sess.userId) || '').trim();
+      if (sessUid && sessUid !== String(S.user.id).trim()) return;
       clearTimeout(syncTimer);
       syncTimer = setTimeout(() => sync.pushNow(S), CFG.SYNC_DEBOUNCE_MS);
     },
-    /** Ambil profil & progres penuh milik user cloud (by userId + email fallback, gabung semua baris). */
+    cancelPendingSync,
+    /** Ambil profil & progres penuh milik user cloud (ketat berdasarkan userId agar tidak pernah mencampur akun). */
     async pullUser(userId, emailFallback = '') {
       initClient();
+      const targetReqUid = String(userId || '').trim();
       const cleanEmail = String(emailFallback || '').trim().toLowerCase();
       const errors = [];
 
@@ -2578,16 +2734,17 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         if (!Array.isArray(rows)) return;
         rows.forEach((r) => {
           if (!r || !r.id || seenProfIds.has(r.id)) return;
+          if (targetReqUid && String(r.id) !== targetReqUid) return;
           seenProfIds.add(r.id);
           profList.push(r);
         });
       };
       try {
-        if (userId) pushProfRows(await db.select(T.profiles, { eq: { id: userId }, limit: 1 }));
+        if (targetReqUid) pushProfRows(await db.select(T.profiles, { eq: { id: targetReqUid }, limit: 1 }));
       } catch (e) {
         errors.push(`profiles(id): ${e.message || e}`);
       }
-      if (cleanEmail) {
+      if (!profList.length && cleanEmail && !targetReqUid) {
         try {
           pushProfRows(await db.select(T.profiles, { eq: { email: cleanEmail }, limit: 5 }));
         } catch (e) {
@@ -2601,17 +2758,18 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         if (!Array.isArray(rows)) return;
         rows.forEach((r) => {
           if (!r || !r.user_id || seenUssIds.has(r.user_id)) return;
+          if (targetReqUid && String(r.user_id) !== targetReqUid) return;
           seenUssIds.add(r.user_id);
           ussList.push(r);
         });
       };
       const ussTbl = T.userSyncState || 'user_sync_state';
       try {
-        if (userId) pushUssRows(await db.select(ussTbl, { eq: { user_id: userId }, limit: 1 }));
+        if (targetReqUid) pushUssRows(await db.select(ussTbl, { eq: { user_id: targetReqUid }, limit: 1 }));
       } catch (e) {
         errors.push(`user_sync_state(user_id): ${e.message || e}`);
       }
-      if (cleanEmail) {
+      if (!ussList.length && cleanEmail && !targetReqUid) {
         try {
           pushUssRows(await db.select(ussTbl, { eq: { email: cleanEmail }, limit: 5 }));
         } catch (e) {
@@ -2731,10 +2889,18 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       }
     },
     async upsertAttempts(rows) {
-      if (!rows || !canWriteCloud()) return null;
+      if (EK._sessionFrozen || !rows || !canWriteCloud()) return null;
       const payload = Array.isArray(rows) ? rows : [rows];
       if (!payload.length) return null;
       try {
+        const sbClient = initClient();
+        if (sbClient && sbClient.auth && typeof sbClient.auth.getSession === 'function') {
+          const { data: sData } = await sbClient.auth.getSession();
+          const authUid = String(sData?.session?.user?.id || '').trim();
+          if (authUid && payload.some((r) => r && r.user_id && String(r.user_id) !== authUid)) {
+            return null;
+          }
+        }
         return await db.upsert(T.userQuestionAttempts || 'user_question_attempts', payload, 'id');
       } catch (e) {
         return null;
@@ -2753,8 +2919,16 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       }
     },
     async upsertSubchapterResult(row) {
-      if (!row || !row.id || !canWriteCloud()) return null;
+      if (EK._sessionFrozen || !row || !row.id || !canWriteCloud()) return null;
       try {
+        const sbClient = initClient();
+        if (sbClient && sbClient.auth && typeof sbClient.auth.getSession === 'function') {
+          const { data: sData } = await sbClient.auth.getSession();
+          const authUid = String(sData?.session?.user?.id || '').trim();
+          if (authUid && row.user_id && String(row.user_id) !== authUid) {
+            return null;
+          }
+        }
         return await db.upsert(T.subchapterResults || 'subchapter_results', row, 'id');
       } catch (e) {
         return null;
@@ -2765,6 +2939,29 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       try {
         await db.delete(T.subchapterResults || 'subchapter_results', { user_id: userId }).catch(() => {});
         return await db.delete(T.userQuestionAttempts || 'user_question_attempts', { user_id: userId });
+      } catch (e) {
+        return null;
+      }
+    },
+    async clearSubchapterAttempts(userId, subchapterCode) {
+      if (!userId || !subchapterCode || !canWriteCloud()) return null;
+      try {
+        const sbClient = initClient();
+        if (sbClient && sbClient.auth && typeof sbClient.auth.getSession === 'function') {
+          const { data: sData } = await sbClient.auth.getSession();
+          const authUid = sData?.session?.user?.id || '';
+          if (authUid && String(authUid) !== String(userId)) {
+            return null;
+          }
+        }
+        await db.delete(T.subchapterResults || 'subchapter_results', {
+          user_id: userId,
+          subchapter_code: subchapterCode,
+        }).catch(() => {});
+        return await db.delete(T.userQuestionAttempts || 'user_question_attempts', {
+          user_id: userId,
+          subchapter_code: subchapterCode,
+        });
       } catch (e) {
         return null;
       }
@@ -2926,7 +3123,17 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       }
     },
     async updateProfilePreferences(userId, preferencesObj) {
-      if (!userId || !preferencesObj || !canWriteCloud()) return { ok: false };
+      if (EK._sessionFrozen || !userId || !preferencesObj || !canWriteCloud()) return { ok: false };
+      const sbClient = initClient();
+      if (sbClient && sbClient.auth && typeof sbClient.auth.getSession === 'function') {
+        try {
+          const { data: sData } = await sbClient.auth.getSession();
+          const authUid = String(sData?.session?.user?.id || '').trim();
+          if (authUid && authUid !== String(userId).trim()) {
+            return { ok: false, blocked: true, reason: 'AUTH_USER_MISMATCH' };
+          }
+        } catch (e) {}
+      }
       const nowIso = new Date().toISOString();
       let profileOk = false;
       let lastErr = '';

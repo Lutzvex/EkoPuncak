@@ -179,6 +179,11 @@ window.EK = window.EkoPuncak;
     let unsubRt = null;
     let refreshingParticipants = false;
 
+    const getPrivateTabLabel = () =>
+      isClassTeacher
+        ? tr('classChat.tabPrivateStudent', null, 'Chat Privat Siswa')
+        : tr('classChat.tabPrivate', null, 'Chat Privat Guru');
+
     const getActivePeerId = () => {
       if (mode !== 'private') return '';
       if (isClassTeacher) return selectedStudentId;
@@ -275,12 +280,18 @@ window.EK = window.EkoPuncak;
         participantsMap = res.map;
         teacherInfo = res.teacher;
         studentsList = res.students;
+        const hadPeer = Boolean(selectedStudentId);
         if (isClassTeacher && !selectedStudentId && studentsList.length) {
           selectedStudentId = studentsList[0].id;
         }
         renderStudentPane();
         renderThreadHeader();
-        renderMessagesList({ preserveScroll: true });
+        if (mode === 'private' && isClassTeacher && !hadPeer && selectedStudentId) {
+          loadActiveConversation();
+        } else {
+          renderLockBannerAndComposer();
+          renderMessagesList({ preserveScroll: true });
+        }
       } finally {
         refreshingParticipants = false;
       }
@@ -374,7 +385,7 @@ window.EK = window.EkoPuncak;
             data-cc-mode="private"
           >
             <i data-lucide="message-circle" class="ic-xs"></i>
-            <span>${u.esc(tr('classChat.tabPrivate', null, 'Chat Privat Guru'))}</span>
+            <span>${u.esc(getPrivateTabLabel())}</span>
             ${
               (hasUnreadPrivate || unreadStudentIds.size > 0) && mode !== 'private'
                 ? '<span class="cc-dot" aria-hidden="true"></span>'
@@ -532,7 +543,7 @@ window.EK = window.EkoPuncak;
             <div class="flex items-center gap-3 min-w-0 flex-1">
               <span class="cc-thread-ico is-private"><i data-lucide="message-circle" class="ic-sm"></i></span>
               <div class="min-w-0 flex-1">
-                <div class="fw-8 t-sm c-ink">${u.esc(tr('classChat.tabPrivate', null, 'Chat Privat Guru'))}</div>
+                <div class="fw-8 t-sm c-ink">${u.esc(getPrivateTabLabel())}</div>
                 <div class="t-xs fw-6 c-muted">
                   ${u.esc(
                     isClassTeacher
@@ -737,8 +748,9 @@ window.EK = window.EkoPuncak;
         .map((msg) => {
           const isMe = String(msg.sender_id) === myUserId;
           const sender = resolveSender(msg.sender_id);
-          const isMsgTeacher =
-            String(msg.sender_id) === teacherId || sender.is_class_teacher || sender.role === 'teacher';
+          const isMsgTeacher = teacherId
+            ? String(msg.sender_id) === String(teacherId)
+            : Boolean(sender.is_class_teacher);
           const canDelete = isMe || isClassTeacher;
           const isDeleting = deletingIds.has(msg.id);
           const timeStr = formatChatTimestamp(msg.created_at);
@@ -825,20 +837,30 @@ window.EK = window.EkoPuncak;
         return;
       }
 
-      const res = await svc.fetchMessages({
-        classId,
-        mode,
-        myUserId,
-        peerId: getActivePeerId(),
-        limit: PAGE_SIZE,
-      });
+      let res = null;
+      try {
+        res = await svc.fetchMessages({
+          classId,
+          mode,
+          myUserId,
+          peerId: getActivePeerId(),
+          limit: PAGE_SIZE,
+        });
+      } catch (err) {
+        res = {
+          ok: false,
+          messages: [],
+          hasMore: false,
+          error: (err && err.message) || tr('classChat.loadErrorTitle', null, 'Gagal memuat pesan.'),
+        };
+      }
 
       if (destroyed || seq !== loadSeq) return;
       loadingInitial = false;
 
-      if (!res.ok) {
-        errorBanner = res.error || tr('classChat.loadErrorTitle', null, 'Gagal memuat pesan.');
-        migrationRequired = res.errorCode === 'MIGRATION_REQUIRED';
+      if (!res || !res.ok) {
+        errorBanner = (res && res.error) || tr('classChat.loadErrorTitle', null, 'Gagal memuat pesan.');
+        migrationRequired = Boolean(res && res.errorCode === 'MIGRATION_REQUIRED');
         renderLockBannerAndComposer();
         renderMessagesList();
         return;
@@ -1102,6 +1124,9 @@ window.EK = window.EkoPuncak;
           selectedStudentId = studentsList[0].id;
         }
         loadActiveConversation();
+        if (mode === 'private' && isClassTeacher) {
+          refreshParticipantsSilently();
+        }
       }
     });
 
@@ -1215,21 +1240,28 @@ window.EK = window.EkoPuncak;
     // Boot awal: muat peserta, status kunci terbaru, riwayat 50 pesan, lalu aktifkan Realtime
     const boot = async () => {
       if (destroyed) return;
+      loadingInitial = true;
       renderHeader();
       renderStudentPane();
       renderThreadHeader();
       renderLockBannerAndComposer();
       renderMessagesList();
 
-      const [partRes, lockRes] = await Promise.all([
-        svc.fetchParticipants(classObj, options.roster || []),
-        svc.fetchClassLockState(classId),
-      ]);
+      let partRes = null;
+      let lockRes = null;
+      try {
+        [partRes, lockRes] = await Promise.all([
+          svc.fetchParticipants(classObj, options.roster || []).catch(() => null),
+          svc.fetchClassLockState(classId).catch(() => null),
+        ]);
+      } catch (e) {}
       if (destroyed) return;
 
-      participantsMap = partRes.map;
-      teacherInfo = partRes.teacher;
-      studentsList = partRes.students;
+      if (partRes && partRes.map) {
+        participantsMap = partRes.map;
+        teacherInfo = partRes.teacher;
+        studentsList = partRes.students || [];
+      }
       if (isClassTeacher && !selectedStudentId && studentsList.length) {
         selectedStudentId = studentsList[0].id;
       }
@@ -1275,6 +1307,27 @@ window.EK = window.EkoPuncak;
           try { unsubRt(); } catch (e) {}
           unsubRt = null;
         }
+      },
+      updateRoster(nextRoster = []) {
+        if (destroyed) return;
+        options.roster = Array.isArray(nextRoster) ? nextRoster : [];
+        svc.fetchParticipants(classObj, options.roster).then((partRes) => {
+          if (destroyed || !partRes || !partRes.map) return;
+          participantsMap = partRes.map;
+          teacherInfo = partRes.teacher;
+          studentsList = partRes.students || [];
+          const hadPeer = Boolean(selectedStudentId);
+          if (isClassTeacher && !selectedStudentId && studentsList.length) {
+            selectedStudentId = studentsList[0].id;
+          }
+          renderStudentPane();
+          renderThreadHeader();
+          if (mode === 'private' && isClassTeacher && !hadPeer && selectedStudentId) {
+            loadActiveConversation();
+          } else {
+            renderLockBannerAndComposer();
+          }
+        }).catch(() => {});
       },
       openPrivateWithStudent(studentId) {
         if (destroyed || !isClassTeacher || !studentId) return;

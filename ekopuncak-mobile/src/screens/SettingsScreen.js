@@ -16,10 +16,12 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, GRADE_THEME } from '../theme/colors';
+import { MIN_TOUCH_TARGET, radius, spacing, typography } from '../theme/tokens';
+import { AppButton, AppCard, StatusBarShield, triggerHaptic } from '../components/ui';
 import { useSyncState } from '../context/SyncStateContext';
+import useResponsive from '../hooks/useResponsive';
 import { useTheme } from '../context/ThemeContext';
 import { useOnboarding } from '../context/OnboardingContext';
 import { LANGUAGES, REGIONS, translate } from '../i18n/translations';
@@ -32,8 +34,17 @@ import { downloadAndSharePdf } from '../utils/pdf-generator';
 import {
   requestNotificationPermissions,
   scheduleDailyReminders,
-  sendTestNotification,
 } from '../utils/notifications';
+import {
+  buildSolunaReminderCopy,
+  buildStreakReminderCopy,
+  cancelSmartStudyReminders,
+  getDefaultPackageCodeForGrade,
+  REMINDER_PRESETS,
+  scheduleSmartStudyReminders,
+  sendSmartTestReminder,
+} from '../utils/smart-reminders';
+import { readCachedSolunaSnapshot } from '../utils/soluna-companion-snapshot';
 import AvatarRenderer, { getPreferredFirstName } from '../components/AvatarRenderer';
 import AccountSecurityCard from '../components/AccountSecurityCard';
 import DeleteAccountModal from '../components/DeleteAccountModal';
@@ -65,7 +76,7 @@ function mapMobileFeedbackErr(res, t) {
   return t('feedback.errFailed');
 }
 
-export default function SettingsScreen({ navigation }) {
+export default function SettingsScreen({ navigation, route }) {
   const {
     state,
     userGrade,
@@ -98,7 +109,10 @@ export default function SettingsScreen({ navigation }) {
   } = useTheme();
   const { tr } = useLiveTranslator();
   const ob = useOnboarding();
-  const insets = useSafeAreaInsets();
+  const { isTablet, contentMaxWidth, insets } = useResponsive();
+  const settingsCenterStyle = isTablet
+    ? { maxWidth: contentMaxWidth.reading, width: '100%', alignSelf: 'center' }
+    : null;
 
   const user = state?.user || {};
   const prefs = state?.prefs || {};
@@ -106,7 +120,13 @@ export default function SettingsScreen({ navigation }) {
   const privacy = prefs.privacy || { showOnLeaderboard: true };
 
   /* Sub-page navigation: null = Grouped Menu List, or panel id */
-  const [activePanel, setActivePanel] = useState(null);
+  const [activePanel, setActivePanel] = useState(route?.params?.initialPanel || null);
+
+  useEffect(() => {
+    if (route?.params && Object.prototype.hasOwnProperty.call(route.params, 'initialPanel')) {
+      setActivePanel(route.params.initialPanel || null);
+    }
+  }, [route?.params?.initialPanel, route?.params?.nonce]);
 
   /* Profile state */
   const [name, setName] = useState(user.name || '');
@@ -139,6 +159,27 @@ export default function SettingsScreen({ navigation }) {
 
   /* Delete Confirmation Modal */
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [solunaName, setSolunaName] = useState('Luna');
+  const [testingNotif, setTestingNotif] = useState(false);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    readCachedSolunaSnapshot(user.id).then((snap) => {
+      if (snap?.name) setSolunaName(snap.name);
+    });
+  }, [user?.id]);
+
+  const reminderEnabled = notifs.dailyStreak !== false;
+  const reminderTime = notifs.reminderTime || '19:30';
+  const defaultPkgCode = getDefaultPackageCodeForGrade(userGrade);
+  const streakPreviewCopy = useMemo(
+    () => buildStreakReminderCopy({ streak: Number(user?.streak) || 0, packageCode: defaultPkgCode }),
+    [defaultPkgCode, user?.streak]
+  );
+  const solunaPreviewCopy = useMemo(
+    () => buildSolunaReminderCopy({ characterName: solunaName, focusMinutes: 15 }),
+    [solunaName]
+  );
 
   const themeShortLabel =
     themeMode === 'dark'
@@ -155,38 +196,38 @@ export default function SettingsScreen({ navigation }) {
         id: 'account',
         title: t('settings.group.account'),
         items: [
-          { id: 'profile', icon: 'person-outline', label: t('settings.item.profile'), value: getPreferredFirstName(user.name, '') },
-          { id: 'grade', icon: 'school-outline', label: t('settings.item.grade'), value: t('common.gradeLabel', { grade: userGrade }) },
-          { id: 'learning', icon: 'locate-outline', label: t('settings.item.learning'), value: `${user.dailyTarget || 200} XP` },
-          { id: 'notifications', icon: 'notifications-outline', label: t('settings.item.notifications'), value: '' },
-          { id: 'privacy', icon: 'lock-closed-outline', label: t('settings.item.privacy'), value: '' },
-          { id: 'myclass', icon: 'school-outline', label: t('mobile.myClassTitle'), value: t('mobile.myClassSub') },
+          { id: 'profile', icon: 'person-outline', label: 'Profil & Akun', value: getPreferredFirstName(user.name, '') },
+          { id: 'grade', icon: 'school-outline', label: 'Kelas & Kurikulum', value: `Kelas ${userGrade}` },
+          { id: 'learning', icon: 'locate-outline', label: 'Target Harian', value: `${user.dailyTarget || 200} XP` },
+          { id: 'notifications', icon: 'notifications-outline', label: 'Pengingat Belajar', value: reminderEnabled ? reminderTime : 'Nonaktif' },
+          { id: 'privacy', icon: 'lock-closed-outline', label: 'Privasi', value: '' },
+          { id: 'myclass', icon: 'school-outline', label: 'Kelas Saya', value: '' },
         ],
       },
       {
         id: 'display',
         title: t('settings.group.display'),
         items: [
-          { id: 'appearance', icon: 'contrast-outline', label: t('settings.item.appearance'), value: themeShortLabel },
-          { id: 'language', icon: 'globe-outline', label: t('settings.item.language'), value: `${langMeta.flag} ${langMeta.nativeName}` },
-          { id: 'accessibility', icon: 'accessibility-outline', label: t('settings.item.accessibility'), value: t(`a11y.${accessibility.textSize || 'normal'}`) },
-          { id: 'offline', icon: 'download-outline', label: t('settings.item.offline'), value: `${pdfCount} PDF` },
-          { id: 'widget', icon: 'apps-outline', label: t('settings.item.widget'), value: t('settings.widgetValue') },
+          { id: 'appearance', icon: 'contrast-outline', label: 'Tampilan', value: themeShortLabel },
+          { id: 'language', icon: 'globe-outline', label: 'Bahasa', value: `${langMeta.flag} ${langMeta.nativeName}` },
+          { id: 'accessibility', icon: 'accessibility-outline', label: 'Ukuran Teks', value: t(`a11y.${accessibility.textSize || 'normal'}`) },
+          { id: 'offline', icon: 'download-outline', label: 'Materi Offline', value: `${pdfCount} PDF` },
+          { id: 'widget', icon: 'apps-outline', label: 'Widget Layar Utama', value: '2×2 · 4×2 · 4×4' },
         ],
       },
       {
         id: 'support',
         title: t('settings.group.support'),
         items: [
-          { id: 'help', icon: 'help-circle-outline', label: t('settings.item.help'), value: '' },
-          { id: 'feedback', icon: 'chatbox-ellipses-outline', label: t('settings.item.feedback'), value: '' },
-          { id: 'terms', icon: 'document-text-outline', label: t('settings.item.terms'), value: '' },
-          { id: 'privacyPolicy', icon: 'shield-checkmark-outline', label: t('settings.item.privacyPolicy'), value: '' },
-          { id: 'about', icon: 'information-circle-outline', label: t('settings.item.about'), value: 'v1.5.2' },
+          { id: 'help', icon: 'help-circle-outline', label: 'Bantuan & FAQ', value: '' },
+          { id: 'feedback', icon: 'chatbox-ellipses-outline', label: 'Kirim Saran', value: '' },
+          { id: 'terms', icon: 'document-text-outline', label: 'Ketentuan', value: '' },
+          { id: 'privacyPolicy', icon: 'shield-checkmark-outline', label: 'Kebijakan Privasi', value: '' },
+          { id: 'about', icon: 'information-circle-outline', label: 'Tentang Aplikasi', value: 'v1.5.3' },
         ],
       },
     ],
-    [t, user.name, user.dailyTarget, userGrade, themeShortLabel, langMeta.flag, langMeta.nativeName, accessibility.textSize, pdfCount]
+    [t, user.name, user.dailyTarget, userGrade, reminderEnabled, reminderTime, themeShortLabel, langMeta.flag, langMeta.nativeName, accessibility.textSize, pdfCount]
   );
 
   const activeItemTitle = useMemo(() => {
@@ -207,13 +248,13 @@ export default function SettingsScreen({ navigation }) {
   };
 
   const handleHeaderBack = () => {
-    Haptics.selectionAsync().catch(() => {});
+    triggerHaptic('selection');
     if (activePanel) setActivePanel(null);
     else navigateBackOrHome();
   };
 
   const handleHeaderDone = () => {
-    Haptics.selectionAsync().catch(() => {});
+    triggerHaptic('selection');
     if (activePanel) setActivePanel(null);
     else navigateBackOrHome();
   };
@@ -256,7 +297,7 @@ export default function SettingsScreen({ navigation }) {
   };
 
   const handleSelectTheme = async (mode) => {
-    Haptics.selectionAsync().catch(() => {});
+    triggerHaptic('selection');
     await setThemeMode(mode);
     await updatePreferences({ theme_mode: mode });
     const lbl = mode === 'dark' ? t('theme.dark') : mode === 'system' ? t('theme.system') : t('theme.light');
@@ -264,7 +305,7 @@ export default function SettingsScreen({ navigation }) {
   };
 
   const handleSelectLanguage = async (code) => {
-    Haptics.selectionAsync().catch(() => {});
+    triggerHaptic('selection');
     setLangSearch('');
     await setLanguageCode(code);
     await updatePreferences({ language: code, language_code: code });
@@ -273,24 +314,74 @@ export default function SettingsScreen({ navigation }) {
   };
 
   const handleToggleNotif = async (key, val) => {
-    Haptics.selectionAsync().catch(() => {});
+    triggerHaptic('selection');
     const nextNotifs = { ...notifs, [key]: val };
     await updatePreferences({ notifications: { [key]: val } });
     if (val) {
       await requestNotificationPermissions();
     }
-    await scheduleDailyReminders(nextNotifs, t);
+    if (key === 'dailyStreak') {
+      if (val) {
+        await scheduleSmartStudyReminders({
+          enabled: true,
+          timePreset: reminderTime,
+          streak: Number(user?.streak) || 0,
+          grade: userGrade,
+          packageCode: defaultPkgCode,
+          characterName: solunaName,
+          requestIfNeeded: true,
+        });
+      } else {
+        await cancelSmartStudyReminders();
+      }
+    } else {
+      await scheduleDailyReminders(nextNotifs, t);
+    }
     showToast(t('pref.savedToast'));
   };
 
+  const handleSelectReminderPreset = async (presetId) => {
+    triggerHaptic('selection');
+    await updatePreferences({ notifications: { reminderTime: presetId, dailyStreak: true } });
+    const res = await scheduleSmartStudyReminders({
+      enabled: true,
+      timePreset: presetId,
+      streak: Number(user?.streak) || 0,
+      grade: userGrade,
+      packageCode: defaultPkgCode,
+      characterName: solunaName,
+      requestIfNeeded: true,
+    });
+    showToast(
+      res.scheduled
+        ? `Pengingat dijadwalkan setiap pukul ${presetId}`
+        : `Jam pengingat ${presetId} disimpan`
+    );
+  };
+
   const handleSendTestNotif = async () => {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    const res = await sendTestNotification(t);
-    showToast(res.granted ? res.title : res.body);
+    if (testingNotif) return;
+    setTestingNotif(true);
+    try {
+      const res = await sendSmartTestReminder({
+        streak: Number(user?.streak) || 0,
+        grade: userGrade,
+        packageCode: defaultPkgCode,
+        characterName: solunaName,
+      });
+      triggerHaptic(res.granted ? 'success' : 'selection');
+      showToast(
+        res.granted
+          ? `Uji pengingat dikirim: "${res.title}"`
+          : 'Aktifkan izin notifikasi di pengaturan HP untuk menerima pengingat.'
+      );
+    } finally {
+      setTestingNotif(false);
+    }
   };
 
   const handleA11yChange = async (patch) => {
-    Haptics.selectionAsync().catch(() => {});
+    triggerHaptic('selection');
     await updateAccessibility(patch);
     await updatePreferences({ accessibility: { ...accessibility, ...patch } });
     showToast(t('pref.savedToast'));
@@ -321,7 +412,7 @@ export default function SettingsScreen({ navigation }) {
     });
     setFbSending(false);
     if (res?.ok) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      triggerHaptic('success');
       setFbMessage('');
       setFbCategory('feature');
       setFbRating(5);
@@ -581,10 +672,117 @@ export default function SettingsScreen({ navigation }) {
 
       case 'notifications':
         return (
-          <View style={{ gap: 12 }}>
+          <View style={{ gap: spacing.base }}>
+            {/* Kartu Pengingat Belajar Manusiawi (Reciprocity + Preset Jam 1-Ketuk + Uji Pengingat) */}
+            <AppCard padding="comfortable" style={{ gap: spacing.md }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+                <View
+                  style={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: radius.badge,
+                    backgroundColor: theme.accentSoft,
+                    borderWidth: 1,
+                    borderColor: theme.accentBorder,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Ionicons name="notifications-outline" size={20} color={theme.accent} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[typography.h3, { color: theme.text }]}>Pengingat Belajar</Text>
+                  <Text style={[typography.caption, { color: theme.muted }]}>
+                    Sapaan hangat penjaga streak &amp; sesi fokus {solunaName}
+                  </Text>
+                </View>
+                <Switch
+                  value={reminderEnabled}
+                  onValueChange={(v) => handleToggleNotif('dailyStreak', v)}
+                  trackColor={{ false: theme.borderStrong, true: theme.accent }}
+                />
+              </View>
+
+              {/* Preset Jam 1-Ketuk (16:00 | 19:30 | 20:30) */}
+              <View style={{ gap: spacing.sm, opacity: reminderEnabled ? 1 : 0.55 }}>
+                <Text style={[typography.caption, { color: theme.muted, fontWeight: '700' }]}>
+                  Pilih Jam Pengingat Harian
+                </Text>
+                <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+                  {REMINDER_PRESETS.map((preset) => {
+                    const active = reminderTime === preset.id;
+                    return (
+                      <TouchableOpacity
+                        key={preset.id}
+                        activeOpacity={0.85}
+                        onPress={() => handleSelectReminderPreset(preset.id)}
+                        style={{
+                          flex: 1,
+                          minHeight: MIN_TOUCH_TARGET,
+                          borderRadius: radius.inner,
+                          borderWidth: 1,
+                          borderColor: active ? theme.accent : theme.border,
+                          backgroundColor: active ? theme.accentSoft : theme.bgSoft,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          paddingVertical: spacing.sm,
+                          gap: 2,
+                        }}
+                      >
+                        <Text
+                          style={[
+                            typography.label,
+                            typography.tabularNums,
+                            { color: active ? theme.accent : theme.text, fontWeight: '700' },
+                          ]}
+                        >
+                          {preset.label}
+                        </Text>
+                        <Text style={[typography.caption, { color: active ? theme.accent : theme.muted, fontSize: 10.5 }]}>
+                          {preset.caption}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+
+              {/* Pratinjau Pesan Pengingat Aktual */}
+              <View
+                style={{
+                  padding: spacing.md,
+                  borderRadius: radius.inner,
+                  backgroundColor: theme.surfaceTinted,
+                  borderWidth: 1,
+                  borderColor: theme.accentBorder,
+                  gap: spacing.xs + 2,
+                }}
+              >
+                <Text style={[typography.caption, { color: theme.accent, fontWeight: '700' }]}>
+                  PRATINJAU PENGINGAT HARIAN
+                </Text>
+                <Text style={[typography.bodySmall, { color: theme.text }]}>
+                  {`• "${streakPreviewCopy.body}"`}
+                </Text>
+                <Text style={[typography.bodySmall, { color: theme.textSecondary }]}>
+                  {`• "${solunaPreviewCopy.body}"`}
+                </Text>
+              </View>
+
+              <AppButton
+                title="Uji Pengingat"
+                variant="secondary"
+                fullWidth
+                leftIcon="paper-plane-outline"
+                loading={testingNotif}
+                noTranslate
+                onPress={handleSendTestNotif}
+              />
+            </AppCard>
+
+            {/* Pengaturan Notifikasi Tambahan */}
             <View style={[styles.groupCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
               {[
-                { key: 'dailyStreak', title: t('notif.dailyStreak'), sub: t('notif.dailyStreakSub') },
                 { key: 'dailyQuests', title: t('notif.dailyQuests'), sub: t('notif.dailyQuestsSub') },
                 { key: 'studyRoomInvites', title: t('notif.studyRoom'), sub: t('notif.studyRoomSub') },
                 { key: 'weeklyLeagueReport', title: t('notif.weeklyLeague'), sub: t('notif.weeklyLeagueSub') },
@@ -602,7 +800,6 @@ export default function SettingsScreen({ navigation }) {
                 </View>
               ))}
             </View>
-            <TactileButton title={t('notif.sendTestBtn')} onPress={handleSendTestNotif} />
           </View>
         );
 
@@ -1075,7 +1272,7 @@ export default function SettingsScreen({ navigation }) {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <BrandLogo size="md" onDark={theme.isDark} />
               <View style={{ flex: 1 }}>
-                <Text style={[styles.sectionTitle, { color: theme.text }]}>EkoPuncak v1.5.2</Text>
+                <Text style={[styles.sectionTitle, { color: theme.text }]}>EkoPuncak v1.5.3</Text>
                 <T style={{ fontSize: 11.5, fontWeight: '700', color: theme.muted }}>
                   Platform Gamifikasi &amp; Ekspedisi Ekonomi SMA
                 </T>
@@ -1094,14 +1291,16 @@ export default function SettingsScreen({ navigation }) {
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
-      {/* Header Atas Bersih dengan Android Edge-to-Edge Safe Area */}
+      {/* Solid Status Bar Shield OUTSIDE Header & ScrollView */}
+      <StatusBarShield backgroundColor={theme.card} />
+      {/* Header Atas Bersih */}
       <View
         style={[
           styles.header,
           {
             backgroundColor: theme.card,
             borderBottomColor: theme.border,
-            paddingTop: topHeaderPad,
+            paddingTop: 10,
           },
         ]}
       >
@@ -1121,7 +1320,7 @@ export default function SettingsScreen({ navigation }) {
         style={{ flex: 1 }}
       >
       <ScrollView
-        contentContainerStyle={[styles.scroll, { paddingBottom: bottomScrollPad }]}
+        contentContainerStyle={[styles.scroll, settingsCenterStyle, { paddingBottom: bottomScrollPad }]}
         keyboardShouldPersistTaps="handled"
       >
         {activePanel ? (
@@ -1140,7 +1339,7 @@ export default function SettingsScreen({ navigation }) {
                         key={item.id}
                         activeOpacity={0.72}
                         onPress={() => {
-                          Haptics.selectionAsync().catch(() => {});
+                          triggerHaptic('selection');
                           setActivePanel(item.id);
                         }}
                         style={[
@@ -1278,14 +1477,14 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   menuIcoBox: { width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  menuLabel: { flex: 1, fontWeight: '800' },
-  menuVal: { fontSize: 12, fontWeight: '700', maxWidth: 138 },
+  menuLabel: { flex: 1, minWidth: 0, fontWeight: '800' },
+  menuVal: { fontSize: 12, fontWeight: '700', flexShrink: 0 },
   langActivePill: {
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
     borderWidth: 1.5,
-    maxWidth: 148,
+    flexShrink: 0,
   },
   langActiveTxt: { fontSize: 11.5, fontWeight: '900' },
 
