@@ -1085,12 +1085,12 @@
                 <span class="lp-dl-pill is-indigo">Navbar 60 FPS · Raka Interaktif · Soluna 3D</span>
               </div>
               <h3 class="lp-dl-card-title">Android (HP &amp; Tablet)</h3>
-              <p class="lp-dl-card-sub" id="lpDlAndroidMeta">~199 MB · Android 8.0+ (HP &amp; Tablet)</p>
+              <p class="lp-dl-card-sub" id="lpDlAndroidMeta">~200 MB · Android 8.0+ (HP &amp; Tablet)</p>
             </div>
           </div>
 
           <p class="lp-dl-card-desc">
-            Unduh langsung <b>EkoPuncak-v1.5.3.apk</b> untuk HP &amp; tablet Android — hadir dengan <b>Navbar beranimasi 60 FPS + Soluna 3D Orb</b>, <b>Maskot Raka interaktif (6 ekspresi + efek Lottie)</b>, <b>Bank HOTS terkunci kelas akun</b>, serta <b>Widget Raka &amp; Live Voice EkoTutor AI</b>.
+            Unduh langsung <b>EkoPuncak.apk</b> untuk HP &amp; tablet Android — hadir dengan <b>Navbar beranimasi 60 FPS + Soluna 3D Orb</b>, <b>Maskot Raka interaktif (6 ekspresi + efek Lottie)</b>, <b>Bank HOTS terkunci kelas akun</b>, serta <b>Widget Raka &amp; Live Voice EkoTutor AI</b>.
           </p>
 
           <div class="lp-dl-btn-group">
@@ -1105,7 +1105,7 @@
           </div>
           <div class="lp-dl-card-note" id="lpDlAndroidNote">
             <i data-lucide="shield-check" class="ic-xs"></i>
-            <span>Rilis resmi <code>EkoPuncak-v1.5.3.apk</code> (~199 MB) aktif di GitHub Releases &bull; Sinkron otomatis dengan Web dan Desktop.</span>
+            <span>Rilis resmi <code>EkoPuncak.apk</code> (~200 MB) aktif di GitHub Releases &bull; Sinkron otomatis dengan Web dan Desktop.</span>
           </div>
         </article>
 
@@ -1227,7 +1227,7 @@
             <ol class="lp-dl-steps-list is-numbered">
               <li>
                 <div>
-                  <b>Unduh file APK resmi</b> (<code id="lpTroubleshootApkName">EkoPuncak-v1.5.3.apk</code>) ke HP atau Tablet Android kamu.
+                  <b>Unduh file APK resmi</b> (<code id="lpTroubleshootApkName">EkoPuncak.apk</code>) ke HP atau Tablet Android kamu.
                 </div>
               </li>
               <li>
@@ -1292,7 +1292,7 @@
       </div>
 
       <p class="lp-dl-modal-intro">
-        Ingin versi super ringan tanpa mengunduh file APK? Pasang EkoPuncak sebagai Web App (PWA) langsung dari Chrome, atau unduh installer APK resmi <b>v1.5.3</b> (~199 MB).
+        Ingin versi super ringan tanpa mengunduh file APK? Pasang EkoPuncak sebagai Web App (PWA) langsung dari Chrome, atau unduh installer APK resmi <b>v1.5.3</b> (~200 MB).
       </p>
 
       <button type="button" class="btn btn-primary btn-lg lp-dl-modal-primary" id="lpBtnPwaOneClick">
@@ -1305,7 +1305,7 @@
       <ol class="lp-dl-steps-list is-numbered">
         <li>
           <div>
-            <b>Unduh file APK</b> rilis resmi (<code id="lpModalApkName">EkoPuncak-v1.5.3.apk</code>) dari GitHub Releases.
+            <b>Unduh file APK</b> rilis resmi (<code id="lpModalApkName">EkoPuncak.apk</code>) dari GitHub Releases.
           </div>
         </li>
         <li>
@@ -1322,7 +1322,7 @@
 
       <div class="lp-dl-modal-foot">
         <a
-          href="https://github.com/Lutzvex/EkoPuncak/releases/download/v1.5.3/EkoPuncak-v1.5.3.apk"
+          href="https://github.com/Lutzvex/EkoPuncak/releases/download/v1.5.3/EkoPuncak.apk"
           target="_blank"
           rel="noopener noreferrer"
           class="btn btn-secondary flex-1"
@@ -1631,7 +1631,7 @@
   <canvas id="confetti"></canvas>
 
   <!-- Scripts for Landing Page -->
-  <script src="src/config/download-config.js?v=1.5.3"></script>
+  <script src="src/config/download-config.js?v=1.5.3a"></script>
   <script src="src/config/supabase-config.js?v=5.8"></script>
   <script src="src/config/app-config.js?v=6.1"></script>
   <script src="src/config/ai-config.js?v=5.9"></script>
@@ -1654,14 +1654,14 @@
   <script src="src/components/avatar-studio.js?v=1.2"></script>
   <script src="src/components/avatar-with-frame.js?v=1.2"></script>
   <script src="src/core/state.js?v=10.5"></script>
-  <script src="src/pages/landing-page.js?v=1.5.3"></script>
+  <script src="src/pages/landing-page.js?v=1.5.3a"></script>
   <script>
     (function () {
       var cfg = window.EKOPUNCAK_DOWNLOADS || {
         version: 'v1.5.3',
         updatedAt: 'Desember 2026',
-        androidApkUrl: 'https://github.com/Lutzvex/EkoPuncak/releases/download/v1.5.3/EkoPuncak-v1.5.3.apk',
-        androidFileSize: '~199 MB · Android 8.0+ (HP & Tablet)',
+        androidApkUrl: 'https://github.com/Lutzvex/EkoPuncak/releases/download/v1.5.3/EkoPuncak.apk',
+        androidFileSize: '~200 MB · Android 8.0+ (HP & Tablet)',
         supportedDevices: 'Mendukung Web, Desktop (Windows, macOS, Linux), Android, iPhone & iPad',
         desktopVersion: 'v1.5.3',
         desktopUpdatedAt: 'Desember 2026',
@@ -1689,9 +1689,9 @@
       setText('lpDlAndroidMeta', cfg.androidFileSize);
 
       var apkPath = String(cfg.androidApkUrl || '').trim();
-      var apkFileName = apkPath ? apkPath.split('/').pop().split('?')[0] : ('EkoPuncak-' + cfg.version + '.apk');
-      setText('lpModalApkName', apkFileName || 'EkoPuncak-v1.5.3.apk');
-      setText('lpTroubleshootApkName', apkFileName || 'EkoPuncak-v1.5.3.apk');
+      var apkFileName = apkPath ? apkPath.split('/').pop().split('?')[0] : 'EkoPuncak.apk';
+      setText('lpModalApkName', apkFileName || 'EkoPuncak.apk');
+      setText('lpTroubleshootApkName', apkFileName || 'EkoPuncak.apk');
       setText('lpBtnAndroidApkTxt', 'Unduh APK Android (' + cfg.version + ')');
       setText('lpModalDirectApkTxt', 'Unduh APK ' + cfg.version);
 
@@ -1949,7 +1949,7 @@
               if (isRealFile) {
                 var a = document.createElement('a');
                 a.href = apkPath;
-                a.setAttribute('download', apkFileName || 'EkoPuncak-v1.5.3.apk');
+                a.setAttribute('download', apkFileName || 'EkoPuncak.apk');
                 document.body.appendChild(a);
                 a.click();
                 a.remove();

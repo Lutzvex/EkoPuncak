@@ -842,7 +842,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           const dlCfg = window.EKOPUNCAK_DOWNLOADS || {};
           const androidVer = String(dlCfg.version || 'v1.5.3');
           const androidUrl = String(dlCfg.androidApkUrl || '');
-          const androidFile = (androidUrl ? androidUrl.split('/').pop().split('?')[0] : '') || `EkoPuncak-${androidVer}.apk`;
+          const androidFile = (androidUrl ? androidUrl.split('/').pop().split('?')[0] : '') || 'EkoPuncak.apk';
           return `
           <p class="lp-fp-intro">
             Khusus aplikasi Android <b>EkoPuncak ${u.esc(androidVer)}</b>, pasang Widget Raka ukuran <b>Small, Medium, atau Large</b> di Home Screen dalam 1 ketuk untuk memantau streak dan target XP harianmu.
