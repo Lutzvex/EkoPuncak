@@ -4,6 +4,7 @@
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
+  ensureNotificationChannelAsync,
   getNotificationPermissionStatus,
   markInitialNotifPromptShown,
   requestNotificationPermissions,
@@ -47,18 +48,7 @@ function getNotificationsSafe() {
 }
 
 async function ensureChannelSafe() {
-  if (Platform.OS !== 'android') return;
-  try {
-    const Notifications = getNotificationsSafe();
-    if (Notifications && typeof Notifications.setNotificationChannelAsync === 'function') {
-      await Notifications.setNotificationChannelAsync('ekopuncak-reminders', {
-        name: 'Pengingat Belajar EkoPuncak',
-        importance: Notifications.AndroidImportance?.DEFAULT ?? 3,
-        vibrationPattern: [0, 180, 100, 180],
-        lightColor: '#047857',
-      });
-    }
-  } catch (e) {}
+  return ensureNotificationChannelAsync();
 }
 
 export function resolveReminderPreset(presetId = '19:30') {

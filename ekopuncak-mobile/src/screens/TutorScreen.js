@@ -29,6 +29,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as DocumentPicker from 'expo-document-picker';
 import {
+  getRecordingPermissionsAsync,
   requestRecordingPermissionsAsync,
   setAudioModeAsync,
   useAudioRecorder,
@@ -536,17 +537,48 @@ export default function TutorScreen({ navigation, route }) {
   const showPermissionDeniedAlert = (titleTxt, bodyTxt) => {
     Alert.alert(titleTxt, bodyTxt, [
       { text: 'Tutup', style: 'cancel' },
-      { text: 'Buka Pengaturan', onPress: () => Linking.openSettings().catch(() => {}) },
+      { text: 'Buka Pengaturan HP', onPress: () => Linking.openSettings().catch(() => {}) },
     ]);
   };
 
-  const ensureMicPermissionJustInTime = async () => {
+  const confirmMicRationaleOnce = (modeLabel) =>
+    new Promise((resolve) => {
+      Alert.alert(
+        'Izinkan Akses Mikrofon?',
+        `EkoTutor AI memerlukan mikrofon untuk mendengarkan pertanyaan suaramu pada fitur ${modeLabel}. Audio hanya digunakan untuk menjawab pertanyaan belajarmu.`,
+        [
+          { text: 'Batal', style: 'cancel', onPress: () => resolve(false) },
+          { text: 'Lanjutkan', onPress: () => resolve(true) },
+        ],
+        { cancelable: true, onDismiss: () => resolve(false) }
+      );
+    });
+
+  const ensureMicPermissionJustInTime = async (modeLabel = 'Dikte & Mode Suara') => {
     try {
+      let current = null;
+      if (typeof getRecordingPermissionsAsync === 'function') {
+        current = await getRecordingPermissionsAsync().catch(() => null);
+      }
+      if (current?.granted || current?.status === 'granted') {
+        return true;
+      }
+      if (current && current.status === 'denied' && current.canAskAgain === false) {
+        showPermissionDeniedAlert(
+          'Izin Mikrofon Diperlukan',
+          'Akses mikrofon sebelumnya ditolak. Aktifkan izin mikrofon di Pengaturan HP agar kamu bisa memakai Dikte dan Mode Suara EkoTutor AI.'
+        );
+        return false;
+      }
+      if (!current || current.status === 'undetermined') {
+        const proceed = await confirmMicRationaleOnce(modeLabel);
+        if (!proceed) return false;
+      }
       const res = await requestRecordingPermissionsAsync();
-      if (res && res.granted) return true;
+      if (res && (res.granted || res.status === 'granted')) return true;
       showPermissionDeniedAlert(
         'Izin Mikrofon Diperlukan',
-        'Aktifkan izin mikrofon di Pengaturan perangkat agar kamu bisa memakai fitur Dikte dan Mode Suara EkoTutor AI.'
+        'Aktifkan izin mikrofon di Pengaturan HP agar kamu bisa memakai fitur Dikte dan Mode Suara EkoTutor AI.'
       );
       return false;
     } catch (e) {
@@ -978,7 +1010,7 @@ export default function TutorScreen({ navigation, route }) {
       return;
     }
 
-    const granted = await ensureMicPermissionJustInTime();
+    const granted = await ensureMicPermissionJustInTime('Dikte Suara');
     if (!granted) return;
 
     try {
@@ -1015,6 +1047,7 @@ export default function TutorScreen({ navigation, route }) {
     voiceReply,
     voiceStatusNote,
     voiceStatusLabel,
+    voiceMicDenied,
     pulseAnim,
     voiceMeterAnim,
     openVoiceOverlay,
@@ -1031,6 +1064,11 @@ export default function TutorScreen({ navigation, route }) {
     teacherContext,
     languageCode,
     ensureMicPermission: ensureMicPermissionJustInTime,
+    onMicPermissionDenied: () =>
+      showPermissionDeniedAlert(
+        'Izin Mikrofon Diperlukan',
+        'Aktifkan izin mikrofon dan pengenalan suara di Pengaturan HP agar Mode Suara Live EkoTutor AI dapat bekerja.'
+      ),
     cancelDictationIfActive: async () => {
       if (dictatePhase === 'recording') await cancelActiveRecording();
     },
@@ -2096,7 +2134,31 @@ export default function TutorScreen({ navigation, route }) {
               {voicePhase === 'speaking' ? (
                 <Text style={styles.voiceSubHint}>{t('mobile.voiceInterruptHint')}</Text>
               ) : voiceStatusNote ? (
-                <Text style={styles.voiceSubHint}>{voiceStatusNote}</Text>
+                <View style={{ alignItems: 'center', gap: 8 }}>
+                  <Text style={styles.voiceSubHint}>{voiceStatusNote}</Text>
+                  {voiceMicDenied ? (
+                    <TouchableOpacity
+                      onPress={() => Linking.openSettings().catch(() => {})}
+                      activeOpacity={0.85}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 6,
+                        paddingHorizontal: 14,
+                        paddingVertical: 8,
+                        borderRadius: 999,
+                        backgroundColor: 'rgba(16,185,129,0.22)',
+                        borderWidth: 1,
+                        borderColor: '#34D399',
+                      }}
+                    >
+                      <Ionicons name="settings-outline" size={14} color="#6EE7B7" />
+                      <Text style={{ color: '#ECFDF5', fontSize: 12, fontWeight: '800' }}>
+                        Buka Pengaturan HP
+                      </Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
               ) : null}
             </View>
 

@@ -1,7 +1,8 @@
 // Expo-Go-safe runtime bridge for react-native-android-widget.
 // Checks TurboModuleRegistry.get('AndroidWidget') before requiring the package so Expo Go never crashes.
+// Includes strict timeout protection and Xiaomi MIUI / HyperOS silent-block detection.
 
-import { NativeModules, Platform, TurboModuleRegistry } from 'react-native';
+import { AppState, NativeModules, Platform, TurboModuleRegistry } from 'react-native';
 
 const VALID_WIDGET_NAMES = new Set([
   'EkoPuncakSmall',
@@ -9,8 +10,38 @@ const VALID_WIDGET_NAMES = new Set([
   'EkoPuncakLarge',
 ]);
 
+const PIN_TIMEOUT_MS = 1500;
+const XIAOMI_SETTLE_CHECK_MS = 900;
+
 let cachedResolved = false;
 let cachedLib = null;
+
+function withTimeout(promise, ms, timeoutValue) {
+  let timer = null;
+  return new Promise((resolve, reject) => {
+    timer = setTimeout(() => resolve(timeoutValue), ms);
+    Promise.resolve(promise)
+      .then((val) => {
+        if (timer) clearTimeout(timer);
+        resolve(val);
+      })
+      .catch((err) => {
+        if (timer) clearTimeout(timer);
+        reject(err);
+      });
+  });
+}
+
+export function isXiaomiMiuiOrHyperOs() {
+  if (Platform.OS !== 'android') return false;
+  try {
+    const c = Platform.constants || {};
+    const fingerprint = `${c.Brand || ''} ${c.Manufacturer || ''} ${c.Model || ''}`.toLowerCase();
+    return /\b(xiaomi|redmi|poco|blackshark)\b/.test(fingerprint);
+  } catch (e) {
+    return false;
+  }
+}
 
 export function hasAndroidWidgetTurboModule() {
   if (Platform.OS !== 'android') return false;
@@ -59,15 +90,29 @@ export function resetWidgetBridgeCacheForTests() {
   cachedLib = null;
 }
 
-export async function pinWidgetToHomeScreen(widgetName = 'EkoPuncakMedium') {
+export async function getInstalledWidgetsInfo(widgetName = 'EkoPuncakMedium', timeoutMs = 700) {
+  const lib = loadAndroidWidgetLibrary();
+  if (!lib || typeof lib.getWidgetInfo !== 'function') return [];
+  try {
+    const list = await withTimeout(lib.getWidgetInfo(widgetName), timeoutMs, []);
+    return Array.isArray(list) ? list : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+export async function pinWidgetToHomeScreen(widgetName = 'EkoPuncakMedium', options = {}) {
   const targetName = VALID_WIDGET_NAMES.has(widgetName) ? widgetName : 'EkoPuncakMedium';
+  const timeoutMs = Number(options.timeoutMs) > 0 ? Number(options.timeoutMs) : PIN_TIMEOUT_MS;
+  const isXiaomi = isXiaomiMiuiOrHyperOs();
+
   if (Platform.OS !== 'android') {
-    return { ok: false, reason: 'not_android', widgetName: targetName };
+    return { ok: false, reason: 'not_android', needsManualGuide: false, isXiaomi: false, widgetName: targetName };
   }
 
   const lib = loadAndroidWidgetLibrary();
   if (!lib) {
-    return { ok: false, reason: 'expo_go_or_unavailable', widgetName: targetName };
+    return { ok: false, reason: 'expo_go_or_unavailable', needsManualGuide: true, isXiaomi, widgetName: targetName };
   }
 
   const pinFn =
@@ -78,32 +123,78 @@ export async function pinWidgetToHomeScreen(widgetName = 'EkoPuncakMedium') {
         : null;
 
   if (!pinFn) {
-    return { ok: false, reason: 'api_unavailable', widgetName: targetName };
+    return { ok: false, reason: 'api_unavailable', needsManualGuide: true, isXiaomi, widgetName: targetName };
   }
 
-  try {
-    const accepted = await pinFn({ widgetName: targetName });
-    if (accepted) {
-      return { ok: true, widgetName: targetName };
+  const beforeWidgets = await getInstalledWidgetsInfo(targetName, 500);
+  const beforeCount = beforeWidgets.length;
+
+  let appLeftActive = false;
+  const appStateSub = AppState.addEventListener?.('change', (nextState) => {
+    if (nextState && nextState !== 'active') {
+      appLeftActive = true;
     }
-    return { ok: false, reason: 'launcher_unsupported', widgetName: targetName };
+  });
+
+  try {
+    const TIMEOUT_SENTINEL = '__PIN_TIMEOUT__';
+    const result = await withTimeout(pinFn({ widgetName: targetName }), timeoutMs, TIMEOUT_SENTINEL);
+
+    if (result === TIMEOUT_SENTINEL) {
+      return {
+        ok: false,
+        reason: 'timeout',
+        needsManualGuide: true,
+        isXiaomi,
+        widgetName: targetName,
+      };
+    }
+
+    if (!result) {
+      return {
+        ok: false,
+        reason: 'launcher_unsupported',
+        needsManualGuide: true,
+        isXiaomi,
+        widgetName: targetName,
+      };
+    }
+
+    // On Xiaomi MIUI / HyperOS, requestPinAppWidget() frequently resolves `true` while silently
+    // blocking the launcher prompt until "Home screen shortcuts" permission is enabled.
+    // Check briefly if the launcher took focus or a widget instance actually appeared.
+    if (isXiaomi && !appLeftActive) {
+      await new Promise((resolve) => setTimeout(resolve, XIAOMI_SETTLE_CHECK_MS));
+      const afterWidgets = await getInstalledWidgetsInfo(targetName, 500);
+      if (!appLeftActive && afterWidgets.length <= beforeCount) {
+        return {
+          ok: false,
+          reason: 'xiaomi_blocked',
+          needsManualGuide: true,
+          isXiaomi: true,
+          widgetName: targetName,
+        };
+      }
+    }
+
+    return {
+      ok: true,
+      needsManualGuide: false,
+      isXiaomi,
+      widgetName: targetName,
+    };
   } catch (err) {
     return {
       ok: false,
       reason: 'pin_error',
+      needsManualGuide: true,
+      isXiaomi,
       widgetName: targetName,
       error: err && err.message ? String(err.message) : 'unknown',
     };
-  }
-}
-
-export async function getInstalledWidgetsInfo(widgetName = 'EkoPuncakMedium') {
-  const lib = loadAndroidWidgetLibrary();
-  if (!lib || typeof lib.getWidgetInfo !== 'function') return [];
-  try {
-    const list = await lib.getWidgetInfo(widgetName);
-    return Array.isArray(list) ? list : [];
-  } catch (e) {
-    return [];
+  } finally {
+    try {
+      appStateSub?.remove?.();
+    } catch (e) {}
   }
 }

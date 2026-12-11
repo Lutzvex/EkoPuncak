@@ -113,6 +113,7 @@ export function useEkoTutorVoice({
   teacherContext = null,
   languageCode = 'id',
   ensureMicPermission,
+  onMicPermissionDenied,
   cancelDictationIfActive,
   appendChatMessages,
   addXP,
@@ -129,6 +130,7 @@ export function useEkoTutorVoice({
   const [voiceIsInterim, setVoiceIsInterim] = useState(false);
   const [voiceReply, setVoiceReply] = useState('');
   const [voiceStatusNote, setVoiceStatusNote] = useState('');
+  const [voiceMicDenied, setVoiceMicDenied] = useState(false);
 
   const pulseAnim = useRef(new Animated.Value(1)).current;
   const voiceMeterAnim = useRef(new Animated.Value(0)).current;
@@ -550,9 +552,11 @@ export function useEkoTutorVoice({
       }
 
       if (code === 'not-allowed') {
-        setVoiceStatusNote('Izin mikrofon atau pengenalan suara belum aktif. Aktifkan di Pengaturan perangkat.');
+        setVoiceStatusNote('Izin mikrofon atau pengenalan suara belum aktif. Aktifkan di Pengaturan HP.');
+        setVoiceMicDenied(true);
         voiceMutedRef.current = true;
         setVoicePhase('muted');
+        onMicPermissionDenied?.();
         return;
       }
 
@@ -596,11 +600,14 @@ export function useEkoTutorVoice({
         if (!perm?.granted) {
           if (!voiceCancelledRef.current) {
             setVoiceStatusNote('Izin mikrofon dan pengenalan suara diperlukan untuk Mode Suara Live.');
+            setVoiceMicDenied(true);
             voiceMutedRef.current = true;
             setVoicePhase('muted');
+            onMicPermissionDenied?.();
           }
           return;
         }
+        setVoiceMicDenied(false);
         if (voiceCancelledRef.current || voiceMutedRef.current) return;
 
         const turnId = voiceTurnIdRef.current + 1;
@@ -629,11 +636,13 @@ export function useEkoTutorVoice({
     }
 
     // Fallback Expo Go (expo-audio + Auto-VAD / ketuk Raka -> /api/ekotutor-voice)
-    const granted = await ensureMicPermission();
+    const granted = await ensureMicPermission('Mode Suara Live');
     if (!granted || voiceCancelledRef.current) {
+      setVoiceMicDenied(true);
       setVoicePhase('muted');
       return;
     }
+    setVoiceMicDenied(false);
 
     const turnId = voiceTurnIdRef.current + 1;
     voiceTurnIdRef.current = turnId;
@@ -884,21 +893,26 @@ export function useEkoTutorVoice({
   const openVoiceOverlay = useCallback(async () => {
     await cancelDictationIfActive?.();
 
+    // Always run just-in-time microphone explanation & RECORD_AUDIO check before launching Live Voice
+    const micGranted = await ensureMicPermission('Mode Suara Live');
+    if (!micGranted) {
+      setVoiceMicDenied(true);
+      return;
+    }
+
     const mod = speechModRef.current;
     if (mod && useLiveSpeechRef.current) {
       try {
         const perm = await mod.requestPermissionsAsync();
         if (!perm?.granted) {
-          setVoiceStatusNote('Izin mikrofon dan pengenalan suara diperlukan untuk Mode Suara.');
+          setVoiceStatusNote('Izin pengenalan suara diperlukan untuk Mode Suara Live.');
+          setVoiceMicDenied(true);
+          onMicPermissionDenied?.();
           return;
         }
       } catch (e) {
-        const granted = await ensureMicPermission();
-        if (!granted) return;
+        // Fallback to expo-audio path automatically
       }
-    } else {
-      const granted = await ensureMicPermission();
-      if (!granted) return;
     }
 
     voiceCancelledRef.current = false;
@@ -910,6 +924,7 @@ export function useEkoTutorVoice({
     setVoiceIsInterim(false);
     setVoiceReply('');
     setVoiceStatusNote('');
+    setVoiceMicDenied(false);
     setVoiceSpeechDetected(false);
     setVoiceTapToSendMode(false);
     setVoicePhase('listening');
@@ -923,7 +938,7 @@ export function useEkoTutorVoice({
         startTurnRef.current?.();
       }
     }, 180);
-  }, [cancelDictationIfActive, ensureMicPermission, resolveBestIndonesianVoice, voiceMeterAnim]);
+  }, [cancelDictationIfActive, ensureMicPermission, onMicPermissionDenied, resolveBestIndonesianVoice, voiceMeterAnim]);
 
   const closeVoiceOverlay = useCallback(async () => {
     voiceCancelledRef.current = true;
@@ -942,6 +957,7 @@ export function useEkoTutorVoice({
     setVoiceTapToSendMode(false);
     setVoiceIsInterim(false);
     setVoiceStatusNote('');
+    setVoiceMicDenied(false);
   }, [cancelInFlightRequest, cleanupTtsPlayback, stopRecordingCapture, voiceMeterAnim]);
 
   const handleToggleVoiceMute = useCallback(async () => {
@@ -1024,6 +1040,7 @@ export function useEkoTutorVoice({
     voiceReply,
     voiceStatusNote,
     voiceStatusLabel,
+    voiceMicDenied,
     pulseAnim,
     voiceMeterAnim,
     openVoiceOverlay,

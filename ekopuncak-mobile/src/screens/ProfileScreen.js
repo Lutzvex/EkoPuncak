@@ -623,7 +623,7 @@ export default function ProfileScreen({ navigation }) {
                 { color: theme.faint, textAlign: 'center', marginTop: 2 },
               ]}
             >
-              EkoPuncak v1.5.3
+              EkoPuncak v1.5.4
             </T>
           </View>
         </View>

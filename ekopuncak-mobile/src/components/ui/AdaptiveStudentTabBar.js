@@ -731,6 +731,14 @@ export default function AdaptiveStudentTabBar({ state, descriptors, navigation }
     return null;
   }
 
+  const activeRoute = state.routes[state.index];
+  const activeTabBarStyle = activeRoute
+    ? StyleSheet.flatten(descriptors?.[activeRoute.key]?.options?.tabBarStyle)
+    : null;
+  if (activeTabBarStyle?.display === 'none') {
+    return null;
+  }
+
   const handleTabPress = (route, isFocused) => {
     if (route.name === 'SolunaTab') {
       navigation.emit({
@@ -773,7 +781,6 @@ export default function AdaptiveStudentTabBar({ state, descriptors, navigation }
     }
   };
 
-  const activeRoute = state.routes[state.index];
   const isSolunaActive = activeRoute?.name === 'SolunaTab';
   const activeLayout = activeRoute ? slotLayouts[activeRoute.name] : null;
 

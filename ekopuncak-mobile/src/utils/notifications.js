@@ -34,52 +34,73 @@ function getNotifications() {
   return _notificationsModule;
 }
 
-async function ensureAndroidChannel() {
+export async function ensureNotificationChannelAsync() {
   if (Platform.OS !== 'android') return;
   try {
     const Notifications = getNotifications();
     if (Notifications && typeof Notifications.setNotificationChannelAsync === 'function') {
       await Notifications.setNotificationChannelAsync('ekopuncak-reminders', {
         name: 'Pengingat Belajar EkoPuncak',
+        description: 'Pengingat harian jaga streak belajar Ekonomi dan sesi fokus Soluna.',
         importance: Notifications.AndroidImportance?.HIGH ?? 4,
         vibrationPattern: [0, 200, 120, 200],
         lightColor: '#10B981',
+        enableVibrate: true,
+        showBadge: true,
       });
     }
   } catch (e) {}
 }
 
-export async function getNotificationPermissionStatus() {
+async function ensureAndroidChannel() {
+  return ensureNotificationChannelAsync();
+}
+
+export async function getNotificationPermissionDetails() {
   try {
     const Notifications = getNotifications();
     if (!Notifications || typeof Notifications.getPermissionsAsync !== 'function') {
-      return 'unavailable';
+      return { status: 'unavailable', granted: false, canAskAgain: false };
     }
     const perm = await Notifications.getPermissionsAsync();
-    return perm?.status || 'undetermined';
+    const status = perm?.status || 'undetermined';
+    const granted = Boolean(perm?.granted || status === 'granted');
+    const canAskAgain = perm?.canAskAgain !== false;
+    return { status, granted, canAskAgain };
   } catch (e) {
-    return 'unavailable';
+    return { status: 'unavailable', granted: false, canAskAgain: false };
   }
+}
+
+export async function getNotificationPermissionStatus() {
+  const details = await getNotificationPermissionDetails();
+  return details.status;
 }
 
 export async function requestNotificationPermissions() {
   try {
-    await ensureAndroidChannel();
+    await ensureNotificationChannelAsync();
     const Notifications = getNotifications();
     if (!Notifications || typeof Notifications.requestPermissionsAsync !== 'function') {
-      return { granted: false, status: 'unavailable' };
+      return { granted: false, status: 'unavailable', canAskAgain: false };
     }
     const existing = await Notifications.getPermissionsAsync();
-    if (existing?.status === 'granted') {
-      return { granted: true, status: 'granted' };
+    if (existing?.granted || existing?.status === 'granted') {
+      return { granted: true, status: 'granted', canAskAgain: true };
     }
-    const res = await Notifications.requestPermissionsAsync();
-    return {
-      granted: res?.status === 'granted',
-      status: res?.status || 'denied',
-    };
+    const res = await Notifications.requestPermissionsAsync({
+      ios: {
+        allowAlert: true,
+        allowBadge: true,
+        allowSound: true,
+      },
+    });
+    const status = res?.status || 'denied';
+    const granted = Boolean(res?.granted || status === 'granted');
+    const canAskAgain = res?.canAskAgain !== false;
+    return { granted, status, canAskAgain };
   } catch (e) {
-    return { granted: false, status: 'denied' };
+    return { granted: false, status: 'denied', canAskAgain: false };
   }
 }
 

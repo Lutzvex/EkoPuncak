@@ -6,6 +6,8 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Alert,
+  Linking,
   Modal,
   Pressable,
   RefreshControl,
@@ -26,6 +28,7 @@ import { T } from '../i18n/LiveTranslatorContext';
 import useResponsive from '../hooks/useResponsive';
 import { useSyncState } from '../context/SyncStateContext';
 import { useTheme } from '../context/ThemeContext';
+import { useOnboarding } from '../context/OnboardingContext';
 import { getLeagueForXP, LEAGUE_TIERS } from '../theme/colors';
 import { hitSlop, MIN_TOUCH_TARGET, radius, shadows, spacing, typography } from '../theme/tokens';
 import {
@@ -47,6 +50,7 @@ import AvatarRenderer, { getPreferredFirstName } from '../components/AvatarRende
 import LeagueRankEmblem from '../components/LeagueRankEmblem';
 import SunMoonIcon from '../components/SunMoonIcon';
 import QuizBattleModal from '../components/QuizBattleModal';
+import WeeklyStreakCardSection from '../components/WeeklyStreakCardSection';
 import { DAILY_SPEED_QS, MOUNTAIN_BANK } from '../data/curriculum-data';
 import { HOTS_PACKAGES } from '../data/hots-question-bank';
 import { getMergedInstantQuestion } from '../core/hots-bank-merger';
@@ -356,6 +360,7 @@ export default function DashboardScreen({ navigation }) {
   } = useSyncState();
 
   const { localizeLeague, showToast } = useTheme();
+  const ob = useOnboarding();
   const { theme, isDark, reduceMotion } = useUiRuntime();
 
   const [refreshing, setRefreshing] = useState(false);
@@ -410,9 +415,9 @@ export default function DashboardScreen({ navigation }) {
     }, [refreshOnTabFocus, userId])
   );
 
-  // Reciprocity Principle: NEVER ask notification permission on first open.
+  // Reciprocity Principle: NEVER ask notification permission on first open or over onboarding tour.
   useEffect(() => {
-    if (drillModal || celebration || !userId) return undefined;
+    if (drillModal || celebration || !userId || ob?.tourModalOpen || ob?.setupModalOpen) return undefined;
     let active = true;
     shouldOfferReciprocityNotifPrompt(state).then((show) => {
       if (active && show) setNotifModalOpen(true);
@@ -423,6 +428,8 @@ export default function DashboardScreen({ navigation }) {
   }, [
     celebration,
     drillModal,
+    ob?.setupModalOpen,
+    ob?.tourModalOpen,
     state?.counters?.xpToday,
     state?.counters?.quizDay,
     state?.user?.streak,
@@ -463,6 +470,15 @@ export default function DashboardScreen({ navigation }) {
         characterName: solunaSnap.name,
       });
       showToast?.(`Pengingat belajar aktif pukul ${presetId}`);
+    } else if (res.status !== 'unavailable') {
+      Alert.alert(
+        'Izin Notifikasi Nonaktif',
+        'Aktifkan izin notifikasi di Pengaturan HP jika kamu ingin menerima pengingat streak belajar.',
+        [
+          { text: 'Nanti', style: 'cancel' },
+          { text: 'Buka Pengaturan HP', onPress: () => Linking.openSettings().catch(() => {}) },
+        ]
+      );
     }
   };
 
@@ -1169,87 +1185,14 @@ export default function DashboardScreen({ navigation }) {
           onPress={() => openChallengesAndLeague('league')}
           accessibilityLabel="Buka Tantangan dan Liga 7 kasta"
         >
-          {/* Weekly Consistency Dots (Clean 3-letter Indonesian labels: Min Sen Sel Rab Kam Jum Sab) */}
-          <View style={styles.weekHeader}>
-            <T style={[typography.label, { color: theme.text }]}>Aktivitas 7 Hari</T>
-            <View style={styles.weekStreakBadge}>
-              <Ionicons name="flame" size={14} color={theme.gold || '#F59E0B'} />
-              <RollingNumber
-                value={streakCount}
-                suffix=" hari"
-                paused={statsRollingPaused}
-                delayMs={200}
-                style={[
-                  typography.caption,
-                  styles.boldText,
-                  { color: isDark ? theme.gold : theme.goldDark || '#B45309' },
-                ]}
-              />
-            </View>
-          </View>
-
-          <View style={styles.weekDotsRow}>
-            {(weekCalendar.length
-              ? weekCalendar
-              : FALLBACK_MON_TO_SUN.map((dow, i) => ({
-                  key: `d-${dow}`,
-                  label: DAY_SHORT_3[dow],
-                  active: false,
-                  isToday: i === 6,
-                }))
-            ).map((day, idx) => {
-              const isActive = Boolean(day.active);
-              const isToday = Boolean(day.isToday);
-              const { shortLabel, fullLabel } = resolveWeekDayMeta(day, idx, ultraNarrow);
-              return (
-                <View
-                  key={day.date || day.key || idx}
-                  style={styles.weekDayCol}
-                  accessible
-                  accessibilityLabel={`${fullLabel}${isActive ? ', aktif' : ''}${isToday ? ', hari ini' : ''}`}
-                >
-                  <View
-                    style={[
-                      styles.weekDot,
-                      {
-                        backgroundColor: isActive
-                          ? theme.accent
-                          : isToday
-                            ? theme.goldSoft || theme.warningSoft
-                            : theme.bgSoft,
-                        borderColor: isToday
-                          ? theme.gold || '#F59E0B'
-                          : isActive
-                            ? theme.accent
-                            : theme.border,
-                        borderWidth: isToday ? 2 : 1,
-                      },
-                    ]}
-                  >
-                    {isActive ? (
-                      <Ionicons name="flame" size={14} color={theme.onAccent} />
-                    ) : isToday ? (
-                      <View style={[styles.todayInnerDot, { backgroundColor: theme.gold || '#F59E0B' }]} />
-                    ) : null}
-                  </View>
-                  <T
-                    noTranslate
-                    numberOfLines={1}
-                    style={[
-                      typography.caption,
-                      {
-                        fontSize: 11,
-                        color: isToday ? theme.text : theme.muted,
-                        fontWeight: isToday ? '700' : '600',
-                      },
-                    ]}
-                  >
-                    {shortLabel}
-                  </T>
-                </View>
-              );
-            })}
-          </View>
+          {/* Weekly Consistency Dots & Extinguished/Lit Streak Flame (Hybrid Clean) */}
+          <WeeklyStreakCardSection
+            weekCalendar={weekCalendar}
+            streakCount={streakCount}
+            xpToday={xpTodayVal}
+            ultraNarrow={ultraNarrow}
+            statsRollingPaused={statsRollingPaused}
+          />
 
           {/* Hairline Separator */}
           <View style={[styles.cardHairline, { backgroundColor: theme.borderSubtle }]} />

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Alert,
   Animated,
+  BackHandler,
   Modal,
   Platform,
   ScrollView,
@@ -142,7 +143,7 @@ function getScorePredicate(scorePct, t = (k) => k) {
   };
 }
 
-export default function QuestionBankScreen({ navigation, route, embedded = false }) {
+export default function QuestionBankScreen({ navigation, route, embedded = false, onFocusModeChange }) {
   const {
     state,
     userGrade,
@@ -167,7 +168,7 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
   const androidTop = Platform.OS === 'android' ? (StatusBar.currentHeight || 30) : 0;
   const safeTopInset = Math.max(insets.top, androidTop, 22);
   const topHeaderPad = safeTopInset + 10;
-  const bottomDockPad = Math.max(insets.bottom, 16);
+  const bottomDockPad = Math.max(insets.bottom, 10);
   const bottomScrollPad = Math.max(insets.bottom, 16) + 26;
 
   // Strictly locked to the active student account grade (changes only via Profil -> Kelas & Kurikulum)
@@ -282,6 +283,47 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
   const startedAtRef = useRef(Date.now());
   const sessionXpRef = useRef(0);
   const ringScale = useRef(new Animated.Value(0.65)).current;
+
+  const isWorkspaceFocus = screenMode === 'workspace' && Boolean(wsSub);
+
+  // Inform StudyHubScreen to enter full focus mode (hide Belajar header + bottom tab bar)
+  useEffect(() => {
+    if (typeof onFocusModeChange === 'function') {
+      onFocusModeChange(isWorkspaceFocus);
+    }
+  }, [isWorkspaceFocus, onFocusModeChange]);
+
+  useEffect(() => {
+    return () => {
+      if (typeof onFocusModeChange === 'function') {
+        onFocusModeChange(false);
+      }
+    };
+  }, [onFocusModeChange]);
+
+  // Android hardware back exits quiz workspace cleanly back to subchapter list
+  useEffect(() => {
+    if (!isWorkspaceFocus) return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (gridModalOpen) {
+        setGridModalOpen(false);
+        return true;
+      }
+      if (confirmFinishModal.open) {
+        setConfirmFinishModal({ open: false, unanswered: 0, flagged: 0, extraItem: null });
+        return true;
+      }
+      if (hotsCelebration) {
+        setHotsCelebration(null);
+        return true;
+      }
+      if (timerRef.current) clearInterval(timerRef.current);
+      setScreenMode('list');
+      setWsSub(null);
+      return true;
+    });
+    return () => sub.remove();
+  }, [confirmFinishModal.open, gridModalOpen, hotsCelebration, isWorkspaceFocus]);
 
   useEffect(() => {
     if (sessionFinished) {
@@ -1509,15 +1551,15 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
 
     return (
       <View style={[styles.root, { backgroundColor: theme.bg }]}>
-        {!embedded ? <StatusBarShield backgroundColor={theme.card} /> : null}
-        {/* Workspace Header */}
+        <StatusBarShield backgroundColor={theme.card} />
+        {/* Compact Focus-Mode Workspace Header */}
         <View
           style={[
             styles.wsHeader,
             {
               backgroundColor: theme.card,
               borderBottomColor: theme.border,
-              paddingTop: embedded ? 10 : 10,
+              paddingTop: 8,
             },
           ]}
         >
@@ -2485,24 +2527,25 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
                                       onPress={() => openWorkspace(sc.code, 'latihan', null)}
                                       style={[styles.subRow, { borderBottomColor: theme.border }]}
                                     >
-                                      <View style={{ flex: 1, minWidth: 0 }}>
+                                      <View style={styles.subLeftCol}>
                                         <Text style={[styles.subTitle, { color: theme.text }]}>
-                                          <Text style={{ color: theme.indigo }}>({sc.code})</Text> - {getDynamicText(`qb:sub:${sc.code}:t`, sc.title, { lang: languageCode, autoQueue: true })}
+                                          <Text style={{ color: theme.indigo }}>({sc.code})</Text> —{' '}
+                                          {getDynamicText(`qb:sub:${sc.code}:t`, sc.title, { lang: languageCode, autoQueue: true })}
                                         </Text>
-                                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
+
+                                        <View style={styles.subMetaRow}>
                                           {(() => {
                                             const dm = DIFFICULTY_LEVELS[sc.difficulty] || DIFFICULTY_LEVELS.menengah;
                                             const diffKey = sc.difficulty === 'standar' ? 'qb.diffStandard' : sc.difficulty === 'ekstrem' ? 'qb.diffExtreme' : 'qb.diffMedium';
                                             return (
-                                              <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, backgroundColor: dm.bg }}>
-                                                <Text style={{ fontSize: 10, fontWeight: '800', color: dm.color }}>{t(diffKey)}</Text>
+                                              <View style={[styles.subDiffPill, { backgroundColor: dm.bg }]}>
+                                                <Text style={[styles.subDiffTxt, { color: dm.color }]} numberOfLines={1}>
+                                                  {t(diffKey)}
+                                                </Text>
                                               </View>
                                             );
                                           })()}
-                                          {Array.isArray(sc.mediaBadges) && sc.mediaBadges.length > 0 ? (
-                                            <QuestionMediaBadges badges={sc.mediaBadges} maxCount={3} />
-                                          ) : null}
-                                          <Text style={[styles.subProgTxt, { color: theme.muted }]}>
+                                          <Text style={[styles.subProgTxt, { color: theme.muted }]} numberOfLines={1}>
                                             {t('qb.progressWork')}:{' '}
                                             <Text style={{ fontWeight: '900', color: done ? theme.accentDark : '#EA580C' }}>
                                               {st.attempted}
@@ -2527,14 +2570,22 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
                                                   fontWeight: '900',
                                                   color: scoreVal >= 80 ? '#065F46' : scoreVal >= 60 ? '#92400E' : '#BE123C',
                                                 }}
+                                                numberOfLines={1}
                                               >
                                                 {t('qb.scoreLabel')} {scoreVal}%
                                               </Text>
                                             </View>
                                           )}
                                         </View>
+
+                                        {Array.isArray(sc.mediaBadges) && sc.mediaBadges.length > 0 ? (
+                                          <View style={styles.subMediaBadgeWrap}>
+                                            <QuestionMediaBadges badges={sc.mediaBadges} maxCount={3} />
+                                          </View>
+                                        ) : null}
                                       </View>
-                                      <View style={{ alignItems: 'flex-end', gap: 6 }}>
+
+                                      <View style={styles.subRightCol}>
                                         {hasSaved && (
                                           <TouchableOpacity
                                             onPress={(e) => {
@@ -2544,12 +2595,16 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
                                             style={[styles.subResultBtn, { backgroundColor: theme.elevated, borderColor: theme.border, flexDirection: 'row', alignItems: 'center', gap: 4 }]}
                                           >
                                             <Ionicons name="bar-chart-outline" size={11} color={theme.text} />
-                                            <Text style={[styles.subResultBtnTxt, { color: theme.text }]}>{t('qb.viewResultBtn')}</Text>
+                                            <Text style={[styles.subResultBtnTxt, { color: theme.text }]} numberOfLines={1}>
+                                              {t('qb.viewResultBtn')}
+                                            </Text>
                                           </TouchableOpacity>
                                         )}
                                         <View style={[styles.countBox, { backgroundColor: theme.elevated }]}>
                                           <Text style={[styles.countBig, { color: theme.text }]}>{visibleTot}</Text>
-                                          <Text style={[styles.countLbl, { color: theme.muted }]}>{t('qb.questionsUnit')}</Text>
+                                          <Text style={[styles.countLbl, { color: theme.muted }]} numberOfLines={1}>
+                                            {t('qb.questionsUnit')}
+                                          </Text>
                                         </View>
                                       </View>
                                     </TouchableOpacity>
@@ -3010,14 +3065,42 @@ const styles = StyleSheet.create({
   subList: { borderTopWidth: 1, borderTopColor: COLORS.border },
   subRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: 10,
-    padding: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
     borderBottomWidth: 1,
     borderBottomColor: '#F1F5F9',
   },
-  subTitle: { fontSize: 12.5, fontWeight: '800', color: COLORS.ink, lineHeight: 18 },
-  subProgTxt: { fontSize: 11, fontWeight: '700', color: COLORS.muted, marginTop: 3 },
+  subLeftCol: {
+    flex: 1,
+    minWidth: 0,
+    gap: 6,
+  },
+  subRightCol: {
+    alignItems: 'flex-end',
+    justifyContent: 'flex-start',
+    gap: 6,
+    flexShrink: 0,
+  },
+  subTitle: { fontSize: 12.5, fontWeight: '800', color: COLORS.ink, lineHeight: 19, flexShrink: 1 },
+  subMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  subDiffPill: {
+    paddingHorizontal: 7,
+    paddingVertical: 2.5,
+    borderRadius: 6,
+    flexShrink: 0,
+  },
+  subDiffTxt: { fontSize: 10, fontWeight: '800' },
+  subMediaBadgeWrap: {
+    width: '100%',
+  },
+  subProgTxt: { fontSize: 11, fontWeight: '700', color: COLORS.muted, lineHeight: 15 },
   countBox: {
     minWidth: 52,
     paddingVertical: 6,
@@ -3025,6 +3108,7 @@ const styles = StyleSheet.create({
     borderRadius: 11,
     backgroundColor: '#F1F5F9',
     alignItems: 'center',
+    flexShrink: 0,
   },
   countBig: { fontSize: 15, fontWeight: '900', color: COLORS.ink },
   countLbl: { fontSize: 9, fontWeight: '900', color: COLORS.muted },
@@ -3035,18 +3119,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingVertical: 8,
     backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
   },
   iconCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 11,
+    width: 34,
+    height: 34,
+    borderRadius: 10,
     backgroundColor: '#F1F5F9',
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   wsCode: { fontSize: 10.5, fontWeight: '900', color: COLORS.indigoDark },
   wsTitle: { fontSize: 13.5, fontWeight: '900', color: COLORS.ink },
@@ -3058,7 +3143,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingVertical: 6,
     backgroundColor: '#F8FAFC',
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
@@ -3164,7 +3249,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingVertical: 8,
     backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
     borderTopColor: COLORS.border,

@@ -38,6 +38,8 @@ function defaultStudentState() {
     },
     mission_card_dismissed: false,
     celebration_seen: false,
+    spotlight_done: false,
+    mobile_tour_done: false,
   };
 }
 
@@ -60,6 +62,8 @@ function normalizeStudentState(raw) {
     },
     mission_card_dismissed: Boolean(src.mission_card_dismissed),
     celebration_seen: Boolean(src.celebration_seen),
+    spotlight_done: Boolean(src.spotlight_done),
+    mobile_tour_done: Boolean(src.mobile_tour_done),
   };
 }
 
@@ -76,6 +80,8 @@ function canonicalStudentJson(st) {
     },
     mission_card_dismissed: n.mission_card_dismissed,
     celebration_seen: n.celebration_seen,
+    spotlight_done: n.spotlight_done,
+    mobile_tour_done: n.mobile_tour_done,
   });
 }
 
@@ -119,6 +125,7 @@ function canonicalTeacherJson(st) {
 }
 
 const studentCacheKeyFor = (uid) => `${String(uid)}:ekopuncak_onboarding`;
+const mobileTourCacheKeyFor = (uid) => `${String(uid)}:ekopuncak_mobile_tour_v1`;
 const teacherCacheKeyFor = (uid) => `${String(uid)}:ekopuncak_teacher_onboarding`;
 
 function hasPassivePos1(S) {
@@ -200,6 +207,7 @@ export function OnboardingProvider({ children }) {
   const [autoSkipped, setAutoSkipped] = useState(false);
   const [studentState, setStudentState] = useState(defaultStudentState);
   const [setupModalOpen, setSetupModalOpen] = useState(false);
+  const [tourModalOpen, setTourModalOpen] = useState(false);
 
   const [teacherReady, setTeacherReady] = useState(false);
   const [teacherAutoSkipped, setTeacherAutoSkipped] = useState(false);
@@ -335,6 +343,7 @@ export function OnboardingProvider({ children }) {
       setReady(false);
       setAutoSkipped(false);
       setSetupModalOpen(false);
+      setTourModalOpen(false);
       setStudentState(defaultStudentState());
       setTeacherReady(false);
       setTeacherAutoSkipped(false);
@@ -469,9 +478,14 @@ export function OnboardingProvider({ children }) {
         ? normalizeStudentState(meta.ekopuncak_onboarding)
         : null;
       let localOb = null;
+      let localTourDone = false;
       try {
-        const raw = await AsyncStorage.getItem(studentCacheKeyFor(uid));
+        const [raw, tourFlag] = await Promise.all([
+          AsyncStorage.getItem(studentCacheKeyFor(uid)),
+          AsyncStorage.getItem(mobileTourCacheKeyFor(uid)),
+        ]);
         if (raw) localOb = normalizeStudentState(JSON.parse(raw));
+        localTourDone = tourFlag === '1';
       } catch (e) {}
 
       if (cancelled) return;
@@ -499,11 +513,21 @@ export function OnboardingProvider({ children }) {
           },
           mission_card_dismissed: cloudOb.mission_card_dismissed,
           celebration_seen: cloudOb.celebration_seen,
+          spotlight_done: cloudOb.spotlight_done || localOb.spotlight_done,
+          mobile_tour_done: cloudOb.mobile_tour_done || localOb.mobile_tour_done || localTourDone,
         });
       } else if (cloudOb) {
-        merged = normalizeStudentState(cloudOb);
+        merged = normalizeStudentState({
+          ...cloudOb,
+          mobile_tour_done: cloudOb.mobile_tour_done || localTourDone,
+        });
       } else if (localOb) {
-        merged = normalizeStudentState(localOb);
+        merged = normalizeStudentState({
+          ...localOb,
+          mobile_tour_done: localOb.mobile_tour_done || localTourDone,
+        });
+      } else if (localTourDone) {
+        merged = normalizeStudentState({ ...merged, mobile_tour_done: true });
       }
 
       const beforeSig = canonicalStudentJson(merged);
@@ -554,6 +578,8 @@ export function OnboardingProvider({ children }) {
 
       if (!normalized.onboarding_done) {
         setSetupModalOpen(true);
+      } else if (!normalized.mobile_tour_done && !localTourDone) {
+        setTourModalOpen(true);
       }
     })();
 
@@ -600,6 +626,9 @@ export function OnboardingProvider({ children }) {
         changeUserGrade(g).catch(() => {});
       }
       showToast?.(`Materi & Bank Soal Kelas ${g} siap digunakan.`);
+      if (!studentStateRef.current?.mobile_tour_done) {
+        setTimeout(() => setTourModalOpen(true), 240);
+      }
     },
     [changeUserGrade, saveStudentChange, showToast, state?.grade]
   );
@@ -619,7 +648,33 @@ export function OnboardingProvider({ children }) {
       draft.onboarding_done = true;
     });
     setSetupModalOpen(false);
+    if (!studentStateRef.current?.mobile_tour_done) {
+      setTimeout(() => setTourModalOpen(true), 240);
+    }
   }, [saveStudentChange]);
+
+  const completeNewUserTutorial = useCallback(() => {
+    setTourModalOpen(false);
+    if (!uid) return;
+    AsyncStorage.setItem(mobileTourCacheKeyFor(uid), '1').catch(() => {});
+    if (!isTeacher) {
+      saveStudentChange((draft) => {
+        draft.mobile_tour_done = true;
+        draft.onboarding_done = true;
+      });
+    }
+  }, [isTeacher, saveStudentChange, uid]);
+
+  const replayNewUserTutorial = useCallback(() => {
+    Haptics.selectionAsync().catch(() => {});
+    setGuideModalOpen(false);
+    setSetupModalOpen(false);
+    setTourModalOpen(true);
+  }, []);
+
+  const closeNewUserTutorial = useCallback(() => {
+    completeNewUserTutorial();
+  }, [completeNewUserTutorial]);
 
   const completeMission = useCallback(
     (missionKey) => {
@@ -844,6 +899,10 @@ export function OnboardingProvider({ children }) {
       isMissionCardVisible,
       setupModalOpen,
       setSetupModalOpen,
+      tourModalOpen,
+      replayNewUserTutorial,
+      completeNewUserTutorial,
+      closeNewUserTutorial,
       completeStudentGradeSetup,
       jumpToClassCodeFromSetup,
       dismissSetupModal,
@@ -874,7 +933,9 @@ export function OnboardingProvider({ children }) {
     [
       autoSkipped,
       classCodeFocusTick,
+      closeNewUserTutorial,
       completeMission,
+      completeNewUserTutorial,
       completeStudentGradeSetup,
       completeTeacherStep,
       dismissMissionCard,
@@ -887,6 +948,7 @@ export function OnboardingProvider({ children }) {
       jumpToClassCodeFromSetup,
       ready,
       reduceMotion,
+      replayNewUserTutorial,
       restoreMissionCard,
       restoreTeacherCard,
       setupModalOpen,
@@ -898,6 +960,7 @@ export function OnboardingProvider({ children }) {
       teacherReady,
       teacherState,
       toggleTeacherCollapsed,
+      tourModalOpen,
     ]
   );
 

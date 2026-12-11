@@ -1180,22 +1180,17 @@ export function AdaptiveGuideModal({ navigationRef }) {
           </ScrollView>
 
           <View style={[styles.guideFoot, { borderTopColor: theme.border }]}>
-            {canRestoreStudent ? (
-              <TouchableOpacity
-                onPress={() => {
-                  ob.restoreMissionCard();
-                  navigateSafe('MainTabs', { screen: 'Beranda' });
-                }}
-                style={[styles.restoreBtn, { backgroundColor: theme.bgSoft, borderColor: theme.border }]}
-              >
-                <Ionicons name="checkbox-outline" size={15} color={theme.text} />
-                <Text style={[styles.restoreBtnTxt, { color: theme.text }]} numberOfLines={1}>
-                  Tampilkan Misi Pemula
-                </Text>
-              </TouchableOpacity>
-            ) : (
-              <View />
-            )}
+            <TouchableOpacity
+              onPress={() => {
+                ob.replayNewUserTutorial?.();
+              }}
+              style={[styles.restoreBtn, { backgroundColor: theme.bgSoft, borderColor: theme.border }]}
+            >
+              <Ionicons name="compass-outline" size={15} color={theme.accent || '#059669'} />
+              <Text style={[styles.restoreBtnTxt, { color: theme.text }]} numberOfLines={1}>
+                Ulangi Tutorial
+              </Text>
+            </TouchableOpacity>
             <TouchableOpacity
               onPress={ob.closeGuideModal}
               style={[styles.primaryBtn, { backgroundColor: '#059669', paddingHorizontal: 18 }]}

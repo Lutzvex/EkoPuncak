@@ -5,7 +5,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 const UPDATER_STATUS_CHANNEL = 'updater-status';
 
-let appVersion = '1.5.3';
+let appVersion = '1.5.4';
 try {
   const pkg = require('./package.json');
   if (pkg && pkg.version) appVersion = String(pkg.version);

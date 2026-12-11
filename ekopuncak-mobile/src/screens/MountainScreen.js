@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
-  Animated,
   AppState,
+  BackHandler,
   Image,
   ImageBackground,
   Platform,
@@ -12,7 +12,6 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
-  useWindowDimensions,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -52,32 +51,15 @@ import {
   startExpeditionBgm,
   stopExpeditionBgm,
 } from '../core/expedition-audio';
-import { AVATAR_ASSETS } from '../components/avatar-manifest';
+import { CHAPTERS } from '../data/curriculum-data';
 import { drawMountainQuestionsAsync } from '../utils/mountain-question-engine';
-import AvatarRenderer from '../components/AvatarRenderer';
-import RakaMascot from '../components/RakaMascot';
+import MountainWindingTrailView from '../components/MountainWindingTrailView';
 import QuizBattleModal from '../components/QuizBattleModal';
 import {
   ExpeditionStoryModal,
   PassportBookModal,
   SummitPassportModal,
 } from '../components/ExpeditionModals';
-
-function formatStopwatch(ms) {
-  const safe = Math.max(0, Math.floor(Number(ms) || 0));
-  const mins = Math.floor(safe / 60000);
-  const secs = Math.floor((safe % 60000) / 1000);
-  const cs = Math.floor((safe % 1000) / 10);
-  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${String(cs).padStart(2, '0')}`;
-}
-
-function getPosRoleLabel(nd, totalPosts, t) {
-  if (!nd) return t('mtn.basecampLabel');
-  if (nd.type === 'basecamp' || nd.index === 0) return `${t('mtn.basecampLabel')} · ${t('mtn.basecampStart')}`;
-  if (nd.type === 'summit' || nd.index >= totalPosts) return `${t('mtn.posNodeLabel', { pos: nd.index })} · ${t('mtn.summitNodeLabel')}`;
-  if (nd.index === 1) return `${t('mtn.posNodeLabel', { pos: 1 })} · ${t('mtn.basecampLabel')}`;
-  return `${t('mtn.posNodeLabel', { pos: nd.index })} · ${t('mtn.midTrailLabel')}`;
-}
 
 function localizeBloomLabel(raw, t) {
   const s = String(raw || '').toLowerCase();
@@ -139,7 +121,7 @@ export default function MountainScreen({ navigation, embedded = false }) {
   const insets = useSafeAreaInsets();
   const androidTop = Platform.OS === 'android' ? (StatusBar.currentHeight || 28) : 0;
   const topHeaderPad = embedded ? 12 : Math.max(insets.top, androidTop, 20) + 8;
-  const bottomScrollPad = Math.max(insets.bottom, 16) + 32;
+  const bottomScrollPad = Math.max(insets.bottom, 16) + 96;
 
   const [activeMountainId, setActiveMountainId] = useState(null);
   const [filterMode, setFilterMode] = useState('all');
@@ -280,25 +262,20 @@ export default function MountainScreen({ navigation, embedded = false }) {
     setSwElapsedMs(0);
   };
 
-  /* Pulse Halo Animation untuk Pos Aktif */
-  const pulseAnim = useRef(new Animated.Value(0)).current;
+  // Android hardware Back cleanly exits Mountain Detail back to the 10-Level Mountain Map
   useEffect(() => {
-    if (reduceMotion) {
-      pulseAnim.setValue(0);
-      return undefined;
-    }
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulseAnim, { toValue: 1, duration: 1100, useNativeDriver: true }),
-        Animated.timing(pulseAnim, { toValue: 0, duration: 1100, useNativeDriver: true }),
-      ])
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [pulseAnim, reduceMotion]);
-
-  const pulseScale = pulseAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.24] });
-  const pulseOpacity = pulseAnim.interpolate({ inputRange: [0, 1], outputRange: [0.55, 0] });
+    if (!activeMountainId) return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (quizOpen || storyModal || passportCelebration || passportBookOpen || posCelebration) {
+        return false;
+      }
+      setSwRunning(false);
+      setActiveMountainId(null);
+      if (bgmOnRef.current) startExpeditionBgm(1);
+      return true;
+    });
+    return () => sub.remove();
+  }, [activeMountainId, passportBookOpen, passportCelebration, posCelebration, quizOpen, storyModal]);
 
   const expProgress = state?.mountainExpeditionProgress || {
     mountains: {},
@@ -573,20 +550,13 @@ export default function MountainScreen({ navigation, embedded = false }) {
     ? '48.6%'
     : Math.min(276, Math.max(232, Math.round(screenWidth * 0.72)));
 
-  // VIEW 2: HALAMAN DALAM GUNUNG — PETA POS PENDAKIAN FLEKSIBEL & BISA DIMAINKAN
+  // VIEW 2: HALAMAN DALAM GUNUNG — JALUR PENDAKIAN BERLIKU (S-CURVE) ALA DUOLINGO & AIMASUKPTN
   if (activeMountain && activeEntry) {
     const lv = LEVEL_BY_NUM[activeMountain.level] || EXPEDITION_LEVELS[0];
     const allNodes = buildPosNodes(activeMountain);
-    /* Tampilkan hanya Pos yang bisa didaki (Pos 1..Puncak), urut dari Puncak di atas menuju Pos 1 di bawah */
     const playableNodes = allNodes.filter((n) => n.type !== 'basecamp');
-    const orderedTopDown = [...playableNodes].reverse();
     const completedPos = Math.min(activeMountain.postCount, activeEntry.completedPos);
     const nextFrontierIdx = Math.min(activeMountain.postCount, completedPos + 1);
-    const nextFrontierNode =
-      playableNodes.find((n) => n.index === nextFrontierIdx) || playableNodes[0];
-    const rewardAsset = activeMountain.unlockAvatarRewardId
-      ? AVATAR_ASSETS[activeMountain.unlockAvatarRewardId]
-      : null;
     const rawPosTip = getPosBubbleTip(activeMountain.id, nextFrontierIdx);
     const posTipClean = String(rawPosTip || '')
       .replace(/^(?:Raka\s*:\s*|Tips\s+Raka\s*:\s*)+/gi, '')
@@ -600,348 +570,70 @@ export default function MountainScreen({ navigation, embedded = false }) {
     const qPerPos = getQuestionsCountForMountain(activeMountain);
     const allPosCleared = completedPos >= activeMountain.postCount && activeEntry.stars >= 1;
 
+    // Pick 1 real curriculum chapter for the locked account grade as optional Cheat Sheet side node
+    const gradeChapters = Array.isArray(CHAPTERS)
+      ? CHAPTERS.filter((ch) => Number(ch.grade_level) === Number(userGrade))
+      : [];
+    const cheatSheetChapter = gradeChapters.length
+      ? gradeChapters[(Math.max(1, Number(activeMountain.order) || 1) - 1) % gradeChapters.length]
+      : null;
+
     return (
       <View style={[styles.root, { backgroundColor: theme.bg }]}>
-        {!embedded ? <StatusBarShield backgroundColor={theme.bg} /> : null}
-        <ScrollView
-          contentContainerStyle={[
-            styles.scroll,
-            tabletContainerStyle,
-            { paddingTop: 12, paddingBottom: bottomScrollPad },
-          ]}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              tintColor="#10B981"
-              colors={['#10B981']}
-            />
-          }
-        >
-          {/* Header Kembali + Audio SFX/BGM + Info Gunung + Stopwatch */}
-          <View style={[styles.insideTopCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
-            <View style={styles.insideTopRow}>
-              <TouchableOpacity
-                onPress={() => {
-                  if (hapticsOn) triggerHaptic('selection');
-                  setSwRunning(false);
-                  setActiveMountainId(null);
-                  if (bgmOn) startExpeditionBgm(1);
-                }}
-                style={[styles.backBtn, { backgroundColor: theme.elevated, borderColor: theme.border }]}
-              >
-                <Ionicons name="arrow-back" size={18} color={theme.text} />
-                <Text style={[styles.backBtnTxt, { color: theme.text }]}>{t('mtn.backToMap')}</Text>
-              </TouchableOpacity>
-              {renderAudioPills(activeMountain.level, true)}
-            </View>
-
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-              <Text style={[styles.insideMtnTitle, { color: theme.text, flex: 1 }]} numberOfLines={1}>
-                {activeMountain.name}
-              </Text>
-              <View style={[styles.lvChip, { backgroundColor: lv.accent }]}>
-                <Text style={styles.lvChipTxt}>
-                  {lv.code} • {maxO2} O₂
-                </Text>
-              </View>
-            </View>
-            <Text style={[styles.insideMtnSub, { color: theme.muted }]}>
-              {getDynamicText(`mtn:${activeMountain.id}:country`, activeMountain.country, { lang: languageCode, autoQueue: true })} · {formatElevation(activeMountain)} · {t('mtn.activeBankBadge', { grade: userGrade })}
-            </Text>
-
-            <View
-              style={[
-                styles.swRow,
-                {
-                  backgroundColor: isDark ? 'rgba(245,158,11,0.14)' : '#FFFBEB',
-                  borderColor: '#F59E0B',
-                },
-              ]}
-            >
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
-                <Ionicons name="timer-outline" size={18} color="#D97706" />
-                <Text style={[styles.swLabel, { color: isDark ? '#FDE68A' : '#92400E' }]}>
-                  {t('mtn.stopwatchLabel')}: <Text style={{ fontWeight: '900' }}>{formatStopwatch(swElapsedMs)}</Text>
-                </Text>
-              </View>
-              <TouchableOpacity onPress={handleToggleStopwatch} style={styles.swIconBtn}>
-                <Ionicons name={swRunning ? 'pause' : 'play'} size={15} color="#FFFFFF" />
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={handleResetStopwatch}
-                style={[styles.swIconBtn, { backgroundColor: '#64748B' }]}
-              >
-                <Ionicons name="refresh" size={15} color="#FFFFFF" />
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          {/* Banner Tips Raka — Tanpa Pengulangan "Raka: Tips Raka:", Utuh hingga 2 Baris */}
-          <View
-            style={[
-              styles.rakaTipStrip,
-              {
-                backgroundColor: isDark ? 'rgba(16,185,129,0.14)' : '#ECFDF5',
-                borderColor: isDark ? 'rgba(52,211,153,0.38)' : '#A7F3D0',
-              },
-            ]}
-          >
-            <RakaMascot
-              size={34}
-              mood={activeMountain.level >= 8 ? 'epic' : activeMountain.level >= 5 ? 'think' : 'wave'}
-              animated={!reduceMotion}
-            />
-            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-              <Text style={[styles.rakaTipLabel, { color: isDark ? '#6EE7B7' : '#047857' }]}>
-                {t('mtn.rakaTips')}
-              </Text>
-              <Text
-                style={[styles.rakaTipTxt, { color: isDark ? '#ECFDF5' : '#064E3B' }]}
-                numberOfLines={2}
-              >
-                {posTip}
-              </Text>
-            </View>
-          </View>
-
-          <ImageBackground
-            source={MOUNTAIN_CARDS[activeMountain.cardImageKey]}
-            style={styles.posMapImageBg}
-            imageStyle={{ borderRadius: 18, resizeMode: 'cover' }}
-          >
-            <View style={styles.posMapOverlay}>
-              <View style={styles.chestBanner}>
-                <Image
-                  source={MOUNTAIN_ICONS.icon_chest}
-                  style={{ width: 32, height: 32 }}
-                  resizeMode="contain"
-                />
-                {rewardAsset ? (
-                  <View style={styles.rewardPreviewBox}>
-                    <Image source={rewardAsset} style={{ width: 26, height: 26 }} resizeMode="contain" />
-                  </View>
-                ) : null}
-                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                  <View style={styles.chestTopRow}>
-                    <Text style={styles.chestEyebrow} numberOfLines={1}>
-                      {activeEntry.stars >= 1 ? `${t('mtn.rewardUnlockedBanner')} ✓` : t('mtn.rewardExpeditionBanner')}
-                    </Text>
-                    <View style={styles.chestStarPill}>
-                      <StarRow stars={activeEntry.stars} mini />
-                    </View>
-                  </View>
-                  <Text style={styles.chestTitle} numberOfLines={2}>
-                    {getDynamicText(`mtn:${activeMountain.id}:reward`, activeMountain.unlockAvatarRewardName, { lang: languageCode, autoQueue: true })}
-                  </Text>
-                  <Text style={styles.chestSub} numberOfLines={1}>
-                    {`${t('mtn.posProgress', { done: completedPos, total: activeMountain.postCount })} · ${t('mtn.questionsPerPos', { count: qPerPos })}`}
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.posListStack}>
-                {orderedTopDown.map((nd, listIdx) => {
-                  const idx = nd.index;
-                  const isSummit = nd.type === 'summit' || idx >= activeMountain.postCount;
-                  const isFirstPos = idx === 1;
-                  const posStars = Number(activeEntry.posStars?.[String(idx)]) || 0;
-                  const isDone = posStars >= 1 || idx <= completedPos;
-                  const isCurrent = idx === nextFrontierIdx && !allPosCleared;
-                  const isLocked = idx > nextFrontierIdx && !activeMountain.isEndless;
-
-                  const iconSource = isLocked
-                    ? MOUNTAIN_ICONS.icon_lock
-                    : isSummit
-                    ? MOUNTAIN_ICONS.icon_flag
-                    : isFirstPos
-                    ? MOUNTAIN_ICONS.icon_basecamp
-                    : MOUNTAIN_ICONS.icon_checkpoint;
-
-                  const roleTitle = getPosRoleLabel(nd, activeMountain.postCount, t);
-                  const statusLabel = isDone
-                    ? t('mtn.doneStars', { stars: Math.max(1, posStars) })
-                    : isLocked
-                    ? t('mtn.lockedLabel')
-                    : t('mtn.readyToClimb');
-                  const statusBg = isDone
-                    ? 'rgba(16,185,129,0.28)'
-                    : isLocked
-                    ? 'rgba(148,163,184,0.22)'
-                    : 'rgba(245,158,11,0.32)';
-                  const statusColor = isDone ? '#6EE7B7' : isLocked ? '#CBD5E1' : '#FDE68A';
-
-                  const showConnectorBelow = listIdx < orderedTopDown.length - 1;
-                  const nextBelowDone =
-                    showConnectorBelow && orderedTopDown[listIdx + 1].index <= completedPos;
-
-                  return (
-                    <View key={nd.index} style={styles.posNodeBlock}>
-                      <TouchableOpacity
-                        activeOpacity={isLocked ? 0.95 : 0.84}
-                        onPress={() => {
-                          if (isLocked) {
-                            if (hapticsOn) triggerHaptic('warning');
-                            Alert.alert(
-                              t('mtn.lockedAlertTitle'),
-                              t('mtn.unlockPrevPos', { pos: idx - 1 })
-                            );
-                            return;
-                          }
-                          loadPosQuestionsAndOpen(activeMountain, nd);
-                        }}
-                        style={[
-                          styles.posRowCard,
-                          isCurrent && styles.posRowCardCurrent,
-                          isDone && styles.posRowCardDone,
-                          isLocked && styles.posRowCardLocked,
-                        ]}
-                      >
-                        {/* Lingkaran Ikon Pos / Avatar Pendaki */}
-                        <View style={styles.posAvatarBox}>
-                          {isCurrent && (
-                            <Animated.View
-                              pointerEvents="none"
-                              style={[
-                                styles.pulseRing,
-                                {
-                                  borderColor: '#FBBF24',
-                                  backgroundColor: '#FBBF24',
-                                  opacity: pulseOpacity,
-                                  transform: [{ scale: pulseScale }],
-                                },
-                              ]}
-                            />
-                          )}
-                          <View
-                            style={[
-                              styles.posCircle,
-                              isDone && styles.posCircleDone,
-                              isCurrent && styles.posCircleCurrent,
-                              isLocked && styles.posCircleLocked,
-                            ]}
-                          >
-                            {isCurrent ? (
-                              <AvatarRenderer
-                                user={state?.user}
-                                size={34}
-                                celebrate={celebrateVictory}
-                              />
-                            ) : (
-                              <Image
-                                source={iconSource}
-                                style={{ width: 26, height: 26 }}
-                                resizeMode="contain"
-                              />
-                            )}
-                          </View>
-                        </View>
-
-                        {/* Detail Pos Ringkas */}
-                        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                          <View style={styles.posRowTop}>
-                            <Text style={styles.posRowTitle} numberOfLines={1}>
-                              {roleTitle}
-                            </Text>
-                            <View style={[styles.posStatusPill, { backgroundColor: statusBg }]}>
-                              <Text style={[styles.posStatusTxt, { color: statusColor }]}>
-                                {statusLabel}
-                              </Text>
-                            </View>
-                          </View>
-
-                          <View style={styles.posRowBottom}>
-                            <Text style={styles.posRowMeta} numberOfLines={1}>
-                              {nd.elevation.toLocaleString('id-ID')} {activeMountain.elevationUnit || 'mdpl'} · {qPerPos} {t('qb.questionsUnit')} · {maxO2} O₂
-                            </Text>
-
-                            {!isLocked && (
-                              <View
-                                style={[
-                                  styles.posActionPill,
-                                  { backgroundColor: isCurrent ? '#10B981' : 'rgba(255,255,255,0.18)' },
-                                ]}
-                              >
-                                <Text style={styles.posActionTxt}>
-                                  {isDone ? t('mtn.repeatPosBtn') : isSummit ? t('mtn.conquerBtn') : `${t('mtn.startPosBtn')} →`}
-                                </Text>
-                              </View>
-                            )}
-                          </View>
-                        </View>
-                      </TouchableOpacity>
-
-                      {/* Garis Penghubung Tipis Vertikal antar Pos */}
-                      {showConnectorBelow && (
-                        <View style={styles.connectorWrap} pointerEvents="none">
-                          <View
-                            style={[
-                              styles.connectorDash,
-                              nextBelowDone && styles.connectorDashDone,
-                            ]}
-                          />
-                          <View
-                            style={[
-                              styles.connectorDash,
-                              nextBelowDone && styles.connectorDashDone,
-                            ]}
-                          />
-                        </View>
-                      )}
-                    </View>
-                  );
-                })}
-              </View>
-            </View>
-          </ImageBackground>
-
-          {/* Tombol Aksi Utama Besar Langsung di Bawah Peta Pos */}
-          {nextFrontierNode && (
-            <TouchableOpacity
-              activeOpacity={0.88}
-              onPress={() => loadPosQuestionsAndOpen(activeMountain, nextFrontierNode)}
-              style={styles.primaryClimbBtn}
-            >
-              <View style={styles.primaryClimbIconBox}>
-                <Ionicons name={allPosCleared ? 'trophy' : 'flash'} size={20} color="#022C22" />
-              </View>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={styles.primaryClimbTitle} numberOfLines={1}>
-                  {allPosCleared
-                    ? t('mtn.repeatSummitPos', { pos: activeMountain.postCount })
-                    : t('mtn.startClimbPos', { pos: nextFrontierNode.index })}
-                </Text>
-                <Text style={styles.primaryClimbSub} numberOfLines={1}>
-                  {`${getPosRoleLabel(nextFrontierNode, activeMountain.postCount, t)} · ${t('qb.hotsQuestionsUnit', { count: qPerPos })} · ${maxO2} O₂`}
-                </Text>
-              </View>
-              <Ionicons name="arrow-forward-circle" size={24} color="#022C22" />
-            </TouchableOpacity>
-          )}
-        </ScrollView>
-
-        {syncToast ? (
-          <View
-            pointerEvents="none"
-            style={[
-              styles.syncToast,
-              {
-                bottom: Math.max(insets.bottom, 14) + 12,
-                backgroundColor: syncToast.ok ? '#065F46' : '#991B1B',
-                borderColor: syncToast.ok ? '#34D399' : '#FCA5A5',
-              },
-            ]}
-          >
-            <Ionicons
-              name={syncToast.ok ? 'cloud-done-outline' : 'cloud-offline-outline'}
-              size={16}
-              color="#FFFFFF"
-            />
-            <Text style={styles.syncToastTxt} numberOfLines={2}>
-              {syncToast.text}
-            </Text>
-          </View>
-        ) : null}
+        <MountainWindingTrailView
+          mountain={activeMountain}
+          levelMeta={lv}
+          entry={activeEntry}
+          playableNodes={playableNodes}
+          completedPos={completedPos}
+          nextFrontierIdx={nextFrontierIdx}
+          allPosCleared={allPosCleared}
+          maxO2={maxO2}
+          qPerPos={qPerPos}
+          user={state?.user}
+          userGrade={userGrade}
+          languageCode={languageCode}
+          theme={theme}
+          isDark={isDark}
+          reduceMotion={reduceMotion}
+          embedded={embedded}
+          insets={insets}
+          screenWidth={screenWidth}
+          isTablet={isTablet}
+          hapticsOn={hapticsOn}
+          sfxOn={sfxOn}
+          bgmOn={bgmOn}
+          swRunning={swRunning}
+          swElapsedMs={swElapsedMs}
+          celebrateVictory={celebrateVictory}
+          refreshing={refreshing}
+          syncToast={syncToast}
+          posTip={posTip}
+          cheatSheetChapter={cheatSheetChapter}
+          t={t}
+          getDynamicText={getDynamicText}
+          onBack={() => {
+            if (hapticsOn) triggerHaptic('selection');
+            setSwRunning(false);
+            setActiveMountainId(null);
+            if (bgmOn) startExpeditionBgm(1);
+          }}
+          onRefresh={onRefresh}
+          onToggleSfx={handleToggleSfx}
+          onToggleBgm={() => handleToggleBgm(activeMountain.level)}
+          onToggleStopwatch={handleToggleStopwatch}
+          onResetStopwatch={handleResetStopwatch}
+          onStartPos={(mtn, nd) => loadPosQuestionsAndOpen(mtn, nd)}
+          onOpenPassportBook={() => setPassportBookOpen(true)}
+          onOpenMaterialsTab={() => {
+            setSwRunning(false);
+            navigation?.navigate?.('Belajar', {
+              initialSegment: 'materi',
+              nonce: Date.now(),
+            });
+          }}
+          onPlayChestSfx={() => playSfx('chest_unlock')}
+        />
 
         {/* Modal Kuis Pos Hibrida + Oksigen + Combo + Sumber Soal + Bedah EkoTutor AI */}
         <QuizBattleModal
@@ -1583,217 +1275,6 @@ const styles = StyleSheet.create({
   ctaBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
   ctaBadgeTxt: { fontSize: 11, fontWeight: '900', color: '#022C22' },
 
-  /* Inside Mountain (View 2) — Ringkas agar Pos 1–3 + Tombol Mulai langsung terlihat */
-  insideTopCard: {
-    borderRadius: 16,
-    padding: 11,
-    borderWidth: 1.5,
-    gap: 5,
-  },
-  insideTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  backBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 10,
-    borderWidth: 1.5,
-  },
-  backBtnTxt: { fontSize: 12, fontWeight: '800' },
-  lvChip: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: 99 },
-  lvChipTxt: { fontSize: 10.5, fontWeight: '900', color: '#FFFFFF' },
-  insideMtnTitle: { fontSize: 17, fontWeight: '900' },
-  insideMtnSub: { fontSize: 11.5, fontWeight: '700' },
-  swRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    borderRadius: 10,
-    borderWidth: 1.5,
-    marginTop: 1,
-  },
-  swLabel: { fontSize: 11.5, fontWeight: '800' },
-  swIconBtn: {
-    width: 26,
-    height: 26,
-    borderRadius: 8,
-    backgroundColor: '#10B981',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  rakaTipStrip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 14,
-    borderWidth: 1,
-  },
-  rakaTipLabel: { fontSize: 11, fontWeight: '800' },
-  rakaTipTxt: { fontSize: 12, fontWeight: '600', lineHeight: 17 },
-
-  /* Peta Pos Pendakian berbasis <ImageBackground> (Anti-Dorong) */
-  posMapImageBg: {
-    borderRadius: 20,
-    overflow: 'hidden',
-    marginTop: 8,
-    borderWidth: 1.5,
-    borderColor: 'rgba(16,185,129,0.5)',
-    backgroundColor: '#0F172A',
-  },
-  posMapOverlay: {
-    backgroundColor: 'rgba(15, 23, 42, 0.58)',
-    padding: 14,
-    gap: 10,
-  },
-  chestBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 11,
-    paddingVertical: 9,
-    borderRadius: 14,
-    backgroundColor: 'rgba(15,23,42,0.84)',
-    borderWidth: 1,
-    borderColor: 'rgba(251,191,36,0.48)',
-  },
-  chestTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 6,
-  },
-  chestStarPill: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 99,
-    backgroundColor: 'rgba(251,191,36,0.18)',
-  },
-  rewardPreviewBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 11,
-    backgroundColor: 'rgba(16, 185, 129, 0.16)',
-    borderWidth: 1.5,
-    borderColor: 'rgba(52, 211, 153, 0.45)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  chestEyebrow: { flex: 1, fontSize: 10.5, fontWeight: '800', color: '#FDE68A' },
-  chestTitle: { fontSize: 13.5, fontWeight: '800', color: '#FFFFFF', lineHeight: 18 },
-  chestSub: { fontSize: 11, fontWeight: '600', color: '#CBD5E1' },
-
-  posListStack: { gap: 0 },
-  posNodeBlock: { alignItems: 'stretch' },
-  posRowCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 9,
-    paddingHorizontal: 11,
-    borderRadius: 15,
-    backgroundColor: 'rgba(15, 23, 42, 0.88)',
-    borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.22)',
-  },
-  posRowCardCurrent: {
-    borderColor: '#34D399',
-    backgroundColor: 'rgba(6, 78, 59, 0.9)',
-    shadowColor: '#10B981',
-    shadowOpacity: 0.35,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 4,
-  },
-  posRowCardDone: {
-    borderColor: '#34D399',
-    backgroundColor: 'rgba(6, 78, 59, 0.82)',
-  },
-  posRowCardLocked: {
-    opacity: 0.72,
-    borderColor: 'rgba(148,163,184,0.3)',
-  },
-  posAvatarBox: {
-    width: 46,
-    height: 46,
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-  },
-  pulseRing: {
-    position: 'absolute',
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    borderWidth: 2,
-  },
-  posCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(30,41,59,0.94)',
-    borderWidth: 2,
-    borderColor: 'rgba(255,255,255,0.82)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  posCircleDone: { borderColor: '#34D399', backgroundColor: 'rgba(6,78,59,0.96)' },
-  posCircleCurrent: { borderColor: '#34D399', backgroundColor: 'rgba(5,150,105,0.85)' },
-  posCircleLocked: { borderColor: 'rgba(148,163,184,0.45)', backgroundColor: 'rgba(30,41,59,0.9)' },
-  posRowTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  posRowTitle: { fontSize: 13.5, fontWeight: '800', color: '#FFFFFF', flex: 1, minWidth: 0 },
-  posStatusPill: { flexShrink: 0, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 99 },
-  posStatusTxt: { fontSize: 10.5, fontWeight: '800' },
-  posRowMeta: { flex: 1, minWidth: 0, fontSize: 11, fontWeight: '600', color: '#BFDBFE' },
-  posRowBottom: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-    marginTop: 3,
-  },
-  posActionPill: { flexShrink: 0, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
-  posActionTxt: { fontSize: 11, fontWeight: '900', color: '#FFFFFF' },
-  connectorWrap: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 3,
-    paddingVertical: 3,
-  },
-  connectorDash: {
-    width: 2.5,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: 'rgba(255,255,255,0.52)',
-  },
-  connectorDashDone: { backgroundColor: '#34D399' },
-
-  /* Primary CTA Button below Pos Map */
-  primaryClimbBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 11,
-    paddingHorizontal: 14,
-    borderRadius: 16,
-    backgroundColor: '#10B981',
-    borderWidth: 2,
-    borderColor: '#34D399',
-  },
-  primaryClimbIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 11,
-    backgroundColor: 'rgba(255,255,255,0.28)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  primaryClimbTitle: { fontSize: 14.5, fontWeight: '900', color: '#022C22' },
-  primaryClimbSub: { fontSize: 11, fontWeight: '700', color: '#064E3B', marginTop: 1 },
   syncToast: {
     position: 'absolute',
     left: 16,

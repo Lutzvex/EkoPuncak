@@ -1,0 +1,28 @@
+# Wajib tetap diabaikan (pengganti .gitignore)
+.git/
+.github/
+node_modules/
+**/node_modules/
+**/.expo/
+**/.cache/
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# Kecualikan folder & build non-mobile di monorepo
+ekopuncak-desktop/
+dist/
+build/
+.next/
+out/
+ekopuncak-mobile/dist/
+ekopuncak-mobile/web-build/
+
+# Kecualikan biner/installer lama jika ada
+*.apk
+*.aab
+*.exe
+*.msi
+*.dmg
+*.AppImage
+*.zip

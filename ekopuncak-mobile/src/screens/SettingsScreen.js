@@ -1,7 +1,8 @@
 // Modern Grouped Settings Screen (14 Items · 3 Groups)
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
+  AppState,
   KeyboardAvoidingView,
   Linking,
   Modal,
@@ -32,6 +33,7 @@ import BrandLogo from '../components/BrandLogo';
 import { StudentClassSettingsSection } from '../components/StudentClassHub';
 import { downloadAndSharePdf } from '../utils/pdf-generator';
 import {
+  getNotificationPermissionDetails,
   requestNotificationPermissions,
   scheduleDailyReminders,
 } from '../utils/notifications';
@@ -161,6 +163,31 @@ export default function SettingsScreen({ navigation, route }) {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [solunaName, setSolunaName] = useState('Luna');
   const [testingNotif, setTestingNotif] = useState(false);
+  const [notifPerm, setNotifPerm] = useState({
+    status: 'undetermined',
+    granted: true,
+    canAskAgain: true,
+  });
+  const [requestingNotifPerm, setRequestingNotifPerm] = useState(false);
+
+  const refreshNotifPermission = useCallback(async () => {
+    const details = await getNotificationPermissionDetails();
+    setNotifPerm(details);
+    return details;
+  }, []);
+
+  useEffect(() => {
+    refreshNotifPermission();
+  }, [activePanel, refreshNotifPermission]);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        refreshNotifPermission();
+      }
+    });
+    return () => sub.remove();
+  }, [refreshNotifPermission]);
 
   useEffect(() => {
     if (!user?.id) return;
@@ -199,7 +226,17 @@ export default function SettingsScreen({ navigation, route }) {
           { id: 'profile', icon: 'person-outline', label: 'Profil & Akun', value: getPreferredFirstName(user.name, '') },
           { id: 'grade', icon: 'school-outline', label: 'Kelas & Kurikulum', value: `Kelas ${userGrade}` },
           { id: 'learning', icon: 'locate-outline', label: 'Target Harian', value: `${user.dailyTarget || 200} XP` },
-          { id: 'notifications', icon: 'notifications-outline', label: 'Pengingat Belajar', value: reminderEnabled ? reminderTime : 'Nonaktif' },
+          {
+            id: 'notifications',
+            icon: 'notifications-outline',
+            label: 'Pengingat Belajar',
+            value:
+              !notifPerm.granted && notifPerm.status !== 'unavailable'
+                ? 'Izin Nonaktif'
+                : reminderEnabled
+                  ? reminderTime
+                  : 'Nonaktif',
+          },
           { id: 'privacy', icon: 'lock-closed-outline', label: 'Privasi', value: '' },
           { id: 'myclass', icon: 'school-outline', label: 'Kelas Saya', value: '' },
         ],
@@ -223,11 +260,11 @@ export default function SettingsScreen({ navigation, route }) {
           { id: 'feedback', icon: 'chatbox-ellipses-outline', label: 'Kirim Saran', value: '' },
           { id: 'terms', icon: 'document-text-outline', label: 'Ketentuan', value: '' },
           { id: 'privacyPolicy', icon: 'shield-checkmark-outline', label: 'Kebijakan Privasi', value: '' },
-          { id: 'about', icon: 'information-circle-outline', label: 'Tentang Aplikasi', value: 'v1.5.3' },
+          { id: 'about', icon: 'information-circle-outline', label: 'Tentang Aplikasi', value: 'v1.5.4' },
         ],
       },
     ],
-    [t, user.name, user.dailyTarget, userGrade, reminderEnabled, reminderTime, themeShortLabel, langMeta.flag, langMeta.nativeName, accessibility.textSize, pdfCount]
+    [t, user.name, user.dailyTarget, userGrade, reminderEnabled, reminderTime, notifPerm.granted, notifPerm.status, themeShortLabel, langMeta.flag, langMeta.nativeName, accessibility.textSize, pdfCount]
   );
 
   const activeItemTitle = useMemo(() => {
@@ -313,12 +350,55 @@ export default function SettingsScreen({ navigation, route }) {
     showToast(translate('lang.toastChanged', code, { lang: chosen ? `${chosen.flag} ${chosen.nativeName}` : code }));
   };
 
+  const handleRequestNotifPermissionBanner = async () => {
+    if (requestingNotifPerm) return;
+    setRequestingNotifPerm(true);
+    try {
+      const res = await requestNotificationPermissions();
+      setNotifPerm({
+        status: res.status || (res.granted ? 'granted' : 'denied'),
+        granted: Boolean(res.granted),
+        canAskAgain: res.canAskAgain !== false,
+      });
+      if (res.granted) {
+        triggerHaptic('success');
+        await scheduleSmartStudyReminders({
+          enabled: reminderEnabled,
+          timePreset: reminderTime,
+          streak: Number(user?.streak) || 0,
+          grade: userGrade,
+          packageCode: defaultPkgCode,
+          characterName: solunaName,
+        });
+        showToast('Izin notifikasi aktif! Pengingat belajar siap berjalan.');
+      } else {
+        triggerHaptic('warning');
+        Alert.alert(
+          'Izin Notifikasi Nonaktif',
+          'Sistem HP belum mengizinkan notifikasi EkoPuncak. Buka Pengaturan HP untuk mengaktifkannya.',
+          [
+            { text: 'Nanti', style: 'cancel' },
+            { text: 'Buka Pengaturan HP', onPress: () => Linking.openSettings().catch(() => {}) },
+          ]
+        );
+      }
+    } finally {
+      setRequestingNotifPerm(false);
+    }
+  };
+
   const handleToggleNotif = async (key, val) => {
     triggerHaptic('selection');
     const nextNotifs = { ...notifs, [key]: val };
     await updatePreferences({ notifications: { [key]: val } });
+    let permRes = null;
     if (val) {
-      await requestNotificationPermissions();
+      permRes = await requestNotificationPermissions();
+      setNotifPerm({
+        status: permRes.status || (permRes.granted ? 'granted' : 'denied'),
+        granted: Boolean(permRes.granted),
+        canAskAgain: permRes.canAskAgain !== false,
+      });
     }
     if (key === 'dailyStreak') {
       if (val) {
@@ -337,6 +417,17 @@ export default function SettingsScreen({ navigation, route }) {
     } else {
       await scheduleDailyReminders(nextNotifs, t);
     }
+    if (val && permRes && !permRes.granted && permRes.status !== 'unavailable') {
+      Alert.alert(
+        'Izin Notifikasi Belum Aktif',
+        'Pengaturan pengingat disimpan, namun izin notifikasi HP masih nonaktif. Aktifkan di Pengaturan HP agar pengingat bisa muncul.',
+        [
+          { text: 'Tutup', style: 'cancel' },
+          { text: 'Buka Pengaturan HP', onPress: () => Linking.openSettings().catch(() => {}) },
+        ]
+      );
+      return;
+    }
     showToast(t('pref.savedToast'));
   };
 
@@ -352,6 +443,18 @@ export default function SettingsScreen({ navigation, route }) {
       characterName: solunaName,
       requestIfNeeded: true,
     });
+    await refreshNotifPermission();
+    if (!res.scheduled && res.status !== 'unavailable') {
+      Alert.alert(
+        'Izin Notifikasi Nonaktif',
+        `Jam pengingat ${presetId} sudah disimpan. Aktifkan izin notifikasi di Pengaturan HP agar pengingat bisa tampil.`,
+        [
+          { text: 'Tutup', style: 'cancel' },
+          { text: 'Buka Pengaturan HP', onPress: () => Linking.openSettings().catch(() => {}) },
+        ]
+      );
+      return;
+    }
     showToast(
       res.scheduled
         ? `Pengingat dijadwalkan setiap pukul ${presetId}`
@@ -369,12 +472,20 @@ export default function SettingsScreen({ navigation, route }) {
         packageCode: defaultPkgCode,
         characterName: solunaName,
       });
+      await refreshNotifPermission();
       triggerHaptic(res.granted ? 'success' : 'selection');
-      showToast(
-        res.granted
-          ? `Uji pengingat dikirim: "${res.title}"`
-          : 'Aktifkan izin notifikasi di pengaturan HP untuk menerima pengingat.'
-      );
+      if (res.granted) {
+        showToast(`Uji pengingat dikirim: "${res.title}"`);
+      } else {
+        Alert.alert(
+          'Izin Notifikasi Nonaktif',
+          'Aktifkan izin notifikasi di Pengaturan HP untuk menerima pengingat belajar EkoPuncak.',
+          [
+            { text: 'Tutup', style: 'cancel' },
+            { text: 'Buka Pengaturan HP', onPress: () => Linking.openSettings().catch(() => {}) },
+          ]
+        );
+      }
     } finally {
       setTestingNotif(false);
     }
@@ -673,6 +784,114 @@ export default function SettingsScreen({ navigation, route }) {
       case 'notifications':
         return (
           <View style={{ gap: spacing.base }}>
+            {/* Status Izin Notifikasi OS yang Jujur (Android 13+ POST_NOTIFICATIONS & iOS) */}
+            {notifPerm.status !== 'unavailable' ? (
+              notifPerm.granted ? (
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 10,
+                    paddingHorizontal: 14,
+                    paddingVertical: 11,
+                    borderRadius: 14,
+                    borderWidth: 1.2,
+                    backgroundColor: theme.isDark ? 'rgba(16,185,129,0.14)' : '#ECFDF5',
+                    borderColor: theme.isDark ? 'rgba(52,211,153,0.38)' : '#A7F3D0',
+                  }}
+                >
+                  <Ionicons name="checkmark-circle" size={19} color={theme.isDark ? '#34D399' : '#059669'} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 12.5, fontWeight: '800', color: theme.isDark ? '#A7F3D0' : '#065F46' }}>
+                      Izin Notifikasi HP Aktif
+                    </Text>
+                    <Text style={{ fontSize: 11.5, fontWeight: '600', color: theme.isDark ? '#6EE7B7' : '#047857', marginTop: 1 }}>
+                      Pengingat belajar siap tampil sesuai jadwal pilihanmu.
+                    </Text>
+                  </View>
+                </View>
+              ) : (
+                <View
+                  style={{
+                    padding: 14,
+                    borderRadius: 16,
+                    borderWidth: 1.5,
+                    gap: 10,
+                    backgroundColor: theme.isDark ? 'rgba(245,158,11,0.14)' : '#FFFBEB',
+                    borderColor: theme.isDark ? 'rgba(251,191,36,0.42)' : '#FCD34D',
+                  }}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
+                    <Ionicons
+                      name="notifications-off-outline"
+                      size={20}
+                      color={theme.isDark ? '#FBBF24' : '#D97706'}
+                      style={{ marginTop: 1 }}
+                    />
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontSize: 13.5, fontWeight: '900', color: theme.isDark ? '#FEF3C7' : '#92400E' }}>
+                        Izin Notifikasi Nonaktif
+                      </Text>
+                      <Text style={{ fontSize: 12, fontWeight: '600', color: theme.isDark ? '#FDE68A' : '#B45309', lineHeight: 17, marginTop: 2 }}>
+                        Pengingat streak &amp; sesi fokus tidak dapat muncul sebelum izin notifikasi di HP-mu diaktifkan.
+                      </Text>
+                    </View>
+                  </View>
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    {notifPerm.canAskAgain ? (
+                      <TouchableOpacity
+                        disabled={requestingNotifPerm}
+                        onPress={handleRequestNotifPermissionBanner}
+                        activeOpacity={0.85}
+                        style={{
+                          flex: 1,
+                          minHeight: 40,
+                          borderRadius: 11,
+                          backgroundColor: '#059669',
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: 6,
+                          paddingHorizontal: 10,
+                          opacity: requestingNotifPerm ? 0.65 : 1,
+                        }}
+                      >
+                        <Ionicons name="notifications-outline" size={15} color="#FFFFFF" />
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: '#FFFFFF' }} numberOfLines={1}>
+                          Izinkan Notifikasi
+                        </Text>
+                      </TouchableOpacity>
+                    ) : null}
+                    <TouchableOpacity
+                      onPress={() => {
+                        triggerHaptic('selection');
+                        Linking.openSettings().catch(() => {});
+                      }}
+                      activeOpacity={0.85}
+                      style={{
+                        flex: 1,
+                        minHeight: 40,
+                        borderRadius: 11,
+                        borderWidth: 1.2,
+                        borderColor: theme.isDark ? '#FBBF24' : '#D97706',
+                        backgroundColor: theme.isDark ? 'rgba(245,158,11,0.22)' : '#FEF3C7',
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 6,
+                        paddingHorizontal: 10,
+                      }}
+                    >
+                      <Ionicons name="settings-outline" size={15} color={theme.isDark ? '#FEF3C7' : '#92400E'} />
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: theme.isDark ? '#FEF3C7' : '#92400E' }} numberOfLines={1}>
+                        Buka Pengaturan HP
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              )
+            ) : null}
+
             {/* Kartu Pengingat Belajar Manusiawi (Reciprocity + Preset Jam 1-Ketuk + Uji Pengingat) */}
             <AppCard padding="comfortable" style={{ gap: spacing.md }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
@@ -1069,10 +1288,33 @@ export default function SettingsScreen({ navigation, route }) {
                 {t('settings.helpSub')}
               </Text>
               <TouchableOpacity
-                onPress={() => ob?.openGuideModal?.()}
+                onPress={() => {
+                  triggerHaptic('selection');
+                  ob?.replayNewUserTutorial?.();
+                }}
                 activeOpacity={0.85}
                 style={{
                   marginTop: 10,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                  minHeight: 44,
+                  borderRadius: 12,
+                  backgroundColor: '#059669',
+                  paddingHorizontal: 14,
+                }}
+              >
+                <Ionicons name="compass-outline" size={18} color="#FFFFFF" />
+                <Text style={{ fontSize: sFont(13), fontWeight: '800', color: '#FFFFFF' }}>
+                  Ulangi Tutorial Pengguna Baru
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => ob?.openGuideModal?.()}
+                activeOpacity={0.85}
+                style={{
+                  marginTop: 8,
                   flexDirection: 'row',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -1272,7 +1514,7 @@ export default function SettingsScreen({ navigation, route }) {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <BrandLogo size="md" onDark={theme.isDark} />
               <View style={{ flex: 1 }}>
-                <Text style={[styles.sectionTitle, { color: theme.text }]}>EkoPuncak v1.5.3</Text>
+                <Text style={[styles.sectionTitle, { color: theme.text }]}>EkoPuncak v1.5.4</Text>
                 <T style={{ fontSize: 11.5, fontWeight: '700', color: theme.muted }}>
                   Platform Gamifikasi &amp; Ekspedisi Ekonomi SMA
                 </T>

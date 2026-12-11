@@ -1273,7 +1273,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         rating,
         message,
         platform: isDesktop ? 'desktop' : 'web',
-        appVersion: '1.5.3',
+        appVersion: '1.5.4',
         currentView: activeView,
       };
       if (EK.db && EK.db.feedback && typeof EK.db.feedback.submit === 'function') {

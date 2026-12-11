@@ -30,12 +30,12 @@ jobs:
 
           ### Pembaruan Utama ${{ github.ref_name }}
           - **Mobile (Android & iOS):**
-            - **Navbar *Floating Tactile Dock* 60 FPS + *Soluna 3D Orb*:** Navigasi adaptif yang mulus untuk HP, Tablet Potret, dan Navigation Rail Tablet Lanskap dengan animasi *magnetic pill* Reanimated.
-            - **Maskot Raka (*State Machine* 6 Ekspresi) & Efek Lottie:** Dilengkapi *auto-blink* natural, interaksi *tap-to-poke*, dan efek animasi Lottie (*streak-flame*, *sparkle-burst*, *confetti-celebration*, *check-pop*) yang menghormati *Reduce Motion*.
-            - **Polesan *Hero Card* & Sinkronisasi Ekspedisi Gunung:** Latar *Hero Card* bebas celah berlebih dan membaca progres ekspedisi gunung yang 100% sinkron dengan Peta Gunung.
-            - **Bank Soal HOTS Terkunci Kelas Akun & Perbaikan Cloud Sync:** Filter kelas otomatis mengikuti kelas akun siswa dengan hitungan paket sinkron, serta perbaikan hidrasi riwayat chat EkoTutor dari cloud Supabase.
+            - **Jalur Pendakian Berliku (*Winding S-Curve Path*):** Layar detail gunung kini memakai 1 banner gunung *sticky* berwarna penuh, node Pos 3D taktil dengan balon `"MULAI"` 60 FPS, peti hadiah puncak di ujung jalur, node ringkasan materi, dan maskot Raka interaktif di tepi jalur.
+            - **Bank Soal HOTS Mode Fokus & Perbaikan Diagram Alur:** Header & bilah navigasi tersembunyi penuh saat mengerjakan soal, perbaikan render diagram alur (termasuk Siklus Akuntansi `12.01.03`), serta kerapian kartu sub-bab.
+            - **Tutorial Pengguna Baru & Izin Runtime:** Tur interaktif 5 langkah bersama Raka (dapat diulang dari **Pengaturan → Bantuan & FAQ**), permintaan izin notifikasi Android 13+ (`POST_NOTIFICATIONS`) + status izin jujur, dan alur izin mikrofon *just-in-time* di EkoTutor AI.
+            - **Aktivitas 7 Hari Api Dinamis & Perbaikan Widget Android:** Kontras api padam vs menyala + pita kapsul hari beruntun di Beranda, serta perbaikan *pinning* Widget Raka lengkap dengan panduan pasang manual ramah Xiaomi HyperOS / MIUI.
           - **Desktop (Electron — Windows, macOS, Linux):**
-            - ***Splash-Screen Auto-Updater* Otomatis:** Pembaruan otomatis bergaya aplikasi industri dengan *differential update* via GitHub Releases (`latest.yml` & `.blockmap`), *timeout* offline aman 4 detik, serta fallback unduhan manual untuk macOS unsigned dan Linux non-AppImage.
+            - **Sinkronisasi Web `v1.5.4` & *Splash-Screen Auto-Updater*:** Pembaruan otomatis bergaya aplikasi industri dengan *differential update* via GitHub Releases (`latest.yml` & `.blockmap`) serta fallback aman offline 4 detik.
 
           ### Panduan Instalasi Singkat
           - **Windows (`EkoPuncak-Setup-Windows.exe`):** Jika muncul peringatan *Windows protected your PC (SmartScreen)* karena rilis independen belum menggunakan sertifikat komersial, klik **More info** lalu pilih **Run anyway**. Pembaruan berikutnya akan terpasang otomatis lewat *Splash-Screen Auto-Updater*.

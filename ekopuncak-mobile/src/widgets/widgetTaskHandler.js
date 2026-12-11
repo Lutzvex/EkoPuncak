@@ -1,10 +1,12 @@
-// Headless Android widget task handler and live refresh dispatcher (Expo Go safe).
+// Headless Android widget task handler and live refresh dispatcher (Expo Go & widget picker safe).
 import { loadAndroidWidgetLibrary } from './widgetNativeBridge';
 import {
   ALL_WIDGET_NAMES,
+  DEFAULT_WIDGET_SNAPSHOT,
   WIDGET_NAMES,
   loadWidgetSnapshot,
   resolveWidgetMood,
+  sanitizeWidgetSnapshot,
   saveWidgetSnapshot,
 } from './widgetStorage';
 import {
@@ -15,38 +17,60 @@ import {
 
 let taskRegistered = false;
 
-export function buildWidgetElementByName(widgetName, snapshot, options = {}) {
-  const mood = options.mood || resolveWidgetMood(snapshot);
-  const widgetLib = options.widgetLib || loadAndroidWidgetLibrary();
-  if (!widgetLib) return null;
+function normalizeWidgetProviderName(rawName) {
+  const clean = String(rawName || '').trim();
+  if (clean === WIDGET_NAMES.small || /EkoPuncakSmall$/i.test(clean)) return WIDGET_NAMES.small;
+  if (clean === WIDGET_NAMES.large || /EkoPuncakLarge$/i.test(clean)) return WIDGET_NAMES.large;
+  return WIDGET_NAMES.medium;
+}
 
-  if (widgetName === WIDGET_NAMES.small) {
-    return buildSmallWidget({ snapshot, mood, widgetLib });
+export function buildWidgetElementByName(widgetName, snapshot, options = {}) {
+  try {
+    const cleanSnap = sanitizeWidgetSnapshot(snapshot || DEFAULT_WIDGET_SNAPSHOT);
+    const mood = options.mood || resolveWidgetMood(cleanSnap);
+    const widgetLib = options.widgetLib || loadAndroidWidgetLibrary();
+    if (!widgetLib) return null;
+
+    const normalizedName = normalizeWidgetProviderName(widgetName);
+    if (normalizedName === WIDGET_NAMES.small) {
+      return buildSmallWidget({ snapshot: cleanSnap, mood, widgetLib });
+    }
+    if (normalizedName === WIDGET_NAMES.large) {
+      return buildLargeWidget({ snapshot: cleanSnap, mood, widgetLib });
+    }
+    return buildMediumWidget({ snapshot: cleanSnap, mood, widgetLib });
+  } catch (e) {
+    return null;
   }
-  if (widgetName === WIDGET_NAMES.large) {
-    return buildLargeWidget({ snapshot, mood, widgetLib });
-  }
-  return buildMediumWidget({ snapshot, mood, widgetLib });
 }
 
 export async function widgetTaskHandler(props) {
-  if (!props || !props.widgetInfo) return;
-  const { widgetInfo, widgetAction, renderWidget } = props;
-  if (widgetAction === 'WIDGET_DELETED') return;
+  try {
+    if (!props || typeof props !== 'object') return;
+    const { widgetInfo, widgetAction, renderWidget } = props;
+    if (!widgetInfo || widgetAction === 'WIDGET_DELETED') return;
 
-  if (
-    widgetAction === 'WIDGET_ADDED' ||
-    widgetAction === 'WIDGET_UPDATE' ||
-    widgetAction === 'WIDGET_RESIZED' ||
-    widgetAction === 'WIDGET_CLICK'
-  ) {
-    try {
-      const snapshot = await loadWidgetSnapshot();
+    if (
+      widgetAction === 'WIDGET_ADDED' ||
+      widgetAction === 'WIDGET_UPDATE' ||
+      widgetAction === 'WIDGET_RESIZED' ||
+      widgetAction === 'WIDGET_CLICK' ||
+      !widgetAction
+    ) {
+      let snapshot = DEFAULT_WIDGET_SNAPSHOT;
+      try {
+        snapshot = await loadWidgetSnapshot();
+      } catch (e) {
+        snapshot = DEFAULT_WIDGET_SNAPSHOT;
+      }
+
       const element = buildWidgetElementByName(widgetInfo.widgetName, snapshot);
       if (element && typeof renderWidget === 'function') {
         renderWidget(element);
       }
-    } catch (e) {}
+    }
+  } catch (e) {
+    // Never throw inside headless Android AppWidgetProvider task handler
   }
 }
 
@@ -65,12 +89,16 @@ export function registerEkoPuncakWidgetTaskSafely() {
   }
 }
 
-export async function refreshAllEkoPuncakWidgets(snapshotOverride = null) {
+export async function refreshAllEkoPuncakWidgets(snapshotOverride = null, options = {}) {
   let snapshot;
-  if (snapshotOverride) {
-    snapshot = await saveWidgetSnapshot(snapshotOverride);
-  } else {
-    snapshot = await loadWidgetSnapshot();
+  try {
+    if (snapshotOverride) {
+      snapshot = await saveWidgetSnapshot(snapshotOverride);
+    } else {
+      snapshot = await loadWidgetSnapshot();
+    }
+  } catch (e) {
+    snapshot = sanitizeWidgetSnapshot(snapshotOverride || DEFAULT_WIDGET_SNAPSHOT);
   }
 
   const lib = loadAndroidWidgetLibrary();
@@ -78,15 +106,24 @@ export async function refreshAllEkoPuncakWidgets(snapshotOverride = null) {
     return { ok: false, skipped: true, snapshot };
   }
 
+  const timeoutMs = Number(options.timeoutMs) > 0 ? Number(options.timeoutMs) : 900;
   const mood = resolveWidgetMood(snapshot);
-  const tasks = ALL_WIDGET_NAMES.map(async (widgetName) => {
-    try {
-      await lib.requestWidgetUpdate({
-        widgetName,
-        renderWidget: () => buildWidgetElementByName(widgetName, snapshot, { mood, widgetLib: lib }),
-        widgetNotFound: () => {},
-      });
-    } catch (e) {}
+
+  const tasks = ALL_WIDGET_NAMES.map((widgetName) => {
+    const updatePromise = Promise.resolve()
+      .then(() =>
+        lib.requestWidgetUpdate({
+          widgetName,
+          renderWidget: () => buildWidgetElementByName(widgetName, snapshot, { mood, widgetLib: lib }),
+          widgetNotFound: () => {},
+        })
+      )
+      .catch(() => {});
+
+    return Promise.race([
+      updatePromise,
+      new Promise((resolve) => setTimeout(resolve, timeoutMs)),
+    ]);
   });
 
   await Promise.all(tasks);

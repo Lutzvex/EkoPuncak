@@ -54,6 +54,19 @@ export default function StudyHubScreen({ navigation, route }) {
     hots: initialSeg === 'hots',
   }));
   const [trackWidth, setTrackWidth] = useState(0);
+  const [hotsFocusMode, setHotsFocusMode] = useState(false);
+
+  const isFocusMode = activeSegment === 'hots' && hotsFocusMode;
+
+  useEffect(() => {
+    if (!navigation || typeof navigation.setOptions !== 'function') return undefined;
+    navigation.setOptions({
+      tabBarStyle: isFocusMode ? { display: 'none' } : { overflow: 'visible' },
+    });
+    return () => {
+      navigation.setOptions({ tabBarStyle: { overflow: 'visible' } });
+    };
+  }, [isFocusMode, navigation]);
 
   const indicatorAnim = useRef(
     new Animated.Value(Math.max(0, SEGMENTS.findIndex((s) => s.id === initialSeg)))
@@ -156,148 +169,152 @@ export default function StudyHubScreen({ navigation, route }) {
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
-      <StatusBarShield backgroundColor={theme.surface} />
-      {/* Clean Header + 3-Segment Control */}
-      <View
-        style={[
-          styles.header,
-          {
-            paddingHorizontal: horizontalPadding,
-            paddingTop: headerTopPad,
-            backgroundColor: theme.surface,
-            borderBottomColor: theme.borderSubtle,
-          },
-        ]}
-      >
-        <View style={[styles.headerInner, headerCenterStyle]}>
-          <View style={styles.headerTopRow}>
-            <View style={styles.titleCol}>
-              <T style={[typography.h1, { color: theme.text }]} numberOfLines={1}>
-                Belajar
-              </T>
-              <T
-                noTranslate
-                style={[typography.caption, { color: theme.muted }]}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.86}
-              >
-                {`Kelas ${userGrade} • ${phaseText}`}
-              </T>
-            </View>
-
-            {/* Right Quick Actions (flexShrink: 0 so title + subtitle never collide) */}
-            <View style={styles.headerRightRow}>
-              <Pressable
-                onPress={() => {
-                  triggerHaptic('selection');
-                  navigation.navigate('Leaderboard', { initialTab: 'challenge', nonce: Date.now() });
-                }}
-                hitSlop={hitSlop.sm}
-                accessibilityRole="button"
-                accessibilityLabel="Buka Tantangan dan Liga"
-                style={({ pressed }) => [
-                  styles.trophyIconBtn,
-                  {
-                    backgroundColor: theme.goldSoft || theme.warningSoft,
-                    borderColor: theme.goldBorder || theme.warningBorder,
-                    opacity: pressed ? 0.84 : 1,
-                  },
-                ]}
-              >
-                <Ionicons name="trophy-outline" size={17} color={isDark ? theme.gold : '#B45309'} />
-              </Pressable>
-
-              <Pressable
-                onPress={handleOpenTutor}
-                hitSlop={hitSlop.sm}
-                accessibilityRole="button"
-                accessibilityLabel="Buka EkoTutor AI"
-                style={({ pressed }) => [
-                  styles.tutorPill,
-                  {
-                    backgroundColor: theme.accentSoft,
-                    borderColor: theme.accentBorder,
-                    opacity: pressed ? 0.84 : 1,
-                  },
-                ]}
-              >
-                <Ionicons name="sparkles-outline" size={15} color={theme.accent} />
-                <T
-                  noTranslate
-                  numberOfLines={1}
-                  style={[typography.label, styles.tutorPillLabel, { color: theme.accent }]}
-                >
-                  EkoTutor
-                </T>
-              </Pressable>
-            </View>
-          </View>
-
-          {/* Segmented Control (Radius 16, minHeight 48, animated indicator) */}
+      {!isFocusMode ? (
+        <>
+          <StatusBarShield backgroundColor={theme.surface} />
+          {/* Clean Header + 3-Segment Control */}
           <View
-            onLayout={(e) => setTrackWidth(e.nativeEvent.layout.width)}
             style={[
-              styles.segmentTrack,
+              styles.header,
               {
-                backgroundColor: theme.bgSoft,
-                borderColor: theme.borderSubtle,
+                paddingHorizontal: horizontalPadding,
+                paddingTop: headerTopPad,
+                backgroundColor: theme.surface,
+                borderBottomColor: theme.borderSubtle,
               },
             ]}
-            accessibilityRole="tablist"
           >
-            {segWidth > 0 ? (
-              <Animated.View
-                pointerEvents="none"
-                style={[
-                  styles.segmentIndicator,
-                  {
-                    width: segWidth,
-                    backgroundColor: isDark ? theme.surfaceElevated : theme.surface,
-                    borderColor: isDark ? theme.borderStrong : theme.borderSubtle,
-                    transform: [{ translateX }],
-                  },
-                  isDark ? shadows.none : shadows.card,
-                ]}
-              />
-            ) : null}
-
-            {SEGMENTS.map((seg) => {
-              const active = activeSegment === seg.id;
-              return (
-                <Pressable
-                  key={seg.id}
-                  onPress={() => activateSegment(seg.id, true)}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: active }}
-                  accessibilityLabel={seg.label}
-                  style={styles.segmentBtn}
-                >
-                  <Ionicons
-                    name={active ? seg.activeIcon : seg.icon}
-                    size={16}
-                    color={active ? theme.accent : theme.muted}
-                  />
+            <View style={[styles.headerInner, headerCenterStyle]}>
+              <View style={styles.headerTopRow}>
+                <View style={styles.titleCol}>
+                  <T style={[typography.h1, { color: theme.text }]} numberOfLines={1}>
+                    Belajar
+                  </T>
                   <T
                     noTranslate
+                    style={[typography.caption, { color: theme.muted }]}
                     numberOfLines={1}
-                    style={[
-                      typography.label,
-                      styles.segmentLabel,
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.86}
+                  >
+                    {`Kelas ${userGrade} • ${phaseText}`}
+                  </T>
+                </View>
+
+                {/* Right Quick Actions (flexShrink: 0 so title + subtitle never collide) */}
+                <View style={styles.headerRightRow}>
+                  <Pressable
+                    onPress={() => {
+                      triggerHaptic('selection');
+                      navigation.navigate('Leaderboard', { initialTab: 'challenge', nonce: Date.now() });
+                    }}
+                    hitSlop={hitSlop.sm}
+                    accessibilityRole="button"
+                    accessibilityLabel="Buka Tantangan dan Liga"
+                    style={({ pressed }) => [
+                      styles.trophyIconBtn,
                       {
-                        color: active ? theme.text : theme.muted,
-                        fontWeight: active ? '700' : '600',
+                        backgroundColor: theme.goldSoft || theme.warningSoft,
+                        borderColor: theme.goldBorder || theme.warningBorder,
+                        opacity: pressed ? 0.84 : 1,
                       },
                     ]}
                   >
-                    {seg.label}
-                  </T>
-                </Pressable>
-              );
-            })}
+                    <Ionicons name="trophy-outline" size={17} color={isDark ? theme.gold : '#B45309'} />
+                  </Pressable>
+
+                  <Pressable
+                    onPress={handleOpenTutor}
+                    hitSlop={hitSlop.sm}
+                    accessibilityRole="button"
+                    accessibilityLabel="Buka EkoTutor AI"
+                    style={({ pressed }) => [
+                      styles.tutorPill,
+                      {
+                        backgroundColor: theme.accentSoft,
+                        borderColor: theme.accentBorder,
+                        opacity: pressed ? 0.84 : 1,
+                      },
+                    ]}
+                  >
+                    <Ionicons name="sparkles-outline" size={15} color={theme.accent} />
+                    <T
+                      noTranslate
+                      numberOfLines={1}
+                      style={[typography.label, styles.tutorPillLabel, { color: theme.accent }]}
+                    >
+                      EkoTutor
+                    </T>
+                  </Pressable>
+                </View>
+              </View>
+
+              {/* Segmented Control (Radius 16, minHeight 48, animated indicator) */}
+              <View
+                onLayout={(e) => setTrackWidth(e.nativeEvent.layout.width)}
+                style={[
+                  styles.segmentTrack,
+                  {
+                    backgroundColor: theme.bgSoft,
+                    borderColor: theme.borderSubtle,
+                  },
+                ]}
+                accessibilityRole="tablist"
+              >
+                {segWidth > 0 ? (
+                  <Animated.View
+                    pointerEvents="none"
+                    style={[
+                      styles.segmentIndicator,
+                      {
+                        width: segWidth,
+                        backgroundColor: isDark ? theme.surfaceElevated : theme.surface,
+                        borderColor: isDark ? theme.borderStrong : theme.borderSubtle,
+                        transform: [{ translateX }],
+                      },
+                      isDark ? shadows.none : shadows.card,
+                    ]}
+                  />
+                ) : null}
+
+                {SEGMENTS.map((seg) => {
+                  const active = activeSegment === seg.id;
+                  return (
+                    <Pressable
+                      key={seg.id}
+                      onPress={() => activateSegment(seg.id, true)}
+                      accessibilityRole="tab"
+                      accessibilityState={{ selected: active }}
+                      accessibilityLabel={seg.label}
+                      style={styles.segmentBtn}
+                    >
+                      <Ionicons
+                        name={active ? seg.activeIcon : seg.icon}
+                        size={16}
+                        color={active ? theme.accent : theme.muted}
+                      />
+                      <T
+                        noTranslate
+                        numberOfLines={1}
+                        style={[
+                          typography.label,
+                          styles.segmentLabel,
+                          {
+                            color: active ? theme.text : theme.muted,
+                            fontWeight: active ? '700' : '600',
+                          },
+                        ]}
+                      >
+                        {seg.label}
+                      </T>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
           </View>
-        </View>
-      </View>
+        </>
+      ) : null}
 
       {/* Keep-Alive Content Panes (lazy mounted, state preserved when switching segments, zero white flash) */}
       <View style={[styles.paneHost, { backgroundColor: theme.bg }]}>
@@ -324,7 +341,12 @@ export default function StudyHubScreen({ navigation, route }) {
             style={[styles.pane, { backgroundColor: theme.bg }, activeSegment !== 'hots' && styles.paneHidden]}
             pointerEvents={activeSegment === 'hots' ? 'auto' : 'none'}
           >
-            <QuestionBankScreen navigation={navigation} route={hotsRoute} embedded />
+            <QuestionBankScreen
+              navigation={navigation}
+              route={hotsRoute}
+              embedded
+              onFocusModeChange={setHotsFocusMode}
+            />
           </View>
         ) : null}
       </View>

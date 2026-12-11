@@ -402,31 +402,44 @@ function LorenzChartSvg({ cfg = {}, isDark, trDyn }) {
   );
 }
 
-function DiagramSvg({ item, isDark, trDyn }) {
-  const axisCol = isDark ? '#94A3B8' : '#64748B';
-  const textCol = isDark ? '#F1F5F9' : '#0F172A';
-  const subCol = isDark ? '#CBD5E1' : '#475569';
-  const data = item.data && typeof item.data === 'object' ? item.data : item;
-  const diagramKind = String(item.diagramKind || data.diagramKind || '').toLowerCase();
+function normalizeDiagramNodes(item, trDyn) {
+  const data =
+    item && item.data && typeof item.data === 'object'
+      ? item.data
+      : item && item.config && typeof item.config === 'object'
+        ? item.config
+        : item || {};
+  const diagramKind = String(item?.diagramKind || data.diagramKind || data.kind || '').toLowerCase();
 
-  let nodes = Array.isArray(item.nodes)
+  let nodes = Array.isArray(item?.nodes) && item.nodes.length
     ? item.nodes
-    : Array.isArray(data.nodes)
+    : Array.isArray(data.nodes) && data.nodes.length
       ? data.nodes
       : [];
-  const edges = Array.isArray(item.edges)
+  const edges = Array.isArray(item?.edges)
     ? item.edges
     : Array.isArray(data.edges)
       ? data.edges
       : [];
 
-  // Konversi skema universal `steps` atau `instrument/channel/impact` menjadi nodes rapi
-  if (!nodes.length && Array.isArray(data.steps) && data.steps.length) {
+  const rawSteps = Array.isArray(item?.steps) && item.steps.length
+    ? item.steps
+    : Array.isArray(data.steps) && data.steps.length
+      ? data.steps
+      : Array.isArray(data.stages) && data.stages.length
+        ? data.stages
+        : [];
+
+  if (!nodes.length && rawSteps.length) {
     const stageWord = trDyn('media:dg:stage', 'Tahap');
-    nodes = data.steps.map((st, idx) =>
+    nodes = rawSteps.map((st, idx) =>
       typeof st === 'string'
         ? { id: `st-${idx}`, label: stripRawLatex(st), sub: `${stageWord} ${idx + 1}` }
-        : { id: st.id || `st-${idx}`, label: stripRawLatex(st.label || st.title || ''), sub: stripRawLatex(st.sub || '') }
+        : {
+            id: st.id || `st-${idx}`,
+            label: stripRawLatex(st.label || st.title || st.name || ''),
+            sub: stripRawLatex(st.sub || st.subtitle || st.desc || ''),
+          }
     );
   } else if (!nodes.length && (data.instrument || data.channel || data.impact)) {
     nodes = [
@@ -434,7 +447,41 @@ function DiagramSvg({ item, isDark, trDyn }) {
       data.channel ? { id: 'chan', label: stripRawLatex(data.channel), sub: trDyn('media:dg:chan', 'Transmisi') } : null,
       data.impact ? { id: 'imp', label: stripRawLatex(data.impact), sub: trDyn('media:dg:imp', 'Dampak') } : null,
     ].filter(Boolean);
+  } else if (!nodes.length && diagramKind === 'accounting_cycle') {
+    nodes = [
+      { id: 'ac-1', label: trDyn('media:ac:1', 'Bukti Transaksi'), sub: trDyn('media:ac:1s', 'Identifikasi & Analisis') },
+      { id: 'ac-2', label: trDyn('media:ac:2', 'Jurnal Umum'), sub: trDyn('media:ac:2s', 'Pencatatan Kronologis') },
+      { id: 'ac-3', label: trDyn('media:ac:3', 'Buku Besar'), sub: trDyn('media:ac:3s', 'Penggolongan Akun') },
+      { id: 'ac-4', label: trDyn('media:ac:4', 'Laporan Keuangan'), sub: trDyn('media:ac:4s', 'Pengikhtisaran & Pelaporan') },
+    ];
+  } else if (!nodes.length && diagramKind === 'policy_flow') {
+    nodes = [
+      { id: 'pf-1', label: trDyn('media:pf:1', 'Instrumen BI / APBN'), sub: trDyn('media:dg:inst', 'Instrumen') },
+      { id: 'pf-2', label: trDyn('media:pf:2', 'Uang Beredar / AD'), sub: trDyn('media:dg:chan', 'Transmisi') },
+      { id: 'pf-3', label: trDyn('media:pf:3', 'Inflasi & Output'), sub: trDyn('media:dg:imp', 'Dampak') },
+    ];
   }
+
+  nodes = nodes
+    .map((nd, idx) =>
+      typeof nd === 'string'
+        ? { id: `nd-${idx}`, label: stripRawLatex(nd), sub: '' }
+        : {
+            id: nd?.id || `nd-${idx}`,
+            label: stripRawLatex(nd?.label || nd?.title || nd?.name || ''),
+            sub: stripRawLatex(nd?.sub || nd?.subtitle || nd?.desc || ''),
+          }
+    )
+    .filter((nd) => nd.label.trim().length > 0);
+
+  return { diagramKind, nodes, edges };
+}
+
+function DiagramSvg({ item, isDark, trDyn }) {
+  const axisCol = isDark ? '#94A3B8' : '#64748B';
+  const textCol = isDark ? '#F8FAFC' : '#0F172A';
+  const subCol = isDark ? '#CBD5E1' : '#475569';
+  const { diagramKind, nodes, edges } = normalizeDiagramNodes(item, trDyn);
 
   if (diagramKind === 'circular_flow') {
     const byId = Object.fromEntries(nodes.map((n) => [n.id, n]));
@@ -442,114 +489,116 @@ function DiagramSvg({ item, isDark, trDyn }) {
     const rtp = byId.rtp || nodes[1] || { label: 'RTP', sub: trDyn('media:cf:rtp', 'Produsen') };
     const gov = byId.gov || nodes[2] || { label: trDyn('media:cf:gov', 'Pemerintah'), sub: trDyn('media:cf:govsub', 'Fiskal') };
     const mln = byId.mln || nodes[3] || { label: trDyn('media:cf:mln', 'Luar Negeri'), sub: trDyn('media:cf:mlnsub', 'Ekspor/Impor') };
+    const skyTxt = isDark ? '#38BDF8' : '#0284C7';
+    const emeraldTxt = isDark ? '#34D399' : '#059669';
+    const amberTxt = isDark ? '#FBBF24' : '#D97706';
 
     return (
-      <Svg width="100%" height={206} viewBox="0 0 560 250">
-        <Path d="M 150 96 Q 280 28 408 96" fill="none" stroke="#0EA5E9" strokeWidth={2.4} />
+      <Svg width="100%" height={214} viewBox="0 0 560 254">
+        <Path d="M 150 96 Q 280 28 408 96" fill="none" stroke="#0EA5E9" strokeWidth={2.5} />
         <Polygon points="410,96 398,90 403,101" fill="#0EA5E9" />
-        <SvgText x={280} y={42} textAnchor="middle" fill="#0284C7" fontSize={11.5} fontWeight="700">
+        <SvgText x={280} y={40} textAnchor="middle" fill={skyTxt} fontSize={12} fontWeight="700">
           {edges[0]?.label || trDyn('media:cf:e1', '(1) Faktor Produksi & Belanja')}
         </SvgText>
 
-        <Path d="M 408 154 Q 280 218 150 154" fill="none" stroke="#10B981" strokeWidth={2.4} />
+        <Path d="M 408 154 Q 280 218 150 154" fill="none" stroke="#10B981" strokeWidth={2.5} />
         <Polygon points="148,154 160,151 155,162" fill="#10B981" />
-        <SvgText x={280} y={204} textAnchor="middle" fill="#059669" fontSize={11.5} fontWeight="700">
+        <SvgText x={280} y={205} textAnchor="middle" fill={emeraldTxt} fontSize={12} fontWeight="700">
           {edges[1]?.label || trDyn('media:cf:e2', '(2) Balas Jasa & Barang/Jasa')}
         </SvgText>
 
-        <Line x1={224} y1={125} x2={152} y2={125} stroke="#6366F1" strokeWidth={2} strokeDasharray="4,3" />
-        <Line x1={336} y1={125} x2={406} y2={125} stroke="#6366F1" strokeWidth={2} strokeDasharray="4,3" />
+        <Line x1={224} y1={125} x2={152} y2={125} stroke={isDark ? '#818CF8' : '#6366F1'} strokeWidth={2} strokeDasharray="4,3" />
+        <Line x1={336} y1={125} x2={406} y2={125} stroke={isDark ? '#818CF8' : '#6366F1'} strokeWidth={2} strokeDasharray="4,3" />
         <Line x1={472} y1={156} x2={472} y2={196} stroke="#F59E0B" strokeWidth={2.2} />
-        <SvgText x={260} y={236} textAnchor="middle" fill="#D97706" fontSize={11} fontWeight="700">
+        <SvgText x={252} y={238} textAnchor="middle" fill={amberTxt} fontSize={11.5} fontWeight="700">
           {edges[3]?.label || trDyn('media:cf:e4', '(4) Ekspor Barang ↔ Devisa Masuk')}
         </SvgText>
 
-        <Rect x={14} y={96} width={136} height={58} rx={12} fill="rgba(14,165,233,0.16)" stroke="#0EA5E9" strokeWidth={2} />
+        <Rect x={14} y={96} width={136} height={58} rx={12} fill={isDark ? 'rgba(14,165,233,0.2)' : 'rgba(14,165,233,0.14)'} stroke="#0EA5E9" strokeWidth={2} />
         <SvgText x={82} y={120} textAnchor="middle" fill={textCol} fontSize={12.5} fontWeight="800">{rtk.label}</SvgText>
         <SvgText x={82} y={138} textAnchor="middle" fill={subCol} fontSize={10.5}>{rtk.sub || ''}</SvgText>
 
-        <Rect x={224} y={96} width={112} height={58} rx={12} fill="rgba(99,102,241,0.16)" stroke="#6366F1" strokeWidth={2} />
+        <Rect x={224} y={96} width={112} height={58} rx={12} fill={isDark ? 'rgba(99,102,241,0.22)' : 'rgba(99,102,241,0.14)'} stroke={isDark ? '#818CF8' : '#6366F1'} strokeWidth={2} />
         <SvgText x={280} y={120} textAnchor="middle" fill={textCol} fontSize={12.5} fontWeight="800">{gov.label}</SvgText>
         <SvgText x={280} y={138} textAnchor="middle" fill={subCol} fontSize={10.5}>{gov.sub || ''}</SvgText>
 
-        <Rect x={410} y={96} width={136} height={58} rx={12} fill="rgba(16,185,129,0.16)" stroke="#10B981" strokeWidth={2} />
+        <Rect x={410} y={96} width={136} height={58} rx={12} fill={isDark ? 'rgba(16,185,129,0.2)' : 'rgba(16,185,129,0.14)'} stroke="#10B981" strokeWidth={2} />
         <SvgText x={478} y={120} textAnchor="middle" fill={textCol} fontSize={12.5} fontWeight="800">{rtp.label}</SvgText>
         <SvgText x={478} y={138} textAnchor="middle" fill={subCol} fontSize={10.5}>{rtp.sub || ''}</SvgText>
 
-        <Rect x={398} y={198} width={148} height={44} rx={10} fill="rgba(245,158,11,0.18)" stroke="#F59E0B" strokeWidth={2} />
-        <SvgText x={472} y={217} textAnchor="middle" fill={textCol} fontSize={12} fontWeight="800">{mln.label}</SvgText>
-        <SvgText x={472} y={232} textAnchor="middle" fill={subCol} fontSize={10}>{mln.sub || ''}</SvgText>
+        <Rect x={394} y={198} width={152} height={46} rx={10} fill={isDark ? 'rgba(245,158,11,0.22)' : 'rgba(245,158,11,0.16)'} stroke="#F59E0B" strokeWidth={2} />
+        <SvgText x={470} y={218} textAnchor="middle" fill={textCol} fontSize={12} fontWeight="800">{mln.label}</SvgText>
+        <SvgText x={470} y={234} textAnchor="middle" fill={subCol} fontSize={10}>{mln.sub || ''}</SvgText>
       </Svg>
     );
   }
 
-  if (!nodes.length) return null;
+  const resolvedNodes = nodes.length
+    ? nodes
+    : [
+        {
+          id: 'fallback-0',
+          label: stripRawLatex(item?.title || trDyn('media:dg:fallback', 'Diagram Alur Ekonomi')),
+          sub: stripRawLatex(item?.caption || ''),
+        },
+      ];
 
-  // Untuk diagram dengan teks langkah panjang (>16 karakter), tampilkan alur kartu vertikal yang super terbaca di layar HP
-  const hasLongStepText = nodes.some((nd) => String(nd.label || '').length > 18);
-  if (hasLongStepText) {
-    const palette = ['#0EA5E9', '#6366F1', '#F59E0B', '#10B981', '#EC4899'];
-    return (
-      <View style={styles.flowStepWrap}>
-        {nodes.map((nd, idx) => {
-          const col = palette[idx % palette.length];
-          return (
-            <React.Fragment key={nd.id || idx}>
-              <View
-                style={[
-                  styles.flowStepBox,
-                  {
-                    borderColor: col,
-                    backgroundColor: isDark ? 'rgba(30,41,59,0.85)' : '#F8FAFC',
-                  },
-                ]}
-              >
-                <View style={[styles.flowStepNum, { backgroundColor: col }]}>
-                  <Text style={styles.flowStepNumText}>{idx + 1}</Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.flowStepTitle, { color: textCol }]}>{nd.label}</Text>
-                  {nd.sub ? <Text style={[styles.flowStepSub, { color: subCol }]}>{nd.sub}</Text> : null}
-                </View>
-              </View>
-              {idx < nodes.length - 1 ? (
-                <View style={styles.flowArrowRow}>
-                  <Ionicons name="arrow-down" size={16} color={axisCol} />
-                </View>
-              ) : null}
-            </React.Fragment>
-          );
-        })}
-      </View>
-    );
-  }
+  // Alur kartu vertikal berjenjang — terbaca tajam di HP/Tablet baik Light Mode maupun Dark Mode
+  const stepThemes = isDark
+    ? [
+        { border: '#38BDF8', bg: 'rgba(14,165,233,0.14)', badge: '#0284C7' },
+        { border: '#818CF8', bg: 'rgba(99,102,241,0.16)', badge: '#4F46E5' },
+        { border: '#FBBF24', bg: 'rgba(245,158,11,0.14)', badge: '#D97706' },
+        { border: '#34D399', bg: 'rgba(16,185,129,0.14)', badge: '#059669' },
+        { border: '#F472B6', bg: 'rgba(236,72,153,0.14)', badge: '#DB2777' },
+      ]
+    : [
+        { border: '#0284C7', bg: '#F0F9FF', badge: '#0284C7' },
+        { border: '#4F46E5', bg: '#EEF2FF', badge: '#4F46E5' },
+        { border: '#D97706', bg: '#FFFBEB', badge: '#D97706' },
+        { border: '#059669', bg: '#ECFDF5', badge: '#059669' },
+        { border: '#DB2777', bg: '#FDF2F8', badge: '#DB2777' },
+      ];
 
-  const palette = ['#0EA5E9', '#6366F1', '#F59E0B', '#10B981'];
-  const n = Math.max(1, nodes.length);
-  const gap = 20;
-  const boxW = Math.floor((536 - gap * (n - 1)) / n);
   return (
-    <Svg width="100%" height={112} viewBox="0 0 560 124">
-      {nodes.map((nd, i) => {
-        const x = 12 + i * (boxW + gap);
-        const col = palette[i % palette.length];
-        const ax1 = x + boxW + 2;
-        const ax2 = x + boxW + gap - 4;
+    <View style={styles.flowStepWrap}>
+      {resolvedNodes.map((nd, idx) => {
+        const pal = stepThemes[idx % stepThemes.length];
+        const edgeLabel = edges[idx]?.label ? stripRawLatex(edges[idx].label) : '';
         return (
-          <React.Fragment key={nd.id || i}>
-            <Rect x={x} y={32} width={boxW} height={72} rx={12} fill={col} fillOpacity={0.14} stroke={col} strokeWidth={2} />
-            <SvgText x={x + boxW / 2} y={62} textAnchor="middle" fill={textCol} fontSize={11.5} fontWeight="800">{nd.label}</SvgText>
-            {nd.sub ? <SvgText x={x + boxW / 2} y={82} textAnchor="middle" fill={subCol} fontSize={10}>{nd.sub}</SvgText> : null}
-            {i < n - 1 ? (
-              <>
-                <Line x1={ax1} y1={68} x2={ax2} y2={68} stroke={axisCol} strokeWidth={2} />
-                <Polygon points={`${ax2 + 4},68 ${ax2 - 3},63 ${ax2 - 3},73`} fill={axisCol} />
-              </>
+          <React.Fragment key={nd.id || idx}>
+            <View
+              style={[
+                styles.flowStepBox,
+                {
+                  borderColor: pal.border,
+                  backgroundColor: pal.bg,
+                },
+              ]}
+            >
+              <View style={[styles.flowStepNum, { backgroundColor: pal.badge }]}>
+                <Text style={styles.flowStepNumText}>{idx + 1}</Text>
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={[styles.flowStepTitle, { color: textCol }]}>{nd.label}</Text>
+                {nd.sub ? <Text style={[styles.flowStepSub, { color: subCol }]}>{nd.sub}</Text> : null}
+              </View>
+            </View>
+            {idx < resolvedNodes.length - 1 ? (
+              <View style={styles.flowArrowRow}>
+                <View style={[styles.flowArrowStem, { backgroundColor: axisCol }]} />
+                {edgeLabel ? (
+                  <Text style={[styles.flowEdgePill, { color: subCol, backgroundColor: isDark ? 'rgba(148,163,184,0.14)' : '#F1F5F9' }]}>
+                    {edgeLabel}
+                  </Text>
+                ) : null}
+                <Ionicons name="arrow-down" size={16} color={axisCol} />
+              </View>
             ) : null}
           </React.Fragment>
         );
       })}
-    </Svg>
+    </View>
   );
 }
 
@@ -765,7 +814,17 @@ export default function QuestionMediaRenderer({ media = [] }) {
             >
               {item.title ? (
                 <View style={[styles.mediaHead, { borderBottomColor: colors.border }]}>
-                  <Text style={[styles.kindPill, { backgroundColor: isDark ? 'rgba(99,102,241,0.18)' : '#E0E7FF', color: '#4F46E5' }]}>{t('common.flowDiagram')}</Text>
+                  <Text
+                    style={[
+                      styles.kindPill,
+                      {
+                        backgroundColor: isDark ? 'rgba(99,102,241,0.22)' : '#E0E7FF',
+                        color: isDark ? '#A5B4FC' : '#4F46E5',
+                      },
+                    ]}
+                  >
+                    {t('common.flowDiagram')}
+                  </Text>
                   <Text style={[styles.mediaTitle, { color: colors.text }]} numberOfLines={2}>{stripRawLatex(item.title)}</Text>
                 </View>
               ) : null}
@@ -888,9 +947,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   flowStepNumText: { color: '#FFFFFF', fontSize: 11.5, fontWeight: '800' },
-  flowStepTitle: { fontSize: 12.5, fontWeight: '700', lineHeight: 17 },
-  flowStepSub: { fontSize: 11, marginTop: 2 },
-  flowArrowRow: { alignItems: 'center', paddingVertical: 1 },
+  flowStepTitle: { fontSize: 13, fontWeight: '800', lineHeight: 18 },
+  flowStepSub: { fontSize: 11.5, fontWeight: '600', marginTop: 2, lineHeight: 16 },
+  flowArrowRow: { alignItems: 'center', paddingVertical: 1, gap: 1 },
+  flowArrowStem: { width: 1.5, height: 6, borderRadius: 1, opacity: 0.7 },
+  flowEdgePill: { fontSize: 10.5, fontWeight: '700', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: 'hidden' },
   lbOverlay: {
     flex: 1,
     backgroundColor: 'rgba(2, 6, 23, 0.94)',

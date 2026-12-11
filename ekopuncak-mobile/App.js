@@ -35,6 +35,7 @@ import {
 import useResponsive from './src/hooks/useResponsive';
 import { setAudioPreferences } from './src/core/expedition-audio';
 import { AdaptiveGuideModal, StudentSetupModal } from './src/components/OnboardingComponents';
+import NewUserOnboardingModal from './src/components/NewUserOnboardingModal';
 import AvatarStudioModal from './src/components/AvatarStudioModal';
 import BrandLogo from './src/components/BrandLogo';
 import CompleteGoogleProfileModal from './src/components/CompleteGoogleProfileModal';
@@ -525,6 +526,7 @@ function RootNavigator() {
             onClose={() => setWidgetPromptOpen(false)}
           />
           <StudentSetupModal />
+          <NewUserOnboardingModal />
         </>
       ) : null}
 
