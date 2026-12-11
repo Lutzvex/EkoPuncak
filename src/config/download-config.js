@@ -5,7 +5,7 @@
   const DOWNLOAD_CONFIG = Object.freeze({
     version: 'v1.5.4',
     updatedAt: 'Desember 2026',
-    androidApkUrl: 'https://github.com/Lutzvex/EkoPuncak/releases/latest/download/EkoPuncak.apk',
+    androidApkUrl: 'https://github.com/Lutzvex/EkoPuncak/releases/download/v1.5.4/EkoPuncak.apk',
     androidFileSize: '~200 MB · Android 8.0+ (HP & Tablet)',
     iosStoreOrTestFlightUrl: '',
     supportedDevices: 'Mendukung Web, Desktop (Windows, macOS, Linux), Android, iPhone & iPad',
@@ -13,11 +13,11 @@
     /* Konfigurasi Rilis Desktop v1.5.4 (Windows x64 ~204 MB, macOS arm64 ~229 MB / x64 ~234 MB, Linux AppImage ~235 MB) */
     desktopVersion: 'v1.5.4',
     desktopUpdatedAt: 'Desember 2026',
-    windowsUrl: 'https://github.com/Lutzvex/EkoPuncak/releases/latest/download/EkoPuncak-Setup-Windows.exe',
-    macArm64Url: 'https://github.com/Lutzvex/EkoPuncak/releases/latest/download/EkoPuncak-macOS-arm64.dmg',
-    macX64Url: 'https://github.com/Lutzvex/EkoPuncak/releases/latest/download/EkoPuncak-macOS-x64.dmg',
-    linuxUrl: 'https://github.com/Lutzvex/EkoPuncak/releases/latest/download/EkoPuncak-Linux.AppImage',
-    releasesPageUrl: 'https://github.com/Lutzvex/EkoPuncak/releases/latest',
+    windowsUrl: 'https://github.com/Lutzvex/EkoPuncak/releases/download/v1.5.4/EkoPuncak-Setup-Windows.exe',
+    macArm64Url: 'https://github.com/Lutzvex/EkoPuncak/releases/download/v1.5.4/EkoPuncak-macOS-arm64.dmg',
+    macX64Url: 'https://github.com/Lutzvex/EkoPuncak/releases/download/v1.5.4/EkoPuncak-macOS-x64.dmg',
+    linuxUrl: 'https://github.com/Lutzvex/EkoPuncak/releases/download/v1.5.4/EkoPuncak-Linux.AppImage',
+    releasesPageUrl: 'https://github.com/Lutzvex/EkoPuncak/releases/tag/v1.5.4',
   });
 
   if (root && typeof root === 'object') {

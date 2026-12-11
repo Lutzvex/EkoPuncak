@@ -1094,10 +1094,16 @@
           </p>
 
           <div class="lp-dl-btn-group">
-            <button type="button" class="btn btn-primary btn-lg lp-dl-cta-btn" id="lpBtnAndroidApk">
+            <a
+              href="https://github.com/Lutzvex/EkoPuncak/releases/download/v1.5.4/EkoPuncak.apk"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn-primary btn-lg lp-dl-cta-btn"
+              id="lpBtnAndroidApk"
+            >
               <i data-lucide="download" class="ic-sm"></i>
               <span id="lpBtnAndroidApkTxt">Unduh APK Android (v1.5.4)</span>
-            </button>
+            </a>
             <button type="button" class="btn btn-secondary btn-lg lp-dl-pwa-alt-btn" id="lpBtnAndroidGuide">
               <i data-lucide="zap" class="ic-sm"></i>
               <span>Install Web App (PWA)</span>
@@ -1170,7 +1176,7 @@
 
           <div class="lp-dl-desktop-links-row">
             <a
-              href="https://github.com/Lutzvex/EkoPuncak/releases/latest"
+              href="https://github.com/Lutzvex/EkoPuncak/releases/tag/v1.5.4"
               target="_blank"
               rel="noopener noreferrer"
               class="lp-dl-releases-link"
@@ -1322,7 +1328,7 @@
 
       <div class="lp-dl-modal-foot">
         <a
-          href="https://github.com/Lutzvex/EkoPuncak/releases/latest/download/EkoPuncak.apk"
+          href="https://github.com/Lutzvex/EkoPuncak/releases/download/v1.5.4/EkoPuncak.apk"
           target="_blank"
           rel="noopener noreferrer"
           class="btn btn-secondary flex-1"
@@ -1631,7 +1637,7 @@
   <canvas id="confetti"></canvas>
 
   <!-- Scripts for Landing Page -->
-  <script src="src/config/download-config.js?v=1.5.4"></script>
+  <script src="src/config/download-config.js?v=1.5.4-dlfix"></script>
   <script src="src/config/supabase-config.js?v=5.8"></script>
   <script src="src/config/app-config.js?v=6.1"></script>
   <script src="src/config/ai-config.js?v=5.9"></script>
@@ -1654,22 +1660,30 @@
   <script src="src/components/avatar-studio.js?v=1.2"></script>
   <script src="src/components/avatar-with-frame.js?v=1.2"></script>
   <script src="src/core/state.js?v=10.5"></script>
-  <script src="src/pages/landing-page.js?v=1.5.4"></script>
+  <script src="src/pages/landing-page.js?v=1.5.4-dlfix"></script>
   <script>
     (function () {
+      if ('serviceWorker' in navigator && typeof navigator.serviceWorker.getRegistrations === 'function') {
+        navigator.serviceWorker.getRegistrations().then(function (regs) {
+          regs.forEach(function (reg) {
+            try { reg.update(); } catch (e) {}
+          });
+        }).catch(function () {});
+      }
+
       var cfg = window.EKOPUNCAK_DOWNLOADS || {
         version: 'v1.5.4',
         updatedAt: 'Desember 2026',
-        androidApkUrl: 'https://github.com/Lutzvex/EkoPuncak/releases/latest/download/EkoPuncak.apk',
+        androidApkUrl: 'https://github.com/Lutzvex/EkoPuncak/releases/download/v1.5.4/EkoPuncak.apk',
         androidFileSize: '~200 MB · Android 8.0+ (HP & Tablet)',
         supportedDevices: 'Mendukung Web, Desktop (Windows, macOS, Linux), Android, iPhone & iPad',
         desktopVersion: 'v1.5.4',
         desktopUpdatedAt: 'Desember 2026',
-        windowsUrl: 'https://github.com/Lutzvex/EkoPuncak/releases/latest/download/EkoPuncak-Setup-Windows.exe',
-        macArm64Url: 'https://github.com/Lutzvex/EkoPuncak/releases/latest/download/EkoPuncak-macOS-arm64.dmg',
-        macX64Url: 'https://github.com/Lutzvex/EkoPuncak/releases/latest/download/EkoPuncak-macOS-x64.dmg',
-        linuxUrl: 'https://github.com/Lutzvex/EkoPuncak/releases/latest/download/EkoPuncak-Linux.AppImage',
-        releasesPageUrl: 'https://github.com/Lutzvex/EkoPuncak/releases/latest',
+        windowsUrl: 'https://github.com/Lutzvex/EkoPuncak/releases/download/v1.5.4/EkoPuncak-Setup-Windows.exe',
+        macArm64Url: 'https://github.com/Lutzvex/EkoPuncak/releases/download/v1.5.4/EkoPuncak-macOS-arm64.dmg',
+        macX64Url: 'https://github.com/Lutzvex/EkoPuncak/releases/download/v1.5.4/EkoPuncak-macOS-x64.dmg',
+        linuxUrl: 'https://github.com/Lutzvex/EkoPuncak/releases/download/v1.5.4/EkoPuncak-Linux.AppImage',
+        releasesPageUrl: 'https://github.com/Lutzvex/EkoPuncak/releases/tag/v1.5.4',
       };
 
       var deferredPwaPrompt = null;
@@ -1928,18 +1942,23 @@
       var btnAndroid = document.getElementById('lpBtnAndroidApk');
       var btnAndroidTxt = document.getElementById('lpBtnAndroidApkTxt');
       if (btnAndroid) {
-        btnAndroid.addEventListener('click', function () {
+        if (/^https:\/\/[^\s]+$/i.test(apkPath)) {
+          btnAndroid.setAttribute('href', apkPath);
+        }
+        btnAndroid.addEventListener('click', function (ev) {
           if (!apkPath || (!/^\/[^\s]+$/.test(apkPath) && !/^https:\/\/[^\s]+$/i.test(apkPath))) {
+            if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
             openModal('lpAndroidModal');
             return;
           }
 
           if (/^https:\/\/[^\s]+$/i.test(apkPath)) {
-            window.open(apkPath, '_blank', 'noopener,noreferrer');
+            // Native <a href target="_blank" rel="noopener noreferrer"> triggers direct download cleanly across mobile & desktop browsers
             return;
           }
 
-          btnAndroid.disabled = true;
+          if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+          btnAndroid.setAttribute('aria-disabled', 'true');
           if (btnAndroidTxt) btnAndroidTxt.textContent = 'Memeriksa file APK…';
 
           fetch(apkPath, { method: 'HEAD', cache: 'no-store' })
@@ -1961,7 +1980,7 @@
               openModal('lpAndroidModal');
             })
             .finally(function () {
-              btnAndroid.disabled = false;
+              btnAndroid.removeAttribute('aria-disabled');
               if (btnAndroidTxt) btnAndroidTxt.textContent = 'Unduh APK Android (' + cfg.version + ')';
             });
         });
