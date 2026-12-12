@@ -1869,7 +1869,8 @@ window.EK = window.EkoPuncak;
       'Kamu adalah pembuat soal Ekonomi SMA profesional untuk platform EkoPuncak. ' +
       'WAJIB balas HANYA berupa JSON array valid tanpa markdown tambahan. ' +
       'DILARANG mengarang label sumber ujian resmi (seperti UN/UTBK/SIMAK/OSN). ' +
-      'Setiap elemen JSON wajib memiliki field: chapter_code, bloom_level (C1..C6), question_text, options (array tepat 5 string A-E tanpa huruf depan), correct_index (0..4), explanation.';
+      'Setiap elemen JSON wajib memiliki field: chapter_code, bloom_level (C1..C6), question_text, options (array tepat 5 string A-E tanpa huruf depan), correct_index (0..4), explanation. ' +
+      'ATURAN TABEL BENAR/SALAH (true_false_table / matrix_tf): Jika membuat soal Tabel Benar/Salah, DILARANG keras memakai pola berulang Benar, Benar, Benar, Salah (B-B-B-S) — wajib mengacak jumlah dan posisi kunci Benar/Salah secara variatif (misalnya S-B-S-B, B-S-S-B, S-S-B-B, S-B-B-S, atau B-S-S-S).';
     const userPrompt = `Buat tepat ${count} soal pilihan ganda (5 opsi) yang orisinal, akurat, dan tidak pasaran untuk ${syllabus} pada tingkat kesulitan Level ${difficultyLevel}/10 (${bloom}). Pastikan hitungan jika ada 100% akurat dan 5 opsi berbeda satu sama lain.`;
 
     try {

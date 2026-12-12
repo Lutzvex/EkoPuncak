@@ -501,7 +501,7 @@ export default function LearningScreen({ navigation, route, embedded = false }) 
                   <EmptyState
                     compact
                     icon="bookmark-outline"
-                    title={t('learn.noBookmarks')}
+                    title={t('learn.noBookmarks', { grade: userGrade })}
                     description={t('learn.noBookmarksHint')}
                     actionLabel="Jelajahi Semua Materi"
                     onAction={() => setVideoFilter('all')}
@@ -1101,7 +1101,9 @@ export default function LearningScreen({ navigation, route, embedded = false }) 
             })() : null}
 
             <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              <Text style={[styles.sectionHead, { color: theme.text }]}>{t('learn.openMaterialVideos')}</Text>
+              <Text style={[styles.sectionHead, { color: theme.text }]}>
+                {t('learn.openMaterialVideos', { count: (activeReaderChapter?.videos || []).length })}
+              </Text>
               {(activeReaderChapter?.videos || []).map((v, idx) => {
                 const isAct = activeVid && v.id === activeVid.id;
                 const done = watchedList.includes(v.id);

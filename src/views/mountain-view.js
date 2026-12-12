@@ -565,6 +565,7 @@ EK.views = EK.views || {};
       let wrongItems = [];
       let selectedOpt = null;
       let matrixSelections = [];
+      let multiSelections = [];
       let currentEval = null;
       let oxygenDepleted = false;
       let finished = false;
@@ -607,6 +608,27 @@ EK.views = EK.views || {};
                   <div class="mtn-wrong-item">
                     <div class="fw-8 c-ink">${idx + 1}. ${u.esc(qTxt.slice(0, 140))}${qTxt.length > 140 ? '…' : ''}</div>
                     <div class="t-xs fw-7 mt-1" style="color:#BE123C">${u.esc(t('common.trueLabel'))}/${u.esc(t('common.falseLabel'))}: ${wi.matrixEval.correctCount}/${wi.matrixEval.totalCount}</div>
+                  </div>`;
+              }
+              const isMultiWrong =
+                qObj.questionType === 'multi_select' ||
+                qObj.question_type === 'multi_select' ||
+                Array.isArray(qObj.correctIndices) ||
+                Array.isArray(qObj.correctAnswers);
+              if (isMultiWrong) {
+                const pickedList = Array.isArray(wi.pickedIndices) ? wi.pickedIndices : [];
+                const expectedList = Array.isArray(qObj.correctIndices)
+                  ? qObj.correctIndices
+                  : Array.isArray(qObj.correctAnswers)
+                    ? qObj.correctAnswers
+                    : (wi.multiEval && Array.isArray(wi.multiEval.expectedIndices) ? wi.multiEval.expectedIndices : []);
+                const pickedText = pickedList.length ? pickedList.map((i) => KEYS[i] || '?').join(', ') : '-';
+                const keyText = expectedList.length ? expectedList.map((i) => KEYS[i] || '?').join(', ') : '-';
+                return `
+                  <div class="mtn-wrong-item">
+                    <div class="fw-8 c-ink">${idx + 1}. ${u.esc(qTxt.slice(0, 140))}${qTxt.length > 140 ? '…' : ''}</div>
+                    <div class="t-xs fw-7 mt-1" style="color:#BE123C">${u.esc(t('common.yourAnswer'))}: ${u.esc(pickedText)}</div>
+                    <div class="t-xs fw-8" style="color:#047857">${u.esc(t('common.answerKeyLabel'))}: ${u.esc(keyText)}</div>
                   </div>`;
               }
               const opts = qObj.options || qObj.opts || [];
@@ -808,10 +830,23 @@ EK.views = EK.views || {};
         const q = trQ(rawQ, showOriginalQ);
         const pctProg = Math.round(((qIdx + 1) / Math.max(1, questions.length)) * 100);
         const isMatrix = q.questionType === 'matrix_tf' || q.question_type === 'true_false_table';
-        const answered = isMatrix ? Boolean(currentEval && currentEval.isValid) : selectedOpt !== null;
+        const isMulti =
+          !isMatrix &&
+          ((qRenderer && typeof qRenderer.isMultiSelectQuestion === 'function' && qRenderer.isMultiSelectQuestion(q)) ||
+            q.questionType === 'multi_select' ||
+            q.question_type === 'multi_select' ||
+            (Array.isArray(q.correctIndices) && q.correctIndices.length > 0) ||
+            (Array.isArray(q.correctAnswers) && q.correctAnswers.length > 0));
+        const multiExpectedKeys = isMulti
+          ? (qRenderer && typeof qRenderer.getMultiSelectKeys === 'function'
+              ? qRenderer.getMultiSelectKeys(q)
+              : Array.from(new Set((q.correctIndices || q.correctAnswers || []).map(Number).filter((n) => Number.isInteger(n) && n >= 0))).sort((a, b) => a - b))
+          : [];
+        const multiKeyText = multiExpectedKeys.map((i) => KEYS[i] || String(i + 1)).join(', ');
+        const answered = (isMatrix || isMulti) ? Boolean(currentEval && currentEval.isValid) : selectedOpt !== null;
         const expectedIdx = q.answerIndex !== undefined ? q.answerIndex : q.correct_index;
         const isCorrect = answered
-          ? (isMatrix ? Boolean(currentEval && currentEval.isCorrect) : selectedOpt === expectedIdx)
+          ? ((isMatrix || isMulti) ? Boolean(currentEval && currentEval.isCorrect) : selectedOpt === expectedIdx)
           : false;
         const rawPromptText = rawQ.prompt || rawQ.question_text || rawQ.stem || '';
         const promptText = q.prompt || q.question_text || q.stem || '';
@@ -888,7 +923,7 @@ EK.views = EK.views || {};
               ${renderSourceLineHtml(q)}
             </div>
 
-            <!-- Area Jawaban: Matriks Benar/Salah ATAU Pilihan Ganda A–E -->
+            <!-- Area Jawaban: Matriks Benar/Salah, Pilihan Ganda Kompleks (PGK), ATAU Pilihan Ganda A–E -->
             ${
               isMatrix && qRenderer && typeof qRenderer.renderMatrixTrueFalse === 'function'
                 ? `<div data-mtn-matrix-box${showOriginalQ ? ' data-no-translate="true"' : ''}>${qRenderer.renderMatrixTrueFalse(q, {
@@ -896,25 +931,34 @@ EK.views = EK.views || {};
                     evaluation: currentEval,
                     disabled: answered,
                   })}</div>`
-                : `<div class="stack-2"${showOriginalQ ? ' data-no-translate="true"' : ''}>
-                    ${optsList.map((optText, idx) => {
-                      let cls = 'btn btn-white';
-                      let extraStyle = 'justify-content:flex-start;text-align:left;padding:12px 14px;height:auto;white-space:normal;line-height:1.45';
-                      if (answered) {
-                        if (idx === expectedIdx) {
-                          cls = 'btn mtn-opt-correct';
-                        } else if (idx === selectedOpt && idx !== expectedIdx) {
-                          cls = 'btn mtn-opt-wrong';
+                : isMulti && qRenderer && typeof qRenderer.renderMultiSelectOptions === 'function'
+                  ? `<div data-mtn-multi-box${showOriginalQ ? ' data-no-translate="true"' : ''}>${qRenderer.renderMultiSelectOptions(q, {
+                      mode: answered ? 'review' : 'attempt',
+                      selectedIndices: multiSelections,
+                      pickAttr: 'data-mtn-multi',
+                      confirmAttr: 'data-mtn-multi-confirm',
+                      disabled: answered,
+                      showConfirm: !answered,
+                    })}</div>`
+                  : `<div class="stack-2"${showOriginalQ ? ' data-no-translate="true"' : ''}>
+                      ${optsList.map((optText, idx) => {
+                        let cls = 'btn btn-white';
+                        let extraStyle = 'justify-content:flex-start;text-align:left;padding:12px 14px;height:auto;white-space:normal;line-height:1.45';
+                        if (answered) {
+                          if (idx === expectedIdx) {
+                            cls = 'btn mtn-opt-correct';
+                          } else if (idx === selectedOpt && idx !== expectedIdx) {
+                            cls = 'btn mtn-opt-wrong';
+                          }
                         }
-                      }
-                      const rawOpt = rawOptsList[idx] !== undefined ? rawOptsList[idx] : optText;
-                      return `
-                        <button type="button" class="${cls}" style="${extraStyle}" data-pick-opt="${idx}" ${answered ? 'disabled' : ''}>
-                          <span class="badge ${answered && idx === expectedIdx ? 't-green' : 't-indigo'}" style="min-width:28px;justify-content:center;flex-shrink:0">${KEYS[idx]}</span>
-                          <span style="flex:1;font-weight:700"${trAttr(rawOpt, { showOriginal: showOriginalQ })}>${u.esc(optText)}</span>
-                        </button>`;
-                    }).join('')}
-                  </div>`
+                        const rawOpt = rawOptsList[idx] !== undefined ? rawOptsList[idx] : optText;
+                        return `
+                          <button type="button" class="${cls}" style="${extraStyle}" data-pick-opt="${idx}" ${answered ? 'disabled' : ''}>
+                            <span class="badge ${answered && idx === expectedIdx ? 't-green' : 't-indigo'}" style="min-width:28px;justify-content:center;flex-shrink:0">${KEYS[idx]}</span>
+                            <span style="flex:1;font-weight:700"${trAttr(rawOpt, { showOriginal: showOriginalQ })}>${u.esc(optText)}</span>
+                          </button>`;
+                      }).join('')}
+                    </div>`
             }
 
             ${answered ? `
@@ -924,7 +968,9 @@ EK.views = EK.views || {};
                     ? (combo >= 2 ? `✓ ${u.esc(t('qb.correct'))} 🔥 Combo ×${combo} (+${(combo - 1) * 10} XP)` : `✓ ${u.esc(t('qb.correct'))}`)
                     : (isMatrix && currentEval
                         ? `✕ ${u.esc(t('qb.wrong'))} (-1 O₂) — ${currentEval.correctCount}/${currentEval.totalCount}`
-                        : `✕ ${u.esc(t('qb.wrong'))} (-1 O₂) — ${u.esc(t('common.answerKeyLabel'))}: ${KEYS[expectedIdx]}`)}
+                        : isMulti
+                          ? `✕ ${u.esc(t('qb.wrong'))} (-1 O₂) — ${u.esc(t('common.answerKeyLabel'))}: ${u.esc(multiKeyText || '-')}`
+                          : `✕ ${u.esc(t('qb.wrong'))} (-1 O₂) — ${u.esc(t('common.answerKeyLabel'))}: ${KEYS[expectedIdx]}`)}
                 </div>
                 <div class="t-sm fw-6 c-ink mt-1" style="line-height:1.55;margin-bottom:0;white-space:pre-line">${solutionHtml}</div>
               </div>
@@ -956,8 +1002,8 @@ EK.views = EK.views || {};
               }
             }).catch(() => {});
           }
-          if (isMatrix && typeof EK.contentTranslator.translateActiveViewDom === 'function') {
-            const matBox = u.$('[data-mtn-matrix-box]', mRoot);
+          if ((isMatrix || isMulti) && typeof EK.contentTranslator.translateActiveViewDom === 'function') {
+            const matBox = u.$(isMatrix ? '[data-mtn-matrix-box]' : '[data-mtn-multi-box]', mRoot);
             if (matBox) EK.contentTranslator.translateActiveViewDom(matBox);
           }
         }
@@ -1045,6 +1091,35 @@ EK.views = EK.views || {};
                 applyAnswerOutcome(evalRes.isCorrect, { question: q, pickedIndex: -1, matrixEval: evalRes });
               });
             }
+          } else if (isMulti) {
+            u.$$('[data-mtn-multi]', mRoot).forEach((btn) => {
+              btn.addEventListener('click', () => {
+                const idx = Number(btn.getAttribute('data-mtn-multi'));
+                if (Number.isNaN(idx)) return;
+                const set = new Set(multiSelections);
+                if (set.has(idx)) set.delete(idx);
+                else set.add(idx);
+                multiSelections = Array.from(set).sort((a, b) => a - b);
+                renderQuiz();
+              });
+            });
+            const confirmMultiBtn = u.$('[data-mtn-multi-confirm]', mRoot);
+            if (confirmMultiBtn) {
+              confirmMultiBtn.addEventListener('click', () => {
+                const evalRes = qRenderer && typeof qRenderer.evaluateQuestionAnswer === 'function'
+                  ? qRenderer.evaluateQuestionAnswer(q, multiSelections)
+                  : { isValid: false, isCorrect: false };
+                if (!evalRes.isValid) return;
+                currentEval = evalRes;
+                selectedOpt = evalRes.isCorrect ? 1 : 0;
+                applyAnswerOutcome(evalRes.isCorrect, {
+                  question: q,
+                  pickedIndex: -1,
+                  pickedIndices: multiSelections.slice(),
+                  multiEval: evalRes,
+                });
+              });
+            }
           } else {
             u.$$('[data-pick-opt]', mRoot).forEach((btn) => {
               btn.addEventListener('click', () => {
@@ -1107,6 +1182,7 @@ EK.views = EK.views || {};
                 qIdx += 1;
                 selectedOpt = null;
                 matrixSelections = [];
+                multiSelections = [];
                 currentEval = null;
                 renderQuiz();
               }
@@ -1139,7 +1215,14 @@ EK.views = EK.views || {};
             seenIds: [...seenIds, ...(questions || []).map((x) => x.id)],
             allowAi: true,
           });
-          const normExtra = (extra || []).map((x) => (qSchema ? qSchema.normalizeQuestion(x, { grade }) : x)).filter(Boolean);
+          const shuffleStmt = (item) =>
+            qEngine && typeof qEngine.shuffleMatrixStatements === 'function'
+              ? qEngine.shuffleMatrixStatements(item)
+              : item;
+          const normExtra = (extra || [])
+            .map((x) => (qSchema ? qSchema.normalizeQuestion(x, { grade }) : x))
+            .filter(Boolean)
+            .map(shuffleStmt);
           questions = [...(questions || []), ...normExtra].slice(0, qCount);
         }
       } catch (e) {

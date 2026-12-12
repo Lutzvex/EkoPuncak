@@ -487,6 +487,31 @@
 
   const LETTERS = ['A', 'B', 'C', 'D', 'E'];
 
+  function getMultiSelectKeys(question) {
+    if (!question || typeof question !== 'object') return [];
+    const rawKeys = Array.isArray(question.correctIndices)
+      ? question.correctIndices
+      : Array.isArray(question.correctAnswers)
+        ? question.correctAnswers
+        : Array.isArray(question.answerIndices)
+          ? question.answerIndices
+          : Array.isArray(question.correct_indices)
+            ? question.correct_indices
+            : [];
+    const opts = Array.isArray(question.options) ? question.options : (Array.isArray(question.opts) ? question.opts : []);
+    const maxLen = opts.length || 5;
+    return Array.from(
+      new Set(rawKeys.map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n < maxLen))
+    ).sort((a, b) => a - b);
+  }
+
+  function isMultiSelectQuestion(question) {
+    if (!question || typeof question !== 'object') return false;
+    const qt = String(question.questionType || question.question_type || question.type || '').trim().toLowerCase();
+    if (qt === 'multi_select' || qt === 'pgk' || qt === 'multiple_select') return true;
+    return getMultiSelectKeys(question).length > 0;
+  }
+
   function normalizeQuestionSafe(question) {
     if (!question || typeof question !== 'object') return null;
     if (question.questionType && question.prompt && question.sourceType && typeof question.difficulty === 'number') {
@@ -536,7 +561,15 @@
         : q.correctIndex !== undefined
           ? Number(q.correctIndex)
           : Number(q.correct_index);
-    const hasSelected = selectedIndex !== null && selectedIndex !== undefined && !Number.isNaN(Number(selectedIndex)) && Number(selectedIndex) >= 0;
+    const hasSelected =
+      selectedIndex !== null &&
+      selectedIndex !== undefined &&
+      selectedIndex !== '' &&
+      !Array.isArray(selectedIndex) &&
+      typeof selectedIndex !== 'object' &&
+      typeof selectedIndex !== 'boolean' &&
+      !Number.isNaN(Number(selectedIndex)) &&
+      Number(selectedIndex) >= 0;
     const selIdx = hasSelected ? Number(selectedIndex) : -1;
 
     if (mode === 'attempt') {
@@ -599,6 +632,123 @@
       </div>`;
   }
 
+  // Merender kartu opsi Pilihan Ganda Kompleks (multi-select A–E dengan checkbox + tombol Periksa Jawaban):
+  function renderMultiSelectOptions(
+    question,
+    {
+      mode = 'attempt',
+      selectedIndices = [],
+      pickAttr = 'data-mtn-multi',
+      confirmAttr = 'data-mtn-multi-confirm',
+      disabled = false,
+      showConfirm = true,
+    } = {}
+  ) {
+    const q = normalizeQuestionSafe(question);
+    if (!q) return '';
+    const opts = Array.isArray(q.options) ? q.options : (Array.isArray(q.opts) ? q.opts : []);
+    if (!opts.length) return '';
+
+    const expectedKeys = getMultiSelectKeys(q);
+    const expectedSet = new Set(expectedKeys);
+    const pickedArr = Array.from(
+      new Set((Array.isArray(selectedIndices) ? selectedIndices : []).map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n < opts.length))
+    ).sort((a, b) => a - b);
+    const pickedSet = new Set(pickedArr);
+    const targetCount = expectedKeys.length;
+    const guideHint = targetCount > 0
+      ? `Pilih ${targetCount} jawaban`
+      : 'Pilih semua jawaban yang benar';
+
+    const headerHtml = `
+      <div class="flex items-center justify-between flex-wrap gap-2 mb-2" style="padding:8px 12px;border-radius:11px;border:1.5px solid rgba(99,102,241,0.32);background:rgba(99,102,241,0.08)">
+        <span class="t-xs fw-8 c-ink">Pilihan Ganda Kompleks — ${esc(guideHint)}</span>
+        ${mode === 'attempt'
+          ? `<span class="badge ${targetCount > 0 && pickedSet.size === targetCount ? 't-green' : 't-indigo'}" style="font-size:11px">${pickedSet.size}${targetCount > 0 ? `/${targetCount}` : ''} dipilih</span>`
+          : ''}
+      </div>`;
+
+    if (mode === 'attempt') {
+      return `
+        <div class="qr-multi-wrap" data-qr-multi-select>
+          ${headerHtml}
+          <div class="qr-pg-list" role="group" aria-label="Pilihan Ganda Kompleks A sampai E">
+            ${opts.slice(0, 5).map((optText, idx) => {
+              const isSelected = pickedSet.has(idx);
+              return `
+                <button type="button" class="qr-pg-card ${isSelected ? 'is-selected' : ''}" ${pickAttr}="${idx}" role="checkbox" aria-checked="${isSelected ? 'true' : 'false'}" ${disabled ? 'disabled' : ''}>
+                  <span class="qb-check-box ${isSelected ? 'is-checked' : ''}" aria-hidden="true">${isSelected ? '✓' : ''}</span>
+                  <span class="qr-pg-letter">${LETTERS[idx] || idx + 1}</span>
+                  <span class="qr-pg-text">${formatCleanMultiline(optText)}</span>
+                </button>`;
+            }).join('')}
+          </div>
+          ${showConfirm ? `
+            <div class="qr-tf-footer mt-3">
+              <span class="t-xs fw-7 c-muted">${pickedSet.size}${targetCount > 0 ? `/${targetCount}` : ''} dipilih</span>
+              <button type="button" class="btn btn-primary" ${confirmAttr} ${pickedSet.size === 0 || disabled ? 'disabled' : ''}>
+                <i data-lucide="check-circle-2"></i><span>${esc(tr('qb.checkAnswer', 'Periksa Jawaban'))}</span>
+              </button>
+            </div>
+          ` : ''}
+        </div>`;
+    }
+
+    const isLockedBlank = mode === 'locked_unanswered';
+    if (isLockedBlank) {
+      return `
+        <div class="qr-multi-wrap" data-qr-multi-select>
+          ${headerHtml}
+          <div class="qr-pg-list is-readonly is-locked-blank" aria-label="Opsi terkunci karena soal belum dijawab">
+            ${opts.slice(0, 5).map((optText, idx) => `
+              <div class="qr-pg-card is-static is-locked-blank" data-qr-pg-opt="${idx}">
+                <span class="qr-pg-letter">${LETTERS[idx] || idx + 1}</span>
+                <span class="qr-pg-text">${formatCleanMultiline(optText)}</span>
+              </div>`).join('')}
+          </div>
+        </div>`;
+    }
+
+    const isTeacher = mode === 'teacher_key';
+    return `
+      <div class="qr-multi-wrap" data-qr-multi-select>
+        ${headerHtml}
+        <div class="qr-pg-list is-readonly">
+          ${opts.slice(0, 5).map((optText, idx) => {
+            const isKey = expectedSet.has(idx);
+            const isPicked = !isTeacher && pickedSet.has(idx);
+            let cls = 'qr-pg-card is-static';
+            let rightMark = '';
+
+            if (isKey) {
+              cls += isPicked ? ' is-key is-student-correct' : ' is-key';
+              rightMark = '<span class="qr-pg-mark is-ok" title="Kunci Jawaban Benar" aria-label="Kunci Benar">✓</span>';
+            } else if (isPicked) {
+              cls += ' is-student-wrong';
+              rightMark = '<span class="qr-pg-mark is-err" title="Pilihanmu Salah" aria-label="Salah">×</span>';
+            } else {
+              cls += ' is-dim-wrong';
+              rightMark = '<span class="qr-pg-mark is-muted-x" title="Bukan Kunci" aria-hidden="true">×</span>';
+            }
+
+            const pickedPill = isPicked
+              ? `<span class="qr-pg-picked-tag ${isKey ? 'is-ok' : 'is-err'}">${esc(tr('common.yourAnswer', 'Jawabanmu'))}${isKey ? ' ✓' : ''}</span>`
+              : (!isTeacher && isKey
+                  ? `<span class="qr-pg-picked-tag is-ok">Kunci Benar</span>`
+                  : '');
+
+            return `
+              <div class="${cls}" data-qr-pg-opt="${idx}">
+                <span class="qb-check-box ${isPicked || (isTeacher && isKey) ? 'is-checked' : ''}" aria-hidden="true">${isPicked || (isTeacher && isKey) ? '✓' : ''}</span>
+                <span class="qr-pg-letter">${LETTERS[idx] || idx + 1}</span>
+                <span class="qr-pg-text">${formatCleanMultiline(optText)}${pickedPill}</span>
+                ${rightMark}
+              </div>`;
+          }).join('')}
+        </div>
+      </div>`;
+  }
+
   // Merender tabel pernyataan Benar/Salah (matrix_tf) ala GO Expert:
   function renderMatrixTrueFalse(
     question,
@@ -626,7 +776,10 @@
       .map((st, idx) => {
         const expected = typeof st.answer === 'boolean' ? st.answer : Boolean(st.isTrue);
         const picked = Array.isArray(selections) && typeof selections[idx] === 'boolean' ? selections[idx] : null;
-        const rowEval = evaluation && Array.isArray(evaluation.rows) ? evaluation.rows[idx] : null;
+        const evalRows = evaluation && Array.isArray(evaluation.rows)
+          ? evaluation.rows
+          : (evaluation && Array.isArray(evaluation.rowResults) ? evaluation.rowResults : null);
+        const rowEval = evalRows ? evalRows[idx] : null;
 
         if (isLockedBlank) {
           return `
@@ -764,8 +917,10 @@
     const q = normalizeQuestionSafe(question);
     if (!q) return '';
     const isMatrix = q.questionType === 'matrix_tf' || q.question_type === 'true_false_table';
+    const isMulti = !isMatrix && isMultiSelectQuestion(q);
     const stmts = Array.isArray(q.statements) ? q.statements : [];
     const opts = Array.isArray(q.options) ? q.options : (Array.isArray(q.opts) ? q.opts : []);
+    const multiKeys = isMulti ? getMultiSelectKeys(q) : [];
     const keyIdx =
       q.answerIndex !== undefined
         ? Number(q.answerIndex)
@@ -773,9 +928,12 @@
           ? Number(q.correctIndex)
           : Number(q.correct_index);
 
-    const solStepsHtml = Array.isArray(q.solution)
-      ? `<ol class="qr-sol-steps">${q.solution.map((s) => `<li>${formatCleanMultiline(s)}</li>`).join('')}</ol>`
-      : `<div class="qr-sol-text">${formatCleanMultiline(q.solution || q.explanation || 'Pelajari konsep inti pada bab terkait.')}</div>`;
+    const hideDupMatrixSol = isMatrix && stmts.length > 0 && Boolean(question && question._tfShuffled);
+    const solStepsHtml = hideDupMatrixSol
+      ? ''
+      : Array.isArray(q.solution)
+        ? `<ol class="qr-sol-steps">${q.solution.map((s) => `<li>${formatCleanMultiline(s)}</li>`).join('')}</ol>`
+        : `<div class="qr-sol-text">${formatCleanMultiline(q.solution || q.explanation || 'Pelajari konsep inti pada bab terkait.')}</div>`;
 
     const matrixBreakdownHtml =
       isMatrix && stmts.length
@@ -793,8 +951,11 @@
            </div>`
         : '';
 
-    const pgKeyLineHtml =
-      !isMatrix && opts[keyIdx]
+    const pgKeyLineHtml = isMulti && multiKeys.length
+      ? `<div class="qr-sol-key-box"><b>${esc(tr('common.answerKeyLabel', 'Kunci Jawaban'))} (${esc(multiKeys.map((i) => LETTERS[i] || i + 1).join(', '))}):</b><br>${multiKeys
+          .map((i) => `(${LETTERS[i] || i + 1}) ${formatCleanMultiline(opts[i] || '')}`)
+          .join('<br>')}</div>`
+      : !isMatrix && !isMulti && opts[keyIdx]
         ? `<div class="qr-sol-key-box"><b>${esc(tr('common.answerKeyLabel', 'Kunci Jawaban'))} (${LETTERS[keyIdx] || keyIdx + 1}):</b> ${formatCleanMultiline(opts[keyIdx])}</div>`
         : '';
 
@@ -871,6 +1032,7 @@
     const isLockedBlank = mode === 'locked_unanswered' || (mode === 'review' && Boolean(isBlank));
     const effectiveMode = isLockedBlank ? 'locked_unanswered' : mode;
     const isMatrix = q.questionType === 'matrix_tf' || q.question_type === 'true_false_table';
+    const isMulti = !isMatrix && isMultiSelectQuestion(q);
     const mediaHtml = renderQuestionMedia(q.media || q.stimulus_media);
     const starsHtml = renderDifficultyStars(q.difficulty || 3);
     const srcBadgeHtml = renderSourceBadge(q);
@@ -892,10 +1054,16 @@
           evaluation: isLockedBlank ? null : evaluation,
           showConfirm: false,
         })
-      : renderPgOptions(q, {
-          mode: effectiveMode,
-          selectedIndex: isLockedBlank ? null : selectedAnswer,
-        });
+      : isMulti
+        ? renderMultiSelectOptions(q, {
+            mode: effectiveMode,
+            selectedIndices: isLockedBlank ? [] : (Array.isArray(selectedAnswer) ? selectedAnswer : []),
+            showConfirm: false,
+          })
+        : renderPgOptions(q, {
+            mode: effectiveMode,
+            selectedIndex: isLockedBlank ? null : selectedAnswer,
+          });
 
     const solHtml = isLockedBlank
       ? renderLockedUnansweredBlock({
@@ -954,8 +1122,60 @@
       return { isValid: false, isCorrect: false, scoreRatio: 0, summary: 'Soal tidak valid.' };
     }
     const qType =
-      question.questionType ||
-      (question.question_type === 'true_false_table' ? 'matrix_tf' : 'pg');
+      question.questionType === 'matrix_tf' || question.question_type === 'true_false_table'
+        ? 'matrix_tf'
+        : isMultiSelectQuestion(question)
+          ? 'multi_select'
+          : 'pg';
+
+    if (qType === 'multi_select') {
+      const expectedIndices = getMultiSelectKeys(question);
+      const expectedSet = new Set(expectedIndices);
+      const optsLen = (Array.isArray(question.options) ? question.options : (Array.isArray(question.opts) ? question.opts : [])).length || 5;
+      const selectedIndices = Array.from(
+        new Set((Array.isArray(userAnswer) ? userAnswer : []).map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n < optsLen))
+      ).sort((a, b) => a - b);
+      const keyLabels = expectedIndices.map((i) => LETTERS[i] || String(i + 1));
+      const keyText = keyLabels.join(', ');
+      if (!selectedIndices.length) {
+        return {
+          isValid: false,
+          isCorrect: false,
+          scoreRatio: 0,
+          selectedIndices: [],
+          expectedIndices,
+          keyLabels,
+          keyText,
+          summary: `Pilih minimal 1 opsi jawaban terlebih dahulu (kunci: ${expectedIndices.length} jawaban).`,
+        };
+      }
+      let matched = 0;
+      let wrongPicked = 0;
+      for (const idx of selectedIndices) {
+        if (expectedSet.has(idx)) matched += 1;
+        else wrongPicked += 1;
+      }
+      const missed = expectedIndices.length - matched;
+      const isCorrect = expectedIndices.length > 0 && matched === expectedIndices.length && wrongPicked === 0;
+      const rawPartial = expectedIndices.length ? Math.max(0, (matched - wrongPicked * 0.5) / expectedIndices.length) : 0;
+      const scoreRatio = isCorrect ? 1 : Math.round(rawPartial * 100) / 100;
+      return {
+        isValid: true,
+        isCorrect,
+        scoreRatio,
+        matched,
+        wrongPicked,
+        missed,
+        expectedCount: expectedIndices.length,
+        selectedIndices,
+        expectedIndices,
+        keyLabels,
+        keyText,
+        summary: isCorrect
+          ? `Tepat sekali! Seluruh jawaban benar (${keyText}) berhasil kamu pilih.`
+          : `${matched}/${expectedIndices.length} jawaban benar dipilih (${wrongPicked} keliru, ${missed} terlewat) — Kunci Jawaban: ${keyText}.`,
+      };
+    }
 
     if (qType === 'matrix_tf') {
       const stmts = Array.isArray(question.statements) ? question.statements : [];
@@ -1030,7 +1250,10 @@
     renderSourceBadge,
     renderQuestionMedia,
     renderDifficultyStars,
+    getMultiSelectKeys,
+    isMultiSelectQuestion,
     renderPgOptions,
+    renderMultiSelectOptions,
     renderMatrixTrueFalse,
     renderSolutionToggleBlock,
     renderLockedUnansweredBlock,

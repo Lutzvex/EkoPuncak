@@ -256,19 +256,19 @@ EK.data = EK.data || {};
       stem: 'Berdasarkan edukasi resmi Sistem Pembayaran Bank Indonesia (BI-FAST, BI-RTGS, dan QRIS), tentukan apakah setiap pernyataan berikut BENAR atau SALAH!',
       statements: [
         {
+          text: 'QRIS (Quick Response Code Indonesian Standard) hanya dapat dipindai menggunakan aplikasi milik satu bank penerbit yang sama dengan merchant.',
+          isTrue: false,
+          explanation: 'Pernyataan (1) salah karena QRIS bersifat interoperabel antar-PJSP/bank/e-wallet; (2) benar (BI-RTGS untuk transaksi >Rp100 juta real-time); (3) salah karena BI-FAST beroperasi 24/7 sepanjang tahun; (4) benar (sistem pembayaran diawasi Bank Indonesia).',
+        },
+        {
           text: 'BI-RTGS (Real Time Gross Settlement) digunakan khusus untuk penyelesaian transaksi pembayaran bernilai besar (high value) di atas Rp100 juta secara real-time.',
           isTrue: true,
           explanation: 'Benar! BI-RTGS memproses transaksi bernilai besar dan bersifat mendesak (minimal >Rp100 juta) secara seketika per transaksi.',
         },
         {
-          text: 'BI-FAST beroperasi 24 jam sehari 7 hari seminggu (24/7) untuk transfer ritel antarbank secara real-time dengan batas nominal hingga Rp250 juta per transaksi.',
-          isTrue: true,
-          explanation: 'Benar! Infrastruktur BI-FAST melayani pembayaran ritel cepat 24/7 dengan tarif efisien (maks Rp2.500 bagi nasabah).',
-        },
-        {
-          text: 'QRIS (Quick Response Code Indonesian Standard) hanya dapat dipindai menggunakan aplikasi milik satu bank penerbit yang sama dengan merchant.',
+          text: 'BI-FAST hanya beroperasi pada jam kerja bank (Senin–Jumat pukul 08.00–15.00 WIB) dan tidak dapat digunakan pada akhir pekan atau hari libur nasional.',
           isTrue: false,
-          explanation: 'Salah! Justru keunggulan utama QRIS adalah interkoneksi dan interoperabilitas — satu kode QR dapat dibayar dari seluruh aplikasi PJSP/bank/e-wallet berizin BI.',
+          explanation: 'Salah! Infrastruktur BI-FAST beroperasi penuh 24 jam sehari 7 hari seminggu (24/7) termasuk akhir pekan dan hari libur nasional secara real-time.',
         },
         {
           text: 'Pengawasan dan pengaturan kelancaran sistem pembayaran nasional di Indonesia merupakan mandat Bank Indonesia, bukan Kementerian Perdagangan.',
@@ -836,7 +836,7 @@ EK.data = EK.data || {};
         {
           text: 'Transaksi 4 Maret (pembelian barang dagang kredit Rp18.000.000, syarat 2/10, n/30) dicatat ke dalam Jurnal Pembelian.',
           isTrue: true,
-          explanation: 'Benar! Jurnal Pembelian khusus mencatat seluruh pembelian barang dagang atau aset lain secara KREDIT.',
+          explanation: 'Pernyataan (1) benar (pembelian kredit masuk Jurnal Pembelian); (2) salah (retur pembelian kredit masuk Jurnal Umum, bukan JKK); (3) salah (penjualan tunai masuk JKM, bukan Jurnal Penjualan); (4) benar (utang bersih Rp18 jt − Rp2 jt = Rp16 jt, diskon 2% = Rp320.000, kas dibayar Rp15.680.000 di JKK).',
         },
         {
           text: 'Transaksi 6 Maret (pengembalian barang rusak kepada pemasok sebesar Rp2.000.000 atas pembelian kredit) dicatat ke dalam Jurnal Pengeluaran Kas.',
@@ -844,9 +844,9 @@ EK.data = EK.data || {};
           explanation: 'Salah! Retur pembelian kredit tidak melibatkan kas keluar sehingga dicatat di JURNAL UMUM (Memorial): Utang Dagang (D) / Retur Pembelian (K).',
         },
         {
-          text: 'Transaksi 10 Maret (penjualan barang dagang tunai Rp12.500.000) dicatat ke dalam Jurnal Penerimaan Kas (JKM).',
-          isTrue: true,
-          explanation: 'Benar! Penjualan tunai menambah Kas, sehingga masuk Jurnal Penerimaan Kas (bukan Jurnal Penjualan yang khusus kredit).',
+          text: 'Transaksi 10 Maret (penjualan barang dagang tunai Rp12.500.000) dicatat ke dalam Jurnal Penjualan (Sales Journal), bukan Jurnal Penerimaan Kas.',
+          isTrue: false,
+          explanation: 'Salah! Jurnal Penjualan hanya untuk penjualan KREDIT; penjualan barang dagang secara TUNAI (10 Maret) wajib dicatat di Jurnal Penerimaan Kas (JKM).',
         },
         {
           text: 'Transaksi 12 Maret (pelunasan utang atas faktur 4 Maret dalam masa potongan 2%) dicatat di Jurnal Pengeluaran Kas dengan kas keluar Rp15.680.000 dan potongan pembelian Rp320.000.',

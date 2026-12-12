@@ -1273,7 +1273,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         rating,
         message,
         platform: isDesktop ? 'desktop' : 'web',
-        appVersion: '1.5.4',
+        appVersion: '1.5.5',
         currentView: activeView,
       };
       if (EK.db && EK.db.feedback && typeof EK.db.feedback.submit === 'function') {
@@ -2887,6 +2887,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
               subchapterCode,
               questionIndex: Number(qKey),
               selected: Number(entry.selected),
+              answerPayload: entry.answerPayload !== undefined ? entry.answerPayload : null,
               mode: entry.mode || 'latihan',
               ts: Number(entry.ts) || 0,
             });

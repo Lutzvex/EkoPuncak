@@ -282,32 +282,32 @@ export const CURATED_BANK_KELAS10 = [
     "prompt": "Krisis pasokan bahan bakar fosil mendorong banyak negara mempercepat transisi menuju panel surya meskipun biaya investasi awalnya tinggi. Evaluasilah kebenaran pernyataan ekonomi berikut!",
     "statements": [
       {
+        "text": "Prinsip ekonomi rasional berarti memperoleh hasil sebesar-besarnya tanpa mengeluarkan biaya apa pun sama sekali.",
+        "answer": false,
+        "explanation": "Dalam ilmu ekonomi tidak ada output tanpa pengorbanan; prinsip ekonomi adalah mencapai hasil maksimal dengan pengorbanan tertentu, atau hasil tertentu dengan pengorbanan minimal."
+      },
+      {
         "text": "Kelangkaan ekonomi tetap ada di negara maju karena sumber daya produktif selalu terbatas dibandingkan keinginan manusia yang terus berkembang.",
         "answer": true,
         "explanation": "Kelangkaan (scarcity) bersifat universal dan dialami seluruh negara, baik negara berkembang maupun negara maju."
       },
       {
-        "text": "Jika pemerintah menaikkan anggaran subsidi energi secara besar-besaran pada APBN terbatas, maka muncul trade-off berupa berkurangnya ruang fiskal untuk pendidikan atau infrastruktur.",
-        "answer": true,
-        "explanation": "Pada anggaran yang terbatas, penambahan satu pos pengeluaran selalu mengandung biaya peluang bagi pos lainnya."
+        "text": "Jika pemerintah menaikkan anggaran subsidi energi secara besar-besaran pada APBN terbatas, maka tidak akan muncul trade-off maupun biaya peluang terhadap pos belanja pendidikan atau infrastruktur.",
+        "answer": false,
+        "explanation": "Pada anggaran yang terbatas (kelangkaan fiskal), penambahan satu pos pengeluaran selalu menimbulkan trade-off dan biaya peluang bagi pos belanja lainnya."
       },
       {
         "text": "Barang bebas (free goods) seperti udara bersih di pegunungan dapat berubah menjadi barang ekonomi ketika pencemaran berat membuat masyarakat harus membeli alat pemurni udara.",
         "answer": true,
         "explanation": "Status barang ekonomi bergantung pada kelangkaan dan pengorbanan yang dibutuhkan untuk memperolehnya."
-      },
-      {
-        "text": "Prinsip ekonomi rasional berarti memperoleh hasil sebesar-besarnya tanpa mengeluarkan biaya apa pun sama sekali.",
-        "answer": false,
-        "explanation": "Dalam ilmu ekonomi tidak ada output tanpa pengorbanan; prinsip ekonomi adalah mencapai hasil maksimal dengan pengorbanan tertentu, atau hasil tertentu dengan pengorbanan minimal."
       }
     ],
     "formulaHint": "Kelangkaan bersifat universal; Trade-off menuntut pengorbanan alternatif; Prinsip ekonomi mengoptimalkan rasio manfaat terhadap pengorbanan.",
     "solution": [
-      "(1) Benar — Kelangkaan bukan sekadar kemiskinan, melainkan ketidakseimbangan permanen antara sumber daya terbatas dan kebutuhan tak terbatas.",
-      "(2) Benar — Anggaran negara bersifat terbatas sehingga setiap alokasi tambahan menciptakan biaya peluang pada sektor lain.",
-      "(3) Benar — Ketika pasokan alami terganggu sehingga butuh biaya produksi/pembelian, barang bebas bergeser menjadi barang ekonomi.",
-      "(4) Salah — Rumusan \"hasil maksimal dengan pengorbanan nol\" keliru; yang tepat adalah hasil maksimal dengan sumber daya tertentu atau hasil tertentu dengan biaya minimal."
+      "(1) Salah — Dalam ilmu ekonomi tidak ada output tanpa pengorbanan; prinsip ekonomi adalah mencapai hasil maksimal dengan pengorbanan tertentu, atau hasil tertentu dengan pengorbanan minimal.",
+      "(2) Benar — Kelangkaan (scarcity) bersifat universal dan dialami seluruh negara, baik negara berkembang maupun negara maju.",
+      "(3) Salah — Pada anggaran yang terbatas (kelangkaan fiskal), penambahan satu pos pengeluaran selalu menimbulkan trade-off dan biaya peluang bagi pos belanja lainnya.",
+      "(4) Benar — Status barang ekonomi bergantung pada kelangkaan dan pengorbanan yang dibutuhkan untuk memperolehnya."
     ]
   },
   {
@@ -490,14 +490,14 @@ export const CURATED_BANK_KELAS10 = [
     "prompt": "Evaluasilah kelebihan serta kelemahan struktural Sistem Ekonomi Pasar Murni dibandingkan Sistem Ekonomi Komando pada tabel pernyataan berikut!",
     "statements": [
       {
-        "text": "Pada sistem ekonomi pasar murni tanpa regulasi, polusi industri sering tidak tercakup dalam harga pasar sehingga menimbulkan kegagalan pasar berupa eksternalitas negatif.",
-        "answer": true,
-        "explanation": "Biaya sosial polusi tidak otomatis dibayar produsen tanpa regulasi/pajak lingkungan dari pemerintah."
-      },
-      {
         "text": "Sistem ekonomi pasar murni selalu menjamin pemerataan distribusi pendapatan sehingga ketimpangan kaya dan miskin pasti menghilang.",
         "answer": false,
         "explanation": "Sebaliknya, sistem pasar murni cenderung memperlebar ketimpangan karena pemilik modal besar memperoleh imbal hasil jauh lebih tinggi."
+      },
+      {
+        "text": "Pada sistem ekonomi pasar murni tanpa regulasi, polusi industri sering tidak tercakup dalam harga pasar sehingga menimbulkan kegagalan pasar berupa eksternalitas negatif.",
+        "answer": true,
+        "explanation": "Biaya sosial polusi tidak otomatis dibayar produsen tanpa regulasi/pajak lingkungan dari pemerintah."
       },
       {
         "text": "Salah satu kelemahan utama sistem ekonomi komando adalah lambannya inovasi dan sering munculnya kekurangan/kelebihan stok karena hilangnya sinyal harga pasar.",
@@ -505,17 +505,17 @@ export const CURATED_BANK_KELAS10 = [
         "explanation": "Tanpa mekanisme harga yang fleksibel dan insentif laba, perencana pusat sulit membaca preferensi jutaan konsumen secara akurat."
       },
       {
-        "text": "Penyediaan barang publik murni seperti pertahanan nasional dan mercusuar cenderung kurang disediakan oleh swasta karena sifatnya non-excludable (sulit mencegah penikmat gratis).",
-        "answer": true,
-        "explanation": "Masalah free rider membuat swasta enggan membiayai barang publik murni sehingga negara harus turun tangan."
+        "text": "Penyediaan barang publik murni seperti pertahanan nasional dan mercusuar selalu diminati penuh oleh perusahaan swasta karena sifatnya excludable sehingga penikmat gratis mudah dicegah.",
+        "answer": false,
+        "explanation": "Barang publik murni bersifat non-excludable dan non-rivalrous sehingga sulit memungut bayaran dari free-rider; akibatnya swasta enggan menyediakannya secara optimal."
       }
     ],
     "formulaHint": "Kegagalan Pasar: eksternalitas, barang publik, monopoli, ketimpangan. Kelemahan Komando: krisis informasi harga & rendahnya insentif inovasi.",
     "solution": [
-      "(1) Benar — Eksternalitas negatif (polusi) merupakan contoh klasik kegagalan pasar yang memerlukan intervensi regulasi atau pajak Pigouvian.",
-      "(2) Salah — Pasar murni mengejar efisiensi alokatif, bukan pemerataan distribusi pendapatan, sehingga rentan ketimpangan tajam.",
-      "(3) Benar — Tidak adanya sinyal harga pasar dan insentif laba menghambat kreativitas serta memicu salah alokasi (shortage/surplus kronis).",
-      "(4) Benar — Karena siapa pun dapat menikmati tanpa membayar (free-rider problem), barang publik murni wajib disediakan oleh pemerintah."
+      "(1) Salah — Sebaliknya, sistem pasar murni cenderung memperlebar ketimpangan karena pemilik modal besar memperoleh imbal hasil jauh lebih tinggi.",
+      "(2) Benar — Biaya sosial polusi tidak otomatis dibayar produsen tanpa regulasi/pajak lingkungan dari pemerintah.",
+      "(3) Benar — Tanpa mekanisme harga yang fleksibel dan insentif laba, perencana pusat sulit membaca preferensi jutaan konsumen secara akurat.",
+      "(4) Salah — Barang publik murni bersifat non-excludable dan non-rivalrous sehingga sulit memungut bayaran dari free-rider; akibatnya swasta enggan menyediakannya secara optimal."
     ]
   },
   {
@@ -537,9 +537,9 @@ export const CURATED_BANK_KELAS10 = [
         "explanation": "Pertanyaan \"How\" berkaitan dengan pemilihan teknologi dan kombinasi input tenaga kerja vs mesin."
       },
       {
-        "text": "Di wilayah dengan angkatan kerja melimpah dan modal mesin impor sangat mahal, metode padat karya dapat menekan biaya investasi awal sekaligus menyerap banyak tenaga kerja lokal.",
-        "answer": true,
-        "explanation": "Pemanfaatan faktor produksi yang relatif melimpah menurunkan biaya per unit dan memberi dampak sosial positif."
+        "text": "Di wilayah dengan angkatan kerja melimpah dan modal mesin impor sangat mahal, metode padat modal selalu menekan biaya investasi awal jauh lebih rendah daripada metode padat karya.",
+        "answer": false,
+        "explanation": "Saat tenaga kerja melimpah dan mesin impor mahal, justru metode padat karya yang menekan biaya investasi awal serta menyerap banyak tenaga kerja lokal."
       },
       {
         "text": "Metode padat modal selalu lebih menguntungkan bagi semua jenis usaha mikro meskipun skala penjualan harian masih sangat kecil.",
@@ -554,10 +554,10 @@ export const CURATED_BANK_KELAS10 = [
     ],
     "formulaHint": "Padat karya cocok saat tenaga kerja melimpah/fleksibel; Padat modal cocok untuk skala produksi massal berstandar presisi tinggi.",
     "solution": [
-      "(1) Benar — Penentuan kombinasi mesin dan tenaga kerja secara langsung menjawab pertanyaan \"How\".",
-      "(2) Benar — Menggunakan input yang melimpah dan terjangkau lebih efisien sekaligus mengurangi pengangguran daerah.",
-      "(3) Salah — Untuk usaha mikro berskala kecil, biaya tetap mesin yang besar justru tidak ekonomis dan meningkatkan risiko kerugian.",
-      "(4) Benar — Penentuan target konsumen dan jalur distribusi menjawab masalah pokok \"For Whom\"."
+      "(1) Benar — Pertanyaan \"How\" berkaitan dengan pemilihan teknologi dan kombinasi input tenaga kerja vs mesin.",
+      "(2) Salah — Saat tenaga kerja melimpah dan mesin impor mahal, justru metode padat karya yang menekan biaya investasi awal serta menyerap banyak tenaga kerja lokal.",
+      "(3) Salah — Mesin mahal menimbulkan biaya tetap (FC) sangat besar; jika volume penjualan kecil, biaya per unit justru melonjak tajam.",
+      "(4) Benar — Penentuan segmen penerima/konsumen akhir produk merupakan inti masalah \"For Whom\"."
     ]
   },
   {
@@ -838,32 +838,32 @@ export const CURATED_BANK_KELAS10 = [
     "prompt": "Dalam teori perilaku konsumen pendekatan ordinal, preferensi digambarkan melalui Kurva Indiferensi (Indifference Curve) dan kendala daya beli melalui Garis Anggaran (Budget Line). Tentukan Benar atau Salah pernyataan berikut!",
     "statements": [
       {
+        "text": "Pendekatan ordinal mengharuskan konsumen memberi skor numerik pasti dalam satuan util untuk setiap barang yang dikonsumsi.",
+        "answer": false,
+        "explanation": "Pengukuran kepuasan secara numerik (util) adalah ciri pendekatan kardinal; pendekatan ordinal cukup menggunakan pemeringkatan preferensi."
+      },
+      {
+        "text": "Kurva indiferensi yang posisinya semakin mendekati titik asal (0,0) menunjukkan tingkat kepuasan total konsumen yang semakin tinggi.",
+        "answer": false,
+        "explanation": "Sesuai asumsi nonsatiation (more is better), kurva indiferensi yang semakin JAUH ke kanan atas dari titik asal (0,0) menunjukkan kepuasan total yang lebih tinggi."
+      },
+      {
         "text": "Dua kurva indiferensi milik konsumen yang rasional tidak boleh saling berpotongan karena melanggar sifat transitivitas preferensi.",
         "answer": true,
         "explanation": "Jika berpotongan, satu kombinasi akan dianggap memberi kepuasan sama dengan dua titik yang tingkat kepuasannya berbeda — kontradiksi logis."
       },
       {
-        "text": "Kurva indiferensi yang posisinya semakin jauh ke kanan atas dari titik asal (0,0) menunjukkan tingkat kepuasan total yang semakin tinggi.",
-        "answer": true,
-        "explanation": "Semakin jauh ke kanan atas berarti jumlah kedua barang yang dikonsumsi lebih banyak (asumsi more is better)."
-      },
-      {
         "text": "Apabila pendapatan konsumen meningkat sementara harga kedua barang tetap, Garis Anggaran (Budget Line) akan bergeser sejajar ke kanan atas.",
         "answer": true,
         "explanation": "Kenaikan pendapatan memperbesar daya beli kedua barang secara proporsional tanpa mengubah rasio harga (kemiringan garis tetap)."
-      },
-      {
-        "text": "Pendekatan ordinal mengharuskan konsumen memberi skor numerik pasti dalam satuan util untuk setiap barang yang dikonsumsi.",
-        "answer": false,
-        "explanation": "Pengukuran kepuasan secara numerik (util) adalah ciri pendekatan kardinal; pendekatan ordinal cukup menggunakan pemeringkatan preferensi."
       }
     ],
     "formulaHint": "Ciri Kurva Indiferensi: miring negatif, cembung ke titik asal, tidak berpotongan, semakin ke kanan atas semakin tinggi kepuasannya.",
     "solution": [
-      "(1) Benar — Perpotongan kurva indiferensi melanggar konsistensi/transitivitas preferensi konsumen.",
-      "(2) Benar — Pergeseran ke kanan atas mencerminkan paket konsumsi lebih besar dengan kepuasan lebih tinggi.",
-      "(3) Benar — Pendapatan naik menggeser budget line sejajar keluar; perubahan harga satu barang saja yang merotasi kemiringannya.",
-      "(4) Salah — Penilaian dalam angka util merupakan ciri pendekatan kardinal, bukan ordinal."
+      "(1) Salah — Pengukuran kepuasan secara numerik (util) adalah ciri pendekatan kardinal; pendekatan ordinal cukup menggunakan pemeringkatan preferensi.",
+      "(2) Salah — Sesuai asumsi nonsatiation (more is better), kurva indiferensi yang semakin JAUH ke kanan atas dari titik asal (0,0) menunjukkan kepuasan total yang lebih tinggi.",
+      "(3) Benar — Jika berpotongan, satu kombinasi akan dianggap memberi kepuasan sama dengan dua titik yang tingkat kepuasannya berbeda — kontradiksi logis.",
+      "(4) Benar — Kenaikan pendapatan memperbesar daya beli kedua barang secara proporsional tanpa mengubah rasio harga (kemiringan garis tetap)."
     ]
   },
   {
@@ -1078,9 +1078,9 @@ export const CURATED_BANK_KELAS10 = [
     "prompt": "Dalam Circular Flow Diagram perekonomian terbuka (4 sektor), arus pendapatan dipengaruhi oleh kebocoran (leakages) dan suntikan (injections). Tentukan Benar atau Salah pernyataan berikut!",
     "statements": [
       {
-        "text": "Tabungan rumah tangga (S), pajak (T), dan impor (M) merupakan kebocoran karena mengurangi arus pengeluaran konsumsi domestik secara langsung.",
-        "answer": true,
-        "explanation": "Leakages = S + T + M (keluar dari lingkaran pengeluaran barang/jasa domestik)."
+        "text": "Tabungan rumah tangga (S), pajak (T), dan impor (M) merupakan komponen suntikan (injections) karena langsung menambah arus pengeluaran konsumsi domestik.",
+        "answer": false,
+        "explanation": "Tabungan (S), pajak (T), dan impor (M) adalah KEBOCORAN (leakages) karena menarik sebagian pendapatan keluar dari arus pengeluaran konsumsi domestik."
       },
       {
         "text": "Ekspor komoditas CPO dan kerajinan ke luar negeri (X) bertindak sebagai suntikan karena mendatangkan arus uang devisa ke produsen dalam negeri.",
@@ -1088,9 +1088,9 @@ export const CURATED_BANK_KELAS10 = [
         "explanation": "Injections = I + G + X (menambah arus pendapatan perekonomian domestik)."
       },
       {
-        "text": "Pengiriman remitansi dari Pekerja Migran Indonesia (PMI) kepada keluarganya di tanah air termasuk arus transaksi dengan sektor Masyarakat Luar Negeri.",
-        "answer": true,
-        "explanation": "Tenaga kerja yang bekerja di luar negeri berinteraksi dengan sektor luar negeri dan mengirimkan devisa/remitansi ke RTK domestik."
+        "text": "Pengiriman remitansi dari Pekerja Migran Indonesia (PMI) kepada keluarganya di tanah air termasuk arus transaksi murni perekonomian tertutup dua sektor tanpa melibatkan Masyarakat Luar Negeri.",
+        "answer": false,
+        "explanation": "Remitansi PMI merupakan aliran pendapatan faktor produksi lintas negara yang secara langsung melibatkan sektor Masyarakat Luar Negeri (perekonomian terbuka 4 sektor)."
       },
       {
         "text": "Pembelian bahan baku mesin dari luar negeri (impor) akan meningkatkan arus masuk devisa dan tercatat sebagai komponen suntikan.",
@@ -1100,10 +1100,10 @@ export const CURATED_BANK_KELAS10 = [
     ],
     "formulaHint": "Kebocoran (Leakages) = S + T + M; Suntikan (Injections) = I + G + X. Keseimbangan makro tercapai saat S + T + M = I + G + X.",
     "solution": [
-      "(1) Benar — Tabungan (S), pajak (T), dan impor (M) menahan sebagian pendapatan agar tidak langsung dibelanjakan ke produsen domestik.",
-      "(2) Benar — Ekspor (X), investasi (I), dan belanja pemerintah (G) menyuntikkan arus pendapatan baru ke dalam negeri.",
-      "(3) Benar — Remitansi merupakan bagian dari interaksi faktor tenaga kerja dengan Masyarakat Luar Negeri (sektor ke-4).",
-      "(4) Salah — Impor mengeluarkan uang/devisa ke luar negeri sehingga merupakan kebocoran, bukan suntikan."
+      "(1) Salah — Tabungan (S), pajak (T), dan impor (M) adalah KEBOCORAN (leakages) karena menarik sebagian pendapatan keluar dari arus pengeluaran konsumsi domestik.",
+      "(2) Benar — Injections = I + G + X (menambah arus pendapatan perekonomian domestik).",
+      "(3) Salah — Remitansi PMI merupakan aliran pendapatan faktor produksi lintas negara yang secara langsung melibatkan sektor Masyarakat Luar Negeri (perekonomian terbuka 4 sektor).",
+      "(4) Salah — Impor menyebabkan aliran devisa keluar untuk membayar produsen asing, sehingga termasuk kebocoran (leakage)."
     ]
   },
   {
@@ -1575,6 +1575,11 @@ export const CURATED_BANK_KELAS10 = [
     "prompt": "Analisis keterkaitan antara elastisitas permintaan/penawaran, horizon waktu produksi, dan pembagian beban pajak (tax incidence) pada tabel pernyataan berikut. Tentukan Benar atau Salah!",
     "statements": [
       {
+        "text": "Semakin banyak jumlah barang substitusi yang dekat di pasar, permintaan terhadap suatu merek barang akan semakin inelastis.",
+        "answer": false,
+        "explanation": "Justru semakin banyak substitusi dekat, konsumen semakin mudah berpindah merek ketika harga naik, sehingga permintaan semakin ELASTIS."
+      },
+      {
         "text": "Penawaran hasil pertanian segar seperti cabai dalam jangka sangat pendek (hari panen) cenderung inelastis karena petani tidak bisa seketika menambah hasil panen saat harga melonjak.",
         "answer": true,
         "explanation": "Waktu tanam yang butuh berbulan-bulan membuat kuantitas pasokan jangka sangat pendek sulit diubah (inelastis)."
@@ -1585,11 +1590,6 @@ export const CURATED_BANK_KELAS10 = [
         "explanation": "Prinsip insiden pajak: pihak yang kurvanya lebih inelastis (sulit menghindar/beralih) akan memikul porsi beban pajak lebih besar."
       },
       {
-        "text": "Semakin banyak jumlah barang substitusi yang dekat di pasar, permintaan terhadap suatu merek barang akan semakin inelastis.",
-        "answer": false,
-        "explanation": "Justru semakin banyak substitusi dekat, konsumen semakin mudah berpindah merek ketika harga naik, sehingga permintaan semakin ELASTIS."
-      },
-      {
         "text": "Jika dua barang memiliki koefisien elastisitas silang negatif (Ec = -0,85), maka kedua barang tersebut saling melengkapi (komplementer), seperti sepeda motor dan bensin.",
         "answer": true,
         "explanation": "Ec < 0 berarti kenaikan harga barang X menurunkan permintaan barang Y (sifat barang komplementer)."
@@ -1597,10 +1597,10 @@ export const CURATED_BANK_KELAS10 = [
     ],
     "formulaHint": "Pihak lebih inelastis menanggung beban pajak lebih besar. Ec > 0: Substitusi; Ec < 0: Komplementer.",
     "solution": [
-      "(1) Benar — Keterbatasan waktu tanam membuat penawaran komoditas pertanian jangka pendek sangat inelastis.",
-      "(2) Benar — Karena konsumen obat tidak bisa menunda pembelian (inelastis), produsen mudah meneruskan mayoritas pajak ke harga jual.",
-      "(3) Salah — Banyaknya substitusi dekat justru membuat permintaan semakin elastis, bukan inelastis.",
-      "(4) Benar — Elastisitas silang negatif (Ec < 0) menandakan hubungan komplementer antara dua barang."
+      "(1) Salah — Justru semakin banyak substitusi dekat, konsumen semakin mudah berpindah merek ketika harga naik, sehingga permintaan semakin ELASTIS.",
+      "(2) Benar — Waktu tanam yang butuh berbulan-bulan membuat kuantitas pasokan jangka sangat pendek sulit diubah (inelastis).",
+      "(3) Benar — Prinsip insiden pajak: pihak yang kurvanya lebih inelastis (sulit menghindar/beralih) akan memikul porsi beban pajak lebih besar.",
+      "(4) Benar — Ec < 0 berarti kenaikan harga barang X menurunkan permintaan barang Y (sifat barang komplementer)."
     ]
   },
   {
@@ -1854,32 +1854,32 @@ export const CURATED_BANK_KELAS10 = [
     "prompt": "Industri kedai kopi kekinian dan merek pakaian lokal (local streetwear) di Indonesia merupakan contoh nyata Pasar Persaingan Monopolistik. Tentukan Benar atau Salah pernyataan berikut!",
     "statements": [
       {
-        "text": "Diferensiasi produk melalui resep rasa, kemasan, desain logo, dan suasana toko menjadi senjata utama persaingan non-harga untuk membangun loyalitas konsumen.",
-        "answer": true,
-        "explanation": "Produk serupa namun terdiferensiasi merupakan ciri pembeda utama pasar persaingan monopolistik."
-      },
-      {
-        "text": "Karena hambatan masuk pasar relatif rendah, laba ekonomi luar biasa (supernormal profit) yang dinikmati merek perintis akan menarik pesaing baru hingga laba ekonomi jangka panjang mendekati nol (laba normal).",
-        "answer": true,
-        "explanation": "Masuknya kedai/merek baru menggeser permintaan tiap penjual ke kiri sampai P = AC (laba normal) di jangka panjang."
-      },
-      {
         "text": "Setiap pemilik kedai kopi tidak memiliki kendali sama sekali atas harga jualnya karena produknya 100% identik seperti komoditas gandum mentah.",
         "answer": false,
         "explanation": "Karena memiliki diferensiasi merek, penjual monopolistik punya sedikit kekuatan mengatur harga (kurva permintaan miring negatif, bukan horizontal)."
       },
       {
-        "text": "Konsumen di pasar persaingan monopolistik diuntungkan oleh beragamnya pilihan variasi produk dan inovasi layanan.",
+        "text": "Karena hambatan masuk pasar sangat tinggi seperti monopoli murni, perusahaan di pasar persaingan monopolistik pasti mempertahankan laba ekonomi supernormal secara permanen dalam jangka panjang.",
+        "answer": false,
+        "explanation": "Hambatan masuk pasar persaingan monopolistik relatif rendah, sehingga masuknya pesaing baru akan menggerus laba supernormal menjadi laba normal (laba ekonomi nol) di jangka panjang."
+      },
+      {
+        "text": "Diferensiasi produk melalui resep rasa, kemasan, desain logo, dan suasana toko menjadi senjata utama persaingan non-harga untuk membangun loyalitas konsumen.",
         "answer": true,
-        "explanation": "Variasi produk yang tinggi memenuhi selera konsumen yang beragam meskipun ada biaya promosi/iklan."
+        "explanation": "Produk serupa namun terdiferensiasi merupakan ciri pembeda utama pasar persaingan monopolistik."
+      },
+      {
+        "text": "Konsumen di pasar persaingan monopolistik hanya memperoleh satu variasi produk seragam tanpa pilihan merek, kemasan, maupun inovasi layanan.",
+        "answer": false,
+        "explanation": "Ciri utama pasar persaingan monopolistik adalah diferensiasi produk sehingga konsumen menikmati beragam variasi rasa, desain, merek, dan inovasi layanan."
       }
     ],
     "formulaHint": "Persaingan Monopolistik: banyak penjual, produk terdiferensiasi, promosi/iklan aktif, bebas masuk-keluar → laba normal jangka panjang.",
     "solution": [
-      "(1) Benar — Persaingan non-harga (kualitas, merek, kemasan, iklan) sangat dominan di pasar monopolistik.",
-      "(2) Benar — Kebebasan masuk usaha baru mengikis laba ekonomi hingga tinggal laba normal pada keseimbangan jangka panjang.",
-      "(3) Salah — Penjual memiliki kekuatan harga terbatas karena merek dan kualitasnya dibedakan dari pesaing.",
-      "(4) Benar — Keunggulan utama pasar ini bagi konsumen adalah melimpahnya variasi produk dan inovasi."
+      "(1) Salah — Karena memiliki diferensiasi merek, penjual monopolistik punya sedikit kekuatan mengatur harga (kurva permintaan miring negatif, bukan horizontal).",
+      "(2) Salah — Hambatan masuk pasar persaingan monopolistik relatif rendah, sehingga masuknya pesaing baru akan menggerus laba supernormal menjadi laba normal (laba ekonomi nol) di jangka panjang.",
+      "(3) Benar — Produk serupa namun terdiferensiasi merupakan ciri pembeda utama pasar persaingan monopolistik.",
+      "(4) Salah — Ciri utama pasar persaingan monopolistik adalah diferensiasi produk sehingga konsumen menikmati beragam variasi rasa, desain, merek, dan inovasi layanan."
     ]
   },
   {
@@ -1896,9 +1896,9 @@ export const CURATED_BANK_KELAS10 = [
     "prompt": "Di suatu kawasan pegunungan, ratusan peternak sapi perah rakyat hanya dapat menjual susu segarnya kepada satu-satunya pabrik pengolahan susu di wilayah tersebut (struktur Pasar Monopsoni). Evaluasilah pernyataan berikut!",
     "statements": [
       {
-        "text": "Posisi tawar pembeli tunggal (pabrik) sangat kuat sehingga berpotensi menekan harga beli susu di bawah tingkat harga pasar kompetitif.",
-        "answer": true,
-        "explanation": "Pada pasar monopsoni, pembeli tunggal memiliki daya pasar (monopsony power) untuk menekan harga input."
+        "text": "Posisi tawar pembeli tunggal (pabrik) sangat lemah sehingga para peternak dapat dengan mudah menetapkan harga jual susu jauh di atas harga pasar kompetitif.",
+        "answer": false,
+        "explanation": "Di pasar monopsoni, pembeli tunggal memiliki posisi tawar dominan sehingga justru berpotensi menekan harga beli di bawah harga pasar kompetitif."
       },
       {
         "text": "Salah satu solusi strategis bagi peternak rakyat untuk meningkatkan daya tawar di pasar monopsoni adalah membentuk koperasi peternak atau mengolah produk turunan secara kolektif.",
@@ -1913,9 +1913,9 @@ export const CURATED_BANK_KELAS10 = [
     ],
     "formulaHint": "Monopoli = 1 Penjual (banyak pembeli). Monopsoni = 1 Pembeli (banyak penjual).",
     "solution": [
-      "(1) Benar — Karena peternak tidak punya pembeli alternatif sementara susu cepat basi, pembeli tunggal mampu menekan harga beli.",
-      "(2) Benar — Koperasi produsen dan diversifikasi pengolahan (yogurt/keju) memperkuat daya tawar petani/peternak.",
-      "(3) Salah — Monopsoni adalah kekuasaan pembeli tunggal (bukan penjual tunggal seperti monopoli)."
+      "(1) Salah — Di pasar monopsoni, pembeli tunggal memiliki posisi tawar dominan sehingga justru berpotensi menekan harga beli di bawah harga pasar kompetitif.",
+      "(2) Benar — Koperasi menyatukan pasokan ratusan peternak kecil sehingga menciptakan daya tawar kolektif (countervailing power).",
+      "(3) Salah — Monopoli berarti PENJUAL tunggal, sedangkan monopsoni berarti PEMBELI tunggal dengan banyak penjual."
     ]
   },
   {
@@ -2200,9 +2200,9 @@ export const CURATED_BANK_KELAS10 = [
         "explanation": "Janji imbal hasil ekstrem tetap tanpa risiko melanggar prinsip \"Logis\" dan menjadi ciri khas investasi bodong/ponzi."
       },
       {
-        "text": "Di Pasar Modal Indonesia, Bursa Efek Indonesia (BEI), KPEI (Kliring dan Penjaminan), serta KSEI (Kustodian Sentral/penyimpanan efek) merupakan tiga lembaga Self-Regulatory Organization (SRO).",
-        "answer": true,
-        "explanation": "BEI memfasilitasi perdagangan, KPEI menjamin penyelesaian transaksi, dan KSEI menyimpan catatan kepemilikan efek investor."
+        "text": "Di Pasar Modal Indonesia, Bank Indonesia, LPS, dan Kementerian Perdagangan merupakan tiga lembaga Self-Regulatory Organization (SRO) penyelenggara transaksi bursa.",
+        "answer": false,
+        "explanation": "Tiga lembaga Self-Regulatory Organization (SRO) di Pasar Modal Indonesia adalah Bursa Efek Indonesia (BEI), KPEI (Kliring dan Penjaminan), dan KSEI (Kustodian Sentral)."
       },
       {
         "text": "Obligasi Negara Ritel (ORI/SBR) memberikan risiko fluktuasi harga yang lebih tinggi daripada saham gorengan karena kupon bunganya tidak dijamin undang-undang.",
@@ -2217,10 +2217,10 @@ export const CURATED_BANK_KELAS10 = [
     ],
     "formulaHint": "SRO Pasar Modal = BEI + KPEI + KSEI. Prinsip anti-penipuan OJK = 2L (Legal & Logis). Hubungan risiko-return = High Risk, High Return.",
     "solution": [
-      "(1) Benar — Pengecekan izin (Legal) dan kewajaran imbal hasil dibanding suku bunga/pasar (Logis) mencegah jebakan investasi ilegal.",
-      "(2) Benar — BEI, KPEI, dan KSEI adalah tiga SRO resmi di bawah pengawasan OJK.",
-      "(3) Salah — SBN/ORI justru instrumen berisiko sangat rendah karena dijamin penuh oleh negara (APBN).",
-      "(4) Benar — Manajer Investasi mengelola portofolio terdiversifikasi sehingga memudahkan investor pemula."
+      "(1) Benar — Janji imbal hasil ekstrem tetap tanpa risiko melanggar prinsip \"Logis\" dan menjadi ciri khas investasi bodong/ponzi.",
+      "(2) Salah — Tiga lembaga Self-Regulatory Organization (SRO) di Pasar Modal Indonesia adalah Bursa Efek Indonesia (BEI), KPEI (Kliring dan Penjaminan), dan KSEI (Kustodian Sentral).",
+      "(3) Salah — Sebaliknya, pembayaran kupon dan pokok SBN/ORI dijamin penuh oleh negara melalui UU SUN sehingga risikonya jauh lebih rendah dibanding saham.",
+      "(4) Benar — Reksa dana memungkinkan diversifikasi ke banyak instrumen oleh Manajer Investasi profesional mulai dari nominal kecil."
     ]
   },
   {
@@ -2444,9 +2444,9 @@ export const CURATED_BANK_KELAS10 = [
     "prompt": "Dalam ekosistem pembayaran modern, masyarakat mengenal uang elektronik berbasis chip (kartu tap tol/KRL) dan berbasis server (aplikasi dompet digital di ponsel). Tentukan Benar atau Salah pernyataan berikut!",
     "statements": [
       {
-        "text": "Saldo uang elektronik berbasis chip tersimpan di dalam cip kartu sehingga transaksi gerbang tol tetap dapat berlangsung sangat cepat (offline) tanpa koneksi internet di ponsel pengguna.",
-        "answer": true,
-        "explanation": "Keunggulan utama e-money chip (seperti e-Toll/Flazz/Brizzi) adalah kecepatan transaksi offline dalam hitungan milidetik."
+        "text": "Saldo uang elektronik berbasis chip (kartu tap tol/KRL) wajib menggunakan koneksi internet aktif di ponsel pengguna setiap kali ditempelkan pada mesin pembaca gerbang.",
+        "answer": false,
+        "explanation": "Saldo uang elektronik berbasis chip tersimpan langsung di dalam cip kartu sehingga transaksi gerbang tol/KRL berjalan cepat secara offline tanpa internet di ponsel."
       },
       {
         "text": "Apabila kartu uang elektronik berbasis chip (unregistered) hilang, pemblokiran saldo secara langsung sangat sulit dilakukan dan saldo dapat dipakai penemu kartu.",
@@ -2454,22 +2454,22 @@ export const CURATED_BANK_KELAS10 = [
         "explanation": "Karena saldo tersimpan di cip fisik kartu dan umumnya tanpa PIN, kartu yang hilang berisiko seperti kehilangan uang tunai."
       },
       {
-        "text": "Uang elektronik berbasis server (e-wallet) umumnya dilindungi autentikasi PIN/biometrik dan kode OTP sehingga lebih mudah diblokir jika ponsel hilang.",
-        "answer": true,
-        "explanation": "Data saldo e-wallet tercatat di server penerbit dan dilindungi kredensial akun."
-      },
-      {
         "text": "Uang elektronik (e-money) identik dengan kartu kredit karena pengguna bisa berbelanja memakai dana pinjaman bank yang dibayar bulan depan.",
         "answer": false,
         "explanation": "E-money bersifat prabayar (prepaid — harus diisi saldo lebih dulu), sedangkan kartu kredit bersifat pascabayar (pinjaman/kredit bank)."
+      },
+      {
+        "text": "Uang elektronik berbasis server (e-wallet) umumnya dilindungi autentikasi PIN/biometrik dan kode OTP sehingga lebih mudah diblokir jika ponsel hilang.",
+        "answer": true,
+        "explanation": "Data saldo e-wallet tercatat di server penerbit dan dilindungi kredensial akun."
       }
     ],
     "formulaHint": "E-money = prabayar (chip: cepat/offline, risiko fisik; server: butuh internet, terlindungi PIN/OTP). Kartu kredit = fasilitas pinjaman pascabayar.",
     "solution": [
-      "(1) Benar — Penyimpanan saldo pada cip memungkinkan autentikasi offline supercepat di gerbang tol dan transportasi publik.",
-      "(2) Benar — Uang elektronik berbasis cip bersifat bearer instrument seperti uang tunai; jika hilang, saldo sulit ditarik kembali.",
-      "(3) Benar — Uang elektronik berbasis server menyimpan saldo di pusat data penerbit dengan proteksi PIN, biometrik, dan layanan pemblokiran.",
-      "(4) Salah — E-money menggunakan dana milik sendiri yang disetor di muka (prepaid), bukan dana pinjaman seperti kartu kredit."
+      "(1) Salah — Saldo uang elektronik berbasis chip tersimpan langsung di dalam cip kartu sehingga transaksi gerbang tol/KRL berjalan cepat secara offline tanpa internet di ponsel.",
+      "(2) Benar — Karena saldo tersimpan di cip fisik kartu dan umumnya tanpa PIN, kartu yang hilang berisiko seperti kehilangan uang tunai.",
+      "(3) Salah — E-money bersifat prabayar (prepaid — harus diisi saldo lebih dulu), sedangkan kartu kredit bersifat pascabayar (pinjaman/kredit bank).",
+      "(4) Benar — Data saldo e-wallet tercatat di server penerbit dan dilindungi kredensial akun."
     ]
   },
   {
@@ -2492,14 +2492,14 @@ export const CURATED_BANK_KELAS10 = [
         "explanation": "Makroprudensial menjaga stabilitas sistemik secara agregat, bukan sekadar kesehatan satu bank individual."
       },
       {
-        "text": "Bank Indonesia menjalankan fungsi Lender of the Last Resort (LoLR) dengan menyediakan fasilitas pembiayaan likuiditas jangka pendek beragunan kepada bank yang sehat namun kesulitan likuiditas sementara.",
-        "answer": true,
-        "explanation": "Fungsi LoLR mencegah kepanikan likuiditas sementara pada bank berdampak sistemik menyebar ke seluruh perbankan."
+        "text": "Fungsi Lender of the Last Resort (LoLR) dijalankan oleh Otoritas Jasa Keuangan (OJK) dengan memberikan hibah tunai tanpa agunan kepada seluruh bank yang bermasalah.",
+        "answer": false,
+        "explanation": "Fungsi Lender of the Last Resort (LoLR) merupakan mandat Bank Indonesia berupa fasilitas pembiayaan likuiditas jangka pendek beragunan kepada bank yang sehat namun kesulitan likuiditas sementara."
       },
       {
-        "text": "Pemeriksaan kepatuhan tingkat kesehatan modal (CAR) dan tata kelola masing-masing bank secara individual (mikroprudensial) merupakan kewenangan OJK.",
-        "answer": true,
-        "explanation": "Sejak beroperasinya OJK, pengawasan mikroprudensial tiap lembaga perbankan dialihkan dari BI ke OJK."
+        "text": "Pemeriksaan kepatuhan tingkat kesehatan modal (CAR) dan tata kelola masing-masing bank secara individual (mikroprudensial) merupakan kewenangan eksklusif Kementerian Keuangan, bukan OJK.",
+        "answer": false,
+        "explanation": "Pengawasan mikroprudensial atas tingkat kesehatan modal (CAR), likuiditas, dan tata kelola masing-masing bank secara individual merupakan kewenangan OJK."
       },
       {
         "text": "Bank Indonesia berwenang langsung memberikan pinjaman tanpa bunga kepada perusahaan swasta ritel yang bangkrut akibat kalah bersaing.",
@@ -2509,10 +2509,10 @@ export const CURATED_BANK_KELAS10 = [
     ],
     "formulaHint": "BI = Makroprudensial (sistemik) + LoLR ke perbankan. OJK = Mikroprudensial (kesehatan tiap lembaga). LPS = Penjaminan & resolusi bank gagal.",
     "solution": [
-      "(1) Benar — Instrumen LTV/FTV dan rasio penyangga likuiditas makro adalah perangkat kebijakan makroprudensial BI.",
-      "(2) Benar — LoLR (Pinjaman Likuiditas Jangka Pendek) hanya diberikan BI kepada bank dengan agunan berkualitas tinggi untuk mencegah krisis sistemik.",
-      "(3) Benar — Pengawasan kesehatan individual setiap bank (mikroprudensial) menjadi domain utama OJK.",
-      "(4) Salah — Bank Sentral tidak berfungsi sebagai bank komersial pemberi kredit langsung bagi perusahaan swasta umum."
+      "(1) Benar — Makroprudensial menjaga stabilitas sistemik secara agregat, bukan sekadar kesehatan satu bank individual.",
+      "(2) Salah — Fungsi Lender of the Last Resort (LoLR) merupakan mandat Bank Indonesia berupa fasilitas pembiayaan likuiditas jangka pendek beragunan kepada bank yang sehat namun kesulitan likuiditas sementara.",
+      "(3) Salah — Pengawasan mikroprudensial atas tingkat kesehatan modal (CAR), likuiditas, dan tata kelola masing-masing bank secara individual merupakan kewenangan OJK.",
+      "(4) Salah — BI adalah bank-nya para bank (bankers' bank) dan tidak menyalurkan kredit komersial langsung kepada korporasi swasta non-bank."
     ]
   },
   {
@@ -2628,9 +2628,14 @@ export const CURATED_BANK_KELAS10 = [
     "prompt": "Tiga alumni SMA mendirikan usaha agensi kreatif dan sedang membandingkan risiko hukum antara Persekutuan Komanditer (CV), Firma (Fa), dan Perseroan Terbatas (PT). Tentukan Benar atau Salah pernyataan berikut!",
     "statements": [
       {
-        "text": "Pada CV, sekutu aktif (komplementer) mengelola operasional usaha dan menanggung tanggung jawab tidak terbatas hingga harta pribadi jika usaha gagal bayar utang.",
-        "answer": true,
-        "explanation": "Sekutu komplementer bertindak sebagai pengurus aktif sekaligus memikul tanggung jawab hukum tak terbatas."
+        "text": "Pada Firma (Fa), setiap sekutu memiliki tanggung jawab terbatas sehingga harta pribadi para sekutu selalu aman dari tuntutan kreditor perusahaan.",
+        "answer": false,
+        "explanation": "Firma bukan badan hukum terpisah; seluruh sekutu Firma menanggung kewajiban secara tanggung-renteng (tidak terbatas hingga harta pribadi)."
+      },
+      {
+        "text": "Pada CV, sekutu aktif (komplementer) tidak ikut mengelola operasional usaha dan tanggung jawabnya terbatas hanya sebesar modal yang disetor.",
+        "answer": false,
+        "explanation": "Pada CV, sekutu aktif (komplementer) justru mengelola operasional harian usaha dan menanggung tanggung jawab tidak terbatas hingga harta pribadi; yang terbatas adalah sekutu pasif (komanditer)."
       },
       {
         "text": "Pada CV, sekutu pasif (komanditer) hanya menyetorkan modal tanpa ikut mengurus operasional harian dan tanggung jawabnya terbatas sebesar modal yang disetor.",
@@ -2641,19 +2646,14 @@ export const CURATED_BANK_KELAS10 = [
         "text": "Pada Perseroan Terbatas (PT), terdapat pemisahan kekayaan yang tegas antara harta pribadi pemegang saham dan aset perusahaan karena PT merupakan badan hukum mandiri.",
         "answer": true,
         "explanation": "Pemisahan harta (limited liability) adalah keunggulan utama PT sehingga lebih mudah menarik investor besar."
-      },
-      {
-        "text": "Pada Firma (Fa), setiap sekutu memiliki tanggung jawab terbatas sehingga harta pribadi para sekutu selalu aman dari tuntutan kreditor perusahaan.",
-        "answer": false,
-        "explanation": "Firma bukan badan hukum terpisah; seluruh sekutu Firma menanggung kewajiban secara tanggung-renteng (tidak terbatas hingga harta pribadi)."
       }
     ],
     "formulaHint": "CV: Sekutu Aktif (tanggung jawab tak terbatas) + Sekutu Pasif (terbatas modal). Firma: tanggung-renteng tak terbatas. PT: badan hukum, tanggung jawab terbatas saham.",
     "solution": [
-      "(1) Benar — Sekutu komplementer (aktif) menjalankan perusahaan dan bertanggung jawab penuh sampai harta pribadi.",
-      "(2) Benar — Sekutu komanditer (pasif) hanya menyetor modal dengan tanggung jawab sebatas setoran modalnya.",
-      "(3) Benar — Status badan hukum PT memisahkan harta perusahaan dari kekayaan pribadi pemilik saham.",
-      "(4) Salah — Pada Firma, semua sekutu bertanggung jawab secara tanggung-renteng tidak terbatas."
+      "(1) Salah — Firma bukan badan hukum terpisah; seluruh sekutu Firma menanggung kewajiban secara tanggung-renteng (tidak terbatas hingga harta pribadi).",
+      "(2) Salah — Pada CV, sekutu aktif (komplementer) justru mengelola operasional harian usaha dan menanggung tanggung jawab tidak terbatas hingga harta pribadi; yang terbatas adalah sekutu pasif (komanditer).",
+      "(3) Benar — Sekutu komanditer menikmati tanggung jawab terbatas selama tidak melanggar aturan ikut campur pengurusan eksternal.",
+      "(4) Benar — Pemisahan harta (limited liability) adalah keunggulan utama PT sehingga lebih mudah menarik investor besar."
     ]
   },
   {
@@ -2675,6 +2675,11 @@ export const CURATED_BANK_KELAS10 = [
         "explanation": "BUMD didirikan pemerintah daerah untuk pelayanan publik lokal dan kontribusi dividen ke APBD/PAD."
       },
       {
+        "text": "Keberadaan BUMS dilarang beroperasi di Indonesia karena seluruh kegiatan perdagangan barang konsumsi wajib dimonopoli oleh pemerintah.",
+        "answer": false,
+        "explanation": "BUMS justru mitra strategis negara dalam mendorong inovasi, investasi, pajak, dan penciptaan lapangan kerja."
+      },
+      {
         "text": "Sektor BUMS dan UMKM menyumbang porsi penyerapan tenaga kerja terbesar di Indonesia sehingga menjadi tulang punggung ketahanan ekonomi domestik.",
         "answer": true,
         "explanation": "Data Kemenkop UKM/BPS menunjukkan UMKM menyerap lebih dari 96% tenaga kerja nasional dan berkontribusi >60% terhadap PDB."
@@ -2683,19 +2688,14 @@ export const CURATED_BANK_KELAS10 = [
         "text": "BUMN dapat menjalankan penugasan perintis (Public Service Obligation / PSO) seperti transportasi ke wilayah 3T yang secara komersial kurang menarik bagi swasta.",
         "answer": true,
         "explanation": "Peran agen pembangunan (agent of development) memungkinkan BUMN membuka akses logistik dan listrik hingga pelosok 3T."
-      },
-      {
-        "text": "Keberadaan BUMS dilarang beroperasi di Indonesia karena seluruh kegiatan perdagangan barang konsumsi wajib dimonopoli oleh pemerintah.",
-        "answer": false,
-        "explanation": "BUMS justru mitra strategis negara dalam mendorong inovasi, investasi, pajak, dan penciptaan lapangan kerja."
       }
     ],
     "formulaHint": "BUMN/BUMD = agen pembangunan, layanan publik & sumber APBN/PAD. BUMS/UMKM = motor pertumbuhan, inovasi, pajak & penyerapan tenaga kerja terbanyak.",
     "solution": [
-      "(1) Benar — BUMD memiliki fungsi ganda: pelayanan masyarakat daerah dan kontributor PAD.",
-      "(2) Benar — UMKM dan BUMS menyerap mayoritas angkatan kerja Indonesia dan menggerakkan PDB.",
-      "(3) Benar — Melalui skema PSO, BUMN menjangkau daerah 3T (terdepan, terluar, tertinggal) yang belum ekonomis bagi swasta murni.",
-      "(4) Salah — Sistem ekonomi Indonesia memberi ruang luas bagi BUMS untuk tumbuh berdampingan dengan BUMN dan koperasi."
+      "(1) Benar — BUMD didirikan pemerintah daerah untuk pelayanan publik lokal dan kontribusi dividen ke APBD/PAD.",
+      "(2) Salah — BUMS justru mitra strategis negara dalam mendorong inovasi, investasi, pajak, dan penciptaan lapangan kerja.",
+      "(3) Benar — Data Kemenkop UKM/BPS menunjukkan UMKM menyerap lebih dari 96% tenaga kerja nasional dan berkontribusi >60% terhadap PDB.",
+      "(4) Benar — Peran agen pembangunan (agent of development) memungkinkan BUMN membuka akses logistik dan listrik hingga pelosok 3T."
     ]
   },
   {
@@ -2877,6 +2877,11 @@ export const CURATED_BANK_KELAS10 = [
     "prompt": "Tentukan Benar atau Salah pernyataan mengenai prinsip dasar dan perangkat organisasi koperasi Indonesia menurut UU No. 25 Tahun 1992 berikut ini!",
     "statements": [
       {
+        "text": "Keanggotaan koperasi bersifat paksaan dan tertutup hanya bagi warga yang memiliki modal minimal Rp50 juta.",
+        "answer": false,
+        "explanation": "Prinsip utama koperasi adalah keanggotaan bersifat sukarela dan terbuka tanpa diskriminasi."
+      },
+      {
         "text": "Pengelolaan koperasi dilakukan secara demokratis dengan asas satu anggota satu suara (one member one vote), bukan berdasarkan besarnya modal simpanan.",
         "answer": true,
         "explanation": "Berbeda dari PT (one share one vote), hak suara anggota koperasi setara tanpa memandang besaran simpanan."
@@ -2887,22 +2892,17 @@ export const CURATED_BANK_KELAS10 = [
         "explanation": "Perangkat organisasi koperasi terdiri atas Rapat Anggota (tertinggi), Pengurus, dan Pengawas."
       },
       {
-        "text": "Keanggotaan koperasi bersifat paksaan dan tertutup hanya bagi warga yang memiliki modal minimal Rp50 juta.",
+        "text": "Pembagian Sisa Hasil Usaha (SHU) koperasi kepada anggota ditentukan semata-mata berdasarkan lamanya usia anggota, bukan berdasarkan jasa usaha dan partisipasi modal.",
         "answer": false,
-        "explanation": "Prinsip utama koperasi adalah keanggotaan bersifat sukarela dan terbuka tanpa diskriminasi."
-      },
-      {
-        "text": "Pembagian SHU kepada anggota dilakukan secara adil sebanding dengan besarnya jasa usaha (transaksi) masing-masing anggota terhadap koperasi.",
-        "answer": true,
-        "explanation": "Anggota yang aktif bertransaksi/berbelanja atau meminjam secara tertib di koperasi memperoleh jasa usaha lebih besar."
+        "explanation": "Menurut UU No. 25 Tahun 1992, pembagian SHU koperasi dilakukan secara adil sebanding dengan besarnya jasa usaha (transaksi) dan partisipasi modal masing-masing anggota."
       }
     ],
     "formulaHint": "Perangkat Koperasi: Rapat Anggota (tertinggi), Pengurus (pelaksana), Pengawas (pemeriksa). Prinsip: sukarela/terbuka, demokratis (1 anggota 1 suara), SHU sebanding jasa.",
     "solution": [
-      "(1) Benar — Demokrasi ekonomi koperasi menjamin 1 anggota 1 suara, berbeda dengan PT yang berbasis jumlah saham.",
-      "(2) Benar — Rapat Anggota memegang otoritas tertinggi dalam menentukan kebijakan umum, pengurus, pengawas, dan SHU.",
-      "(3) Salah — Keanggotaan koperasi justru bersifat sukarela dan terbuka.",
-      "(4) Benar — Proporsi SHU jasa usaha mencerminkan kontribusi nyata anggota dalam memajukan usaha koperasi."
+      "(1) Salah — Prinsip utama koperasi adalah keanggotaan bersifat sukarela dan terbuka tanpa diskriminasi.",
+      "(2) Benar — Berbeda dari PT (one share one vote), hak suara anggota koperasi setara tanpa memandang besaran simpanan.",
+      "(3) Benar — Perangkat organisasi koperasi terdiri atas Rapat Anggota (tertinggi), Pengurus, dan Pengawas.",
+      "(4) Salah — Menurut UU No. 25 Tahun 1992, pembagian SHU koperasi dilakukan secara adil sebanding dengan besarnya jasa usaha (transaksi) dan partisipasi modal masing-masing anggota."
     ]
   },
   {
@@ -3067,6 +3067,11 @@ export const CURATED_BANK_KELAS10 = [
     "prompt": "Audit akhir bulan pada sebuah pabrik minuman botol menemukan tingkat kecacatan kemasan mencapai 7%, jauh di atas batas toleransi standar mutu sebesar 2%. Evaluasilah penerapan fungsi Controlling berikut!",
     "statements": [
       {
+        "text": "Tujuan utama tindakan korektif dalam Controlling adalah semata-mata menghukum operator produksi tanpa perlu mencari akar penyebab teknis pada mesin pengemas.",
+        "answer": false,
+        "explanation": "Controlling modern bersifat konstruktif dan preventif: menemukan akar masalah (misalnya kalibrasi mesin/SOP) agar penyimpangan tidak terulang."
+      },
+      {
         "text": "Fungsi Controlling tidak dapat berjalan efektif tanpa adanya standar target (KPI) yang sebelumnya ditetapkan pada tahap Planning.",
         "answer": true,
         "explanation": "Pengawasan selalu membandingkan realisasi aktual dengan tolok ukur/standar yang dirumuskan dalam perencanaan."
@@ -3075,18 +3080,13 @@ export const CURATED_BANK_KELAS10 = [
         "text": "Tahapan utama Controlling meliputi penetapan standar, pengukuran kinerja aktual, pembandingan hasil dengan standar untuk mendeteksi deviasi, dan pelaksanaan tindakan korektif.",
         "answer": true,
         "explanation": "Keempat langkah tersebut merupakan siklus baku pengawasan manajerial."
-      },
-      {
-        "text": "Tujuan utama tindakan korektif dalam Controlling adalah semata-mata menghukum operator produksi tanpa perlu mencari akar penyebab teknis pada mesin pengemas.",
-        "answer": false,
-        "explanation": "Controlling modern bersifat konstruktif dan preventif: menemukan akar masalah (misalnya kalibrasi mesin/SOP) agar penyimpangan tidak terulang."
       }
     ],
     "formulaHint": "Controlling = Bandingkan Realisasi vs Standar (Planning) → Deteksi Deviasi → Tindakan Korektif Konstruktif.",
     "solution": [
-      "(1) Benar — Planning dan Controlling bagaikan dua sisi mata uang; standar dari perencanaan menjadi acuan pengawasan.",
-      "(2) Benar — Empat langkah sistematis Controlling memastikan penyimpangan segera terdeteksi dan diperbaiki.",
-      "(3) Salah — Pengawasan bertujuan memperbaiki proses dan mencegah kesalahan berulang, bukan sekadar menghukum tanpa solusi akar masalah."
+      "(1) Salah — Controlling modern bersifat konstruktif dan preventif: menemukan akar masalah (misalnya kalibrasi mesin/SOP) agar penyimpangan tidak terulang.",
+      "(2) Benar — Pengawasan selalu membandingkan realisasi aktual dengan tolok ukur/standar yang dirumuskan dalam perencanaan.",
+      "(3) Benar — Keempat langkah tersebut merupakan siklus baku pengawasan manajerial."
     ]
   },
   {
@@ -3258,32 +3258,32 @@ export const CURATED_BANK_KELAS10 = [
     "prompt": "Tentukan Benar atau Salah pernyataan mengenai karakteristik tata kelola dan operasional Bank Syariah dibandingkan Bank Konvensional berikut ini!",
     "statements": [
       {
-        "text": "Pada pembiayaan bagi hasil bank syariah, nominal imbal hasil yang diterima bank berfluktuasi mengikuti keuntungan riil usaha nasabah sesuai nisbah, bukan persentase tetap dari pokok pinjaman.",
-        "answer": true,
-        "explanation": "Sistem bagi hasil (profit and loss sharing) mengaitkan imbal hasil langsung pada produktivitas sektor riil."
-      },
-      {
-        "text": "Setiap Bank Syariah di Indonesia wajib memiliki Dewan Pengawas Syariah (DPS) yang direkomendasikan oleh DSN-MUI untuk memastikan seluruh produk dan operasional mematuhi prinsip syariah.",
-        "answer": true,
-        "explanation": "Keberadaan DPS adalah pembeda tata kelola struktural bank syariah dari bank konvensional."
-      },
-      {
-        "text": "Bank Syariah hanya menyalurkan pembiayaan kepada usaha yang halal secara objek dan prosesnya, serta dilarang membiayai kegiatan perjudian atau minuman keras.",
-        "answer": true,
-        "explanation": "Filter kehalalan (halal screening) adalah syarat mutlak penyaluran dana bank syariah."
+        "text": "Pada pembiayaan bagi hasil bank syariah, nominal imbal hasil yang diterima bank bersifat tetap (fixed) setiap bulan berdasarkan persentase bunga pokok pinjaman tanpa melihat laba/rugi usaha nasabah.",
+        "answer": false,
+        "explanation": "Pada pembiayaan bagi hasil syariah (mudharabah/musyarakah), nominal imbal hasil berfluktuasi mengikuti keuntungan riil usaha nasabah sesuai nisbah yang disepakati, bukan bunga tetap."
       },
       {
         "text": "Simpanan nasabah pada Bank Syariah tidak dapat dijamin oleh Lembaga Penjamin Simpanan (LPS) karena tidak menggunakan skema bunga konvensional.",
         "answer": false,
         "explanation": "LPS menjamin simpanan baik di Bank Konvensional maupun Bank Syariah (berbasis wadiah/mudharabah) sesuai ketentuan penjaminan syariah."
+      },
+      {
+        "text": "Bank Syariah diperbolehkan menyalurkan pembiayaan kepada segala jenis usaha komersial termasuk usaha perjudian atau minuman keras asalkan menghasilkan keuntungan besar.",
+        "answer": false,
+        "explanation": "Bank Syariah wajib mematuhi prinsip halal pada objek maupun proses usaha dan dilarang keras membiayai kegiatan haram seperti perjudian atau minuman keras."
+      },
+      {
+        "text": "Setiap Bank Syariah di Indonesia wajib memiliki Dewan Pengawas Syariah (DPS) yang direkomendasikan oleh DSN-MUI untuk memastikan seluruh produk dan operasional mematuhi prinsip syariah.",
+        "answer": true,
+        "explanation": "Keberadaan DPS adalah pembeda tata kelola struktural bank syariah dari bank konvensional."
       }
     ],
     "formulaHint": "Ciri Bank Syariah: bebas riba/gharar/maysir, berbasis aset/sektor riil & bagi hasil, wajib ada DPS (DSN-MUI), tetap diawasi OJK & dijamin LPS.",
     "solution": [
-      "(1) Benar — Besar imbal hasil bagi hasil mengikuti laba aktual usaha yang dibiayai berdasarkan nisbah kesepakatan.",
-      "(2) Benar — Dewan Pengawas Syariah (DPS) mengawal kesesuaian akad dan operasional terhadap fatwa DSN-MUI.",
-      "(3) Benar — Penyaluran dana wajib memenuhi aspek halal dan thayyib (baik serta bermanfaat bagi masyarakat).",
-      "(4) Salah — LPS menjamin simpanan nasabah Bank Syariah sebagaimana Bank Konvensional hingga Rp2 miliar per nasabah per bank."
+      "(1) Salah — Pada pembiayaan bagi hasil syariah (mudharabah/musyarakah), nominal imbal hasil berfluktuasi mengikuti keuntungan riil usaha nasabah sesuai nisbah yang disepakati, bukan bunga tetap.",
+      "(2) Salah — LPS menjamin simpanan baik di Bank Konvensional maupun Bank Syariah (berbasis wadiah/mudharabah) sesuai ketentuan penjaminan syariah.",
+      "(3) Salah — Bank Syariah wajib mematuhi prinsip halal pada objek maupun proses usaha dan dilarang keras membiayai kegiatan haram seperti perjudian atau minuman keras.",
+      "(4) Benar — Keberadaan DPS adalah pembeda tata kelola struktural bank syariah dari bank konvensional."
     ]
   },
   {

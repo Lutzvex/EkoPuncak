@@ -6,7 +6,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
   EK.config = {
     APP_NAME: 'EkoPuncak',
-    VERSION: '1.5.4',
+    VERSION: '1.5.5',
     STATE_VERSION: 'v3_clean_zero',
 
     /* Setiap level membutuhkan 500 XP. Gelar berganti setiap 2 level. */

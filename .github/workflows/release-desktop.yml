@@ -29,13 +29,14 @@ jobs:
           Rilis resmi **EkoPuncak — Platform Belajar & Gamifikasi Ekonomi SMA (Kelas 10–12)** untuk Windows, macOS, Linux, dan Android.
 
           ### Pembaruan Utama ${{ github.ref_name }}
+          - **Lintas Platform (Web, Desktop, & Mobile):**
+            - **Perbaikan Penuh Pilihan Ganda Kompleks (PGK / Multi-Jawaban):** Deteksi otomatis multi-jawaban di Mode Naik Gunung & Bank Soal HOTS (Latihan, Tryout, dan Kilat), pemilihan checkbox multi-opsi, penyimpanan utuh lintas nomor, serta koreksi tepat himpunan kunci tanpa fallback keliru ke opsi `A`.
+            - **Pengacakan Stabil & Variasi Tabel Benar/Salah:** Pengacakan urutan pernyataan (*Fisher-Yates*) yang stabil per sesi di Mode Naik Gunung, Bank Soal HOTS, dan Adaptif AI — lengkap dengan pemecahan pola monoton `Benar, Benar, Benar, Salah` di dataset soal maupun prompt generator Adaptif AI.
+            - **Navigasi Nomor CBT Otomatis Hijau & Batal Pilih (*Toggle Deselect*):** Kotak navigasi nomor langsung berubah hijau solid saat jawaban dipilih; mendukung batal pilih pada PG tunggal, PGK, dan Tabel Benar/Salah yang langsung mengembalikan warna kotak nomor ke netral dan menonaktifkan tombol *Periksa Jawaban* saat kosong.
           - **Mobile (Android & iOS):**
-            - **Jalur Pendakian Berliku (*Winding S-Curve Path*):** Layar detail gunung kini memakai 1 banner gunung *sticky* berwarna penuh, node Pos 3D taktil dengan balon `"MULAI"` 60 FPS, peti hadiah puncak di ujung jalur, node ringkasan materi, dan maskot Raka interaktif di tepi jalur.
-            - **Bank Soal HOTS Mode Fokus & Perbaikan Diagram Alur:** Header & bilah navigasi tersembunyi penuh saat mengerjakan soal, perbaikan render diagram alur (termasuk Siklus Akuntansi `12.01.03`), serta kerapian kartu sub-bab.
-            - **Tutorial Pengguna Baru & Izin Runtime:** Tur interaktif 5 langkah bersama Raka (dapat diulang dari **Pengaturan → Bantuan & FAQ**), permintaan izin notifikasi Android 13+ (`POST_NOTIFICATIONS`) + status izin jujur, dan alur izin mikrofon *just-in-time* di EkoTutor AI.
-            - **Aktivitas 7 Hari Api Dinamis & Perbaikan Widget Android:** Kontras api padam vs menyala + pita kapsul hari beruntun di Beranda, serta perbaikan *pinning* Widget Raka lengkap dengan panduan pasang manual ramah Xiaomi HyperOS / MIUI.
+            - **Perbaikan Kuis, Materi, & Tata Letak Layar Bawah:** Perbaikan tombol *Periksa Jawaban* & *Kumpulkan Skor*, warna aksen opsi terpilih sebelum dikoreksi yang jelas, interpolasi dinamis jumlah video Materi, *safe-area padding* layar bawah, ruang peti hadiah jalur gunung, serta pembersihan cincin border luar avatar di header Beranda.
           - **Desktop (Electron — Windows, macOS, Linux):**
-            - **Sinkronisasi Web `v1.5.4` & *Splash-Screen Auto-Updater*:** Pembaruan otomatis bergaya aplikasi industri dengan *differential update* via GitHub Releases (`latest.yml` & `.blockmap`) serta fallback aman offline 4 detik.
+            - **Sinkronisasi Web `v1.5.5` & *Splash-Screen Auto-Updater*:** Seluruh peningkatan kuis PGK, Tabel Benar/Salah, dan Navigasi Nomor CBT ikut tersinkronisasi penuh bersama pembaruan otomatis via GitHub Releases (`latest.yml` & `.blockmap`).
 
           ### Panduan Instalasi Singkat
           - **Windows (`EkoPuncak-Setup-Windows.exe`):** Jika muncul peringatan *Windows protected your PC (SmartScreen)* karena rilis independen belum menggunakan sertifikat komersial, klik **More info** lalu pilih **Run anyway**. Pembaruan berikutnya akan terpasang otomatis lewat *Splash-Screen Auto-Updater*.

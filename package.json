@@ -1,6 +1,6 @@
 {
   "name": "ekopuncak-web",
-  "version": "1.5.4",
+  "version": "1.5.5",
   "private": true,
   "description": "EkoPuncak — Platform Gamifikasi & Kurikulum Ekonomi SMA dengan Soluna 3D AI Study Buddy",
   "scripts": {

@@ -3,14 +3,14 @@
     "name": "EkoPuncak",
     "slug": "ekopuncak-mobile",
     "scheme": "ekopuncak",
-    "version": "1.5.4",
+    "version": "1.5.5",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.ekopuncak.app",
-      "buildNumber": "8",
+      "buildNumber": "9",
       "infoPlist": {
         "NSPhotoLibraryUsageDescription": "EkoPuncak memerlukan akses galeri foto untuk memilih foto profil Pendaki dan mengunggah foto soal Ekonomi ke EkoTutor AI.",
         "NSCameraUsageDescription": "EkoPuncak memerlukan akses kamera untuk memotret soal Ekonomi yang ingin dibahas bersama EkoTutor AI atau mengambil foto avatar Pendaki.",
@@ -23,7 +23,7 @@
     },
     "android": {
       "package": "com.ekopuncak.app",
-      "versionCode": 8,
+      "versionCode": 9,
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",

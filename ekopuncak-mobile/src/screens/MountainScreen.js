@@ -121,7 +121,7 @@ export default function MountainScreen({ navigation, embedded = false }) {
   const insets = useSafeAreaInsets();
   const androidTop = Platform.OS === 'android' ? (StatusBar.currentHeight || 28) : 0;
   const topHeaderPad = embedded ? 12 : Math.max(insets.top, androidTop, 20) + 8;
-  const bottomScrollPad = Math.max(insets.bottom, 16) + 96;
+  const bottomScrollPad = Math.max(insets.bottom, 16) + 124;
 
   const [activeMountainId, setActiveMountainId] = useState(null);
   const [filterMode, setFilterMode] = useState('all');
@@ -235,18 +235,25 @@ export default function MountainScreen({ navigation, embedded = false }) {
   const swAccumRef = useRef(0);
 
   useEffect(() => {
-    if (!swRunning) return undefined;
-    swStartRef.current = Date.now();
+    if (!swRunning || quizOpen) return undefined;
+    if (!swStartRef.current) {
+      swStartRef.current = Date.now();
+    }
     const id = setInterval(() => {
-      setSwElapsedMs(swAccumRef.current + (Date.now() - swStartRef.current));
-    }, 60);
+      if (swStartRef.current) {
+        setSwElapsedMs(swAccumRef.current + (Date.now() - swStartRef.current));
+      }
+    }, 100);
     return () => clearInterval(id);
-  }, [swRunning]);
+  }, [swRunning, quizOpen]);
 
   const handleToggleStopwatch = () => {
     if (hapticsOn) triggerHaptic('selection');
     if (swRunning) {
-      swAccumRef.current += Date.now() - swStartRef.current;
+      if (swStartRef.current) {
+        swAccumRef.current += Date.now() - swStartRef.current;
+        swStartRef.current = 0;
+      }
       setSwElapsedMs(swAccumRef.current);
       setSwRunning(false);
     } else {
@@ -258,6 +265,7 @@ export default function MountainScreen({ navigation, embedded = false }) {
   const handleResetStopwatch = () => {
     if (hapticsOn) triggerHaptic('selection');
     setSwRunning(false);
+    swStartRef.current = 0;
     swAccumRef.current = 0;
     setSwElapsedMs(0);
   };
@@ -430,10 +438,18 @@ export default function MountainScreen({ navigation, embedded = false }) {
     [swRunning, hapticsOn, bgmOn, state?.seenQuestionIds, state?.user?.id, state?.user?.email, state?.user?.name, userGrade]
   );
 
+  const translatedQuizQuestions = useMemo(
+    () => quizQuestions.map((q) => translateQuestionObject(q, { lang: languageCode, autoQueue: true })),
+    [quizQuestions, languageCode, trTick]
+  );
+
   const handleFinishPosQuiz = useCallback(
     (score, total, answeredIds = [], meta = {}) => {
       if (swRunning) {
-        swAccumRef.current += Date.now() - swStartRef.current;
+        if (swStartRef.current) {
+          swAccumRef.current += Date.now() - swStartRef.current;
+          swStartRef.current = 0;
+        }
         setSwElapsedMs(swAccumRef.current);
         setSwRunning(false);
       }
@@ -641,7 +657,7 @@ export default function MountainScreen({ navigation, embedded = false }) {
           loading={quizLoading}
           title={`${activeMountain.name} • ${t('mtn.posNodeLabel', { pos: quizPosNode?.index || 1 })}`}
           subtitle={`${t('common.gradeLabel', { grade: userGrade })} • Lv.${activeMountain.difficultyTier} (${localizeBloomLabel(activeMountain.bloomRange, t)})`}
-          questions={quizQuestions.map((q) => translateQuestionObject(q, { lang: languageCode, autoQueue: true }))}
+          questions={translatedQuizQuestions}
           maxOxygen={maxO2}
           hapticsEnabled={hapticsOn}
           showAudioControls
@@ -650,6 +666,7 @@ export default function MountainScreen({ navigation, embedded = false }) {
           onToggleSfx={handleToggleSfx}
           onToggleBgm={() => handleToggleBgm(activeMountain.level)}
           finishBanner={finishRewardBanner}
+          finishStepLabel="Selesaikan Pos"
           finishPrimaryLabel={
             lastPosResult?.isSummitPass && lastPosResult?.passed
               ? getDynamicText('mtn:openPassport', 'Buka Paspor Puncak!', { lang: languageCode, autoQueue: true })
@@ -660,6 +677,11 @@ export default function MountainScreen({ navigation, embedded = false }) {
           onRetry={() => loadPosQuestionsAndOpen(activeMountain, quizPosNode, { isRetry: true })}
           onReviewWithTutor={handleReviewWrongWithTutor}
           onClose={() => {
+            if (swRunning && swStartRef.current) {
+              swAccumRef.current += Date.now() - swStartRef.current;
+              swStartRef.current = 0;
+              setSwElapsedMs(swAccumRef.current);
+            }
             setQuizOpen(false);
             setSwRunning(false);
           }}

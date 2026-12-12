@@ -569,8 +569,13 @@ const RAKA_MASCOT = Object.freeze({
       const q = item && item.question ? item.question : item;
       if (!q) return;
       const opts = Array.isArray(q.options) ? q.options : (Array.isArray(q.opts) ? q.opts : []);
-      const ci = q.correct_index !== undefined ? Number(q.correct_index) : Number(q.a);
-      const pi = Number(item.pickedIndex);
+      const isMatrix = q.questionType === 'matrix_tf' || q.question_type === 'true_false_table';
+      const isMulti =
+        !isMatrix &&
+        (q.questionType === 'multi_select' ||
+          q.question_type === 'multi_select' ||
+          Array.isArray(q.correctIndices) ||
+          Array.isArray(q.correctAnswers));
       const srcLine =
         q.source_type === 'official_archive' && q.source_label
           ? ` (Sumber: ${q.source_label})`
@@ -578,9 +583,29 @@ const RAKA_MASCOT = Object.freeze({
           ? ` (Latihan Hitungan Dinamis Lv.${q.difficulty_level || 1})`
           : '';
       lines.push(`**Soal ${idx + 1}${srcLine}:**`);
-      lines.push(String(q.question_text || q.q || '').trim());
-      lines.push(`- Pilihanku: ${LETTERS[pi] || '?'}. ${opts[pi] || '-'}`);
-      lines.push(`- Jawaban Benar: ${LETTERS[ci] || '?'}. ${opts[ci] || '-'}`);
+      lines.push(String(q.prompt || q.question_text || q.stem || q.q || '').trim());
+      if (isMatrix) {
+        const stmts = Array.isArray(q.statements) ? q.statements : [];
+        const keyStr = stmts.map((s, si) => `(${si + 1}) ${(typeof s.answer === 'boolean' ? s.answer : Boolean(s.isTrue)) ? 'Benar' : 'Salah'}`).join(', ');
+        lines.push(`- Format: Tabel Benar/Salah`);
+        if (keyStr) lines.push(`- Kunci Jawaban: ${keyStr}`);
+      } else if (isMulti) {
+        const pickedList = Array.isArray(item.pickedIndex) ? item.pickedIndex : [];
+        const expectedList = Array.isArray(q.correctIndices)
+          ? q.correctIndices
+          : Array.isArray(q.correctAnswers)
+            ? q.correctAnswers
+            : [];
+        const pickedText = pickedList.length ? pickedList.map((i) => `${LETTERS[i] || '?'}. ${opts[i] || '-'}`).join(' | ') : '-';
+        const keyText = expectedList.length ? expectedList.map((i) => `${LETTERS[i] || '?'}. ${opts[i] || '-'}`).join(' | ') : '-';
+        lines.push(`- Pilihanku (PGK): ${pickedText}`);
+        lines.push(`- Jawaban Benar (PGK): ${keyText}`);
+      } else {
+        const ci = q.answerIndex !== undefined ? Number(q.answerIndex) : (q.correct_index !== undefined ? Number(q.correct_index) : Number(q.a));
+        const pi = Number(item.pickedIndex);
+        lines.push(`- Pilihanku: ${LETTERS[pi] || '?'}. ${opts[pi] || '-'}`);
+        lines.push(`- Jawaban Benar: ${LETTERS[ci] || '?'}. ${opts[ci] || '-'}`);
+      }
       lines.push('');
     });
     return lines.join('\n').trim();

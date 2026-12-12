@@ -1380,7 +1380,8 @@ EK.data = EK.data || {};
 ATURAN MUTLAK:
 1. Keluarkan HANYA JSON Array valid berisi tepat ${Math.min(5, missing.length)} objek soal tanpa markdown tambahan.
 2. Setiap soal WAJIB memiliki skenario kasus, angka perhitungan, tabel, kurva, atau jurnal akuntansi BERBEDA — DILARANG memakai kalimat template berulang.
-3. Setiap soal wajib memiliki 5 opsi jawaban ("opts") tanpa prefix "A.", "correctIndex" 0..4, "formulaHint", dan "explanation" langkah demi langkah.`;
+3. Setiap soal wajib memiliki 5 opsi jawaban ("opts") tanpa prefix "A.", "correctIndex" 0..4, "formulaHint", dan "explanation" langkah demi langkah.
+4. ATURAN TABEL BENAR/SALAH (true_false_table / matrix_tf): DILARANG memakai pola berulang Benar, Benar, Benar, Salah (B-B-B-S) — wajib mengacak jumlah dan posisi kunci Benar/Salah secara variatif (mis. S-B-S-B, B-S-S-B, S-S-B-B, S-B-B-S, atau B-S-S-S).`;
 
     const batchSlice = missing.slice(0, 5);
     const userPrompt = `Susun batch ${batchSlice.length} soal HOTS unik untuk Ekonomi Kelas ${subMeta.grade}:
@@ -1512,7 +1513,8 @@ ATURAN KETAT:
 1. Keluarkan HANYA objek JSON valid tanpa teks pengantar/penutup.
 2. Soal WAJIB 100% akurat matematis dan sesuai kurikulum Ekonomi SMA Indonesia.
 3. JANGAN pernah membuat kalimat template generik. Berikan skenario kasus/data numerik/siklus akuntansi nyata.
-4. Opsi jawaban ("opts") tepat 5 string (A–E) tanpa prefix "A.", dan sertakan pembahasan langkah demi langkah ("explanation").`;
+4. Opsi jawaban ("opts") tepat 5 string (A–E) tanpa prefix "A.", dan sertakan pembahasan langkah demi langkah ("explanation").
+5. ATURAN TABEL BENAR/SALAH (true_false_table / matrix_tf): Jika menyusun soal Tabel Benar/Salah, DILARANG memakai pola berulang Benar, Benar, Benar, Salah (B-B-B-S) — wajib mengacak jumlah dan posisi kunci Benar/Salah secara variatif (mis. S-B-S-B, B-S-S-B, S-S-B-B, S-B-B-S, atau B-S-S-S).`;
 
       const userPrompt = `Susun 1 soal HOTS unik Nomor #${idx} Ekonomi Kelas ${subMeta.grade}:
 - Kode Sub-Bab: (${subchapterCode}) — ${subMeta.title}

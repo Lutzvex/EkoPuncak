@@ -4033,11 +4033,16 @@ export function SyncStateProvider({ children }) {
       );
 
       if (cloudRows.length) {
-        try {
-          await supabase.from(TABLES.userQuestionAttempts).upsert(cloudRows, { onConflict: 'id' });
-        } catch (e) {}
+        // Non-blocking background sync so score & explanation recap opens instantly even on slow/offline networks
+        void (async () => {
+          try {
+            await supabase.from(TABLES.userQuestionAttempts).upsert(cloudRows, { onConflict: 'id' });
+          } catch (e) {}
+          refreshLeaderboard();
+        })();
+      } else {
+        refreshLeaderboard();
       }
-      refreshLeaderboard();
       return { xpGain: totalXp };
     },
     [refreshLeaderboard, updateState]
@@ -4233,36 +4238,41 @@ export function SyncStateProvider({ children }) {
       );
 
       if (uid) {
-        if (cloudAttemptRows.length) {
+        // Non-blocking background cloud upsert so HOTS result recap renders immediately without network stall
+        void (async () => {
+          if (cloudAttemptRows.length) {
+            try {
+              await supabase.from(TABLES.userQuestionAttempts).upsert(cloudAttemptRows, { onConflict: 'id' });
+            } catch (e) {}
+          }
           try {
-            await supabase.from(TABLES.userQuestionAttempts).upsert(cloudAttemptRows, { onConflict: 'id' });
+            await supabase.from(TABLES.subchapterResults).upsert(
+              {
+                id: `${uid}::${subchapterCode}`,
+                user_id: uid,
+                subchapter_code: subchapterCode,
+                package_code: resultSummary.packageCode,
+                grade_level: g,
+                mode: cleanMode,
+                total_questions: total,
+                correct_count: correctCount,
+                wrong_count: wrongCount,
+                unanswered_count: unansweredCount,
+                score_percent: scorePercent,
+                best_score_percent: bestScorePercent,
+                xp_earned: totalUniqueXpFromSub,
+                duration_sec: elapsedSec,
+                completed_at: nowIso,
+                updated_at: nowIso,
+              },
+              { onConflict: 'id' }
+            );
           } catch (e) {}
-        }
-        try {
-          await supabase.from(TABLES.subchapterResults).upsert(
-            {
-              id: `${uid}::${subchapterCode}`,
-              user_id: uid,
-              subchapter_code: subchapterCode,
-              package_code: resultSummary.packageCode,
-              grade_level: g,
-              mode: cleanMode,
-              total_questions: total,
-              correct_count: correctCount,
-              wrong_count: wrongCount,
-              unanswered_count: unansweredCount,
-              score_percent: scorePercent,
-              best_score_percent: bestScorePercent,
-              xp_earned: totalUniqueXpFromSub,
-              duration_sec: elapsedSec,
-              completed_at: nowIso,
-              updated_at: nowIso,
-            },
-            { onConflict: 'id' }
-          );
-        } catch (e) {}
+          refreshLeaderboard();
+        })();
+      } else {
+        refreshLeaderboard();
       }
-      refreshLeaderboard();
       return resultSummary;
     },
     [getCurrentGrade, refreshLeaderboard, updateState]

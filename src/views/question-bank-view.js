@@ -204,6 +204,7 @@ EK.views = EK.views || {};
           subCode,
           mode: ws.mode || 'latihan',
           lastIndex: Number(ws.qIndex) || 1,
+          tfShuffleSeed: ws.tfShuffleSeed || null,
           pendingOptions: ws.pendingOptions && typeof ws.pendingOptions === 'object' ? ws.pendingOptions : {},
           examAnswers: ws.examAnswers && typeof ws.examAnswers === 'object' ? ws.examAnswers : {},
           answeredMap,
@@ -238,6 +239,7 @@ EK.views = EK.views || {};
           subCode: ws.subMeta.code,
           grade: Number(ws.subMeta.grade) || getMyGrade(),
           sourceFilter: ws.sourceFilter || 'all',
+          tfShuffleSeed: ws.tfShuffleSeed || null,
           questionIndices: Array.isArray(ws.questionIndices) ? ws.questionIndices : [],
           mixedRefs,
           qIndex: Number(ws.qIndex) || 1,
@@ -274,6 +276,7 @@ EK.views = EK.views || {};
 
         let subMeta = null;
         const loadedItems = {};
+        const restoredSeed = saved.tfShuffleSeed || null;
         if (saved.isMixedTryout) {
           const refs = Array.isArray(saved.mixedRefs) ? saved.mixedRefs : [];
           if (!refs.length) {
@@ -285,7 +288,10 @@ EK.views = EK.views || {};
               ? bank.getInstantQuestion(ref.sub, ref.idx)
               : bank.generateParametricHotsQuestion(ref.sub, ref.idx);
             if (rawItem) {
-              loadedItems[ref.slot] = { ...rawItem, _origSubCode: ref.sub, _origQIdx: ref.idx };
+              const baseItem = { ...rawItem, _origSubCode: ref.sub, _origQIdx: ref.idx };
+              loadedItems[ref.slot] = restoredSeed
+                ? shuffleMatrixItemOnce(baseItem, `${restoredSeed}|slot:${ref.slot}|${rawItem.id || `${ref.sub}#${ref.idx}`}`)
+                : baseItem;
             }
           });
           subMeta = {
@@ -317,6 +323,7 @@ EK.views = EK.views || {};
           subMeta,
           mode: 'tryout',
           sourceFilter: saved.sourceFilter || 'all',
+          tfShuffleSeed: restoredSeed,
           questionIndices: activeIndices,
           qIndex: restoredQIndex,
           startedAt: Number(saved.startedAt) || now,
@@ -326,6 +333,7 @@ EK.views = EK.views || {};
           errorMsg: '',
           loadedItems,
           pendingOption: null,
+          pendingOptions: {},
           checked: {},
           evaluations: {},
           examAnswers: saved.examAnswers && typeof saved.examAnswers === 'object' ? { ...saved.examAnswers } : {},
@@ -548,17 +556,94 @@ EK.views = EK.views || {};
       return { isValid: true, isCorrect: ok, scoreRatio: ok ? 1 : 0, selectedOption: sel, answerPayload: sel, summary: '' };
     }
 
+    function resolveBankQType(qItem) {
+      if (!qItem || typeof qItem !== 'object') return 'mcq';
+      const rawQt = String(qItem.questionType || qItem.question_type || qItem.type || '').trim().toLowerCase();
+      if (rawQt === 'matrix_tf' || rawQt === 'true_false_table') return 'true_false_table';
+      if (
+        rawQt === 'multi_select' ||
+        rawQt === 'pgk' ||
+        rawQt === 'multiple_select' ||
+        (Array.isArray(qItem.correctIndices) && qItem.correctIndices.length > 0) ||
+        (Array.isArray(qItem.correctAnswers) && qItem.correctAnswers.length > 0)
+      ) {
+        return 'multi_select';
+      }
+      return qItem.question_type || 'mcq';
+    }
+
     function isAnswerReady(qItem, ans) {
-      if (!qItem) return false;
-      const qType = qItem.question_type || 'mcq';
+      if (!qItem || ans === null || ans === undefined || ans === '') return false;
+      const qType = resolveBankQType(qItem);
       if (qType === 'true_false_table') {
         const stmts = Array.isArray(qItem.statements) ? qItem.statements : [];
-        return Array.isArray(ans) && ans.length === stmts.length && ans.every((v) => typeof v === 'boolean');
+        return stmts.length > 0 && Array.isArray(ans) && ans.length === stmts.length && ans.every((v) => typeof v === 'boolean');
       }
       if (qType === 'multi_select') {
-        return Array.isArray(ans) && ans.length > 0;
+        return Array.isArray(ans) && ans.length > 0 && ans.every((n) => Number.isInteger(Number(n)) && Number(n) >= 0);
       }
-      return ans !== null && ans !== undefined && !Number.isNaN(Number(ans));
+      if (Array.isArray(ans) || typeof ans === 'object' || typeof ans === 'boolean') return false;
+      const num = Number(ans);
+      return Number.isInteger(num) && num >= 0;
+    }
+
+    function makeSessionShuffleSeed() {
+      return `s_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+    }
+
+    function createLocalSeededRng(seedStr) {
+      let h = 2166136261 >>> 0;
+      const s = String(seedStr || '');
+      for (let i = 0; i < s.length; i += 1) {
+        h ^= s.charCodeAt(i);
+        h = Math.imul(h, 16777619) >>> 0;
+      }
+      let a = (h || 0x9e3779b9) >>> 0;
+      return function nextRand() {
+        a = (a + 0x6d2b79f5) >>> 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function shuffleMatrixItemOnce(rawItem, seedKey = null) {
+      if (!rawItem || typeof rawItem !== 'object') return rawItem;
+      if (resolveBankQType(rawItem) !== 'true_false_table') return rawItem;
+      if (!Array.isArray(rawItem.statements) || rawItem.statements.length < 2) return rawItem;
+      const cleanSeed = seedKey !== null && seedKey !== undefined && String(seedKey).trim() ? String(seedKey).trim() : null;
+      if (rawItem._tfShuffled && (!cleanSeed || rawItem._tfSeed === cleanSeed)) return rawItem;
+      const mtnEng = EK.mountainQuestionEngine || (EK.utils && EK.utils.mountainQuestionEngine);
+      if (mtnEng && typeof mtnEng.shuffleMatrixStatements === 'function') {
+        return mtnEng.shuffleMatrixStatements(rawItem, cleanSeed);
+      }
+      const rng = cleanSeed ? createLocalSeededRng(cleanSeed) : Math.random;
+      const arr = rawItem.statements.map((st) => ({ ...st }));
+      const origTexts = arr.map((s) => s.text);
+      for (let i = arr.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(rng() * (i + 1));
+        const tmp = arr[i];
+        arr[i] = arr[j];
+        arr[j] = tmp;
+      }
+      if (arr.length >= 3 && arr.every((s, i) => s.text === origTexts[i])) {
+        arr.push(arr.shift());
+      }
+      const rebuiltSteps = arr.map((st, idx) => {
+        const ans = typeof st.answer === 'boolean' ? st.answer : Boolean(st.isTrue);
+        const rawExp = String(st.explanation || st.text || '').trim().replace(/^(?:Benar|Salah|Tepat)[!.:—\-\s]+/i, '');
+        return `(${idx + 1}) ${ans ? 'Benar' : 'Salah'} — ${rawExp}`;
+      });
+      const rebuiltText = rebuiltSteps.join('\n');
+      return {
+        ...rawItem,
+        statements: arr,
+        solution: rebuiltSteps,
+        explanation: rebuiltText,
+        exp: rebuiltText,
+        _tfShuffled: true,
+        ...(cleanSeed ? { _tfSeed: cleanSeed } : {}),
+      };
     }
 
     function openMixedTryoutWorkspace(opts = {}) {
@@ -575,11 +660,19 @@ EK.views = EK.views || {};
       }
       stopTimer();
       uiState.screen = 'workspace';
+      const sessionSeed = makeSessionShuffleSeed();
       const loadedItems = {};
       const indices = [];
       pool.forEach((item, idx) => {
         const slot = idx + 1;
-        loadedItems[slot] = { ...item, _origSubCode: item.subchapterCode || item.subchapter_code, _origQIdx: item.questionIndex };
+        loadedItems[slot] = shuffleMatrixItemOnce(
+          {
+            ...item,
+            _origSubCode: item.subchapterCode || item.subchapter_code,
+            _origQIdx: item.questionIndex,
+          },
+          `${sessionSeed}|slot:${slot}|${item.id || slot}`
+        );
         indices.push(slot);
       });
       const pseudoSub = {
@@ -597,6 +690,7 @@ EK.views = EK.views || {};
         subMeta: pseudoSub,
         mode: 'tryout',
         sourceFilter: srcFilter,
+        tfShuffleSeed: sessionSeed,
         questionIndices: indices,
         qIndex: 1,
         startedAt: nowMs,
@@ -606,6 +700,7 @@ EK.views = EK.views || {};
         errorMsg: '',
         loadedItems,
         pendingOption: null,
+        pendingOptions: {},
         checked: {},
         evaluations: {},
         examAnswers: {},
@@ -671,6 +766,20 @@ EK.views = EK.views || {};
       }
 
       const mergedAttempts = freshReset ? {} : (store.getQuestionAttempts()[subCode] || {});
+      const hasLegacyAttemptsWithoutSeed =
+        !freshReset &&
+        !(savedDraft && savedDraft.tfShuffleSeed) &&
+        Object.values(mergedAttempts).some(
+          (att) => att && att.selected !== null && att.selected !== undefined && Number(att.selected) >= 0
+        );
+      const sessionSeed = freshReset
+        ? makeSessionShuffleSeed()
+        : (savedDraft && savedDraft.tfShuffleSeed)
+          ? savedDraft.tfShuffleSeed
+          : hasLegacyAttemptsWithoutSeed
+            ? null
+            : makeSessionShuffleSeed();
+
       if (!freshReset && !retryWrongQueue) {
         activeIndices.forEach((idx) => {
           const att = mergedAttempts[String(idx)];
@@ -679,9 +788,12 @@ EK.views = EK.views || {};
             const payload = att.answerPayload !== undefined && att.answerPayload !== null
               ? att.answerPayload
               : Number(att.selected);
-            const qObj = typeof bank.getInstantQuestion === 'function'
+            const rawQObj = typeof bank.getInstantQuestion === 'function'
               ? bank.getInstantQuestion(subCode, idx)
               : bank.generateParametricHotsQuestion(subCode, idx);
+            const qObj = rawQObj && sessionSeed
+              ? shuffleMatrixItemOnce(rawQObj, `${sessionSeed}|${subCode}#${idx}`)
+              : rawQObj;
             if (qObj) {
               const ev = evaluateAns(qObj, payload);
               if (ev && ev.isValid) restoredEvaluations[idx] = ev;
@@ -755,6 +867,7 @@ EK.views = EK.views || {};
         subMeta,
         mode: savedResult && opts.openResult ? (savedResult.mode || mode) : mode,
         sourceFilter: srcFilter,
+        tfShuffleSeed: sessionSeed,
         questionIndices: activeIndices,
         qIndex: startIdx,
         startedAt: nowMs,
@@ -848,7 +961,12 @@ EK.views = EK.views || {};
         rawItem = typeof bank.getInstantQuestion === 'function'
           ? bank.getInstantQuestion(subCode, idx)
           : bank.generateParametricHotsQuestion(subCode, idx);
-        if (ws && ws.subMeta.code === subCode && rawItem) ws.loadedItems[idx] = rawItem;
+        if (ws && ws.subMeta.code === subCode && rawItem) {
+          const seedKey = ws.tfShuffleSeed ? `${ws.tfShuffleSeed}|${subCode}#${idx}` : null;
+          const prepared = seedKey ? shuffleMatrixItemOnce(rawItem, seedKey) : rawItem;
+          ws.loadedItems[idx] = prepared;
+          rawItem = prepared;
+        }
       }
       return rawItem || null;
     }
@@ -858,10 +976,7 @@ EK.views = EK.views || {};
       if (!ws) return;
       const targetIdx = ws.qIndex;
       if (!ws.loadedItems[targetIdx]) {
-        const rawItem = typeof bank.getInstantQuestion === 'function'
-          ? bank.getInstantQuestion(ws.subMeta.code, targetIdx)
-          : bank.generateParametricHotsQuestion(ws.subMeta.code, targetIdx);
-        ws.loadedItems[targetIdx] = rawItem;
+        getQuestionSync(ws.subMeta.code, targetIdx);
       }
       ws.loading = false;
       ws.errorMsg = '';
@@ -873,7 +988,11 @@ EK.views = EK.views || {};
       const ws = uiState.ws;
       if (!ws) return;
       if (ws.isMixedTryout) {
-        ws.pendingOption = ws.examAnswers[ws.qIndex] !== undefined ? ws.examAnswers[ws.qIndex] : null;
+        if (ws.mode === 'latihan' && ws.pendingOptions && ws.pendingOptions[ws.qIndex] !== undefined) {
+          ws.pendingOption = ws.pendingOptions[ws.qIndex];
+        } else {
+          ws.pendingOption = ws.examAnswers[ws.qIndex] !== undefined ? ws.examAnswers[ws.qIndex] : null;
+        }
         return;
       }
       const attempts = store.getQuestionAttempts()[ws.subMeta.code] || {};
@@ -881,7 +1000,10 @@ EK.views = EK.views || {};
       const qItem = getQuestionSync(ws.subMeta.code, ws.qIndex);
       if (ws.mode === 'latihan') {
         if (ws.retryWrongQueue && !ws.checked[ws.qIndex]) {
-          ws.pendingOption = null;
+          ws.pendingOption =
+            ws.pendingOptions && ws.pendingOptions[ws.qIndex] !== undefined
+              ? ws.pendingOptions[ws.qIndex]
+              : null;
           return;
         }
         if (prev && prev.selected !== null && prev.selected !== undefined && Number(prev.selected) >= 0) {
@@ -969,33 +1091,73 @@ EK.views = EK.views || {};
       doReset();
     }
 
-    function autoGradePendingLatihan(anchorBtn = null) {
+    function autoGradePendingLatihan(anchorBtn = null, includeAllPending = false) {
       const ws = uiState.ws;
-      if (!ws || ws.mode !== 'latihan' || ws.isMixedTryout) return null;
-      if (ws.checked[ws.qIndex]) return null;
-      const qItem = getQuestionSync(ws.subMeta.code, ws.qIndex);
-      if (!qItem || !isAnswerReady(qItem, ws.pendingOption)) return null;
-      const ev = evaluateAns(qItem, ws.pendingOption);
-      if (!ev.isValid) return null;
-      ws.checked[ws.qIndex] = true;
-      ws.evaluations[ws.qIndex] = ev;
-      const rec = store.recordQuestionAttempt({
-        subchapterCode: ws.subMeta.code,
-        questionIndex: ws.qIndex,
-        selectedOption: ev.selectedOption,
-        answerPayload: ev.answerPayload,
-        isCorrect: ev.isCorrect,
-        mode: 'latihan',
-        anchor: anchorBtn || false,
-        silentXp: true,
+      if (!ws || ws.mode !== 'latihan') return null;
+
+      const candidateIndices = [];
+      if (includeAllPending && ws.pendingOptions && typeof ws.pendingOptions === 'object') {
+        Object.keys(ws.pendingOptions).forEach((k) => {
+          const num = Number(k);
+          if (Number.isInteger(num) && num > 0 && !candidateIndices.includes(num)) candidateIndices.push(num);
+        });
+      }
+      if (!candidateIndices.includes(ws.qIndex)) candidateIndices.push(ws.qIndex);
+
+      let lastResult = null;
+      candidateIndices.forEach((idxNum) => {
+        if (ws.checked[idxNum]) return;
+        const ansVal = idxNum === ws.qIndex
+          ? ws.pendingOption
+          : (ws.pendingOptions ? ws.pendingOptions[idxNum] : undefined);
+        const qItem = getQuestionSync(ws.subMeta.code, idxNum);
+        if (!qItem || !isAnswerReady(qItem, ansVal)) return;
+        const ev = evaluateAns(qItem, ansVal);
+        if (!ev.isValid) return;
+        ws.checked[idxNum] = true;
+        ws.evaluations[idxNum] = ev;
+        if (ws.pendingOptions) delete ws.pendingOptions[idxNum];
+        if (ws.isMixedTryout) {
+          ws.examAnswers[idxNum] = ev.answerPayload;
+          if (qItem._origSubCode && qItem._origQIdx) {
+            const rec = store.recordQuestionAttempt({
+              subchapterCode: qItem._origSubCode,
+              questionIndex: qItem._origQIdx,
+              selectedOption: ev.selectedOption,
+              answerPayload: ev.answerPayload,
+              isCorrect: ev.isCorrect,
+              mode: 'latihan',
+              anchor: anchorBtn || false,
+              silentXp: true,
+            });
+            if (rec && rec.xpGain > 0) {
+              ws.sessionXpEarned = (Number(ws.sessionXpEarned) || 0) + rec.xpGain;
+            }
+          }
+          lastResult = { isCorrect: ev.isCorrect, xpGain: 0 };
+          return;
+        }
+        const rec = store.recordQuestionAttempt({
+          subchapterCode: ws.subMeta.code,
+          questionIndex: idxNum,
+          selectedOption: ev.selectedOption,
+          answerPayload: ev.answerPayload,
+          isCorrect: ev.isCorrect,
+          mode: 'latihan',
+          anchor: anchorBtn || false,
+          silentXp: true,
+        });
+        if (rec && rec.xpGain > 0) {
+          ws.sessionXpEarned = (Number(ws.sessionXpEarned) || 0) + rec.xpGain;
+        }
+        if (EK.onboarding && typeof EK.onboarding.completeMission === 'function') {
+          EK.onboarding.completeMission('hots');
+        }
+        lastResult = { isCorrect: ev.isCorrect, xpGain: (rec && rec.xpGain) || 0 };
       });
-      if (rec && rec.xpGain > 0) {
-        ws.sessionXpEarned = (Number(ws.sessionXpEarned) || 0) + rec.xpGain;
-      }
-      if (EK.onboarding && typeof EK.onboarding.completeMission === 'function') {
-        EK.onboarding.completeMission('hots');
-      }
-      return { isCorrect: ev.isCorrect, xpGain: (rec && rec.xpGain) || 0 };
+
+      if (lastResult) saveSubchapterDraft();
+      return lastResult;
     }
 
     function countSessionPendingStatus() {
@@ -1010,12 +1172,18 @@ EK.views = EK.views || {};
       indices.forEach((i) => {
         const att = attempts[String(i)];
         if (att && att.flagged) flagged += 1;
-        if (ws.mode === 'tryout') {
-          const qItem = getQuestionSync(ws.subMeta.code, i);
-          if (!isAnswerReady(qItem, ws.examAnswers[i])) unanswered += 1;
+        const qItem = getQuestionSync(ws.subMeta.code, i);
+        if (ws.mode === 'tryout' || ws.isMixedTryout) {
+          const val = ws.examAnswers[i] !== undefined
+            ? ws.examAnswers[i]
+            : (ws.pendingOptions ? ws.pendingOptions[i] : undefined);
+          if (!isAnswerReady(qItem, val)) unanswered += 1;
         } else {
-          const hasAns = att && att.selected !== null && att.selected !== undefined && Number(att.selected) >= 0;
-          if (!hasAns) unanswered += 1;
+          const hasStored = att && att.selected !== null && att.selected !== undefined && Number(att.selected) >= 0;
+          const draftVal = ws.pendingOptions && ws.pendingOptions[i] !== undefined
+            ? ws.pendingOptions[i]
+            : (i === ws.qIndex ? ws.pendingOption : undefined);
+          if (!hasStored && !isAnswerReady(qItem, draftVal)) unanswered += 1;
         }
       });
       return { unanswered, flagged };
@@ -1025,8 +1193,8 @@ EK.views = EK.views || {};
       const ws = uiState.ws;
       if (!ws || ws.sessionFinished) return;
 
-      /* Otomatis nilai soal aktif bila opsi A–E sudah dipilih tapi belum diklik "Periksa Jawaban" */
-      const autoGraded = autoGradePendingLatihan(anchorBtn);
+      /* Otomatis nilai seluruh soal Latihan yang sudah dipilih jawabannya tapi belum diklik "Periksa Jawaban" */
+      const autoGraded = autoGradePendingLatihan(anchorBtn, true);
       if (autoGraded) renderWorkspaceBody();
 
       const { unanswered, flagged } = countSessionPendingStatus();
@@ -1078,7 +1246,7 @@ EK.views = EK.views || {};
       if (!ws || ws.sessionFinished) return;
       stopTimer();
 
-      autoGradePendingLatihan(anchorBtn);
+      autoGradePendingLatihan(anchorBtn, true);
 
       const indices = Array.isArray(ws.questionIndices) && ws.questionIndices.length
         ? ws.questionIndices
@@ -1090,14 +1258,17 @@ EK.views = EK.views || {};
       let mixedCorrect = 0;
       let mixedAnswered = 0;
 
-      if (ws.mode === 'tryout') {
+      if (ws.mode === 'tryout' || ws.isMixedTryout) {
         indices.forEach((i) => {
-          const chosen = ws.examAnswers[i];
+          const chosen = ws.examAnswers[i] !== undefined
+            ? ws.examAnswers[i]
+            : (ws.pendingOptions ? ws.pendingOptions[i] : undefined);
           const qItem = getQuestionSync(ws.subMeta.code, i);
           if (!qItem || !isAnswerReady(qItem, chosen)) return;
           const ev = evaluateAns(qItem, chosen);
           if (!ev.isValid) return;
           ws.evaluations[i] = ev;
+          ws.examAnswers[i] = ev.answerPayload;
           mixedAnswered += 1;
           if (ev.isCorrect) mixedCorrect += 1;
           const prevFlag = Boolean(attempts[String(i)] && attempts[String(i)].flagged);
@@ -1217,13 +1388,14 @@ EK.views = EK.views || {};
     function sendQuestionToTutor(qItem, chosenOption) {
       const ws = uiState.ws;
       const sc = ws ? ws.subMeta : bank.SUBCHAPTER_MAP.get(qItem.subchapterCode);
-      const qType = qItem.question_type || 'mcq';
+      const qType = resolveBankQType(qItem);
       let bodyLines = '';
       if (qType === 'true_false_table') {
         bodyLines = (qItem.statements || []).map((st, i) => `${i + 1}. ${st.text} (Kunci: ${st.isTrue ? 'Benar' : 'Salah'})`).join('\n');
       } else if (qType === 'multi_select') {
-        const keys = (qItem.correctIndices || []).map((k) => Number(k) + 1).join(', ');
-        bodyLines = (qItem.opts || []).map((o, i) => `${i + 1}. ${o}`).join('\n') + `\nKunci pernyataan benar: ${keys}.`;
+        const rawKeys = Array.isArray(qItem.correctIndices) ? qItem.correctIndices : (Array.isArray(qItem.correctAnswers) ? qItem.correctAnswers : []);
+        const keys = rawKeys.map((k) => LETTERS[Number(k)] || String(Number(k) + 1)).join(', ');
+        bodyLines = (qItem.opts || []).map((o, i) => `${LETTERS[i] || i + 1}. ${o}`).join('\n') + `\nKunci Jawaban: ${keys}.`;
       } else {
         const optsLines = (qItem.opts || []).map((o, i) => `${LETTERS[i]}. ${o}`).join('\n');
         const userLine = chosenOption !== null && chosenOption !== undefined && !Array.isArray(chosenOption)
@@ -1482,11 +1654,28 @@ EK.views = EK.views || {};
                 <div class="flex-col gap-2">
                   ${wrongList.slice(0, 15).map((item) => {
                     const sm = bank.SUBCHAPTER_MAP.get(item.subchapterCode);
+                    const qRef = typeof bank.getInstantQuestion === 'function'
+                      ? bank.getInstantQuestion(item.subchapterCode, item.questionIndex)
+                      : null;
+                    const qRefType = resolveBankQType(qRef);
+                    const payload = item.answerPayload !== undefined && item.answerPayload !== null ? item.answerPayload : item.selected;
+                    let pickedDisp = '-';
+                    if (qRefType === 'multi_select') {
+                      pickedDisp = Array.isArray(payload) && payload.length
+                        ? payload.map((k) => LETTERS[Number(k)] || String(Number(k) + 1)).join(', ')
+                        : 'PGK';
+                    } else if (qRefType === 'true_false_table') {
+                      pickedDisp = Array.isArray(payload) && payload.length
+                        ? payload.map((b) => (b ? 'B' : 'S')).join('-')
+                        : 'Tabel B/S';
+                    } else {
+                      pickedDisp = LETTERS[Number(payload)] || '-';
+                    }
                     return `
                       <div class="qb-wrong-row">
                         <div class="min-w-0 flex-1">
                           <div class="t-sm fw-9 c-ink">(${u.esc(item.subchapterCode)}) Soal #${item.questionIndex}</div>
-                          <div class="t-xs fw-7 c-muted truncate">${u.esc(sm ? sm.title : '')} · Pilihanmu: ${LETTERS[item.selected] || '-'}</div>
+                          <div class="t-xs fw-7 c-muted truncate">${u.esc(sm ? sm.title : '')} · Pilihanmu: ${u.esc(pickedDisp)}</div>
                         </div>
                         <button type="button" class="btn btn-xs btn-indigo shrink-0" data-qb-retry-sub="${u.esc(item.subchapterCode)}" data-qb-retry-idx="${item.questionIndex}">
                           Ulangi
@@ -1566,24 +1755,29 @@ EK.views = EK.views || {};
 
       const formatAnsSummary = (qItem, payload, isBlank) => {
         if (isBlank || !qItem) return 'Belum Dijawab';
-        const qType = qItem.question_type || 'mcq';
+        const qType = resolveBankQType(qItem);
         if (qType === 'true_false_table') {
           return Array.isArray(payload) ? payload.map((b) => (b ? 'B' : 'S')).join('-') : 'Dijawab';
         }
         if (qType === 'multi_select') {
-          return Array.isArray(payload) ? payload.map((i) => Number(i) + 1).join(', ') : 'Dijawab';
+          return Array.isArray(payload) ? payload.map((i) => LETTERS[Number(i)] || String(Number(i) + 1)).join(', ') : 'Dijawab';
         }
         return LETTERS[Number(payload)] || '-';
       };
 
       const formatKeySummary = (qItem) => {
         if (!qItem) return '-';
-        const qType = qItem.question_type || 'mcq';
+        const qType = resolveBankQType(qItem);
         if (qType === 'true_false_table') {
-          return (qItem.statements || []).map((st) => (st.isTrue ? 'B' : 'S')).join('-');
+          return (qItem.statements || []).map((st) => ((typeof st.answer === 'boolean' ? st.answer : Boolean(st.isTrue)) ? 'B' : 'S')).join('-');
         }
         if (qType === 'multi_select') {
-          return (qItem.correctIndices || []).map((i) => Number(i) + 1).join(', ');
+          const keys = Array.isArray(qItem.correctIndices)
+            ? qItem.correctIndices
+            : Array.isArray(qItem.correctAnswers)
+              ? qItem.correctAnswers
+              : [];
+          return keys.map((i) => LETTERS[Number(i)] || String(Number(i) + 1)).join(', ');
         }
         return LETTERS[Number(qItem.correctIndex)] || '-';
       };
@@ -1620,7 +1814,7 @@ EK.views = EK.views || {};
               ? `${dispQ && dispQ._translating && !isOrig ? `<span class="badge badge-slate" style="font-size:10.5px">${u.esc(t('common.translating'))}</span>` : ''}<button type="button" class="btn btn-xs ${isOrig ? 'btn-amber' : 'btn-white'}" data-qb-toggle-orig="${u.esc(origKey)}"><i data-lucide="languages" class="ic-xs"></i><span>${u.esc(isOrig ? t('common.translatedView') : t('common.originalId'))}</span></button>`
               : '';
 
-            if (normQ && qRenderer && typeof qRenderer.renderGoExpertQuestionCard === 'function' && (qItem.question_type || 'mcq') !== 'multi_select') {
+            if (normQ && qRenderer && typeof qRenderer.renderGoExpertQuestionCard === 'function') {
               const askTutorBtn = isBlank
                 ? ''
                 : `${origToggleHtml}
@@ -1887,16 +2081,37 @@ EK.views = EK.views || {};
 
       const gridHtml = activeIndices.map((n, slotIdx) => {
         const att = attempts[String(n)];
+        const itemAtN = getQuestionSync(ws.subMeta.code, n);
+        const isGraded =
+          ws.mode === 'latihan' &&
+          !ws.isMixedTryout &&
+          Boolean(att && att.selected !== null && att.selected !== undefined && Number(att.selected) >= 0) &&
+          !(retryQueue && !ws.checked[n]);
+        const isMixedGraded = ws.isMixedTryout && Boolean(ws.checked[n] && ws.evaluations[n]);
+        const draftVal = ws.mode === 'tryout'
+          ? (ws.examAnswers[n] !== undefined ? ws.examAnswers[n] : (ws.pendingOptions ? ws.pendingOptions[n] : undefined))
+          : (ws.pendingOptions && ws.pendingOptions[n] !== undefined
+              ? ws.pendingOptions[n]
+              : (ws.isMixedTryout && ws.examAnswers[n] !== undefined
+                  ? ws.examAnswers[n]
+                  : (n === ws.qIndex ? ws.pendingOption : undefined)));
+        const hasDraftAnswer = isAnswerReady(itemAtN, draftVal);
+        const flagged = Boolean(att && att.flagged);
+
+        // Prioritas warna GO Expert: 1. Sudah dikoreksi (Hijau/Merah) -> 2. Ragu (Amber) -> 3. Sudah dijawab (Hijau Solid) -> 4. Belum (Abu-abu)
         let cls = 'is-unanswered';
-        if (ws.mode === 'tryout') {
-          const itemAtN = getQuestionSync(ws.subMeta.code, n);
-          if (isAnswerReady(itemAtN, ws.examAnswers[n])) cls = 'is-answered-exam';
-        } else if (att && att.selected !== null && att.selected !== undefined && Number(att.selected) >= 0) {
+        if (isMixedGraded) {
+          cls = ws.evaluations[n].isCorrect ? 'is-correct' : 'is-wrong';
+        } else if (isGraded) {
           cls = att.isCorrect ? 'is-correct' : 'is-wrong';
+        } else if (flagged) {
+          cls = 'is-flagged';
+        } else if (hasDraftAnswer) {
+          cls = 'is-answered-solid';
         }
-        const flaggedMark = att && att.flagged ? '•' : '';
+        const flaggedMark = flagged ? '•' : '';
         return `
-          <button type="button" class="qb-num-btn ${cls} ${att && att.flagged ? 'is-flagged' : ''} ${n === ws.qIndex ? 'is-current' : ''}" data-qb-jump="${n}" title="Soal #${slotIdx + 1}">
+          <button type="button" class="qb-num-btn ${cls} ${n === ws.qIndex ? 'is-current' : ''}" data-qb-jump="${n}" title="Soal #${slotIdx + 1}">
             <span>${slotIdx + 1}</span>${flaggedMark ? `<em class="qb-num-flag">${flaggedMark}</em>` : ''}
           </button>
         `;
@@ -1904,9 +2119,10 @@ EK.views = EK.views || {};
 
       const typeMeta = bank.QUESTION_TYPES[qItem.type] || bank.QUESTION_TYPES.kasus;
       const diffMeta = (bank.DIFFICULTY_LEVELS && bank.DIFFICULTY_LEVELS[qItem.difficulty || ws.subMeta.difficulty]) || { label: 'HOTS Menengah', i18nKey: 'qb.diffMedium', dotCls: 'is-amber', badgeCls: 'badge-amber' };
-      const typeLabel = qItem.question_type === 'true_false_table'
+      const resolvedQType = resolveBankQType(qItem);
+      const typeLabel = resolvedQType === 'true_false_table'
         ? `${t('common.trueLabel')} / ${t('common.falseLabel')}`
-        : qItem.question_type === 'multi_select'
+        : resolvedQType === 'multi_select'
           ? (t('qb.typeKompleks') !== 'qb.typeKompleks' ? t('qb.typeKompleks') : 'Pilihan Ganda Kompleks')
           : (typeMeta.i18nKey ? t(typeMeta.i18nKey) : typeMeta.label);
       const diffLabel = diffMeta.i18nKey ? t(diffMeta.i18nKey) : diffMeta.label;
@@ -1918,7 +2134,11 @@ EK.views = EK.views || {};
         ? activeIndices.filter((n) => isAnswerReady(getQuestionSync(ws.subMeta.code, n), ws.examAnswers[n])).length
         : activeIndices.filter((n) => {
             const a = attempts[String(n)];
-            return a && a.selected !== null && a.selected !== undefined && Number(a.selected) >= 0;
+            if (a && a.selected !== null && a.selected !== undefined && Number(a.selected) >= 0) return true;
+            const draftVal = ws.pendingOptions && ws.pendingOptions[n] !== undefined
+              ? ws.pendingOptions[n]
+              : (n === ws.qIndex ? ws.pendingOption : undefined);
+            return isAnswerReady(getQuestionSync(ws.subMeta.code, n), draftVal);
           }).length;
 
       if (!ws.showOriginalIds) ws.showOriginalIds = new Set();
@@ -1929,8 +2149,8 @@ EK.views = EK.views || {};
       const normQ = qSchema
         ? qSchema.normalizeQuestion(dispQ, { grade: ws.subMeta.grade || getMyGrade() })
         : dispQ;
-      const isMatrixQ = qItem.question_type === 'true_false_table' || (normQ && normQ.questionType === 'matrix_tf');
-      const isMultiQ = qItem.question_type === 'multi_select';
+      const isMatrixQ = resolvedQType === 'true_false_table' || (normQ && normQ.questionType === 'matrix_tf');
+      const isMultiQ = !isMatrixQ && (resolvedQType === 'multi_select' || (normQ && normQ.questionType === 'multi_select'));
 
       const mediaHtml = qRenderer && typeof qRenderer.renderQuestionMedia === 'function'
         ? qRenderer.renderQuestionMedia((normQ && normQ.media) || dispQ.stimulus_media)
@@ -2020,7 +2240,13 @@ EK.views = EK.views || {};
             ${revealed && qRenderer && typeof qRenderer.renderSolutionToggleBlock === 'function' ? `
               <div class="mt-3">
                 <div class="qb-ws-verdict ${isOkNow ? 'is-ok' : 'is-err'} mb-2">
-                  <strong>${u.esc(isOkNow ? `✓ ${t('qb.correct')} (+15 XP)` : (isMatrixQ && evalObj && evalObj.summary ? `✕ ${lc(evalObj.summary)}` : `✕ ${t('qb.wrong')} — ${t('common.answerKeyLabel')}: ${LETTERS[qItem.correctIndex] || '-'}`))}</strong>
+                  <strong>${u.esc(isOkNow
+                    ? `✓ ${t('qb.correct')} (+15 XP)`
+                    : (isMatrixQ && evalObj && evalObj.summary
+                        ? `✕ ${lc(evalObj.summary)}`
+                        : isMultiQ
+                          ? `✕ ${t('qb.wrong')} — ${t('common.answerKeyLabel')}: ${((qItem.correctIndices || qItem.correctAnswers || []).map((i) => LETTERS[Number(i)] || String(Number(i) + 1)).join(', ')) || '-'}`
+                          : `✕ ${t('qb.wrong')} — ${t('common.answerKeyLabel')}: ${LETTERS[qItem.correctIndex] || '-'}`))}</strong>
                 </div>
                 ${qRenderer.renderSolutionToggleBlock(normQ || dispQ, {
                   expanded: wsSolOpen,
@@ -2066,7 +2292,7 @@ EK.views = EK.views || {};
             </div>
             <div class="qb-num-grid">${gridHtml}</div>
             <div class="qb-legend">
-              <span><i class="dot ok"></i>${u.esc(t('qb.correct'))}</span>
+              <span><i class="dot ok"></i>Sudah Dijawab / ${u.esc(t('qb.correct'))}</span>
               <span><i class="dot err"></i>${u.esc(t('qb.wrong'))}</span>
               <span><i class="dot flag"></i>${u.esc(t('common.flagUnsure'))}</span>
               <span><i class="dot idle"></i>${u.esc(t('qb.unanswered'))}</span>
@@ -2174,13 +2400,33 @@ EK.views = EK.views || {};
       );
       u.$$('[data-qb-pick]', mount).forEach((b) =>
         b.addEventListener('click', () => {
+          const ws = uiState.ws;
+          if (!ws || ws.sessionFinished) return;
+          if (ws.mode === 'latihan' && ws.checked[ws.qIndex]) return;
           const picked = Number(b.getAttribute('data-qb-pick'));
-          uiState.ws.pendingOption = picked;
-          if (!uiState.ws.pendingOptions) uiState.ws.pendingOptions = {};
-          uiState.ws.pendingOptions[uiState.ws.qIndex] = picked;
-          if (uiState.ws.mode === 'tryout') {
-            uiState.ws.examAnswers[uiState.ws.qIndex] = picked;
-            saveActiveTryout();
+          const cur = ws.pendingOption;
+          const isSame =
+            cur !== null &&
+            cur !== undefined &&
+            cur !== '' &&
+            !Array.isArray(cur) &&
+            typeof cur !== 'object' &&
+            Number(cur) === picked;
+          if (!ws.pendingOptions) ws.pendingOptions = {};
+          if (isSame) {
+            ws.pendingOption = null;
+            delete ws.pendingOptions[ws.qIndex];
+            if (ws.mode === 'tryout' || ws.isMixedTryout) {
+              delete ws.examAnswers[ws.qIndex];
+              saveActiveTryout();
+            }
+          } else {
+            ws.pendingOption = picked;
+            ws.pendingOptions[ws.qIndex] = picked;
+            if (ws.mode === 'tryout' || ws.isMixedTryout) {
+              ws.examAnswers[ws.qIndex] = picked;
+              saveActiveTryout();
+            }
           }
           saveSubchapterDraft();
           renderWorkspaceBody();
@@ -2189,19 +2435,31 @@ EK.views = EK.views || {};
       u.$$('[data-qb-tf-row]', mount).forEach((b) =>
         b.addEventListener('click', () => {
           const ws = uiState.ws;
+          if (!ws || ws.sessionFinished) return;
+          if (ws.mode === 'latihan' && ws.checked[ws.qIndex]) return;
           const qItem = getQuestionSync(ws.subMeta.code, ws.qIndex);
           if (!qItem || !Array.isArray(qItem.statements)) return;
           const rowIdx = Number(b.getAttribute('data-qb-tf-row'));
           const val = b.getAttribute('data-qb-tf-val') === 'true';
           const prevArr = Array.isArray(ws.pendingOption) ? ws.pendingOption.slice() : new Array(qItem.statements.length).fill(null);
           while (prevArr.length < qItem.statements.length) prevArr.push(null);
-          prevArr[rowIdx] = val;
-          ws.pendingOption = prevArr;
+          prevArr[rowIdx] = prevArr[rowIdx] === val ? null : val;
+          const hasAnyRow = prevArr.some((v) => typeof v === 'boolean');
           if (!ws.pendingOptions) ws.pendingOptions = {};
-          ws.pendingOptions[ws.qIndex] = prevArr.slice();
-          if (ws.mode === 'tryout') {
-            ws.examAnswers[ws.qIndex] = prevArr.slice();
-            saveActiveTryout();
+          if (!hasAnyRow) {
+            ws.pendingOption = null;
+            delete ws.pendingOptions[ws.qIndex];
+            if (ws.mode === 'tryout' || ws.isMixedTryout) {
+              delete ws.examAnswers[ws.qIndex];
+              saveActiveTryout();
+            }
+          } else {
+            ws.pendingOption = prevArr;
+            ws.pendingOptions[ws.qIndex] = prevArr.slice();
+            if (ws.mode === 'tryout' || ws.isMixedTryout) {
+              ws.examAnswers[ws.qIndex] = prevArr.slice();
+              saveActiveTryout();
+            }
           }
           saveSubchapterDraft();
           renderWorkspaceBody();
@@ -2210,16 +2468,23 @@ EK.views = EK.views || {};
       u.$$('[data-qb-multi]', mount).forEach((b) =>
         b.addEventListener('click', () => {
           const ws = uiState.ws;
+          if (!ws || ws.sessionFinished) return;
+          if (ws.mode === 'latihan' && ws.checked[ws.qIndex]) return;
           const oi = Number(b.getAttribute('data-qb-multi'));
           const set = new Set(Array.isArray(ws.pendingOption) ? ws.pendingOption.map(Number) : []);
           if (set.has(oi)) set.delete(oi);
           else set.add(oi);
           const nextArr = Array.from(set).sort((a, b2) => a - b2);
-          ws.pendingOption = nextArr;
+          ws.pendingOption = nextArr.length > 0 ? nextArr : null;
           if (!ws.pendingOptions) ws.pendingOptions = {};
-          ws.pendingOptions[ws.qIndex] = nextArr.slice();
-          if (ws.mode === 'tryout') {
-            ws.examAnswers[ws.qIndex] = nextArr.slice();
+          if (nextArr.length > 0) {
+            ws.pendingOptions[ws.qIndex] = nextArr.slice();
+          } else {
+            delete ws.pendingOptions[ws.qIndex];
+          }
+          if (ws.mode === 'tryout' || ws.isMixedTryout) {
+            if (nextArr.length > 0) ws.examAnswers[ws.qIndex] = nextArr.slice();
+            else delete ws.examAnswers[ws.qIndex];
             saveActiveTryout();
           }
           saveSubchapterDraft();
@@ -2235,15 +2500,31 @@ EK.views = EK.views || {};
         ws.checked[ws.qIndex] = true;
         ws.evaluations[ws.qIndex] = ev;
         if (ws.pendingOptions) delete ws.pendingOptions[ws.qIndex];
-        const rec = store.recordQuestionAttempt({
-          subchapterCode: ws.subMeta.code,
-          questionIndex: ws.qIndex,
-          selectedOption: ev.selectedOption,
-          answerPayload: ev.answerPayload,
-          isCorrect: ev.isCorrect,
-          mode: 'latihan',
-          anchor: u.$('[data-qb-check]', mount),
-        });
+        let rec = null;
+        if (ws.isMixedTryout) {
+          ws.examAnswers[ws.qIndex] = ev.answerPayload;
+          if (qItem._origSubCode && qItem._origQIdx) {
+            rec = store.recordQuestionAttempt({
+              subchapterCode: qItem._origSubCode,
+              questionIndex: qItem._origQIdx,
+              selectedOption: ev.selectedOption,
+              answerPayload: ev.answerPayload,
+              isCorrect: ev.isCorrect,
+              mode: 'latihan',
+              anchor: u.$('[data-qb-check]', mount),
+            });
+          }
+        } else {
+          rec = store.recordQuestionAttempt({
+            subchapterCode: ws.subMeta.code,
+            questionIndex: ws.qIndex,
+            selectedOption: ev.selectedOption,
+            answerPayload: ev.answerPayload,
+            isCorrect: ev.isCorrect,
+            mode: 'latihan',
+            anchor: u.$('[data-qb-check]', mount),
+          });
+        }
         saveSubchapterDraft();
         if (rec && rec.xpGain > 0) {
           ws.sessionXpEarned = (Number(ws.sessionXpEarned) || 0) + rec.xpGain;
@@ -2449,7 +2730,11 @@ EK.views = EK.views || {};
           const qItem = getQuestionSync(uiState.ws.subMeta.code, num);
           const attempts = store.getQuestionAttempts()[uiState.ws.subMeta.code] || {};
           const att = attempts[String(num)];
-          const chosen = att && att.selected !== null && att.selected !== undefined ? Number(att.selected) : uiState.ws.examAnswers[num];
+          const chosen = uiState.ws.isMixedTryout
+            ? uiState.ws.examAnswers[num]
+            : (att && att.answerPayload !== undefined && att.answerPayload !== null
+                ? att.answerPayload
+                : (att && att.selected !== null && att.selected !== undefined ? Number(att.selected) : uiState.ws.examAnswers[num]));
           if (qItem) sendQuestionToTutor(qItem, chosen);
         })
       );
@@ -2510,12 +2795,24 @@ EK.views = EK.views || {};
         u.$$('[data-qb-switch-mode]', root).forEach((b) =>
           b.addEventListener('click', () => {
             const nextMode = b.getAttribute('data-qb-switch-mode');
-            if (uiState.ws && (uiState.ws.mode !== nextMode || uiState.ws.sessionFinished)) {
-              openSubchapterWorkspace(uiState.ws.subMeta.code, {
-                mode: nextMode,
-                startIndex: uiState.ws.sessionFinished ? 1 : uiState.ws.qIndex,
-              });
+            if (!uiState.ws || (uiState.ws.mode === nextMode && !uiState.ws.sessionFinished)) return;
+            if (uiState.ws.isMixedTryout) {
+              uiState.ws.sessionFinished = false;
+              uiState.ws.mode = nextMode;
+              if (nextMode === 'latihan') {
+                stopTimer();
+              } else {
+                startTryoutCountdown();
+              }
+              syncPendingOptionFromAttempt();
+              render();
+              return;
             }
+            saveSubchapterDraft();
+            openSubchapterWorkspace(uiState.ws.subMeta.code, {
+              mode: nextMode,
+              startIndex: uiState.ws.sessionFinished ? 1 : uiState.ws.qIndex,
+            });
           })
         );
         u.icons(root);

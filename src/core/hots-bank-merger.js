@@ -75,14 +75,30 @@ EK.core = EK.core || {};
         return null;
       }
     }
-    const qType = ['mcq', 'true_false_table', 'multi_select', 'cause_effect'].includes(raw.question_type)
-      ? raw.question_type
-      : 'mcq';
+    const rawTypeStr = String(raw.question_type || raw.questionType || '').trim().toLowerCase();
+    const qType =
+      rawTypeStr === 'true_false_table' || rawTypeStr === 'matrix_tf'
+        ? 'true_false_table'
+        : rawTypeStr === 'multi_select' || rawTypeStr === 'pgk' || rawTypeStr === 'multiple_select' || Array.isArray(raw.correctIndices) || Array.isArray(raw.correctAnswers)
+          ? 'multi_select'
+          : rawTypeStr === 'cause_effect'
+            ? 'cause_effect'
+            : 'mcq';
 
+    let normalizedCorrectIndices = null;
     if (qType === 'true_false_table') {
       if (!Array.isArray(raw.statements) || raw.statements.length < 2) return null;
     } else if (qType === 'multi_select') {
-      if (!Array.isArray(raw.opts) || raw.opts.length < 4 || !Array.isArray(raw.correctIndices) || !raw.correctIndices.length) return null;
+      const rawOpts = Array.isArray(raw.opts) ? raw.opts : (Array.isArray(raw.options) ? raw.options : []);
+      const rawKeys = Array.isArray(raw.correctIndices)
+        ? raw.correctIndices
+        : Array.isArray(raw.correctAnswers)
+          ? raw.correctAnswers
+          : [];
+      normalizedCorrectIndices = Array.from(
+        new Set(rawKeys.map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n < rawOpts.length))
+      ).sort((a, b) => a - b);
+      if (rawOpts.length < 4 || !normalizedCorrectIndices.length) return null;
     } else {
       if (!Array.isArray(raw.opts) || raw.opts.length < 4 || typeof raw.correctIndex !== 'number') return null;
     }
@@ -90,6 +106,15 @@ EK.core = EK.core || {};
     return {
       ...raw,
       question_type: qType,
+      questionType: qType === 'true_false_table' ? 'matrix_tf' : qType === 'multi_select' ? 'multi_select' : 'pg',
+      ...(qType === 'multi_select'
+        ? {
+            opts: Array.isArray(raw.opts) ? raw.opts : raw.options,
+            options: Array.isArray(raw.opts) ? raw.opts : raw.options,
+            correctIndices: normalizedCorrectIndices,
+            correctAnswers: normalizedCorrectIndices.slice(),
+          }
+        : {}),
       type: raw.type || (qType === 'cause_effect' ? 'sebab_akibat' : qType === 'multi_select' ? 'kompleks' : 'kasus'),
       cognitive: raw.bloom_level || raw.cognitive || 'C4',
       bloom_level: raw.bloom_level || raw.cognitive || 'C4',
@@ -182,6 +207,14 @@ EK.core = EK.core || {};
           ? 'internet_archive'
           : 'ai_generated';
     const isMatrix = raw.questionType === 'matrix_tf' || raw.question_type === 'true_false_table';
+    const isMulti =
+      !isMatrix &&
+      (raw.questionType === 'multi_select' ||
+        raw.question_type === 'multi_select' ||
+        raw.question_type === 'pgk' ||
+        raw.question_type === 'multiple_select' ||
+        (Array.isArray(raw.correctIndices) && raw.correctIndices.length > 0) ||
+        (Array.isArray(raw.correctAnswers) && raw.correctAnswers.length > 0));
     const mediaList = raw.media
       ? (Array.isArray(raw.media) ? raw.media : [raw.media])
       : Array.isArray(raw.stimulus_media)
@@ -211,8 +244,8 @@ EK.core = EK.core || {};
       stem: stemText,
       prompt: stemText,
       question_text: stemText,
-      question_type: isMatrix ? 'true_false_table' : (raw.question_type || 'mcq'),
-      questionType: isMatrix ? 'matrix_tf' : 'pg',
+      question_type: isMatrix ? 'true_false_table' : isMulti ? 'multi_select' : (raw.question_type || 'mcq'),
+      questionType: isMatrix ? 'matrix_tf' : isMulti ? 'multi_select' : 'pg',
       difficulty: diffNum,
       difficulty_label: diffLabel,
       cognitive: raw.bloom_level || raw.cognitive || (diffNum <= 2 ? 'C2' : diffNum === 3 ? 'C3' : 'C4'),
@@ -240,6 +273,20 @@ EK.core = EK.core || {};
         answer: typeof s.answer === 'boolean' ? s.answer : Boolean(s.isTrue),
       }));
       if (adapted.statements.length < 2) return null;
+    } else if (isMulti) {
+      adapted.opts = Array.isArray(raw.options) ? raw.options : (Array.isArray(raw.opts) ? raw.opts : []);
+      adapted.options = adapted.opts;
+      const rawKeys = Array.isArray(raw.correctIndices)
+        ? raw.correctIndices
+        : Array.isArray(raw.correctAnswers)
+          ? raw.correctAnswers
+          : [];
+      const keys = Array.from(
+        new Set(rawKeys.map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n < adapted.opts.length))
+      ).sort((a, b) => a - b);
+      adapted.correctIndices = keys;
+      adapted.correctAnswers = keys.slice();
+      if (adapted.opts.length < 4 || !keys.length) return null;
     } else {
       adapted.opts = Array.isArray(raw.options) ? raw.options : (Array.isArray(raw.opts) ? raw.opts : []);
       adapted.options = adapted.opts;
@@ -641,7 +688,19 @@ EK.core = EK.core || {};
     if (!qItem || typeof qItem !== 'object') {
       return { isValid: false, isCorrect: false, scoreRatio: 0, selectedOption: null, answerPayload: null };
     }
-    const qType = qItem.question_type || 'mcq';
+    const rawQt = String(qItem.questionType || qItem.question_type || qItem.type || '').trim().toLowerCase();
+    const isMulti =
+      rawQt === 'multi_select' ||
+      rawQt === 'pgk' ||
+      rawQt === 'multiple_select' ||
+      (Array.isArray(qItem.correctIndices) && qItem.correctIndices.length > 0) ||
+      (Array.isArray(qItem.correctAnswers) && qItem.correctAnswers.length > 0);
+    const qType =
+      rawQt === 'matrix_tf' || rawQt === 'true_false_table'
+        ? 'true_false_table'
+        : isMulti
+          ? 'multi_select'
+          : (qItem.question_type || 'mcq');
 
     if (qType === 'true_false_table') {
       const stmts = Array.isArray(qItem.statements) ? qItem.statements : [];
@@ -652,7 +711,7 @@ EK.core = EK.core || {};
       let correctRows = 0;
       const rowResults = stmts.map((st, idx) => {
         const picked = Boolean(arr[idx]);
-        const expected = Boolean(st.isTrue);
+        const expected = typeof st.answer === 'boolean' ? st.answer : Boolean(st.isTrue);
         const ok = picked === expected;
         if (ok) correctRows += 1;
         return {
@@ -682,10 +741,19 @@ EK.core = EK.core || {};
     }
 
     if (qType === 'multi_select') {
-      const expectedSet = new Set((Array.isArray(qItem.correctIndices) ? qItem.correctIndices : []).map(Number));
-      const pickedArr = Array.from(new Set((Array.isArray(userAnswer) ? userAnswer : []).map(Number).filter((n) => n >= 0))).sort((a, b) => a - b);
+      const LETTERS = ['A', 'B', 'C', 'D', 'E'];
+      const rawKeys = Array.isArray(qItem.correctIndices)
+        ? qItem.correctIndices
+        : Array.isArray(qItem.correctAnswers)
+          ? qItem.correctAnswers
+          : [];
+      const expectedArr = Array.from(new Set(rawKeys.map(Number).filter((n) => Number.isInteger(n) && n >= 0))).sort((a, b) => a - b);
+      const expectedSet = new Set(expectedArr);
+      const pickedArr = Array.from(new Set((Array.isArray(userAnswer) ? userAnswer : []).map(Number).filter((n) => Number.isInteger(n) && n >= 0))).sort((a, b) => a - b);
+      const keyLabels = expectedArr.map((i) => LETTERS[i] || String.fromCharCode(65 + i));
+      const keyText = keyLabels.join(', ');
       if (!pickedArr.length) {
-        return { isValid: false, isCorrect: false, scoreRatio: 0, selectedOption: null, answerPayload: [] };
+        return { isValid: false, isCorrect: false, scoreRatio: 0, selectedOption: null, answerPayload: [], expectedIndices: expectedArr, keyLabels, keyText };
       }
       let matched = 0;
       let wrongPicked = 0;
@@ -705,11 +773,15 @@ EK.core = EK.core || {};
         wrongPicked,
         missed,
         expectedCount: expectedSet.size,
+        selectedIndices: pickedArr,
+        expectedIndices: expectedArr,
+        keyLabels,
+        keyText,
         selectedOption: isCorrect ? 1 : 0,
         answerPayload: pickedArr,
         summary: isCorrect
-          ? `Tepat sekali! Seluruh ${expectedSet.size} pernyataan benar berhasil kamu pilih.`
-          : `Skor parsial ${Math.round(scoreRatio * 100)}% (${matched}/${expectedSet.size} benar tepat, ${wrongPicked} keliru, ${missed} terlewat).`,
+          ? `Tepat sekali! Seluruh ${expectedSet.size} jawaban benar (${keyText}) berhasil kamu pilih.`
+          : `Skor parsial ${Math.round(scoreRatio * 100)}% (${matched}/${expectedSet.size} tepat, ${wrongPicked} keliru, ${missed} terlewat). Kunci Jawaban: ${keyText}.`,
       };
     }
 

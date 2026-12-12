@@ -108,32 +108,32 @@ export const CURATED_BANK_KELAS12 = [
     "prompt": "Tentukan Benar atau Salah kesesuaian bidang spesialisasi dan profesi akuntansi berikut dalam praktik bisnis modern!",
     "statements": [
       {
+        "text": "Akuntan Internal perusahaan diperbolehkan menerbitkan opini audit independen bagi publik atas laporan keuangan perusahaannya sendiri.",
+        "answer": false,
+        "explanation": "Opini audit eksternal yang independen hanya boleh diberikan oleh Akuntan Publik (KAP) di luar struktur perusahaan."
+      },
+      {
         "text": "Akuntan Publik (CPA) bekerja secara independen di Kantor Akuntan Publik (KAP) untuk memeriksa kewajaran laporan keuangan perusahaan dan memberikan opini audit.",
         "answer": true,
         "explanation": "Independensi adalah syarat mutlak akuntan publik agar opini audit dipercaya investor dan kreditor."
       },
       {
+        "text": "Bidang Akuntansi Manajemen menyusun laporan keuangan wajib yang ditujukan terutama bagi pemegang saham publik dan kantor pajak, bukan bagi manajer internal.",
+        "answer": false,
+        "explanation": "Laporan bagi pihak eksternal adalah ruang lingkup Akuntansi Keuangan; Akuntansi Manajemen menyusun laporan khusus untuk pihak internal (manajer) guna perencanaan dan pengambilan keputusan."
+      },
+      {
         "text": "Bidang Akuntansi Biaya (Cost Accounting) berfokus menghitung, menganalisis, dan mengendalikan biaya produksi per unit produk pada perusahaan manufaktur.",
         "answer": true,
         "explanation": "Akuntansi biaya membantu manajemen menetapkan harga pokok produksi dan menekan pemborosan pabrik."
-      },
-      {
-        "text": "Bidang Akuntansi Manajemen menyusun laporan keuangan khusus untuk pihak internal perusahaan guna mendukung perencanaan anggaran dan pengambilan keputusan operasional.",
-        "answer": true,
-        "explanation": "Laporan akuntansi manajemen bersifat fleksibel, berorientasi masa depan, dan ditujukan bagi manajer internal."
-      },
-      {
-        "text": "Akuntan Internal perusahaan diperbolehkan menerbitkan opini audit independen bagi publik atas laporan keuangan perusahaannya sendiri.",
-        "answer": false,
-        "explanation": "Opini audit eksternal yang independen hanya boleh diberikan oleh Akuntan Publik (KAP) di luar struktur perusahaan."
       }
     ],
     "formulaHint": "Akuntan Publik = auditor independen eksternal; Akuntan Internal = bekerja di dalam perusahaan; Akuntan Pemerintah = BPK/BPKP/kementerian; Akuntan Pendidik = guru/dosen.",
     "solution": [
-      "(1) Benar — Akuntan Publik memberikan jasa asurans/audit independen atas kewajaran laporan keuangan.",
-      "(2) Benar — Akuntansi biaya menghitung harga pokok produksi dan efisiensi penggunaan bahan, tenaga kerja, serta overhead.",
-      "(3) Benar — Akuntansi manajemen fokus menyediakan analisis biaya-manfaat dan anggaran bagi manajer internal.",
-      "(4) Salah — Auditor eksternal wajib independen sehingga tidak boleh berasal dari karyawan internal perusahaan yang diaudit."
+      "(1) Salah — Opini audit eksternal yang independen hanya boleh diberikan oleh Akuntan Publik (KAP) di luar struktur perusahaan.",
+      "(2) Benar — Independensi adalah syarat mutlak akuntan publik agar opini audit dipercaya investor dan kreditor.",
+      "(3) Salah — Laporan bagi pihak eksternal adalah ruang lingkup Akuntansi Keuangan; Akuntansi Manajemen menyusun laporan khusus untuk pihak internal (manajer) guna perencanaan dan pengambilan keputusan.",
+      "(4) Benar — Akuntansi biaya membantu manajemen menetapkan harga pokok produksi dan menekan pemborosan pabrik."
     ]
   },
   {
@@ -156,27 +156,27 @@ export const CURATED_BANK_KELAS12 = [
         "explanation": "Pencampuran kas pribadi dan kas usaha melanggar prinsip entitas bisnis dan membuat laba usaha tidak akurat."
       },
       {
-        "text": "Karakteristik \"Dapat Dibandingkan (Comparability)\" menuntut perusahaan menerapkan metode akuntansi secara konsisten antarperiode agar kinerja tahun ini dapat dibandingkan dengan tahun sebelumnya.",
-        "answer": true,
-        "explanation": "Konsistensi metode (misalnya metode penyusutan) memungkinkan analisis tren antarperiode maupun antarperusahaan."
-      },
-      {
-        "text": "Karakteristik \"Relevan (Relevance)\" berarti informasi keuangan mampu memengaruhi keputusan ekonomi pengguna melalui nilai prediktif dan/atau nilai konfirmatori.",
-        "answer": true,
-        "explanation": "Relevansi dan representasi tepat adalah dua karakteristik kualitatif fundamental dalam SAK."
+        "text": "Karakteristik \"Dapat Dibandingkan (Comparability)\" mewajibkan perusahaan mengganti metode penyusutan aset setiap tahun agar laporan selalu mengikuti tren terbaru.",
+        "answer": false,
+        "explanation": "Dapat Dibandingkan justru menuntut KONSISTENSI penerapan metode akuntansi antarperiode agar kinerja lintas tahun bisa dibandingkan secara wajar."
       },
       {
         "text": "Prinsip Biaya Historis (Historical Cost) mewajibkan perusahaan selalu mengubah nilai perolehan tanah di pembukuan setiap minggu mengikuti rumor harga pasar.",
         "answer": false,
         "explanation": "Biaya historis justru mencatat aset sebesar harga perolehan aktual berdasarkan bukti transaksi objektif saat pembelian."
+      },
+      {
+        "text": "Karakteristik \"Relevan (Relevance)\" berarti informasi keuangan mampu memengaruhi keputusan ekonomi pengguna melalui nilai prediktif dan/atau nilai konfirmatori.",
+        "answer": true,
+        "explanation": "Relevansi dan representasi tepat adalah dua karakteristik kualitatif fundamental dalam SAK."
       }
     ],
     "formulaHint": "Kualitas Fundamental SAK: Relevan & Representasi Tepat (Andal). Kualitas Peningkat: Dapat Dibandingkan, Dapat Diverifikasi, Tepat Waktu, Dapat Dipahami.",
     "solution": [
-      "(1) Benar — Business Entity Concept memisahkan aset, utang, dan beban usaha dari keuangan pribadi pemilik.",
-      "(2) Benar — Konsistensi penerapan kebijakan akuntansi mewujudkan daya banding (comparability).",
-      "(3) Benar — Informasi relevan membantu pemakai mengevaluasi masa lalu (konfirmatori) dan memprediksi masa depan (prediktif).",
-      "(4) Salah — Prinsip biaya historis mencatat aset berdasarkan harga perolehan objektif saat transaksi terjadi."
+      "(1) Benar — Pencampuran kas pribadi dan kas usaha melanggar prinsip entitas bisnis dan membuat laba usaha tidak akurat.",
+      "(2) Salah — Dapat Dibandingkan justru menuntut KONSISTENSI penerapan metode akuntansi antarperiode agar kinerja lintas tahun bisa dibandingkan secara wajar.",
+      "(3) Salah — Biaya historis justru mencatat aset sebesar harga perolehan aktual berdasarkan bukti transaksi objektif saat pembelian.",
+      "(4) Benar — Relevansi dan representasi tepat adalah dua karakteristik kualitatif fundamental dalam SAK."
     ]
   },
   {
@@ -193,6 +193,11 @@ export const CURATED_BANK_KELAS12 = [
     "prompt": "Seorang akuntan di sebuah startup e-commerce diminta direktur untuk mencatat pesanan fiktif senilai Rp500 juta sebagai pendapatan agar valuasi perusahaan tampak tinggi di depan calon investor. Evaluasilah tindakan tersebut menurut Kode Etik Akuntan Indonesia!",
     "statements": [
       {
+        "text": "Manipulasi laporan keuangan diperbolehkan oleh kode etik selama perusahaan masih berstatus rintisan (startup) dan belum melantai di Bursa Efek Indonesia.",
+        "answer": false,
+        "explanation": "Kode etik akuntan dan kejujuran pelaporan keuangan berlaku universal untuk semua entitas bisnis, baik UMKM, startup, maupun perusahaan publik."
+      },
+      {
         "text": "Mencatat pendapatan fiktif melanggar prinsip Integritas karena akuntan wajib bersikap jujur dan lugas serta tidak boleh dikaitkan dengan laporan yang menyesatkan.",
         "answer": true,
         "explanation": "Integritas mewajibkan akuntan menolak manipulasi angka laporan keuangan dalam bentuk apa pun."
@@ -206,19 +211,14 @@ export const CURATED_BANK_KELAS12 = [
         "text": "Prinsip Kerahasiaan (Confidentiality) melarang akuntan membocorkan data keuangan klien ke kompetitor untuk keuntungan pribadi, kecuali ada kewajiban hukum/profesional.",
         "answer": true,
         "explanation": "Data internal klien harus dijaga kerahasiaannya dan tidak boleh disalahgunakan."
-      },
-      {
-        "text": "Manipulasi laporan keuangan diperbolehkan oleh kode etik selama perusahaan masih berstatus rintisan (startup) dan belum melantai di Bursa Efek Indonesia.",
-        "answer": false,
-        "explanation": "Kode etik akuntan dan kejujuran pelaporan keuangan berlaku universal untuk semua entitas bisnis, baik UMKM, startup, maupun perusahaan publik."
       }
     ],
     "formulaHint": "5 Prinsip Dasar Kode Etik Akuntan: Integritas, Objektivitas, Kompetensi & Kehati-hatian Profesional, Kerahasiaan, dan Perilaku Profesional.",
     "solution": [
-      "(1) Benar — Pencatatan fiktif adalah pelanggaran berat terhadap prinsip Integritas.",
-      "(2) Benar — Tunduk pada tekanan atau konflik kepentingan mencederai prinsip Objektivitas.",
-      "(3) Benar — Kerahasiaan mewajibkan akuntan menjaga informasi perusahaan dari kebocoran tidak sah.",
-      "(4) Salah — Rekayasa laporan keuangan (window dressing/fraud) selalu dilarang tanpa memandang skala atau status perusahaan."
+      "(1) Salah — Kode etik akuntan dan kejujuran pelaporan keuangan berlaku universal untuk semua entitas bisnis, baik UMKM, startup, maupun perusahaan publik.",
+      "(2) Benar — Integritas mewajibkan akuntan menolak manipulasi angka laporan keuangan dalam bentuk apa pun.",
+      "(3) Benar — Objektivitas menuntut pertimbangan profesional bebas dari bias, konflik kepentingan, atau tekanan pihak lain.",
+      "(4) Benar — Data internal klien harus dijaga kerahasiaannya dan tidak boleh disalahgunakan."
     ]
   },
   {
@@ -519,9 +519,14 @@ export const CURATED_BANK_KELAS12 = [
     "prompt": "Tentukan Benar atau Salah analisis pengaruh empat transaksi berikut terhadap keseimbangan Persamaan Dasar Akuntansi (Aset = Liabilitas + Ekuitas)!",
     "statements": [
       {
-        "text": "Menerima pelunasan piutang usaha dari pelanggan secara tunai Rp3.000.000 menyebabkan Kas bertambah Rp3.000.000 dan Piutang Usaha berkurang Rp3.000.000 tanpa mengubah total Aset maupun Ekuitas.",
-        "answer": true,
-        "explanation": "Pelunasan piutang hanya mengubah komposisi antar-aset (piutang berubah menjadi kas); pendapatan sudah diakui saat jasa diserahkan sebelumnya."
+        "text": "Pengambilan uang kas perusahaan sebesar Rp2.000.000 oleh pemilik untuk biaya liburan keluarga (Prive) dicatat sebagai penambah Liabilitas perusahaan.",
+        "answer": false,
+        "explanation": "Prive mengurangi Kas (Aset -Rp2 jt) dan mengurangi Ekuitas pemilik (-Rp2 jt), bukan menambah Liabilitas."
+      },
+      {
+        "text": "Menerima pelunasan piutang usaha dari pelanggan secara tunai Rp3.000.000 menyebabkan Total Aset bertambah Rp3.000.000 dan Ekuitas ikut naik Rp3.000.000.",
+        "answer": false,
+        "explanation": "Pelunasan piutang hanya menukar satu aset ke aset lain (Kas +Rp3 juta, Piutang −Rp3 juta), sehingga Total Aset maupun Ekuitas TIDAK berubah."
       },
       {
         "text": "Membeli mesin fotokopi secara kredit Rp12.000.000 mengakibatkan Aset (Peralatan) bertambah Rp12.000.000 dan Liabilitas (Utang Usaha) bertambah Rp12.000.000.",
@@ -532,19 +537,14 @@ export const CURATED_BANK_KELAS12 = [
         "text": "Membayar utang usaha sebesar Rp4.000.000 secara tunai akan menurunkan Aset (Kas) Rp4.000.000 dan menurunkan Liabilitas (Utang Usaha) Rp4.000.000.",
         "answer": true,
         "explanation": "Pelunasan utang mengurangi kas dan menghapus kewajiban dalam nominal identik."
-      },
-      {
-        "text": "Pengambilan uang kas perusahaan sebesar Rp2.000.000 oleh pemilik untuk biaya liburan keluarga (Prive) dicatat sebagai penambah Liabilitas perusahaan.",
-        "answer": false,
-        "explanation": "Prive mengurangi Kas (Aset -Rp2 jt) dan mengurangi Ekuitas pemilik (-Rp2 jt), bukan menambah Liabilitas."
       }
     ],
     "formulaHint": "Pelunasan piutang = ubah komposisi Aset saja. Beli kredit = Aset(+) & Utang(+). Bayar utang = Aset(-) & Utang(-). Prive = Aset(-) & Ekuitas(-).",
     "solution": [
-      "(1) Benar — Pelunasan piutang tidak menambah pendapatan lagi, melainkan menggeser Piutang menjadi Kas.",
-      "(2) Benar — Peralatan bertambah dan Utang Usaha bertambah dalam jumlah sama.",
-      "(3) Benar — Kas berkurang bersamaan dengan berkurangnya Utang Usaha.",
-      "(4) Salah — Prive mengurangi Aset (Kas) dan mengurangi Ekuitas, bukan menambah utang."
+      "(1) Salah — Prive mengurangi Kas (Aset -Rp2 jt) dan mengurangi Ekuitas pemilik (-Rp2 jt), bukan menambah Liabilitas.",
+      "(2) Salah — Pelunasan piutang hanya menukar satu aset ke aset lain (Kas +Rp3 juta, Piutang −Rp3 juta), sehingga Total Aset maupun Ekuitas TIDAK berubah.",
+      "(3) Benar — Pembelian aset secara kredit memperbesar sisi Aset sekaligus Liabilitas secara seimbang.",
+      "(4) Benar — Pelunasan utang mengurangi kas dan menghapus kewajiban dalam nominal identik."
     ]
   },
   {
@@ -561,9 +561,9 @@ export const CURATED_BANK_KELAS12 = [
     "prompt": "Siswa kerap tertukar antara \"Beban Dibayar di Muka\" dan \"Pendapatan Diterima di Muka\" dalam Persamaan Dasar Akuntansi. Tentukan Benar atau Salah pernyataan berikut!",
     "statements": [
       {
-        "text": "Sewa Gedung Dibayar di Muka untuk 12 bulan ke depan dicatat sebagai ASET (Harta Lancar) karena perusahaan memiliki hak manfaat menggunakan gedung tersebut di masa mendatang.",
-        "answer": true,
-        "explanation": "Prepaid Expense (Beban Dibayar di Muka) adalah aset hingga manfaatnya terpakai seiring waktu."
+        "text": "Sewa Gedung Dibayar di Muka untuk 12 bulan ke depan dicatat sebagai LIABILITAS (Utang Jangka Pendek) karena perusahaan sudah mengeluarkan kas di awal.",
+        "answer": false,
+        "explanation": "Sewa Dibayar di Muka adalah ASET (Harta Lancar) karena perusahaan memiliki hak manfaat menggunakan gedung selama 12 bulan ke depan."
       },
       {
         "text": "Uang muka berlangganan kursus 6 bulan yang sudah dibayar siswa di awal (Pendapatan Diterima di Muka) dicatat lembaga kursus sebagai LIABILITAS (Utang) sebelum kelas dilaksanakan.",
@@ -571,9 +571,9 @@ export const CURATED_BANK_KELAS12 = [
         "explanation": "Unearned Revenue adalah kewajiban menyerahkan jasa di masa depan; baru menjadi pendapatan saat jasa diberikan."
       },
       {
-        "text": "Apabila perusahaan menerima uang muka jasa Rp5.000.000 sebelum pekerjaan dimulai, sisi Aset (Kas) naik Rp5.000.000 dan sisi Liabilitas (Pendapatan Diterima di Muka) naik Rp5.000.000.",
-        "answer": true,
-        "explanation": "Basis akrual belum mengakui uang muka tersebut sebagai ekuitas/pendapatan sampai kewajiban jasa ditunaikan."
+        "text": "Apabila perusahaan menerima uang muka jasa Rp5.000.000 sebelum pekerjaan dimulai, sisi Aset (Kas) naik Rp5.000.000 dan langsung diakui seluruhnya sebagai Ekuitas (Pendapatan Jasa) Rp5.000.000.",
+        "answer": false,
+        "explanation": "Sebelum jasa dikerjakan, uang muka pelanggan harus dicatat sebagai LIABILITAS (Pendapatan Diterima di Muka), bukan langsung sebagai Pendapatan Jasa/Ekuitas."
       },
       {
         "text": "Asuransi Dibayar di Muka dan Iklan Dibayar di Muka merupakan akun Liabilitas Jangka Pendek yang mengurangi Ekuitas saat awal pembayaran.",
@@ -583,10 +583,10 @@ export const CURATED_BANK_KELAS12 = [
     ],
     "formulaHint": "Dibayar di Muka (Prepaid) = ASET. Diterima di Muka (Unearned) = LIABILITAS. Masih Harus Dibayar (Accrued Expense) = LIABILITAS. Masih Harus Diterima (Accrued Revenue) = ASET (Piutang).",
     "solution": [
-      "(1) Benar — Beban dibayar di muka adalah aset lancar berupa hak atas manfaat jasa di masa depan.",
-      "(2) Benar — Pendapatan diterima di muka adalah kewajiban/liabilitas untuk menyerahkan barang/jasa di periode mendatang.",
-      "(3) Benar — Kas (+) Rp5 juta diseimbangkan oleh Pendapatan Diterima di Muka (+) Rp5 juta di sisi Liabilitas.",
-      "(4) Salah — Asuransi dan Iklan Dibayar di Muka adalah Aset Lancar, bukan liabilitas."
+      "(1) Salah — Sewa Dibayar di Muka adalah ASET (Harta Lancar) karena perusahaan memiliki hak manfaat menggunakan gedung selama 12 bulan ke depan.",
+      "(2) Benar — Unearned Revenue adalah kewajiban menyerahkan jasa di masa depan; baru menjadi pendapatan saat jasa diberikan.",
+      "(3) Salah — Sebelum jasa dikerjakan, uang muka pelanggan harus dicatat sebagai LIABILITAS (Pendapatan Diterima di Muka), bukan langsung sebagai Pendapatan Jasa/Ekuitas.",
+      "(4) Salah — Keduanya adalah akun ASET lancar (hak manfaat masa depan), bukan liabilitas."
     ]
   },
   {
@@ -945,14 +945,14 @@ export const CURATED_BANK_KELAS12 = [
         "explanation": "Karena jasa belum dikerjakan, penerimaan kas menimbulkan liabilitas (Pendapatan Diterima di Muka) di sisi Kredit."
       },
       {
+        "text": "Pemilik mengambil kas perusahaan Rp2.500.000 untuk keperluan pribadi → Debit: Kas Rp2.500.000; Kredit: Prive Rp2.500.000.",
+        "answer": false,
+        "explanation": "Pengambilan kas pribadi mengurangi Kas (Kredit) dan menambah Prive (Debit), sehingga jurnal yang benar adalah Debit: Prive Rp2.500.000; Kredit: Kas Rp2.500.000."
+      },
+      {
         "text": "Dibayar tagihan listrik dan internet kantor bulan berjalan Rp1.200.000 tunai → Debit: Beban Listrik & Internet Rp1.200.000; Kredit: Kas Rp1.200.000.",
         "answer": true,
         "explanation": "Beban bertambah dicatat di Debit dan Kas berkurang dicatat di Kredit."
-      },
-      {
-        "text": "Pemilik mengambil kas perusahaan Rp2.500.000 untuk keperluan pribadi → Debit: Prive Rp2.500.000; Kredit: Kas Rp2.500.000.",
-        "answer": true,
-        "explanation": "Prive bersaldo normal Debit (pengurang ekuitas) dan Kas berkurang di Kredit."
       },
       {
         "text": "Diterima pelunasan piutang dari klien sebesar Rp3.000.000 tunai → Debit: Kas Rp3.000.000; Kredit: Pendapatan Jasa Rp3.000.000.",
@@ -962,10 +962,10 @@ export const CURATED_BANK_KELAS12 = [
     ],
     "formulaHint": "Cek dua hal di tiap jurnal: (1) nama akun sesuai substansi akrual, (2) posisi Debit/Kredit sesuai saldo normal.",
     "solution": [
-      "(1) Benar — Jasa belum diberikan sehingga dikredit ke Pendapatan Diterima di Muka (liabilitas).",
-      "(2) Benar — Beban bertambah di Debit dan Kas berkurang di Kredit.",
-      "(3) Benar — Prive bertambah di Debit dan Kas berkurang di Kredit.",
-      "(4) Salah — Kredit yang benar adalah Piutang Usaha Rp3.000.000, bukan Pendapatan Jasa."
+      "(1) Benar — Karena jasa belum dikerjakan, penerimaan kas menimbulkan liabilitas (Pendapatan Diterima di Muka) di sisi Kredit.",
+      "(2) Salah — Pengambilan kas pribadi mengurangi Kas (Kredit) dan menambah Prive (Debit), sehingga jurnal yang benar adalah Debit: Prive Rp2.500.000; Kredit: Kas Rp2.500.000.",
+      "(3) Benar — Beban bertambah dicatat di Debit dan Kas berkurang dicatat di Kredit.",
+      "(4) Salah — Pelunasan piutang seharusnya mengkredit PIUTANG USAHA (bukan Pendapatan Jasa) agar pendapatan tidak tercatat ganda."
     ]
   },
   {
@@ -987,6 +987,11 @@ export const CURATED_BANK_KELAS12 = [
         "explanation": "Karena baik Debit maupun Kredit sama-sama tidak dicatat, total kedua kolom tetap sama."
       },
       {
+        "text": "Pembayaran utang Rp5.000.000 didebit ke Utang Usaha Rp5.000.000 tetapi keliru dikredit ke Kas Rp500.000 — Neraca Saldo tetap seimbang.",
+        "answer": false,
+        "explanation": "Perbedaan angka antara Debit (Rp5 jt) dan Kredit (Rp500 rb) langsung membuat Neraca Saldo tidak seimbang sebesar Rp4.500.000."
+      },
+      {
         "text": "Pembelian Perlengkapan tunai Rp1.500.000 keliru didebit ke akun Peralatan (error of principle/commission) dengan nominal benar Rp1.500.000 — Neraca Saldo tetap seimbang.",
         "answer": true,
         "explanation": "Kedua akun sama-sama berada di sisi Debit dengan angka benar sehingga total Debit = total Kredit meski klasifikasi akun keliru."
@@ -995,19 +1000,14 @@ export const CURATED_BANK_KELAS12 = [
         "text": "Satu faktur penjualan jasa kredit Rp4.000.000 tidak sengaja dijurnal dan diposting dua kali persis (Debit Piutang & Kredit Pendapatan ganda) — Neraca Saldo tetap seimbang.",
         "answer": true,
         "explanation": "Pencatatan ganda identik menaikkan Debit dan Kredit sebesar Rp4.000.000 secara bersamaan."
-      },
-      {
-        "text": "Pembayaran utang Rp5.000.000 didebit ke Utang Usaha Rp5.000.000 tetapi keliru dikredit ke Kas Rp500.000 — Neraca Saldo tetap seimbang.",
-        "answer": false,
-        "explanation": "Perbedaan angka antara Debit (Rp5 jt) dan Kredit (Rp500 rb) langsung membuat Neraca Saldo tidak seimbang sebesar Rp4.500.000."
       }
     ],
     "formulaHint": "Neraca Saldo hanya mendeteksi ketidakseimbangan matematis (Debit ≠ Kredit), tetapi tidak otomatis mendeteksi lupa catat, salah klasifikasi akun se-sisi, atau pencatatan ganda.",
     "solution": [
-      "(1) Benar — Transaksi yang terlewat sepenuhnya tidak mengganggu keseimbangan matematis Debit = Kredit.",
-      "(2) Benar — Kesalahan memilih akun di sisi yang sama (Peralatan vs Perlengkapan) tetap menghasilkan total Debit = Kredit.",
-      "(3) Benar — Pencatatan ganda di kedua sisi tetap seimbang meskipun nilai Piutang dan Pendapatan menjadi terlalu tinggi.",
-      "(4) Salah — Perbedaan nominal antara Debit dan Kredit langsung terdeteksi sebagai ketidakseimbangan di Neraca Saldo."
+      "(1) Benar — Karena baik Debit maupun Kredit sama-sama tidak dicatat, total kedua kolom tetap sama.",
+      "(2) Salah — Perbedaan angka antara Debit (Rp5 jt) dan Kredit (Rp500 rb) langsung membuat Neraca Saldo tidak seimbang sebesar Rp4.500.000.",
+      "(3) Benar — Kedua akun sama-sama berada di sisi Debit dengan angka benar sehingga total Debit = total Kredit meski klasifikasi akun keliru.",
+      "(4) Benar — Pencatatan ganda identik menaikkan Debit dan Kredit sebesar Rp4.000.000 secara bersamaan."
     ]
   },
   {
@@ -1347,14 +1347,14 @@ export const CURATED_BANK_KELAS12 = [
     "prompt": "Apabila seorang akuntan LUPA membuat Jurnal Penyesuaian pada tanggal 31 Desember, laporan keuangan akan terdistorsi (terlalu tinggi/overstated atau terlalu rendah/understated). Evaluasilah dampak kesalahan berikut!",
     "statements": [
       {
+        "text": "Jika AJP Perlengkapan Terpakai Rp2.000.000 lupa dibuat, maka Laba Bersih akan terlihat terlalu RENDAH (understated) Rp2.000.000.",
+        "answer": false,
+        "explanation": "Lupa mencatat beban perlengkapan membuat beban terlalu kecil sehingga Laba Bersih justru tampak terlalu TINGGI (overstated), bukan rendah."
+      },
+      {
         "text": "Jika AJP Beban Penyusutan Peralatan Rp5.000.000 lupa dibuat, maka Total Beban terlalu rendah (understated) sehingga Laba Bersih dan Total Aset tampak terlalu tinggi (overstated) Rp5.000.000.",
         "answer": true,
         "explanation": "Beban yang tidak dicatat membuat laba tampak terlalu besar, dan akumulasi penyusutan yang nol membuat nilai buku aset terlalu tinggi."
-      },
-      {
-        "text": "Jika AJP Utang Gaji karyawan Rp3.000.000 lupa dibuat, maka Liabilitas terlalu rendah (understated) dan Laba Bersih terlalu tinggi (overstated) Rp3.000.000.",
-        "answer": true,
-        "explanation": "Beban gaji terlewat (laba terlalu tinggi) sekaligus kewajiban utang gaji tidak muncul di neraca (liabilitas terlalu rendah)."
       },
       {
         "text": "Jika AJP Pendapatan Jasa yang Masih Harus Diterima (Piutang Jasa) Rp4.000.000 lupa dibuat, maka Aset dan Laba Bersih keduanya terlalu rendah (understated) Rp4.000.000.",
@@ -1362,17 +1362,17 @@ export const CURATED_BANK_KELAS12 = [
         "explanation": "Piutang (aset) dan Pendapatan (penambah laba) sama-sama tidak tercatat sehingga keduanya understated."
       },
       {
-        "text": "Jika AJP Perlengkapan Terpakai Rp2.000.000 lupa dibuat, maka Laba Bersih akan terlihat terlalu RENDAH (understated) Rp2.000.000.",
+        "text": "Jika AJP Utang Gaji karyawan Rp3.000.000 lupa dibuat, maka Liabilitas tampak terlalu TINGGI (overstated) dan Laba Bersih tampak terlalu RENDAH (understated) Rp3.000.000.",
         "answer": false,
-        "explanation": "Lupa mencatat beban perlengkapan membuat beban terlalu kecil sehingga Laba Bersih justru tampak terlalu TINGGI (overstated), bukan rendah."
+        "explanation": "Jika AJP Utang Gaji lupa dicatat, Beban Gaji dan Utang Gaji tidak bertambah; akibatnya Liabilitas terlalu RENDAH (understated) dan Laba Bersih justru terlalu TINGGI (overstated) Rp3.000.000."
       }
     ],
     "formulaHint": "Lupa catat BEBAN → Beban rendah → Laba & Ekuitas OVERSTATED. Lupa catat PENDAPATAN → Laba & Ekuitas UNDERSTATED.",
     "solution": [
-      "(1) Benar — Penyusutan terlewat membuat beban kurang, laba overstated, dan aset bersih overstated.",
-      "(2) Benar — Utang gaji terlewat membuat liabilitas understated dan laba overstated.",
-      "(3) Benar — Piutang pendapatan akrual terlewat membuat aset dan laba sama-sama understated.",
-      "(4) Salah — Beban perlengkapan yang lupa dicatat membuat Laba Bersih terlalu tinggi (overstated), bukan terlalu rendah."
+      "(1) Salah — Lupa mencatat beban perlengkapan membuat beban terlalu kecil sehingga Laba Bersih justru tampak terlalu TINGGI (overstated), bukan rendah.",
+      "(2) Benar — Beban yang tidak dicatat membuat laba tampak terlalu besar, dan akumulasi penyusutan yang nol membuat nilai buku aset terlalu tinggi.",
+      "(3) Benar — Piutang (aset) dan Pendapatan (penambah laba) sama-sama tidak tercatat sehingga keduanya understated.",
+      "(4) Salah — Jika AJP Utang Gaji lupa dicatat, Beban Gaji dan Utang Gaji tidak bertambah; akibatnya Liabilitas terlalu RENDAH (understated) dan Laba Bersih justru terlalu TINGGI (overstated) Rp3.000.000."
     ]
   },
   {
@@ -1389,19 +1389,19 @@ export const CURATED_BANK_KELAS12 = [
     "prompt": "Tentukan Benar atau Salah aturan pembacaan saldo Laba Bersih atau Rugi Bersih pada baris penyeimbang di bagian bawah Kertas Kerja 10 Kolom!",
     "statements": [
       {
-        "text": "Jika pada kolom Laba Rugi jumlah sisi Kredit (Pendapatan) lebih besar daripada sisi Debit (Beban), perusahaan memperoleh LABA BERSIH dan angka selisihnya ditulis penyeimbang di Debit Laba Rugi serta Kredit Neraca.",
-        "answer": true,
-        "explanation": "Kredit LR > Debit LR = Laba Bersih, yang menambah Ekuitas (saldo normal Kredit) di kolom Neraca."
-      },
-      {
-        "text": "Jika pada kolom Laba Rugi jumlah sisi Debit (Beban) lebih besar daripada sisi Kredit (Pendapatan), perusahaan mengalami RUGI BERSIH dan selisihnya ditulis di Kredit Laba Rugi serta Debit Neraca.",
-        "answer": true,
-        "explanation": "Rugi bersih mengurangi Ekuitas sehingga posisi penyeimbangnya berada di sisi Debit Neraca."
-      },
-      {
         "text": "Besarnya selisih antara Debit dan Kredit pada kolom Laba Rugi HARUS selalu sama persis nilainya dengan selisih antara Debit dan Kredit pada kolom Neraca.",
         "answer": true,
         "explanation": "Kesamaan selisih tersebut menjadi bukti matematis bahwa pemindahan seluruh akun dari NSD telah akurat."
+      },
+      {
+        "text": "Jika pada kolom Laba Rugi jumlah sisi Kredit (Pendapatan) lebih besar daripada sisi Debit (Beban), perusahaan mengalami RUGI BERSIH dan selisihnya ditulis di Kredit Laba Rugi.",
+        "answer": false,
+        "explanation": "Jika Kredit (Pendapatan) > Debit (Beban), perusahaan memperoleh LABA BERSIH, dan selisih penyeimbangnya ditulis di Debit Laba Rugi serta Kredit Neraca."
+      },
+      {
+        "text": "Jika pada kolom Laba Rugi jumlah sisi Debit (Beban) lebih besar daripada sisi Kredit (Pendapatan), perusahaan memperoleh LABA BERSIH dan selisihnya ditulis di Kredit Neraca.",
+        "answer": false,
+        "explanation": "Jika Debit (Beban) > Kredit (Pendapatan), perusahaan mengalami RUGI BERSIH, dan selisihnya ditulis di Kredit Laba Rugi serta Debit Neraca."
       },
       {
         "text": "Akun Pendapatan Jasa dan Beban Listrik tetap dipindahkan ke kolom Neraca bersamaan dengan kolom Laba Rugi agar kedua kolom penuh.",
@@ -1411,10 +1411,10 @@ export const CURATED_BANK_KELAS12 = [
     ],
     "formulaHint": "Laba Bersih: Kredit LR > Debit LR (penyeimbang di Debit LR & Kredit Neraca). Rugi Bersih: Debit LR > Kredit LR (penyeimbang di Kredit LR & Debit Neraca).",
     "solution": [
-      "(1) Benar — Laba bersih menyeimbangkan sisi Debit Laba Rugi dan sisi Kredit Neraca (penambah ekuitas).",
-      "(2) Benar — Rugi bersih menyeimbangkan sisi Kredit Laba Rugi dan sisi Debit Neraca (pengurang ekuitas).",
-      "(3) Benar — Selisih kolom Laba Rugi dan kolom Neraca wajib bernilai identik.",
-      "(4) Salah — Akun nominal (Pendapatan & Beban) hanya masuk kolom Laba Rugi, tidak boleh ganda ke kolom Neraca."
+      "(1) Benar — Kesamaan selisih tersebut menjadi bukti matematis bahwa pemindahan seluruh akun dari NSD telah akurat.",
+      "(2) Salah — Jika Kredit (Pendapatan) > Debit (Beban), perusahaan memperoleh LABA BERSIH, dan selisih penyeimbangnya ditulis di Debit Laba Rugi serta Kredit Neraca.",
+      "(3) Salah — Jika Debit (Beban) > Kredit (Pendapatan), perusahaan mengalami RUGI BERSIH, dan selisihnya ditulis di Kredit Laba Rugi serta Debit Neraca.",
+      "(4) Salah — Setiap baris akun di NSD hanya dipindahkan ke SALAH SATU laporan saja: akun nominal hanya ke Laba Rugi, akun riil hanya ke Neraca."
     ]
   },
   {
@@ -1688,32 +1688,32 @@ export const CURATED_BANK_KELAS12 = [
     "prompt": "Tentukan Benar atau Salah pernyataan mengenai isi dan fungsi Neraca Saldo Setelah Penutupan (Post-Closing Trial Balance / NSSP) pada akhir siklus akuntansi!",
     "statements": [
       {
+        "text": "NSSP berfungsi menghitung ulang besarnya Laba Bersih tahun berjalan dengan mengurangkan seluruh saldo Beban dari Pendapatan.",
+        "answer": false,
+        "explanation": "NSSP tidak lagi memiliki akun Pendapatan dan Beban; fungsinya adalah memverifikasi keseimbangan akun riil sebelum membuka periode akuntansi baru."
+      },
+      {
+        "text": "Akun Pendapatan Jasa, Beban Gaji, Beban Sewa, Ikhtisar Laba Rugi, dan Prive tetap harus dicantumkan bersaldo lengkap di dalam Neraca Saldo Setelah Penutupan (NSSP).",
+        "answer": false,
+        "explanation": "Seluruh akun nominal (Pendapatan, Beban, Ikhtisar Laba Rugi, dan Prive) sudah bersaldo Rp0 setelah Jurnal Penutup sehingga TIDAK muncul lagi di NSSP."
+      },
+      {
         "text": "NSSP hanya memuat akun-akun riil (permanen), yaitu Aset, Akumulasi Penyusutan, Liabilitas, dan Modal Akhir yang saldonya dibawa ke awal periode berikutnya.",
         "answer": true,
         "explanation": "Akun nominal dan prive sudah bersaldo nol setelah posting Jurnal Penutup."
       },
       {
-        "text": "Akun Pendapatan Jasa, Beban Gaji, Beban Sewa, Ikhtisar Laba Rugi, dan Prive TIDAK lagi muncul bersaldo di dalam NSSP.",
-        "answer": true,
-        "explanation": "Seluruh akun sementara (temporary accounts) telah dinolkan melalui Jurnal Penutup."
-      },
-      {
         "text": "Saldo Modal yang tercantum di dalam NSSP harus sama persis dengan angka Modal Akhir pada Laporan Perubahan Ekuitas dan Neraca.",
         "answer": true,
         "explanation": "Setelah laba bersih dan prive ditutup ke akun Modal, saldo Modal di buku besar mencerminkan Modal Akhir."
-      },
-      {
-        "text": "NSSP berfungsi menghitung ulang besarnya Laba Bersih tahun berjalan dengan mengurangkan seluruh saldo Beban dari Pendapatan.",
-        "answer": false,
-        "explanation": "NSSP tidak lagi memiliki akun Pendapatan dan Beban; fungsinya adalah memverifikasi keseimbangan akun riil sebelum membuka periode akuntansi baru."
       }
     ],
     "formulaHint": "Isi NSSP = HANYA Akun Riil (Aset, Liabilitas, Ekuitas Akhir). Seluruh Akun Nominal & Prive = Rp0.",
     "solution": [
-      "(1) Benar — NSSP hanya menampilkan akun riil/neraca yang menjadi saldo awal tahun buku berikutnya.",
-      "(2) Benar — Seluruh akun sementara (Pendapatan, Beban, ILR, Prive) sudah dinolkan.",
-      "(3) Benar — Saldo Modal di NSSP identik dengan Modal Akhir pada Laporan Perubahan Ekuitas.",
-      "(4) Salah — Perhitungan Laba Bersih dilakukan sebelum Jurnal Penutup, bukan di NSSP."
+      "(1) Salah — NSSP tidak lagi memiliki akun Pendapatan dan Beban; fungsinya adalah memverifikasi keseimbangan akun riil sebelum membuka periode akuntansi baru.",
+      "(2) Salah — Seluruh akun nominal (Pendapatan, Beban, Ikhtisar Laba Rugi, dan Prive) sudah bersaldo Rp0 setelah Jurnal Penutup sehingga TIDAK muncul lagi di NSSP.",
+      "(3) Benar — Akun nominal dan prive sudah bersaldo nol setelah posting Jurnal Penutup.",
+      "(4) Benar — Setelah laba bersih dan prive ditutup ke akun Modal, saldo Modal di buku besar mencerminkan Modal Akhir."
     ]
   },
   {
@@ -1730,32 +1730,32 @@ export const CURATED_BANK_KELAS12 = [
     "prompt": "Jurnal Pembalik (Reversing Entries) bersifat opsional dan dibuat pada awal periode baru (1 Januari) untuk mencegah pencatatan ganda serta memudahkan pencatatan rutin. Tentukan Benar atau Salah apakah AJP berikut memerlukan Jurnal Pembalik!",
     "statements": [
       {
+        "text": "AJP Sewa Dibayar di Muka yang pada awalnya dicatat dengan Pendekatan Harta (AJP: Debit Beban Sewa / Kredit Sewa Dibayar di Muka) wajib dibuatkan Jurnal Pembalik pada 1 Januari.",
+        "answer": false,
+        "explanation": "Beban dibayar di muka yang awalnya dicatat dengan Pendekatan Harta TIDAK memerlukan Jurnal Pembalik; Jurnal Pembalik hanya diperlukan bila awalnya dicatat dengan Pendekatan Beban."
+      },
+      {
         "text": "AJP Beban Gaji yang Masih Harus Dibayar (Debit Beban Gaji / Kredit Utang Gaji) memerlukan Jurnal Pembalik pada 1 Januari agar saat gaji dibayar rutin tidak terjadi pencatatan beban ganda.",
         "answer": true,
         "explanation": "Seluruh beban akrual (masih harus dibayar) termasuk 4 pos utama yang dibalik pada awal periode baru."
       },
       {
-        "text": "AJP Pendapatan Bunga yang Masih Harus Diterima (Debit Piutang Bunga / Kredit Pendapatan Bunga) memerlukan Jurnal Pembalik pada 1 Januari.",
-        "answer": true,
-        "explanation": "Pendapatan akrual (masih harus diterima) menimbulkan akun riil baru (piutang) sehingga lazim dibalik."
-      },
-      {
-        "text": "AJP Sewa Dibayar di Muka yang pada awalnya dicatat dengan Pendekatan Beban (AJP: Debit Sewa Dibayar di Muka / Kredit Beban Sewa) memerlukan Jurnal Pembalik agar konsisten dengan pencatatan rutin.",
-        "answer": true,
-        "explanation": "Beban dibayar di muka pendekatan beban dan pendapatan diterima di muka pendekatan pendapatan termasuk pos yang dibalik."
-      },
-      {
         "text": "AJP Beban Penyusutan Peralatan (Debit Beban Penyusutan / Kredit Akumulasi Penyusutan) wajib dibuatkan Jurnal Pembalik setiap tanggal 1 Januari.",
         "answer": false,
         "explanation": "Akumulasi Penyusutan merupakan akun permanen yang terakumulasi sepanjang umur aset sehingga TIDAK PERNAH dibalik."
+      },
+      {
+        "text": "AJP Pendapatan Bunga yang Masih Harus Diterima (Debit Piutang Bunga / Kredit Pendapatan Bunga) memerlukan Jurnal Pembalik pada 1 Januari.",
+        "answer": true,
+        "explanation": "Pendapatan akrual (masih harus diterima) menimbulkan akun riil baru (piutang) sehingga lazim dibalik."
       }
     ],
     "formulaHint": "4 AJP yang dibalik: (1) Beban masih harus dibayar, (2) Pendapatan masih harus diterima, (3) Beban dibayar di muka (pendekatan beban), (4) Pendapatan diterima di muka (pendekatan pendapatan). Penyusutan & Perlengkapan (harta) TIDAK dibalik!",
     "solution": [
-      "(1) Benar — Beban akrual (Utang Gaji) dibalik agar pembayaran gaji perdana bulan Januari cukup didebit ke Beban Gaji secara rutin.",
-      "(2) Benar — Pendapatan akrual (Piutang Bunga) dibalik pada 1 Januari untuk menghindari pengakuan ganda saat kas diterima.",
-      "(3) Benar — Beban dibayar di muka yang awalnya dicatat sebagai beban dibalik agar akun beban kembali aktif di awal tahun.",
-      "(4) Salah — AJP Penyusutan aset tetap tidak pernah dibuatkan jurnal pembalik."
+      "(1) Salah — Beban dibayar di muka yang awalnya dicatat dengan Pendekatan Harta TIDAK memerlukan Jurnal Pembalik; Jurnal Pembalik hanya diperlukan bila awalnya dicatat dengan Pendekatan Beban.",
+      "(2) Benar — Seluruh beban akrual (masih harus dibayar) termasuk 4 pos utama yang dibalik pada awal periode baru.",
+      "(3) Salah — Akumulasi Penyusutan merupakan akun permanen yang terakumulasi sepanjang umur aset sehingga TIDAK PERNAH dibalik.",
+      "(4) Benar — Pendapatan akrual (masih harus diterima) menimbulkan akun riil baru (piutang) sehingga lazim dibalik."
     ]
   },
   {
@@ -1933,19 +1933,19 @@ export const CURATED_BANK_KELAS12 = [
     "prompt": "Tentukan Benar atau Salah pernyataan mengenai peran dan mekanisme rekonsiliasi Buku Besar Pembantu (Subsidiary Ledger) pada perusahaan dagang!",
     "statements": [
       {
-        "text": "Buku Besar Pembantu Piutang mencatat rincian mutasi tagihan untuk setiap pelanggan secara individu (misalnya kartu Toko A, Toko B, Toko C) agar perusahaan tahu persis siapa yang menunggak.",
-        "answer": true,
-        "explanation": "Buku besar pembantu merinci saldo akun pengendali per nama debitur/pelanggan atau kreditur/pemasok."
+        "text": "Buku Besar Pembantu Piutang hanya mencatat total piutang gabungan seluruh pelanggan dalam satu akun tanpa memisahkan rincian saldo masing-masing debitur.",
+        "answer": false,
+        "explanation": "Justru Buku Besar Pembantu Piutang merinci mutasi dan saldo tagihan untuk SETIAP pelanggan secara individual (Toko A, Toko B, dst.); total gabungannya ada di Buku Besar Utama."
+      },
+      {
+        "text": "Pencatatan ke Buku Besar Pembantu Piutang hanya dilakukan satu kali setahun pada tanggal 31 Desember berdasarkan angka Neraca Saldo.",
+        "answer": false,
+        "explanation": "Buku Besar Pembantu Piutang dicatat secara HARIAN langsung dari bukti transaksi atau Jurnal Penjualan, JKM, dan Jurnal Umum agar saldo piutang tiap pelanggan selalu mutakhir."
       },
       {
         "text": "Pada akhir bulan, jumlah total seluruh saldo dalam Daftar Saldo Buku Besar Pembantu Utang WAJIB sama persis dengan saldo akhir akun pengendali Utang Dagang di Buku Besar Utama.",
         "answer": true,
         "explanation": "Jika total daftar pembantu tidak sama dengan saldo Buku Besar Utama, berarti terdapat kesalahan posting yang harus segera ditelusuri."
-      },
-      {
-        "text": "Pencatatan ke Buku Besar Pembantu Piutang dilakukan secara harian langsung dari bukti transaksi atau Jurnal Penjualan, JKM (pelunasan piutang), dan Jurnal Umum (retur penjualan kredit).",
-        "answer": true,
-        "explanation": "Buku pembantu diperbarui harian agar informasi sisa tagihan tiap pelanggan selalu terkini."
       },
       {
         "text": "Pembelian barang dagang secara tunai harus selalu dicatat ke dalam Buku Besar Pembantu Utang agar daftar pemasok terlihat lengkap.",
@@ -1955,10 +1955,10 @@ export const CURATED_BANK_KELAS12 = [
     ],
     "formulaHint": "Total Saldo Buku Besar Pembantu Piutang = Saldo Buku Besar Utama Piutang Dagang (demikian pula untuk Utang Dagang).",
     "solution": [
-      "(1) Benar — Buku pembantu piutang menyajikan rincian tagihan per individu pelanggan.",
-      "(2) Benar — Kesesuaian antara total daftar pembantu dan saldo akun pengendali di Buku Besar Utama menjadi kontrol pengendalian internal.",
-      "(3) Benar — Mutasi piutang tiap pelanggan dicatat harian dari faktur jual kredit, pelunasan (JKM), dan nota kredit retur (JU).",
-      "(4) Salah — Transaksi tunai tidak memengaruhi akun Utang Dagang maupun Buku Besar Pembantu Utang."
+      "(1) Salah — Justru Buku Besar Pembantu Piutang merinci mutasi dan saldo tagihan untuk SETIAP pelanggan secara individual (Toko A, Toko B, dst.); total gabungannya ada di Buku Besar Utama.",
+      "(2) Salah — Buku Besar Pembantu Piutang dicatat secara HARIAN langsung dari bukti transaksi atau Jurnal Penjualan, JKM, dan Jurnal Umum agar saldo piutang tiap pelanggan selalu mutakhir.",
+      "(3) Benar — Jika total daftar pembantu tidak sama dengan saldo Buku Besar Utama, berarti terdapat kesalahan posting yang harus segera ditelusuri.",
+      "(4) Salah — Pembelian tunai tidak menimbulkan utang dagang sehingga tidak dicatat di Buku Besar Pembantu Utang."
     ]
   },
   {
@@ -2067,27 +2067,27 @@ export const CURATED_BANK_KELAS12 = [
         "explanation": "Pada FOB Shipping Point, transaksi dianggap sah terjadi saat barang diserahkan ke kurir/kapal di lokasi penjual."
       },
       {
-        "text": "Jika memakai FOB Shipping Point, barang yang masih berada di kapal pada 31 Desember sudah masuk sebagai Persediaan Akhir milik PEMBELI (Toko Makassar).",
-        "answer": true,
-        "explanation": "Karena hak milik sudah berpindah saat pengiriman 29 Desember, barang dalam perjalanan tersebut adalah aset pembeli."
-      },
-      {
-        "text": "Dengan syarat FOB Destination Point (prangko gudang pembeli), penjual menanggung ongkos kirim dan risiko di perjalanan sehingga barang di kapal per 31 Desember masih menjadi persediaan PENJUAL (PT Surabaya).",
-        "answer": true,
-        "explanation": "Hak milik baru berpindah saat barang benar-benar tiba di gudang pembeli pada 3 Januari."
+        "text": "Jika memakai FOB Shipping Point, barang yang masih berada di kapal pada 31 Desember tetap menjadi Persediaan Akhir milik PENJUAL (PT Surabaya) hingga tiba di gudang pembeli.",
+        "answer": false,
+        "explanation": "Dengan FOB Shipping Point, hak milik berpindah sejak barang keluar dari gudang penjual, sehingga barang di kapal pada 31 Desember sudah menjadi Persediaan Akhir milik PEMBELI (Toko Makassar)."
       },
       {
         "text": "Pada syarat FOB Shipping Point, biaya ongkos angkut yang dibayar pembeli dicatat oleh penjual sebagai Beban Angkut Pembelian.",
         "answer": false,
         "explanation": "Pembeli yang menanggung dan mencatatnya sebagai Beban Angkut Pembelian; penjual tidak menanggung ongkos angkut pada FOB Shipping Point."
+      },
+      {
+        "text": "Dengan syarat FOB Destination Point (prangko gudang pembeli), penjual menanggung ongkos kirim dan risiko di perjalanan sehingga barang di kapal per 31 Desember masih menjadi persediaan PENJUAL (PT Surabaya).",
+        "answer": true,
+        "explanation": "Hak milik baru berpindah saat barang benar-benar tiba di gudang pembeli pada 3 Januari."
       }
     ],
     "formulaHint": "FOB Shipping Point = hak milik & ongkir pindah di gudang penjual (milik pembeli saat di jalan). FOB Destination Point = hak milik & ongkir pindah di gudang pembeli (masih milik penjual saat di jalan).",
     "solution": [
-      "(1) Benar — FOB Shipping Point memindahkan risiko, ongkir, dan kepemilikan saat barang keluar dari gudang penjual.",
-      "(2) Benar — Barang dalam perjalanan per 31 Desember masuk persediaan akhir pembeli bila syaratnya FOB Shipping Point.",
-      "(3) Benar — Pada FOB Destination Point, barang belum berpindah kepemilikan sampai tiba di gudang pembeli.",
-      "(4) Salah — Pada FOB Shipping Point, ongkir ditanggung dan dicatat oleh pembeli (Beban Angkut Pembelian), bukan penjual."
+      "(1) Benar — Pada FOB Shipping Point, transaksi dianggap sah terjadi saat barang diserahkan ke kurir/kapal di lokasi penjual.",
+      "(2) Salah — Dengan FOB Shipping Point, hak milik berpindah sejak barang keluar dari gudang penjual, sehingga barang di kapal pada 31 Desember sudah menjadi Persediaan Akhir milik PEMBELI (Toko Makassar).",
+      "(3) Salah — Pembeli yang menanggung dan mencatatnya sebagai Beban Angkut Pembelian; penjual tidak menanggung ongkos angkut pada FOB Shipping Point.",
+      "(4) Benar — Hak milik baru berpindah saat barang benar-benar tiba di gudang pembeli pada 3 Januari."
     ]
   },
   {
@@ -2104,6 +2104,11 @@ export const CURATED_BANK_KELAS12 = [
     "prompt": "Meskipun perusahaan dagang menggunakan empat Jurnal Khusus (JB, JJ, JKM, JKK), Jurnal Umum (Memorial) tetap diperlukan. Tentukan Benar atau Salah apakah transaksi berikut dicatat di Jurnal Umum (Memorial)!",
     "statements": [
       {
+        "text": "Menerima pengembalian barang dagang atas penjualan TUNAI dan langsung mengembalikan uang kas kepada pembeli → dicatat di Jurnal Umum (Memorial).",
+        "answer": false,
+        "explanation": "Karena ada pengeluaran uang kas langsung kepada pembeli, transaksi tersebut dicatat di Jurnal Pengeluaran Kas (JKK), bukan Jurnal Memorial."
+      },
+      {
         "text": "Mengembalikan barang dagang yang rusak atas pembelian kredit sebelumnya (Retur Pembelian Kredit) → dicatat di Jurnal Umum (Debit Utang Dagang / Kredit Retur Pembelian).",
         "answer": true,
         "explanation": "Retur pembelian kredit tidak melibatkan kas dan bukan transaksi pembelian baru sehingga masuk Jurnal Memorial."
@@ -2117,19 +2122,14 @@ export const CURATED_BANK_KELAS12 = [
         "text": "Jurnal Penyesuaian (AJP) dan Jurnal Penutup pada akhir periode akuntansi perusahaan dagang → dicatat di Jurnal Umum (Memorial).",
         "answer": true,
         "explanation": "Seluruh AJP, jurnal koreksi, dan jurnal penutup dicatat dalam Jurnal Umum."
-      },
-      {
-        "text": "Menerima pengembalian barang dagang atas penjualan TUNAI dan langsung mengembalikan uang kas kepada pembeli → dicatat di Jurnal Umum (Memorial).",
-        "answer": false,
-        "explanation": "Karena ada pengeluaran uang kas langsung kepada pembeli, transaksi tersebut dicatat di Jurnal Pengeluaran Kas (JKK), bukan Jurnal Memorial."
       }
     ],
     "formulaHint": "Jurnal Umum (Memorial) dagang menampung: Retur pembelian/penjualan KREDIT, AJP, Jurnal Koreksi, Jurnal Penutup, dan beli aset non-dagang kredit (bila JB khusus persediaan).",
     "solution": [
-      "(1) Benar — Retur pembelian kredit dicatat di Jurnal Umum (Memorial).",
-      "(2) Benar — Retur penjualan kredit dicatat di Jurnal Umum (Memorial).",
-      "(3) Benar — AJP dan Jurnal Penutup selalu dicatat di Jurnal Umum.",
-      "(4) Salah — Retur penjualan yang disertai pengembalian uang tunai melibatkan kas keluar sehingga dicatat di JKK."
+      "(1) Salah — Karena ada pengeluaran uang kas langsung kepada pembeli, transaksi tersebut dicatat di Jurnal Pengeluaran Kas (JKK), bukan Jurnal Memorial.",
+      "(2) Benar — Retur pembelian kredit tidak melibatkan kas dan bukan transaksi pembelian baru sehingga masuk Jurnal Memorial.",
+      "(3) Benar — Retur penjualan kredit mengurangi piutang tanpa kas keluar sehingga dicatat di Jurnal Memorial.",
+      "(4) Benar — Seluruh AJP, jurnal koreksi, dan jurnal penutup dicatat dalam Jurnal Umum."
     ]
   },
   {
@@ -2539,14 +2539,14 @@ export const CURATED_BANK_KELAS12 = [
     "prompt": "Perusahaan ritel modern dengan pemindai barcode (POS) umumnya memakai sistem pencatatan persediaan PERPETUAL dibandingkan sistem PERIODIK. Evaluasilah perbedaan keduanya!",
     "statements": [
       {
+        "text": "Perusahaan yang memakai sistem PERPETUAL tidak perlu lagi melakukan pemeriksaan fisik gudang (stock opname) sama sekali karena komputer mustahil berbeda dari stok fisik.",
+        "answer": false,
+        "explanation": "Tetap wajib dilakukan stock opname berkala di sistem perpetual untuk mendeteksi barang hilang, rusak, kedaluwarsa, atau pencurian (inventory shrinkage)."
+      },
+      {
         "text": "Pada sistem PERPETUAL, setiap kali terjadi penjualan barang dagang, dibuat dua pasang ayat jurnal sekaligus: mencatat pendapatan penjualan (Kas/Piutang pada Penjualan) DAN mencatat biaya barang keluar (Debit HPP / Kredit Persediaan Barang Dagang).",
         "answer": true,
         "explanation": "Sistem perpetual memutakhirkan saldo Persediaan dan HPP secara real-time di setiap transaksi penjualan."
-      },
-      {
-        "text": "Pada sistem PERPETUAL, pembelian barang dagang dan ongkos angkut pembelian langsung didebit ke akun \"Persediaan Barang Dagang\", tanpa menggunakan akun sementara \"Pembelian\".",
-        "answer": true,
-        "explanation": "Akun Pembelian, Beban Angkut Pembelian, Retur & Potongan Pembelian hanya dipakai pada sistem periodik."
       },
       {
         "text": "Pada sistem PERIODIK, saldo akhir persediaan dan nilai HPP baru diketahui pada akhir periode setelah dilakukan penghitungan fisik stok di gudang (stock opname).",
@@ -2554,17 +2554,17 @@ export const CURATED_BANK_KELAS12 = [
         "explanation": "Karena mutasi stok keluar tidak dijurnal tiap penjualan, stock opname akhir periode mutlak diperlukan di sistem periodik."
       },
       {
-        "text": "Perusahaan yang memakai sistem PERPETUAL tidak perlu lagi melakukan pemeriksaan fisik gudang (stock opname) sama sekali karena komputer mustahil berbeda dari stok fisik.",
+        "text": "Pada sistem PERPETUAL, setiap pembelian barang dagang dicatat dengan mendebit akun sementara \"Pembelian\" dan tidak pernah memperbarui akun \"Persediaan Barang Dagang\" selama periode berjalan.",
         "answer": false,
-        "explanation": "Tetap wajib dilakukan stock opname berkala di sistem perpetual untuk mendeteksi barang hilang, rusak, kedaluwarsa, atau pencurian (inventory shrinkage)."
+        "explanation": "Mencatat ke akun sementara \"Pembelian\" adalah ciri sistem PERIODIK; pada sistem PERPETUAL, pembelian dan ongkos angkut langsung didebit ke akun \"Persediaan Barang Dagang\"."
       }
     ],
     "formulaHint": "Perpetual: mutasi langsung ke akun Persediaan & HPP di tiap transaksi (tetap butuh stock opname cek kehilangan). Periodik: pakai akun Pembelian, HPP dihitung akhir periode.",
     "solution": [
-      "(1) Benar — Dua jurnal sekaligus (Penjualan dan HPP/Persediaan) adalah ciri utama sistem perpetual.",
-      "(2) Benar — Pembelian barang dagang langsung masuk ke akun Persediaan Barang Dagang pada sistem perpetual.",
-      "(3) Benar — Sistem periodik menentukan Persediaan Akhir dan HPP melalui stock opname di akhir periode.",
-      "(4) Salah — Stock opname tetap penting pada sistem perpetual untuk memverifikasi penyusutan/kehilangan fisik barang."
+      "(1) Salah — Tetap wajib dilakukan stock opname berkala di sistem perpetual untuk mendeteksi barang hilang, rusak, kedaluwarsa, atau pencurian (inventory shrinkage).",
+      "(2) Benar — Sistem perpetual memutakhirkan saldo Persediaan dan HPP secara real-time di setiap transaksi penjualan.",
+      "(3) Benar — Karena mutasi stok keluar tidak dijurnal tiap penjualan, stock opname akhir periode mutlak diperlukan di sistem periodik.",
+      "(4) Salah — Mencatat ke akun sementara \"Pembelian\" adalah ciri sistem PERIODIK; pada sistem PERPETUAL, pembelian dan ongkos angkut langsung didebit ke akun \"Persediaan Barang Dagang\"."
     ]
   },
   {
@@ -2581,32 +2581,32 @@ export const CURATED_BANK_KELAS12 = [
     "prompt": "Akibat kelalaian penghitungan gudang (stock opname) pada 31 Desember 2025, nilai Persediaan Barang Dagang Akhir tercatat TERLALU TINGGI (overstated) sebesar Rp10.000.000 dari nilai seharusnya. Evaluasilah efek berantai kesalahan ini pada laporan keuangan 2025!",
     "statements": [
       {
-        "text": "Karena Persediaan Akhir menjadi pengurang dalam rumus HPP (HPP = BTUD - Persediaan Akhir), maka HPP tahun 2025 menjadi terlalu RENDAH (understated) sebesar Rp10.000.000.",
-        "answer": true,
-        "explanation": "Pengurang terlalu besar menyebabkan hasil HPP terlalu kecil Rp10 juta."
+        "text": "Karena Persediaan Akhir menjadi penambah dalam rumus HPP, maka kesalahan Persediaan Akhir terlalu tinggi Rp10.000.000 membuat HPP tahun 2025 terlalu TINGGI (overstated) Rp10.000.000.",
+        "answer": false,
+        "explanation": "Dalam rumus HPP = BTUD − Persediaan Akhir, Persediaan Akhir adalah PENGURANG; sehingga Persediaan Akhir terlalu tinggi Rp10 juta justru membuat HPP terlalu RENDAH (understated) Rp10 juta."
       },
       {
-        "text": "Akibat HPP terlalu rendah Rp10.000.000, maka Laba Kotor dan Laba Bersih tahun 2025 akan terlihat terlalu TINGGI (overstated) sebesar Rp10.000.000.",
-        "answer": true,
-        "explanation": "Biaya HPP yang terlalu kecil membuat laba melambung semu sebesar Rp10 juta."
-      },
-      {
-        "text": "Pada Laporan Posisi Keuangan (Neraca) 31 Desember 2025, Total Aset Lancar dan Ekuitas (Modal Akhir) keduanya terlalu TINGGI (overstated) Rp10.000.000.",
-        "answer": true,
-        "explanation": "Persediaan (Aset) terlalu tinggi Rp10 jt dan Laba Bersih (menambah Ekuitas) juga terlalu tinggi Rp10 jt."
+        "text": "Akibat Persediaan Akhir dicatat terlalu tinggi Rp10.000.000, Laba Kotor dan Laba Bersih tahun 2025 terlihat terlalu RENDAH (understated) sebesar Rp10.000.000.",
+        "answer": false,
+        "explanation": "Karena HPP terlalu rendah Rp10 juta, Laba Kotor dan Laba Bersih tahun 2025 justru tampak terlalu TINGGI (overstated) Rp10.000.000."
       },
       {
         "text": "Kesalahan Persediaan Akhir tahun 2025 tidak akan berdampak sedikit pun pada perhitungan HPP tahun 2026.",
         "answer": false,
         "explanation": "Persediaan Akhir 2025 menjadi Persediaan Awal 2026! Maka Persediaan Awal 2026 ikut overstated Rp10 jt sehingga HPP 2026 menjadi overstated dan Laba 2026 understated Rp10 jt."
+      },
+      {
+        "text": "Pada Laporan Posisi Keuangan (Neraca) 31 Desember 2025, Total Aset Lancar dan Ekuitas (Modal Akhir) keduanya terlalu TINGGI (overstated) Rp10.000.000.",
+        "answer": true,
+        "explanation": "Persediaan (Aset) terlalu tinggi Rp10 jt dan Laba Bersih (menambah Ekuitas) juga terlalu tinggi Rp10 jt."
       }
     ],
     "formulaHint": "Persediaan Akhir ↑ (Overstated) → HPP ↓ (Understated) → Laba & Ekuitas ↑ (Overstated) → Tahun depan Persediaan Awal ↑ → HPP ↑ → Laba ↓ (efek berbalik / counterbalancing).",
     "solution": [
-      "(1) Benar — Pengurang (Persediaan Akhir) terlalu besar membuat HPP tahun 2025 understated Rp10 juta.",
-      "(2) Benar — HPP yang lebih kecil membuat Laba Kotor dan Laba Bersih 2025 overstated Rp10 juta.",
-      "(3) Benar — Di Neraca 2025, baik Aset (Persediaan) maupun Ekuitas (lewat Laba) overstated Rp10 juta.",
-      "(4) Salah — Persediaan Akhir 2025 terbawa menjadi Persediaan Awal 2026 sehingga memengaruhi HPP dan Laba 2026 secara berlawanan."
+      "(1) Salah — Dalam rumus HPP = BTUD − Persediaan Akhir, Persediaan Akhir adalah PENGURANG; sehingga Persediaan Akhir terlalu tinggi Rp10 juta justru membuat HPP terlalu RENDAH (understated) Rp10 juta.",
+      "(2) Salah — Karena HPP terlalu rendah Rp10 juta, Laba Kotor dan Laba Bersih tahun 2025 justru tampak terlalu TINGGI (overstated) Rp10.000.000.",
+      "(3) Salah — Persediaan Akhir 2025 menjadi Persediaan Awal 2026! Maka Persediaan Awal 2026 ikut overstated Rp10 jt sehingga HPP 2026 menjadi overstated dan Laba 2026 understated Rp10 jt.",
+      "(4) Benar — Persediaan (Aset) terlalu tinggi Rp10 jt dan Laba Bersih (menambah Ekuitas) juga terlalu tinggi Rp10 jt."
     ]
   },
   {
@@ -2929,14 +2929,14 @@ export const CURATED_BANK_KELAS12 = [
         "explanation": "Penjualan Bersih = Penjualan Bruto - Retur Penjualan - Potongan Penjualan."
       },
       {
+        "text": "Persediaan Barang Dagang Akhir disajikan sebagai bagian dari Liabilitas Jangka Pendek pada Laporan Posisi Keuangan (Neraca).",
+        "answer": false,
+        "explanation": "Persediaan Barang Dagang Akhir adalah barang milik perusahaan yang siap dijual, sehingga disajikan sebagai bagian dari ASET LANCAR pada Neraca, bukan Liabilitas."
+      },
+      {
         "text": "Beban Angkut Pembelian masuk dalam perhitungan Pembelian Bersih (komponen HPP), sedangkan Beban Angkut Penjualan masuk kelompok Beban Usaha (Beban Penjualan) di bawah Laba Kotor.",
         "answer": true,
         "explanation": "Keduanya berada di Laporan Laba Rugi namun pada bagian berbeda (HPP vs Beban Usaha)."
-      },
-      {
-        "text": "Persediaan Barang Dagang Akhir disajikan sebagai bagian dari Aset Lancar pada Laporan Posisi Keuangan (Neraca).",
-        "answer": true,
-        "explanation": "Persediaan barang dagang yang belum terjual merupakan aset lancar utama perusahaan dagang."
       },
       {
         "text": "Utang Dagang dan Piutang Dagang dicatat di dalam Laporan Laba Rugi untuk menambah Laba Kotor perusahaan.",
@@ -2946,10 +2946,10 @@ export const CURATED_BANK_KELAS12 = [
     ],
     "formulaHint": "Laba Rugi: Penjualan, Retur/Potongan, HPP/Pembelian, Beban Angkut Pembelian & Penjualan. Neraca: Persediaan Akhir, Piutang Dagang, Utang Dagang.",
     "solution": [
-      "(1) Benar — Retur dan Potongan Penjualan mengurangi Penjualan Bruto menjadi Penjualan Bersih.",
-      "(2) Benar — Beban Angkut Pembelian menambah biaya perolehan barang (HPP), sedangkan Beban Angkut Penjualan adalah beban operasional penjualan.",
-      "(3) Benar — Persediaan Akhir dilaporkan sebagai Aset Lancar di Neraca.",
-      "(4) Salah — Piutang Dagang dan Utang Dagang adalah pos Neraca, bukan Laba Rugi."
+      "(1) Benar — Penjualan Bersih = Penjualan Bruto - Retur Penjualan - Potongan Penjualan.",
+      "(2) Salah — Persediaan Barang Dagang Akhir adalah barang milik perusahaan yang siap dijual, sehingga disajikan sebagai bagian dari ASET LANCAR pada Neraca, bukan Liabilitas.",
+      "(3) Benar — Keduanya berada di Laporan Laba Rugi namun pada bagian berbeda (HPP vs Beban Usaha).",
+      "(4) Salah — Piutang Dagang (Aset Lancar) dan Utang Dagang (Liabilitas Lancar) merupakan akun riil yang dilaporkan di NERACA, bukan Laporan Laba Rugi."
     ]
   },
   {
@@ -3186,6 +3186,11 @@ export const CURATED_BANK_KELAS12 = [
         "explanation": "Domain sistem pembayaran nasional berada di bawah pengaturan dan pengawasan Bank Indonesia."
       },
       {
+        "text": "Aplikasi P2P Lending yang tidak terdaftar dan tidak berizin OJK namun meminta akses penuh ke seluruh kontak telepon dan galeri foto nasabah tergolong lembaga keuangan legal.",
+        "answer": false,
+        "explanation": "Fintech lending legal berizin OJK hanya boleh mengakses Camilan (Camera, Microphone, Location) dan dilarang keras mengakses daftar kontak/galeri untuk intimidasi penagihan."
+      },
+      {
         "text": "Otoritas Jasa Keuangan (OJK) berwenang mengatur dan mengawasi fintech di sektor jasa keuangan seperti P2P Lending (LPBBTI), Securities Crowdfunding, dan layanan agregator/investasi digital.",
         "answer": true,
         "explanation": "Fintech pembiayaan, pasar modal digital, insurtech, dan inovasi teknologi sektor keuangan diawasi OJK."
@@ -3194,19 +3199,14 @@ export const CURATED_BANK_KELAS12 = [
         "text": "Kode One-Time Password (OTP) yang dikirim via SMS/aplikasi bersifat sangat rahasia dan TIDAK BOLEH diberikan kepada siapa pun, termasuk pihak yang mengaku petugas bank atau customer service.",
         "answer": true,
         "explanation": "Rekayasa sosial (social engineering) pencurian OTP adalah modus utama pembobolan akun keuangan digital."
-      },
-      {
-        "text": "Aplikasi P2P Lending yang tidak terdaftar dan tidak berizin OJK namun meminta akses penuh ke seluruh kontak telepon dan galeri foto nasabah tergolong lembaga keuangan legal.",
-        "answer": false,
-        "explanation": "Fintech lending legal berizin OJK hanya boleh mengakses Camilan (Camera, Microphone, Location) dan dilarang keras mengakses daftar kontak/galeri untuk intimidasi penagihan."
       }
     ],
     "formulaHint": "BI = Fintech Sistem Pembayaran (e-wallet, QRIS, payment gateway). OJK = Fintech Jasa Keuangan (P2P Lending, SCF, WealthTech). OTP wajib dijaga rahasia.",
     "solution": [
-      "(1) Benar — Bank Indonesia mengawasi penyelenggara jasa sistem pembayaran digital.",
-      "(2) Benar — OJK mengawasi P2P Lending, SCF, dan inovasi teknologi sektor jasa keuangan.",
-      "(3) Benar — Petugas bank resmi tidak pernah meminta kode OTP, PIN, atau CVV kartu nasabah.",
-      "(4) Salah — Akses ke daftar kontak/galeri dan ketiadaan izin OJK merupakan ciri tegas pinjol ilegal."
+      "(1) Benar — Domain sistem pembayaran nasional berada di bawah pengaturan dan pengawasan Bank Indonesia.",
+      "(2) Salah — Fintech lending legal berizin OJK hanya boleh mengakses Camilan (Camera, Microphone, Location) dan dilarang keras mengakses daftar kontak/galeri untuk intimidasi penagihan.",
+      "(3) Benar — Fintech pembiayaan, pasar modal digital, insurtech, dan inovasi teknologi sektor keuangan diawasi OJK.",
+      "(4) Benar — Rekayasa sosial (social engineering) pencurian OTP adalah modus utama pembobolan akun keuangan digital."
     ]
   },
   {
@@ -3223,9 +3223,9 @@ export const CURATED_BANK_KELAS12 = [
     "prompt": "Tentukan Benar atau Salah pernyataan mengenai klasifikasi model bisnis E-Commerce dan perlakuan akuntansi transaksi toko daring berikut!",
     "statements": [
       {
-        "text": "Transaksi pabrik kemasan kardus menjual pasokan grosir kepada ratusan UMKM kuliner melalui portal pengadaan daring termasuk model Business-to-Business (B2B).",
-        "answer": true,
-        "explanation": "B2B menghubungkan transaksi pengadaan antar-entitas bisnis (produsen/distributor ke perusahaan lain)."
+        "text": "Transaksi pabrik kemasan kardus menjual pasokan grosir kepada ratusan UMKM kuliner melalui portal pengadaan daring termasuk model Consumer-to-Consumer (C2C).",
+        "answer": false,
+        "explanation": "Transaksi antarpelaku usaha (pabrik kemasan ke ratusan UMKM kuliner) termasuk model Business-to-Business (B2B), bukan C2C."
       },
       {
         "text": "Penjualan langsung sepatu melalui situs resmi merek (official brand website) kepada pembeli individu termasuk model Business-to-Consumer (B2C).",
@@ -3233,22 +3233,22 @@ export const CURATED_BANK_KELAS12 = [
         "explanation": "B2C merupakan penjualan langsung dari perusahaan ke konsumen akhir."
       },
       {
-        "text": "Jika toko daring menjual produk seharga Rp1.000.000 di marketplace dan dikenai biaya layanan/komisi platform 5% (Rp50.000) sehingga dana cair bersih Rp950.000, secara akuntansi Penjualan tetap dicatat Rp1.000.000 (Kredit) dan komisi Rp50.000 dicatat sebagai Beban Komisi Penjualan (Debit).",
-        "answer": true,
-        "explanation": "Prinsip gross presentation mencatat pendapatan sebesar harga jual bruto Rp1.000.000 dan biaya komisi platform Rp50.000 secara terpisah sebagai beban penjualan."
-      },
-      {
         "text": "Model Consumer-to-Consumer (C2C) terjadi ketika pemerintah membeli armada bus listrik dari perusahaan manufaktur melalui sistem e-Katalog.",
         "answer": false,
         "explanation": "Pengadaan pemerintah dari swasta adalah Business-to-Government (B2G), sedangkan C2C adalah transaksi antarkonsumen individu (misalnya jual beli barang preloved)."
+      },
+      {
+        "text": "Jika toko daring menjual produk seharga Rp1.000.000 di marketplace dan dikenai biaya layanan/komisi platform 5% (Rp50.000) sehingga dana cair bersih Rp950.000, secara akuntansi Penjualan tetap dicatat Rp1.000.000 (Kredit) dan komisi Rp50.000 dicatat sebagai Beban Komisi Penjualan (Debit).",
+        "answer": true,
+        "explanation": "Prinsip gross presentation mencatat pendapatan sebesar harga jual bruto Rp1.000.000 dan biaya komisi platform Rp50.000 secara terpisah sebagai beban penjualan."
       }
     ],
     "formulaHint": "B2B = bisnis ke bisnis; B2C = bisnis ke konsumen; C2C = antar-konsumen; B2G = bisnis ke pemerintah. Komisi marketplace dicatat terpisah sebagai Beban Penjualan.",
     "solution": [
-      "(1) Benar — Pengadaan bahan baku/kemasan antarperusahaan adalah model B2B.",
-      "(2) Benar — Merek menjual langsung ke pembeli akhir adalah model B2C.",
-      "(3) Benar — Jurnal: Debit Kas/Piutang Marketplace Rp950.000, Debit Beban Komisi Marketplace Rp50.000; Kredit Penjualan Rp1.000.000.",
-      "(4) Salah — Pengadaan oleh pemerintah (e-Katalog) merupakan model B2G, bukan C2C."
+      "(1) Salah — Transaksi antarpelaku usaha (pabrik kemasan ke ratusan UMKM kuliner) termasuk model Business-to-Business (B2B), bukan C2C.",
+      "(2) Benar — B2C merupakan penjualan langsung dari perusahaan ke konsumen akhir.",
+      "(3) Salah — Pengadaan pemerintah dari swasta adalah Business-to-Government (B2G), sedangkan C2C adalah transaksi antarkonsumen individu (misalnya jual beli barang preloved).",
+      "(4) Benar — Prinsip gross presentation mencatat pendapatan sebesar harga jual bruto Rp1.000.000 dan biaya komisi platform Rp50.000 secara terpisah sebagai beban penjualan."
     ]
   },
   {

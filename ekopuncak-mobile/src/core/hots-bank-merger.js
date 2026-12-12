@@ -144,14 +144,30 @@ function sanitizeRichItem(raw, expectedSource) {
       return null;
     }
   }
-  const qType = ['mcq', 'true_false_table', 'multi_select', 'cause_effect'].includes(raw.question_type)
-    ? raw.question_type
-    : 'mcq';
+  const rawTypeStr = String(raw.question_type || raw.questionType || '').trim().toLowerCase();
+  const qType =
+    rawTypeStr === 'true_false_table' || rawTypeStr === 'matrix_tf'
+      ? 'true_false_table'
+      : rawTypeStr === 'multi_select' || rawTypeStr === 'pgk' || rawTypeStr === 'multiple_select' || Array.isArray(raw.correctIndices) || Array.isArray(raw.correctAnswers)
+        ? 'multi_select'
+        : rawTypeStr === 'cause_effect'
+          ? 'cause_effect'
+          : 'mcq';
 
+  let normalizedCorrectIndices = null;
   if (qType === 'true_false_table') {
     if (!Array.isArray(raw.statements) || raw.statements.length < 2) return null;
   } else if (qType === 'multi_select') {
-    if (!Array.isArray(raw.opts) || raw.opts.length < 4 || !Array.isArray(raw.correctIndices) || !raw.correctIndices.length) return null;
+    const rawOpts = Array.isArray(raw.opts) ? raw.opts : (Array.isArray(raw.options) ? raw.options : []);
+    const rawKeys = Array.isArray(raw.correctIndices)
+      ? raw.correctIndices
+      : Array.isArray(raw.correctAnswers)
+        ? raw.correctAnswers
+        : [];
+    normalizedCorrectIndices = Array.from(
+      new Set(rawKeys.map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n < rawOpts.length))
+    ).sort((a, b) => a - b);
+    if (rawOpts.length < 4 || !normalizedCorrectIndices.length) return null;
   } else {
     if (!Array.isArray(raw.opts) || raw.opts.length < 4 || typeof raw.correctIndex !== 'number') return null;
   }
@@ -161,6 +177,11 @@ function sanitizeRichItem(raw, expectedSource) {
   const grade = Number(raw.grade) || 10;
   const stemClean = stripRawLatex(raw.stem || raw.prompt || raw.question_text || '');
   const expClean = stripRawLatex(raw.explanation || raw.solution || '');
+  const cleanOpts = Array.isArray(raw.opts)
+    ? raw.opts.map((o) => stripRawLatex(o))
+    : Array.isArray(raw.options)
+      ? raw.options.map((o) => stripRawLatex(o))
+      : raw.opts;
 
   return {
     ...raw,
@@ -170,7 +191,7 @@ function sanitizeRichItem(raw, expectedSource) {
     prompt: stemClean,
     question_text: stemClean,
     question_type: qType,
-    questionType: qType === 'true_false_table' ? 'matrix_tf' : 'pg',
+    questionType: qType === 'true_false_table' ? 'matrix_tf' : qType === 'multi_select' ? 'multi_select' : 'pg',
     type: raw.type || (qType === 'cause_effect' ? 'sebab_akibat' : qType === 'multi_select' ? 'kompleks' : 'kasus'),
     cognitive: raw.bloom_level || raw.cognitive || 'C4',
     bloom_level: raw.bloom_level || raw.cognitive || 'C4',
@@ -179,9 +200,16 @@ function sanitizeRichItem(raw, expectedSource) {
     difficultyTier: getDifficultyTier(diffNum),
     explanation: expClean,
     solution: expClean,
-    opts: Array.isArray(raw.opts) ? raw.opts.map((o) => stripRawLatex(o)) : raw.opts,
-    options: Array.isArray(raw.opts) ? raw.opts.map((o) => stripRawLatex(o)) : raw.options,
-    answerIndex: typeof raw.correctIndex === 'number' ? raw.correctIndex : raw.answerIndex,
+    opts: cleanOpts,
+    options: cleanOpts,
+    ...(qType === 'multi_select'
+      ? {
+          correctIndices: normalizedCorrectIndices,
+          correctAnswers: normalizedCorrectIndices.slice(),
+        }
+      : {
+          answerIndex: typeof raw.correctIndex === 'number' ? raw.correctIndex : raw.answerIndex,
+        }),
     statements: Array.isArray(raw.statements)
       ? raw.statements.map((s) => ({
           ...s,
@@ -213,6 +241,14 @@ function adaptCuratedUniversalItem(raw, forcedSource = null) {
         ? 'internet_archive'
         : 'ai_generated';
   const isMatrix = raw.questionType === 'matrix_tf' || raw.question_type === 'true_false_table';
+  const isMulti =
+    !isMatrix &&
+    (raw.questionType === 'multi_select' ||
+      raw.question_type === 'multi_select' ||
+      raw.question_type === 'pgk' ||
+      raw.question_type === 'multiple_select' ||
+      (Array.isArray(raw.correctIndices) && raw.correctIndices.length > 0) ||
+      (Array.isArray(raw.correctAnswers) && raw.correctAnswers.length > 0));
   const mediaList = getMediaArray(raw);
   const diffNum = normalizeDifficultyNumber(raw);
   const diffLabel = diffNum <= 2 ? 'standar' : diffNum === 3 ? 'menengah' : 'ekstrem';
@@ -241,8 +277,8 @@ function adaptCuratedUniversalItem(raw, forcedSource = null) {
     stem: stemText,
     prompt: stemText,
     question_text: stemText,
-    question_type: isMatrix ? 'true_false_table' : (raw.question_type || 'mcq'),
-    questionType: isMatrix ? 'matrix_tf' : 'pg',
+    question_type: isMatrix ? 'true_false_table' : isMulti ? 'multi_select' : (raw.question_type || 'mcq'),
+    questionType: isMatrix ? 'matrix_tf' : isMulti ? 'multi_select' : 'pg',
     difficulty: diffNum,
     difficulty_label: diffLabel,
     difficultyTier: getDifficultyTier(diffNum),
@@ -273,6 +309,21 @@ function adaptCuratedUniversalItem(raw, forcedSource = null) {
       };
     });
     if (adapted.statements.length < 2) return null;
+  } else if (isMulti) {
+    const rawOpts = Array.isArray(raw.options) ? raw.options : (Array.isArray(raw.opts) ? raw.opts : []);
+    adapted.opts = rawOpts.map((o) => stripRawLatex(o));
+    adapted.options = adapted.opts;
+    const rawKeys = Array.isArray(raw.correctIndices)
+      ? raw.correctIndices
+      : Array.isArray(raw.correctAnswers)
+        ? raw.correctAnswers
+        : [];
+    const keys = Array.from(
+      new Set(rawKeys.map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n < adapted.opts.length))
+    ).sort((a, b) => a - b);
+    adapted.correctIndices = keys;
+    adapted.correctAnswers = keys.slice();
+    if (adapted.opts.length < 4 || !keys.length) return null;
   } else {
     const rawOpts = Array.isArray(raw.options) ? raw.options : (Array.isArray(raw.opts) ? raw.opts : []);
     adapted.opts = rawOpts.map((o) => stripRawLatex(o));
@@ -708,7 +759,19 @@ export function evaluateQuestionAnswer(qItem, userAnswer) {
   if (!qItem || typeof qItem !== 'object') {
     return { isValid: false, isCorrect: false, scoreRatio: 0, selectedOption: null, answerPayload: null };
   }
-  const qType = qItem.questionType === 'matrix_tf' ? 'true_false_table' : (qItem.question_type || 'mcq');
+  const isMultiType =
+    qItem.questionType === 'multi_select' ||
+    qItem.question_type === 'multi_select' ||
+    qItem.question_type === 'pgk' ||
+    qItem.question_type === 'multiple_select' ||
+    (Array.isArray(qItem.correctIndices) && qItem.correctIndices.length > 0) ||
+    (Array.isArray(qItem.correctAnswers) && qItem.correctAnswers.length > 0);
+  const qType =
+    qItem.questionType === 'matrix_tf' || qItem.question_type === 'true_false_table'
+      ? 'true_false_table'
+      : isMultiType
+        ? 'multi_select'
+        : (qItem.question_type || 'mcq');
 
   if (qType === 'true_false_table') {
     const stmts = Array.isArray(qItem.statements) ? qItem.statements : [];
@@ -749,10 +812,19 @@ export function evaluateQuestionAnswer(qItem, userAnswer) {
   }
 
   if (qType === 'multi_select') {
-    const expectedSet = new Set((Array.isArray(qItem.correctIndices) ? qItem.correctIndices : []).map(Number));
-    const pickedArr = Array.from(new Set((Array.isArray(userAnswer) ? userAnswer : []).map(Number).filter((n) => n >= 0))).sort((a, b) => a - b);
+    const LETTERS = ['A', 'B', 'C', 'D', 'E'];
+    const rawKeys = Array.isArray(qItem.correctIndices)
+      ? qItem.correctIndices
+      : Array.isArray(qItem.correctAnswers)
+        ? qItem.correctAnswers
+        : [];
+    const expectedArr = Array.from(new Set(rawKeys.map(Number).filter((n) => Number.isInteger(n) && n >= 0))).sort((a, b) => a - b);
+    const expectedSet = new Set(expectedArr);
+    const pickedArr = Array.from(new Set((Array.isArray(userAnswer) ? userAnswer : []).map(Number).filter((n) => Number.isInteger(n) && n >= 0))).sort((a, b) => a - b);
+    const keyLabels = expectedArr.map((i) => LETTERS[i] || String.fromCharCode(65 + i));
+    const keyText = keyLabels.join(', ');
     if (!pickedArr.length) {
-      return { isValid: false, isCorrect: false, scoreRatio: 0, selectedOption: null, answerPayload: [] };
+      return { isValid: false, isCorrect: false, scoreRatio: 0, selectedOption: null, answerPayload: [], expectedIndices: expectedArr, keyLabels, keyText };
     }
     let matched = 0;
     let wrongPicked = 0;
@@ -761,7 +833,7 @@ export function evaluateQuestionAnswer(qItem, userAnswer) {
       else wrongPicked += 1;
     });
     const missed = expectedSet.size - matched;
-    const isCorrect = matched === expectedSet.size && wrongPicked === 0;
+    const isCorrect = expectedSet.size > 0 && matched === expectedSet.size && wrongPicked === 0;
     const rawPartial = expectedSet.size ? Math.max(0, (matched - wrongPicked * 0.5) / expectedSet.size) : 0;
     const scoreRatio = isCorrect ? 1 : Math.round(rawPartial * 100) / 100;
     return {
@@ -772,11 +844,15 @@ export function evaluateQuestionAnswer(qItem, userAnswer) {
       wrongPicked,
       missed,
       expectedCount: expectedSet.size,
+      selectedIndices: pickedArr,
+      expectedIndices: expectedArr,
+      keyLabels,
+      keyText,
       selectedOption: isCorrect ? 1 : 0,
       answerPayload: pickedArr,
       summary: isCorrect
-        ? `Tepat sekali! Seluruh ${expectedSet.size} pernyataan benar berhasil kamu pilih.`
-        : `Skor parsial ${Math.round(scoreRatio * 100)}% (${matched}/${expectedSet.size} benar tepat, ${wrongPicked} keliru, ${missed} terlewat).`,
+        ? `Tepat sekali! Seluruh ${expectedSet.size} jawaban benar (${keyText}) berhasil kamu pilih.`
+        : `Skor parsial ${Math.round(scoreRatio * 100)}% (${matched}/${expectedSet.size} tepat, ${wrongPicked} keliru, ${missed} terlewat). Kunci Jawaban: ${keyText}.`,
     };
   }
 

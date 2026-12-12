@@ -300,8 +300,12 @@
   }
 
   function normalizeQuestionType(raw) {
-    const qt = String(raw.questionType || raw.question_type || '').trim().toLowerCase();
+    const qt = String(raw.questionType || raw.question_type || raw.type || '').trim().toLowerCase();
     if (qt === 'matrix_tf' || qt === 'true_false_table') return 'matrix_tf';
+    if (qt === 'multi_select' || qt === 'pgk' || qt === 'multiple_select') return 'multi_select';
+    if (Array.isArray(raw.correctIndices) && raw.correctIndices.length > 0) return 'multi_select';
+    if (Array.isArray(raw.correctAnswers) && raw.correctAnswers.length > 0) return 'multi_select';
+    if (Array.isArray(raw.answerIndices) && raw.answerIndices.length > 0) return 'multi_select';
     if (Array.isArray(raw.statements) && raw.statements.length >= 2 && !Array.isArray(raw.options) && !Array.isArray(raw.opts)) {
       return 'matrix_tf';
     }
@@ -520,6 +524,33 @@
     return { options: clean.slice(0, 5), answerIndex };
   }
 
+  function normalizeMultiSelectOptions(raw) {
+    const srcOpts = Array.isArray(raw.options)
+      ? raw.options
+      : Array.isArray(raw.opts)
+        ? raw.opts
+        : [];
+    const clean = srcOpts.map((o) => stripRawLatex(o)).filter((o) => o.length > 0).slice(0, 5);
+    const rawKeys = Array.isArray(raw.correctIndices)
+      ? raw.correctIndices
+      : Array.isArray(raw.correctAnswers)
+        ? raw.correctAnswers
+        : Array.isArray(raw.answerIndices)
+          ? raw.answerIndices
+          : Array.isArray(raw.correct_indices)
+            ? raw.correct_indices
+            : [];
+    const maxIdx = Math.max(0, clean.length - 1);
+    const correctIndices = Array.from(
+      new Set(
+        rawKeys
+          .map((n) => Number(n))
+          .filter((n) => Number.isInteger(n) && n >= 0 && n <= maxIdx)
+      )
+    ).sort((a, b) => a - b);
+    return { options: clean, correctIndices };
+  }
+
   function normalizeMatrixStatements(raw) {
     const rawStmts = Array.isArray(raw.statements) ? raw.statements : [];
     const stmts = rawStmts
@@ -587,7 +618,11 @@
       source_type: raw.source_type || (sourceType === 'buku_paket' ? 'textbook' : sourceType === 'arsip_internet' ? 'internet_archive' : 'ai_generated'),
       source_label: sourceLabel,
       source_url: raw.source_url || null,
-      question_type: questionType === 'matrix_tf' ? 'true_false_table' : (raw.question_type || 'mcq'),
+      question_type: questionType === 'matrix_tf'
+        ? 'true_false_table'
+        : questionType === 'multi_select'
+          ? 'multi_select'
+          : (raw.question_type || 'mcq'),
       ...(Array.isArray(raw.stimulus_media) && raw.stimulus_media.length
         ? { stimulus_media: raw.stimulus_media }
         : media
@@ -602,6 +637,15 @@
         if (statements.length < 2) return null;
       }
       base.statements = statements;
+      if (raw._tfShuffled) base._tfShuffled = true;
+      if (raw._tfSeed) base._tfSeed = raw._tfSeed;
+    } else if (questionType === 'multi_select') {
+      const { options, correctIndices } = normalizeMultiSelectOptions(raw);
+      if (options.length < 4 || !correctIndices.length) return null;
+      base.options = options;
+      base.opts = options;
+      base.correctIndices = correctIndices;
+      base.correctAnswers = correctIndices.slice();
     } else {
       const { options, answerIndex } = normalizePgOptions(raw);
       base.options = options;

@@ -349,9 +349,9 @@
       prompt: 'Evaluasilah keterbatasan PDB sebagai ukuran kesejahteraan serta efektivitas instrumen kebijakan pemerataan distribusi pendapatan berikut!',
       statements: [
         {
-          text: 'PDB dapat meningkat pesat meskipun diiringi kerusakan hutan dan polusi berat karena PDB konvensional tidak otomatis mengurangi biaya kerusakan lingkungan.',
-          answer: true,
-          explanation: 'Kelemahan utama PDB konvensional adalah mengabaikan eksternalitas lingkungan dan kualitas hidup non-materiil.',
+          text: 'PDB konvensional otomatis mengurangi seluruh biaya kerusakan hutan dan polusi lingkungan sehingga kenaikan PDB selalu berarti kelestarian alam ikut meningkat.',
+          answer: false,
+          explanation: 'PDB konvensional tidak otomatis mengurangkan biaya kerusakan lingkungan/eksternalitas negatif; PDB tetap dapat naik meski disertai degradasi hutan dan polusi.',
         },
         {
           text: 'Penerapan pajak penghasilan progresif yang dipadukan dengan bantuan pendidikan dan kesehatan tepat sasaran bagi kelompok miskin membantu menurunkan Rasio Gini.',
@@ -359,22 +359,22 @@
           explanation: 'Redistribusi fiskal (pajak progresif + belanja sosial produktif) mempersempit jurang antara kelompok terkaya dan termiskin.',
         },
         {
-          text: 'Perluasan akses Kredit Usaha Rakyat (KUR) dan pelatihan vokasi bagi UMKM daerah berperan memperbaiki distribusi pendapatan dari sisi pemberdayaan produktif.',
-          answer: true,
-          explanation: 'Meningkatkan kapasitas produktif kelompok berpendapatan rendah merupakan solusi struktural penurun ketimpangan.',
-        },
-        {
           text: 'Apabila Koefisien Gini suatu provinsi naik dari 0,34 menjadi 0,46 dalam lima tahun, berarti pemerataan pendapatan di provinsi tersebut semakin membaik.',
           answer: false,
           explanation: 'Kenaikan Koefisien Gini (mendekati 1) justru menunjukkan ketimpangan pendapatan semakin melebar/memburuk.',
         },
+        {
+          text: 'Perluasan akses Kredit Usaha Rakyat (KUR) dan pelatihan vokasi bagi UMKM daerah berperan memperbaiki distribusi pendapatan dari sisi pemberdayaan produktif.',
+          answer: true,
+          explanation: 'Meningkatkan kapasitas produktif kelompok berpendapatan rendah merupakan solusi struktural penurun ketimpangan.',
+        },
       ],
       formulaHint: 'Gini turun mendekati 0 = makin merata; Gini naik mendekati 1 = makin timpang. Kebijakan penurun Gini: pajak progresif, pendidikan/kesehatan, akses modal UMKM.',
       solution: [
-        '(1) Benar — PDB konvensional tidak mengurangkan biaya degradasi lingkungan (sehingga muncul gagasan Green GDP).',
-        '(2) Benar — Kombinasi pajak progresif dan transfer layanan dasar adalah instrumen redistribusi fiskal yang efektif.',
-        '(3) Benar — Akses permodalan dan keterampilan meningkatkan daya saing serta pendapatan kelompok bawah secara berkelanjutan.',
-        '(4) Salah — Kenaikan Gini dari 0,34 ke 0,46 menandakan ketimpangan semakin tinggi, bukan membaik.',
+        '(1) Salah — PDB konvensional tidak otomatis mengurangkan biaya kerusakan lingkungan/eksternalitas negatif; PDB tetap dapat naik meski disertai degradasi hutan dan polusi.',
+        '(2) Benar — Redistribusi fiskal (pajak progresif + belanja sosial produktif) mempersempit jurang antara kelompok terkaya dan termiskin.',
+        '(3) Salah — Kenaikan Koefisien Gini (mendekati 1) justru menunjukkan ketimpangan pendapatan semakin melebar/memburuk.',
+        '(4) Benar — Meningkatkan kapasitas produktif kelompok berpendapatan rendah merupakan solusi struktural penurun ketimpangan.',
       ],
     },
 
@@ -586,9 +586,9 @@
           explanation: 'Pertumbuhan ekonomi merupakan indikator kuantitatif kenaikan kapasitas produksi suatu negara.',
         },
         {
-          text: 'Pembangunan ekonomi mencakup pertumbuhan PDB riil yang disertai perubahan struktural, perbaikan kualitas SDM (pendidikan & kesehatan), serta penurunan kemiskinan.',
-          answer: true,
-          explanation: 'Pembangunan ekonomi berdimensi lebih luas (kuantitatif sekaligus kualitatif).',
+          text: 'Pembangunan ekonomi hanya mengukur kenaikan angka PDB nominal semata tanpa memperhatikan perubahan struktur ekonomi, kualitas SDM, maupun penurunan kemiskinan.',
+          answer: false,
+          explanation: 'Justru pembangunan ekonomi mencakup dimensi kualitatif dan struktural—termasuk peningkatan kualitas SDM (pendidikan & kesehatan), pemerataan, dan penurunan kemiskinan.',
         },
         {
           text: 'Pertumbuhan ekonomi selalu otomatis menjamin tercapainya pembangunan ekonomi yang merata dan berkelanjutan di seluruh daerah.',
@@ -603,10 +603,10 @@
       ],
       formulaHint: 'Pertumbuhan = kuantitatif (kenaikan PDB riil). Pembangunan = pertumbuhan + transformasi struktur + pemerataan + peningkatan kualitas hidup (IPM).',
       solution: [
-        '(1) Benar — Pertumbuhan ekonomi diukur secara kuantitatif lewat persentase kenaikan PDB riil.',
-        '(2) Benar — Pembangunan ekonomi memadukan kenaikan output dengan perubahan struktur ekonomi, IPM, dan pemerataan.',
-        '(3) Salah — Pertumbuhan tinggi tanpa pemerataan dan perbaikan layanan dasar belum berarti pembangunan berhasil.',
-        '(4) Benar — Definisi klasik pembangunan berkelanjutan (Laporan Brundtland/SDGs) menjaga keberlanjutan antargenerasi.',
+        '(1) Benar — Pertumbuhan ekonomi merupakan indikator kuantitatif kenaikan kapasitas produksi suatu negara.',
+        '(2) Salah — Justru pembangunan ekonomi mencakup dimensi kualitatif dan struktural—termasuk peningkatan kualitas SDM (pendidikan & kesehatan), pemerataan, dan penurunan kemiskinan.',
+        '(3) Salah — Suatu negara bisa tumbuh secara PDB tetapi gagal dalam pembangunan apabila ketimpangan melebar dan kualitas pendidikan/kesehatan stagnan.',
+        '(4) Benar — Pembangunan berkelanjutan menyeimbangkan pilar ekonomi, sosial, dan kelestarian lingkungan.',
       ],
     },
     {
@@ -623,9 +623,9 @@
       prompt: 'Indonesia menargetkan menjadi negara berpendapatan tinggi pada 2045 dengan memanfaatkan puncak bonus demografi dan hilirisasi industri. Evaluasilah pernyataan strategi pembangunan berikut!',
       statements: [
         {
-          text: 'Bonus demografi terjadi ketika proporsi penduduk usia produktif (15–64 tahun) jauh lebih besar daripada usia nonproduktif sehingga rasio ketergantungan (dependency ratio) rendah.',
-          answer: true,
-          explanation: 'Struktur penduduk usia produktif yang dominan membuka peluang lonjakan tabungan dan pertumbuhan ekonomi.',
+          text: 'Bonus demografi terjadi ketika proporsi penduduk usia nonproduktif jauh lebih besar daripada usia produktif sehingga rasio ketergantungan (dependency ratio) melonjak tinggi.',
+          answer: false,
+          explanation: 'Bonus demografi justru terjadi saat proporsi penduduk usia produktif (15–64 tahun) mendominasi sehingga rasio ketergantungan (dependency ratio) berada pada titik rendah.',
         },
         {
           text: 'Bonus demografi dapat berubah menjadi beban demografi apabila angkatan kerja mudanya berpendidikan rendah dan tidak terserap lapangan kerja formal.',
@@ -633,9 +633,9 @@
           explanation: 'Tanpa investasi SDM dan penciptaan lapangan kerja, ledakan usia produktif justru memicu pengangguran massal.',
         },
         {
-          text: 'Hilirisasi komoditas (mengolah bijih nikel menjadi baterai kendaraan listrik di dalam negeri) meningkatkan nilai tambah domestik dan membantu menghindari middle-income trap.',
-          answer: true,
-          explanation: 'Transisi dari ekspor bahan mentah ke manufaktur bernilai tambah tinggi mendorong lonjakan produktivitas dan pendapatan per kapita.',
+          text: 'Hilirisasi komoditas (mengolah bijih nikel menjadi bahan baterai kendaraan listrik di dalam negeri) menurunkan nilai tambah domestik dan mempercepat negara terjebak dalam middle-income trap.',
+          answer: false,
+          explanation: 'Hilirisasi meningkatkan nilai tambah domestik, mendorong industrialisasi berteknologi lebih tinggi, dan menjadi strategi penting untuk keluar dari middle-income trap.',
         },
         {
           text: 'Cara terbaik lolos dari jebakan negara berpendapatan menengah (middle-income trap) adalah terus bergantung pada upah buruh murah tanpa melakukan riset teknologi.',
@@ -645,10 +645,10 @@
       ],
       formulaHint: 'Kunci lolos Middle-Income Trap: peningkatan kualitas SDM, inovasi/R&D, hilirisasi bernilai tambah tinggi, dan kepastian kelembagaan.',
       solution: [
-        '(1) Benar — Rasio ketergantungan rendah memberi ruang akumulasi produktivitas dan tabungan nasional.',
-        '(2) Benar — Kualitas pendidikan dan ketersediaan lapangan kerja menentukan apakah bonus demografi menjadi berkah atau bencana.',
-        '(3) Benar — Hilirisasi memindahkan rantai nilai tambah ke dalam negeri serta memperluas industri berteknologi.',
-        '(4) Salah — Negara terjebak di kelas menengah bila hanya mengandalkan upah murah tanpa lompatan inovasi dan produktivitas.',
+        '(1) Salah — Bonus demografi justru terjadi saat proporsi penduduk usia produktif (15–64 tahun) mendominasi sehingga rasio ketergantungan (dependency ratio) berada pada titik rendah.',
+        '(2) Benar — Tanpa investasi SDM dan penciptaan lapangan kerja, ledakan usia produktif justru memicu pengangguran massal.',
+        '(3) Salah — Hilirisasi meningkatkan nilai tambah domestik, mendorong industrialisasi berteknologi lebih tinggi, dan menjadi strategi penting untuk keluar dari middle-income trap.',
+        '(4) Salah — Mengandalkan upah murah justru penyebab utama middle-income trap; jalan keluarnya adalah inovasi, R&D, pendidikan tinggi, dan produktivitas.',
       ],
     },
 
@@ -898,6 +898,11 @@
       prompt: 'Pertumbuhan ekonomi platform melahirkan jutaan pekerja gig economy (mitra pengemudi daring, kurir aplikasi, dan pekerja lepas digital). Evaluasilah kebenaran pernyataan ketenagakerjaan modern berikut!',
       statements: [
         {
+          text: 'Seluruh mitra pengemudi ojek daring otomatis dicatat BPS sebagai pengangguran terbuka karena tidak menerima slip gaji bulanan dari kantor.',
+          answer: false,
+          explanation: 'Selama bekerja minimal 1 jam berturut-turut dalam seminggu terakhir dengan maksud memperoleh penghasilan, mereka dicatat sebagai penduduk BEKERJA (sektor informal).',
+        },
+        {
           text: 'Seorang pekerja lepas yang hanya mendapat order rata-rata 18 jam per minggu dan masih aktif mencari tambahan pekerjaan termasuk kategori setengah menganggur (underemployed).',
           answer: true,
           explanation: 'BPS mengategorikan penduduk bekerja di bawah jam kerja normal (<35 jam/minggu) yang masih mencari/bersedia menerima pekerjaan tambahan sebagai setengah menganggur.',
@@ -908,11 +913,6 @@
           explanation: 'Karena berstatus kemitraan (bukan karyawan tetap), pekerja gig perlu mendaftar BPJS Ketenagakerjaan segmen Bukan Penerima Upah (BPU) secara mandiri.',
         },
         {
-          text: 'Seluruh mitra pengemudi ojek daring otomatis dicatat BPS sebagai pengangguran terbuka karena tidak menerima slip gaji bulanan dari kantor.',
-          answer: false,
-          explanation: 'Selama bekerja minimal 1 jam berturut-turut dalam seminggu terakhir dengan maksud memperoleh penghasilan, mereka dicatat sebagai penduduk BEKERJA (sektor informal).',
-        },
-        {
           text: 'Kepesertaan Jaminan Kecelakaan Kerja (JKK) dan Jaminan Kematian (JKM) bagi pekerja informal/gig membantu mencegah keluarga jatuh miskin saat terjadi musibah kerja.',
           answer: true,
           explanation: 'JKK dan JKM merupakan jaring pengaman finansial vital bagi pekerja sektor informal/BPU berisiko tinggi di jalan raya.',
@@ -920,10 +920,10 @@
       ],
       formulaHint: 'Setengah Menganggur = bekerja <35 jam/minggu & masih mencari kerja tambahan. Pekerja gig masuk kategori bekerja informal (BPU).',
       solution: [
-        '(1) Benar — Jam kerja kurang dari 35 jam/minggu disertai keinginan menambah jam kerja memenuhi definisi setengah menganggur.',
-        '(2) Benar — Pekerja gig memperoleh fleksibilitas tetapi menghadapi fluktuasi pendapatan dan celah proteksi ketenagakerjaan.',
-        '(3) Salah — Mitra platform daring yang aktif menarik pesanan tetap dihitung sebagai penduduk bekerja di sektor informal, bukan pengangguran terbuka.',
-        '(4) Benar — Program JKK dan JKM BPJS Ketenagakerjaan segmen BPU melindungi pekerja informal dari risiko ekonomi akibat kecelakaan kerja.',
+        '(1) Salah — Selama bekerja minimal 1 jam berturut-turut dalam seminggu terakhir dengan maksud memperoleh penghasilan, mereka dicatat sebagai penduduk BEKERJA (sektor informal).',
+        '(2) Benar — BPS mengategorikan penduduk bekerja di bawah jam kerja normal (<35 jam/minggu) yang masih mencari/bersedia menerima pekerjaan tambahan sebagai setengah menganggur.',
+        '(3) Benar — Karena berstatus kemitraan (bukan karyawan tetap), pekerja gig perlu mendaftar BPJS Ketenagakerjaan segmen Bukan Penerima Upah (BPU) secara mandiri.',
+        '(4) Benar — JKK dan JKM merupakan jaring pengaman finansial vital bagi pekerja sektor informal/BPU berisiko tinggi di jalan raya.',
       ],
     },
     {
@@ -1256,32 +1256,32 @@
       prompt: 'Apabila terjadi lonjakan inflasi tak terduga sebesar 12% dalam setahun (jauh di atas ekspektasi awal 3%), tentukan Benar atau Salah dampaknya terhadap kelompok masyarakat berikut!',
       statements: [
         {
-          text: 'Pegawai berpenghasilan tetap (fixed income) dan pensiunan mengalami penurunan daya beli riil karena gaji nominal tidak langsung naik secepat lonjakan harga barang.',
-          answer: true,
-          explanation: 'Pendapatan nominal yang stagnan ketika harga naik membuat jumlah barang riil yang bisa dibeli berkurang.',
-        },
-        {
-          text: 'Debitur (peminjam) yang memiliki cicilan KPR berbunga tetap (fixed rate) 7% per tahun secara riil diuntungkan karena nilai riil uang yang dikembalikannya menyusut.',
-          answer: true,
-          explanation: 'Suku bunga riil = bunga nominal (7%) - inflasi (12%) = -5%, sehingga beban riil pengembalian utang debitur lebih ringan.',
-        },
-        {
           text: 'Kreditur (pemberi pinjaman berbunga tetap) dan penabung uang tunai di rumah sangat diuntungkan oleh tingginya inflasi tak terduga.',
           answer: false,
           explanation: 'Sebaliknya, kreditur dan pemegang uang kas paling dirugikan karena nilai riil uang yang diterima kembali/disimpan merosot tajam.',
+        },
+        {
+          text: 'Pegawai berpenghasilan tetap (fixed income) dan pensiunan mengalami penurunan daya beli riil karena gaji nominal tidak langsung naik secepat lonjakan harga barang.',
+          answer: true,
+          explanation: 'Pendapatan nominal yang stagnan ketika harga naik membuat jumlah barang riil yang bisa dibeli berkurang.',
         },
         {
           text: 'Pemilik aset riil produktif seperti tanah atau stok bahan baku yang nilainya ikut naik mengikuti inflasi relatif lebih terlindungi daya belinya dibanding pemegang kas tunai.',
           answer: true,
           explanation: 'Aset riil cenderung menyesuaikan harganya terhadap inflasi sehingga berfungsi sebagai lindung nilai (hedging).',
         },
+        {
+          text: 'Debitur (peminjam) yang memiliki cicilan KPR berbunga tetap (fixed rate) 7% per tahun mengalami kerugian riil berat saat inflasi melonjak 12% karena nilai riil uang yang dikembalikannya menjadi jauh lebih mahal.',
+          answer: false,
+          explanation: 'Sebaliknya, debitur berbunga tetap 7% diuntungkan secara riil saat inflasi 12% karena suku bunga riil menjadi negatif (-5%) sehingga nilai riil beban cicilannya menyusut.',
+        },
       ],
       formulaHint: 'Suku Bunga Riil = Suku Bunga Nominal - Laju Inflasi. Inflasi tak terduga menguntungkan debitur bunga tetap & merugikan kreditur, penabung kas, serta penerima gaji tetap.',
       solution: [
-        '(1) Benar — Penerima pendapatan tetap mengalami erosi pendapatan riil saat inflasi melonjak.',
-        '(2) Benar — Debitur bunga tetap membayar utang dengan uang yang nilai riilnya lebih rendah (bunga riil negatif).',
-        '(3) Salah — Kreditur dan penyimpan uang kas justru merugi karena daya beli uang mereka tergerus inflasi.',
-        '(4) Benar — Nilai nominal aset riil biasanya ikut naik saat inflasi sehingga lebih menjaga kekayaan riil.',
+        '(1) Salah — Sebaliknya, kreditur dan pemegang uang kas paling dirugikan karena nilai riil uang yang diterima kembali/disimpan merosot tajam.',
+        '(2) Benar — Pendapatan nominal yang stagnan ketika harga naik membuat jumlah barang riil yang bisa dibeli berkurang.',
+        '(3) Benar — Aset riil cenderung menyesuaikan harganya terhadap inflasi sehingga berfungsi sebagai lindung nilai (hedging).',
+        '(4) Salah — Sebaliknya, debitur berbunga tetap 7% diuntungkan secara riil saat inflasi 12% karena suku bunga riil menjadi negatif (-5%) sehingga nilai riil beban cicilannya menyusut.',
       ],
     },
     {
@@ -1298,6 +1298,16 @@
       prompt: 'John Maynard Keynes menjelaskan bahwa masyarakat memegang uang tunai berdasarkan tiga motif utama (Liquidity Preference). Tentukan Benar atau Salah pernyataan berikut!',
       statements: [
         {
+          text: 'Menurut Keynes, jumlah uang yang diminta masyarakat untuk motif transaksi sama sekali tidak dipengaruhi oleh besarnya pendapatan nasional.',
+          answer: false,
+          explanation: 'Justru menurut Keynes, motif transaksi dan berjaga-jaga merupakan fungsi positif dari pendapatan (L1 = f(Y)).',
+        },
+        {
+          text: 'Permintaan uang untuk Motif Spekulasi (speculative motive) berhubungan POSITIF dengan tingkat suku bunga: ketika suku bunga sangat tinggi, masyarakat lebih memilih menyimpan uang tunai menganggur dibanding obligasi/deposito.',
+          answer: false,
+          explanation: 'Motif spekulasi berhubungan NEGATIF dengan suku bunga: saat suku bunga tinggi, biaya peluang memegang kas mahal sehingga masyarakat memilih aset berbunga seperti obligasi/deposito.',
+        },
+        {
           text: 'Motif Transaksi (transaction motive) adalah memegang uang kas untuk membiayai pengeluaran rutin harian dan besarannya dipengaruhi positif oleh tingkat pendapatan.',
           answer: true,
           explanation: 'Makin tinggi pendapatan, makin besar volume belanja rutin sehingga kebutuhan uang tunai transaksi meningkat.',
@@ -1307,23 +1317,13 @@
           answer: true,
           explanation: 'Dana darurat likuid adalah contoh nyata penerapan motif berjaga-jaga Keynes.',
         },
-        {
-          text: 'Permintaan uang untuk Motif Spekulasi (speculative motive) berhubungan NEGATIF dengan tingkat suku bunga: ketika suku bunga sangat tinggi, masyarakat lebih memilih menyimpan obligasi/deposito dibanding uang tunai menganggur.',
-          answer: true,
-          explanation: 'Biaya peluang memegang uang tunai meningkat saat suku bunga tinggi, sehingga permintaan uang spekulasi turun.',
-        },
-        {
-          text: 'Menurut Keynes, jumlah uang yang diminta masyarakat untuk motif transaksi sama sekali tidak dipengaruhi oleh besarnya pendapatan nasional.',
-          answer: false,
-          explanation: 'Justru menurut Keynes, motif transaksi dan berjaga-jaga merupakan fungsi positif dari pendapatan (L1 = f(Y)).',
-        },
       ],
       formulaHint: 'Keynes: L1 (Transaksi + Berjaga-jaga) = fungsi positif dari Pendapatan (Y); L2 (Spekulasi) = fungsi negatif dari Suku Bunga (r).',
       solution: [
-        '(1) Benar — Permintaan uang transaksi naik seiring meningkatnya pendapatan rumah tangga/perusahaan.',
-        '(2) Benar — Penyediaan dana darurat untuk risiko tak terduga mencerminkan motif berjaga-jaga.',
-        '(3) Benar — Suku bunga tinggi memperbesar imbal hasil obligasi/deposito sehingga orang mengurangi pegangan uang tunai spekulatif.',
-        '(4) Salah — Motif transaksi dan berjaga-jaga sangat dipengaruhi secara positif oleh tingkat pendapatan.',
+        '(1) Salah — Justru menurut Keynes, motif transaksi dan berjaga-jaga merupakan fungsi positif dari pendapatan (L1 = f(Y)).',
+        '(2) Salah — Motif spekulasi berhubungan NEGATIF dengan suku bunga: saat suku bunga tinggi, biaya peluang memegang kas mahal sehingga masyarakat memilih aset berbunga seperti obligasi/deposito.',
+        '(3) Benar — Makin tinggi pendapatan, makin besar volume belanja rutin sehingga kebutuhan uang tunai transaksi meningkat.',
+        '(4) Benar — Dana darurat likuid adalah contoh nyata penerapan motif berjaga-jaga Keynes.',
       ],
     },
 
@@ -1577,27 +1577,27 @@
           explanation: 'Perebutan dana pinjaman di pasar keuangan oleh pemerintah dapat menaikkan biaya bunga dan menyusutkan ruang kredit swasta.',
         },
         {
+          text: 'Bank Indonesia berada di bawah struktur Kementerian Keuangan sehingga Menteri Keuangan dapat memerintahkan BI mencetak uang kapan saja untuk menutup defisit APBN.',
+          answer: false,
+          explanation: 'UU menjamin independensi Bank Indonesia agar terbebas dari campur tangan fiskal/politik dan mencegah monetisasi defisit yang memicu hiperinflasi.',
+        },
+        {
           text: 'Sinergi kebijakan fiskal yang terarah (misalnya subsidi logistik pangan) dan kebijakan moneter (stabilisasi kurs Rupiah) lebih efektif mengendalikan inflasi dibanding berjalan sendiri-sendiri.',
           answer: true,
           explanation: 'Inflasi di Indonesia dipengaruhi sisi permintaan (domain moneter) maupun sisi pasokan pangan/energi (domain fiskal/riil).',
         },
         {
-          text: 'Apabila pemerintah menerapkan fiskal ekspansif besar-besaran saat inflasi sudah sangat tinggi, kebijakan tersebut dapat berlawanan arah dengan upaya Bank Indonesia yang sedang mengerem inflasi.',
-          answer: true,
-          explanation: 'Ketidaksinkronan (fiskal longgar vs moneter ketat) memaksa suku bunga naik lebih tinggi untuk menahan inflasi.',
-        },
-        {
-          text: 'Bank Indonesia berada di bawah struktur Kementerian Keuangan sehingga Menteri Keuangan dapat memerintahkan BI mencetak uang kapan saja untuk menutup defisit APBN.',
+          text: 'Apabila pemerintah menerapkan fiskal ekspansif besar-besaran saat inflasi sudah sangat tinggi, kebijakan tersebut sejalan dan memperkuat upaya Bank Indonesia dalam mengerem laju inflasi.',
           answer: false,
-          explanation: 'UU menjamin independensi Bank Indonesia agar terbebas dari campur tangan fiskal/politik dan mencegah monetisasi defisit yang memicu hiperinflasi.',
+          explanation: 'Fiskal ekspansif besar-besaran saat inflasi tinggi justru menambah permintaan agregat sehingga berlawanan arah dengan upaya moneter kontraktif Bank Indonesia.',
         },
       ],
       formulaHint: 'Crowding Out = defisit fiskal besar menaikkan suku bunga sehingga mendesak investasi swasta. BI bersifat independen namun berkoordinasi aktif dalam bauran kebijakan.',
       solution: [
-        '(1) Benar — Penerbitan utang pemerintah yang berlebihan dapat menyedot likuiditas pasar dan mendesak investasi swasta (crowding out).',
-        '(2) Benar — Koordinasi moneter (stabilitas kurs & suku bunga) dan fiskal (pasokan & subsidi terarah) menciptakan stabilitas harga optimal.',
-        '(3) Benar — Fiskal ekspansif di tengah overheating justru memperberat beban pengendalian inflasi oleh bank sentral.',
-        '(4) Salah — Bank Indonesia adalah lembaga negara independen, bukan bawahan Kementerian Keuangan.',
+        '(1) Benar — Perebutan dana pinjaman di pasar keuangan oleh pemerintah dapat menaikkan biaya bunga dan menyusutkan ruang kredit swasta.',
+        '(2) Salah — UU menjamin independensi Bank Indonesia agar terbebas dari campur tangan fiskal/politik dan mencegah monetisasi defisit yang memicu hiperinflasi.',
+        '(3) Benar — Inflasi di Indonesia dipengaruhi sisi permintaan (domain moneter) maupun sisi pasokan pangan/energi (domain fiskal/riil).',
+        '(4) Salah — Fiskal ekspansif besar-besaran saat inflasi tinggi justru menambah permintaan agregat sehingga berlawanan arah dengan upaya moneter kontraktif Bank Indonesia.',
       ],
     },
     {
@@ -1620,14 +1620,14 @@
           explanation: 'Ketiganya langsung memengaruhi besaran kuantitas jumlah uang beredar (JUB) secara agregat.',
         },
         {
-          text: 'Imbauan moral (moral suasion) dari Gubernur Bank Sentral agar perbankan menyalurkan kredit lebih pruden dan berorientasi sektor produktif termasuk instrumen moneter kualitatif.',
-          answer: true,
-          explanation: 'Imbauan moral dan kredit selektif mengarahkan kualitas/alokasi kredit, bukan mengubah angka cadangan wajib secara langsung.',
+          text: 'Imbauan moral (moral suasion) dari Gubernur Bank Sentral agar perbankan menyalurkan kredit lebih pruden termasuk instrumen kebijakan moneter kuantitatif, bukan kualitatif.',
+          answer: false,
+          explanation: 'Imbauan moral (moral suasion) tidak mengubah besaran numerik cadangan/suku bunga secara langsung, sehingga termasuk instrumen kebijakan moneter KUALITATIF.',
         },
         {
-          text: 'Kebijakan kredit selektif dengan memperketat persyaratan 5C (Character, Capacity, Capital, Collateral, Condition) pada kredit konsumtif mewah termasuk instrumen moneter kualitatif.',
-          answer: true,
-          explanation: 'Pengendalian syarat dan arah sektor penerima kredit adalah wujud kebijakan moneter kualitatif.',
+          text: 'Kebijakan kredit selektif dengan memperketat persyaratan 5C pada kredit konsumtif mewah termasuk instrumen kebijakan fiskal yang ditetapkan Kementerian Keuangan.',
+          answer: false,
+          explanation: 'Kebijakan kredit selektif merupakan instrumen kebijakan MONETER KUALITATIF dari bank sentral, bukan kebijakan fiskal Kementerian Keuangan.',
         },
         {
           text: 'Menurunkan tarif Pajak Penghasilan (PPh) karyawan merupakan salah satu contoh instrumen kebijakan moneter kuantitatif Bank Indonesia.',
@@ -1637,10 +1637,10 @@
       ],
       formulaHint: 'Moneter Kuantitatif = OPT, Diskonto/BI-Rate, GWM. Moneter Kualitatif = Kredit Selektif & Imbauan Moral (Moral Suasion). Pajak = Fiskal.',
       solution: [
-        '(1) Benar — OPT, Diskonto, dan GWM adalah tiga instrumen kuantitatif utama pengendali JUB.',
-        '(2) Benar — Imbauan moral mengarahkan perilaku perbankan secara persuasif (kualitatif).',
-        '(3) Benar — Pengaturan persyaratan dan prioritas sektor kredit adalah instrumen kredit selektif (kualitatif).',
-        '(4) Salah — Penyesuaian tarif PPh adalah instrumen kebijakan fiskal, bukan kebijakan moneter.',
+        '(1) Benar — Ketiganya langsung memengaruhi besaran kuantitas jumlah uang beredar (JUB) secara agregat.',
+        '(2) Salah — Imbauan moral (moral suasion) tidak mengubah besaran numerik cadangan/suku bunga secara langsung, sehingga termasuk instrumen kebijakan moneter KUALITATIF.',
+        '(3) Salah — Kebijakan kredit selektif merupakan instrumen kebijakan MONETER KUALITATIF dari bank sentral, bukan kebijakan fiskal Kementerian Keuangan.',
+        '(4) Salah — Pengaturan tarif pajak adalah instrumen KEBIJAKAN FISKAL (pemerintah/DPR), bukan kebijakan moneter Bank Sentral.',
       ],
     },
     {
@@ -1657,6 +1657,11 @@
       prompt: 'Ketika perekonomian mengalami pemanasan berlebih (overheating) yang ditandai lonjakan permintaan agregat dan inflasi tinggi, pemerintah menempuh Kebijakan Fiskal Kontraktif. Tentukan Benar atau Salah pernyataan berikut!',
       statements: [
         {
+          text: 'Memberikan potongan pajak penghasilan besar-besaran sekaligus melipatgandakan anggaran belanja konsumsi kementerian termasuk kebijakan fiskal kontraktif.',
+          answer: false,
+          explanation: 'Memotong pajak dan menaikkan belanja negara adalah kebijakan fiskal EKSPANSIF yang justru memperparah inflasi.',
+        },
+        {
           text: 'Menunda proyek belanja negara yang tidak mendesak dan melakukan efisiensi belanja operasional kementerian merupakan langkah kebijakan fiskal kontraktif.',
           answer: true,
           explanation: 'Pengurangan belanja pemerintah (G↓) langsung mengerem permintaan agregat.',
@@ -1671,18 +1676,13 @@
           answer: true,
           explanation: 'Anggaran surplus menarik lebih banyak likuiditas lewat pajak dibandingkan yang dibelanjakan negara.',
         },
-        {
-          text: 'Memberikan potongan pajak penghasilan besar-besaran sekaligus melipatgandakan anggaran belanja konsumsi kementerian termasuk kebijakan fiskal kontraktif.',
-          answer: false,
-          explanation: 'Memotong pajak dan menaikkan belanja negara adalah kebijakan fiskal EKSPANSIF yang justru memperparah inflasi.',
-        },
       ],
       formulaHint: 'Fiskal Kontraktif (saat inflasi/overheating): Kurangi Belanja Negara (G↓) + Naikkan Pajak (T↑) / Anggaran Surplus.',
       solution: [
-        '(1) Benar — Pemangkasan belanja non-prioritas menurunkan permintaan agregat (G↓).',
-        '(2) Benar — Peningkatan pajak mengurangi kelebihan permintaan barang mewah dan konsumsi berlebih (T↑).',
-        '(3) Benar — Anggaran surplus bersifat kontraktif karena mengurangi arus uang beredar ke masyarakat.',
-        '(4) Salah — Kombinasi potongan pajak dan kenaikan belanja adalah fiskal ekspansif, bukan kontraktif.',
+        '(1) Salah — Memotong pajak dan menaikkan belanja negara adalah kebijakan fiskal EKSPANSIF yang justru memperparah inflasi.',
+        '(2) Benar — Pengurangan belanja pemerintah (G↓) langsung mengerem permintaan agregat.',
+        '(3) Benar — Kenaikan pajak (T↑) menurunkan pendapatan siap dibelanjakan (disposable income) sehingga tekanan inflasi permintaan berkurang.',
+        '(4) Benar — Anggaran surplus menarik lebih banyak likuiditas lewat pajak dibandingkan yang dibelanjakan negara.',
       ],
     },
 
@@ -1891,32 +1891,32 @@
       prompt: 'Tentukan Benar atau Salah kesesuaian contoh kebijakan APBN dengan fungsi-fungsi anggaran negara berikut ini!',
       statements: [
         {
+          text: 'Pemanfaatan APBN untuk mengendalikan gejolak inflasi dan meredam resesi ekonomi nasional disebut Fungsi Pengawasan.',
+          answer: false,
+          explanation: 'Peran APBN menjaga keseimbangan fundamental ekonomi makro (inflasi/resesi) adalah Fungsi STABILISASI, bukan pengawasan.',
+        },
+        {
+          text: 'Penyaluran Program Keluarga Harapan (PKH), beasiswa KIP Kuliah, dan subsidi listrik 450 VA bagi keluarga prasejahtera mencerminkan Fungsi Otorisasi APBN.',
+          answer: false,
+          explanation: 'Program bantuan sosial, beasiswa, dan subsidi tepat sasaran untuk pemerataan kesejahteraan mencerminkan Fungsi DISTRIBUSI APBN, bukan Fungsi Otorisasi.',
+        },
+        {
           text: 'Penggunaan anggaran APBN untuk membangun bendungan irigasi, pelabuhan perintis, dan ruang kelas sekolah negeri mencerminkan Fungsi Alokasi.',
           answer: true,
           explanation: 'Fungsi Alokasi mengarahkan anggaran untuk menciptakan lapangan kerja, fasilitas publik, dan efisiensi perekonomian.',
-        },
-        {
-          text: 'Penyaluran Program Keluarga Harapan (PKH), beasiswa KIP Kuliah, dan subsidi listrik 450 VA bagi keluarga prasejahtera mencerminkan Fungsi Distribusi.',
-          answer: true,
-          explanation: 'Fungsi Distribusi memperhatikan rasa keadilan dan pemerataan kesejahteraan antar-kelompok masyarakat.',
         },
         {
           text: 'Menjadikan UU APBN yang telah disahkan DPR sebagai dasar hukum resmi bagi kementerian melaksanakan penerimaan dan belanja tahun berjalan merupakan Fungsi Otorisasi.',
           answer: true,
           explanation: 'Fungsi Otorisasi berarti APBN menjadi dasar hukum pelaksanaan pendapatan dan belanja pada tahun bersangkutan.',
         },
-        {
-          text: 'Pemanfaatan APBN untuk mengendalikan gejolak inflasi dan meredam resesi ekonomi nasional disebut Fungsi Pengawasan.',
-          answer: false,
-          explanation: 'Peran APBN menjaga keseimbangan fundamental ekonomi makro (inflasi/resesi) adalah Fungsi STABILISASI, bukan pengawasan.',
-        },
       ],
       formulaHint: '6 Fungsi APBN: Otorisasi (dasar hukum), Perencanaan (pedoman), Pengawasan (tolok ukur audit), Alokasi (infrastruktur/efisiensi), Distribusi (keadilan/bansos), Stabilisasi (kendali inflasi/resesi).',
       solution: [
-        '(1) Benar — Penyediaan infrastruktur publik dan pengurangan pengangguran adalah wujud Fungsi Alokasi.',
-        '(2) Benar — Bantuan sosial dan subsidi tepat sasaran untuk pemerataan adalah wujud Fungsi Distribusi.',
-        '(3) Benar — APBN sebagai payung hukum pelaksanaan belanja/penerimaan tahun berjalan adalah Fungsi Otorisasi.',
-        '(4) Salah — Peran menjaga keseimbangan ekonomi makro (inflasi & resesi) adalah Fungsi Stabilisasi.',
+        '(1) Salah — Peran APBN menjaga keseimbangan fundamental ekonomi makro (inflasi/resesi) adalah Fungsi STABILISASI, bukan pengawasan.',
+        '(2) Salah — Program bantuan sosial, beasiswa, dan subsidi tepat sasaran untuk pemerataan kesejahteraan mencerminkan Fungsi DISTRIBUSI APBN, bukan Fungsi Otorisasi.',
+        '(3) Benar — Fungsi Alokasi mengarahkan anggaran untuk menciptakan lapangan kerja, fasilitas publik, dan efisiensi perekonomian.',
+        '(4) Benar — Fungsi Otorisasi berarti APBN menjadi dasar hukum pelaksanaan pendapatan dan belanja pada tahun bersangkutan.',
       ],
     },
     {
@@ -1938,27 +1938,27 @@
           explanation: 'SBN ritel domestik memperdalam pasar keuangan dalam negeri dan mengurangi ketergantungan pada utang valuta asing.',
         },
         {
-          text: 'Batas aman akumulasi total rasio utang pemerintah terhadap PDB yang ditetapkan dalam UU Keuangan Negara Indonesia adalah maksimal 60% dari PDB.',
-          answer: true,
-          explanation: 'UU No. 17 Tahun 2003 membatasi defisit tahunan maksimal 3% PDB dan total rasio utang maksimal 60% PDB.',
-        },
-        {
-          text: 'Pembiayaan utang negara yang digunakan untuk membangun infrastruktur logistik, jaringan listrik, dan peningkatan kualitas pendidikan dikategorikan utang produktif karena mendorong pertumbuhan ekonomi masa depan.',
-          answer: true,
-          explanation: 'Belanja modal dan SDM memperbesar kapasitas output ekonomi serta potensi penerimaan pajak jangka panjang.',
+          text: 'Batas aman akumulasi total rasio utang pemerintah terhadap PDB yang ditetapkan dalam UU Keuangan Negara Indonesia adalah maksimal 3% dari PDB.',
+          answer: false,
+          explanation: 'Batas maksimal 3% dari PDB adalah batas DEFISIT APBN tahunan; sedangkan batas akumulasi total rasio utang pemerintah terhadap PDB dalam UU Keuangan Negara adalah maksimal 60% dari PDB.',
         },
         {
           text: 'Defisit APBN secara otomatis ditutup dengan cara meminta Bank Indonesia mencetak uang rupiah baru tanpa batas sehingga negara tidak perlu menerbitkan SBN.',
           answer: false,
           explanation: 'Pencetakan uang sembarangan untuk membiayai defisit dilarang keras karena akan langsung memicu hiperinflasi dan meruntuhkan nilai Rupiah.',
         },
+        {
+          text: 'Pembiayaan utang negara yang digunakan untuk membangun infrastruktur logistik, jaringan listrik, dan peningkatan kualitas pendidikan dikategorikan utang produktif karena mendorong pertumbuhan ekonomi masa depan.',
+          answer: true,
+          explanation: 'Belanja modal dan SDM memperbesar kapasitas output ekonomi serta potensi penerimaan pajak jangka panjang.',
+        },
       ],
       formulaHint: 'Aturan Disiplin Fiskal (UU 17/2003): Defisit ≤ 3% PDB, Total Utang ≤ 60% PDB. Sumber pembiayaan utama: SBN (SUN/SBSN) domestik & pinjaman terukur.',
       solution: [
-        '(1) Benar — SBN domestik (termasuk ORI/Sukuk Ritel) mendominasi pembiayaan APBN dan meminimalkan risiko kurs valas.',
-        '(2) Benar — Batas rasio utang maksimal 60% PDB menjaga solvabilitas keuangan negara.',
-        '(3) Benar — Utang yang dialokasikan ke aset produktif (infrastruktur/pendidikan) menciptakan imbal balik ekonomi jangka panjang.',
-        '(4) Salah — Mencetak uang untuk menutup defisit merusak kestabilan moneter dan memicu hiperinflasi.',
+        '(1) Benar — SBN ritel domestik memperdalam pasar keuangan dalam negeri dan mengurangi ketergantungan pada utang valuta asing.',
+        '(2) Salah — Batas maksimal 3% dari PDB adalah batas DEFISIT APBN tahunan; sedangkan batas akumulasi total rasio utang pemerintah terhadap PDB dalam UU Keuangan Negara adalah maksimal 60% dari PDB.',
+        '(3) Salah — Pencetakan uang sembarangan untuk membiayai defisit dilarang keras karena akan langsung memicu hiperinflasi dan meruntuhkan nilai Rupiah.',
+        '(4) Benar — Belanja modal dan SDM memperbesar kapasitas output ekonomi serta potensi penerimaan pajak jangka panjang.',
       ],
     },
 
@@ -2207,19 +2207,19 @@
       prompt: 'Tentukan Benar atau Salah penggolongan pajak berdasarkan golongan (langsung vs tidak langsung) dan lembaga pemungutnya (pusat vs daerah) berikut!',
       statements: [
         {
-          text: 'Pajak Penghasilan (PPh) dan Pajak Bumi dan Bangunan (PBB) termasuk Pajak Langsung karena bebannya dipikul sendiri oleh wajib pajak dan tidak dapat dilimpahkan kepada pihak lain.',
-          answer: true,
-          explanation: 'Pajak langsung dikenakan berkala atas subjek/harta wajib pajak dan ditanggung langsung oleh wajib pajak tersebut.',
+          text: 'Pajak Penghasilan (PPh) dan Pajak Bumi dan Bangunan (PBB) termasuk Pajak Tidak Langsung karena bebannya dapat dilimpahkan langsung kepada pembeli akhir di kasir.',
+          answer: false,
+          explanation: 'PPh dan PBB adalah Pajak LANGSUNG karena dipikul sendiri oleh wajib pajak dan tidak dapat dialihkan kepada pihak lain.',
+        },
+        {
+          text: 'Pajak Kendaraan Bermotor (PKB) dan Bea Balik Nama Kendaraan Bermotor (BBNKB) merupakan Pajak Pusat yang seluruhnya dipungut oleh Direktorat Jenderal Pajak (DJP).',
+          answer: false,
+          explanation: 'PKB dan BBNKB merupakan Pajak DAERAH yang dikelola oleh Pemerintah Provinsi, bukan Pajak Pusat DJP.',
         },
         {
           text: 'Pajak Pertambahan Nilai (PPN) dan Cukai termasuk Pajak Tidak Langsung karena pemungutannya dapat dilimpahkan/digeserkan penjual ke konsumen akhir melalui harga barang.',
           answer: true,
           explanation: 'Pengusaha menyetor PPN ke negara, tetapi beban ekonominya dibayar oleh pembeli akhir.',
-        },
-        {
-          text: 'Pajak Kendaraan Bermotor (PKB) dan Bea Balik Nama Kendaraan Bermotor (BBNKB) merupakan Pajak Daerah yang dikelola oleh Pemerintah Provinsi.',
-          answer: true,
-          explanation: 'PKB, BBNKB, dan Pajak Bahan Bakar Kendaraan Bermotor adalah pajak daerah tingkat provinsi.',
         },
         {
           text: 'Pajak Pertambahan Nilai (PPN) dan Bea Meterai merupakan Pajak Daerah tingkat kabupaten/kota yang hasilnya masuk 100% ke kas desa.',
@@ -2229,10 +2229,10 @@
       ],
       formulaHint: 'Pajak Pusat (DJP): PPh, PPN, PPnBM, Bea Meterai, PBB-P3. Pajak Daerah: PKB/BBNKB (Provinsi), PBB-P2/PBJT Hotel-Restoran/Reklame (Kab/Kota).',
       solution: [
-        '(1) Benar — PPh dan PBB adalah pajak langsung yang ditanggung langsung oleh wajib pajak terdaftar.',
-        '(2) Benar — PPN dan cukai adalah pajak tidak langsung karena bebannya digeserkan ke konsumen akhir.',
-        '(3) Benar — PKB dan BBNKB merupakan pajak daerah kewenangan pemerintah provinsi.',
-        '(4) Salah — PPN dan Bea Meterai adalah pajak pusat yang dikelola DJP untuk APBN.',
+        '(1) Salah — PPh dan PBB adalah Pajak LANGSUNG karena dipikul sendiri oleh wajib pajak dan tidak dapat dialihkan kepada pihak lain.',
+        '(2) Salah — PKB dan BBNKB merupakan Pajak DAERAH yang dikelola oleh Pemerintah Provinsi, bukan Pajak Pusat DJP.',
+        '(3) Benar — Pengusaha menyetor PPN ke negara, tetapi beban ekonominya dibayar oleh pembeli akhir.',
+        '(4) Salah — PPN, PPnBM, PPh, dan Bea Meterai adalah PAJAK PUSAT yang dikelola Direktorat Jenderal Pajak (Kementerian Keuangan).',
       ],
     },
     {
@@ -2254,6 +2254,11 @@
           explanation: 'Indonesia menerapkan Self Assessment System untuk PPh Badan/Orang Pribadi dan PPN.',
         },
         {
+          text: 'Official Assessment System berarti wajib pajak bebas menentukan sendiri tarif pajak yang ingin dibayarnya tanpa ketetapan dari petugas fiskus.',
+          answer: false,
+          explanation: 'Justru pada Official Assessment System (contoh: SPPT PBB), petugas pajak/fiskus yang berwenang menetapkan besarnya pajak terutang.',
+        },
+        {
           text: 'Pemotongan PPh Pasal 21 oleh bendahara perusahaan dari gaji bulanan pegawai lalu disetorkan ke kas negara merupakan contoh Withholding System.',
           answer: true,
           explanation: 'Withholding System memberi wewenang kepada pihak ketiga (pemberi kerja/bank) untuk memotong dan menyetor pajak.',
@@ -2263,18 +2268,13 @@
           answer: true,
           explanation: 'Fungsi Regulerend memanfaatkan instrumen pajak untuk mengarahkan perilaku ekonomi dan sosial masyarakat.',
         },
-        {
-          text: 'Official Assessment System berarti wajib pajak bebas menentukan sendiri tarif pajak yang ingin dibayarnya tanpa ketetapan dari petugas fiskus.',
-          answer: false,
-          explanation: 'Justru pada Official Assessment System (contoh: SPPT PBB), petugas pajak/fiskus yang berwenang menetapkan besarnya pajak terutang.',
-        },
       ],
       formulaHint: 'Self Assessment = wajib pajak hitung-setor-lapor sendiri; Official Assessment = ditetapkan fiskus; Withholding = dipotong pihak ketiga. Budgeter = sumber dana; Regulerend = pengatur perilaku.',
       solution: [
-        '(1) Benar — Pelaporan SPT Tahunan oleh wajib pajak adalah ciri utama Self Assessment System.',
-        '(2) Benar — Pemberi kerja bertindak sebagai pihak ketiga pemotong PPh 21 (Withholding System).',
-        '(3) Benar — Pengendalian konsumsi barang mewah/rokok lewat pajak tinggi adalah wujud Fungsi Regulerend.',
-        '(4) Salah — Pada Official Assessment System, fiskus (aparat pajak) yang menetapkan besarnya pajak terutang.',
+        '(1) Benar — Indonesia menerapkan Self Assessment System untuk PPh Badan/Orang Pribadi dan PPN.',
+        '(2) Salah — Justru pada Official Assessment System (contoh: SPPT PBB), petugas pajak/fiskus yang berwenang menetapkan besarnya pajak terutang.',
+        '(3) Benar — Withholding System memberi wewenang kepada pihak ketiga (pemberi kerja/bank) untuk memotong dan menyetor pajak.',
+        '(4) Benar — Fungsi Regulerend memanfaatkan instrumen pajak untuk mengarahkan perilaku ekonomi dan sosial masyarakat.',
       ],
     },
     {
@@ -2291,32 +2291,32 @@
       prompt: 'Pemerintah memberlakukan sejumlah pembaruan perpajakan melalui UU HPP untuk menyesuaikan diri dengan ekonomi digital dan melindungi pelaku UMKM. Evaluasilah kebenaran pernyataan berikut!',
       statements: [
         {
+          text: 'Dengan berlakunya NIK sebagai NPWP, pelajar SMA yang belum berpenghasilan sama sekali otomatis wajib membayar PPh setiap bulan.',
+          answer: false,
+          explanation: 'Kewajiban membayar PPh hanya berlaku bila syarat subjektif DAN syarat objektif (penghasilan melebihi PTKP) terpenuhi.',
+        },
+        {
           text: 'Pengintegrasian Nomor Induk Kependudukan (NIK) sebagai NPWP bertujuan menyederhanakan administrasi layanan publik sekaligus meningkatkan keakuratan basis data wajib pajak.',
           answer: true,
           explanation: 'Single Identity Number (NIK = NPWP) memudahkan wajib pajak tanpa berarti semua pemilik KTP otomatis wajib bayar pajak bila penghasilannya masih di bawah PTKP.',
         },
         {
-          text: 'Sesuai UU HPP, wajib pajak orang pribadi pelaku UMKM dengan omzet bruto sampai dengan Rp500.000.000 dalam satu tahun pajak tidak dikenai PPh Final 0,5% (batas tidak kena pajak UMKM).',
-          answer: true,
-          explanation: 'Insentif omzet bebas pajak hingga Rp500 juta/tahun melindungi pedagang mikro dan usaha rintisan pemula.',
+          text: 'Sesuai UU HPP, wajib pajak orang pribadi pelaku UMKM dengan omzet bruto Rp300.000.000 dalam setahun wajib langsung membayar PPh Final 0,5% dari seluruh omzetnya tanpa batas tidak kena pajak.',
+          answer: false,
+          explanation: 'Sesuai UU HPP, wajib pajak orang pribadi UMKM memperoleh batas omzet tidak kena pajak sampai dengan Rp500.000.000 per tahun, sehingga omzet Rp300 juta belum dikenai PPh Final 0,5%.',
         },
         {
           text: 'Pemungutan PPN Perdagangan Melalui Sistem Elektronik (PPN PMSE) atas langganan aplikasi streaming dan cloud luar negeri bertujuan menciptakan kesetaraan perlakuan (level playing field) dengan pelaku usaha dalam negeri.',
           answer: true,
           explanation: 'Perusahaan digital global yang menikmati pasar Indonesia diwajibkan memungut PPN sebagaimana penyedia layanan domestik.',
         },
-        {
-          text: 'Dengan berlakunya NIK sebagai NPWP, pelajar SMA yang belum berpenghasilan sama sekali otomatis wajib membayar PPh setiap bulan.',
-          answer: false,
-          explanation: 'Kewajiban membayar PPh hanya berlaku bila syarat subjektif DAN syarat objektif (penghasilan melebihi PTKP) terpenuhi.',
-        },
       ],
       formulaHint: 'NIK = NPWP tetap mematuhi syarat objektif PTKP. UMKM Orang Pribadi: omzet ≤ Rp500 juta/tahun bebas PPh Final 0,5%. PPN PMSE: kesetaraan pajak platform digital asing.',
       solution: [
-        '(1) Benar — Integrasi NIK-NPWP mempermudah administrasi dan memperkuat transparansi data pajak.',
-        '(2) Benar — UU HPP membebaskan PPh Final 0,5% atas bagian omzet hingga Rp500 juta/tahun bagi UMKM orang pribadi.',
-        '(3) Benar — PPN PMSE menciptakan keadilan pajak antara platform digital lintas negara dan usaha dalam negeri.',
-        '(4) Salah — Pelajar tanpa penghasilan di atas PTKP tidak memiliki kewajiban membayar PPh meski sudah memiliki NIK.',
+        '(1) Salah — Kewajiban membayar PPh hanya berlaku bila syarat subjektif DAN syarat objektif (penghasilan melebihi PTKP) terpenuhi.',
+        '(2) Benar — Single Identity Number (NIK = NPWP) memudahkan wajib pajak tanpa berarti semua pemilik KTP otomatis wajib bayar pajak bila penghasilannya masih di bawah PTKP.',
+        '(3) Salah — Sesuai UU HPP, wajib pajak orang pribadi UMKM memperoleh batas omzet tidak kena pajak sampai dengan Rp500.000.000 per tahun, sehingga omzet Rp300 juta belum dikenai PPh Final 0,5%.',
+        '(4) Benar — Perusahaan digital global yang menikmati pasar Indonesia diwajibkan memungut PPN sebagaimana penyedia layanan domestik.',
       ],
     },
 
@@ -2485,9 +2485,9 @@
       prompt: 'Berbagai negara menerapkan instrumen kebijakan perdagangan untuk melindungi industri domestiknya. Tentukan Benar atau Salah pernyataan mengenai instrumen proteksi berikut!',
       statements: [
         {
-          text: 'Kuota impor adalah pembatasan jumlah fisik maksimum barang tertentu yang boleh masuk ke suatu negara dalam periode tertentu, yang tidak secara langsung menghasilkan penerimaan tarif bagi kas negara kecuali izin kuotanya dilelang.',
-          answer: true,
-          explanation: 'Berbeda dari tarif yang langsung menyumbang kas negara, kuota membatasi volume fisik barang impor.',
+          text: 'Kuota impor adalah pembebasan penuh jumlah barang impor tanpa batas volume yang selalu otomatis menghasilkan penerimaan bea masuk besar bagi kas negara.',
+          answer: false,
+          explanation: 'Kuota impor adalah PEMBATASAN jumlah fisik maksimum barang impor dan secara langsung tidak menghasilkan penerimaan tarif bagi kas negara kecuali izin kuotanya dilelang.',
         },
         {
           text: 'Politik Dumping terjadi ketika eksportir menjual barang di pasar luar negeri dengan harga lebih murah daripada harga di pasar domestiknya sendiri untuk merebut pangsa pasar, dan dapat dibalas dengan Bea Masuk Anti-Dumping (BMAD).',
@@ -2507,10 +2507,10 @@
       ],
       formulaHint: 'Tarif = pajak impor; Kuota = batas volume impor; Dumping = jual lebih murah di LN; Embargo = larangan dagang total.',
       solution: [
-        '(1) Benar — Kuota membatasi jumlah fisik impor sehingga rente kuota umumnya dinikmati pemegang izin impor (kecuali dilelang).',
-        '(2) Benar — Dumping adalah diskriminasi harga lebih rendah di pasar ekspor yang ditangkal melalui BMAD.',
-        '(3) Benar — Subsidi ekspor membantu meningkatkan daya saing harga produk ekspor nasional.',
-        '(4) Salah — Embargo adalah larangan perdagangan total, bukan pembebasan tarif.',
+        '(1) Salah — Kuota impor adalah PEMBATASAN jumlah fisik maksimum barang impor dan secara langsung tidak menghasilkan penerimaan tarif bagi kas negara kecuali izin kuotanya dilelang.',
+        '(2) Benar — Dumping merusak persaingan sehat industri lokal negara tujuan sehingga WTO mengizinkan pengenaan BMAD.',
+        '(3) Benar — Subsidi menurunkan biaya efektif eksportir sehingga mampu bersaing di pasar global.',
+        '(4) Salah — Embargo justru merupakan larangan total perdagangan (ekspor dan/atau impor) terhadap negara tertentu, biasanya karena alasan politik atau keamanan.',
       ],
     },
     {
@@ -2528,32 +2528,32 @@
       prompt: 'Tentukan Benar atau Salah kesesuaian nama lembaga kerja sama ekonomi internasional dengan mandat utamanya berikut ini!',
       statements: [
         {
-          text: 'World Trade Organization (WTO) berfungsi mengatur aturan perdagangan bebas multilateral serta menyelesaikan sengketa dagang antarnegara anggota secara hukum.',
-          answer: true,
-          explanation: 'WTO meneruskan GATT sebagai wasit aturan dan penyelesai sengketa perdagangan global.',
+          text: 'World Trade Organization (WTO) berfungsi memberikan pinjaman darurat jangka pendek kepada negara yang mengalami krisis neraca pembayaran.',
+          answer: false,
+          explanation: 'Pemberian pinjaman stabilisasi neraca pembayaran adalah mandat IMF; sedangkan WTO mengatur aturan perdagangan bebas multilateral serta menyelesaikan sengketa dagang.',
         },
         {
-          text: 'International Monetary Fund (IMF) berperan menjaga stabilitas sistem moneter global dan menyediakan bantuan pinjaman jangka pendek bagi negara yang mengalami krisis neraca pembayaran.',
-          answer: true,
-          explanation: 'IMF berfokus pada stabilitas moneter/kurs dan krisis neraca pembayaran, berbeda dengan Bank Dunia yang fokus proyek pembangunan jangka panjang.',
-        },
-        {
-          text: 'G20 merupakan forum kerja sama ekonomi utama yang beranggotakan 19 negara ekonomi terbesar (termasuk Indonesia) ditambah Uni Eropa dan Uni Afrika.',
-          answer: true,
-          explanation: 'Indonesia adalah satu-satunya negara ASEAN anggota tetap G20 dan pernah memegang Presidensi G20 Bali 2022.',
+          text: 'International Monetary Fund (IMF) merupakan lembaga khusus penyelesaian sengketa tarif perdagangan dan hak kekayaan intelektual antarnegara anggota.',
+          answer: false,
+          explanation: 'Penyelesaian sengketa dagang multilateral adalah peran WTO; IMF berfokus menjaga stabilitas sistem moneter global dan membantu negara yang mengalami krisis neraca pembayaran.',
         },
         {
           text: 'APEC (Asia-Pacific Economic Cooperation) adalah lembaga militer eksklusif negara-negara Eropa Barat yang menggunakan mata uang Euro.',
           answer: false,
           explanation: 'APEC adalah forum kerja sama ekonomi negara-negara lingkar Samudra Pasifik (termasuk Indonesia, AS, Jepang, Australia) yang bersifat sukarela dan non-mengikat.',
         },
+        {
+          text: 'G20 merupakan forum kerja sama ekonomi utama yang beranggotakan 19 negara ekonomi terbesar (termasuk Indonesia) ditambah Uni Eropa dan Uni Afrika.',
+          answer: true,
+          explanation: 'Indonesia adalah satu-satunya negara ASEAN anggota tetap G20 dan pernah memegang Presidensi G20 Bali 2022.',
+        },
       ],
       formulaHint: 'WTO = aturan & sengketa dagang; IMF = stabilitas moneter & krisis neraca pembayaran; Bank Dunia = pembiayaan proyek pembangunan; APEC = forum ekonomi Asia-Pasifik; G20 = 20 ekonomi utama dunia.',
       solution: [
-        '(1) Benar — WTO memfasilitasi perjanjian dagang multilateral dan panel penyelesaian sengketa dagang.',
-        '(2) Benar — IMF membantu negara menghadapi krisis neraca pembayaran dan menjaga stabilitas moneter internasional.',
-        '(3) Benar — G20 mempertemukan perekonomian utama dunia termasuk Indonesia dalam koordinasi makroekonomi global.',
-        '(4) Salah — APEC adalah forum ekonomi kawasan Asia-Pasifik, bukan pakta militer Eropa.',
+        '(1) Salah — Pemberian pinjaman stabilisasi neraca pembayaran adalah mandat IMF; sedangkan WTO mengatur aturan perdagangan bebas multilateral serta menyelesaikan sengketa dagang.',
+        '(2) Salah — Penyelesaian sengketa dagang multilateral adalah peran WTO; IMF berfokus menjaga stabilitas sistem moneter global dan membantu negara yang mengalami krisis neraca pembayaran.',
+        '(3) Salah — APEC adalah forum kerja sama ekonomi negara-negara lingkar Samudra Pasifik (termasuk Indonesia, AS, Jepang, Australia) yang bersifat sukarela dan non-mengikat.',
+        '(4) Benar — Indonesia adalah satu-satunya negara ASEAN anggota tetap G20 dan pernah memegang Presidensi G20 Bali 2022.',
       ],
     },
     {
@@ -2580,22 +2580,22 @@
           explanation: 'Negara pengimpor bahan mentah (seperti Uni Eropa) menggunakan ketentuan GATT di WTO untuk menggugat larangan ekspor bahan mentah.',
         },
         {
-          text: 'Untuk memperkuat posisi diplomasi dagang di masa depan, Indonesia juga dapat memadukan bea keluar progresif, insentif investasi smelter hijau, dan perjanjian dagang bilateral/regional.',
-          answer: true,
-          explanation: 'Instrumen tarif/bea keluar dan insentif industri hijau lebih fleksibel secara aturan dagang internasional dibanding larangan total semata.',
-        },
-        {
           text: 'Hilirisasi komoditas bertujuan menurunkan harga jual produk ekspor Indonesia serendah mungkin agar tetap mengekspor tanah dan batuan mentah.',
           answer: false,
           explanation: 'Justru tujuan utama hilirisasi adalah menghentikan ketergantungan pada ekspor bahan mentah murah dan meningkatkan nilai tambah produk olahan.',
         },
+        {
+          text: 'Untuk memperkuat posisi diplomasi dagang di masa depan, Indonesia juga dapat memadukan bea keluar progresif, insentif investasi smelter hijau, dan perjanjian dagang bilateral/regional.',
+          answer: true,
+          explanation: 'Instrumen tarif/bea keluar dan insentif industri hijau lebih fleksibel secara aturan dagang internasional dibanding larangan total semata.',
+        },
       ],
       formulaHint: 'Hilirisasi meningkatkan nilai tambah domestik & devisa, namun tetap perlu menavigasi aturan perdagangan bebas WTO dan standar keberlanjutan lingkungan.',
       solution: [
-        '(1) Benar — Nilai ekspor produk olahan nikel meningkat drastis dan menumbuhkan pusat industri baru di luar Jawa.',
-        '(2) Benar — Larangan ekspor kuantitatif kerap disengketakan mitra dagang berdasarkan aturan GATT/WTO.',
-        '(3) Benar — Kombinasi bea keluar, standar ramah lingkungan (ESG), dan diplomasi perjanjian dagang memperkuat daya tahan hilirisasi.',
-        '(4) Salah — Hilirisasi justru meninggalkan ekspor bahan mentah menuju produk industri bernilai jual tinggi.',
+        '(1) Benar — Mengolah bijih mentah menjadi produk setengah jadi/jadi menaikkan nilai ekspor berkali lipat dibanding menjual bahan mentah.',
+        '(2) Benar — Negara pengimpor bahan mentah (seperti Uni Eropa) menggunakan ketentuan GATT di WTO untuk menggugat larangan ekspor bahan mentah.',
+        '(3) Salah — Justru tujuan utama hilirisasi adalah menghentikan ketergantungan pada ekspor bahan mentah murah dan meningkatkan nilai tambah produk olahan.',
+        '(4) Benar — Instrumen tarif/bea keluar dan insentif industri hijau lebih fleksibel secara aturan dagang internasional dibanding larangan total semata.',
       ],
     },
 
@@ -2774,27 +2774,27 @@
           explanation: 'Dengan kurs Rp16.500/USD, setiap USD 1.000 hasil ekspor kini bernilai Rp16.500.000 (naik dari Rp15.000.000).',
         },
         {
-          text: 'Industri farmasi dan tekstil yang sebagian besar bahan bakunya masih diimpor dari luar negeri menghadapi kenaikan biaya produksi (imported inflation).',
-          answer: true,
-          explanation: 'Importir bahan baku harus mengeluarkan Rupiah 10% lebih banyak untuk menebus nilai faktur USD yang sama.',
-        },
-        {
-          text: 'Perusahaan domestik yang berpendapatan Rupiah namun memiliki utang obligasi dalam Dolar AS mengalami kenaikan beban cicilan pokok dan bunga dalam hitungan Rupiah.',
-          answer: true,
-          explanation: 'Ketidaksesuaian mata uang (currency mismatch) membuat beban utang valas membengkak saat Rupiah terdepresiasi.',
+          text: 'Perusahaan domestik yang berpendapatan Rupiah namun memiliki utang obligasi dalam Dolar AS sangat diuntungkan oleh depresiasi Rupiah karena beban cicilan utangnya dalam Rupiah turun drastis.',
+          answer: false,
+          explanation: 'Justru sebaliknya: depresiasi Rupiah membuat setiap 1 USD utang memerlukan lebih banyak Rupiah untuk dilunasi, sehingga beban pokok dan bunga utang valas membengkak.',
         },
         {
           text: 'Wisatawan Indonesia yang berlibur ke luar negeri menjadi lebih hemat biaya akomodasi dan belanja ketika Rupiah melemah.',
           answer: false,
           explanation: 'Sebaliknya, melemahnya Rupiah membuat biaya perjalanan ke luar negeri jauh lebih mahal dalam Rupiah (sedangkan wisatawan asing yang datang ke Indonesia yang diuntungkan).',
         },
+        {
+          text: 'Industri farmasi dan tekstil yang sebagian besar bahan bakunya masih diimpor dari luar negeri menghadapi kenaikan biaya produksi (imported inflation).',
+          answer: true,
+          explanation: 'Importir bahan baku harus mengeluarkan Rupiah 10% lebih banyak untuk menebus nilai faktur USD yang sama.',
+        },
       ],
       formulaHint: 'Depresiasi Rupiah menguntungkan eksportir berbasis bahan lokal & wisatawan asing masuk, namun memberatkan importir, utang valas, dan warga Indonesia berlibur ke LN.',
       solution: [
-        '(1) Benar — Eksportir berbahan lokal memperoleh konversi Rupiah lebih besar dan daya saing harga di pasar global.',
-        '(2) Benar — Harga bahan baku impor dalam Rupiah naik sehingga memicu tekanan biaya produksi (imported inflation).',
-        '(3) Benar — Pembayaran utang dalam USD memerlukan lebih banyak Rupiah.',
-        '(4) Salah — Biaya wisata warga Indonesia ke luar negeri justru makin mahal ketika Rupiah melemah.',
+        '(1) Benar — Dengan kurs Rp16.500/USD, setiap USD 1.000 hasil ekspor kini bernilai Rp16.500.000 (naik dari Rp15.000.000).',
+        '(2) Salah — Justru sebaliknya: depresiasi Rupiah membuat setiap 1 USD utang memerlukan lebih banyak Rupiah untuk dilunasi, sehingga beban pokok dan bunga utang valas membengkak.',
+        '(3) Salah — Sebaliknya, melemahnya Rupiah membuat biaya perjalanan ke luar negeri jauh lebih mahal dalam Rupiah (sedangkan wisatawan asing yang datang ke Indonesia yang diuntungkan).',
+        '(4) Benar — Importir bahan baku harus mengeluarkan Rupiah 10% lebih banyak untuk menebus nilai faktur USD yang sama.',
       ],
     },
     {
@@ -2812,32 +2812,32 @@
       prompt: 'Tentukan Benar atau Salah pernyataan mengenai perbandingan sistem nilai tukar (kurs) dan perbedaan istilah Depresiasi, Apresiasi, Devaluasi, dan Revaluasi berikut!',
       statements: [
         {
+          text: 'Apresiasi mata uang Rupiah berarti nilai tukar Rupiah melemah terhadap Dolar AS karena lonjakan inflasi domestik.',
+          answer: false,
+          explanation: 'Apresiasi berarti mata uang MENGUAT (butuh lebih sedikit Rupiah untuk membeli 1 USD), kebalikan dari depresiasi.',
+        },
+        {
           text: 'Pada sistem kurs tetap (fixed exchange rate), pemerintah/bank sentral mematok nilai tukar pada angka tertentu dan wajib menjaga patokan itu dengan intervensi cadangan devisa.',
           answer: true,
           explanation: 'Sistem kurs tetap memerlukan cadangan devisa sangat besar untuk mempertahankan kurs resmi dari tekanan spekulasi.',
         },
         {
-          text: 'Devaluasi adalah kebijakan resmi pemerintah menurunkan nilai mata uang sendiri terhadap valuta asing dalam sistem kurs tetap (misalnya untuk mendorong ekspor), bukan akibat mekanisme pasar bebas.',
-          answer: true,
-          explanation: 'Devaluasi & Revaluasi = kebijakan resmi di kurs tetap; Depresiasi & Apresiasi = mekanisme pasar di kurs mengambang.',
-        },
-        {
-          text: 'Dalam sistem kurs mengambang terkendali (managed floating), kurs pada dasarnya ditentukan pasar tetapi bank sentral dapat melakukan intervensi bila volatilitas kurs terlalu ekstrem.',
-          answer: true,
-          explanation: 'Indonesia menganut sistem kurs mengambang dengan intervensi terukur BI (triple intervention) untuk menjaga stabilitas volatilitas.',
-        },
-        {
-          text: 'Apresiasi mata uang Rupiah berarti nilai tukar Rupiah melemah terhadap Dolar AS karena lonjakan inflasi domestik.',
+          text: 'Devaluasi adalah pelemahan nilai mata uang secara otomatis akibat mekanisme permintaan dan penawaran di pasar bebas tanpa campur tangan pemerintah.',
           answer: false,
-          explanation: 'Apresiasi berarti mata uang MENGUAT (butuh lebih sedikit Rupiah untuk membeli 1 USD), kebalikan dari depresiasi.',
+          explanation: 'Pelemahan akibat mekanisme pasar disebut Depresiasi; sedangkan Devaluasi adalah kebijakan RESMI pemerintah menurunkan nilai mata uang dalam sistem kurs tetap.',
+        },
+        {
+          text: 'Dalam sistem kurs mengambang terkendali (managed floating), bank sentral dilarang keras melakukan intervensi di pasar valuta asing meskipun volatilitas kurs sangat ekstrem.',
+          answer: false,
+          explanation: 'Dalam kurs mengambang terkendali (managed floating), kurs pada dasarnya mengikuti pasar tetapi bank sentral DAPAT melakukan intervensi untuk meredam volatilitas yang ekstrem.',
         },
       ],
       formulaHint: 'Kurs Mengambang (Pasar): Menguat = Apresiasi, Melemah = Depresiasi. Kurs Tetap (Kebijakan Resmi): Menguat = Revaluasi, Melemah = Devaluasi.',
       solution: [
-        '(1) Benar — Kurs tetap dipatok oleh otoritas dan dipertahankan melalui jual-beli cadangan devisa.',
-        '(2) Benar — Devaluasi merupakan keputusan resmi pemerintah menurunkan nilai mata uang pada rezim kurs tetap.',
-        '(3) Benar — Mengambang terkendali memberi fleksibilitas pasar sekaligus ruang intervensi bank sentral meredam gejolak ekstrem.',
-        '(4) Salah — Apresiasi adalah penguatan mata uang, bukan pelemahan.',
+        '(1) Salah — Apresiasi berarti mata uang MENGUAT (butuh lebih sedikit Rupiah untuk membeli 1 USD), kebalikan dari depresiasi.',
+        '(2) Benar — Sistem kurs tetap memerlukan cadangan devisa sangat besar untuk mempertahankan kurs resmi dari tekanan spekulasi.',
+        '(3) Salah — Pelemahan akibat mekanisme pasar disebut Depresiasi; sedangkan Devaluasi adalah kebijakan RESMI pemerintah menurunkan nilai mata uang dalam sistem kurs tetap.',
+        '(4) Salah — Dalam kurs mengambang terkendali (managed floating), kurs pada dasarnya mengikuti pasar tetapi bank sentral DAPAT melakukan intervensi untuk meredam volatilitas yang ekstrem.',
       ],
     },
 
@@ -3006,6 +3006,11 @@
           explanation: 'FDI melibatkan penyertaan modal jangka panjang, kendali manajemen, penciptaan lapangan kerja, dan transfer teknologi.',
         },
         {
+          text: 'Investasi portofolio asing selalu membangun pabrik fisik baru dan mempekerjakan langsung puluhan ribu buruh manufaktur di daerah.',
+          answer: false,
+          explanation: 'Pembangunan pabrik fisik dan penyerapan tenaga kerja langsung merupakan karakteristik FDI, bukan investasi portofolio pasar sekunder.',
+        },
+        {
           text: 'Pembelian surat utang negara (SBN) dan saham blue-chip di Bursa Efek Indonesia oleh manajer investasi luar negeri dengan porsi kepemilikan di bawah 10% termasuk Investasi Portofolio.',
           answer: true,
           explanation: 'Secara standar IMF/BI, investasi keuangan pada saham (<10% hak suara) atau obligasi pasar modal dicatat sebagai Investasi Portofolio.',
@@ -3015,18 +3020,13 @@
           answer: true,
           explanation: 'Penjualan serentak saham/SBN oleh investor asing diikuti konversi Rupiah ke USD sehingga menekan kurs dan harga obligasi.',
         },
-        {
-          text: 'Investasi portofolio asing selalu membangun pabrik fisik baru dan mempekerjakan langsung puluhan ribu buruh manufaktur di daerah.',
-          answer: false,
-          explanation: 'Pembangunan pabrik fisik dan penyerapan tenaga kerja langsung merupakan karakteristik FDI, bukan investasi portofolio pasar sekunder.',
-        },
       ],
       formulaHint: 'FDI (kepemilikan >=10% / proyek fisik): jangka panjang, alih teknologi, stabil. Portofolio (<10% saham/obligasi): likuid, sensitif selisih suku bunga & sentimen global.',
       solution: [
-        '(1) Benar — Pembangunan pabrik dan alih teknologi adalah contoh klasik FDI.',
-        '(2) Benar — Pembelian saham minoritas (<10%) dan obligasi di pasar modal dicatat sebagai Investasi Portofolio.',
-        '(3) Benar — Penarikan dana portofolio asing meningkatkan permintaan valas (menekan Rupiah) serta menekan harga SBN (yield naik).',
-        '(4) Salah — Pembangunan pabrik manufaktur fisik adalah ciri FDI, bukan investasi portofolio.',
+        '(1) Benar — FDI melibatkan penyertaan modal jangka panjang, kendali manajemen, penciptaan lapangan kerja, dan transfer teknologi.',
+        '(2) Salah — Pembangunan pabrik fisik dan penyerapan tenaga kerja langsung merupakan karakteristik FDI, bukan investasi portofolio pasar sekunder.',
+        '(3) Benar — Secara standar IMF/BI, investasi keuangan pada saham (<10% hak suara) atau obligasi pasar modal dicatat sebagai Investasi Portofolio.',
+        '(4) Benar — Penjualan serentak saham/SBN oleh investor asing diikuti konversi Rupiah ke USD sehingga menekan kurs dan harga obligasi.',
       ],
     },
 

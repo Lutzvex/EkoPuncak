@@ -26,6 +26,7 @@ import { T, useContentTranslationTick } from '../i18n/LiveTranslatorContext';
 import { getDynamicText, translateQuestionObject } from '../i18n/content-translator';
 import { AppButton, AppCard, CelebrationModal, EmptyState, StatusBarShield, triggerHaptic } from '../components/ui';
 import { readCachedSolunaSnapshot } from '../utils/soluna-companion-snapshot';
+import { shuffleMatrixStatements } from '../utils/mountain-question-engine';
 import TactileButton from '../components/TactileButton';
 import AvatarRenderer from '../components/AvatarRenderer';
 import QuestionMediaRenderer from '../components/QuestionMediaRenderer';
@@ -64,17 +65,39 @@ const GRADE_PACKAGE_CODES = {
   12: ['EKO-XII03', 'UTBK-HOTS'],
 };
 
+function resolveBankQType(qItem) {
+  if (!qItem || typeof qItem !== 'object') return 'mcq';
+  const rawQt = String(qItem.questionType || qItem.question_type || qItem.type || '').trim().toLowerCase();
+  if (rawQt === 'matrix_tf' || rawQt === 'true_false_table') return 'true_false_table';
+  if (
+    rawQt === 'multi_select' ||
+    rawQt === 'pgk' ||
+    rawQt === 'multiple_select' ||
+    (Array.isArray(qItem.correctIndices) && qItem.correctIndices.length > 0) ||
+    (Array.isArray(qItem.correctAnswers) && qItem.correctAnswers.length > 0)
+  ) {
+    return 'multi_select';
+  }
+  return qItem.question_type || 'mcq';
+}
+
+function makeSessionShuffleSeed() {
+  return `s_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
 function isAnswerReady(qItem, ans) {
-  if (!qItem) return false;
-  const qType = qItem.questionType === 'matrix_tf' ? 'true_false_table' : (qItem.question_type || 'mcq');
+  if (!qItem || ans === null || ans === undefined || ans === '') return false;
+  const qType = resolveBankQType(qItem);
   if (qType === 'true_false_table') {
     const stmts = Array.isArray(qItem.statements) ? qItem.statements : [];
-    return Array.isArray(ans) && ans.length === stmts.length && ans.every((v) => typeof v === 'boolean');
+    return stmts.length > 0 && Array.isArray(ans) && ans.length === stmts.length && ans.every((v) => typeof v === 'boolean');
   }
   if (qType === 'multi_select') {
-    return Array.isArray(ans) && ans.length > 0;
+    return Array.isArray(ans) && ans.length > 0 && ans.every((n) => Number.isInteger(Number(n)) && Number(n) >= 0);
   }
-  return ans !== null && ans !== undefined && !Number.isNaN(Number(ans));
+  if (Array.isArray(ans) || typeof ans === 'object' || typeof ans === 'boolean') return false;
+  const num = Number(ans);
+  return Number.isInteger(num) && num >= 0;
 }
 
 function getGradeFilterOptions(g, t = (k) => k) {
@@ -168,7 +191,7 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
   const androidTop = Platform.OS === 'android' ? (StatusBar.currentHeight || 30) : 0;
   const safeTopInset = Math.max(insets.top, androidTop, 22);
   const topHeaderPad = safeTopInset + 10;
-  const bottomDockPad = Math.max(insets.bottom, 10);
+  const bottomDockPad = Math.max(insets.bottom, 12);
   const bottomScrollPad = Math.max(insets.bottom, 16) + 26;
 
   // Strictly locked to the active student account grade (changes only via Profil -> Kelas & Kurikulum)
@@ -254,6 +277,7 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
   const [qIndex, setQIndex] = useState(1);
   const [loadedItems, setLoadedItems] = useState({});
   const [pendingOption, setPendingOption] = useState(null);
+  const [pendingOptionsMap, setPendingOptionsMap] = useState({});
   const [checkedMap, setCheckedMap] = useState({});
   const [evalMap, setEvalMap] = useState({});
   const [examAnswers, setExamAnswers] = useState({});
@@ -282,7 +306,47 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
   const timerRef = useRef(null);
   const startedAtRef = useRef(Date.now());
   const sessionXpRef = useRef(0);
+  const secondsLeftRef = useRef(0);
+  const finalizingRef = useRef(false);
+  const finalizeSessionRef = useRef(null);
+  const tfShuffleSeedRef = useRef(null);
+  const subDraftsRef = useRef({});
   const ringScale = useRef(new Animated.Value(0.65)).current;
+
+  useEffect(() => {
+    const uid = state?.user?.id || 'anon';
+    AsyncStorage.getItem(`@ekopuncak_hots_progress_v1_${uid}`)
+      .then((raw) => {
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          subDraftsRef.current = parsed;
+        }
+      })
+      .catch(() => {});
+  }, [state?.user?.id]);
+
+  const persistSubDraft = useCallback(
+    (subCode, patch = {}) => {
+      if (!subCode) return;
+      const uid = state?.user?.id || 'anon';
+      const prevAll = subDraftsRef.current || {};
+      const nextEntry = { ...(prevAll[subCode] || {}), ...patch, updatedAt: Date.now() };
+      const nextAll = { ...prevAll, [subCode]: nextEntry };
+      subDraftsRef.current = nextAll;
+      AsyncStorage.setItem(`@ekopuncak_hots_progress_v1_${uid}`, JSON.stringify(nextAll)).catch(() => {});
+    },
+    [state?.user?.id]
+  );
+
+  const prepareSessionItem = useCallback((rawItem, slotKey, seedOverride = undefined) => {
+    if (!rawItem) return null;
+    const seed = seedOverride !== undefined ? seedOverride : tfShuffleSeedRef.current;
+    if (!seed) return rawItem;
+    return shuffleMatrixStatements(rawItem, `${seed}|${slotKey}`);
+  }, []);
+
+  secondsLeftRef.current = secondsLeft;
 
   const isWorkspaceFocus = screenMode === 'workspace' && Boolean(wsSub);
 
@@ -437,6 +501,7 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
                 packageCode: p.code,
                 questionIndex: Number(qk),
                 selected: Number(entry.selected),
+                answerPayload: entry.answerPayload !== undefined ? entry.answerPayload : null,
                 ts: Number(entry.ts) || 0,
               });
             }
@@ -463,19 +528,28 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
     };
   }, [filteredPackages, attemptsBag, subStats, sourceFilter]);
 
-  // Instant 0ms HOTS question loader (official Indonesian curriculum text kept intact without runtime translation)
-  const loadQuestionAt = useCallback((subCode, idx, forcedItem = null) => {
-    const origItem = forcedItem || getMergedInstantQuestion(subCode, idx);
-    if (!origItem) return;
-    setLoadedItems((prev) => ({ ...prev, [idx]: origItem }));
-  }, []);
+  // Instant 0ms HOTS question loader (deterministic seeded T/F shuffle stable per session)
+  const loadQuestionAt = useCallback(
+    (subCode, idx, forcedItem = null, seedOverride = undefined) => {
+      const origItem = forcedItem || getMergedInstantQuestion(subCode, idx);
+      if (!origItem) return;
+      setLoadedItems((prev) => {
+        if (prev[idx]) return prev;
+        const prepared = prepareSessionItem(origItem, `${subCode}#${idx}`, seedOverride);
+        return { ...prev, [idx]: prepared };
+      });
+    },
+    [prepareSessionItem]
+  );
 
   const rawActiveQ = useMemo(() => {
     if (screenMode !== 'workspace' || !wsSub) return null;
     const cached = loadedItems[qIndex];
     if (cached) return cached;
-    return getMergedInstantQuestion(wsSub.code, qIndex);
-  }, [screenMode, wsSub, loadedItems, qIndex]);
+    if (isMixedTryout) return null;
+    const raw = getMergedInstantQuestion(wsSub.code, qIndex);
+    return prepareSessionItem(raw, `${wsSub.code}#${qIndex}`);
+  }, [screenMode, wsSub, loadedItems, qIndex, isMixedTryout, prepareSessionItem]);
 
   const liveActiveQ = rawActiveQ;
   const translatedSubTitle = wsSub
@@ -492,11 +566,20 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
       });
       if (!pool.length) return;
       if (timerRef.current) clearInterval(timerRef.current);
+      const sessionSeed = makeSessionShuffleSeed();
+      tfShuffleSeedRef.current = sessionSeed;
       const map = {};
       const indices = [];
       pool.forEach((item, idx) => {
         const slot = idx + 1;
-        map[slot] = { ...item, _origSubCode: item.subchapterCode || item.subchapter_code, _origQIdx: item.questionIndex };
+        map[slot] = shuffleMatrixStatements(
+          {
+            ...item,
+            _origSubCode: item.subchapterCode || item.subchapter_code,
+            _origQIdx: item.questionIndex,
+          },
+          `${sessionSeed}|slot:${slot}|${item.id || slot}`
+        );
         indices.push(slot);
       });
       const pseudoSub = {
@@ -509,6 +592,8 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
       };
       startedAtRef.current = Date.now();
       sessionXpRef.current = 0;
+      finalizingRef.current = false;
+      secondsLeftRef.current = pool.length * 90;
       setIsMixedTryout(true);
       setWsSub(pseudoSub);
       setWsMode('tryout');
@@ -519,6 +604,7 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
       setEvalMap({});
       setExamAnswers({});
       setPendingOption(null);
+      setPendingOptionsMap({});
       setSessionFinished(false);
       setResultSummary(null);
       setIrtScore(null);
@@ -561,6 +647,25 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
       const activeIndices = retryQueue || (filteredIdx.length ? filteredIdx : Array.from({ length: total }, (_, i) => i + 1));
 
       const subAttMap = freshReset ? {} : (attemptsBag[sc.code] || {});
+      const cachedDraft = freshReset ? null : (subDraftsRef.current?.[sc.code] || null);
+      const hasLegacyAttemptsWithoutSeed =
+        !freshReset &&
+        !cachedDraft?.tfShuffleSeed &&
+        Object.values(subAttMap).some(
+          (att) => att && att.selected !== null && att.selected !== undefined && Number(att.selected) >= 0
+        );
+      const sessionSeed = freshReset
+        ? makeSessionShuffleSeed()
+        : cachedDraft?.tfShuffleSeed
+          ? cachedDraft.tfShuffleSeed
+          : hasLegacyAttemptsWithoutSeed
+            ? null
+            : makeSessionShuffleSeed();
+      tfShuffleSeedRef.current = sessionSeed;
+      if (sessionSeed) {
+        persistSubDraft(sc.code, { tfShuffleSeed: sessionSeed });
+      }
+
       const restoredChecked = {};
       const restoredEvals = {};
       if (!freshReset && !retryQueue && mode === 'latihan') {
@@ -569,7 +674,8 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
           if (att && att.selected !== null && att.selected !== undefined && Number(att.selected) >= 0) {
             restoredChecked[idx] = true;
             const payload = att.answerPayload !== undefined && att.answerPayload !== null ? att.answerPayload : Number(att.selected);
-            const qObj = getMergedInstantQuestion(sc.code, idx);
+            const rawQObj = getMergedInstantQuestion(sc.code, idx);
+            const qObj = prepareSessionItem(rawQObj, `${sc.code}#${idx}`, sessionSeed);
             if (qObj) {
               const ev = evaluateQuestionAnswer(qObj, payload);
               if (ev?.isValid) restoredEvals[idx] = ev;
@@ -593,9 +699,20 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
 
       const totalSec = activeIndices.length * 90;
 
-      const firstItem = getMergedInstantQuestion(sc.code, clampedIdx);
+      const firstRawItem = getMergedInstantQuestion(sc.code, clampedIdx);
+      const firstItem = prepareSessionItem(firstRawItem, `${sc.code}#${clampedIdx}`, sessionSeed);
+      const restoredPendingMap =
+        !freshReset && !retryQueue && cachedDraft?.pendingOptions && typeof cachedDraft.pendingOptions === 'object'
+          ? { ...cachedDraft.pendingOptions }
+          : {};
+      const restoredExamMap =
+        !freshReset && mode === 'tryout' && cachedDraft?.examAnswers && typeof cachedDraft.examAnswers === 'object'
+          ? { ...cachedDraft.examAnswers }
+          : {};
       startedAtRef.current = Date.now();
       sessionXpRef.current = 0;
+      finalizingRef.current = false;
+      secondsLeftRef.current = totalSec;
 
       let savedResult = opts.savedResult || null;
       if (opts.openResult && !savedResult) {
@@ -633,7 +750,8 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
       setLoadedItems({ [clampedIdx]: firstItem });
       setCheckedMap(restoredChecked);
       setEvalMap(restoredEvals);
-      setExamAnswers({});
+      setExamAnswers(restoredExamMap);
+      setPendingOptionsMap(restoredPendingMap);
       setSessionFinished(Boolean(opts.openResult));
       setResultSummary(savedResult);
       setIrtScore(savedResult?.irtScore ?? null);
@@ -657,6 +775,10 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
       ) {
         const restored = att.answerPayload !== undefined && att.answerPayload !== null ? att.answerPayload : Number(att.selected);
         setPendingOption(restored);
+      } else if (!opts.openResult && mode === 'tryout' && restoredExamMap[clampedIdx] !== undefined) {
+        setPendingOption(restoredExamMap[clampedIdx]);
+      } else if (!opts.openResult && mode === 'latihan' && restoredPendingMap[clampedIdx] !== undefined) {
+        setPendingOption(restoredPendingMap[clampedIdx]);
       } else {
         setPendingOption(null);
       }
@@ -664,24 +786,11 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
       setScreenMode('workspace');
       triggerHaptic('selection');
       if (!opts.openResult) {
-        loadQuestionAt(sc.code, clampedIdx, firstItem);
+        loadQuestionAt(sc.code, clampedIdx, firstItem, sessionSeed);
         ensureMergedBatch(sc.code, 1, 10).catch(() => {});
-        const uid = state?.user?.id || 'anon';
-        if (!freshReset) {
-          AsyncStorage.getItem(`@ekopuncak_hots_progress_v1_${uid}`)
-            .then((raw) => {
-              if (!raw) return;
-              const all = JSON.parse(raw);
-              const draft = all && all[sc.code];
-              if (draft && mode === 'tryout' && draft.examAnswers && typeof draft.examAnswers === 'object') {
-                setExamAnswers(draft.examAnswers);
-              }
-            })
-            .catch(() => {});
-        }
       }
     },
-    [attemptsBag, difficultyFilter, formatFilter, loadQuestionAt, sourceFilter, state?.user?.id, subStats, subchapterResultsBag]
+    [attemptsBag, difficultyFilter, formatFilter, loadQuestionAt, persistSubDraft, prepareSessionItem, sourceFilter, subStats, subchapterResultsBag]
   );
 
   const handleResetPackageProgress = useCallback(() => {
@@ -699,6 +808,11 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
             setGridModalOpen(false);
             const uid = state?.user?.id || 'anon';
             try {
+              if (subDraftsRef.current && subDraftsRef.current[subCode]) {
+                const nextAll = { ...subDraftsRef.current };
+                delete nextAll[subCode];
+                subDraftsRef.current = nextAll;
+              }
               const raw = await AsyncStorage.getItem(`@ekopuncak_hots_progress_v1_${uid}`);
               if (raw) {
                 const all = JSON.parse(raw);
@@ -718,197 +832,308 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
     );
   }, [isMixedTryout, openWorkspace, resetSubchapterProgress, state?.user?.id, wsSub]);
 
-  const autoGradePendingLatihan = useCallback(() => {
-    if (!wsSub || wsMode !== 'latihan' || isMixedTryout) return null;
-    if (checkedMap[qIndex]) return null;
-    const qItem = loadedItems[qIndex] || getMergedInstantQuestion(wsSub.code, qIndex);
-    if (!qItem || !isAnswerReady(qItem, pendingOption)) return null;
-    const ev = evaluateQuestionAnswer(qItem, pendingOption);
-    if (!ev.isValid) return null;
-    const prevEntry = attemptsBag[wsSub.code]?.[String(qIndex)];
-    const firstCorrect = ev.isCorrect && !prevEntry?.xpAwarded;
+  const autoGradePendingLatihan = useCallback(
+    (includeAllPending = false) => {
+      if (!wsSub || wsMode !== 'latihan') return includeAllPending ? [] : null;
 
-    setCheckedMap((prev) => ({ ...prev, [qIndex]: true }));
-    setEvalMap((prev) => ({ ...prev, [qIndex]: ev }));
-    recordQuestionAttempt({
-      subchapterCode: wsSub.code,
-      questionIndex: qIndex,
-      selectedOption: ev.selectedOption,
-      answerPayload: ev.answerPayload,
-      isCorrect: ev.isCorrect,
-      mode: 'latihan',
-    });
-    if (firstCorrect) {
-      sessionXpRef.current += 15;
-    }
-    return {
-      questionIndex: qIndex,
-      selectedOption: ev.selectedOption,
-      answerPayload: ev.answerPayload,
-      isCorrect: ev.isCorrect,
-      flagged: Boolean(prevEntry?.flagged),
-    };
-  }, [attemptsBag, checkedMap, isMixedTryout, loadedItems, pendingOption, qIndex, recordQuestionAttempt, wsMode, wsSub]);
+      const candidateIndices = [];
+      if (includeAllPending && pendingOptionsMap && typeof pendingOptionsMap === 'object') {
+        Object.keys(pendingOptionsMap).forEach((k) => {
+          const num = Number(k);
+          if (Number.isInteger(num) && num > 0 && !candidateIndices.includes(num)) {
+            candidateIndices.push(num);
+          }
+        });
+      }
+      if (!candidateIndices.includes(qIndex)) candidateIndices.push(qIndex);
+
+      const gradedBatch = [];
+      const nextCheckedPatch = {};
+      const nextEvalPatch = {};
+      const nextExamPatch = {};
+      const clearedIndices = [];
+
+      candidateIndices.forEach((idxNum) => {
+        if (checkedMap[idxNum]) return;
+        const ansVal = idxNum === qIndex ? pendingOption : pendingOptionsMap[idxNum];
+        const rawQ =
+          (idxNum === qIndex ? rawActiveQ : null) ||
+          loadedItems[idxNum] ||
+          (!isMixedTryout ? prepareSessionItem(getMergedInstantQuestion(wsSub.code, idxNum), `${wsSub.code}#${idxNum}`) : null);
+        if (!rawQ || !isAnswerReady(rawQ, ansVal)) return;
+        const ev = evaluateQuestionAnswer(rawQ, ansVal);
+        if (!ev.isValid) return;
+
+        nextCheckedPatch[idxNum] = true;
+        nextEvalPatch[idxNum] = ev;
+        clearedIndices.push(idxNum);
+
+        if (isMixedTryout) {
+          nextExamPatch[idxNum] = ev.answerPayload;
+          const origSub = rawQ._origSubCode || rawQ.subchapterCode || rawQ.subchapter_code;
+          const origIdx = Number(rawQ._origQIdx || rawQ.questionIndex);
+          if (origSub && origIdx > 0) {
+            const prevEntry = attemptsBag[origSub]?.[String(origIdx)];
+            if (ev.isCorrect && !prevEntry?.xpAwarded) {
+              sessionXpRef.current += 15;
+            }
+            recordQuestionAttempt({
+              subchapterCode: origSub,
+              questionIndex: origIdx,
+              selectedOption: ev.selectedOption,
+              answerPayload: ev.answerPayload,
+              isCorrect: ev.isCorrect,
+              mode: 'latihan',
+            });
+          }
+          gradedBatch.push({
+            questionIndex: idxNum,
+            selectedOption: ev.selectedOption,
+            answerPayload: ev.answerPayload,
+            isCorrect: ev.isCorrect,
+            flagged: false,
+          });
+          return;
+        }
+
+        const prevEntry = attemptsBag[wsSub.code]?.[String(idxNum)];
+        const firstCorrect = ev.isCorrect && !prevEntry?.xpAwarded;
+        recordQuestionAttempt({
+          subchapterCode: wsSub.code,
+          questionIndex: idxNum,
+          selectedOption: ev.selectedOption,
+          answerPayload: ev.answerPayload,
+          isCorrect: ev.isCorrect,
+          mode: 'latihan',
+        });
+        if (firstCorrect) {
+          sessionXpRef.current += 15;
+        }
+        gradedBatch.push({
+          questionIndex: idxNum,
+          selectedOption: ev.selectedOption,
+          answerPayload: ev.answerPayload,
+          isCorrect: ev.isCorrect,
+          flagged: Boolean(prevEntry?.flagged),
+        });
+      });
+
+      if (gradedBatch.length > 0) {
+        setCheckedMap((prev) => ({ ...prev, ...nextCheckedPatch }));
+        setEvalMap((prev) => ({ ...prev, ...nextEvalPatch }));
+        if (isMixedTryout && Object.keys(nextExamPatch).length > 0) {
+          setExamAnswers((prev) => ({ ...prev, ...nextExamPatch }));
+        }
+        setPendingOptionsMap((prev) => {
+          const next = { ...prev };
+          clearedIndices.forEach((n) => { delete next[n]; });
+          if (!isMixedTryout && wsSub?.code) {
+            persistSubDraft(wsSub.code, { pendingOptions: next, tfShuffleSeed: tfShuffleSeedRef.current });
+          }
+          return next;
+        });
+      }
+
+      if (includeAllPending) return gradedBatch;
+      return gradedBatch.find((g) => g.questionIndex === qIndex) || gradedBatch[0] || null;
+    },
+    [
+      attemptsBag,
+      checkedMap,
+      isMixedTryout,
+      loadedItems,
+      pendingOption,
+      pendingOptionsMap,
+      persistSubDraft,
+      prepareSessionItem,
+      qIndex,
+      rawActiveQ,
+      recordQuestionAttempt,
+      wsMode,
+      wsSub,
+    ]
+  );
 
   const finalizeSubchapterSession = useCallback(
-    async (isTimedOut = false, extraItem = null) => {
-      if (!wsSub || sessionFinished) return;
+    async (isTimedOut = false, extraItems = null) => {
+      if (!wsSub || sessionFinished || finalizingRef.current) return;
+      finalizingRef.current = true;
       if (timerRef.current) clearInterval(timerRef.current);
       setConfirmFinishModal({ open: false, unanswered: 0, flagged: 0, extraItem: null });
       setGridModalOpen(false);
 
-      const autoGraded = extraItem || autoGradePendingLatihan();
-      const activeList = wsIndices.length ? wsIndices : Array.from({ length: wsSub.questionCount }, (_, i) => i + 1);
-      const total = isMixedTryout ? activeList.length : wsSub.questionCount;
-      const itemsMap = { ...loadedItems };
-      const commitList = [];
-      const mixedBatch = [];
-      let mixedCorrect = 0;
-      let mixedAnswered = 0;
+      try {
+        const extraList = Array.isArray(extraItems)
+          ? extraItems
+          : extraItems
+            ? [extraItems]
+            : autoGradePendingLatihan(true);
+        const extraByIdx = {};
+        (extraList || []).forEach((item) => {
+          if (item && item.questionIndex !== undefined) extraByIdx[item.questionIndex] = item;
+        });
 
-      if (wsMode === 'tryout') {
-        activeList.forEach((i) => {
-          const chosen = examAnswers[i];
-          let qItem = itemsMap[i];
-          if (!qItem) {
-            qItem = getMergedInstantQuestion(wsSub.code, i);
-            if (qItem) itemsMap[i] = qItem;
-          }
-          if (!qItem || !isAnswerReady(qItem, chosen)) return;
-          const ev = evaluateQuestionAnswer(qItem, chosen);
-          if (!ev.isValid) return;
-          mixedAnswered += 1;
-          if (ev.isCorrect) mixedCorrect += 1;
-          if (isMixedTryout) {
-            if (qItem._origSubCode && qItem._origQIdx) {
-              mixedBatch.push({
-                subchapterCode: qItem._origSubCode,
-                questionIndex: qItem._origQIdx,
+        const activeList = wsIndices.length ? wsIndices : Array.from({ length: wsSub.questionCount }, (_, i) => i + 1);
+        const total = isMixedTryout ? activeList.length : wsSub.questionCount;
+        const itemsMap = { ...loadedItems };
+        const commitList = [];
+        const mixedBatch = [];
+        let mixedCorrect = 0;
+        let mixedAnswered = 0;
+
+        if (wsMode === 'tryout' || isMixedTryout) {
+          activeList.forEach((i) => {
+            const extraEntry = extraByIdx[i];
+            const chosen =
+              extraEntry && extraEntry.answerPayload !== undefined && extraEntry.answerPayload !== null
+                ? extraEntry.answerPayload
+                : examAnswers[i] !== undefined
+                  ? examAnswers[i]
+                  : pendingOptionsMap[i];
+            let qItem = itemsMap[i];
+            if (!qItem && !isMixedTryout) {
+              qItem = prepareSessionItem(getMergedInstantQuestion(wsSub.code, i), `${wsSub.code}#${i}`);
+              if (qItem) itemsMap[i] = qItem;
+            }
+            if (!qItem || !isAnswerReady(qItem, chosen)) return;
+            const ev = evaluateQuestionAnswer(qItem, chosen);
+            if (!ev.isValid) return;
+            mixedAnswered += 1;
+            if (ev.isCorrect) mixedCorrect += 1;
+            if (isMixedTryout) {
+              if (qItem._origSubCode && qItem._origQIdx) {
+                mixedBatch.push({
+                  subchapterCode: qItem._origSubCode,
+                  questionIndex: qItem._origQIdx,
+                  selectedOption: ev.selectedOption,
+                  answerPayload: ev.answerPayload,
+                  isCorrect: ev.isCorrect,
+                  flagged: false,
+                });
+              }
+            } else {
+              commitList.push({
+                questionIndex: i,
                 selectedOption: ev.selectedOption,
                 answerPayload: ev.answerPayload,
                 isCorrect: ev.isCorrect,
-                flagged: false,
+                flagged: Boolean(attemptsBag[wsSub.code]?.[String(i)]?.flagged),
               });
             }
-          } else {
-            commitList.push({
-              questionIndex: i,
-              selectedOption: ev.selectedOption,
-              answerPayload: ev.answerPayload,
-              isCorrect: ev.isCorrect,
-              flagged: Boolean(attemptsBag[wsSub.code]?.[String(i)]?.flagged),
-            });
-          }
-        });
-      } else if (autoGraded) {
-        commitList.push(autoGraded);
-      }
+          });
+        } else if (extraList && extraList.length > 0) {
+          extraList.forEach((item) => commitList.push(item));
+        }
 
-      setLoadedItems(itemsMap);
+        setLoadedItems(itemsMap);
 
-      const elapsedSec =
-        wsMode === 'tryout'
-          ? Math.max(1, secondsTotal - secondsLeft)
-          : Math.max(1, Math.round((Date.now() - (startedAtRef.current || Date.now())) / 1000));
+        const curSecLeft = secondsLeftRef.current;
+        const elapsedSec =
+          wsMode === 'tryout'
+            ? Math.max(1, secondsTotal - curSecLeft)
+            : Math.max(1, Math.round((Date.now() - (startedAtRef.current || Date.now())) / 1000));
 
-      let finalSummary = null;
-      if (isMixedTryout) {
-        const batchRes = mixedBatch.length && typeof commitExamBatch === 'function'
-          ? await commitExamBatch(mixedBatch)
-          : { xpGain: 0 };
-        const scorePct = Math.round((mixedCorrect / Math.max(1, activeList.length)) * 100);
-        finalSummary = {
-          subchapterCode: wsSub.code,
-          packageCode: wsSub.packageCode,
-          mode: 'tryout',
-          totalQuestions: activeList.length,
-          answeredCount: mixedAnswered,
-          correctCount: mixedCorrect,
-          wrongCount: Math.max(0, mixedAnswered - mixedCorrect),
-          unansweredCount: Math.max(0, activeList.length - mixedAnswered),
-          scorePercent: scorePct,
-          bestScorePercent: scorePct,
-          xpEarned: batchRes?.xpGain || 0,
-          newXpAwardedNow: batchRes?.xpGain || 0,
-          totalUniqueXpFromSub: mixedCorrect * 15,
-          durationSec: elapsedSec,
-          completedAt: new Date().toISOString(),
-        };
-      } else {
-        const summary = await completeSubchapterSession({
-          subchapterCode: wsSub.code,
-          packageCode: wsSub.packageCode,
-          grade: wsSub.grade || userGrade,
-          mode: wsMode,
-          totalQuestions: total,
-          items: commitList,
-          durationSec: elapsedSec,
-          sessionXpAlreadyAwarded: sessionXpRef.current || 0,
-        });
-        finalSummary = summary || {
-          subchapterCode: wsSub.code,
-          packageCode: wsSub.packageCode,
-          mode: wsMode,
-          totalQuestions: total,
-          answeredCount: 0,
-          correctCount: 0,
-          wrongCount: 0,
-          unansweredCount: total,
-          scorePercent: 0,
-          bestScorePercent: 0,
-          xpEarned: sessionXpRef.current || 0,
-          newXpAwardedNow: 0,
-          totalUniqueXpFromSub: 0,
-          durationSec: elapsedSec,
-          completedAt: new Date().toISOString(),
-        };
-      }
+        let finalSummary = null;
+        if (isMixedTryout) {
+          const batchRes = mixedBatch.length && typeof commitExamBatch === 'function'
+            ? await commitExamBatch(mixedBatch)
+            : { xpGain: 0 };
+          const scorePct = Math.round((mixedCorrect / Math.max(1, activeList.length)) * 100);
+          finalSummary = {
+            subchapterCode: wsSub.code,
+            packageCode: wsSub.packageCode,
+            mode: 'tryout',
+            totalQuestions: activeList.length,
+            answeredCount: mixedAnswered,
+            correctCount: mixedCorrect,
+            wrongCount: Math.max(0, mixedAnswered - mixedCorrect),
+            unansweredCount: Math.max(0, activeList.length - mixedAnswered),
+            scorePercent: scorePct,
+            bestScorePercent: scorePct,
+            xpEarned: batchRes?.xpGain || 0,
+            newXpAwardedNow: batchRes?.xpGain || 0,
+            totalUniqueXpFromSub: mixedCorrect * 15,
+            durationSec: elapsedSec,
+            completedAt: new Date().toISOString(),
+          };
+        } else {
+          const summary = await completeSubchapterSession({
+            subchapterCode: wsSub.code,
+            packageCode: wsSub.packageCode,
+            grade: wsSub.grade || userGrade,
+            mode: wsMode,
+            totalQuestions: total,
+            items: commitList,
+            durationSec: elapsedSec,
+            sessionXpAlreadyAwarded: sessionXpRef.current || 0,
+          });
+          finalSummary = summary || {
+            subchapterCode: wsSub.code,
+            packageCode: wsSub.packageCode,
+            mode: wsMode,
+            totalQuestions: total,
+            answeredCount: 0,
+            correctCount: 0,
+            wrongCount: 0,
+            unansweredCount: total,
+            scorePercent: 0,
+            bestScorePercent: 0,
+            xpEarned: sessionXpRef.current || 0,
+            newXpAwardedNow: 0,
+            totalUniqueXpFromSub: 0,
+            durationSec: elapsedSec,
+            completedAt: new Date().toISOString(),
+          };
+        }
 
-      let computedIrt = null;
-      if (wsMode === 'tryout') {
-        const denom = Math.max(1, finalSummary.totalQuestions || total);
-        const speedBonus =
-          finalSummary.answeredCount > 0
-            ? Math.round((secondsLeft / Math.max(1, secondsTotal)) * 120)
-            : 0;
-        computedIrt =
-          finalSummary.answeredCount === 0
-            ? 0
-            : Math.min(
-                1000,
-                Math.round(
-                  250 + (finalSummary.correctCount / denom) * 630 + (finalSummary.correctCount > 0 ? speedBonus : 0)
-                )
-              );
-      }
+        let computedIrt = null;
+        if (wsMode === 'tryout') {
+          const denom = Math.max(1, finalSummary.totalQuestions || total);
+          const speedBonus =
+            finalSummary.answeredCount > 0
+              ? Math.round((curSecLeft / Math.max(1, secondsTotal)) * 120)
+              : 0;
+          computedIrt =
+            finalSummary.answeredCount === 0
+              ? 0
+              : Math.min(
+                  1000,
+                  Math.round(
+                    250 + (finalSummary.correctCount / denom) * 630 + (finalSummary.correctCount > 0 ? speedBonus : 0)
+                  )
+                );
+        }
 
-      setTimedOut(Boolean(isTimedOut));
-      setResultSummary(finalSummary);
-      setIrtScore(computedIrt);
-      setReviewFilter('all');
-      setExpandedExps({});
-      setSessionFinished(true);
+        setTimedOut(Boolean(isTimedOut));
+        setResultSummary(finalSummary);
+        setIrtScore(computedIrt);
+        setReviewFilter('all');
+        setExpandedExps({});
+        setSessionFinished(true);
 
-      // Show Peak-End CelebrationModal (owns the SINGLE success haptic — zero double-haptic)
-      if ((finalSummary.answeredCount || 0) > 0) {
-        setHotsCelebration({
-          title:
-            finalSummary.scorePercent >= 80
-              ? 'Hasil Luar Biasa!'
-              : finalSummary.answeredCount >= 3
-                ? 'Sesi HOTS Tuntas!'
-                : 'Latihan Tersimpan!',
-          subtitle: wsSub?.title || `Paket ${wsSub?.code || 'HOTS'}`,
-          xpEarned: Math.max(0, Number(finalSummary.xpEarned) || 0),
-          correctCount: Number(finalSummary.correctCount) || 0,
-          totalCount: Number(finalSummary.totalQuestions) || total,
-          accuracyPct: Number(finalSummary.scorePercent) || 0,
-          durationSec: Number(finalSummary.durationSec) || elapsedSec,
-          wrongCount: Number(finalSummary.wrongCount) || 0,
-          streakProtectedNow: Number(finalSummary.answeredCount) >= 3,
-        });
-      } else {
-        triggerHaptic('selection');
+        // Show Peak-End CelebrationModal (owns the SINGLE success haptic — zero double-haptic)
+        if ((finalSummary.answeredCount || 0) > 0) {
+          setHotsCelebration({
+            title:
+              finalSummary.scorePercent >= 80
+                ? 'Hasil Luar Biasa!'
+                : finalSummary.answeredCount >= 3
+                  ? 'Sesi HOTS Tuntas!'
+                  : 'Latihan Tersimpan!',
+            subtitle: wsSub?.title || `Paket ${wsSub?.code || 'HOTS'}`,
+            xpEarned: Math.max(0, Number(finalSummary.xpEarned) || 0),
+            correctCount: Number(finalSummary.correctCount) || 0,
+            totalCount: Number(finalSummary.totalQuestions) || total,
+            accuracyPct: Number(finalSummary.scorePercent) || 0,
+            durationSec: Number(finalSummary.durationSec) || elapsedSec,
+            wrongCount: Number(finalSummary.wrongCount) || 0,
+            streakProtectedNow: Number(finalSummary.answeredCount) >= 3,
+          });
+        } else {
+          triggerHaptic('selection');
+        }
+      } finally {
+        finalizingRef.current = false;
       }
     },
     [
@@ -919,7 +1144,8 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
       examAnswers,
       isMixedTryout,
       loadedItems,
-      secondsLeft,
+      pendingOptionsMap,
+      prepareSessionItem,
       secondsTotal,
       sessionFinished,
       userGrade,
@@ -929,10 +1155,16 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
     ]
   );
 
+  finalizeSessionRef.current = finalizeSubchapterSession;
+
   const requestFinishSession = useCallback(() => {
-    if (!wsSub || sessionFinished) return;
+    if (!wsSub || sessionFinished || finalizingRef.current) return;
     setGridModalOpen(false);
-    const autoGraded = autoGradePendingLatihan();
+    const autoGradedList = autoGradePendingLatihan(true);
+    const autoGradedByIdx = {};
+    (autoGradedList || []).forEach((g) => {
+      if (g && g.questionIndex !== undefined) autoGradedByIdx[g.questionIndex] = g;
+    });
     const activeList = wsIndices.length ? wsIndices : Array.from({ length: wsSub.questionCount }, (_, i) => i + 1);
     const subMap = isMixedTryout ? {} : (attemptsBag[wsSub.code] || {});
     let unanswered = 0;
@@ -941,25 +1173,48 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
     activeList.forEach((i) => {
       const att = subMap[String(i)];
       if (att?.flagged) flagged += 1;
-      if (wsMode === 'tryout') {
-        const qIt = loadedItems[i] || getMergedInstantQuestion(wsSub.code, i);
-        if (!isAnswerReady(qIt, examAnswers[i])) unanswered += 1;
+      const qIt =
+        loadedItems[i] ||
+        (!isMixedTryout ? prepareSessionItem(getMergedInstantQuestion(wsSub.code, i), `${wsSub.code}#${i}`) : null);
+      if (wsMode === 'tryout' || isMixedTryout) {
+        const justAns =
+          autoGradedByIdx[i]?.answerPayload !== undefined
+            ? autoGradedByIdx[i].answerPayload
+            : examAnswers[i] !== undefined
+              ? examAnswers[i]
+              : pendingOptionsMap[i];
+        if (!isAnswerReady(qIt, justAns)) unanswered += 1;
       } else {
-        const justAnswered = autoGraded && autoGraded.questionIndex === i;
+        const justAnswered = Boolean(autoGradedByIdx[i]);
         const hasAns =
-          justAnswered || (att && att.selected !== null && att.selected !== undefined && Number(att.selected) >= 0);
+          justAnswered ||
+          (att && att.selected !== null && att.selected !== undefined && Number(att.selected) >= 0) ||
+          isAnswerReady(qIt, pendingOptionsMap[i]);
         if (!hasAns) unanswered += 1;
       }
     });
 
     if (unanswered > 0 || flagged > 0) {
-      setConfirmFinishModal({ open: true, unanswered, flagged, extraItem: autoGraded });
+      setConfirmFinishModal({ open: true, unanswered, flagged, extraItem: autoGradedList });
       return;
     }
-    finalizeSubchapterSession(false, autoGraded);
-  }, [attemptsBag, autoGradePendingLatihan, examAnswers, finalizeSubchapterSession, isMixedTryout, loadedItems, sessionFinished, wsIndices, wsMode, wsSub]);
+    finalizeSubchapterSession(false, autoGradedList);
+  }, [
+    attemptsBag,
+    autoGradePendingLatihan,
+    examAnswers,
+    finalizeSubchapterSession,
+    isMixedTryout,
+    loadedItems,
+    pendingOptionsMap,
+    prepareSessionItem,
+    sessionFinished,
+    wsIndices,
+    wsMode,
+    wsSub,
+  ]);
 
-  /* Countdown effect in Tryout mode */
+  /* Countdown effect in Tryout mode (stable interval — does NOT tear down every second) */
   useEffect(() => {
     if (screenMode !== 'workspace' || wsMode !== 'tryout' || sessionFinished) {
       if (timerRef.current) clearInterval(timerRef.current);
@@ -969,16 +1224,19 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
       setSecondsLeft((prev) => {
         if (prev <= 1) {
           clearInterval(timerRef.current);
-          finalizeSubchapterSession(true);
+          secondsLeftRef.current = 0;
+          finalizeSessionRef.current?.(true);
           return 0;
         }
-        return prev - 1;
+        const next = prev - 1;
+        secondsLeftRef.current = next;
+        return next;
       });
     }, 1000);
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [finalizeSubchapterSession, screenMode, sessionFinished, wsMode]);
+  }, [screenMode, sessionFinished, wsMode]);
 
   const jumpToQuestion = (nextIdx) => {
     if (!wsSub) return;
@@ -987,24 +1245,34 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
     setGridModalOpen(false);
     if (wsMode === 'latihan' && !isMixedTryout) {
       if (retryWrongQueue && !checkedMap[clamped]) {
-        setPendingOption(null);
+        setPendingOption(pendingOptionsMap[clamped] !== undefined ? pendingOptionsMap[clamped] : null);
       } else {
         const att = attemptsBag[wsSub.code]?.[String(clamped)];
         if (att && att.selected !== null && att.selected !== undefined && Number(att.selected) >= 0) {
           const restored = att.answerPayload !== undefined && att.answerPayload !== null ? att.answerPayload : Number(att.selected);
           setPendingOption(restored);
           setCheckedMap((prev) => ({ ...prev, [clamped]: true }));
-          const qIt = loadedItems[clamped] || getMergedInstantQuestion(wsSub.code, clamped);
+          const qIt =
+            loadedItems[clamped] ||
+            prepareSessionItem(getMergedInstantQuestion(wsSub.code, clamped), `${wsSub.code}#${clamped}`);
           if (qIt) {
             const ev = evaluateQuestionAnswer(qIt, restored);
             if (ev?.isValid) setEvalMap((prev) => ({ ...prev, [clamped]: ev }));
           }
+        } else if (pendingOptionsMap[clamped] !== undefined) {
+          setPendingOption(pendingOptionsMap[clamped]);
         } else {
           setPendingOption(null);
         }
       }
     } else {
-      setPendingOption(examAnswers[clamped] !== undefined ? examAnswers[clamped] : null);
+      const restored =
+        examAnswers[clamped] !== undefined
+          ? examAnswers[clamped]
+          : pendingOptionsMap[clamped] !== undefined
+            ? pendingOptionsMap[clamped]
+            : null;
+      setPendingOption(restored);
     }
     if (!isMixedTryout) loadQuestionAt(wsSub.code, clamped);
   };
@@ -1012,13 +1280,14 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
   const askTutorAboutQuestion = (item, chosenOpt) => {
     if (!item) return;
     const sc = SUBCHAPTER_MAP.get(item.subchapterCode) || wsSub;
-    const qType = item.question_type || 'mcq';
+    const qType = resolveBankQType(item);
     let detailLines = '';
     if (qType === 'true_false_table') {
       detailLines = (item.statements || []).map((st, i) => `${i + 1}. ${st.text} (Kunci: ${st.isTrue ? 'Benar' : 'Salah'})`).join('\n');
     } else if (qType === 'multi_select') {
-      const keys = (item.correctIndices || []).map((k) => Number(k) + 1).join(', ');
-      detailLines = (item.opts || []).map((o, i) => `${i + 1}. ${o}`).join('\n') + `\nKunci benar: ${keys}.`;
+      const rawKeys = Array.isArray(item.correctIndices) ? item.correctIndices : (Array.isArray(item.correctAnswers) ? item.correctAnswers : []);
+      const keys = rawKeys.map((k) => LETTERS[Number(k)] || String(Number(k) + 1)).join(', ');
+      detailLines = (item.opts || []).map((o, i) => `${LETTERS[i] || i + 1}. ${o}`).join('\n') + `\nKunci Jawaban: ${keys}.`;
     } else {
       const optsLines = (item.opts || []).map((o, i) => `${LETTERS[i]}. ${o}`).join('\n');
       const chosenNote =
@@ -1053,8 +1322,13 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
     const lines = subset
       .map((row, idx) => {
         const stem = stripRawLatex(row?.it?.stem || '').slice(0, 180);
+        const rawMulti = Array.isArray(row?.it?.correctIndices) ? row.it.correctIndices : (Array.isArray(row?.it?.correctAnswers) ? row.it.correctAnswers : null);
         const keyIdx = Number(row?.it?.correctIndex);
-        const keyLetter = Number.isInteger(keyIdx) && LETTERS[keyIdx] ? ` (Kunci: ${LETTERS[keyIdx]})` : '';
+        const keyLetter = rawMulti && rawMulti.length
+          ? ` (Kunci: ${rawMulti.map((k) => LETTERS[Number(k)] || String(Number(k) + 1)).join(', ')})`
+          : Number.isInteger(keyIdx) && LETTERS[keyIdx]
+            ? ` (Kunci: ${LETTERS[keyIdx]})`
+            : '';
         return `${idx + 1}. [Soal #${row.num}] ${stem}${keyLetter}`;
       })
       .join('\n');
@@ -1118,9 +1392,13 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
       const wrongNums = [];
       const reviewList = isMixedTryout ? activeIndices : Array.from({ length: total }, (_, i) => i + 1);
       for (const num of reviewList) {
-        const it = loadedItems[num] || getMergedInstantQuestion(wsSub.code, num);
+        const it =
+          loadedItems[num] ||
+          (!isMixedTryout ? prepareSessionItem(getMergedInstantQuestion(wsSub.code, num), `${wsSub.code}#${num}`) : null);
         const att = isMixedTryout ? null : subAttempts[String(num)];
-        const mixedAns = isMixedTryout ? examAnswers[num] : null;
+        const mixedAns = isMixedTryout
+          ? (examAnswers[num] !== undefined ? examAnswers[num] : pendingOptionsMap[num])
+          : null;
         const hasChosen = isMixedTryout
           ? isAnswerReady(it, mixedAns)
           : Boolean(att && att.selected !== null && att.selected !== undefined && Number(att.selected) >= 0);
@@ -1592,6 +1870,16 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
           <View style={[styles.modeSwitchRow, { backgroundColor: theme.border }]}>
             <TouchableOpacity
               onPress={() => {
+                if (isMixedTryout) {
+                  if (wsMode !== 'latihan' || sessionFinished) {
+                    if (timerRef.current) clearInterval(timerRef.current);
+                    setSessionFinished(false);
+                    setWsMode('latihan');
+                    const curAns = examAnswers[qIndex] !== undefined ? examAnswers[qIndex] : pendingOptionsMap[qIndex];
+                    setPendingOption(curAns !== undefined ? curAns : null);
+                  }
+                  return;
+                }
                 if (wsMode !== 'latihan' || sessionFinished) openWorkspace(wsSub.code, 'latihan', sessionFinished ? 1 : qIndex);
               }}
               style={[
@@ -1607,6 +1895,15 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => {
+                if (isMixedTryout) {
+                  if (wsMode !== 'tryout' || sessionFinished) {
+                    setSessionFinished(false);
+                    setWsMode('tryout');
+                    const curAns = examAnswers[qIndex] !== undefined ? examAnswers[qIndex] : pendingOptionsMap[qIndex];
+                    setPendingOption(curAns !== undefined ? curAns : null);
+                  }
+                  return;
+                }
                 if (wsMode !== 'tryout' || sessionFinished) openWorkspace(wsSub.code, 'tryout', 1);
               }}
               style={[
@@ -1622,22 +1919,41 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
             </TouchableOpacity>
           </View>
 
-          {!sessionFinished && (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <TouchableOpacity onPress={() => setGridModalOpen(true)} style={[styles.gridOpenBtn, { backgroundColor: theme.indigoSoft }]}>
-                <Ionicons name="grid-outline" size={15} color={theme.indigo} />
-                <Text style={[styles.gridOpenTxt, { color: theme.indigo }]}>
-                  No. {qIndex}/{wsSub.questionCount}
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity onPress={requestFinishSession} style={styles.quickFinishPill}>
-                <T style={styles.quickFinishTxt}>Selesai</T>
-              </TouchableOpacity>
-            </View>
-          )}
+          {!sessionFinished && (() => {
+            const pillIsGraded = revealed || (isMixedTryout && Boolean(checkedMap[qIndex] && evalMap[qIndex]));
+            const pillBg = pillIsGraded
+              ? (isCorrectNow ? '#10B981' : '#EF4444')
+              : isFlagged
+                ? (isDark ? 'rgba(245,158,11,0.28)' : '#FEF3C7')
+                : canSubmitNow
+                  ? '#10B981'
+                  : theme.indigoSoft;
+            const pillFg = pillIsGraded || canSubmitNow
+              ? '#FFFFFF'
+              : isFlagged
+                ? (isDark ? '#FDE68A' : '#92400E')
+                : theme.indigo;
+            return (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <TouchableOpacity onPress={() => setGridModalOpen(true)} style={[styles.gridOpenBtn, { backgroundColor: pillBg }]}>
+                  <Ionicons name="grid-outline" size={15} color={pillFg} />
+                  <Text style={[styles.gridOpenTxt, { color: pillFg }]}>
+                    No. {qIndex}/{wsSub.questionCount}
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={requestFinishSession} style={styles.quickFinishPill}>
+                  <T style={styles.quickFinishTxt}>Selesai</T>
+                </TouchableOpacity>
+              </View>
+            );
+          })()}
         </View>
 
-        <ScrollView contentContainerStyle={[styles.wsScroll, readingContainerStyle]}>
+        <ScrollView
+          style={{ flex: 1 }}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={[styles.wsScroll, readingContainerStyle]}
+        >
           {sessionFinished && resultView ? (
             resultView
           ) : (
@@ -1661,9 +1977,9 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
                   </View>
                   <View style={[styles.typeBadge, { backgroundColor: typeMeta.bg }]}>
                     <T style={[styles.typeBadgeTxt, { color: typeMeta.color }]}>
-                      {qItem.question_type === 'true_false_table' || qItem.questionType === 'matrix_tf'
+                      {resolveBankQType(qItem) === 'true_false_table'
                         ? 'Matriks B/S'
-                        : qItem.question_type === 'multi_select'
+                        : resolveBankQType(qItem) === 'multi_select'
                           ? 'PG Kompleks'
                           : typeMeta.label}
                     </T>
@@ -1745,10 +2061,35 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
                 item={qItem}
                 answer={pendingOption}
                 onChangeAnswer={(nextVal) => {
+                  if (sessionFinished || (wsMode === 'latihan' && revealed)) return;
                   triggerHaptic('selection');
-                  setPendingOption(nextVal);
-                  if (wsMode === 'tryout') {
-                    setExamAnswers((prev) => ({ ...prev, [qIndex]: nextVal }));
+                  const qTypeNow = resolveBankQType(qItem);
+                  const isCleared =
+                    qTypeNow === 'multi_select'
+                      ? !Array.isArray(nextVal) || nextVal.length === 0
+                      : qTypeNow === 'true_false_table'
+                        ? !Array.isArray(nextVal) || !nextVal.some((v) => typeof v === 'boolean')
+                        : nextVal === null || nextVal === undefined || nextVal === '';
+                  setPendingOption(isCleared ? null : nextVal);
+                  setPendingOptionsMap((prev) => {
+                    const next = { ...prev };
+                    if (isCleared) delete next[qIndex];
+                    else next[qIndex] = nextVal;
+                    if (!isMixedTryout && wsSub?.code) {
+                      persistSubDraft(wsSub.code, { pendingOptions: next, tfShuffleSeed: tfShuffleSeedRef.current });
+                    }
+                    return next;
+                  });
+                  if (wsMode === 'tryout' || isMixedTryout) {
+                    setExamAnswers((prev) => {
+                      const next = { ...prev };
+                      if (isCleared) delete next[qIndex];
+                      else next[qIndex] = nextVal;
+                      if (!isMixedTryout && wsSub?.code) {
+                        persistSubDraft(wsSub.code, { examAnswers: next, tfShuffleSeed: tfShuffleSeedRef.current });
+                      }
+                      return next;
+                    });
                   }
                 }}
                 checked={revealed}
@@ -1771,10 +2112,10 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
                     <Text style={[styles.solTitle, { color: theme.text }]}>
                       {isCorrectNow
                         ? tr('Jawabanmu Tepat! (+15 XP)')
-                        : qItem.question_type === 'true_false_table' || qItem.questionType === 'matrix_tf'
+                        : resolveBankQType(qItem) === 'true_false_table'
                           ? (curEval?.summary || tr('Cek koreksi tiap baris tabel di atas'))
-                          : qItem.question_type === 'multi_select'
-                            ? `${tr('Pernyataan Benar')}: ${(qItem.correctIndices || []).map((k) => Number(k) + 1).join(', ')}`
+                          : resolveBankQType(qItem) === 'multi_select'
+                            ? `${tr('Kunci Jawaban')}: ${(qItem.correctIndices || qItem.correctAnswers || []).map((k) => LETTERS[Number(k)] || String(Number(k) + 1)).join(', ')}`
                             : `${tr('Kunci Jawaban')}: ${LETTERS[qItem.correctIndex]}`}
                     </Text>
                   </View>
@@ -1902,36 +2243,74 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
                 <View style={styles.numGridWrap}>
                   {activeIndices.map((n, slotIdx) => {
                     const att = subAttempts[String(n)];
+                    const itemAtN =
+                      loadedItems[n] ||
+                      (!isMixedTryout ? prepareSessionItem(getMergedInstantQuestion(wsSub.code, n), `${wsSub.code}#${n}`) : null);
+                    const isGradedSub =
+                      wsMode === 'latihan' &&
+                      !isMixedTryout &&
+                      Boolean(att && att.selected !== null && att.selected !== undefined && Number(att.selected) >= 0) &&
+                      !(retryWrongQueue && !checkedMap[n]);
+                    const isGradedMixed = isMixedTryout && Boolean(checkedMap[n] && evalMap[n]);
+                    const draftAns =
+                      wsMode === 'tryout'
+                        ? (examAnswers[n] !== undefined ? examAnswers[n] : pendingOptionsMap[n])
+                        : pendingOptionsMap[n] !== undefined
+                          ? pendingOptionsMap[n]
+                          : isMixedTryout && examAnswers[n] !== undefined
+                            ? examAnswers[n]
+                            : n === qIndex
+                              ? pendingOption
+                              : undefined;
+                    const hasDraftAnswered = isAnswerReady(itemAtN, draftAns);
+                    const isCellFlagged = Boolean(att?.flagged);
+                    const isCurrentCell = n === qIndex;
+
+                    // Prioritas warna GO Expert: 1. Sudah dikoreksi (Hijau/Merah) -> 2. Ragu (Amber) -> 3. Sudah dijawab (Hijau Solid) -> 4. Belum (Abu-abu)
                     let bg = theme.elevated;
                     let bd = theme.border;
                     let txtColor = theme.text;
-                    if (wsMode === 'tryout') {
-                      if (isAnswerReady(loadedItems[n] || getMergedInstantQuestion(wsSub.code, n), examAnswers[n])) {
-                        bg = '#E0E7FF';
-                        bd = COLORS.indigo;
-                        txtColor = COLORS.indigoDark;
-                      }
-                    } else if (att && att.selected !== null && att.selected !== undefined && Number(att.selected) >= 0) {
-                      bg = att.isCorrect ? '#D1FAE5' : '#FEE2E2';
-                      bd = att.isCorrect ? COLORS.green : '#EF4444';
-                      txtColor = att.isCorrect ? COLORS.greenDark : '#991B1B';
+                    let flagIconColor = '#B45309';
+
+                    if (isGradedMixed) {
+                      const ok = Boolean(evalMap[n]?.isCorrect);
+                      bg = ok ? '#10B981' : '#EF4444';
+                      bd = ok ? '#059669' : '#DC2626';
+                      txtColor = '#FFFFFF';
+                      flagIconColor = '#FFFFFF';
+                    } else if (isGradedSub) {
+                      bg = att.isCorrect ? '#10B981' : '#EF4444';
+                      bd = att.isCorrect ? '#059669' : '#DC2626';
+                      txtColor = '#FFFFFF';
+                      flagIconColor = '#FFFFFF';
+                    } else if (isCellFlagged) {
+                      bg = isDark ? 'rgba(245, 158, 11, 0.28)' : '#FEF3C7';
+                      bd = isDark ? '#FBBF24' : COLORS.amber;
+                      txtColor = isDark ? '#FDE68A' : '#92400E';
+                      flagIconColor = isDark ? '#FDE68A' : '#B45309';
+                    } else if (hasDraftAnswered) {
+                      bg = '#10B981';
+                      bd = '#059669';
+                      txtColor = '#FFFFFF';
                     }
-                    if (att?.flagged) {
-                      bg = '#FEF3C7';
-                      bd = COLORS.amber;
-                      txtColor = '#92400E';
-                    }
+
+                    const activeRingColor = isDark ? '#A5B4FC' : '#312E81';
                     return (
                       <TouchableOpacity
                         key={n}
                         onPress={() => jumpToQuestion(n)}
                         style={[
                           styles.numGridCell,
-                          { backgroundColor: bg, borderColor: n === qIndex ? COLORS.indigoDark : bd, flexDirection: 'row', gap: 2 },
-                          n === qIndex && { borderWidth: 3 },
+                          {
+                            backgroundColor: bg,
+                            borderColor: isCurrentCell ? activeRingColor : bd,
+                            flexDirection: 'row',
+                            gap: 2,
+                          },
+                          isCurrentCell && { borderWidth: 3 },
                         ]}
                       >
-                        {att?.flagged && <Ionicons name="flag" size={10} color="#B45309" />}
+                        {isCellFlagged && <Ionicons name="flag" size={10} color={flagIconColor} />}
                         <Text style={{ fontWeight: '900', fontSize: 13, color: txtColor }}>{slotIdx + 1}</Text>
                       </TouchableOpacity>
                     );
@@ -1941,8 +2320,8 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
                 {/* Legend */}
                 <View style={[styles.gridLegendRow, { borderTopColor: theme.border }]}>
                   <View style={styles.gridLegendItem}>
-                    <View style={[styles.legendDot, { backgroundColor: COLORS.green }]} />
-                    <T style={[styles.gridLegendTxt, { color: theme.muted }]}>Benar</T>
+                    <View style={[styles.legendDot, { backgroundColor: '#10B981' }]} />
+                    <T style={[styles.gridLegendTxt, { color: theme.muted }]}>Sudah Dijawab / Benar</T>
                   </View>
                   <View style={styles.gridLegendItem}>
                     <View style={[styles.legendDot, { backgroundColor: '#EF4444' }]} />
@@ -2066,7 +2445,14 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
             if (!snap) return;
             if ((snap.wrongCount || 0) > 0) {
               const wrongRows = (wsIndices.length ? wsIndices : Array.from({ length: wsSub?.questionCount || 0 }, (_, i) => i + 1))
-                .map((num) => ({ num, it: loadedItems[num] || (wsSub ? getMergedInstantQuestion(wsSub.code, num) : null) }))
+                .map((num) => ({
+                  num,
+                  it:
+                    loadedItems[num] ||
+                    (wsSub && !isMixedTryout
+                      ? prepareSessionItem(getMergedInstantQuestion(wsSub.code, num), `${wsSub.code}#${num}`)
+                      : null),
+                }))
                 .filter((r) => {
                   if (!r.it) return false;
                   const att = isMixedTryout ? null : attemptsBag[wsSub?.code]?.[String(r.num)];
@@ -2338,30 +2724,47 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
                     mascotMood="cheering"
                     icon="checkmark-circle-outline"
                     title="Belum ada catatan soal salah"
-                    description={t('qb.recapWeaknessSub')}
+                    description={t('qb.recapWeaknessSub', { grade: activeGrade })}
                     actionLabel="Pilih Paket Soal"
                     onAction={() => setScreenMode('list')}
                   />
                 );
               }
-              return filteredWrong.map((w) => (
-                <View key={`${w.subchapterCode}-${w.questionIndex}`} style={[styles.wrongRow, { borderBottomColor: theme.border }]}>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={{ fontWeight: '900', fontSize: 13, color: theme.text }}>
-                      ({w.subchapterCode}) #{w.questionIndex}
-                    </Text>
-                    <Text style={{ fontSize: 11.5, color: theme.muted }} numberOfLines={1}>
-                      {getDynamicText(`qb:sub:${w.subchapterCode}:t`, w.title, { lang: languageCode, autoQueue: true })} · {t('common.yourAnswer')}: {LETTERS[w.selected] || '-'}
-                    </Text>
+              return filteredWrong.map((w) => {
+                const qRef = getMergedInstantQuestion(w.subchapterCode, w.questionIndex);
+                const qRefType = resolveBankQType(qRef);
+                const payload = w.answerPayload !== undefined && w.answerPayload !== null ? w.answerPayload : w.selected;
+                let pickedDisp = '-';
+                if (qRefType === 'multi_select') {
+                  pickedDisp = Array.isArray(payload) && payload.length
+                    ? payload.map((k) => LETTERS[Number(k)] || String(Number(k) + 1)).join(', ')
+                    : 'PGK';
+                } else if (qRefType === 'true_false_table') {
+                  pickedDisp = Array.isArray(payload) && payload.length
+                    ? payload.map((b) => (b ? 'B' : 'S')).join('-')
+                    : 'Tabel B/S';
+                } else {
+                  pickedDisp = LETTERS[Number(payload)] || '-';
+                }
+                return (
+                  <View key={`${w.subchapterCode}-${w.questionIndex}`} style={[styles.wrongRow, { borderBottomColor: theme.border }]}>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={{ fontWeight: '900', fontSize: 13, color: theme.text }}>
+                        ({w.subchapterCode}) #{w.questionIndex}
+                      </Text>
+                      <Text style={{ fontSize: 11.5, color: theme.muted }} numberOfLines={1}>
+                        {getDynamicText(`qb:sub:${w.subchapterCode}:t`, w.title, { lang: languageCode, autoQueue: true })} · {t('common.yourAnswer')}: {pickedDisp}
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      onPress={() => openWorkspace(w.subchapterCode, 'latihan', w.questionIndex)}
+                      style={styles.retryPill}
+                    >
+                      <Text style={{ color: '#fff', fontWeight: '900', fontSize: 11.5 }}>{t('qb.practiceAgainBtn')}</Text>
+                    </TouchableOpacity>
                   </View>
-                  <TouchableOpacity
-                    onPress={() => openWorkspace(w.subchapterCode, 'latihan', w.questionIndex)}
-                    style={styles.retryPill}
-                  >
-                    <Text style={{ color: '#fff', fontWeight: '900', fontSize: 11.5 }}>{t('qb.practiceAgainBtn')}</Text>
-                  </TouchableOpacity>
-                </View>
-              ));
+                );
+              });
             })()}
           </View>
         ) : filteredPackages.length === 0 ? (
@@ -2871,7 +3274,7 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
           <View style={[styles.modalCard, isTablet && { maxWidth: 540, width: '100%', alignSelf: 'center', borderRadius: 24 }, { maxHeight: '78%', backgroundColor: theme.card }]}>
             <View style={styles.rowBetween}>
               <Text style={{ fontWeight: '900', fontSize: 16, color: theme.text }}>
-                {t('qb.mixedTryoutTitle')} · {t('common.gradeLabel', { grade: activeGrade })}
+                {t('qb.mixedTryoutTitle', { grade: activeGrade })}
               </Text>
               <TouchableOpacity onPress={() => setTryoutPickerOpen(false)}>
                 <Ionicons name="close" size={22} color={theme.muted} />
@@ -3245,11 +3648,15 @@ const styles = StyleSheet.create({
   solBody: { marginTop: 8, fontSize: 12.5, fontWeight: '600', color: COLORS.ink2, lineHeight: 19 },
 
   wsDock: {
+    position: 'relative',
+    zIndex: 20,
+    elevation: 10,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingTop: 10,
+    paddingBottom: 12,
     backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
     borderTopColor: COLORS.border,

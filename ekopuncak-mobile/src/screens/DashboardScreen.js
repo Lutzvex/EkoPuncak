@@ -1314,15 +1314,12 @@ export default function DashboardScreen({ navigation }) {
                 hitSlop={hitSlop.sm}
                 accessibilityRole="button"
                 accessibilityLabel="Buka Profil"
-                style={[
+                style={({ pressed }) => [
                   styles.avatarRing,
-                  {
-                    borderColor: theme.accent,
-                    backgroundColor: theme.surface,
-                  },
+                  pressed && { opacity: 0.82 },
                 ]}
               >
-                <AvatarRenderer user={user} size={40} />
+                <AvatarRenderer user={user} size={44} />
               </Pressable>
             </View>
 
@@ -1617,8 +1614,8 @@ const styles = StyleSheet.create({
   avatarRing: {
     width: MIN_TOUCH_TARGET,
     height: MIN_TOUCH_TARGET,
-    borderRadius: radius.pill,
-    borderWidth: 2,
+    backgroundColor: 'transparent',
+    overflow: 'visible',
     alignItems: 'center',
     justifyContent: 'center',
   },

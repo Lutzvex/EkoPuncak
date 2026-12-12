@@ -109,7 +109,7 @@ EK.components = EK.components || {};
   function renderTrueFalseTable({ qItem, answer, checked, evaluation, mode = 'latihan' }) {
     const stmts = Array.isArray(qItem.statements) ? qItem.statements : [];
     const arr = Array.isArray(answer) ? answer : [];
-    const isEvalVisible = Boolean(checked && mode === 'latihan');
+    const isEvalVisible = Boolean(checked && (mode === 'latihan' || mode === 'review'));
     const rowResults = evaluation && Array.isArray(evaluation.rowResults) ? evaluation.rowResults : [];
     const filledCount = arr.filter((v) => typeof v === 'boolean').length;
 
@@ -200,15 +200,25 @@ EK.components = EK.components || {};
   }
 
   function renderMultiSelect({ qItem, answer, checked, evaluation, mode = 'latihan' }) {
-    const opts = Array.isArray(qItem.opts) ? qItem.opts : [];
+    const letters = ['A', 'B', 'C', 'D', 'E'];
+    const opts = Array.isArray(qItem.opts) ? qItem.opts : (Array.isArray(qItem.options) ? qItem.options : []);
     const pickedSet = new Set((Array.isArray(answer) ? answer : []).map(Number));
-    const expectedSet = new Set((Array.isArray(qItem.correctIndices) ? qItem.correctIndices : []).map(Number));
-    const isEvalVisible = Boolean(checked && mode === 'latihan');
+    const rawKeys = Array.isArray(qItem.correctIndices)
+      ? qItem.correctIndices
+      : Array.isArray(qItem.correctAnswers)
+        ? qItem.correctAnswers
+        : [];
+    const expectedSet = new Set(rawKeys.map(Number));
+    const isEvalVisible = Boolean(checked && (mode === 'latihan' || mode === 'review'));
+    const targetCount = expectedSet.size;
+    const guideText = targetCount > 0
+      ? `Pilih ${targetCount} jawaban (${pickedSet.size}/${targetCount} dipilih)`
+      : tr('qb.multiSelectGuide', `Pilih semua pernyataan yang benar (${pickedSet.size} dipilih)`, { count: pickedSet.size });
 
     return `
       <div class="qb-multi-wrap" data-qb-qtype="multi_select">
         <div class="qb-multi-guide">
-          <span><strong>${esc(tr('qb.multiSelectHeading', 'Pilihan Ganda Kompleks'))}</strong> · ${esc(tr('qb.multiSelectGuide', `Pilih semua pernyataan yang benar (${pickedSet.size} dipilih)`, { count: pickedSet.size }))}</span>
+          <span><strong>${esc(tr('qb.multiSelectHeading', 'Pilihan Ganda Kompleks'))}</strong> · ${esc(guideText)}</span>
         </div>
         <div class="qb-options">
           ${opts.map((optText, oi) => {
@@ -239,6 +249,7 @@ EK.components = EK.components || {};
                 ${isEvalVisible ? 'disabled' : ''}
               >
                 <span class="qb-check-box ${isPicked ? 'is-checked' : ''}">${isPicked ? '✓' : ''}</span>
+                <span class="qb-opt-letter" data-no-translate="true">${letters[oi] || String.fromCharCode(65 + oi)}</span>
                 <span class="qb-opt-text">${esc(optText)}</span>
                 ${tag}
               </button>
@@ -257,7 +268,17 @@ EK.components = EK.components || {};
   function renderMcqOrCauseEffect({ qItem, answer, checked, mode = 'latihan' }) {
     const letters = ['A', 'B', 'C', 'D', 'E'];
     const opts = Array.isArray(qItem.opts) ? qItem.opts : [];
-    const sel = answer !== null && answer !== undefined && answer !== '' && !Number.isNaN(Number(answer)) ? Number(answer) : null;
+    const sel =
+      answer !== null &&
+      answer !== undefined &&
+      answer !== '' &&
+      !Array.isArray(answer) &&
+      typeof answer !== 'object' &&
+      typeof answer !== 'boolean' &&
+      !Number.isNaN(Number(answer)) &&
+      Number(answer) >= 0
+        ? Number(answer)
+        : null;
     const isEvalVisible = Boolean(checked && mode === 'latihan');
     const isCE = qItem.question_type === 'cause_effect' || qItem.type === 'sebab_akibat';
 
@@ -283,9 +304,25 @@ EK.components = EK.components || {};
     `;
   }
 
+  function resolvePanelQuestionType(qItem) {
+    if (!qItem || typeof qItem !== 'object') return 'mcq';
+    const qt = String(qItem.questionType || qItem.question_type || qItem.type || '').trim().toLowerCase();
+    if (qt === 'matrix_tf' || qt === 'true_false_table') return 'true_false_table';
+    if (
+      qt === 'multi_select' ||
+      qt === 'pgk' ||
+      qt === 'multiple_select' ||
+      (Array.isArray(qItem.correctIndices) && qItem.correctIndices.length > 0) ||
+      (Array.isArray(qItem.correctAnswers) && qItem.correctAnswers.length > 0)
+    ) {
+      return 'multi_select';
+    }
+    return qItem.question_type || 'mcq';
+  }
+
   function renderInteractionPanel({ qItem, answer, checked = false, evaluation = null, mode = 'latihan' }) {
     if (!qItem) return '';
-    const qType = qItem.question_type || 'mcq';
+    const qType = resolvePanelQuestionType(qItem);
     if (qType === 'true_false_table') {
       return renderTrueFalseTable({ qItem, answer, checked, evaluation, mode });
     }

@@ -218,15 +218,71 @@
     };
   }
 
-  function shuffleCopy(list) {
+  function createSeededRng(seedStr) {
+    let h = 2166136261 >>> 0;
+    const s = String(seedStr || '');
+    for (let i = 0; i < s.length; i += 1) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    let a = (h || 0x9e3779b9) >>> 0;
+    return function nextRand() {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function shuffleCopy(list, rngFn = Math.random) {
     const arr = (list || []).slice();
+    const rand = typeof rngFn === 'function' ? rngFn : Math.random;
     for (let i = arr.length - 1; i > 0; i -= 1) {
-      const j = Math.floor(Math.random() * (i + 1));
+      const j = Math.floor(rand() * (i + 1));
       const tmp = arr[i];
       arr[i] = arr[j];
       arr[j] = tmp;
     }
     return arr;
+  }
+
+  /**
+   * Acak urutan baris pernyataan Tabel Benar/Salah (Fisher-Yates) sekali saat soal dimuat.
+   * Jika `seed` diberikan, pengacakan bersifat deterministik stabil sepanjang sesi paket soal.
+   * Setiap objek pernyataan membawa { text, isTrue, answer, explanation } secara utuh.
+   */
+  function shuffleMatrixStatements(q, seed = null) {
+    if (!q || typeof q !== 'object') return q;
+    const seedKey = seed !== null && seed !== undefined && String(seed).trim() ? String(seed).trim() : null;
+    if (q._tfShuffled && (!seedKey || q._tfSeed === seedKey)) return q;
+    const isMatrix = q.questionType === 'matrix_tf' || q.question_type === 'true_false_table';
+    if (!isMatrix || !Array.isArray(q.statements) || q.statements.length < 2) return q;
+    const rng = seedKey ? createSeededRng(seedKey) : Math.random;
+    const cloned = q.statements.map((st) => ({ ...st }));
+    const origTexts = cloned.map((s) => s.text);
+    let shuffled = shuffleCopy(cloned, rng);
+    if (cloned.length >= 3 && shuffled.every((s, i) => s.text === origTexts[i])) {
+      shuffled = shuffleCopy(cloned, rng);
+      if (shuffled.every((s, i) => s.text === origTexts[i])) {
+        const first = shuffled.shift();
+        shuffled.push(first);
+      }
+    }
+    const rebuiltSteps = shuffled.map((st, idx) => {
+      const ans = typeof st.answer === 'boolean' ? st.answer : Boolean(st.isTrue);
+      const rawExp = String(st.explanation || st.text || '').trim().replace(/^(?:Benar|Salah|Tepat)[!.:—\-\s]+/i, '');
+      return `(${idx + 1}) ${ans ? 'Benar' : 'Salah'} — ${rawExp}`;
+    });
+    const rebuiltText = rebuiltSteps.join('\n');
+    return {
+      ...q,
+      statements: shuffled,
+      solution: rebuiltSteps,
+      explanation: rebuiltText,
+      exp: rebuiltText,
+      _tfShuffled: true,
+      ...(seedKey ? { _tfSeed: seedKey } : {}),
+    };
   }
 
   function hasVisualMedia(q) {
@@ -496,7 +552,7 @@
 
     // Parametric fallback is intentionally disabled; draw strictly from the 840-question curated pool.
 
-    const finalBatch = shuffleCopy(picked).slice(0, targetCount);
+    const finalBatch = shuffleCopy(picked).slice(0, targetCount).map(shuffleMatrixStatements);
 
     if (autoRecord && finalBatch.length) {
       // Catat ke riwayat persisten (seenIds, seenConceptKeys, dan lastAttempt untuk pos ini)
@@ -523,5 +579,6 @@
     getTargetDifficultyProfile,
     buildUnifiedGradePool,
     drawMountainQuestions,
+    shuffleMatrixStatements,
   });
 });

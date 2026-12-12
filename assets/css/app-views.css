@@ -3049,11 +3049,12 @@ body.no-map-anim .climber { transition: none !important; }
   cursor: pointer;
 }
 
-.qb-num-btn.is-correct { background: #D1FAE5; border-color: var(--green); color: #065F46; }
-.qb-num-btn.is-wrong { background: #FEE2E2; border-color: var(--red); color: #991B1B; }
+.qb-num-btn.is-correct { background: #10B981; border-color: #059669; color: #FFFFFF; }
+.qb-num-btn.is-wrong { background: #EF4444; border-color: #DC2626; color: #FFFFFF; }
 .qb-num-btn.is-flagged { background: #FEF3C7; border-color: var(--gold); color: #92400E; }
-.qb-num-btn.is-answered-exam { background: #E0E7FF; border-color: var(--indigo); color: #3730A3; }
-.qb-num-btn.is-current { outline: 3px solid var(--indigo); outline-offset: 1px; }
+.qb-num-btn.is-answered-solid,
+.qb-num-btn.is-answered-exam { background: #10B981; border-color: #059669; color: #FFFFFF; }
+.qb-num-btn.is-current { outline: 3px solid #312E81; outline-offset: 2px; box-shadow: 0 0 0 1px rgba(49, 46, 129, 0.25); }
 
 .qb-num-flag {
   position: absolute;

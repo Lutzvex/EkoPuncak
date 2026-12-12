@@ -363,6 +363,23 @@ export function SolutionToggleBlock({ item, defaultOpen = false, forcedOpen = nu
             </View>
           ) : null}
 
+          {Array.isArray(item?.correctIndices) && item.correctIndices.length > 0 ? (
+            <View
+              style={[
+                styles.formulaBadge,
+                {
+                  backgroundColor: isDark ? 'rgba(16,185,129,0.16)' : '#ECFDF5',
+                  borderColor: isDark ? 'rgba(52,211,153,0.34)' : '#A7F3D0',
+                  marginBottom: 8,
+                },
+              ]}
+            >
+              <Text style={[styles.formulaText, { color: isDark ? '#6EE7B7' : '#047857', fontSize: fs(12.5) }]}>
+                {`${t('common.answerKeyLabel')}: ${item.correctIndices.map((k) => LETTERS[Number(k)] || Number(k) + 1).join(', ')}`}
+              </Text>
+            </View>
+          ) : null}
+
           {stmts.length ? (
             <View style={{ gap: 5, marginBottom: cleanSteps.length ? 8 : 0 }}>
               {stmts.map((st, idx) => {
@@ -379,7 +396,7 @@ export function SolutionToggleBlock({ item, defaultOpen = false, forcedOpen = nu
             </View>
           ) : null}
 
-          {cleanSteps.length ? (
+          {cleanSteps.length && !(stmts.length && item?._tfShuffled) ? (
             <View style={{ gap: 6 }}>
               {cleanSteps.map((step, i) => (
                 <Text key={i} style={[styles.solBody, { color: theme?.text || '#0F1B17', fontSize: fs(13) }]}>
@@ -387,11 +404,11 @@ export function SolutionToggleBlock({ item, defaultOpen = false, forcedOpen = nu
                 </Text>
               ))}
             </View>
-          ) : (
+          ) : !stmts.length ? (
             <Text style={[styles.solBody, { color: theme?.muted || '#576B63', fontSize: fs(13) }]}>
               {tr('Tinjau kembali konsep dan hubungan variabel ekonomi pada soal di atas.')}
             </Text>
-          )}
+          ) : null}
         </View>
       ) : null}
     </View>
@@ -503,7 +520,19 @@ export default function QuestionInteractionPanel({
   };
   if (!item) return null;
 
-  const qType = item.questionType === 'matrix_tf' ? 'true_false_table' : item.question_type || 'mcq';
+  const isMultiItem =
+    item.questionType === 'multi_select' ||
+    item.question_type === 'multi_select' ||
+    item.question_type === 'pgk' ||
+    item.question_type === 'multiple_select' ||
+    (Array.isArray(item.correctIndices) && item.correctIndices.length > 0) ||
+    (Array.isArray(item.correctAnswers) && item.correctAnswers.length > 0);
+  const qType =
+    item.questionType === 'matrix_tf' || item.question_type === 'true_false_table'
+      ? 'true_false_table'
+      : isMultiItem
+        ? 'multi_select'
+        : item.question_type || 'mcq';
   const isLockedBlank = mode === 'locked_unanswered';
   const isEvalVisible = !isLockedBlank && Boolean(checked && (mode === 'latihan' || mode === 'review'));
 
@@ -515,10 +544,16 @@ export default function QuestionInteractionPanel({
     const rowResults = evaluation?.rowResults || [];
 
     const setRow = (idx, boolVal) => {
-      if (isEvalVisible || !onChangeAnswer) return;
+      if (isEvalVisible || isLockedBlank || !onChangeAnswer) return;
       if (optionHaptic && optionHaptic !== 'none') triggerHaptic('selection');
       const next = stmts.map((_, i) =>
-        i === idx ? boolVal : typeof arr[i] === 'boolean' ? arr[i] : null
+        i === idx
+          ? arr[i] === boolVal
+            ? null
+            : boolVal
+          : typeof arr[i] === 'boolean'
+            ? arr[i]
+            : null
       );
       onChangeAnswer(next);
     };
@@ -569,9 +604,9 @@ export default function QuestionInteractionPanel({
               const isKey = expected === colBool;
               if (!isEvalVisible) {
                 return {
-                  bg: isPicked ? (isDark ? 'rgba(52,211,153,0.18)' : '#E8F6F0') : 'transparent',
-                  dotBorder: isPicked ? '#047857' : colors.textMuted,
-                  dotFill: isPicked ? (isDark ? '#34D399' : '#047857') : null,
+                  bg: isPicked ? (isDark ? 'rgba(99,102,241,0.20)' : '#EEF2FF') : 'transparent',
+                  dotBorder: isPicked ? (isDark ? '#818CF8' : '#4F46E5') : colors.textMuted,
+                  dotFill: isPicked ? (isDark ? '#818CF8' : '#4F46E5') : null,
                   mark: null,
                 };
               }
@@ -718,7 +753,17 @@ export default function QuestionInteractionPanel({
     const opts = Array.isArray(item.opts) ? item.opts : Array.isArray(item.options) ? item.options : [];
     const pickedArr = Array.isArray(answer) ? answer.map(Number) : [];
     const pickedSet = new Set(pickedArr);
-    const expectedSet = new Set((Array.isArray(item.correctIndices) ? item.correctIndices : []).map(Number));
+    const rawExpectedKeys = Array.isArray(item.correctIndices)
+      ? item.correctIndices
+      : Array.isArray(item.correctAnswers)
+        ? item.correctAnswers
+        : [];
+    const expectedKeys = Array.from(new Set(rawExpectedKeys.map(Number).filter((n) => Number.isInteger(n) && n >= 0))).sort((a, b) => a - b);
+    const expectedSet = new Set(expectedKeys);
+    const targetCount = expectedKeys.length;
+    const guideCounter = targetCount > 0
+      ? `Pilih ${targetCount} jawaban (${pickedSet.size}/${targetCount} dipilih)`
+      : t('qb.multiSelectGuide', { count: pickedSet.size });
 
     const toggleOpt = (oi) => {
       if (isEvalVisible || !onChangeAnswer) return;
@@ -740,7 +785,7 @@ export default function QuestionInteractionPanel({
           ]}
         >
           <Text style={[styles.guideText, { color: isDark ? '#7DD3FC' : '#0284C7' }]}>
-            {t('qb.multiSelectHeading')} · {t('qb.multiSelectGuide', { count: pickedSet.size })}
+            {t('qb.multiSelectHeading')} — {guideCounter}
           </Text>
         </View>
 
@@ -770,17 +815,44 @@ export default function QuestionInteractionPanel({
               statusCol = isDark ? '#FCA5A5' : '#DC2626';
               fbState = 'wrong';
             } else if (!isPicked && isKey) {
-              borderCol = '#F59E0B';
-              edgeCol = '#B45309';
-              bgCol = isDark ? 'rgba(251,191,36,0.16)' : '#FEF7E6';
+              borderCol = isDark ? '#34D399' : '#10B981';
+              edgeCol = '#047857';
+              bgCol = isDark ? 'rgba(16,185,129,0.16)' : '#ECFDF5';
               statusLabel = `✓ ${t('common.answerKeyLabel')}`;
-              statusCol = isDark ? '#FCD34D' : '#B45309';
+              statusCol = isDark ? '#6EE7B7' : '#047857';
             }
           } else if (!isLockedBlank && isPicked) {
-            borderCol = isDark ? '#34D399' : '#047857';
-            edgeCol = '#065F46';
-            bgCol = isDark ? 'rgba(52,211,153,0.16)' : '#E8F6F0';
+            borderCol = isDark ? '#818CF8' : '#4F46E5';
+            edgeCol = isDark ? '#4338CA' : '#3730A3';
+            bgCol = isDark ? 'rgba(99,102,241,0.18)' : '#EEF2FF';
           }
+
+          const letterBg =
+            !isLockedBlank && isEvalVisible && isKey
+              ? '#10B981'
+              : !isLockedBlank && isEvalVisible && isPicked && !isKey
+                ? '#DC2626'
+                : !isLockedBlank && isPicked
+                  ? isDark
+                    ? '#6366F1'
+                    : '#4F46E5'
+                  : isDark
+                    ? 'rgba(148,163,184,0.14)'
+                    : '#F1F5F3';
+          const letterColor =
+            !isLockedBlank && ((isEvalVisible && (isKey || isPicked)) || (!isEvalVisible && isPicked))
+              ? '#FFFFFF'
+              : colors.text;
+          const checkActiveBg =
+            isEvalVisible && isKey
+              ? isDark
+                ? '#34D399'
+                : '#047857'
+              : isEvalVisible && isPicked && !isKey
+                ? '#DC2626'
+                : isDark
+                  ? '#6366F1'
+                  : '#4F46E5';
 
           return (
             <TactileOptionCard
@@ -797,14 +869,17 @@ export default function QuestionInteractionPanel({
                 style={[
                   styles.checkbox,
                   {
-                    borderColor: !isLockedBlank && isPicked ? (isDark ? '#34D399' : '#047857') : colors.textMuted,
-                    backgroundColor: !isLockedBlank && isPicked ? (isDark ? '#34D399' : '#047857') : 'transparent',
+                    borderColor: !isLockedBlank && isPicked ? checkActiveBg : colors.textMuted,
+                    backgroundColor: !isLockedBlank && isPicked ? checkActiveBg : 'transparent',
                   },
                 ]}
               >
                 {!isLockedBlank && isPicked ? (
-                  <Ionicons name="checkmark" size={14} color={isDark ? '#04261B' : '#FFFFFF'} />
+                  <Ionicons name="checkmark" size={14} color="#FFFFFF" />
                 ) : null}
+              </View>
+              <View style={[styles.letterBadge, { backgroundColor: letterBg }]}>
+                <Text style={[styles.letterText, { color: letterColor }]}>{LETTERS[oi] || oi + 1}</Text>
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.optText, { color: colors.text, fontSize: fs(14) }]}>
@@ -859,7 +934,17 @@ export default function QuestionInteractionPanel({
   // 3. PILIHAN GANDA A–E (TACTILE 3D CARDS)
   const opts = Array.isArray(item.opts) ? item.opts : Array.isArray(item.options) ? item.options : [];
   const correctIdx = Number(item.answerIndex !== undefined ? item.answerIndex : item.correctIndex);
-  const sel = answer !== null && answer !== undefined && !Number.isNaN(Number(answer)) ? Number(answer) : null;
+  const sel =
+    answer !== null &&
+    answer !== undefined &&
+    answer !== '' &&
+    !Array.isArray(answer) &&
+    typeof answer !== 'object' &&
+    typeof answer !== 'boolean' &&
+    !Number.isNaN(Number(answer)) &&
+    Number(answer) >= 0
+      ? Number(answer)
+      : null;
   const isCE = qType === 'cause_effect' || item.type === 'sebab_akibat';
 
   return (
@@ -916,17 +1001,17 @@ export default function QuestionInteractionPanel({
             fbState = 'wrong';
           }
         } else if (isPicked) {
-          borderCol = isDark ? '#34D399' : '#047857';
-          edgeCol = '#065F46';
-          bgCol = isDark ? 'rgba(52,211,153,0.16)' : '#E8F6F0';
-          badgeBg = isDark ? '#34D399' : '#047857';
-          badgeFg = isDark ? '#04261B' : '#FFFFFF';
+          borderCol = isDark ? '#818CF8' : '#4F46E5';
+          edgeCol = isDark ? '#4338CA' : '#3730A3';
+          bgCol = isDark ? 'rgba(99,102,241,0.18)' : '#EEF2FF';
+          badgeBg = isDark ? '#6366F1' : '#4F46E5';
+          badgeFg = '#FFFFFF';
         }
 
         return (
           <TactileOptionCard
             key={oi}
-            onPress={() => !isEvalVisible && !isLockedBlank && onChangeAnswer && onChangeAnswer(oi)}
+            onPress={() => !isEvalVisible && !isLockedBlank && onChangeAnswer && onChangeAnswer(isPicked ? null : oi)}
             disabled={isEvalVisible || isLockedBlank}
             optionHaptic={optionHaptic}
             borderColor={borderCol}

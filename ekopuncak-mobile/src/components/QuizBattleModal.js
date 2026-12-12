@@ -69,7 +69,7 @@ function extractConciseExplanation(item) {
   const raw =
     item.solution !== undefined && item.solution !== ''
       ? item.solution
-      : item.explanation || item.exp || '';
+      : item.explanation || item.exp || item.pembahasan || item.discussion || item.formulaHint || '';
   const joined = Array.isArray(raw)
     ? raw.map((s) => stripRawLatex(s)).filter(Boolean).join(' ')
     : stripRawLatex(raw).replace(/\s+/g, ' ').trim();
@@ -114,6 +114,7 @@ export default function QuizBattleModal({
   onFinish,
   onRetry,
   onReviewWithTutor,
+  finishStepLabel = null,
   finishPrimaryLabel = null,
   onPrimaryFinish = null,
   onClose,
@@ -134,6 +135,8 @@ export default function QuizBattleModal({
   const [checkedPg, setCheckedPg] = useState(false); // Whether MCQ has been checked
   const [matrixDraft, setMatrixDraft] = useState([]);
   const [matrixEval, setMatrixEval] = useState(null);
+  const [multiDraft, setMultiDraft] = useState([]);
+  const [multiEval, setMultiEval] = useState(null);
   const [answeredCorrect, setAnsweredCorrect] = useState(false);
   const [lastXpGain, setLastXpGain] = useState(0);
   const [correctCount, setCorrectCount] = useState(0);
@@ -157,6 +160,17 @@ export default function QuizBattleModal({
   const scrollRef = useRef(null);
   const oopsTimerRef = useRef(null);
   const correctFxTimerRef = useRef(null);
+  const wasVisibleRef = useRef(false);
+  const activeSessionSigRef = useRef('');
+
+  // Stable session signature by question IDs/count so parent re-renders (e.g. stopwatch or translation ticks)
+  // NEVER reset active draftPick / checkedPg / oxygen / idx mid-question.
+  const questionsSignature = useMemo(() => {
+    if (!Array.isArray(questions) || questions.length === 0) return 'empty';
+    return `${questions.length}:${questions
+      .map((q, i) => String(q?.id || q?.questionIndex || q?.q_id || i))
+      .join('|')}`;
+  }, [questions]);
 
   useEffect(() => {
     return () => {
@@ -194,18 +208,36 @@ export default function QuizBattleModal({
   };
 
   useEffect(() => {
-    if (visible) {
-      quizStartedAtRef.current = Date.now();
+    if (!visible) {
+      wasVisibleRef.current = false;
+      activeSessionSigRef.current = '';
+      return;
     }
-  }, [visible]);
 
-  useEffect(() => {
-    if (!visible) return;
+    if (loading) {
+      // Loading a fresh question set (initial open or Retry) — arm clean reset for when questions arrive
+      activeSessionSigRef.current = 'loading';
+      wasVisibleRef.current = true;
+      return;
+    }
+
+    const sessionSig = `${timeLimitSec}|${maxOxygen}|${questionsSignature}`;
+    const shouldReset =
+      !wasVisibleRef.current ||
+      (questionsSignature !== 'empty' && activeSessionSigRef.current !== sessionSig);
+
+    wasVisibleRef.current = true;
+    if (!shouldReset) return;
+
+    activeSessionSigRef.current = sessionSig;
+    quizStartedAtRef.current = Date.now();
     setIdx(0);
     setDraftPick(null);
     setCheckedPg(false);
     setMatrixDraft([]);
     setMatrixEval(null);
+    setMultiDraft([]);
+    setMultiEval(null);
     setAnsweredCorrect(false);
     setLastXpGain(0);
     setCorrectCount(0);
@@ -222,7 +254,7 @@ export default function QuizBattleModal({
     setWrongOopsActive(false);
     answeredIdsRef.current = [];
     finishCalledRef.current = false;
-  }, [visible, timeLimitSec, maxOxygen, questions]);
+  }, [visible, loading, timeLimitSec, maxOxygen, questionsSignature]);
 
   useEffect(() => {
     if (!visible || loading || !timeLimitSec || done || oxygenDepleted) return undefined;
@@ -260,17 +292,40 @@ export default function QuizBattleModal({
     : null;
 
   const isMatrix = curQ?.questionType === 'matrix_tf' || curQ?.question_type === 'true_false_table';
+  const rawMultiKeys = Array.isArray(rawCurQ?.correctIndices)
+    ? rawCurQ.correctIndices
+    : Array.isArray(rawCurQ?.correctAnswers)
+      ? rawCurQ.correctAnswers
+      : Array.isArray(curQ?.correctIndices)
+        ? curQ.correctIndices
+        : Array.isArray(curQ?.correctAnswers)
+          ? curQ.correctAnswers
+          : [];
+  const isMulti =
+    !isMatrix &&
+    (curQ?.questionType === 'multi_select' ||
+      curQ?.question_type === 'multi_select' ||
+      curQ?.question_type === 'pgk' ||
+      rawCurQ?.questionType === 'multi_select' ||
+      rawCurQ?.question_type === 'multi_select' ||
+      rawMultiKeys.length > 0);
+  const expectedMultiKeys = useMemo(() => {
+    if (!isMulti) return [];
+    return Array.from(new Set(rawMultiKeys.map(Number).filter((n) => Number.isInteger(n) && n >= 0))).sort((a, b) => a - b);
+  }, [isMulti, rawCurQ, curQ]);
+  const multiKeyText = expectedMultiKeys.map((i) => LETTERS[i] || String(i + 1)).join(', ');
   const rawStemClean = stripRawLatex(curQ?.question_text || curQ?.q || curQ?.stem || '');
   const { codeTag: qCodeTag, cleanText: qText } = extractQuestionCodeTag(rawStemClean);
   const qOpts = Array.isArray(curQ?.options) ? curQ.options : Array.isArray(curQ?.opts) ? curQ.opts : [];
-  const qAnswerIdx =
-    curQ?.answerIndex !== undefined
-      ? Number(curQ.answerIndex)
-      : curQ?.correct_index !== undefined
-        ? Number(curQ.correct_index)
-        : curQ?.correctIndex !== undefined
-          ? Number(curQ.correctIndex)
-          : Number(curQ?.a);
+  const qAnswerIdx = !isMatrix && !isMulti
+    ? (curQ?.answerIndex !== undefined
+        ? Number(curQ.answerIndex)
+        : curQ?.correct_index !== undefined
+          ? Number(curQ.correct_index)
+          : curQ?.correctIndex !== undefined
+            ? Number(curQ.correctIndex)
+            : Number(curQ?.a))
+    : NaN;
   const qMedia = getMediaArray(curQ);
   const sourceType =
     curQ?.source_type ||
@@ -283,14 +338,15 @@ export default function QuizBattleModal({
   const sourceUrl = curQ?.source_url || null;
   const hasOxygen = maxOxygen > 0;
 
-  const isAnswered = isMatrix ? Boolean(matrixEval) : checkedPg;
+  const isAnswered = isMatrix ? Boolean(matrixEval) : isMulti ? Boolean(multiEval) : checkedPg;
   const matrixReady =
     isMatrix &&
     Array.isArray(rawCurQ?.statements) &&
     rawCurQ.statements.length > 0 &&
     matrixDraft.length === rawCurQ.statements.length &&
     matrixDraft.every((v) => typeof v === 'boolean');
-  const canCheckAnswer = isMatrix ? matrixReady : draftPick !== null;
+  const multiReady = isMulti && Array.isArray(multiDraft) && multiDraft.length > 0;
+  const canCheckAnswer = isMatrix ? matrixReady : isMulti ? multiReady : draftPick !== null;
 
   // Animate Brilliant Feedback Tray spring slide-in whenever answer is checked
   useEffect(() => {
@@ -375,6 +431,20 @@ export default function QuizBattleModal({
       if (!ev?.isValid) return;
       setMatrixEval(ev);
       recordScoreOutcome(Boolean(ev.isCorrect), matrixDraft);
+    } else if (isMulti) {
+      const ev = evaluateQuestionAnswer(
+        {
+          ...(rawCurQ || curQ),
+          questionType: 'multi_select',
+          question_type: 'multi_select',
+          correctIndices: expectedMultiKeys,
+          correctAnswers: expectedMultiKeys,
+        },
+        multiDraft
+      );
+      if (!ev?.isValid) return;
+      setMultiEval(ev);
+      recordScoreOutcome(Boolean(ev.isCorrect), multiDraft.slice());
     } else {
       setCheckedPg(true);
       recordScoreOutcome(draftPick === qAnswerIdx, draftPick);
@@ -410,6 +480,8 @@ export default function QuizBattleModal({
       setCheckedPg(false);
       setMatrixDraft([]);
       setMatrixEval(null);
+      setMultiDraft([]);
+      setMultiEval(null);
       setAnsweredCorrect(false);
       setLastXpGain(0);
       setShowFullSolution(false);
@@ -517,6 +589,16 @@ export default function QuizBattleModal({
         {wrongItems.slice(0, 4).map((wi, wIdx) => {
           const qObj = wi.question || {};
           const isM = qObj.questionType === 'matrix_tf' || qObj.question_type === 'true_false_table';
+          const rawQKeys = Array.isArray(qObj.correctIndices)
+            ? qObj.correctIndices
+            : Array.isArray(qObj.correctAnswers)
+              ? qObj.correctAnswers
+              : [];
+          const isMultiWrong =
+            !isM &&
+            (qObj.questionType === 'multi_select' ||
+              qObj.question_type === 'multi_select' ||
+              rawQKeys.length > 0);
           const opts = Array.isArray(qObj.options) ? qObj.options : Array.isArray(qObj.opts) ? qObj.opts : [];
           const ci =
             qObj.answerIndex !== undefined
@@ -539,6 +621,18 @@ export default function QuizBattleModal({
                     .map((s) => ((typeof s.answer === 'boolean' ? s.answer : s.isTrue) ? 'B' : 'S'))
                     .join('-')}
                 </Text>
+              ) : isMultiWrong ? (
+                <>
+                  <Text style={[styles.wrongPicked, { color: theme.danger }]} numberOfLines={1}>
+                    Pilihanmu:{' '}
+                    {Array.isArray(wi.pickedIndex) && wi.pickedIndex.length
+                      ? wi.pickedIndex.map((i) => LETTERS[i] || '?').join(', ')
+                      : '-'}
+                  </Text>
+                  <Text style={[styles.wrongCorrect, { color: theme.accent }]} numberOfLines={1}>
+                    Kunci Benar: {rawQKeys.map((i) => LETTERS[i] || '?').join(', ') || '-'}
+                  </Text>
+                </>
               ) : (
                 <>
                   <Text style={[styles.wrongPicked, { color: theme.danger }]} numberOfLines={1}>
@@ -967,6 +1061,24 @@ export default function QuizBattleModal({
                     evaluation={matrixEval}
                     mode="latihan"
                   />
+                ) : isMulti ? (
+                  <QuestionInteractionPanel
+                    item={{
+                      ...(rawCurQ || curQ),
+                      questionType: 'multi_select',
+                      question_type: 'multi_select',
+                      opts: qOpts,
+                      options: qOpts,
+                      correctIndices: expectedMultiKeys,
+                      correctAnswers: expectedMultiKeys,
+                    }}
+                    answer={multiDraft}
+                    onChangeAnswer={(nextArr) => setMultiDraft(nextArr)}
+                    checked={Boolean(multiEval)}
+                    evaluation={multiEval}
+                    mode="latihan"
+                    optionHaptic="light"
+                  />
                 ) : (
                   <QuestionInteractionPanel
                     item={{
@@ -1068,7 +1180,16 @@ export default function QuizBattleModal({
                       </Text>
                     </View>
 
-                    {!answeredCorrect && !isMatrix && Number.isFinite(qAnswerIdx) ? (
+                    {!answeredCorrect && isMulti && multiKeyText ? (
+                      <Text
+                        style={[
+                          typography.caption,
+                          { color: isDark ? '#FECACA' : '#991B1B', fontWeight: '800' },
+                        ]}
+                      >
+                        {`${hasOxygen ? '-1 O₂ · ' : ''}Kunci Jawaban: ${multiKeyText}`}
+                      </Text>
+                    ) : !answeredCorrect && !isMatrix && !isMulti && Number.isFinite(qAnswerIdx) ? (
                       <Text
                         style={[
                           typography.caption,
@@ -1130,7 +1251,12 @@ export default function QuizBattleModal({
                       leftIcon="sparkles-outline"
                       noTranslate
                       onPress={() =>
-                        onReviewWithTutor([{ question: rawCurQ || curQ, pickedIndex: draftPick }])
+                        onReviewWithTutor([
+                          {
+                            question: rawCurQ || curQ,
+                            pickedIndex: isMatrix ? matrixDraft : isMulti ? multiDraft : draftPick,
+                          },
+                        ])
                       }
                       style={{ flex: 1 }}
                     />
@@ -1141,8 +1267,8 @@ export default function QuizBattleModal({
                       hasOxygen && oxygen <= 0
                         ? 'Lihat Status O₂'
                         : idx + 1 >= questions.length
-                          ? 'Lihat Hasil'
-                          : 'Lanjut'
+                          ? finishStepLabel || (hasOxygen ? 'Selesaikan Pos' : 'Lihat Hasil')
+                          : 'Soal Berikutnya'
                     }
                     variant={answeredCorrect ? 'primary' : 'danger'}
                     size="md"
@@ -1170,10 +1296,14 @@ export default function QuizBattleModal({
                 <AppButton
                   title={
                     canCheckAnswer
-                      ? 'Periksa Jawaban'
+                      ? isMulti && expectedMultiKeys.length > 0
+                        ? `Periksa Jawaban (${multiDraft.length}/${expectedMultiKeys.length} dipilih)`
+                        : 'Periksa Jawaban'
                       : isMatrix
                         ? 'Lengkapi Semua Baris'
-                        : 'Pilih Jawaban'
+                        : isMulti && expectedMultiKeys.length > 0
+                          ? `Pilih ${expectedMultiKeys.length} Jawaban`
+                          : 'Pilih Jawaban'
                   }
                   variant="primary"
                   size="lg"

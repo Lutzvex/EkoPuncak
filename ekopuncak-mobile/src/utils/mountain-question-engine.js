@@ -189,15 +189,70 @@ export function getTargetDifficultyProfile(mountainLevel, posIndex = 1, totalPos
   };
 }
 
-function shuffleCopy(list) {
+function createSeededRng(seedStr) {
+  let h = 2166136261 >>> 0;
+  const s = String(seedStr || '');
+  for (let i = 0; i < s.length; i += 1) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  let a = (h || 0x9e3779b9) >>> 0;
+  return function nextRand() {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function shuffleCopy(list, rngFn = Math.random) {
   const arr = (list || []).slice();
+  const rand = typeof rngFn === 'function' ? rngFn : Math.random;
   for (let i = arr.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(rand() * (i + 1));
     const tmp = arr[i];
     arr[i] = arr[j];
     arr[j] = tmp;
   }
   return arr;
+}
+
+/**
+ * Acak urutan pernyataan Tabel Benar/Salah (Fisher-Yates) sekali saat soal dimuat.
+ * Jika `seed` diberikan, pengacakan bersifat deterministik stabil sepanjang sesi paket soal.
+ * Setiap objek pernyataan membawa { text, isTrue, answer, explanation } secara utuh.
+ */
+export function shuffleMatrixStatements(q, seed = null) {
+  if (!q || typeof q !== 'object') return q;
+  const seedKey = seed !== null && seed !== undefined && String(seed).trim() ? String(seed).trim() : null;
+  if (q._tfShuffled && (!seedKey || q._tfSeed === seedKey)) return q;
+  const isMatrix = q.questionType === 'matrix_tf' || q.question_type === 'true_false_table';
+  if (!isMatrix || !Array.isArray(q.statements) || q.statements.length < 2) return q;
+  const rng = seedKey ? createSeededRng(seedKey) : Math.random;
+  const cloned = q.statements.map((st) => ({ ...st }));
+  const origTexts = cloned.map((s) => s.text);
+  let shuffled = shuffleCopy(cloned, rng);
+  if (cloned.length >= 3 && shuffled.every((s, i) => s.text === origTexts[i])) {
+    shuffled = shuffleCopy(cloned, rng);
+    if (shuffled.every((s, i) => s.text === origTexts[i])) {
+      shuffled.push(shuffled.shift());
+    }
+  }
+  const rebuiltSteps = shuffled.map((st, idx) => {
+    const ans = typeof st.answer === 'boolean' ? st.answer : Boolean(st.isTrue);
+    const rawExp = String(st.explanation || st.text || '').trim().replace(/^(?:Benar|Salah|Tepat)[!.:—\-\s]+/i, '');
+    return `(${idx + 1}) ${ans ? 'Benar' : 'Salah'} — ${rawExp}`;
+  });
+  const rebuiltText = rebuiltSteps.join('\n');
+  return {
+    ...q,
+    statements: shuffled,
+    solution: rebuiltSteps,
+    explanation: rebuiltText,
+    exp: rebuiltText,
+    _tfShuffled: true,
+    ...(seedKey ? { _tfSeed: seedKey } : {}),
+  };
 }
 
 function hasVisualMedia(q) {
@@ -215,27 +270,51 @@ function visualBonusScore(q, profile) {
 function toBattleQuestionShape(q) {
   const diffNum = normalizeDifficultyNumber(q);
   const isMatrix = q.questionType === 'matrix_tf' || q.question_type === 'true_false_table';
+  const rawMultiKeys = Array.isArray(q.correctIndices)
+    ? q.correctIndices
+    : Array.isArray(q.correctAnswers)
+      ? q.correctAnswers
+      : [];
+  const isMulti =
+    !isMatrix &&
+    (q.questionType === 'multi_select' ||
+      q.question_type === 'multi_select' ||
+      q.question_type === 'pgk' ||
+      rawMultiKeys.length > 0);
   const opts = Array.isArray(q.opts) ? q.opts : (Array.isArray(q.options) ? q.options : []);
-  const ansIdx = Number(q.answerIndex !== undefined ? q.answerIndex : q.correctIndex);
-  return {
+  const normalizedMultiKeys = isMulti
+    ? Array.from(new Set(rawMultiKeys.map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n < opts.length))).sort((a, b) => a - b)
+    : null;
+  const ansIdx = !isMatrix && !isMulti ? Number(q.answerIndex !== undefined ? q.answerIndex : q.correctIndex) : undefined;
+  const baseShape = {
     ...q,
     difficulty: diffNum,
     difficulty_level: diffNum * 2,
-    questionType: isMatrix ? 'matrix_tf' : 'pg',
-    question_type: isMatrix ? 'true_false_table' : (q.question_type || 'mcq'),
+    questionType: isMatrix ? 'matrix_tf' : isMulti ? 'multi_select' : 'pg',
+    question_type: isMatrix ? 'true_false_table' : isMulti ? 'multi_select' : (q.question_type || 'mcq'),
     q: q.prompt || q.stem || q.question_text,
     stem: q.prompt || q.stem || q.question_text,
     question_text: q.prompt || q.stem || q.question_text,
     opts,
     options: opts,
-    a: ansIdx,
-    correctIndex: ansIdx,
-    correct_index: ansIdx,
-    answerIndex: ansIdx,
+    ...(isMulti
+      ? {
+          correctIndices: normalizedMultiKeys,
+          correctAnswers: normalizedMultiKeys.slice(),
+        }
+      : !isMatrix
+        ? {
+            a: ansIdx,
+            correctIndex: ansIdx,
+            correct_index: ansIdx,
+            answerIndex: ansIdx,
+          }
+        : {}),
     exp: q.explanation || (Array.isArray(q.solution) ? q.solution.join('\n') : String(q.solution || '')),
     explanation: q.explanation || (Array.isArray(q.solution) ? q.solution.join('\n') : String(q.solution || '')),
     source_label: q.sourceLabel || q.source_name || 'Bank Soal Terkurasi EkoPuncak',
   };
+  return isMatrix ? shuffleMatrixStatements(baseShape) : baseShape;
 }
 
 /**

@@ -65,15 +65,20 @@ export default function TactileButton({
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
       onPress={disabled ? undefined : handlePress}
+      hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: Boolean(disabled) }}
       style={[styles.wrapper, { opacity: disabled ? 0.55 : 1 }, style]}
     >
       <View
+        pointerEvents="none"
         style={[
           styles.shadowLayer,
           { backgroundColor: borderBottomColor, borderRadius: 15 },
         ]}
       />
       <Animated.View
+        pointerEvents="none"
         style={[
           styles.face,
           {

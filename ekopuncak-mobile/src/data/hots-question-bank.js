@@ -1944,7 +1944,8 @@ export async function fetchOrGenerateQuestion(subchapterCode, questionIndex) {
   };
 
   const sysPrompt = `Kamu adalah penulis soal Olimpiade Ekonomi & UTBK-SNBT level HOTS (C4/C5/C6) untuk EkoPuncak.
-Keluarkan HANYA objek JSON valid tanpa markdown fence tambahan. Soal wajib akurat matematis, bebas template berulang, punya 5 opsi (A–E), dan menyertakan pembahasan langkah demi langkah.`;
+Keluarkan HANYA objek JSON valid tanpa markdown fence tambahan. Soal wajib akurat matematis, bebas template berulang, punya 5 opsi (A–E), dan menyertakan pembahasan langkah demi langkah.
+ATURAN TABEL BENAR/SALAH (true_false_table / matrix_tf): Jika menyusun soal Tabel Benar/Salah, DILARANG memakai pola berulang Benar, Benar, Benar, Salah (B-B-B-S) — wajib mengacak jumlah dan posisi kunci Benar/Salah secara variatif (mis. S-B-S-B, B-S-S-B, S-S-B-B, S-B-B-S, atau B-S-S-S).`;
 
   const userPrompt = `Susun 1 soal HOTS unik Nomor #${idx} Ekonomi Kelas ${subMeta.grade}:
 - Kode Sub-Bab: (${subchapterCode}) — ${subMeta.title}

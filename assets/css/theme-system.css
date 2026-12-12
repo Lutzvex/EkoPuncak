@@ -319,10 +319,12 @@ html, body, .card, .sidebar, .topbar, .bottom-nav, .modal, .well, .input, select
 [data-theme="dark"] .qb-score-mini.is-mid { background: rgba(245, 158, 11, 0.24) !important; color: #FDE68A !important; }
 [data-theme="dark"] .qb-score-mini.is-low { background: rgba(244, 63, 94, 0.24) !important; color: #FDA4AF !important; }
 
-[data-theme="dark"] .qb-num-btn.is-correct { background: rgba(16, 185, 129, 0.24) !important; border-color: #34D399 !important; color: #6EE7B7 !important; }
-[data-theme="dark"] .qb-num-btn.is-wrong { background: rgba(239, 68, 68, 0.24) !important; border-color: #F87171 !important; color: #FCA5A5 !important; }
-[data-theme="dark"] .qb-num-btn.is-flagged { background: rgba(245, 158, 11, 0.24) !important; border-color: #FBBF24 !important; color: #FDE68A !important; }
-[data-theme="dark"] .qb-num-btn.is-answered-exam { background: rgba(99, 102, 241, 0.24) !important; border-color: #818CF8 !important; color: #C7D2FE !important; }
+[data-theme="dark"] .qb-num-btn.is-correct { background: #10B981 !important; border-color: #059669 !important; color: #FFFFFF !important; }
+[data-theme="dark"] .qb-num-btn.is-wrong { background: #EF4444 !important; border-color: #DC2626 !important; color: #FFFFFF !important; }
+[data-theme="dark"] .qb-num-btn.is-flagged { background: rgba(245, 158, 11, 0.28) !important; border-color: #FBBF24 !important; color: #FDE68A !important; }
+[data-theme="dark"] .qb-num-btn.is-answered-solid,
+[data-theme="dark"] .qb-num-btn.is-answered-exam { background: #10B981 !important; border-color: #059669 !important; color: #FFFFFF !important; }
+[data-theme="dark"] .qb-num-btn.is-current { outline: 3px solid #A5B4FC !important; outline-offset: 2px !important; }
 [data-theme="dark"] .vid-choice.active { background: rgba(14, 165, 233, 0.20) !important; border-color: #38BDF8 !important; }
 [data-theme="dark"] .qb-mode-switch button.active,
 [data-theme="dark"] .qb-rev-tab.active,

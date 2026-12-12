@@ -44,7 +44,7 @@ const NODE_LIP = 6;
 const RING_SIZE = 92;
 const STEP_SPACING = 122;
 const TOP_CANVAS_PAD = 56;
-const BOTTOM_CANVAS_PAD = 36;
+const BOTTOM_CANVAS_PAD = 48;
 
 // Subtle, balanced S-curve horizontal offsets (fraction of canvas width)
 const S_CURVE_PATTERN = [0, -0.21, -0.23, 0.02, 0.22, 0.20, -0.04, -0.21, 0];
@@ -441,7 +441,7 @@ export default function MountainWindingTrailView({
   }, [canvasWidth, cheatSheetChapter, positionedItems]);
 
   const progressRatio = Math.max(0, Math.min(1, completedPos / Math.max(1, mountain.postCount)));
-  const bottomScrollPad = Math.max(insets.bottom, 20) + 114;
+  const bottomScrollPad = Math.max(insets.bottom, 20) + 140;
   const activeMood = celebrateVictory
     ? 'cheering'
     : allPosCleared
