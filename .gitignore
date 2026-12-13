@@ -33,3 +33,10 @@ ekopuncak-mobile/dist/
 # Python Cache
 __pycache__/
 *.pyc
+
+# Local AI agent skills & tooling
+.agents/
+.impeccable/
+AGENTS.md
+
+skills-lock.json

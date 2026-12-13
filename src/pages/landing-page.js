@@ -11,44 +11,50 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     summit: 'assets/mascot/04_Raka_Menaklukkan_Puncak.png',
   };
 
+  function cleanLandingCopy(val) {
+    return String(val || '')
+      .replace(/\s*\u00B7\s*/g, ', ')
+      .replace(/\s*\u2014\s*/g, ', ');
+  }
+
   /* Graceful inline SVG fallback if a mascot PNG ever fails to load */
   const RAKA_FALLBACK_SVG =
     'data:image/svg+xml;charset=UTF-8,' +
     encodeURIComponent(
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">' +
-        '<circle cx="60" cy="64" r="46" fill="#ECFDF5" stroke="#10B981" stroke-width="4"/>' +
-        '<circle cx="60" cy="18" r="9" fill="#F97316" stroke="#334155" stroke-width="3"/>' +
-        '<path d="M26 52 C26 28 94 28 94 52 Z" fill="#6366F1" stroke="#334155" stroke-width="3.5"/>' +
-        '<rect x="23" y="47" width="74" height="12" rx="6" fill="#818CF8" stroke="#334155" stroke-width="3"/>' +
+        '<circle cx="60" cy="64" r="46" fill="#E5F2EC" stroke="#0C7A59" stroke-width="4"/>' +
+        '<circle cx="60" cy="18" r="9" fill="#9A5B13" stroke="#243830" stroke-width="3"/>' +
+        '<path d="M26 52 C26 28 94 28 94 52 Z" fill="#085E44" stroke="#243830" stroke-width="3.5"/>' +
+        '<rect x="23" y="47" width="74" height="12" rx="6" fill="#0C7A59" stroke="#243830" stroke-width="3"/>' +
         '<polygon points="60,34 50,47 70,47" fill="#FFFFFF"/>' +
-        '<circle cx="60" cy="72" r="24" fill="#FDE6D2" stroke="#334155" stroke-width="3"/>' +
-        '<circle cx="51" cy="69" r="3.5" fill="#1E293B"/>' +
-        '<circle cx="69" cy="69" r="3.5" fill="#1E293B"/>' +
-        '<path d="M51 80 Q60 88 69 80" fill="none" stroke="#1E293B" stroke-width="3" stroke-linecap="round"/>' +
+        '<circle cx="60" cy="72" r="24" fill="#FDE6D2" stroke="#243830" stroke-width="3"/>' +
+        '<circle cx="51" cy="69" r="3.5" fill="#111E19"/>' +
+        '<circle cx="69" cy="69" r="3.5" fill="#111E19"/>' +
+        '<path d="M51 80 Q60 88 69 80" fill="none" stroke="#111E19" stroke-width="3" stroke-linecap="round"/>' +
       '</svg>'
     );
 
-  /* Single Focused Interactive HOTS Economics Demo (Hero Raka Card — No Login Required) */
+  /* Single Focused Interactive HOTS Economics Demo (Hero Raka Card, No Login Required) */
   const HERO_HOTS_DEMO = Object.freeze({
     badge: 'Demo 1 Soal HOTS',
-    topic: 'Kelas 10 · Elastisitas Permintaan',
+    topic: 'Kelas 10, Elastisitas Permintaan',
     xp: 50,
     q: 'Saat harga kopi kemasan naik dari Rp10.000 menjadi Rp12.000 per botol, jumlah permintaan di kantin sekolah turun dari 200 menjadi 140 botol. Berdasarkan koefisien elastisitasnya (Ed), sifat permintaan kopi tersebut adalah…',
     opts: [
-      'Inelastis (Ed = 0,67) — konsumen tidak peka terhadap kenaikan harga',
-      'Elastis Uniter (Ed = 1,00) — perubahan permintaan sama dengan harga',
-      'Elastis (Ed = 1,50) — penurunan permintaan lebih besar dari kenaikan harga',
-      'Elastis Sempurna (Ed = ∞) — sedikit kenaikan harga membuat permintaan nol',
-      'Inelastis Sempurna (Ed = 0) — permintaan tetap meski harga berubah',
+      'Inelastis (Ed = 0,67): konsumen tidak peka terhadap kenaikan harga',
+      'Elastis Uniter (Ed = 1,00): perubahan permintaan sama dengan harga',
+      'Elastis (Ed = 1,50): penurunan permintaan lebih besar dari kenaikan harga',
+      'Elastis Sempurna (Ed = ∞): sedikit kenaikan harga membuat permintaan nol',
+      'Inelastis Sempurna (Ed = 0): permintaan tetap meski harga berubah',
     ],
     a: 2, // C
-    rakaIdle: 'Halo! Uji nalarmu di 1 soal HOTS Ekonomi ini — langsung klik jawaban tanpa login!',
-    rakaCorrect: 'Mantap! Jawabanmu benar — +50 XP berhasil diraih! Siap taklukkan Gunung 1?',
+    rakaIdle: 'Halo! Uji nalarmu di 1 soal HOTS Ekonomi ini, langsung klik jawaban tanpa login!',
+    rakaCorrect: 'Mantap! Jawabanmu benar, +50 XP berhasil diraih! Siap taklukkan Gunung 1?',
     rakaEncourage: 'Belum tepat, gak apa-apa! Yuk simak langkah hitungnya di bawah, lalu coba ulang!',
     steps: [
-      'Hitung persentase perubahan: %ΔP = (12.000 − 10.000) / 10.000 = 20% dan %ΔQ = |140 − 200| / 200 = 30%.',
-      'Gunakan rumus elastisitas permintaan: Ed = %ΔQ ÷ %ΔP = 30% ÷ 20% = 1,50.',
-      'Karena Ed > 1 (1,50 > 1), permintaan bersifat Elastis — jawaban tepat adalah opsi C.',
+      'Persentase perubahan: %ΔP = (12.000 − 10.000) / 10.000 = 20% dan %ΔQ = |140 − 200| / 200 = 30%.',
+      'Rumus elastisitas permintaan: Ed = %ΔQ ÷ %ΔP = 30% ÷ 20% = 1,50.',
+      'Kesimpulan: karena Ed > 1 (1,50 > 1), permintaan bersifat Elastis, sehingga jawaban tepat adalah opsi C.',
     ],
   });
 
@@ -81,10 +87,10 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       return {
         id: info.id || 'S1-2026-12',
         number: info.number || 1,
-        label: info.label || `Season ${info.number || 1}`,
+        label: cleanLandingCopy(info.label || `Season ${info.number || 1}`),
       };
     }
-    return { id: 'S1-2026-12', number: 1, label: 'Season 1 · Desember 2026' };
+    return { id: 'S1-2026-12', number: 1, label: 'Season 1, Desember 2026' };
   }
 
   function computeDisplayInitials(name) {
@@ -108,7 +114,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     const name = (row && row.name) || 'Pendaki EkoPuncak';
     const cfg = (row && row.avatar_config && typeof row.avatar_config === 'object') ? row.avatar_config : null;
     const ini = ((cfg && cfg.initials) || computeDisplayInitials(name)).slice(0, 2).toUpperCase();
-    const bg = (cfg && cfg.initialColor) || (u.avatarGrad ? u.avatarGrad(name) : 'linear-gradient(135deg, #10B981, #059669)');
+    const bg = (cfg && cfg.initialColor) || (u.avatarGrad ? u.avatarGrad(name) : '#0C7A59');
     const photoUrl = safePublicPhotoUrl((row && row.avatar_url) || (cfg && cfg.uploadDataUrl) || '');
 
     if (photoUrl) {
@@ -161,7 +167,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         const wrap = img.closest('.lp-lb-avatar-wrap');
         if (!wrap) return;
         const ini = img.getAttribute('data-lb-fallback-ini') || 'EP';
-        const bg = img.getAttribute('data-lb-fallback-bg') || 'linear-gradient(135deg, #10B981, #059669)';
+        const bg = img.getAttribute('data-lb-fallback-bg') || '#0C7A59';
         const w = Number(img.getAttribute('width')) || 40;
         wrap.innerHTML = `<span class="avatar lp-lb-avatar-ini" style="width:${w}px;height:${w}px;font-size:${Math.round(w * 0.37)}px;background:${u.esc(bg)}">${u.esc(ini)}</span>`;
       }
@@ -175,8 +181,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
   function renderLeaderboardRowHtml(row, idx, opts = {}) {
     const rankNum = Number(row.rank) || idx + 1;
     const league = resolveLeagueMeta(row.league, row.season_xp);
-    const medalCls = rankNum === 1 ? 'r1' : rankNum === 2 ? 'r2' : rankNum === 3 ? 'r3' : '';
-    const avatarPx = opts.compact ? 36 : 40;
+    const avatarPx = opts.compact ? 34 : 36;
     const seasonXp = Math.max(0, Math.floor(Number(row.season_xp ?? row.xp_total) || 0));
     const streak = Math.max(0, Math.floor(Number(row.streak) || 0));
     const grade = Number(row.grade) || 11;
@@ -184,22 +189,19 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     return `
       <div class="lp-lb-row${rankNum === 1 ? ' is-top1' : ''}">
         <div class="flex items-center gap-3 min-w-0 flex-1">
-          <span class="rank-medal ${medalCls}">${rankNum}</span>
+          <span class="lp-lb-rank">${rankNum}</span>
           ${renderPublicAvatar(row, avatarPx)}
           <div class="min-w-0 flex-1">
             <div class="lp-lb-name-row">
-              <span class="fw-8 t-sm c-ink truncate">${u.esc(row.name)}</span>
-              <span class="lp-lb-tier-badge ${league.pillCls}" title="${u.esc(league.name)}">
-                <img src="${u.esc(league.icon)}" alt="${u.esc(league.name)}" class="lp-lb-tier-ico" width="16" height="16" loading="lazy" decoding="async" />
-                <span>${u.esc(league.shortName)}</span>
-              </span>
+              <span class="fw-8 t-sm c-ink truncate">${u.esc(cleanLandingCopy(row.name))}</span>
+              <span class="lp-lb-tier-txt" title="${u.esc(league.name)}">${u.esc(league.shortName)}</span>
             </div>
-            <div class="t-xs fw-7 c-muted truncate">${u.esc(row.school)} · Kelas ${grade}</div>
+            <div class="t-xs fw-6 c-muted truncate">${u.esc(cleanLandingCopy(row.school))}, Kelas ${grade}</div>
           </div>
         </div>
         <div class="lp-lb-row-metrics">
-          <span class="badge badge-amber" title="Streak harian aktif"><i data-lucide="flame" class="ic-xs"></i> ${streak}h</span>
-          <span class="badge badge-emerald tabular">${u.num(seasonXp, 0)} XP</span>
+          <span class="lp-lb-streak-txt" title="Streak harian aktif">${streak} hari</span>
+          <span class="lp-lb-xp-txt">${u.num(seasonXp, 0)} XP</span>
         </div>
       </div>
     `;
@@ -294,7 +296,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       }
 
       const metaTheme = document.querySelector('meta[name="theme-color"]');
-      if (metaTheme) metaTheme.setAttribute('content', isDark ? '#0B1120' : '#10B981');
+      if (metaTheme) metaTheme.setAttribute('content', isDark ? '#0B1310' : '#0C7A59');
 
       if (btn) {
         btn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
@@ -423,14 +425,20 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     }, { passive: true });
   }
 
-  // Scroll-reveal IntersectionObserver
+  // One-shot scroll-reveal observer for sections below the Hero
   function createScrollRevealObserver() {
-    const reduced = prefersReducedMotion();
-    if (reduced || typeof window.IntersectionObserver !== 'function') {
-      document.querySelectorAll('.lp-reveal, .lp-reveal-raka').forEach((el) => el.classList.add('is-revealed'));
+    function revealImmediately(root = document) {
+      if (!root || !root.querySelectorAll) return;
+      root.querySelectorAll('.lp-reveal').forEach((el) => {
+        el.classList.add('is-reveal-instant', 'is-visible');
+      });
+    }
+
+    if (prefersReducedMotion() || typeof window.IntersectionObserver !== 'function') {
+      revealImmediately(document);
       return {
         observe(root = document) {
-          root.querySelectorAll('.lp-reveal, .lp-reveal-raka').forEach((el) => el.classList.add('is-revealed'));
+          revealImmediately(root);
         },
       };
     }
@@ -439,7 +447,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       (entries) => {
         entries.forEach((entry) => {
           if (entry.isIntersecting) {
-            entry.target.classList.add('is-revealed');
+            entry.target.classList.add('is-visible');
             io.unobserve(entry.target);
           }
         });
@@ -452,10 +460,26 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
     function observe(root = document) {
       if (!root || !root.querySelectorAll) return;
-      root.querySelectorAll('.lp-reveal:not(.is-revealed), .lp-reveal-raka:not(.is-revealed)').forEach((el) => {
+      root.querySelectorAll('.lp-reveal:not(.is-visible)').forEach((el) => {
+        if (el.closest('#beranda, .lp-hero')) {
+          el.classList.add('is-reveal-instant', 'is-visible');
+          return;
+        }
         io.observe(el);
       });
     }
+
+    try {
+      const mql = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+      if (mql && typeof mql.addEventListener === 'function') {
+        mql.addEventListener('change', (ev) => {
+          if (ev.matches) {
+            io.disconnect();
+            revealImmediately(document);
+          }
+        });
+      }
+    } catch (e) {}
 
     observe(document);
     return { observe };
@@ -511,11 +535,9 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     runAll();
   }
 
-  // Navbar scroll elevation, scroll-spy, and hero parallax
+  // Navbar scroll elevation and scroll-spy
   function initScrollChoreography() {
     const nav = document.getElementById('lpNav');
-    const hero = document.getElementById('beranda');
-    const heroAmbient = document.getElementById('lpHeroAmbient');
     const spyLinks = Array.from(document.querySelectorAll('[data-spy-link]'));
     const sections = spyLinks
       .map((link) => ({ id: link.dataset.spyLink, link, el: document.getElementById(link.dataset.spyLink) }))
@@ -546,15 +568,6 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         sections.forEach((sec) => {
           sec.link.classList.toggle('is-active', sec.id === currentId);
         });
-      }
-
-      if (heroAmbient && hero && !prefersReducedMotion()) {
-        const heroH = hero.offsetHeight || 680;
-        if (y <= heroH + 160) {
-          const ratio = Math.max(-1, Math.min(1, (y / heroH) * 2 - 0.35));
-          const px = Math.max(-18, Math.min(18, ratio * 18));
-          heroAmbient.style.setProperty('--scroll-y', `${px.toFixed(1)}px`);
-        }
       }
     }
 
@@ -604,9 +617,9 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     function openWithContent(cfg, triggerEl, featureKey = '') {
       activeFeatureKey = featureKey;
       lastTriggerEl = triggerEl || document.activeElement;
-      badgeEl.className = `lp-dl-pill ${cfg.badgeClass || 'is-emerald'}`;
-      badgeEl.textContent = cfg.badge || 'Pratinjau Fitur';
-      titleEl.textContent = cfg.title || 'Pratinjau EkoPuncak';
+      badgeEl.className = 'lp-modal-kicker';
+      badgeEl.textContent = cleanLandingCopy(cfg.badge || 'Pratinjau Fitur');
+      titleEl.textContent = cleanLandingCopy(cfg.title || 'Pratinjau EkoPuncak');
       bodyEl.innerHTML = cfg.html || '';
 
       modal.hidden = false;
@@ -656,32 +669,22 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
     function buildLeagueModalConfig() {
       const lbState = typeof getLiveLeaderboardState === 'function' ? getLiveLeaderboardState() : null;
-      const seasonLabel = (lbState && lbState.season && lbState.season.label) || getActiveSeasonMeta().label;
+      const seasonLabel = cleanLandingCopy((lbState && lbState.season && lbState.season.label) || getActiveSeasonMeta().label);
       return {
-        badge: 'Live Klasemen · 7 Kasta Liga',
-        badgeClass: 'is-emerald',
+        badge: 'Live Klasemen, 7 Kasta Liga',
         title: 'Klasemen Live Top 10 & 7 Kasta Liga',
         html: `
           <div class="lp-lb-modal-status">
-            <span class="lp-live-pill is-compact">
-              <span class="lp-live-dot" aria-hidden="true"></span>
-              <span>Live Klasemen Season</span>
-            </span>
-            <span class="t-xs fw-7 c-muted" id="lpModalSeasonLbl">${u.esc(seasonLabel)}</span>
+            <span>Live Klasemen Season</span>
+            <span id="lpModalSeasonLbl">${u.esc(seasonLabel)}</span>
           </div>
           <p class="lp-fp-intro">
             Data peringkat siswa diperbarui secara langsung berdasarkan <b>XP Musim</b> (khusus akun siswa, tanpa data pribadi).
           </p>
-          <div class="lp-fp-tiers-grid" aria-label="7 Emblem Kasta Liga Resmi">
-            ${LEAGUE_TIERS.map((t) => `
-              <div class="lp-fp-tier${t.id === 'zenith' ? ' is-zenit' : ''}">
-                <img src="${u.esc(t.icon)}" alt="${u.esc(t.name)}" width="34" height="34" loading="lazy" decoding="async" />
-                <span>${u.esc(t.shortName)}</span>
-                <small>${t.minXP === 0 ? '0 XP' : (t.minXP >= 40000 ? '40K+' : `${t.minXP / 1000}K`)}</small>
-              </div>
-            `).join('')}
-          </div>
-          <div class="stack-2 mt-3" id="lpModalLbList">
+          <p class="lp-league-range-line">
+            <b>Rentang kasta:</b> Perunggu 0 XP, Perak 1.500 XP, Emas 4.000 XP, Safir 8.000 XP, Zamrud 15.000 XP, Berlian 25.000 XP, Zenit 40.000+ XP.
+          </p>
+          <div class="lp-lb-list" id="lpModalLbList">
             ${renderLeagueModalListHtml(lbState)}
           </div>
         `,
@@ -694,7 +697,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       const seasonEl = document.getElementById('lpModalSeasonLbl');
       const lbState = typeof getLiveLeaderboardState === 'function' ? getLiveLeaderboardState() : null;
       if (seasonEl && lbState && lbState.season && lbState.season.label) {
-        seasonEl.textContent = lbState.season.label;
+        seasonEl.textContent = cleanLandingCopy(lbState.season.label);
       }
       if (listEl) {
         listEl.innerHTML = renderLeagueModalListHtml(lbState);
@@ -705,8 +708,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
     const STATIC_PREVIEWS = {
       mountain: {
-        badge: 'Pratinjau Read-Only · Naik Gunung',
-        badgeClass: 'is-emerald',
+        badge: 'Pratinjau Read-Only, Naik Gunung',
         title: 'Peta Ekspedisi 27 Gunung & 109 Pos',
         html: `
           <p class="lp-fp-intro">
@@ -716,37 +718,35 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
             <div class="lp-fp-mtn-item is-done">
               <img src="assets/mountain-pack/out/wycheproof.png" alt="Gunung Wycheproof" width="44" height="44" decoding="async" />
               <div class="min-w-0 flex-1">
-                <div class="fw-8 t-sm c-ink">Level 1 · Mount Wycheproof</div>
-                <div class="t-xs fw-6 c-muted">Konsep Dasar Ekonomi &amp; Biaya Peluang · 3 Pos</div>
+                <div class="fw-8 t-sm c-ink">Level 1, Mount Wycheproof</div>
+                <div class="t-xs fw-6 c-muted">Konsep Dasar Ekonomi &amp; Biaya Peluang, 3 Pos</div>
               </div>
-              <span class="lp-dl-pill is-emerald">★★★ Tuntas</span>
+              <span class="lp-fp-status-txt">3 Bintang, Tuntas</span>
             </div>
             <div class="lp-fp-mtn-item is-active">
               <img src="assets/mountain-pack/out/bromo.png" alt="Gunung Bromo" width="44" height="44" decoding="async" />
               <div class="min-w-0 flex-1">
-                <div class="fw-8 t-sm c-ink">Level 2 · Gunung Bromo</div>
-                <div class="t-xs fw-6 c-muted">Permintaan, Penawaran &amp; Elastisitas · Pos 2/4</div>
+                <div class="fw-8 t-sm c-ink">Level 2, Gunung Bromo</div>
+                <div class="t-xs fw-6 c-muted">Permintaan, Penawaran &amp; Elastisitas, Pos 2/4</div>
               </div>
-              <span class="lp-dl-pill is-indigo">Sedang Didaki</span>
+              <span class="lp-fp-status-txt">Sedang Didaki</span>
             </div>
             <div class="lp-fp-mtn-item">
               <img src="assets/mountain-pack/out/everest.png" alt="Mount Everest" width="44" height="44" decoding="async" />
               <div class="min-w-0 flex-1">
-                <div class="fw-8 t-sm c-ink">Level 10 · Mount Everest + Puncak Rahasia Mars</div>
-                <div class="t-xs fw-6 c-muted">Kompilasi HOTS UTBK &amp; Siklus Akuntansi · 5 Pos</div>
+                <div class="fw-8 t-sm c-ink">Level 10, Mount Everest + Puncak Rahasia Mars</div>
+                <div class="t-xs fw-6 c-muted">Kompilasi HOTS UTBK &amp; Siklus Akuntansi, 5 Pos</div>
               </div>
-              <span class="lp-dl-pill is-soft">Tantangan Akhir</span>
+              <span class="lp-fp-status-txt">Tantangan Akhir</span>
             </div>
           </div>
           <div class="lp-fp-note">
-            <i data-lucide="zap" class="ic-xs"></i>
-            <span>Dilengkapi stopwatch Speedrun, hadiah XP Musim, dan pembukaan kosmetik avatar.</span>
+            Dilengkapi stopwatch Speedrun, hadiah XP Musim, dan pembukaan kosmetik avatar.
           </div>
         `,
       },
       materials: {
-        badge: 'Pratinjau Read-Only · Silabus & Materi',
-        badgeClass: 'is-sky',
+        badge: 'Pratinjau Read-Only, Silabus & Materi',
         title: 'Cuplikan Silabus, Buku Paket Resmi & Cheat Sheet',
         html: `
           <p class="lp-fp-intro">
@@ -754,26 +754,17 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           </p>
           <div class="lp-fp-syllabus-list">
             <div class="lp-fp-syl-card">
-              <div class="flex items-center justify-between gap-2 mb-1">
-                <span class="badge badge-sky">Kelas 10 · Mikro</span>
-                <span class="t-xs fw-8 c-muted">PDF Resmi + Video</span>
-              </div>
+              <div class="lp-fp-meta-line mb-1">Kelas 10, Ekonomi Mikro, PDF Resmi + Video</div>
               <div class="fw-8 t-sm c-ink">Kelangkaan, Permintaan, Elastisitas &amp; Lembaga Keuangan</div>
               <div class="t-xs fw-6 c-sub mt-1">Termasuk Cheat Sheet kurva keseimbangan pasar &amp; koefisien elastisitas.</div>
             </div>
             <div class="lp-fp-syl-card">
-              <div class="flex items-center justify-between gap-2 mb-1">
-                <span class="badge badge-indigo">Kelas 11 · Makro</span>
-                <span class="t-xs fw-8 c-muted">PDF Resmi + Video</span>
-              </div>
+              <div class="lp-fp-meta-line mb-1">Kelas 11, Ekonomi Makro, PDF Resmi + Video</div>
               <div class="fw-8 t-sm c-ink">Pendapatan Nasional (PDB), Inflasi, APBN/APBD &amp; Kebijakan Moneter</div>
               <div class="t-xs fw-6 c-sub mt-1">Termasuk rumus pendekatan pengeluaran, pendapatan, serta grafik inflasi BPS.</div>
             </div>
             <div class="lp-fp-syl-card">
-              <div class="flex items-center justify-between gap-2 mb-1">
-                <span class="badge badge-emerald">Kelas 12 · Akuntansi</span>
-                <span class="t-xs fw-8 c-muted">PDF Resmi + Video</span>
-              </div>
+              <div class="lp-fp-meta-line mb-1">Kelas 12, Akuntansi &amp; Global, PDF Resmi + Video</div>
               <div class="fw-8 t-sm c-ink">Persamaan Dasar, Jurnal Penyesuaian, Perusahaan Dagang &amp; Neraca Pembayaran</div>
               <div class="t-xs fw-6 c-sub mt-1">Termasuk panduan HPP, kertas kerja, dan lampiran review UTBK-SNBT.</div>
             </div>
@@ -781,8 +772,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         `,
       },
       tutor: {
-        badge: 'Pratinjau Read-Only · EkoTutor AI',
-        badgeClass: 'is-indigo',
+        badge: 'Pratinjau Read-Only, EkoTutor AI',
         title: 'Contoh Percakapan EkoTutor AI & Bank Soal HOTS',
         html: `
           <p class="lp-fp-intro">
@@ -796,10 +786,10 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
             <div class="lp-fp-msg is-ai">
               <div class="flex items-center gap-2 mb-1">
                 <img src="assets/img/raka-ekotutor-avatar.jpg" alt="Raka EkoTutor AI" width="24" height="24" class="lp-fp-ai-ava" />
-                <span class="lp-fp-who">EkoTutor AI · Mode Berpikir Mendalam</span>
+                <span class="lp-fp-who">EkoTutor AI, Mode Berpikir Mendalam</span>
               </div>
-              <p><b>Langkah 1 — Hitung masa terpakai:</b> 1 Okt &rarr; 31 Des = <b>3 bulan</b>.</p>
-              <p><b>Langkah 2 — Hitung nominal beban:</b> (3 / 12) &times; Rp12.000.000 = <b>Rp3.000.000</b>.</p>
+              <p><b>Masa terpakai:</b> 1 Okt &rarr; 31 Des = <b>3 bulan</b>.</p>
+              <p><b>Nominal beban:</b> (3 / 12) &times; Rp12.000.000 = <b>Rp3.000.000</b>.</p>
               <div class="lp-fp-journal">
                 <div><span>(D) Beban Sewa</span><b>Rp3.000.000</b></div>
                 <div><span>(K) Sewa Dibayar di Muka</span><b>Rp3.000.000</b></div>
@@ -807,18 +797,16 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
             </div>
           </div>
           <div class="lp-fp-note">
-            <i data-lucide="award" class="ic-xs"></i>
-            <span>Tersedia pula Bank Soal HOTS dengan <b>Mode Latihan</b> (pembahasan langsung) dan <b>Mode Tryout</b> (timer + estimasi skor IRT).</span>
+            Tersedia pula Bank Soal HOTS dengan <b>Mode Latihan</b> (pembahasan langsung) dan <b>Mode Tryout</b> (timer + estimasi skor IRT).
           </div>
         `,
       },
       accounting: {
-        badge: 'Pratinjau Read-Only · Siklus Akuntansi',
-        badgeClass: 'is-indigo',
+        badge: 'Pratinjau Read-Only, Siklus Akuntansi',
         title: 'Latihan Jurnal Penyesuaian & Keseimbangan Debit–Kredit',
         html: `
           <p class="lp-fp-intro">
-            Kuasai siklus akuntansi perusahaan jasa &amp; dagang Kelas 12 — mulai dari Persamaan Dasar Akuntansi, Jurnal Umum, Jurnal Penyesuaian, hingga Laporan Keuangan dan HPP.
+            Kuasai siklus akuntansi perusahaan jasa &amp; dagang Kelas 12, mulai dari Persamaan Dasar Akuntansi, Jurnal Umum, Jurnal Penyesuaian, hingga Laporan Keuangan dan HPP.
           </p>
           <div class="lp-fp-syl-card">
             <div class="fw-8 t-xs c-ink mb-2">Contoh Soal Penyesuaian Perlengkapan (31 Desember)</div>
@@ -829,14 +817,12 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
             </div>
           </div>
           <div class="lp-fp-note">
-            <i data-lucide="check-circle-2" class="ic-xs"></i>
-            <span>Perlengkapan terpakai = Rp2.000.000 &minus; Rp500.000 = <b>Rp1.500.000</b>. Setiap soal akuntansi dilengkapi pemeriksaan keseimbangan Debit &amp; Kredit.</span>
+            Perlengkapan terpakai = Rp2.000.000 &minus; Rp500.000 = <b>Rp1.500.000</b>. Setiap soal akuntansi dilengkapi pemeriksaan keseimbangan Debit &amp; Kredit.
           </div>
         `,
       },
       widget: {
-        badge: 'Pratinjau Read-Only · Widget Android',
-        badgeClass: 'is-emerald',
+        badge: 'Pratinjau Read-Only, Widget Android',
         title: 'Widget Layar Utama Android "Raka" (4 Ekspresi)',
         html: (() => {
           const dlCfg = window.EKOPUNCAK_DOWNLOADS || {};
@@ -866,8 +852,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
             </div>
           </div>
           <div class="lp-fp-note">
-            <i data-lucide="smartphone" class="ic-xs"></i>
-            <span>Unduh <b>${u.esc(androidFile)}</b> di bagian Unduh App untuk mengaktifkan Soluna 3D, Widget Raka &amp; Live Voice EkoTutor AI di HP Android.</span>
+            Unduh <b>${u.esc(androidFile)}</b> di bagian Unduh App untuk mengaktifkan Soluna 3D, Widget Raka &amp; Live Voice EkoTutor AI di HP Android.
           </div>
         `;
         })(),
@@ -891,34 +876,30 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       if (!ch) return;
       const vidCount = Array.isArray(ch.videos) && ch.videos.length ? ch.videos.length : 3;
       const qCount = (ch.quiz && ch.quiz.length) || 3;
-      const summary = ch.subtitle || ch.summary || ch.sub || 'Materi inti Ekonomi SMA Kurikulum Merdeka beserta latihan HOTS dan PDF buku paket resmi.';
+      const summary = cleanLandingCopy(ch.subtitle || ch.summary || ch.sub || 'Materi inti Ekonomi SMA Kurikulum Merdeka beserta latihan HOTS dan PDF buku paket resmi.');
       const rawPoints = Array.isArray(ch.key_points)
         ? ch.key_points
         : (Array.isArray(ch.keypoints) ? ch.keypoints : (Array.isArray(ch.objectives) ? ch.objectives : []));
       const points = rawPoints.slice(0, 4);
 
       openWithContent({
-        badge: `Pratinjau Silabus · Kelas ${ch.kelas}`,
-        badgeClass: ch.kelas === 12 ? 'is-emerald' : (ch.kelas === 11 ? 'is-indigo' : 'is-sky'),
-        title: ch.title || 'Detail Bab Ekonomi SMA',
+        badge: `Pratinjau Silabus, Kelas ${ch.kelas}`,
+        title: cleanLandingCopy(ch.title || 'Detail Bab Ekonomi SMA'),
         html: `
           <p class="lp-fp-intro">${u.esc(summary)}</p>
-          <div class="lp-fp-meta-pills">
-            <span class="lp-dl-pill is-emerald"><i data-lucide="play-circle" class="ic-xs"></i> ${vidCount} Video Kurasi</span>
-            <span class="lp-dl-pill is-indigo"><i data-lucide="help-circle" class="ic-xs"></i> ${qCount} Soal HOTS (A–E)</span>
-            <span class="lp-dl-pill is-slate"><i data-lucide="file-text" class="ic-xs"></i> PDF Buku Resmi &amp; Cheat Sheet</span>
-          </div>
+          <p class="lp-fp-meta-line">
+            ${vidCount} video kurasi, ${qCount} soal HOTS (A–E), PDF buku paket resmi &amp; Cheat Sheet.
+          </p>
           ${points.length ? `
             <div class="lp-fp-points">
               <div class="fw-8 t-xs c-ink mb-2">Poin Penting dalam Bab Ini:</div>
               <ul>
-                ${points.map((pt) => `<li>${u.esc(typeof pt === 'string' ? pt : (pt.title || pt.text || ''))}</li>`).join('')}
+                ${points.map((pt) => `<li>${u.esc(cleanLandingCopy(typeof pt === 'string' ? pt : (pt.title || pt.text || '')))}</li>`).join('')}
               </ul>
             </div>
           ` : `
             <div class="lp-fp-note">
-              <i data-lucide="book-open" class="ic-xs"></i>
-              <span>Daftar gratis untuk membaca PDF buku paket resmi bab ini, menonton video pembelajaran, dan berlatih soal HOTS bersama EkoTutor AI.</span>
+              Daftar gratis untuk membaca PDF buku paket resmi bab ini, menonton video pembelajaran, dan berlatih soal HOTS bersama EkoTutor AI.
             </div>
           `}
         `,
@@ -979,14 +960,137 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       (opts) => triggerLeaderboardFetch(opts)
     );
 
-    /* Touch-friendly pause on Marquee */
-    const marqueeEl = document.getElementById('lpMarqueeSection');
-    if (marqueeEl) {
-      marqueeEl.addEventListener('touchstart', () => marqueeEl.classList.add('is-paused'), { passive: true });
-      marqueeEl.addEventListener('touchend', () => {
-        setTimeout(() => marqueeEl.classList.remove('is-paused'), 1200);
-      }, { passive: true });
+    /* Real Product Screenshot Fallback (Shows Clean Path Notice Until PNG Is Placed) */
+    function initRealScreenshots() {
+      document.querySelectorAll('img[data-real-shot="1"]').forEach((img) => {
+        const frame = img.closest('.lp-shot-frame');
+        const fallback = frame ? frame.querySelector('.lp-shot-fallback') : null;
+        if (!fallback) return;
+
+        function showFallback() {
+          img.hidden = true;
+          fallback.hidden = false;
+        }
+        function showImage() {
+          img.hidden = false;
+          fallback.hidden = true;
+        }
+
+        img.addEventListener('error', showFallback);
+        img.addEventListener('load', () => {
+          if (img.naturalWidth > 0) showImage();
+          else showFallback();
+        });
+
+        if (img.complete) {
+          if (img.naturalWidth > 0) showImage();
+          else showFallback();
+        }
+      });
     }
+    initRealScreenshots();
+
+    /* Shared Sliding Pill Indicator for Accessible Tablists */
+    function attachSlidingTabPill(tablistEl) {
+      if (!tablistEl) return { update() {} };
+      const pill = tablistEl.querySelector('.lp-tab-pill');
+      if (!pill) return { update() {} };
+
+      tablistEl.classList.add('has-pill');
+      let initialized = false;
+
+      function update(instant = false) {
+        const activeBtn = tablistEl.querySelector('[role="tab"].is-active') || tablistEl.querySelector('[aria-selected="true"]');
+        if (!activeBtn) return;
+        const w = activeBtn.offsetWidth;
+        const h = activeBtn.offsetHeight;
+        if (!w || !h) return;
+        const x = activeBtn.offsetLeft;
+        const y = activeBtn.offsetTop;
+
+        const useInstant = Boolean(instant || !initialized || prefersReducedMotion());
+        if (useInstant) {
+          pill.classList.add('is-instant');
+        } else {
+          pill.classList.remove('is-instant');
+        }
+
+        pill.style.width = `${w}px`;
+        pill.style.height = `${h}px`;
+        pill.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+        pill.classList.add('is-ready');
+
+        if (useInstant) {
+          void pill.offsetWidth;
+          initialized = true;
+          if (!prefersReducedMotion()) {
+            requestAnimationFrame(() => pill.classList.remove('is-instant'));
+          }
+        }
+      }
+
+      if (typeof window.ResizeObserver === 'function') {
+        const ro = new ResizeObserver(() => update(true));
+        ro.observe(tablistEl);
+      } else {
+        window.addEventListener('resize', () => update(true), { passive: true });
+      }
+
+      if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === 'function') {
+        document.fonts.ready.then(() => update(true)).catch(() => {});
+      }
+
+      update(true);
+      return { update };
+    }
+
+    /* Unified App Download Platform Selector Tabs (Android / Desktop / iPhone & iPad) */
+    function initDownloadTabs() {
+      const tabsRoot = document.getElementById('lpDownloadTabs');
+      if (!tabsRoot) return;
+      const tablist = tabsRoot.querySelector('.lp-dl-tablist');
+      const tabBtns = Array.from(tabsRoot.querySelectorAll('[data-dl-tab]'));
+      const panels = Array.from(tabsRoot.querySelectorAll('[data-dl-panel]'));
+      const deviceStage = document.getElementById('lpDeviceStage');
+      if (!tabBtns.length || !panels.length) return;
+
+      const dlPill = attachSlidingTabPill(tablist);
+
+      function selectPlatform(key, instant = false) {
+        tabBtns.forEach((btn) => {
+          const active = btn.getAttribute('data-dl-tab') === key;
+          btn.classList.toggle('is-active', active);
+          btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        panels.forEach((panel) => {
+          panel.hidden = panel.getAttribute('data-dl-panel') !== key;
+        });
+        if (deviceStage) {
+          deviceStage.setAttribute('data-focus-device', key === 'desktop' ? 'desktop' : 'mobile');
+        }
+        dlPill.update(instant);
+      }
+
+      tabBtns.forEach((btn, idx) => {
+        btn.addEventListener('click', () => {
+          selectPlatform(btn.getAttribute('data-dl-tab'), false);
+        });
+        btn.addEventListener('keydown', (ev) => {
+          if (ev.key === 'ArrowRight' || ev.key === 'ArrowDown') {
+            ev.preventDefault();
+            const next = tabBtns[(idx + 1) % tabBtns.length];
+            selectPlatform(next.getAttribute('data-dl-tab'), false);
+            next.focus();
+          } else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowUp') {
+            ev.preventDefault();
+            const prev = tabBtns[(idx - 1 + tabBtns.length) % tabBtns.length];
+            selectPlatform(prev.getAttribute('data-dl-tab'), false);
+            prev.focus();
+          }
+        });
+      });
+    }
+    initDownloadTabs();
 
     // Hero Raka mascot & interactive 1-question HOTS demo
     const miniRoot = document.getElementById('lpMiniMountain');
@@ -994,6 +1098,122 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     const rakaImg = document.getElementById('lpRakaHeroImg');
     const rakaBubble = document.getElementById('lpRakaBubble');
     const rakaSpeech = document.getElementById('lpRakaSpeech');
+    let heroConfettiRafId = 0;
+
+    if (rakaImg) {
+      rakaImg.addEventListener('animationend', () => {
+        rakaImg.classList.remove('is-celebrate', 'is-shake');
+      });
+    }
+
+    function cancelHeroConfetti() {
+      if (heroConfettiRafId) {
+        cancelAnimationFrame(heroConfettiRafId);
+        heroConfettiRafId = 0;
+      }
+      const canvas = miniRoot ? miniRoot.querySelector('#lpDemoConfetti') : null;
+      if (canvas && canvas.getContext) {
+        const ctx = canvas.getContext('2d');
+        if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+        canvas.dataset.confettiState = 'idle';
+      }
+    }
+
+    function launchHeroConfetti() {
+      if (prefersReducedMotion() || !miniRoot) return;
+      const canvas = miniRoot.querySelector('#lpDemoConfetti');
+      if (!canvas || !canvas.getContext) return;
+
+      cancelHeroConfetti();
+
+      const rect = miniRoot.getBoundingClientRect();
+      const width = Math.max(1, Math.round(rect.width));
+      const height = Math.max(1, Math.round(rect.height));
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const palette = ['#0C7A59', '#48C79B', '#E5BD62'];
+      const count = 32;
+      const particles = Array.from({ length: count }, (_, idx) => {
+        const spread = (Math.random() - 0.5) * 7.2;
+        return {
+          x: width * (0.28 + Math.random() * 0.44),
+          y: height * (0.18 + Math.random() * 0.16),
+          vx: spread,
+          vy: -(3.4 + Math.random() * 4.4),
+          size: 5 + Math.random() * 4.5,
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 0.24,
+          color: palette[idx % palette.length],
+          shape: idx % 3 === 0 ? 'diamond' : 'rect',
+        };
+      });
+
+      const DURATION = 1100;
+      const startTime = performance.now();
+      canvas.dataset.confettiState = 'active';
+
+      function step(now) {
+        const elapsed = now - startTime;
+        ctx.clearRect(0, 0, width, height);
+
+        if (elapsed >= DURATION) {
+          heroConfettiRafId = 0;
+          canvas.dataset.confettiState = 'done';
+          return;
+        }
+
+        const fade = elapsed > DURATION - 300 ? Math.max(0, (DURATION - elapsed) / 300) : 1;
+        let visibleCount = 0;
+
+        for (let i = 0; i < particles.length; i += 1) {
+          const p = particles[i];
+          p.vy += 0.24;
+          p.vx *= 0.99;
+          p.x += p.vx;
+          p.y += p.vy;
+          p.rot += p.vrot;
+
+          if (p.y > height + 18) continue;
+          visibleCount += 1;
+
+          ctx.save();
+          ctx.globalAlpha = fade;
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          if (p.shape === 'diamond') {
+            const half = p.size * 0.6;
+            ctx.beginPath();
+            ctx.moveTo(0, -half);
+            ctx.lineTo(half, 0);
+            ctx.lineTo(0, half);
+            ctx.lineTo(-half, 0);
+            ctx.closePath();
+            ctx.fill();
+          } else {
+            ctx.fillRect(-p.size * 0.5, -p.size * 0.32, p.size, p.size * 0.64);
+          }
+          ctx.restore();
+        }
+
+        if (visibleCount === 0) {
+          ctx.clearRect(0, 0, width, height);
+          heroConfettiRafId = 0;
+          canvas.dataset.confettiState = 'done';
+          return;
+        }
+
+        heroConfettiRafId = requestAnimationFrame(step);
+      }
+
+      heroConfettiRafId = requestAnimationFrame(step);
+    }
 
     function updateRakaHeroState(state, message) {
       if (rakaSpeech && message) {
@@ -1014,15 +1234,15 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         }
         rakaImg.classList.remove('is-celebrate', 'is-shake');
         void rakaImg.offsetWidth;
-        if (state === 'correct') {
+        if (state === 'correct' && !prefersReducedMotion()) {
           rakaImg.classList.add('is-celebrate');
-        } else if (state === 'wrong') {
+        } else if (state === 'wrong' && !prefersReducedMotion()) {
           rakaImg.classList.add('is-shake');
         }
       }
     }
 
-    function spawnFloatingXp(anchorEl, text = '+50 XP') {
+    function spawnFloatingXp(anchorOrRect, text = '+50 XP') {
       if (!heroVisual || prefersReducedMotion()) return;
       const pill = document.createElement('span');
       pill.className = 'lp-xp-float-pill';
@@ -1032,9 +1252,12 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       const hostRect = heroVisual.getBoundingClientRect();
       let leftPx = hostRect.width * 0.5;
       let topPx = 76;
-      if (anchorEl && anchorEl.getBoundingClientRect) {
-        const rect = anchorEl.getBoundingClientRect();
-        leftPx = Math.max(54, Math.min(hostRect.width - 54, rect.left - hostRect.left + rect.width * 0.5));
+      const rect = anchorOrRect && typeof anchorOrRect.getBoundingClientRect === 'function'
+        ? anchorOrRect.getBoundingClientRect()
+        : anchorOrRect;
+
+      if (rect && typeof rect.left === 'number' && typeof rect.top === 'number') {
+        leftPx = Math.max(54, Math.min(hostRect.width - 54, rect.left - hostRect.left + (rect.width || 0) * 0.5));
         topPx = Math.max(24, rect.top - hostRect.top);
       }
 
@@ -1044,7 +1267,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
       setTimeout(() => {
         if (pill.parentNode) pill.parentNode.removeChild(pill);
-      }, 950);
+      }, 800);
     }
 
     function renderHeroHotsDemo(resetRaka = true) {
@@ -1057,29 +1280,25 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       }
 
       miniRoot.innerHTML = `
-        <div class="lp-preview-head">
-          <div class="flex items-center gap-2 flex-wrap">
-            <span class="badge badge-emerald"><i data-lucide="sparkles" class="ic-xs"></i> ${u.esc(item.badge)}</span>
-            <span class="badge badge-sky">${u.esc(item.topic)}</span>
-          </div>
-          <span class="badge badge-gold lp-demo-xp-badge${answered && answered.ok ? ' is-earned' : ''}">
-            <i data-lucide="zap" class="ic-xs"></i> +${item.xp} XP
-          </span>
+        <canvas class="lp-demo-confetti" id="lpDemoConfetti" aria-hidden="true" data-confetti-state="idle"></canvas>
+        <div class="lp-demo-meta-bar">
+          <span>${u.esc(item.badge)}, ${u.esc(item.topic)}</span>
+          <span class="lp-demo-meta-xp${answered && answered.ok ? ' is-earned' : ''}">+${item.xp} XP</span>
         </div>
 
         <div class="lp-mini-quiz">
-          <p class="t-sm fw-8 c-ink leading-snug mb-3">${u.esc(item.q)}</p>
+          <p class="lp-demo-q">${u.esc(item.q)}</p>
           <div id="lpMiniOpts" class="lp-demo-opts" role="group" aria-label="Pilihan jawaban soal HOTS">
             ${item.opts.map((opt, idx) => {
               let stateCls = '';
-              let iconHtml = '';
+              let markHtml = '';
               if (answered) {
                 if (idx === item.a) {
                   stateCls = ' correct';
-                  iconHtml = '<span class="lp-opt-check" aria-hidden="true"><i data-lucide="check-circle-2" class="ic-sm"></i></span>';
+                  markHtml = '<span class="fw-8 shrink-0" aria-hidden="true">✓</span>';
                 } else if (idx === answered.pick && !answered.ok) {
                   stateCls = ' wrong';
-                  iconHtml = '<span class="lp-opt-cross" aria-hidden="true"><i data-lucide="x-circle" class="ic-sm"></i></span>';
+                  markHtml = '<span class="fw-8 shrink-0" aria-hidden="true">×</span>';
                 } else {
                   stateCls = ' is-dim';
                 }
@@ -1093,7 +1312,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
                 >
                   <span class="lp-mini-key">${KEYS[idx]}</span>
                   <span class="flex-1">${u.esc(opt)}</span>
-                  ${iconHtml}
+                  ${markHtml}
                 </button>
               `;
             }).join('')}
@@ -1102,30 +1321,33 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           ${answered ? `
             <div class="lp-mini-feedback ${answered.ok ? 'is-ok' : 'is-hint'} mt-3" role="region" aria-label="Pembahasan soal HOTS">
               <div class="lp-demo-fb-head">
-                <span class="fw-9 t-xs">
-                  ${answered.ok
-                    ? '✅ Jawaban Benar! Kamu meraih +50 XP'
-                    : '💡 Belum Tepat — Jawaban yang benar adalah C (Elastis, Ed = 1,50)'}
-                </span>
+                ${answered.ok
+                  ? 'Jawaban Benar! Kamu meraih +50 XP'
+                  : 'Belum Tepat. Jawaban yang benar adalah C (Elastis, Ed = 1,50)'}
               </div>
+              ${answered.ok ? `
+                <div class="lp-demo-xp-progress" aria-label="Progres XP soal demo">
+                  <div class="lp-demo-xp-progress-meta">
+                    <span>Progres Gunung 1</span>
+                    <span>+50 / 50 XP</span>
+                  </div>
+                  <div class="lp-demo-xp-track">
+                    <span class="lp-demo-xp-fill${prefersReducedMotion() ? ' is-filled' : ''}" id="lpDemoXpFill"></span>
+                  </div>
+                </div>
+              ` : ''}
               <div class="lp-demo-steps-title">Pembahasan Langkah demi Langkah:</div>
-              <ol class="lp-demo-steps">
+              <ul class="lp-demo-steps">
                 ${item.steps.map((st) => `<li>${u.esc(st)}</li>`).join('')}
-              </ol>
+              </ul>
               <div class="lp-demo-actions">
-                <button type="button" class="btn btn-secondary btn-xs" id="lpDemoRetryBtn">
-                  <i data-lucide="rotate-ccw" class="ic-xs"></i> Coba Ulang
-                </button>
-                <a href="login.html?mode=register" class="btn btn-primary btn-xs lp-demo-save-cta">
-                  <span>Simpan Progres &amp; Mulai Gunung 1</span>
-                  <i data-lucide="arrow-right" class="ic-xs"></i>
-                </a>
+                <button type="button" class="btn btn-secondary btn-xs" id="lpDemoRetryBtn">Coba Ulang</button>
+                <a href="login.html?mode=register" class="btn btn-primary btn-xs lp-demo-save-cta">Simpan Progres &amp; Mulai Gunung 1</a>
               </div>
             </div>
           ` : `
             <div class="lp-demo-hint-foot">
-              <i data-lucide="mouse-pointer-click" class="ic-xs"></i>
-              <span>Pilih opsi A–E untuk lihat reaksi Raka &amp; pembahasan instan</span>
+              Pilih opsi A–E untuk lihat reaksi Raka dan pembahasan instan.
             </div>
           `}
         </div>
@@ -1138,6 +1360,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           if (demoAnswered) return;
           const pick = Number(btn.dataset.miniAns);
           const ok = pick === item.a;
+          const anchorRect = btn.getBoundingClientRect();
           demoAnswered = { pick, ok };
 
           try {
@@ -1156,98 +1379,72 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
           if (ok) {
             updateRakaHeroState('correct', item.rakaCorrect);
-            spawnFloatingXp(btn, `+${item.xp} XP`);
           } else {
             updateRakaHeroState('wrong', item.rakaEncourage);
           }
 
           renderHeroHotsDemo(false);
+
+          if (ok) {
+            launchHeroConfetti();
+            spawnFloatingXp(anchorRect, `+${item.xp} XP`);
+            const xpFill = miniRoot.querySelector('#lpDemoXpFill');
+            if (xpFill && !prefersReducedMotion()) {
+              requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                  xpFill.classList.add('is-filled');
+                });
+              });
+            }
+          }
         });
       });
 
       const retryBtn = miniRoot.querySelector('#lpDemoRetryBtn');
       if (retryBtn) {
         retryBtn.addEventListener('click', () => {
+          cancelHeroConfetti();
+          if (heroVisual) {
+            heroVisual.querySelectorAll('.lp-xp-float-pill').forEach((p) => p.remove());
+          }
           demoAnswered = null;
           renderHeroHotsDemo(true);
         });
       }
     }
 
-    // Curriculum explorer tabs (Kelas 10–12) & syllabus preview
+    // Curriculum explorer tabs (Kelas 10–12) with persistent sliding pill & clean book-index list
     const currRoot = document.getElementById('lpCurriculumRoot');
+    let currPillController = null;
+    let currListContainer = null;
+    let currTabBtns = [];
 
-    function formatLandingPosBadge(ch, idx) {
-      const rawPos = String(ch.pos_label || `Pos ${ch.chapter_order || idx + 1}`).trim();
-      if (/puncak/i.test(rawPos)) {
-        const numMatch = rawPos.match(/\d+/);
-        const posNum = numMatch ? numMatch[0] : (ch.pos_number || ch.chapter_order || idx + 1);
-        return `Puncak ${posNum} · Kelas ${ch.kelas}`;
-      }
-      return `${rawPos} · Kelas ${ch.kelas}`;
-    }
-
-    function renderCurriculumExplorer(opts = {}) {
-      if (!currRoot) return;
+    function renderCurriculumListOnly() {
+      if (!currListContainer) return;
       const allChapters = (EK.data && EK.data.chapters) || [];
       const chapters = allChapters.filter((c) => c.kelas === activeGradeTab);
       const isExpanded = Boolean(expandedGrades[activeGradeTab]);
       const hasOverflow = chapters.length > COLLAPSED_CHAPTER_LIMIT;
       const visibleChapters = hasOverflow && !isExpanded ? chapters.slice(0, COLLAPSED_CHAPTER_LIMIT) : chapters;
-      const fromTabSwitch = Boolean(opts.fromTabSwitch);
-      const fromExpand = Boolean(opts.fromExpand);
 
-      const count10 = allChapters.filter((c) => c.kelas === 10).length;
-      const count11 = allChapters.filter((c) => c.kelas === 11).length;
-      const count12 = allChapters.filter((c) => c.kelas === 12).length;
-
-      currRoot.innerHTML = `
-        <div class="lp-grade-tabs" role="tablist" aria-label="Pilih Jenjang Kurikulum Ekonomi SMA">
-          <button type="button" role="tab" aria-selected="${activeGradeTab === 10 ? 'true' : 'false'}" class="lp-grade-tab ${activeGradeTab === 10 ? 'active-10' : ''}" data-curr-tab="10">
-            <i data-lucide="compass" class="ic-sm"></i>
-            <span>Kelas 10 · Ekonomi Mikro &amp; Bank (${count10} Bab)</span>
-          </button>
-          <button type="button" role="tab" aria-selected="${activeGradeTab === 11 ? 'true' : 'false'}" class="lp-grade-tab ${activeGradeTab === 11 ? 'active-11' : ''}" data-curr-tab="11">
-            <i data-lucide="bar-chart-3" class="ic-sm"></i>
-            <span>Kelas 11 · Ekonomi Makro &amp; APBN (${count11} Bab)</span>
-          </button>
-          <button type="button" role="tab" aria-selected="${activeGradeTab === 12 ? 'true' : 'false'}" class="lp-grade-tab ${activeGradeTab === 12 ? 'active-12' : ''}" data-curr-tab="12">
-            <i data-lucide="scale" class="ic-sm"></i>
-            <span>Kelas 12 · Akuntansi &amp; Global (${count12} Bab)</span>
-          </button>
-        </div>
-
-        <div class="lp-curr-grid${fromTabSwitch ? ' is-tab-entering' : ''}" data-grade="${activeGradeTab}" data-count="${chapters.length}" data-visible-count="${visibleChapters.length}">
+      currListContainer.innerHTML = `
+        <div class="lp-curr-index" data-grade="${activeGradeTab}" data-count="${chapters.length}" data-visible-count="${visibleChapters.length}">
           ${visibleChapters.map((ch, idx) => {
-            const posBadgeText = formatLandingPosBadge(ch, idx);
+            const numText = String(idx + 1).padStart(2, '0');
             const vidCount = Array.isArray(ch.videos) && ch.videos.length ? ch.videos.length : 3;
             const qCount = (ch.quiz && ch.quiz.length) || 3;
-            const channelName = ch.primary_video_channel || 'EkoPuncak';
-            const newlyExpanded = fromExpand && idx >= COLLAPSED_CHAPTER_LIMIT;
-            const revealCls = (!fromTabSwitch && !fromExpand) ? ' lp-reveal' : (newlyExpanded ? ' is-newly-expanded' : '');
-            const delayMs = fromTabSwitch ? Math.min(idx, 5) * 35 : (newlyExpanded ? (idx - COLLAPSED_CHAPTER_LIMIT) * 45 : Math.min(idx, 5) * 65);
-            const animStyle = fromTabSwitch || newlyExpanded
-              ? `style="animation-delay:${delayMs}ms"`
-              : `style="--reveal-delay:${delayMs}ms"`;
+            const summary = cleanLandingCopy(ch.subtitle || ch.summary || ch.sub || '');
 
             return `
-            <article class="card lp-curr-card${revealCls}" ${animStyle}>
-              <div class="lp-curr-body">
-                <div class="lp-curr-card-head">
-                  <span class="badge ${u.gradeBadge(ch.kelas)} lp-curr-pos-badge">${u.esc(posBadgeText)}</span>
-                  <span class="badge t-green lp-curr-vid-badge"><i data-lucide="play-circle" class="ic-xs"></i><span>${vidCount} Video &amp; PDF</span></span>
-                </div>
-                <h3 class="h-card c-ink lp-curr-title">${u.esc(ch.title)}</h3>
-                <p class="t-xs fw-6 c-sub mt-1 leading-relaxed lp-curr-desc">${u.esc(ch.subtitle || ch.summary || ch.sub || '')}</p>
+            <article class="lp-curr-row">
+              <div class="lp-curr-num">${numText}</div>
+              <div class="lp-curr-row-main">
+                <h3 class="lp-curr-row-title">${u.esc(cleanLandingCopy(ch.title))}</h3>
+                ${summary ? `<p class="lp-curr-row-desc">${u.esc(summary)}</p>` : ''}
               </div>
-              <div class="lp-curr-foot">
-                <div class="lp-curr-meta-row">
-                  <span class="lp-curr-meta-left"><i data-lucide="help-circle" class="ic-xs"></i><span>${qCount} Soal HOTS (A–E)</span></span>
-                  <span class="lp-curr-meta-right" title="${u.esc(channelName)}">${u.esc(channelName)}</span>
-                </div>
-                <button type="button" class="btn btn-secondary btn-sm w-full lp-curr-btn" data-chapter-preview="${idx}">
-                  <i data-lucide="eye" class="ic-xs"></i><span>Pratinjau Silabus Bab</span>
-                </button>
+              <div class="lp-curr-row-right">
+                <span class="lp-curr-row-meta">${vidCount} video, ${qCount} soal HOTS</span>
+                <button type="button" class="lp-curr-preview-link" data-chapter-preview="${idx}">Pratinjau</button>
               </div>
             </article>
           `;
@@ -1257,25 +1454,13 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         ${hasOverflow ? `
           <div class="lp-curr-expand-wrap">
             <button type="button" class="lp-curr-expand-btn" id="lpCurrExpandBtn" aria-expanded="${isExpanded ? 'true' : 'false'}">
-              <span>${isExpanded ? 'Tampilkan Lebih Ringkas ↑' : `Lihat Semua Bab (${chapters.length} Bab) ↓`}</span>
+              ${isExpanded ? 'Tampilkan Lebih Ringkas ↑' : `Lihat Semua Bab (${chapters.length} Bab) ↓`}
             </button>
           </div>
         ` : ''}
       `;
 
-      u.icons(currRoot);
-      revealObserver.observe(currRoot);
-
-      currRoot.querySelectorAll('[data-curr-tab]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const nextGrade = Number(btn.dataset.currTab) || 10;
-          if (nextGrade === activeGradeTab) return;
-          activeGradeTab = nextGrade;
-          renderCurriculumExplorer({ fromTabSwitch: true });
-        });
-      });
-
-      currRoot.querySelectorAll('[data-chapter-preview]').forEach((btn) => {
+      currListContainer.querySelectorAll('[data-chapter-preview]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const idx = Number(btn.getAttribute('data-chapter-preview'));
           const ch = visibleChapters[idx];
@@ -1283,11 +1468,73 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         });
       });
 
-      currRoot.querySelector('#lpCurrExpandBtn')?.addEventListener('click', () => {
-        const nextExpanded = !expandedGrades[activeGradeTab];
-        expandedGrades[activeGradeTab] = nextExpanded;
-        renderCurriculumExplorer({ fromExpand: nextExpanded, fromTabSwitch: !nextExpanded });
+      currListContainer.querySelector('#lpCurrExpandBtn')?.addEventListener('click', () => {
+        expandedGrades[activeGradeTab] = !expandedGrades[activeGradeTab];
+        renderCurriculumListOnly();
       });
+    }
+
+    function renderCurriculumExplorer() {
+      if (!currRoot) return;
+      const allChapters = (EK.data && EK.data.chapters) || [];
+      const count10 = allChapters.filter((c) => c.kelas === 10).length;
+      const count11 = allChapters.filter((c) => c.kelas === 11).length;
+      const count12 = allChapters.filter((c) => c.kelas === 12).length;
+
+      currRoot.innerHTML = `
+        <div class="lp-grade-tabs" id="lpGradeTabs" role="tablist" aria-label="Pilih Jenjang Kurikulum Ekonomi SMA">
+          <span class="lp-tab-pill" aria-hidden="true"></span>
+          <button type="button" role="tab" aria-selected="${activeGradeTab === 10 ? 'true' : 'false'}" class="lp-grade-tab${activeGradeTab === 10 ? ' is-active' : ''}" data-curr-tab="10">
+            Kelas 10, Ekonomi Mikro (${count10} Bab)
+          </button>
+          <button type="button" role="tab" aria-selected="${activeGradeTab === 11 ? 'true' : 'false'}" class="lp-grade-tab${activeGradeTab === 11 ? ' is-active' : ''}" data-curr-tab="11">
+            Kelas 11, Ekonomi Makro (${count11} Bab)
+          </button>
+          <button type="button" role="tab" aria-selected="${activeGradeTab === 12 ? 'true' : 'false'}" class="lp-grade-tab${activeGradeTab === 12 ? ' is-active' : ''}" data-curr-tab="12">
+            Kelas 12, Akuntansi &amp; Global (${count12} Bab)
+          </button>
+        </div>
+        <div id="lpCurriculumList"></div>
+      `;
+
+      const tablistEl = currRoot.querySelector('#lpGradeTabs');
+      currListContainer = currRoot.querySelector('#lpCurriculumList');
+      currTabBtns = Array.from(currRoot.querySelectorAll('[data-curr-tab]'));
+      currPillController = attachSlidingTabPill(tablistEl);
+
+      function selectGrade(nextGrade) {
+        if (nextGrade === activeGradeTab) return;
+        activeGradeTab = nextGrade;
+        currTabBtns.forEach((b) => {
+          const isAct = Number(b.dataset.currTab) === activeGradeTab;
+          b.classList.toggle('is-active', isAct);
+          b.setAttribute('aria-selected', isAct ? 'true' : 'false');
+        });
+        if (currPillController) currPillController.update(false);
+        renderCurriculumListOnly();
+      }
+
+      currTabBtns.forEach((btn, idx) => {
+        btn.addEventListener('click', () => {
+          selectGrade(Number(btn.dataset.currTab) || 10);
+        });
+        btn.addEventListener('keydown', (ev) => {
+          if (ev.key === 'ArrowRight' || ev.key === 'ArrowDown') {
+            ev.preventDefault();
+            const next = currTabBtns[(idx + 1) % currTabBtns.length];
+            selectGrade(Number(next.dataset.currTab) || 10);
+            next.focus();
+          } else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowUp') {
+            ev.preventDefault();
+            const prev = currTabBtns[(idx - 1 + currTabBtns.length) % currTabBtns.length];
+            selectGrade(Number(prev.dataset.currTab) || 10);
+            prev.focus();
+          }
+        });
+      });
+
+      renderCurriculumListOnly();
+      revealObserver.observe(currRoot);
     }
 
     // Live public leaderboard (students only)
@@ -1346,19 +1593,13 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         return;
       }
 
-      const seasonLabel = (liveLbState.season && liveLbState.season.label) || getActiveSeasonMeta().label;
+      const seasonLabel = cleanLandingCopy((liveLbState.season && liveLbState.season.label) || getActiveSeasonMeta().label);
       const topRows = liveLbState.rows.slice(0, 3);
 
       const headerBar = `
         <div class="lp-lb-live-bar">
-          <div class="flex items-center gap-2 min-w-0">
-            <span class="lp-live-dot" aria-hidden="true"></span>
-            <span class="fw-8 t-xs c-ink truncate">${u.esc(seasonLabel)}</span>
-          </div>
-          <button type="button" class="lp-lb-refresh-btn" id="lpLbRefreshBtn" title="Perbarui klasemen live">
-            <i data-lucide="refresh-cw" class="ic-xs"></i>
-            <span>Live</span>
-          </button>
+          <span class="truncate">Live ${u.esc(seasonLabel)}</span>
+          <button type="button" class="lp-lb-refresh-btn" id="lpLbRefreshBtn" title="Perbarui klasemen live">Segarkan</button>
         </div>
       `;
 
@@ -1624,6 +1865,1001 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       });
     }
 
+    // Interactive 6-digit class code OTP simulation (Portal Guru card)
+    function initTeacherOtpDemo() {
+      const group = document.getElementById('lpOtpGroup');
+      const statusEl = document.getElementById('lpOtpStatus');
+      const fillBtn = document.getElementById('lpOtpFillBtn');
+      const resetBtn = document.getElementById('lpOtpResetBtn');
+      if (!group || !statusEl) return;
+
+      const boxes = Array.from(group.querySelectorAll('.lp-otp-box'));
+      if (boxes.length !== 6) return;
+
+      const TARGET_CODE = 'EKO24B';
+      const IDLE_MSG = 'Masukkan 6 karakter kode kelas untuk mencoba validasi langsung.';
+
+      function setIdleState() {
+        group.classList.remove('is-valid', 'is-error', 'is-shaking');
+        statusEl.classList.remove('is-valid', 'is-error');
+        statusEl.textContent = IDLE_MSG;
+        if (fillBtn) fillBtn.hidden = false;
+        if (resetBtn) resetBtn.hidden = true;
+      }
+
+      function readCode() {
+        return boxes.map((box) => box.value).join('');
+      }
+
+      function triggerShakeOnce() {
+        if (prefersReducedMotion()) return;
+        group.classList.remove('is-shaking');
+        void group.offsetWidth;
+        group.classList.add('is-shaking');
+      }
+
+      group.addEventListener('animationend', (ev) => {
+        if (ev.animationName === 'lpOtpShake') {
+          group.classList.remove('is-shaking');
+        }
+      });
+
+      function validateCode(code) {
+        if (code.length < boxes.length) {
+          setIdleState();
+          return;
+        }
+        if (code === TARGET_CODE) {
+          group.classList.remove('is-error', 'is-shaking');
+          group.classList.add('is-valid');
+          statusEl.classList.remove('is-error');
+          statusEl.classList.add('is-valid');
+          statusEl.textContent = 'Kode valid: Kelas XII IPS 2 (Simulasi Portal Guru)';
+          if (fillBtn) fillBtn.hidden = true;
+          if (resetBtn) resetBtn.hidden = false;
+        } else {
+          group.classList.remove('is-valid');
+          group.classList.add('is-error');
+          statusEl.classList.remove('is-valid');
+          statusEl.classList.add('is-error');
+          statusEl.textContent = 'Kode demo belum cocok. Coba masukkan EKO24B.';
+          if (fillBtn) fillBtn.hidden = false;
+          if (resetBtn) resetBtn.hidden = false;
+          triggerShakeOnce();
+        }
+      }
+
+      function fillFromString(raw, startIndex = 0) {
+        const cleaned = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+        if (!cleaned) return false;
+        let cursor = startIndex;
+        for (let i = 0; i < cleaned.length && cursor < boxes.length; i += 1) {
+          boxes[cursor].value = cleaned[i];
+          cursor += 1;
+        }
+        const nextFocus = Math.min(cursor, boxes.length - 1);
+        boxes[nextFocus].focus();
+        const code = readCode();
+        if (code.length === boxes.length) {
+          validateCode(code);
+        } else {
+          setIdleState();
+        }
+        return true;
+      }
+
+      boxes.forEach((box, idx) => {
+        box.addEventListener('focus', () => {
+          box.select();
+        });
+
+        box.addEventListener('input', () => {
+          const cleaned = String(box.value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+          if (!cleaned) {
+            box.value = '';
+            setIdleState();
+            return;
+          }
+          if (cleaned.length > 1) {
+            fillFromString(cleaned, idx);
+            return;
+          }
+          box.value = cleaned;
+          const code = readCode();
+          if (code.length === boxes.length) {
+            validateCode(code);
+          } else {
+            setIdleState();
+            if (idx < boxes.length - 1) {
+              boxes[idx + 1].focus();
+            }
+          }
+        });
+
+        box.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Backspace') {
+            ev.preventDefault();
+            if (box.value) {
+              box.value = '';
+            } else if (idx > 0) {
+              boxes[idx - 1].value = '';
+              boxes[idx - 1].focus();
+            }
+            setIdleState();
+          } else if (ev.key === 'Delete') {
+            ev.preventDefault();
+            box.value = '';
+            setIdleState();
+          } else if (ev.key === 'ArrowLeft') {
+            if (idx > 0) {
+              ev.preventDefault();
+              boxes[idx - 1].focus();
+            }
+          } else if (ev.key === 'ArrowRight') {
+            if (idx < boxes.length - 1) {
+              ev.preventDefault();
+              boxes[idx + 1].focus();
+            }
+          }
+        });
+
+        box.addEventListener('paste', (ev) => {
+          const pasted = (ev.clipboardData || window.clipboardData)?.getData('text') || '';
+          if (!pasted) return;
+          ev.preventDefault();
+          const cleaned = pasted.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, boxes.length);
+          boxes.forEach((b, i) => {
+            b.value = cleaned[i] || '';
+          });
+          const focusIdx = Math.min(cleaned.length, boxes.length - 1);
+          boxes[focusIdx].focus();
+          if (cleaned.length === boxes.length) {
+            validateCode(cleaned);
+          } else {
+            setIdleState();
+          }
+        });
+      });
+
+      if (fillBtn) {
+        fillBtn.addEventListener('click', () => {
+          boxes.forEach((b, i) => {
+            b.value = TARGET_CODE[i] || '';
+          });
+          boxes[boxes.length - 1].focus();
+          validateCode(TARGET_CODE);
+        });
+      }
+
+      if (resetBtn) {
+        resetBtn.addEventListener('click', () => {
+          boxes.forEach((b) => {
+            b.value = '';
+          });
+          setIdleState();
+          boxes[0].focus();
+        });
+      }
+    }
+
+    // Interactive 3D tilt and specular foil sheen for the single Liga Zenit collector card
+    function initZenitHoloCard() {
+      const stage = document.getElementById('lpZenitCardStage');
+      const card = document.getElementById('lpZenitCard');
+      if (!stage || !card) return;
+
+      const MAX_RX = 6.5;
+      const MAX_RY = 8;
+      let rafId = 0;
+      let pendingPoint = null;
+
+      function resetCard() {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        pendingPoint = null;
+        card.classList.remove('is-tilting');
+        card.style.setProperty('--rx', '0deg');
+        card.style.setProperty('--ry', '0deg');
+        card.style.setProperty('--mx', '50%');
+        card.style.setProperty('--my', '50%');
+        card.style.setProperty('--foil-o', '0');
+      }
+
+      function canTilt() {
+        if (prefersReducedMotion()) return false;
+        try {
+          return Boolean(
+            window.matchMedia &&
+            window.matchMedia('(hover: hover) and (pointer: fine)').matches
+          );
+        } catch (e) {
+          return false;
+        }
+      }
+
+      function applyPendingTilt() {
+        rafId = 0;
+        if (!pendingPoint || !canTilt()) {
+          resetCard();
+          return;
+        }
+        const rect = stage.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+
+        const nx = Math.max(0, Math.min(1, (pendingPoint.x - rect.left) / rect.width));
+        const ny = Math.max(0, Math.min(1, (pendingPoint.y - rect.top) / rect.height));
+        const rx = ((0.5 - ny) * 2 * MAX_RX).toFixed(2);
+        const ry = ((nx - 0.5) * 2 * MAX_RY).toFixed(2);
+        const mx = (nx * 100).toFixed(1);
+        const my = (ny * 100).toFixed(1);
+
+        card.classList.add('is-tilting');
+        card.style.setProperty('--rx', `${rx}deg`);
+        card.style.setProperty('--ry', `${ry}deg`);
+        card.style.setProperty('--mx', `${mx}%`);
+        card.style.setProperty('--my', `${my}%`);
+        card.style.setProperty('--foil-o', '0.22');
+      }
+
+      stage.addEventListener('pointermove', (ev) => {
+        if (ev.pointerType && ev.pointerType !== 'mouse' && ev.pointerType !== 'pen') return;
+        if (!canTilt()) return;
+        pendingPoint = { x: ev.clientX, y: ev.clientY };
+        if (!rafId && typeof window.requestAnimationFrame === 'function') {
+          rafId = requestAnimationFrame(applyPendingTilt);
+        } else if (!rafId) {
+          applyPendingTilt();
+        }
+      });
+
+      stage.addEventListener('pointerleave', resetCard);
+      stage.addEventListener('pointercancel', resetCard);
+
+      try {
+        const mql = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+        if (mql && typeof mql.addEventListener === 'function') {
+          mql.addEventListener('change', (ev) => {
+            if (ev.matches) resetCard();
+          });
+        }
+      } catch (e) {}
+
+      resetCard();
+    }
+
+    // Scroll-linked 27 Gunung expedition track (#alur)
+    function initMountainExpeditionTrack() {
+      const stage = document.getElementById('lpExpeditionStage');
+      const section = document.getElementById('alur');
+      const trailActive = document.getElementById('lpExpTrailActive');
+      const progressBadge = document.getElementById('lpExpProgressBadge');
+      const detailTitle = document.getElementById('lpExpDetailTitle');
+      const detailDesc = document.getElementById('lpExpDetailDesc');
+      if (!stage || !section || !trailActive) return;
+
+      const dots = Array.from(stage.querySelectorAll('[data-exp-dot]'));
+      const nodes = Array.from(stage.querySelectorAll('[data-exp-step]'));
+      if (!nodes.length) return;
+
+      const EXPEDITION_STEPS = [
+        {
+          threshold: 0.05,
+          targetT: 0.02,
+          title: 'Pos 1: Dasar Konsep',
+          desc: 'Pahami inti Kurikulum Merdeka Kelas 10–12 lewat ringkasan rumus terstruktur, buku paket Kemendikbudristek, dan video pilihan.',
+        },
+        {
+          threshold: 0.335,
+          targetT: 0.335,
+          title: 'Pos 2: Latihan HOTS',
+          desc: 'Asah ketajaman analisis dengan 840 soal 5 opsi (A–E), latihan jurnal penyesuaian akuntansi, serta Tryout IRT ber-timer.',
+        },
+        {
+          threshold: 0.685,
+          targetT: 0.685,
+          title: 'Pos 3: Bedah EkoTutor',
+          desc: 'Kirim foto soal kurva atau tanya lewat suara ke EkoTutor AI untuk membedah langkah hitung secara runtut sampai paham.',
+        },
+        {
+          threshold: 0.94,
+          targetT: 1,
+          title: 'Puncak: 27 Gunung',
+          desc: 'Tuntaskan 109 pos lintas kelas, kumpulkan 3 bintang per pos, catat rekor Speedrun, dan naik menuju kasta Liga Zenit.',
+        },
+      ];
+
+      let pathLen = 840;
+      try {
+        const measured = trailActive.getTotalLength();
+        if (Number.isFinite(measured) && measured > 0) {
+          pathLen = Math.ceil(measured);
+        }
+      } catch (e) {}
+
+      trailActive.style.strokeDasharray = `${pathLen}`;
+
+      let activeStep = 0;
+      let manualStep = null;
+      let manualScrollAnchor = 0;
+      let lastScrollT = 0;
+      let rafId = 0;
+
+      function computeScrollProgress() {
+        const rect = section.getBoundingClientRect();
+        const vh = window.innerHeight || 800;
+        const start = vh * 0.86;
+        const span = vh * 0.64 + Math.min(rect.height * 0.42, 340);
+        const raw = (start - rect.top) / Math.max(240, span);
+        return Math.max(0, Math.min(1, raw));
+      }
+
+      function stepFromProgress(t) {
+        let matched = 0;
+        for (let i = 0; i < EXPEDITION_STEPS.length; i += 1) {
+          if (t >= EXPEDITION_STEPS[i].threshold) matched = i;
+        }
+        return matched;
+      }
+
+      function applyTrackState(trailT, selectedIdx) {
+        const clampedT = Math.max(0, Math.min(1, trailT));
+        const reduced = prefersReducedMotion();
+        activeStep = Math.max(0, Math.min(EXPEDITION_STEPS.length - 1, selectedIdx));
+
+        if (reduced) {
+          trailActive.style.strokeDashoffset = '0';
+          stage.style.setProperty('--exp-shift-far', '0px');
+          stage.style.setProperty('--exp-shift-mid', '0px');
+        } else {
+          const offset = (pathLen * (1 - clampedT)).toFixed(2);
+          trailActive.style.strokeDashoffset = offset;
+          const shiftFar = ((clampedT - 0.5) * -12).toFixed(2);
+          const shiftMid = ((clampedT - 0.5) * 10).toFixed(2);
+          stage.style.setProperty('--exp-shift-far', `${shiftFar}px`);
+          stage.style.setProperty('--exp-shift-mid', `${shiftMid}px`);
+        }
+
+        dots.forEach((dot, idx) => {
+          const reached = reduced || idx === 0 || clampedT >= EXPEDITION_STEPS[idx].threshold || idx <= activeStep;
+          dot.classList.toggle('is-reached', reached);
+        });
+
+        nodes.forEach((btn, idx) => {
+          const isAct = idx === activeStep;
+          const reached = reduced || idx === 0 || clampedT >= EXPEDITION_STEPS[idx].threshold || idx <= activeStep;
+          btn.classList.toggle('is-active', isAct);
+          btn.classList.toggle('is-reached', reached);
+          btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
+        });
+
+        const stepMeta = EXPEDITION_STEPS[activeStep];
+        if (detailTitle) detailTitle.textContent = stepMeta.title;
+        if (detailDesc) detailDesc.textContent = stepMeta.desc;
+        if (progressBadge) progressBadge.textContent = `Tahap ${activeStep + 1} dari 4`;
+      }
+
+      function syncFromScroll() {
+        rafId = 0;
+        const scrollT = computeScrollProgress();
+        lastScrollT = scrollT;
+
+        if (manualStep !== null && Math.abs(scrollT - manualScrollAnchor) > 0.16) {
+          manualStep = null;
+        }
+
+        if (manualStep !== null) {
+          applyTrackState(EXPEDITION_STEPS[manualStep].targetT, manualStep);
+        } else {
+          applyTrackState(scrollT, stepFromProgress(scrollT));
+        }
+      }
+
+      function scheduleSync() {
+        if (rafId) return;
+        if (typeof window.requestAnimationFrame === 'function') {
+          rafId = requestAnimationFrame(syncFromScroll);
+        } else {
+          syncFromScroll();
+        }
+      }
+
+      function selectManualStep(idx) {
+        const safeIdx = Math.max(0, Math.min(EXPEDITION_STEPS.length - 1, idx));
+        manualStep = safeIdx;
+        manualScrollAnchor = lastScrollT;
+        applyTrackState(EXPEDITION_STEPS[safeIdx].targetT, safeIdx);
+      }
+
+      nodes.forEach((btn, idx) => {
+        btn.addEventListener('click', () => selectManualStep(idx));
+        btn.addEventListener('keydown', (ev) => {
+          if (ev.key === 'ArrowRight' || ev.key === 'ArrowDown') {
+            ev.preventDefault();
+            const nextIdx = (idx + 1) % nodes.length;
+            selectManualStep(nextIdx);
+            nodes[nextIdx].focus();
+          } else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowUp') {
+            ev.preventDefault();
+            const prevIdx = (idx - 1 + nodes.length) % nodes.length;
+            selectManualStep(prevIdx);
+            nodes[prevIdx].focus();
+          }
+        });
+      });
+
+      window.addEventListener('scroll', scheduleSync, { passive: true });
+      window.addEventListener('resize', scheduleSync, { passive: true });
+
+      try {
+        const mql = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+        if (mql && typeof mql.addEventListener === 'function') {
+          mql.addEventListener('change', () => syncFromScroll());
+        }
+      } catch (e) {}
+
+      syncFromScroll();
+    }
+
+    // Interactive microeconomics demand & price elasticity lab (#kurikulum)
+    function initEconCurveLab() {
+      const slider = document.getElementById('lpEconPriceSlider');
+      const priceLabel = document.getElementById('lpEconPriceLabel');
+      const qtyVal = document.getElementById('lpEconQtyVal');
+      const trVal = document.getElementById('lpEconTrVal');
+      const edVal = document.getElementById('lpEconEdVal');
+      const badgeEl = document.getElementById('lpEconBadge');
+      const insightEl = document.getElementById('lpEconInsight');
+      const trRect = document.getElementById('lpEconTrRect');
+      const trLabel = document.getElementById('lpEconTrLabel');
+      const guideH = document.getElementById('lpEconGuideH');
+      const guideV = document.getElementById('lpEconGuideV');
+      const pointEl = document.getElementById('lpEconPoint');
+      const tickP = document.getElementById('lpEconTickP');
+      const tickQ = document.getElementById('lpEconTickQ');
+      if (!slider) return;
+
+      const presets = Array.from(document.querySelectorAll('[data-econ-preset]'));
+      const fmtId = new Intl.NumberFormat('id-ID');
+
+      function updateEconLab(rawPrice) {
+        const p = Math.max(10, Math.min(50, Math.round(Number(rawPrice) || 30)));
+        const q = 60 - p;
+        const tr = p * q * 1000;
+        const ed = p / q;
+
+        const priceText = `Rp ${fmtId.format(p * 1000)}`;
+        const trText = `Rp ${fmtId.format(tr)}`;
+        const edText = ed.toFixed(2).replace('.', ',');
+
+        slider.value = String(p);
+        slider.setAttribute('aria-valuenow', String(p));
+        slider.setAttribute('aria-valuetext', priceText);
+
+        if (priceLabel) priceLabel.textContent = priceText;
+        if (qtyVal) qtyVal.textContent = `${q} unit`;
+        if (trVal) trVal.textContent = trText;
+        if (edVal) edVal.textContent = edText;
+
+        let statusText = 'Inelastis';
+        let statusCls = 'is-inelastic';
+        let insightText = 'Inelastis: kenaikan harga menaikkan total pendapatan karena penurunan kuantitas lebih kecil dari kenaikan harga.';
+
+        if (ed > 1.05) {
+          statusText = 'Elastis';
+          statusCls = 'is-elastic';
+          insightText = 'Elastis: kenaikan harga menurunkan total pendapatan karena konsumen peka terhadap perubahan harga.';
+        } else if (ed >= 0.95) {
+          statusText = 'Uniter';
+          statusCls = 'is-unitary';
+          insightText = 'Titik elastisitas uniter menghasilkan total pendapatan maksimum Rp 900.000.';
+        }
+
+        if (badgeEl) {
+          badgeEl.textContent = statusText;
+          badgeEl.classList.remove('is-inelastic', 'is-unitary', 'is-elastic');
+          badgeEl.classList.add(statusCls);
+        }
+        if (insightEl) insightEl.textContent = insightText;
+
+        presets.forEach((btn) => {
+          const matched = Number(btn.dataset.econPreset) === p;
+          btn.classList.toggle('is-active', matched);
+          btn.setAttribute('aria-pressed', matched ? 'true' : 'false');
+        });
+
+        const x = +(46 + (q / 60) * 290).toFixed(2);
+        const y = +(196 - (p / 60) * 174).toFixed(2);
+        const rectW = +(x - 46).toFixed(2);
+        const rectH = +(196 - y).toFixed(2);
+
+        if (trRect) {
+          trRect.setAttribute('y', String(y));
+          trRect.setAttribute('width', String(rectW));
+          trRect.setAttribute('height', String(rectH));
+        }
+        if (trLabel) {
+          trLabel.setAttribute('x', String(+(46 + rectW * 0.5).toFixed(2)));
+          trLabel.setAttribute('y', String(+(y + rectH * 0.5 + 4).toFixed(2)));
+        }
+        if (guideH) {
+          guideH.setAttribute('y1', String(y));
+          guideH.setAttribute('y2', String(y));
+          guideH.setAttribute('x2', String(x));
+        }
+        if (guideV) {
+          guideV.setAttribute('x1', String(x));
+          guideV.setAttribute('x2', String(x));
+          guideV.setAttribute('y1', String(y));
+        }
+        if (pointEl) {
+          pointEl.setAttribute('cx', String(x));
+          pointEl.setAttribute('cy', String(y));
+        }
+        if (tickP) {
+          tickP.setAttribute('y', String(+(y + 4).toFixed(2)));
+          tickP.textContent = String(p);
+        }
+        if (tickQ) {
+          tickQ.setAttribute('x', String(x));
+          tickQ.textContent = String(q);
+        }
+      }
+
+      slider.addEventListener('input', () => {
+        updateEconLab(slider.value);
+      });
+      slider.addEventListener('change', () => {
+        updateEconLab(slider.value);
+      });
+
+      presets.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          updateEconLab(btn.dataset.econPreset);
+        });
+      });
+
+      updateEconLab(slider.value || 30);
+    }
+
+    // EkoTutor AI live word-by-word streaming preview (#liga right column)
+    function initAiLiveStreaming() {
+      const demoRoot = document.getElementById('lpAiDemo');
+      const subEl = document.getElementById('lpAiDemoSub');
+      const qEl = document.getElementById('lpAiQuestion');
+      const textEl = document.getElementById('lpAiStreamText');
+      const resEl = document.getElementById('lpAiStreamResult');
+      if (!demoRoot || !textEl || !resEl) return;
+
+      const promptBtns = Array.from(demoRoot.querySelectorAll('[data-ai-prompt]'));
+      if (!promptBtns.length) return;
+
+      const AI_PROMPTS = {
+        elastisitas: {
+          sub: 'Mode Berpikir Mendalam, Kelas 10 (Elastisitas)',
+          question: 'Harga naik 20% dan jumlah diminta turun 30%. Bagaimana koefisien dan sifat elastisitasnya?',
+          text: 'Gunakan rumus Ed = %ΔQ dibagi %ΔP, yaitu 30% dibagi 20% sehingga diperoleh Ed = 1,50. Karena Ed lebih besar dari 1, permintaan bersifat elastis dan kenaikan harga justru menurunkan total pendapatan.',
+          result: 'Kesimpulan: Ed = 1,50 (Elastis, konsumen peka terhadap harga)',
+        },
+        inflasi: {
+          sub: 'Mode Berpikir Mendalam, Kelas 11 (Inflasi dan Moneter)',
+          question: 'Apa perbedaan utama inflasi dan deflasi, serta kebijakan Bank Indonesia untuk menanganinya?',
+          text: 'Inflasi adalah kenaikan harga umum secara terus-menerus yang menurunkan daya beli, sedangkan deflasi adalah penurunan harga umum yang menahan produksi. Bank Indonesia menahan inflasi dengan menaikkan BI-Rate dan operasi pasar terbuka.',
+          result: 'Kesimpulan: Inflasi ditahan moneter ketat, deflasi didorong moneter longgar',
+        },
+        jurnal: {
+          sub: 'Mode Berpikir Mendalam, Kelas 12 (Akuntansi Jasa)',
+          question: 'Saldo Perlengkapan Rp2.000.000 dan sisa akhir periode Rp500.000. Bagaimana jurnal penyesuaiannya?',
+          text: 'Hitung perlengkapan yang benar-benar terpakai selama periode berjalan: Rp2.000.000 dikurangi Rp500.000 sama dengan Rp1.500.000. Catat Beban Perlengkapan di sisi Debit Rp1.500.000 dan Perlengkapan di sisi Kredit Rp1.500.000.',
+          result: 'Kesimpulan: (D) Beban Perlengkapan Rp1.500.000, (K) Perlengkapan Rp1.500.000',
+        },
+      };
+
+      let streamTimer = 0;
+      let streamRunId = 0;
+
+      function cancelStream() {
+        if (streamTimer) {
+          window.clearTimeout(streamTimer);
+          streamTimer = 0;
+        }
+        streamRunId += 1;
+      }
+
+      function selectPrompt(key) {
+        const item = AI_PROMPTS[key];
+        if (!item) return;
+
+        cancelStream();
+        const myRun = streamRunId;
+
+        promptBtns.forEach((btn) => {
+          const isAct = btn.getAttribute('data-ai-prompt') === key;
+          btn.classList.toggle('is-active', isAct);
+          btn.setAttribute('aria-pressed', isAct ? 'true' : 'false');
+        });
+
+        if (subEl) subEl.textContent = item.sub;
+        if (qEl) qEl.textContent = item.question;
+
+        if (prefersReducedMotion()) {
+          textEl.textContent = item.text;
+          resEl.textContent = item.result;
+          resEl.style.opacity = '1';
+          demoRoot.dataset.streamState = 'done';
+          return;
+        }
+
+        const words = item.text.split(' ');
+        let idx = 0;
+        textEl.textContent = '';
+        resEl.textContent = item.result;
+        resEl.style.opacity = '0';
+        demoRoot.dataset.streamState = 'streaming';
+
+        function tick() {
+          if (myRun !== streamRunId) return;
+          idx += 1;
+          textEl.textContent = words.slice(0, idx).join(' ');
+          if (idx < words.length) {
+            streamTimer = window.setTimeout(tick, 32);
+          } else {
+            resEl.style.opacity = '1';
+            demoRoot.dataset.streamState = 'done';
+            streamTimer = 0;
+          }
+        }
+
+        tick();
+      }
+
+      demoRoot.dataset.streamState = 'idle';
+      promptBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          selectPrompt(btn.getAttribute('data-ai-prompt'));
+        });
+      });
+    }
+
+    // Subtle pointer spotlight for interactive desktop cards
+    function initPointerSpotlights() {
+      const cards = Array.from(document.querySelectorAll('.lp-spotlight-card'));
+      if (!cards.length) return;
+
+      function canSpotlight() {
+        if (prefersReducedMotion()) return false;
+        try {
+          return Boolean(
+            window.matchMedia &&
+            window.matchMedia('(hover: hover) and (pointer: fine)').matches
+          );
+        } catch (e) {
+          return false;
+        }
+      }
+
+      cards.forEach((card) => {
+        let rafId = 0;
+        let pending = null;
+
+        function clearSpotlight() {
+          if (rafId) {
+            cancelAnimationFrame(rafId);
+            rafId = 0;
+          }
+          pending = null;
+          card.style.setProperty('--spot-o', '0');
+        }
+
+        function applySpotlight() {
+          rafId = 0;
+          if (!pending || !canSpotlight()) {
+            clearSpotlight();
+            return;
+          }
+          const rect = card.getBoundingClientRect();
+          if (!rect.width || !rect.height) return;
+          const x = Math.round(pending.x - rect.left);
+          const y = Math.round(pending.y - rect.top);
+          card.style.setProperty('--spot-x', `${x}px`);
+          card.style.setProperty('--spot-y', `${y}px`);
+          card.style.setProperty('--spot-o', '1');
+        }
+
+        card.addEventListener('pointermove', (ev) => {
+          if (ev.pointerType && ev.pointerType !== 'mouse' && ev.pointerType !== 'pen') return;
+          if (!canSpotlight()) return;
+          pending = { x: ev.clientX, y: ev.clientY };
+          if (!rafId && typeof window.requestAnimationFrame === 'function') {
+            rafId = requestAnimationFrame(applySpotlight);
+          } else if (!rafId) {
+            applySpotlight();
+          }
+        });
+
+        card.addEventListener('pointerleave', clearSpotlight);
+        card.addEventListener('pointercancel', clearSpotlight);
+      });
+
+      try {
+        const mql = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+        if (mql && typeof mql.addEventListener === 'function') {
+          mql.addEventListener('change', (ev) => {
+            if (ev.matches) {
+              cards.forEach((c) => c.style.setProperty('--spot-o', '0'));
+            }
+          });
+        }
+      } catch (e) {}
+    }
+
+    // Apple-style interactive 3-item accordion & Laptop hardware showcase (#alur)
+    function initFlowAccordionShowcase() {
+      const showcase = document.getElementById('lpFlowShowcase');
+      if (!showcase) return;
+
+      const items = Array.from(showcase.querySelectorAll('[data-flow-acc]'));
+      const triggers = Array.from(showcase.querySelectorAll('[data-flow-trigger]'));
+      const slides = Array.from(showcase.querySelectorAll('[data-flow-slide]'));
+      const captionEl = document.getElementById('lpFlowCaption');
+      if (!items.length || !triggers.length || !slides.length) return;
+
+      const CAPTIONS = [
+        'Antarmuka asli EkoPuncak dengan peta 27 gunung yang tersinkron di Web, Desktop, dan Android.',
+        'Latihan Bank Soal HOTS dan verifikasi otomatis keseimbangan Debit dan Kredit pada Jurnal Penyesuaian.',
+        'Bedah soal foto & suara bersama EkoTutor AI plus 4 ekspresi Widget Raka di layar utama Android.',
+      ];
+
+      function activateItem(idx) {
+        const safeIdx = Math.max(0, Math.min(items.length - 1, idx));
+        items.forEach((item, i) => {
+          item.classList.toggle('is-open', i === safeIdx);
+        });
+        triggers.forEach((btn, i) => {
+          btn.setAttribute('aria-expanded', i === safeIdx ? 'true' : 'false');
+        });
+        slides.forEach((slide, i) => {
+          const active = i === safeIdx;
+          slide.classList.toggle('is-active', active);
+          slide.setAttribute('aria-hidden', active ? 'false' : 'true');
+        });
+        if (captionEl && CAPTIONS[safeIdx]) {
+          captionEl.textContent = CAPTIONS[safeIdx];
+        }
+      }
+
+      triggers.forEach((btn, idx) => {
+        btn.addEventListener('click', () => activateItem(idx));
+        btn.addEventListener('keydown', (ev) => {
+          if (ev.key === 'ArrowDown') {
+            ev.preventDefault();
+            const next = (idx + 1) % triggers.length;
+            activateItem(next);
+            triggers[next].focus();
+          } else if (ev.key === 'ArrowUp') {
+            ev.preventDefault();
+            const prev = (idx - 1 + triggers.length) % triggers.length;
+            activateItem(prev);
+            triggers[prev].focus();
+          }
+        });
+      });
+
+      activateItem(0);
+    }
+
+    // Scroll-reactive minimalist market ticker ("Bursa Ekonomi", JS rAF + translate3d)
+    function initMarketTicker() {
+      const viewport = document.getElementById('lpMarketTicker');
+      const rail = document.getElementById('lpMarketTickerRail');
+      if (!viewport || !rail) return;
+
+      const primaryTrack = rail.querySelector('[data-ticker-primary="1"]');
+      if (!primaryTrack) return;
+
+      const BASE_SPEED = -30; // calm leftward idle drift (px/s)
+      const MAX_SPEED = 190;  // capped scroll impulse (px/s)
+
+      let trackWidth = 0;
+      let offset = 0;
+      let currentVel = BASE_SPEED;
+      let scrollBoost = 0;
+      let lastScrollY = window.scrollY || 0;
+      let lastFrameTime = 0;
+      let rafId = 0;
+      let isPaused = false;
+      let isVisible = true;
+      let isReduced = prefersReducedMotion();
+
+      function clearClones() {
+        rail.querySelectorAll('[data-ticker-clone="1"]').forEach((node) => node.remove());
+      }
+
+      function stopLoop(reason) {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        lastFrameTime = 0;
+        viewport.dataset.tickerState = reason;
+      }
+
+      function syncTrackGeometry() {
+        if (isReduced) {
+          clearClones();
+          viewport.classList.add('is-reduced');
+          rail.style.transform = '';
+          viewport.dataset.tickerVel = '0';
+          stopLoop('reduced');
+          return;
+        }
+
+        viewport.classList.remove('is-reduced');
+        const measured = primaryTrack.getBoundingClientRect().width || primaryTrack.scrollWidth;
+        if (!measured || measured < 10) return;
+        trackWidth = measured;
+
+        const vpWidth = viewport.getBoundingClientRect().width || window.innerWidth || 1280;
+        const neededClones = Math.max(2, Math.ceil((vpWidth * 2) / trackWidth));
+        const existingClones = rail.querySelectorAll('[data-ticker-clone="1"]');
+
+        if (existingClones.length !== neededClones) {
+          clearClones();
+          const frag = document.createDocumentFragment();
+          for (let i = 0; i < neededClones; i += 1) {
+            const clone = primaryTrack.cloneNode(true);
+            clone.removeAttribute('data-ticker-primary');
+            clone.setAttribute('data-ticker-clone', '1');
+            clone.setAttribute('aria-hidden', 'true');
+            frag.appendChild(clone);
+          }
+          rail.appendChild(frag);
+        }
+
+        offset = ((offset % trackWidth) - trackWidth) % trackWidth;
+        rail.style.transform = `translate3d(${offset.toFixed(2)}px, 0, 0)`;
+        maybeStartLoop();
+      }
+
+      function step(now) {
+        rafId = 0;
+        if (isReduced || !isVisible || document.hidden) {
+          stopLoop(isReduced ? 'reduced' : 'paused-hidden');
+          return;
+        }
+
+        if (!lastFrameTime) lastFrameTime = now;
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
+        lastFrameTime = now;
+
+        // Exponential damping brings scroll boost back to calm idle speed smoothly
+        scrollBoost *= Math.exp(-5.5 * dt);
+        if (Math.abs(scrollBoost) < 0.25) scrollBoost = 0;
+
+        const targetVel = isPaused
+          ? 0
+          : Math.max(-MAX_SPEED, Math.min(MAX_SPEED, BASE_SPEED + scrollBoost));
+
+        const dampingRate = isPaused ? 9.5 : 7.0;
+        currentVel += (targetVel - currentVel) * (1 - Math.exp(-dampingRate * dt));
+        if (isPaused && Math.abs(currentVel) < 0.2) currentVel = 0;
+
+        if (trackWidth > 0 && currentVel !== 0) {
+          offset += currentVel * dt;
+          offset = ((offset % trackWidth) - trackWidth) % trackWidth;
+          rail.style.transform = `translate3d(${offset.toFixed(2)}px, 0, 0)`;
+        }
+
+        viewport.dataset.tickerVel = currentVel.toFixed(1);
+        viewport.dataset.tickerState = isPaused && currentVel === 0 ? 'paused-hover' : 'running';
+
+        rafId = requestAnimationFrame(step);
+      }
+
+      function maybeStartLoop() {
+        if (isReduced) {
+          stopLoop('reduced');
+          return;
+        }
+        if (!isVisible || document.hidden || !trackWidth) {
+          stopLoop('paused-hidden');
+          return;
+        }
+        if (!rafId && typeof window.requestAnimationFrame === 'function') {
+          lastFrameTime = 0;
+          viewport.dataset.tickerState = 'running';
+          rafId = requestAnimationFrame(step);
+        }
+      }
+
+      window.addEventListener('scroll', () => {
+        const y = window.scrollY || 0;
+        const dy = y - lastScrollY;
+        lastScrollY = y;
+        if (isReduced || !isVisible || document.hidden || isPaused || !dy) return;
+
+        // Scroll down (dy > 0) boosts left drift; scroll up (dy < 0) reverses rightward
+        scrollBoost = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, scrollBoost - dy * 3.2));
+      }, { passive: true });
+
+      viewport.addEventListener('pointerenter', () => {
+        isPaused = true;
+      });
+      viewport.addEventListener('pointerleave', () => {
+        isPaused = false;
+      });
+      viewport.addEventListener('focusin', () => {
+        isPaused = true;
+      });
+      viewport.addEventListener('focusout', () => {
+        isPaused = false;
+      });
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          stopLoop('paused-hidden');
+        } else {
+          lastScrollY = window.scrollY || 0;
+          scrollBoost = 0;
+          maybeStartLoop();
+        }
+      });
+
+      if (typeof window.IntersectionObserver === 'function') {
+        const io = new IntersectionObserver(
+          (entries) => {
+            const entry = entries[0];
+            if (!entry) return;
+            isVisible = entry.isIntersecting;
+            if (isVisible) {
+              lastScrollY = window.scrollY || 0;
+              maybeStartLoop();
+            } else {
+              scrollBoost = 0;
+              stopLoop('paused-offscreen');
+            }
+          },
+          { threshold: 0, rootMargin: '60px 0px' }
+        );
+        io.observe(viewport);
+      }
+
+      if (typeof window.ResizeObserver === 'function') {
+        const ro = new ResizeObserver(() => syncTrackGeometry());
+        ro.observe(viewport);
+        ro.observe(primaryTrack);
+      } else {
+        window.addEventListener('resize', () => syncTrackGeometry(), { passive: true });
+      }
+
+      if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === 'function') {
+        document.fonts.ready.then(() => syncTrackGeometry()).catch(() => {});
+      }
+
+      try {
+        const mql = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+        if (mql && typeof mql.addEventListener === 'function') {
+          mql.addEventListener('change', () => {
+            isReduced = prefersReducedMotion();
+            scrollBoost = 0;
+            currentVel = BASE_SPEED;
+            syncTrackGeometry();
+          });
+        }
+      } catch (e) {}
+
+      syncTrackGeometry();
+    }
+
+    initMarketTicker();
+    initFlowAccordionShowcase();
+    initMountainExpeditionTrack();
+    initEconCurveLab();
+    initAiLiveStreaming();
+    initPointerSpotlights();
+    initZenitHoloCard();
+    initTeacherOtpDemo();
     initReportModal();
     renderHeroHotsDemo(true);
     renderCurriculumExplorer();
