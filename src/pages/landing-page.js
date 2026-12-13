@@ -1430,14 +1430,12 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       currListContainer.innerHTML = `
         <div class="lp-curr-index" data-grade="${activeGradeTab}" data-count="${chapters.length}" data-visible-count="${visibleChapters.length}">
           ${visibleChapters.map((ch, idx) => {
-            const numText = String(idx + 1).padStart(2, '0');
             const vidCount = Array.isArray(ch.videos) && ch.videos.length ? ch.videos.length : 3;
             const qCount = (ch.quiz && ch.quiz.length) || 3;
             const summary = cleanLandingCopy(ch.subtitle || ch.summary || ch.sub || '');
 
             return `
             <article class="lp-curr-row">
-              <div class="lp-curr-num">${numText}</div>
               <div class="lp-curr-row-main">
                 <h3 class="lp-curr-row-title">${u.esc(cleanLandingCopy(ch.title))}</h3>
                 ${summary ? `<p class="lp-curr-row-desc">${u.esc(summary)}</p>` : ''}
@@ -2606,7 +2604,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       if (!items.length || !triggers.length || !slides.length) return;
 
       const CAPTIONS = [
-        'Antarmuka asli EkoPuncak dengan peta 27 gunung yang tersinkron di Web, Desktop, dan Android.',
+        'Dasbor utama EkoPuncak yang menampilkan target harian, peta misi, dan catatan capaian kelas.',
         'Latihan Bank Soal HOTS dan verifikasi otomatis keseimbangan Debit dan Kredit pada Jurnal Penyesuaian.',
         'Bedah soal foto & suara bersama EkoTutor AI plus 4 ekspresi Widget Raka di layar utama Android.',
       ];

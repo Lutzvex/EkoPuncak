@@ -38,23 +38,107 @@
   <meta name="twitter:image" content="https://www.ekopuncak.my.id/assets/img/og-ekopuncak.png" />
   <meta name="twitter:image:alt" content="EkoPuncak: Belajar Ekonomi SMA &amp; Bank Soal HOTS AI bersama Maskot Raka" />
 
-  <!-- Structured Data (SEO) -->
+  <!-- Structured Data (SEO @graph: Organization, WebSite, SoftwareApplication, FAQPage) -->
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
-      "@type": "WebApplication",
-      "name": "EkoPuncak",
-      "url": "https://www.ekopuncak.my.id/",
-      "image": "https://www.ekopuncak.my.id/assets/img/og-ekopuncak.png",
-      "applicationCategory": "EducationalApplication",
-      "operatingSystem": "Web, Windows, macOS, Linux, Android, iOS",
-      "inLanguage": "id",
-      "description": "Platform belajar Ekonomi SMA Kurikulum Merdeka Kelas 10–12 & UTBK-SNBT dengan gamifikasi Naik Gunung, Bank Soal HOTS, Buku Paket resmi, EkoTutor AI, dan Portal Guru.",
-      "offers": {
-        "@type": "Offer",
-        "price": "0",
-        "priceCurrency": "IDR"
-      }
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "https://ekopuncak.my.id/#organization",
+          "name": "EkoPuncak",
+          "url": "https://ekopuncak.my.id",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://ekopuncak.my.id/assets/img/og-ekopuncak.png"
+          },
+          "description": "Platform belajar Ekonomi SMA Kurikulum Merdeka Kelas 10 sampai 12, persiapan UTBK-SNBT, bimbingan EkoTutor AI, dan Portal Guru."
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://ekopuncak.my.id/#website",
+          "name": "EkoPuncak",
+          "url": "https://ekopuncak.my.id",
+          "inLanguage": "id-ID",
+          "publisher": {
+            "@id": "https://ekopuncak.my.id/#organization"
+          }
+        },
+        {
+          "@type": "SoftwareApplication",
+          "@id": "https://ekopuncak.my.id/#app",
+          "name": "EkoPuncak",
+          "applicationCategory": "EducationalApplication",
+          "operatingSystem": "Web, Android, Windows, macOS, Linux, iOS",
+          "softwareVersion": "1.5.5",
+          "url": "https://ekopuncak.my.id",
+          "inLanguage": "id-ID",
+          "screenshot": "https://ekopuncak.my.id/assets/img/ekopuncak-desktop.png",
+          "publisher": {
+            "@id": "https://ekopuncak.my.id/#organization"
+          },
+          "description": "Aplikasi belajar Ekonomi SMA Kurikulum Merdeka Kelas 10 sampai 12 dengan 32 bab, 27 gunung ekspedisi, 840 soal HOTS, EkoTutor AI, dan Portal Guru.",
+          "offers": {
+            "@type": "Offer",
+            "price": "0",
+            "priceCurrency": "IDR"
+          }
+        },
+        {
+          "@type": "FAQPage",
+          "@id": "https://ekopuncak.my.id/#faq",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "Bagaimana cara kerja Peta Naik Gunung & Pos Ekspedisi?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Setiap Pos Ekspedisi menyajikan kuis 5 opsi (A–E) anti-berulang sesuai jenjang Ekonomi SMA (Kelas 10–12). Raih skor minimal 60% untuk membuka Pos berikutnya, mengumpulkan 1–3 bintang, bonus XP, hadiah kosmetik, serta mencetak rekor Puncak dengan Speedrun Stopwatch."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Apa perbedaan Mode Latihan dan Mode Tryout di Bank Soal HOTS?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Mode Latihan langsung menampilkan kunci jawaban, rumus, grafik/tabel interaktif, serta pembahasan langkah demi langkah di setiap nomor. Mode Tryout dilengkapi timer hitung mundur dan estimasi skor IRT ala UTBK-SNBT, lalu membuka ulasan lengkap setelah sesi selesai."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Apa saja kemampuan EkoTutor AI?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "EkoTutor AI mendukung Mode Berpikir Mendalam untuk membedah soal hitungan dan siklus akuntansi, membaca foto soal atau dokumen, interaksi suara dua arah (Live Voice), kontrol Salin & Edit perintah, tombol Hentikan respons, serta Kalkulator Rumus interaktif."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Bagaimana sistem Kasta Liga Musiman bekerja?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Papan Peringkat Nasional dibagi menjadi 7 Kasta Liga berbasis XP Musim dari Perunggu (0 XP) hingga Zenit (40.000+ XP). Setiap awal bulan (tanggal 1, 00:00 WIB) dilakukan soft reset Season untuk kompetisi baru, sementara XP Total serta Level permanen tetap tersimpan utuh."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Bagaimana Guru menggunakan Portal Guru & Kode Kelas 6 Digit?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Masuk lewat tombol Portal Guru, buat kelas baru untuk mendapatkan Kode 6 Digit, lalu bagikan ke siswa agar bergabung di menu Kelas & Guru Saya. Guru dapat membuat tugas HOTS berbatas KKTP, mengumumkan info kelas, dan melihat rekap nilai siswa secara otomatis."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Apakah tersedia fitur terjemahan multi-bahasa & sinkronisasi lintas perangkat?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Ya! Di menu Pengaturan ke Bahasa Aplikasi, kamu bisa mengaktifkan Full Translate 27 Bahasa (termasuk RTL Arab) untuk antarmuka, materi, dan soal. Seluruh progres, tema terang/gelap, dan keamanan akun tersinkron otomatis lintas Web, Desktop, dan Mobile."
+              }
+            }
+          ]
+        }
+      ]
     }
   </script>
 
@@ -132,14 +216,14 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
   <link rel="stylesheet" href="assets/css/core-theme.css?v=9.5" />
   <link rel="stylesheet" href="assets/css/components-3d.css?v=6.2" />
   <link rel="stylesheet" href="assets/css/app-views.css?v=10.2" />
   <link rel="stylesheet" href="assets/css/landing-auth.css?v=11.0" />
   <link rel="stylesheet" href="assets/css/theme-system.css?v=10.2" />
-  <link rel="stylesheet" href="assets/css/landing-upgrade.css?v=10.7" />
+  <link rel="stylesheet" href="assets/css/landing-upgrade.css?v=10.8" />
 
   <script src="assets/vendor/lucide.min.js"></script>
   <script>
@@ -374,7 +458,7 @@
         <div class="lp-flow-head-copy">
           <h2 class="lp-sec-title" id="lpFlowTitle">Lihat Alur EkoPuncak Bekerja di Semua Layar</h2>
           <p class="lp-sec-sub">
-            Dari memilih bab, mengerjakan soal HOTS dan jurnal penyesuaian, hingga membedah hitungan dan memantau progres harian dalam satu aplikasi.
+            Setiap sesi disusun berjenjang: mulai dari peta konsep, simulasi ujian ber-timer, sampai bedah langkah hitung dan rekap harian.
           </p>
           <a href="login.html?mode=register" class="lp-text-cta">
             <span data-i18n="lp.heroCtaRegister">Daftar &amp; Mulai Mendaki</span>
@@ -423,19 +507,15 @@
 
         <div class="lp-exp-nodes" role="tablist" aria-label="Tahapan jalur ekspedisi 27 gunung">
           <button type="button" role="tab" aria-selected="true" class="lp-exp-node is-active is-reached" data-exp-step="0">
-            <span class="lp-exp-node-k">01</span>
             <span class="lp-exp-node-lbl">Pos 1: Dasar Konsep</span>
           </button>
           <button type="button" role="tab" aria-selected="false" class="lp-exp-node" data-exp-step="1">
-            <span class="lp-exp-node-k">02</span>
             <span class="lp-exp-node-lbl">Pos 2: Latihan HOTS</span>
           </button>
           <button type="button" role="tab" aria-selected="false" class="lp-exp-node" data-exp-step="2">
-            <span class="lp-exp-node-k">03</span>
             <span class="lp-exp-node-lbl">Pos 3: Bedah EkoTutor</span>
           </button>
           <button type="button" role="tab" aria-selected="false" class="lp-exp-node" data-exp-step="3">
-            <span class="lp-exp-node-k">04</span>
             <span class="lp-exp-node-lbl">Puncak: 27 Gunung</span>
           </button>
         </div>
@@ -469,7 +549,7 @@
             <div class="lp-flow-acc-panel" id="lpFlowPanel0" role="region" aria-labelledby="lpFlowTrigger0">
               <div class="lp-flow-acc-body">
                 <p class="lp-flow-row-desc">
-                  Ikuti jalur 27 gunung sesuai jenjang Kelas 10, 11, atau 12. Kumpulkan 1–3 bintang per pos, catat rekor Speedrun, dan buka puncak rahasia Mars.
+                  Tempuh rute ekspedisi sesuai jenjang Kelas 10, 11, atau 12. Raih 1–3 bintang di tiap pos, pecahkan rekor Speedrun, dan buka jalur rahasia Mars.
                 </p>
                 <button type="button" class="lp-inline-link" data-preview-modal="mountain">Lihat pratinjau peta gunung</button>
               </div>
@@ -495,7 +575,7 @@
             <div class="lp-flow-acc-panel" id="lpFlowPanel1" role="region" aria-labelledby="lpFlowTrigger1">
               <div class="lp-flow-acc-body">
                 <p class="lp-flow-row-desc">
-                  Berlatih 840 soal 5 opsi (A–E), Tryout IRT ber-timer, serta tabel jurnal penyesuaian Kelas 12 lengkap dengan pemeriksaan keseimbangan Debit dan Kredit.
+                  Uji ketajaman analisis lewat 840 butir pilihan ganda 5 opsi (A–E), simulasi Tryout IRT ber-timer, dan lembar keseimbangan Debit–Kredit untuk akuntansi jasa maupun dagang.
                 </p>
                 <button type="button" class="lp-inline-link" data-preview-modal="accounting">Lihat contoh jurnal penyesuaian</button>
               </div>
@@ -521,7 +601,7 @@
             <div class="lp-flow-acc-panel" id="lpFlowPanel2" role="region" aria-labelledby="lpFlowTrigger2">
               <div class="lp-flow-acc-body">
                 <p class="lp-flow-row-desc">
-                  Kirim foto soal atau tanya lewat suara ke EkoTutor AI, akses dukungan 27 bahasa, dan pantau target XP harian lewat Widget Raka Android yang tersinkron di Web dan Desktop.
+                  Unggah foto soal atau berdiskusi lewat suara, aktifkan antarmuka dalam 27 bahasa, lalu pantau target XP langsung dari Widget Raka di layar utama ponsel.
                 </p>
                 <button type="button" class="lp-inline-link" data-preview-modal="widget">Lihat 4 ekspresi Widget Raka</button>
               </div>
@@ -654,7 +734,7 @@
             </div>
           </div>
           <figcaption class="lp-shot-caption lp-laptop-caption" id="lpFlowCaption">
-            Antarmuka asli EkoPuncak dengan peta 27 gunung yang tersinkron di Web, Desktop, dan Android.
+            Dasbor utama EkoPuncak yang menampilkan target harian, peta misi, dan catatan capaian kelas.
           </figcaption>
         </figure>
       </div>
@@ -668,7 +748,7 @@
         <div class="lp-curr-head-copy lp-reveal">
           <h2 class="lp-sec-title">Eksplorasi Materi Ekonomi SMA Kelas 10, 11 &amp; 12</h2>
           <p class="lp-sec-sub">
-            Pilih jenjang kelasmu untuk menelusuri daftar bab dari Ekonomi Mikro, Makro dan APBN, hingga Siklus Akuntansi serta Ekonomi Internasional. Klik Pratinjau pada bab mana saja.
+            Telusuri peta silabus lengkap mulai dari kelangkaan, pasar dan inflasi, kebijakan fiskal, sampai laporan keuangan perusahaan. Buka tombol Pratinjau untuk melihat ringkasan setiap bab.
           </p>
         </div>
 
@@ -799,7 +879,7 @@
               <div class="min-w-0">
                 <h2 class="lp-col-title">Papan Peringkat Nasional &amp; Kasta Liga</h2>
                 <p class="lp-col-sub">
-                  Kumpulkan <b>XP Musim</b> dari ekspedisi gunung, latihan bab, dan Quiz Battle. Reset musim berjalan setiap tanggal 1 (00:00 WIB) sementara <b>XP Total dan Level permanen tetap utuh</b>.
+                  Raih <b>XP Musim</b> dari misi pendakian, latihan bab, dan Quiz Battle. Peringkat direset setiap tanggal 1 (00:00 WIB) sementara <b>XP Total dan Level permanen tetap tersimpan</b>.
                 </p>
               </div>
               <div class="lp-mascot-wrap lp-mascot-liga">
@@ -878,7 +958,7 @@
           <div class="lp-liga-col-body">
             <h2 class="lp-col-title">Stuck di Soal Hitungan? Bedah Cepat Bersama EkoTutor AI</h2>
             <p class="lp-col-sub">
-              Kirim foto soal kurva, pendapatan nasional, atau jurnal penyesuaian, atau diskusi dua arah lewat Live Voice. EkoTutor AI membedah rumus dan langkah kerjanya satu per satu, bukan sekadar memberi jawaban akhir.
+              Unggah foto grafik kurva, soal pendapatan nasional, atau neraca saldo, maupun berdiskusi dua arah lewat Live Voice. Setiap jawaban diurai rumus dan alur hitungnya tahap demi tahap.
             </p>
 
             <div class="lp-ai-mini-demo lp-spotlight-card" id="lpAiDemo" aria-label="Contoh tanya jawab interaktif EkoTutor AI">
@@ -918,7 +998,7 @@
               <div class="min-w-0">
                 <div class="lp-raka-inline-title">Bangun Streak Harian dan Tembus Liga Zenit</div>
                 <p class="lp-raka-inline-desc">
-                  Gratis mulai dengan Google 1-klik, sinkron otomatis di Web, Desktop, dan Android, serta terhubung ke tugas kelas 6 digit.
+                  Masuk instan dengan akun Google dalam sekali klik, lanjutkan latihan dari mana saja, dan hubungkan profilmu ke kelas sekolah kapan pun siap.
                 </p>
               </div>
             </div>
@@ -943,7 +1023,7 @@
           <div>
             <h2 class="lp-sec-title" id="lpTeacherTitle">Kelola Kelas &amp; Tugas Ekonomi Lebih Praktis di Portal Guru</h2>
             <p class="lp-sec-sub">
-              Dirancang untuk guru Ekonomi SMA agar manajemen rombel, penugasan HOTS, dan evaluasi ketuntasan belajar berjalan otomatis dalam satu dasbor.
+              Atur rombel, bagikan paket evaluasi berbatas tenggat, dan pantau ketuntasan siswa tanpa perlu merekap nilai secara manual di lembar terpisah.
             </p>
           </div>
           <div class="lp-teacher-cta-wrap">
@@ -1081,7 +1161,7 @@
               <div class="lp-teacher-card-copy">
                 <h3 class="lp-teacher-card-title">Tugas HOTS Siap Pakai</h3>
                 <p class="lp-teacher-card-desc">
-                  Bagikan paket soal HOTS Kurikulum Merdeka lengkap dengan tenggat pengerjaan, kunci jawaban, serta bantuan <b>EkoTutor AI Pendidik</b>.
+                  Susun paket latihan berbasis Kurikulum Merdeka lengkap dengan batas waktu, kunci pembahasan otomatis, serta asisten <b>EkoTutor AI Pendidik</b>.
                 </p>
               </div>
             </article>
@@ -1097,7 +1177,7 @@
       <div class="lp-sec-head lp-sec-head-left lp-reveal">
         <h2 class="lp-sec-title" id="lpTestiTitle">Apa Kata Siswa &amp; Guru Tentang EkoPuncak?</h2>
         <p class="lp-sec-sub">
-          Pengalaman siswa dan guru Ekonomi SMAN 24 Bandung belajar dan mengajar bersama EkoPuncak.
+          Catatan penggunaan nyata di kelas XII IPS SMAN 24 Bandung untuk pembelajaran harian dan persiapan UTBK.
         </p>
       </div>
 
@@ -1188,7 +1268,7 @@
       <div class="lp-sec-head lp-sec-head-left lp-reveal">
         <h2 class="lp-sec-title" id="lpDlTitle">Belajar Kapan Saja di Web, Desktop, Android &amp; iOS</h2>
         <p class="lp-sec-sub" id="lpDlSubtitle">
-          Pasang aplikasi resmi EkoPuncak di HP, Tablet, atau Laptop. Seluruh progres belajar dan streak otomatis tersinkronisasi di semua perangkat.
+          Pilih paket pemasangan sesuai perangkat yang paling sering kamu pakai. Riwayat nilai, catatan bab, dan streak harian ikut berpindah otomatis saat berganti layar.
         </p>
       </div>
 
@@ -1259,7 +1339,7 @@
               <span id="lpDlAndroidVerPill">v1.5.5</span>, <span id="lpDlAndroidMeta">~200 MB, Android 8.0+ (HP &amp; Tablet)</span>
             </p>
             <p class="lp-dl-panel-desc">
-              Unduh langsung <b>EkoPuncak.apk</b> untuk HP dan tablet Android. Mendukung penuh Pilihan Ganda Kompleks (multi-jawaban) di Mode Naik Gunung dan Bank HOTS, Tabel Benar/Salah acak stabil, navigasi nomor CBT otomatis hijau, Jalur Gunung Berliku, serta Widget Raka 4 ekspresi di layar utama.
+              Pasang berkas <b>EkoPuncak.apk</b> di ponsel maupun tablet Android. Mendukung Pilihan Ganda Kompleks multi-jawaban, Tabel Benar/Salah acak stabil, peta CBT interaktif, serta Widget Raka 4 ekspresi di layar beranda.
             </p>
             <div class="lp-dl-btn-group">
               <a
@@ -1289,7 +1369,7 @@
               <span class="lp-dl-detected-os lp-hidden" id="lpDlDetectedOsPill"></span>
             </p>
             <p class="lp-dl-panel-desc">
-              Pengalaman belajar layar lebar tanpa gangguan tab browser. Sinkron <b>v1.5.5</b> dengan dukungan penuh PGK multi-jawaban, Tabel Benar/Salah acak stabil, navigasi nomor CBT otomatis hijau, dan pembaruan otomatis via GitHub Releases.
+              Ruang belajar layar lebar yang bebas gangguan tab peramban. Rilis <b>v1.5.5</b> mendukung penuh evaluasi PGK multi-jawaban, mode fokus belajar, navigasi nomor CBT, dan pembaruan otomatis dari GitHub Releases.
             </p>
             <div class="lp-dl-desktop-actions">
               <div class="lp-dl-desktop-primary-label" id="lpDesktopPrimaryLabel">Unduh Installer Resmi:</div>
@@ -1706,7 +1786,7 @@
   <script src="src/components/avatar-studio.js?v=1.2"></script>
   <script src="src/components/avatar-with-frame.js?v=1.2"></script>
   <script src="src/core/state.js?v=10.5"></script>
-  <script src="src/pages/landing-page.js?v=2.2.0"></script>
+  <script src="src/pages/landing-page.js?v=2.3.0"></script>
   <script>
     (function () {
       if ('serviceWorker' in navigator && typeof navigator.serviceWorker.getRegistrations === 'function') {

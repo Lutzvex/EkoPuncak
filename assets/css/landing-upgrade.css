@@ -5,7 +5,7 @@
 html[data-public-theme-enabled="1"] {
   --font: 'IBM Plex Sans', 'Segoe UI', 'Roboto', system-ui, -apple-system, sans-serif;
   --font-sans: 'IBM Plex Sans', 'Segoe UI', 'Roboto', system-ui, -apple-system, sans-serif;
-  --font-display: 'Nunito', 'IBM Plex Sans', 'Segoe UI', 'Roboto', system-ui, sans-serif;
+  --font-display: 'Nunito', 'Segoe UI', 'Roboto', system-ui, sans-serif;
 
   --brand: #0C7A59;
   --brand-hover: #085E44;
@@ -54,6 +54,8 @@ html[data-public-theme-enabled="1"] {
 html[data-public-theme-enabled="1"][data-theme="dark"],
 html[data-public-theme-enabled="1"].dark {
   color-scheme: dark;
+  --font: 'IBM Plex Sans', 'Segoe UI', 'Roboto', system-ui, -apple-system, sans-serif;
+  --font-display: 'Nunito', 'Segoe UI', 'Roboto', system-ui, sans-serif;
 
   --brand: #0C7A59;
   --brand-hover: #085E44;
@@ -115,6 +117,29 @@ html[data-public-theme-enabled="1"] body {
   color: var(--text-primary);
   font-family: var(--font);
   overflow-x: clip;
+}
+
+html[data-public-theme-enabled="1"] :is(
+  h1,
+  h2,
+  h3,
+  h4,
+  .lp-hero-title,
+  .lp-sec-title,
+  .lp-col-title,
+  .lp-exp-title,
+  .lp-flow-acc-heading,
+  .lp-flow-acc-trigger,
+  .lp-econ-lab-title,
+  .lp-zenit-title,
+  .lp-teacher-card-title,
+  .lp-dl-panel-title,
+  .lp-dl-modal-title,
+  .lp-curr-row-title,
+  .lp-brand-name,
+  .lp-footer-brand-name
+) {
+  font-family: var(--font-display);
 }
 
 .lp-hidden {
@@ -1316,6 +1341,7 @@ html[data-theme="dark"] .lp-exp-dot.is-reached {
 .lp-exp-node {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
   min-height: 44px;
   padding: 8px 12px;
@@ -1325,7 +1351,7 @@ html[data-theme="dark"] .lp-exp-dot.is-reached {
   color: var(--text-secondary);
   font-size: 0.8rem;
   font-weight: 700;
-  text-align: left;
+  text-align: center;
   cursor: pointer;
   transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
 }
@@ -2355,7 +2381,7 @@ html[data-public-theme-enabled="1"] .lp-grade-tabs.has-pill .lp-grade-tab.is-act
 
 .lp-curr-row {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 16px;
   padding: 15px 20px;
@@ -4808,12 +4834,11 @@ html[data-theme="dark"] .lp-footer-contact-link:hover {
     border-left: none;
   }
   .lp-curr-row {
-    grid-template-columns: 32px minmax(0, 1fr);
-    gap: 8px 12px;
+    grid-template-columns: 1fr;
+    gap: 8px;
     padding: 14px 16px;
   }
   .lp-curr-row-right {
-    grid-column: 2;
     justify-content: space-between;
     margin-top: 4px;
   }
