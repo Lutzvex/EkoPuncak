@@ -880,6 +880,53 @@
   }
 
   // --------------------------------------------------------------------------
+  // 8b. Spotlight 3 Apple-Style Hardware Accordion Showcase
+  // --------------------------------------------------------------------------
+  function initSyncShowcaseAccordion() {
+    const stage = document.getElementById('lpSyncShowcase');
+    const accordion = document.getElementById('lpSyncAccordion');
+    if (!stage || !accordion) return;
+    const triggers = Array.from(accordion.querySelectorAll('.lp-sync-trigger[data-sync-target]'));
+    if (!triggers.length) return;
+
+    function activateView(targetKey, focusTrigger) {
+      stage.setAttribute('data-sync-view', targetKey);
+      triggers.forEach((btn) => {
+        const item = btn.closest('.lp-sync-item');
+        const isMatch = btn.getAttribute('data-sync-target') === targetKey;
+        if (item) item.classList.toggle('is-open', isMatch);
+        btn.setAttribute('aria-expanded', isMatch ? 'true' : 'false');
+        if (isMatch && focusTrigger) btn.focus();
+      });
+    }
+
+    triggers.forEach((btn, idx) => {
+      btn.addEventListener('click', () => {
+        const key = btn.getAttribute('data-sync-target') || 'sync';
+        activateView(key, false);
+      });
+
+      btn.addEventListener('keydown', (ev) => {
+        if (ev.key === 'ArrowDown') {
+          ev.preventDefault();
+          const nextBtn = triggers[(idx + 1) % triggers.length];
+          nextBtn.focus();
+        } else if (ev.key === 'ArrowUp') {
+          ev.preventDefault();
+          const prevBtn = triggers[(idx - 1 + triggers.length) % triggers.length];
+          prevBtn.focus();
+        } else if (ev.key === 'Home') {
+          ev.preventDefault();
+          triggers[0].focus();
+        } else if (ev.key === 'End') {
+          ev.preventDefault();
+          triggers[triggers.length - 1].focus();
+        }
+      });
+    });
+  }
+
+  // --------------------------------------------------------------------------
   // 9. Multi-Platform Download Hub Links & Interactive Platform Tabs
   // --------------------------------------------------------------------------
   function initDownloadLinks() {
@@ -914,7 +961,14 @@
     if (!layout) return;
     const tabs = Array.from(layout.querySelectorAll('[data-dl-tab]'));
     const panels = Array.from(layout.querySelectorAll('[data-dl-panel]'));
+    const captionEl = document.getElementById('lpDownloadCaption');
     if (!tabs.length || !panels.length) return;
+
+    const CAPTIONS = {
+      android: 'Tampilan asli beranda EkoPuncak di ponsel Android dengan kartu ekspedisi dan Check-in 7 Hari.',
+      desktop: 'Tampilan asli dasbor EkoPuncak di layar laptop untuk membaca grafik, bank soal, dan Mode Guru.',
+      web: 'Buka langsung lewat browser di HP maupun laptop. Progres akun selalu tersinkron otomatis.',
+    };
 
     function activateTab(key, focusTab) {
       layout.setAttribute('data-active-platform', key);
@@ -929,6 +983,9 @@
         const match = panel.getAttribute('data-dl-panel') === key;
         panel.hidden = !match;
       });
+      if (captionEl && CAPTIONS[key]) {
+        captionEl.textContent = CAPTIONS[key];
+      }
     }
 
     tabs.forEach((tab, idx) => {
@@ -1333,6 +1390,7 @@
     initThemeToggle();
     initMobileDrawer();
     initNavSpy();
+    initSyncShowcaseAccordion();
     initFaqAccordion();
     initInstallHelpAccordion();
     initReportModal();
