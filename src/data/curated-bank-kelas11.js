@@ -6896,6 +6896,1454 @@
         'Kesepakatan G20 menetapkan pajak efektif minimum 15% (hanya bagi korporasi global beromzet > EUR 750 juta, bukan UMKM) guna menciptakan keadilan perpajakan internasional.',
       ],
     },
+
+    // EKSPANSI FASE 3B-2: ZONA KRITIS KELAS 11 (48 Soal: #197 - #244)
+    {
+      "id": "k11-cur-197",
+      "conceptKey": "g11:bab7:pph-op-uu-hpp-status-k2-dua-lapisan",
+      "grade": 11,
+      "chapter": "Bab 7: Perpajakan & Sistem Fiskal Indonesia",
+      "subchapter_code": "11.05.02",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XI Kemendikbudristek (Bab 7: Penghitungan PPh Pasal 21 UU HPP)",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Pak Hendra berstatus menikah dengan 2 orang anak tanggungan (K/2) dan memiliki penghasilan neto sebesar Rp187.500.000 per tahun. Dengan PTKP wajib pajak pribadi Rp54.000.000, tambahan kawin Rp4.500.000, dan tambahan per tanggungan Rp4.500.000, berapakah PPh terutang Pak Hendra per tahun berdasarkan tarif progresif UU HPP (5% sampai Rp60 juta; 15% di atas Rp60 juta sampai Rp250 juta)?",
+      "media": {
+        "type": "table",
+        "title": "Ringkasan Data Penghasilan & Tarif PPh OP (UU HPP)",
+        "caption": "Hitung PKP = Penghasilan Neto - PTKP, lalu terapkan tarif berlapis.",
+        "headers": [
+          "Komponen",
+          "Nilai"
+        ],
+        "rows": [
+          [
+            "Penghasilan Neto Setahun",
+            "Rp187.500.000"
+          ],
+          [
+            "Status Wajib Pajak",
+            "K/2 (PTKP = Rp67.500.000)"
+          ],
+          [
+            "Lapisan Tarif UU HPP",
+            "5% (s.d. Rp60 jt); 15% (>Rp60 jt - Rp250 jt)"
+          ]
+        ]
+      },
+      "options": [
+        "Rp12.000.000 per tahun (Rp1.000.000 per bulan)",
+        "Rp18.000.000 per tahun (Rp1.500.000 per bulan)",
+        "Rp6.000.000 per tahun (Rp500.000 per bulan)",
+        "Rp13.000.000 per tahun (Rp1.083.333 per bulan)",
+        "Rp10.500.000 per tahun (Rp875.000 per bulan)"
+      ],
+      "answerIndex": 0,
+      "formulaHint": "PTKP K/2 = Rp54 jt + Rp4,5 jt + (2 x Rp4,5 jt) = Rp67,5 jt. PKP = Neto - PTKP, lalu hitung pajak bertingkat per lapisan.",
+      "solution": [
+        "Hitung PTKP status K/2: Rp54.000.000 + Rp4.500.000 + Rp9.000.000 = Rp67.500.000.",
+        "Hitung Penghasilan Kena Pajak (PKP): Rp187.500.000 - Rp67.500.000 = Rp120.000.000.",
+        "Terapkan tarif progresif UU HPP: Lapisan I (5% x Rp60.000.000 = Rp3.000.000) + Lapisan II (15% x Rp60.000.000 = Rp9.000.000) = Rp12.000.000 per tahun."
+      ]
+    },
+    {
+      "id": "k11-cur-198",
+      "conceptKey": "g11:bab7:pph-op-uu-hpp-tiga-lapisan-tarif-25-persen",
+      "grade": 11,
+      "chapter": "Bab 7: Perpajakan & Sistem Fiskal Indonesia",
+      "subchapter_code": "11.05.02",
+      "sourceType": "arsip_internet",
+      "sourceLabel": "Arsip UTBK-SNBT Ekonomi - Penghitungan PPh Progresif 3 Lapisan UU HPP",
+      "source_url": "https://snpmb.bppp.kemdikbud.go.id",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C4",
+      "prompt": "Seorang konsultan lajang tanpa tanggungan (TK/0, PTKP Rp54.000.000) memperoleh penghasilan neto sebesar Rp354.000.000 dalam setahun. Dengan lapisan tarif UU HPP sebesar 5% (0 - Rp60 juta), 15% (>Rp60 juta - Rp250 juta), dan 25% (>Rp250 juta - Rp500 juta), berapakah total PPh Orang Pribadi yang harus dibayar konsultan tersebut?",
+      "options": [
+        "Rp75.000.000",
+        "Rp44.000.000",
+        "Rp45.000.000",
+        "Rp39.000.000",
+        "Rp57.500.000"
+      ],
+      "answerIndex": 1,
+      "formulaHint": "PKP = Rp354 jt - Rp54 jt = Rp300 jt. Pecah PKP ke 3 lapisan: Rp60 jt (5%), Rp190 jt (15%), dan sisa Rp50 jt (25%).",
+      "solution": [
+        "Hitung PKP = Rp354.000.000 - Rp54.000.000 = Rp300.000.000.",
+        "Lapisan I (5% x Rp60.000.000) = Rp3.000.000; Lapisan II (15% x Rp190.000.000) = Rp28.500.000; Lapisan III (25% x Rp50.000.000) = Rp12.500.000.",
+        "Total PPh terutang = Rp3.000.000 + Rp28.500.000 + Rp12.500.000 = Rp44.000.000."
+      ]
+    },
+    {
+      "id": "k11-cur-199",
+      "conceptKey": "g11:bab7:pph-21-batas-maksimum-biaya-jabatan-status-k1",
+      "grade": 11,
+      "chapter": "Bab 7: Perpajakan & Sistem Fiskal Indonesia",
+      "subchapter_code": "11.05.02",
+      "sourceType": "adaptif_ai",
+      "sourceLabel": "Adaptif AI - Penghitungan PPh 21 dengan Plafon Biaya Jabatan",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C4",
+      "prompt": "Bu Ratna (status menikah dengan 1 anak / K/1, PTKP Rp63.000.000) bekerja sebagai manajer dengan gaji bruto Rp12.000.000/bulan. Ia membayar iuran pensiun sendiri Rp200.000/bulan dan berhak atas pengurang biaya jabatan sebesar 5% dari gaji bruto dengan batas maksimal Rp500.000/bulan. Berapakah PPh Pasal 21 terutang Bu Ratna dalam setahun berdasarkan tarif UU HPP?",
+      "options": [
+        "Rp4.710.000 per tahun",
+        "Rp6.750.000 per tahun",
+        "Rp4.890.000 per tahun",
+        "Rp3.630.000 per tahun",
+        "Rp5.190.000 per tahun"
+      ],
+      "answerIndex": 2,
+      "formulaHint": "Cek batas biaya jabatan: 5% x Rp12 jt = Rp600.000, tetapi dibatasi maksimal Rp500.000/bulan. Hitung neto setahun, kurangi PTKP K/1, lalu terapkan tarif UU HPP.",
+      "solution": [
+        "Biaya jabatan = min(5% x Rp12.000.000; Rp500.000) = Rp500.000/bulan. Pengurang total/bulan = Rp500.000 + Rp200.000 = Rp700.000.",
+        "Penghasilan neto/bulan = Rp12.000.000 - Rp700.000 = Rp11.300.000 -> Neto setahun = 12 x Rp11.300.000 = Rp135.600.000.",
+        "PKP = Rp135.600.000 - Rp63.000.000 = Rp72.600.000. PPh terutang = (5% x Rp60.000.000) + (15% x Rp12.600.000) = Rp3.000.000 + Rp1.890.000 = Rp4.890.000/tahun."
+      ]
+    },
+    {
+      "id": "k11-cur-200",
+      "conceptKey": "g11:bab7:pph-uu-hpp-evaluasi-perluasan-bracket-keadilan-vertikal",
+      "grade": 11,
+      "chapter": "Bab 7: Perpajakan & Sistem Fiskal Indonesia",
+      "subchapter_code": "11.05.02",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XI Kemendikbudristek (Bab 7: Reformasi Tarif Progresif UU HPP)",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C5",
+      "prompt": "Melalui UU Harmonisasi Peraturan Perpajakan (UU HPP), pemerintah memperluas batas lapisan tarif 5% dari semula Rp50 juta menjadi Rp60 juta sekaligus menambah lapisan tarif baru 35% bagi PKP di atas Rp5 miliar. Evaluasi dampak reformasi struktur lapisan tarif tersebut terhadap asas keadilan perpajakan adalah...",
+      "options": [
+        "Menambah beban pajak kelompok pekerja berpenghasilan menengah ke bawah karena batas tarif 5% dipersempit",
+        "Mengubah sistem PPh Orang Pribadi Indonesia dari tarif progresif menjadi tarif degresif",
+        "Menghapus kewajiban pelaporan SPT tahunan bagi seluruh wajib pajak berpenghasilan di atas Rp5 miliar",
+        "Meningkatkan keadilan vertikal: meringankan beban pajak kelompok berpenghasilan menengah-bawah melalui pelebaran lapisan 5% sekaligus menaikkan kontribusi wajib pajak super kaya pada lapisan 35%",
+        "Menyamakan persentase potongan pajak semua warga negara tanpa mempertimbangkan kemampuan membayar"
+      ],
+      "answerIndex": 3,
+      "formulaHint": "Keadilan vertikal (ability to pay) = semakin tinggi kemampuan ekonomis, semakin tinggi porsi kontribusi pajak; pelebaran lapisan 5% meringankan pekerja menengah.",
+      "solution": [
+        "Melebarkan batas tarif 5% hingga Rp60 juta membuat tambahan Rp10 juta PKP pekerja kelas menengah tidak lagi kena tarif 15%, sehingga menghemat pajak Rp1.000.000/tahun.",
+        "Penambahan lapisan 35% di atas Rp5 miliar memperkuat sifat progresif pajak sesuai asas daya pikul (ability to pay) bagi wajib pajak berpenghasilan sangat tinggi."
+      ]
+    },
+    {
+      "id": "k11-cur-201",
+      "conceptKey": "g11:bab7:pbb-p2-hitung-njop-njoptkp-njkp-tarif-daerah",
+      "grade": 11,
+      "chapter": "Bab 7: Perpajakan & Sistem Fiskal Indonesia",
+      "subchapter_code": "11.05.03",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XI Kemendikbudristek (Bab 7: Penghitungan PBB-P2)",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Pak Darto memiliki sebidang tanah seluas 300 m² dengan NJOP Rp1.500.000/m² dan bangunan seluas 150 m² dengan NJOP Rp2.000.000/m². Berdasarkan Perda kabupaten setempat, NJOPTKP ditetapkan Rp15.000.000, persentase dasar pengenaan (NJKP) sebesar 40%, dan tarif PBB-P2 sebesar 0,2%. Berapakah PBB-P2 yang harus dibayar Pak Darto dalam satu tahun?",
+      "media": {
+        "type": "table",
+        "title": "Rincian Objek PBB-P2 Milik Pak Darto",
+        "caption": "NJOPTKP = Rp15.000.000; NJKP = 40%; Tarif PBB-P2 = 0,2%.",
+        "headers": [
+          "Objek Pajak",
+          "Luas",
+          "NJOP per m²"
+        ],
+        "rows": [
+          [
+            "Tanah / Bumi",
+            "300 m²",
+            "Rp1.500.000"
+          ],
+          [
+            "Bangunan",
+            "150 m²",
+            "Rp2.000.000"
+          ]
+        ]
+      },
+      "options": [
+        "Rp1.470.000",
+        "Rp1.500.000",
+        "Rp600.000",
+        "Rp294.000",
+        "Rp588.000"
+      ],
+      "answerIndex": 4,
+      "formulaHint": "PBB-P2 = Tarif x NJKP% x (NJOP Total - NJOPTKP). Hitung dulu NJOP Tanah + NJOP Bangunan.",
+      "solution": [
+        "NJOP Tanah = 300 x Rp1.500.000 = Rp450.000.000; NJOP Bangunan = 150 x Rp2.000.000 = Rp300.000.000 -> Total NJOP = Rp750.000.000.",
+        "NJOP Kena Pajak = Rp750.000.000 - Rp15.000.000 = Rp735.000.000.",
+        "NJKP (40%) = 40% x Rp735.000.000 = Rp294.000.000 -> PBB-P2 terutang = 0,2% x Rp294.000.000 = Rp588.000."
+      ]
+    },
+    {
+      "id": "k11-cur-202",
+      "conceptKey": "g11:bab7:ppn-11-mekanisme-pajak-keluaran-vs-pajak-masukan",
+      "grade": 11,
+      "chapter": "Bab 7: Perpajakan & Sistem Fiskal Indonesia",
+      "subchapter_code": "11.05.03",
+      "sourceType": "arsip_internet",
+      "sourceLabel": "Arsip UTBK-SNBT Ekonomi - Mekanisme Pengkreditan PPN 11%",
+      "source_url": "https://snpmb.bppp.kemdikbud.go.id",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "PT Sinar Furnitur (Pengusaha Kena Pajak) pada bulan Oktober membeli bahan baku kayu olahan kena PPN senilai Rp250.000.000 (belum termasuk PPN) dan menjual seluruh produk mebel jadi senilai Rp400.000.000 (belum termasuk PPN). Dengan tarif PPN 11%, berapakah status dan nominal PPN yang wajib disetorkan PT Sinar Furnitur ke kas negara?",
+      "options": [
+        "PPN Kurang Bayar sebesar Rp16.500.000 (Pajak Keluaran Rp44.000.000 dikurangi Pajak Masukan Rp27.500.000)",
+        "PPN Kurang Bayar sebesar Rp44.000.000 karena Pajak Masukan tidak pernah dapat dikreditkan",
+        "PPN Lebih Bayar sebesar Rp16.500.000 sehingga perusahaan meminta restitusi ke negara",
+        "PPN Kurang Bayar sebesar Rp27.500.000 berdasarkan nilai pembelian bahan baku kayu",
+        "PPN Kurang Bayar sebesar Rp71.500.000 karena Pajak Keluaran dan Pajak Masukan dijumlahkan"
+      ],
+      "answerIndex": 0,
+      "formulaHint": "PPN Disetor = Pajak Keluaran (11% x Penjualan) - Pajak Masukan (11% x Pembelian BKP). Hanya nilai tambah (Rp150 jt) yang dikenai pajak bersih.",
+      "solution": [
+        "Hitung Pajak Keluaran (PPN saat menjual): 11% x Rp400.000.000 = Rp44.000.000.",
+        "Hitung Pajak Masukan (PPN saat membeli bahan baku): 11% x Rp250.000.000 = Rp27.500.000.",
+        "Karena Pajak Keluaran > Pajak Masukan, terjadi PPN Kurang Bayar sebesar Rp44.000.000 - Rp27.500.000 = Rp16.500.000 (tepat 11% dari nilai tambah Rp150.000.000)."
+      ]
+    },
+    {
+      "id": "k11-cur-203",
+      "conceptKey": "g11:bab7:ppn-dan-ppnbm-hitung-harga-mobil-mewah-dan-sifat",
+      "grade": 11,
+      "chapter": "Bab 7: Perpajakan & Sistem Fiskal Indonesia",
+      "subchapter_code": "11.05.03",
+      "sourceType": "adaptif_ai",
+      "sourceLabel": "Adaptif AI - Penghitungan PPN 11% dan PPnBM 20% atas Barang Mewah",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Sebuah dealer mengimpor mobil sedan mewah dengan Dasar Pengenaan Pajak (DPP) Rp600.000.000 yang dikenai PPN 11% sekaligus PPnBM sebesar 20%. Berapakah total harga yang harus dibayar termasuk kedua pajak tersebut, dan bagaimana perbedaan pemungutan PPnBM dibandingkan PPN?",
+      "options": [
+        "Total Rp720.000.000; PPnBM dipungut berulang pada setiap rantai distribusi hingga pembeli akhir",
+        "Total Rp786.000.000 (PPN Rp66 juta + PPnBM Rp120 juta); PPnBM hanya dipungut satu kali pada tingkat pabrikan atau impor dan tidak dapat dikreditkan",
+        "Total Rp799.200.000; PPnBM dapat dikreditkan terhadap PPN Masukan setiap bulan",
+        "Total Rp666.000.000; mobil mewah yang sudah dikenai PPnBM dibebaskan dari PPN 11%",
+        "Total Rp786.000.000; PPnBM merupakan pajak daerah yang masuk ke kas pemerintah kabupaten/kota"
+      ],
+      "answerIndex": 1,
+      "formulaHint": "Total Bayar = DPP + (11% x DPP) + (20% x DPP). PPnBM = pajak pusat, dipungut 1 kali di hulu (pabrikan/impor), dan tidak bisa dikreditkan.",
+      "solution": [
+        "Hitung PPN = 11% x Rp600.000.000 = Rp66.000.000; PPnBM = 20% x Rp600.000.000 = Rp120.000.000 (total pajak Rp186.000.000).",
+        "Total harga termasuk pajak = Rp600.000.000 + Rp186.000.000 = Rp786.000.000.",
+        "Berbeda dengan PPN yang dipungut di tiap mata rantai dan dapat dikreditkan, PPnBM hanya dipungut satu kali pada saat impor atau penyerahan oleh pabrikan serta tidak dapat dikreditkan."
+      ]
+    },
+    {
+      "id": "k11-cur-204",
+      "conceptKey": "g11:bab7:ppn-evaluasi-sifat-objektif-dampak-regresif-pangan",
+      "grade": 11,
+      "chapter": "Bab 7: Perpajakan & Sistem Fiskal Indonesia",
+      "subchapter_code": "11.05.03",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XI Kemendikbudristek (Bab 7: Dampak Sosial PPN & Fasilitas Bebas PPN)",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C5",
+      "prompt": "Meskipun tarif PPN secara hukum bersifat proporsional (11% untuk semua pembeli), para ekonom menilai PPN dapat menimbulkan beban efektif yang bersifat regresif terhadap rumah tangga miskin. Mengapa demikian, dan instrumen kebijakan apa yang digunakan pemerintah untuk meredam dampak regresif tersebut?",
+      "options": [
+        "Karena rumah tangga kaya membayar tarif PPN 2% sedangkan rumah tangga miskin membayar 11% di kasir",
+        "Karena PPN hanya dipungut pada wilayah pedesaan dan tidak berlaku di pusat perbelanjaan kota",
+        "Karena proporsi pendapatan rumah tangga miskin yang habis untuk konsumsi jauh lebih besar daripada orang kaya, sehingga pemerintah membebaskan PPN atas kebutuhan pokok strategis, jasa pendidikan, dan kesehatan dasar",
+        "Karena rumah tangga miskin wajib membayar PPN sekaligus PPnBM atas seluruh bahan pangan pokok",
+        "Karena PPN tidak dapat dialihkan dari produsen kepada konsumen akhir melalui harga jual barang"
+      ],
+      "answerIndex": 2,
+      "formulaHint": "Beban efektif PPN = (PPN dibayar / Total Pendapatan). Karena APC orang miskin mendekati 1, porsi PPN terhadap pendapatannya lebih besar -> diredam lewat pembebasan PPN kebutuhan pokok.",
+      "solution": [
+        "Rumah tangga berpendapatan rendah membelanjakan hampir seluruh penghasilannya untuk konsumsi, sedangkan rumah tangga kaya menabung sebagian besar pendapatannya. Akibatnya rasio PPN terhadap pendapatan lebih tinggi pada kelompok miskin (efek regresif).",
+        "Untuk menjaga keadilan, UU perpajakan memberi fasilitas pembebasan PPN pada bahan pangan pokok, jasa kesehatan medis, pendidikan, serta angkutan umum."
+      ]
+    },
+    {
+      "id": "k11-cur-205",
+      "conceptKey": "g11:bab7:utang-negara-hitung-rasio-utang-pdb-batas-60-persen",
+      "grade": 11,
+      "chapter": "Bab 7: Perpajakan & Sistem Fiskal Indonesia",
+      "subchapter_code": "11.05.05",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XI Kemendikbudristek (Bab 7: Batas Aman Rasio Utang Negara)",
+      "questionType": "pg",
+      "difficulty": 3,
+      "bloom_level": "C3",
+      "prompt": "Pada akhir tahun anggaran, total akumulasi utang pemerintah pusat suatu negara tercatat sebesar Rp8.400 triliun, sedangkan Produk Domestik Bruto (PDB) nominal tahun tersebut mencapai Rp21.000 triliun. Berapakah rasio utang terhadap PDB negara tersebut dan bagaimana statusnya terhadap batas maksimal UU Keuangan Negara (60% dari PDB)?",
+      "options": [
+        "Rasio 25% terhadap PDB; melampaui batas maksimal undang-undang",
+        "Rasio 60% terhadap PDB; tepat menyentuh ambang batas darurat fiskal",
+        "Rasio 45% terhadap PDB; melampaui batas maksimal 30% yang ditetapkan UU",
+        "Rasio 40% terhadap PDB; masih berada dalam koridor aman di bawah batas maksimal 60% PDB",
+        "Rasio 4% terhadap PDB; utang negara dianggap telah lunas sepenuhnya"
+      ],
+      "answerIndex": 3,
+      "formulaHint": "Rasio Utang terhadap PDB = (Total Utang Pemerintah / PDB Nominal) x 100%. Batas UU No. 17 Tahun 2003 adalah maksimal 60% dari PDB.",
+      "solution": [
+        "Hitung rasio utang terhadap PDB = (Rp8.400 triliun / Rp21.000 triliun) x 100% = 40%.",
+        "Sesuai UU No. 17 Tahun 2003 tentang Keuangan Negara, ambang batas kumulatif utang pemerintah pusat dan daerah maksimal 60% dari PDB, sehingga rasio 40% masih tergolong aman secara hukum fiskal."
+      ]
+    },
+    {
+      "id": "k11-cur-206",
+      "conceptKey": "g11:bab7:sbn-ritel-domestik-vs-utang-valas-risiko-kurs",
+      "grade": 11,
+      "chapter": "Bab 7: Perpajakan & Sistem Fiskal Indonesia",
+      "subchapter_code": "11.05.05",
+      "sourceType": "adaptif_ai",
+      "sourceLabel": "Adaptif AI - Analisis Pembiayaan Defisit via SBN Ritel Domestik vs Valas",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Untuk membiayai defisit APBN pembangunan infrastruktur, Kementerian Keuangan semakin memprioritaskan penerbitan Surat Berharga Negara (SBN) ritel dalam mata uang Rupiah (seperti ORI dan Sukuk Ritel) kepada investor domestik dibandingkan pinjaman luar negeri berdenominasi Dolar AS. Keunggulan strategis utama dari kebijakan tersebut adalah...",
+      "options": [
+        "Menghapus seluruh kewajiban pemerintah membayar kupon atau imbal hasil kepada investor",
+        "Membuat pemerintah tidak perlu lagi mengembalikan pokok utang saat SBN jatuh tempo",
+        "Menjamin nilai tukar Rupiah tidak akan pernah berubah sepanjang sejarah",
+        "Mewajibkan Bank Indonesia mencetak uang baru setiap bulan untuk melunasi kupon SBN",
+        "Mengurangi risiko gejolak nilai tukar (currency mismatch) saat Rupiah melemah, menjaga aliran pembayaran kupon tetap berputar di dalam negeri, serta memperdalam inklusi pasar keuangan domestik"
+      ],
+      "answerIndex": 4,
+      "formulaHint": "Utang Rupiah domestik (SBN Ritel) bebas risiko lonjakan beban pokok akibat depresiasi kurs (currency mismatch) dan mempertahankan imbal hasil di dalam perekonomian nasional.",
+      "solution": [
+        "Ketika Rupiah melemah terhadap Dolar AS, nilai pokok dan bunga utang valas dalam Rupiah otomatis membengkak (currency mismatch), sementara SBN Rupiah tetap stabil dalam mata uang lokal.",
+        "Selain itu, pembayaran kupon ORI/Sukuk Ritel mengalir kembali ke masyarakat domestik sehingga turut menggerakkan konsumsi dan tabungan nasional."
+      ]
+    },
+    {
+      "id": "k11-cur-207",
+      "conceptKey": "g11:bab7:dana-perimbangan-klasifikasi-dau-dak-dbh-kasus",
+      "grade": 11,
+      "chapter": "Bab 7: Perpajakan & Sistem Fiskal Indonesia",
+      "subchapter_code": "11.05.05",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XI Kemendikbudristek (Bab 7: Dana Perimbangan / Transfer ke Daerah)",
+      "questionType": "pg",
+      "difficulty": 3,
+      "bloom_level": "C3",
+      "prompt": "Dalam skema Transfer ke Daerah (TKD), pemerintah pusat menyalurkan tiga jenis dana dengan tujuan berbeda: (1) Dana bersumber dari persentase penerimaan pajak pusat dan sumber daya alam migas/minerba yang dihasilkan daerah penghasil, (2) Dana blok untuk memeratakan kemampuan keuangan antardaerah dan menutup celah fiskal termasuk belanja pegawai ASN daerah, serta (3) Dana khusus bertarget untuk membangun ruang kelas sekolah dan irigasi prioritas nasional. Ketiga dana tersebut secara berurutan adalah...",
+      "options": [
+        "Dana Bagi Hasil (DBH), Dana Alokasi Umum (DAU), dan Dana Alokasi Khusus (DAK)",
+        "Dana Alokasi Umum (DAU), Dana Alokasi Khusus (DAK), dan Dana Bagi Hasil (DBH)",
+        "Dana Alokasi Khusus (DAK), Dana Desa, dan Dana Bagi Hasil (DBH)",
+        "Pendapatan Asli Daerah (PAD), Dana Alokasi Umum (DAU), dan Dana Bagi Hasil (DBH)",
+        "Dana Bagi Hasil (DBH), Dana Alokasi Khusus (DAK), dan Dana Alokasi Umum (DAU)"
+      ],
+      "answerIndex": 0,
+      "formulaHint": "DBH = bagi hasil pajak pusat & SDA daerah; DAU = pemerataan celah fiskal antardaerah; DAK = pendanaan kegiatan fisik/nonfisik prioritas nasional tertentu.",
+      "solution": [
+        "(1) Pembagian persentase penerimaan pajak pusat & SDA kepada daerah penghasil adalah Dana Bagi Hasil (DBH).",
+        "(2) Dana pemerataan kapasitas fiskal antardaerah (horizontal) adalah Dana Alokasi Umum (DAU).",
+        "(3) Dana yang penggunaannya dikhususkan untuk proyek prioritas nasional tertentu (pendidikan, kesehatan, irigasi) adalah Dana Alokasi Khusus (DAK)."
+      ]
+    },
+    {
+      "id": "k11-cur-208",
+      "conceptKey": "g11:bab7:evaluasi-kesinambungan-utang-r-vs-g-debt-sustainability",
+      "grade": 11,
+      "chapter": "Bab 7: Perpajakan & Sistem Fiskal Indonesia",
+      "subchapter_code": "11.05.05",
+      "sourceType": "arsip_internet",
+      "sourceLabel": "Arsip OSN Ekonomi SMA - Analisis Kesinambungan Utang (Debt Sustainability)",
+      "source_url": "https://pusatprestasinasional.kemdikbud.go.id",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C5",
+      "prompt": "Para ekonom menilai rasio utang pemerintah terhadap PDB tidak cukup dilihat dari besar nominal utangnya saja, melainkan dari syarat kesinambungan utang (debt sustainability). Apabila keseimbangan primer APBN dijaga seimbang (mendekati nol), kondisi makroekonomi yang menyebabkan rasio utang terhadap PDB secara alami menurun dari tahun ke tahun adalah...",
+      "options": [
+        "Suku bunga rata-rata utang negara (r) jauh lebih tinggi dibandingkan laju pertumbuhan PDB nominal (g)",
+        "Laju pertumbuhan ekonomi/PDB nominal (g) lebih tinggi dibandingkan suku bunga rata-rata utang negara (r), ditopang penggunaan utang pada belanja produktif yang memicu ekspansi PDB",
+        "Pemerintah terus meminjam dana baru hanya untuk membayar bunga utang lama sementara PDB menyusut",
+        "Seluruh penerimaan pajak dihapuskan dan diganti penerbitan surat utang jangka pendek setiap bulan",
+        "Nilai tukar mata uang domestik mengalami depresiasi tajam sementara 100% utang berbentuk valuta asing"
+      ],
+      "answerIndex": 1,
+      "formulaHint": "Dinamika rasio utang: jika keseimbangan primer = 0, rasio Utang/PDB akan turun selama pertumbuhan PDB nominal (g) > suku bunga utang efektif (r).",
+      "solution": [
+        "Rasio Utang/PDB memiliki pembilang (Utang, tumbuh sebesar suku bunga r bila primer seimbang) dan penyebut (PDB nominal, tumbuh sebesar g).",
+        "Jika g > r, pertumbuhan penyebut (kapasitas ekonomi & basis pajak) lebih cepat daripada pertumbuhan beban bunga utang sehingga rasio Utang/PDB menyusut secara sehat dan berkelanjutan."
+      ]
+    },
+    {
+      "id": "k11-cur-209",
+      "conceptKey": "g11:bab4:fisher-hitung-mv-pt-kenaikan-jumlah-uang-beredar",
+      "grade": 11,
+      "chapter": "Bab 4: Teori Uang, Indeks Harga & Inflasi",
+      "subchapter_code": "11.02.03",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XI Kemendikbudristek (Bab 4: Teori Kuantitas Uang Irving Fisher)",
+      "questionType": "pg",
+      "difficulty": 3,
+      "bloom_level": "C3",
+      "prompt": "Dalam perekonomian Negara Bahari berlaku persamaan kuantitas Irving Fisher MV = PT. Mula-mula jumlah uang beredar (M) = Rp400 miliar, kecepatan peredaran uang (V) = 5 kali/tahun, dan volume transaksi barang (T) = 200 juta unit. Jika bank sentral menambah jumlah uang beredar sebesar 25% sementara V dan T diasumsikan tetap dalam jangka pendek, tingkat harga umum (P) akan berubah dari...",
+      "options": [
+        "Rp10.000/unit menjadi Rp10.500/unit",
+        "Rp8.000/unit menjadi Rp10.000/unit",
+        "Rp10.000/unit menjadi Rp12.500/unit (naik proporsional tepat 25%)",
+        "Rp12.500/unit menjadi Rp10.000/unit (turun 20%)",
+        "Rp2.000/unit menjadi Rp2.500/unit"
+      ],
+      "answerIndex": 2,
+      "formulaHint": "P = (M x V) / T. Jika V dan T konstan, persentase kenaikan M akan menaikkan tingkat harga P dengan persentase yang persis sama.",
+      "solution": [
+        "Tingkat harga awal: P1 = (Rp400.000 juta x 5) / 200 juta = Rp10.000/unit.",
+        "Setelah M naik 25%: M2 = 1,25 x Rp400 miliar = Rp500 miliar.",
+        "Tingkat harga baru: P2 = (Rp500.000 juta x 5) / 200 juta = Rp12.500/unit (naik tepat 25% sesuai proporsi kenaikan M)."
+      ]
+    },
+    {
+      "id": "k11-cur-210",
+      "conceptKey": "g11:bab4:fisher-perubahan-simultan-m-v-t-tingkat-harga-stabil",
+      "grade": 11,
+      "chapter": "Bab 4: Teori Uang, Indeks Harga & Inflasi",
+      "subchapter_code": "11.02.03",
+      "sourceType": "arsip_internet",
+      "sourceLabel": "Arsip UTBK-SNBT / OSN Ekonomi - Analisis Simultan Persamaan MV = PT",
+      "source_url": "https://snpmb.bppp.kemdikbud.go.id",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C4",
+      "prompt": "Selama satu tahun, jumlah uang beredar (M) di suatu negara meningkat 20%, kecepatan peredaran uang (V) menurun 10% karena masyarakat lebih gemar menahan kas, dan volume produksi/transaksi barang (T) tumbuh 8%. Berdasarkan persamaan kuantitas Irving Fisher MV = PT, perubahan tingkat harga umum (P) pada tahun tersebut adalah...",
+      "options": [
+        "Naik sebesar 20% karena mengikuti persentase pertumbuhan jumlah uang beredar",
+        "Naik sebesar 18% dari penjumlahan perubahan M dan T dikurangi V",
+        "Turun sebesar 2% karena penurunan kecepatan uang lebih dominan",
+        "Tetap stabil (inflasi 0%) karena faktor pembilang (1,20 x 0,90 = 1,08) tepat sama dengan pertumbuhan volume barang (1,08)",
+        "Naik sebesar 2% karena pertumbuhan M melebihi penjumlahan penurunan V dan kenaikan T"
+      ],
+      "answerIndex": 3,
+      "formulaHint": "Gunakan rasio pengali: P2/P1 = (M2/M1 x V2/V1) / (T2/T1). Hitung (1,20 x 0,90) / 1,08.",
+      "solution": [
+        "Nyatakan setiap variabel dalam faktor pengali terhadap kondisi awal: M2 = 1,20 M1, V2 = 0,90 V1, dan T2 = 1,08 T1.",
+        "Substitusi ke rasio P: P2 / P1 = (1,20 x 0,90) / 1,08 = 1,08 / 1,08 = 1,00.",
+        "Karena P2 = P1, tingkat harga umum tidak berubah (laju inflasi = 0%)."
+      ]
+    },
+    {
+      "id": "k11-cur-211",
+      "conceptKey": "g11:bab4:keynes-klasifikasi-tiga-motif-memegang-uang-kasus",
+      "grade": 11,
+      "chapter": "Bab 4: Teori Uang, Indeks Harga & Inflasi",
+      "subchapter_code": "11.02.03",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XI Kemendikbudristek (Bab 4: Teori Liquidity Preference Keynes)",
+      "questionType": "pg",
+      "difficulty": 2,
+      "bloom_level": "C2",
+      "prompt": "Perhatikan tiga keputusan pengelolaan kas rumah tangga berikut: (1) Pak Adi menyimpan Rp3.000.000 di dompet digital untuk membayar listrik, ongkos transportasi, dan belanja harian bulan ini, (2) Bu Sari menyisihkan Rp15.000.000 di tabungan likuid sebagai dana darurat kesehatan bila sewaktu-waktu anggota keluarga sakit, dan (3) Riko menahan dana kas Rp40.000.000 menunggu harga obligasi turun agar bisa membeli saat suku bunga naik. Ketiga perilaku tersebut mencerminkan motif memegang uang Keynes secara berurutan, yaitu...",
+      "options": [
+        "Motif spekulasi, motif transaksi, dan motif berjaga-jaga",
+        "Motif berjaga-jaga, motif spekulasi, dan motif transaksi",
+        "Motif transaksi, motif spekulasi, dan motif berjaga-jaga",
+        "Motif investasi riil, motif transaksi, dan motif tabungan wajib",
+        "Motif transaksi, motif berjaga-jaga (precautionary), dan motif spekulasi"
+      ],
+      "answerIndex": 4,
+      "formulaHint": "Teori Liquidity Preference Keynes: Transaksi (kebutuhan rutin, dipengaruhi Y), Berjaga-jaga (risiko tak terduga, dipengaruhi Y), Spekulasi (peluang pasar obligasi/aset, dipengaruhi suku bunga i).",
+      "solution": [
+        "(1) Menyimpan uang untuk pembayaran kebutuhan rutin bulanan adalah Motif Transaksi.",
+        "(2) Menyisihkan dana likuid untuk kejadian tak terduga (sakit/darurat) adalah Motif Berjaga-jaga (precautionary motive).",
+        "(3) Menahan kas demi memanfaatkan pergerakan harga obligasi/suku bunga adalah Motif Spekulasi."
+      ]
+    },
+    {
+      "id": "k11-cur-212",
+      "conceptKey": "g11:bab4:keynes-hubungan-suku-bunga-harga-obligasi-spekulasi",
+      "grade": 11,
+      "chapter": "Bab 4: Teori Uang, Indeks Harga & Inflasi",
+      "subchapter_code": "11.02.03",
+      "sourceType": "adaptif_ai",
+      "sourceLabel": "Adaptif AI - Analisis Permintaan Uang Spekulasi & Harga Obligasi",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Dalam teori permintaan uang Keynes, mengapa permintaan uang untuk motif spekulasi berhubungan NEGATIF (berbanding terbalik) dengan tingkat suku bunga pasar?",
+      "options": [
+        "Karena saat suku bunga pasar tinggi, biaya peluang memegang uang tunai mahal dan harga obligasi sedang murah (berpotensi naik di masa depan), sehingga investor lebih memilih membeli obligasi daripada memegang kas",
+        "Karena saat suku bunga pasar naik, bank melarang masyarakat menarik uang tunai di ATM",
+        "Karena motif spekulasi hanya dipengaruhi oleh besarnya pendapatan gaji bulanan dan tidak terkait suku bunga",
+        "Karena kenaikan suku bunga otomatis membuat harga seluruh obligasi lama melonjak setinggi-tingginya",
+        "Karena saat suku bunga sangat rendah, obligasi memberikan imbal hasil kupon paling tinggi dibanding kas"
+      ],
+      "answerIndex": 0,
+      "formulaHint": "Harga obligasi berbanding terbalik dengan suku bunga pasar. Saat bunga tinggi -> obligasi murah & biaya peluang kas mahal -> orang beli obligasi -> permintaan kas spekulasi turun.",
+      "solution": [
+        "Uang tunai tidak memberi bunga, sehingga suku bunga merupakan biaya peluang (opportunity cost) dari memegang kas.",
+        "Ketika suku bunga tinggi, harga obligasi sedang rendah dan berpeluang memberi capital gain jika suku bunga turun nanti; investor pun mengalihkan kas ke obligasi sehingga permintaan uang spekulasi rendah."
+      ]
+    },
+    {
+      "id": "k11-cur-213",
+      "conceptKey": "g11:bab4:keynes-evaluasi-liquidity-trap-kebijakan-moneter-fiskal",
+      "grade": 11,
+      "chapter": "Bab 4: Teori Uang, Indeks Harga & Inflasi",
+      "subchapter_code": "11.02.03",
+      "sourceType": "arsip_internet",
+      "sourceLabel": "Arsip OSN Ekonomi SMA - Fenomena Perangkap Likuiditas (Liquidity Trap)",
+      "source_url": "https://pusatprestasinasional.kemdikbud.go.id",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C5",
+      "prompt": "Sebuah negara mengalami resesi berkepanjangan dengan suku bunga acuan sudah sangat rendah mendekati 0%, namun masyarakat dan perbankan memilih menimbun uang tunai daripada membeli obligasi atau menyalurkan kredit (kondisi Liquidity Trap). Implikasi kondisi tersebut terhadap efektivitas kebijakan ekonomi makro adalah...",
+      "options": [
+        "Kebijakan moneter ekspansif menjadi paling ampuh karena tambahan uang beredar langsung menurunkan suku bunga menjadi negatif ekstrem",
+        "Kebijakan moneter ekspansif menjadi tidak efektif karena kurva permintaan uang mendatar (elastis sempurna) sehingga tambahan uang hanya ditahan sebagai kas; pemerintah perlu mengandalkan kebijakan fiskal ekspansif (belanja G) untuk menggerakkan ekonomi",
+        "Pemerintah wajib menaikkan pajak setinggi mungkin agar masyarakat semakin banyak menyimpan uang tunai",
+        "Permintaan uang spekulasi turun ke nol sehingga seluruh warga memborong obligasi berimbal hasil 0%",
+        "Inflasi langsung melonjak melampaui 100% pada hari yang sama saat suku bunga mendekati nol"
+      ],
+      "answerIndex": 1,
+      "formulaHint": "Liquidity Trap: suku bunga di batas bawah, kurva Md horizontal -> ekspansi Ms tidak menurunkan suku bunga -> moneter tumpul, fiskal ekspansif menjadi kunci utama.",
+      "solution": [
+        "Pada kondisi Liquidity Trap, publik memperkirakan suku bunga tidak bisa turun lebih rendah lagi (harga obligasi terlalu mahal dan berisiko rugi modal), sehingga mereka rela memegang berapa pun tambahan uang sebagai kas.",
+        "Akibatnya ekspansi moneter gagal menurunkan suku bunga maupun mendorong investasi, sehingga stimulus fiskal langsung (belanja infrastruktur/padat karya) menjadi instrumen paling efektif."
+      ]
+    },
+    {
+      "id": "k11-cur-214",
+      "conceptKey": "g11:bab4:fisher-hitung-velocity-dan-dampak-pembayaran-digital",
+      "grade": 11,
+      "chapter": "Bab 4: Teori Uang, Indeks Harga & Inflasi",
+      "subchapter_code": "11.02.03",
+      "sourceType": "adaptif_ai",
+      "sourceLabel": "Adaptif AI - Perhitungan Velocity of Money & Digitalisasi Pembayaran",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Diketahui PDB nominal (P x T) suatu perekonomian sebesar Rp18.000 triliun dan jumlah uang beredar (M) sebesar Rp3.000 triliun. Berapakah kecepatan perputaran uang (V) saat ini, dan jika perluasan sistem pembayaran instan QRIS mempercepat V menjadi 7,5 kali/tahun sementara M dan output riil T tetap, berapakah persentase kenaikan tingkat harga (P)?",
+      "options": [
+        "V awal = 5 kali/tahun; tingkat harga P naik 50%",
+        "V awal = 6 kali/tahun; tingkat harga P turun 20%",
+        "V awal = 6 kali/tahun; tingkat harga P naik sebesar 25%",
+        "V awal = 0,17 kali/tahun; tingkat harga P tetap 0%",
+        "V awal = 6 kali/tahun; tingkat harga P naik sebesar 15%"
+      ],
+      "answerIndex": 2,
+      "formulaHint": "V = (P x T) / M. Jika M dan T tetap, persentase kenaikan P sama dengan persentase kenaikan V = ((V2 - V1) / V1) x 100%.",
+      "solution": [
+        "Hitung kecepatan perputaran uang awal: V1 = Rp18.000 triliun / Rp3.000 triliun = 6 kali per tahun.",
+        "Kenaikan V dari 6 menjadi 7,5 berarti pertumbuhan V sebesar ((7,5 - 6) / 6) x 100% = 25%.",
+        "Dari persamaan MV = PT dengan M dan T konstan, naiknya V sebesar 25% mendorong kenaikan tingkat harga P sebesar 25%."
+      ]
+    },
+    {
+      "id": "k11-cur-215",
+      "conceptKey": "g11:bab4:indeks-harga-hitung-laspeyres-tiga-komoditas",
+      "grade": 11,
+      "chapter": "Bab 4: Teori Uang, Indeks Harga & Inflasi",
+      "subchapter_code": "11.02.01",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XI Kemendikbudristek (Bab 4: Indeks Harga Laspeyres)",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Tabel berikut memuat harga dan kuantitas tiga bahan pangan pokok pada tahun dasar (2024) dan tahun berjalan (2025). Berdasarkan metode Indeks Harga Laspeyres (IL), berapakah nilai indeks harga tahun 2025 dan persentase kenaikan harga tertimbangnya?",
+      "media": {
+        "type": "table",
+        "title": "Data Harga & Kuantitas Bahan Pangan Pokok (2024 - 2025)",
+        "caption": "Laspeyres memakai kuantitas tahun dasar (Q0) sebagai penimbang.",
+        "headers": [
+          "Komoditas",
+          "P2024 (P0)",
+          "Q2024 (Q0)",
+          "P2025 (Pn)"
+        ],
+        "rows": [
+          [
+            "Beras (kg)",
+            "Rp10.000",
+            "10",
+            "Rp12.000"
+          ],
+          [
+            "Minyak (liter)",
+            "Rp15.000",
+            "4",
+            "Rp16.500"
+          ],
+          [
+            "Gula (kg)",
+            "Rp8.000",
+            "5",
+            "Rp8.800"
+          ]
+        ]
+      },
+      "options": [
+        "IL = 110,0 (kenaikan harga tertimbang 10%)",
+        "IL = 112,5 (kenaikan harga tertimbang 12,5%)",
+        "IL = 120,0 (kenaikan harga tertimbang 20%)",
+        "IL = 115,0 (kenaikan harga tertimbang 15%)",
+        "IL = 113,3 (kenaikan harga tertimbang 13,3%)"
+      ],
+      "answerIndex": 3,
+      "formulaHint": "IL = (Jumlah Pn x Q0) / (Jumlah P0 x Q0) x 100.",
+      "solution": [
+        "Hitung total nilai tahun dasar (P0 x Q0): (10.000 x 10) + (15.000 x 4) + (8.000 x 5) = 100.000 + 60.000 + 40.000 = Rp200.000.",
+        "Hitung total nilai tahun berjalan dengan bobot Q0 (Pn x Q0): (12.000 x 10) + (16.500 x 4) + (8.800 x 5) = 120.000 + 66.000 + 44.000 = Rp230.000.",
+        "Indeks Laspeyres = (230.000 / 200.000) x 100 = 115,0 (kenaikan harga tertimbang sebesar 15%)."
+      ]
+    },
+    {
+      "id": "k11-cur-216",
+      "conceptKey": "g11:bab4:indeks-harga-hitung-paasche-dan-bias-substitusi",
+      "grade": 11,
+      "chapter": "Bab 4: Teori Uang, Indeks Harga & Inflasi",
+      "subchapter_code": "11.02.01",
+      "sourceType": "arsip_internet",
+      "sourceLabel": "Arsip UTBK-SNBT Ekonomi - Perhitungan Indeks Paasche & Bias Substitusi",
+      "source_url": "https://snpmb.bppp.kemdikbud.go.id",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C4",
+      "prompt": "Diketahui data tiga komoditas konsumsi berikut: Komoditas A (P0 = Rp10.000, Pn = Rp12.500, Qn = 8), Komoditas B (P0 = Rp15.000, Pn = Rp16.000, Qn = 6), dan Komoditas C (P0 = Rp10.000, Pn = Rp10.000, Qn = 3). Berapakah Indeks Harga Paasche (IP) dan mengapa nilai IP lazimnya sedikit lebih rendah dibanding Indeks Laspeyres saat harga barang berubah tajam?",
+      "options": [
+        "IP = 115,0; karena Paasche mengabaikan perubahan kuantitas pembelian konsumen",
+        "IP = 112,0; karena Paasche hanya menghitung barang yang harganya turun",
+        "IP = 118,0; karena Paasche menggunakan kuantitas tahun dasar yang tidak berubah",
+        "IP = 108,5; karena Paasche tidak memasukkan harga tahun dasar dalam pembagi",
+        "IP = 113,0; karena Paasche memakai bobot kuantitas tahun berjalan (Qn) yang sudah mencerminkan peralihan konsumen dari barang mahal ke substitusi lebih murah"
+      ],
+      "answerIndex": 4,
+      "formulaHint": "IP = (Jumlah Pn x Qn) / (Jumlah P0 x Qn) x 100. Paasche mencerminkan efek substitusi konsumen pada tahun berjalan.",
+      "solution": [
+        "Hitung jumlah P0 x Qn = (10.000 x 8) + (15.000 x 6) + (10.000 x 3) = 80.000 + 90.000 + 30.000 = Rp200.000.",
+        "Hitung jumlah Pn x Qn = (12.500 x 8) + (16.000 x 6) + (10.000 x 3) = 100.000 + 96.000 + 30.000 = Rp226.000.",
+        "IP = (226.000 / 200.000) x 100 = 113,0. Karena konsumen mengurangi pembelian barang yang naik tajam pada Qn, indeks Paasche cenderung lebih rendah dari Laspeyres."
+      ]
+    },
+    {
+      "id": "k11-cur-217",
+      "conceptKey": "g11:bab4:inflasi-hitung-laju-dari-ihk-dan-klasifikasi-keparahan",
+      "grade": 11,
+      "chapter": "Bab 4: Teori Uang, Indeks Harga & Inflasi",
+      "subchapter_code": "11.02.01",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XI Kemendikbudristek (Bab 4: Laju Inflasi & Kategori Inflasi)",
+      "questionType": "pg",
+      "difficulty": 3,
+      "bloom_level": "C3",
+      "prompt": "Indeks Harga Konsumen (IHK) Kota Harmoni tercatat sebesar 120,0 pada Desember 2024 dan meningkat menjadi 129,6 pada Desember 2025. Berapakah laju inflasi tahunan (year-on-year) tahun 2025 dan termasuk kategori tingkat keparahan apakah inflasi tersebut?",
+      "options": [
+        "8,0% per tahun dan tergolong inflasi ringan (kurang dari 10% per tahun)",
+        "9,6% per tahun dan tergolong inflasi sedang (10% - 30% per tahun)",
+        "7,4% per tahun dan tergolong inflasi berat (30% - 100% per tahun)",
+        "8,0% per tahun dan tergolong hiperinflasi (di atas 100% per tahun)",
+        "9,6% per tahun dan tergolong deflasi ringan"
+      ],
+      "answerIndex": 0,
+      "formulaHint": "Laju Inflasi = ((IHKt - IHKt-1) / IHKt-1) x 100%. Kategori: <10% ringan, 10-30% sedang, 30-100% berat, >100% hiperinflasi.",
+      "solution": [
+        "Hitung selisih IHK = 129,6 - 120,0 = 9,6.",
+        "Hitung laju inflasi = (9,6 / 120,0) x 100% = 8,0% per tahun (bukan langsung 9,6% karena pembaginya IHK tahun sebelumnya 120, bukan 100).",
+        "Karena 8,0% berada di bawah 10% per tahun, inflasi tersebut tergolong inflasi ringan."
+      ]
+    },
+    {
+      "id": "k11-cur-218",
+      "conceptKey": "g11:bab7:asas-pajak-four-maxims-adam-smith-kasus-digital",
+      "grade": 11,
+      "chapter": "Bab 7: Perpajakan & Sistem Fiskal Indonesia",
+      "subchapter_code": "11.05.04",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XI Kemendikbudristek (Bab 7: Asas Pemungutan Pajak Adam Smith)",
+      "questionType": "pg",
+      "difficulty": 3,
+      "bloom_level": "C3",
+      "prompt": "Direktorat Jenderal Pajak menyediakan layanan pelaporan daring (e-Filing) yang memangkas biaya administrasi pemungutan serta menjadwalkan pemotongan PPh Pasal 21 karyawan tepat pada tanggal gajian setiap bulan agar tidak memberatkan arus kas wajib pajak. Kedua kebijakan tersebut masing-masing paling kuat mencerminkan asas pemungutan pajak Adam Smith berupa...",
+      "options": [
+        "Asas Equality dan Asas Domisili",
+        "Asas Efficiency (Economy) dan Asas Convenience of Payment",
+        "Asas Certainty dan Asas Kebangsaan",
+        "Asas Convenience of Payment dan Asas Regresivitas",
+        "Asas Sumber dan Asas Official Assessment"
+      ],
+      "answerIndex": 1,
+      "formulaHint": "Four Maxims Adam Smith: Equality (adil sesuai kemampuan), Certainty (kepastian hukum/tarif), Convenience of Payment (waktu bayar paling tepat/saat terima penghasilan), Efficiency (biaya pungut rendah).",
+      "solution": [
+        "Pemangkasan biaya administrasi pemungutan melalui sistem daring e-Filing agar biaya pungut jauh lebih kecil daripada hasil pajak mencerminkan asas Efficiency (Economy).",
+        "Pemotongan pajak tepat saat karyawan menerima gaji (pay-as-you-earn) mencerminkan asas Convenience of Payment (kemudahan waktu pembayaran)."
+      ]
+    },
+    {
+      "id": "k11-cur-219",
+      "conceptKey": "g11:bab7:sistem-pemungutan-self-official-withholding-assessment",
+      "grade": 11,
+      "chapter": "Bab 7: Perpajakan & Sistem Fiskal Indonesia",
+      "subchapter_code": "11.05.04",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XI Kemendikbudristek (Bab 7: Tiga Sistem Pemungutan Pajak)",
+      "questionType": "pg",
+      "difficulty": 2,
+      "bloom_level": "C2",
+      "prompt": "Perhatikan tiga mekanisme pajak di Indonesia berikut: (1) Pemilik toko daring menghitung, menyetor, dan melaporkan sendiri PPh usahanya melalui SPT Tahunan, (2) Pemerintah daerah menetapkan nominal PBB-P2 terutang melalui penerbitan SPPT tahunan, dan (3) Bendahara perusahaan memotong PPh Pasal 21 dari gaji karyawan lalu menyetorkannya ke kas negara. Ketiga sistem pemungutan pajak tersebut secara berurutan adalah...",
+      "options": [
+        "Official Assessment, Self Assessment, dan Withholding System",
+        "Withholding System, Official Assessment, dan Self Assessment",
+        "Self Assessment System, Official Assessment System, dan Withholding System",
+        "Self Assessment System, Withholding System, dan Official Assessment System",
+        "Official Assessment, Withholding System, dan Self Assessment System"
+      ],
+      "answerIndex": 2,
+      "formulaHint": "Self Assessment = wajib pajak hitung/bayar/lapor sendiri; Official Assessment = fiskus/pemerintah yang tetapkan pajak (SPPT PBB); Withholding = pihak ketiga memotong/memungut (bendahara/pemberi kerja).",
+      "solution": [
+        "(1) Wajib pajak diberi kepercayaan penuh menghitung, menyetor, dan melapor sendiri -> Self Assessment System.",
+        "(2) Aparat pajak (fiskus) menetapkan besarnya pajak terutang via SPPT PBB -> Official Assessment System.",
+        "(3) Pihak ketiga (bendahara/perusahaan) diberi wewenang memotong pajak dari penghasilan pihak lain -> Withholding System."
+      ]
+    },
+    {
+      "id": "k11-cur-220",
+      "conceptKey": "g11:bab7:tax-ratio-hitung-dan-strategi-ekstensifikasi-intensifikasi",
+      "grade": 11,
+      "chapter": "Bab 7: Perpajakan & Sistem Fiskal Indonesia",
+      "subchapter_code": "11.05.04",
+      "sourceType": "adaptif_ai",
+      "sourceLabel": "Adaptif AI - Perhitungan Tax Ratio & Evaluasi Basis Perpajakan",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Total penerimaan perpajakan suatu negara dalam setahun mencapai Rp2.200 triliun dengan PDB nominal sebesar Rp20.000 triliun. Berapakah rasio pajak (tax ratio) negara tersebut, dan langkah manakah yang termasuk strategi EKSTENSIFIKASI pajak untuk menaikkan rasio tersebut secara sehat?",
+      "options": [
+        "Tax ratio 9,1%; menaikkan tarif PPN menjadi 30% bagi wajib pajak yang sudah patuh",
+        "Tax ratio 11,0%; memungut pajak berganda terhadap perusahaan yang sama dalam satu bulan",
+        "Tax ratio 22,0%; menghapus seluruh PTKP pekerja berpenghasilan rendah",
+        "Tax ratio 11,0%; memperluas basis wajib pajak baru melalui integrasi NIK sebagai NPWP dan pendataan pelaku ekonomi informal yang telah memenuhi syarat subjektif dan objektif",
+        "Tax ratio 1,1%; membebaskan seluruh sektor korporasi besar dari pelaporan SPT"
+      ],
+      "answerIndex": 3,
+      "formulaHint": "Tax Ratio = (Total Penerimaan Perpajakan / PDB Nominal) x 100%. Ekstensifikasi = memperluas jumlah wajib pajak & objek pajak baru yang belum terdaftar.",
+      "solution": [
+        "Hitung tax ratio = (Rp2.200 triliun / Rp20.000 triliun) x 100% = 11,0%.",
+        "Ekstensifikasi pajak berfokus memperluas basis wajib pajak baru yang sudah memenuhi syarat namun belum masuk sistem (seperti integrasi NIK-NPWP dan pemetaan sektor ekonomi digital/informal), bukan membebani wajib pajak patuh secara berlebihan."
+      ]
+    },
+    {
+      "id": "k11-cur-221",
+      "conceptKey": "g11:bab1:hitung-berjenjang-gdp-gnp-nnp-nni",
+      "grade": 11,
+      "chapter": "Bab 1: Pendapatan Nasional & Kesenjangan Ekonomi",
+      "subchapter_code": "11.01.02",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XI Kemendikbudristek (Bab 1: Konsep Turunan Pendapatan Nasional)",
+      "questionType": "pg",
+      "difficulty": 3,
+      "bloom_level": "C3",
+      "prompt": "Data neraca nasional Negara Khatulistiwa (dalam Rp triliun) mencatat: Produk Domestik Bruto (GDP) = 4.000, pendapatan faktor produksi WNI di luar negeri = 250, pendapatan faktor produksi WNA di dalam negeri = 450, penyusutan barang modal = 300, dan pajak tidak langsung neto (pajak tidak langsung dikurangi subsidi) = 200. Besarnya Produk Nasional Neto (NNP) dan Pendapatan Nasional Neto (NNI) secara berurutan adalah...",
+      "media": {
+        "type": "table",
+        "title": "Data Turunan Pendapatan Nasional Negara Khatulistiwa (Rp Triliun)",
+        "caption": "Ikuti alur: GDP -> GNP -> NNP -> NNI.",
+        "headers": [
+          "Komponen",
+          "Nilai (Rp Triliun)"
+        ],
+        "rows": [
+          [
+            "Produk Domestik Bruto (GDP)",
+            "4.000"
+          ],
+          [
+            "Pendapatan WNI di Luar Negeri",
+            "250"
+          ],
+          [
+            "Pendapatan WNA di Dalam Negeri",
+            "450"
+          ],
+          [
+            "Penyusutan (Depresiasi)",
+            "300"
+          ],
+          [
+            "Pajak Tidak Langsung Neto",
+            "200"
+          ]
+        ]
+      },
+      "options": [
+        "NNP = Rp3.900 triliun dan NNI = Rp3.700 triliun",
+        "NNP = Rp3.800 triliun dan NNI = Rp3.500 triliun",
+        "NNP = Rp3.700 triliun dan NNI = Rp3.500 triliun",
+        "NNP = Rp3.500 triliun dan NNI = Rp3.700 triliun",
+        "NNP = Rp3.500 triliun dan NNI = Rp3.300 triliun"
+      ],
+      "answerIndex": 4,
+      "formulaHint": "GNP = GDP + (WNI di LN - WNA di DN); NNP = GNP - Penyusutan; NNI = NNP - Pajak Tidak Langsung Neto.",
+      "solution": [
+        "Hitung GNP = 4.000 + (250 - 450) = 4.000 - 200 = Rp3.800 triliun.",
+        "Hitung NNP = GNP - Penyusutan = 3.800 - 300 = Rp3.500 triliun.",
+        "Hitung NNI = NNP - Pajak Tidak Langsung Neto = 3.500 - 200 = Rp3.300 triliun."
+      ]
+    },
+    {
+      "id": "k11-cur-222",
+      "conceptKey": "g11:bab1:hitung-berjenjang-nni-pi-disposable-income",
+      "grade": 11,
+      "chapter": "Bab 1: Pendapatan Nasional & Kesenjangan Ekonomi",
+      "subchapter_code": "11.01.02",
+      "sourceType": "arsip_internet",
+      "sourceLabel": "Arsip UTBK-SNBT Ekonomi - Penghitungan Personal Income (PI) & Disposable Income (DI)",
+      "source_url": "https://snpmb.bppp.kemdikbud.go.id",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Diketahui data makro suatu negara (dalam Rp triliun): Pendapatan Nasional Neto (NNI) = 3.200, laba ditahan perusahaan = 180, iuran jaminan sosial = 120, pajak perseroan = 150, transfer payment pemerintah (bantuan sosial & pensiun) = 250, dan pajak langsung (PPh pribadi) = 300. Berapakah Pendapatan Perseorangan (PI) dan Pendapatan Bebas Dibelanjakan (Disposable Income / DI)?",
+      "options": [
+        "PI = Rp3.000 triliun dan DI = Rp2.700 triliun",
+        "PI = Rp2.500 triliun dan DI = Rp2.200 triliun",
+        "PI = Rp3.400 triliun dan DI = Rp3.100 triliun",
+        "PI = Rp3.000 triliun dan DI = Rp3.300 triliun",
+        "PI = Rp2.750 triliun dan DI = Rp2.450 triliun"
+      ],
+      "answerIndex": 0,
+      "formulaHint": "PI = NNI - (Laba Ditahan + Iuran Jaminan Sosial + Pajak Perseroan) + Transfer Payment; DI = PI - Pajak Langsung.",
+      "solution": [
+        "Total komponen yang tidak sampai ke tangan rumah tangga = 180 + 120 + 150 = Rp450 triliun.",
+        "Hitung PI = 3.200 - 450 + 250 (transfer payment) = Rp3.000 triliun.",
+        "Hitung DI = PI - Pajak Langsung = 3.000 - 300 = Rp2.700 triliun."
+      ]
+    },
+    {
+      "id": "k11-cur-223",
+      "conceptKey": "g11:bab1:susun-fungsi-konsumsi-tabungan-dan-titik-impas",
+      "grade": 11,
+      "chapter": "Bab 1: Pendapatan Nasional & Kesenjangan Ekonomi",
+      "subchapter_code": "11.01.02",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XI Kemendikbudristek (Bab 1: Fungsi Konsumsi & Tabungan)",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Ketika pendapatan rumah tangga sebesar Rp2.000.000/bulan, pengeluaran konsumsinya Rp1.800.000/bulan. Saat pendapatan naik menjadi Rp4.000.000/bulan, konsumsi meningkat menjadi Rp3.400.000/bulan. Persamaan fungsi konsumsi (C), fungsi tabungan (S), serta tingkat pendapatan impas (break-even income saat S = 0) yang benar adalah...",
+      "options": [
+        "C = 200.000 + 0,75Y; S = -200.000 + 0,25Y; impas pada Y = Rp800.000",
+        "C = 200.000 + 0,8Y; S = -200.000 + 0,2Y; impas pada Y = Rp1.000.000",
+        "C = 400.000 + 0,8Y; S = -400.000 + 0,2Y; impas pada Y = Rp2.000.000",
+        "C = 200.000 + 0,2Y; S = -200.000 + 0,8Y; impas pada Y = Rp250.000",
+        "C = 1.000.000 + 0,8Y; S = -1.000.000 + 0,2Y; impas pada Y = Rp5.000.000"
+      ],
+      "answerIndex": 1,
+      "formulaHint": "MPC (b) = delta C / delta Y; a = C1 - bY1; C = a + bY; S = -a + (1 - b)Y; Titik impas Y = a / (1 - b).",
+      "solution": [
+        "Hitung MPC (b) = (3.400.000 - 1.800.000) / (4.000.000 - 2.000.000) = 1.600.000 / 2.000.000 = 0,8.",
+        "Cari konsumsi otonom (a) = 1.800.000 - 0,8(2.000.000) = Rp200.000 -> C = 200.000 + 0,8Y dan S = -200.000 + 0,2Y.",
+        "Titik impas (S = 0): 0,2Y = 200.000 -> Y = Rp1.000.000 (pada Y ini seluruh pendapatan habis untuk konsumsi)."
+      ]
+    },
+    {
+      "id": "k11-cur-224",
+      "conceptKey": "g11:bab1:hitung-apc-aps-mpc-mps-dari-tabel-keluarga",
+      "grade": 11,
+      "chapter": "Bab 1: Pendapatan Nasional & Kesenjangan Ekonomi",
+      "subchapter_code": "11.01.02",
+      "sourceType": "adaptif_ai",
+      "sourceLabel": "Adaptif AI - Perbandingan APC/APS dan MPC/MPS",
+      "questionType": "pg",
+      "difficulty": 3,
+      "bloom_level": "C3",
+      "prompt": "Pada bulan Januari, Keluarga Bima memiliki pendapatan disposabel Rp6.000.000 dengan konsumsi Rp4.500.000. Pada bulan Februari, pendapatan naik menjadi Rp8.000.000 dan konsumsi meningkat menjadi Rp5.900.000. Nilai APC bulan Januari, APS bulan Januari, MPC, dan MPS secara berturut-turut adalah...",
+      "options": [
+        "APC = 0,70; APS = 0,30; MPC = 0,75; MPS = 0,25",
+        "APC = 0,75; APS = 0,25; MPC = 0,80; MPS = 0,20",
+        "APC = 0,75; APS = 0,25; MPC = 0,70; MPS = 0,30",
+        "APC = 0,25; APS = 0,75; MPC = 0,30; MPS = 0,70",
+        "APC = 0,74; APS = 0,26; MPC = 0,65; MPS = 0,35"
+      ],
+      "answerIndex": 2,
+      "formulaHint": "APC = C/Y; APS = S/Y (APC + APS = 1). MPC = delta C / delta Y; MPS = 1 - MPC.",
+      "solution": [
+        "Bulan Januari: APC = 4.500.000 / 6.000.000 = 0,75; Tabungan S = 1.500.000 -> APS = 1.500.000 / 6.000.000 = 0,25.",
+        "Perubahan Jan ke Feb: delta Y = Rp2.000.000, delta C = Rp1.400.000 -> MPC = 1.400.000 / 2.000.000 = 0,70.",
+        "Karena MPC + MPS = 1, maka MPS = 1 - 0,70 = 0,30."
+      ]
+    },
+    {
+      "id": "k11-cur-225",
+      "conceptKey": "g11:bab1:hitung-multiplier-investasi-dari-fungsi-tabungan",
+      "grade": 11,
+      "chapter": "Bab 1: Pendapatan Nasional & Kesenjangan Ekonomi",
+      "subchapter_code": "11.01.02",
+      "sourceType": "arsip_internet",
+      "sourceLabel": "Arsip UTBK-SNBT Ekonomi - Angka Pengganda (Multiplier) Investasi",
+      "source_url": "https://snpmb.bppp.kemdikbud.go.id",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Suatu perekonomian tertutup dua sektor memiliki fungsi tabungan S = -50 + 0,25Y (dalam Rp miliar). Apabila sektor swasta menanamkan tambahan investasi baru sebesar Rp150 miliar, berapakah angka pengganda investasi (kI) dan total kenaikan pendapatan nasional (delta Y) yang dihasilkan?",
+      "options": [
+        "kI = 1,33 dan delta Y = Rp200 miliar",
+        "kI = 3 dan delta Y = Rp450 miliar",
+        "kI = 5 dan delta Y = Rp750 miliar",
+        "kI = 4 dan delta Y = Rp600 miliar",
+        "kI = 2,5 dan delta Y = Rp375 miliar"
+      ],
+      "answerIndex": 3,
+      "formulaHint": "Dari S = -a + MPS(Y), koefisien Y adalah MPS = 0,25. Angka pengganda investasi kI = 1 / MPS; delta Y = kI x delta I.",
+      "solution": [
+        "Identifikasi MPS dari fungsi tabungan S = -50 + 0,25Y, yaitu MPS = 0,25 (sehingga MPC = 0,75).",
+        "Hitung angka pengganda investasi: kI = 1 / MPS = 1 / 0,25 = 4.",
+        "Tambahan pendapatan nasional: delta Y = 4 x Rp150 miliar = Rp600 miliar."
+      ]
+    },
+    {
+      "id": "k11-cur-226",
+      "conceptKey": "g11:bab1:hitung-balanced-budget-multiplier-belanja-dan-pajak",
+      "grade": 11,
+      "chapter": "Bab 1: Pendapatan Nasional & Kesenjangan Ekonomi",
+      "subchapter_code": "11.01.02",
+      "sourceType": "arsip_internet",
+      "sourceLabel": "Arsip OSN Ekonomi SMA - Balanced Budget Multiplier (kG + kTx = 1)",
+      "source_url": "https://pusatprestasinasional.kemdikbud.go.id",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C5",
+      "prompt": "Dalam perekonomian dengan MPC = 0,8 (MPS = 0,2), pemerintah ingin menaikkan belanja infrastruktur (G) sebesar Rp50 triliun sekaligus menutup seluruh biaya tersebut dengan menaikkan pajak tetap (Tx) sebesar Rp50 triliun agar anggaran tetap berimbang. Bagaimana efek bersih kebijakan anggaran berimbang tersebut terhadap pendapatan nasional (delta Y)?",
+      "options": [
+        "Pendapatan nasional tidak berubah (delta Y = Rp0) karena kenaikan G dan kenaikan Tx saling meniadakan 100%",
+        "Pendapatan nasional turun Rp50 triliun karena pajak selalu menghambat seluruh pengeluaran konsumsi",
+        "Pendapatan nasional naik Rp250 triliun karena pajak lump-sum tidak mengurangi daya beli masyarakat",
+        "Pendapatan nasional naik Rp450 triliun karena efek pengganda G dan Tx keduanya bernilai positif",
+        "Pendapatan nasional tetap naik bersih sebesar Rp50 triliun (efek belanja +Rp250 triliun dikurangi efek pajak -Rp200 triliun, sesuai Balanced Budget Multiplier = 1)"
+      ],
+      "answerIndex": 4,
+      "formulaHint": "kG = 1 / MPS; kTx = -MPC / MPS. Jika delta G = delta Tx, maka delta Y = (kG + kTx) x delta G = 1 x delta G.",
+      "solution": [
+        "Hitung dampak kenaikan belanja G: kG = 1 / 0,2 = 5 -> delta Y dari G = 5 x Rp50 triliun = +Rp250 triliun.",
+        "Hitung dampak kenaikan pajak Tx: kTx = -0,8 / 0,2 = -4 -> delta Y dari Tx = -4 x Rp50 triliun = -Rp200 triliun.",
+        "Efek bersih delta Y = +Rp250 T - Rp200 T = +Rp50 triliun. Belanja G langsung masuk 100% ke permintaan agregat, sedangkan sebagian pajak Rp50 T diambil dari porsi tabungan (MPS = 20%)."
+      ]
+    },
+    {
+      "id": "k11-cur-227",
+      "conceptKey": "g11:bab1:hitung-keseimbangan-pendapatan-nasional-3-sektor",
+      "grade": 11,
+      "chapter": "Bab 1: Pendapatan Nasional & Kesenjangan Ekonomi",
+      "subchapter_code": "11.01.02",
+      "sourceType": "adaptif_ai",
+      "sourceLabel": "Adaptif AI - Penghitungan Keseimbangan Pendapatan Nasional 3 Sektor",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C4",
+      "prompt": "Diketahui model perekonomian 3 sektor (dalam Rp triliun): fungsi konsumsi C = 100 + 0,75Yd (dengan Yd = Y - Tx), investasi swasta I = 150, belanja pemerintah G = 200, dan pajak tetap Tx = 80. Berapakah tingkat pendapatan nasional keseimbangan (Ye) pada perekonomian tersebut?",
+      "options": [
+        "Rp1.560 triliun",
+        "Rp1.800 triliun",
+        "Rp1.480 triliun",
+        "Rp1.240 triliun",
+        "Rp1.640 triliun"
+      ],
+      "answerIndex": 0,
+      "formulaHint": "Substitusi Yd = Y - Tx ke C, lalu selesaikan syarat keseimbangan 3 sektor: Y = C + I + G.",
+      "solution": [
+        "Ubah fungsi konsumsi terhadap Y: C = 100 + 0,75(Y - 80) = 100 + 0,75Y - 60 = 40 + 0,75Y.",
+        "Masukkan ke persamaan keseimbangan Y = C + I + G: Y = (40 + 0,75Y) + 150 + 200 = 390 + 0,75Y.",
+        "Pindahkan 0,75Y: 0,25Y = 390 -> Ye = 390 / 0,25 = Rp1.560 triliun."
+      ]
+    },
+    {
+      "id": "k11-cur-228",
+      "conceptKey": "g11:bab1:evaluasi-paradox-of-thrift-tabungan-saat-resesi",
+      "grade": 11,
+      "chapter": "Bab 1: Pendapatan Nasional & Kesenjangan Ekonomi",
+      "subchapter_code": "11.01.02",
+      "sourceType": "arsip_internet",
+      "sourceLabel": "Arsip OSN Ekonomi SMA - Analisis Paradox of Thrift Keynes",
+      "source_url": "https://pusatprestasinasional.kemdikbud.go.id",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C5",
+      "prompt": "Saat perekonomian sedang melemah dan terancam resesi, seluruh rumah tangga secara serentak memangkas konsumsi secara drastis demi menaikkan tabungan berjaga-jaga (fenomena Paradox of Thrift). Mengapa perilaku yang terasa bijak bagi satu keluarga tersebut justru dapat memperburuk perekonomian secara agregat dalam jangka pendek?",
+      "options": [
+        "Karena menabung di bank otomatis menyebabkan hiperinflasi akibat kelebihan permintaan barang konsumsi",
+        "Karena pemangkasan konsumsi massal menurunkan permintaan agregat, memicu penurunan penjualan perusahaan, pemutusan hubungan kerja, dan penyusutan pendapatan nasional sehingga total tabungan agregat pun tidak meningkat",
+        "Karena tabungan rumah tangga dilarang digunakan bank untuk penyaluran kredit modal kerja",
+        "Karena kenaikan hasrat menabung selalu memperbesar angka pengganda (multiplier) belanja pemerintah",
+        "Karena penurunan konsumsi otomatis meningkatkan penerimaan PPN pemerintah secara drastis"
+      ],
+      "answerIndex": 1,
+      "formulaHint": "Paradox of Thrift: pengeluaran satu orang adalah pendapatan orang lain. Jika semua serentak memotong C saat resesi -> AD jatuh -> Y turun -> total S gagal naik.",
+      "solution": [
+        "Dalam ekonomi makro, pengeluaran konsumsi satu rumah tangga merupakan pendapatan bagi produsen dan pekerja lain.",
+        "Ketika semua orang serentak menaikkan MPS dan menekan konsumsi saat ekonomi lesu, permintaan agregat anjlok sehingga output (Y) dan pendapatan nasional menyusut lebih dalam."
+      ]
+    },
+    {
+      "id": "k11-cur-229",
+      "conceptKey": "g11:bab1:gini-interpretasi-perbandingan-empat-provinsi",
+      "grade": 11,
+      "chapter": "Bab 1: Pendapatan Nasional & Kesenjangan Ekonomi",
+      "subchapter_code": "11.01.04",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XI Kemendikbudristek (Bab 1: Indikator Koefisien Gini)",
+      "questionType": "pg",
+      "difficulty": 2,
+      "bloom_level": "C2",
+      "prompt": "Tabel BPS berikut menyajikan data Rasio Gini empat provinsi pada tahun berjalan. Berdasarkan standar interpretasi koefisien Gini (0 = merata sempurna; 1 = timpang sempurna), simpulan yang paling akurat adalah...",
+      "media": {
+        "type": "table",
+        "title": "Perbandingan Rasio Gini Empat Provinsi",
+        "caption": "Rentang acuan: <0,30 rendah; 0,30 - 0,50 sedang; >0,50 tinggi.",
+        "headers": [
+          "Provinsi",
+          "Rasio Gini"
+        ],
+        "rows": [
+          [
+            "Provinsi K",
+            "0,27"
+          ],
+          [
+            "Provinsi L",
+            "0,38"
+          ],
+          [
+            "Provinsi M",
+            "0,44"
+          ],
+          [
+            "Provinsi N",
+            "0,53"
+          ]
+        ]
+      },
+      "options": [
+        "Provinsi N memiliki distribusi pendapatan paling merata dibandingkan seluruh provinsi lain",
+        "Provinsi K mengalami ketimpangan pendapatan tertinggi karena angkanya paling dekat dengan nol",
+        "Provinsi K memiliki distribusi pendapatan paling merata (ketimpangan rendah < 0,30), sedangkan Provinsi N mengalami ketimpangan tinggi (> 0,50)",
+        "Provinsi L dan M berada pada kategori ketimpangan sempurna karena mendekati 0,50",
+        "Rasio Gini 0,53 berarti 53% penduduk Provinsi N tidak memiliki pekerjaan sama sekali"
+      ],
+      "answerIndex": 2,
+      "formulaHint": "Makin dekat 0 -> makin merata; makin dekat 1 -> makin timpang. Kategori umum: <0,30 rendah, 0,30-0,50 sedang, >0,50 tinggi.",
+      "solution": [
+        "Semakin kecil nilai Koefisien Gini (mendekati 0), semakin merata distribusi pendapatan masyarakat; semakin besar (mendekati 1), semakin lebar kesenjangannya.",
+        "Provinsi K (0,27) tergolong ketimpangan rendah (< 0,30), L (0,38) dan M (0,44) ketimpangan sedang, serta N (0,53) ketimpangan tinggi (> 0,50)."
+      ]
+    },
+    {
+      "id": "k11-cur-230",
+      "conceptKey": "g11:bab1:gini-hitung-dari-luas-daerah-kurva-lorenz",
+      "grade": 11,
+      "chapter": "Bab 1: Pendapatan Nasional & Kesenjangan Ekonomi",
+      "subchapter_code": "11.01.04",
+      "sourceType": "arsip_internet",
+      "sourceLabel": "Arsip UTBK-SNBT Ekonomi - Penghitungan Koefisien Gini dari Kurva Lorenz",
+      "source_url": "https://snpmb.bppp.kemdikbud.go.id",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Pada grafik Kurva Lorenz persegi satuan (total luas segitiga di bawah garis kemerataan sempurna = 0,50), luas area A yang berada di antara garis diagonal pemerataan sempurna dan Kurva Lorenz suatu negara adalah 0,18, sedangkan luas area B di bawah Kurva Lorenz adalah 0,32. Berapakah nilai Koefisien Gini negara tersebut dan kategorinya?",
+      "options": [
+        "0,18 (ketimpangan rendah)",
+        "0,64 (ketimpangan tinggi)",
+        "0,56 (ketimpangan tinggi)",
+        "0,36 (ketimpangan sedang, karena G = 0,18 / 0,50)",
+        "0,32 (ketimpangan sedang, karena G = luas B)"
+      ],
+      "answerIndex": 3,
+      "formulaHint": "Koefisien Gini G = Luas A / (Luas A + Luas B) = Luas A / 0,50 = 2 x Luas A.",
+      "solution": [
+        "Total luas segitiga di bawah garis diagonal pemerataan sempurna = A + B = 0,18 + 0,32 = 0,50.",
+        "Hitung Koefisien Gini: G = A / (A + B) = 0,18 / 0,50 = 0,36.",
+        "Nilai 0,36 berada di rentang 0,30 - 0,50 sehingga termasuk kategori ketimpangan sedang."
+      ]
+    },
+    {
+      "id": "k11-cur-231",
+      "conceptKey": "g11:bab1:kriteria-bank-dunia-porsi-40-persen-termiskin",
+      "grade": 11,
+      "chapter": "Bab 1: Pendapatan Nasional & Kesenjangan Ekonomi",
+      "subchapter_code": "11.01.04",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XI Kemendikbudristek (Bab 1: Kriteria Ketimpangan Bank Dunia)",
+      "questionType": "pg",
+      "difficulty": 3,
+      "bloom_level": "C3",
+      "prompt": "Data survei distribusi pendapatan mencatat bagian pendapatan nasional yang dinikmati kelompok 40% penduduk berpendapatan terendah di tiga negara: Negara P sebesar 10,5%, Negara Q sebesar 14,8%, dan Negara R sebesar 19,2%. Berdasarkan kriteria ketimpangan Bank Dunia, klasifikasi ketimpangan Negara P, Q, dan R secara berurutan adalah...",
+      "options": [
+        "P = rendah, Q = sedang, R = tinggi",
+        "P = sedang, Q = tinggi, R = rendah",
+        "P = tinggi, Q = rendah, R = sedang",
+        "Ketiganya tergolong ketimpangan rendah karena masih di bawah 20%",
+        "P = tinggi (<12%), Q = sedang (12% - 17%), dan R = rendah (>17%)"
+      ],
+      "answerIndex": 4,
+      "formulaHint": "Kriteria Bank Dunia (porsi 40% penduduk termiskin): <12% = ketimpangan TINGGI; 12%-17% = SEDANG; >17% = RENDAH.",
+      "solution": [
+        "Negara P: porsi 40% termiskin hanya 10,5% (< 12%) -> ketimpangan TINGGI.",
+        "Negara Q: porsi 40% termiskin 14,8% (berada pada rentang 12% - 17%) -> ketimpangan SEDANG.",
+        "Negara R: porsi 40% termiskin 19,2% (> 17%) -> ketimpangan RENDAH."
+      ]
+    },
+    {
+      "id": "k11-cur-232",
+      "conceptKey": "g11:bab1:kurva-lorenz-pergeseran-mendekati-garis-diagonal",
+      "grade": 11,
+      "chapter": "Bab 1: Pendapatan Nasional & Kesenjangan Ekonomi",
+      "subchapter_code": "11.01.04",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XI Kemendikbudristek (Bab 1: Interpretasi Pergeseran Kurva Lorenz)",
+      "questionType": "pg",
+      "difficulty": 3,
+      "bloom_level": "C3",
+      "prompt": "Dalam lima tahun terakhir, Kurva Lorenz suatu provinsi bergeser ke dalam (semakin melengkung tipis mendekati garis diagonal 45 derajat). Makna ekonomi yang paling tepat dari pergeseran geometri Kurva Lorenz tersebut adalah...",
+      "options": [
+        "Distribusi pendapatan masyarakat semakin merata, luas area kesenjangan mengecil, dan nilai Rasio Gini menurun mendekati nol",
+        "Ketimpangan pendapatan semakin melebar karena porsi kelompok terkaya makin mendominasi",
+        "Total Produk Domestik Regional Bruto (PDRB) provinsi tersebut pasti menyusut hingga nol",
+        "Nilai Rasio Gini meningkat mendekati angka 1,00",
+        "Seluruh penduduk provinsi tersebut kini memiliki penghasilan yang lebih rendah dari garis kemiskinan"
+      ],
+      "answerIndex": 0,
+      "formulaHint": "Kurva Lorenz makin dekat ke garis diagonal 45° -> area A mengecil -> Rasio Gini turun -> distribusi pendapatan makin merata.",
+      "solution": [
+        "Garis diagonal 45° pada Kurva Lorenz merepresentasikan pemerataan sempurna (misalnya 40% penduduk menikmati tepat 40% pendapatan).",
+        "Ketika Kurva Lorenz bergeser mendekati garis diagonal, jurang distribusi mengecil sehingga Rasio Gini menurun dan pemerataan membaik."
+      ]
+    },
+    {
+      "id": "k11-cur-233",
+      "conceptKey": "g11:bab1:evaluasi-pertumbuhan-tinggi-vs-ketimpangan-inklusif",
+      "grade": 11,
+      "chapter": "Bab 1: Pendapatan Nasional & Kesenjangan Ekonomi",
+      "subchapter_code": "11.01.04",
+      "sourceType": "adaptif_ai",
+      "sourceLabel": "Adaptif AI - Evaluasi Pertumbuhan Ekonomi Tinggi Disertai Kenaikan Gini",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C5",
+      "prompt": "Suatu negara berkembang mencatat pertumbuhan PDB riil yang impresif sebesar 6,5% per tahun selama tiga tahun berturut-turut, tetapi pada periode yang sama Rasio Gini melonjak dari 0,34 menjadi 0,44. Diagnosis ekonomi pembangunan yang paling tepat menjelaskan paradoks tersebut adalah...",
+      "options": [
+        "Pertumbuhan PDB sebesar 6,5% selalu mustahil terjadi apabila Rasio Gini meningkat",
+        "Pertumbuhan ekonomi belum bersifat inklusif karena mesin pertumbuhan terkonsentrasi pada sektor padat modal atau wilayah tertentu sehingga manfaat ekspansi lebih banyak dinikmati kelompok berpendapatan atas",
+        "Kenaikan Rasio Gini dari 0,34 ke 0,44 menunjukkan bahwa pendapatan kelompok miskin tumbuh lebih cepat daripada kelompok kaya",
+        "Data PDB riil pasti keliru karena setiap pertumbuhan ekonomi otomatis menurunkan Rasio Gini",
+        "Negara tersebut sebaiknya memperlambat pertumbuhan PDB hingga negatif agar distribusi pendapatan membaik"
+      ],
+      "answerIndex": 1,
+      "formulaHint": "PDB mengukur total output (ukuran kue ekonomi), sedangkan Rasio Gini mengukur pembagian kue. Pertumbuhan yang hanya bertumpu sektor padat modal bisa memicu ketimpangan.",
+      "solution": [
+        "Pertumbuhan PDB tinggi bisa terjadi bersamaan dengan melebarnya ketimpangan apabila tambahan output didominasi sektor ekstraktif/padat modal dengan serapan tenaga kerja lokal rendah.",
+        "Solusi pembangunan bukan menghentikan pertumbuhan, melainkan mendorong pertumbuhan inklusif (padat karya, penguatan UMKM, pendidikan vokasi, dan pemerataan infrastruktur)."
+      ]
+    },
+    {
+      "id": "k11-cur-234",
+      "conceptKey": "g11:bab1:kebijakan-fiskal-redistributif-progresif-vs-subsidi-umum",
+      "grade": 11,
+      "chapter": "Bab 1: Pendapatan Nasional & Kesenjangan Ekonomi",
+      "subchapter_code": "11.01.04",
+      "sourceType": "arsip_internet",
+      "sourceLabel": "Arsip OSN Ekonomi SMA - Efektivitas Kebijakan Redistribusi Pendapatan",
+      "source_url": "https://pusatprestasinasional.kemdikbud.go.id",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C5",
+      "prompt": "Pemerintah membandingkan dua opsi belanja fiskal untuk menurunkan Rasio Gini secara efektif: Opsi X memperbesar subsidi harga BBM umum yang bebas dibeli semua pemilik kendaraan, sedangkan Opsi Y mengalihkan anggaran tersebut ke bantuan pendidikan (KIP), jaminan kesehatan PBI, dan akses kredit mikro bagi 40% rumah tangga termiskin yang didanai pajak progresif. Opsi yang jauh lebih efektif menurunkan ketimpangan jangka panjang adalah...",
+      "options": [
+        "Opsi X, karena rumah tangga termiskin memiliki jumlah kendaraan pribadi paling banyak di perkotaan",
+        "Kedua opsi memberikan dampak penurunan Rasio Gini yang identik karena nominal anggarannya sama",
+        "Opsi Y, karena subsidi BBM umum bersifat kurang tepat sasaran (lebih banyak dinikmati kelas menengah-atas pemilik kendaraan), sedangkan transfer tepat sasaran plus investasi modal manusia menaikkan produktivitas jangka panjang kelompok 40% terbawah",
+        "Opsi X, karena menurunkan harga BBM otomatis menghilangkan seluruh kesenjangan pendidikan antardaerah",
+        "Tidak satu pun efektif karena kebijakan fiskal pemerintah tidak dapat menggeser Kurva Lorenz"
+      ],
+      "answerIndex": 2,
+      "formulaHint": "Subsidi berbasis komoditas terbuka sering bocor ke kelompok mampu; redistribusi efektif memadukan pajak progresif + transfer tepat sasaran + investasi pendidikan/kesehatan.",
+      "solution": [
+        "Subsidi harga BBM umum dinikmati proporsional terhadap volume konsumsi bahan bakar, sehingga porsi terbesarnya justru mengalir ke kelompok menengah-atas pemilik mobil/motor besar.",
+        "Sebaliknya, Opsi Y (pajak progresif + transfer langsung tepat sasaran + investasi pendidikan & kesehatan) menggeser Kurva Lorenz ke dalam sekaligus meningkatkan kapasitas penghasilan generasi berikutnya."
+      ]
+    },
+    {
+      "id": "k11-cur-235",
+      "conceptKey": "g11:bab1:faktor-struktural-penyebab-ketimpangan-antarwilayah",
+      "grade": 11,
+      "chapter": "Bab 1: Pendapatan Nasional & Kesenjangan Ekonomi",
+      "subchapter_code": "11.01.04",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XI Kemendikbudristek (Bab 1: Penyebab Kesenjangan Ekonomi)",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Manakah kombinasi faktor struktural yang paling utama memicu melebarnya kesenjangan ekonomi antarwilayah dan antarkelompok pendapatan di negara kepulauan berkembang?",
+      "options": [
+        "Tingginya partisipasi koperasi sekolah dan meratanya akses internet serat optik di seluruh desa",
+        "Penerapan tarif PPh progresif dan perluasan beasiswa pendidikan tinggi bagi siswa daerah tertinggal",
+        "Penurunan biaya logistik antarpulau serta pembangunan pelabuhan dan jalan desa secara merata",
+        "Ketimpangan kualitas pendidikan dan keterampilan tenaga kerja, konsentrasi infrastruktur/investasi di pusat kota besar, serta ketimpangan kepemilikan aset produktif dan akses pembiayaan formal",
+        "Kesamaan tingkat upah minimum di seluruh sektor tanpa perbedaan produktivitas"
+      ],
+      "answerIndex": 3,
+      "formulaHint": "Akar ketimpangan struktural: disparitas human capital (pendidikan/kesehatan), konsentrasi infrastruktur/modal di wilayah tertentu, dan akses kredit/aset yang timpang.",
+      "solution": [
+        "Kesenjangan jangka panjang berakar pada disparitas kualitas sumber daya manusia (pendidikan & kesehatan), konsentrasi investasi serta infrastruktur di pusat pertumbuhan tertentu, dan terbatasnya akses aset/pembiayaan bagi kelompok bawah.",
+        "Sebaliknya, pemerataan logistik, beasiswa daerah tertinggal, dan pajak progresif justru mempersempit kesenjangan."
+      ]
+    },
+    {
+      "id": "k11-cur-236",
+      "conceptKey": "g11:bab1:hitung-dampak-redistribusi-terhadap-kriteria-bank-dunia",
+      "grade": 11,
+      "chapter": "Bab 1: Pendapatan Nasional & Kesenjangan Ekonomi",
+      "subchapter_code": "11.01.04",
+      "sourceType": "adaptif_ai",
+      "sourceLabel": "Adaptif AI - Simulasi Numerik Kriteria Bank Dunia Sebelum & Sesudah Redistribusi",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Total pendapatan nasional suatu negara tetap sebesar Rp1.000 triliun. Sebelum program redistribusi fiskal, kelompok 40% penduduk termiskin hanya menerima total pendapatan Rp110 triliun. Setelah program redistribusi dan pemberdayaan UMKM berjalan, porsi pendapatan kelompok 40% termiskin meningkat menjadi Rp150 triliun. Perubahan status ketimpangan negara tersebut menurut kriteria Bank Dunia adalah...",
+      "options": [
+        "Tetap pada kategori ketimpangan tinggi karena masih di bawah Rp200 triliun",
+        "Berubah dari ketimpangan rendah (11%) menjadi ketimpangan sedang (15%)",
+        "Berubah dari ketimpangan sedang (11%) menjadi ketimpangan rendah (15%)",
+        "Berubah dari ketimpangan tinggi (11%) menjadi ketimpangan rendah (15%)",
+        "Berubah dari ketimpangan tinggi (11% < 12%) membaik menjadi ketimpangan sedang (15%, berada di rentang 12% - 17%)"
+      ],
+      "answerIndex": 4,
+      "formulaHint": "Hitung persentase porsi 40% termiskin = (Pendapatan 40% termiskin / Total Pendapatan) x 100%, lalu cocokan ke kriteria Bank Dunia (<12% tinggi; 12-17% sedang; >17% rendah).",
+      "solution": [
+        "Porsi sebelum program = (Rp110 T / Rp1.000 T) x 100% = 11% -> masuk kategori ketimpangan TINGGI (< 12%).",
+        "Porsi setelah program = (Rp150 T / Rp1.000 T) x 100% = 15% -> membaik ke kategori ketimpangan SEDANG (rentang 12% - 17%)."
+      ]
+    },
+    {
+      "id": "k11-cur-237",
+      "conceptKey": "g11:bab6:apbn-klasifikasi-fungsi-alokasi-distribusi-stabilisasi",
+      "grade": 11,
+      "chapter": "Bab 6: APBN, APBD & Kebijakan Fiskal",
+      "subchapter_code": "11.05.01",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XI Kemendikbudristek (Bab 6: Fungsi-Fungsi APBN)",
+      "questionType": "pg",
+      "difficulty": 3,
+      "bloom_level": "C3",
+      "prompt": "Perhatikan tiga pos kebijakan dalam APBN berikut: (1) Pembangunan bendungan, jalan raya, dan jaringan listrik perdesaan sebagai barang publik, (2) Penyaluran dana bantuan sosial PKH serta subsidi iuran BPJS bagi warga kurang mampu, dan (3) Penyesuaian belanja fiskal dan insentif pajak guna meredam gejolak inflasi serta menjaga pertumbuhan ekonomi saat krisis global. Ketiga kebijakan tersebut secara berurutan mencerminkan fungsi APBN berupa...",
+      "options": [
+        "Fungsi Alokasi, Fungsi Distribusi, dan Fungsi Stabilisasi",
+        "Fungsi Distribusi, Fungsi Alokasi, dan Fungsi Otorisasi",
+        "Fungsi Stabilisasi, Fungsi Pengawasan, dan Fungsi Perencanaan",
+        "Fungsi Otorisasi, Fungsi Distribusi, dan Fungsi Alokasi",
+        "Fungsi Alokasi, Fungsi Stabilisasi, dan Fungsi Distribusi"
+      ],
+      "answerIndex": 0,
+      "formulaHint": "Alokasi = penyediaan barang publik & penciptaan lapangan kerja; Distribusi = pemerataan/keadilan sosial (subsidi, bansos); Stabilisasi = menjaga keseimbangan makro (inflasi, resesi).",
+      "solution": [
+        "(1) Pengarahan anggaran untuk membangun infrastruktur/barang publik yang tidak cukup disediakan swasta adalah Fungsi Alokasi.",
+        "(2) Pemerataan kesejahteraan lewat bantuan sosial dan subsidi tepat sasaran adalah Fungsi Distribusi.",
+        "(3) Menjaga stabilitas harga, nilai tukar, dan siklus ekonomi makro dari guncangan adalah Fungsi Stabilisasi."
+      ]
+    },
+    {
+      "id": "k11-cur-238",
+      "conceptKey": "g11:bab6:apbn-hitung-defisit-dan-rasio-terhadap-pdb-maks-3-persen",
+      "grade": 11,
+      "chapter": "Bab 6: APBN, APBD & Kebijakan Fiskal",
+      "subchapter_code": "11.05.01",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XI Kemendikbudristek (Bab 6: Penghitungan Defisit APBN)",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Postur APBN suatu tahun anggaran mencatat Pendapatan Negara Rp2.800 triliun dan total Belanja Negara Rp3.350 triliun, dengan proyeksi PDB nominal sebesar Rp22.000 triliun. Berapakah besar defisit anggaran dan rasio defisit terhadap PDB, serta apakah masih mematuhi batas disiplin fiskal UU No. 17 Tahun 2003 (maksimal 3% dari PDB)?",
+      "media": {
+        "type": "table",
+        "title": "Ringkasan Postur APBN & Proyeksi PDB (Rp Triliun)",
+        "caption": "Batas maksimal defisit APBN sesuai UU No. 17/2003 adalah 3% dari PDB.",
+        "headers": [
+          "Indikator Fiskal",
+          "Nilai (Rp Triliun)"
+        ],
+        "rows": [
+          [
+            "Pendapatan Negara & Hibah",
+            "2.800"
+          ],
+          [
+            "Total Belanja Negara",
+            "3.350"
+          ],
+          [
+            "Proyeksi PDB Nominal",
+            "22.000"
+          ]
+        ]
+      },
+      "options": [
+        "Surplus Rp550 triliun (2,5% PDB); melanggar batas minimal UU Keuangan Negara",
+        "Defisit Rp550 triliun dengan rasio 2,5% terhadap PDB; masih aman dan mematuhi batas maksimal 3% PDB",
+        "Defisit Rp550 triliun dengan rasio 3,5% terhadap PDB; melampaui batas disiplin fiskal",
+        "Defisit Rp660 triliun dengan rasio 3,0% terhadap PDB; tepat pada ambang batas maksimal",
+        "Defisit Rp550 triliun dengan rasio 19,6% terhadap PDB; membahayakan APBN"
+      ],
+      "answerIndex": 1,
+      "formulaHint": "Defisit = Belanja Negara - Pendapatan Negara; Rasio Defisit = (Defisit / PDB Nominal) x 100%.",
+      "solution": [
+        "Hitung selisih anggaran: Rp2.800 triliun - Rp3.350 triliun = -Rp550 triliun (defisit Rp550 triliun).",
+        "Hitung rasio defisit terhadap PDB = (550 / 22.000) x 100% = 2,5%.",
+        "Karena 2,5% < 3,0%, postur defisit APBN tersebut mematuhi batas disiplin fiskal UU No. 17 Tahun 2003."
+      ]
+    },
+    {
+      "id": "k11-cur-239",
+      "conceptKey": "g11:bab6:apbn-hitung-keseimbangan-primer-primary-balance",
+      "grade": 11,
+      "chapter": "Bab 6: APBN, APBD & Kebijakan Fiskal",
+      "subchapter_code": "11.05.01",
+      "sourceType": "arsip_internet",
+      "sourceLabel": "Arsip OSN Ekonomi SMA - Analisis Keseimbangan Primer (Primary Balance) APBN",
+      "source_url": "https://pusatprestasinasional.kemdikbud.go.id",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C4",
+      "prompt": "Dalam realisasi APBN tercatat total Pendapatan Negara Rp2.700 triliun dan total Belanja Negara Rp3.100 triliun (sehingga anggaran total mengalami defisit Rp400 triliun). Diketahui di dalam Belanja Negara terdapat pos Pembayaran Bunga Utang sebesar Rp460 triliun. Berapakah nilai Keseimbangan Primer (Primary Balance) APBN tersebut dan apa maknanya?",
+      "options": [
+        "Defisit primer Rp400 triliun; pemerintah harus berutang untuk membayar seluruh belanja rutin maupun bunga utang",
+        "Defisit primer Rp860 triliun; beban bunga utang ditambah defisit total anggaran",
+        "Surplus primer sebesar Rp60 triliun; artinya pendapatan negara sudah cukup membiayai seluruh belanja non-bunga utang (Rp2.640 triliun) bahkan menyisakan Rp60 triliun untuk membantu membayar bunga utang",
+        "Surplus primer sebesar Rp460 triliun karena seluruh pembayaran bunga utang dianggap sebagai pendapatan negara",
+        "Impas (Rp0) karena pembayaran bunga utang selalu persis sama dengan defisit anggaran"
+      ],
+      "answerIndex": 2,
+      "formulaHint": "Keseimbangan Primer = Pendapatan Negara - (Belanja Negara - Pembayaran Bunga Utang).",
+      "solution": [
+        "Hitung Belanja Negara di luar pembayaran bunga utang = Rp3.100 triliun - Rp460 triliun = Rp2.640 triliun.",
+        "Hitung Keseimbangan Primer = Rp2.700 triliun - Rp2.640 triliun = +Rp60 triliun (surplus primer).",
+        "Surplus primer positif menandakan kesehatan fiskal membaik karena negara tidak perlu berutang baru hanya untuk menutup belanja operasional/pembangunan dasar di luar bunga."
+      ]
+    },
+    {
+      "id": "k11-cur-240",
+      "conceptKey": "g11:bab6:apbn-pemilahan-belanja-pemerintah-pusat-vs-tkd",
+      "grade": 11,
+      "chapter": "Bab 6: APBN, APBD & Kebijakan Fiskal",
+      "subchapter_code": "11.05.01",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XI Kemendikbudristek (Bab 6: Struktur Belanja Negara APBN)",
+      "questionType": "pg",
+      "difficulty": 3,
+      "bloom_level": "C3",
+      "prompt": "Dalam struktur Belanja Negara pada APBN Indonesia, seluruh pengeluaran terbagi menjadi dua kelompok besar: Belanja Pemerintah Pusat (BPP) dan Transfer ke Daerah (TKD). Kelompok pos yang seluruhnya termasuk BELANJA PEMERINTAH PUSAT adalah...",
+      "options": [
+        "Dana Alokasi Umum (DAU), Dana Desa, dan subsidi energi",
+        "Dana Bagi Hasil (DBH), Dana Alokasi Khusus (DAK), dan belanja pegawai kementerian",
+        "Belanja modal kementerian, Dana Otonomi Khusus, dan pembayaran bunga utang",
+        "Belanja pegawai kementerian/lembaga, belanja barang/modal pusat, pembayaran bunga utang, dan subsidi energi",
+        "Retribusi daerah, Dana Desa, dan Dana Alokasi Umum (DAU)"
+      ],
+      "answerIndex": 3,
+      "formulaHint": "Belanja Negara = Belanja Pemerintah Pusat (pegawai, barang, modal, bunga utang, subsidi, hibah, bansos) + Transfer ke Daerah (DBH, DAU, DAK, Otsus, Dana Desa).",
+      "solution": [
+        "Belanja pegawai kementerian/lembaga, belanja barang/modal pusat, pembayaran bunga utang, dan subsidi energi seluruhnya dikelola dalam kelompok Belanja Pemerintah Pusat.",
+        "Sebaliknya, DBH, DAU, DAK, Dana Otonomi Khusus, dan Dana Desa merupakan bagian dari kelompok Transfer ke Daerah (TKD)."
+      ]
+    },
+    {
+      "id": "k11-cur-241",
+      "conceptKey": "g11:bab6:apbd-klasifikasi-sumber-pad-vs-dana-transfer",
+      "grade": 11,
+      "chapter": "Bab 6: APBN, APBD & Kebijakan Fiskal",
+      "subchapter_code": "11.05.01",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XI Kemendikbudristek (Bab 6: Struktur Pendapatan APBD)",
+      "questionType": "pg",
+      "difficulty": 3,
+      "bloom_level": "C3",
+      "prompt": "Pemerintah Kabupaten Makmur menyusun pos penerimaan APBD dari beberapa sumber berikut: (1) Pajak Restoran dan Pajak Hotel lokal, (2) Retribusi pelayanan parkir dan pasar daerah, (3) Dividen laba BUMD air minum daerah, (4) Dana Alokasi Umum dari pusat, dan (5) Dana Bagi Hasil migas dari pusat. Sumber yang termasuk Pendapatan Asli Daerah (PAD) ditunjukkan oleh nomor...",
+      "options": [
+        "(3), (4), dan (5)",
+        "(1), (4), dan (5)",
+        "(2), (3), dan (4)",
+        "(1), (2), dan (4)",
+        "(1), (2), dan (3)"
+      ],
+      "answerIndex": 4,
+      "formulaHint": "4 Komponen PAD: Pajak Daerah, Retribusi Daerah, Hasil Pengelolaan Kekayaan Daerah yang Dipisahkan (laba BUMD), dan Lain-lain PAD yang sah.",
+      "solution": [
+        "(1) Pajak Restoran & Hotel = Pajak Daerah (PAD); (2) Retribusi parkir/pasar = Retribusi Daerah (PAD); (3) Laba BUMD = Hasil Pengelolaan Kekayaan Daerah yang Dipisahkan (PAD).",
+        "Sementara (4) DAU dan (5) DBH merupakan Pendapatan Transfer dari Pemerintah Pusat, bukan PAD."
+      ]
+    },
+    {
+      "id": "k11-cur-242",
+      "conceptKey": "g11:bab6:kebijakan-fiskal-ekspansif-vs-kontraktif-siklus-ekonomi",
+      "grade": 11,
+      "chapter": "Bab 6: APBN, APBD & Kebijakan Fiskal",
+      "subchapter_code": "11.05.01",
+      "sourceType": "adaptif_ai",
+      "sourceLabel": "Adaptif AI - Penentuan Bauran Kebijakan Fiskal Counter-Cyclical",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Suatu negara menghadapi tekanan ekonomi terlalu panas (overheating) dengan lonjakan permintaan agregat yang memicu inflasi tinggi sebesar 14% per tahun dan tingkat pengangguran sangat rendah. Kebijakan fiskal KONTRAKTIF yang paling tepat diterapkan melalui APBN untuk mendinginkan inflasi tersebut adalah...",
+      "options": [
+        "Menunda/memangkas belanja pemerintah yang kurang prioritas (menurunkan G) dan menaikkan tarif pajak tertentu (menaikkan T) untuk meredam permintaan agregat berlebih",
+        "Memperbesar defisit anggaran dengan menambah belanja subsidi konsumtif dan menurunkan pajak serentak",
+        "Meminta bank sentral mencetak uang kartal baru untuk dibagi rata kepada seluruh rumah tangga",
+        "Menghapus seluruh PPh dan PPN agar konsumsi masyarakat semakin melesat",
+        "Menambah utang luar negeri jangka pendek untuk menaikkan gaji seluruh pegawai sebesar 50%"
+      ],
+      "answerIndex": 0,
+      "formulaHint": "Inflasi tinggi (overheating) -> Fiskal Kontraktif (G turun, T naik, anggaran cenderung surplus) untuk menekan AD. Resesi -> Fiskal Ekspansif (G naik, T turun, defisit terukur).",
+      "solution": [
+        "Ketika inflasi tinggi dipicu kelebihan permintaan agregat (demand-pull inflation), kebijakan fiskal yang tepat bersifat kontraktif (counter-cyclical).",
+        "Mengurangi belanja pemerintah (G) dan/atau menaikkan pajak (T) menahan laju konsumsi dan permintaan agregat sehingga tekanan harga mereda."
+      ]
+    },
+    {
+      "id": "k11-cur-243",
+      "conceptKey": "g11:bab6:apbn-mekanisme-penyusunan-pengesahan-pasal-23-uud",
+      "grade": 11,
+      "chapter": "Bab 6: APBN, APBD & Kebijakan Fiskal",
+      "subchapter_code": "11.05.01",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XI Kemendikbudristek (Bab 6: Mekanisme Penyusunan APBN)",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Berdasarkan Pasal 23 UUD NRI Tahun 1945, Presiden mengajukan Rancangan Undang-Undang APBN untuk dibahas bersama DPR dengan memperhatikan pertimbangan DPD. Apabila DPR tidak menyetujui Rancangan APBN yang diusulkan Presiden, langkah konstitusional yang berlaku adalah...",
+      "options": [
+        "Pemerintah langsung menghentikan seluruh layanan publik, gaji guru, dan pembayaran utang sepanjang tahun",
+        "Pemerintah menjalankan APBN tahun anggaran yang lalu sebagai dasar pengeluaran negara agar roda pemerintahan tetap berjalan",
+        "Presiden dapat mengesahkan RAPBN baru secara sepihak tanpa perlu persetujuan lembaga legislatif",
+        "Bank Indonesia otomatis mengambil alih penyusunan APBN dan memungut pajak pengganti",
+        "Mahkamah Agung menetapkan rincian belanja setiap kementerian menggantikan DPR"
+      ],
+      "answerIndex": 1,
+      "formulaHint": "Pasal 23 ayat (3) UUD 1945: Apabila DPR tidak menyetujui RAPBN yang diusulkan Presiden, Pemerintah menjalankan APBN tahun yang lalu.",
+      "solution": [
+        "UUD 1945 Pasal 23 ayat (3) menjamin kelangsungan layanan negara (anti-shutdown) apabila terjadi kebuntuan pembahasan RAPBN antara Presiden dan DPR.",
+        "Dalam kondisi tersebut, pemerintah secara sah melaksanakan pagu APBN tahun anggaran sebelumnya hingga kesepakatan baru tercapai."
+      ]
+    },
+    {
+      "id": "k11-cur-244",
+      "conceptKey": "g11:bab6:kebijakan-fiskal-evaluasi-automatic-stabilizer-resesi",
+      "grade": 11,
+      "chapter": "Bab 6: APBN, APBD & Kebijakan Fiskal",
+      "subchapter_code": "11.05.01",
+      "sourceType": "arsip_internet",
+      "sourceLabel": "Arsip OSN Ekonomi SMA - Mekanisme Penstabil Otomatis (Automatic Stabilizer) Fiskal",
+      "source_url": "https://pusatprestasinasional.kemdikbud.go.id",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C5",
+      "prompt": "Ketika perekonomian mendadak melambat ke arah resesi, bahkan sebelum pemerintah dan parlemen selesai mengesahkan undang-undang stimulus baru, sistem PPh progresif dan program jaminan kehilangan pekerjaan otomatis bekerja sebagai penstabil otomatis (automatic stabilizer). Bagaimana mekanisme kerja keduanya menahan kejatuhan ekonomi?",
+      "options": [
+        "Saat pendapatan warga turun, tarif pajak progresif otomatis melonjak naik sehingga konsumsi makin menyusut",
+        "Program jaminan sosial otomatis dihentikan saat pengangguran meningkat demi menjaga surplus anggaran",
+        "Saat pendapatan turun di masa resesi, beban pajak PPh progresif warga otomatis mengecil dan pencairan jaring pengaman sosial meningkat, sehingga daya beli disposabel tertahan agar konsumsi tidak jatuh terlalu dalam",
+        "Automatic stabilizer memaksa bank sentral menaikkan suku bunga acuan dua kali lipat setiap kali PDB menyusut",
+        "Penstabil otomatis hanya bekerja pada negara yang tidak memungut pajak penghasilan sama sekali"
+      ],
+      "answerIndex": 2,
+      "formulaHint": "Automatic stabilizer bekerja tanpa jeda legislasi: saat resesi, PPh progresif otomatis menyusut (lebih banyak pendapatan tersisa) & transfer sosial otomatis naik -> menahan penurunan AD.",
+      "solution": [
+        "Berbeda dengan kebijakan fiskal diskresioner yang butuh proses pembahasan UU, automatic stabilizer langsung bereaksi mengikuti siklus ekonomi.",
+        "Saat resesi, turunnya pendapatan otomatis menggeser wajib pajak ke lapisan tarif lebih rendah (potongan pajak menyusut) sementara klaim bantuan sosial meningkat, sehingga meredam kejatuhan konsumsi agregat."
+      ]
+    },
   ];
 
   return CURATED_BANK_KELAS11;

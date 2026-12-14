@@ -654,6 +654,7 @@ window.EK = window.EkoPuncak;
         bestTimeMs: null,
         endlessWave: 0,
         rewardClaimed: false,
+        chapters: {},
       };
     }
     return {
@@ -665,6 +666,7 @@ window.EK = window.EkoPuncak;
       bestTimeMs: m.bestTimeMs ? Number(m.bestTimeMs) : null,
       endlessWave: Math.max(0, Number(m.endlessWave) || 0),
       rewardClaimed: Boolean(m.rewardClaimed),
+      chapters: m.chapters && typeof m.chapters === 'object' ? m.chapters : {},
     };
   }
 

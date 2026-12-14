@@ -18,12 +18,12 @@ const DEFAULT_ALLOWED_ORIGINS = [
 
 const LEAGUE_TIERS = Object.freeze([
   Object.freeze({ id: 'bronze',   slug: 'perunggu', name: 'Liga Perunggu', shortName: 'Perunggu', minXP: 0,     resetStartXp: 0,     icon: 'public/assets/ranks/rank_bronze.png' }),
-  Object.freeze({ id: 'silver',   slug: 'perak',    name: 'Liga Perak',    shortName: 'Perak',    minXP: 1500,  resetStartXp: 0,     icon: 'public/assets/ranks/rank_silver.png' }),
-  Object.freeze({ id: 'gold',     slug: 'emas',     name: 'Liga Emas',     shortName: 'Emas',     minXP: 4000,  resetStartXp: 1500,  icon: 'public/assets/ranks/rank_gold.png' }),
-  Object.freeze({ id: 'sapphire', slug: 'safir',    name: 'Liga Safir',    shortName: 'Safir',    minXP: 8000,  resetStartXp: 1500,  icon: 'public/assets/ranks/rank_sapphire.png' }),
-  Object.freeze({ id: 'emerald',  slug: 'zamrud',   name: 'Liga Zamrud',   shortName: 'Zamrud',   minXP: 15000, resetStartXp: 4000,  icon: 'public/assets/ranks/rank_emerald.png' }),
-  Object.freeze({ id: 'diamond',  slug: 'berlian',  name: 'Liga Berlian',  shortName: 'Berlian',  minXP: 25000, resetStartXp: 8000,  icon: 'public/assets/ranks/rank_diamond.png' }),
-  Object.freeze({ id: 'zenith',   slug: 'zenit',    name: 'Liga Zenit',    shortName: 'Zenit',    minXP: 40000, resetStartXp: 15000, icon: 'public/assets/ranks/rank_zenith.png' }),
+  Object.freeze({ id: 'silver',   slug: 'perak',    name: 'Liga Perak',    shortName: 'Perak',    minXP: 2000,  resetStartXp: 0,     icon: 'public/assets/ranks/rank_silver.png' }),
+  Object.freeze({ id: 'gold',     slug: 'emas',     name: 'Liga Emas',     shortName: 'Emas',     minXP: 6000,  resetStartXp: 2000,  icon: 'public/assets/ranks/rank_gold.png' }),
+  Object.freeze({ id: 'sapphire', slug: 'safir',    name: 'Liga Safir',    shortName: 'Safir',    minXP: 12000, resetStartXp: 2000,  icon: 'public/assets/ranks/rank_sapphire.png' }),
+  Object.freeze({ id: 'emerald',  slug: 'zamrud',   name: 'Liga Zamrud',   shortName: 'Zamrud',   minXP: 22000, resetStartXp: 6000,  icon: 'public/assets/ranks/rank_emerald.png' }),
+  Object.freeze({ id: 'diamond',  slug: 'berlian',  name: 'Liga Berlian',  shortName: 'Berlian',  minXP: 35000, resetStartXp: 12000, icon: 'public/assets/ranks/rank_diamond.png' }),
+  Object.freeze({ id: 'zenith',   slug: 'zenit',    name: 'Liga Zenit',    shortName: 'Zenit',    minXP: 50000, resetStartXp: 22000, icon: 'public/assets/ranks/rank_zenith.png' }),
 ]);
 
 const MONTH_NAMES_ID = [
@@ -197,7 +197,7 @@ function mapPublicRow(rawRow, activeSeasonId) {
   } else if (hasSeasonCol && rowSeasonId && rowSeasonId !== activeSeasonId) {
     seasonXp = getLeagueForSeasonXp(rawRow.season_xp).resetStartXp;
   } else {
-    seasonXp = Math.min(xpTotal, 14999);
+    seasonXp = Math.min(xpTotal, 21999);
   }
 
   const league = getLeagueForSeasonXp(seasonXp);

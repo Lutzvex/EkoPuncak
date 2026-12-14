@@ -4,11 +4,14 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
   const EK = window.EK;
   const u = EK.u;
   const KEY = 'ekopuncak-state-v2';
+  const PROGRESS_KEY_PREFIX = 'ekopuncak_progress_';
   const STATE_KEY_PREFIX = 'ekopuncak-state-v2-';
   const ACTIVE_UID_KEY = 'ekopuncak-active-uid';
   const STATE_VERSION = 'v3_clean_zero';
   const VERSION_KEY = 'ekopuncak_state_version';
   const USER_CACHE_PREFIX = 'ekopuncak-user-progress-';
+  const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+  const STEP_TYPES_ORDER = ['concept', 'practice', 'applied', 'chest', 'review', 'match', 'boss'];
 
   function getActiveSessionUidFromStorage() {
     try {
@@ -26,7 +29,15 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
   function stateStorageKeyFor(uid) {
     const clean = String(uid || '').trim();
-    return clean ? `${STATE_KEY_PREFIX}${clean}` : `${STATE_KEY_PREFIX}guest`;
+    return clean ? `${PROGRESS_KEY_PREFIX}${clean}` : `${PROGRESS_KEY_PREFIX}guest`;
+  }
+
+  function isStateOwnedByUser(raw, expectedUid) {
+    const exp = String(expectedUid || '').trim();
+    if (!exp || !raw || typeof raw !== 'object') return false;
+    const owner = String((raw.user && raw.user.id) || '').trim();
+    if (!owner || owner !== exp) return false;
+    return !LEGACY_DEMO_IDS.has(owner);
   }
   const XP_PER_LEVEL = (EK.appConfig && EK.appConfig.XP_PER_LEVEL) || (EK.config && EK.config.XP_PER_LEVEL) || 500;
   const listeners = {};
@@ -305,12 +316,68 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     if (prog.mountains && typeof prog.mountains === 'object') return prog.mountains;
     const flat = {};
     Object.entries(prog).forEach(([k, v]) => {
-      if (k === 'unlockedRewards' || k === 'seenStories' || k === 'mountains') return;
-      if (v && typeof v === 'object' && ('completedPos' in v || 'stars' in v || 'posStars' in v)) {
+      if (k === 'unlockedRewards' || k === 'seenStories' || k === 'mountains' || k === 'schemaVersion') return;
+      if (v && typeof v === 'object' && ('completedPos' in v || 'stars' in v || 'posStars' in v || 'chapters' in v)) {
         flat[k] = v;
       }
     });
     return flat;
+  }
+
+  function mergeMountainChapters(aChapters, bChapters) {
+    const ac = aChapters && typeof aChapters === 'object' ? aChapters : {};
+    const bc = bChapters && typeof bChapters === 'object' ? bChapters : {};
+    const posKeys = new Set([...Object.keys(ac), ...Object.keys(bc)]);
+    const merged = {};
+    posKeys.forEach((posKey) => {
+      const ca = ac[posKey] && typeof ac[posKey] === 'object' ? ac[posKey] : {};
+      const cb = bc[posKey] && typeof bc[posKey] === 'object' ? bc[posKey] : {};
+      const completedSteps = Array.from(
+        new Set(
+          [
+            ...(Array.isArray(ca.completedSteps) ? ca.completedSteps : []),
+            ...(Array.isArray(cb.completedSteps) ? cb.completedSteps : []),
+          ]
+            .map((s) => String(s || '').trim())
+            .filter(Boolean)
+        )
+      );
+      const stepStars = {};
+      Object.entries(ca.stepStars || {}).forEach(([sk, sv]) => {
+        stepStars[sk] = Math.max(Number(stepStars[sk]) || 0, Number(sv) || 0);
+      });
+      Object.entries(cb.stepStars || {}).forEach(([sk, sv]) => {
+        stepStars[sk] = Math.max(Number(stepStars[sk]) || 0, Number(sv) || 0);
+      });
+      const stepAccuracy = {};
+      Object.entries(ca.stepAccuracy || {}).forEach(([sk, sv]) => {
+        stepAccuracy[sk] = Math.max(Number(stepAccuracy[sk]) || 0, Number(sv) || 0);
+      });
+      Object.entries(cb.stepAccuracy || {}).forEach(([sk, sv]) => {
+        stepAccuracy[sk] = Math.max(Number(stepAccuracy[sk]) || 0, Number(sv) || 0);
+      });
+      merged[posKey] = {
+        completedSteps,
+        stepStars,
+        stepAccuracy,
+        chestClaimed: Boolean(ca.chestClaimed || cb.chestClaimed),
+        jumped: Boolean(ca.jumped || cb.jumped),
+        updatedAt: Math.max(Number(ca.updatedAt) || 0, Number(cb.updatedAt) || 0),
+      };
+    });
+    return merged;
+  }
+
+  function countExpeditionChapterSteps(prog) {
+    const mtns = extractMountainsBag(prog);
+    let total = 0;
+    Object.values(mtns).forEach((m) => {
+      if (!m || typeof m !== 'object' || !m.chapters || typeof m.chapters !== 'object') return;
+      Object.values(m.chapters).forEach((ch) => {
+        if (ch && Array.isArray(ch.completedSteps)) total += ch.completedSteps.length;
+      });
+    });
+    return total;
   }
 
   function mergeExpeditionProgress(localProg, cloudProg) {
@@ -318,33 +385,41 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     const b = cloudProg && typeof cloudProg === 'object' ? cloudProg : {};
     const aMtns = extractMountainsBag(a);
     const bMtns = extractMountainsBag(b);
-    const mergedMtns = { ...aMtns };
-    Object.entries(bMtns).forEach(([mid, bm]) => {
-      if (!bm || typeof bm !== 'object') return;
-      const am = mergedMtns[mid] && typeof mergedMtns[mid] === 'object' ? mergedMtns[mid] : {};
-      const posStars = { ...(am.posStars || {}) };
-      Object.entries(bm.posStars || {}).forEach(([k, v]) => {
+    const allMtnIds = new Set([...Object.keys(aMtns), ...Object.keys(bMtns)]);
+    const mergedMtns = {};
+
+    allMtnIds.forEach((mid) => {
+      const am = aMtns[mid] && typeof aMtns[mid] === 'object' ? aMtns[mid] : null;
+      const bm = bMtns[mid] && typeof bMtns[mid] === 'object' ? bMtns[mid] : null;
+      if (!am && !bm) return;
+      const left = am || {};
+      const right = bm || {};
+      const posStars = { ...(left.posStars || {}) };
+      Object.entries(right.posStars || {}).forEach(([k, v]) => {
         posStars[k] = Math.max(Number(posStars[k]) || 0, Number(v) || 0);
       });
-      const posAccuracy = { ...(am.posAccuracy || {}) };
-      Object.entries(bm.posAccuracy || {}).forEach(([k, v]) => {
+      const posAccuracy = { ...(left.posAccuracy || {}) };
+      Object.entries(right.posAccuracy || {}).forEach(([k, v]) => {
         posAccuracy[k] = Math.max(Number(posAccuracy[k]) || 0, Number(v) || 0);
       });
       const bestTime =
-        am.bestTimeMs && bm.bestTimeMs
-          ? Math.min(Number(am.bestTimeMs), Number(bm.bestTimeMs))
-          : Number(am.bestTimeMs || bm.bestTimeMs) || null;
+        left.bestTimeMs && right.bestTimeMs
+          ? Math.min(Number(left.bestTimeMs), Number(right.bestTimeMs))
+          : Number(left.bestTimeMs || right.bestTimeMs) || null;
+      const chapters = mergeMountainChapters(left.chapters, right.chapters);
       mergedMtns[mid] = {
-        completedPos: Math.max(Number(am.completedPos) || 0, Number(bm.completedPos) || 0),
+        completedPos: Math.max(Number(left.completedPos) || 0, Number(right.completedPos) || 0),
         posStars,
         posAccuracy,
-        stars: Math.max(Number(am.stars) || 0, Number(bm.stars) || 0),
-        conqueredAt: am.conqueredAt || bm.conqueredAt || null,
+        stars: Math.max(Number(left.stars) || 0, Number(right.stars) || 0),
+        conqueredAt: left.conqueredAt || right.conqueredAt || null,
         bestTimeMs: bestTime,
-        endlessWave: Math.max(Number(am.endlessWave) || 0, Number(bm.endlessWave) || 0),
-        rewardClaimed: Boolean(am.rewardClaimed || bm.rewardClaimed),
+        endlessWave: Math.max(Number(left.endlessWave) || 0, Number(right.endlessWave) || 0),
+        rewardClaimed: Boolean(left.rewardClaimed || right.rewardClaimed),
+        chapters,
       };
     });
+
     const rewards = Array.from(
       new Set([
         ...(Array.isArray(a.unlockedRewards) ? a.unlockedRewards : []),
@@ -357,7 +432,299 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       levels: Array.from(new Set([...(Array.isArray(aSeen.levels) ? aSeen.levels : []), ...(Array.isArray(bSeen.levels) ? bSeen.levels : [])])),
       summits: Array.from(new Set([...(Array.isArray(aSeen.summits) ? aSeen.summits : []), ...(Array.isArray(bSeen.summits) ? bSeen.summits : [])])),
     };
-    return { mountains: mergedMtns, unlockedRewards: rewards, seenStories };
+    const schemaVersion = Math.max(2, Number(a.schemaVersion) || 0, Number(b.schemaVersion) || 0);
+    return { schemaVersion, mountains: mergedMtns, unlockedRewards: rewards, seenStories };
+  }
+
+  function applyCompletedPostsToExpedition(expProg, completedPosts = []) {
+    const base = mergeExpeditionProgress(expProg, null);
+    if (!Array.isArray(completedPosts) || !completedPosts.length) return base;
+    const mtns = { ...(base.mountains || {}) };
+    completedPosts.forEach((tok) => {
+      const parts = String(tok || '').split(':');
+      if (parts.length !== 2) return;
+      const mid = parts[0].trim();
+      const posNum = Number(parts[1]) || 0;
+      if (!mid || posNum < 1) return;
+      const cur = mtns[mid] && typeof mtns[mid] === 'object'
+        ? { ...mtns[mid], chapters: { ...(mtns[mid].chapters || {}) } }
+        : {
+            completedPos: 0,
+            posStars: {},
+            posAccuracy: {},
+            stars: 0,
+            conqueredAt: null,
+            bestTimeMs: null,
+            endlessWave: 0,
+            rewardClaimed: false,
+            chapters: {},
+          };
+      cur.completedPos = Math.max(Number(cur.completedPos) || 0, posNum);
+      cur.posStars = {
+        ...(cur.posStars || {}),
+        [String(posNum)]: Math.max(Number(cur.posStars && cur.posStars[String(posNum)]) || 0, 1),
+      };
+      const posKey = String(posNum);
+      const prevCh = cur.chapters[posKey] && typeof cur.chapters[posKey] === 'object' ? cur.chapters[posKey] : null;
+      if (prevCh) {
+        cur.chapters[posKey] = {
+          ...prevCh,
+          completedSteps: Array.from(new Set([...STEP_TYPES_ORDER, ...(Array.isArray(prevCh.completedSteps) ? prevCh.completedSteps : [])])),
+        };
+      }
+      mtns[mid] = cur;
+    });
+    return { ...base, schemaVersion: Math.max(2, Number(base.schemaVersion) || 0), mountains: mtns };
+  }
+
+  function mergeXpHistory(localHist, remoteHist, maxDays = 120) {
+    const out = {};
+    const put = (bag) => {
+      if (!bag || typeof bag !== 'object') return;
+      Object.entries(bag).forEach(([iso, raw]) => {
+        const cleanIso = String(iso || '').trim().slice(0, 10);
+        if (!ISO_DATE_RE.test(cleanIso)) return;
+        const val = Math.max(0, Math.round(Number(raw) || 0));
+        if (val <= 0) return;
+        out[cleanIso] = Math.max(Number(out[cleanIso]) || 0, val);
+      });
+    };
+    put(localHist);
+    put(remoteHist);
+    const keys = Object.keys(out).sort();
+    if (keys.length <= maxDays) return out;
+    const pruned = {};
+    keys.slice(-maxDays).forEach((k) => { pruned[k] = out[k]; });
+    return pruned;
+  }
+
+  function mergeDailyCounters(localCounters, remoteCounters, todayWib = '', extraCloudXpToday = 0) {
+    const l = localCounters && typeof localCounters === 'object' ? localCounters : {};
+    const r = remoteCounters && typeof remoteCounters === 'object' ? remoteCounters : {};
+    const cleanToday = ISO_DATE_RE.test(String(todayWib || '')) ? String(todayWib) : '';
+    const lDay = String(l.day || '').trim().slice(0, 10);
+    const rDay = String(r.day || '').trim().slice(0, 10);
+    const lIsToday = Boolean(cleanToday && lDay === cleanToday);
+    const rIsToday = Boolean(cleanToday && rDay === cleanToday);
+
+    const histSeedL = { ...(l.xpHistory && typeof l.xpHistory === 'object' ? l.xpHistory : {}) };
+    if (ISO_DATE_RE.test(lDay) && Number(l.xpToday) > 0) {
+      histSeedL[lDay] = Math.max(Number(histSeedL[lDay]) || 0, Math.round(Number(l.xpToday) || 0));
+    }
+    const histSeedR = { ...(r.xpHistory && typeof r.xpHistory === 'object' ? r.xpHistory : {}) };
+    if (ISO_DATE_RE.test(rDay) && Number(r.xpToday) > 0) {
+      histSeedR[rDay] = Math.max(Number(histSeedR[rDay]) || 0, Math.round(Number(r.xpToday) || 0));
+    }
+    const xpHistory = mergeXpHistory(histSeedL, histSeedR);
+
+    const dailyKeys = ['xpToday', 'posDay', 'posAcc80Day', 'quizDay', 'videoDay', 'pdfDay', 'hotsCorrectDay', 'hotsStreakDay'];
+    const merged = {
+      day: cleanToday || (lDay >= rDay ? lDay : rDay),
+      week: String(l.week || '') >= String(r.week || '') ? (l.week || r.week || '') : (r.week || l.week || ''),
+      perfectScoreCount: Math.max(Number(l.perfectScoreCount) || 0, Number(r.perfectScoreCount) || 0),
+      xpHistory,
+    };
+
+    dailyKeys.forEach((k) => {
+      const lv = lIsToday ? Math.max(0, Number(l[k]) || 0) : 0;
+      const rv = rIsToday ? Math.max(0, Number(r[k]) || 0) : 0;
+      merged[k] = Math.max(lv, rv);
+    });
+
+    if (cleanToday) {
+      const cloudTodayBonus = Math.max(0, Math.round(Number(extraCloudXpToday) || 0));
+      const histToday = Math.max(0, Math.round(Number(xpHistory[cleanToday]) || 0));
+      merged.xpToday = Math.max(merged.xpToday, cloudTodayBonus, histToday);
+      if (merged.xpToday > 0) {
+        merged.xpHistory[cleanToday] = Math.max(Number(merged.xpHistory[cleanToday]) || 0, merged.xpToday);
+      }
+    }
+
+    const lWeek = String(l.week || '');
+    const rWeek = String(r.week || '');
+    const activeWeek = merged.week;
+    const weeklyKeys = ['hotsWeek', 'summitWeek', 'videoWeek', 'battleWeek', 'tutorWeek'];
+    weeklyKeys.forEach((k) => {
+      const lv = !activeWeek || !lWeek || lWeek === activeWeek ? Math.max(0, Number(l[k]) || 0) : 0;
+      const rv = !activeWeek || !rWeek || rWeek === activeWeek ? Math.max(0, Number(r[k]) || 0) : 0;
+      merged[k] = Math.max(lv, rv);
+    });
+
+    return merged;
+  }
+
+  function mergeQuestionAttempts(localBag, remoteBag) {
+    const out = {};
+    const putOne = (subCode, qKey, inc) => {
+      const sc = String(subCode || '').trim();
+      const k = String(qKey || '').trim();
+      if (!sc || !k || !inc || typeof inc !== 'object') return;
+      if (!out[sc]) out[sc] = {};
+      const prev = out[sc][k];
+      const incTs = Number(inc.ts) || 0;
+      const prevTs = Number(prev && prev.ts) || 0;
+      const hasIncSel = inc.selected !== null && inc.selected !== undefined;
+      const hasPrevSel = prev && prev.selected !== null && prev.selected !== undefined;
+      const useInc = !prev || (hasIncSel && !hasPrevSel) || incTs >= prevTs;
+      const chosen = useInc ? inc : prev;
+      const fallback = useInc ? prev : inc;
+      const resolvedSelected =
+        chosen.selected !== null && chosen.selected !== undefined
+          ? Number(chosen.selected)
+          : fallback && fallback.selected !== null && fallback.selected !== undefined
+            ? Number(fallback.selected)
+            : null;
+      const resolvedPayload =
+        chosen.answerPayload !== undefined && chosen.answerPayload !== null
+          ? chosen.answerPayload
+          : fallback && fallback.answerPayload !== undefined && fallback.answerPayload !== null
+            ? fallback.answerPayload
+            : resolvedSelected;
+      out[sc][k] = {
+        selected: resolvedSelected,
+        answerPayload: resolvedPayload,
+        isCorrect: Boolean(chosen.isCorrect),
+        flagged: Boolean(chosen.flagged),
+        xpAwarded: Boolean((prev && prev.xpAwarded) || inc.xpAwarded || (prev && prev.isCorrect) || inc.isCorrect),
+        mode: chosen.mode || (fallback && fallback.mode) || 'latihan',
+        ts: Math.max(prevTs, incTs) || Date.now(),
+      };
+    };
+    const ingest = (bag) => {
+      if (!bag || typeof bag !== 'object') return;
+      Object.entries(bag).forEach(([sc, qMap]) => {
+        if (!qMap || typeof qMap !== 'object') return;
+        Object.entries(qMap).forEach(([qk, entry]) => putOne(sc, qk, entry));
+      });
+    };
+    ingest(localBag);
+    ingest(remoteBag);
+    return out;
+  }
+
+  function mergeClaimedQuests(localMap, remoteMap) {
+    const out = {};
+    const ingest = (m) => {
+      if (!m || typeof m !== 'object') return;
+      Object.entries(m).forEach(([k, v]) => {
+        if (k && v) out[k] = true;
+      });
+    };
+    ingest(localMap);
+    ingest(remoteMap);
+    return out;
+  }
+
+  function stableSortedEntries(obj) {
+    if (!obj || typeof obj !== 'object') return [];
+    return Object.keys(obj).sort().map((k) => [k, obj[k]]);
+  }
+
+  function computeProgressDigest(stateObj) {
+    if (!stateObj || typeof stateObj !== 'object') return '';
+    const usr = stateObj.user && typeof stateObj.user === 'object' ? stateObj.user : {};
+    const expMtns = extractMountainsBag(stateObj.mountainExpeditionProgress);
+    const normMtns = Object.keys(expMtns)
+      .sort()
+      .map((mid) => {
+        const m = expMtns[mid] || {};
+        const chNorm = Object.keys(m.chapters || {})
+          .sort()
+          .map((pk) => {
+            const ch = m.chapters[pk] || {};
+            return [
+              pk,
+              Array.isArray(ch.completedSteps) ? [...new Set(ch.completedSteps)].sort() : [],
+              stableSortedEntries(ch.stepStars),
+              stableSortedEntries(ch.stepAccuracy),
+              Boolean(ch.chestClaimed),
+              Boolean(ch.jumped),
+            ];
+          });
+        return [
+          mid,
+          Number(m.completedPos) || 0,
+          Number(m.stars) || 0,
+          Number(m.bestTimeMs) || 0,
+          Number(m.endlessWave) || 0,
+          Boolean(m.rewardClaimed),
+          stableSortedEntries(m.posStars),
+          stableSortedEntries(m.posAccuracy),
+          chNorm,
+        ];
+      });
+
+    const qaNorm = Object.keys(stateObj.questionAttempts || {})
+      .sort()
+      .map((sc) => {
+        const qMap = stateObj.questionAttempts[sc] || {};
+        return [
+          sc,
+          Object.keys(qMap)
+            .sort()
+            .map((qk) => {
+              const e = qMap[qk] || {};
+              return [
+                qk,
+                e.selected !== undefined && e.selected !== null ? Number(e.selected) : null,
+                Boolean(e.isCorrect),
+                Boolean(e.flagged),
+                Boolean(e.xpAwarded),
+              ];
+            }),
+        ];
+      });
+
+    const subResNorm = Object.keys(stateObj.subchapterResults || {})
+      .sort()
+      .map((sc) => {
+        const r = stateObj.subchapterResults[sc] || {};
+        return [sc, Number(r.bestScorePercent) || 0, Number(r.scorePercent) || 0, Number(r.correctCount) || 0];
+      });
+
+    const legacyMtn = ['mikro', 'makro', 'akuntansi'].map((tid) => {
+      const t = (stateObj.mountain && stateObj.mountain[tid]) || {};
+      return [tid, Number(t.pos) || 0, Number(t.summits) || 0, Number(t.best) || 0];
+    });
+
+    const counters = stateObj.counters && typeof stateObj.counters === 'object' ? stateObj.counters : {};
+    const payload = {
+      uid: String(usr.id || '').trim(),
+      name: String(usr.name || '').trim(),
+      school: String(usr.school || '').trim(),
+      grade: Number(usr.kelas || stateObj.grade) || 11,
+      xp: Math.max(0, Number(usr.xp) || 0, Number(usr.xp_total) || 0),
+      seasonId: String((stateObj.season && stateObj.season.currentId) || usr.currentSeasonId || usr.current_season_id || ''),
+      seasonXp: Math.max(0, Number((stateObj.season && stateObj.season.seasonXp) ?? usr.seasonXp ?? usr.season_xp) || 0),
+      streak: Math.max(0, Number(usr.streak) || 0, Number(usr.streak_days) || 0),
+      activeDates: Array.isArray(usr.active_dates) ? [...new Set(usr.active_dates)].sort() : [],
+      dailyDay: String(counters.day || ''),
+      xpToday: Number(counters.xpToday) || 0,
+      xpHistory: stableSortedEntries(counters.xpHistory),
+      posDay: Number(counters.posDay) || 0,
+      quizDay: Number(counters.quizDay) || 0,
+      mtns: normMtns,
+      expRewards: Array.isArray(stateObj.mountainExpeditionProgress && stateObj.mountainExpeditionProgress.unlockedRewards)
+        ? [...new Set(stateObj.mountainExpeditionProgress.unlockedRewards)].sort()
+        : [],
+      legacyMtn,
+      qa: qaNorm,
+      subRes: subResNorm,
+      quests: Object.keys(stateObj.claimedQuests || {}).filter((k) => stateObj.claimedQuests[k]).sort(),
+      videos: Array.isArray(stateObj.videosWatched) ? [...new Set(stateObj.videosWatched)].sort() : [],
+      pdfs: Array.isArray(stateObj.pdfsRead) ? [...new Set(stateObj.pdfsRead)].sort() : [],
+      badges: Array.isArray(stateObj.badges) ? [...new Set(stateObj.badges)].sort() : [],
+      chapters: stableSortedEntries(stateObj.chapters),
+      challenges: {
+        sr: stableSortedEntries(stateObj.challenges && stateObj.challenges.speedrunBest),
+        sd: stableSortedEntries(stateObj.challenges && stateObj.challenges.suddenDeathBest),
+        bc: Object.keys((stateObj.challenges && stateObj.challenges.bossCleared) || {}).sort(),
+      },
+      avatarUrl: String(usr.avatarUrl || usr.avatarImage || ''),
+      border: String((usr.avatarConfig && usr.avatarConfig.equipped_border) || ''),
+      badge: String((usr.avatarConfig && usr.avatarConfig.equipped_badge) || ''),
+    };
+    return JSON.stringify(payload);
   }
 
   const defaults = (seedUser = {}) => {
@@ -433,6 +800,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         akuntansi: trailState(),
       },
       mountainExpeditionProgress: {
+        schemaVersion: 2,
         mountains: {},
         unlockedRewards: [],
         seenStories: { levels: [], summits: [] },
@@ -584,7 +952,10 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       const cleaned = defaults(preservedUser);
       cleaned.prefs = { ...cleaned.prefs, ...(raw.prefs || {}) };
       try {
-        localStorage.setItem(KEY, JSON.stringify(cleaned));
+        if (cleaned.user && cleaned.user.id) {
+          localStorage.setItem(stateStorageKeyFor(cleaned.user.id), JSON.stringify(cleaned));
+        }
+        localStorage.removeItem(KEY);
         localStorage.setItem(VERSION_KEY, STATE_VERSION);
       } catch (e) {}
       return attachComputedProps(cleaned);
@@ -617,6 +988,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       makro: trailState(raw.mountain && raw.mountain.makro),
       akuntansi: trailState(raw.mountain && raw.mountain.akuntansi),
     };
+    raw.mountainExpeditionProgress = mergeExpeditionProgress(raw.mountainExpeditionProgress, null);
     raw.chapters = raw.chapters && typeof raw.chapters === 'object' ? raw.chapters : {};
     raw.videosWatched = Array.isArray(raw.videosWatched) ? raw.videosWatched : [];
     raw.videoBookmarks = Array.isArray(raw.videoBookmarks) ? raw.videoBookmarks : [];
@@ -651,34 +1023,44 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     return attachComputedProps(raw);
   }
 
+  function readIsolatedLocalStateForUid(expectedUid) {
+    const uid = String(expectedUid || '').trim();
+    if (!uid) return null;
+    const candidateKeys = [
+      stateStorageKeyFor(uid),
+      `${STATE_KEY_PREFIX}${uid}`,
+      `${USER_CACHE_PREFIX}${uid}`,
+      KEY,
+    ];
+    for (let i = 0; i < candidateKeys.length; i += 1) {
+      const k = candidateKeys[i];
+      try {
+        const rawStr = localStorage.getItem(k);
+        if (!rawStr) continue;
+        const cand = JSON.parse(rawStr);
+        if (!isStateOwnedByUser(cand, uid)) continue;
+        if (k !== stateStorageKeyFor(uid)) {
+          try {
+            localStorage.setItem(stateStorageKeyFor(uid), rawStr);
+            if (k === KEY) localStorage.removeItem(KEY);
+          } catch (e) {}
+        }
+        return cand;
+      } catch (e) {}
+    }
+    return null;
+  }
+
   let S;
   try {
     const savedVer = localStorage.getItem(VERSION_KEY);
     const activeUid = getActiveSessionUidFromStorage();
     let parsed = null;
     if (activeUid) {
-      try {
-        parsed = JSON.parse(localStorage.getItem(stateStorageKeyFor(activeUid)));
-      } catch (e) { parsed = null; }
-      if (!parsed) {
-        try {
-          parsed = JSON.parse(localStorage.getItem(`${USER_CACHE_PREFIX}${activeUid}`));
-        } catch (e) { parsed = null; }
-      }
-      if (!parsed) {
-        /* Migrasi aman dari key legacy hanya jika user.id benar-benar cocok dengan sesi aktif */
-        try {
-          const legacyParsed = JSON.parse(localStorage.getItem(KEY));
-          const legUid = String((legacyParsed && legacyParsed.user && legacyParsed.user.id) || '').trim();
-          if (legacyParsed && legUid && legUid === activeUid) {
-            parsed = legacyParsed;
-          }
-        } catch (e) {}
-      }
+      parsed = readIsolatedLocalStateForUid(activeUid);
     } else {
-      try {
-        parsed = JSON.parse(localStorage.getItem(stateStorageKeyFor('')));
-      } catch (e) { parsed = null; }
+      /* Tanpa sesi login aktif: selalu mulai bersih agar tidak ada kebocoran progres antar akun */
+      parsed = null;
     }
     if (savedVer !== STATE_VERSION && parsed) {
       parsed.stateVersion = savedVer || 'legacy';
@@ -692,7 +1074,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
   function saveUserSnapshot() {
     if (S && S.user && S.user.id && !isLegacyDemoUser(S.user)) {
       try {
-        localStorage.setItem(`${USER_CACHE_PREFIX}${S.user.id}`, JSON.stringify(S));
+        localStorage.setItem(stateStorageKeyFor(S.user.id), JSON.stringify(S));
       } catch (e) {}
     }
   }
@@ -700,7 +1082,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
   function loadUserSnapshot(userId) {
     if (!userId) return null;
     try {
-      const raw = JSON.parse(localStorage.getItem(`${USER_CACHE_PREFIX}${userId}`));
+      const raw = readIsolatedLocalStateForUid(userId);
       if (!raw || hasLegacyDemoNumbers(raw)) return null;
       return ensureShape(raw);
     } catch (e) {
@@ -907,9 +1289,37 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
     clearActiveUserState() {
       S = attachComputedProps(defaults());
-      try { localStorage.removeItem(KEY); } catch (e) {}
+      store._xpActionLocks = {};
+      EK._webEverHydratedFromCloud = false;
+      EK._pendingPreHydratePush = false;
+      try {
+        localStorage.removeItem(KEY);
+        localStorage.removeItem(ACTIVE_UID_KEY);
+      } catch (e) {}
       store.emit('change');
+      store.emit('mountain', null);
+      store.emit('questionAttempts', {});
+      store.emit('quests', {});
       return S;
+    },
+
+    computeProgressDigest() {
+      return computeProgressDigest(S);
+    },
+
+    getProgressDigestFor: computeProgressDigest,
+
+    mergeHelpers: {
+      stateStorageKeyFor,
+      isStateOwnedByUser,
+      mergeXpHistory,
+      mergeDailyCounters,
+      mergeQuestionAttempts,
+      mergeClaimedQuests,
+      applyCompletedPostsToExpedition,
+      mergeExpeditionProgress,
+      countExpeditionChapterSteps,
+      computeProgressDigest,
     },
 
     save(skipCloud) {
@@ -925,16 +1335,21 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       S.v = 3;
       syncMirroredUserFields(S.user);
       try {
-        const targetKey = stateStorageKeyFor(curUid);
-        localStorage.setItem(targetKey, JSON.stringify(S));
+        if (curUid) {
+          localStorage.setItem(stateStorageKeyFor(curUid), JSON.stringify(S));
+        }
         localStorage.setItem(VERSION_KEY, STATE_VERSION);
         /* Hapus key legacy bersama agar dua akun tidak pernah berbagi satu slot state */
         localStorage.removeItem(KEY);
       } catch (e) {}
-      saveUserSnapshot();
       applyDomPrefs();
-      if (!skipCloud && EK.db && EK.db.sync && typeof EK.db.sync.schedule === 'function') {
-        EK.db.sync.schedule(S);
+      if (!skipCloud && curUid && EK.db && EK.db.sync && typeof EK.db.sync.schedule === 'function') {
+        if (EK.authGuard && EK.authGuard.initialized && !EK.authGuard.cloudProfileHydrated) {
+          /* Tahan push otomatis sebelum pull cloud pertama selesai agar snapshot lokal lama tidak menimpa cloud */
+          EK._pendingPreHydratePush = true;
+        } else {
+          EK.db.sync.schedule(S);
+        }
       }
       store.emit('change');
     },
@@ -997,7 +1412,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       }
       store.save(true);
       if (!opts.skipCloudPush && EK.db && EK.db.sync && typeof EK.db.sync.pushNow === 'function' && S.user.id) {
-        EK.db.sync.pushNow(S).catch(() => {});
+        EK.db.sync.pushNow(S, { allowBeforeHydrate: true, force: true }).catch(() => {});
       }
       return S;
     },
@@ -1273,7 +1688,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         rating,
         message,
         platform: isDesktop ? 'desktop' : 'web',
-        appVersion: '1.5.5',
+        appVersion: '1.5.6',
         currentView: activeView,
       };
       if (EK.db && EK.db.feedback && typeof EK.db.feedback.submit === 'function') {
@@ -1292,6 +1707,8 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       if (incomingId && incomingId !== S.user.id) {
         const snap = loadUserSnapshot(incomingId);
         S = snap || attachComputedProps(defaults(sessionUser));
+        store._xpActionLocks = {};
+        EK._webEverHydratedFromCloud = false;
       }
       S.user.id = incomingId || S.user.id;
       S.user.name = sessionUser.name || S.user.name;
@@ -1371,12 +1788,19 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     },
 
     hydrateFromCloud(pulled) {
-      if (EK._sessionFrozen || !pulled || (!pulled.profile && !pulled.userSyncState)) return;
+      if (EK._sessionFrozen || !pulled || (!pulled.profile && !pulled.userSyncState)) return { changed: false };
       const p = pulled.profile || {};
       const uss = pulled.userSyncState && typeof pulled.userSyncState === 'object' ? pulled.userSyncState : null;
-      if (p.id && S.user.id && String(p.id) !== String(S.user.id)) return;
-      if (uss && uss.user_id && S.user.id && String(uss.user_id) !== String(S.user.id)) return;
-      if (isLegacyDemoUser({ id: p.id || (uss && uss.user_id), email: p.email || (uss && uss.email) })) return;
+      const incomingUid = String(p.id || (uss && uss.user_id) || '').trim();
+      const activeSessUid = getActiveSessionUidFromStorage();
+      const expectedUid = String((S && S.user && S.user.id) || activeSessUid || '').trim();
+      if (!expectedUid || (incomingUid && incomingUid !== expectedUid)) return { changed: false };
+      if (p.id && String(p.id) !== expectedUid) return { changed: false };
+      if (uss && uss.user_id && String(uss.user_id) !== expectedUid) return { changed: false };
+      if (isLegacyDemoUser({ id: incomingUid, email: p.email || (uss && uss.email) })) return { changed: false };
+      if (!S.user.id) S.user.id = expectedUid;
+
+      const beforeDigest = computeProgressDigest(S);
 
       const cloudPrefsJson = (p.prefs_json && typeof p.prefs_json === 'object') ? { ...p.prefs_json } : {};
       const cloudPrefsCol = (p.preferences && typeof p.preferences === 'object') ? { ...p.preferences } : {};
@@ -1597,19 +2021,10 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           S.mountainExpeditionProgress = mergeExpeditionProgress(S.mountainExpeditionProgress, cs.mountain_expedition_progress);
         }
         if (Array.isArray(cs.completed_posts) && cs.completed_posts.length) {
-          S.mountainExpeditionProgress = S.mountainExpeditionProgress || { mountains: {}, unlockedRewards: [], seenStories: { levels: [], summits: [] } };
-          S.mountainExpeditionProgress.mountains = S.mountainExpeditionProgress.mountains || {};
-          cs.completed_posts.forEach((tok) => {
-            const parts = String(tok || '').split(':');
-            if (parts.length !== 2) return;
-            const mid = parts[0];
-            const posNum = Number(parts[1]) || 0;
-            if (!mid || posNum < 1) return;
-            const curM = S.mountainExpeditionProgress.mountains[mid] || { completedPos: 0, posStars: {}, posAccuracy: {}, stars: 0, conqueredAt: null, bestTimeMs: null, endlessWave: 0, rewardClaimed: false };
-            curM.completedPos = Math.max(Number(curM.completedPos) || 0, posNum);
-            curM.posStars = { ...(curM.posStars || {}), [String(posNum)]: Math.max(Number(curM.posStars && curM.posStars[String(posNum)]) || 0, 1) };
-            S.mountainExpeditionProgress.mountains[mid] = curM;
-          });
+          S.mountainExpeditionProgress = applyCompletedPostsToExpedition(S.mountainExpeditionProgress, cs.completed_posts);
+        }
+        if (cs.claimed_quests && typeof cs.claimed_quests === 'object') {
+          S.claimedQuests = mergeClaimedQuests(S.claimedQuests, cs.claimed_quests);
         }
         if (Array.isArray(cs.seen_question_ids) && cs.seen_question_ids.length) {
           S.seenQuestionIds = Array.from(new Set([...(S.seenQuestionIds || []), ...cs.seen_question_ids])).slice(-800);
@@ -1774,30 +2189,50 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       if (upRow && Array.isArray(upRow.pdfs_read) && upRow.pdfs_read.length) {
         S.pdfsRead = Array.from(new Set([...(S.pdfsRead || []), ...upRow.pdfs_read]));
       }
-      if (upRow && upRow.claimed_quests && typeof upRow.claimed_quests === 'object') {
-        S.claimedQuests = { ...(S.claimedQuests || {}), ...upRow.claimed_quests };
-      }
+      const remoteClaimedQuests = mergeClaimedQuests(
+        mergeClaimedQuests(cloudLib && cloudLib.claimedQuests, upRow && upRow.claimed_quests),
+        mergeClaimedQuests(
+          mergeClaimedQuests(uss && uss.daily_missions && uss.daily_missions.claimedQuests, cloudCanonicalFromUss && cloudCanonicalFromUss.claimed_quests),
+          cloudCanonicalFromPrefs && cloudCanonicalFromPrefs.claimed_quests
+        )
+      );
+      S.claimedQuests = mergeClaimedQuests(S.claimedQuests, remoteClaimedQuests);
+
       const ussCounters = uss && uss.daily_missions && uss.daily_missions.counters && typeof uss.daily_missions.counters === 'object'
         ? uss.daily_missions.counters
         : null;
-      const incomingCounters = (ussCounters && ussCounters.day === u.today())
-        ? ussCounters
-        : (upRow && upRow.counters_json && typeof upRow.counters_json === 'object')
-          ? upRow.counters_json
-          : cloudCounters;
-      if (incomingCounters && incomingCounters.day === u.today()) {
-        store.ensureCounters();
-        ['xpToday', 'posDay', 'posAcc80Day', 'quizDay', 'videoDay', 'pdfDay', 'hotsCorrectDay', 'hotsStreakDay', 'hotsWeek', 'summitWeek', 'videoWeek', 'battleWeek', 'tutorWeek'].forEach((k) => {
-          S.counters[k] = Math.max(Number(S.counters[k]) || 0, Number(incomingCounters[k]) || 0);
-        });
-        if (incomingCounters.xpHistory && typeof incomingCounters.xpHistory === 'object') {
-          S.counters.xpHistory = { ...(S.counters.xpHistory || {}), ...incomingCounters.xpHistory };
-        }
-      }
-      if (uss && Number(uss.xp_today) > 0 && (!incomingCounters || incomingCounters.day === u.today())) {
-        store.ensureCounters();
-        S.counters.xpToday = Math.max(Number(S.counters.xpToday) || 0, Number(uss.xp_today) || 0);
-      }
+      const remoteCountersDay = String(
+        (ussCounters && ussCounters.day) ||
+        (cloudCanonicalFromUss && cloudCanonicalFromUss.daily_xp_date) ||
+        (upRow && upRow.counters_json && upRow.counters_json.day) ||
+        (cloudCounters && cloudCounters.day) ||
+        (cloudCanonicalFromPrefs && cloudCanonicalFromPrefs.daily_xp_date) ||
+        ''
+      ).trim().slice(0, 10);
+      const remoteXpHistory = mergeXpHistory(
+        mergeXpHistory(cloudCounters && cloudCounters.xpHistory, upRow && upRow.counters_json && upRow.counters_json.xpHistory),
+        mergeXpHistory(
+          mergeXpHistory(ussCounters && ussCounters.xpHistory, cloudCanonicalFromUss && cloudCanonicalFromUss.xp_history),
+          cloudCanonicalFromPrefs && cloudCanonicalFromPrefs.xp_history
+        )
+      );
+      const remoteDailyIsToday = !remoteCountersDay || remoteCountersDay === todayIso;
+      const cloudDailyXp = remoteDailyIsToday
+        ? Math.max(
+            0,
+            Number(uss && uss.xp_today) || 0,
+            Number(cloudCanonicalFromUss && cloudCanonicalFromUss.daily_xp) || 0,
+            Number(cloudCanonicalFromPrefs && cloudCanonicalFromPrefs.daily_xp) || 0
+          )
+        : 0;
+      const remoteCountersSeed = {
+        ...(cloudCounters && typeof cloudCounters === 'object' ? cloudCounters : {}),
+        ...(upRow && upRow.counters_json && typeof upRow.counters_json === 'object' ? upRow.counters_json : {}),
+        ...(ussCounters && typeof ussCounters === 'object' ? ussCounters : {}),
+        xpHistory: remoteXpHistory,
+      };
+      store.ensureCounters();
+      S.counters = mergeDailyCounters(S.counters, remoteCountersSeed, todayIso, cloudDailyXp);
       const prevLang = (S.prefs && (S.prefs.language || S.prefs.language_code)) || 'id';
       const canonicalLang = readCanonicalLangState(S.user && S.user.id);
       const cloudLang = normalizeLangValue(cloudPrefs.language || cloudPrefs.language_code);
@@ -1850,50 +2285,32 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         });
       }
 
-      /* Merge riwayat Bank Soal HOTS dari prefs_json.qbAttempts & tabel user_question_attempts */
-      S.questionAttempts = S.questionAttempts && typeof S.questionAttempts === 'object' ? S.questionAttempts : {};
-      const mergeAttemptEntry = (subCode, qIdxKey, incoming) => {
-        if (!subCode || !qIdxKey || !incoming) return;
-        S.questionAttempts[subCode] = S.questionAttempts[subCode] || {};
-        const prev = S.questionAttempts[subCode][qIdxKey];
-        const incTs = Number(incoming.ts) || 0;
-        const prevTs = Number(prev && prev.ts) || 0;
-        if (!prev || incTs >= prevTs) {
-          S.questionAttempts[subCode][qIdxKey] = {
-            selected: incoming.selected !== undefined && incoming.selected !== null ? Number(incoming.selected) : null,
-            isCorrect: Boolean(incoming.isCorrect),
-            flagged: Boolean(incoming.flagged),
-            xpAwarded: Boolean(incoming.xpAwarded || (prev && prev.xpAwarded) || incoming.isCorrect),
-            mode: incoming.mode || 'latihan',
-            ts: incTs || Date.now(),
-          };
-        }
-      };
-      Object.entries(cloudQbFromPrefs).forEach(([subCode, qMap]) => {
-        if (qMap && typeof qMap === 'object') {
-          Object.entries(qMap).forEach(([qIdxKey, entry]) => mergeAttemptEntry(subCode, qIdxKey, entry));
-        }
-      });
-      if (uss && uss.question_attempts && typeof uss.question_attempts === 'object') {
-        Object.entries(uss.question_attempts).forEach(([subCode, qMap]) => {
-          if (qMap && typeof qMap === 'object') {
-            Object.entries(qMap).forEach(([qIdxKey, entry]) => mergeAttemptEntry(subCode, qIdxKey, entry));
-          }
-        });
+      /* Merge riwayat Bank Soal HOTS secara monotonik sambil mempertahankan answerPayload (matrix_tf / multi_select) */
+      let remoteQbBag = {};
+      if (cloudQbFromPrefs && typeof cloudQbFromPrefs === 'object') {
+        remoteQbBag = mergeQuestionAttempts(remoteQbBag, cloudQbFromPrefs);
       }
-      if (Array.isArray(pulled.questionAttempts)) {
+      if (uss && uss.question_attempts && typeof uss.question_attempts === 'object') {
+        remoteQbBag = mergeQuestionAttempts(remoteQbBag, uss.question_attempts);
+      }
+      if (Array.isArray(pulled.questionAttempts) && pulled.questionAttempts.length) {
+        const qbFromTable = {};
         pulled.questionAttempts.forEach((row) => {
           if (!row || !row.subchapter_code || !row.question_index) return;
-          mergeAttemptEntry(row.subchapter_code, String(row.question_index), {
+          const sc = row.subchapter_code;
+          if (!qbFromTable[sc]) qbFromTable[sc] = {};
+          qbFromTable[sc][String(row.question_index)] = {
             selected: Number(row.selected_option),
             isCorrect: Boolean(row.is_correct),
             flagged: Boolean(row.flagged),
             xpAwarded: Boolean(row.is_correct),
             mode: row.mode || 'latihan',
             ts: row.attempted_at ? Date.parse(row.attempted_at) : Date.now(),
-          });
+          };
         });
+        remoteQbBag = mergeQuestionAttempts(remoteQbBag, qbFromTable);
       }
+      S.questionAttempts = mergeQuestionAttempts(S.questionAttempts, remoteQbBag);
 
       /* Merge ringkasan hasil akhir sub-bab dari prefs_json.qbResults & tabel subchapter_results */
       S.subchapterResults = S.subchapterResults && typeof S.subchapterResults === 'object' ? S.subchapterResults : {};
@@ -1953,34 +2370,64 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       store.evaluateAchievements(true);
       const cosRec = store.reconcileCosmetics({ silent: true, persist: false, pushIfChanged: false });
       const cosmeticsReconciled = Boolean(cosRec && cosRec.changed);
-      store.save(true);
-      store.notifyProgressChanged('cloud_sync');
+      const afterDigest = computeProgressDigest(S);
+      const stateActuallyChanged = !EK._webEverHydratedFromCloud || afterDigest !== beforeDigest;
+      EK._webEverHydratedFromCloud = true;
 
-      // Push merged state back to Supabase when local Web progress is ahead or cosmetics were reconciled
+      if (stateActuallyChanged) {
+        store.save(true);
+        store.emit('mountain', S.mountainExpeditionProgress);
+        store.emit('questionAttempts', S.questionAttempts);
+        store.emit('quests', S.claimedQuests);
+        store.notifyProgressChanged('cloud_sync');
+      }
+
+      // Push merged state back to Supabase ONLY when local progress is ahead or cloud lacks data (anti-echo)
       const cloudExpObj = (uss && (uss.mountain_expedition_progress || (uss.study_state && uss.study_state.mountainExpeditionProgress))) ||
         (cloudLib && cloudLib.mountainExpeditionProgress) || {};
       const cloudMtnKeys = cloudExpObj && cloudExpObj.mountains ? Object.keys(cloudExpObj.mountains).length : 0;
       const localMtnKeys = S.mountainExpeditionProgress && S.mountainExpeditionProgress.mountains
         ? Object.keys(S.mountainExpeditionProgress.mountains).length
         : 0;
+      const cloudStepCnt = countExpeditionChapterSteps(cloudExpObj);
+      const localStepCnt = countExpeditionChapterSteps(S.mountainExpeditionProgress);
+      const countQa = (bag) => Object.values(bag || {}).reduce((acc, m) => acc + Object.keys(m || {}).length, 0);
+      const localQaCnt = countQa(S.questionAttempts);
+      const remoteQaCnt = countQa(remoteQbBag);
+      const localQuestCnt = Object.keys(S.claimedQuests || {}).filter((k) => S.claimedQuests[k]).length;
+      const remoteQuestCnt = Object.keys(remoteClaimedQuests || {}).filter((k) => remoteClaimedQuests[k]).length;
+      const localHistDays = Object.keys((S.counters && S.counters.xpHistory) || {}).length;
+      const remoteHistDays = Object.keys(remoteXpHistory || {}).length;
       const ussXpNow = Math.max(Number(uss && uss.xp_total) || 0, Number(cloudCanonicalFromUss && cloudCanonicalFromUss.xp) || 0);
       const ussStreakNow = Math.max(Number(uss && uss.streak_days) || 0, Number(cloudCanonicalFromUss && cloudCanonicalFromUss.streak) || 0);
       const needsCloudHeal =
+        Boolean(EK._pendingPreHydratePush) ||
         (Number(S.user.xp) || 0) > cloudXp ||
         (Number(S.user.xp) || 0) > ussXpNow ||
         (Number(S.user.streak) || 0) > cloudStreak ||
         (Number(S.user.streak) || 0) > ussStreakNow ||
         localMtnKeys > cloudMtnKeys ||
+        localStepCnt > cloudStepCnt ||
+        localQaCnt > remoteQaCnt ||
+        localQuestCnt > remoteQuestCnt ||
+        localHistDays > remoteHistDays ||
         seasonChangedByCloud ||
         cosmeticsReconciled ||
         !uss;
       if (needsCloudHeal && EK.db && EK.db.sync && S.user && S.user.id) {
-        if (typeof EK.db.sync.pushNow === 'function') {
-          EK.db.sync.pushNow(S).catch(() => {});
-        } else if (typeof EK.db.sync.schedule === 'function') {
-          EK.db.sync.schedule(S);
+        const lastPushed = typeof EK.db.sync.getLastPushedDigest === 'function' ? EK.db.sync.getLastPushedDigest() : '';
+        if (afterDigest !== lastPushed || EK._pendingPreHydratePush) {
+          EK._pendingPreHydratePush = false;
+          if (typeof EK.db.sync.pushNow === 'function') {
+            EK.db.sync.pushNow(S, { allowBeforeHydrate: true }).catch(() => {});
+          } else if (typeof EK.db.sync.schedule === 'function') {
+            EK.db.sync.schedule(S);
+          }
         }
+      } else if (!needsCloudHeal && EK.db && EK.db.sync && typeof EK.db.sync.markDigestSynced === 'function') {
+        EK.db.sync.markDigestSynced(afterDigest);
       }
+      return { changed: stateActuallyChanged, digest: afterDigest, needsCloudHeal };
     },
 
     // Progress snapshot & reactive UI sync
@@ -2125,9 +2572,9 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       store.emit('mountainReset', trailId || 'all');
     },
 
-    async syncCloudNow() {
+    async syncCloudNow(opts = {}) {
       if (EK.db && EK.db.sync && typeof EK.db.sync.pushNow === 'function') {
-        return EK.db.sync.pushNow(S);
+        return EK.db.sync.pushNow(S, { force: true, ...opts });
       }
       return { ok: false, mode: 'local' };
     },
@@ -2185,16 +2632,61 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         return EK.seasonEngine.getTierBySeasonXp(resolvedXp);
       }
       const tiers = (EK.appConfig && EK.appConfig.LEAGUE_TIERS) || [];
-      const cur = tiers.find((t) => resolvedXp >= t.minXP && resolvedXp <= t.maxXP) || tiers[0] || { id: 'bronze', order: 1, name: 'Liga Perunggu', minXP: 0, maxXP: 1499 };
+      const cur = tiers.find((t) => resolvedXp >= t.minXP && resolvedXp <= t.maxXP)
+        || tiers[0]
+        || { id: 'bronze', order: 1, name: 'Liga Perunggu', minXP: 0, maxXP: 1999 };
       const next = cur.nextId ? tiers.find((t) => t.id === cur.nextId) : null;
-      const span = next ? Math.max(1, next.minXP - cur.minXP) : 1;
-      const pct = next ? Math.min(100, Math.round(((resolvedXp - cur.minXP) / span) * 100)) : 100;
-      const xpToNext = next ? Math.max(0, next.minXP - resolvedXp) : 0;
+      const earnedInTier = Math.max(0, resolvedXp - (Number(cur.minXP) || 0));
+      const tierSpan = next ? Math.max(1, (Number(next.minXP) || 0) - (Number(cur.minXP) || 0)) : 1;
+      const progressPct = next ? Math.min(100, Math.max(0, Math.round((earnedInTier / tierSpan) * 100))) : 100;
+      const remainingXp = next ? Math.max(0, (Number(next.minXP) || 0) - resolvedXp) : 0;
+      const isMaxTier = !next;
+      const maxTierLabel = 'Kasta Tertinggi Tercapai';
       const locName = EK.i18n && EK.i18n.localizeLeague ? EK.i18n.localizeLeague(cur.id, cur.name) : cur.name;
       const locNext = next
         ? { ...next, name: (EK.i18n && EK.i18n.localizeLeague ? EK.i18n.localizeLeague(next.id, next.name) : next.name) }
         : null;
-      return { ...cur, name: locName, label: locName, xp: resolvedXp, seasonXp: resolvedXp, nextTier: locNext, xpToNext, pct };
+      return {
+        ...cur,
+        minXp: Number(cur.minXP) || 0,
+        name: locName,
+        label: locName,
+        xp: resolvedXp,
+        seasonXp: resolvedXp,
+        nextTier: locNext,
+        earnedInTier,
+        tierSpan,
+        progressPct,
+        pct: progressPct,
+        remainingXp,
+        xpToNext: remainingXp,
+        isMaxTier,
+        maxTierLabel,
+      };
+    },
+
+    leagueProgress(xp) {
+      const resolvedXp = xp !== undefined && xp !== null
+        ? Math.max(0, Number(xp) || 0)
+        : Math.max(0, Number(store.seasonState().seasonXp) || 0);
+      if (EK.seasonEngine && typeof EK.seasonEngine.getSeasonTierProgress === 'function') {
+        return EK.seasonEngine.getSeasonTierProgress(resolvedXp);
+      }
+      const cur = store.league(resolvedXp);
+      return {
+        currentTier: cur,
+        nextTier: cur.nextTier || null,
+        currentXp: resolvedXp,
+        earnedInTier: cur.earnedInTier || 0,
+        tierSpan: cur.tierSpan || 1,
+        progressPct: cur.progressPct ?? cur.pct ?? 0,
+        pct: cur.progressPct ?? cur.pct ?? 0,
+        remainingXp: cur.remainingXp ?? cur.xpToNext ?? 0,
+        remaining: cur.remainingXp ?? cur.xpToNext ?? 0,
+        isMaxTier: Boolean(cur.isMaxTier || !cur.nextTier),
+        maxTier: Boolean(cur.isMaxTier || !cur.nextTier),
+        maxTierLabel: cur.maxTierLabel || 'Kasta Tertinggi Tercapai',
+      };
     },
 
     level(xp = S.user.xp) {
@@ -2558,8 +3050,9 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     },
     getExpeditionProgress() {
       if (!S.mountainExpeditionProgress || typeof S.mountainExpeditionProgress !== 'object') {
-        S.mountainExpeditionProgress = { mountains: {}, unlockedRewards: [], seenStories: { levels: [], summits: [] } };
+        S.mountainExpeditionProgress = { schemaVersion: 2, mountains: {}, unlockedRewards: [], seenStories: { levels: [], summits: [] } };
       }
+      S.mountainExpeditionProgress.schemaVersion = Math.max(2, Number(S.mountainExpeditionProgress.schemaVersion) || 0);
       if (!S.mountainExpeditionProgress.mountains || typeof S.mountainExpeditionProgress.mountains !== 'object') {
         S.mountainExpeditionProgress.mountains = {};
       }
@@ -2576,6 +3069,19 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         S.mountainExpeditionProgress.seenStories.summits = [];
       }
       return S.mountainExpeditionProgress;
+    },
+    mergeExpeditionProgress(localProg, cloudProg) {
+      return mergeExpeditionProgress(localProg, cloudProg);
+    },
+    normalizeMountainProgress(mountainOrId, progressOverride = null) {
+      const prog = progressOverride && typeof progressOverride === 'object' ? progressOverride : store.getExpeditionProgress();
+      const cfgApi = EK.mountainChapterConfig;
+      if (cfgApi && typeof cfgApi.normalizeMountainProgress === 'function') {
+        return cfgApi.normalizeMountainProgress(prog, mountainOrId);
+      }
+      const expApi = EK.mountainsExpedition;
+      const mid = typeof mountainOrId === 'string' ? mountainOrId : (mountainOrId && mountainOrId.id);
+      return expApi && typeof expApi.getMountainEntry === 'function' ? expApi.getMountainEntry(prog, mid) : {};
     },
     markExpeditionStorySeen(kind, id) {
       const bucket = kind === 'summits' ? 'summits' : 'levels';
@@ -2637,7 +3143,9 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         bestTimeMs: null,
         endlessWave: 0,
         rewardClaimed: false,
+        chapters: {},
       };
+      cur.chapters = cur.chapters && typeof cur.chapters === 'object' ? { ...cur.chapters } : {};
       const prevStars = Number(cur.stars) || 0;
       const posKey = String(posIndex);
 
@@ -2645,6 +3153,16 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         cur.posStars = { ...(cur.posStars || {}), [posKey]: Math.max(Number(cur.posStars && cur.posStars[posKey]) || 0, posStars) };
         cur.posAccuracy = { ...(cur.posAccuracy || {}), [posKey]: Math.max(Number(cur.posAccuracy && cur.posAccuracy[posKey]) || 0, accuracyPct) };
         cur.completedPos = Math.max(Number(cur.completedPos) || 0, Number(posIndex) || 0);
+        const allSteps = (EK.mountainChapterConfig && EK.mountainChapterConfig.STEP_TYPES) || ['concept', 'practice', 'applied', 'chest', 'review', 'match', 'boss'];
+        const prevCh = cur.chapters[posKey] && typeof cur.chapters[posKey] === 'object' ? cur.chapters[posKey] : {};
+        cur.chapters[posKey] = {
+          completedSteps: Array.from(new Set([...allSteps, ...(Array.isArray(prevCh.completedSteps) ? prevCh.completedSteps : [])])),
+          stepStars: { ...(prevCh.stepStars || {}), boss: Math.max(Number(prevCh.stepStars && prevCh.stepStars.boss) || 0, posStars) },
+          stepAccuracy: { ...(prevCh.stepAccuracy || {}), boss: Math.max(Number(prevCh.stepAccuracy && prevCh.stepAccuracy.boss) || 0, accuracyPct) },
+          chestClaimed: Boolean(prevCh.chestClaimed || true),
+          jumped: Boolean(prevCh.jumped),
+          updatedAt: Date.now(),
+        };
         if (elapsedMs && Number(elapsedMs) > 0) {
           const ms = Math.round(Number(elapsedMs));
           if (!cur.bestTimeMs || ms < cur.bestTimeMs) cur.bestTimeMs = ms;
@@ -2725,6 +3243,117 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         rewardId: conqueredNow ? mtn.unlockAvatarRewardId : null,
         rewardName: conqueredNow ? mtn.unlockAvatarRewardName : null,
       };
+    },
+    recordMountainStepCompletion({
+      mountainId,
+      posIndex = 1,
+      stepId,
+      stepType,
+      score = null,
+      total = null,
+      accuracyPct = null,
+      elapsedMs = null,
+      answeredIds = [],
+      wrongIds = [],
+      correctIds = [],
+      isJumpTest = false,
+      passed = null,
+      comboBonusXp = 0,
+      anchor = false,
+    } = {}) {
+      const cfgApi = EK.mountainChapterConfig;
+      const expApi = EK.mountainsExpedition;
+      const mtn = expApi && expApi.MOUNTAIN_BY_ID ? expApi.MOUNTAIN_BY_ID[mountainId] : null;
+      if (!cfgApi || typeof cfgApi.applyMountainStepCompletion !== 'function' || !mtn) {
+        return { passed: false, posStars: 0, stepStars: 0, accuracyPct: 0, mountainStars: 0, conqueredNow: false, isPosCompleted: false, isSummitPass: false, xpGain: 0 };
+      }
+
+      const rawStep = String(stepId || stepType || (isJumpTest ? 'jump_test' : 'boss')).trim().toLowerCase();
+      const lockKey = `step:${mountainId}:${posIndex}:${rawStep}`;
+      store._xpActionLocks = store._xpActionLocks || {};
+      const nowLock = Date.now();
+      if (store._xpActionLocks[lockKey] && nowLock < store._xpActionLocks[lockKey]) {
+        return { passed: false, posStars: 0, stepStars: 0, accuracyPct: 0, mountainStars: 0, conqueredNow: false, isPosCompleted: false, isSummitPass: false, xpGain: 0, deduplicated: true };
+      }
+      store._xpActionLocks[lockKey] = nowLock + 2000;
+
+      if (Array.isArray(answeredIds) && answeredIds.length) {
+        store.markQuestionsSeen(answeredIds, { pushCloud: false });
+      }
+      const qEngine = EK.mountainQuestionEngine;
+      if (qEngine) {
+        if (Array.isArray(wrongIds) && wrongIds.length && typeof qEngine.recordWrongQuestions === 'function') {
+          qEngine.recordWrongQuestions({ questionIds: wrongIds, mountainId, grade: store.userGrade() });
+        }
+        if (Array.isArray(correctIds) && correctIds.length && typeof qEngine.clearWrongQuestions === 'function') {
+          qEngine.clearWrongQuestions({ questionIds: correctIds });
+        }
+      }
+
+      const prevProg = store.getExpeditionProgress();
+      const applied = cfgApi.applyMountainStepCompletion(
+        prevProg,
+        { mountainId, posIndex, stepId, stepType, score, total, accuracyPct, elapsedMs, isJumpTest, passed, comboBonusXp },
+        mtn
+      );
+      S.mountainExpeditionProgress = applied.nextProgress;
+
+      store.ensureCounters();
+      if (total !== null && Number(total) > 0) {
+        S.counters.quizDay = (S.counters.quizDay || 0) + 1;
+      }
+      if (applied.isPosCompleted) {
+        S.counters.posDay = (S.counters.posDay || 0) + 1;
+        if (applied.accuracyPct >= 80) S.counters.posAcc80Day = (S.counters.posAcc80Day || 0) + 1;
+        if (applied.accuracyPct >= 100) S.counters.perfectScoreCount = (S.counters.perfectScoreCount || 0) + 1;
+        if (applied.accuracyPct >= 80 && elapsedMs && Number(elapsedMs) > 0 && Number(elapsedMs) <= 90000) {
+          S.challenges = S.challenges && typeof S.challenges === 'object' ? S.challenges : {};
+          S.challenges.speedrunFastWin = true;
+        }
+        const g = store.userGrade();
+        const tid = g === 10 ? 'mikro' : g === 12 ? 'akuntansi' : 'makro';
+        const tr = store.trail(tid);
+        if (tr) {
+          const maxLegacy = tid === 'mikro' ? 12 : tid === 'akuntansi' ? 9 : 10;
+          const safeTotal = Math.max(0, Number(total) || 0);
+          const safeScore = Math.max(0, Math.min(safeTotal, Number(score) || 0));
+          tr.attempts = (Number(tr.attempts) || 0) + 1;
+          tr.correct = (Number(tr.correct) || 0) + safeScore;
+          tr.wrong = (Number(tr.wrong) || 0) + (safeTotal - safeScore);
+          const totalPosDone = Object.values(S.mountainExpeditionProgress.mountains || {}).reduce(
+            (sum, item) => sum + (Number(item && item.completedPos) || 0),
+            0
+          );
+          tr.pos = Math.min(maxLegacy, Math.max(Number(tr.pos) || 0, totalPosDone));
+          if (applied.conqueredNow) tr.summits = (Number(tr.summits) || 0) + 1;
+        }
+      }
+
+      if (applied.xpGain > 0) {
+        const label = applied.conqueredNow
+          ? `Taklukkan ${mtn.name}!`
+          : applied.isPosCompleted
+            ? `Pos ${posIndex} ${mtn.name} (${applied.posStars}★)`
+            : `Step ${rawStep} · Pos ${posIndex} ${mtn.name}`;
+        store.addXP(applied.xpGain, anchor, label);
+      } else {
+        store.touchStreak(true);
+      }
+
+      store.commitProgressUpdate('mountain_expedition_step', {
+        immediateCloud: true,
+        detail: {
+          mountainId,
+          posIndex,
+          stepId: rawStep,
+          passed: applied.passed,
+          posStars: applied.posStars,
+          accuracyPct: applied.accuracyPct,
+          conqueredNow: applied.conqueredNow,
+        },
+      });
+      store.emit('mountain', S.mountainExpeditionProgress);
+      return applied;
     },
     questClaimKey(a, b) {
       store.ensureCounters();

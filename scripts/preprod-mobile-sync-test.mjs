@@ -35,7 +35,7 @@ function assert(cond, msg) {
 function walkJsFiles(dir) {
   const out = [];
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (['node_modules', '.expo', 'android', 'ios', '.git', 'dist', 'build'].includes(e.name)) continue;
+    if (['node_modules', '.expo', 'android', 'ios', '.git', 'dist', 'build', 'soluna-bundle'].includes(e.name)) continue;
     const full = path.join(dir, e.name);
     if (e.isDirectory()) out.push(...walkJsFiles(full));
     else if (/\.(js|jsx|ts|tsx)$/.test(e.name)) out.push(full);
@@ -178,13 +178,20 @@ async function main() {
     return 'ActionLock + Reducer Idempoten + QuizBattleModal emitFinishOnce + Web lock terverifikasi';
   });
 
-  await runTest(S1, 'Offline Retry Queue & Delete Account menghapus seluruh tabel cloud (termasuk user_sync_state & ai_chat_sessions)', () => {
+  await runTest(S1, 'Offline Retry Queue & Delete Account menghapus seluruh data cloud (RPC delete_own_account + Storage + AsyncStorage)', () => {
     const syncSrc = fs.readFileSync(path.join(MOB_ROOT, 'src/context/SyncStateContext.js'), 'utf8');
     assert(syncSrc.includes('pendingCloudPushRef.current = true') && syncSrc.includes('shouldFlushOffline'), 'Offline retry queue saat AppState active belum terpasang');
-    const delBlock = syncSrc.match(/const deleteAccount = useCallback\([\s\S]{0,1100}\[signOut\]\);/);
-    assert(delBlock, 'deleteAccount tidak ditemukan');
-    assert(delBlock[0].includes('TABLES.userSyncState') && delBlock[0].includes('TABLES.aiChatSessions') && delBlock[0].includes('TABLES.profiles'), 'deleteAccount belum menghapus user_sync_state & ai_chat_sessions');
-    return 'Retry queue offline + penghapusan penuh 8 tabel cloud & AsyncStorage aktif';
+    const delIdx = syncSrc.indexOf('const deleteAccount = useCallback(');
+    assert(delIdx !== -1, 'deleteAccount tidak ditemukan di SyncStateContext.js');
+    const delBlock = syncSrc.slice(delIdx, delIdx + 9500);
+    assert(
+      delBlock.includes("supabase.rpc('delete_own_account')") &&
+      delBlock.includes('signInWithPassword') &&
+      delBlock.includes("storage.from('avatars')") &&
+      delBlock.includes('AsyncStorage.multiRemove'),
+      'deleteAccount belum lengkap (wajib re-auth, RPC delete_own_account, bersih Storage avatars, dan AsyncStorage.multiRemove)'
+    );
+    return 'Retry queue offline + re-auth + RPC delete_own_account (public.* & auth.users) + bersih Storage & AsyncStorage aktif';
   });
 
   await runTest(S1, 'Paritas 100% Hadiah Gunung → Studio Avatar & Total 27 Gunung antara Web dan Mobile', () => {
@@ -210,7 +217,7 @@ async function main() {
   const S2 = '2. UI Mobile, Keyboard, LogBox, Media & Aset';
   console.log(`\n=== ${S2} ===`);
 
-  await runTest(S2, 'Zero console.error (anti-Redbox LogBox) & Zero console.log (anti-bocor token) di seluruh 74 file Mobile', () => {
+  await runTest(S2, 'Zero console.error (anti-Redbox LogBox) & Zero console.log (anti-bocor token) di seluruh file sumber Mobile', () => {
     const errHits = [];
     const logHits = [];
     for (const f of allMobFiles) {
@@ -280,7 +287,11 @@ async function main() {
     }
     assert(missing.length === 0, `Asset/module require() hilang: ${missing.join(', ')}`);
     const learnSrc = fs.readFileSync(path.join(MOB_ROOT, 'src/screens/LearningScreen.js'), 'utf8');
-    assert(learnSrc.includes('Linking.canOpenURL') && learnSrc.includes('Gagal Membuka Video'), 'Pembukaan link YouTube belum dibungkus try/catch + canOpenURL');
+    const hasSafeYoutubeOpen =
+      learnSrc.includes('Linking.canOpenURL') &&
+      learnSrc.includes('Linking.openURL') &&
+      /try\s*\{[\s\S]{0,420}Linking\.canOpenURL[\s\S]{0,220}Linking\.openURL[\s\S]{0,220}\}\s*catch[\s\S]{0,240}Alert\.alert/.test(learnSrc);
+    assert(hasSafeYoutubeOpen, 'Pembukaan link YouTube belum dibungkus try/catch + Linking.canOpenURL + Alert fallback');
     return `0 missing require() di ${allMobFiles.length} file + YouTube/PDF error handling aman`;
   });
 
@@ -295,19 +306,34 @@ async function main() {
     return 'SecureStore-first chunked adapter siap (otomatis aktif begitu expo-secure-store terpasang)';
   });
 
-  await runTest(S3, 'Audit app.json: ikon 1024px, Adaptive Icon safe-zone, Splash #0B1120, versi & izin minimal', () => {
+  await runTest(S3, 'Audit app.json: ikon 1024px, Adaptive Icon safe-zone, Splash Alpine Light/Dark, versi & izin minimal', () => {
     const appJson = JSON.parse(fs.readFileSync(path.join(MOB_ROOT, 'app.json'), 'utf8'));
     const exp = appJson.expo || {};
     assert(exp.version && /^\d+\.\d+\.\d+$/.test(exp.version), `Versi tidak valid: ${exp.version}`);
     assert(exp.userInterfaceStyle === 'automatic', `userInterfaceStyle sebaiknya "automatic" (saat ini ${exp.userInterfaceStyle})`);
-    assert(exp.splash?.backgroundColor === '#0B1120', `Warna splash harus #0B1120 (saat ini ${exp.splash?.backgroundColor})`);
+
+    const splashPluginEntry = Array.isArray(exp.plugins)
+      ? exp.plugins.find((p) => Array.isArray(p) && p[0] === 'expo-splash-screen')
+      : null;
+    const splashCfg = (splashPluginEntry && splashPluginEntry[1]) || exp.splash || {};
+    const splashLightBg = String(splashCfg.backgroundColor || '').toUpperCase();
+    const splashDarkBg = String(splashCfg.dark?.backgroundColor || '').toUpperCase();
+    assert(
+      splashLightBg === '#F8FAF7',
+      `Warna splash Light harus #F8FAF7 sesuai DESIGN-expo.md (saat ini ${splashCfg.backgroundColor})`
+    );
+    assert(
+      splashDarkBg === '#0B1310',
+      `Warna splash Dark harus #0B1310 sesuai DESIGN-expo.md (saat ini ${splashCfg.dark?.backgroundColor})`
+    );
     assert(exp.android?.package && exp.ios?.bundleIdentifier, 'Package Android / Bundle ID iOS wajib diisi');
 
     for (const [label, relPath, minPx] of [
       ['icon', exp.icon, 512],
       ['adaptiveIcon', exp.android?.adaptiveIcon?.foregroundImage, 512],
-      ['splash', exp.splash?.image, 256],
+      ['splash', splashCfg.image, 256],
     ]) {
+      assert(relPath, `Path asset ${label} belum dikonfigurasi di app.json`);
       const full = path.resolve(MOB_ROOT, relPath);
       assert(fs.existsSync(full), `File ${label} (${relPath}) tidak ditemukan`);
       const buf = fs.readFileSync(full);
@@ -316,11 +342,19 @@ async function main() {
       assert(w >= minPx && h >= minPx, `${label} resolusi terlalu kecil (${w}x${h})`);
     }
 
-    const allowedPerms = new Set(['READ_MEDIA_IMAGES', 'CAMERA', 'POST_NOTIFICATIONS']);
+    const allowedPerms = new Set([
+      'READ_MEDIA_IMAGES',
+      'CAMERA',
+      'POST_NOTIFICATIONS',
+      'RECORD_AUDIO',
+      'MODIFY_AUDIO_SETTINGS',
+      'FOREGROUND_SERVICE',
+      'FOREGROUND_SERVICE_MEDIA_PLAYBACK',
+    ]);
     const perms = exp.android?.permissions || [];
-    const unused = perms.filter((p) => !allowedPerms.has(p));
+    const unused = perms.filter((p) => !allowedPerms.has(String(p).replace(/^android\.permission\./, '')));
     assert(unused.length === 0, `Ditemukan izin Android tidak perlu: ${unused.join(', ')}`);
-    return `v${exp.version} · ${exp.android.package} · Splash #0B1120 · 3 izin minimal terverifikasi`;
+    return `v${exp.version} (vc:${exp.android.versionCode}) · ${exp.android.package} · Splash #F8FAF7/#0B1310 · ${perms.length} izin terverifikasi`;
   });
 
   await runTest(S3, 'Kepatuhan Play Store & App Store: Halaman Publik privacy.html + Kebijakan Privasi & Hapus Akun (Siswa & Guru)', () => {
@@ -331,9 +365,11 @@ async function main() {
 
     const setSrc = fs.readFileSync(path.join(MOB_ROOT, 'src/screens/SettingsScreen.js'), 'utf8');
     const tProfSrc = fs.readFileSync(path.join(MOB_ROOT, 'src/screens/teacher/TeacherProfileScreen.js'), 'utf8');
-    assert(setSrc.includes('privacy.html') && setSrc.includes('deleteAccount'), 'SettingsScreen siswa belum lengkap Privacy/Delete Account');
-    assert(tProfSrc.includes('privacy.html') && tProfSrc.includes('deleteAccount'), 'TeacherProfileScreen guru belum memiliki Privacy/Delete Account');
-    return 'privacy.html publik + alur Privasi & Hapus Akun tersedia di Siswa dan Guru';
+    const delModalSrc = fs.readFileSync(path.join(MOB_ROOT, 'src/components/DeleteAccountModal.js'), 'utf8');
+    assert(delModalSrc.includes('deleteAccount') && delModalSrc.includes('useSyncState'), 'DeleteAccountModal belum memanggil deleteAccount dari SyncStateContext');
+    assert(setSrc.includes('privacy.html') && (setSrc.includes('DeleteAccountModal') || setSrc.includes('deleteAccount')), 'SettingsScreen siswa belum lengkap Privacy/Delete Account');
+    assert(tProfSrc.includes('privacy.html') && (tProfSrc.includes('DeleteAccountModal') || tProfSrc.includes('deleteAccount')), 'TeacherProfileScreen guru belum memiliki Privacy/Delete Account');
+    return 'privacy.html publik + alur Privasi & DeleteAccountModal terhubung ke deleteAccount di Siswa dan Guru';
   });
 
   // Suite 4: Babel transpilation check across mobile source files

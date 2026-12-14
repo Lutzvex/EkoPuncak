@@ -158,8 +158,14 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         const bag = expObj.mountains && typeof expObj.mountains === 'object' ? expObj.mountains : expObj;
         let total = 0;
         Object.entries(bag).forEach(([k, m]) => {
-          if (k === 'unlockedRewards' || k === 'seenStories' || !m || typeof m !== 'object') return;
-          total += (Number(m.completedPos) || 0) * 10 + (Number(m.stars) || 0) * 25 + Object.keys(m.posStars || {}).length;
+          if (k === 'unlockedRewards' || k === 'seenStories' || k === 'schemaVersion' || !m || typeof m !== 'object') return;
+          let stepCount = 0;
+          if (m.chapters && typeof m.chapters === 'object') {
+            Object.values(m.chapters).forEach((ch) => {
+              if (ch && Array.isArray(ch.completedSteps)) stepCount += ch.completedSteps.length;
+            });
+          }
+          total += (Number(m.completedPos) || 0) * 10 + (Number(m.stars) || 0) * 25 + Object.keys(m.posStars || {}).length + stepCount * 3;
         });
         return total;
       };
@@ -309,6 +315,10 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
             const cloudBadgesCount = Array.isArray(uss?.unlocked_badges) ? uss.unlocked_badges.length : 0;
             const localSeenCount = Array.isArray(S?.seenQuestionIds) ? S.seenQuestionIds.length : 0;
             const cloudSeenCount = Array.isArray(uss?.study_state?.seenQuestionIds) ? uss.study_state.seenQuestionIds.length : 0;
+            const localQuestsCount = Object.keys(S?.claimedQuests || {}).filter((k) => S.claimedQuests[k]).length;
+            const cloudQuestsCount = Object.keys(uss?.daily_missions?.claimedQuests || csUss?.claimed_quests || {}).filter((k) => (uss?.daily_missions?.claimedQuests || csUss?.claimed_quests)[k]).length;
+            const localHistCount = Object.keys(S?.counters?.xpHistory || {}).length;
+            const cloudHistCount = Object.keys(uss?.daily_missions?.counters?.xpHistory || csUss?.xp_history || {}).length;
 
             const profileIncomplete =
               !p ||
@@ -337,6 +347,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
             const langMismatch = Boolean(localLang && (profLang !== localLang || ussLang !== localLang));
 
             const needsPush =
+              Boolean(EK._pendingPreHydratePush) ||
               profileIncomplete ||
               themeMismatch ||
               langMismatch ||
@@ -354,9 +365,12 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
               localAttemptsCount > cloudAttemptsCount ||
               localBadgesCount > cloudBadgesCount ||
               localSeenCount > cloudSeenCount ||
+              localQuestsCount > cloudQuestsCount ||
+              localHistCount > cloudHistCount ||
               (Boolean(localPhoto) && !cloudPhoto);
 
             if (needsPush) {
+              EK._pendingPreHydratePush = false;
               /* Jika foto avatar masih berupa data:image/, coba unggah dulu ke Storage bucket `avatars` */
               if (localPhoto && String(localPhoto).startsWith('data:image/') && typeof EK.db.uploadAvatarPhoto === 'function') {
                 try {
@@ -388,11 +402,9 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
                   console.warn('[EkoPuncak AuthGuard] Auto-sync profil guru ke public.profiles gagal:', upRes.error || 'unknown');
                 }
               }
-              const pushRes = await EK.db.sync.pushNow(EK.store.get());
-              if (pushRes && !pushRes.ok) {
+              const pushRes = await EK.db.sync.pushNow(EK.store.get(), { allowBeforeHydrate: true, reason: 'web_boot_sync' });
+              if (pushRes && !pushRes.ok && !pushRes.skipped) {
                 console.warn('[EkoPuncak AuthGuard] Auto-sync pushNow gagal:', pushRes);
-              } else if (pushRes && pushRes.ok && EK.crossSync && typeof EK.crossSync.broadcastPulse === 'function') {
-                EK.crossSync.broadcastPulse('user_progress', { reason: 'web_boot_sync', xp: localXp });
               }
             }
           }
@@ -426,13 +438,13 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     },
   };
 
-  // Re-sync when tab regains focus or network comes back online
+  // Re-sync when tab regains focus, becomes visible, or network comes back online
   try {
     let lastAutoSyncAt = 0;
     const triggerBgSync = () => {
-      if (!authGuard.initialized) return;
+      if (!authGuard.initialized || EK._sessionFrozen) return;
       const now = Date.now();
-      if (now - lastAutoSyncAt < 8000) return;
+      if (now - lastAutoSyncAt < 2500) return;
       lastAutoSyncAt = now;
       authGuard.syncWithCloud().catch(() => {});
     };
@@ -442,6 +454,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       });
     }
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('focus', triggerBgSync);
       window.addEventListener('online', triggerBgSync);
     }
   } catch (e) {}

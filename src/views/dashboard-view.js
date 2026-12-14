@@ -104,11 +104,15 @@ EK.views = EK.views || {};
         const seasonInfo = typeof store.seasonInfo === 'function'
           ? store.seasonInfo()
           : { number: 1, name: 'Season 1', remainingDays: 30, remainingHours: 0 };
+        const legacyCap = (EK.seasonEngine && EK.seasonEngine.SEASON_CONFIG && Number(EK.seasonEngine.SEASON_CONFIG.legacyMigrationCapXp)) || 21999;
         const seasonState = typeof store.seasonState === 'function'
           ? store.seasonState()
-          : { seasonXp: Math.min(Number(S.user.xp) || 0, 14999), history: [] };
+          : { seasonXp: Math.min(Number(S.user.xp) || 0, legacyCap), history: [] };
         const seasonXp = Math.max(0, Number(seasonState.seasonXp) || 0);
         const myLeague = store.league(seasonXp);
+        const myLeagueProgress = typeof store.leagueProgress === 'function'
+          ? store.leagueProgress(seasonXp)
+          : myLeague;
         const seasonBadgeText = seasonInfo.remainingDays > 0
           ? t('season.badge', { num: seasonInfo.number, days: seasonInfo.remainingDays })
           : t('season.badgeHours', { num: seasonInfo.number, hours: Math.max(1, seasonInfo.remainingHours) });
@@ -152,7 +156,7 @@ EK.views = EK.views || {};
         const entrySeasonXp = (e) => (
           e && e.seasonXp !== undefined && e.seasonXp !== null
             ? Math.max(0, Number(e.seasonXp) || 0)
-            : Math.min(Math.max(0, Number(e && (e.xp_total ?? e.xp)) || 0), 14999)
+            : Math.min(Math.max(0, Number(e && (e.xp_total ?? e.xp)) || 0), legacyCap)
         );
         const sortedEntries = store.entries().sort((a, b) => (
           (entrySeasonXp(b) - entrySeasonXp(a)) || ((b.xp_total ?? b.xp) - (a.xp_total ?? a.xp)) || (b.streak - a.streak) || (a.me ? -1 : b.me ? 1 : 0)
@@ -296,10 +300,12 @@ EK.views = EK.views || {};
                 </div>
                 <div class="mt-3">
                   <div class="flex justify-between t-xs fw-8 c-muted mb-1">
-                    <span>${myLeague.nextTier ? u.esc(t('dash.xpToNextLeague', { xp: u.num(myLeague.xpToNext, 0), league: myLeague.nextTier.name })) : u.esc(t('dash.topTierReached'))}</span>
+                    <span>${!myLeagueProgress.isMaxTier && myLeague.nextTier
+                      ? u.esc(t('dash.xpToNextLeague', { xp: u.num(myLeagueProgress.remainingXp, 0), league: myLeague.nextTier.name }))
+                      : u.esc(t('dash.topTierReached') || myLeagueProgress.maxTierLabel || 'Kasta Tertinggi Tercapai')}</span>
                     <span class="c-ink" data-dash-badges-count>${u.esc(t('dash.badgesCount', { count: unlockedBadgeCount, total: totalBadgeCount }))}</span>
                   </div>
-                  <div class="prog sm"><span style="width:${myLeague.pct}%"></span></div>
+                  <div class="prog sm"><span style="width:${myLeagueProgress.progressPct}%"></span></div>
                 </div>
                 <div class="flex justify-end mt-2">
                   <a href="#leaderboard" class="card-link t-xs">${u.esc(t('dash.viewLeague', { grade: myGrade }))} <i data-lucide="chevron-right" class="ic-xs"></i></a>

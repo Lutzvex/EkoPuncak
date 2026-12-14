@@ -92,6 +92,57 @@
     'k12-digital': 9, 'k12-utbk': 9, 'k12-internasional': 10,
   });
 
+  const SEED_CHAPTER_TO_SUB = Object.freeze({
+    'k10-kelangkaan': '10.01.01',
+    'k10-pasar': '10.02.03',
+    'k10-elastisitas': '10.02.02',
+    'k10-struktur-pasar': '10.03.01',
+    'k10-lembaga-keuangan': '10.04.01',
+    'k10-produksi': '10.03.02',
+    'k10-koperasi': '10.04.05',
+    'k11-pdb': '11.01.01',
+    'k11-ketenagakerjaan': '11.01.05',
+    'k11-pertumbuhan': '11.01.03',
+    'k11-apbn': '11.05.01',
+    'k11-inflasi': '11.02.01',
+    'k11-moneter': '11.03.02',
+    'k11-perdagangan': '11.04.01',
+    'k11-kurs': '11.04.02',
+    'k12-pda': '12.01.01',
+    'k12-jasa': '12.01.02',
+    'k12-dagang': '12.02.02',
+    'k12-penyesuaian': '12.01.05',
+    'k12-hpp': '12.02.03',
+  });
+
+  const CURRICULUM_CH_TO_SUB = Object.freeze({
+    'k10-1': '10.01.02', 'k10-2': '10.01.05', 'k10-3': '10.03.03', 'k10-4': '10.02.06',
+    'k10-5': '10.02.05', 'k10-6': '10.03.04', 'k10-7': '10.04.02', 'k10-8': '10.05.01',
+    'k10-9': '10.06.01', 'k10-10': '10.04.05', 'k10-11': '10.06.03', 'k10-12': '10.07.01',
+    'k11-1': '11.01.01', 'k11-2': '11.01.03', 'k11-3': '11.01.05', 'k11-4': '11.02.02',
+    'k11-5': '11.03.03', 'k11-6': '11.05.01', 'k11-7': '11.05.04', 'k11-8': '11.04.05',
+    'k11-9': '11.04.03', 'k11-10': '11.06.01',
+    'k12-1': '12.01.03', 'k12-2': '12.01.01', 'k12-3': '12.01.02', 'k12-4': '12.01.05',
+    'k12-5': '12.01.07', 'k12-6': '12.02.02', 'k12-7': '12.02.03', 'k12-8': '12.02.07',
+    'k12-9': '12.03.01', 'k12-10': '12.05.01',
+  });
+
+  function resolveSubchapterCode(raw, grade) {
+    if (!raw || typeof raw !== 'object') return '';
+    const direct = String(raw.subchapter_code || raw.subchapterCode || '').trim();
+    if (direct && /^(?:10|11|12|UTBK)\.\d{2}\.\d{2}$/i.test(direct)) {
+      return direct.toUpperCase().startsWith('UTBK') ? `UTBK${direct.slice(4)}` : direct;
+    }
+    const chCode = String(raw.chapter_code || raw.chapterCode || raw.chapterId || raw.chapter_id || '').trim().toLowerCase();
+    if (chCode) {
+      if (SEED_CHAPTER_TO_SUB[chCode]) return SEED_CHAPTER_TO_SUB[chCode];
+      if (CURRICULUM_CH_TO_SUB[chCode]) return CURRICULUM_CH_TO_SUB[chCode];
+    }
+    if (direct) return direct;
+    const g = Number(grade) || 10;
+    return g === 11 ? '11.01.01' : g === 12 ? '12.01.01' : '10.01.01';
+  }
+
   const DEFAULT_SOURCE_LABELS = Object.freeze({
     buku_paket: {
       10: 'Buku Ekonomi SMA Kelas X Kemendikbudristek',
@@ -575,6 +626,7 @@
 
     const grade = normalizeGrade(raw.grade ?? raw.kelas ?? defaults.grade, defaults.grade || 11);
     const chapter = resolveChapter(raw, grade);
+    const subchapterCode = resolveSubchapterCode(raw, grade);
     const sourceType = normalizeSourceType(raw);
     const sourceLabel = resolveSourceLabel(raw, sourceType, grade);
     const questionType = normalizeQuestionType(raw);
@@ -599,6 +651,9 @@
       conceptKey,
       grade,
       chapter,
+      subchapter_code: subchapterCode,
+      subchapterCode,
+      ...(raw.type ? { type: raw.type } : {}),
       sourceType,
       sourceLabel,
       questionType,
@@ -665,6 +720,7 @@
     stripRawLatex,
     normalizeGrade,
     resolveChapter,
+    resolveSubchapterCode,
     normalizeSourceType,
     resolveSourceLabel,
     normalizeQuestionType,

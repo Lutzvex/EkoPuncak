@@ -60,12 +60,12 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
   const LEAGUE_TIERS = Object.freeze([
     { id: 'bronze',   slug: 'perunggu', name: 'Liga Perunggu', shortName: 'Perunggu', minXP: 0,     resetStartXp: 0,     icon: 'public/assets/ranks/rank_bronze.png',   pillCls: 'is-bronze' },
-    { id: 'silver',   slug: 'perak',    name: 'Liga Perak',    shortName: 'Perak',    minXP: 1500,  resetStartXp: 0,     icon: 'public/assets/ranks/rank_silver.png',   pillCls: 'is-silver' },
-    { id: 'gold',     slug: 'emas',     name: 'Liga Emas',     shortName: 'Emas',     minXP: 4000,  resetStartXp: 1500,  icon: 'public/assets/ranks/rank_gold.png',     pillCls: 'is-gold' },
-    { id: 'sapphire', slug: 'safir',    name: 'Liga Safir',    shortName: 'Safir',    minXP: 8000,  resetStartXp: 1500,  icon: 'public/assets/ranks/rank_sapphire.png', pillCls: 'is-safir' },
-    { id: 'emerald',  slug: 'zamrud',   name: 'Liga Zamrud',   shortName: 'Zamrud',   minXP: 15000, resetStartXp: 4000,  icon: 'public/assets/ranks/rank_emerald.png',  pillCls: 'is-zamrud' },
-    { id: 'diamond',  slug: 'berlian',  name: 'Liga Berlian',  shortName: 'Berlian',  minXP: 25000, resetStartXp: 8000,  icon: 'public/assets/ranks/rank_diamond.png',  pillCls: 'is-berlian' },
-    { id: 'zenith',   slug: 'zenit',    name: 'Liga Zenit',    shortName: 'Zenit',    minXP: 40000, resetStartXp: 15000, icon: 'public/assets/ranks/rank_zenith.png',   pillCls: 'is-zenit' },
+    { id: 'silver',   slug: 'perak',    name: 'Liga Perak',    shortName: 'Perak',    minXP: 2000,  resetStartXp: 0,     icon: 'public/assets/ranks/rank_silver.png',   pillCls: 'is-silver' },
+    { id: 'gold',     slug: 'emas',     name: 'Liga Emas',     shortName: 'Emas',     minXP: 6000,  resetStartXp: 2000,  icon: 'public/assets/ranks/rank_gold.png',     pillCls: 'is-gold' },
+    { id: 'sapphire', slug: 'safir',    name: 'Liga Safir',    shortName: 'Safir',    minXP: 12000, resetStartXp: 2000,  icon: 'public/assets/ranks/rank_sapphire.png', pillCls: 'is-safir' },
+    { id: 'emerald',  slug: 'zamrud',   name: 'Liga Zamrud',   shortName: 'Zamrud',   minXP: 22000, resetStartXp: 6000,  icon: 'public/assets/ranks/rank_emerald.png',  pillCls: 'is-zamrud' },
+    { id: 'diamond',  slug: 'berlian',  name: 'Liga Berlian',  shortName: 'Berlian',  minXP: 35000, resetStartXp: 12000, icon: 'public/assets/ranks/rank_diamond.png',  pillCls: 'is-berlian' },
+    { id: 'zenith',   slug: 'zenit',    name: 'Liga Zenit',    shortName: 'Zenit',    minXP: 50000, resetStartXp: 22000, icon: 'public/assets/ranks/rank_zenith.png',   pillCls: 'is-zenit' },
   ]);
 
   function resolveLeagueMeta(leagueInput, seasonXp = 0) {
@@ -826,7 +826,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         title: 'Widget Layar Utama Android "Raka" (4 Ekspresi)',
         html: (() => {
           const dlCfg = window.EKOPUNCAK_DOWNLOADS || {};
-          const androidVer = String(dlCfg.version || 'v1.5.5');
+          const androidVer = String(dlCfg.version || 'v1.5.6');
           const androidUrl = String(dlCfg.androidApkUrl || '');
           const androidFile = (androidUrl ? androidUrl.split('/').pop().split('?')[0] : '') || 'EkoPuncak.apk';
           return `
@@ -1557,7 +1557,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           } else if (hasSeason && rowSeasonId && rowSeasonId !== activeId) {
             seasonXp = resolveLeagueMeta(null, r.season_xp).resetStartXp;
           } else {
-            seasonXp = Math.min(xpTotal, 14999);
+            seasonXp = Math.min(xpTotal, 21999);
           }
           const league = resolveLeagueMeta(null, seasonXp);
           const gradeNum = Number(r.grade);
@@ -1851,10 +1851,10 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
             setStatus('ok', data.message || 'Terima kasih! Laporanmu berhasil dikirim ke tim EkoPuncak.');
             form.reset();
           } else {
-            setStatus('error', (data && data.error) || 'Gagal mengirim laporan. Kamu juga dapat mengirim langsung ke papertusin56@gmail.com.');
+            setStatus('error', (data && data.error) || 'Gagal mengirim laporan. Kamu juga dapat mengirim langsung ke ekopuncak64@gmail.com.');
           }
         } catch (err) {
-          setStatus('error', 'Koneksi terputus saat mengirim laporan. Silakan coba lagi atau kirim email ke papertusin56@gmail.com.');
+          setStatus('error', 'Koneksi terputus saat mengirim laporan. Silakan coba lagi atau kirim email ke ekopuncak64@gmail.com.');
         } finally {
           sending = false;
           if (submitBtn) submitBtn.disabled = false;

@@ -1,0 +1,1487 @@
+/* EkoPuncak v1.5.6d: Layout 2 Kolom Duolingo Desktop, Kanvas Jalur Bersih, 1 Raka Besar, & Modal Step */
+
+/* ==========================================================================
+   1. Container Penuh & 6 Palet Warna Dinamis per Pos (data-unit-theme)
+   ========================================================================== */
+.mtn-path-shell {
+  --trail-amp: 68px;
+  --node-size: 62px;
+  --trail-line-muted: rgba(100, 116, 139, 0.42);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+[data-theme="dark"] .mtn-path-shell,
+.dark .mtn-path-shell {
+  --trail-line-muted: rgba(148, 163, 184, 0.36);
+}
+
+.mtn-pos-unit,
+.mtn-unit-theme-emerald {
+  --unit-banner: #15803D;
+  --unit-banner-lip: #14532D;
+  --unit-node: #22C55E;
+  --unit-lip: #15803D;
+  --unit-ring: rgba(34, 197, 94, 0.34);
+  --unit-trail-done: #22C55E;
+}
+
+.mtn-unit-theme-violet {
+  --unit-banner: #6D28D9;
+  --unit-banner-lip: #4C1D95;
+  --unit-node: #8B5CF6;
+  --unit-lip: #6D28D9;
+  --unit-ring: rgba(139, 92, 246, 0.34);
+  --unit-trail-done: #8B5CF6;
+}
+
+.mtn-unit-theme-sky {
+  --unit-banner: #0369A1;
+  --unit-banner-lip: #0C4A6E;
+  --unit-node: #0EA5E9;
+  --unit-lip: #0369A1;
+  --unit-ring: rgba(14, 165, 233, 0.34);
+  --unit-trail-done: #0EA5E9;
+}
+
+.mtn-unit-theme-teal {
+  --unit-banner: #0F766E;
+  --unit-banner-lip: #115E59;
+  --unit-node: #14B8A6;
+  --unit-lip: #0F766E;
+  --unit-ring: rgba(20, 184, 166, 0.34);
+  --unit-trail-done: #14B8A6;
+}
+
+.mtn-unit-theme-rose {
+  --unit-banner: #BE185D;
+  --unit-banner-lip: #831843;
+  --unit-node: #EC4899;
+  --unit-lip: #BE185D;
+  --unit-ring: rgba(236, 72, 153, 0.34);
+  --unit-trail-done: #EC4899;
+}
+
+.mtn-unit-theme-tangerine {
+  --unit-banner: #C2410C;
+  --unit-banner-lip: #9A3412;
+  --unit-node: #F97316;
+  --unit-lip: #C2410C;
+  --unit-ring: rgba(249, 115, 22, 0.34);
+  --unit-trail-done: #F97316;
+}
+
+/* ==========================================================================
+   2. Grid 2 Kolom Duolingo Desktop (>= 960px) & 1 Kolom Mobile (< 960px)
+   ========================================================================== */
+.mtn-path-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 312px;
+  gap: 28px;
+  align-items: start;
+  width: 100%;
+}
+
+.mtn-path-main {
+  min-width: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+
+.mtn-path-stream {
+  width: 100%;
+  max-width: 660px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.mtn-path-aside {
+  position: sticky;
+  top: 88px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+/* Panel Kanan Sticky: Ringkasan Gunung + Mode Speedrun */
+.mtn-aside-card {
+  border-radius: 20px;
+  background: var(--surface, #FFFFFF);
+  border: 2px solid var(--line, #E2E8F0);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.05);
+}
+
+[data-theme="dark"] .mtn-aside-card,
+.dark .mtn-aside-card {
+  background: #131C2E;
+  border-color: #2A374F;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.3);
+}
+
+.mtn-aside-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.mtn-aside-thumb {
+  width: 58px;
+  height: 58px;
+  border-radius: 14px;
+  object-fit: cover;
+  border: 2px solid var(--line-strong, #CBD5E1);
+  flex-shrink: 0;
+}
+
+.mtn-aside-name {
+  font-family: var(--font-display, inherit);
+  font-size: 16px;
+  font-weight: 900;
+  color: var(--ink, #0F172A);
+  line-height: 1.25;
+  margin: 0;
+}
+
+.mtn-aside-meta {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--muted, #475569);
+  margin-top: 2px;
+}
+
+[data-theme="dark"] .mtn-aside-meta,
+.dark .mtn-aside-meta {
+  color: #CBD5E1;
+}
+
+.mtn-aside-prog-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mtn-aside-prog-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--ink, #0F172A);
+}
+
+.mtn-aside-prog-bar {
+  width: 100%;
+  height: 10px;
+  border-radius: 99px;
+  background: var(--bg-soft, #E2E8F0);
+  overflow: hidden;
+}
+
+[data-theme="dark"] .mtn-aside-prog-bar,
+.dark .mtn-aside-prog-bar {
+  background: #1E293B;
+}
+
+.mtn-aside-prog-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: #16A34A;
+  transition: width 0.28s ease;
+}
+
+.mtn-aside-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.mtn-aside-stat {
+  padding: 9px 10px;
+  border-radius: 13px;
+  background: var(--bg-soft, #F8FAFC);
+  border: 1.5px solid var(--line, #E2E8F0);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+[data-theme="dark"] .mtn-aside-stat,
+.dark .mtn-aside-stat {
+  background: #0F172A;
+  border-color: #2A374F;
+}
+
+.mtn-aside-stat-lbl {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted, #475569);
+}
+
+[data-theme="dark"] .mtn-aside-stat-lbl,
+.dark .mtn-aside-stat-lbl {
+  color: #CBD5E1;
+}
+
+.mtn-aside-stat-val {
+  font-size: 14px;
+  font-weight: 900;
+  color: var(--ink, #0F172A);
+}
+
+.mtn-aside-chapter-box {
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: var(--bg-soft, #F8FAFC);
+  border: 1.5px solid var(--line, #E2E8F0);
+}
+
+[data-theme="dark"] .mtn-aside-chapter-box,
+.dark .mtn-aside-chapter-box {
+  background: #0F172A;
+  border-color: #2A374F;
+}
+
+.mtn-aside-reward {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #FFFBEB;
+  border: 1.5px solid #F59E0B;
+  color: #0F172A;
+}
+
+[data-theme="dark"] .mtn-aside-reward,
+.dark .mtn-aside-reward {
+  background: #231B0B;
+  border-color: #D97706;
+  color: #FEF3C7;
+}
+
+.mtn-speedrun-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 18px;
+  background: #FFFBEB;
+  border: 2px solid #F59E0B;
+  color: #0F172A;
+}
+
+[data-theme="dark"] .mtn-speedrun-card,
+.dark .mtn-speedrun-card {
+  background: #231B0B;
+  border-color: #D97706;
+  color: #FEF3C7;
+}
+
+.mtn-speedrun-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mtn-speedrun-top img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.mtn-speedrun-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mtn-speedrun-time {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 16px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   3. Pos Unit & Banner Header (Kanvas Jalur Menyatu Tanpa Kotak Pastel)
+   ========================================================================== */
+.mtn-pos-unit {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.mtn-pos-unit.has-open-tip {
+  z-index: 30;
+}
+
+.mtn-unit-header {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 15px 18px;
+  border-radius: 16px;
+  background: var(--unit-banner);
+  color: #FFFFFF;
+  box-shadow: 0 4px 0 var(--unit-banner-lip);
+}
+
+.mtn-unit-head-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 240px;
+}
+
+.mtn-unit-meta-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.92);
+  line-height: 1.35;
+}
+
+.mtn-unit-pos-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.24);
+  color: #FFFFFF;
+  font-size: 11.5px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+}
+
+.mtn-unit-lock-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.22);
+  color: #FFFFFF;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.mtn-unit-title {
+  font-family: var(--font-display, inherit);
+  font-size: clamp(16.5px, 2.2vw, 19.5px);
+  font-weight: 900;
+  color: #FFFFFF;
+  line-height: 1.25;
+  margin: 0;
+}
+
+.mtn-unit-prog-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 2px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.95);
+}
+
+.mtn-unit-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.mtn-unit-star {
+  font-size: 14px;
+  line-height: 1;
+}
+
+.mtn-unit-star.is-earned {
+  color: #FDE047;
+}
+
+.mtn-unit-star.is-empty {
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.mtn-unit-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mtn-unit-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 13px;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
+  white-space: nowrap;
+}
+
+.mtn-unit-btn:focus-visible {
+  outline: 3px solid #FEF08A;
+  outline-offset: 2px;
+}
+
+.mtn-unit-btn-guide {
+  background: rgba(255, 255, 255, 0.16);
+  color: #FFFFFF;
+  border: 2px solid rgba(255, 255, 255, 0.72);
+  box-shadow: 0 3px 0 rgba(15, 23, 42, 0.28);
+}
+
+.mtn-unit-btn-guide:hover {
+  background: rgba(255, 255, 255, 0.26);
+}
+
+.mtn-unit-btn-guide:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 rgba(15, 23, 42, 0.28);
+}
+
+.mtn-unit-btn-jump {
+  background: #FEF3C7;
+  color: #0F172A;
+  border: 2px solid #F59E0B;
+  box-shadow: 0 4px 0 #B45309;
+}
+
+.mtn-unit-btn-jump:hover {
+  background: #FDE68A;
+}
+
+.mtn-unit-btn-jump:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #B45309;
+}
+
+/* ==========================================================================
+   4. S-Curve 7-Node Track Menyatu Bersih di Atas Latar Halaman
+   ========================================================================== */
+.mtn-unit-track {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 20px 12px 26px;
+  background: transparent;
+}
+
+.mtn-track-inner {
+  position: relative;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.mtn-track-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.mtn-track-path-base {
+  fill: none;
+  stroke: var(--trail-line-muted);
+  stroke-width: 4;
+  stroke-dasharray: 8 8;
+  stroke-linecap: round;
+}
+
+.mtn-track-path-done {
+  fill: none;
+  stroke: var(--unit-trail-done);
+  stroke-width: 4.5;
+  stroke-dasharray: 10 6;
+  stroke-linecap: round;
+  opacity: 0.85;
+}
+
+.mtn-step-row {
+  position: relative;
+  z-index: 3;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.mtn-step-anchor {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  transform: translateX(calc(var(--step-shift, 0) * var(--trail-amp)));
+}
+
+/* Tooltip mengambang MULAI di atas node aktif */
+.mtn-step-mulai-pill {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 13px;
+  border-radius: 11px;
+  background: #FEF3C7;
+  color: #0F172A;
+  border: 2px solid #D97706;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.16);
+  animation: mtnMulaiBob 1.9s ease-in-out infinite;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.mtn-step-mulai-pill::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 6px solid transparent;
+  border-top-color: #D97706;
+}
+
+/* Tombol Node Bulat Taktil 3D (Gaya Duolingo Cerah) */
+.mtn-step-btn {
+  position: relative;
+  width: var(--node-size);
+  height: var(--node-size);
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border: 3px solid rgba(255, 255, 255, 0.48);
+  background: var(--unit-node);
+  color: #FFFFFF;
+  box-shadow: 0 6px 0 var(--unit-lip), 0 10px 18px rgba(15, 23, 42, 0.14);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+}
+
+.mtn-step-btn svg.lucide {
+  width: 26px;
+  height: 26px;
+  stroke-width: 2.5;
+  filter: drop-shadow(0 1.5px 0 rgba(15, 23, 42, 0.28));
+}
+
+.mtn-step-btn:hover {
+  filter: brightness(1.05);
+  transform: translateY(-1px);
+}
+
+.mtn-step-btn:active {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 var(--unit-lip), 0 4px 8px rgba(15, 23, 42, 0.14);
+}
+
+.mtn-step-btn:focus-visible {
+  outline: 3px solid #F59E0B;
+  outline-offset: 4px;
+}
+
+/* Node Spesial 1: Step 4 Peti Bekal (Amber-Emas Hangat) */
+.mtn-step-btn.type-chest:not(.state-locked) {
+  background: #F59E0B;
+  border-color: #FEF3C7;
+  color: #FFFFFF;
+  box-shadow: 0 6px 0 #B45309, 0 10px 18px rgba(15, 23, 42, 0.16);
+}
+
+.mtn-step-btn.type-chest:not(.state-locked) svg.lucide {
+  filter: drop-shadow(0 2px 0 rgba(146, 64, 14, 0.68));
+}
+
+.mtn-step-btn.type-chest:not(.state-locked):active {
+  box-shadow: 0 2px 0 #B45309, 0 4px 8px rgba(15, 23, 42, 0.14);
+}
+
+/* Node Spesial 2: Step 7 Uji Puncak Pos (Gold Mahkota / Legendary) */
+.mtn-step-btn.type-boss {
+  width: calc(var(--node-size) + 8px);
+  height: calc(var(--node-size) + 8px);
+}
+
+.mtn-step-btn.type-boss:not(.state-locked) {
+  background: #EAB308;
+  border-color: #FEF08A;
+  color: #FFFFFF;
+  box-shadow: 0 7px 0 #A16207, 0 12px 20px rgba(15, 23, 42, 0.18);
+}
+
+.mtn-step-btn.type-boss:not(.state-locked) svg.lucide {
+  width: 29px;
+  height: 29px;
+  filter: drop-shadow(0 2px 0 rgba(113, 63, 18, 0.72));
+}
+
+.mtn-step-btn.type-boss:not(.state-locked):active {
+  box-shadow: 0 2px 0 #A16207, 0 4px 8px rgba(15, 23, 42, 0.16);
+}
+
+/* Node Selesai */
+.mtn-step-btn.state-done {
+  border-color: rgba(255, 255, 255, 0.85);
+}
+
+/* Node Aktif (Langkah Berikutnya) dengan 1 Pulse Ring Terfokus */
+.mtn-step-btn.state-active {
+  border-color: #FFFFFF;
+  box-shadow: 0 6px 0 var(--unit-lip), 0 0 0 6px var(--unit-ring), 0 12px 22px rgba(15, 23, 42, 0.2);
+}
+
+.mtn-step-btn.type-chest.state-active {
+  box-shadow: 0 6px 0 #B45309, 0 0 0 6px rgba(245, 158, 11, 0.34), 0 12px 22px rgba(15, 23, 42, 0.2);
+}
+
+.mtn-step-btn.type-boss.state-active {
+  box-shadow: 0 7px 0 #A16207, 0 0 0 6px rgba(234, 179, 8, 0.38), 0 12px 22px rgba(15, 23, 42, 0.22);
+}
+
+.mtn-step-btn.state-active::before {
+  content: '';
+  position: absolute;
+  inset: -10px;
+  border-radius: 50%;
+  border: 3px solid var(--unit-node);
+  opacity: 0.72;
+  animation: mtnNodePulse 2s ease-out infinite;
+  pointer-events: none;
+}
+
+.mtn-step-btn.type-chest.state-active::before {
+  border-color: #F59E0B;
+}
+
+.mtn-step-btn.type-boss.state-active::before {
+  border-color: #EAB308;
+}
+
+/* Node Terkunci: Abu-Abu Netral Bersih (Kontras Jelas Light & Dark) */
+.mtn-step-btn.state-locked {
+  background: #E2E8F0;
+  color: #64748B;
+  border-color: #CBD5E1;
+  box-shadow: 0 6px 0 #CBD5E1;
+}
+
+.mtn-step-btn.state-locked svg.lucide {
+  filter: none;
+}
+
+.mtn-step-btn.state-locked:hover {
+  filter: none;
+  transform: none;
+}
+
+.mtn-step-btn.state-locked:active {
+  transform: translateY(2px);
+  box-shadow: 0 4px 0 #CBD5E1;
+}
+
+[data-theme="dark"] .mtn-step-btn.state-locked,
+.dark .mtn-step-btn.state-locked {
+  background: #334155;
+  color: #94A3B8;
+  border-color: #475569;
+  box-shadow: 0 6px 0 #1E293B;
+}
+
+[data-theme="dark"] .mtn-step-btn.state-locked:active,
+.dark .mtn-step-btn.state-locked:active {
+  box-shadow: 0 4px 0 #1E293B;
+}
+
+/* Lencana Sudut Kanan-Atas Node */
+.mtn-step-corner-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 23px;
+  height: 23px;
+  padding: 0 5px;
+  border-radius: 99px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 900;
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.22);
+}
+
+.mtn-step-corner-badge.is-done {
+  background: #15803D;
+  color: #FFFFFF;
+}
+
+.mtn-step-corner-badge.is-star {
+  background: #FEF08A;
+  color: #422006;
+  border-color: #FFFFFF;
+}
+
+.mtn-step-corner-badge.is-locked {
+  background: #475569;
+  color: #FFFFFF;
+}
+
+[data-theme="dark"] .mtn-step-corner-badge,
+.dark .mtn-step-corner-badge {
+  border-color: #0B1120;
+}
+
+.mtn-step-corner-badge svg.lucide {
+  width: 12px;
+  height: 12px;
+  stroke-width: 3.2;
+  filter: none;
+}
+
+/* Label Di Bawah Node dengan Pill Bersih di Atas Garis Trail */
+.mtn-step-label {
+  position: relative;
+  z-index: 4;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink, #0F172A);
+  text-align: center;
+  line-height: 1.25;
+  max-width: 136px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: var(--surface, #FFFFFF);
+  border: 1px solid var(--line, #E2E8F0);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+[data-theme="dark"] .mtn-step-label,
+.dark .mtn-step-label {
+  color: #F8FAFC;
+  background: #131C2E;
+  border-color: #2A374F;
+}
+
+.mtn-step-label.is-locked {
+  color: #475569;
+}
+
+[data-theme="dark"] .mtn-step-label.is-locked,
+.dark .mtn-step-label.is-locked {
+  color: #CBD5E1;
+}
+
+/* ==========================================================================
+   5. RakaTrackCompanion (1 Raka Besar & Bersih per Pos Tanpa Stiker Bawah)
+   ========================================================================== */
+.mtn-raka-companion {
+  position: absolute;
+  top: 128px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.mtn-raka-companion.is-open {
+  z-index: 60;
+}
+
+.mtn-raka-companion.side-left {
+  left: 22px;
+}
+
+.mtn-raka-companion.side-right {
+  right: 22px;
+}
+
+.mtn-raka-companion-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 2px;
+  border-radius: 20px;
+  cursor: pointer;
+  background: transparent;
+  transition: transform 0.18s ease;
+}
+
+.mtn-raka-companion-btn:hover {
+  transform: scale(1.04);
+}
+
+.mtn-raka-companion-btn:focus-visible {
+  outline: 3px solid #F59E0B;
+  outline-offset: 3px;
+}
+
+.mtn-raka-companion-img {
+  width: 154px;
+  height: 154px;
+  object-fit: contain;
+  animation: mtnRakaIdle 3s ease-in-out infinite;
+  transform-origin: 50% 85%;
+  filter: drop-shadow(0 10px 16px rgba(15, 23, 42, 0.2));
+  pointer-events: none;
+}
+
+.mtn-raka-companion.is-bouncing .mtn-raka-companion-img {
+  animation: mtnRakaBounce 0.42s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+/* Efek Lingkungan Ringan CSS (Campfire embers & Summit/Chest glints) */
+.mtn-raka-fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.mtn-raka-ember {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #F59E0B;
+  border: 1px solid #C2410C;
+  bottom: 28px;
+  opacity: 0;
+  animation: mtnEmberRise 2.4s ease-out infinite;
+}
+
+.mtn-raka-ember.e1 { left: 26%; animation-delay: 0s; }
+.mtn-raka-ember.e2 { left: 36%; animation-delay: 0.8s; width: 5px; height: 5px; background: #FDE047; }
+.mtn-raka-ember.e3 { left: 20%; animation-delay: 1.5s; width: 4px; height: 4px; }
+
+.mtn-raka-glint {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  background: #FDE047;
+  clip-path: polygon(50% 0%, 64% 36%, 100% 50%, 64% 64%, 50% 100%, 36% 64%, 0% 50%, 36% 36%);
+  opacity: 0;
+  animation: mtnGlintPulse 2.6s ease-in-out infinite;
+}
+
+.mtn-raka-glint.g1 { top: 8px; left: 10px; animation-delay: 0s; }
+.mtn-raka-glint.g2 { top: 18px; right: 8px; animation-delay: 0.9s; width: 9px; height: 9px; }
+.mtn-raka-glint.g3 { bottom: 26px; right: 12px; animation-delay: 1.7s; width: 8px; height: 8px; }
+
+/* Balon Tips Raka: Di Atas Kepala Raka, Z-Index Teratas, Spasi Normal */
+.mtn-raka-tip-bubble {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  width: 248px;
+  max-width: min(248px, calc(100vw - 32px));
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #FFFFFF;
+  color: #0F172A;
+  border: 2px solid var(--unit-banner, #15803D);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.24);
+  z-index: 80;
+  text-align: left;
+  font-family: var(--font, 'Plus Jakarta Sans', system-ui, sans-serif);
+  letter-spacing: 0;
+  word-spacing: normal;
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: break-word;
+}
+
+.mtn-raka-tip-bubble::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  border: 7px solid transparent;
+  border-top-color: var(--unit-banner, #15803D);
+}
+
+.mtn-raka-companion.side-left .mtn-raka-tip-bubble {
+  left: 0;
+  right: auto;
+}
+
+.mtn-raka-companion.side-left .mtn-raka-tip-bubble::after {
+  left: 42px;
+}
+
+.mtn-raka-companion.side-right .mtn-raka-tip-bubble {
+  right: 0;
+  left: auto;
+}
+
+.mtn-raka-companion.side-right .mtn-raka-tip-bubble::after {
+  right: 42px;
+}
+
+[data-theme="dark"] .mtn-raka-tip-bubble,
+.dark .mtn-raka-tip-bubble {
+  background: #0F172A;
+  color: #F8FAFC;
+  border-color: var(--unit-node, #22C55E);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.54);
+}
+
+[data-theme="dark"] .mtn-raka-tip-bubble::after,
+.dark .mtn-raka-tip-bubble::after {
+  border-top-color: var(--unit-node, #22C55E);
+}
+
+.mtn-raka-tip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+
+.mtn-raka-tip-name {
+  font-size: 12px;
+  font-weight: 900;
+  color: #15803D;
+  letter-spacing: 0;
+}
+
+[data-theme="dark"] .mtn-raka-tip-name,
+.dark .mtn-raka-tip-name {
+  color: #86EFAC;
+}
+
+.mtn-raka-tip-pos {
+  font-size: 11px;
+  font-weight: 800;
+  color: #475569;
+  letter-spacing: 0;
+}
+
+[data-theme="dark"] .mtn-raka-tip-pos,
+.dark .mtn-raka-tip-pos {
+  color: #CBD5E1;
+}
+
+.mtn-raka-tip-body {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.48;
+  letter-spacing: 0;
+  word-spacing: normal;
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: break-word;
+  margin: 0;
+}
+
+/* ==========================================================================
+   6. Modals: Concept, Chest, Match Game, JumpTest, & Step Quiz Header
+   ========================================================================== */
+.mtn-step-modal-hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--bg-soft, #F8FAFC);
+  border: 2px solid var(--line, #E2E8F0);
+}
+
+[data-theme="dark"] .mtn-step-modal-hero,
+.dark .mtn-step-modal-hero {
+  background: #0F172A;
+  border-color: #2A374F;
+}
+
+.mtn-step-modal-raka {
+  width: 82px;
+  height: 82px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.mtn-concept-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.mtn-concept-point {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface, #FFFFFF);
+  border: 1.5px solid var(--line, #E2E8F0);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink, #0F172A);
+  line-height: 1.5;
+}
+
+[data-theme="dark"] .mtn-concept-point,
+.dark .mtn-concept-point {
+  background: #162032;
+  border-color: #2A374F;
+  color: #F8FAFC;
+}
+
+.mtn-concept-bullet {
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  background: #15803D;
+  color: #FFFFFF;
+  font-size: 12px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.mtn-formula-card {
+  padding: 12px 14px;
+  border-radius: 13px;
+  background: #FFFBEB;
+  border: 1.5px solid #F59E0B;
+  color: #0F172A;
+}
+
+[data-theme="dark"] .mtn-formula-card,
+.dark .mtn-formula-card {
+  background: #231B0B;
+  border-color: #D97706;
+  color: #FEF3C7;
+}
+
+.mtn-formula-expr {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 13.5px;
+  font-weight: 800;
+  margin-top: 4px;
+  word-break: break-word;
+}
+
+/* Chest Modal */
+.mtn-chest-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 16px;
+  border-radius: 18px;
+  background: #FFFBEB;
+  border: 2px solid #F59E0B;
+  text-align: center;
+}
+
+[data-theme="dark"] .mtn-chest-stage,
+.dark .mtn-chest-stage {
+  background: #1E190D;
+  border-color: #D97706;
+}
+
+.mtn-chest-raka {
+  width: 132px;
+  height: 132px;
+  object-fit: contain;
+  animation: mtnRakaIdle 2.8s ease-in-out infinite;
+}
+
+.mtn-chest-rewards {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.mtn-chest-reward-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 12px;
+  background: #FFFFFF;
+  border: 2px solid #D97706;
+  color: #0F172A;
+  font-size: 13.5px;
+  font-weight: 900;
+}
+
+[data-theme="dark"] .mtn-chest-reward-pill,
+.dark .mtn-chest-reward-pill {
+  background: #0F172A;
+  border-color: #F59E0B;
+  color: #FEF3C7;
+}
+
+/* Match Mini-Game 2 Kolom */
+.mtn-match-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  width: 100%;
+}
+
+.mtn-match-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.mtn-match-col-title {
+  font-size: 12px;
+  font-weight: 900;
+  color: var(--muted, #475569);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+[data-theme="dark"] .mtn-match-col-title,
+.dark .mtn-match-col-title {
+  color: #CBD5E1;
+}
+
+.mtn-match-card {
+  width: 100%;
+  min-height: 56px;
+  padding: 11px 12px;
+  border-radius: 14px;
+  border: 2px solid var(--line-strong, #CBD5E1);
+  background: var(--surface, #FFFFFF);
+  color: var(--ink, #0F172A);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  box-shadow: 0 3px 0 var(--line-strong, #CBD5E1);
+  transition: transform 0.12s ease, border-color 0.14s ease, background-color 0.14s ease;
+  word-break: break-word;
+}
+
+[data-theme="dark"] .mtn-match-card,
+.dark .mtn-match-card {
+  background: #162032;
+  border-color: #334155;
+  color: #F8FAFC;
+  box-shadow: 0 3px 0 #0F172A;
+}
+
+.mtn-match-card:hover:not(:disabled) {
+  border-color: #0369A1;
+}
+
+.mtn-match-card:active:not(:disabled) {
+  transform: translateY(2px);
+}
+
+.mtn-match-card:focus-visible {
+  outline: 3px solid #F59E0B;
+  outline-offset: 2px;
+}
+
+.mtn-match-card.is-selected {
+  border-color: #0369A1;
+  background: #E0F2FE;
+  color: #0F172A;
+  box-shadow: 0 3px 0 #0369A1;
+}
+
+[data-theme="dark"] .mtn-match-card.is-selected,
+.dark .mtn-match-card.is-selected {
+  border-color: #38BDF8;
+  background: #0C4A6E;
+  color: #FFFFFF;
+  box-shadow: 0 3px 0 #075985;
+}
+
+.mtn-match-card.is-matched {
+  border-color: #15803D;
+  background: #DCFCE7;
+  color: #14532D;
+  box-shadow: none;
+  cursor: default;
+}
+
+[data-theme="dark"] .mtn-match-card.is-matched,
+.dark .mtn-match-card.is-matched {
+  border-color: #22C55E;
+  background: #052E16;
+  color: #BBF7D0;
+}
+
+.mtn-match-card.is-wrong {
+  border-color: #BE185D;
+  background: #FCE7F3;
+  color: #831843;
+  animation: mtnMatchShake 0.34s ease;
+}
+
+[data-theme="dark"] .mtn-match-card.is-wrong,
+.dark .mtn-match-card.is-wrong {
+  border-color: #EC4899;
+  background: #500724;
+  color: #FBCFE8;
+}
+
+.mtn-match-status {
+  padding: 9px 12px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.mtn-match-status.is-info {
+  background: var(--bg-soft, #F1F5F9);
+  color: var(--ink, #0F172A);
+}
+
+[data-theme="dark"] .mtn-match-status.is-info,
+.dark .mtn-match-status.is-info {
+  background: #1E293B;
+  color: #F8FAFC;
+}
+
+.mtn-match-status.is-error {
+  background: #FCE7F3;
+  color: #831843;
+}
+
+[data-theme="dark"] .mtn-match-status.is-error,
+.dark .mtn-match-status.is-error {
+  background: #500724;
+  color: #FBCFE8;
+}
+
+.mtn-quiz-raka-ctx {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+/* ==========================================================================
+   7. Keyframes & Reduced Motion
+   ========================================================================== */
+@keyframes mtnRakaIdle {
+  0%, 100% { transform: translateY(0) rotate(-1.2deg); }
+  50% { transform: translateY(-4px) rotate(1.4deg); }
+}
+
+@keyframes mtnRakaBounce {
+  0% { transform: scale(1) translateY(0); }
+  35% { transform: scale(1.1, 0.92) translateY(-9px); }
+  70% { transform: scale(0.96, 1.04) translateY(1px); }
+  100% { transform: scale(1) translateY(0); }
+}
+
+@keyframes mtnNodePulse {
+  0% { transform: scale(0.94); opacity: 0.78; }
+  75% { transform: scale(1.22); opacity: 0; }
+  100% { transform: scale(1.22); opacity: 0; }
+}
+
+@keyframes mtnMulaiBob {
+  0%, 100% { transform: translateX(-50%) translateY(0); }
+  50% { transform: translateX(-50%) translateY(-4px); }
+}
+
+@keyframes mtnEmberRise {
+  0% { transform: translateY(0) scale(0.7); opacity: 0; }
+  25% { opacity: 0.95; }
+  100% { transform: translateY(-46px) translateX(6px) scale(0.35); opacity: 0; }
+}
+
+@keyframes mtnGlintPulse {
+  0%, 100% { transform: scale(0.45) rotate(0deg); opacity: 0; }
+  50% { transform: scale(1.1) rotate(35deg); opacity: 0.95; }
+}
+
+@keyframes mtnMatchShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-6px); }
+  55% { transform: translateX(6px); }
+  80% { transform: translateX(-3px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mtn-raka-companion-img,
+  .mtn-raka-companion.is-bouncing .mtn-raka-companion-img,
+  .mtn-step-btn.state-active::before,
+  .mtn-step-mulai-pill,
+  .mtn-raka-ember,
+  .mtn-raka-glint,
+  .mtn-chest-raka,
+  .mtn-match-card.is-wrong {
+    animation: none !important;
+  }
+}
+
+html[data-reduce-motion="true"] .mtn-raka-companion-img,
+html[data-reduce-motion="true"] .mtn-step-btn.state-active::before,
+html[data-reduce-motion="true"] .mtn-step-mulai-pill,
+html[data-reduce-motion="true"] .mtn-raka-ember,
+html[data-reduce-motion="true"] .mtn-raka-glint,
+html[data-reduce-motion="true"] .mtn-chest-raka {
+  animation: none !important;
+}
+
+/* ==========================================================================
+   8. Tablet & Mobile Reflow (< 960px: 1 Kolom Penuh; <= 600px: HP 360px+)
+   ========================================================================== */
+@media (max-width: 959px) {
+  .mtn-path-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .mtn-path-aside {
+    order: -1;
+    position: static;
+  }
+
+  .mtn-path-stream {
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 600px) {
+  .mtn-path-shell {
+    --trail-amp: 50px;
+    --node-size: 58px;
+    gap: 14px;
+  }
+
+  .mtn-unit-header {
+    padding: 13px 14px;
+  }
+
+  .mtn-unit-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .mtn-unit-btn {
+    flex: 1 1 auto;
+    font-size: 12.5px;
+    padding: 8px 12px;
+  }
+
+  .mtn-unit-track {
+    padding: 16px 8px 20px;
+  }
+
+  .mtn-track-inner {
+    gap: 8px;
+  }
+
+  .mtn-step-anchor {
+    gap: 4px;
+  }
+
+  .mtn-raka-companion {
+    top: 112px;
+  }
+
+  .mtn-raka-companion.side-left {
+    left: 10px;
+  }
+
+  .mtn-raka-companion.side-right {
+    right: 10px;
+  }
+
+  .mtn-raka-companion-img {
+    width: 104px;
+    height: 104px;
+  }
+
+  .mtn-raka-tip-bubble {
+    width: 224px;
+    max-width: min(224px, calc(100vw - 32px));
+  }
+
+  .mtn-step-label {
+    font-size: 11.5px;
+    max-width: 120px;
+    padding: 2px 9px;
+  }
+
+  .mtn-match-grid {
+    gap: 8px;
+  }
+
+  .mtn-match-card {
+    padding: 9px 10px;
+    font-size: 12px;
+    min-height: 52px;
+  }
+
+  .mtn-step-modal-hero {
+    flex-direction: column;
+    text-align: center;
+  }
+}

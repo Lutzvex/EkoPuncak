@@ -9,6 +9,7 @@ window.EK = window.EkoPuncak;
   const listeners = new Set();
 
   let worldChannel = null;
+  let roomsChannel = null;
   let startedForUserId = null;
   let refreshTimer = null;
   let suppressBroadcastUntil = 0;
@@ -305,16 +306,33 @@ window.EK = window.EkoPuncak;
   function broadcastPulse(kind, data = {}) {
     if (Date.now() < suppressBroadcastUntil) return;
     const db = EK.db;
-    if (!db || !db.realtime) return;
+    if (!db) return;
     const S = EK.store && EK.store.get ? EK.store.get() : null;
-    const uid = (S && S.user && S.user.id) || '';
-    db.realtime.broadcast('ekopuncak-sync-bus', 'sync_pulse', {
+    const uid = String(data.userId || (S && S.user && S.user.id) || '').trim();
+    if (!uid) return;
+    const digest =
+      data.digest ||
+      (kind !== 'chat_sessions' && EK.store && typeof EK.store.computeProgressDigest === 'function'
+        ? EK.store.computeProgressDigest()
+        : '');
+    const payload = {
       source: 'web',
       kind,
       userId: uid,
+      digest,
       ts: Date.now(),
       ...data,
-    });
+    };
+    const channelName = `ekopuncak-user-sync-${uid}`;
+    try {
+      if (worldChannel && startedForUserId === uid && worldChannel.state === 'joined') {
+        worldChannel.send({ type: 'broadcast', event: 'sync_pulse', payload }).catch(() => {});
+        return;
+      }
+      if (db.realtime && typeof db.realtime.broadcast === 'function') {
+        db.realtime.broadcast(channelName, 'sync_pulse', payload);
+      }
+    } catch (e) {}
   }
 
   function refreshActiveUiAfterRemoteSync() {
@@ -325,34 +343,44 @@ window.EK = window.EkoPuncak;
     }
     if (EK.router && typeof EK.router.route === 'function') {
       const h = location.hash || '#dashboard';
-      if (h === '#settings') {
-        EK.router.route();
-      } else if (h === '#question-bank') {
+      if (h === '#question-bank') {
         emit('question_attempts_updated');
       }
     }
   }
 
-  function schedulePullMyState(uid, reason) {
-    if (!uid) return;
+  function schedulePullMyState(uid, reason, inlineUserSyncRow = null) {
+    const cleanUid = String(uid || '').trim();
+    if (!cleanUid) return;
     clearTimeout(refreshTimer);
     refreshTimer = setTimeout(async () => {
       try {
-        suppressBroadcastUntil = Date.now() + 2000;
         const S = EK.store && EK.store.get ? EK.store.get() : null;
-        const pulled = await EK.db.sync.pullUser(uid, S?.user?.email || '');
+        const activeUid = String((S && S.user && S.user.id) || '').trim();
+        if (!activeUid || activeUid !== cleanUid) return;
+        suppressBroadcastUntil = Date.now() + 2000;
+
+        let pulled = null;
+        if (inlineUserSyncRow && typeof inlineUserSyncRow === 'object' && String(inlineUserSyncRow.user_id || '') === cleanUid) {
+          pulled = { userSyncState: inlineUserSyncRow, userSyncStates: [inlineUserSyncRow] };
+        } else {
+          pulled = await EK.db.sync.pullUser(cleanUid, (S && S.user && S.user.email) || '');
+        }
+
         if (pulled && (pulled.profile || pulled.userSyncState) && EK.store && typeof EK.store.hydrateFromCloud === 'function') {
-          EK.store.hydrateFromCloud(pulled);
+          const res = EK.store.hydrateFromCloud(pulled);
           const prefs = pulled.profile && pulled.profile.prefs_json;
           if (prefs && Array.isArray(prefs.chatSessions)) {
-            const merged = mergeChatSessionLists(readLocalChats(), prefs.chatSessions);
-            writeLocalChats(merged);
+            const merged = mergeChatSessionLists(readLocalChats(cleanUid), prefs.chatSessions);
+            writeLocalChats(merged, cleanUid);
           }
-          refreshActiveUiAfterRemoteSync();
-          emit(reason || 'profile_updated', { userId: uid });
+          if (!res || res.changed !== false) {
+            refreshActiveUiAfterRemoteSync();
+            emit(reason || 'profile_updated', { userId: cleanUid });
+          }
         }
       } catch (e) {}
-    }, 350);
+    }, inlineUserSyncRow ? 100 : 260);
   }
 
   function start() {
@@ -362,86 +390,95 @@ window.EK = window.EkoPuncak;
     if (typeof db.init === 'function') db.init();
     const client = db.client;
     const S = store.get ? store.get() : null;
-    const uid = (S && S.user && S.user.id) || '';
+    const uid = String((S && S.user && S.user.id) || '').trim();
 
+    if (!uid) {
+      stop();
+      return () => {};
+    }
     if (worldChannel && startedForUserId === uid) return () => stop();
     stop();
     if (!client || typeof client.channel !== 'function') return () => {};
 
     startedForUserId = uid;
+    try {
+      if (client.auth && typeof client.auth.getSession === 'function') {
+        client.auth
+          .getSession()
+          .then(({ data }) => {
+            if (data && data.session && data.session.access_token && client.realtime && typeof client.realtime.setAuth === 'function') {
+              client.realtime.setAuth(data.session.access_token);
+            }
+          })
+          .catch(() => {});
+      }
+    } catch (e) {}
+
+    /* Per-User Live Sync Channel (nama & kontrak identik 100% dengan Mobile: ekopuncak-user-sync-${uid}) */
     const ch = client
-      .channel(`ekopuncak-cross-sync-${uid || 'guest'}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, (payload) => {
-        const row = (payload && (payload.new || payload.old)) || {};
-        if (uid && row.id === uid) {
-          schedulePullMyState(uid, 'profile_updated');
-        } else {
+      .channel(`ekopuncak-user-sync-${uid}`, { config: { broadcast: { self: false } } })
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'user_sync_state', filter: `user_id=eq.${uid}` },
+        (payload) => {
+          const row = payload && payload.new ? payload.new : null;
+          if (!row && !(payload && payload.old && String(payload.old.user_id || '') === uid)) return;
+          if (Date.now() < (EK._suppressRealtimePullUntil || 0)) return;
+          schedulePullMyState(uid, 'user_sync_state_updated', row && String(row.user_id || '') === uid ? row : null);
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'profiles', filter: `id=eq.${uid}` },
+        (payload) => {
+          const row = (payload && (payload.new || payload.old)) || {};
+          if (String(row.id || '') !== uid) return;
+          if (Date.now() >= (EK._suppressRealtimePullUntil || 0)) {
+            schedulePullMyState(uid, 'profile_updated', null);
+          }
           if (db.community && typeof db.community.fetchLeaderboard === 'function') {
             db.community.fetchLeaderboard().then(() => emit('leaderboard_updated', payload)).catch(() => {});
           }
         }
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'user_sync_state' }, (payload) => {
-        const row = (payload && (payload.new || payload.old)) || {};
-        if (!uid || row.user_id !== uid) return;
-        schedulePullMyState(uid, 'user_sync_state_updated');
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'user_progress' }, (payload) => {
-        const row = (payload && (payload.new || payload.old)) || {};
-        if (!uid || row.user_id !== uid) return;
-        schedulePullMyState(uid, 'user_progress_updated');
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'mountain_progress' }, (payload) => {
-        const row = (payload && (payload.new || payload.old)) || {};
-        if (uid && row.user_id === uid) {
-          schedulePullMyState(uid, 'mountain_updated');
-        } else {
-          emit('mountain_peers_updated', payload);
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'ai_chat_sessions', filter: `user_id=eq.${uid}` },
+        async (payload) => {
+          await pullChatSessionsFromCloud();
+          emit('chat_updated', payload);
         }
+      )
+      .on('broadcast', { event: 'sync_pulse' }, async (msg) => {
+        const p = msg && msg.payload;
+        if (!p || p.source === 'web') return;
+        if (String(p.userId || '') !== uid) return;
+        if (p.kind === 'chat_sessions') {
+          await pullChatSessionsFromCloud();
+          emit('chat_updated', p);
+          return;
+        }
+        /* Anti-echo: abaikan jika digest dari Mobile sudah identik dengan state Web saat ini */
+        if (p.digest && store && typeof store.computeProgressDigest === 'function') {
+          if (p.digest === store.computeProgressDigest()) return;
+        }
+        schedulePullMyState(uid, 'pulse_sync', null);
       })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'ai_chat_sessions' }, async (payload) => {
-        const row = (payload && (payload.new || payload.old)) || {};
-        if (!uid || row.user_id !== uid) return;
-        await pullChatSessionsFromCloud();
-        emit('chat_updated', payload);
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_sessions' }, async (payload) => {
-        const row = (payload && (payload.new || payload.old)) || {};
-        if (!uid || row.user_id !== uid) return;
-        await pullChatSessionsFromCloud();
-        emit('chat_updated', payload);
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'user_question_attempts' }, (payload) => {
-        const row = (payload && (payload.new || payload.old)) || {};
-        if (!uid || row.user_id !== uid) return;
-        schedulePullMyState(uid, 'question_attempts_updated');
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'subchapter_results' }, (payload) => {
-        const row = (payload && (payload.new || payload.old)) || {};
-        if (!uid || row.user_id !== uid) return;
-        schedulePullMyState(uid, 'subchapter_results_updated');
-      })
+      .subscribe();
+
+    /* Channel terpisah untuk Study Room agar perubahan ruang belajar tidak membebani aliran progres user */
+    const roomCh = client
+      .channel(`ekopuncak-web-rooms-${uid}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'study_rooms' }, (payload) => {
         emit('rooms_updated', payload);
       })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'room_messages' }, (payload) => {
         emit('room_message', payload);
       })
-      .on('broadcast', { event: 'sync_pulse' }, async (msg) => {
-        const p = msg && msg.payload;
-        if (!p || p.source === 'web') return;
-        if (p.userId && p.userId === uid) {
-          if (p.kind === 'chat_sessions') {
-            await pullChatSessionsFromCloud();
-            emit('chat_updated', p);
-          } else {
-            schedulePullMyState(uid, 'pulse_sync');
-          }
-        }
-      })
       .subscribe();
 
     worldChannel = ch;
+    roomsChannel = roomCh;
     return () => stop();
   }
 
@@ -450,7 +487,11 @@ window.EK = window.EkoPuncak;
     if (worldChannel && EK.db && EK.db.client) {
       try { EK.db.client.removeChannel(worldChannel); } catch (e) {}
     }
+    if (roomsChannel && EK.db && EK.db.client) {
+      try { EK.db.client.removeChannel(roomsChannel); } catch (e) {}
+    }
     worldChannel = null;
+    roomsChannel = null;
     startedForUserId = null;
   }
 

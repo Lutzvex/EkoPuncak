@@ -116,8 +116,8 @@ window.EK = window.EkoPuncak;
       innerRatio: 0.78,
       borderFile: '08_Border_Legenda_Zamrud.png',
       badgeFile: '08_Badge_Legenda_Zamrud.png',
-      requirement: 'Tembus kasta Liga Zamrud (minimal 15.000 Season XP).',
-      target: 15000,
+      requirement: 'Tembus kasta Liga Zamrud (minimal 22.000 Season XP).',
+      target: 22000,
       unit: 'Season XP',
     }),
     Object.freeze({
@@ -129,8 +129,8 @@ window.EK = window.EkoPuncak;
       innerRatio: 0.78,
       borderFile: '09_Border_Penguasa_Berlian.png',
       badgeFile: '09_Badge_Penguasa_Berlian.png',
-      requirement: 'Tembus kasta Liga Berlian (minimal 25.000 Season XP).',
-      target: 25000,
+      requirement: 'Tembus kasta Liga Berlian (minimal 35.000 Season XP).',
+      target: 35000,
       unit: 'Season XP',
     }),
     Object.freeze({
@@ -142,8 +142,8 @@ window.EK = window.EkoPuncak;
       innerRatio: 0.68,
       borderFile: '10_Border_Mahkota_Zenit.png',
       badgeFile: '10_Badge_Mahkota_Zenit.png',
-      requirement: 'Tembus kasta tertinggi Liga Zenit (minimal 40.000 Season XP).',
-      target: 40000,
+      requirement: 'Tembus kasta tertinggi Liga Zenit (minimal 50.000 Season XP).',
+      target: 50000,
       unit: 'Season XP',
     }),
     Object.freeze({
@@ -252,9 +252,9 @@ window.EK = window.EkoPuncak;
     }),
   ]);
 
-  const EMERALD_MIN_SEASON_XP = 15000;
-  const DIAMOND_MIN_SEASON_XP = 25000;
-  const ZENITH_MIN_SEASON_XP = 40000;
+  const EMERALD_MIN_SEASON_XP = 22000;
+  const DIAMOND_MIN_SEASON_XP = 35000;
+  const ZENITH_MIN_SEASON_XP = 50000;
   const STRICT_RECONCILED_IDS = Object.freeze([
     'legenda_zamrud',
     'penguasa_berlian',
@@ -676,29 +676,29 @@ window.EK = window.EkoPuncak;
           current: earned ? EMERALD_MIN_SEASON_XP : cur,
           target: EMERALD_MIN_SEASON_XP,
           pct: earned ? 100 : Math.round((cur / EMERALD_MIN_SEASON_XP) * 100),
-          progressText: `${m.bestSeasonXp.toLocaleString('id-ID')}/15.000 Season XP`,
+          progressText: `${m.bestSeasonXp.toLocaleString('id-ID')}/22.000 Season XP`,
         };
       },
       penguasa_berlian: () => {
         const earned = !m.isTeacher && m.reachedDiamond;
-        const cur = Math.min(25000, m.bestSeasonXp);
+        const cur = Math.min(DIAMOND_MIN_SEASON_XP, m.bestSeasonXp);
         return {
           earned,
-          current: earned ? 25000 : cur,
-          target: 25000,
-          pct: earned ? 100 : Math.round((cur / 25000) * 100),
-          progressText: `${m.bestSeasonXp.toLocaleString('id-ID')}/25.000 Season XP`,
+          current: earned ? DIAMOND_MIN_SEASON_XP : cur,
+          target: DIAMOND_MIN_SEASON_XP,
+          pct: earned ? 100 : Math.round((cur / DIAMOND_MIN_SEASON_XP) * 100),
+          progressText: `${m.bestSeasonXp.toLocaleString('id-ID')}/35.000 Season XP`,
         };
       },
       mahkota_zenit: () => {
         const earned = !m.isTeacher && m.reachedZenith;
-        const cur = Math.min(40000, m.bestSeasonXp);
+        const cur = Math.min(ZENITH_MIN_SEASON_XP, m.bestSeasonXp);
         return {
           earned,
-          current: earned ? 40000 : cur,
-          target: 40000,
-          pct: earned ? 100 : Math.round((cur / 40000) * 100),
-          progressText: `${m.bestSeasonXp.toLocaleString('id-ID')}/40.000 Season XP`,
+          current: earned ? ZENITH_MIN_SEASON_XP : cur,
+          target: ZENITH_MIN_SEASON_XP,
+          pct: earned ? 100 : Math.round((cur / ZENITH_MIN_SEASON_XP) * 100),
+          progressText: `${m.bestSeasonXp.toLocaleString('id-ID')}/50.000 Season XP`,
         };
       },
       puncak_everest: () => {

@@ -54,6 +54,8 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
   let syncTimer = null;
   let authEmailSyncAttached = false;
   let lastAuthUid = '';
+  let lastPushedDigest = '';
+  let lastPushedDigestUid = '';
   const ACTIVE_UID_KEY = 'ekopuncak-active-uid';
 
   const cancelPendingSync = () => {
@@ -65,6 +67,8 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
   const purgeUserScopedStorage = ({ clearSupabaseAuth = false } = {}) => {
     cancelPendingSync();
+    lastPushedDigest = '';
+    lastPushedDigestUid = '';
     try {
       if (EK.crossSync && typeof EK.crossSync.stop === 'function') {
         EK.crossSync.stop();
@@ -130,8 +134,19 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
                 EK._sessionFrozen = true;
                 cancelPendingSync();
                 purgeUserScopedStorage({ clearSupabaseAuth: false });
+                try {
+                  if (EK.store && typeof EK.store.clearActiveUserState === 'function') {
+                    EK.store.clearActiveUserState();
+                  }
+                } catch (e) {}
                 lastAuthUid = '';
                 return;
+              }
+
+              if (session && session.access_token && client && client.realtime && typeof client.realtime.setAuth === 'function') {
+                try {
+                  client.realtime.setAuth(session.access_token);
+                } catch (e) {}
               }
 
               if (nextUid && currentUid && nextUid !== currentUid) {
@@ -1720,6 +1735,8 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
               `${uid}:ekopuncak_teacher_onboarding`,
               `ekopuncak_onboarding_${uid}`,
               `ekopuncak_teacher_onboarding_${uid}`,
+              `ekopuncak_progress_${uid}`,
+              `ekopuncak-state-v2-${uid}`,
               `ekopuncak-user-progress-${uid}`,
               `ekopuncak_chat_sessions_${uid}`
             );
@@ -2100,12 +2117,12 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       return EK.seasonEngine.getTierBySeasonXp(xpVal).id;
     }
     const x = Math.max(0, Number(xpVal) || 0);
-    if (x >= 40000) return 'zenith';
-    if (x >= 25000) return 'diamond';
-    if (x >= 15000) return 'emerald';
-    if (x >= 8000) return 'sapphire';
-    if (x >= 4000) return 'gold';
-    if (x >= 1500) return 'silver';
+    if (x >= 50000) return 'zenith';
+    if (x >= 35000) return 'diamond';
+    if (x >= 22000) return 'emerald';
+    if (x >= 12000) return 'sapphire';
+    if (x >= 6000) return 'gold';
+    if (x >= 2000) return 'silver';
     return 'bronze';
   };
 
@@ -2122,9 +2139,10 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     const hasExplicitSeasonXp =
       rawS.seasonXp !== undefined && rawS.seasonXp !== null
       || (S && S.user && (S.user.seasonXp !== undefined || S.user.season_xp !== undefined));
+    const legacyCap = (se && se.SEASON_CONFIG && Number(se.SEASON_CONFIG.legacyMigrationCapXp)) || 21999;
     const seasonXp = hasExplicitSeasonXp
       ? Math.max(0, Math.floor(Number(rawS.seasonXp ?? (S.user && (S.user.seasonXp ?? S.user.season_xp))) || 0))
-      : Math.min(Math.max(0, Math.floor(Number(xpVal) || 0)), 14999);
+      : Math.min(Math.max(0, Math.floor(Number(xpVal) || 0)), legacyCap);
     const history = se && typeof se.mergeSeasonHistories === 'function'
       ? se.mergeSeasonHistories(rawS.history, [])
       : (Array.isArray(rawS.history) ? rawS.history.slice(0, 24) : []);
@@ -2179,8 +2197,8 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       ? activeDates[activeDates.length - 1]
       : ((S.user && (S.user.last_active_date || S.user.lastActive)) || null);
     const expProg = S.mountainExpeditionProgress && typeof S.mountainExpeditionProgress === 'object'
-      ? S.mountainExpeditionProgress
-      : { mountains: {}, unlockedRewards: [], seenStories: { levels: [], summits: [] } };
+      ? { schemaVersion: Math.max(2, Number(S.mountainExpeditionProgress.schemaVersion) || 0), ...S.mountainExpeditionProgress }
+      : { schemaVersion: 2, mountains: {}, unlockedRewards: [], seenStories: { levels: [], summits: [] } };
     const seenIds = Array.isArray(S.seenQuestionIds) ? S.seenQuestionIds.slice(-800) : [];
     const readPdfs = Array.isArray(S.pdfsRead) ? Array.from(new Set(S.pdfsRead)) : [];
     const doneVideos = Array.isArray(S.videosWatched) ? Array.from(new Set(S.videosWatched)) : [];
@@ -2188,12 +2206,18 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       ? Array.from(new Set([...(S.badges || []), ...unified.unlockedBadges]))
       : (Array.isArray(S.badges) ? Array.from(new Set(S.badges)) : []);
     const seasonSnap = extractSeasonSnapshot(S, xpVal);
+    const dailyXpDate = (S.counters && S.counters.day) || (EK.progressEngine && typeof EK.progressEngine.getWibToday === 'function' ? EK.progressEngine.getWibToday() : new Date().toISOString().slice(0, 10));
+    const xpHistory = S.counters && S.counters.xpHistory && typeof S.counters.xpHistory === 'object' ? S.counters.xpHistory : {};
+    const claimedQuests = S.claimedQuests && typeof S.claimedQuests === 'object' ? S.claimedQuests : {};
     return {
       xp: xpVal,
       season_xp: seasonSnap.seasonXp,
       current_season_id: seasonSnap.currentId,
       season_history: seasonSnap.history,
       daily_xp: dailyXpVal,
+      daily_xp_date: dailyXpDate,
+      xp_history: xpHistory,
+      claimed_quests: claimedQuests,
       streak: streakVal,
       last_active_date: lastActiveDate,
       active_dates: activeDates,
@@ -2381,8 +2405,8 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       ? Array.from(new Set([...(S.badges || []), ...(unified.unlockedBadges || [])]))
       : (Array.isArray(S.badges) ? S.badges : []);
     const expProg = S.mountainExpeditionProgress && typeof S.mountainExpeditionProgress === 'object'
-      ? S.mountainExpeditionProgress
-      : { mountains: {}, unlockedRewards: [], seenStories: { levels: [], summits: [] } };
+      ? { schemaVersion: Math.max(2, Number(S.mountainExpeditionProgress.schemaVersion) || 0), ...S.mountainExpeditionProgress }
+      : { schemaVersion: 2, mountains: {}, unlockedRewards: [], seenStories: { levels: [], summits: [] } };
     const seenIds = Array.isArray(S.seenQuestionIds) ? S.seenQuestionIds.slice(-800) : [];
     const canonicalSync = buildCanonicalSyncPayload(S, unified);
     const row = {
@@ -2545,13 +2569,33 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
   };
 
   const sync = {
+    getLastPushedDigest() {
+      return lastPushedDigest;
+    },
+    markDigestSynced(digest, uid = '') {
+      if (typeof digest === 'string' && digest) {
+        lastPushedDigest = digest;
+        if (uid) lastPushedDigestUid = String(uid).trim();
+        else lastPushedDigestUid = getActiveStoreUid();
+      }
+    },
     /** Dorong profil + user_sync_state + tabel opsional ke cloud sekarang juga. */
-    async pushNow(S) {
+    async pushNow(S, opts = {}) {
       if (EK._sessionFrozen) {
         return { ok: false, blocked: true, reason: 'SESSION_FROZEN' };
       }
       if (!S || !S.user || !S.user.id || isLegacyDemoIdentity(S.user.id, S.user.email) || !canWriteCloud()) {
         return { ok: false, skipped: true };
+      }
+      if (
+        !opts.allowBeforeHydrate &&
+        !opts.force &&
+        EK.authGuard &&
+        EK.authGuard.initialized &&
+        !EK.authGuard.cloudProfileHydrated
+      ) {
+        EK._pendingPreHydratePush = true;
+        return { ok: false, skipped: true, reason: 'AWAITING_HYDRATION' };
       }
       const stateUid = String(S.user.id).trim();
       const activeSess = getSession();
@@ -2591,6 +2635,14 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
       const effectiveUid = stateUid;
       const SAuth = S;
+      const pushDigest =
+        EK.store && typeof EK.store.getProgressDigestFor === 'function'
+          ? EK.store.getProgressDigestFor(SAuth)
+          : '';
+      if (!opts.force && pushDigest && lastPushedDigestUid === effectiveUid && pushDigest === lastPushedDigest) {
+        return { ok: true, skipped: true, unchanged: true };
+      }
+      EK._suppressRealtimePullUntil = Date.now() + 2200;
       const lv = EK.state ? EK.state.level(SAuth.user.xp) : { level: Math.floor((SAuth.user.xp || 0) / 500) + 1 };
       let a = null;
       let profErrMsg = '';
@@ -2703,22 +2755,40 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         }
       }
       if (a || ussRes) {
+        if (pushDigest) {
+          lastPushedDigest = pushDigest;
+          lastPushedDigestUid = effectiveUid;
+        }
         setStatus({ lastSync: Date.now(), mode: 'online', tablesReady: true, reachable: true, lastError: null, message: `Tersinkron ke ${CFG.PROJECT_REF}.supabase.co` });
+        try {
+          if (EK.crossSync && typeof EK.crossSync.broadcastPulse === 'function') {
+            EK.crossSync.broadcastPulse('user_progress', {
+              userId: effectiveUid,
+              digest: pushDigest,
+              reason: opts.reason || 'push_now',
+            });
+          }
+        } catch (e) {}
         return { ok: true, profileSynced: !!a, mountainSynced: !!b, progressSynced: !!c, syncStateSynced: !!ussRes };
       }
       const errOut = ussErrMsg || profErrMsg || 'Gagal menyinkronkan ke Supabase';
       setStatus({ lastError: errOut });
       return { ok: false, error: errOut };
     },
-    /** Debounce: dipanggil setiap state.save() */
+    /** Debounce: dipanggil setiap state.save() — selalu membaca snapshot state terbaru agar tidak mengirim data basi */
     schedule(S) {
       if (EK._sessionFrozen || !canWriteCloud()) return;
       if (!S || !S.user || !S.user.id) return;
+      const targetUid = String(S.user.id).trim();
       const sess = getSession();
       const sessUid = String((sess && sess.user && sess.user.id) || (sess && sess.userId) || '').trim();
-      if (sessUid && sessUid !== String(S.user.id).trim()) return;
+      if (sessUid && sessUid !== targetUid) return;
       clearTimeout(syncTimer);
-      syncTimer = setTimeout(() => sync.pushNow(S), CFG.SYNC_DEBOUNCE_MS);
+      syncTimer = setTimeout(() => {
+        const latest = EK.store && typeof EK.store.get === 'function' ? EK.store.get() : S;
+        if (!latest || !latest.user || String(latest.user.id || '').trim() !== targetUid) return;
+        sync.pushNow(latest);
+      }, CFG.SYNC_DEBOUNCE_MS);
     },
     cancelPendingSync,
     /** Ambil profil & progres penuh milik user cloud (ketat berdasarkan userId agar tidak pernah mencampur akun). */
@@ -3050,7 +3120,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
   }
 
   const feedbackCloud = {
-    async submit({ category = 'feature', rating = 5, message = '', platform = '', appVersion = '1.5.5', currentView = 'settings' } = {}) {
+    async submit({ category = 'feature', rating = 5, message = '', platform = '', appVersion = '1.5.6', currentView = 'settings' } = {}) {
       const cleanMsg = String(message || '').trim();
       if (cleanMsg.length < 10) {
         return { ok: false, code: 'MIN_LENGTH', error: 'Pesan masukan minimal 10 karakter.' };
@@ -3090,7 +3160,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
               rating: intRating,
               message: cleanMsg,
               platform: resolvedPlatform,
-              appVersion: String(appVersion || '1.5.5').slice(0, 32),
+              appVersion: String(appVersion || '1.5.6').slice(0, 32),
               currentView: String(currentView || 'settings').slice(0, 80),
             }),
           }),
@@ -3498,7 +3568,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
             ? Math.max(0, Math.floor(Number(r.season_xp) || 0))
             : hasSeasonCol && rowSeasonId && rowSeasonId !== activeSeasonId && EK.seasonEngine
               ? EK.seasonEngine.getSoftResetTarget(Number(r.season_xp) || 0).resetStartXp
-              : Math.min(xpVal, 14999);
+              : Math.min(xpVal, (EK.seasonEngine && EK.seasonEngine.SEASON_CONFIG && Number(EK.seasonEngine.SEASON_CONFIG.legacyMigrationCapXp)) || 21999);
           const summits = mMap[r.id] || {
             mikro: r.fastest_summit_sec || (r.best_mikro_ms ? r.best_mikro_ms / 1000 : null),
             makro: r.best_makro_ms ? r.best_makro_ms / 1000 : null,

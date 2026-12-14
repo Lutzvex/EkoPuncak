@@ -6698,6 +6698,1756 @@
         'N4 (titipan dana fleksibel tanpa janji imbal hasil tetap; bank boleh memberi bonus sukarela) → Wadiah Yad Dhamanah.',
       ],
     },
+
+    // EKSPANSI FASE 3B-1: ZONA KRITIS KELAS 10 (56 Soal: #187 - #242)
+    {
+      "id": "k10-cur-187",
+      "conceptKey": "g10:bab7:iknb-klasifikasi-empat-lembaga-non-bank",
+      "grade": 10,
+      "chapter": "Bab 7: Lembaga Jasa Keuangan (OJK, Perbankan, IKNB & Pasar Modal)",
+      "subchapter_code": "10.04.04",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas X Kemendikbudristek (Bab 7: Industri Keuangan Non-Bank)",
+      "questionType": "pg",
+      "difficulty": 2,
+      "bloom_level": "C2",
+      "prompt": "Seorang pemilik bengkel ingin memperoleh dana tunai cepat selama 60 hari dengan menjaminkan perhiasan emas batangan tanpa menjualnya, sekaligus menyiapkan program tabungan hari tua jangka panjang untuk para montirnya. Dua jenis Industri Keuangan Non-Bank (IKNB) yang paling sesuai untuk kedua kebutuhan tersebut secara berurutan adalah...",
+      "options": [
+        "Perusahaan Pegadaian dan Lembaga Dana Pensiun",
+        "Perusahaan Anjak Piutang dan Bursa Efek Indonesia",
+        "Perusahaan Asuransi Kerugian dan Bank Perekonomian Rakyat",
+        "Perusahaan Modal Ventura dan Lembaga Penjamin Simpanan",
+        "Perusahaan Pembiayaan Konsumen dan Otoritas Jasa Keuangan"
+      ],
+      "answerIndex": 0,
+      "formulaHint": "Pegadaian = pinjaman cepat dengan agunan barang bergerak (gadai); Dana Pensiun = pengelolaan iuran jangka panjang untuk manfaat hari tua.",
+      "solution": [
+        "Kebutuhan dana cepat dengan jaminan barang berharga (emas) tanpa melepas kepemilikan dilayani oleh Perusahaan Pegadaian melalui mekanisme hukum gadai.",
+        "Kebutuhan persiapan penghasilan hari tua bagi pekerja dilayani oleh Lembaga Dana Pensiun (DPLK atau DPPK) yang menghimpun dan menginvestasikan iuran jangka panjang.",
+        "Oleh karena itu, pasangan IKNB yang tepat adalah Perusahaan Pegadaian dan Lembaga Dana Pensiun."
+      ]
+    },
+    {
+      "id": "k10-cur-188",
+      "conceptKey": "g10:bab7:iknb-hitung-klaim-asuransi-pro-rata-underinsurance",
+      "grade": 10,
+      "chapter": "Bab 7: Lembaga Jasa Keuangan (OJK, Perbankan, IKNB & Pasar Modal)",
+      "subchapter_code": "10.04.04",
+      "sourceType": "adaptif_ai",
+      "sourceLabel": "Adaptif AI - Perhitungan Klaim Asuransi Pro Rata (Underinsurance)",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Sebuah gudang distribusi bernilai pasar Rp500.000.000 diasuransikan terhadap risiko kebakaran dengan nilai pertanggungan hanya Rp300.000.000 (underinsurance). Akibat korsleting listrik, sebagian bangunan terbakar dan menimbulkan kerugian aktual terverifikasi sebesar Rp150.000.000. Berdasarkan klausul pro rata (average clause) dalam asuransi kerugian, berapakah ganti rugi maksimum yang dibayarkan perusahaan asuransi?",
+      "media": {
+        "type": "table",
+        "title": "Data Polis Asuransi Kebakaran Gudang Distribusi",
+        "caption": "Klaim underinsurance dihitung proporsional terhadap rasio pertanggungan.",
+        "headers": [
+          "Komponen Polis",
+          "Nominal (Rp)"
+        ],
+        "rows": [
+          [
+            "Nilai Pasar Sebenarnya",
+            "Rp500.000.000"
+          ],
+          [
+            "Nilai Pertanggungan Polis",
+            "Rp300.000.000"
+          ],
+          [
+            "Kerugian Aktual Kebakaran",
+            "Rp150.000.000"
+          ]
+        ]
+      },
+      "options": [
+        "Rp150.000.000 karena kerugian masih berada di bawah batas nilai pertanggungan Rp300.000.000",
+        "Rp90.000.000 karena penggantian dihitung proporsional (Rp300 juta / Rp500 juta) x Rp150 juta",
+        "Rp60.000.000 karena pemegang polis menanggung 60% dari total nilai kerugian kebakaran",
+        "Rp120.000.000 setelah dipotong risiko sendiri tetap sebesar 20% dari kerugian aktual",
+        "Rp300.000.000 karena perusahaan asuransi wajib melunasi seluruh plafon polis saat terjadi kebakaran"
+      ],
+      "answerIndex": 1,
+      "formulaHint": "Klaim Pro Rata = (Nilai Pertanggungan / Nilai Pasar Aset) x Kerugian Aktual.",
+      "solution": [
+        "Rasio pertanggungan terhadap nilai aset sesungguhnya = Rp300.000.000 / Rp500.000.000 = 0,60 (60%).",
+        "Sesuai prinsip indemnitas dan klausul pro rata, klaim yang dibayar = 60% x Rp150.000.000 = Rp90.000.000.",
+        "Sisa kerugian Rp60.000.000 menjadi tanggungan pemilik gudang sendiri (self-insured) karena aset diasuransikan di bawah nilai sebenarnya."
+      ]
+    },
+    {
+      "id": "k10-cur-189",
+      "conceptKey": "g10:bab7:iknb-hitung-pinjaman-dan-sewa-modal-pegadaian",
+      "grade": 10,
+      "chapter": "Bab 7: Lembaga Jasa Keuangan (OJK, Perbankan, IKNB & Pasar Modal)",
+      "subchapter_code": "10.04.04",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas X Kemendikbudristek (Bab 7: Perhitungan Gadai & Sewa Modal)",
+      "questionType": "pg",
+      "difficulty": 3,
+      "bloom_level": "C3",
+      "prompt": "Bu Nita menggadaikan perhiasan emas dengan nilai taksiran resmi Rp24.000.000 di perusahaan pegadaian. Plafon uang pinjaman yang dicairkan adalah 85% dari nilai taksiran dengan tarif sewa modal 1,1% per 15 hari. Jika Bu Nita melunasi seluruh pinjamannya tepat pada hari ke-60, berapakah uang pinjaman yang diterima di awal dan total uang yang harus dibayarkan saat menebus emas?",
+      "options": [
+        "Pinjaman Rp20.400.000 dan total tebusan Rp20.624.400",
+        "Pinjaman Rp24.000.000 dan total tebusan Rp25.056.000",
+        "Pinjaman Rp20.400.000 dan total tebusan Rp21.297.600",
+        "Pinjaman Rp19.200.000 dan total tebusan Rp20.044.800",
+        "Pinjaman Rp20.400.000 dan total tebusan Rp21.746.400"
+      ],
+      "answerIndex": 2,
+      "formulaHint": "Uang Pinjaman = % Plafon x Nilai Taksiran; Sewa Modal = Pinjaman x Tarif per 15 hari x (Hari / 15).",
+      "solution": [
+        "Hitung uang pinjaman awal: 85% x Rp24.000.000 = Rp20.400.000.",
+        "Lama pinjaman 60 hari = 60 / 15 = 4 periode sewa modal (total tarif = 4 x 1,1% = 4,4%).",
+        "Biaya sewa modal = 4,4% x Rp20.400.000 = Rp897.600, sehingga total tebusan = Rp20.400.000 + Rp897.600 = Rp21.297.600."
+      ]
+    },
+    {
+      "id": "k10-cur-190",
+      "conceptKey": "g10:bab7:iknb-hitung-cicilan-leasing-mesin-produksi",
+      "grade": 10,
+      "chapter": "Bab 7: Lembaga Jasa Keuangan (OJK, Perbankan, IKNB & Pasar Modal)",
+      "subchapter_code": "10.04.04",
+      "sourceType": "adaptif_ai",
+      "sourceLabel": "Adaptif AI - Perhitungan Pembiayaan Sewa Guna Usaha (Leasing)",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Usaha konveksi membeli mesin bordir komputer seharga Rp120.000.000 melalui perusahaan leasing (finance lease). Usaha tersebut membayar uang muka 20%, sedangkan sisanya dibiayai selama 2 tahun (24 bulan) dengan bunga flat 10% per tahun. Berapakah besar angsuran tetap yang wajib dibayar konveksi setiap bulan?",
+      "options": [
+        "Rp4.000.000 per bulan",
+        "Rp4.400.000 per bulan",
+        "Rp5.000.000 per bulan",
+        "Rp4.800.000 per bulan",
+        "Rp5.600.000 per bulan"
+      ],
+      "answerIndex": 3,
+      "formulaHint": "Pokok Pembiayaan = Harga - Uang Muka; Total Bunga Flat = Pokok x %Bunga/tahun x Tahun; Cicilan/bulan = (Pokok + Total Bunga) / Jumlah Bulan.",
+      "solution": [
+        "Uang muka (DP) = 20% x Rp120.000.000 = Rp24.000.000, sehingga pokok pembiayaan = Rp120.000.000 - Rp24.000.000 = Rp96.000.000.",
+        "Total bunga flat 2 tahun = Rp96.000.000 x 10% x 2 = Rp19.200.000.",
+        "Total kewajiban cicilan = Rp96.000.000 + Rp19.200.000 = Rp115.200.000; angsuran bulanan = Rp115.200.000 / 24 = Rp4.800.000 per bulan."
+      ]
+    },
+    {
+      "id": "k10-cur-191",
+      "conceptKey": "g10:bab7:iknb-evaluasi-prinsip-utmost-good-faith-asuransi",
+      "grade": 10,
+      "chapter": "Bab 7: Lembaga Jasa Keuangan (OJK, Perbankan, IKNB & Pasar Modal)",
+      "subchapter_code": "10.04.04",
+      "sourceType": "arsip_internet",
+      "sourceLabel": "Arsip Edukasi OJK - Prinsip Dasar Perasuransian Indonesia",
+      "source_url": "https://ojk.go.id",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C5",
+      "prompt": "Saat mengisi formulir pengajuan polis asuransi kesehatan, calon tertanggung sengaja menyembunyikan riwayat penyakit jantung bawaan yang telah didiagnosis dua tahun sebelumnya agar premi bulanannya murah. Enam bulan kemudian ia mengajukan klaim operasi jantung dan perusahaan asuransi menolak klaim tersebut. Penolakan itu dibenarkan secara hukum asuransi karena tertanggung melanggar prinsip...",
+      "options": [
+        "Subrogasi, yaitu larangan menuntut pihak ketiga setelah klaim dibayar oleh penanggung",
+        "Kontribusi, yaitu pembagian pembayaran klaim antar beberapa perusahaan asuransi sekaligus",
+        "Kausa Proksima, yaitu kewajiban memastikan risiko terjadi akibat bencana alam langsung",
+        "Insurable Interest, yaitu kewajiban membuktikan adanya hubungan keluarga sedarah dengan penerima manfaat",
+        "Utmost Good Faith (itikad sangat baik), yaitu kewajiban mengungkapkan seluruh fakta material secara jujur sejak awal perjanjian"
+      ],
+      "answerIndex": 4,
+      "formulaHint": "Utmost Good Faith (uberrimae fidei) mewajibkan kedua pihak transparan atas fakta material; penyembunyian fakta (non-disclosure) dapat membatalkan klaim.",
+      "solution": [
+        "Riwayat penyakit kronis merupakan fakta material yang menentukan penilaian risiko (underwriting) dan besaran premi asuransi kesehatan.",
+        "Menyembunyikan informasi tersebut melanggar prinsip Utmost Good Faith (itikad sangat baik), sehingga perusahaan asuransi berhak menolak klaim bahkan membatalkan polis."
+      ]
+    },
+    {
+      "id": "k10-cur-192",
+      "conceptKey": "g10:bab12:syariah-klasifikasi-riba-gharar-maysir-kasus",
+      "grade": 10,
+      "chapter": "Bab 12: Ekonomi Syariah (Prinsip, Karakteristik & Akad)",
+      "subchapter_code": "10.07.01",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas X Kemendikbudristek (Bab 12: Transaksi Terlarang Syariah)",
+      "questionType": "pg",
+      "difficulty": 3,
+      "bloom_level": "C3",
+      "prompt": "Perhatikan tiga praktik transaksi berikut: (1) Pinjaman uang Rp10.000.000 yang mewajibkan pengembalian Rp11.500.000 beserta denda berlipat bila telat, (2) Jual-beli hasil tangkapan ikan di dalam jaring yang belum diangkat ke perahu tanpa kepastian jumlah maupun jenisnya, dan (3) Undian berbayar yang pemenangnya mendapat hadiah dari kekalahan uang peserta lain. Klasifikasi larangan ekonomi syariah untuk (1), (2), dan (3) secara berurutan adalah...",
+      "options": [
+        "Riba, Gharar, dan Maysir",
+        "Gharar, Maysir, dan Riba",
+        "Maysir, Riba, dan Gharar",
+        "Riba, Maysir, dan Tadlis",
+        "Tadlis, Gharar, dan Ikhtikar"
+      ],
+      "answerIndex": 0,
+      "formulaHint": "Riba = tambahan disyaratkan pada pinjaman/utang; Gharar = ketidakjelasan objek/kuantitas transaksi; Maysir = unsur spekulasi untung-untungan/judi.",
+      "solution": [
+        "Transaksi (1) menetapkan tambahan pasti atas pokok pinjaman uang tanpa jual-beli aset riil, yang termasuk Riba (riba qardh/nasi'ah).",
+        "Transaksi (2) memperjualbelikan barang yang tidak jelas wujud dan takarannya sehingga memicu ketidakpastian tinggi, yang termasuk Gharar.",
+        "Transaksi (3) bersifat zero-sum game di mana keuntungan satu pihak berasal dari kerugian peserta lain secara untung-untungan, yang termasuk Maysir."
+      ]
+    },
+    {
+      "id": "k10-cur-193",
+      "conceptKey": "g10:bab12:syariah-perbedaan-perbankan-syariah-vs-konvensional",
+      "grade": 10,
+      "chapter": "Bab 12: Ekonomi Syariah (Prinsip, Karakteristik & Akad)",
+      "subchapter_code": "10.07.01",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas X Kemendikbudristek (Bab 12: Perbankan Syariah)",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Tabel berikut membandingkan mekanisme operasional Bank Syariah dan Bank Konvensional. Perbedaan mendasar yang paling tepat terkait pola hubungan nasabah, struktur pengawasan, dan orientasi penyaluran dana pada Bank Syariah adalah...",
+      "media": {
+        "type": "table",
+        "title": "Perbandingan Karakteristik Bank Syariah vs Bank Konvensional",
+        "caption": "Fokus pada aspek akad, dewan pengawas, dan sektor usaha yang dibiayai.",
+        "headers": [
+          "Aspek",
+          "Bank Syariah",
+          "Bank Konvensional"
+        ],
+        "rows": [
+          [
+            "Dasar Imbal Hasil",
+            "Nisbah bagi hasil / margin jual-beli / ujrah",
+            "Suku bunga tetap atau mengambang"
+          ],
+          [
+            "Pengawasan Khusus",
+            "OJK + Dewan Pengawas Syariah (DPS)",
+            "OJK"
+          ],
+          [
+            "Sektor Pembiayaan",
+            "Hanya sektor riil halal",
+            "Seluruh sektor legal umum"
+          ]
+        ]
+      },
+      "options": [
+        "Bank Syariah tidak diawasi oleh OJK karena seluruh pengawasannya telah diambil alih oleh Dewan Pengawas Syariah",
+        "Hubungan Bank Syariah dengan nasabah berbentuk kemitraan/jual-beli yang terikat aset riil halal serta diawasi oleh OJK dan Dewan Pengawas Syariah (DPS)",
+        "Bank Syariah bebas menyalurkan pembiayaan ke sektor usaha apa pun selama memberikan nisbah bagi hasil tertinggi",
+        "Simpanan nasabah di Bank Syariah tidak termasuk objek penjaminan Lembaga Penjamin Simpanan (LPS)",
+        "Bank Syariah menjamin tingkat persentase keuntungan tetap atas pokok dana usaha nasabah meski usaha mengalami kerugian murni"
+      ],
+      "answerIndex": 1,
+      "formulaHint": "Bank Syariah menerapkan dual supervision (OJK & DPS), hubungan kemitraan/jual-beli berbasis aset riil halal, dan simpanannya tetap dijamin LPS sesuai syarat 3T.",
+      "solution": [
+        "Bank Syariah berada di bawah pengawasan ganda: OJK (aspek prudensial/kesehatan bank) dan Dewan Pengawas Syariah (kepatuhan fatwa DSN-MUI).",
+        "Setiap pembiayaan wajib terkait transaksi sektor riil halal dan membangun relasi kemitraan, penjual-pembeli, atau penyewa-pemberi sewa, bukan sekadar kreditur-debitur berbasis bunga."
+      ]
+    },
+    {
+      "id": "k10-cur-194",
+      "conceptKey": "g10:bab12:syariah-peran-ziswaf-distribusi-pendapatan",
+      "grade": 10,
+      "chapter": "Bab 12: Ekonomi Syariah (Prinsip, Karakteristik & Akad)",
+      "subchapter_code": "10.07.01",
+      "sourceType": "adaptif_ai",
+      "sourceLabel": "Adaptif AI - Analisis Instrumen Sosial Keuangan Syariah (ZISWAF)",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Dalam arsitektur keuangan syariah, instrumen zakat produktif dan wakaf uang (Cash Waqf Linked Sukuk / CWLS) dimanfaatkan untuk membangun klinik gratis serta modal kerja petani kecil. Dampak makroekonomi jangka panjang dari pengelolaan ZISWAF produktif tersebut terhadap struktur perekonomian adalah...",
+      "options": [
+        "Menghilangkan peran pajak negara sehingga pemerintah tidak lagi perlu menyusun APBN",
+        "Meningkatkan ketimpangan pendapatan karena hanya pemilik modal besar yang menerima dana zakat",
+        "Mempercepat pemerataan distribusi pendapatan dan mengubah mustahik (penerima zakat) menjadi muzakki mandiri sambil menjaga pokok aset wakaf tetap utuh produktif",
+        "Menyebabkan inflasi tinggi karena dana wakaf wajib dibelanjakan habis untuk konsumsi sesaat dalam satu hari",
+        "Mengurangi partisipasi sektor riil karena modal usaha petani tidak boleh digunakan untuk kegiatan produksi pertanian"
+      ],
+      "answerIndex": 2,
+      "formulaHint": "Zakat produktif memberdayakan mustahik agar mandiri secara ekonomi; wakaf produktif menjaga nilai pokok aset tetap abadi dan menyalurkan imbal hasilnya bagi kemaslahatan sosial.",
+      "solution": [
+        "Zakat produktif tidak berhenti pada bantuan konsumtif, melainkan memberi modal dan pendampingan agar mustahik bertransformasi menjadi pelaku usaha mandiri (muzakki).",
+        "Sementara itu, pokok wakaf uang/CWLS dijaga kelestariannya dan diinvestasikan pada instrumen syariah aman, lalu imbal hasilnya membiayai fasilitas sosial berkelanjutan seperti klinik atau pendidikan."
+      ]
+    },
+    {
+      "id": "k10-cur-195",
+      "conceptKey": "g10:bab12:syariah-evaluasi-ikhtikar-penimbunan-pasar",
+      "grade": 10,
+      "chapter": "Bab 12: Ekonomi Syariah (Prinsip, Karakteristik & Akad)",
+      "subchapter_code": "10.07.01",
+      "sourceType": "arsip_internet",
+      "sourceLabel": "Arsip Ekonomi Syariah BI - Etika Mekanisme Pasar Islami",
+      "source_url": "https://www.bi.go.id",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C5",
+      "prompt": "Menjelang puncak musim kemarau, seorang distributor besar memborong 70% stok beras lokal lalu sengaja menahannya di gudang selama dua bulan agar terjadi kelangkaan buatan dan harga melonjak dua kali lipat sebelum ia melepasnya kembali ke pasar. Dalam prinsip etika pasar ekonomi syariah, praktik tersebut dilarang keras karena termasuk...",
+      "options": [
+        "Qardhul Hasan, yaitu pemberian pinjaman sosial tanpa tambahan imbalan apa pun",
+        "Ta'awun, yaitu kerja sama menjaga cadangan logistik pangan untuk dibagikan gratis saat bencana",
+        "Mudharabah, yaitu kemitraan usaha antara pemilik modal gudang dan petani penggarap",
+        "Ikhtikar, yaitu penimbunan kebutuhan pokok untuk menciptakan kelangkaan buatan dan meraih keuntungan eksploitatif yang merugikan masyarakat luas",
+        "Bai' al-Wafa, yaitu jual-beli bersyarat yang dilakukan dengan harga pokok lebih rendah dari harga pasar"
+      ],
+      "answerIndex": 3,
+      "formulaHint": "Ikhtikar = penimbunan barang kebutuhan pokok saat masyarakat membutuhkan dengan niat menaikkan harga secara tidak wajar (distorsi penawaran).",
+      "solution": [
+        "Ekonomi syariah menghormati mekanisme harga pasar yang adil (tas'ir alami berdasarkan permintaan dan penawaran riil), tetapi melarang distorsi pasokan buatan.",
+        "Menahan barang kebutuhan pokok di saat kelangkaan demi melambungkan harga disebut Ikhtikar dan dilarang karena menzalimi daya beli masyarakat luas."
+      ]
+    },
+    {
+      "id": "k10-cur-196",
+      "conceptKey": "g10:bab12:syariah-perbedaan-mudharabah-vs-musyarakah-modal",
+      "grade": 10,
+      "chapter": "Bab 12: Ekonomi Syariah (Prinsip, Karakteristik & Akad)",
+      "subchapter_code": "10.07.02",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas X Kemendikbudristek (Bab 12: Akad Mudharabah & Musyarakah)",
+      "questionType": "pg",
+      "difficulty": 3,
+      "bloom_level": "C3",
+      "prompt": "Dua pengusaha kuliner mengajukan pembiayaan ke Bank Syariah. Pengusaha Rina memiliki resep dan keahlian manajemen penuh namun tidak menyetor modal uang sama sekali (100% modal dari bank), sedangkan Pengusaha Dani menyetor 40% modal sendiri dan bank menyetor 60% untuk mengelola cabang restoran bersama. Pasangan akad bagi hasil yang paling tepat bagi Rina dan Dani secara berurutan adalah...",
+      "options": [
+        "Rina = Musyarakah; Dani = Mudharabah",
+        "Rina = Murabahah; Dani = Ijarah",
+        "Rina = Salam; Dani = Istishna'",
+        "Rina = Wadiah; Dani = Qardh",
+        "Rina = Mudharabah; Dani = Musyarakah"
+      ],
+      "answerIndex": 4,
+      "formulaHint": "Mudharabah = 100% modal dari shahibul maal (bank), 100% pengelolaan dari mudharib; Musyarakah = kedua pihak sama-sama menyetor porsi modal.",
+      "solution": [
+        "Pada kasus Rina, seluruh modal finansial (100%) berasal dari bank sebagai shahibul maal, sedangkan Rina berkontribusi penuh dalam keahlian/tenaga sebagai mudharib -> Akad Mudharabah.",
+        "Pada kasus Dani, kedua pihak bersama-sama menyetor modal (40% dan 60%) untuk menjalankan proyek patungan -> Akad Musyarakah."
+      ]
+    },
+    {
+      "id": "k10-cur-197",
+      "conceptKey": "g10:bab12:syariah-hitung-bagi-hasil-dan-risiko-mudharabah",
+      "grade": 10,
+      "chapter": "Bab 12: Ekonomi Syariah (Prinsip, Karakteristik & Akad)",
+      "subchapter_code": "10.07.02",
+      "sourceType": "adaptif_ai",
+      "sourceLabel": "Adaptif AI - Perhitungan Nisbah & Risiko Kerugian Akad Mudharabah",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Bank Syariah menyalurkan modal Mudharabah sebesar Rp200.000.000 kepada pengelola usaha katering sehat dengan kesepakatan nisbah bagi hasil 40% untuk bank dan 60% untuk pengelola. Pada tahun pertama usaha meraih laba bersih Rp45.000.000. Berapakah bagian laba bank dan pengelola tahun pertama, serta bagaimana ketentuan pembagian kerugian finansial apabila tahun kedua terjadi rugi murni akibat bencana banjir (bukan kelalaian pengelola)?",
+      "options": [
+        "Tahun pertama bank menerima Rp18.000.000 dan pengelola Rp27.000.000; jika tahun kedua rugi murni bukan karena kelalaian, kerugian finansial modal ditanggung oleh bank (shahibul maal) sementara pengelola menanggung rugi tenaga dan waktu",
+        "Tahun pertama bank menerima Rp27.000.000 dan pengelola Rp18.000.000; jika rugi murni, pengelola wajib mengembalikan 100% modal bank plus denda",
+        "Tahun pertama bank menerima Rp18.000.000 dan pengelola Rp27.000.000; jika rugi murni, kerugian modal dibagi 40% bank dan 60% pengelola",
+        "Tahun pertama bank menerima Rp20.000.000 tetap dari 10% modal; jika rugi murni, bank tetap menerima Rp20.000.000",
+        "Tahun pertama bank menerima Rp22.500.000 dan pengelola Rp22.500.000; kerugian finansial sepenuhnya ditanggung pengelola"
+      ],
+      "answerIndex": 0,
+      "formulaHint": "Laba Mudharabah dibagi sesuai nisbah (40:60). Kerugian finansial non-kelalaian (force majeure) ditanggung 100% oleh pemilik modal (shahibul maal).",
+      "solution": [
+        "Bagian laba bank = 40% x Rp45.000.000 = Rp18.000.000; bagian laba pengelola = 60% x Rp45.000.000 = Rp27.000.000.",
+        "Dalam akad Mudharabah, apabila terjadi kerugian bisnis murni bukan akibat kecurangan atau kelalaian mudharib, kerugian finansial modal ditanggung oleh shahibul maal (bank), sedangkan mudharib kehilangan imbalan atas kerja dan waktunya."
+      ]
+    },
+    {
+      "id": "k10-cur-198",
+      "conceptKey": "g10:bab12:syariah-hitung-proporsi-rugi-akad-musyarakah",
+      "grade": 10,
+      "chapter": "Bab 12: Ekonomi Syariah (Prinsip, Karakteristik & Akad)",
+      "subchapter_code": "10.07.02",
+      "sourceType": "arsip_internet",
+      "sourceLabel": "Arsip UTBK / OSN Ekonomi Syariah - Pembagian Laba vs Rugi Musyarakah",
+      "source_url": "https://ojk.go.id",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C5",
+      "prompt": "Dalam kemitraan Musyarakah proyek peternakan unggas, Mitra A menyetor modal Rp120.000.000 dan Mitra B menyetor modal Rp80.000.000 (total Rp200.000.000). Karena Mitra B aktif mengelola operasional harian, keduanya menyepakati nisbah pembagian laba 50% : 50%. Namun akibat wabah penyakit tak terduga (non-kelalaian), proyek mengalami kerugian bersih Rp30.000.000. Sesuai kaidah fikih muamalah Musyarakah, berapakah porsi kerugian yang ditanggung Mitra A dan Mitra B?",
+      "media": {
+        "type": "table",
+        "title": "Struktur Modal & Kesepakatan Kemitraan Musyarakah",
+        "caption": "Laba dibagi sesuai nisbah kesepakatan; kerugian finansial wajib sesuai porsi modal.",
+        "headers": [
+          "Mitra",
+          "Setoran Modal",
+          "Porsi Modal",
+          "Nisbah Laba"
+        ],
+        "rows": [
+          [
+            "Mitra A",
+            "Rp120.000.000",
+            "60%",
+            "50%"
+          ],
+          [
+            "Mitra B (Pengelola)",
+            "Rp80.000.000",
+            "40%",
+            "50%"
+          ]
+        ]
+      },
+      "options": [
+        "Mitra A menanggung Rp15.000.000 dan Mitra B Rp15.000.000 mengikuti nisbah laba 50:50",
+        "Mitra A menanggung Rp18.000.000 (60%) dan Mitra B menanggung Rp12.000.000 (40%) sesuai proporsi penyertaan modal masing-masing",
+        "Seluruh kerugian Rp30.000.000 ditanggung Mitra A karena menyetor modal lebih besar",
+        "Seluruh kerugian Rp30.000.000 ditanggung Mitra B karena bertugas mengelola operasional harian",
+        "Mitra A menanggung Rp12.000.000 dan Mitra B menanggung Rp18.000.000 secara terbalik dari porsi modal"
+      ],
+      "answerIndex": 1,
+      "formulaHint": "Musyarakah: Laba dibagi sesuai nisbah yang disepakati, tetapi Kerugian (non-kelalaian) WAJIB dibagi berdasarkan proporsi setoran modal.",
+      "solution": [
+        "Hitung porsi setoran modal: Mitra A = Rp120 jt / Rp200 jt = 60%; Mitra B = Rp80 jt / Rp200 jt = 40%.",
+        "Sesuai kaidah Musyarakah (al-ghunmu bil ghurmi), meskipun nisbah laba 50:50, pembagian kerugian finansial wajib mengikuti rasio modal.",
+        "Tanggungan rugi Mitra A = 60% x Rp30.000.000 = Rp18.000.000; Mitra B = 40% x Rp30.000.000 = Rp12.000.000."
+      ]
+    },
+    {
+      "id": "k10-cur-199",
+      "conceptKey": "g10:bab12:syariah-bandingkan-revenue-sharing-vs-profit-sharing",
+      "grade": 10,
+      "chapter": "Bab 12: Ekonomi Syariah (Prinsip, Karakteristik & Akad)",
+      "subchapter_code": "10.07.02",
+      "sourceType": "adaptif_ai",
+      "sourceLabel": "Adaptif AI - Perbandingan Skema Revenue Sharing vs Profit Sharing",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C4",
+      "prompt": "Sebuah usaha konveksi bermitra dengan Bank Syariah dan membukukan pendapatan kotor (omzet) Rp100.000.000 dengan total biaya operasional Rp65.000.000 (laba bersih Rp35.000.000). Jika skema A memakai Revenue Sharing dengan nisbah bank 15% dari omzet, sedangkan skema B memakai Profit Sharing dengan nisbah bank 40% dari laba bersih, perbandingan penerimaan bagi hasil bank antara kedua skema adalah...",
+      "options": [
+        "Skema A memberi bank Rp14.000.000 dan Skema B memberi Rp15.000.000 (selisih Rp1.000.000 lebih tinggi pada Profit Sharing)",
+        "Kedua skema menghasilkan nilai bagi hasil identik sebesar Rp15.000.000 untuk bank",
+        "Skema A (Revenue Sharing) memberi bank Rp15.000.000, lebih tinggi Rp1.000.000 dibandingkan Skema B (Profit Sharing) sebesar Rp14.000.000",
+        "Skema A memberi bank Rp9.750.000 dan Skema B memberi Rp26.000.000 karena biaya operasional dihitung sebagai pendapatan",
+        "Skema A memberi bank Rp35.000.000 dan Skema B memberi Rp14.000.000 (selisih Rp21.000.000)"
+      ],
+      "answerIndex": 2,
+      "formulaHint": "Revenue Sharing = Nisbah x Pendapatan Kotor (Omzet); Profit Sharing = Nisbah x Laba Bersih (Omzet - Biaya Operasional).",
+      "solution": [
+        "Hitung bagian bank pada Skema A (Revenue Sharing): 15% x Rp100.000.000 = Rp15.000.000.",
+        "Hitung laba bersih usaha = Rp100.000.000 - Rp65.000.000 = Rp35.000.000.",
+        "Hitung bagian bank pada Skema B (Profit Sharing): 40% x Rp35.000.000 = Rp14.000.000. Jadi Revenue Sharing lebih tinggi Rp1.000.000 dibandingkan Profit Sharing."
+      ]
+    },
+    {
+      "id": "k10-cur-200",
+      "conceptKey": "g10:bab12:syariah-perbedaan-salam-dan-istishna-pembayaran",
+      "grade": 10,
+      "chapter": "Bab 12: Ekonomi Syariah (Prinsip, Karakteristik & Akad)",
+      "subchapter_code": "10.07.03",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas X Kemendikbudristek (Bab 12: Akad Salam vs Istishna)",
+      "questionType": "pg",
+      "difficulty": 3,
+      "bloom_level": "C3",
+      "prompt": "Akad Salam dan Akad Istishna' sama-sama digunakan untuk transaksi jual-beli barang pesanan yang belum tersedia saat akad ditandatangani. Perbedaan teknis utama antara keduanya dalam praktik lembaga keuangan syariah terletak pada...",
+      "options": [
+        "Akad Salam hanya berlaku untuk jasa konstruksi gedung, sedangkan Istishna' khusus untuk komoditas hasil panen pertanian",
+        "Akad Salam melarang penetapan spesifikasi mutu barang, sedangkan Istishna' tidak menetapkan harga hingga proyek selesai",
+        "Pada Akad Salam harga boleh berubah mengikuti inflasi, sedangkan pada Istishna' harga wajib dibayar 100% di akhir tahun kelima",
+        "Pada Akad Salam pembayaran wajib dilunasi tunai di muka (biasanya untuk komoditas pertanian/agribisnis), sedangkan pada Istishna' pembayaran dapat dicicil bertahap sesuai progres pembuatan/manufaktur",
+        "Akad Salam menggunakan sistem bunga mengambang, sedangkan Istishna' menggunakan sistem bagi hasil kerugian bersama"
+      ],
+      "answerIndex": 3,
+      "formulaHint": "Salam = pesanan barang komoditas, bayar lunas 100% di awal; Istishna' = pesanan manufaktur/konstruksi, bayar fleksibel (muka, termin progres, atau akhir).",
+      "solution": [
+        "Dalam Akad Salam, pembeli wajib melunasi seluruh harga pesanan di awal agar petani/produsen memiliki modal kerja, sedangkan barang diserahkan pada waktu jatuh tempo sesuai spesifikasi.",
+        "Dalam Akad Istishna', objek berupa barang manufaktur/konstruksi sesuai pesanan khusus dan pembayarannya fleksibel (tunai di awal, bertahap per termin, atau tangguh)."
+      ]
+    },
+    {
+      "id": "k10-cur-201",
+      "conceptKey": "g10:bab12:syariah-hitung-angsuran-murabahah-bengkel",
+      "grade": 10,
+      "chapter": "Bab 12: Ekonomi Syariah (Prinsip, Karakteristik & Akad)",
+      "subchapter_code": "10.07.03",
+      "sourceType": "adaptif_ai",
+      "sourceLabel": "Adaptif AI - Perhitungan Harga Jual & Cicilan Akad Murabahah",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Bengkel motor mengajukan pembiayaan Murabahah ke Bank Syariah untuk membeli peralatan hidrolik seharga perolehan Rp75.000.000. Bank membelinya secara sah lalu menjualnya kembali kepada pemilik bengkel dengan margin transparan 24% dari harga perolehan. Pemilik bengkel membayar uang muka Rp15.000.000 dan mengangsur sisanya selama 24 bulan. Berapakah harga jual Murabahah dan angsuran tetap per bulannya?",
+      "options": [
+        "Harga jual Rp90.000.000 dengan angsuran tetap Rp3.125.000/bulan",
+        "Harga jual Rp93.000.000 dengan angsuran tetap Rp3.875.000/bulan",
+        "Harga jual Rp78.000.000 dengan angsuran tetap Rp3.250.000/bulan",
+        "Harga jual Rp89.400.000 dengan angsuran tetap Rp3.100.000/bulan",
+        "Harga jual Rp93.000.000 dengan angsuran tetap Rp3.250.000/bulan"
+      ],
+      "answerIndex": 4,
+      "formulaHint": "Harga Jual Murabahah = Harga Perolehan + Margin; Angsuran/bulan = (Harga Jual - Uang Muka) / Tenor Bulan.",
+      "solution": [
+        "Hitung margin bank yang disepakati di awal: 24% x Rp75.000.000 = Rp18.000.000.",
+        "Harga jual Murabahah transparan = Rp75.000.000 + Rp18.000.000 = Rp93.000.000.",
+        "Sisa kewajiban setelah uang muka = Rp93.000.000 - Rp15.000.000 = Rp78.000.000; angsuran tetap = Rp78.000.000 / 24 bulan = Rp3.250.000/bulan."
+      ]
+    },
+    {
+      "id": "k10-cur-202",
+      "conceptKey": "g10:bab12:syariah-hitung-sewa-ijarah-imbt-mobil-operasional",
+      "grade": 10,
+      "chapter": "Bab 12: Ekonomi Syariah (Prinsip, Karakteristik & Akad)",
+      "subchapter_code": "10.07.03",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas X Kemendikbudristek (Bab 12: Akad Ijarah & IMBT)",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Sebuah koperasi logistik memanfaatkan akad Ijarah Muntahiya Bittamlik (IMBT) dengan Bank Syariah untuk menyewa mobil boks selama 36 bulan dengan uang sewa (ujrah) tetap Rp3.500.000/bulan dan janji hibah kepemilikan di akhir masa sewa. Total pembayaran ujrah selama masa akad serta karakteristik kepindahan hak milik pada IMBT yang benar adalah...",
+      "options": [
+        "Total ujrah Rp126.000.000; selama masa sewa hak milik aset tetap berada pada bank (mu'jir) dan berpindah kepada koperasi melalui akad hibah terpisah setelah seluruh sewa tuntas",
+        "Total ujrah Rp126.000.000; hak milik mobil langsung berpindah ke koperasi sejak bulan pertama sebelum sewa selesai",
+        "Total ujrah Rp108.000.000; biaya pemeliharaan kerusakan berat akibat cacat pabrik sepenuhnya menjadi beban penyewa",
+        "Total ujrah Rp126.000.000; jika koperasi telat membayar, ujrah otomatis berubah menjadi bunga majemuk tahunan",
+        "Total ujrah Rp144.000.000; akad sewa dan akad hibah wajib digabungkan menjadi satu transaksi tunggal yang tidak dapat dipisahkan"
+      ],
+      "answerIndex": 0,
+      "formulaHint": "Total Ujrah = Sewa/bulan x Jumlah Bulan; dalam IMBT, perpindahan hak milik dilakukan melalui akad terpisah (hibah atau jual-beli) setelah masa sewa berakhir.",
+      "solution": [
+        "Hitung total pembayaran sewa (ujrah): Rp3.500.000 x 36 bulan = Rp126.000.000.",
+        "Sesuai Fatwa DSN-MUI tentang IMBT, sepanjang masa sewa aset adalah milik pemberi sewa (bank) dan pengalihan hak milik (hibah) dilaksanakan lewat akad tersendiri setelah masa sewa selesai agar terhindar dari dua akad bertumpuk (shafqatain fi shafqah)."
+      ]
+    },
+    {
+      "id": "k10-cur-203",
+      "conceptKey": "g10:bab12:syariah-perbedaan-wadiah-yad-amanah-vs-dhamanah",
+      "grade": 10,
+      "chapter": "Bab 12: Ekonomi Syariah (Prinsip, Karakteristik & Akad)",
+      "subchapter_code": "10.07.03",
+      "sourceType": "arsip_internet",
+      "sourceLabel": "Arsip Edukasi Perbankan Syariah OJK - Akad Titipan Wadiah",
+      "source_url": "https://ojk.go.id",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C5",
+      "prompt": "Mengapa rekening tabungan pelajar di Bank Syariah umumnya memakai akad Wadiah Yad Dhamanah dan bukan Wadiah Yad Amanah, serta bagaimana aturan pemberian bonus kepada nasabah?",
+      "options": [
+        "Karena Wadiah Yad Dhamanah melarang bank memanfaatkan dana nasabah dan mewajibkan bank membayar bunga tetap 5% per tahun",
+        "Karena pada Wadiah Yad Dhamanah bank diizinkan mengelola dana titipan secara produktif dengan jaminan pengembalian utuh kapan saja, serta boleh memberi bonus (athaya) secara sukarela tanpa diperjanjikan di awal",
+        "Karena pada Wadiah Yad Amanah bank wajib menjamin imbal hasil lebih tinggi daripada deposito berjangka",
+        "Karena Wadiah Yad Dhamanah hanya berlaku untuk penyimpanan kotak emas (safe deposit box) di lemari besi bank",
+        "Karena pada Wadiah Yad Dhamanah nasabah menanggung seluruh risiko kerugian investasi bank apabila penyaluran dana bermasalah"
+      ],
+      "answerIndex": 1,
+      "formulaHint": "Wadiah Yad Amanah = murni titipan tak boleh dipakai (contoh: safe deposit box); Wadiah Yad Dhamanah = boleh dikelola bank, wajib utuh saat ditarik, bonus bersifat sukarela.",
+      "solution": [
+        "Pada Wadiah Yad Amanah, penerima titipan dilarang memanfaatkan barang titipan dan tidak menanggung risiko kehilangan di luar kelalaian (cocok untuk safe deposit box).",
+        "Pada Wadiah Yad Dhamanah, bank boleh menyalurkan dana titipan ke sektor produktif dengan garansi dana kembali 100% sewaktu ditarik; bonus boleh diberikan secara sukarela dan tidak boleh disyaratkan di muka agar bebas dari unsur riba."
+      ]
+    },
+    {
+      "id": "k10-cur-204",
+      "conceptKey": "g10:bab10:koperasi-hitung-shu-jasa-modal-dan-jasa-usaha",
+      "grade": 10,
+      "chapter": "Bab 10: Perkoperasian dalam Perekonomian Indonesia",
+      "subchapter_code": "10.04.05",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas X Kemendikbudristek (Bab 10: Perhitungan SHU Anggota)",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Koperasi Konsumen \"Maju Bersama\" memperoleh SHU tahun buku berjalan sebesar Rp120.000.000 dengan alokasi 25% untuk Jasa Modal dan 30% untuk Jasa Usaha. Total simpanan pokok dan wajib seluruh anggota berjumlah Rp300.000.000, sedangkan total penjualan koperasi kepada anggota mencapai Rp600.000.000. Jika Dina memiliki total simpanan Rp9.000.000 dan berbelanja di koperasi sebesar Rp15.000.000 selama setahun, berapakah total SHU yang diterima Dina?",
+      "media": {
+        "type": "table",
+        "title": "Ringkasan Data SHU Koperasi Konsumen \"Maju Bersama\"",
+        "caption": "SHU Total = Rp120.000.000 (Jasa Modal 25%, Jasa Usaha 30%).",
+        "headers": [
+          "Komponen",
+          "Total Koperasi",
+          "Kontribusi Dina"
+        ],
+        "rows": [
+          [
+            "Simpanan Pokok + Wajib",
+            "Rp300.000.000",
+            "Rp9.000.000"
+          ],
+          [
+            "Volume Belanja Anggota",
+            "Rp600.000.000",
+            "Rp15.000.000"
+          ]
+        ]
+      },
+      "options": [
+        "Rp900.000 (hanya dari Jasa Modal)",
+        "Rp1.500.000 (Jasa Modal Rp600.000 + Jasa Usaha Rp900.000)",
+        "Rp1.800.000 (Jasa Modal Rp900.000 + Jasa Usaha Rp900.000)",
+        "Rp2.100.000 (Jasa Modal Rp900.000 + Jasa Usaha Rp1.200.000)",
+        "Rp2.400.000 (Jasa Modal Rp1.200.000 + Jasa Usaha Rp1.200.000)"
+      ],
+      "answerIndex": 2,
+      "formulaHint": "SHU Anggota = (Simpanan Anggota / Total Simpanan x Alokasi JM) + (Belanja Anggota / Total Penjualan x Alokasi JU).",
+      "solution": [
+        "Hitung dana Jasa Modal (25% x Rp120 jt = Rp30.000.000) dan Jasa Usaha (30% x Rp120 jt = Rp36.000.000).",
+        "Jasa Modal Dina = (Rp9.000.000 / Rp300.000.000) x Rp30.000.000 = 3% x Rp30.000.000 = Rp900.000.",
+        "Jasa Usaha Dina = (Rp15.000.000 / Rp600.000.000) x Rp36.000.000 = 2,5% x Rp36.000.000 = Rp900.000.",
+        "Total SHU Dina = Rp900.000 + Rp900.000 = Rp1.800.000."
+      ]
+    },
+    {
+      "id": "k10-cur-205",
+      "conceptKey": "g10:bab10:koperasi-hitung-shu-simpan-pinjam-jasa-pinjaman",
+      "grade": 10,
+      "chapter": "Bab 10: Perkoperasian dalam Perekonomian Indonesia",
+      "subchapter_code": "10.04.05",
+      "sourceType": "arsip_internet",
+      "sourceLabel": "Arsip UTBK-SNBT Ekonomi - Perhitungan SHU Koperasi Simpan Pinjam",
+      "source_url": "https://snpmb.bppp.kemdikbud.go.id",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Koperasi Simpan Pinjam \"Sejahtera\" mencatat SHU sebesar Rp80.000.000 (alokasi Jasa Simpanan 20% dan Jasa Pinjaman 25%). Diketahui total simpanan pokok dan wajib anggota Rp400.000.000 serta total piutang/pinjaman anggota Rp500.000.000. Apabila Pak Budi memiliki simpanan Rp10.000.000 dan meminjam modal kerja sebesar Rp25.000.000 secara lancar, berapakah total SHU yang diterima Pak Budi?",
+      "options": [
+        "Rp1.000.000",
+        "Rp1.200.000",
+        "Rp1.600.000",
+        "Rp1.400.000",
+        "Rp1.800.000"
+      ],
+      "answerIndex": 3,
+      "formulaHint": "Alokasi Jasa Simpanan = 20% x SHU; Alokasi Jasa Pinjaman = 25% x SHU. Jumlahkan porsi simpanan dan porsi pinjaman anggota.",
+      "solution": [
+        "Alokasi Jasa Simpanan = 20% x Rp80.000.000 = Rp16.000.000; Alokasi Jasa Pinjaman = 25% x Rp80.000.000 = Rp20.000.000.",
+        "Jasa Simpanan Pak Budi = (Rp10 jt / Rp400 jt) x Rp16.000.000 = 2,5% x Rp16.000.000 = Rp400.000.",
+        "Jasa Pinjaman Pak Budi = (Rp25 jt / Rp500 jt) x Rp20.000.000 = 5% x Rp20.000.000 = Rp1.000.000.",
+        "Total SHU Pak Budi = Rp400.000 + Rp1.000.000 = Rp1.400.000."
+      ]
+    },
+    {
+      "id": "k10-cur-206",
+      "conceptKey": "g10:bab10:koperasi-hitung-shu-pengecoh-simpanan-sukarela",
+      "grade": 10,
+      "chapter": "Bab 10: Perkoperasian dalam Perekonomian Indonesia",
+      "subchapter_code": "10.04.05",
+      "sourceType": "adaptif_ai",
+      "sourceLabel": "Adaptif AI - Analisis Modal Sendiri vs Simpanan Sukarela dalam SHU",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C5",
+      "prompt": "Koperasi sekolah membagikan SHU sebesar Rp60.000.000 dengan porsi Jasa Modal 25%. Total modal sendiri koperasi (gabungan simpanan pokok dan simpanan wajib seluruh anggota) adalah Rp150.000.000. Siti tercatat memiliki simpanan pokok Rp1.000.000, simpanan wajib Rp5.000.000, dan simpanan sukarela Rp4.000.000. Berapakah SHU Jasa Modal yang sah diterima Siti dan mengapa?",
+      "options": [
+        "Rp1.000.000 karena simpanan sukarela otomatis dijumlahkan dengan simpanan pokok dan wajib",
+        "Rp500.000 karena hanya simpanan wajib yang diakui dalam pembagian Jasa Modal koperasi",
+        "Rp400.000 karena perhitungan Jasa Modal hanya memakai saldo simpanan sukarela anggota",
+        "Rp900.000 karena simpanan sukarela dihitung sebesar 75% dari nilai nominalnya",
+        "Rp600.000 karena hanya simpanan pokok dan wajib (Rp6.000.000) yang termasuk modal sendiri koperasi, sedangkan simpanan sukarela tergolong kewajiban/utang koperasi"
+      ],
+      "answerIndex": 4,
+      "formulaHint": "Modal sendiri anggota untuk SHU Jasa Modal = Simpanan Pokok + Simpanan Wajib. Simpanan Sukarela adalah titipan/utang jangka pendek (bukan dasar Jasa Modal).",
+      "solution": [
+        "Dana Jasa Modal = 25% x Rp60.000.000 = Rp15.000.000.",
+        "Simpanan Siti yang diperhitungkan sebagai modal sendiri = Simpanan Pokok Rp1.000.000 + Simpanan Wajib Rp5.000.000 = Rp6.000.000 (simpanan sukarela Rp4.000.000 tidak dihitung karena dapat ditarik sewaktu-waktu dan berstatus kewajiban).",
+        "SHU Jasa Modal Siti = (Rp6.000.000 / Rp150.000.000) x Rp15.000.000 = 4% x Rp15.000.000 = Rp600.000."
+      ]
+    },
+    {
+      "id": "k10-cur-207",
+      "conceptKey": "g10:bab10:koperasi-evaluasi-wewenang-rat-vs-pengurus-pengawas",
+      "grade": 10,
+      "chapter": "Bab 10: Perkoperasian dalam Perekonomian Indonesia",
+      "subchapter_code": "10.04.05",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas X Kemendikbudristek (Bab 10: Perangkat Organisasi Koperasi)",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Pengurus sebuah koperasi produksi berencana mengubah persentase pembagian SHU dalam Anggaran Dasar sekaligus menjual sebagian aset tanah koperasi tanpa meminta persetujuan anggota, dengan alasan transaksi harus cepat. Evaluasi tata kelola yang paling tepat sesuai UU Perkoperasian adalah...",
+      "options": [
+        "Rencana tersebut melanggar prinsip demokrasi ekonomi koperasi karena perubahan Anggaran Dasar dan kebijakan strategis pembagian SHU merupakan kewenangan mutlak Rapat Anggota (RAT)",
+        "Pengurus berhak mengubah Anggaran Dasar secara sepihak selama disetujui oleh manajer toko koperasi",
+        "Pengawas dapat mengambil alih langsung operasional penjualan tanah sekaligus menandatangani perubahan Anggaran Dasar tanpa RAT",
+        "Anggota dengan simpanan terbesar dapat mengeluarkan keputusan tertulis menggantikan forum Rapat Anggota",
+        "Perubahan pembagian SHU sah berlaku otomatis apabila diumumkan di papan pengumuman selama 7 hari"
+      ],
+      "answerIndex": 0,
+      "formulaHint": "Rapat Anggota (RAT) adalah pemegang kekuasaan tertinggi koperasi (1 anggota = 1 suara); Pengurus menjalankan operasional harian, Pengawas melakukan pemeriksaan.",
+      "solution": [
+        "Berdasarkan UU No. 25 Tahun 1992 tentang Perkoperasian, Rapat Anggota merupakan pemegang kekuasaan tertinggi yang menetapkan Anggaran Dasar, kebijakan umum, rencana kerja, dan pembagian SHU.",
+        "Pengurus bertindak sebagai pelaksana mandat RAT dan tidak boleh mengubah AD atau melepas aset strategis tanpa persetujuan Rapat Anggota."
+      ]
+    },
+    {
+      "id": "k10-cur-208",
+      "conceptKey": "g10:bab10:koperasi-prinsip-one-man-one-vote-vs-pt",
+      "grade": 10,
+      "chapter": "Bab 10: Perkoperasian dalam Perekonomian Indonesia",
+      "subchapter_code": "10.04.05",
+      "sourceType": "adaptif_ai",
+      "sourceLabel": "Adaptif AI - Perbandingan Prinsip Demokrasi Koperasi vs Perseroan Terbatas",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C5",
+      "prompt": "Dalam Rapat Anggota Tahunan (RAT) Koperasi Tani, Pak Arman memiliki total simpanan Rp80.000.000 (20% dari seluruh modal koperasi), sedangkan 39 anggota lainnya masing-masing memiliki simpanan jauh lebih kecil. Ketika pemungutan suara pemilihan ketua pengurus dilakukan, Pak Arman menuntut bobot suaranya dihitung 20% seperti pada RUPS Perseroan Terbatas. Tanggapan yang paling sesuai dengan jati diri koperasi adalah...",
+      "options": [
+        "Menyetujui tuntutan Pak Arman agar pemilik modal besar bersedia terus menyetor simpanan wajib",
+        "Menolak tuntutan tersebut karena koperasi merupakan kumpulan orang yang menganut prinsip satu anggota satu suara (one member, one vote), bukan kumpulan modal seperti PT",
+        "Memberikan Pak Arman hak veto khusus namun melarangnya menerima pembagian SHU Jasa Modal",
+        "Mengubah status badan hukum koperasi menjadi firma dagang saat rapat berlangsung agar suara sebanding modal",
+        "Menghapus hak suara anggota baru yang masa keanggotaannya di bawah dua tahun"
+      ],
+      "answerIndex": 1,
+      "formulaHint": "Koperasi = perkumpulan orang (1 anggota = 1 suara, demokratis); PT = perkumpulan modal (1 saham = 1 suara).",
+      "solution": [
+        "Salah satu prinsip fundamental koperasi adalah pengelolaan yang demokratis: setiap anggota memiliki hak suara yang sama (satu anggota, satu suara) tanpa memandang besar kecilnya simpanan.",
+        "Sebaliknya, kontribusi modal Pak Arman tetap dihargai secara adil melalui porsi SHU Jasa Modal yang proporsional terhadap simpanannya."
+      ]
+    },
+    {
+      "id": "k10-cur-209",
+      "conceptKey": "g10:bab5:movement-along-vs-shift-permintaan-kopi-gula",
+      "grade": 10,
+      "chapter": "Bab 5: Permintaan, Penawaran, Keseimbangan Pasar & Elastisitas",
+      "subchapter_code": "10.02.05",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas X Kemendikbudristek (Bab 5: Pergerakan vs Pergeseran Kurva)",
+      "questionType": "pg",
+      "difficulty": 3,
+      "bloom_level": "C3",
+      "prompt": "Cermati perubahan di pasar minuman teh kemasan botol berikut: (A) Produsen menurunkan harga jual teh botol dari Rp6.000 menjadi Rp4.500 saat promo akhir pekan, dan (B) Pendapatan masyarakat naik serta muncul tren hidup sehat yang membuat minuman teh rendah gula makin digemari. Efek masing-masing kejadian terhadap kurva permintaan teh kemasan adalah...",
+      "options": [
+        "Kejadian (A) menggeser kurva permintaan ke kanan; Kejadian (B) menyebabkan pergerakan sepanjang kurva ke kiri atas",
+        "Kedua kejadian sama-sama menggeser kurva permintaan teh kemasan ke sebelah kanan",
+        "Kejadian (A) menyebabkan pergerakan sepanjang kurva permintaan ke kanan bawah (kuantitas diminta naik), sedangkan Kejadian (B) menggeser seluruh kurva permintaan ke kanan",
+        "Kejadian (A) menggeser kurva penawaran ke kiri; Kejadian (B) menyebabkan pergerakan sepanjang kurva permintaan ke kanan bawah",
+        "Kedua kejadian hanya menyebabkan pergerakan sepanjang kurva permintaan tanpa menggeser kurva"
+      ],
+      "answerIndex": 2,
+      "formulaHint": "Perubahan harga barang itu sendiri = pergerakan sepanjang kurva (movement along); perubahan pendapatan/selera/harga barang terkait = pergeseran kurva (shift).",
+      "solution": [
+        "Pada kejadian (A), yang berubah adalah harga teh kemasan itu sendiri (turun Rp6.000 -> Rp4.500), sehingga terjadi pergerakan sepanjang kurva permintaan (movement along demand curve) ke kanan bawah.",
+        "Pada kejadian (B), faktor yang berubah adalah faktor non-harga (pendapatan dan selera konsumen), sehingga pada setiap tingkat harga konsumen membeli lebih banyak dan kurva permintaan bergeser ke kanan."
+      ]
+    },
+    {
+      "id": "k10-cur-210",
+      "conceptKey": "g10:bab5:pergeseran-kurva-barang-substitusi-dan-komplementer",
+      "grade": 10,
+      "chapter": "Bab 5: Permintaan, Penawaran, Keseimbangan Pasar & Elastisitas",
+      "subchapter_code": "10.02.05",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas X Kemendikbudristek (Bab 5: Efek Harga Barang Terkait)",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Harga bahan bakar bensin melonjak tajam sebesar 35% akibat gejolak energi dunia. Dampak pergeseran kurva permintaan (ceteris paribus) yang paling tepat terjadi pada pasar mobil berbahan bakar bensin (barang komplementer) dan pasar sepeda motor listrik (barang substitusi) adalah...",
+      "media": {
+        "type": "table",
+        "title": "Dampak Kenaikan Harga Bensin +35% terhadap Pasar Barang Terkait",
+        "caption": "Amati hubungan komplementer dan substitusi terhadap kurva permintaan.",
+        "headers": [
+          "Pasar Terkait",
+          "Hubungan dengan Bensin",
+          "Arah Kurva Permintaan?"
+        ],
+        "rows": [
+          [
+            "Mobil Bensin Konvensional",
+            "Komplementer",
+            "Dicari"
+          ],
+          [
+            "Sepeda Motor Listrik",
+            "Substitusi Penggunaan",
+            "Dicari"
+          ]
+        ]
+      },
+      "options": [
+        "Kurva permintaan mobil bensin bergeser ke kanan; kurva permintaan motor listrik bergeser ke kiri",
+        "Kedua kurva permintaan bergeser ke kanan karena masyarakat tetap membutuhkan transportasi",
+        "Kedua pasar hanya mengalami pergerakan sepanjang kurva tanpa pergeseran kurva permintaan",
+        "Kurva permintaan mobil bensin bergeser ke kiri (turun), sedangkan kurva permintaan sepeda motor listrik bergeser ke kanan (naik)",
+        "Kurva penawaran mobil bensin bergeser ke kanan, sedangkan kurva penawaran motor listrik bergeser ke kiri"
+      ],
+      "answerIndex": 3,
+      "formulaHint": "Harga barang X naik -> Permintaan komplementernya turun (geser kiri), Permintaan substitusinya naik (geser kanan).",
+      "solution": [
+        "Mobil bensin bersifat komplementer dengan bensin: saat bensin jauh lebih mahal, biaya pemakaian mobil bensin meningkat sehingga permintaan mobil bensin turun (kurva D bergeser ke kiri).",
+        "Sebaliknya, motor listrik menjadi alternatif hemat (substitusi), sehingga permintaan motor listrik meningkat (kurva D bergeser ke kanan)."
+      ]
+    },
+    {
+      "id": "k10-cur-211",
+      "conceptKey": "g10:bab5:pergeseran-kurva-penawaran-teknologi-vs-biaya-input",
+      "grade": 10,
+      "chapter": "Bab 5: Permintaan, Penawaran, Keseimbangan Pasar & Elastisitas",
+      "subchapter_code": "10.02.05",
+      "sourceType": "adaptif_ai",
+      "sourceLabel": "Adaptif AI - Identifikasi Faktor Penggeser Kurva Penawaran",
+      "questionType": "pg",
+      "difficulty": 3,
+      "bloom_level": "C3",
+      "prompt": "Perhatikan lima peristiwa pada industri roti lokal berikut: (1) Harga tepung terigu impor naik 25%, (2) Ditemukan oven hemat energi yang memangkas biaya produksi per loyang, (3) Pemerintah memberi subsidi listrik bagi UMKM pangan, (4) Harga jual roti di etalase naik 10%, dan (5) Jumlah produsen roti baru bertambah pesat. Peristiwa yang menggeser kurva penawaran roti ke KANAN ditunjukkan oleh nomor...",
+      "options": [
+        "(1), (2), dan (3)",
+        "(1), (4), dan (5)",
+        "(2), (3), dan (4)",
+        "(1), (3), dan (5)",
+        "(2), (3), dan (5)"
+      ],
+      "answerIndex": 4,
+      "formulaHint": "Penawaran bergeser ke KANAN (naik) akibat inovasi teknologi hemat biaya, subsidi produksi, turunnya harga input, atau bertambahnya jumlah produsen.",
+      "solution": [
+        "(2) Inovasi teknologi oven hemat energi, (3) subsidi biaya listrik UMKM, dan (5) bertambahnya jumlah produsen semuanya meningkatkan kapasitas/kesediaan memasok -> kurva penawaran bergeser ke kanan.",
+        "(1) Kenaikan harga tepung menggeser penawaran ke kiri; (4) kenaikan harga roti itu sendiri hanya menimbulkan pergerakan sepanjang kurva penawaran."
+      ]
+    },
+    {
+      "id": "k10-cur-212",
+      "conceptKey": "g10:bab5:pergeseran-simultan-permintaan-kanan-penawaran-kiri",
+      "grade": 10,
+      "chapter": "Bab 5: Permintaan, Penawaran, Keseimbangan Pasar & Elastisitas",
+      "subchapter_code": "10.02.05",
+      "sourceType": "arsip_internet",
+      "sourceLabel": "Arsip UTBK-SNBT Ekonomi - Analisis Pergeseran Simultan Kurva D dan S",
+      "source_url": "https://snpmb.bppp.kemdikbud.go.id",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C5",
+      "prompt": "Menjelang hari raya, permintaan buah kurma melonjak tajam (kurva D bergeser ke kanan), namun pada saat bersamaan gangguan pelayaran internasional menaikkan ongkos kirim dan menurunkan pasokan kurma (kurva S bergeser ke kiri). Jika besarnya kedua pergeseran tersebut tidak diketahui secara pasti, kesimpulan yang PASTI benar mengenai titik keseimbangan baru adalah...",
+      "media": {
+        "type": "curve_supply_demand",
+        "title": "Pergeseran Simultan: Permintaan Naik & Penawaran Turun",
+        "caption": "Kedua guncangan mendorong harga ke arah yang sama, tetapi kuantitas berlawanan arah.",
+        "data": {
+          "xLabel": "Kuantitas Kurma (Q)",
+          "yLabel": "Harga (P)",
+          "shift": "supply_left",
+          "eq1Label": "E1",
+          "eq2Label": "E2 (P pasti naik)"
+        }
+      },
+      "options": [
+        "Harga keseimbangan PASTI naik, sedangkan kuantitas keseimbangan tidak dapat dipastikan (bisa naik, turun, atau tetap bergantung mana pergeseran yang lebih besar)",
+        "Kuantitas keseimbangan PASTI naik, sedangkan harga keseimbangan tidak dapat dipastikan arahnya",
+        "Harga keseimbangan PASTI turun dan kuantitas keseimbangan PASTI bertambah drastis",
+        "Harga keseimbangan maupun kuantitas keseimbangan keduanya PASTI tetap sama seperti sebelum hari raya",
+        "Harga keseimbangan tidak berubah, sedangkan kuantitas keseimbangan PASTI turun ke nol"
+      ],
+      "answerIndex": 0,
+      "formulaHint": "D kanan -> (P naik, Q naik); S kiri -> (P naik, Q turun). Efek searah pasti terjadi (P naik), efek berlawanan menjadi ambigu/tidak pasti (Q).",
+      "solution": [
+        "Pergeseran kurva D ke kanan mendorong P naik dan Q naik.",
+        "Pergeseran kurva S ke kiri mendorong P naik dan Q turun.",
+        "Karena kedua faktor mendorong harga ke atas, harga keseimbangan PASTI naik; sedangkan perubahan kuantitas (Q) saling meniadakan sehingga arahnya bergantung pada dominasi besar pergeseran D versus S."
+      ]
+    },
+    {
+      "id": "k10-cur-213",
+      "conceptKey": "g10:bab5:pergeseran-simultan-d-kanan-s-kanan-panen-dan-tren",
+      "grade": 10,
+      "chapter": "Bab 5: Permintaan, Penawaran, Keseimbangan Pasar & Elastisitas",
+      "subchapter_code": "10.02.05",
+      "sourceType": "adaptif_ai",
+      "sourceLabel": "Adaptif AI - Pergeseran Simultan Permintaan & Penawaran ke Kanan",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C5",
+      "prompt": "Pada pasar alpukat mentega terjadi dua peristiwa serentak: kampanye gizi di media sosial meningkatkan minat beli masyarakat (D bergeser ke kanan), sementara adopsi bibit unggul menghasilkan panen raya melimpah dengan pergeseran penawaran (S ke kanan) yang jauh lebih besar dibandingkan pergeseran permintaan. Efek akhir terhadap harga (Pe) dan kuantitas keseimbangan (Qe) alpukat adalah...",
+      "options": [
+        "Harga keseimbangan naik tajam dan kuantitas keseimbangan turun",
+        "Kuantitas keseimbangan PASTI meningkat, sedangkan harga keseimbangan cenderung turun karena lonjakan penawaran lebih dominan daripada kenaikan permintaan",
+        "Harga keseimbangan maupun kuantitas keseimbangan sama-sama turun",
+        "Kuantitas keseimbangan tetap sama karena permintaan dan penawaran bergerak searah",
+        "Harga keseimbangan naik tajam sementara kuantitas keseimbangan tidak berubah"
+      ],
+      "answerIndex": 1,
+      "formulaHint": "D kanan (P naik, Q naik) + S kanan dominan (P turun kuat, Q naik) -> Q pasti naik, P bersih turun.",
+      "solution": [
+        "Baik kenaikan permintaan maupun kenaikan penawaran sama-sama memperbesar volume transaksi sehingga kuantitas keseimbangan (Qe) PASTI meningkat.",
+        "Untuk harga, kenaikan permintaan menekan harga naik namun lonjakan penawaran yang jauh lebih besar menekan harga turun lebih kuat, sehingga hasil bersihnya harga keseimbangan (Pe) turun."
+      ]
+    },
+    {
+      "id": "k10-cur-214",
+      "conceptKey": "g10:bab5:ekspektasi-harga-masa-depan-penggeser-kurva",
+      "grade": 10,
+      "chapter": "Bab 5: Permintaan, Penawaran, Keseimbangan Pasar & Elastisitas",
+      "subchapter_code": "10.02.05",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas X Kemendikbudristek (Bab 5: Ekspektasi Harga & Kurva Pasar)",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Pemerintah mengumumkan secara resmi bahwa tarif cukai atas produk kertas kemasan tertentu akan naik signifikan mulai bulan depan. Pada minggu ini (sebelum tarif berlaku), konsumen perusahaan memborong stok lebih awal, sementara sebagian produsen menahan penjualan untuk menunggu harga bulan depan. Pergeseran kurva yang terjadi pada minggu ini adalah...",
+      "options": [
+        "Kurva permintaan bergeser ke kiri dan kurva penawaran bergeser ke kanan sehingga harga anjlok",
+        "Hanya terjadi pergerakan sepanjang kurva permintaan karena harga belum berubah",
+        "Kurva permintaan bergeser ke kanan dan kurva penawaran bergeser ke kiri, sehingga harga pasar mulai terdorong naik bahkan sebelum cukai resmi berlaku",
+        "Kurva permintaan maupun penawaran tidak berubah hingga tanggal pemberlakuan cukai tiba",
+        "Kurva penawaran bergeser ke kanan secara tajam karena produsen ingin menjual habis seluruh stok di harga murah"
+      ],
+      "answerIndex": 2,
+      "formulaHint": "Ekspektasi harga naik bulan depan -> Pembeli beli sekarang (D geser kanan), Penjual tahan stok sekarang (S geser kiri) -> Harga saat ini langsung terdorong naik.",
+      "solution": [
+        "Ekspektasi harga masa depan merupakan faktor non-harga yang menggeser kurva permintaan sekaligus kurva penawaran pada periode saat ini.",
+        "Konsumen mempercepat pembelian (D geser kanan) dan produsen menahan pasokan sementara (S geser kiri), sehingga tercipta tekanan kenaikan harga seketika."
+      ]
+    },
+    {
+      "id": "k10-cur-215",
+      "conceptKey": "g10:bab5:hitung-floor-price-gabah-surplus-dan-anggaran-bulog",
+      "grade": 10,
+      "chapter": "Bab 5: Permintaan, Penawaran, Keseimbangan Pasar & Elastisitas",
+      "subchapter_code": "10.02.04",
+      "sourceType": "arsip_internet",
+      "sourceLabel": "Arsip UTBK-SNBT Ekonomi - Analisis Harga Dasar (Floor Price) & Surplus",
+      "source_url": "https://snpmb.bppp.kemdikbud.go.id",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Pasar gabah kering di suatu daerah memiliki fungsi permintaan Qd = 900 - 0,05P dan fungsi penawaran Qs = -300 + 0,10P (P dalam Rupiah/kg; Q dalam kg). Untuk melindungi pendapatan petani saat panen raya, pemerintah menetapkan harga dasar (floor price) sebesar Rp9.000/kg dan menyerap seluruh kelebihan pasokan melalui Bulog. Berapakah kelebihan penawaran (surplus) yang terjadi dan anggaran pembelian yang dibutuhkan Bulog?",
+      "options": [
+        "Surplus 100 kg dengan anggaran pembelian Rp800.000",
+        "Shortage 150 kg dengan anggaran pembelian Rp1.350.000",
+        "Tidak terjadi surplus maupun shortage karena Rp9.000/kg berada di bawah keseimbangan",
+        "Surplus 150 kg (Qs = 600 kg vs Qd = 450 kg) dengan anggaran pembelian Bulog Rp1.350.000",
+        "Surplus 300 kg dengan anggaran pembelian Bulog Rp2.700.000"
+      ],
+      "answerIndex": 3,
+      "formulaHint": "Cek keseimbangan awal (Qd = Qs). Jika Pfloor > Pe (mengikat), Surplus = Qs(Pfloor) - Qd(Pfloor); Anggaran serapan = Surplus x Pfloor.",
+      "solution": [
+        "Cari keseimbangan awal: 900 - 0,05P = -300 + 0,10P -> 0,15P = 1.200 -> Pe = Rp8.000/kg, Qe = 500 kg.",
+        "Karena Pfloor Rp9.000 > Pe Rp8.000, kebijakan mengikat: Qd = 900 - 0,05(9.000) = 450 kg; Qs = -300 + 0,10(9.000) = 600 kg.",
+        "Kelebihan penawaran (surplus) = 600 - 450 = 150 kg. Anggaran pembelian Bulog = 150 kg x Rp9.000 = Rp1.350.000."
+      ]
+    },
+    {
+      "id": "k10-cur-216",
+      "conceptKey": "g10:bab5:hitung-ceiling-price-het-shortage-dan-pasar-gelap",
+      "grade": 10,
+      "chapter": "Bab 5: Permintaan, Penawaran, Keseimbangan Pasar & Elastisitas",
+      "subchapter_code": "10.02.04",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas X Kemendikbudristek (Bab 5: Dampak HET / Ceiling Price)",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C4",
+      "prompt": "Diketahui pasar minyak goreng curah memiliki fungsi Qd = 800 - 0,02P dan Qs = -100 + 0,04P (P dalam Rupiah/liter; Q dalam liter). Pemerintah menetapkan Harga Eceran Tertinggi (HET) sebesar Rp12.500/liter. Berapakah kekurangan pasokan (shortage) yang muncul dan harga maksimum yang bersedia dibayar konsumen di pasar gelap pada tingkat pasokan tersebut?",
+      "media": {
+        "type": "table",
+        "title": "Parameter Pasar Minyak Goreng Curah Saat Kebijakan HET",
+        "caption": "Fungsi pasar: Qd = 800 - 0,02P dan Qs = -100 + 0,04P.",
+        "headers": [
+          "Indikator",
+          "Nilai"
+        ],
+        "rows": [
+          [
+            "Harga Keseimbangan Pasar Bebas (Pe)",
+            "Rp15.000/liter (Qe = 500 liter)"
+          ],
+          [
+            "HET Pemerintah (Ceiling Price)",
+            "Rp12.500/liter"
+          ]
+        ]
+      },
+      "options": [
+        "Surplus 150 liter dengan harga pasar gelap Rp12.500/liter",
+        "Shortage 100 liter dengan harga pasar gelap Rp17.500/liter",
+        "Shortage 250 liter dengan harga pasar gelap Rp18.000/liter",
+        "Shortage 150 liter dengan harga pasar gelap maksimum Rp15.000/liter",
+        "Shortage 150 liter (Qd = 550 vs Qs = 400 liter) dengan harga pasar gelap maksimum Rp20.000/liter"
+      ],
+      "answerIndex": 4,
+      "formulaHint": "Pada Phet < Pe: Shortage = Qd(Phet) - Qs(Phet). Harga pasar gelap maksimum diperoleh dengan memasukkan Q = Qs(Phet) ke fungsi permintaan Qd.",
+      "solution": [
+        "Cek keseimbangan awal: 800 - 0,02P = -100 + 0,04P -> 0,06P = 900 -> Pe = Rp15.000, Qe = 500 liter.",
+        "Pada HET Rp12.500: Qd = 800 - 0,02(12.500) = 550 liter; Qs = -100 + 0,04(12.500) = 400 liter -> Shortage = 550 - 400 = 150 liter.",
+        "Pada pasokan terbatas Q = 400 liter, kesediaan membayar tertinggi (harga pasar gelap): 400 = 800 - 0,02P -> 0,02P = 400 -> P = Rp20.000/liter."
+      ]
+    },
+    {
+      "id": "k10-cur-217",
+      "conceptKey": "g10:bab5:analisis-ceiling-price-tidak-mengikat-non-binding",
+      "grade": 10,
+      "chapter": "Bab 5: Permintaan, Penawaran, Keseimbangan Pasar & Elastisitas",
+      "subchapter_code": "10.02.04",
+      "sourceType": "adaptif_ai",
+      "sourceLabel": "Adaptif AI - Evaluasi HET Mengikat vs Tidak Mengikat",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Suatu komoditas telur ayam memiliki fungsi permintaan Pd = 50 - 0,5Q dan fungsi penawaran Ps = 10 + 0,5Q (P dalam ribuan rupiah/kg). Apabila pemerintah menetapkan Harga Eceran Tertinggi (ceiling price) sebesar Rp35.000/kg, dampak riil yang terjadi di pasar adalah...",
+      "options": [
+        "Kebijakan HET tidak mengikat (non-binding) karena ditetapkan di atas harga keseimbangan Rp30.000/kg, sehingga transaksi tetap berlangsung pada Pe = Rp30.000/kg dan Qe = 40 kg tanpa kelangkaan",
+        "Terjadi kelangkaan (shortage) sebesar 10 kg karena penjual dilarang menjual di bawah Rp35.000/kg",
+        "Terjadi kelebihan penawaran (surplus) sebesar 20 kg karena harga pasar dipaksa naik ke Rp35.000/kg",
+        "Kuantitas transaksi turun dari 40 kg menjadi 30 kg akibat intervensi pemerintah",
+        "Pasar langsung runtuh dan muncul antrean panjang di seluruh agen telur"
+      ],
+      "answerIndex": 0,
+      "formulaHint": "Ceiling price hanya mengikat jika Phet < Pe; Floor price hanya mengikat jika Pfloor > Pe.",
+      "solution": [
+        "Cari keseimbangan pasar bebas: 50 - 0,5Q = 10 + 0,5Q -> Q = 40 kg; Pe = 50 - 0,5(40) = 30 (Rp30.000/kg).",
+        "HET Rp35.000/kg adalah batas atas maksimum, sedangkan harga pasar alami Rp30.000/kg sudah berada di bawah batas tersebut.",
+        "Maka HET bersifat tidak mengikat (non-binding) dan tidak mengubah harga maupun kuantitas keseimbangan."
+      ]
+    },
+    {
+      "id": "k10-cur-218",
+      "conceptKey": "g10:bab5:hitung-dwl-deadweight-loss-ceiling-price",
+      "grade": 10,
+      "chapter": "Bab 5: Permintaan, Penawaran, Keseimbangan Pasar & Elastisitas",
+      "subchapter_code": "10.02.04",
+      "sourceType": "arsip_internet",
+      "sourceLabel": "Arsip OSN Ekonomi SMA - Perhitungan Deadweight Loss Kebijakan HET",
+      "source_url": "https://pusatprestasinasional.kemdikbud.go.id",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C5",
+      "prompt": "Pada pasar komoditas pangan dengan Pd = 100 - Q dan Ps = 20 + Q (P dalam ribuan rupiah/kg), keseimbangan awal berada di Pe = Rp60.000 dan Qe = 40 kg. Pemerintah menetapkan HET mengikat pada Rp40.000/kg sehingga produsen hanya memasok 20 kg. Berapakah besarnya kerugian efisiensi pasar (Deadweight Loss / DWL) akibat hilangnya 20 kg transaksi tersebut?",
+      "options": [
+        "Rp200.000",
+        "Rp400.000",
+        "Rp800.000",
+        "Rp600.000",
+        "Rp1.200.000"
+      ],
+      "answerIndex": 1,
+      "formulaHint": "Pada Q = Qs(Phet) = 20, hitung Pd(20) dan Ps(20). DWL = 1/2 x (Pd - Ps) x (Qe - Qs).",
+      "solution": [
+        "Pada HET Rp40.000 (P = 40), kuantitas yang dipasok Qs = 40 - 20 = 20 kg.",
+        "Pada Q = 20 kg, nilai kesediaan bayar konsumen Pd = 100 - 20 = 80 (Rp80.000) dan biaya marjinal produsen Ps = 40 (Rp40.000).",
+        "Hitung luas segitiga DWL = 1/2 x (Rp80.000 - Rp40.000) x (40 - 20) = 1/2 x Rp40.000 x 20 = Rp400.000."
+      ]
+    },
+    {
+      "id": "k10-cur-219",
+      "conceptKey": "g10:bab5:evaluasi-dampak-upah-minimum-sebagai-floor-price",
+      "grade": 10,
+      "chapter": "Bab 5: Permintaan, Penawaran, Keseimbangan Pasar & Elastisitas",
+      "subchapter_code": "10.02.04",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas X Kemendikbudristek (Bab 5: Aplikasi Floor Price di Pasar Kerja)",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C5",
+      "prompt": "Penetapan Upah Minimum Provinsi (UMP) pada pasar tenaga kerja berketerampilan rendah secara teori ekonomi merupakan contoh penerapan kebijakan harga dasar (floor price). Jika UMP ditetapkan jauh di atas upah keseimbangan pasar kompetitif (ceteris paribus), konsekuensi yang perlu diantisipasi pemerintah adalah...",
+      "options": [
+        "Terjadi kekurangan pelamar kerja (shortage tenaga kerja) karena pekerja menolak bekerja pada upah lebih tinggi",
+        "Perusahaan akan merekrut tenaga kerja jauh lebih banyak daripada titik keseimbangan pasar",
+        "Timbul kelebihan penawaran tenaga kerja (surplus pelamar kerja / potensi pengangguran friksional-struktural) karena jumlah pencari kerja bertambah sementara penyerapan perusahaan menurun",
+        "Seluruh pekerja otomatis berpindah ke sektor pertanian tradisional tanpa memengaruhi biaya perusahaan",
+        "Upah minimum tidak pernah memengaruhi biaya produksi perusahaan padat karya"
+      ],
+      "answerIndex": 2,
+      "formulaHint": "UMP di atas upah keseimbangan = Floor Price mengikat di pasar tenaga kerja -> Qs tenaga kerja (pelamar) > Qd tenaga kerja (lowongan) = surplus tenaga kerja.",
+      "solution": [
+        "Sama seperti floor price di pasar barang, upah minimum di atas keseimbangan menarik lebih banyak orang melamar kerja (Qs naik), tetapi menaikkan biaya tenaga kerja sehingga perusahaan mengurangi jumlah perekrutan (Qd turun).",
+        "Selisih Qs > Qd memunculkan kelebihan penawaran tenaga kerja yang perlu diimbangi pelatihan produktivitas dan dukungan UMKM."
+      ]
+    },
+    {
+      "id": "k10-cur-220",
+      "conceptKey": "g10:bab3:biaya-hitung-bep-unit-dan-bep-rupiah-roti",
+      "grade": 10,
+      "chapter": "Bab 3: Perilaku Konsumen & Produsen dalam Kegiatan Ekonomi",
+      "subchapter_code": "10.03.02",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas X Kemendikbudristek (Bab 3: Titik Impas / Break-Even Point)",
+      "questionType": "pg",
+      "difficulty": 3,
+      "bloom_level": "C3",
+      "prompt": "Usaha bakery rumahan menanggung biaya tetap (FC) Rp18.000.000 per bulan untuk sewa kios dan penyusutan oven. Biaya variabel (VC) pembuatan setiap kotak roti sebesar Rp12.000 dan harga jualnya Rp20.000 per kotak. Berapakah titik impas dalam unit (BEP unit) dan dalam omzet penjualan (BEP rupiah) agar usaha tidak mengalami kerugian?",
+      "options": [
+        "BEP = 1.500 kotak dan BEP Rupiah = Rp30.000.000",
+        "BEP = 900 kotak dan BEP Rupiah = Rp18.000.000",
+        "BEP = 2.000 kotak dan BEP Rupiah = Rp40.000.000",
+        "BEP = 2.250 kotak dan BEP Rupiah = Rp45.000.000",
+        "BEP = 2.500 kotak dan BEP Rupiah = Rp50.000.000"
+      ],
+      "answerIndex": 3,
+      "formulaHint": "BEP Unit = FC / (P - AVC); BEP Rupiah = BEP Unit x P.",
+      "solution": [
+        "Hitung margin kontribusi per kotak: P - AVC = Rp20.000 - Rp12.000 = Rp8.000/kotak.",
+        "BEP Unit = Rp18.000.000 / Rp8.000 = 2.250 kotak roti.",
+        "BEP Rupiah = 2.250 kotak x Rp20.000 = Rp45.000.000 (pada titik ini TR = TC = Rp45.000.000 dan laba = Rp0)."
+      ]
+    },
+    {
+      "id": "k10-cur-221",
+      "conceptKey": "g10:bab3:biaya-hitung-volume-penjualan-target-laba-bep",
+      "grade": 10,
+      "chapter": "Bab 3: Perilaku Konsumen & Produsen dalam Kegiatan Ekonomi",
+      "subchapter_code": "10.03.02",
+      "sourceType": "adaptif_ai",
+      "sourceLabel": "Adaptif AI - Perencanaan Target Laba dengan Analisis BEP",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Produsen kaus sablon lokal memiliki biaya tetap Rp24.000.000/bulan, biaya variabel Rp35.000/potong, dan harga jual Rp65.000/potong. Jika manajemen menargetkan laba bersih sebesar Rp15.000.000 pada bulan depan, berapakah jumlah minimal kaus yang harus terjual?",
+      "options": [
+        "800 potong kaus",
+        "1.000 potong kaus",
+        "1.150 potong kaus",
+        "1.500 potong kaus",
+        "1.300 potong kaus"
+      ],
+      "answerIndex": 4,
+      "formulaHint": "Q Target Laba = (FC + Target Laba) / (P - AVC).",
+      "solution": [
+        "Margin kontribusi per potong kaus = Rp65.000 - Rp35.000 = Rp30.000.",
+        "Total kontribusi yang dibutuhkan untuk menutup biaya tetap plus laba = Rp24.000.000 + Rp15.000.000 = Rp39.000.000.",
+        "Jumlah kaus minimal = Rp39.000.000 / Rp30.000 = 1.300 potong (cek: TR Rp84,5 jt - VC Rp45,5 jt - FC Rp24 jt = Laba Rp15 jt)."
+      ]
+    },
+    {
+      "id": "k10-cur-222",
+      "conceptKey": "g10:bab3:biaya-hitung-mc-ac-afc-avc-dari-tabel-produksi",
+      "grade": 10,
+      "chapter": "Bab 3: Perilaku Konsumen & Produsen dalam Kegiatan Ekonomi",
+      "subchapter_code": "10.03.02",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas X Kemendikbudristek (Bab 3: Komponen Biaya Produksi)",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Tabel berikut menyajikan biaya produksi jangka pendek sebuah bengkel kerajinan kayu yang memiliki biaya tetap (FC) konstan Rp600.000. Pada tingkat output Q = 4 unit, nilai Biaya Marjinal (MC), Biaya Rata-rata (AC), Biaya Tetap Rata-rata (AFC), dan Biaya Variabel Rata-rata (AVC) secara berurutan adalah...",
+      "media": {
+        "type": "table",
+        "title": "Skedul Biaya Produksi Bengkel Kerajinan Kayu",
+        "caption": "Biaya tetap (FC) = Rp600.000 untuk seluruh tingkat output.",
+        "headers": [
+          "Output (Q)",
+          "Biaya Tetap (FC)",
+          "Biaya Variabel (VC)",
+          "Biaya Total (TC)"
+        ],
+        "rows": [
+          [
+            "3 unit",
+            "Rp600.000",
+            "Rp900.000",
+            "Rp1.500.000"
+          ],
+          [
+            "4 unit",
+            "Rp600.000",
+            "Rp1.200.000",
+            "Rp1.800.000"
+          ]
+        ]
+      },
+      "options": [
+        "MC = Rp300.000; AC = Rp450.000; AFC = Rp150.000; AVC = Rp300.000",
+        "MC = Rp450.000; AC = Rp300.000; AFC = Rp150.000; AVC = Rp300.000",
+        "MC = Rp300.000; AC = Rp500.000; AFC = Rp200.000; AVC = Rp300.000",
+        "MC = Rp600.000; AC = Rp450.000; AFC = Rp150.000; AVC = Rp225.000",
+        "MC = Rp300.000; AC = Rp450.000; AFC = Rp300.000; AVC = Rp150.000"
+      ],
+      "answerIndex": 0,
+      "formulaHint": "MC = delta TC / delta Q; AC = TC / Q; AFC = FC / Q; AVC = VC / Q (cek: AFC + AVC = AC).",
+      "solution": [
+        "MC pada Q = 4: (Rp1.800.000 - Rp1.500.000) / (4 - 3) = Rp300.000.",
+        "AC pada Q = 4: Rp1.800.000 / 4 = Rp450.000.",
+        "AFC pada Q = 4: Rp600.000 / 4 = Rp150.000; AVC pada Q = 4: Rp1.200.000 / 4 = Rp300.000 (cek: Rp150.000 + Rp300.000 = Rp450.000 = AC)."
+      ]
+    },
+    {
+      "id": "k10-cur-223",
+      "conceptKey": "g10:bab3:biaya-fungsi-tc-kuadrat-titik-minimum-ac-sama-mc",
+      "grade": 10,
+      "chapter": "Bab 3: Perilaku Konsumen & Produsen dalam Kegiatan Ekonomi",
+      "subchapter_code": "10.03.02",
+      "sourceType": "arsip_internet",
+      "sourceLabel": "Arsip OSN Ekonomi SMA - Hubungan Kurva MC Memotong AC Minimum",
+      "source_url": "https://pusatprestasinasional.kemdikbud.go.id",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C4",
+      "prompt": "Suatu pabrik komponen elektronik memiliki fungsi biaya total TC = 800 + 20Q + 2Q² (dalam ribuan rupiah). Pada tingkat output berapakah biaya rata-rata (AC) mencapai titik minimum, dan berapakah besar biaya rata-rata minimum tersebut?",
+      "options": [
+        "Q = 10 unit dengan AC minimum Rp120.000",
+        "Q = 20 unit dengan AC minimum Rp100.000 (tepat saat MC memotong AC di titik terendahnya)",
+        "Q = 25 unit dengan AC minimum Rp102.000",
+        "Q = 40 unit dengan AC minimum Rp120.000",
+        "Q = 20 unit dengan AC minimum Rp80.000"
+      ],
+      "answerIndex": 1,
+      "formulaHint": "AC = TC / Q = 800/Q + 20 + 2Q; MC = 20 + 4Q. Titik AC minimum selalu tercapai ketika AC = MC.",
+      "solution": [
+        "Susun fungsi AC = TC / Q = 800/Q + 20 + 2Q dan turunan fungsi MC = 20 + 4Q.",
+        "Syarat AC minimum (AC = MC): 800/Q + 20 + 2Q = 20 + 4Q -> 800/Q = 2Q -> Q² = 400 -> Q = 20 unit.",
+        "Substitusi Q = 20 ke AC: 800/20 + 20 + 2(20) = 40 + 20 + 40 = 100 (Rp100.000/unit). Cek MC(20) = 20 + 80 = 100."
+      ]
+    },
+    {
+      "id": "k10-cur-224",
+      "conceptKey": "g10:bab3:biaya-keputusan-shut-down-point-harga-vs-avc",
+      "grade": 10,
+      "chapter": "Bab 3: Perilaku Konsumen & Produsen dalam Kegiatan Ekonomi",
+      "subchapter_code": "10.03.02",
+      "sourceType": "adaptif_ai",
+      "sourceLabel": "Adaptif AI - Evaluasi Keputusan Lanjut Produksi vs Tutup Usaha (Shut-Down Point)",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C5",
+      "prompt": "Sebuah kedai mi memproduksi 500 mangkuk per minggu dengan biaya tetap (FC) Rp4.000.000 dan biaya variabel total (VC) Rp7.500.000 (sehingga AVC = Rp15.000 dan AC = Rp23.000). Akibat persaingan ketat sementara, harga pasar turun menjadi Rp18.000/mangkuk. Keputusan jangka pendek yang paling rasional secara ekonomi bagi pemilik kedai adalah...",
+      "options": [
+        "Segera menutup kedai sementara karena harga Rp18.000 berada di bawah AC Rp23.000 sehingga menutup usaha meniadakan seluruh kerugian",
+        "Menaikkan harga sepihak ke Rp25.000 meski seluruh pelanggan berpindah ke pesaing",
+        "Tetap beroperasi sementara karena harga Rp18.000 masih di atas AVC Rp15.000 (menyumbang Rp1.500.000 untuk menutup sebagian biaya tetap, sehingga rugi Rp2.500.000 lebih kecil daripada rugi tutup Rp4.000.000)",
+        "Memproduksi nol mangkuk agar biaya tetap Rp4.000.000 otomatis hilang menjadi Rp0",
+        "Menambah utang konsumtif tanpa menghitung perbandingan harga terhadap AVC"
+      ],
+      "answerIndex": 2,
+      "formulaHint": "Aturan jangka pendek: jika AVC < P < AC, tetap beroperasi karena rugi operasi lebih kecil daripada rugi tutup (-FC). Tutup hanya bila P < AVC.",
+      "solution": [
+        "Jika tetap beroperasi: TR = 500 x Rp18.000 = Rp9.000.000; TC = Rp4.000.000 + Rp7.500.000 = Rp11.500.000 -> Rugi = Rp2.500.000.",
+        "Jika langsung tutup: TR = Rp0 dan VC = Rp0, tetapi sewa/biaya tetap FC Rp4.000.000 tetap harus dibayar -> Rugi = Rp4.000.000.",
+        "Karena P (Rp18.000) > AVC (Rp15.000), tetap beroperasi meminimalkan kerugian jangka pendek sebesar Rp1.500.000."
+      ]
+    },
+    {
+      "id": "k10-cur-225",
+      "conceptKey": "g10:bab3:biaya-karakteristik-kurva-afc-menurun-asimtotis",
+      "grade": 10,
+      "chapter": "Bab 3: Perilaku Konsumen & Produsen dalam Kegiatan Ekonomi",
+      "subchapter_code": "10.03.02",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas X Kemendikbudristek (Bab 3: Bentuk Geometri Kurva Biaya)",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Saat volume produksi bertambah terus-menerus dalam jangka pendek, kurva Biaya Tetap Rata-rata (AFC) selalu bergerak turun dari kiri atas ke kanan bawah mendekati sumbu horizontal namun tidak pernah menyentuh nol. Implikasi geometris dari perilaku AFC tersebut terhadap jarak vertikal antara kurva AC dan kurva AVC adalah...",
+      "options": [
+        "Jarak vertikal antara kurva AC dan AVC semakin melebar seiring bertambahnya output Q",
+        "Kurva AC akan memotong dan berada di bawah kurva AVC pada tingkat produksi sangat tinggi",
+        "Kurva AC dan kurva AVC selalu sejajar dengan jarak tetap sepanjang seluruh tingkat produksi",
+        "Jarak vertikal antara kurva AC dan AVC semakin menyempit (mendekat) seiring meningkatnya Q, karena selisih AC - AVC tepat sama dengan AFC yang terus mengecil",
+        "Kurva AFC berbentuk huruf U persis seperti kurva MC dan kurva AVC"
+      ],
+      "answerIndex": 3,
+      "formulaHint": "AC = AVC + AFC -> Selisih vertikal AC - AVC = AFC = FC / Q. Semakin besar Q, AFC makin kecil (mendekati 0).",
+      "solution": [
+        "Karena FC bernilai tetap, pembagian AFC = FC / Q menghasilkan angka yang terus mengecil saat Q meningkat (spreading overhead), tetapi tidak pernah nol selama FC > 0.",
+        "Akibatnya, selisih vertikal AC - AVC (= AFC) terus menyempit dan kurva AC makin mendekati kurva AVC di sisi kanan grafik."
+      ]
+    },
+    {
+      "id": "k10-cur-226",
+      "conceptKey": "g10:bab3:produsen-hitung-garis-isocost-dan-slope-input",
+      "grade": 10,
+      "chapter": "Bab 3: Perilaku Konsumen & Produsen dalam Kegiatan Ekonomi",
+      "subchapter_code": "10.03.05",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas X Kemendikbudristek (Bab 3: Garis Anggaran Produksi / Isocost)",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Suatu pabrik garmen memiliki anggaran produksi (C) sebesar Rp12.000.000 per minggu untuk menyewa tenaga kerja (L) dengan upah w = Rp600.000/orang dan mesin jahit otomatis (K) dengan biaya sewa r = Rp1.500.000/unit. Jika sumbu horizontal adalah L dan sumbu vertikal adalah K, berapakah titik potong maksimum L, titik potong maksimum K, serta kemiringan absolut (slope) garis isocost tersebut?",
+      "options": [
+        "Maksimum L = 8 orang, maksimum K = 20 unit, dan slope absolut = 2,5",
+        "Maksimum L = 20 orang, maksimum K = 10 unit, dan slope absolut = 0,5",
+        "Maksimum L = 15 orang, maksimum K = 8 unit, dan slope absolut = 0,53",
+        "Maksimum L = 20 orang, maksimum K = 8 unit, dan slope absolut = 2,5",
+        "Maksimum L = 20 orang, maksimum K = 8 unit, dan slope absolut (w/r) = 0,4"
+      ],
+      "answerIndex": 4,
+      "formulaHint": "Persamaan Isocost: C = wL + rK. Maks L = C/w; Maks K = C/r; Slope absolut = w/r (sekaligus = Maks K / Maks L).",
+      "solution": [
+        "Titik potong sumbu horizontal (saat K = 0): L maks = Rp12.000.000 / Rp600.000 = 20 tenaga kerja.",
+        "Titik potong sumbu vertikal (saat L = 0): K maks = Rp12.000.000 / Rp1.500.000 = 8 unit mesin.",
+        "Kemiringan absolut garis isocost = w / r = Rp600.000 / Rp1.500.000 = 0,4 (artinya menambah 1 tenaga kerja mengorbankan 0,4 unit sewa mesin)."
+      ]
+    },
+    {
+      "id": "k10-cur-227",
+      "conceptKey": "g10:bab3:produsen-keseimbangan-least-cost-combination-realokasi",
+      "grade": 10,
+      "chapter": "Bab 3: Perilaku Konsumen & Produsen dalam Kegiatan Ekonomi",
+      "subchapter_code": "10.03.05",
+      "sourceType": "arsip_internet",
+      "sourceLabel": "Arsip OSN Ekonomi SMA - Kombinasi Input Biaya Minimum (Least-Cost Combination)",
+      "source_url": "https://pusatprestasinasional.kemdikbud.go.id",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C5",
+      "prompt": "Pada proses produksi keramik diketahui Produk Marjinal Tenaga Kerja (MPL) = 30 unit dengan upah w = Rp150.000, sedangkan Produk Marjinal Mesin (MPK) = 60 unit dengan biaya sewa r = Rp600.000. Berdasarkan syarat keseimbangan produsen (least-cost combination), apakah kombinasi input saat ini sudah efisien dan langkah realokasi apa yang harus diambil?",
+      "media": {
+        "type": "table",
+        "title": "Perbandingan Produktivitas Marjinal per Rupiah Input",
+        "caption": "Bandingkan rasio MPL/w terhadap MPK/r untuk mencapai efisiensi biaya.",
+        "headers": [
+          "Input",
+          "Produk Marjinal (MP)",
+          "Harga Input",
+          "Output per Rp10.000"
+        ],
+        "rows": [
+          [
+            "Tenaga Kerja (L)",
+            "30 unit",
+            "Rp150.000",
+            "2 unit"
+          ],
+          [
+            "Mesin (K)",
+            "60 unit",
+            "Rp600.000",
+            "1 unit"
+          ]
+        ]
+      },
+      "options": [
+        "Belum efisien karena MPL/w (2 unit per Rp10.000) > MPK/r (1 unit per Rp10.000); perusahaan harus menambah penggunaan tenaga kerja (L) dan mengurangi mesin (K) sampai MPL/w = MPK/r",
+        "Sudah efisien optimal karena MPK (60 unit) lebih besar dua kali lipat daripada MPL (30 unit)",
+        "Belum efisien; perusahaan harus menambah mesin (K) dan mengurangi tenaga kerja (L) karena mesin menghasilkan 60 unit",
+        "Sudah efisien optimal karena rasio harga mesin terhadap upah adalah 4 berbanding 1",
+        "Belum efisien; perusahaan wajib menghentikan seluruh penggunaan mesin dan tenaga kerja secara bersamaan"
+      ],
+      "answerIndex": 0,
+      "formulaHint": "Keseimbangan produsen (persinggungan isoquant-isocost): MPL / w = MPK / r. Jika MPL / w > MPK / r, setiap rupiah pada L lebih produktif -> tambah L, kurangi K.",
+      "solution": [
+        "Hitung efisiensi per Rp10.000: tenaga kerja menghasilkan 30 / 15 = 2 unit, sedangkan mesin hanya menghasilkan 60 / 60 = 1 unit.",
+        "Karena MPL / w > MPK / r, pengalihan anggaran dari mesin (K) ke tenaga kerja (L) akan menghasilkan output lebih banyak dengan anggaran yang sama.",
+        "Realokasi terus dilakukan (MPL perlahan turun, MPK naik) hingga tercapai keseimbangan MPL / w = MPK / r."
+      ]
+    },
+    {
+      "id": "k10-cur-228",
+      "conceptKey": "g10:bab3:produsen-tabel-law-of-diminishing-returns-tahap-ii",
+      "grade": 10,
+      "chapter": "Bab 3: Perilaku Konsumen & Produsen dalam Kegiatan Ekonomi",
+      "subchapter_code": "10.03.05",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas X Kemendikbudristek (Bab 3: Law of Diminishing Returns)",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Tabel berikut menunjukkan Total Produk (TP) lahan pertanian tetap seiring penambahan jumlah pekerja (L). Pada pekerja ke berapakah Hukum Tambahan Hasil yang Semakin Berkurang (Law of Diminishing Returns) mulai berlaku, serta rentang jumlah pekerja manakah yang merupakan Tahap II (daerah produksi rasional)?",
+      "media": {
+        "type": "table",
+        "title": "Hubungan Jumlah Pekerja (L) dan Total Produk (TP)",
+        "caption": "Hitung Produk Marjinal (MP = delta TP / delta L) dan Produk Rata-rata (AP = TP / L).",
+        "headers": [
+          "Pekerja (L)",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7"
+        ],
+        "rows": [
+          [
+            "Total Produk (TP)",
+            "15",
+            "36",
+            "60",
+            "76",
+            "85",
+            "85",
+            "80"
+          ]
+        ]
+      },
+      "options": [
+        "LDR mulai berlaku pada pekerja ke-6; daerah produksi rasional Tahap II berada pada 1 sampai 3 pekerja",
+        "LDR mulai berlaku pada pekerja ke-4 (MP turun dari 24 menjadi 16); daerah produksi rasional Tahap II berada pada rentang 3 hingga 6 pekerja (AP maksimum hingga MP = 0)",
+        "LDR mulai berlaku pada pekerja ke-2; daerah produksi rasional berada pada pekerja ke-7 karena jumlah tenaga kerja terbanyak",
+        "LDR mulai berlaku pada pekerja ke-7 karena baru saat itulah TP menurun ke 80 unit",
+        "LDR tidak terjadi pada tabel ini karena TP terus bernilai positif hingga pekerja ke-7"
+      ],
+      "answerIndex": 1,
+      "formulaHint": "LDR mulai bekerja tepat saat MP mulai menurun (meski masih positif). Tahap II (rasional) dimulai dari AP maksimum (AP = MP) hingga TP maksimum (MP = 0).",
+      "solution": [
+        "Hitung MP tiap pekerja: L1 = 15, L2 = 21, L3 = 24 (puncak MP), L4 = 16, L5 = 9, L6 = 0 (TP maksimum 85), L7 = -5.",
+        "MP mulai menurun pada pekerja ke-4 (24 -> 16), sehingga Law of Diminishing Returns mulai berlaku di pekerja ke-4.",
+        "AP mencapai maksimum di L = 3 (60/3 = 20) dan MP = 0 di L = 6, sehingga Tahap II (daerah produksi rasional) adalah L = 3 sampai L = 6 pekerja."
+      ]
+    },
+    {
+      "id": "k10-cur-229",
+      "conceptKey": "g10:bab3:produsen-hitung-mrts-substitusi-modal-tenaga-kerja",
+      "grade": 10,
+      "chapter": "Bab 3: Perilaku Konsumen & Produsen dalam Kegiatan Ekonomi",
+      "subchapter_code": "10.03.05",
+      "sourceType": "adaptif_ai",
+      "sourceLabel": "Adaptif AI - Perhitungan Marginal Rate of Technical Substitution (MRTS)",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Sepanjang satu kurva isoquant yang menghasilkan tepat 500 unit produk, pabrik mengubah kombinasi input dari titik P (4 tenaga kerja; 18 unit mesin) ke titik Q (7 tenaga kerja; 9 unit mesin). Berapakah nilai Marginal Rate of Technical Substitution tenaga kerja terhadap modal (MRTS L,K) dan apa maknanya?",
+      "options": [
+        "MRTS = 0,33; artinya menambah 1 mesin dapat menggantikan 3 tenaga kerja tanpa mengubah output",
+        "MRTS = 9; artinya menambah 1 tenaga kerja menggantikan 9 unit mesin sekaligus",
+        "MRTS = 3; artinya setiap penambahan 1 tenaga kerja mampu menggantikan 3 unit mesin sambil mempertahankan output tetap 500 unit",
+        "MRTS = 2,25; artinya total output meningkat sebesar 2,25 kali lipat",
+        "MRTS = 6; artinya rasio biaya sewa mesin terhadap upah pasti 6 berbanding 1"
+      ],
+      "answerIndex": 2,
+      "formulaHint": "MRTS L,K = |delta K / delta L| sepanjang kurva isoquant yang sama (output tetap).",
+      "solution": [
+        "Hitung perubahan modal: delta K = 9 - 18 = -9 unit mesin.",
+        "Hitung perubahan tenaga kerja: delta L = 7 - 4 = +3 orang.",
+        "MRTS L,K = |-9 / 3| = 3, bermakna rata-rata 1 tambahan tenaga kerja dapat mensubstitusi 3 unit mesin tanpa mengurangi total output 500 unit."
+      ]
+    },
+    {
+      "id": "k10-cur-230",
+      "conceptKey": "g10:bab3:produsen-sifat-kurva-isoquant-cembung-tidak-berpotongan",
+      "grade": 10,
+      "chapter": "Bab 3: Perilaku Konsumen & Produsen dalam Kegiatan Ekonomi",
+      "subchapter_code": "10.03.05",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas X Kemendikbudristek (Bab 3: Karakteristik Kurva Isoquant)",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C5",
+      "prompt": "Dalam analisis produksi jangka panjang, dua kurva isoquant yang mewakili tingkat output berbeda (misalnya Q = 200 unit dan Q = 350 unit) mustahil saling berpotongan dan umumnya berbentuk cembung ke arah titik asal (convex to the origin). Alasan ekonomi di balik kedua sifat tersebut adalah...",
+      "options": [
+        "Dua isoquant tidak berpotongan karena harga input selalu nol, dan cembung karena modal dan tenaga kerja tidak dapat saling menggantikan sama sekali",
+        "Isoquant cembung menunjukkan bahwa semakin banyak tenaga kerja ditambah, semakin banyak mesin yang bisa digantikan oleh setiap pekerja baru",
+        "Isoquant yang semakin dekat ke titik asal selalu menunjukkan volume output produksi yang lebih besar",
+        "Berpotongan berarti satu kombinasi input identik menghasilkan dua output maksimum berbeda (kontradiksi efisiensi teknis), sedangkan bentuk cembung mencerminkan MRTS yang semakin menurun saat substitusi input makin sulit",
+        "Bentuk cembung terjadi karena biaya tetap perusahaan terus berubah setiap hari dalam jangka pendek"
+      ],
+      "answerIndex": 3,
+      "formulaHint": "Sifat isoquant: (1) makin ke kanan atas Q makin besar, (2) tidak saling berpotongan (konsistensi efisiensi teknis), (3) cembung ke origin (diminishing MRTS).",
+      "solution": [
+        "Jika isoquant Q = 200 dan Q = 350 berpotongan di satu titik (L0, K0), kombinasi input persis sama akan menghasilkan 200 sekaligus 350 unit output maksimum, yang kontradiktif secara logis.",
+        "Bentuk cembung mencerminkan diminishing MRTS: tenaga kerja dan modal bukan substitusi sempurna, sehingga semakin sedikit mesin tersisa, semakin banyak tenaga kerja dibutuhkan untuk menggantikan 1 unit mesin lagi."
+      ]
+    },
+    {
+      "id": "k10-cur-231",
+      "conceptKey": "g10:bab1:ekonomi-positif-vs-normatif-pernyataan-kebijakan",
+      "grade": 10,
+      "chapter": "Bab 1: Konsep Dasar Ilmu Ekonomi",
+      "subchapter_code": "10.01.04",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas X Kemendikbudristek (Bab 1: Ekonomi Positif & Normatif)",
+      "questionType": "pg",
+      "difficulty": 3,
+      "bloom_level": "C3",
+      "prompt": "Perhatikan dua pernyataan berikut: (1) \"Kenaikan tarif PPN sebesar 1% menurunkan daya beli rumah tangga berpendapatan menengah ke bawah sebesar 0,4% menurut data survei BPS\", dan (2) \"Pemerintah seharusnya membebaskan PPN seluruh bahan pangan pokok demi keadilan sosial bagi masyarakat kecil\". Klasifikasi kedua pernyataan tersebut dalam ilmu ekonomi adalah...",
+      "options": [
+        "Keduanya merupakan pernyataan ekonomi positif karena sama-sama membahas pajak PPN",
+        "Pernyataan (1) ekonomi normatif; Pernyataan (2) ekonomi positif",
+        "Keduanya merupakan pernyataan ekonomi normatif karena mengandung istilah pemerintah dan masyarakat",
+        "Pernyataan (1) ekonomi deskriptif murni tanpa teori; Pernyataan (2) ekonomi mikro matematis",
+        "Pernyataan (1) ekonomi positif karena objektif dan dapat diuji dengan data empiris; Pernyataan (2) ekonomi normatif karena memuat pertimbangan nilai tentang apa yang seharusnya dilakukan"
+      ],
+      "answerIndex": 4,
+      "formulaHint": "Ekonomi Positif = fakta sebab-akibat objektif (\"apa yang terjadi\", dapat diuji data); Ekonomi Normatif = opini nilai/rekomendasi (\"apa yang seharusnya\").",
+      "solution": [
+        "Pernyataan (1) menjelaskan hubungan sebab-akibat yang dapat diverifikasi benar atau salahnya menggunakan data statistik BPS -> Ekonomi Positif.",
+        "Pernyataan (2) memuat penilaian etis (\"seharusnya\", \"demi keadilan sosial\") yang bersifat preskriptif -> Ekonomi Normatif."
+      ]
+    },
+    {
+      "id": "k10-cur-232",
+      "conceptKey": "g10:bab1:cabang-ilmu-ekonomi-deskriptif-teori-terapan",
+      "grade": 10,
+      "chapter": "Bab 1: Konsep Dasar Ilmu Ekonomi",
+      "subchapter_code": "10.01.04",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas X Kemendikbudristek (Bab 1: Pembagian Ilmu Ekonomi)",
+      "questionType": "pg",
+      "difficulty": 2,
+      "bloom_level": "C2",
+      "prompt": "Badan Pusat Statistik (BPS) memublikasikan tabel data inflasi bulanan dan angka pengangguran terbuka di 38 provinsi Indonesia tanpa menyusun model sebab-akibat atau rekomendasi kebijakan. Kegiatan pengumpulan dan pemaparan fakta ekonomi aktual tersebut termasuk cabang...",
+      "options": [
+        "Ilmu Ekonomi Deskriptif",
+        "Ilmu Ekonomi Teori Mikro",
+        "Ilmu Ekonomi Terapan",
+        "Ilmu Ekonomi Moneter Normatif",
+        "Ilmu Ekonomi Syariah Terapan"
+      ],
+      "answerIndex": 0,
+      "formulaHint": "Pembagian ilmu ekonomi: Deskriptif (pemaparan fakta/data), Teori (model/hukum Mikro & Makro), Terapan (penerapan teori untuk solusi praktis kebijakan/manajemen).",
+      "solution": [
+        "Ilmu Ekonomi Deskriptif bertugas mengumpulkan, menggambarkan, dan menyajikan fakta serta data statistik fenomena ekonomi sebagaimana adanya (contoh: laporan data BPS).",
+        "Sementara Ekonomi Teori merumuskan hubungan sebab-akibat (hukum permintaan, teori inflasi) dan Ekonomi Terapan memakai teori tersebut untuk merumuskan solusi nyata."
+      ]
+    },
+    {
+      "id": "k10-cur-233",
+      "conceptKey": "g10:bab1:klasifikasi-ruang-lingkup-mikro-vs-makro-ekonomi",
+      "grade": 10,
+      "chapter": "Bab 1: Konsep Dasar Ilmu Ekonomi",
+      "subchapter_code": "10.01.04",
+      "sourceType": "adaptif_ai",
+      "sourceLabel": "Adaptif AI - Pemilahan Analisis Ekonomi Mikro vs Makro",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Cermati lima topik kajian ekonomi berikut: (1) Strategi penetapan harga tiket oleh maskapai domestik, (2) Laju inflasi tahunan nasional dan suku bunga BI-Rate, (3) Efisiensi penggunaan mesin pada pabrik tekstil, (4) Pertumbuhan PDB riil dan defisit APBN, serta (5) Perilaku konsumen memilih kuota internet. Topik yang termasuk kajian EKONOMI MIKRO ditunjukkan oleh nomor...",
+      "options": [
+        "(2), (4), dan (5)",
+        "(1), (3), dan (5)",
+        "(1), (2), dan (4)",
+        "(2), (3), dan (4)",
+        "(1), (2), dan (3)"
+      ],
+      "answerIndex": 1,
+      "formulaHint": "Ekonomi Mikro = unit individual (konsumen, perusahaan, pasar komoditas tertentu); Ekonomi Makro = agregat nasional (PDB, inflasi, pengangguran, APBN, BI-Rate).",
+      "solution": [
+        "Topik (1) penetapan harga maskapai, (3) efisiensi pabrik tekstil, dan (5) pilihan konsumen kuota internet menganalisis keputusan pelaku individu dan pasar spesifik -> Ekonomi Mikro.",
+        "Topik (2) inflasi nasional & BI-Rate serta (4) PDB riil & APBN adalah variabel agregat perekonomian keseluruhan -> Ekonomi Makro."
+      ]
+    },
+    {
+      "id": "k10-cur-234",
+      "conceptKey": "g10:bab4:pasar-faktor-permintaan-turunan-derived-demand",
+      "grade": 10,
+      "chapter": "Bab 4: Pelaku Ekonomi & Circular Flow Diagram",
+      "subchapter_code": "10.03.06",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas X Kemendikbudristek (Bab 4: Karakteristik Pasar Input)",
+      "questionType": "pg",
+      "difficulty": 3,
+      "bloom_level": "C3",
+      "prompt": "Ketika permintaan masyarakat terhadap mobil listrik meningkat pesat, permintaan pabrik otomotif terhadap insinyur baterai dan logam nikel turut melonjak tajam. Mengapa permintaan di pasar faktor produksi disebut sebagai permintaan turunan (derived demand)?",
+      "options": [
+        "Karena harga faktor produksi selalu ditentukan turun-temurun oleh pemerintah daerah",
+        "Karena permintaan tenaga kerja dan bahan baku selalu menurun setiap kali output barang jadi bertambah",
+        "Karena permintaan terhadap input produksi tidak muncul untuk dikonsumsi langsung, melainkan diturunkan dari permintaan konsumen atas barang dan jasa akhir yang dihasilkannya",
+        "Karena seluruh faktor produksi hanya dimiliki oleh rumah tangga luar negeri",
+        "Karena kurva permintaan faktor produksi selalu berbentuk garis horizontal sejajar sumbu kuantitas"
+      ],
+      "answerIndex": 2,
+      "formulaHint": "Derived Demand = permintaan atas faktor produksi (L, K, bahan baku) bergantung pada permintaan atas output akhir yang diproduksinya.",
+      "solution": [
+        "Perusahaan tidak merekrut insinyur atau membeli nikel untuk kepuasan konsumsi pribadi, melainkan karena produk akhir (mobil listrik) laku diminta konsumen.",
+        "Jika permintaan mobil listrik naik, permintaan input ikut naik (dan sebaliknya). Sifat ketergantungan inilah yang dinamakan derived demand."
+      ]
+    },
+    {
+      "id": "k10-cur-235",
+      "conceptKey": "g10:bab4:pasar-faktor-modal-hitung-bunga-riil-fisher",
+      "grade": 10,
+      "chapter": "Bab 4: Pelaku Ekonomi & Circular Flow Diagram",
+      "subchapter_code": "10.03.06",
+      "sourceType": "arsip_internet",
+      "sourceLabel": "Arsip UTBK-SNBT Ekonomi - Balas Jasa Modal (Suku Bunga Nominal vs Riil)",
+      "source_url": "https://snpmb.bppp.kemdikbud.go.id",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Di pasar faktor modal, pemilik dana menerima balas jasa berupa bunga. Apabila suku bunga nominal pinjaman modal usaha adalah 9,5% per tahun sementara tingkat inflasi pada tahun yang sama tercatat 3,5%, berapakah suku bunga riil (berdasarkan pendekatan persamaan Fisher) dan apa maknanya bagi pemilik modal?",
+      "options": [
+        "Suku bunga riil 13,0%; daya beli imbal hasil pemilik modal naik melebihi bunga nominal",
+        "Suku bunga riil 3,5%; seluruh imbal hasil pemilik modal habis tergerus inflasi",
+        "Suku bunga riil 9,5%; inflasi tidak memengaruhi nilai riil balas jasa modal sama sekali",
+        "Suku bunga riil 6,0%; daya beli riil imbal hasil yang benar-benar dinikmati pemilik modal tumbuh sebesar 6,0% setelah dikurangi laju inflasi",
+        "Suku bunga riil -6,0%; pemilik modal mengalami kerugian daya beli sebesar 6,0% per tahun"
+      ],
+      "answerIndex": 3,
+      "formulaHint": "Pendekatan Fisher: Suku Bunga Riil = Suku Bunga Nominal - Tingkat Inflasi.",
+      "solution": [
+        "Gunakan persamaan Fisher sederhana: Bunga Riil = Bunga Nominal - Inflasi = 9,5% - 3,5% = 6,0%.",
+        "Angka 6,0% menunjukkan tambahan daya beli bersih (riil) yang sesungguhnya diterima pemilik modal setelah memperhitungkan kenaikan harga umum (inflasi)."
+      ]
+    },
+    {
+      "id": "k10-cur-236",
+      "conceptKey": "g10:bab4:pasar-faktor-kerja-hitung-vmpl-dan-tambahan-laba",
+      "grade": 10,
+      "chapter": "Bab 4: Pelaku Ekonomi & Circular Flow Diagram",
+      "subchapter_code": "10.03.06",
+      "sourceType": "adaptif_ai",
+      "sourceLabel": "Adaptif AI - Perhitungan Nilai Produk Marjinal Tenaga Kerja (VMPL)",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Usaha konveksi tas menjual produknya di pasar kompetitif seharga Rp40.000/buah. Merekrut satu penjahit tambahan meningkatkan output harian sebanyak 6 tas (MPL = 6 tas/hari) dengan upah harian pasar sebesar Rp200.000. Berapakah Nilai Produk Marjinal Tenaga Kerja (VMPL) penjahit tersebut dan dampaknya terhadap laba harian usaha?",
+      "options": [
+        "VMPL = Rp200.000; merekrut penjahit tersebut tidak mengubah laba harian usaha",
+        "VMPL = Rp160.000; merekrut penjahit tersebut menurunkan laba harian sebesar Rp40.000",
+        "VMPL = Rp240.000; merekrut penjahit tersebut menurunkan laba harian sebesar Rp40.000",
+        "VMPL = Rp300.000; merekrut penjahit tersebut menambah laba harian sebesar Rp100.000",
+        "VMPL = Rp240.000; merekrut penjahit tersebut layak dilakukan karena menambah laba bersih harian sebesar Rp40.000"
+      ],
+      "answerIndex": 4,
+      "formulaHint": "VMPL = MPL x Harga Jual (P); Tambahan Laba = VMPL - Upah (w).",
+      "solution": [
+        "Hitung Nilai Produk Marjinal Tenaga Kerja: VMPL = 6 tas x Rp40.000 = Rp240.000/hari.",
+        "Bandingkan VMPL dengan upah harian: Rp240.000 - Rp200.000 = +Rp40.000/hari.",
+        "Karena VMPL > upah, perekrutan penjahit tersebut secara rasional menambah keuntungan bersih usaha sebesar Rp40.000 setiap hari."
+      ]
+    },
+    {
+      "id": "k10-cur-237",
+      "conceptKey": "g10:bab2:masalah-ekonomi-modern-what-how-for-whom-kasus",
+      "grade": 10,
+      "chapter": "Bab 2: Masalah Pokok & Sistem Ekonomi",
+      "subchapter_code": "10.01.03",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas X Kemendikbudristek (Bab 2: Masalah Pokok Ekonomi Modern)",
+      "questionType": "pg",
+      "difficulty": 2,
+      "bloom_level": "C2",
+      "prompt": "Manajemen sebuah pabrik makanan sehat melakukan rapat strategis: (1) menentukan apakah akan memproduksi keripik bayam atau granola madu, (2) memilih antara sistem pengeringan mesin otomatis padat modal atau padat karya, dan (3) menetapkan segmen pasar bagi pelajar dan pekerja muda perkotaan. Ketiga keputusan tersebut menjawab masalah pokok ekonomi modern secara berurutan, yakni...",
+      "options": [
+        "What (barang apa yang diproduksi), How (bagaimana cara memproduksi), dan For Whom (untuk siapa barang diproduksi)",
+        "How (bagaimana memproduksi), What (barang apa), dan For Whom (untuk siapa)",
+        "Produksi, Distribusi, dan Konsumsi dalam teori ekonomi klasik",
+        "For Whom (untuk siapa), How (bagaimana memproduksi), dan What (barang apa)",
+        "What (barang apa), Where (di mana pabrik dibangun), dan When (kapan dipasarkan)"
+      ],
+      "answerIndex": 0,
+      "formulaHint": "3 Masalah Pokok Ekonomi Modern: What (jenis & jumlah barang), How (teknologi/kombinasi input), For Whom (sasaran konsumen & distribusi).",
+      "solution": [
+        "Memilih jenis produk (keripik bayam vs granola madu) menjawab masalah What.",
+        "Memilih metode produksi (padat modal vs padat karya) menjawab masalah How.",
+        "Menentukan target segmen konsumen (pelajar & pekerja muda) menjawab masalah For Whom."
+      ]
+    },
+    {
+      "id": "k10-cur-238",
+      "conceptKey": "g10:bab2:masalah-ekonomi-klasik-vs-modern-distribusi-pangan",
+      "grade": 10,
+      "chapter": "Bab 2: Masalah Pokok & Sistem Ekonomi",
+      "subchapter_code": "10.01.03",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas X Kemendikbudristek (Bab 2: Perbandingan Ekonomi Klasik & Modern)",
+      "questionType": "pg",
+      "difficulty": 3,
+      "bloom_level": "C3",
+      "prompt": "Hasil panen sayur petani di dataran tinggi melimpah, tetapi banyak yang membusuk di desa karena rusaknya jalan angkut menuju pasar kota sehingga harga di kota tetap mahal. Dalam sudut pandang masalah pokok ekonomi KLASIK, hambatan utama yang sedang terjadi berada pada tahap...",
+      "options": [
+        "Konsumsi, karena warga kota tidak menyukai sayuran segar dari dataran tinggi",
+        "Distribusi, yaitu kendala penyaluran barang dari produsen di desa agar sampai tepat waktu dan efisien kepada konsumen di kota",
+        "Produksi, karena petani gagal menanam sayuran akibat kemarau panjang",
+        "Masalah What dalam ekonomi modern karena petani salah memilih jenis komoditas",
+        "Konsumsi dan teknologi padat modal karena tidak adanya mesin pemetik sayur"
+      ],
+      "answerIndex": 1,
+      "formulaHint": "Masalah Pokok Ekonomi Klasik terdiri atas 3 pilar: Produksi (penciptaan barang), Distribusi (penyaluran ke konsumen), dan Konsumsi (pemanfaatan barang).",
+      "solution": [
+        "Barang sudah berhasil diproduksi secara melimpah di tingkat petani, tetapi gagal disalurkan secara lancar ke konsumen kota akibat infrastruktur jalan rusak.",
+        "Hambatan pada rantai angkut dan pemasaran tersebut merupakan inti masalah Distribusi dalam konsep ekonomi klasik."
+      ]
+    },
+    {
+      "id": "k10-cur-239",
+      "conceptKey": "g10:bab2:evaluasi-masalah-how-padat-karya-vs-padat-modal",
+      "grade": 10,
+      "chapter": "Bab 2: Masalah Pokok & Sistem Ekonomi",
+      "subchapter_code": "10.01.03",
+      "sourceType": "adaptif_ai",
+      "sourceLabel": "Adaptif AI - Evaluasi Keputusan Masalah \"How\" bagi UMKM Daerah",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C5",
+      "prompt": "Sebuah kabupaten memiliki jumlah angkatan kerja terampil melimpah dengan upah kompetitif, namun pasokan listrik industri masih sering padam dan harga mesin impor sangat mahal. Jika seorang wirausahawan membuka sentra anyaman ekspor di daerah tersebut, pemecahan masalah \"How\" (bagaimana memproduksi) yang paling efisien sekaligus berdampak sosial positif adalah...",
+      "options": [
+        "Memaksakan pembelian mesin robotik impor 100% dengan pinjaman berbunga tinggi agar tampak modern",
+        "Memindahkan seluruh usaha ke luar negeri tanpa memanfaatkan tenaga kerja lokal sama sekali",
+        "Menerapkan teknik produksi padat karya (labor-intensive) yang dipadukan alat bantu semimekanis hemat daya agar biaya unit rendah dan menyerap tenaga kerja setempat",
+        "Menghentikan produksi sepanjang tahun sampai jaringan listrik berkapasitas raksasa selesai dibangun",
+        "Menghasilkan produk tanpa standar kualitas karena tenaga kerja manual dianggap tidak perlu pelatihan"
+      ],
+      "answerIndex": 2,
+      "formulaHint": "Keputusan \"How\" yang efisien menyesuaikan ketersediaan faktor produksi relatif: padat karya saat tenaga kerja melimpah & modal/energi langka.",
+      "solution": [
+        "Prinsip efisiensi dalam menjawab masalah \"How\" adalah memanfaatkan faktor produksi yang relatif melimpah dan murah di wilayah setempat.",
+        "Teknik padat karya berbantuan alat semimekanis menekan biaya investasi mesin impor, tahan terhadap gangguan listrik, sekaligus menciptakan lapangan kerja produktif bagi warga sekitar."
+      ]
+    },
+    {
+      "id": "k10-cur-240",
+      "conceptKey": "g10:bab7:bank-klasifikasi-fungsi-kredit-pasif-dan-aktif",
+      "grade": 10,
+      "chapter": "Bab 7: Lembaga Jasa Keuangan (OJK, Perbankan, IKNB & Pasar Modal)",
+      "subchapter_code": "10.04.02",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas X Kemendikbudristek (Bab 7: Produk Penghimpunan & Penyaluran Bank)",
+      "questionType": "pg",
+      "difficulty": 2,
+      "bloom_level": "C2",
+      "prompt": "Dalam operasional perbankan sebagai lembaga intermediasi, bank menjalankan kegiatan kredit pasif (menghimpun dana) dan kredit aktif (menyalurkan dana). Kelompok produk yang seluruhnya termasuk kegiatan KREDIT AKTIF bank umum adalah...",
+      "options": [
+        "Tabungan pelajar, deposito berjangka, dan giro",
+        "Sertifikat deposito, tabungan haji, dan simpanan giro valas",
+        "Transfer antarbank, safe deposit box, dan inkaso cek",
+        "Kredit Modal Kerja (KMK), Kredit Pemilikan Rumah (KPR), dan Kredit Usaha Rakyat (KUR)",
+        "Giro rupiah, Kredit Usaha Rakyat (KUR), dan tabungan berencana"
+      ],
+      "answerIndex": 3,
+      "formulaHint": "Kredit Pasif = menghimpun dana masyarakat (giro, tabungan, deposito); Kredit Aktif = menyalurkan pembiayaan/pinjaman (KPR, KMK, KUR, kredit investasi).",
+      "solution": [
+        "Kredit aktif adalah kegiatan bank menyalurkan dana kepada masyarakat atau pelaku usaha dalam bentuk pinjaman produktif maupun konsumtif (KMK, KPR, KUR).",
+        "Sebaliknya, tabungan, giro, dan deposito adalah produk penghimpunan dana (kredit pasif), sedangkan transfer dan safe deposit box termasuk jasa lalu lintas pembayaran/layanan tambahan."
+      ]
+    },
+    {
+      "id": "k10-cur-241",
+      "conceptKey": "g10:bab7:bank-hitung-bunga-deposito-bersih-pph-final-20",
+      "grade": 10,
+      "chapter": "Bab 7: Lembaga Jasa Keuangan (OJK, Perbankan, IKNB & Pasar Modal)",
+      "subchapter_code": "10.04.02",
+      "sourceType": "adaptif_ai",
+      "sourceLabel": "Adaptif AI - Perhitungan Bunga Deposito Berjangka Setelah Pajak Final",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Pak Hadi menempatkan deposito berjangka sebesar Rp50.000.000 di sebuah bank umum untuk tenor 3 bulan dengan suku bunga 6% per tahun (di bawah batas penjaminan LPS). Sesuai ketentuan perpajakan Indonesia, bunga deposito atas simpanan di atas Rp7.500.000 dikenai PPh Final sebesar 20%. Berapakah bunga bersih yang diterima Pak Hadi saat deposito jatuh tempo 3 bulan kemudian?",
+      "options": [
+        "Rp750.000",
+        "Rp3.000.000",
+        "Rp2.400.000",
+        "Rp500.000",
+        "Rp600.000"
+      ],
+      "answerIndex": 4,
+      "formulaHint": "Bunga Kotor = Pokok x Rate/tahun x (Bulan / 12); Bunga Bersih = Bunga Kotor x (1 - 20%).",
+      "solution": [
+        "Hitung bunga kotor selama 3 bulan: Rp50.000.000 x 6% x (3 / 12) = Rp750.000.",
+        "Hitung pajak PPh Final 20%: 20% x Rp750.000 = Rp150.000.",
+        "Bunga bersih yang masuk ke rekening Pak Hadi = Rp750.000 - Rp150.000 = Rp600.000."
+      ]
+    },
+    {
+      "id": "k10-cur-242",
+      "conceptKey": "g10:bab7:bank-hitung-spread-pendapatan-bunga-bersih-intermediasi",
+      "grade": 10,
+      "chapter": "Bab 7: Lembaga Jasa Keuangan (OJK, Perbankan, IKNB & Pasar Modal)",
+      "subchapter_code": "10.04.02",
+      "sourceType": "arsip_internet",
+      "sourceLabel": "Arsip Edukasi Perbankan BI & OJK - Mekanisme Spread Intermediasi Bank",
+      "source_url": "https://ojk.go.id",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Sebuah kantor cabang bank menghimpun Dana Pihak Ketiga (DPK) sebesar Rp400.000.000 dengan rata-rata bunga simpanan 4% per tahun, lalu menyalurkan kredit produktif sebesar Rp350.000.000 (sisa Rp50.000.000 disimpan sebagai cadangan likuiditas/GWM) dengan bunga kredit 12% per tahun. Berapakah pendapatan bunga bersih (interest spread) cabang bank tersebut dalam setahun?",
+      "media": {
+        "type": "table",
+        "title": "Ringkasan Intermediasi Dana Kantor Cabang Bank (1 Tahun)",
+        "caption": "Pendapatan bunga bersih = Pendapatan bunga kredit - Beban bunga simpanan.",
+        "headers": [
+          "Pos Intermediasi",
+          "Nominal Dana",
+          "Suku Bunga/Thn"
+        ],
+        "rows": [
+          [
+            "Dana Pihak Ketiga (Simpanan)",
+            "Rp400.000.000",
+            "4%"
+          ],
+          [
+            "Penyaluran Kredit Produktif",
+            "Rp350.000.000",
+            "12%"
+          ]
+        ]
+      },
+      "options": [
+        "Rp26.000.000 (pendapatan bunga kredit Rp42.000.000 dikurangi beban bunga simpanan Rp16.000.000)",
+        "Rp32.000.000 (selisih suku bunga 8% dikalikan seluruh DPK Rp400.000.000)",
+        "Rp28.000.000 (selisih suku bunga 8% dikalikan kredit Rp350.000.000)",
+        "Rp42.000.000 karena beban bunga simpanan nasabah tidak mengurangi pendapatan bank",
+        "Rp16.000.000 karena cadangan likuiditas Rp50.000.000 langsung dikurangkan sebagai kerugian"
+      ],
+      "answerIndex": 0,
+      "formulaHint": "Pendapatan Bunga Bersih = (Kredit Disalurkan x %Bunga Kredit) - (Total DPK x %Bunga Simpanan).",
+      "solution": [
+        "Pendapatan bunga dari kredit produktif = Rp350.000.000 x 12% = Rp42.000.000.",
+        "Beban bunga yang dibayarkan kepada penabung (DPK) = Rp400.000.000 x 4% = Rp16.000.000.",
+        "Pendapatan bunga bersih (spread intermediasi) = Rp42.000.000 - Rp16.000.000 = Rp26.000.000 per tahun."
+      ]
+    },
   ];
 
   return CURATED_BANK_KELAS10;

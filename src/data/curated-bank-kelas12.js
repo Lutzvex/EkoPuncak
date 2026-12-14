@@ -6904,6 +6904,1785 @@
         'Oleh sebab itu, mengintegrasikan perdagangan dan konektivitas pembayaran lintas batas (LCT & QRIS Cross-Border) sambil menjaga kedaulatan mata uang nasional merupakan desain integrasi paling realistis dan resilien bagi ASEAN.',
       ],
     },
+
+    // EKSPANSI FASE 3B-3: ZONA KRITIS KELAS 12 (60 Soal: #193 - #252)
+    {
+      "id": "k12-cur-193",
+      "conceptKey": "g12:bab6:buku-pembantu-piutang-hitung-saldo-akhir-pelanggan",
+      "grade": 12,
+      "chapter": "Bab 6: Pencatatan & Posting Perusahaan Dagang",
+      "subchapter_code": "12.02.04",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XII Kemendikbudristek (Bab 6: Buku Besar Pembantu Piutang)",
+      "questionType": "pg",
+      "difficulty": 3,
+      "bloom_level": "C3",
+      "prompt": "Kartu Buku Besar Pembantu Piutang atas nama Toko Melati per 1 Maret memiliki saldo awal Debit Rp14.500.000. Sepanjang bulan Maret tercatat: penjualan kredit kepada Toko Melati Rp22.000.000 (Jurnal Penjualan), retur penjualan dari Toko Melati Rp2.500.000 (Jurnal Umum), dan pelunasan piutang dari Toko Melati Rp18.000.000 (Jurnal Penerimaan Kas). Berapakah saldo akhir Buku Pembantu Piutang Toko Melati per 31 Maret?",
+      "media": {
+        "type": "table",
+        "title": "Mutasi Buku Besar Pembantu Piutang - Toko Melati (Maret)",
+        "caption": "Piutang bertambah di sisi Debit dan berkurang di sisi Kredit.",
+        "headers": [
+          "Sumber Jurnal",
+          "Keterangan Transaksi",
+          "Nominal (Rp)"
+        ],
+        "rows": [
+          [
+            "Saldo Awal",
+            "Piutang 1 Maret (Debit)",
+            "Rp14.500.000"
+          ],
+          [
+            "Jurnal Penjualan",
+            "Penjualan kredit faktur #104",
+            "Rp22.000.000"
+          ],
+          [
+            "Jurnal Umum",
+            "Retur penjualan kredit",
+            "Rp2.500.000"
+          ],
+          [
+            "Jurnal Penerimaan Kas",
+            "Pelunasan faktur dari Toko Melati",
+            "Rp18.000.000"
+          ]
+        ]
+      },
+      "options": [
+        "Debit Rp16.000.000",
+        "Debit Rp18.500.000",
+        "Debit Rp21.000.000",
+        "Kredit Rp16.000.000",
+        "Debit Rp13.500.000"
+      ],
+      "answerIndex": 0,
+      "formulaHint": "Saldo Akhir Piutang = Saldo Awal (D) + Penjualan Kredit (D) - Retur Penjualan (K) - Pelunasan (K).",
+      "solution": [
+        "Tambahkan penjualan kredit pada saldo awal: Rp14.500.000 + Rp22.000.000 = Rp36.500.000 (Debit).",
+        "Kurangkan retur penjualan dan pelunasan piutang: Rp36.500.000 - Rp2.500.000 - Rp18.000.000 = Rp16.000.000.",
+        "Karena piutang bersaldo normal Debit, saldo akhir Buku Pembantu Toko Melati adalah Debit Rp16.000.000."
+      ]
+    },
+    {
+      "id": "k12-cur-194",
+      "conceptKey": "g12:bab6:buku-pembantu-utang-hitung-saldo-akhir-pemasok",
+      "grade": 12,
+      "chapter": "Bab 6: Pencatatan & Posting Perusahaan Dagang",
+      "subchapter_code": "12.02.04",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XII Kemendikbudristek (Bab 6: Buku Besar Pembantu Utang)",
+      "questionType": "pg",
+      "difficulty": 3,
+      "bloom_level": "C3",
+      "prompt": "Pada 1 April, Kartu Buku Besar Pembantu Utang kepada pemasok PT Nusantara menunjukkan saldo Kredit Rp25.000.000. Selama April terjadi: pembelian barang dagang secara kredit dari PT Nusantara Rp36.000.000 (Jurnal Pembelian), pengiriman kembali barang rusak senilai Rp4.000.000 (Jurnal Umum), dan pembayaran utang faktur senilai Rp28.000.000 (Jurnal Pengeluaran Kas). Berapakah saldo akhir utang kepada PT Nusantara per 30 April?",
+      "options": [
+        "Kredit Rp33.000.000",
+        "Kredit Rp29.000.000",
+        "Debit Rp29.000.000",
+        "Kredit Rp37.000.000",
+        "Kredit Rp21.000.000"
+      ],
+      "answerIndex": 1,
+      "formulaHint": "Saldo Akhir Utang (K) = Saldo Awal (K) + Pembelian Kredit (K) - Retur Pembelian (D) - Pelunasan Utang (D).",
+      "solution": [
+        "Utang bersaldo normal Kredit: bertambah dari pembelian kredit -> Rp25.000.000 + Rp36.000.000 = Rp61.000.000 (Kredit).",
+        "Kurangkan retur pembelian dan pelunasan utang (sisi Debit): Rp61.000.000 - Rp4.000.000 - Rp28.000.000 = Rp29.000.000 (Kredit)."
+      ]
+    },
+    {
+      "id": "k12-cur-195",
+      "conceptKey": "g12:bab6:rekapitulasi-jurnal-penerimaan-kas-posting-utama",
+      "grade": 12,
+      "chapter": "Bab 6: Pencatatan & Posting Perusahaan Dagang",
+      "subchapter_code": "12.02.04",
+      "sourceType": "adaptif_ai",
+      "sourceLabel": "Adaptif AI - Rekapitulasi Jurnal Penerimaan Kas ke Buku Besar Utama",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Pada akhir bulan, hasil penjumlahan kolom Jurnal Penerimaan Kas UD Sentosa menunjukkan: Kas (Debit) Rp48.500.000, Potongan Penjualan (Debit) Rp1.500.000, Piutang Dagang (Kredit) Rp30.000.000, Penjualan (Kredit) Rp15.000.000, dan kolom Serba-Serbi (Kredit) berisi Pendapatan Sewa Rp5.000.000. Pernyataan yang tepat mengenai validitas rekapitulasi dan cara pemindahbukuan (posting) ke Buku Besar Utama adalah...",
+      "media": {
+        "type": "table",
+        "title": "Rekapitulasi Jurnal Penerimaan Kas UD Sentosa",
+        "caption": "Pastikan keseimbangan total Debit dan total Kredit sebelum posting.",
+        "headers": [
+          "Sisi",
+          "Akun",
+          "Jumlah (Rp)"
+        ],
+        "rows": [
+          [
+            "Debit",
+            "Kas / Potongan Penjualan",
+            "Rp48.500.000 / Rp1.500.000"
+          ],
+          [
+            "Kredit",
+            "Piutang Dagang / Penjualan / Serba-Serbi (Pendapatan Sewa)",
+            "Rp30.000.000 / Rp15.000.000 / Rp5.000.000"
+          ]
+        ]
+      },
+      "options": [
+        "Rekapitulasi tidak seimbang karena Potongan Penjualan seharusnya berada di sisi Kredit",
+        "Seluruh akun diposting satu per satu per tanggal transaksi tanpa perlu menjumlahkan kolom khusus",
+        "Rekapitulasi seimbang (Debit Rp50.000.000 = Kredit Rp50.000.000); akun kolom khusus (Kas, Potongan Penjualan, Piutang, Penjualan) diposting secara total akhir bulan, sedangkan akun kolom Serba-Serbi (Pendapatan Sewa) diposting per akun secara rinci",
+        "Akun Piutang Dagang Rp30.000.000 diposting ke sisi Debit Buku Besar Utama Piutang Dagang",
+        "Kolom Serba-Serbi tidak perlu diposting ke Buku Besar Utama karena nominalnya paling kecil"
+      ],
+      "answerIndex": 2,
+      "formulaHint": "Rekapitulasi wajib seimbang (Total D = Total K). Kolom akun khusus diposting secara kolektif akhir bulan; kolom Serba-Serbi diposting individual per nama akun.",
+      "solution": [
+        "Cek keseimbangan: Total Debit = Rp48.500.000 + Rp1.500.000 = Rp50.000.000; Total Kredit = Rp30.000.000 + Rp15.000.000 + Rp5.000.000 = Rp50.000.000 (seimbang).",
+        "Prinsip posting jurnal khusus: kolom akun khusus (Kas, Potongan Penjualan, Piutang, Penjualan) diposting angka totalnya di akhir bulan, sementara kolom Serba-Serbi (Pendapatan Sewa) diposting sesuai akun masing-masing."
+      ]
+    },
+    {
+      "id": "k12-cur-196",
+      "conceptKey": "g12:bab6:rekonsiliasi-buku-besar-utama-vs-buku-pembantu-piutang",
+      "grade": 12,
+      "chapter": "Bab 6: Pencatatan & Posting Perusahaan Dagang",
+      "subchapter_code": "12.02.04",
+      "sourceType": "arsip_internet",
+      "sourceLabel": "Arsip UTBK / OSN Akuntansi - Rekonsiliasi Saldo Buku Besar Utama & Pembantu",
+      "source_url": "https://snpmb.bppp.kemdikbud.go.id",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C5",
+      "prompt": "Per 31 Mei, daftar saldo Buku Besar Pembantu Piutang menunjukkan rincian: Toko Anggrek Rp18.500.000, Toko Dahlia Rp24.000.000, dan Toko Kenanga Rp12.500.000. Namun saldo akun Piutang Dagang di Buku Besar Utama tercatat Debit Rp58.500.000. Setelah ditelusuri, terdapat satu transaksi retur penjualan kredit Rp3.500.000 dari Toko Anggrek di Jurnal Umum. Penyebab selisih tersebut dan tindakan koreksi yang tepat adalah...",
+      "options": [
+        "Selisih Rp3.500.000 wajar terjadi karena saldo Buku Besar Utama memang selalu lebih besar daripada Buku Pembantu",
+        "Retur penjualan Rp3.500.000 belum dicatat di Buku Pembantu Toko Anggrek sehingga saldo Toko Anggrek harus dikurangi lagi",
+        "Daftar Buku Pembantu salah menjumlahkan karena totalnya seharusnya Rp58.500.000",
+        "Total Buku Pembantu Rp55.000.000 lebih kecil Rp3.500.000 dari Buku Besar Utama Rp58.500.000 karena retur penjualan di Jurnal Umum sudah diposting ke Buku Pembantu Toko Anggrek tetapi lupa diposting ke Kredit akun Piutang Dagang di Buku Besar Utama; segera posting Kredit Rp3.500.000 ke Buku Besar Utama",
+        "Selisih Rp3.500.000 harus dihapuskan sebagai kerugian piutang tak tertagih tanpa memeriksa jurnal"
+      ],
+      "answerIndex": 3,
+      "formulaHint": "Aturan kontrol akuntansi: Saldo Buku Besar Utama Piutang WAJIB sama dengan jumlah seluruh saldo Buku Pembantu Piutang.",
+      "solution": [
+        "Jumlahkan seluruh saldo Buku Pembantu: Rp18.500.000 + Rp24.000.000 + Rp12.500.000 = Rp55.000.000.",
+        "Selisih Buku Besar Utama - Buku Pembantu = Rp58.500.000 - Rp55.000.000 = Rp3.500.000, persis sama dengan nilai retur penjualan kredit Toko Anggrek.",
+        "Artinya pengurangan piutang (Kredit Rp3.500.000) sudah mengurangi kartu Toko Anggrek namun terlewat diposting ke Buku Besar Utama Piutang Dagang. Posting Kredit Rp3.500.000 akan menyamakan saldo keduanya menjadi Rp55.000.000."
+      ]
+    },
+    {
+      "id": "k12-cur-197",
+      "conceptKey": "g12:bab6:posting-jurnal-pengeluaran-kas-pelunasan-dengan-diskon",
+      "grade": 12,
+      "chapter": "Bab 6: Pencatatan & Posting Perusahaan Dagang",
+      "subchapter_code": "12.02.04",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XII Kemendikbudristek (Bab 6: Posting Pelunasan Utang & Potongan)",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "PD Makmur melunasi faktur pembelian kredit Rp20.000.000 kepada CV Jaya dalam masa potongan syarat 2/10, n/30. Ketika transaksi tersebut diposting dari Jurnal Pengeluaran Kas ke Buku Besar Utama dan Buku Pembantu Utang CV Jaya, pencatatan yang paling akurat adalah...",
+      "options": [
+        "Buku Pembantu Utang CV Jaya didebit Rp19.600.000 agar sama dengan kas yang keluar",
+        "Buku Besar Utama: Utang Dagang (Debit) Rp19.600.000, Kas (Kredit) Rp19.600.000 tanpa mencatat potongan",
+        "Buku Besar Utama: Utang Dagang (Kredit) Rp20.000.000, Potongan Pembelian (Debit) Rp400.000, Kas (Debit) Rp19.600.000",
+        "Buku Pembantu Utang CV Jaya dikredit Rp20.000.000 dan Potongan Pembelian didebit Rp400.000",
+        "Buku Besar Utama: Utang Dagang (Debit) Rp20.000.000, Kas (Kredit) Rp19.600.000, dan Potongan Pembelian (Kredit) Rp400.000; Buku Pembantu Utang CV Jaya didebit penuh Rp20.000.000"
+      ],
+      "answerIndex": 4,
+      "formulaHint": "Pelunasan dalam masa diskon 2/10: Utang berkurang penuh 100% (Rp20 jt Debit), Potongan Pembelian 2% (Rp400 rb Kredit), Kas keluar bersih (Rp19,6 jt Kredit).",
+      "solution": [
+        "Hitung potongan pembelian 2%: 2% x Rp20.000.000 = Rp400.000 (Kredit Potongan Pembelian); kas dibayar = Rp20.000.000 - Rp400.000 = Rp19.600.000 (Kredit Kas).",
+        "Kewajiban kepada CV Jaya lunas 100% sebesar Rp20.000.000, sehingga baik Buku Besar Utama Utang Dagang maupun Kartu Pembantu CV Jaya didebit penuh Rp20.000.000."
+      ]
+    },
+    {
+      "id": "k12-cur-198",
+      "conceptKey": "g12:bab6:buku-besar-utama-utang-gabungan-tiga-sumber-jurnal",
+      "grade": 12,
+      "chapter": "Bab 6: Pencatatan & Posting Perusahaan Dagang",
+      "subchapter_code": "12.02.04",
+      "sourceType": "adaptif_ai",
+      "sourceLabel": "Adaptif AI - Akumulasi Posting Buku Besar Utama Utang Dagang",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Saldo awal akun Utang Dagang di Buku Besar Utama PD Karya per 1 Juni adalah Kredit Rp32.000.000. Pada akhir Juni diperoleh rekapitulasi posting dari tiga jurnal: Jurnal Pembelian (kolom Utang Dagang Kredit Rp54.000.000), Jurnal Umum (retur pembelian Debit Rp6.000.000), dan Jurnal Pengeluaran Kas (kolom Utang Dagang Debit Rp41.000.000). Berapakah saldo akhir akun Utang Dagang di Buku Besar Utama per 30 Juni?",
+      "options": [
+        "Kredit Rp39.000.000",
+        "Kredit Rp45.000.000",
+        "Debit Rp39.000.000",
+        "Kredit Rp51.000.000",
+        "Kredit Rp33.000.000"
+      ],
+      "answerIndex": 0,
+      "formulaHint": "Utang Dagang (saldo normal Kredit) = Saldo Awal (K) + Jurnal Pembelian (K) - Jurnal Umum Retur (D) - Jurnal Pengeluaran Kas (D).",
+      "solution": [
+        "Total sisi Kredit = Saldo awal Rp32.000.000 + Jurnal Pembelian Rp54.000.000 = Rp86.000.000.",
+        "Total sisi Debit = Retur pembelian Rp6.000.000 + Pelunasan JKK Rp41.000.000 = Rp47.000.000.",
+        "Saldo akhir Utang Dagang = Rp86.000.000 - Rp47.000.000 = Rp39.000.000 (Kredit)."
+      ]
+    },
+    {
+      "id": "k12-cur-199",
+      "conceptKey": "g12:bab6:fungsi-tanda-referensi-posting-buku-pembantu-vs-utama",
+      "grade": 12,
+      "chapter": "Bab 6: Pencatatan & Posting Perusahaan Dagang",
+      "subchapter_code": "12.02.04",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XII Kemendikbudristek (Bab 6: Jejak Audit & Kode Referensi Posting)",
+      "questionType": "pg",
+      "difficulty": 3,
+      "bloom_level": "C3",
+      "prompt": "Dalam kolom Referensi (Ref) pada Jurnal Penjualan, akuntan menuliskan tanda centang (v) di samping nama masing-masing pelanggan saat transaksi terjadi, lalu menuliskan nomor akun (112/411) di bawah baris total kolom pada akhir bulan. Makna prosedur akuntansi tersebut adalah...",
+      "options": [
+        "Tanda centang menandakan faktur dibatalkan, sedangkan nomor akun menandakan transaksi tunai",
+        "Tanda centang (v) menandakan transaksi telah diposting harian ke Buku Besar Pembantu Piutang tiap pelanggan, sedangkan nomor akun di bawah total menandakan jumlah bulanan telah diposting ke Buku Besar Utama",
+        "Tanda centang menandakan transaksi sudah diaudit kantor pajak, sedangkan nomor akun adalah nomor telepon pelanggan",
+        "Kedua simbol tersebut hanya hiasan opsional agar tabel jurnal terlihat rapi",
+        "Nomor akun di bawah total menandakan posting ke Buku Pembantu, sedangkan tanda centang ke Buku Besar Utama"
+      ],
+      "answerIndex": 1,
+      "formulaHint": "Ref baris harian = tanda centang (v) untuk posting ke Buku Pembantu; Ref bawah kolom total = kode akun (misal 112/411) untuk posting kolektif akhir bulan ke Buku Besar Utama.",
+      "solution": [
+        "Buku Besar Pembantu Piutang perlu selalu mutakhir harian agar perusahaan mengetahui sisa tagihan tiap pelanggan secara cepat; penandaan posting hariannya memakai tanda centang (v) di kolom Ref.",
+        "Sementara posting ke Buku Besar Utama dilakukan secara kolektif akhir bulan menggunakan angka total kolom, yang ditandai dengan kode akun (112 Piutang Dagang / 411 Penjualan) di bawah baris jumlah."
+      ]
+    },
+    {
+      "id": "k12-cur-200",
+      "conceptKey": "g12:bab6:pemetaan-sumber-jurnal-khusus-ke-buku-pembantu",
+      "grade": 12,
+      "chapter": "Bab 6: Pencatatan & Posting Perusahaan Dagang",
+      "subchapter_code": "12.02.04",
+      "sourceType": "adaptif_ai",
+      "sourceLabel": "Adaptif AI - Pemetaan Alur Posting 5 Jurnal ke Buku Pembantu",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Manakah pasangan sumber jurnal yang secara langsung memengaruhi mutasi pada BUKU BESAR PEMBANTU UTANG DAGANG (seluruhnya menambah atau mengurangi kewajiban kepada pemasok tertentu)?",
+      "options": [
+        "Jurnal Penjualan, Jurnal Penerimaan Kas, dan Retur Penjualan di Jurnal Umum",
+        "Jurnal Pembelian, Jurnal Penjualan, dan Jurnal Penerimaan Kas",
+        "Jurnal Pembelian (kredit), Jurnal Pengeluaran Kas (pelunasan utang), dan Jurnal Umum (retur pembelian kredit)",
+        "Hanya Jurnal Pembelian saja karena pelunasan utang tidak dicatat di Buku Pembantu",
+        "Jurnal Penerimaan Kas, Jurnal Pengeluaran Kas (pembelian tunai), dan Jurnal Penutup"
+      ],
+      "answerIndex": 2,
+      "formulaHint": "Buku Pembantu Utang bersumber dari: Jurnal Pembelian (menambah utang di Kredit), Jurnal Pengeluaran Kas & Retur Pembelian di Jurnal Umum (mengurangi utang di Debit).",
+      "solution": [
+        "Utang kepada pemasok bertambah melalui pembelian kredit di Jurnal Pembelian.",
+        "Utang kepada pemasok berkurang melalui pembayaran utang di Jurnal Pengeluaran Kas serta retur/pengurangan harga pembelian kredit di Jurnal Umum."
+      ]
+    },
+    {
+      "id": "k12-cur-201",
+      "conceptKey": "g12:bab10:audit-dampak-overstated-persediaan-akhir-terhadap-laba",
+      "grade": 12,
+      "chapter": "Bab 10: Analisis Kesalahan & Audit Akuntansi Lanjutan",
+      "subchapter_code": "12.04.01",
+      "sourceType": "arsip_internet",
+      "sourceLabel": "Arsip OSN Akuntansi SMA - Dampak Berantai Kesalahan Persediaan Akhir",
+      "source_url": "https://pusatprestasinasional.kemdikbud.go.id",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C5",
+      "prompt": "Pada akhir tahun 2025, tim gudang keliru menghitung persediaan barang dagang akhir terlalu tinggi (overstated) sebesar Rp12.000.000 sehingga laporan laba bersih tercatat Rp85.000.000. Dampak berantai kesalahan tersebut terhadap HPP, laba bersih yang seharusnya pada tahun 2025, serta ekuitas akhir 2025 adalah...",
+      "options": [
+        "HPP terlalu tinggi Rp12.000.000, laba bersih seharusnya Rp97.000.000, dan ekuitas terlalu rendah Rp12.000.000",
+        "HPP tidak terpengaruh, laba bersih tetap Rp85.000.000, dan hanya aset persediaan yang terlalu tinggi",
+        "HPP terlalu rendah Rp12.000.000, laba bersih seharusnya Rp97.000.000, dan ekuitas akhir sudah tepat",
+        "HPP terlalu rendah Rp12.000.000, laba bersih yang seharusnya adalah Rp73.000.000 (tercatat terlalu tinggi Rp12.000.000), dan ekuitas akhir 2025 tercatat terlalu tinggi Rp12.000.000",
+        "Kesalahan persediaan akhir otomatis saling menghapus pada tahun 2025 sehingga laba bersih tetap benar"
+      ],
+      "answerIndex": 3,
+      "formulaHint": "HPP = BTUD - Persediaan Akhir. Jika Persediaan Akhir terlalu tinggi (+12 jt) -> HPP terlalu rendah (-12 jt) -> Laba & Ekuitas terlalu tinggi (+12 jt).",
+      "solution": [
+        "Karena Persediaan Akhir merupakan pengurang dalam rumus HPP (BTUD - Persediaan Akhir), pencatatan persediaan akhir lebih tinggi Rp12.000.000 membuat HPP terlalu rendah Rp12.000.000.",
+        "HPP terlalu rendah menggelembungkan laba bersih dan ekuitas akhir sebesar Rp12.000.000, sehingga laba bersih yang benar adalah Rp85.000.000 - Rp12.000.000 = Rp73.000.000."
+      ]
+    },
+    {
+      "id": "k12-cur-202",
+      "conceptKey": "g12:bab10:audit-koreksi-lupa-ajp-utang-gaji-dan-penyusutan",
+      "grade": 12,
+      "chapter": "Bab 10: Analisis Kesalahan & Audit Akuntansi Lanjutan",
+      "subchapter_code": "12.04.01",
+      "sourceType": "adaptif_ai",
+      "sourceLabel": "Adaptif AI - Audit Koreksi Laba Akibat Kelalaian Jurnal Penyesuaian",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C4",
+      "prompt": "Sebelum diaudit, perusahaan jasa logistik melaporkan laba bersih Rp94.000.000. Auditor internal menemukan dua jurnal penyesuaian akhir periode yang terlewat dicatat: (1) gaji kurir bulan Desember yang baru dibayar Januari sebesar Rp6.500.000, dan (2) beban penyusutan kendaraan operasional tahun berjalan sebesar Rp4.500.000. Setelah kedua penyesuaian dikoreksi, berapakah laba bersih yang benar dan bagaimana dampaknya terhadap neraca?",
+      "options": [
+        "Laba bersih naik menjadi Rp105.000.000; liabilitas turun Rp6.500.000 dan aset naik Rp4.500.000",
+        "Laba bersih menjadi Rp87.500.000 karena beban penyusutan tidak mengurangi laba bersih akuntansi",
+        "Laba bersih menjadi Rp89.500.000 karena gaji yang belum dibayar kas baru dicatat saat kas keluar",
+        "Laba bersih tetap Rp94.000.000 karena kedua pos tersebut hanya memengaruhi laporan arus kas",
+        "Laba bersih terkoreksi turun menjadi Rp83.000.000; liabilitas (Utang Gaji) naik Rp6.500.000, nilai buku aset turun Rp4.500.000, dan ekuitas turun Rp11.000.000"
+      ],
+      "answerIndex": 4,
+      "formulaHint": "Lupa catat beban akrual & penyusutan membuat beban terlalu rendah dan laba/ekuitas terlalu tinggi. Koreksi = Laba Awal - (Rp6,5 jt + Rp4,5 jt).",
+      "solution": [
+        "Kedua AJP yang terlewat menambah total beban sebesar Rp6.500.000 + Rp4.500.000 = Rp11.000.000.",
+        "Laba bersih terkoreksi = Rp94.000.000 - Rp11.000.000 = Rp83.000.000 (ekuitas berkurang Rp11.000.000).",
+        "Di neraca, Utang Gaji (liabilitas) naik Rp6.500.000 dan Akumulasi Penyusutan menambah kontra-aset Rp4.500.000 (nilai buku aset turun Rp4.500.000), sehingga persamaan Aset = Liabilitas + Ekuitas tetap seimbang."
+      ]
+    },
+    {
+      "id": "k12-cur-203",
+      "conceptKey": "g12:bab10:audit-kesalahan-kapitalisasi-peralatan-dicatat-beban",
+      "grade": 12,
+      "chapter": "Bab 10: Analisis Kesalahan & Audit Akuntansi Lanjutan",
+      "subchapter_code": "12.04.01",
+      "sourceType": "arsip_internet",
+      "sourceLabel": "Arsip OSN Akuntansi SMA - Kesalahan Pengeluaran Modal vs Pendapatan",
+      "source_url": "https://pusatprestasinasional.kemdikbud.go.id",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C5",
+      "prompt": "Pada 2 Januari 2025, perusahaan membeli peralatan kantor Rp15.000.000 berumur ekonomis 5 tahun tanpa nilai residu (metode garis lurus), tetapi staf akuntansi keliru mencatat seluruhnya sebagai Beban Perlengkapan. Dampak bersih kesalahan kapitalisasi tersebut terhadap Laporan Laba Rugi dan Neraca per 31 Desember 2025 adalah...",
+      "options": [
+        "Beban tahun 2025 terlalu tinggi Rp12.000.000 (laba bersih terlalu rendah Rp12.000.000) dan nilai buku aset tetap di neraca terlalu rendah Rp12.000.000",
+        "Beban tahun 2025 terlalu tinggi Rp15.000.000 dan aset tetap terlalu rendah Rp15.000.000 tanpa memperhitungkan penyusutan",
+        "Beban tahun 2025 terlalu rendah Rp12.000.000 sehingga laba bersih tercatat terlalu tinggi Rp12.000.000",
+        "Laba bersih tahun 2025 sudah tepat karena kas yang keluar sama-sama Rp15.000.000",
+        "Beban tahun 2025 terlalu tinggi Rp3.000.000 dan ekuitas akhir terlalu tinggi Rp3.000.000"
+      ],
+      "answerIndex": 0,
+      "formulaHint": "Seharusnya 2025 hanya mengakui beban penyusutan = Rp15 jt / 5 = Rp3 jt (nilai buku aset sisa Rp12 jt). Karena dibebankan penuh Rp15 jt, beban kelebihan Rp12 jt dan laba kekurangan Rp12 jt.",
+      "solution": [
+        "Perlakuan benar (capital expenditure): catat Peralatan Rp15.000.000 dan susutkan 1 tahun = Rp15.000.000 / 5 = Rp3.000.000 (nilai buku akhir tahun = Rp12.000.000).",
+        "Perlakuan keliru: seluruh Rp15.000.000 langsung menjadi beban (selisih beban lebih tinggi Rp15.000.000 - Rp3.000.000 = Rp12.000.000).",
+        "Akibatnya laba bersih dan nilai buku aset di neraca sama-sama tercatat terlalu rendah Rp12.000.000."
+      ]
+    },
+    {
+      "id": "k12-cur-204",
+      "conceptKey": "g12:bab10:reverse-engineering-modal-awal-dari-perubahan-ekuitas",
+      "grade": 12,
+      "chapter": "Bab 10: Analisis Kesalahan & Audit Akuntansi Lanjutan",
+      "subchapter_code": "12.04.02",
+      "sourceType": "arsip_internet",
+      "sourceLabel": "Arsip UTBK-SNBT Akuntansi - Rekayasa Balik Modal Awal",
+      "source_url": "https://snpmb.bppp.kemdikbud.go.id",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Arsip neraca awal sebuah usaha jasa rusak terkena air, tetapi catatan akhir tahun lengkap: Modal Akhir per 31 Desember sebesar Rp215.000.000, Laba Bersih tahun berjalan Rp48.000.000, tambahan setoran modal pemilik di pertengahan tahun Rp20.000.000, dan pengambilan pribadi (Prive) sebesar Rp13.000.000. Berapakah Modal Awal usaha tersebut pada 1 Januari?",
+      "options": [
+        "Rp134.000.000",
+        "Rp160.000.000",
+        "Rp180.000.000",
+        "Rp147.000.000",
+        "Rp174.000.000"
+      ],
+      "answerIndex": 1,
+      "formulaHint": "Modal Akhir = Modal Awal + Investasi Tambahan + Laba Bersih - Prive -> Modal Awal = Modal Akhir - Investasi - Laba + Prive.",
+      "solution": [
+        "Susun rumus balik: Modal Awal = Modal Akhir - Tambahan Investasi - Laba Bersih + Prive.",
+        "Substitusi data: Rp215.000.000 - Rp20.000.000 - Rp48.000.000 + Rp13.000.000 = Rp160.000.000.",
+        "Cek maju: Rp160 jt + Rp20 jt + Rp48 jt - Rp13 jt = Rp215.000.000 (cocok)."
+      ]
+    },
+    {
+      "id": "k12-cur-205",
+      "conceptKey": "g12:bab10:reverse-engineering-pembelian-bersih-dari-margin-kotor",
+      "grade": 12,
+      "chapter": "Bab 10: Analisis Kesalahan & Audit Akuntansi Lanjutan",
+      "subchapter_code": "12.04.02",
+      "sourceType": "adaptif_ai",
+      "sourceLabel": "Adaptif AI - Rekayasa Balik Pembelian Bersih dari Rasio Laba Kotor",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C4",
+      "prompt": "PD Lintas Niaga mencatat Penjualan Bersih sebesar Rp420.000.000 dengan marjin laba kotor (gross profit margin) konsisten sebesar 30% dari penjualan bersih. Diketahui Persediaan Awal Rp46.000.000 dan Persediaan Akhir Rp52.000.000. Berapakah nilai Pembelian Bersih selama periode berjalan?",
+      "media": {
+        "type": "table",
+        "title": "Data Rekayasa Balik HPP & Pembelian Bersih PD Lintas Niaga",
+        "caption": "Gunakan relasi Laba Kotor = 30% x Penjualan Bersih untuk menemukan HPP.",
+        "headers": [
+          "Komponen",
+          "Nilai"
+        ],
+        "rows": [
+          [
+            "Penjualan Bersih",
+            "Rp420.000.000"
+          ],
+          [
+            "Marjin Laba Kotor",
+            "30% dari Penjualan Bersih"
+          ],
+          [
+            "Persediaan Awal / Akhir",
+            "Rp46.000.000 / Rp52.000.000"
+          ]
+        ]
+      },
+      "options": [
+        "Rp288.000.000",
+        "Rp294.000.000",
+        "Rp300.000.000",
+        "Rp346.000.000",
+        "Rp132.000.000"
+      ],
+      "answerIndex": 2,
+      "formulaHint": "HPP = (1 - Marjin Kotor) x Penjualan Bersih; Pembelian Bersih = HPP + Persediaan Akhir - Persediaan Awal.",
+      "solution": [
+        "Hitung Laba Kotor = 30% x Rp420.000.000 = Rp126.000.000, sehingga HPP = Rp420.000.000 - Rp126.000.000 = Rp294.000.000.",
+        "Dari HPP = Persediaan Awal + Pembelian Bersih - Persediaan Akhir, diperoleh Pembelian Bersih = Rp294.000.000 + Rp52.000.000 - Rp46.000.000 = Rp300.000.000."
+      ]
+    },
+    {
+      "id": "k12-cur-206",
+      "conceptKey": "g12:bab10:reverse-engineering-arus-kas-diterima-dari-pelanggan",
+      "grade": 12,
+      "chapter": "Bab 10: Analisis Kesalahan & Audit Akuntansi Lanjutan",
+      "subchapter_code": "12.04.02",
+      "sourceType": "arsip_internet",
+      "sourceLabel": "Arsip OSN Akuntansi SMA - Konversi Penjualan Akrual ke Arus Kas Operasi",
+      "source_url": "https://pusatprestasinasional.kemdikbud.go.id",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C4",
+      "prompt": "Laporan Laba Rugi berbasis akrual PT Prima mencatat pendapatan penjualan tahun 2025 sebesar Rp360.000.000. Pada Laporan Posisi Keuangan komparatif diketahui saldo Piutang Dagang meningkat dari Rp42.000.000 (awal tahun) menjadi Rp57.000.000 (akhir tahun). Berapakah jumlah kas tunai yang benar-benar diterima dari pelanggan pada Laporan Arus Kas metode langsung?",
+      "options": [
+        "Rp375.000.000 karena kenaikan piutang menambah penerimaan kas tahun berjalan",
+        "Rp360.000.000 karena arus kas masuk dari pelanggan selalu sama persis dengan angka penjualan",
+        "Rp303.000.000 karena seluruh saldo piutang akhir dikurangkan dari penjualan",
+        "Rp345.000.000 (Penjualan Rp360.000.000 dikurangi kenaikan piutang Rp15.000.000)",
+        "Rp318.000.000 karena seluruh saldo piutang awal dikurangkan dari penjualan"
+      ],
+      "answerIndex": 3,
+      "formulaHint": "Kas Diterima dari Pelanggan = Penjualan + Piutang Awal - Piutang Akhir (atau Penjualan - Kenaikan Piutang).",
+      "solution": [
+        "Kenaikan piutang = Rp57.000.000 - Rp42.000.000 = Rp15.000.000, yang berarti Rp15.000.000 dari penjualan akrual tahun ini belum tertagih secara tunai.",
+        "Kas diterima dari pelanggan = Rp360.000.000 - Rp15.000.000 = Rp345.000.000."
+      ]
+    },
+    {
+      "id": "k12-cur-207",
+      "conceptKey": "g12:utbk:makro-multiplier-simultan-belanja-dan-pemotongan-pajak",
+      "grade": 12,
+      "chapter": "Paket UTBK-SNBT: Makroekonomi & Fiskal Terpadu",
+      "subchapter_code": "UTBK.02.01",
+      "sourceType": "arsip_internet",
+      "sourceLabel": "Arsip UTBK-SNBT Ekonomi - Efek Simultan Multiplier Belanja & Pajak",
+      "source_url": "https://snpmb.bppp.kemdikbud.go.id",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C4",
+      "prompt": "Diketahui fungsi konsumsi suatu perekonomian C = 200 + 0,8Yd (dalam Rp triliun). Untuk mempercepat pemulihan ekonomi, pemerintah secara serentak menaikkan belanja infrastruktur (delta G) sebesar Rp30 triliun DAN memangkas pajak lump-sum (delta Tx) sebesar Rp20 triliun. Berapakah total kenaikan pendapatan nasional keseimbangan (delta Y) akibat kombinasi stimulus fiskal tersebut?",
+      "options": [
+        "Rp50 triliun",
+        "Rp70 triliun",
+        "Rp150 triliun",
+        "Rp250 triliun",
+        "Rp230 triliun (Rp150 triliun dari belanja pemerintah + Rp80 triliun dari pemotongan pajak)"
+      ],
+      "answerIndex": 4,
+      "formulaHint": "kG = 1 / MPS = 5; kTx = -MPC / MPS = -4. Total delta Y = (kG x delta G) + (kTx x delta Tx). Ingat pemotongan pajak berarti delta Tx = -20.",
+      "solution": [
+        "Dari C = 200 + 0,8Yd, diperoleh MPC = 0,8 dan MPS = 0,2, sehingga kG = 1 / 0,2 = 5 dan kTx = -0,8 / 0,2 = -4.",
+        "Efek kenaikan belanja G: 5 x (+Rp30 T) = +Rp150 triliun.",
+        "Efek pemotongan pajak (delta Tx = -Rp20 T): (-4) x (-Rp20 T) = +Rp80 triliun. Total delta Y = Rp150 T + Rp80 T = Rp230 triliun."
+      ]
+    },
+    {
+      "id": "k12-cur-208",
+      "conceptKey": "g12:utbk:internasional-hitung-kurs-riil-dan-daya-saing-ekspor",
+      "grade": 12,
+      "chapter": "Paket UTBK-SNBT: Ekonomi Internasional & Kurs",
+      "subchapter_code": "UTBK.02.04",
+      "sourceType": "arsip_internet",
+      "sourceLabel": "Arsip UTBK-SNBT / OSN Ekonomi - Kurs Riil & Paritas Daya Beli",
+      "source_url": "https://snpmb.bppp.kemdikbud.go.id",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C4",
+      "prompt": "Harga satu keranjang pakaian jadi identik adalah USD 50 di Amerika Serikat dan Rp640.000 di Indonesia, sementara kurs nominal berlaku Rp16.000 per USD 1. Berapakah nilai kurs riil (rasio harga barang AS dalam Rupiah dibagi harga barang Indonesia) dan bagaimana implikasinya terhadap daya saing ekspor pakaian Indonesia?",
+      "options": [
+        "Kurs riil = 1,25 (barang AS setara Rp800.000, lebih mahal 25% daripada Indonesia Rp640.000); barang Indonesia relatif lebih murah sehingga berdaya saing kuat untuk ekspor ke AS",
+        "Kurs riil = 0,80; barang Indonesia lebih mahal daripada barang AS sehingga ekspor turun drastis",
+        "Kurs riil = 1,00; harga kedua negara tepat berada pada paritas daya beli mutlak",
+        "Kurs riil = 1,25; masyarakat Indonesia cenderung mengimpor pakaian dari AS karena harganya jauh lebih murah",
+        "Kurs riil = 2,00; Bank Indonesia wajib menaikkan harga pakaian domestik dua kali lipat"
+      ],
+      "answerIndex": 0,
+      "formulaHint": "Kurs Riil (epsilon) = (Kurs Nominal e x Harga Luar Negeri P*) / Harga Domestik P. Jika > 1, produk domestik relatif lebih murah dan kompetitif.",
+      "solution": [
+        "Konversi harga pakaian AS ke Rupiah: USD 50 x Rp16.000 = Rp800.000.",
+        "Hitung kurs riil = Rp800.000 / Rp640.000 = 1,25 (artinya 1 keranjang pakaian AS dapat ditukar 1,25 keranjang pakaian Indonesia).",
+        "Karena produk Indonesia lebih murah secara riil (Rp640.000 vs Rp800.000), ekspor pakaian Indonesia ke AS memiliki daya saing harga yang tinggi."
+      ]
+    },
+    {
+      "id": "k12-cur-209",
+      "conceptKey": "g12:utbk:integrasi-pembangunan-berkelanjutan-gini-dan-dagang",
+      "grade": 12,
+      "chapter": "Paket UTBK-SNBT: Integrasi Pembangunan & Perdagangan",
+      "subchapter_code": "UTBK.02.05",
+      "sourceType": "adaptif_ai",
+      "sourceLabel": "Adaptif AI - Integrasi Pembangunan Berkelanjutan, Hilirisasi & Pemerataan",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C5",
+      "prompt": "Uni Eropa menerapkan mekanisme penyesuaian batas karbon (CBAM) yang mengenakan pungutan tambahan atas impor produk industri beremisi tinggi, sementara sebuah negara pengekspor ingin sekaligus menjaga pertumbuhan ekspor dan menurunkan Rasio Gini domestik. Bauran kebijakan ekonomi jangka panjang yang paling tepat menjawab tantangan ganda tersebut adalah...",
+      "options": [
+        "Menghentikan seluruh ekspor manufaktur dan kembali mengekspor bahan mentah tambang tanpa pengolahan",
+        "Mendorong transisi energi terbarukan industri ekspor (dekarbonisasi) yang terintegrasi dengan rantai pasok UMKM daerah serta pelatihan tenaga kerja hijau, agar lolos standar CBAM sekaligus memperluas penciptaan lapangan kerja inklusif",
+        "Menurunkan standar lingkungan domestik demi menekan biaya produksi sesaat tanpa memedulikan tarif karbon tujuan ekspor",
+        "Memberikan seluruh subsidi energi fosil kepada korporasi besar di ibu kota tanpa melibatkan daerah penghasil",
+        "Menghapus sistem pajak progresif dan membekukan seluruh investasi pendidikan vokasi daerah"
+      ],
+      "answerIndex": 1,
+      "formulaHint": "Pembangunan berkelanjutan (SDGs) memadukan daya saing hijau (lolos hambatan dagang berbasis karbon) dengan pertumbuhan inklusif (melibatkan UMKM & tenaga kerja lokal).",
+      "solution": [
+        "Kebijakan seperti CBAM menuntut penurunan intensitas emisi karbon agar ekspor tetap kompetitif di pasar global tanpa terkena pungutan karbon.",
+        "Mengaitkan proyek hilirisasi hijau dengan rantai pasok UMKM daerah dan peningkatan keterampilan pekerja lokal menjawab tujuan ganda: menjaga neraca perdagangan sekaligus menurunkan ketimpangan (Rasio Gini)."
+      ]
+    },
+    {
+      "id": "k12-cur-210",
+      "conceptKey": "g12:utbk:akuntansi-hpp-terbalik-estimasi-kerugian-persediaan",
+      "grade": 12,
+      "chapter": "Paket UTBK-SNBT: Akuntansi Dagang Lanjutan",
+      "subchapter_code": "UTBK.03.03",
+      "sourceType": "arsip_internet",
+      "sourceLabel": "Arsip UTBK-SNBT / OSN Akuntansi - Metode Laba Kotor & Estimasi Persediaan Hilang",
+      "source_url": "https://snpmb.bppp.kemdikbud.go.id",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C5",
+      "prompt": "Gudang PD Samudra mengalami banjir sehingga sebagian persediaan rusak total. Dari catatan akuntansi yang terselamatkan diketahui: Persediaan Awal Rp30.000.000, Pembelian Bersih Rp210.000.000, Penjualan Bersih sebelum banjir Rp250.000.000 dengan rata-rata marjin laba kotor historis 24%, serta nilai barang fisik yang berhasil diselamatkan Rp38.000.000. Menggunakan metode laba kotor, berapakah estimasi nilai kerugian persediaan yang rusak akibat banjir?",
+      "options": [
+        "Rp60.000.000",
+        "Rp22.000.000",
+        "Rp12.000.000 (estimasi persediaan seharusnya Rp50.000.000 dikurangi barang selamat Rp38.000.000)",
+        "Rp50.000.000",
+        "Rp18.000.000"
+      ],
+      "answerIndex": 2,
+      "formulaHint": "BTUD = PersAwal + PembBersih; Estimasi HPP = (1 - Marjin Kotor) x Penjualan Bersih; Persediaan Seharusnya = BTUD - HPP; Rugi = Seharusnya - Selamat.",
+      "solution": [
+        "Hitung Barang Tersedia Untuk Dijual (BTUD) = Rp30.000.000 + Rp210.000.000 = Rp240.000.000.",
+        "Estimasi Laba Kotor = 24% x Rp250.000.000 = Rp60.000.000 -> Estimasi HPP = Rp250.000.000 - Rp60.000.000 = Rp190.000.000.",
+        "Persediaan yang seharusnya ada = Rp240.000.000 - Rp190.000.000 = Rp50.000.000 -> Estimasi kerugian banjir = Rp50.000.000 - Rp38.000.000 = Rp12.000.000."
+      ]
+    },
+    {
+      "id": "k12-cur-211",
+      "conceptKey": "g12:utbk:sebab-akibat-depresiasi-rupiah-dan-kinerja-ekspor",
+      "grade": 12,
+      "chapter": "Paket UTBK-SNBT: Penalaran Sebab-Akibat Ekonomi",
+      "subchapter_code": "UTBK.03.04",
+      "sourceType": "arsip_internet",
+      "sourceLabel": "Arsip UTBK-SNBT Ekonomi - Penalaran Sebab-Akibat Kurs & Perdagangan",
+      "source_url": "https://snpmb.bppp.kemdikbud.go.id",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C4",
+      "prompt": "Cermati hubungan Pernyataan dan Alasan berikut. PERNYATAAN: Depresiasi nilai tukar Rupiah terhadap Dolar AS (ceteris paribus) cenderung mendorong peningkatan volume ekspor produk berbasis bahan baku lokal Indonesia ke pasar Amerika Serikat. SEBAB: Ketika Rupiah terdepresiasi, harga barang Indonesia yang dinyatakan dalam Dolar AS menjadi relatif lebih murah bagi pembeli di Amerika Serikat. Evaluasi kebenaran hubungan keduanya adalah...",
+      "options": [
+        "Pernyataan benar, alasan benar, tetapi keduanya tidak menunjukkan hubungan sebab-akibat",
+        "Pernyataan benar, sedangkan alasan salah",
+        "Pernyataan salah, sedangkan alasan benar",
+        "Pernyataan benar, alasan benar, dan keduanya menunjukkan hubungan sebab-akibat yang tepat",
+        "Baik pernyataan maupun alasan keduanya salah"
+      ],
+      "answerIndex": 3,
+      "formulaHint": "Uji kebenaran Pernyataan, uji kebenaran Alasan, lalu uji apakah Alasan menjelaskan langsung mekanisme Pernyataan.",
+      "solution": [
+        "Pernyataan BENAR: pelemahan Rupiah meningkatkan daya saing harga produk ekspor berbahan lokal sehingga volume ekspor cenderung naik.",
+        "Alasan BENAR: misalnya barang seharga Rp160.000 berharga USD 10,67 saat kurs Rp15.000/USD, namun turun menjadi USD 10,00 saat kurs terdepresiasi ke Rp16.000/USD.",
+        "Alasan tersebut secara langsung menjelaskan mengapa volume ekspor meningkat, sehingga keduanya benar dan berhubungan sebab-akibat."
+      ]
+    },
+    {
+      "id": "k12-cur-212",
+      "conceptKey": "g12:utbk:multi-pernyataan-akun-riil-vs-nominal-jurnal-penutup",
+      "grade": 12,
+      "chapter": "Paket UTBK-SNBT: Penalaran Multi-Pernyataan Akuntansi",
+      "subchapter_code": "UTBK.03.05",
+      "sourceType": "arsip_internet",
+      "sourceLabel": "Arsip UTBK-SNBT Ekonomi - Analisis Multi-Pernyataan Akun Neraca Saldo Penutup",
+      "source_url": "https://snpmb.bppp.kemdikbud.go.id",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C4",
+      "prompt": "Perhatikan empat akun berikut setelah penyusunan Jurnal Penutup akhir periode perusahaan dagang: (1) Persediaan Barang Dagang akhir, (2) Utang Gaji, (3) Beban Penyusutan Peralatan, dan (4) Ikhtisar Laba Rugi. Akun yang MASIH memiliki saldo dan tercantum dalam Neraca Saldo Setelah Penutupan (NSSP) ditunjukkan oleh nomor...",
+      "options": [
+        "(1), (2), dan (3) benar",
+        "(1) dan (3) benar",
+        "(2) dan (4) benar",
+        "Hanya (4) yang benar",
+        "(1) dan (2) benar (keduanya akun riil / permanen, sedangkan 3 dan 4 adalah akun nominal yang saldonya sudah dinolkan)"
+      ],
+      "answerIndex": 4,
+      "formulaHint": "Neraca Saldo Setelah Penutupan (NSSP) HANYA berisi Akun Riil (Aset, Liabilitas, Ekuitas Akhir). Akun Nominal (Pendapatan, Beban, Prive, Ikhtisar L/R) bersaldo Rp0.",
+      "solution": [
+        "(1) Persediaan Barang Dagang akhir adalah Aset (akun riil) dan (2) Utang Gaji adalah Liabilitas (akun riil), sehingga keduanya tetap bersaldo di NSSP.",
+        "(3) Beban Penyusutan Peralatan dan (4) Ikhtisar Laba Rugi adalah akun nominal/sementara yang telah ditutup ke Modal sehingga saldonya menjadi Rp0."
+      ]
+    },
+    {
+      "id": "k12-cur-213",
+      "conceptKey": "g12:bab4:kertas-kerja-10-kolom-hitung-nsd-sewa-dibayar-muka",
+      "grade": 12,
+      "chapter": "Bab 4: Kertas Kerja & Laporan Keuangan Perusahaan Jasa",
+      "subchapter_code": "12.01.06",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XII Kemendikbudristek (Bab 4: Penyelesaian Kertas Kerja 10 Kolom)",
+      "questionType": "pg",
+      "difficulty": 3,
+      "bloom_level": "C3",
+      "prompt": "Pada Kertas Kerja 10 Kolom sebuah biro desain, akun Sewa Dibayar di Muka tercatat di kolom Neraca Saldo sebelah Debit Rp24.000.000 dan di kolom Ayat Jurnal Penyesuaian sebelah Kredit Rp8.000.000. Pengisian yang benar untuk akun tersebut pada kolom Neraca Saldo Disesuaikan (NSD) dan kolom laporan keuangan adalah...",
+      "options": [
+        "NSD Debit Rp16.000.000, lalu dipindahkan ke kolom Neraca sebelah Debit Rp16.000.000",
+        "NSD Debit Rp32.000.000, lalu dipindahkan ke kolom Neraca sebelah Debit Rp32.000.000",
+        "NSD Debit Rp16.000.000, lalu dipindahkan ke kolom Laba/Rugi sebelah Debit Rp16.000.000",
+        "NSD Kredit Rp16.000.000, lalu dipindahkan ke kolom Neraca sebelah Kredit Rp16.000.000",
+        "NSD Debit Rp8.000.000, lalu dipindahkan ke kolom Laba/Rugi sebelah Debit Rp8.000.000"
+      ],
+      "answerIndex": 0,
+      "formulaHint": "NS (D) berlawanan dengan AJP (K) -> diselisihkan (Rp24 jt - Rp8 jt = Rp16 jt D). Sewa Dibayar di Muka adalah Aset -> masuk kolom Neraca Debit.",
+      "solution": [
+        "Karena sisi Neraca Saldo (Debit Rp24 jt) berlawanan dengan AJP (Kredit Rp8 jt), saldo NSD adalah selisihnya di sisi yang lebih besar = Debit Rp16.000.000.",
+        "Akun Sewa Dibayar di Muka merupakan aset lancar (akun riil), sehingga dipindahkan ke kolom Neraca sebelah Debit Rp16.000.000 (sementara Rp8 jt yang sudah terpakai masuk Beban Sewa di kolom Laba/Rugi)."
+      ]
+    },
+    {
+      "id": "k12-cur-214",
+      "conceptKey": "g12:bab4:kertas-kerja-10-kolom-penentuan-posisi-laba-bersih",
+      "grade": 12,
+      "chapter": "Bab 4: Kertas Kerja & Laporan Keuangan Perusahaan Jasa",
+      "subchapter_code": "12.01.06",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XII Kemendikbudristek (Bab 4: Saldo Laba/Rugi di Kertas Kerja)",
+      "questionType": "pg",
+      "difficulty": 3,
+      "bloom_level": "C3",
+      "prompt": "Hasil penjumlahan sementara kolom Laba/Rugi pada Kertas Kerja 10 Kolom Bengkel Maju menunjukkan sisi Debit Rp68.500.000 dan sisi Kredit Rp92.000.000. Besarnya hasil usaha serta posisi pencatatan selisih penyeimbang pada baris Laba/Rugi di Kertas Kerja yang benar adalah...",
+      "options": [
+        "Rugi bersih Rp23.500.000; dicatat di kolom Laba/Rugi Kredit dan kolom Neraca Debit",
+        "Laba bersih Rp23.500.000; dicatat di kolom Laba/Rugi Debit Rp23.500.000 dan kolom Neraca Kredit Rp23.500.000",
+        "Laba bersih Rp23.500.000; dicatat di kolom Laba/Rugi Kredit Rp23.500.000 dan kolom Neraca Debit Rp23.500.000",
+        "Laba bersih Rp23.500.000; hanya dicatat di kolom Laba/Rugi Debit tanpa memengaruhi kolom Neraca",
+        "Rugi bersih Rp23.500.000; dicatat di kolom Laba/Rugi Debit dan kolom Neraca Kredit"
+      ],
+      "answerIndex": 1,
+      "formulaHint": "Kolom L/R: Kredit = Pendapatan, Debit = Beban. Jika Kredit > Debit -> LABA, selisih penyeimbang ditulis di L/R (Debit) dan Neraca (Kredit karena menambah Modal).",
+      "solution": [
+        "Pendapatan (L/R Kredit Rp92.000.000) > Beban (L/R Debit Rp68.500.000), sehingga perusahaan memperoleh Laba Bersih Rp92.000.000 - Rp68.500.000 = Rp23.500.000.",
+        "Untuk menyeimbangkan kolom, laba Rp23.500.000 dicatat di kolom Laba/Rugi sisi Debit dan di kolom Neraca sisi Kredit (mencerminkan penambahan ekuitas)."
+      ]
+    },
+    {
+      "id": "k12-cur-215",
+      "conceptKey": "g12:bab4:laporan-perubahan-modal-perusahaan-jasa-hitung-akhir",
+      "grade": 12,
+      "chapter": "Bab 4: Kertas Kerja & Laporan Keuangan Perusahaan Jasa",
+      "subchapter_code": "12.01.06",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XII Kemendikbudristek (Bab 4: Laporan Perubahan Ekuitas Jasa)",
+      "questionType": "pg",
+      "difficulty": 3,
+      "bloom_level": "C3",
+      "prompt": "Dari Kertas Kerja Studio Foto Cemerlang diperoleh data: Modal Awal Rp145.000.000, Pendapatan Jasa Rp84.000.000, Total Beban Usaha Rp51.000.000, dan Prive pemilik Rp8.000.000. Berapakah Laba Bersih dan Modal Akhir pada Laporan Perubahan Ekuitas?",
+      "options": [
+        "Laba Bersih Rp33.000.000 dan Modal Akhir Rp186.000.000",
+        "Laba Bersih Rp25.000.000 dan Modal Akhir Rp170.000.000",
+        "Laba Bersih Rp33.000.000 dan Modal Akhir Rp170.000.000",
+        "Laba Bersih Rp33.000.000 dan Modal Akhir Rp178.000.000",
+        "Laba Bersih Rp41.000.000 dan Modal Akhir Rp178.000.000"
+      ],
+      "answerIndex": 2,
+      "formulaHint": "Laba Bersih = Pendapatan - Beban; Modal Akhir = Modal Awal + Laba Bersih - Prive (Prive bukan beban usaha).",
+      "solution": [
+        "Hitung Laba Bersih = Rp84.000.000 - Rp51.000.000 = Rp33.000.000 (Prive tidak mengurangi laba bersih).",
+        "Hitung penambahan modal bersih = Rp33.000.000 - Prive Rp8.000.000 = Rp25.000.000.",
+        "Modal Akhir = Rp145.000.000 + Rp25.000.000 = Rp170.000.000."
+      ]
+    },
+    {
+      "id": "k12-cur-216",
+      "conceptKey": "g12:bab4:kertas-kerja-10-kolom-akumulasi-penyusutan-nsd-neraca",
+      "grade": 12,
+      "chapter": "Bab 4: Kertas Kerja & Laporan Keuangan Perusahaan Jasa",
+      "subchapter_code": "12.01.06",
+      "sourceType": "adaptif_ai",
+      "sourceLabel": "Adaptif AI - Penempatan Akun Kontra-Aset pada Kertas Kerja 10 Kolom",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Dalam Kertas Kerja 10 Kolom, akun Akumulasi Penyusutan Peralatan bersaldo Kredit Rp18.000.000 pada Neraca Saldo dan mendapat penyesuaian Kredit Rp6.000.000 di kolom AJP. Pengisian yang tepat pada kolom NSD dan kolom laporan keuangan adalah...",
+      "options": [
+        "NSD Kredit Rp12.000.000 -> kolom Neraca Kredit Rp12.000.000",
+        "NSD Debit Rp24.000.000 -> kolom Laba/Rugi Debit Rp24.000.000",
+        "NSD Kredit Rp24.000.000 -> kolom Laba/Rugi Kredit Rp24.000.000",
+        "NSD Kredit Rp24.000.000 -> kolom Neraca Kredit Rp24.000.000 (sebagai akun kontra-aset tetap)",
+        "NSD Kredit Rp6.000.000 -> kolom Neraca Kredit Rp6.000.000"
+      ],
+      "answerIndex": 3,
+      "formulaHint": "NS (K) searah AJP (K) -> dijumlahkan (Rp18 jt + Rp6 jt = Rp24 jt K). Akumulasi Penyusutan adalah akun kontra-aset (riil) -> masuk Neraca Kredit.",
+      "solution": [
+        "Karena kedua angka berada di sisi Kredit, saldo NSD dijumlahkan: Rp18.000.000 + Rp6.000.000 = Rp24.000.000 (Kredit).",
+        "Akumulasi Penyusutan merupakan akun riil (kontra-aset pengurang nilai buku Peralatan), sehingga masuk kolom Neraca sisi Kredit Rp24.000.000."
+      ]
+    },
+    {
+      "id": "k12-cur-217",
+      "conceptKey": "g12:bab4:neraca-jasa-hitung-liabilitas-dengan-kontra-aset",
+      "grade": 12,
+      "chapter": "Bab 4: Kertas Kerja & Laporan Keuangan Perusahaan Jasa",
+      "subchapter_code": "12.01.06",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XII Kemendikbudristek (Bab 4: Penyusunan Neraca Perusahaan Jasa)",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Pada akhir tahun, data kolom Neraca Kertas Kerja Klinik Sehat menunjukkan: Kas Rp45.000.000, Piutang Jasa Rp25.000.000, Peralatan Medis Rp90.000.000, Akumulasi Penyusutan Peralatan Rp15.000.000, dan Modal Akhir hasil Laporan Perubahan Ekuitas sebesar Rp110.000.000. Berapakah Total Aset bersih dan Total Liabilitas yang disajikan di Laporan Posisi Keuangan (Neraca)?",
+      "media": {
+        "type": "table",
+        "title": "Ringkasan Pos Aset & Ekuitas Akhir Klinik Sehat",
+        "caption": "Ingat: Akumulasi Penyusutan mengurangi nilai buku Peralatan Medis.",
+        "headers": [
+          "Akun Neraca",
+          "Saldo (Rp)"
+        ],
+        "rows": [
+          [
+            "Kas & Piutang Jasa",
+            "Rp45.000.000 & Rp25.000.000"
+          ],
+          [
+            "Peralatan Medis / Akumulasi Penyusutan",
+            "Rp90.000.000 / (Rp15.000.000)"
+          ],
+          [
+            "Modal Akhir",
+            "Rp110.000.000"
+          ]
+        ]
+      },
+      "options": [
+        "Total Aset Rp160.000.000 dan Total Liabilitas Rp50.000.000",
+        "Total Aset Rp175.000.000 dan Total Liabilitas Rp65.000.000",
+        "Total Aset Rp145.000.000 dan Total Liabilitas Rp50.000.000",
+        "Total Aset Rp130.000.000 dan Total Liabilitas Rp20.000.000",
+        "Total Aset Rp145.000.000 dan Total Liabilitas Rp35.000.000"
+      ],
+      "answerIndex": 4,
+      "formulaHint": "Total Aset = Aset Lancar + (Peralatan - Akumulasi Penyusutan); Liabilitas = Total Aset - Modal Akhir.",
+      "solution": [
+        "Nilai buku Peralatan Medis = Rp90.000.000 - Rp15.000.000 = Rp75.000.000.",
+        "Total Aset bersih = Kas Rp45.000.000 + Piutang Rp25.000.000 + Nilai buku Peralatan Rp75.000.000 = Rp145.000.000.",
+        "Total Liabilitas = Total Aset Rp145.000.000 - Modal Akhir Rp110.000.000 = Rp35.000.000."
+      ]
+    },
+    {
+      "id": "k12-cur-218",
+      "conceptKey": "g12:bab4:kertas-kerja-klasifikasi-akun-prive-vs-beban",
+      "grade": 12,
+      "chapter": "Bab 4: Kertas Kerja & Laporan Keuangan Perusahaan Jasa",
+      "subchapter_code": "12.01.06",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XII Kemendikbudristek (Bab 4: Penempatan Prive di Kertas Kerja)",
+      "questionType": "pg",
+      "difficulty": 3,
+      "bloom_level": "C3",
+      "prompt": "Saat memindahkan saldo dari kolom Neraca Saldo Disesuaikan (NSD) ke kolom laporan keuangan pada Kertas Kerja 10 Kolom, ke kolom manakah akun Prive Pemilik dan akun Pendapatan Diterima di Muka harus ditempatkan?",
+      "options": [
+        "Prive Pemilik ke kolom Neraca sebelah Debit; Pendapatan Diterima di Muka ke kolom Neraca sebelah Kredit",
+        "Prive Pemilik ke kolom Laba/Rugi sebelah Debit; Pendapatan Diterima di Muka ke kolom Laba/Rugi sebelah Kredit",
+        "Prive Pemilik ke kolom Neraca sebelah Kredit; Pendapatan Diterima di Muka ke kolom Laba/Rugi sebelah Kredit",
+        "Keduanya masuk ke kolom Laba/Rugi sebelah Debit karena bersifat sementara",
+        "Prive Pemilik ke kolom Laba/Rugi sebelah Debit; Pendapatan Diterima di Muka ke kolom Neraca sebelah Debit"
+      ],
+      "answerIndex": 0,
+      "formulaHint": "Prive = pengurang Ekuitas (Neraca Debit, bukan beban di L/R); Pendapatan Diterima di Muka = Liabilitas (Neraca Kredit, bukan pendapatan L/R).",
+      "solution": [
+        "Prive bukan beban operasional sehingga tidak masuk kolom Laba/Rugi, melainkan masuk kolom Neraca sisi Debit karena mengurangi ekuitas.",
+        "Pendapatan Diterima di Muka merupakan kewajiban/utang jasa kepada pelanggan sehingga masuk kolom Neraca sisi Kredit."
+      ]
+    },
+    {
+      "id": "k12-cur-219",
+      "conceptKey": "g12:bab4:kertas-kerja-analisis-kesalahan-pindah-beban-ke-neraca",
+      "grade": 12,
+      "chapter": "Bab 4: Kertas Kerja & Laporan Keuangan Perusahaan Jasa",
+      "subchapter_code": "12.01.06",
+      "sourceType": "adaptif_ai",
+      "sourceLabel": "Adaptif AI - Dampak Salah Penempatan Akun Beban di Kertas Kerja",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C5",
+      "prompt": "Seorang staf akuntansi secara keliru memindahkan saldo akun Beban Gaji dari NSD Debit Rp9.000.000 ke kolom NERACA sebelah Debit (seharusnya ke kolom Laba/Rugi sebelah Debit). Dampak kesalahan tersebut terhadap angka Laba Bersih dan Total Aset pada Kertas Kerja adalah...",
+      "options": [
+        "Laba bersih tercatat terlalu rendah Rp9.000.000 dan total aset terlalu rendah Rp9.000.000",
+        "Laba bersih tercatat terlalu tinggi Rp9.000.000 (karena beban di L/R berkurang) dan total sisi Debit Neraca (Aset) tercatat terlalu tinggi Rp9.000.000, padahal selisih penyeimbang Kertas Kerja tetap tampak seimbang",
+        "Kertas Kerja langsung tidak seimbang antara selisih kolom L/R dan selisih kolom Neraca",
+        "Hanya memengaruhi Laporan Arus Kas tanpa mengubah Laba Bersih maupun Neraca",
+        "Laba bersih tetap tepat namun liabilitas menjadi terlalu tinggi Rp9.000.000"
+      ],
+      "answerIndex": 1,
+      "formulaHint": "Memindahkan Debit L/R ke Debit Neraca tetap menjaga keseimbangan matematis Kertas Kerja (selisih L/R = selisih Neraca naik Rp9 jt), tetapi menyesatkan Laba & Aset sama-sama +Rp9 jt.",
+      "solution": [
+        "Hilangnya Beban Gaji Rp9.000.000 dari L/R Debit menggelembungkan Laba Bersih sebesar Rp9.000.000.",
+        "Masuknya Rp9.000.000 ke Neraca Debit menggelembungkan Total Aset sebesar Rp9.000.000. Karena kedua kolom bergeser sama besar, Kertas Kerja tampak seimbang secara matematis padahal substansi laporannya keliru."
+      ]
+    },
+    {
+      "id": "k12-cur-220",
+      "conceptKey": "g12:bab4:urutan-keterkaitan-empat-laporan-keuangan-sak",
+      "grade": 12,
+      "chapter": "Bab 4: Kertas Kerja & Laporan Keuangan Perusahaan Jasa",
+      "subchapter_code": "12.01.06",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XII Kemendikbudristek (Bab 4: Artikulasi Laporan Keuangan)",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Mengapa dalam siklus akuntansi penyusunan Laporan Keuangan wajib dimulai secara berurutan dari Laporan Laba Rugi, dilanjutkan Laporan Perubahan Ekuitas, baru kemudian Laporan Posisi Keuangan (Neraca)?",
+      "options": [
+        "Karena urutan tersebut sekadar kebiasaan administratif yang boleh dibalik kapan saja tanpa hambatan data",
+        "Karena saldo Kas di Neraca diperlukan terlebih dahulu untuk menghitung Pendapatan Jasa di Laporan Laba Rugi",
+        "Karena angka Laba/Rugi Bersih dari Laporan Laba Rugi menjadi input untuk menghitung Modal Akhir di Laporan Perubahan Ekuitas, lalu Modal Akhir tersebut masuk ke pos Ekuitas pada Laporan Posisi Keuangan",
+        "Karena akun Liabilitas di Neraca hanya dapat dihitung setelah Prive ditutup ke Beban Usaha",
+        "Karena Laporan Perubahan Ekuitas tidak membutuhkan data Laba/Rugi Bersih tahun berjalan"
+      ],
+      "answerIndex": 2,
+      "formulaHint": "Artikulasi Laporan Keuangan: Laba/Rugi -> menghasilkan Laba Bersih -> masuk Perubahan Ekuitas -> menghasilkan Modal Akhir -> masuk Neraca.",
+      "solution": [
+        "Laporan keuangan saling terhubung (artikulasi): Laba/Rugi Bersih dari Laporan Laba Rugi dibutuhkan untuk menyusun Laporan Perubahan Ekuitas.",
+        "Selanjutnya, saldo Modal Akhir hasil Laporan Perubahan Ekuitas dimasukkan ke bagian Ekuitas pada Laporan Posisi Keuangan agar Aset = Liabilitas + Ekuitas seimbang."
+      ]
+    },
+    {
+      "id": "k12-cur-221",
+      "conceptKey": "g12:bab7:hpp-hitung-pembelian-bersih-btud-dan-hpp-lengkap",
+      "grade": 12,
+      "chapter": "Bab 7: HPP & Laporan Keuangan Perusahaan Dagang",
+      "subchapter_code": "12.02.03",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XII Kemendikbudristek (Bab 7: Penghitungan Harga Pokok Penjualan)",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Tabel berikut memuat sebagian data akun PD Mandiri selama tahun 2025. Berdasarkan data tersebut, besarnya Pembelian Bersih, Barang Tersedia Untuk Dijual (BTUD), dan Harga Pokok Penjualan (HPP) secara berurutan adalah...",
+      "media": {
+        "type": "table",
+        "title": "Data Persediaan & Pembelian PD Mandiri (Tahun 2025)",
+        "caption": "Abaikan beban angkut penjualan jika ada; hitung hanya komponen HPP.",
+        "headers": [
+          "Akun",
+          "Nominal (Rp)"
+        ],
+        "rows": [
+          [
+            "Persediaan Barang Dagang Awal",
+            "Rp35.000.000"
+          ],
+          [
+            "Pembelian",
+            "Rp180.000.000"
+          ],
+          [
+            "Beban Angkut Pembelian",
+            "Rp8.000.000"
+          ],
+          [
+            "Retur Pembelian",
+            "Rp7.000.000"
+          ],
+          [
+            "Potongan Pembelian",
+            "Rp6.000.000"
+          ],
+          [
+            "Persediaan Barang Dagang Akhir",
+            "Rp42.000.000"
+          ]
+        ]
+      },
+      "options": [
+        "Pembelian Bersih Rp188.000.000; BTUD Rp223.000.000; HPP Rp181.000.000",
+        "Pembelian Bersih Rp167.000.000; BTUD Rp202.000.000; HPP Rp160.000.000",
+        "Pembelian Bersih Rp175.000.000; BTUD Rp210.000.000; HPP Rp252.000.000",
+        "Pembelian Bersih Rp175.000.000; BTUD Rp210.000.000; HPP Rp168.000.000",
+        "Pembelian Bersih Rp175.000.000; BTUD Rp175.000.000; HPP Rp133.000.000"
+      ],
+      "answerIndex": 3,
+      "formulaHint": "Pembelian Bersih = Pembelian + Beban Angkut Pembelian - Retur Pembelian - Potongan Pembelian; BTUD = PersAwal + PembBersih; HPP = BTUD - PersAkhir.",
+      "solution": [
+        "Pembelian Bersih = Rp180 jt + Rp8 jt - Rp7 jt - Rp6 jt = Rp175.000.000.",
+        "BTUD = Persediaan Awal Rp35 jt + Pembelian Bersih Rp175 jt = Rp210.000.000.",
+        "HPP = BTUD Rp210 jt - Persediaan Akhir Rp42 jt = Rp168.000.000."
+      ]
+    },
+    {
+      "id": "k12-cur-222",
+      "conceptKey": "g12:bab7:laba-rugi-dagang-hitung-penjualan-bersih-laba-kotor-usaha",
+      "grade": 12,
+      "chapter": "Bab 7: HPP & Laporan Keuangan Perusahaan Dagang",
+      "subchapter_code": "12.02.03",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XII Kemendikbudristek (Bab 7: Laporan Laba Rugi Dagang)",
+      "questionType": "pg",
+      "difficulty": 3,
+      "bloom_level": "C3",
+      "prompt": "PD Berkah membukukan Penjualan Rp310.000.000, Retur Penjualan Rp10.000.000, Potongan Penjualan Rp5.000.000, Harga Pokok Penjualan (HPP) Rp195.000.000, serta Total Beban Operasional (penjualan & administrasi) Rp48.000.000. Berapakah Laba Kotor dan Laba Usaha Bersih PD Berkah?",
+      "options": [
+        "Laba Kotor Rp115.000.000 dan Laba Usaha Bersih Rp67.000.000",
+        "Laba Kotor Rp100.000.000 dan Laba Usaha Bersih Rp67.000.000",
+        "Laba Kotor Rp105.000.000 dan Laba Usaha Bersih Rp57.000.000",
+        "Laba Kotor Rp100.000.000 dan Laba Usaha Bersih Rp148.000.000",
+        "Laba Kotor Rp100.000.000 dan Laba Usaha Bersih Rp52.000.000"
+      ],
+      "answerIndex": 4,
+      "formulaHint": "Penjualan Bersih = Penjualan - Retur Penjualan - Potongan Penjualan; Laba Kotor = Penjualan Bersih - HPP; Laba Usaha = Laba Kotor - Beban Operasional.",
+      "solution": [
+        "Penjualan Bersih = Rp310.000.000 - Rp10.000.000 - Rp5.000.000 = Rp295.000.000.",
+        "Laba Kotor = Rp295.000.000 - HPP Rp195.000.000 = Rp100.000.000.",
+        "Laba Usaha Bersih = Rp100.000.000 - Beban Operasional Rp48.000.000 = Rp52.000.000."
+      ]
+    },
+    {
+      "id": "k12-cur-223",
+      "conceptKey": "g12:bab7:ajp-persediaan-dagang-pendekatan-ikhtisar-laba-rugi",
+      "grade": 12,
+      "chapter": "Bab 7: HPP & Laporan Keuangan Perusahaan Dagang",
+      "subchapter_code": "12.02.03",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XII Kemendikbudristek (Bab 7: AJP Persediaan Metode Ikhtisar L/R)",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Pada Neraca Saldo 31 Desember, akun Persediaan Barang Dagang (awal) bersaldo Rp28.000.000, sedangkan hasil opname fisik gudang akhir tahun menunjukkan Persediaan Barang Dagang (akhir) sebesar Rp34.000.000. Pasangan Ayat Jurnal Penyesuaian (AJP) yang benar dengan pendekatan IKHTISAR LABA RUGI adalah...",
+      "options": [
+        "(1) Debit Ikhtisar Laba Rugi Rp28.000.000 / Kredit Persediaan Barang Dagang Rp28.000.000; (2) Debit Persediaan Barang Dagang Rp34.000.000 / Kredit Ikhtisar Laba Rugi Rp34.000.000",
+        "(1) Debit Persediaan Barang Dagang Rp28.000.000 / Kredit Ikhtisar Laba Rugi Rp28.000.000; (2) Debit Ikhtisar Laba Rugi Rp34.000.000 / Kredit Persediaan Barang Dagang Rp34.000.000",
+        "Hanya satu jurnal: Debit Persediaan Barang Dagang Rp6.000.000 / Kredit Penjualan Rp6.000.000",
+        "Debit HPP Rp34.000.000 / Kredit Persediaan Barang Dagang Rp34.000.000",
+        "Debit Ikhtisar Laba Rugi Rp62.000.000 / Kredit Persediaan Barang Dagang Rp62.000.000"
+      ],
+      "answerIndex": 0,
+      "formulaHint": "AJP Ikhtisar L/R: (1) Hapus Persediaan Awal -> D Ikhtisar L/R, K Persediaan; (2) Munculkan Persediaan Akhir -> D Persediaan, K Ikhtisar L/R.",
+      "solution": [
+        "Jurnal pertama menolkan saldo Persediaan Awal (Rp28.000.000): Debit Ikhtisar Laba Rugi Rp28.000.000, Kredit Persediaan Barang Dagang Rp28.000.000.",
+        "Jurnal kedua memunculkan saldo Persediaan Akhir hasil opname (Rp34.000.000): Debit Persediaan Barang Dagang Rp34.000.000, Kredit Ikhtisar Laba Rugi Rp34.000.000."
+      ]
+    },
+    {
+      "id": "k12-cur-224",
+      "conceptKey": "g12:bab7:ajp-persediaan-dagang-pendekatan-hpp-akun-dipindahkan",
+      "grade": 12,
+      "chapter": "Bab 7: HPP & Laporan Keuangan Perusahaan Dagang",
+      "subchapter_code": "12.02.03",
+      "sourceType": "arsip_internet",
+      "sourceLabel": "Arsip UTBK-SNBT Akuntansi - AJP Perusahaan Dagang Pendekatan HPP",
+      "source_url": "https://snpmb.bppp.kemdikbud.go.id",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C4",
+      "prompt": "Apabila perusahaan dagang menggunakan pendekatan HARGA POKOK PENJUALAN (HPP) dalam menyusun Ayat Jurnal Penyesuaian sistem periodik, kelompok akun yang harus DIKREDIT untuk dipindahkan ke sisi Debit akun HPP adalah...",
+      "options": [
+        "Persediaan Barang Dagang Akhir, Retur Pembelian, dan Potongan Pembelian",
+        "Persediaan Barang Dagang Awal, Pembelian, dan Beban Angkut Pembelian",
+        "Penjualan, Retur Penjualan, dan Potongan Penjualan",
+        "Beban Angkut Penjualan, Beban Gaji Toko, dan Beban Sewa Gudang",
+        "Persediaan Barang Dagang Awal, Retur Pembelian, dan Penjualan"
+      ],
+      "answerIndex": 1,
+      "formulaHint": "Pendekatan HPP: Akun penambah HPP (PersAwal, Pembelian, Beban Angkut Pembelian) di-Kredit (lawan Debit HPP); akun pengurang HPP (PersAkhir, Retur & Potongan Pembelian) di-Debit (lawan Kredit HPP).",
+      "solution": [
+        "Komponen penambah HPP bersaldo normal Debit (Persediaan Awal, Pembelian, Beban Angkut Pembelian), sehingga saat dipindahkan ke akun HPP, akun HPP di-Debit dan ketiganya di-Kredit.",
+        "Sebaliknya, Persediaan Akhir, Retur Pembelian, dan Potongan Pembelian mengurangi HPP sehingga diposting di sisi Kredit akun HPP."
+      ]
+    },
+    {
+      "id": "k12-cur-225",
+      "conceptKey": "g12:bab7:hpp-hitung-persediaan-akhir-dari-btud-dan-laba-kotor",
+      "grade": 12,
+      "chapter": "Bab 7: HPP & Laporan Keuangan Perusahaan Dagang",
+      "subchapter_code": "12.02.03",
+      "sourceType": "adaptif_ai",
+      "sourceLabel": "Adaptif AI - Penentuan Persediaan Akhir dari Data Laba Kotor & BTUD",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Sebuah toko grosir melaporkan Penjualan Bersih Rp280.000.000, Laba Kotor Rp85.000.000, dan Barang Tersedia Untuk Dijual (BTUD) sebesar Rp240.000.000. Berapakah nilai Harga Pokok Penjualan (HPP) dan Persediaan Barang Dagang Akhir toko tersebut?",
+      "options": [
+        "HPP = Rp195.000.000 dan Persediaan Akhir = Rp85.000.000",
+        "HPP = Rp155.000.000 dan Persediaan Akhir = Rp85.000.000",
+        "HPP = Rp195.000.000 dan Persediaan Akhir = Rp45.000.000",
+        "HPP = Rp240.000.000 dan Persediaan Akhir = Rp40.000.000",
+        "HPP = Rp195.000.000 dan Persediaan Akhir = Rp35.000.000"
+      ],
+      "answerIndex": 2,
+      "formulaHint": "HPP = Penjualan Bersih - Laba Kotor; Persediaan Akhir = BTUD - HPP.",
+      "solution": [
+        "Hitung HPP = Penjualan Bersih Rp280.000.000 - Laba Kotor Rp85.000.000 = Rp195.000.000.",
+        "Hitung Persediaan Akhir = BTUD Rp240.000.000 - HPP Rp195.000.000 = Rp45.000.000."
+      ]
+    },
+    {
+      "id": "k12-cur-226",
+      "conceptKey": "g12:bab7:bedakan-beban-angkut-pembelian-vs-penjualan-fob",
+      "grade": 12,
+      "chapter": "Bab 7: HPP & Laporan Keuangan Perusahaan Dagang",
+      "subchapter_code": "12.02.03",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XII Kemendikbudristek (Bab 7: Syarat FOB & Posisi Beban Angkut)",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Dalam penyusunan Laporan Laba Rugi Perusahaan Dagang, mengapa Beban Angkut Pembelian dimasukkan ke dalam komponen perhitungan Harga Pokok Penjualan (HPP), sedangkan Beban Angkut Penjualan dikelompokkan dalam Beban Operasional (Beban Penjualan)?",
+      "options": [
+        "Karena Beban Angkut Pembelian selalu dibayar penjual (FOB Destination), sedangkan Beban Angkut Penjualan dibayar pembeli",
+        "Karena kedua akun tersebut sebenarnya sama dan boleh saling ditukar posisinya tanpa mengubah Laba Kotor",
+        "Karena Beban Angkut Penjualan termasuk komponen penambah nilai Persediaan Akhir di Neraca",
+        "Karena Beban Angkut Pembelian merupakan bagian dari harga perolehan barang hingga siap dijual (menambah HPP), sedangkan Beban Angkut Penjualan terjadi sesudah penjualan sebagai biaya pemasaran/distribusi (mengurangi Laba Kotor menuju Laba Usaha)",
+        "Karena Beban Angkut Pembelian dikurangkan dari Penjualan Bersih sedangkan Beban Angkut Penjualan ditambahkan ke Pembelian"
+      ],
+      "answerIndex": 3,
+      "formulaHint": "Beban Angkut Pembelian (FOB Shipping Point ditanggung pembeli) = komponen harga perolehan (masuk HPP); Beban Angkut Penjualan (FOB Destination ditanggung penjual) = Beban Operasional.",
+      "solution": [
+        "Sesuai prinsip harga perolehan (cost principle), ongkos angkut pembelian untuk membawa barang hingga siap dijual di gudang menambah Pembelian Bersih dan HPP.",
+        "Sebaliknya, ongkos angkut pengiriman kepada pelanggan adalah biaya distribusi/penjualan yang disajikan pada kelompok Beban Operasional di bawah Laba Kotor."
+      ]
+    },
+    {
+      "id": "k12-cur-227",
+      "conceptKey": "g12:bab3:ajp-sewa-dibayar-muka-pendekatan-beban-oktober",
+      "grade": 12,
+      "chapter": "Bab 3: Siklus Akuntansi & Jurnal Penyesuaian Perusahaan Jasa",
+      "subchapter_code": "12.01.05",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XII Kemendikbudristek (Bab 3: AJP Beban Dibayar di Muka)",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Pada 1 Oktober 2025, Biro Konsultan Arsitektur membayar sewa kantor untuk masa 1 tahun sebesar Rp18.000.000 dan saat transaksi dicatat dengan PENDEKATAN BEBAN (Debit Beban Sewa Rp18.000.000; Kredit Kas Rp18.000.000). Jurnal penyesuaian (AJP) yang tepat pada 31 Desember 2025 adalah...",
+      "options": [
+        "Debit Beban Sewa Rp4.500.000 / Kredit Sewa Dibayar di Muka Rp4.500.000",
+        "Debit Beban Sewa Rp13.500.000 / Kredit Sewa Dibayar di Muka Rp13.500.000",
+        "Debit Sewa Dibayar di Muka Rp4.500.000 / Kredit Beban Sewa Rp4.500.000",
+        "Debit Sewa Dibayar di Muka Rp18.000.000 / Kredit Kas Rp18.000.000",
+        "Debit Sewa Dibayar di Muka Rp13.500.000 / Kredit Beban Sewa Rp13.500.000"
+      ],
+      "answerIndex": 4,
+      "formulaHint": "Pendekatan Beban -> AJP memunculkan bagian yang BELUM terpakai (9 bulan: Jan-Sep 2026) sebagai aset Sewa Dibayar di Muka (D) dan mengurangi Beban Sewa (K).",
+      "solution": [
+        "Masa sewa yang sudah terpakai di tahun 2025 (Okt, Nov, Des) = 3 bulan = (3/12) x Rp18.000.000 = Rp4.500.000.",
+        "Masa sewa yang BELUM terpakai (9 bulan untuk 2026) = (9/12) x Rp18.000.000 = Rp13.500.000.",
+        "Karena awalnya dicatat ke Beban Sewa Rp18.000.000, AJP memindahkan sisa belum terpakai: Debit Sewa Dibayar di Muka Rp13.500.000 / Kredit Beban Sewa Rp13.500.000."
+      ]
+    },
+    {
+      "id": "k12-cur-228",
+      "conceptKey": "g12:bab3:ajp-pendapatan-diterima-muka-pendekatan-kewajiban",
+      "grade": 12,
+      "chapter": "Bab 3: Siklus Akuntansi & Jurnal Penyesuaian Perusahaan Jasa",
+      "subchapter_code": "12.01.05",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XII Kemendikbudristek (Bab 3: AJP Pendapatan Diterima di Muka)",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Pada 1 Agustus 2025, lembaga kursus bahasa menerima pembayaran uang kursus untuk program 10 bulan sebesar Rp20.000.000 dan mencatatnya pada akun Pendapatan Diterima di Muka (pendekatan kewajiban). Jurnal penyesuaian yang tepat per 31 Desember 2025 adalah...",
+      "options": [
+        "Debit Pendapatan Diterima di Muka Rp10.000.000 / Kredit Pendapatan Jasa Kursus Rp10.000.000",
+        "Debit Pendapatan Jasa Kursus Rp10.000.000 / Kredit Pendapatan Diterima di Muka Rp10.000.000",
+        "Debit Pendapatan Diterima di Muka Rp8.000.000 / Kredit Pendapatan Jasa Kursus Rp8.000.000",
+        "Debit Kas Rp10.000.000 / Kredit Pendapatan Jasa Kursus Rp10.000.000",
+        "Debit Pendapatan Diterima di Muka Rp12.000.000 / Kredit Pendapatan Jasa Kursus Rp12.000.000"
+      ],
+      "answerIndex": 0,
+      "formulaHint": "Pendekatan Kewajiban -> AJP mengakui porsi jasa yang SUDAH diselesaikan (Agt-Des = 5 bulan dari 10 bulan) sebagai Pendapatan Jasa.",
+      "solution": [
+        "Hitung bulan yang sudah dijalankan dari 1 Agustus sampai 31 Desember 2025: Agt, Sep, Okt, Nov, Des = 5 bulan.",
+        "Porsi pendapatan yang sudah menjadi hak = (5/10) x Rp20.000.000 = Rp10.000.000.",
+        "Jurnal AJP mengurangi liabilitas dan mengakui pendapatan: Debit Pendapatan Diterima di Muka Rp10.000.000 / Kredit Pendapatan Jasa Kursus Rp10.000.000."
+      ]
+    },
+    {
+      "id": "k12-cur-229",
+      "conceptKey": "g12:bab3:ajp-penyusutan-garis-lurus-pro-rata-9-bulan",
+      "grade": 12,
+      "chapter": "Bab 3: Siklus Akuntansi & Jurnal Penyesuaian Perusahaan Jasa",
+      "subchapter_code": "12.01.05",
+      "sourceType": "arsip_internet",
+      "sourceLabel": "Arsip UTBK-SNBT Akuntansi - AJP Penyusutan Aset Tetap Pro-Rata",
+      "source_url": "https://snpmb.bppp.kemdikbud.go.id",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C4",
+      "prompt": "Pada 1 April 2025, usaha laundry industri membeli mesin pengering seharga perolehan Rp56.000.000 dengan taksiran nilai residu Rp8.000.000 dan masa manfaat 4 tahun (metode garis lurus). Jurnal penyesuaian penyusutan mesin yang tepat pada 31 Desember 2025 adalah...",
+      "options": [
+        "Debit Beban Penyusutan Mesin Rp12.000.000 / Kredit Akumulasi Penyusutan Mesin Rp12.000.000",
+        "Debit Beban Penyusutan Mesin Rp9.000.000 / Kredit Akumulasi Penyusutan Mesin Rp9.000.000",
+        "Debit Beban Penyusutan Mesin Rp10.500.000 / Kredit Akumulasi Penyusutan Mesin Rp10.500.000",
+        "Debit Beban Penyusutan Mesin Rp9.000.000 / Kredit Mesin Rp9.000.000",
+        "Debit Akumulasi Penyusutan Mesin Rp9.000.000 / Kredit Beban Penyusutan Mesin Rp9.000.000"
+      ],
+      "answerIndex": 1,
+      "formulaHint": "Penyusutan/tahun = (Harga Perolehan - Nilai Residu) / Umur Ekonomis. Karena dipakai mulai 1 April - 31 Des = 9 bulan -> kalikan 9/12.",
+      "solution": [
+        "Penyusutan per tahun = (Rp56.000.000 - Rp8.000.000) / 4 tahun = Rp48.000.000 / 4 = Rp12.000.000/tahun.",
+        "Masa pemakaian tahun 2025 (1 April s.d. 31 Desember) = 9 bulan -> (9/12) x Rp12.000.000 = Rp9.000.000.",
+        "AJP penyusutan selalu mengkredit akun kontra-aset: Debit Beban Penyusutan Mesin Rp9.000.000 / Kredit Akumulasi Penyusutan Mesin Rp9.000.000."
+      ]
+    },
+    {
+      "id": "k12-cur-230",
+      "conceptKey": "g12:bab3:ajp-beban-gaji-masih-harus-dibayar-akrual",
+      "grade": 12,
+      "chapter": "Bab 3: Siklus Akuntansi & Jurnal Penyesuaian Perusahaan Jasa",
+      "subchapter_code": "12.01.05",
+      "sourceType": "adaptif_ai",
+      "sourceLabel": "Adaptif AI - AJP Beban Gaji Terutang Akhir Periode",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Sebuah bengkel mempekerjakan 5 teknisi dengan upah Rp150.000/orang per hari yang dibayarkan setiap Sabtu untuk 6 hari kerja (Senin - Sabtu). Jika tanggal 31 Desember jatuh pada hari Kamis, jurnal penyesuaian yang wajib dibuat pada 31 Desember adalah...",
+      "options": [
+        "Debit Beban Gaji Rp4.500.000 / Kredit Utang Gaji Rp4.500.000",
+        "Debit Utang Gaji Rp3.000.000 / Kredit Kas Rp3.000.000",
+        "Debit Beban Gaji Rp3.000.000 / Kredit Utang Gaji Rp3.000.000",
+        "Debit Beban Gaji Rp1.500.000 / Kredit Utang Gaji Rp1.500.000",
+        "Tidak perlu AJP karena pembayaran kas baru dilakukan pada hari Sabtu bulan Januari"
+      ],
+      "answerIndex": 2,
+      "formulaHint": "Hitung hari kerja yang sudah dijalani di bulan Desember (Senin, Selasa, Rabu, Kamis = 4 hari) x 5 orang x Rp150.000.",
+      "solution": [
+        "Dari Senin hingga Kamis (31 Desember) terdapat 4 hari kerja yang jasanya sudah dinikmati perusahaan pada periode berjalan namun belum dibayar.",
+        "Beban gaji terutang = 5 orang x 4 hari x Rp150.000 = Rp3.000.000.",
+        "Jurnal penyesuaian akrual: Debit Beban Gaji Rp3.000.000 / Kredit Utang Gaji Rp3.000.000."
+      ]
+    },
+    {
+      "id": "k12-cur-231",
+      "conceptKey": "g12:bab3:ajp-perlengkapan-terpakai-vs-sisa-fisik-gudang",
+      "grade": 12,
+      "chapter": "Bab 3: Siklus Akuntansi & Jurnal Penyesuaian Perusahaan Jasa",
+      "subchapter_code": "12.01.05",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XII Kemendikbudristek (Bab 3: AJP Pemakaian Perlengkapan)",
+      "questionType": "pg",
+      "difficulty": 3,
+      "bloom_level": "C3",
+      "prompt": "Saldo akun Perlengkapan pada Neraca Saldo Salon Cantik per 31 Desember tercatat Rp8.400.000. Setelah pemeriksaan fisik di akhir tahun, perlengkapan yang MASIH TERSISA di lemari persediaan bernilai Rp2.900.000. Jurnal penyesuaian yang tepat untuk akun perlengkapan adalah...",
+      "options": [
+        "Debit Beban Perlengkapan Rp2.900.000 / Kredit Perlengkapan Rp2.900.000",
+        "Debit Perlengkapan Rp5.500.000 / Kredit Beban Perlengkapan Rp5.500.000",
+        "Debit Beban Perlengkapan Rp8.400.000 / Kredit Perlengkapan Rp8.400.000",
+        "Debit Beban Perlengkapan Rp5.500.000 / Kredit Perlengkapan Rp5.500.000",
+        "Debit Beban Perlengkapan Rp5.500.000 / Kredit Kas Rp5.500.000"
+      ],
+      "answerIndex": 3,
+      "formulaHint": "Perlengkapan terpakai (menjadi Beban) = Saldo Neraca Saldo - Sisa Fisik di Akhir Periode.",
+      "solution": [
+        "Hitung nilai perlengkapan yang sudah habis terpakai: Rp8.400.000 - Rp2.900.000 = Rp5.500.000.",
+        "Jurnal penyesuaian: Debit Beban Perlengkapan Rp5.500.000 / Kredit Perlengkapan Rp5.500.000, sehingga saldo akhir aset Perlengkapan di neraca menjadi tepat Rp2.900.000."
+      ]
+    },
+    {
+      "id": "k12-cur-232",
+      "conceptKey": "g12:bab1:prinsip-business-entity-pemisahan-harta-pemilik",
+      "grade": 12,
+      "chapter": "Bab 1: Akuntansi sebagai Sistem Informasi",
+      "subchapter_code": "12.01.03",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XII Kemendikbudristek (Bab 1: Prinsip Entitas Ekonomi)",
+      "questionType": "pg",
+      "difficulty": 2,
+      "bloom_level": "C2",
+      "prompt": "Pemilik kedai kopi mengambil uang kas toko Rp3.000.000 untuk membayar biaya liburan keluarga, lalu meminta kasir mencatatnya sebagai Beban Operasional Kedai agar laporan pajak kedai terlihat kecil. Tindakan tersebut secara langsung melanggar prinsip dasar akuntansi...",
+      "options": [
+        "Prinsip Kesinambungan Usaha (Going Concern)",
+        "Prinsip Biaya Historis (Historical Cost)",
+        "Prinsip Pengungkapan Penuh (Full Disclosure)",
+        "Prinsip Periode Akuntansi (Time Period)",
+        "Prinsip Kesatuan Usaha (Business Entity Concept), yang mewajibkan pemisahan tegas antara kekayaan dan transaksi bisnis dengan transaksi pribadi pemilik"
+      ],
+      "answerIndex": 4,
+      "formulaHint": "Business Entity Concept = perusahaan adalah entitas akuntansi terpisah dari pemiliknya; pengambilan pribadi harus dicatat sebagai Prive, bukan beban usaha.",
+      "solution": [
+        "Menurut Prinsip Kesatuan Usaha (Business Entity Concept), transaksi keuangan perusahaan harus dipisahkan secara tegas dari transaksi pribadi pemilik.",
+        "Pengambilan uang usaha untuk keperluan pribadi wajib dicatat sebagai Prive (pengurang modal), bukan Beban Operasional."
+      ]
+    },
+    {
+      "id": "k12-cur-233",
+      "conceptKey": "g12:bab1:karakteristik-kualitatif-relevan-andal-dapat-dibandingkan",
+      "grade": 12,
+      "chapter": "Bab 1: Akuntansi sebagai Sistem Informasi",
+      "subchapter_code": "12.01.03",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XII Kemendikbudristek (Bab 1: Karakteristik Kualitatif Laporan Keuangan)",
+      "questionType": "pg",
+      "difficulty": 3,
+      "bloom_level": "C3",
+      "prompt": "Sebuah perusahaan terbuka menerapkan metode penyusutan aset tetap yang konsisten dari tahun ke tahun dan menyajikan angka laporan keuangan 2024 berdampingan dengan 2025 sehingga investor dapat mengevaluasi tren kinerja perusahaan maupun membandingkannya dengan pesaing seindustri. Karakteristik kualitatif informasi akuntansi yang paling utama tercermin dari praktik tersebut adalah...",
+      "options": [
+        "Dapat dibandingkan (Comparability)",
+        "Tepat waktu (Timeliness) semata",
+        "Konservatisme ekstrem",
+        "Materialitas transaksi kas kecil",
+        "Subjektivitas manajemen internal"
+      ],
+      "answerIndex": 0,
+      "formulaHint": "Karakteristik kualitatif SAK: Fundamental (Relevansi & Representasi Tepat) dan Peningkat (Dapat Dibandingkan, Dapat Diverifikasi, Tepat Waktu, Dapat Dipahami).",
+      "solution": [
+        "Konsistensi metode akuntansi antarperiode dan penyajian data komparatif memungkinkan pengguna melihat tren kinerja perusahaan sendiri serta membandingkannya dengan entitas lain (Comparability)."
+      ]
+    },
+    {
+      "id": "k12-cur-234",
+      "conceptKey": "g12:bab1:bidang-spesialisasi-akuntansi-auditing-biaya-manajemen",
+      "grade": 12,
+      "chapter": "Bab 1: Akuntansi sebagai Sistem Informasi",
+      "subchapter_code": "12.01.03",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XII Kemendikbudristek (Bab 1: Bidang-Bidang Akuntansi)",
+      "questionType": "pg",
+      "difficulty": 2,
+      "bloom_level": "C2",
+      "prompt": "Perhatikan tiga penugasan profesional berikut: (1) Menghitung rincian harga pokok produksi per unit sepatu di pabrik manufaktur, (2) Memeriksa kewajaran laporan keuangan klien secara independen dan menerbitkan opini audit sesuai SAK, serta (3) Merencanakan strategi kepatuhan pelaporan SPT dan penghematan pajak legal (tax planning). Ketiga bidang akuntansi tersebut secara berurutan adalah...",
+      "options": [
+        "Akuntansi Pemerintahan, Akuntansi Keuangan, dan Akuntansi Pendidikan",
+        "Akuntansi Biaya (Cost Accounting), Akuntansi Pemeriksaan (Auditing), dan Akuntansi Perpajakan (Tax Accounting)",
+        "Akuntansi Manajemen, Akuntansi Anggaran, dan Akuntansi Syariah",
+        "Akuntansi Pemeriksaan, Akuntansi Biaya, dan Akuntansi Sektor Publik",
+        "Akuntansi Keuangan, Akuntansi Biaya, dan Sistem Informasi Akuntansi"
+      ],
+      "answerIndex": 1,
+      "formulaHint": "Akuntansi Biaya = kalkulasi & pengendalian biaya produksi; Auditing = pemeriksaan independen kewajaran laporan; Akuntansi Pajak = kepatuhan & perencanaan perpajakan.",
+      "solution": [
+        "(1) Penghitungan biaya produksi per unit barang manufaktur adalah fokus Akuntansi Biaya.",
+        "(2) Pemeriksaan independen untuk memberikan opini kewajaran laporan keuangan adalah Akuntansi Pemeriksaan (Auditing).",
+        "(3) Penyusunan SPT dan perencanaan kepatuhan pajak adalah Akuntansi Perpajakan."
+      ]
+    },
+    {
+      "id": "k12-cur-235",
+      "conceptKey": "g12:bab1:prinsip-matching-principle-dan-basis-akrual",
+      "grade": 12,
+      "chapter": "Bab 1: Akuntansi sebagai Sistem Informasi",
+      "subchapter_code": "12.01.03",
+      "sourceType": "adaptif_ai",
+      "sourceLabel": "Adaptif AI - Penerapan Prinsip Penandingan (Matching Principle) & Basis Akrual",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Pada bulan Desember 2025, perusahaan event organizer telah menyelesaikan penyelenggaraan konser dan mengakui pendapatannya di tahun 2025, meskipun tagihan sewa tata suara untuk konser tersebut baru dibayar tunai pada 10 Januari 2026. Mengapa biaya sewa tata suara tersebut tetap wajib diakui sebagai beban pada Laporan Laba Rugi tahun 2025?",
+      "options": [
+        "Karena basis kas (cash basis) mewajibkan semua transaksi diakui sebelum kas dibayar",
+        "Karena prinsip biaya historis melarang perusahaan mencatat utang usaha pada akhir tahun",
+        "Karena Prinsip Penandingan (Matching Principle) dalam basis akrual mewajibkan seluruh beban yang timbul untuk menghasilkan pendapatan periode 2025 ditandingkan pada periode yang sama agar laba tidak bias",
+        "Karena seluruh tagihan Januari otomatis dibebankan ke tahun sebelumnya tanpa melihat hubungannya dengan pendapatan",
+        "Karena perusahaan tidak boleh memiliki saldo kas di akhir tahun anggaran"
+      ],
+      "answerIndex": 2,
+      "formulaHint": "Matching Principle (prinsip penandingan): beban harus diakui pada periode yang sama dengan pendapatan yang dibantu penciptaannya (esensi akuntansi akrual).",
+      "solution": [
+        "Sesuai Matching Principle, beban sewa tata suara dikorbankan untuk menghasilkan pendapatan konser Desember 2025.",
+        "Jika beban tersebut ditunda ke 2026, laba 2025 akan terlihat terlalu tinggi dan laba 2026 terlalu rendah; oleh karena itu dicatat AJP Beban (D) / Utang (K) per 31 Desember 2025."
+      ]
+    },
+    {
+      "id": "k12-cur-236",
+      "conceptKey": "g12:bab1:kebutuhan-informasi-pemakai-eksternal-kreditor-vs-investor",
+      "grade": 12,
+      "chapter": "Bab 1: Akuntansi sebagai Sistem Informasi",
+      "subchapter_code": "12.01.03",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XII Kemendikbudristek (Bab 1: Pemakai Informasi Akuntansi)",
+      "questionType": "pg",
+      "difficulty": 3,
+      "bloom_level": "C3",
+      "prompt": "Perbedaan utama fokus informasi yang dicari oleh KREDITOR (bank pemberi pinjaman) dibandingkan INVESTOR SAHAM saat menganalisis laporan keuangan suatu perusahaan adalah...",
+      "options": [
+        "Kreditor adalah pemakai internal perusahaan, sedangkan investor saham adalah pemakai eksternal",
+        "Kreditor hanya tertarik pada warna logo perusahaan, sedangkan investor hanya memeriksa gaji manajer",
+        "Investor saham tidak membutuhkan laporan laba rugi karena dividen dibayar tanpa memperhatikan laba",
+        "Kreditor berfokus pada kemampuan likuiditas dan solvabilitas perusahaan dalam melunasi pokok pinjaman beserta bunganya tepat waktu, sedangkan investor berfokus pada prospek profitabilitas, dividen, dan pertumbuhan nilai saham",
+        "Kreditor berwenang mengendalikan operasional harian pabrik, sedangkan investor menyusun jurnal umum harian"
+      ],
+      "answerIndex": 3,
+      "formulaHint": "Keduanya pemakai eksternal: Kreditor menilai risiko gagal bayar (likuiditas & solvabilitas); Investor menilai potensi imbal hasil (profitabilitas, dividen, pertumbuhan).",
+      "solution": [
+        "Baik kreditor maupun investor merupakan pemakai eksternal laporan keuangan, tetapi keputusan ekonominya berbeda.",
+        "Kreditor berkepentingan memastikan arus kas, jaminan, dan rasio utang sehat agar cicilan pokok & bunga lancar, sedangkan investor menilai prospek laba dan pertumbuhan untuk keputusan beli/tahan/jual saham."
+      ]
+    },
+    {
+      "id": "k12-cur-237",
+      "conceptKey": "g12:bab12:keunggulan-komparatif-ricardo-dan-dtdn-beras-kain",
+      "grade": 12,
+      "chapter": "Bab 12: Perdagangan Internasional & Kerjasama Ekonomi",
+      "subchapter_code": "12.05.01",
+      "sourceType": "arsip_internet",
+      "sourceLabel": "Arsip UTBK-SNBT Ekonomi - Teori Keunggulan Komparatif David Ricardo",
+      "source_url": "https://snpmb.bppp.kemdikbud.go.id",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C4",
+      "prompt": "Tabel berikut menunjukkan kapasitas produksi per hari kerja di Negara X dan Negara Y. Berdasarkan teori Keunggulan Komparatif David Ricardo, spesialisasi masing-masing negara dan rentang Dasar Tukar Internasional (DTI) yang saling menguntungkan kedua negara adalah...",
+      "media": {
+        "type": "table",
+        "title": "Kapasitas Produksi per Hari Kerja (Negara X vs Negara Y)",
+        "caption": "Bandingkan biaya peluang (Dasar Tukar Dalam Negeri) masing-masing negara.",
+        "headers": [
+          "Negara",
+          "Beras (kg/hari)",
+          "Kain (meter/hari)"
+        ],
+        "rows": [
+          [
+            "Negara X",
+            "80 kg",
+            "40 meter"
+          ],
+          [
+            "Negara Y",
+            "60 kg",
+            "15 meter"
+          ]
+        ]
+      },
+      "options": [
+        "Perdagangan tidak mungkin saling menguntungkan karena Negara X unggul mutlak di kedua komoditas",
+        "Negara X spesialisasi beras dan Negara Y spesialisasi kain dengan DTI 1 meter kain = 5 kg beras",
+        "Negara X spesialisasi kain dan Negara Y spesialisasi beras dengan DTI 1 meter kain = 1,5 kg beras",
+        "Kedua negara sama-sama hanya memproduksi kain tanpa perlu melakukan ekspor-impor",
+        "Negara X spesialisasi kain (biaya peluang 2 kg beras < 4 kg) dan Negara Y spesialisasi beras (biaya peluang 0,25 m kain < 0,5 m), dengan DTI saling menguntungkan di antara 2 kg dan 4 kg beras per 1 meter kain (misal 1 kain = 3 beras)"
+      ],
+      "answerIndex": 4,
+      "formulaHint": "Hitung DTDN 1 meter kain: Negara X = 80/40 = 2 beras; Negara Y = 60/15 = 4 beras. Biaya peluang kain lebih murah di X -> X produksi kain, Y produksi beras; DTI di antara 2 dan 4.",
+      "solution": [
+        "Di Negara X: 1 meter kain = 80/40 = 2 kg beras (1 kg beras = 0,5 m kain). Di Negara Y: 1 meter kain = 60/15 = 4 kg beras (1 kg beras = 0,25 m kain).",
+        "Biaya peluang kain lebih rendah di X (2 < 4) -> X unggul komparatif di KAIN; biaya peluang beras lebih rendah di Y (0,25 < 0,5) -> Y unggul komparatif di BERAS.",
+        "Rentang tukar saling menguntungkan berada di antara kedua DTDN, yakni 2 kg beras < 1 meter kain < 4 kg beras (contohnya 1 kain = 3 beras memberi keuntungan +1 beras bagi X dan menghemat 1 beras bagi Y)."
+      ]
+    },
+    {
+      "id": "k12-cur-238",
+      "conceptKey": "g12:bab12:keunggulan-mutlak-adam-smith-kopi-dan-teh",
+      "grade": 12,
+      "chapter": "Bab 12: Perdagangan Internasional & Kerjasama Ekonomi",
+      "subchapter_code": "12.05.01",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XII Kemendikbudristek (Bab 12: Teori Keunggulan Mutlak Adam Smith)",
+      "questionType": "pg",
+      "difficulty": 3,
+      "bloom_level": "C3",
+      "prompt": "Dengan jumlah jam kerja yang sama, Negara A mampu menghasilkan 100 kg kopi atau 40 kg teh, sedangkan Negara B mampu menghasilkan 50 kg kopi atau 80 kg teh. Menurut teori Keunggulan Mutlak (Absolute Advantage) Adam Smith, pola spesialisasi perdagangan yang tepat adalah...",
+      "options": [
+        "Negara A berspesialisasi mengekspor kopi (100 > 50) dan mengimpor teh; Negara B berspesialisasi mengekspor teh (80 > 40) dan mengimpor kopi",
+        "Negara A mengekspor teh dan Negara B mengekspor kopi",
+        "Negara A mengekspor kopi sekaligus teh sementara Negara B hanya menjadi konsumen impor",
+        "Kedua negara harus melarang impor demi memproduksi kedua komoditas sendiri secara swasembada",
+        "Tidak terjadi keunggulan mutlak pada kedua negara karena total output berbeda"
+      ],
+      "answerIndex": 0,
+      "formulaHint": "Keunggulan Mutlak (Adam Smith): negara memproduksi barang dengan produktivitas output per jam kerja paling tinggi secara absolut.",
+      "solution": [
+        "Negara A lebih produktif secara mutlak dalam produksi kopi (100 kg > 50 kg), sedangkan Negara B lebih produktif secara mutlak dalam produksi teh (80 kg > 40 kg).",
+        "Sesuai Adam Smith, spesialisasi A pada kopi dan B pada teh akan memperbesar total output dunia dan memberi manfaat perdagangan bagi kedua pihak."
+      ]
+    },
+    {
+      "id": "k12-cur-239",
+      "conceptKey": "g12:bab12:perbandingan-tarif-bea-masuk-vs-kuota-impor-penerimaan",
+      "grade": 12,
+      "chapter": "Bab 12: Perdagangan Internasional & Kerjasama Ekonomi",
+      "subchapter_code": "12.05.01",
+      "sourceType": "adaptif_ai",
+      "sourceLabel": "Adaptif AI - Perbandingan Dampak Fiskal Tarif Bea Masuk vs Kuota Impor",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Pemerintah sedang mempertimbangkan kebijakan proteksi industri baja domestik melalui pengenaan Tarif Bea Masuk 20% dibandingkan penetapan Kuota Impor (pembatasan jumlah ton impor tanpa bea). Perbedaan dampak ekonomi utama antara Tarif Bea Masuk dan Kuota Impor bagi negara pengimpor adalah...",
+      "options": [
+        "Kuota impor selalu menurunkan harga baja domestik lebih murah daripada harga dunia",
+        "Tarif bea masuk menghasilkan penerimaan pajak langsung bagi APBN negara pengimpor, sedangkan kuota impor tanpa lelang lisensi memindahkan selisih keuntungan (quota rent) kepada pemegang izin impor atau eksportir asing",
+        "Tarif bea masuk melarang seluruh impor menjadi nol, sedangkan kuota membebaskan impor tanpa batas",
+        "Kuota impor tidak pernah memengaruhi harga pasar dalam negeri sama sekali",
+        "Tarif bea masuk hanya dapat diterapkan pada komoditas pertanian dan dilarang untuk baja"
+      ],
+      "answerIndex": 1,
+      "formulaHint": "Baik tarif maupun kuota menaikkan harga domestik & melindungi produsen lokal, tetapi TARIF memberi penerimaan APBN (t x Qimpor), sedangkan KUOTA memberi quota rent ke pemegang izin.",
+      "solution": [
+        "Tarif bea masuk dan kuota sama-sama memperkecil volume impor dan menaikkan harga domestik di atas harga dunia.",
+        "Perbedaan fiskal kunci: tarif langsung menambah penerimaan kas negara (bea masuk), sedangkan kuota gratis menciptakan rente ekonomi (quota rent) yang dinikmati importir pemegang kuota."
+      ]
+    },
+    {
+      "id": "k12-cur-240",
+      "conceptKey": "g12:bab12:evaluasi-praktik-dumping-dan-bea-masuk-anti-dumping",
+      "grade": 12,
+      "chapter": "Bab 12: Perdagangan Internasional & Kerjasama Ekonomi",
+      "subchapter_code": "12.05.01",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XII Kemendikbudristek (Bab 12: Politik Dumping & Anti-Dumping)",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C5",
+      "prompt": "Produsen keramik dari Negara Z menjual keramik ekspornya ke Indonesia seharga Rp45.000/m², jauh lebih murah daripada harga jual normal di pasar domestik Negara Z sendiri sebesar Rp75.000/m², sehingga mengancam kelangsungan ratusan pabrik keramik lokal. Praktik perdagangan tersebut serta instrumen balasan yang diakui aturan WTO adalah...",
+      "options": [
+        "Praktik subsidi konsumen; dibalas dengan penghapusan seluruh bea masuk impor keramik",
+        "Praktik keunggulan mutlak alami; negara pengimpor dilarang mengambil tindakan apa pun oleh WTO",
+        "Praktik politik dumping; pemerintah Indonesia melalui KADI dapat menyelidiki kerugian industri domestik dan mengenakan Bea Masuk Anti-Dumping (BMAD) untuk memulihkan persaingan adil",
+        "Praktik embargo dagang; dibalas dengan larangan ekspor seluruh produk pertanian Indonesia",
+        "Praktik kuota sukarela; diatasi dengan menaikkan tarif PPN produk keramik lokal"
+      ],
+      "answerIndex": 2,
+      "formulaHint": "Dumping = diskriminasi harga internasional (harga ekspor < harga normal di negara asal) yang dapat mematikan industri negara tujuan -> ditangkal via BMAD sesuai aturan WTO.",
+      "solution": [
+        "Menjual barang ekspor di bawah nilai normal pasar domestik negara asal demi menguasai pasar negara tujuan disebut politik dumping.",
+        "Sesuai ketentuan WTO, jika investigasi Komite Anti Dumping Indonesia (KADI) membuktikan adanya dumping dan kerugian material industri dalam negeri, pemerintah sah mengenakan Bea Masuk Anti-Dumping (BMAD)."
+      ]
+    },
+    {
+      "id": "k12-cur-241",
+      "conceptKey": "g12:bab8:penutupan-dagang-tutup-ikhtisar-lr-dan-prive-ke-modal",
+      "grade": 12,
+      "chapter": "Bab 8: Kertas Kerja, Jurnal Penutup & Penutupan Perusahaan Dagang",
+      "subchapter_code": "12.02.07",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XII Kemendikbudristek (Bab 8: Jurnal Penutup Perusahaan Dagang)",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Pada akhir tahun 2025, UD Karya memiliki Modal Awal Rp180.000.000, memperoleh Laba Bersih Rp42.000.000 (saldo Kredit Ikhtisar Laba Rugi setelah penutupan pendapatan dan beban), serta Prive Pemilik Rp12.000.000. Jurnal penutup untuk akun Ikhtisar Laba Rugi dan Prive serta saldo Modal Akhir di Neraca Saldo Setelah Penutupan (NSSP) adalah...",
+      "options": [
+        "Debit Modal Rp42.000.000 / Kredit Ikhtisar L/R Rp42.000.000; Debit Prive Rp12.000.000 / Kredit Modal Rp12.000.000; Modal Akhir Rp150.000.000",
+        "Debit Ikhtisar L/R Rp42.000.000 / Kredit Modal Rp42.000.000; Debit Prive Rp12.000.000 / Kredit Kas Rp12.000.000; Modal Akhir Rp222.000.000",
+        "Debit Ikhtisar L/R Rp30.000.000 / Kredit Modal Rp30.000.000 tanpa perlu menutup akun Prive; Modal Akhir Rp210.000.000",
+        "Debit Ikhtisar L/R Rp42.000.000 / Kredit Modal Rp42.000.000; Debit Modal Rp12.000.000 / Kredit Prive Rp12.000.000; Modal Akhir Rp210.000.000",
+        "Debit Modal Rp30.000.000 / Kredit Ikhtisar L/R Rp30.000.000; Modal Akhir Rp150.000.000"
+      ],
+      "answerIndex": 3,
+      "formulaHint": "Menutup Laba: D Ikhtisar L/R, K Modal (+42 jt). Menutup Prive: D Modal, K Prive (-12 jt). Modal Akhir = 180 + 42 - 12 = Rp210 jt.",
+      "solution": [
+        "Menutup saldo Laba Bersih Rp42.000.000 ke Modal: Debit Ikhtisar Laba Rugi Rp42.000.000 / Kredit Modal Rp42.000.000.",
+        "Menutup Prive Rp12.000.000 ke Modal: Debit Modal Rp12.000.000 / Kredit Prive Rp12.000.000.",
+        "Saldo Modal Akhir pada NSSP = Rp180.000.000 + Rp42.000.000 - Rp12.000.000 = Rp210.000.000."
+      ]
+    },
+    {
+      "id": "k12-cur-242",
+      "conceptKey": "g12:bab8:jurnal-penutup-akun-penjualan-retur-dan-potongan-dagang",
+      "grade": 12,
+      "chapter": "Bab 8: Kertas Kerja, Jurnal Penutup & Penutupan Perusahaan Dagang",
+      "subchapter_code": "12.02.07",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XII Kemendikbudristek (Bab 8: Penutupan Akun Nominal Dagang)",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Dalam perusahaan dagang sistem periodik (pendekatan Ikhtisar Laba Rugi), akun Penjualan, Retur Pembelian, dan Potongan Pembelian sama-sama bersaldo normal Kredit. Bagaimanakah cara menutup ketiga akun tersebut pada 31 Desember agar saldonya menjadi nol?",
+      "options": [
+        "Mengkredit Penjualan, Retur Pembelian, dan Potongan Pembelian serta mendebit Ikhtisar Laba Rugi",
+        "Mendebit Modal dan mengkredit Penjualan, Retur Pembelian, serta Potongan Pembelian",
+        "Membiarkan Retur Pembelian dan Potongan Pembelian tetap bersaldo di Neraca Saldo Setelah Penutupan",
+        "Mendebit Kas dan mengkredit Penjualan, Retur Pembelian, serta Potongan Pembelian",
+        "Mendebit Penjualan, Retur Pembelian, dan Potongan Pembelian, lalu mengkredit Ikhtisar Laba Rugi sebesar total ketiganya"
+      ],
+      "answerIndex": 4,
+      "formulaHint": "Menolkan akun nominal bersaldo Kredit (Penjualan, Retur Pembelian, Potongan Pembelian) dilakukan dengan MENDEBIT akun-akun tersebut dan MENGKREDIT Ikhtisar Laba Rugi.",
+      "solution": [
+        "Prinsip jurnal penutup adalah membalik saldo normal akun nominal agar menjadi Rp0 di awal periode berikutnya.",
+        "Karena Penjualan, Retur Pembelian, dan Potongan Pembelian bersaldo normal Kredit, ketiganya di-Debit dengan akun lawan Kredit Ikhtisar Laba Rugi."
+      ]
+    },
+    {
+      "id": "k12-cur-243",
+      "conceptKey": "g12:bab8:jurnal-penutup-saat-perusahaan-mengalami-rugi-bersih",
+      "grade": 12,
+      "chapter": "Bab 8: Kertas Kerja, Jurnal Penutup & Penutupan Perusahaan Dagang",
+      "subchapter_code": "12.02.07",
+      "sourceType": "adaptif_ai",
+      "sourceLabel": "Adaptif AI - Jurnal Penutup Kondisi Rugi Bersih Perusahaan Dagang",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Akibat penurunan omzet, akun Ikhtisar Laba Rugi PD Harapan setelah penutupan seluruh pendapatan dan beban menunjukkan saldo DEBIT sebesar Rp15.000.000 (rugi bersih). Jurnal penutup yang benar untuk memindahkan saldo rugi bersih tersebut ke akun Modal adalah...",
+      "options": [
+        "Debit Modal Rp15.000.000 / Kredit Ikhtisar Laba Rugi Rp15.000.000",
+        "Debit Ikhtisar Laba Rugi Rp15.000.000 / Kredit Modal Rp15.000.000",
+        "Debit Rugi Usaha Rp15.000.000 / Kredit Kas Rp15.000.000",
+        "Debit Modal Rp15.000.000 / Kredit Prive Rp15.000.000",
+        "Debit Ikhtisar Laba Rugi Rp15.000.000 / Kredit Utang Usaha Rp15.000.000"
+      ],
+      "answerIndex": 0,
+      "formulaHint": "Rugi bersih = Ikhtisar L/R bersaldo Debit -> tutup dengan mengkredit Ikhtisar L/R dan mendebit Modal (mengurangi ekuitas).",
+      "solution": [
+        "Rugi bersih berarti beban melebihi pendapatan sehingga akun Ikhtisar Laba Rugi bersaldo Debit Rp15.000.000.",
+        "Untuk menolkan Ikhtisar Laba Rugi sekaligus mengurangi ekuitas pemilik, jurnal penutupnya adalah Debit Modal Rp15.000.000 / Kredit Ikhtisar Laba Rugi Rp15.000.000."
+      ]
+    },
+    {
+      "id": "k12-cur-244",
+      "conceptKey": "g12:bab8:jurnal-pembalik-tujuan-dan-empat-akun-layak-dibalik",
+      "grade": 12,
+      "chapter": "Bab 8: Kertas Kerja, Jurnal Penutup & Penutupan Perusahaan Dagang",
+      "subchapter_code": "12.02.07",
+      "sourceType": "arsip_internet",
+      "sourceLabel": "Arsip UTBK-SNBT Akuntansi - Identifikasi AJP yang Memerlukan Jurnal Pembalik",
+      "source_url": "https://snpmb.bppp.kemdikbud.go.id",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C4",
+      "prompt": "Pada awal periode akuntansi baru (1 Januari), perusahaan dagang opsional menyusun Jurnal Pembalik (Reversing Entries) untuk menjaga konsistensi pencatatan rutin dan mencegah pencatatan ganda. Manakah jenis Ayat Jurnal Penyesuaian (AJP) 31 Desember berikut yang TIDAK perlu dibuatkan Jurnal Pembalik?",
+      "options": [
+        "Beban gaji yang masih harus dibayar (Debit Beban Gaji / Kredit Utang Gaji)",
+        "Beban penyusutan peralatan (Debit Beban Penyusutan / Kredit Akumulasi Penyusutan) dan pemakaian perlengkapan yang dicatat sebagai aset",
+        "Pendapatan bunga yang masih harus diterima (Debit Piutang Bunga / Kredit Pendapatan Bunga)",
+        "Sewa dibayar di muka yang saat awal dicatat dengan pendekatan beban (Debit Sewa Dibayar di Muka / Kredit Beban Sewa)",
+        "Pendapatan sewa diterima di muka yang saat awal dicatat dengan pendekatan pendapatan (Debit Pendapatan Sewa / Kredit Sewa Diterima di Muka)"
+      ],
+      "answerIndex": 1,
+      "formulaHint": "4 AJP yang lazim dibalik: beban akrual (utang beban), pendapatan akrual (piutang pendapatan), beban dibayar di muka (pendekatan beban), pendapatan diterima di muka (pendekatan pendapatan). Penyusutan TIDAK dibalik.",
+      "solution": [
+        "Jurnal pembalik hanya digunakan pada AJP yang memunculkan akun riil baru (utang/piutang akrual atau deferal pendekatan beban/pendapatan) agar pencatatan kas periode berikutnya konsisten.",
+        "Penyusutan aset tetap dan pemakaian perlengkapan (pendekatan aset) tidak pernah dibalik karena tidak menimbulkan transaksi kas lanjutan yang berisiko tercatat ganda."
+      ]
+    },
+    {
+      "id": "k12-cur-245",
+      "conceptKey": "g12:bab8:kertas-kerja-dagang-ikhtisar-lr-tidak-diselisihkan",
+      "grade": 12,
+      "chapter": "Bab 8: Kertas Kerja, Jurnal Penutup & Penutupan Perusahaan Dagang",
+      "subchapter_code": "12.02.06",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XII Kemendikbudristek (Bab 8: Perlakuan Ikhtisar L/R di Kertas Kerja Dagang)",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Pada Kertas Kerja Perusahaan Dagang pendekatan Ikhtisar Laba Rugi, akun Ikhtisar Laba Rugi di kolom AJP mencatat sisi Debit Rp22.000.000 (persediaan awal) dan sisi Kredit Rp27.000.000 (persediaan akhir). Cara pemindahan akun Ikhtisar Laba Rugi yang benar ke kolom NSD dan kolom Laba/Rugi adalah...",
+      "options": [
+        "Diselisihkan terlebih dahulu sehingga hanya dicatat Kredit Rp5.000.000 di NSD dan Neraca Kredit",
+        "Dipindahkan seluruhnya ke kolom Neraca Debit Rp22.000.000 dan Kredit Rp27.000.000",
+        "TIDAK diselisihkan, melainkan dipindahkan utuh kedua sisinya (Debit Rp22.000.000 dan Kredit Rp27.000.000) ke kolom NSD dan kolom Laba/Rugi agar informasi persediaan awal serta akhir tetap tampak jelas",
+        "Hanya memindahkan persediaan akhir Rp27.000.000 ke kolom Laba/Rugi Debit",
+        "Menghapus akun Ikhtisar Laba Rugi dari kolom NSD karena sudah muncul di baris Persediaan"
+      ],
+      "answerIndex": 2,
+      "formulaHint": "Aturan khas Kertas Kerja Dagang pendekatan Ikhtisar L/R: angka Debit (persediaan awal) dan Kredit (persediaan akhir) pada baris Ikhtisar L/R dipindahkan UTUH (tidak diselisihkan) ke NSD dan Laba/Rugi.",
+      "solution": [
+        "Berbeda dari akun lain yang diselisihkan saldonya di NSD, baris Ikhtisar Laba Rugi dipindahkan secara utuh di sisi Debit (Rp22.000.000) dan sisi Kredit (Rp27.000.000) ke kolom NSD serta kolom Laba/Rugi.",
+        "Hal ini memudahkan pembacaan persediaan awal dan persediaan akhir secara transparan saat menyusun Laporan Laba Rugi dan perhitungan HPP."
+      ]
+    },
+    {
+      "id": "k12-cur-246",
+      "conceptKey": "g12:bab8:kertas-kerja-dagang-penempatan-retur-potongan-hpp",
+      "grade": 12,
+      "chapter": "Bab 8: Kertas Kerja, Jurnal Penutup & Penutupan Perusahaan Dagang",
+      "subchapter_code": "12.02.06",
+      "sourceType": "adaptif_ai",
+      "sourceLabel": "Adaptif AI - Perbandingan Kertas Kerja Pendekatan Ikhtisar L/R vs Pendekatan HPP",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C5",
+      "prompt": "Pada Kertas Kerja Perusahaan Dagang yang menggunakan PENDEKATAN HPP, setelah seluruh AJP selesai disusun, bagaimanakah saldo akun Pembelian, Beban Angkut Pembelian, Retur Pembelian, dan Potongan Pembelian di kolom Neraca Saldo Disesuaikan (NSD) dibandingkan pendekatan Ikhtisar Laba Rugi?",
+      "options": [
+        "Keempat akun tersebut tetap bersaldo penuh di NSD dan dipindahkan ke kolom Neraca",
+        "Akun HPP di NSD akan bersaldo nol karena seluruh nilainya dipindahkan ke kolom Persediaan",
+        "Hanya Retur Pembelian yang dinolkan, sedangkan Pembelian tetap dipindahkan ke Laba/Rugi Debit",
+        "Keempat akun tersebut menjadi BERSALDO NOL di kolom NSD karena seluruh nilainya sudah dipindahkan melalui AJP ke akun Harga Pokok Penjualan (HPP), sehingga hanya satu saldo bersih akun HPP yang masuk ke kolom Laba/Rugi Debit",
+        "Laba bersih akhir yang dihasilkan pendekatan HPP pasti berbeda daripada pendekatan Ikhtisar Laba Rugi"
+      ],
+      "answerIndex": 3,
+      "formulaHint": "Pendekatan HPP menyatukan PersAwal, Pembelian, Beban Angkut, Retur/Potongan Pembelian, dan PersAkhir ke 1 akun HPP di AJP -> akun-akun komponen menjadi Rp0 di NSD, dan hasil Laba Bersih tetap 100% sama.",
+      "solution": [
+        "Pada pendekatan HPP, ayat jurnal penyesuaian memindahkan seluruh komponen pembentuk HPP ke akun HPP sehingga akun Pembelian, Beban Angkut Pembelian, Retur Pembelian, dan Potongan Pembelian bersaldo Rp0 di kolom NSD.",
+        "Di kolom Laba/Rugi sisi Debit cukup tampil satu angka saldo bersih akun HPP, dan hasil Laba Bersih akhirnya tetap identik dengan pendekatan Ikhtisar Laba Rugi."
+      ]
+    },
+    {
+      "id": "k12-cur-247",
+      "conceptKey": "g12:bab9:pajak-digital-hitung-ppn-pmse-11-layanan-cloud",
+      "grade": 12,
+      "chapter": "Bab 9: Ekonomi Digital, Rasio Keuangan & Pajak PMSE",
+      "subchapter_code": "12.03.04",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XII Kemendikbudristek (Bab 9: PPN Perdagangan Melalui Sistem Elektronik)",
+      "questionType": "pg",
+      "difficulty": 3,
+      "bloom_level": "C3",
+      "prompt": "Sebuah startup kreatif Indonesia berlangganan layanan perangkat lunak desain dan penyimpanan cloud dari penyedia global di luar negeri yang telah ditunjuk pemerintah sebagai Pemungut PPN PMSE, dengan nilai tagihan dasar Rp4.500.000/bulan. Dengan tarif PPN 11%, berapakah PPN PMSE yang dipungut dan total pembayaran bulanan startup tersebut, serta apa tujuan kebijakan PPN PMSE?",
+      "options": [
+        "PPN PMSE Rp450.000 (total Rp4.950.000); bertujuan melarang masyarakat memakai layanan digital asing",
+        "PPN PMSE Rp0 karena layanan digital luar negeri bebas pajak di Indonesia",
+        "PPN PMSE Rp540.000 (total Rp5.040.000); dipungut langsung oleh pemerintah daerah setempat",
+        "PPN PMSE Rp495.000 (total Rp4.995.000); hanya berlaku bagi perusahaan tambang berskala besar",
+        "PPN PMSE Rp495.000 (total Rp4.995.000); bertujuan menciptakan kesetaraan perlakuan pajak (level playing field) antara pelaku usaha digital luar negeri dan pelaku usaha dalam negeri"
+      ],
+      "answerIndex": 4,
+      "formulaHint": "PPN PMSE = 11% x Nilai Tagihan Dasar. Tujuan utama PMSE = menciptakan level playing field pajak antara produk digital domestik dan platform lintas negara.",
+      "solution": [
+        "Hitung PPN PMSE 11%: 11% x Rp4.500.000 = Rp495.000; total pembayaran = Rp4.500.000 + Rp495.000 = Rp4.995.000.",
+        "Pemungutan PPN PMSE mewujudkan keadilan kompetisi (level playing field) antara penyedia produk digital luar negeri dan pelaku usaha lokal yang sama-sama melayani konsumen Indonesia."
+      ]
+    },
+    {
+      "id": "k12-cur-248",
+      "conceptKey": "g12:bab9:keamanan-siber-phishing-otp-social-engineering-fintech",
+      "grade": 12,
+      "chapter": "Bab 9: Ekonomi Digital, Rasio Keuangan & Pajak PMSE",
+      "subchapter_code": "12.03.04",
+      "sourceType": "adaptif_ai",
+      "sourceLabel": "Adaptif AI - Mitigasi Kejahatan Social Engineering & OTP Transaksi Digital",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Seorang pemilik toko daring menerima pesan WhatsApp dari nomor tak dikenal yang mengaku petugas layanan bank, mengirimkan tautan file berekstensi .apk bertuliskan \"Undangan Perubahan Tarif Transfer\", dan meminta kode OTP 6 digit yang baru masuk ke SMS agar tarif tidak naik. Jenis ancaman keamanan digital tersebut dan tindakan perlindungan paling tepat adalah...",
+      "options": [
+        "Ancaman phishing dan rekayasa sosial (social engineering) pencurian kredensial; segera blokir nomor, jangan pernah mengklik tautan/file .apk maupun membagikan kode OTP kepada siapa pun (termasuk pihak yang mengaku bank), lalu verifikasi hanya lewat kanal call center resmi bank",
+        "Layanan pembaruan sistem resmi perbankan; segera instal file .apk dan kirimkan kode OTP sebelum 60 detik",
+        "Skema pemungutan PPN PMSE resmi pemerintah sehingga wajib diikuti oleh seluruh pemilik rekening",
+        "Prosedur standar verifikasi OJK agar saldo dompet digital mendapat jaminan LPS tambahan",
+        "Cukup bagikan kode OTP saja tanpa mengklik file .apk agar tarif transfer tidak berubah"
+      ],
+      "answerIndex": 0,
+      "formulaHint": "Kode OTP, PIN, dan CVV bersifat RAHASIA MUTLAK; bank maupun OJK resmi tidak pernah meminta OTP atau mengirim file .apk melalui pesan pribadi.",
+      "solution": [
+        "Pengiriman file berbahaya (.apk) dan permintaan kode OTP dengan tekanan rasa takut/urgensi merupakan modus social engineering (phishing) untuk mengambil alih mobile banking.",
+        "Perlindungan paling efektif adalah tidak mengklik tautan/file mencurigakan, menjaga kerahasiaan mutlak kode OTP/PIN, dan selalu mengonfirmasi informasi melalui kanal resmi bank."
+      ]
+    },
+    {
+      "id": "k12-cur-249",
+      "conceptKey": "g12:bab9:perlindungan-konsumen-e-commerce-escrow-dan-sengketa",
+      "grade": 12,
+      "chapter": "Bab 9: Ekonomi Digital, Rasio Keuangan & Pajak PMSE",
+      "subchapter_code": "12.03.04",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XII Kemendikbudristek (Bab 9: Perlindungan Konsumen Transaksi Digital)",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Mengapa transaksi di lokapasar (marketplace) yang memakai rekening bersama (escrow) memberikan tingkat perlindungan konsumen jauh lebih baik dibandingkan transfer langsung ke rekening pribadi penjual tak dikenal, dan bagaimana mekanisme penyelesaiannya jika barang yang tiba tidak sesuai pesanan?",
+      "options": [
+        "Karena rekening bersama menghapus seluruh biaya ongkos kirim dan pajak PPN transaksi",
+        "Karena dana pembeli ditahan sementara oleh platform hingga barang diterima sesuai deskripsi; bila terjadi ketidaksesuaian, pembeli dapat mengajukan komplain disertai bukti video unboxing agar dana ditahan dan dikembalikan (refund) lewat mediasi platform",
+        "Karena penjual langsung menerima 100% uang tunai sebelum barang dikemas atau dikirim oleh kurir",
+        "Karena pembeli tidak perlu memeriksa spesifikasi barang maupun syarat garansi sama sekali",
+        "Karena platform secara otomatis menanggung ganti rugi walaupun transaksi dilakukan di luar aplikasi lewat transfer pribadi"
+      ],
+      "answerIndex": 1,
+      "formulaHint": "Rekening bersama (escrow) meminimalkan risiko asimetri informasi & penipuan e-commerce dengan menahan dana sampai serah terima sesuai pesanan terkonfirmasi.",
+      "solution": [
+        "Sistem escrow (rekening bersama) bertindak sebagai pihak ketiga netral yang menahan pembayaran pembeli hingga pesanan terverifikasi diterima dalam kondisi sesuai.",
+        "Jika barang cacat atau palsu, bukti transaksi dan video unboxing di dalam platform memungkinkan dana dikembalikan ke pembeli sebelum diteruskan ke penjual."
+      ]
+    },
+    {
+      "id": "k12-cur-250",
+      "conceptKey": "g12:bab9:rasio-likuiditas-hitung-current-ratio-dan-quick-ratio",
+      "grade": 12,
+      "chapter": "Bab 9: Ekonomi Digital, Rasio Keuangan & Pajak PMSE",
+      "subchapter_code": "12.03.02",
+      "sourceType": "buku_paket",
+      "sourceLabel": "Buku Ekonomi SMA Kelas XII Kemendikbudristek (Bab 9: Rasio Likuiditas UMKM)",
+      "questionType": "pg",
+      "difficulty": 4,
+      "bloom_level": "C4",
+      "prompt": "Neraca UMKM Olahan Kopi mencatat Aset Lancar Rp180.000.000 (di dalamnya terdapat Persediaan Barang Dagang Rp60.000.000) serta Liabilitas Lancar Rp90.000.000. Berapakah Rasio Lancar (Current Ratio) dan Rasio Cepat (Quick Ratio) UMKM tersebut, serta bagaimana interpretasi kondisi likuiditasnya?",
+      "media": {
+        "type": "table",
+        "title": "Ringkasan Pos Likuiditas UMKM Olahan Kopi",
+        "caption": "Quick Ratio mengeluarkan persediaan karena paling lambat dikonversi menjadi kas.",
+        "headers": [
+          "Komponen Neraca",
+          "Nominal (Rp)"
+        ],
+        "rows": [
+          [
+            "Total Aset Lancar",
+            "Rp180.000.000"
+          ],
+          [
+            "Persediaan Barang Dagang",
+            "Rp60.000.000"
+          ],
+          [
+            "Total Liabilitas Lancar",
+            "Rp90.000.000"
+          ]
+        ]
+      },
+      "options": [
+        "Current Ratio = 1,33 kali dan Quick Ratio = 2,00 kali; likuiditas lemah",
+        "Current Ratio = 2,00 kali dan Quick Ratio = 0,67 kali; usaha tidak mampu membayar utang jangka pendek",
+        "Current Ratio = 2,00 kali (200%) dan Quick Ratio = 1,33 kali (133%); likuiditas sehat karena setiap Rp1 utang lancar dijamin Rp2 aset lancar dan Rp1,33 aset sangat likuid di luar persediaan",
+        "Current Ratio = 3,00 kali dan Quick Ratio = 2,00 kali; persediaan dijumlahkan dua kali",
+        "Current Ratio = 0,50 kali dan Quick Ratio = 0,75 kali; kewajiban lancar melebihi aset lancar"
+      ],
+      "answerIndex": 2,
+      "formulaHint": "Current Ratio = Aset Lancar / Liabilitas Lancar; Quick Ratio = (Aset Lancar - Persediaan) / Liabilitas Lancar.",
+      "solution": [
+        "Current Ratio = Rp180.000.000 / Rp90.000.000 = 2,00 kali (200%).",
+        "Quick Ratio = (Rp180.000.000 - Rp60.000.000) / Rp90.000.000 = Rp120.000.000 / Rp90.000.000 = 1,33 kali (133%).",
+        "Nilai Current Ratio 2x dan Quick Ratio > 1x menunjukkan kemampuan sangat baik dalam memenuhi kewajiban jangka pendek tanpa bergantung pada penjualan persediaan terburu-buru."
+      ]
+    },
+    {
+      "id": "k12-cur-251",
+      "conceptKey": "g12:bab9:rasio-solvabilitas-der-dan-profitabilitas-npm-roa",
+      "grade": 12,
+      "chapter": "Bab 9: Ekonomi Digital, Rasio Keuangan & Pajak PMSE",
+      "subchapter_code": "12.03.02",
+      "sourceType": "arsip_internet",
+      "sourceLabel": "Arsip UTBK-SNBT / OSN Akuntansi - Analisis Rasio DER, NPM & ROA",
+      "source_url": "https://snpmb.bppp.kemdikbud.go.id",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C4",
+      "prompt": "Laporan keuangan tahunan UMKM Fesyen Lokal menunjukkan: Total Liabilitas Rp120.000.000, Total Ekuitas Rp200.000.000 (Total Aset Rp320.000.000), Penjualan Bersih Rp400.000.000, dan Laba Bersih Rp48.000.000. Nilai Debt to Equity Ratio (DER), Net Profit Margin (NPM), dan Return on Assets (ROA) secara berurutan adalah...",
+      "options": [
+        "DER = 37,5%; NPM = 15%; ROA = 12%",
+        "DER = 60%; NPM = 24%; ROA = 15%",
+        "DER = 166,7%; NPM = 12%; ROA = 24%",
+        "DER = 60% (0,6x); NPM = 12%; ROA = 15%",
+        "DER = 60%; NPM = 15%; ROA = 12%"
+      ],
+      "answerIndex": 3,
+      "formulaHint": "DER = (Total Utang / Ekuitas) x 100%; NPM = (Laba Bersih / Penjualan Bersih) x 100%; ROA = (Laba Bersih / Total Aset) x 100%.",
+      "solution": [
+        "DER = (Rp120.000.000 / Rp200.000.000) x 100% = 60% (0,6 kali; struktur modal konservatif karena modal sendiri lebih besar daripada utang).",
+        "NPM = (Rp48.000.000 / Rp400.000.000) x 100% = 12% (setiap Rp100 penjualan menghasilkan Rp12 laba bersih).",
+        "ROA = (Rp48.000.000 / Rp320.000.000) x 100% = 15% (efisiensi pemanfaatan total aset menghasilkan laba)."
+      ]
+    },
+    {
+      "id": "k12-cur-252",
+      "conceptKey": "g12:bab9:evaluasi-profitabilitas-tinggi-vs-risiko-likuiditas-umkm",
+      "grade": 12,
+      "chapter": "Bab 9: Ekonomi Digital, Rasio Keuangan & Pajak PMSE",
+      "subchapter_code": "12.03.02",
+      "sourceType": "adaptif_ai",
+      "sourceLabel": "Adaptif AI - Diagnosis Konflik Laba Tinggi vs Arus Kas Ketat UMKM",
+      "questionType": "pg",
+      "difficulty": 5,
+      "bloom_level": "C5",
+      "prompt": "Hasil analisis rasio sebuah UMKM distributor bahan kue menunjukkan Net Profit Margin (NPM) sangat baik sebesar 18%, tetapi Current Ratio turun tajam ke 0,75 kali dan saldo kas hampir habis akibat sebagian besar penjualan dilakukan secara kredit jangka panjang (piutang menumpuk) serta stok barang menumpuk di gudang. Diagnosis dan langkah manajerial paling prioritas adalah...",
+      "options": [
+        "Kondisi usaha 100% aman tanpa risiko gagal bayar selama NPM tetap di atas 15%",
+        "Perusahaan harus terus memperpanjang tempo kredit pelanggan hingga 120 hari agar omzet makin besar",
+        "Meminjam utang jangka pendek berbunga tinggi lagi untuk membeli tambahan stok persediaan baru",
+        "Menutup usaha secara permanen karena UMKM yang berlaba tidak mungkin memperbaiki likuiditasnya",
+        "Usaha menghadapi risiko krisis likuiditas meskipun profitabel (illiquid but profitable); manajemen wajib mempercepat penagihan piutang (diskon pelunasan tunai), menekan penumpukan persediaan lambat terjual, dan menata ulang jatuh tempo utang jangka pendek"
+      ],
+      "answerIndex": 4,
+      "formulaHint": "Profitabilitas (NPM) mengukur laba akrual, bukan kas tunai; Current Ratio < 1 menunjukkan risiko gagal bayar kewajiban jangka pendek meski perusahaan mencetak laba.",
+      "solution": [
+        "Perusahaan bisa tampak sangat menguntungkan secara akrual (NPM 18%) tetapi kesulitan membayar gaji dan pemasok (Current Ratio 0,75x) apabila kasnya terikat di piutang macet dan persediaan berlebih.",
+        "Solusi prioritas adalah memperbaiki siklus konversi kas: percepat penagihan piutang, kurangi stok mati (dead stock), dan negosiasi ulang termin pembayaran utang lancar."
+      ]
+    },
   ];
 
   return CURATED_BANK_KELAS12;

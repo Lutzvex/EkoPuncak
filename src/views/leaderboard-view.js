@@ -359,7 +359,8 @@ EK.views = EK.views || {};
     let chTab = 'quests'; // 'quests' | 'modes' | 'boss' | 'badges'
     let badgeFilter = 'all'; // 'all' | 'bronze' | 'silver' | 'gold' | 'unlocked'
     let scopeTab = 'league'; // 'league' | 'school' | 'national'
-    let selectedTierId = store.league().id;
+    let lastMyTierId = store.league().id;
+    let selectedTierId = lastMyTierId;
     let sortBy = 'xp'; // 'xp' | 'ach' | 'summit'
     let destroyed = false;
     let isLoadingCloud = false;
@@ -367,11 +368,12 @@ EK.views = EK.views || {};
     let suddenTop = [];
     let resetNoticeShown = false;
 
+    const legacyCap = (EK.seasonEngine && EK.seasonEngine.SEASON_CONFIG && Number(EK.seasonEngine.SEASON_CONFIG.legacyMigrationCapXp)) || 21999;
     const xpOf = (e) => {
       if (!e) return 0;
       if (e.seasonXp !== undefined && e.seasonXp !== null) return Math.max(0, Number(e.seasonXp) || 0);
       if (e.season_xp !== undefined && e.season_xp !== null) return Math.max(0, Number(e.season_xp) || 0);
-      return Math.min(Math.max(0, Number(e.xp_total ?? e.xp) || 0), 14999);
+      return Math.min(Math.max(0, Number(e.xp_total ?? e.xp) || 0), legacyCap);
     };
     const tierOfEntry = (e) => store.league(xpOf(e));
 
@@ -558,10 +560,19 @@ EK.views = EK.views || {};
         : { id: 'S1-2026-12', number: 1, name: 'Season 1', remainingDays: 30, remainingHours: 0 };
       const seasonState = typeof store.seasonState === 'function'
         ? store.seasonState()
-        : { seasonXp: Math.min(Number(S.user.xp) || 0, 14999), history: [], pendingResetNotice: null };
+        : { seasonXp: Math.min(Number(S.user.xp) || 0, legacyCap), history: [], pendingResetNotice: null };
       const mySeasonXp = Math.max(0, Number(seasonState.seasonXp) || 0);
       const seasonHistory = Array.isArray(seasonState.history) ? seasonState.history : [];
       const myLeague = store.league(mySeasonXp);
+      const myTierProgress = typeof store.leagueProgress === 'function'
+        ? store.leagueProgress(mySeasonXp)
+        : (EK.seasonEngine && typeof EK.seasonEngine.getSeasonTierProgress === 'function'
+            ? EK.seasonEngine.getSeasonTierProgress(mySeasonXp)
+            : myLeague);
+      if (myLeague.id !== lastMyTierId) {
+        if (selectedTierId === lastMyTierId) selectedTierId = myLeague.id;
+        lastMyTierId = myLeague.id;
+      }
       const rawViewLeague = tiers.find((tr) => tr.id === selectedTierId) || myLeague;
       const viewLeague = store.league(rawViewLeague.minXP);
       const allReal = store.entries().filter((e) => e.me || Number(e.kelas || e.grade) === myGrade);
@@ -712,6 +723,15 @@ EK.views = EK.views || {};
               </div>
               <h2 class="h-page c-ink mt-1">${u.esc(viewLeague.name)} — ${u.esc(t('common.gradeLabel', { grade: myGrade }))}</h2>
               <p class="c-ink2 fw-6 mt-1">${rankSummary}</p>
+              <div class="mt-3" style="max-width:440px">
+                <div class="flex items-center justify-between gap-2 t-xs fw-8 c-muted mb-1">
+                  <span>${myTierProgress.isMaxTier
+                    ? u.esc(t('dash.topTierReached') || myTierProgress.maxTierLabel || 'Kasta Tertinggi Tercapai')
+                    : `${u.esc(myLeague.name)} → ${u.esc(myLeague.nextTier ? myLeague.nextTier.name : '')} · ${u.num(myTierProgress.remainingXp, 0)} XP lagi`}</span>
+                  <span class="c-ink tabular">${myTierProgress.progressPct}%</span>
+                </div>
+                <div class="prog sm"><span style="width:${myTierProgress.progressPct}%;background:${myLeague.accent || 'var(--primary)'}"></span></div>
+              </div>
               <div class="flex items-center flex-wrap gap-2 mt-3">
                 <button type="button" data-open-season-rules class="btn btn-white btn-sm">
                   <i data-lucide="info" class="ic-xs"></i><span>${u.esc(t('season.rulesBtn'))}</span>
@@ -890,7 +910,7 @@ EK.views = EK.views || {};
             <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
               <div class="eyebrow">${u.esc(t('lb.leaguesTitle'))} · ${u.esc(t('common.gradeLabel', { grade: myGrade }))}</div>
               <div class="flex items-center gap-2 flex-wrap">
-                <span class="t-xs fw-7 c-muted"><b style="color:${myLeague.color}">${u.esc(myLeague.name)}</b> ${myLeague.nextTier ? `· +${u.num(myLeague.xpToNext, 0)} XP → ${u.esc(myLeague.nextTier.name)}` : ''}</span>
+                <span class="t-xs fw-7 c-muted"><b style="color:${myLeague.color}">${u.esc(myLeague.name)}</b> ${!myTierProgress.isMaxTier && myLeague.nextTier ? `· +${u.num(myTierProgress.remainingXp, 0)} XP → ${u.esc(myLeague.nextTier.name)} (${myTierProgress.progressPct}%)` : `· ${u.esc(t('dash.topTierReached') || myTierProgress.maxTierLabel || 'Kasta Tertinggi Tercapai')}`}</span>
                 <button type="button" data-open-season-rules class="btn btn-white btn-sm" style="padding:4px 10px;font-size:11px"><i data-lucide="info" class="ic-xs"></i><span>${u.esc(t('season.rulesBtn'))}</span></button>
               </div>
             </div>

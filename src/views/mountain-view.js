@@ -99,6 +99,143 @@ EK.views = EK.views || {};
     const hybrid = EK.hybridQuestions;
     const stories = EK.expeditionStories;
     const audio = EK.expeditionAudio;
+    const chapterCfg = EK.mountainChapterConfig || (EK.data && EK.data.mountainChapterConfig) || null;
+    const rakaAssets = EK.rakaPathAssets || (EK.data && EK.data.rakaPathAssets) || null;
+    const rakaCompanion = EK.rakaTrackCompanion || (EK.components && EK.components.rakaTrackCompanion) || null;
+
+    const getRakaImg = (key) => {
+      if (rakaAssets && typeof rakaAssets.getRakaPathAsset === 'function') {
+        return rakaAssets.getRakaPathAsset(key);
+      }
+      return 'assets/mascot/path/raka-campfire.webp';
+    };
+
+    const STEP_ICON_MAP = {
+      concept: 'book-open',
+      practice: 'star',
+      applied: 'bar-chart-2',
+      chest: 'gift',
+      review: 'rotate-ccw',
+      match: 'layers',
+      boss: 'trophy',
+    };
+
+    const STEP_SHORT_LABELS = {
+      concept: 'Pahami Konsep',
+      practice: 'Latihan Inti',
+      applied: 'Kasus & Hitungan',
+      chest: 'Peti Bekal',
+      review: 'Review Salah',
+      match: 'Pasangkan',
+      boss: 'Uji Puncak Pos',
+    };
+
+    const S_CURVE_SHIFTS = [0, 0.76, 1.05, 0.70, -0.45, -0.78, 0];
+
+    const POS_STAGE_PROGRESSION = [
+      { short: 'FONDASI', focus: 'Fondasi Konsep & Istilah Inti' },
+      { short: 'PENERAPAN', focus: 'Penerapan & Latihan Terarah' },
+      { short: 'ANALISIS', focus: 'Analisis Kasus & Perhitungan' },
+      { short: 'STRATEGI', focus: 'Pendalaman Strategi & Kurva' },
+      { short: 'SINTESIS', focus: 'Sintesis Lintas Konsep' },
+      { short: 'SIMULASI', focus: 'Simulasi Ujian Terpadu' },
+    ];
+
+    const getPosStageInfo = (posIdx, totalPosCount, chapterIds = [], grade = 11) => {
+      const p = Math.max(1, Number(posIdx) || 1);
+      const tot = Math.max(1, Number(totalPosCount) || 3);
+      const isSummitPos = p >= tot;
+      const stage = isSummitPos
+        ? { short: 'PUNCAK', focus: 'Simulasi HOTS & Uji Puncak' }
+        : (POS_STAGE_PROGRESSION[Math.min(p - 1, POS_STAGE_PROGRESSION.length - 1)] || POS_STAGE_PROGRESSION[0]);
+
+      const matched = resolveCurriculumChapters(chapterIds, grade);
+      const topicPool = [];
+      const pushUniqueTopic = (raw) => {
+        const clean = stripTagsPlain(raw).replace(/\s*\([^)]{22,}\)\s*$/g, '').trim();
+        if (clean && !topicPool.some((x) => x.toLowerCase() === clean.toLowerCase())) {
+          topicPool.push(clean);
+        }
+      };
+      matched.forEach((ch) => {
+        if (Array.isArray(ch.subtopics)) ch.subtopics.forEach(pushUniqueTopic);
+      });
+      if (topicPool.length < tot) {
+        matched.forEach((ch) => {
+          if (Array.isArray(ch.sections)) {
+            ch.sections.forEach((sec) => { if (sec && sec.h) pushUniqueTopic(sec.h); });
+          }
+        });
+      }
+
+      const posHeadingTitle =
+        topicPool.length >= tot
+          ? (isSummitPos ? `Uji Puncak: ${topicPool[p - 1]}` : topicPool[p - 1])
+          : stage.focus;
+
+      return {
+        shortTag: stage.short,
+        stageFocus: stage.focus,
+        posHeadingTitle,
+      };
+    };
+
+    const scrollMountainViewToTop = () => {
+      try {
+        if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+          window.scrollTo({ top: 0, behavior: 'auto' });
+        }
+        if (typeof document !== 'undefined' && document.documentElement) {
+          document.documentElement.scrollTop = 0;
+        }
+        if (root && typeof root.closest === 'function') {
+          const scroller = root.closest('.view') || root.closest('.main');
+          if (scroller) scroller.scrollTop = 0;
+        }
+      } catch (e) {}
+    };
+
+    const UNIT_THEME_ROTATION = ['emerald', 'violet', 'sky', 'tangerine', 'teal', 'rose'];
+    const BIOME_THEME_OFFSET = {
+      pine: 0,
+      night: 1,
+      snow: 2,
+      savanna: 3,
+      volcanic: 5,
+    };
+    const getUnitThemeForPos = (biomeKey, posIdx) => {
+      const start = Object.prototype.hasOwnProperty.call(BIOME_THEME_OFFSET, biomeKey) ? BIOME_THEME_OFFSET[biomeKey] : 0;
+      const offset = Math.max(0, (Number(posIdx) || 1) - 1);
+      return UNIT_THEME_ROTATION[(start + offset) % UNIT_THEME_ROTATION.length];
+    };
+
+    const stripTagsPlain = (htmlStr) => String(htmlStr || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+
+    const resolveCurriculumChapters = (chapterIds = [], grade = 11) => {
+      const allChapters = (EK.data && Array.isArray(EK.data.chapters)) ? EK.data.chapters : [];
+      const wanted = Array.isArray(chapterIds) ? chapterIds.map((x) => String(x || '').trim()).filter(Boolean) : [];
+      const matched = [];
+      wanted.forEach((cid) => {
+        const found = allChapters.find((c) => c && String(c.id) === cid);
+        if (found) matched.push(found);
+      });
+      if (!matched.length && allChapters.length) {
+        const sameGrade = allChapters.find((c) => c && Number(c.kelas || c.grade_level) === Number(grade));
+        if (sameGrade) matched.push(sameGrade);
+      }
+      return matched;
+    };
+
+    const shuffleArrayCopy = (list) => {
+      const arr = Array.isArray(list) ? list.slice() : [];
+      for (let i = arr.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = arr[i];
+        arr[i] = arr[j];
+        arr[j] = tmp;
+      }
+      return arr;
+    };
 
     const t = (k, p) => (EK.t ? EK.t(k, p) : k);
     const getCurLang = () => (store.get().prefs && store.get().prefs.language_code) || (EK.i18n && EK.i18n.getLanguage ? EK.i18n.getLanguage() : 'id');
@@ -178,6 +315,9 @@ EK.views = EK.views || {};
     let activeFilter = 'all';
     let celebrateVictory = false;
     let destroyed = false;
+    let extraOxygenBonus = 0;
+    let cleanupCompanions = null;
+    let autoScrolledKey = '';
 
     // Speedrun stopwatch singleton (starts stopped at 00:00.00)
     let swRunning = false;
@@ -531,8 +671,8 @@ EK.views = EK.views || {};
       u.icons(m.el);
     };
 
-    // Checkpoint hybrid quiz modal (oxygen, combo, media, matrix_tf)
-    const openPosQuizModal = async (mountain, posNode, { isRetry = false } = {}) => {
+    // Checkpoint & Step hybrid quiz modal (oxygen, combo, media, matrix_tf, step-aware & jumpTest)
+    const openPosQuizModal = async (mountain, posNode, { isRetry = false, step = null, isJumpTest = false } = {}) => {
       if (!mountain || !posNode || posNode.type === 'basecamp') return;
       if (!swRunning) startStopwatch();
       if (audio) {
@@ -548,12 +688,34 @@ EK.views = EK.views || {};
       const qSchema = EK.questionSchema || (EK.utils && EK.utils.questionSchema) || null;
 
       const grade = getMyGrade();
-      const qCount = exp.getQuestionsCountForMountain(mountain);
+      const posIndex = Math.max(1, Number(posNode.index || posNode.posIndex) || 1);
+      const effectiveStepType = isJumpTest ? 'jump_test' : (step && (step.stepType || step.stepId)) || 'boss';
+      const effectiveStepId = isJumpTest ? 'jump_test' : (step && (step.stepId || step.stepType)) || 'boss';
+      const qCount = isJumpTest
+        ? Math.max(5, Number(step && step.questionCount) || 5)
+        : (step && Number(step.questionCount) > 0 ? Number(step.questionCount) : exp.getQuestionsCountForMountain(mountain));
       const seenIds = typeof store.getSeenQuestionIds === 'function' ? store.getSeenQuestionIds() : [];
-      const maxOxygen = stories ? stories.maxOxygenForLevel(mountain.level) : (mountain.level <= 4 ? 4 : mountain.level <= 7 ? 3 : 2);
+      const baseMaxOxygen = stories ? stories.maxOxygenForLevel(mountain.level) : (mountain.level <= 4 ? 4 : mountain.level <= 7 ? 3 : 2);
+      const usedChestBonusO2 = extraOxygenBonus > 0 ? 1 : 0;
+      if (usedChestBonusO2 > 0) extraOxygenBonus = Math.max(0, extraOxygenBonus - 1);
+      const maxOxygen = baseMaxOxygen + usedChestBonusO2;
       const iconStarsUrl = manifest.iconUrl('icon_stars3');
       const iconChestUrl = manifest.iconUrl('icon_chest');
-      const iconFlagUrl = manifest.iconUrl('icon_flag');
+      const stepContextLabel = isJumpTest
+        ? `Tes Loncat Pos ${posIndex}`
+        : (step && step.title ? step.title : (posNode.label || `Pos ${posIndex}`));
+      const headerRakaKey = isJumpTest
+        ? 'speedrun'
+        : effectiveStepType === 'applied'
+          ? 'chart'
+          : effectiveStepType === 'review'
+            ? 'restO2'
+            : 'climb';
+      const headerRakaUrl = getRakaImg(headerRakaKey);
+      const priorWrongCount =
+        effectiveStepType === 'review' && qEngine && typeof qEngine.getWrongQuestionIds === 'function'
+          ? qEngine.getWrongQuestionIds({ mountainId: mountain.id, grade }).length
+          : 0;
 
       let questions = [];
       let qIdx = 0;
@@ -563,6 +725,8 @@ EK.views = EK.views || {};
       let maxCombo = 0;
       let comboBonusXp = 0;
       let wrongItems = [];
+      let wrongQuestionIdsRun = [];
+      let correctQuestionIdsRun = [];
       let selectedOpt = null;
       let matrixSelections = [];
       let multiSelections = [];
@@ -692,9 +856,11 @@ EK.views = EK.views || {};
               <div style="display:flex;justify-content:flex-end">
                 <button type="button" class="icon-btn" data-close-modal aria-label="${u.esc(t('common.close'))}"><i data-lucide="x"></i></button>
               </div>
-              <div style="display:flex;justify-content:center">${renderAvatarHtml(userObj, 88, { pose: 'pose_think' })}</div>
+              <div style="display:flex;justify-content:center">
+                <img src="${u.esc(getRakaImg('restO2'))}" alt="Raka mengisi ulang O2" width="112" height="112" decoding="async" style="width:112px;height:112px;object-fit:contain" />
+              </div>
               <div>
-                <span class="badge t-rose mb-2">O₂ 0/${maxOxygen}</span>
+                <span class="badge t-rose mb-2">O2 0/${maxOxygen}</span>
                 <h3 class="h-section c-ink">${u.esc(t('mtn.oxygenEmptyTitle'))}</h3>
                 <p class="t-sm c-muted mt-1">${u.esc(t('mtn.oxygenEmptySub'))}</p>
               </div>
@@ -717,37 +883,45 @@ EK.views = EK.views || {};
           if (retryBtn) {
             retryBtn.addEventListener('click', () => {
               m.close();
-              openPosQuizModal(mountain, posNode, { isRetry: true });
+              openPosQuizModal(mountain, posNode, { isRetry: true, step, isJumpTest });
             });
           }
           return;
         }
 
-        /* Layar Ringkasan Hasil Pos */
+        /* Layar Ringkasan Hasil Pos / Step */
         if (finished && finalResult) {
           const passed = finalResult.passed;
-          const userObj = store.get().user;
           const rewardImgUrl =
             finalResult.rewardId && EK.avatarManifest && typeof EK.avatarManifest.assetUrl === 'function'
               ? EK.avatarManifest.assetUrl(finalResult.rewardId)
               : '';
+          const resultRakaKey = passed
+            ? (isJumpTest || effectiveStepType === 'boss' || finalResult.isPosCompleted ? 'summit' : 'thumbsUp')
+            : 'restO2';
+          const resultStarsVal = Number(finalResult.posStars || finalResult.stepStars) || 0;
+          const resultStatusText = passed
+            ? (isJumpTest ? `LONCAT POS ${posIndex} LULUS` : (effectiveStepType === 'boss' ? t('mtn.conqueredLabel').toUpperCase() : 'LANGKAH SELESAI'))
+            : (isJumpTest ? 'BELUM MENCAPAI 80%' : t('qb.predRetry').toUpperCase());
 
           mRoot.innerHTML = `
             <div class="stack-4 text-center" style="padding:10px 6px" data-pos-summary-screen>
               <div style="display:flex;justify-content:flex-end">
                 <button type="button" class="icon-btn" data-close-modal aria-label="${u.esc(t('common.close'))}"><i data-lucide="x"></i></button>
               </div>
-              <div style="display:flex;justify-content:center">${renderAvatarHtml(userObj, 92, { pose: passed ? 'pose_celebrate' : 'pose_think' })}</div>
+              <div style="display:flex;justify-content:center">
+                <img src="${u.esc(getRakaImg(resultRakaKey))}" alt="Raka hasil latihan" width="124" height="124" decoding="async" style="width:124px;height:124px;object-fit:contain" />
+              </div>
               <div>
-                <div class="badge ${passed ? 't-green' : 't-rose'} mb-2">${u.esc(passed ? t('mtn.conqueredLabel').toUpperCase() : t('qb.predRetry').toUpperCase())}</div>
-                <h3 class="h-section c-ink">${u.esc(posNode.title)}</h3>
-                <p class="t-sm c-muted mt-1">${u.esc(t('qb.scoreLabel'))}: <b>${score}/${questions.length}</b> (${finalResult.accuracyPct}%) • O₂: <b>${oxygen}/${maxOxygen}</b>${maxCombo >= 2 ? ` • Combo <b>×${maxCombo}</b> (+${comboBonusXp} XP)` : ''}</p>
+                <div class="badge ${passed ? 't-green' : 't-rose'} mb-2">${u.esc(resultStatusText)}</div>
+                <h3 class="h-section c-ink">${u.esc(`Pos ${posIndex}: ${stepContextLabel}`)}</h3>
+                <p class="t-sm c-muted mt-1">${u.esc(t('qb.scoreLabel'))}: <b>${score}/${questions.length}</b> (${finalResult.accuracyPct}%) · O2: <b>${oxygen}/${maxOxygen}</b>${maxCombo >= 2 ? ` · Combo <b>x${maxCombo}</b> (+${comboBonusXp} XP)` : ''}</p>
               </div>
 
               <div class="flex items-center justify-center gap-3 flex-wrap">
                 <div class="card card-pad-sm" style="min-width:124px">
                   <div class="t-xs fw-7 c-muted">${u.esc(t('mtn.statStars'))}</div>
-                  <div class="mt-1">${renderStarIndicator(finalResult.posStars, iconStarsUrl)}</div>
+                  <div class="mt-1">${renderStarIndicator(resultStarsVal, iconStarsUrl)}</div>
                 </div>
                 <div class="card card-pad-sm" style="min-width:124px">
                   <div class="t-xs fw-7 c-muted">${u.esc(t('qb.xpEarned'))}</div>
@@ -762,8 +936,8 @@ EK.views = EK.views || {};
               ${finalResult.conqueredNow && finalResult.rewardName ? `
                 <div class="card card-pad-sm mtn-victory-reward-card">
                   <div class="flex items-center justify-center gap-3 flex-wrap">
-                    <img src="${u.esc(iconChestUrl)}" alt="Reward" style="width:46px;height:46px;object-fit:contain" />
-                    ${rewardImgUrl ? `<img src="${u.esc(rewardImgUrl)}" alt="${u.esc(finalResult.rewardName)}" class="mtn-reward-icon-tile" style="width:54px;height:54px;padding:4px" />` : ''}
+                    <img src="${u.esc(iconChestUrl)}" alt="Reward" width="46" height="46" style="width:46px;height:46px;object-fit:contain" />
+                    ${rewardImgUrl ? `<img src="${u.esc(rewardImgUrl)}" alt="${u.esc(finalResult.rewardName)}" class="mtn-reward-icon-tile" width="54" height="54" style="width:54px;height:54px;padding:4px" />` : ''}
                     <div style="text-align:left">
                       <div class="t-xs fw-8 mtn-victory-reward-eyebrow">${u.esc(t('mtn.statRewards').toUpperCase())}</div>
                       <div class="h-card mtn-victory-reward-name">${u.esc(locReward(mountain, finalResult.rewardName))}</div>
@@ -778,7 +952,7 @@ EK.views = EK.views || {};
                   <i data-lucide="rotate-ccw"></i><span>${u.esc(t('common.retry'))}</span>
                 </button>
                 <button type="button" class="btn btn-primary" data-done-pos>
-                  <i data-lucide="flag"></i><span>${u.esc(finalResult.isSummitPass ? t('mtn.passportBtn') : t('common.finish'))}</span>
+                  <i data-lucide="flag"></i><span>${u.esc(finalResult.isSummitPass && passed ? t('mtn.passportBtn') : t('common.finish'))}</span>
                 </button>
               </div>
             </div>`;
@@ -792,7 +966,7 @@ EK.views = EK.views || {};
           if (retryBtn) {
             retryBtn.addEventListener('click', () => {
               m.close();
-              openPosQuizModal(mountain, posNode, { isRetry: true });
+              openPosQuizModal(mountain, posNode, { isRetry: true, step, isJumpTest });
             });
           }
           const doneBtn = u.$('[data-done-pos]', mRoot);
@@ -871,10 +1045,10 @@ EK.views = EK.views || {};
           <div class="stack-4">
             <div class="flex items-center justify-between flex-wrap gap-2" data-i18n-static="true">
               <div class="flex items-center gap-2">
-                <img src="${u.esc(posNode.type === 'summit' ? iconFlagUrl : manifest.iconUrl('icon_checkpoint'))}" alt="Pos" style="width:30px;height:30px;object-fit:contain" />
+                <img src="${u.esc(headerRakaUrl)}" alt="Raka pendamping kuis" width="48" height="48" decoding="async" class="mtn-quiz-raka-ctx" />
                 <div>
-                  <div class="t-xs fw-8 c-muted">${u.esc(locMtnName(mountain))} • ${u.esc(t('common.gradeLabel', { grade }))} • Lv.${mountain.difficultyTier}</div>
-                  <h3 class="h-card c-ink" style="margin:0">${u.esc(posNode.label)} — ${qIdx + 1}/${questions.length}</h3>
+                  <div class="t-xs fw-8 c-muted">${u.esc(locMtnName(mountain))} · ${u.esc(t('common.gradeLabel', { grade }))} · Pos ${posIndex}${usedChestBonusO2 ? ' · +1 O2 Bekal' : ''}</div>
+                  <h3 class="h-card c-ink" style="margin:0">${u.esc(stepContextLabel)} (${qIdx + 1}/${questions.length})</h3>
                 </div>
               </div>
               <div class="flex items-center gap-2 flex-wrap">
@@ -907,8 +1081,12 @@ EK.views = EK.views || {};
               </div>
               <div class="flex items-center gap-2">
                 ${combo >= 2
-                  ? `<span class="mtn-combo-badge" data-combo-badge>🔥 Combo ×${combo} (+${comboBonusXp} XP)</span>`
-                  : `<span class="t-xs fw-8 c-muted">${u.esc(t('mtn.comboHint'))}</span>`}
+                  ? `<span class="mtn-combo-badge" data-combo-badge>Combo x${combo} (+${comboBonusXp} XP)</span>`
+                  : isJumpTest
+                    ? `<span class="t-xs fw-8 c-ink">Target Loncat: minimal 80% benar</span>`
+                    : effectiveStepType === 'review'
+                      ? `<span class="t-xs fw-8 c-ink">${priorWrongCount > 0 ? `Mengulang ${priorWrongCount} soal keliru` : 'Pemantapan ringan bab Pos'}</span>`
+                      : `<span class="t-xs fw-8 c-muted">${u.esc(t('mtn.comboHint'))}</span>`}
               </div>
             </div>
 
@@ -1049,6 +1227,10 @@ EK.views = EK.views || {};
           if (evalOk) {
             score += 1;
             combo += 1;
+            if (q.id && !correctQuestionIdsRun.includes(q.id)) correctQuestionIdsRun.push(q.id);
+            if (effectiveStepType === 'review' && q.id && qEngine && typeof qEngine.clearWrongQuestions === 'function') {
+              qEngine.clearWrongQuestions({ questionIds: [q.id] });
+            }
             if (combo > maxCombo) maxCombo = combo;
             if (combo >= 2) {
               comboBonusXp += (combo - 1) * 10;
@@ -1060,6 +1242,12 @@ EK.views = EK.views || {};
             combo = 0;
             oxygen = Math.max(0, oxygen - 1);
             wrongItems.push(wrongPayload);
+            if (rawQ && rawQ.id) {
+              wrongQuestionIdsRun.push(rawQ);
+              if (qEngine && typeof qEngine.recordWrongQuestions === 'function') {
+                qEngine.recordWrongQuestions({ questionIds: [rawQ], mountainId: mountain.id, grade });
+              }
+            }
             if (audio) audio.playSfx('wrong');
             if (getPrefs().haptics !== false && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
               try { navigator.vibrate(45); } catch (e) {}
@@ -1139,7 +1327,15 @@ EK.views = EK.views || {};
               if (oxygen <= 0) {
                 stopStopwatch();
                 if (qEngine && typeof qEngine.recordAttempt === 'function') {
-                  qEngine.recordAttempt({ mountainId: mountain.id, posIndex: posNode.index, questions });
+                  qEngine.recordAttempt({
+                    mountainId: mountain.id,
+                    posIndex,
+                    stepId: effectiveStepId,
+                    questions,
+                    wrongIds: wrongQuestionIdsRun,
+                    correctIds: effectiveStepType === 'review' ? correctQuestionIdsRun : [],
+                    grade,
+                  });
                 }
                 if (answeredIds.length && typeof store.markQuestionsSeen === 'function') {
                   store.markQuestionsSeen(answeredIds, { pushCloud: true });
@@ -1151,21 +1347,48 @@ EK.views = EK.views || {};
               if (qIdx + 1 >= questions.length) {
                 stopStopwatch();
                 if (qEngine && typeof qEngine.recordAttempt === 'function') {
-                  qEngine.recordAttempt({ mountainId: mountain.id, posIndex: posNode.index, questions });
+                  qEngine.recordAttempt({
+                    mountainId: mountain.id,
+                    posIndex,
+                    stepId: effectiveStepId,
+                    questions,
+                    wrongIds: wrongQuestionIdsRun,
+                    correctIds: effectiveStepType === 'review' ? correctQuestionIdsRun : [],
+                    grade,
+                  });
                 }
-                finalResult = store.recordExpeditionPosResult({
-                  mountainId: mountain.id,
-                  posIndex: posNode.index,
-                  score,
-                  total: questions.length,
-                  elapsedMs: swElapsedMs,
-                  answeredIds,
-                  comboBonusXp,
-                  anchor: nextBtn,
-                });
+                if (typeof store.recordMountainStepCompletion === 'function') {
+                  finalResult = store.recordMountainStepCompletion({
+                    mountainId: mountain.id,
+                    posIndex,
+                    stepId: effectiveStepId,
+                    stepType: effectiveStepType,
+                    score,
+                    total: questions.length,
+                    elapsedMs: swElapsedMs,
+                    answeredIds,
+                    wrongIds: wrongQuestionIdsRun,
+                    correctIds: effectiveStepType === 'review' ? correctQuestionIdsRun : [],
+                    isJumpTest,
+                    jumped: isJumpTest,
+                    comboBonusXp,
+                    anchor: nextBtn,
+                  });
+                } else {
+                  finalResult = store.recordExpeditionPosResult({
+                    mountainId: mountain.id,
+                    posIndex,
+                    score,
+                    total: questions.length,
+                    elapsedMs: swElapsedMs,
+                    answeredIds,
+                    comboBonusXp,
+                    anchor: nextBtn,
+                  });
+                }
                 finished = true;
                 if (finalResult.passed) {
-                  if (EK.onboarding && typeof EK.onboarding.completeMission === 'function') {
+                  if ((finalResult.isPosCompleted || posIndex === 1) && EK.onboarding && typeof EK.onboarding.completeMission === 'function') {
                     EK.onboarding.completeMission('pos1');
                   }
                   celebrateVictory = true;
@@ -1200,10 +1423,12 @@ EK.views = EK.views || {};
           questions = qEngine.drawMountainQuestions({
             mountainId: mountain.id,
             mountainLevel: mountain.level,
-            posIndex: posNode.index,
+            posIndex,
             totalPos: totalPosForMtn,
             grade,
             count: qCount,
+            stepId: effectiveStepId,
+            stepType: effectiveStepType,
             isRetry,
           });
         }
@@ -1234,6 +1459,540 @@ EK.views = EK.views || {};
       }
       loading = false;
       renderQuiz();
+    };
+
+    // Step 1: Modal Pahami Konsep (header raka-study.webp + poin inti & rumus kurikulum)
+    const openConceptModal = (mountain, posData, step, { isPosLocked = false, isDone = false } = {}) => {
+      if (!mountain || !posData || !step) return;
+      const grade = getMyGrade();
+      const posIndex = posData.posIndex;
+      const ref = step.conceptRef || {};
+      const matchedChapters = resolveCurriculumChapters(ref.chapterIds || [], grade);
+      const chapterTitle = ref.chapterTitle || posData.chapterTitle || step.subtitle || `Materi Pos ${posIndex}`;
+
+      const keyPoints = [];
+      const formulas = [];
+      let workedExample = null;
+      const sectionBriefs = [];
+
+      matchedChapters.forEach((ch) => {
+        if (Array.isArray(ch.keyPoints)) {
+          ch.keyPoints.forEach((pt) => {
+            const clean = stripTagsPlain(pt);
+            if (clean && !keyPoints.includes(clean)) keyPoints.push(clean);
+          });
+        }
+        if (Array.isArray(ch.formulas)) {
+          ch.formulas.forEach((fm) => {
+            if (fm && (fm.name || fm.f)) formulas.push(fm);
+          });
+        }
+        if (!workedExample && ch.example && ch.example.q) {
+          workedExample = ch.example;
+        }
+        if (Array.isArray(ch.sections)) {
+          ch.sections.forEach((sec) => {
+            if (sec && sec.h && sec.p) {
+              sectionBriefs.push({ h: stripTagsPlain(sec.h), p: stripTagsPlain(sec.p) });
+            }
+          });
+        }
+      });
+
+      const fallbackPairs =
+        chapterCfg && typeof chapterCfg.getMatchPairsForTopic === 'function'
+          ? chapterCfg.getMatchPairsForTopic(mountain.id, posIndex, grade, 4)
+          : [];
+
+      if (!keyPoints.length && sectionBriefs.length) {
+        sectionBriefs.slice(0, 4).forEach((sb) => {
+          keyPoints.push(`${sb.h}: ${sb.p.slice(0, 170)}${sb.p.length > 170 ? '...' : ''}`);
+        });
+      }
+      if (!keyPoints.length && fallbackPairs.length) {
+        fallbackPairs.forEach((fp) => {
+          keyPoints.push(`${fp.term}: ${fp.match}`);
+        });
+      }
+      if (!keyPoints.length) {
+        keyPoints.push(`Fokus utama Pos ${posIndex} adalah menguasai konsep inti bab ${chapterTitle} untuk Kelas ${grade}.`);
+        keyPoints.push('Perhatikan hubungan sebab-akibat antar variabel ekonomi dan cek kembali satuan saat mengerjakan soal hitungan.');
+      }
+
+      const xpVal = Number(step.xpReward) || 15;
+      const m = u.modal({
+        id: 'mountain-step-concept-modal',
+        size: 'lg',
+        dismissible: true,
+        html: `
+          <div class="stack-4" data-concept-modal>
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="badge t-green">POS ${posIndex} · PAHAMI KONSEP</span>
+                <span class="badge t-indigo">Kelas ${grade}</span>
+              </div>
+              <button type="button" class="icon-btn" data-close-modal aria-label="${u.esc(t('common.close'))}"><i data-lucide="x"></i></button>
+            </div>
+
+            <div class="mtn-step-modal-hero">
+              <img src="${u.esc(getRakaImg('study'))}" alt="Raka belajar materi konsep" width="82" height="82" decoding="async" class="mtn-step-modal-raka" />
+              <div style="min-width:0;flex:1">
+                <h3 class="h-card c-ink" style="margin:0">${u.esc(chapterTitle)}</h3>
+                <p class="t-sm c-muted mt-1" style="margin-bottom:0">
+                  ${u.esc(matchedChapters.length ? matchedChapters.map((c) => c.title).join(' · ') : `Ringkasan inti bab untuk persiapan latihan Pos ${posIndex}.`)}
+                </p>
+              </div>
+            </div>
+
+            <div>
+              <div class="t-xs fw-9 c-muted mb-2" style="letter-spacing:0.04em;text-transform:uppercase">Poin Inti Materi</div>
+              <ul class="mtn-concept-list">
+                ${keyPoints.slice(0, 6).map((pt, idx) => `
+                  <li class="mtn-concept-point">
+                    <span class="mtn-concept-bullet" aria-hidden="true">${idx + 1}</span>
+                    <span>${u.esc(pt)}</span>
+                  </li>`).join('')}
+              </ul>
+            </div>
+
+            ${formulas.length ? `
+              <div class="stack-2">
+                <div class="t-xs fw-9 c-muted" style="letter-spacing:0.04em;text-transform:uppercase">Rumus &amp; Konsep Kunci</div>
+                ${formulas.slice(0, 4).map((fm) => `
+                  <div class="mtn-formula-card">
+                    <div class="fw-9" style="font-size:13.5px">${u.esc(stripTagsPlain(fm.name || 'Rumus Kunci'))}</div>
+                    ${fm.f ? `<div class="mtn-formula-expr">${u.esc(stripTagsPlain(fm.f))}</div>` : ''}
+                    ${fm.note ? `<div class="t-xs fw-6 mt-1" style="opacity:0.9">${u.esc(stripTagsPlain(fm.note))}</div>` : ''}
+                  </div>`).join('')}
+              </div>` : ''}
+
+            ${workedExample ? `
+              <div class="card card-pad-sm" style="border-width:1.5px">
+                <div class="t-xs fw-9 c-green">Contoh Singkat</div>
+                <p class="t-sm fw-7 c-ink mt-1" style="margin-bottom:6px">${u.esc(stripTagsPlain(workedExample.q))}</p>
+                ${workedExample.a ? `<div class="t-xs fw-8 c-green">Hasil: ${u.esc(stripTagsPlain(workedExample.a))}</div>` : ''}
+              </div>` : ''}
+
+            ${isPosLocked ? `
+              <div class="mtn-match-status is-info">
+                Pos ${posIndex} masih terkunci. Kamu bebas membaca panduan ini kapan saja; selesaikan Pos ${posIndex - 1} atau ikuti Tes Loncat Pos untuk mencatat progres.
+              </div>` : ''}
+
+            <div class="flex items-center justify-end gap-2 flex-wrap">
+              ${isPosLocked
+                ? `<button type="button" class="btn btn-white" data-close-modal><span>Tutup Panduan</span></button>
+                   <button type="button" class="btn btn-primary" data-concept-jump>
+                     <i data-lucide="fast-forward"></i><span>Tes Loncat Pos ${posIndex}</span>
+                   </button>`
+                : isDone
+                  ? `<button type="button" class="btn btn-primary" data-close-modal>
+                       <i data-lucide="check"></i><span>Sudah Dipahami · Tutup</span>
+                     </button>`
+                  : `<button type="button" class="btn btn-white" data-close-modal><span>Nanti Saja</span></button>
+                     <button type="button" class="btn btn-primary" data-concept-complete>
+                       <i data-lucide="check-circle"></i><span>Saya Paham (+${xpVal} XP)</span>
+                     </button>`}
+            </div>
+          </div>`,
+      });
+      u.icons(m.el);
+
+      const doneBtn = u.$('[data-concept-complete]', m.el);
+      if (doneBtn) {
+        doneBtn.addEventListener('click', () => {
+          if (typeof store.recordMountainStepCompletion === 'function') {
+            store.recordMountainStepCompletion({
+              mountainId: mountain.id,
+              posIndex,
+              stepId: 'concept',
+              stepType: 'concept',
+              passed: true,
+              accuracyPct: 100,
+              anchor: doneBtn,
+            });
+          }
+          if (audio) audio.playSfx('step_pos');
+          m.close();
+          render();
+        });
+      }
+
+      const jumpBtn = u.$('[data-concept-jump]', m.el);
+      if (jumpBtn) {
+        jumpBtn.addEventListener('click', () => {
+          m.close();
+          openJumpTestConfirmModal(mountain, posData);
+        });
+      }
+    };
+
+    // Step 4: Modal Peti Bekal (raka-chest.webp + bonus XP/O2 + anti-klaim ganda)
+    const openChestModal = (mountain, posData, step, { alreadyClaimed = false } = {}) => {
+      if (!mountain || !posData || !step) return;
+      const posIndex = posData.posIndex;
+      const reward = step.reward || {};
+      const bonusXp = Number(reward.bonusXp || step.xpReward) || 30;
+      const bonusO2 = Number(reward.bonusOxygen) || 1;
+      const rakaTip = reward.rakaTip || 'Fokus pahami hubungan sebab-akibat konsep ekonomi agar lebih cepat menguasai soal HOTS.';
+      let claimed = Boolean(alreadyClaimed);
+
+      const m = u.modal({
+        id: 'mountain-step-chest-modal',
+        size: 'md',
+        dismissible: true,
+        html: `<div data-chest-modal-root></div>`,
+      });
+      const cRoot = u.$('[data-chest-modal-root]', m.el);
+
+      const renderChest = () => {
+        if (!cRoot) return;
+        cRoot.innerHTML = `
+          <div class="stack-4">
+            <div class="flex items-center justify-between gap-2">
+              <span class="badge t-gold">POS ${posIndex} · PETI BEKAL</span>
+              <button type="button" class="icon-btn" data-close-modal aria-label="${u.esc(t('common.close'))}"><i data-lucide="x"></i></button>
+            </div>
+
+            <div class="mtn-chest-stage">
+              <div style="position:relative;display:inline-flex;align-items:center;justify-content:center">
+                <span class="mtn-raka-fx mtn-raka-fx-glint" aria-hidden="true">
+                  <span class="mtn-raka-glint g1"></span>
+                  <span class="mtn-raka-glint g2"></span>
+                  <span class="mtn-raka-glint g3"></span>
+                </span>
+                <img src="${u.esc(getRakaImg('chest'))}" alt="Raka membuka peti bekal" width="132" height="132" decoding="async" class="mtn-chest-raka" />
+              </div>
+              <h3 class="h-card c-ink mt-2" style="margin-bottom:4px">
+                ${claimed ? 'Peti Bekal Telah Diklaim!' : 'Peti Bekal Ekspedisi Siap Dibuka'}
+              </h3>
+              <p class="t-sm c-muted" style="margin:0">
+                ${claimed ? 'Bekal Pos ini sudah masuk ke ranselmu. Baca lagi tips dari Raka di bawah ini.' : 'Klaim bonus XP dan cadangan O2 sebelum lanjut ke sesi Review Kesalahan.'}
+              </p>
+              <div class="mtn-chest-rewards">
+                <span class="mtn-chest-reward-pill"><i data-lucide="zap" class="ic-sm"></i><span>+${bonusXp} XP</span></span>
+                <span class="mtn-chest-reward-pill"><i data-lucide="shield-check" class="ic-sm"></i><span>+${bonusO2} O2 Cadangan</span></span>
+              </div>
+            </div>
+
+            <div class="card card-pad-sm" style="border-width:1.5px">
+              <div class="t-xs fw-9 c-green">Tips Ekonomi dari Raka</div>
+              <p class="t-sm fw-6 c-ink mt-1" style="margin:0;line-height:1.5">${u.esc(rakaTip)}</p>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 flex-wrap">
+              ${claimed
+                ? `<button type="button" class="btn btn-primary" data-close-modal>
+                     <i data-lucide="check"></i><span>Lanjut Mendaki</span>
+                   </button>`
+                : `<button type="button" class="btn btn-white" data-close-modal><span>Tutup</span></button>
+                   <button type="button" class="btn btn-primary" data-claim-chest>
+                     <i data-lucide="gift"></i><span>Buka Peti Bekal</span>
+                   </button>`}
+            </div>
+          </div>`;
+        u.icons(cRoot);
+
+        const claimBtn = u.$('[data-claim-chest]', cRoot);
+        if (claimBtn) {
+          claimBtn.addEventListener('click', () => {
+            if (claimed) return;
+            claimed = true;
+            extraOxygenBonus += bonusO2;
+            if (typeof store.recordMountainStepCompletion === 'function') {
+              store.recordMountainStepCompletion({
+                mountainId: mountain.id,
+                posIndex,
+                stepId: 'chest',
+                stepType: 'chest',
+                passed: true,
+                accuracyPct: 100,
+                anchor: claimBtn,
+              });
+            }
+            if (audio) audio.playSfx('chest_unlock');
+            if (typeof u.confetti === 'function') u.confetti(85);
+            renderChest();
+            render();
+          });
+        }
+      };
+
+      renderChest();
+    };
+
+    // Step 6: Mini-game Pasangkan Konsep / Rumus / Akun (2 kolom, tanpa kurangi O2)
+    const openMatchGameModal = (mountain, posData, step) => {
+      if (!mountain || !posData || !step) return;
+      const grade = getMyGrade();
+      const posIndex = posData.posIndex;
+      let rawPairs = Array.isArray(step.matchPairs) && step.matchPairs.length ? step.matchPairs.slice() : [];
+      if (!rawPairs.length && chapterCfg && typeof chapterCfg.getMatchPairsForTopic === 'function') {
+        rawPairs = chapterCfg.getMatchPairsForTopic(mountain.id, posIndex, grade, 4);
+      }
+      if (!rawPairs.length) {
+        rawPairs = [
+          { id: 'fb-1', term: 'Kelangkaan', match: 'Kebutuhan tak terbatas vs sumber daya terbatas' },
+          { id: 'fb-2', term: 'Biaya Peluang', match: 'Nilai satu alternatif terbaik yang dikorbankan' },
+          { id: 'fb-3', term: 'Ekuilibrium', match: 'Titik keseimbangan Qd sama dengan Qs' },
+          { id: 'fb-4', term: 'Inflasi', match: 'Kenaikan harga umum secara terus-menerus' },
+        ];
+      }
+
+      const leftCards = shuffleArrayCopy(rawPairs.map((p, idx) => ({ id: p.id || `pair-${idx}`, label: p.term })));
+      let rightCards = shuffleArrayCopy(rawPairs.map((p, idx) => ({ id: p.id || `pair-${idx}`, label: p.match })));
+      if (rightCards.length > 1 && rightCards.every((r, i) => r.id === leftCards[i].id)) {
+        rightCards = [...rightCards.slice(1), rightCards[0]];
+      }
+
+      const matchedIds = new Set();
+      let selectedLeft = null;
+      let selectedRight = null;
+      let wrongPair = null;
+      let wrongTimer = null;
+      let mistakeCount = 0;
+      let completedResult = null;
+      let statusMsg = 'Pilih satu kartu di kiri, lalu pasangkan dengan kartu yang sesuai di kanan.';
+      let statusKind = 'info';
+
+      const m = u.modal({
+        id: 'mountain-step-match-modal',
+        size: 'lg',
+        dismissible: true,
+        onClose: () => {
+          if (wrongTimer) clearTimeout(wrongTimer);
+        },
+        html: `<div data-match-modal-root></div>`,
+      });
+      const mRoot = u.$('[data-match-modal-root]', m.el);
+
+      const evaluateSelection = () => {
+        if (!selectedLeft || !selectedRight) return;
+        if (selectedLeft === selectedRight) {
+          matchedIds.add(selectedLeft);
+          selectedLeft = null;
+          selectedRight = null;
+          wrongPair = null;
+          statusMsg = `Tepat! ${matchedIds.size}/${rawPairs.length} pasangan terkunci.`;
+          statusKind = 'info';
+          if (audio) audio.playSfx('correct');
+
+          if (matchedIds.size >= rawPairs.length) {
+            const accPct = Math.max(60, Math.round((rawPairs.length / Math.max(rawPairs.length, rawPairs.length + mistakeCount)) * 100));
+            if (typeof store.recordMountainStepCompletion === 'function') {
+              completedResult = store.recordMountainStepCompletion({
+                mountainId: mountain.id,
+                posIndex,
+                stepId: 'match',
+                stepType: 'match',
+                score: rawPairs.length,
+                total: rawPairs.length,
+                accuracyPct: accPct,
+                passed: true,
+              });
+            } else {
+              completedResult = { passed: true, accuracyPct: accPct, xpGain: Number(step.xpReward) || 25 };
+            }
+            if (audio) audio.playSfx('step_pos');
+            if (typeof u.confetti === 'function') u.confetti(90);
+            render();
+          }
+        } else {
+          mistakeCount += 1;
+          wrongPair = { left: selectedLeft, right: selectedRight };
+          selectedLeft = null;
+          selectedRight = null;
+          statusMsg = 'Pasangan belum cocok. Coba kombinasi lain, O2 tidak berkurang.';
+          statusKind = 'error';
+          if (audio) audio.playSfx('wrong');
+          if (wrongTimer) clearTimeout(wrongTimer);
+          wrongTimer = setTimeout(() => {
+            wrongPair = null;
+            renderMatch();
+          }, 420);
+        }
+        renderMatch();
+      };
+
+      const renderMatch = () => {
+        if (!mRoot) return;
+        if (completedResult) {
+          mRoot.innerHTML = `
+            <div class="stack-4 text-center" style="padding:10px 6px" data-match-victory>
+              <div style="display:flex;justify-content:flex-end">
+                <button type="button" class="icon-btn" data-close-modal aria-label="${u.esc(t('common.close'))}"><i data-lucide="x"></i></button>
+              </div>
+              <div style="display:flex;justify-content:center">
+                <img src="${u.esc(getRakaImg('thumbsUp'))}" alt="Raka mengacungkan jempol" width="128" height="128" decoding="async" style="width:128px;height:128px;object-fit:contain" />
+              </div>
+              <div>
+                <span class="badge t-green mb-2">PASANGAN KONSEP SELESAI</span>
+                <h3 class="h-section c-ink">Semua ${rawPairs.length} Pasangan Cocok!</h3>
+                <p class="t-sm c-muted mt-1">Akurasi: <b>${completedResult.accuracyPct}%</b> · Bonus: <b class="c-green">+${completedResult.xpGain || 25} XP</b></p>
+              </div>
+              <div class="flex items-center justify-center gap-2 flex-wrap">
+                <button type="button" class="btn btn-primary" data-close-modal>
+                  <i data-lucide="trophy"></i><span>Siap ke Uji Puncak Pos</span>
+                </button>
+              </div>
+            </div>`;
+          u.icons(mRoot);
+          return;
+        }
+
+        mRoot.innerHTML = `
+          <div class="stack-4" data-match-game>
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="badge t-indigo">POS ${posIndex} · PASANGKAN KONSEP</span>
+                <span class="badge t-green">Cocok: ${matchedIds.size}/${rawPairs.length}</span>
+              </div>
+              <button type="button" class="icon-btn" data-close-modal aria-label="${u.esc(t('common.close'))}"><i data-lucide="x"></i></button>
+            </div>
+
+            <div class="mtn-match-status ${statusKind === 'error' ? 'is-error' : 'is-info'}" role="status" aria-live="polite">
+              ${u.esc(statusMsg)}
+            </div>
+
+            <div class="mtn-match-grid">
+              <div class="mtn-match-col">
+                <div class="mtn-match-col-title">Istilah / Rumus / Akun</div>
+                ${leftCards.map((card) => {
+                  const isMatched = matchedIds.has(card.id);
+                  const isSel = selectedLeft === card.id;
+                  const isWrong = wrongPair && wrongPair.left === card.id;
+                  return `
+                    <button
+                      type="button"
+                      class="mtn-match-card ${isMatched ? 'is-matched' : ''} ${isSel ? 'is-selected' : ''} ${isWrong ? 'is-wrong' : ''}"
+                      data-match-left="${u.esc(card.id)}"
+                      ${isMatched ? 'disabled' : ''}
+                      aria-pressed="${isSel ? 'true' : 'false'}"
+                    >
+                      <span>${u.esc(card.label)}</span>
+                      ${isMatched ? '<i data-lucide="check" class="ic-sm" aria-hidden="true"></i>' : ''}
+                    </button>`;
+                }).join('')}
+              </div>
+
+              <div class="mtn-match-col">
+                <div class="mtn-match-col-title">Pasangan / Definisi</div>
+                ${rightCards.map((card) => {
+                  const isMatched = matchedIds.has(card.id);
+                  const isSel = selectedRight === card.id;
+                  const isWrong = wrongPair && wrongPair.right === card.id;
+                  return `
+                    <button
+                      type="button"
+                      class="mtn-match-card ${isMatched ? 'is-matched' : ''} ${isSel ? 'is-selected' : ''} ${isWrong ? 'is-wrong' : ''}"
+                      data-match-right="${u.esc(card.id)}"
+                      ${isMatched ? 'disabled' : ''}
+                      aria-pressed="${isSel ? 'true' : 'false'}"
+                    >
+                      <span>${u.esc(card.label)}</span>
+                      ${isMatched ? '<i data-lucide="check" class="ic-sm" aria-hidden="true"></i>' : ''}
+                    </button>`;
+                }).join('')}
+              </div>
+            </div>
+          </div>`;
+        u.icons(mRoot);
+
+        u.$$('[data-match-left]', mRoot).forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-match-left');
+            if (!id || matchedIds.has(id)) return;
+            selectedLeft = selectedLeft === id ? null : id;
+            wrongPair = null;
+            if (selectedLeft && selectedRight) evaluateSelection();
+            else renderMatch();
+          });
+        });
+
+        u.$$('[data-match-right]', mRoot).forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-match-right');
+            if (!id || matchedIds.has(id)) return;
+            selectedRight = selectedRight === id ? null : id;
+            wrongPair = null;
+            if (selectedLeft && selectedRight) evaluateSelection();
+            else renderMatch();
+          });
+        });
+      };
+
+      renderMatch();
+    };
+
+    // Modal Konfirmasi Tes Loncat Pos (raka-speedrun.webp + 5 soal ambang >= 80%)
+    const openJumpTestConfirmModal = (mountain, posData) => {
+      if (!mountain || !posData) return;
+      const grade = getMyGrade();
+      const posIndex = posData.posIndex;
+      const jumpCfg =
+        posData.jumpTest ||
+        (chapterCfg && typeof chapterCfg.getJumpTestConfig === 'function'
+          ? chapterCfg.getJumpTestConfig(mountain.id, posIndex, grade)
+          : { questionCount: 5, passThresholdPct: 80, title: `Tes Loncat Pos ${posIndex}` });
+      const posNode = {
+        index: posIndex,
+        type: posIndex >= mountain.postCount ? 'summit' : 'pos',
+        label: `Pos ${posIndex}`,
+        title: `Tes Loncat Pos ${posIndex}: ${posData.chapterTitle || locMtnName(mountain)}`,
+      };
+
+      const m = u.modal({
+        id: 'mountain-jump-confirm-modal',
+        size: 'md',
+        dismissible: true,
+        html: `
+          <div class="stack-4" data-jump-confirm-modal>
+            <div class="flex items-center justify-between gap-2">
+              <span class="badge t-gold">TES LONCAT POS ${posIndex}</span>
+              <button type="button" class="icon-btn" data-close-modal aria-label="${u.esc(t('common.close'))}"><i data-lucide="x"></i></button>
+            </div>
+
+            <div class="mtn-step-modal-hero">
+              <img src="${u.esc(getRakaImg('speedrun'))}" alt="Raka mode tes loncat cepat" width="96" height="96" decoding="async" style="width:96px;height:96px;object-fit:contain;flex-shrink:0" />
+              <div style="min-width:0;flex:1">
+                <h3 class="h-card c-ink" style="margin:0">Loncat Langsung ke Pos ${posIndex}?</h3>
+                <p class="t-sm c-muted mt-1" style="margin-bottom:0">
+                  Topik: <b>${u.esc(posData.chapterTitle || locMtnName(mountain))}</b> (Kelas ${grade})
+                </p>
+              </div>
+            </div>
+
+            <ul class="mtn-concept-list">
+              <li class="mtn-concept-point">
+                <span class="mtn-concept-bullet" aria-hidden="true">1</span>
+                <span>Jawab <b>${Number(jumpCfg.questionCount) || 5} soal</b> pilihan sesuai bab Pos ${posIndex}.</span>
+              </li>
+              <li class="mtn-concept-point">
+                <span class="mtn-concept-bullet" aria-hidden="true">2</span>
+                <span>Capai akurasi minimal <b>${Number(jumpCfg.passThresholdPct) || 80}%</b> (minimal 4 dari 5 benar) untuk menuntaskan Pos ${posIndex} seketika.</span>
+              </li>
+              <li class="mtn-concept-point">
+                <span class="mtn-concept-bullet" aria-hidden="true">3</span>
+                <span>Jika belum lulus, progres lama tetap aman dan kamu bisa mencoba lagi kapan saja.</span>
+              </li>
+            </ul>
+
+            <div class="flex items-center justify-end gap-2 flex-wrap">
+              <button type="button" class="btn btn-white" data-close-modal><span>Batal</span></button>
+              <button type="button" class="btn btn-primary" data-start-jump-quiz>
+                <i data-lucide="fast-forward"></i><span>Mulai Tes Loncat (5 Soal)</span>
+              </button>
+            </div>
+          </div>`,
+      });
+      u.icons(m.el);
+
+      const startBtn = u.$('[data-start-jump-quiz]', m.el);
+      if (startBtn) {
+        startBtn.addEventListener('click', () => {
+          m.close();
+          openPosQuizModal(mountain, posNode, { step: jumpCfg, isJumpTest: true });
+        });
+      }
     };
 
     const BLOOM_KEY_BY_LEVEL = {
@@ -1473,6 +2232,8 @@ EK.views = EK.views || {};
             return;
           }
           activeMountainId = mid;
+          extraOxygenBonus = 0;
+          autoScrolledKey = '';
           resetStopwatch();
           if (audio) {
             audio.playSfx('step_pos');
@@ -1506,8 +2267,12 @@ EK.views = EK.views || {};
       });
     };
 
-    // Mountain trail detail view (checkpoint map + Raka bubble)
+    // Detail jalur gunung padat 7-node per Pos gaya Duolingo + RakaTrackCompanion (Web v1.5.6)
     const renderInsideMountain = () => {
+      if (typeof cleanupCompanions === 'function') {
+        cleanupCompanions();
+        cleanupCompanions = null;
+      }
       const t = (k, p) => (EK.t ? EK.t(k, p) : k);
       const mtn = exp.MOUNTAIN_BY_ID[activeMountainId];
       if (!mtn) {
@@ -1515,20 +2280,25 @@ EK.views = EK.views || {};
         renderWorldMap();
         return;
       }
+
       const grade = getMyGrade();
       const prog = store.getExpeditionProgress();
-      const entry = exp.getMountainEntry(prog, mtn.id);
+      const normEntry =
+        typeof store.normalizeMountainProgress === 'function'
+          ? store.normalizeMountainProgress(mtn, prog)
+          : (chapterCfg && typeof chapterCfg.normalizeMountainProgress === 'function'
+              ? chapterCfg.normalizeMountainProgress(prog, mtn)
+              : exp.getMountainEntry(prog, mtn.id));
       const lv = exp.LEVEL_BY_NUM[mtn.level] || exp.EXPEDITION_LEVELS[0];
-      const nodes = exp.buildPosNodes(mtn);
-      const completedPos = Math.min(mtn.postCount, entry.completedPos);
-      const nextFrontierIdx = Math.min(mtn.postCount, completedPos + 1);
-      const userObj = store.get().user;
-      const posTip = stories ? stories.getPosBubbleTip(mtn.id, nextFrontierIdx) : 'Tetap fokus dan raih Combo XP!';
-
-      const iconBasecamp = manifest.iconUrl('icon_basecamp');
-      const iconCheckpoint = manifest.iconUrl('icon_checkpoint');
-      const iconFlag = manifest.iconUrl('icon_flag');
-      const iconLock = manifest.iconUrl('icon_lock');
+      const legacyNodes = exp.buildPosNodes(mtn);
+      const allStepsData =
+        chapterCfg && typeof chapterCfg.getMountainAllSteps === 'function'
+          ? chapterCfg.getMountainAllSteps(mtn.id, grade)
+          : null;
+      const biome = (allStepsData && allStepsData.biome) || 'pine';
+      const totalPos = mtn.postCount || (allStepsData ? allStepsData.postCount : 3);
+      const maxO2Base = stories ? stories.maxOxygenForLevel(mtn.level) : (mtn.level <= 4 ? 4 : mtn.level <= 7 ? 3 : 2);
+      const chaptersMap = (normEntry && normEntry.chapters) || {};
       const iconStars = manifest.iconUrl('icon_stars3');
       const iconChest = manifest.iconUrl('icon_chest');
       const rewardImgUrl =
@@ -1536,190 +2306,394 @@ EK.views = EK.views || {};
           ? EK.avatarManifest.assetUrl(mtn.unlockAvatarRewardId)
           : '';
 
-      const STEP_Y = 122;
-      const TOP_PAD = 72;
-      const BOT_PAD = 72;
-      const canvasW = 640;
-      const canvasH = TOP_PAD + (nodes.length - 1) * STEP_Y + BOT_PAD;
+      const posListRaw =
+        allStepsData && Array.isArray(allStepsData.posList) && allStepsData.posList.length
+          ? allStepsData.posList
+          : Array.from({ length: totalPos }, (_, idx) => {
+              const p = idx + 1;
+              return {
+                posIndex: p,
+                isSummit: p === totalPos,
+                steps: chapterCfg && typeof chapterCfg.getMountainPosSteps === 'function'
+                  ? chapterCfg.getMountainPosSteps(mtn.id, p, grade)
+                  : [],
+                jumpTest: chapterCfg && typeof chapterCfg.getJumpTestConfig === 'function'
+                  ? chapterCfg.getJumpTestConfig(mtn.id, p, grade)
+                  : { questionCount: 5, passThresholdPct: 80 },
+              };
+            });
 
-      const pts = nodes.map((nd, idx) => {
-        const rev = nodes.length - 1 - idx;
-        const y = TOP_PAD + rev * STEP_Y;
-        const isEdge = idx === 0 || idx === nodes.length - 1;
-        const x = isEdge ? canvasW / 2 : (idx % 2 === 1 ? canvasW * 0.25 : canvasW * 0.75);
-        return { idx, nd, x, y, side: isEdge ? 'center' : (idx % 2 === 1 ? 'left' : 'right') };
+      const posCompletedMap = {};
+      for (let p = 1; p <= totalPos; p += 1) {
+        const pKey = String(p);
+        const ch = chaptersMap[pKey];
+        const starVal = Number(normEntry && normEntry.posStars && normEntry.posStars[pKey]) || 0;
+        const doneByLegacy = Number(normEntry && normEntry.completedPos) >= p || starVal >= 1;
+        const doneByChapter = Boolean(
+          ch && ((Array.isArray(ch.completedSteps) && ch.completedSteps.includes('boss')) || ch.jumped)
+        );
+        posCompletedMap[p] = doneByLegacy || doneByChapter;
+      }
+
+      let totalDoneSteps = 0;
+      const totalAllSteps = posListRaw.reduce((sum, item) => sum + ((item.steps && item.steps.length) || 7), 0);
+      let globalActiveAssigned = false;
+      let activeStepLoc = null;
+
+      const enrichedUnits = posListRaw.map((posItem) => {
+        const p = posItem.posIndex;
+        const pKey = String(p);
+        const ch = chaptersMap[pKey] || { completedSteps: [], stepStars: {}, stepAccuracy: {}, chestClaimed: false, jumped: false };
+        const posUnlocked = p === 1 || Boolean(mtn.isEndless) || Boolean(posCompletedMap[p - 1]);
+        const posDone = Boolean(posCompletedMap[p]);
+        const posStars = Math.max(
+          Number(normEntry && normEntry.posStars && normEntry.posStars[pKey]) || 0,
+          Number(ch.stepStars && ch.stepStars.boss) || 0
+        );
+        const doneSet = new Set(Array.isArray(ch.completedSteps) ? ch.completedSteps : []);
+        if (ch.chestClaimed) doneSet.add('chest');
+        if (posDone) {
+          ['concept', 'practice', 'applied', 'chest', 'review', 'match', 'boss'].forEach((s) => doneSet.add(s));
+        }
+
+        const steps = (posItem.steps || []).map((st, sIdx) => {
+          const isStepDone = doneSet.has(st.stepId);
+          if (isStepDone) totalDoneSteps += 1;
+          const prevStep = sIdx > 0 ? posItem.steps[sIdx - 1] : null;
+          const prevDone = sIdx === 0 ? true : doneSet.has(prevStep.stepId);
+          let state = 'locked';
+          if (isStepDone) {
+            state = 'done';
+          } else if (posUnlocked && (prevDone || mtn.isEndless)) {
+            if (!globalActiveAssigned) {
+              state = 'active';
+              globalActiveAssigned = true;
+              activeStepLoc = { posIndex: p, stepIndex: st.stepIndex || (sIdx + 1) };
+            } else {
+              state = 'open';
+            }
+          } else if (st.stepId === 'concept') {
+            state = 'guide-open';
+          }
+
+          return {
+            ...st,
+            state,
+            isStepDone,
+            prevStepTitle: prevStep ? prevStep.title : '',
+            stepStarVal: Number(ch.stepStars && ch.stepStars[st.stepId]) || (st.stepId === 'boss' ? posStars : 0),
+          };
+        });
+
+        const chapterTitle =
+          (allStepsData && allStepsData.chapterTitle) ||
+          (steps[0] && steps[0].subtitle) ||
+          locMtnName(mtn);
+        const chapterIdsForPos =
+          (steps[0] && steps[0].conceptRef && steps[0].conceptRef.chapterIds) || [];
+        const stageInfo = getPosStageInfo(p, totalPos, chapterIdsForPos, grade);
+        const legNode = legacyNodes[p] || { elevation: Math.round((mtn.elevationMeters || 1000) * (p / totalPos)) };
+        const tipText =
+          stories && typeof stories.getPosBubbleTip === 'function'
+            ? stories.getPosBubbleTip(mtn.id, p)
+            : '';
+
+        return {
+          posIndex: p,
+          isSummit: p === totalPos,
+          posUnlocked,
+          posDone,
+          posStars,
+          jumped: Boolean(ch.jumped),
+          chestClaimed: Boolean(ch.chestClaimed),
+          doneCount: steps.filter((s) => s.isStepDone).length,
+          totalSteps: steps.length || 7,
+          chapterTitle,
+          stageShortTag: stageInfo.shortTag,
+          posHeadingTitle: stageInfo.posHeadingTitle,
+          elevation: legNode.elevation,
+          tipText,
+          steps,
+          jumpTest: posItem.jumpTest,
+        };
       });
 
-      const fullPathD = buildVerticalCurvePath(pts);
-      const conqueredPts = pts.slice(0, Math.min(pts.length, completedPos + 1));
-      const conqueredPathD = conqueredPts.length >= 2 ? buildVerticalCurvePath(conqueredPts) : '';
+      const completedPosCount = Object.values(posCompletedMap).filter(Boolean).length;
+      const mountainConquered = Number(normEntry && normEntry.stars) >= 1 || completedPosCount >= totalPos;
+
+      const buildSvgConnector = (dir, doneCount) => {
+        const pts = S_CURVE_SHIFTS.map((sh, i) => ({
+          x: 180 + sh * dir * 56,
+          y: 38 + i * 94,
+        }));
+        const fullD = buildVerticalCurvePath(pts);
+        const litCount = Math.min(pts.length, Math.max(0, doneCount + 1));
+        const litD = litCount >= 2 ? buildVerticalCurvePath(pts.slice(0, litCount)) : '';
+        return `
+          <svg class="mtn-track-svg" viewBox="0 0 360 640" preserveAspectRatio="none" aria-hidden="true">
+            <path d="${fullD}" class="mtn-track-path-base" />
+            ${litD ? `<path d="${litD}" class="mtn-track-path-done" />` : ''}
+          </svg>`;
+      };
+
+      const renderUnitStarsHtml = (stars) => {
+        const n = Math.max(0, Math.min(3, Number(stars) || 0));
+        return `<span class="mtn-unit-stars" aria-label="${n} dari 3 bintang">${[1, 2, 3]
+          .map((i) => `<span class="mtn-unit-star ${i <= n ? 'is-earned' : 'is-empty'}" aria-hidden="true">★</span>`)
+          .join('')}</span>`;
+      };
+
+      const totalPctSteps = Math.round((totalDoneSteps / Math.max(1, totalAllSteps)) * 100);
+      const activeChapterName = (enrichedUnits[0] && enrichedUnits[0].chapterTitle) || locMtnName(mtn);
+      const totalO2Ready = maxO2Base + (extraOxygenBonus > 0 ? 1 : 0);
 
       root.innerHTML = `
-        <div class="stack-4" data-mountain-inside="${u.esc(mtn.id)}">
-          <!-- Header Navigasi + Audio Toggle SFX/BGM + Stopwatch Speedrun -->
+        <div class="mtn-path-shell mtn-biome-${u.esc(biome)}" data-mountain-inside="${u.esc(mtn.id)}" data-mountain-biome="${u.esc(biome)}">
+          <!-- Bar Atas Penuh: Tombol Kembali + Audio SFX/BGM -->
           <div class="mtn-inside-topbar">
             <div class="flex items-center gap-3 flex-wrap">
               <button type="button" class="btn btn-white btn-sm" data-back-world>
                 <i data-lucide="arrow-left"></i><span>${u.esc(t('mtn.backToMap'))}</span>
               </button>
               <div>
-                <div class="flex items-center gap-2 flex-wrap">
-                  <span class="badge" style="background:${lv.accent};color:#fff">${u.esc(lv.code)}</span>
-                  <span class="badge t-indigo">${u.esc(exp.formatElevation(mtn))}</span>
-                  <span class="badge t-green">${u.esc(t('common.gradeLabel', { grade }))} • ${stories ? stories.maxOxygenForLevel(mtn.level) : 4} O₂</span>
-                </div>
-                <h2 class="h-card c-ink mt-1" style="margin-bottom:0">${u.esc(locMtnName(mtn))} <span class="t-xs fw-6 c-muted">(${u.esc(locMtnCountry(mtn.country))})</span></h2>
+                <h2 class="h-card c-ink" style="margin:0">${u.esc(locMtnName(mtn))} <span class="t-xs fw-6 c-muted">(${u.esc(locMtnCountry(mtn.country))})</span></h2>
+                <div class="t-xs fw-7 c-muted">${u.esc(t('common.gradeLabel', { grade }))} · ${u.esc(activeChapterName)}</div>
               </div>
             </div>
-
             <div class="flex items-center gap-2 flex-wrap">
               ${renderAudioButtonsHtml(true)}
-              <div class="badge t-gold" style="padding:7px 12px;font-size:13px">
-                <i data-lucide="timer" class="ic-xs"></i>
-                <span>${u.esc(t('mtn.stopwatchLabel'))}: <b data-stopwatch data-no-translate="true">${u.esc(u.fmtStopwatch(swElapsedMs))}</b></span>
-              </div>
-              <button type="button" class="icon-btn" data-toggle-timer data-timer-running="${swRunning ? '1' : '0'}" title="Mulai/Jeda Stopwatch" aria-label="Mulai atau Jeda Stopwatch">
-                <i data-lucide="${swRunning ? 'pause' : 'play'}"></i>
-              </button>
-              <button type="button" class="icon-btn" data-reset-timer title="Reset Stopwatch" aria-label="Reset Stopwatch">
-                <i data-lucide="rotate-ccw"></i>
-              </button>
             </div>
           </div>
 
-          <!-- Panggung Atmosferik Gunung + Gelembung Tips Raka Non-Blokir + Jalur Pos Zig-Zag -->
-          <section class="mtn-inside-stage">
-            <img src="${u.esc(manifest.cardUrl(mtn.cardImageKey))}" alt="${u.esc(locMtnName(mtn))}" class="mtn-inside-bg-img" />
-            <div class="mtn-inside-scrim"></div>
-
-            <div class="mtn-inside-content">
-              <!-- Speech Bubble 1 Baris Non-Blokir Maskot Resmi Raka (antar-Pos biasa!) -->
-              <div class="mtn-raka-bubble" data-raka-pos-tip>
-                <div style="flex-shrink:0">${renderOfficialRakaHtml(44, mtn.level >= 8 ? 'epic' : mtn.level >= 5 ? 'think' : 'wave')}</div>
-                <div class="mtn-raka-bubble-text">
-                  <span style="color:#6EE7B7;font-weight:900">Raka:</span> <span${trAttr(posTip)}>${u.esc(lc(posTip, `mtn:tip:${mtn.id}:${nextFrontierIdx}`))}</span>
-                </div>
-              </div>
-
-              <!-- Banner Peti Hadiah Puncak -->
-              <div class="mtn-chest-banner">
-                <div class="flex items-center gap-3">
-                  <img src="${u.esc(iconChest)}" alt="${u.esc(t('mtn.statRewards'))}" style="width:48px;height:48px;object-fit:contain;flex-shrink:0" />
-                  ${rewardImgUrl ? `<img src="${u.esc(rewardImgUrl)}" alt="${u.esc(locReward(mtn))}" class="mtn-reward-icon-tile" style="width:50px;height:50px;padding:4px" />` : ''}
-                  <div>
-                    <div class="t-xs fw-8" style="color:#FDE68A" data-i18n-static="true">${entry.stars >= 1 ? `${u.esc(t('mtn.rewardUnlockedBanner'))} ✓` : u.esc(t('mtn.rewardExpeditionBanner'))}</div>
-                    <div class="fw-9" style="font-size:15px;color:#FFFFFF" data-i18n-static="true">${u.esc(locReward(mtn))}</div>
-                    <div class="t-xs fw-6" style="color:#E2E8F0"${trAttr(mtn.tagline)}>${u.esc(lc(mtn.tagline, `mtn:tag:${mtn.id}`))}</div>
-                  </div>
-                </div>
-                <div class="flex items-center gap-3">
-                  <div style="text-align:right">
-                    <div class="t-xs fw-7" style="color:#CBD5E1">${u.esc(t('mtn.mountainProgress'))}</div>
-                    <div class="fw-9" style="color:#FFFFFF">${u.esc(t('mtn.posProgress', { done: completedPos, total: mtn.postCount }))}</div>
-                  </div>
-                  ${renderStarIndicator(entry.stars, iconStars)}
-                </div>
-              </div>
-
-              <!-- Kanvas Jalur Zig-Zag -->
-              <div class="mtn-trail-canvas" style="height:${canvasH}px">
-                <svg class="mtn-trail-svg" viewBox="0 0 ${canvasW} ${canvasH}" preserveAspectRatio="none" aria-hidden="true">
-                  <path d="${fullPathD}" fill="none" stroke="rgba(255,255,255,0.34)" stroke-width="6" stroke-dasharray="10 10" stroke-linecap="round" />
-                  ${conqueredPathD ? `<path d="${conqueredPathD}" fill="none" stroke="#34D399" stroke-width="7" stroke-linecap="round" />` : ''}
-                </svg>
-
-                ${pts.map(({ idx, nd, y, side }) => {
-                  const isBase = nd.type === 'basecamp';
-                  const isSummit = nd.type === 'summit';
-                  const posStars = Number(entry.posStars && entry.posStars[String(idx)]) || 0;
-                  const isDone = !isBase && posStars >= 1;
-                  const isCurrent = !isBase && idx === nextFrontierIdx;
-                  const isLocked = !isBase && idx > nextFrontierIdx && !mtn.isEndless;
-
-                  const iconUrl = isBase
-                    ? iconBasecamp
-                    : isLocked
-                    ? iconLock
-                    : isSummit
-                    ? iconFlag
-                    : iconCheckpoint;
-
-                  const climberAvHtml = isCurrent
-                    ? renderAvatarHtml(userObj, 56, { pose: celebrateVictory ? 'pose_celebrate' : 'pose_ready' })
+          <!-- Layout 2 Kolom Duolingo Desktop (Kiri: Jalur Pos · Kanan: Panel Sticky Ringkasan & Speedrun) -->
+          <div class="mtn-path-layout">
+            <div class="mtn-path-main">
+              <div class="mtn-path-stream">
+                ${enrichedUnits.map((unit) => {
+                  const unitTheme = getUnitThemeForPos(biome, unit.posIndex);
+                  const dir = unit.posIndex % 2 === 1 ? 1 : -1;
+                  const companionSide = dir === 1 ? 'left' : 'right';
+                  const companionHtml = rakaCompanion && typeof rakaCompanion.render === 'function'
+                    ? rakaCompanion.render({
+                        id: `raka-pos-${mtn.id}-${unit.posIndex}`,
+                        posIndex: unit.posIndex,
+                        totalPos,
+                        side: companionSide,
+                        chapterTitle: unit.posHeadingTitle,
+                        tip: unit.tipText,
+                        isSummitDone: unit.isSummit && unit.posDone,
+                        isMountainConquered: mountainConquered,
+                      })
                     : '';
 
-                  const iconBtnHtml = `
-                    <button
-                      type="button"
-                      class="mtn-pos-icon-btn ${isDone ? 'done' : ''} ${isCurrent ? 'current' : ''} ${isLocked ? 'locked' : ''}"
-                      data-start-pos="${idx}"
-                      ${isBase || isLocked ? 'disabled' : ''}
-                      title="${u.esc(nd.title)}"
-                    >
-                      ${isCurrent && climberAvHtml
-                        ? climberAvHtml
-                        : `<img src="${u.esc(iconUrl)}" alt="${u.esc(nd.label)}" class="pos-ic" />`}
-                    </button>`;
+                  return `
+                    <section class="mtn-pos-unit mtn-unit-theme-${u.esc(unitTheme)} ${unit.posUnlocked ? '' : 'is-locked-pos'}" data-pos-unit="${unit.posIndex}" data-unit-theme="${u.esc(unitTheme)}" aria-label="Pos ${unit.posIndex}: ${u.esc(unit.posHeadingTitle)}">
+                      <header class="mtn-unit-header">
+                        <div class="mtn-unit-head-main">
+                          <div class="mtn-unit-meta-row">
+                            <span class="mtn-unit-pos-tag">POS ${unit.posIndex}</span>
+                            <span>${u.esc(locElev(unit.elevation, mtn.elevationUnit || 'mdpl'))}</span>
+                            <span aria-hidden="true">·</span>
+                            <span>${u.esc(unit.chapterTitle)}</span>
+                            ${!unit.posUnlocked ? '<span class="mtn-unit-lock-pill"><i data-lucide="lock" class="ic-xs" aria-hidden="true"></i><span>Terkunci</span></span>' : ''}
+                            ${unit.jumped ? '<span class="mtn-unit-pos-tag">Loncat Pos</span>' : ''}
+                          </div>
+                          <h3 class="mtn-unit-title" data-pos-heading="${unit.posIndex}">${u.esc(unit.posHeadingTitle)}</h3>
+                          <div class="mtn-unit-prog-row">
+                            <span>Progres: ${unit.doneCount}/${unit.totalSteps} langkah</span>
+                            ${renderUnitStarsHtml(unit.posStars)}
+                          </div>
+                        </div>
+                        <div class="mtn-unit-actions">
+                          <button type="button" class="mtn-unit-btn mtn-unit-btn-guide" data-open-guide-pos="${unit.posIndex}">
+                            <i data-lucide="book-open" class="ic-sm" aria-hidden="true"></i>
+                            <span>Panduan</span>
+                          </button>
+                          ${!unit.posUnlocked ? `
+                            <button type="button" class="mtn-unit-btn mtn-unit-btn-jump" data-jump-pos="${unit.posIndex}">
+                              <i data-lucide="fast-forward" class="ic-sm" aria-hidden="true"></i>
+                              <span>&gt;&gt; Loncat ke Pos ${unit.posIndex}</span>
+                            </button>` : ''}
+                        </div>
+                      </header>
 
-                  const nodeLabelDisp = isBase
-                    ? t('mtn.basecampLabel')
-                    : isSummit
-                      ? `${t('mtn.posNodeLabel', { pos: idx })} · ${t('mtn.summitNodeLabel')}`
-                      : t('mtn.posNodeLabel', { pos: idx });
+                      <div class="mtn-unit-track">
+                        ${companionHtml}
+                        <div class="mtn-track-inner">
+                          ${buildSvgConnector(dir, unit.doneCount)}
+                          ${unit.steps.map((st, sIdx) => {
+                            const shift = (S_CURVE_SHIFTS[sIdx] || 0) * dir;
+                            const isActive = st.state === 'active';
+                            const isDone = st.state === 'done';
+                            const isLocked = st.state === 'locked';
+                            const isGuideOpen = st.state === 'guide-open';
+                            const iconName = st.stepId === 'boss' && isDone ? 'crown' : (STEP_ICON_MAP[st.stepId] || st.icon || 'star');
+                            const shortLabel = STEP_SHORT_LABELS[st.stepId] || st.title;
+                            const stateClass = isDone
+                              ? 'state-done'
+                              : isActive
+                                ? 'state-active'
+                                : isLocked
+                                  ? 'state-locked'
+                                  : 'state-open';
+                            const ariaStateDesc = isDone
+                              ? 'Selesai'
+                              : isActive
+                                ? 'Langkah aktif berikutnya'
+                                : isLocked
+                                  ? 'Terkunci'
+                                  : isGuideOpen
+                                    ? 'Panduan terbuka'
+                                    : 'Siap dikerjakan';
 
-                  const infoCardHtml = `
-                    <div class="mtn-pos-info-card ${isCurrent ? 'current' : ''} ${isDone ? 'done' : ''}">
-                      <div class="flex items-center justify-between gap-2">
-                        <span class="fw-9" style="font-size:13.5px;color:#FFFFFF">${u.esc(nodeLabelDisp)}</span>
-                        <span class="t-xs fw-8" style="color:#93C5FD">${u.esc(locElev(nd.elevation, mtn.elevationUnit || 'mdpl'))}</span>
+                            let cornerBadge = '';
+                            if (isDone) {
+                              if (st.stepId === 'boss' && st.stepStarVal > 0) {
+                                cornerBadge = `<span class="mtn-step-corner-badge is-star" aria-hidden="true">${st.stepStarVal}★</span>`;
+                              } else {
+                                cornerBadge = `<span class="mtn-step-corner-badge is-done" aria-hidden="true"><i data-lucide="check"></i></span>`;
+                              }
+                            } else if (isLocked) {
+                              cornerBadge = `<span class="mtn-step-corner-badge is-locked" aria-hidden="true"><i data-lucide="lock"></i></span>`;
+                            }
+
+                            return `
+                              <div class="mtn-step-row">
+                                <div class="mtn-step-anchor" style="--step-shift:${shift}">
+                                  ${isActive ? '<span class="mtn-step-mulai-pill" aria-hidden="true">MULAI</span>' : ''}
+                                  <button
+                                    type="button"
+                                    class="mtn-step-btn ${stateClass} type-${u.esc(st.stepId)}"
+                                    data-pos-index="${unit.posIndex}"
+                                    data-step-id="${u.esc(st.stepId)}"
+                                    data-step-state="${u.esc(st.state)}"
+                                    ${isActive ? 'data-active-step-node="1"' : ''}
+                                    ${isLocked ? 'aria-disabled="true"' : ''}
+                                    aria-label="${u.esc(`Pos ${unit.posIndex} Langkah ${st.stepIndex}: ${st.title} (${ariaStateDesc})`)}"
+                                    title="${u.esc(`${st.title} - ${st.subtitle}`)}"
+                                  >
+                                    <i data-lucide="${u.esc(iconName)}" aria-hidden="true"></i>
+                                    ${cornerBadge}
+                                  </button>
+                                  <span class="mtn-step-label ${isLocked ? 'is-locked' : ''}">${u.esc(shortLabel)}</span>
+                                </div>
+                              </div>`;
+                          }).join('')}
+                        </div>
                       </div>
-                      <div class="flex items-center justify-between gap-2 mt-1">
-                        ${isBase
-                          ? `<span class="t-xs fw-7" style="color:#A7F3D0">${u.esc(t('mtn.basecampStart'))}</span>`
-                          : isLocked
-                          ? `<span class="t-xs fw-7" style="color:#94A3B8">${u.esc(t('mtn.unlockPrevPos', { pos: idx - 1 }))}</span>`
-                          : `${renderStarIndicator(posStars, iconStars)}
-                             <button type="button" class="btn ${isCurrent ? 'btn-primary' : 'btn-white'} btn-sm" style="padding:4px 10px;min-height:28px;font-size:11.5px" data-start-pos="${idx}">
-                               ${u.esc(isDone ? t('mtn.repeatPosBtn') : (isSummit ? t('mtn.conquerBtn') : t('mtn.startPosBtn')))}
-                             </button>`}
-                      </div>
-                    </div>`;
-
-                  let rowJustify = 'center';
-                  let rowContent = '';
-                  if (side === 'left') {
-                    rowJustify = 'flex-start';
-                    rowContent = `<div style="display:flex;align-items:center;gap:16px;margin-left:14%">${iconBtnHtml}${infoCardHtml}</div>`;
-                  } else if (side === 'right') {
-                    rowJustify = 'flex-end';
-                    rowContent = `<div style="display:flex;align-items:center;gap:16px;margin-right:14%">${infoCardHtml}${iconBtnHtml}</div>`;
-                  } else {
-                    rowJustify = 'center';
-                    rowContent = `<div style="display:flex;align-items:center;gap:16px">${iconBtnHtml}${infoCardHtml}</div>`;
-                  }
-
-                  return `<div class="mtn-pos-row" style="top:${y}px;justify-content:${rowJustify}">${rowContent}</div>`;
+                    </section>`;
                 }).join('')}
               </div>
             </div>
-          </section>
+
+            <!-- Kolom Kanan Sticky: Ringkasan Gunung, O2, Hadiah, & Mode Speedrun -->
+            <aside class="mtn-path-aside" aria-label="Ringkasan ekspedisi gunung">
+              <div class="mtn-aside-card">
+                <div class="mtn-aside-head">
+                  <img src="${u.esc(manifest.cardUrl(mtn.cardImageKey))}" alt="${u.esc(locMtnName(mtn))}" width="58" height="58" decoding="async" class="mtn-aside-thumb" />
+                  <div style="min-width:0;flex:1">
+                    <div class="flex items-center gap-1 flex-wrap mb-1">
+                      <span class="badge" style="background:${lv.accent};color:#FFFFFF">${u.esc(lv.code)}</span>
+                      <span class="badge t-indigo">${u.esc(exp.formatElevation(mtn))}</span>
+                      ${mtn.isEndless ? `<span class="badge t-gold">Wave ${Number(normEntry.endlessWave) || 1}</span>` : ''}
+                    </div>
+                    <h3 class="mtn-aside-name">${u.esc(locMtnName(mtn))}</h3>
+                    <div class="mtn-aside-meta">${u.esc(locMtnCountry(mtn.country))}</div>
+                  </div>
+                </div>
+
+                <div class="mtn-aside-prog-wrap">
+                  <div class="mtn-aside-prog-row">
+                    <span>Progres Langkah</span>
+                    <span>${totalDoneSteps}/${totalAllSteps} (${totalPctSteps}%)</span>
+                  </div>
+                  <div class="mtn-aside-prog-bar" role="progressbar" aria-valuenow="${totalPctSteps}" aria-valuemin="0" aria-valuemax="100" aria-label="Progres langkah gunung">
+                    <div class="mtn-aside-prog-fill" style="width:${totalPctSteps}%"></div>
+                  </div>
+                </div>
+
+                <div class="mtn-aside-stats-grid">
+                  <div class="mtn-aside-stat">
+                    <span class="mtn-aside-stat-lbl">Pos Tuntas</span>
+                    <span class="mtn-aside-stat-val">${completedPosCount}/${totalPos} Pos</span>
+                  </div>
+                  <div class="mtn-aside-stat">
+                    <span class="mtn-aside-stat-lbl">Status O2</span>
+                    <span class="mtn-aside-stat-val">${totalO2Ready} Tabung</span>
+                  </div>
+                  <div class="mtn-aside-stat">
+                    <span class="mtn-aside-stat-lbl">Bintang Gunung</span>
+                    <div class="mt-1">${renderStarIndicator(normEntry.stars, iconStars)}</div>
+                  </div>
+                  <div class="mtn-aside-stat">
+                    <span class="mtn-aside-stat-lbl">Kelas Aktif</span>
+                    <span class="mtn-aside-stat-val">${u.esc(t('common.gradeLabel', { grade }))}</span>
+                  </div>
+                </div>
+
+                <div class="mtn-aside-chapter-box">
+                  <div class="mtn-aside-stat-lbl">Materi Bab Gunung</div>
+                  <div class="fw-8 c-ink mt-1" style="font-size:13px;line-height:1.35">${u.esc(activeChapterName)}</div>
+                </div>
+
+                <div class="mtn-aside-reward">
+                  <img src="${u.esc(iconChest)}" alt="Hadiah Puncak" width="28" height="28" style="width:28px;height:28px;object-fit:contain;flex-shrink:0" />
+                  ${rewardImgUrl ? `<img src="${u.esc(rewardImgUrl)}" alt="${u.esc(locReward(mtn))}" width="32" height="32" style="width:32px;height:32px;object-fit:contain;border-radius:6px;flex-shrink:0" />` : ''}
+                  <div style="min-width:0">
+                    <div class="t-xs fw-8" style="opacity:0.85">${normEntry.stars >= 1 ? 'Hadiah Terbuka' : 'Hadiah Puncak'}</div>
+                    <div class="fw-9" style="font-size:13px;line-height:1.25">${u.esc(locReward(mtn))}</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mtn-speedrun-card" aria-label="Mode Speedrun">
+                <div class="mtn-speedrun-top">
+                  <img src="${u.esc(getRakaImg('speedrun'))}" alt="Raka Mode Speedrun" width="44" height="44" decoding="async" />
+                  <div style="min-width:0;flex:1">
+                    <div class="fw-9" style="font-size:13.5px">Mode Speedrun</div>
+                    <div class="t-xs fw-7" style="opacity:0.85">Catat rekor waktu pendakianmu</div>
+                  </div>
+                </div>
+                <div class="mtn-speedrun-controls">
+                  <span class="mtn-speedrun-time" data-stopwatch data-no-translate="true">${u.esc(u.fmtStopwatch(swElapsedMs))}</span>
+                  <div class="flex items-center gap-2">
+                    <button type="button" class="btn btn-primary btn-sm" data-toggle-timer data-timer-running="${swRunning ? '1' : '0'}" title="Mulai atau Jeda Stopwatch" aria-label="Mulai atau Jeda Stopwatch">
+                      <i data-lucide="${swRunning ? 'pause' : 'play'}"></i>
+                    </button>
+                    <button type="button" class="btn btn-white btn-sm" data-reset-timer title="Reset Stopwatch" aria-label="Reset Stopwatch">
+                      <i data-lucide="rotate-ccw"></i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </aside>
+          </div>
         </div>`;
 
       u.icons(root);
       bindAudioToggleButtons(mtn.level);
 
-      const insideLang = getCurLang();
-      if (insideLang !== 'id' && EK.contentTranslator && typeof EK.contentTranslator.ensureTranslated === 'function') {
-        EK.contentTranslator.bindExplicitElements(root, insideLang);
-        const insideDynamic = [posTip, mtn.tagline].filter(Boolean);
-        EK.contentTranslator.ensureTranslated(insideDynamic, { lang: insideLang, scopeId: 'mtn-inside', priority: 'low' }).catch(() => {});
+      if (rakaCompanion && typeof rakaCompanion.bind === 'function') {
+        cleanupCompanions = rakaCompanion.bind(root, {
+          autoCloseMs: 4200,
+          onTap: () => {
+            if (audio) audio.playSfx('step_pos');
+          },
+        });
       }
+
+      const unitByPos = {};
+      enrichedUnits.forEach((un) => {
+        unitByPos[un.posIndex] = un;
+      });
 
       const backBtn = u.$('[data-back-world]', root);
       if (backBtn) {
         backBtn.addEventListener('click', () => {
           stopStopwatch();
           activeMountainId = null;
+          extraOxygenBonus = 0;
+          autoScrolledKey = '';
           if (audio && isBgmOn()) audio.startBgm(1);
           render();
         });
@@ -1742,18 +2716,115 @@ EK.views = EK.views || {};
         resetSw.addEventListener('click', resetStopwatch);
       }
 
-      u.$$('[data-start-pos]', root).forEach((btn) => {
+      // Tombol Panduan di Header Pos (selalu bisa dibuka untuk baca materi)
+      u.$$('[data-open-guide-pos]', root).forEach((btn) => {
         btn.addEventListener('click', () => {
-          const pIdx = Number(btn.dataset.startPos);
-          const nd = nodes[pIdx];
-          if (!nd || nd.type === 'basecamp') return;
-          if (pIdx > nextFrontierIdx && !mtn.isEndless) {
-            u.toast(t('mtn.unlockPrevToast', { pos: pIdx - 1 }), { type: 'info' });
-            return;
-          }
-          openPosQuizModal(mtn, nd);
+          const pIdx = Number(btn.getAttribute('data-open-guide-pos'));
+          const unit = unitByPos[pIdx];
+          if (!unit) return;
+          const conceptStep = unit.steps.find((s) => s.stepId === 'concept') || unit.steps[0];
+          if (!conceptStep) return;
+          if (audio) audio.playSfx('step_pos');
+          openConceptModal(mtn, unit, conceptStep, {
+            isPosLocked: !unit.posUnlocked,
+            isDone: conceptStep.isStepDone,
+          });
         });
       });
+
+      // Tombol Tes Loncat Pos pada Pos yang terkunci
+      u.$$('[data-jump-pos]', root).forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const pIdx = Number(btn.getAttribute('data-jump-pos'));
+          const unit = unitByPos[pIdx];
+          if (!unit) return;
+          if (audio) audio.playSfx('step_pos');
+          openJumpTestConfirmModal(mtn, unit);
+        });
+      });
+
+      // Klik 7 Node Bulat Taktil
+      u.$$('[data-step-id]', root).forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const pIdx = Number(btn.getAttribute('data-pos-index'));
+          const sId = btn.getAttribute('data-step-id');
+          const unit = unitByPos[pIdx];
+          if (!unit) return;
+          const step = unit.steps.find((s) => s.stepId === sId);
+          if (!step) return;
+
+          if (step.state === 'locked') {
+            if (!unit.posUnlocked) {
+              u.toast(`Pos ${pIdx} masih terkunci`, {
+                type: 'info',
+                sub: `Selesaikan Pos ${pIdx - 1} atau ikuti Tes Loncat Pos untuk membuka Pos ${pIdx}.`,
+              });
+            } else {
+              u.toast(`Langkah ${step.title} belum terbuka`, {
+                type: 'info',
+                sub: `Selesaikan langkah ${step.prevStepTitle || 'sebelumnya'} di Pos ${pIdx} terlebih dahulu.`,
+              });
+            }
+            return;
+          }
+
+          if (sId === 'concept') {
+            if (audio) audio.playSfx('step_pos');
+            openConceptModal(mtn, unit, step, {
+              isPosLocked: !unit.posUnlocked,
+              isDone: step.isStepDone,
+            });
+            return;
+          }
+
+          if (sId === 'chest') {
+            if (audio) audio.playSfx('step_pos');
+            openChestModal(mtn, unit, step, { alreadyClaimed: unit.chestClaimed });
+            return;
+          }
+
+          if (sId === 'match') {
+            if (audio) audio.playSfx('step_pos');
+            openMatchGameModal(mtn, unit, step);
+            return;
+          }
+
+          const posNode = legacyNodes[pIdx] || {
+            index: pIdx,
+            type: pIdx >= totalPos ? 'summit' : 'pos',
+            label: `Pos ${pIdx}`,
+            title: `Pos ${pIdx}: ${unit.chapterTitle}`,
+          };
+          openPosQuizModal(mtn, posNode, { step, isJumpTest: false });
+        });
+      });
+
+      // Aturan scroll saat membuka detail gunung:
+      // - Gunung sudah 100% tuntas ATAU masih di Pos 1 Step 1 -> selalu mulai dari paling atas (scrollTop = 0)
+      // - Hanya auto-scroll halus jika ada 1 node aktif di tengah progres
+      const scrollKey = `${mtn.id}:${grade}`;
+      if (autoScrolledKey !== scrollKey) {
+        autoScrolledKey = scrollKey;
+        const isAtStartPos1Step1 = Boolean(
+          activeStepLoc && activeStepLoc.posIndex === 1 && activeStepLoc.stepIndex === 1
+        );
+        const shouldScrollToMidProgress = Boolean(
+          !mountainConquered && activeStepLoc && !isAtStartPos1Step1
+        );
+        if (shouldScrollToMidProgress) {
+          setTimeout(() => {
+            if (destroyed) return;
+            const activeBtn = u.$('[data-active-step-node="1"]', root);
+            if (activeBtn && typeof activeBtn.scrollIntoView === 'function') {
+              try {
+                activeBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              } catch (e) {}
+            }
+          }, 120);
+        } else {
+          scrollMountainViewToTop();
+        }
+      }
     };
 
     const render = () => {
@@ -1766,30 +2837,47 @@ EK.views = EK.views || {};
     if (pendingAutoFocusPos && activeMountainId) {
       const targetPos = pendingAutoFocusPos;
       pendingAutoFocusPos = null;
-      setTimeout(() => {
-        if (destroyed) return;
-        const posBtn = u.$(`[data-start-pos="${targetPos}"]`, root);
-        if (posBtn && typeof posBtn.scrollIntoView === 'function') {
-          try { posBtn.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
-          posBtn.classList.add('ob-focus-pulse');
-          setTimeout(() => posBtn.classList.remove('ob-focus-pulse'), 1800);
-        }
-      }, 160);
+      if (targetPos > 1) {
+        setTimeout(() => {
+          if (destroyed) return;
+          const posBtn = u.$(`[data-pos-unit="${targetPos}"] [data-active-step-node="1"]`, root) || u.$(`[data-pos-unit="${targetPos}"]`, root);
+          if (posBtn && typeof posBtn.scrollIntoView === 'function') {
+            try { posBtn.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+            posBtn.classList.add('ob-focus-pulse');
+            setTimeout(() => posBtn.classList.remove('ob-focus-pulse'), 1800);
+          }
+        }, 160);
+      }
     }
     if (audio && isBgmOn()) {
       audio.startBgm(activeMountainId && exp.MOUNTAIN_BY_ID[activeMountainId] ? exp.MOUNTAIN_BY_ID[activeMountainId].level : 1);
     }
 
-    const unsub = store.on ? store.on('mountain', () => { if (!destroyed) render(); }) : null;
+    const onProgressUpdated = () => {
+      if (destroyed) return;
+      if (typeof document !== 'undefined' && document.getElementById('mountain-expedition-quiz-modal')) return;
+      render();
+    };
+    const unsub = store.on ? store.on('mountain', onProgressUpdated) : null;
     const unsubLang = store.on ? store.on('language', () => { if (!destroyed) render(); }) : null;
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('eko:progress-updated', onProgressUpdated);
+    }
     return () => {
       destroyed = true;
       stopStopwatch();
+      if (typeof cleanupCompanions === 'function') {
+        cleanupCompanions();
+        cleanupCompanions = null;
+      }
       if (audio) audio.stopBgm();
       if (EK.contentTranslator && typeof EK.contentTranslator.cancelScope === 'function') {
         EK.contentTranslator.cancelScope('mtn-inside');
         EK.contentTranslator.cancelScope('mtn-quiz-active');
         EK.contentTranslator.cancelScope('mtn-quiz-next');
+      }
+      if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+        window.removeEventListener('eko:progress-updated', onProgressUpdated);
       }
       if (typeof unsub === 'function') unsub();
       if (typeof unsubLang === 'function') unsubLang();

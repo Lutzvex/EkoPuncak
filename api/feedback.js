@@ -6,7 +6,7 @@ const https = require('node:https');
 
 const DEFAULT_SUPABASE_ORIGIN = 'https://tpmlnvzildurclxxdqkj.supabase.co';
 const DEFAULT_FEEDBACK_FROM = 'EkoPuncak <onboarding@resend.dev>';
-const DEFAULT_FEEDBACK_TO = 'papertusin56@gmail.com';
+const DEFAULT_FEEDBACK_TO = 'ekopuncak64@gmail.com';
 const RESEND_EMAILS_URL = 'https://api.resend.com/emails';
 
 const DEFAULT_ALLOWED_ORIGINS = [
@@ -1247,7 +1247,7 @@ async function handlePublicReport(req, res, rawBody) {
     return res.status(503).json({
       ok: false,
       code: 'SERVICE_UNAVAILABLE',
-      error: 'Layanan pelaporan sedang tidak tersedia. Silakan kirim ke papertusin56@gmail.com.',
+      error: 'Layanan pelaporan sedang tidak tersedia. Silakan kirim ke ekopuncak64@gmail.com.',
     });
   }
 
@@ -1270,7 +1270,7 @@ async function handlePublicReport(req, res, rawBody) {
     return res.status(502).json({
       ok: false,
       code: 'EMAIL_DELIVERY_FAILED',
-      error: 'Gagal mengirim laporan saat ini. Kamu juga bisa mengirim langsung ke papertusin56@gmail.com.',
+      error: 'Gagal mengirim laporan saat ini. Kamu juga bisa mengirim langsung ke ekopuncak64@gmail.com.',
     });
   }
 

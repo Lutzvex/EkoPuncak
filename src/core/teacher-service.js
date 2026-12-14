@@ -1392,12 +1392,12 @@ window.EK = window.EkoPuncak;
         border: centralized.border || base.border,
       };
     }
-    if (val >= 40000) return SCHOOL_LEAGUE_TIERS.zenith;
-    if (val >= 25000) return SCHOOL_LEAGUE_TIERS.diamond;
-    if (val >= 15000) return SCHOOL_LEAGUE_TIERS.emerald;
-    if (val >= 8000) return SCHOOL_LEAGUE_TIERS.sapphire;
-    if (val >= 4000) return SCHOOL_LEAGUE_TIERS.gold;
-    if (val >= 1500) return SCHOOL_LEAGUE_TIERS.silver;
+    if (val >= 50000) return SCHOOL_LEAGUE_TIERS.zenith;
+    if (val >= 35000) return SCHOOL_LEAGUE_TIERS.diamond;
+    if (val >= 22000) return SCHOOL_LEAGUE_TIERS.emerald;
+    if (val >= 12000) return SCHOOL_LEAGUE_TIERS.sapphire;
+    if (val >= 6000) return SCHOOL_LEAGUE_TIERS.gold;
+    if (val >= 2000) return SCHOOL_LEAGUE_TIERS.silver;
     return SCHOOL_LEAGUE_TIERS.bronze;
   }
 
