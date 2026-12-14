@@ -27,7 +27,7 @@
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#0F9B7B"
+        "backgroundColor": "#31B58F"
       },
       "intentFilters": [
         {

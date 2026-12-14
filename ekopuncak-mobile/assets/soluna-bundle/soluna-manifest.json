@@ -1,21 +1,21 @@
 {
   "appVersion": "1.5.2",
-  "bundleHash": "ccf72cdea6c92000",
+  "bundleHash": "de06343f4756d65d",
   "syncedAt": "2026-12-08T05:07:48.603Z",
   "totalFiles": 14,
-  "totalBytes": 73715067,
+  "totalBytes": 73718491,
   "files": [
     {
       "path": "assets/brand/apple-touch-icon.png",
-      "size": 49057
+      "size": 51045
     },
     {
       "path": "assets/brand/favicon-16x16.png",
-      "size": 936
+      "size": 1217
     },
     {
       "path": "assets/brand/favicon-32x32.png",
-      "size": 3076
+      "size": 3364
     },
     {
       "path": "assets/soluna/chunks/SolunaApp-BS0l9fzi.js",
@@ -35,7 +35,7 @@
     },
     {
       "path": "favicon.ico",
-      "size": 10561
+      "size": 11428
     },
     {
       "path": "models/Luna_Dress.vrm",
