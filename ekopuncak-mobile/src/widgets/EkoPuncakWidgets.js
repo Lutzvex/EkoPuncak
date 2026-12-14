@@ -43,9 +43,13 @@ export function buildSmallWidget({ snapshot = DEFAULT_WIDGET_SNAPSHOT, mood, wid
   const bgImg = WIDGET_ASSETS.small[resolvedMood] || WIDGET_ASSETS.small.semangat;
   const sym = getMoodPrefixSymbol(resolvedMood);
 
+  const targetMountainUri = copy.ctaUri || 'ekopuncak://mountain?autoOpen=1&source=widget_small';
+
   return (
     <OverlapWidget
-      clickAction="OPEN_APP"
+      clickAction="OPEN_URI"
+      clickActionData={{ uri: targetMountainUri }}
+      accessibilityLabel="Buka Pos Aktif EkoPuncak"
       style={{
         width: 'match_parent',
         height: 'match_parent',
@@ -129,10 +133,13 @@ export function buildMediumWidget({ snapshot = DEFAULT_WIDGET_SNAPSHOT, mood, wi
   const bgImg = WIDGET_ASSETS.wide[resolvedMood] || WIDGET_ASSETS.wide.semangat;
   const sym = getMoodPrefixSymbol(resolvedMood);
 
+  const targetMountainUri = copy.ctaUri || 'ekopuncak://mountain?autoOpen=1&source=widget_medium';
+
   return (
     <OverlapWidget
       clickAction="OPEN_URI"
-      clickActionData={{ uri: copy.ctaUri }}
+      clickActionData={{ uri: targetMountainUri }}
+      accessibilityLabel="Buka Pos Aktif EkoPuncak"
       style={{
         width: 'match_parent',
         height: 'match_parent',
@@ -230,8 +237,6 @@ export function buildMediumWidget({ snapshot = DEFAULT_WIDGET_SNAPSHOT, mood, wi
           </FlexWidget>
 
           <FlexWidget
-            clickAction="OPEN_URI"
-            clickActionData={{ uri: copy.ctaUri }}
             style={{
               backgroundColor: copy.ctaBg,
               borderRadius: 999,
@@ -273,6 +278,8 @@ export function buildLargeWidget({ snapshot = DEFAULT_WIDGET_SNAPSHOT, mood, wid
   const fillWeight = copy.xpPct > 0 ? Math.max(5, Math.min(100, copy.xpPct)) : 0;
   const remainWeight = Math.max(0, 100 - fillWeight);
 
+  const targetMountainUri = copy.ctaUri || 'ekopuncak://mountain?autoOpen=1&source=widget_large';
+
   return (
     <FlexWidget
       style={{
@@ -296,7 +303,8 @@ export function buildLargeWidget({ snapshot = DEFAULT_WIDGET_SNAPSHOT, mood, wid
       >
         <OverlapWidget
           clickAction="OPEN_URI"
-          clickActionData={{ uri: copy.ctaUri }}
+          clickActionData={{ uri: targetMountainUri }}
+          accessibilityLabel="Buka Pos Aktif EkoPuncak"
           style={{
             width: 'match_parent',
             height: 'match_parent',
@@ -475,7 +483,8 @@ export function buildLargeWidget({ snapshot = DEFAULT_WIDGET_SNAPSHOT, mood, wid
 
         <FlexWidget
           clickAction="OPEN_URI"
-          clickActionData={{ uri: 'ekopuncak://mountain' }}
+          clickActionData={{ uri: 'ekopuncak://mountain?autoOpen=1&source=widget_pos' }}
+          accessibilityLabel="Lanjut Pos Gunung Aktif"
           style={{
             width: 'match_parent',
             backgroundColor: '#F1F5F9',
@@ -505,7 +514,8 @@ export function buildLargeWidget({ snapshot = DEFAULT_WIDGET_SNAPSHOT, mood, wid
         >
           <FlexWidget
             clickAction="OPEN_URI"
-            clickActionData={{ uri: 'ekopuncak://mountain' }}
+            clickActionData={{ uri: 'ekopuncak://mountain?autoOpen=1&source=widget_btn' }}
+            accessibilityLabel="Mulai Naik Gunung"
             style={{
               width: 0,
               flex: 1,
@@ -531,7 +541,8 @@ export function buildLargeWidget({ snapshot = DEFAULT_WIDGET_SNAPSHOT, mood, wid
 
           <FlexWidget
             clickAction="OPEN_URI"
-            clickActionData={{ uri: 'ekopuncak://question-bank' }}
+            clickActionData={{ uri: 'ekopuncak://question-bank?source=widget_btn' }}
+            accessibilityLabel="Buka Bank Soal HOTS"
             style={{
               width: 0,
               flex: 1,

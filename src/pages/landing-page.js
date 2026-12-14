@@ -453,21 +453,39 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         });
       },
       {
-        threshold: 0.12,
-        rootMargin: '0px 0px -40px 0px',
+        threshold: 0.01,
+        rootMargin: '80px 0px 80px 0px',
       }
     );
 
+    function sweepVisibleNow(root = document, instant = false) {
+      if (!root || !root.querySelectorAll) return;
+      const vh = window.innerHeight || document.documentElement.clientHeight || 900;
+      root.querySelectorAll('.lp-reveal:not(.is-visible)').forEach((el) => {
+        const rect = el.getBoundingClientRect();
+        if (rect.top <= vh + 80) {
+          if (instant) el.classList.add('is-reveal-instant');
+          el.classList.add('is-visible');
+          io.unobserve(el);
+        }
+      });
+    }
+
     function observe(root = document) {
       if (!root || !root.querySelectorAll) return;
+      const vh = window.innerHeight || document.documentElement.clientHeight || 900;
       root.querySelectorAll('.lp-reveal:not(.is-visible)').forEach((el) => {
-        if (el.closest('#beranda, .lp-hero')) {
+        const rect = el.getBoundingClientRect();
+        if (el.closest('#beranda, .lp-hero') || rect.top <= vh + 80) {
           el.classList.add('is-reveal-instant', 'is-visible');
           return;
         }
         io.observe(el);
       });
     }
+
+    window.addEventListener('scroll', () => sweepVisibleNow(document, false), { passive: true });
+    setTimeout(() => sweepVisibleNow(document, true), 450);
 
     try {
       const mql = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -485,13 +503,18 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     return { observe };
   }
 
-  // Hero stats count-up animation (900ms rAF)
+  // Hero stats count-up animation (800ms rAF, formats thousands with Indonesian dot e.g. 1.004)
+  function formatCountUpVal(n) {
+    const num = Math.max(0, Math.round(Number(n) || 0));
+    return num >= 1000 ? String(num).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : String(num);
+  }
+
   function initHeroCountUp() {
     const els = Array.from(document.querySelectorAll('.lp-countup[data-target]'));
     if (!els.length) return;
 
     if (prefersReducedMotion() || typeof window.requestAnimationFrame !== 'function') {
-      els.forEach((el) => { el.textContent = el.dataset.target; });
+      els.forEach((el) => { el.textContent = formatCountUpVal(el.dataset.target); });
       return;
     }
 
@@ -508,7 +531,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         els.forEach((el) => {
           const target = Number(el.dataset.target) || 0;
           const val = progress >= 1 ? target : Math.max(0, Math.round(target * eased));
-          el.textContent = String(val);
+          el.textContent = formatCountUpVal(val);
         });
         if (progress < 1) requestAnimationFrame(tick);
       }
@@ -682,7 +705,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
             Data peringkat siswa diperbarui secara langsung berdasarkan <b>XP Musim</b> (khusus akun siswa, tanpa data pribadi).
           </p>
           <p class="lp-league-range-line">
-            <b>Rentang kasta:</b> Perunggu 0 XP, Perak 1.500 XP, Emas 4.000 XP, Safir 8.000 XP, Zamrud 15.000 XP, Berlian 25.000 XP, Zenit 40.000+ XP.
+            <b>Rentang kasta:</b> Perunggu 0 XP, Perak 2.000 XP, Emas 6.000 XP, Safir 12.000 XP, Zamrud 22.000 XP, Berlian 35.000 XP, Zenit 50.000+ XP.
           </p>
           <div class="lp-lb-list" id="lpModalLbList">
             ${renderLeagueModalListHtml(lbState)}
@@ -949,7 +972,6 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     initThemeToggle();
     initMobileDrawer();
     attachMascotFallbacks(document);
-    preloadMascotExpressions();
 
     const revealObserver = createScrollRevealObserver();
     initHeroCountUp();
@@ -2152,7 +2174,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           threshold: 0.335,
           targetT: 0.335,
           title: 'Pos 2: Latihan HOTS',
-          desc: 'Asah ketajaman analisis dengan 840 soal 5 opsi (A–E), latihan jurnal penyesuaian akuntansi, serta Tryout IRT ber-timer.',
+          desc: 'Asah ketajaman analisis dengan 1.004 soal 5 opsi (A–E), latihan jurnal penyesuaian akuntansi, serta Tryout IRT ber-timer.',
         },
         {
           threshold: 0.685,
@@ -2850,19 +2872,33 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       syncTrackGeometry();
     }
 
+    // Prioritize above-the-fold Hero HOTS demo & icons first so first interaction is instant
+    renderHeroHotsDemo(true);
     initMarketTicker();
     initFlowAccordionShowcase();
-    initMountainExpeditionTrack();
-    initEconCurveLab();
-    initAiLiveStreaming();
-    initPointerSpotlights();
-    initZenitHoloCard();
-    initTeacherOtpDemo();
-    initReportModal();
-    renderHeroHotsDemo(true);
-    renderCurriculumExplorer();
-    fetchLiveLeaderboard({ force: true });
     u.icons();
+
+    // Hydrate below-the-fold interactive sections on next frame so main thread never blocks paint
+    const scheduleSecondary = (fn) => {
+      if (typeof window.requestAnimationFrame === 'function') {
+        window.requestAnimationFrame(() => fn());
+      } else {
+        setTimeout(fn, 0);
+      }
+    };
+    scheduleSecondary(() => {
+      initMountainExpeditionTrack();
+      initEconCurveLab();
+      initAiLiveStreaming();
+      initPointerSpotlights();
+      initZenitHoloCard();
+      initTeacherOtpDemo();
+      initReportModal();
+      renderCurriculumExplorer();
+      fetchLiveLeaderboard({ force: true });
+      u.icons();
+      setTimeout(preloadMascotExpressions, 600);
+    });
   }
 
   if (document.readyState === 'loading') {

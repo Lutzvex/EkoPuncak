@@ -6,13 +6,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   ensureNotificationChannelAsync,
   getNotificationPermissionStatus,
+  isNotifPromptHandledAsync,
   markInitialNotifPromptShown,
+  NOTIF_PROMPT_HANDLED_KEY,
   requestNotificationPermissions,
 } from './notifications';
 
 const SMART_STREAK_ID_KEY = 'ekopuncak_smart_notif_streak_v1';
 const SMART_SOLUNA_ID_KEY = 'ekopuncak_smart_notif_soluna_v1';
-const RECIPROCITY_PROMPT_KEY = 'ekopuncak_notif_prompted_v1';
 
 export const REMINDER_PRESETS = Object.freeze([
   Object.freeze({ id: '16:00', label: '16:00', caption: 'Sore santai', hour: 16, minute: 0 }),
@@ -145,6 +146,8 @@ export async function scheduleSmartStudyReminders({
     return { ok: false, scheduled: false, status: 'unavailable' };
   }
 
+  await ensureChannelSafe();
+
   let status = await getNotificationPermissionStatus();
   if (status !== 'granted' && requestIfNeeded) {
     const perm = await requestNotificationPermissions();
@@ -154,7 +157,6 @@ export async function scheduleSmartStudyReminders({
     return { ok: false, scheduled: false, status };
   }
 
-  await ensureChannelSafe();
   await cancelSmartStudyReminders();
 
   const preset = resolveReminderPreset(timePreset);
@@ -261,8 +263,8 @@ export async function sendSmartTestReminder({
  */
 export async function shouldOfferReciprocityNotifPrompt(state) {
   try {
-    const alreadyPrompted = await AsyncStorage.getItem(RECIPROCITY_PROMPT_KEY);
-    if (alreadyPrompted === '1') return false;
+    const alreadyHandled = await isNotifPromptHandledAsync();
+    if (alreadyHandled) return false;
 
     const user = state?.user || {};
     if (!user.id || user.role === 'teacher') return false;
@@ -286,4 +288,4 @@ export async function shouldOfferReciprocityNotifPrompt(state) {
   }
 }
 
-export { markInitialNotifPromptShown };
+export { markInitialNotifPromptShown, NOTIF_PROMPT_HANDLED_KEY };

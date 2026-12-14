@@ -1,5 +1,6 @@
-// Pure Sync, Offline-Merge, Per-User Storage Isolation & Anti-Duplication XP Engine
-import { evaluateSeasonRollover, getTierBySeasonXp } from '../core/season-engine.js';
+// Pure Sync, Offline-Merge, Per-User Storage Isolation, Device Prefs Lock & Anti-Duplication XP Engine
+import { SEASON_CONFIG, evaluateSeasonRollover, getCurrentSeasonInfo, getTierBySeasonXp, mergeSeasonHistories } from '../core/season-engine.js';
+import { MOUNTAINS, MOUNTAIN_BY_ID, calcStars } from '../data/mountains-expedition.js';
 import {
   SCHEMA_VERSION,
   STEP_TYPES,
@@ -23,6 +24,253 @@ export const LEGACY_USER_STATE_PREFIX = 'ekopuncak_mobile_state_';
 export const CHAT_STORAGE_PREFIX = 'ekopuncak_chats_';
 export const LEGACY_CHAT_KEY = 'ekopuncak_mobile_chats_v1';
 export const LEGACY_USER_CHAT_PREFIX = 'ekopuncak_mobile_chats_';
+
+// Single canonical local-device AsyncStorage key for device-locked preferences (anti-revert across cold start & cloud sync)
+export const DEVICE_PREFS_STORAGE_KEY = 'ekopuncak_device_prefs_v1';
+export const LEGACY_THEME_STORAGE_KEY = 'ekopuncak_theme_mode';
+export const LEGACY_A11Y_STORAGE_KEY = 'ekopuncak_accessibility';
+
+export const DEFAULT_DEVICE_PREFS = Object.freeze({
+  theme_mode: 'light',
+  language_code: 'id',
+  notifications: Object.freeze({
+    dailyStreak: true,
+    reminderTime: '19:30',
+    dailyQuests: true,
+    studyRoomInvites: true,
+    weeklyLeagueReport: true,
+  }),
+  accessibility: Object.freeze({
+    textSize: 'normal',
+    highContrast: false,
+    reduceMotion: false,
+  }),
+  sound: true,
+  haptics: true,
+  expeditionSfx: true,
+  expeditionBgm: true,
+});
+
+const VALID_THEME_MODES = new Set(['light', 'dark', 'system']);
+const VALID_TEXT_SIZES = new Set(['normal', 'large', 'xlarge']);
+const DEVICE_PREF_TOP_KEYS = new Set([
+  'theme_mode',
+  'language',
+  'language_code',
+  'notifications',
+  'accessibility',
+  'sound',
+  'haptics',
+  'expeditionSfx',
+  'expeditionBgm',
+]);
+
+export function safeParseJsonObject(raw) {
+  if (!raw) return null;
+  if (typeof raw === 'object' && !Array.isArray(raw)) return raw;
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed || (trimmed[0] !== '{' && trimmed[0] !== '"')) return null;
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (typeof parsed === 'string') return safeParseJsonObject(parsed);
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+    } catch (e) {
+      return null;
+    }
+  }
+  return null;
+}
+
+export function safeParseJsonArray(raw) {
+  if (!raw) return [];
+  if (Array.isArray(raw)) return raw;
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed || (trimmed[0] !== '[' && trimmed[0] !== '"')) return [];
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (typeof parsed === 'string') return safeParseJsonArray(parsed);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      return [];
+    }
+  }
+  return [];
+}
+
+export function normalizeDevicePrefs(raw = {}, base = DEFAULT_DEVICE_PREFS) {
+  const b = base && typeof base === 'object' ? base : DEFAULT_DEVICE_PREFS;
+  const r = safeParseJsonObject(raw) || {};
+  const bNotif = (b.notifications && typeof b.notifications === 'object') ? b.notifications : DEFAULT_DEVICE_PREFS.notifications;
+  const rNotif = safeParseJsonObject(r.notifications) || {};
+  const bA11y = (b.accessibility && typeof b.accessibility === 'object') ? b.accessibility : DEFAULT_DEVICE_PREFS.accessibility;
+  const rA11y = safeParseJsonObject(r.accessibility) || {};
+
+  const rawTheme = typeof r.theme_mode === 'string' ? r.theme_mode.trim().toLowerCase() : '';
+  const baseTheme = typeof b.theme_mode === 'string' ? b.theme_mode.trim().toLowerCase() : 'light';
+  const theme_mode = VALID_THEME_MODES.has(rawTheme)
+    ? rawTheme
+    : VALID_THEME_MODES.has(baseTheme)
+      ? baseTheme
+      : 'light';
+
+  const rawLang = String(r.language_code ?? r.language ?? b.language_code ?? b.language ?? 'id').trim().toLowerCase();
+  const language_code = rawLang || 'id';
+
+  const rawTextSize = typeof rA11y.textSize === 'string' ? rA11y.textSize.trim().toLowerCase() : '';
+  const baseTextSize = typeof bA11y.textSize === 'string' ? bA11y.textSize.trim().toLowerCase() : 'normal';
+  const textSize = VALID_TEXT_SIZES.has(rawTextSize)
+    ? rawTextSize
+    : VALID_TEXT_SIZES.has(baseTextSize)
+      ? baseTextSize
+      : 'normal';
+
+  const rawRemTime = typeof rNotif.reminderTime === 'string' && rNotif.reminderTime.trim()
+    ? rNotif.reminderTime.trim()
+    : (typeof bNotif.reminderTime === 'string' && bNotif.reminderTime.trim() ? bNotif.reminderTime.trim() : '19:30');
+
+  return {
+    theme_mode,
+    language_code,
+    notifications: {
+      dailyStreak: rNotif.dailyStreak !== undefined ? Boolean(rNotif.dailyStreak) : (bNotif.dailyStreak !== false),
+      reminderTime: rawRemTime,
+      dailyQuests: rNotif.dailyQuests !== undefined ? Boolean(rNotif.dailyQuests) : (bNotif.dailyQuests !== false),
+      studyRoomInvites: rNotif.studyRoomInvites !== undefined ? Boolean(rNotif.studyRoomInvites) : (bNotif.studyRoomInvites !== false),
+      weeklyLeagueReport: rNotif.weeklyLeagueReport !== undefined ? Boolean(rNotif.weeklyLeagueReport) : (bNotif.weeklyLeagueReport !== false),
+    },
+    accessibility: {
+      textSize,
+      highContrast: rA11y.highContrast !== undefined ? Boolean(rA11y.highContrast) : Boolean(bA11y.highContrast),
+      reduceMotion: rA11y.reduceMotion !== undefined ? Boolean(rA11y.reduceMotion) : Boolean(bA11y.reduceMotion),
+    },
+    sound: r.sound !== undefined ? Boolean(r.sound) : (b.sound !== false),
+    haptics: r.haptics !== undefined ? Boolean(r.haptics) : (b.haptics !== false),
+    expeditionSfx: r.expeditionSfx !== undefined ? Boolean(r.expeditionSfx) : (b.expeditionSfx !== false),
+    expeditionBgm: r.expeditionBgm !== undefined ? Boolean(r.expeditionBgm) : (b.expeditionBgm !== false),
+  };
+}
+
+export function extractDevicePrefsPatch(patch = {}) {
+  const src = safeParseJsonObject(patch) || {};
+  const devicePatch = {};
+  const accountPatch = {};
+  let hasDeviceFields = false;
+  let hasAccountFields = false;
+
+  Object.entries(src).forEach(([k, v]) => {
+    if (v === undefined) return;
+    if (DEVICE_PREF_TOP_KEYS.has(k)) {
+      hasDeviceFields = true;
+      if (k === 'language') {
+        if (devicePatch.language_code === undefined) devicePatch.language_code = v;
+      } else {
+        devicePatch[k] = v;
+      }
+    } else {
+      hasAccountFields = true;
+      accountPatch[k] = v;
+    }
+  });
+
+  return { devicePatch, accountPatch, hasDeviceFields, hasAccountFields };
+}
+
+export function applyDevicePrefsOverStatePrefs(statePrefs = {}, devicePrefs = DEFAULT_DEVICE_PREFS) {
+  const safeStatePrefs = safeParseJsonObject(statePrefs) || {};
+  const dev = normalizeDevicePrefs(devicePrefs, DEFAULT_DEVICE_PREFS);
+  return {
+    ...safeStatePrefs,
+    theme_mode: dev.theme_mode,
+    language: dev.language_code,
+    language_code: dev.language_code,
+    notifications: {
+      ...(safeParseJsonObject(safeStatePrefs.notifications) || {}),
+      ...dev.notifications,
+    },
+    accessibility: {
+      ...(safeParseJsonObject(safeStatePrefs.accessibility) || {}),
+      ...dev.accessibility,
+    },
+    sound: dev.sound,
+    haptics: dev.haptics,
+    expeditionSfx: dev.expeditionSfx,
+    expeditionBgm: dev.expeditionBgm,
+  };
+}
+
+export async function readDevicePrefsAsync(storage, { legacyLangReader = null } = {}) {
+  if (!storage || typeof storage.getItem !== 'function') {
+    return { prefs: normalizeDevicePrefs(DEFAULT_DEVICE_PREFS), exists: false };
+  }
+  try {
+    const rawUnified = await storage.getItem(DEVICE_PREFS_STORAGE_KEY);
+    const parsedUnified = safeParseJsonObject(rawUnified);
+    if (parsedUnified && Object.keys(parsedUnified).length > 0) {
+      return {
+        prefs: normalizeDevicePrefs(parsedUnified, DEFAULT_DEVICE_PREFS),
+        exists: true,
+      };
+    }
+  } catch (e) {}
+
+  // One-time transparent migration from legacy scattered keys into single DEVICE_PREFS_STORAGE_KEY
+  try {
+    const [legacyTheme, legacyA11yRaw, legacyLangRes] = await Promise.all([
+      storage.getItem(LEGACY_THEME_STORAGE_KEY).catch(() => null),
+      storage.getItem(LEGACY_A11Y_STORAGE_KEY).catch(() => null),
+      typeof legacyLangReader === 'function'
+        ? Promise.resolve(legacyLangReader()).catch(() => null)
+        : Promise.resolve(null),
+    ]);
+    const legacyA11y = safeParseJsonObject(legacyA11yRaw);
+    const migratedPatch = {};
+    let hadLegacy = false;
+
+    if (legacyTheme && VALID_THEME_MODES.has(String(legacyTheme).trim().toLowerCase())) {
+      migratedPatch.theme_mode = String(legacyTheme).trim().toLowerCase();
+      hadLegacy = true;
+    }
+    if (legacyA11y && Object.keys(legacyA11y).length > 0) {
+      migratedPatch.accessibility = legacyA11y;
+      hadLegacy = true;
+    }
+    if (legacyLangRes && legacyLangRes.explicit && legacyLangRes.code) {
+      migratedPatch.language_code = String(legacyLangRes.code).trim().toLowerCase();
+      hadLegacy = true;
+    }
+
+    const normalized = normalizeDevicePrefs(migratedPatch, DEFAULT_DEVICE_PREFS);
+    if (hadLegacy && typeof storage.setItem === 'function') {
+      await storage.setItem(DEVICE_PREFS_STORAGE_KEY, JSON.stringify(normalized)).catch(() => {});
+    }
+    return { prefs: normalized, exists: hadLegacy };
+  } catch (e) {
+    return { prefs: normalizeDevicePrefs(DEFAULT_DEVICE_PREFS), exists: false };
+  }
+}
+
+export async function writeDevicePrefsPatchAsync(storage, patch = {}, currentFallback = null) {
+  let base = normalizeDevicePrefs(currentFallback || DEFAULT_DEVICE_PREFS, DEFAULT_DEVICE_PREFS);
+  if (storage && typeof storage.getItem === 'function') {
+    try {
+      const existingRaw = await storage.getItem(DEVICE_PREFS_STORAGE_KEY);
+      const existingObj = safeParseJsonObject(existingRaw);
+      if (existingObj) {
+        base = normalizeDevicePrefs(existingObj, base);
+      }
+    } catch (e) {}
+  }
+
+  const next = normalizeDevicePrefs(patch, base);
+  if (storage && typeof storage.setItem === 'function') {
+    try {
+      await storage.setItem(DEVICE_PREFS_STORAGE_KEY, JSON.stringify(next));
+    } catch (e) {}
+  }
+  return next;
+}
 
 export function getUserProgressStorageKey(userId) {
   const clean = String(userId || '').trim();
@@ -264,14 +512,198 @@ export function applyXpGainToState(prev, gainInput = 0, nowInput) {
   };
 }
 
+function normalizeRawMountainEntry(raw) {
+  const obj = safeParseJsonObject(raw);
+  if (!obj) return null;
+  const posStars = safeParseJsonObject(obj.posStars ?? obj.pos_stars) || {};
+  const posAccuracy = safeParseJsonObject(obj.posAccuracy ?? obj.pos_accuracy) || {};
+  const chapters = safeParseJsonObject(obj.chapters) || {};
+  const rawCompletedPos = Math.max(
+    Number(obj.completedPos) || 0,
+    Number(obj.completed_pos) || 0,
+    Number(obj.best_pos) || 0,
+    Number(obj.current_pos) || 0,
+    Number(obj.pos) || 0
+  );
+  const rawStars = Math.max(Number(obj.stars) || 0, Number(obj.star) || 0);
+  const bestTimeMs =
+    Number(obj.bestTimeMs ?? obj.best_time_ms) > 0
+      ? Number(obj.bestTimeMs ?? obj.best_time_ms)
+      : Number(obj.best_time_sec) > 0
+        ? Math.round(Number(obj.best_time_sec) * 1000)
+        : null;
+  const conqueredFlag = Boolean(
+    obj.conqueredAt ||
+    obj.conquered_at ||
+    obj.conquered === true ||
+    obj.completed === true ||
+    obj.summit_reached === true ||
+    Number(obj.summits) > 0 ||
+    obj.rewardClaimed === true ||
+    obj.reward_claimed === true
+  );
+  return {
+    completedPos: rawCompletedPos,
+    posStars,
+    posAccuracy,
+    stars: rawStars,
+    conqueredAt: obj.conqueredAt || obj.conquered_at || null,
+    bestTimeMs,
+    endlessWave: Math.max(Number(obj.endlessWave ?? obj.endless_wave) || 0, 0),
+    rewardClaimed: Boolean(obj.rewardClaimed ?? obj.reward_claimed),
+    conqueredFlag,
+    chapters,
+  };
+}
+
+function reconcileMountainEntryWithMeta(mid, mergedEntry) {
+  const meta = MOUNTAIN_BY_ID && MOUNTAIN_BY_ID[mid] ? MOUNTAIN_BY_ID[mid] : null;
+  const posStars = { ...(mergedEntry.posStars || {}) };
+  const posAccuracy = { ...(mergedEntry.posAccuracy || {}) };
+  const chapters = mergedEntry.chapters && typeof mergedEntry.chapters === 'object' ? mergedEntry.chapters : {};
+
+  let maxPosFromStars = 0;
+  Object.entries(posStars).forEach(([k, v]) => {
+    const pNum = Number(k) || 0;
+    if (pNum >= 1 && Number(v) >= 1 && pNum > maxPosFromStars) maxPosFromStars = pNum;
+  });
+
+  let maxPosFromChapters = 0;
+  Object.entries(chapters).forEach(([k, ch]) => {
+    const pNum = Number(k) || 0;
+    if (pNum < 1 || !ch || typeof ch !== 'object') return;
+    const steps = Array.isArray(ch.completedSteps) ? ch.completedSteps : [];
+    const bossDone = steps.includes('boss') || steps.length >= STEP_TYPES.length;
+    if (bossDone) {
+      if (pNum > maxPosFromChapters) maxPosFromChapters = pNum;
+      const bossStar = Math.max(Number(ch.stepStars?.boss) || 0, 1);
+      posStars[String(pNum)] = Math.max(Number(posStars[String(pNum)]) || 0, bossStar);
+      if (Number(ch.stepAccuracy?.boss) > 0) {
+        posAccuracy[String(pNum)] = Math.max(Number(posAccuracy[String(pNum)]) || 0, Number(ch.stepAccuracy.boss));
+      }
+    }
+  });
+
+  let completedPos = Math.max(Number(mergedEntry.completedPos) || 0, maxPosFromStars, maxPosFromChapters);
+  let stars = Math.max(Number(mergedEntry.stars) || 0, 0);
+  let conqueredAt = mergedEntry.conqueredAt || null;
+  let rewardClaimed = Boolean(mergedEntry.rewardClaimed);
+
+  if (meta && completedPos > 0) {
+    const fillLimit = Math.min(completedPos, meta.postCount);
+    for (let p = 1; p <= fillLimit; p += 1) {
+      const pk = String(p);
+      if ((Number(posStars[pk]) || 0) < 1) posStars[pk] = 1;
+    }
+  }
+
+  let allPostsCleared = false;
+  if (meta) {
+    allPostsCleared = completedPos >= meta.postCount;
+    if (!allPostsCleared) {
+      let everyPostHasStar = true;
+      for (let p = 1; p <= meta.postCount; p += 1) {
+        if ((Number(posStars[String(p)]) || 0) < 1) {
+          everyPostHasStar = false;
+          break;
+        }
+      }
+      if (everyPostHasStar) {
+        allPostsCleared = true;
+        completedPos = Math.max(completedPos, meta.postCount);
+      }
+    }
+  }
+
+  if (stars < 1 && (allPostsCleared || mergedEntry.conqueredFlag)) {
+    if (meta) {
+      let accSum = 0;
+      let accCount = 0;
+      for (let p = 1; p <= meta.postCount; p += 1) {
+        const pk = String(p);
+        const pAcc = Number(posAccuracy[pk]) || 0;
+        if (pAcc > 0) {
+          accSum += pAcc;
+          accCount += 1;
+        } else {
+          const pSt = Number(posStars[pk]) || 0;
+          if (pSt >= 3) { accSum += 95; accCount += 1; }
+          else if (pSt === 2) { accSum += 80; accCount += 1; }
+          else if (pSt === 1) { accSum += 65; accCount += 1; }
+        }
+      }
+      const avgAcc = accCount > 0 ? accSum / accCount : 65;
+      stars = Math.max(1, calcStars(avgAcc));
+      completedPos = Math.max(completedPos, meta.postCount);
+      for (let p = 1; p <= meta.postCount; p += 1) {
+        const pk = String(p);
+        if ((Number(posStars[pk]) || 0) < 1) posStars[pk] = 1;
+      }
+    } else {
+      stars = 1;
+    }
+  }
+
+  if (stars >= 1) {
+    rewardClaimed = true;
+    if (meta) {
+      completedPos = Math.max(completedPos, meta.postCount);
+    }
+  }
+
+  return {
+    completedPos,
+    posStars,
+    posAccuracy,
+    stars,
+    conqueredAt,
+    bestTimeMs: mergedEntry.bestTimeMs || null,
+    endlessWave: Math.max(Number(mergedEntry.endlessWave) || 0, 0),
+    rewardClaimed,
+    chapters,
+  };
+}
+
 export function extractMountainsBag(prog) {
-  if (!prog || typeof prog !== 'object') return {};
-  if (prog.mountains && typeof prog.mountains === 'object') return prog.mountains;
+  const obj = safeParseJsonObject(prog);
+  if (!obj) return {};
+  const nestedMtns =
+    safeParseJsonObject(obj.mountains) ||
+    safeParseJsonObject(obj.mountainExpeditionProgress?.mountains) ||
+    safeParseJsonObject(obj.mountain_expedition_progress?.mountains);
+  if (nestedMtns && Object.keys(nestedMtns).length > 0) return nestedMtns;
+  if (obj.mountains && typeof obj.mountains === 'object' && !Array.isArray(obj.mountains)) return obj.mountains;
+
   const flat = {};
-  Object.entries(prog).forEach(([k, v]) => {
-    if (k === 'unlockedRewards' || k === 'seenStories' || k === 'mountains' || k === 'schemaVersion') return;
-    if (v && typeof v === 'object' && ('completedPos' in v || 'stars' in v || 'posStars' in v || 'chapters' in v)) {
-      flat[k] = v;
+  Object.entries(obj).forEach(([k, v]) => {
+    if (
+      k === 'unlockedRewards' ||
+      k === 'seenStories' ||
+      k === 'mountains' ||
+      k === 'schemaVersion' ||
+      k === 'mikro' ||
+      k === 'makro' ||
+      k === 'akuntansi'
+    ) {
+      return;
+    }
+    const entryObj = safeParseJsonObject(v);
+    if (!entryObj) return;
+    if (
+      (MOUNTAIN_BY_ID && MOUNTAIN_BY_ID[k]) ||
+      'completedPos' in entryObj ||
+      'completed_pos' in entryObj ||
+      'stars' in entryObj ||
+      'posStars' in entryObj ||
+      'pos_stars' in entryObj ||
+      'chapters' in entryObj ||
+      'conqueredAt' in entryObj ||
+      'conquered_at' in entryObj ||
+      'conquered' in entryObj ||
+      'completed' in entryObj ||
+      'summit_reached' in entryObj
+    ) {
+      flat[k] = entryObj;
     }
   });
   return flat;
@@ -334,16 +766,17 @@ export function countExpeditionChapterSteps(prog) {
 }
 
 export function mergeExpeditionProgress(localProg, cloudProg) {
-  const a = localProg && typeof localProg === 'object' ? localProg : {};
-  const b = cloudProg && typeof cloudProg === 'object' ? cloudProg : {};
+  const a = safeParseJsonObject(localProg) || {};
+  const b = safeParseJsonObject(cloudProg) || {};
   const aMtns = extractMountainsBag(a);
   const bMtns = extractMountainsBag(b);
   const allMtnIds = new Set([...Object.keys(aMtns), ...Object.keys(bMtns)]);
   const mergedMtns = {};
+  const derivedRewards = [];
 
   allMtnIds.forEach((mid) => {
-    const am = aMtns[mid] && typeof aMtns[mid] === 'object' ? aMtns[mid] : null;
-    const bm = bMtns[mid] && typeof bMtns[mid] === 'object' ? bMtns[mid] : null;
+    const am = normalizeRawMountainEntry(aMtns[mid]);
+    const bm = normalizeRawMountainEntry(bMtns[mid]);
     if (!am && !bm) return;
     const left = am || {};
     const right = bm || {};
@@ -360,7 +793,7 @@ export function mergeExpeditionProgress(localProg, cloudProg) {
         ? Math.min(Number(left.bestTimeMs), Number(right.bestTimeMs))
         : Number(left.bestTimeMs || right.bestTimeMs) || null;
     const chapters = mergeMountainChapters(left.chapters, right.chapters);
-    mergedMtns[mid] = {
+    const reconciled = reconcileMountainEntryWithMeta(mid, {
       completedPos: Math.max(Number(left.completedPos) || 0, Number(right.completedPos) || 0),
       posStars,
       posAccuracy,
@@ -369,14 +802,21 @@ export function mergeExpeditionProgress(localProg, cloudProg) {
       bestTimeMs: bestTime,
       endlessWave: Math.max(Number(left.endlessWave) || 0, Number(right.endlessWave) || 0),
       rewardClaimed: Boolean(left.rewardClaimed || right.rewardClaimed),
+      conqueredFlag: Boolean(left.conqueredFlag || right.conqueredFlag),
       chapters,
-    };
+    });
+    mergedMtns[mid] = reconciled;
+    const meta = MOUNTAIN_BY_ID && MOUNTAIN_BY_ID[mid] ? MOUNTAIN_BY_ID[mid] : null;
+    if (reconciled.stars >= 1 && meta && meta.unlockAvatarRewardId) {
+      derivedRewards.push(meta.unlockAvatarRewardId);
+    }
   });
 
   const rewards = Array.from(
     new Set([
       ...(Array.isArray(a.unlockedRewards) ? a.unlockedRewards : []),
       ...(Array.isArray(b.unlockedRewards) ? b.unlockedRewards : []),
+      ...derivedRewards,
     ])
   );
   const aSeen = a.seenStories && typeof a.seenStories === 'object' ? a.seenStories : {};
@@ -401,17 +841,29 @@ export function mergeExpeditionProgress(localProg, cloudProg) {
 
 export function applyCompletedPostsToExpedition(expProg, completedPosts = []) {
   const base = mergeExpeditionProgress(expProg, null);
-  if (!Array.isArray(completedPosts) || !completedPosts.length) return base;
+  const tokens = safeParseJsonArray(completedPosts);
+  if (!tokens.length) return base;
   const mtns = { ...(base.mountains || {}) };
-  completedPosts.forEach((tok) => {
-    const parts = String(tok || '').split(':');
-    if (parts.length !== 2) return;
-    const mid = parts[0].trim();
-    const posNum = Number(parts[1]) || 0;
+  tokens.forEach((rawTok) => {
+    const cleanTok = String(rawTok || '').trim();
+    if (!cleanTok) return;
+    let mid = '';
+    let posNum = 0;
+    let markFullConquered = false;
+    if (cleanTok.includes(':')) {
+      const parts = cleanTok.split(':');
+      if (parts.length !== 2) return;
+      mid = parts[0].trim();
+      posNum = Number(parts[1]) || 0;
+    } else if (MOUNTAIN_BY_ID && MOUNTAIN_BY_ID[cleanTok]) {
+      mid = cleanTok;
+      posNum = Number(MOUNTAIN_BY_ID[cleanTok].postCount) || 3;
+      markFullConquered = true;
+    }
     if (!mid || posNum < 1) return;
     const cur =
       mtns[mid] && typeof mtns[mid] === 'object'
-        ? { ...mtns[mid], chapters: { ...(mtns[mid].chapters || {}) } }
+        ? { ...mtns[mid], posStars: { ...(mtns[mid].posStars || {}) }, chapters: { ...(mtns[mid].chapters || {}) } }
         : {
             completedPos: 0,
             posStars: {},
@@ -436,9 +888,509 @@ export function applyCompletedPostsToExpedition(expProg, completedPosts = []) {
         completedSteps: Array.from(new Set([...STEP_TYPES, ...(Array.isArray(prevCh.completedSteps) ? prevCh.completedSteps : [])])),
       };
     }
+    if (markFullConquered) {
+      cur.stars = Math.max(Number(cur.stars) || 0, 1);
+      cur.rewardClaimed = true;
+    }
     mtns[mid] = cur;
   });
-  return { ...base, schemaVersion: Math.max(SCHEMA_VERSION, Number(base.schemaVersion) || 0), mountains: mtns };
+  return mergeExpeditionProgress({ ...base, mountains: mtns }, null);
+}
+
+/**
+ * Fallback recovery for legacy mountain data (mountain_progress table rows,
+ * user_sync_state.completed_pos, user_sync_state.mountain_state) into 27-mountain progress.
+ */
+export function applyLegacyMountainsToExpedition(expProg, { mountainRows = [], legacyPosMaps = [], legacyTrailState = null } = {}) {
+  let merged = mergeExpeditionProgress(expProg, null);
+  const extraTokens = [];
+  const directExpMtns = {};
+
+  // 1. Direct 27-mountain rows inside legacy mountain_progress table
+  (Array.isArray(mountainRows) ? mountainRows : []).forEach((mr) => {
+    if (!mr || typeof mr !== 'object') return;
+    const tid = String(mr.trail_id || mr.mountain_id || '').trim();
+    if (!tid || !MOUNTAIN_BY_ID || !MOUNTAIN_BY_ID[tid]) return;
+    const meta = MOUNTAIN_BY_ID[tid];
+    const posVal = Math.max(Number(mr.best_pos) || 0, Number(mr.current_pos) || 0, mr.summit_reached ? meta.postCount : 0);
+    if (posVal <= 0 && !mr.summit_reached) return;
+    directExpMtns[tid] = {
+      completedPos: posVal,
+      stars: mr.summit_reached ? Math.max(Number(mr.stars) || 0, 1) : (Number(mr.stars) || 0),
+      bestTimeMs: Number(mr.best_time_sec) > 0 ? Math.round(Number(mr.best_time_sec) * 1000) : null,
+      summit_reached: Boolean(mr.summit_reached),
+      rewardClaimed: Boolean(mr.summit_reached),
+    };
+  });
+
+  // 2. completed_pos / mountain_state maps or token arrays
+  (Array.isArray(legacyPosMaps) ? legacyPosMaps : []).forEach((src) => {
+    if (!src) return;
+    if (Array.isArray(src)) {
+      src.forEach((tok) => extraTokens.push(tok));
+      return;
+    }
+    const obj = safeParseJsonObject(src);
+    if (!obj) return;
+    if (obj.mountains && typeof obj.mountains === 'object') {
+      merged = mergeExpeditionProgress(merged, obj);
+    }
+    Object.entries(obj).forEach(([k, v]) => {
+      if (MOUNTAIN_BY_ID && MOUNTAIN_BY_ID[k]) {
+        if (typeof v === 'number' && v > 0) {
+          directExpMtns[k] = { completedPos: v };
+        } else if (v === true) {
+          directExpMtns[k] = { completedPos: MOUNTAIN_BY_ID[k].postCount, stars: 1, rewardClaimed: true };
+        } else {
+          const entryObj = safeParseJsonObject(v);
+          if (entryObj) directExpMtns[k] = entryObj;
+        }
+      }
+    });
+  });
+
+  if (Object.keys(directExpMtns).length > 0) {
+    merged = mergeExpeditionProgress(merged, { mountains: directExpMtns });
+  }
+  if (extraTokens.length > 0) {
+    merged = applyCompletedPostsToExpedition(merged, extraTokens);
+  }
+
+  // 3. True legacy 3-trail fallback (mikro/makro/akuntansi) only when 27-mountain map has 0 conquered peaks
+  const existingMtns = merged.mountains && typeof merged.mountains === 'object' ? merged.mountains : {};
+  const existingConqueredCount = Object.values(existingMtns).filter((m) => Number(m?.stars) >= 1).length;
+  const existingPosCount = Object.values(existingMtns).reduce((acc, m) => acc + (Number(m?.completedPos) || 0), 0);
+
+  if (existingConqueredCount === 0 && existingPosCount === 0) {
+    const trailTotals = { mikro: { pos: 0, summits: 0 }, makro: { pos: 0, summits: 0 }, akuntansi: { pos: 0, summits: 0 } };
+    const ingestTrailMap = (mObj) => {
+      const parsed = safeParseJsonObject(mObj);
+      if (!parsed) return;
+      ['mikro', 'makro', 'akuntansi'].forEach((tid) => {
+        const t = safeParseJsonObject(parsed[tid]);
+        if (!t) return;
+        trailTotals[tid].pos = Math.max(trailTotals[tid].pos, Number(t.pos ?? t.current_pos ?? t.best_pos) || 0);
+        trailTotals[tid].summits = Math.max(trailTotals[tid].summits, Number(t.summits) || (t.summit_reached ? 1 : 0));
+      });
+    };
+    ingestTrailMap(legacyTrailState);
+    (Array.isArray(legacyPosMaps) ? legacyPosMaps : []).forEach(ingestTrailMap);
+    (Array.isArray(mountainRows) ? mountainRows : []).forEach((mr) => {
+      const tid = String(mr?.trail_id || '').trim();
+      if (!trailTotals[tid]) return;
+      trailTotals[tid].pos = Math.max(trailTotals[tid].pos, Number(mr.best_pos ?? mr.current_pos) || 0);
+      trailTotals[tid].summits = Math.max(trailTotals[tid].summits, mr.summit_reached ? 1 : 0);
+    });
+
+    const totalLegacySummits = trailTotals.mikro.summits + trailTotals.makro.summits + trailTotals.akuntansi.summits;
+    const totalLegacyPos = trailTotals.mikro.pos + trailTotals.makro.pos + trailTotals.akuntansi.pos;
+    if (totalLegacySummits > 0 || totalLegacyPos > 0) {
+      const earthMountains = MOUNTAINS.filter((m) => !m.isSecret);
+      const fallbackMtns = {};
+      if (totalLegacySummits > 0) {
+        const count = Math.min(earthMountains.length, totalLegacySummits);
+        for (let i = 0; i < count; i += 1) {
+          const m = earthMountains[i];
+          fallbackMtns[m.id] = {
+            completedPos: m.postCount,
+            stars: 1,
+            rewardClaimed: true,
+          };
+        }
+      } else if (totalLegacyPos > 0 && earthMountains.length > 0) {
+        const firstM = earthMountains[0];
+        fallbackMtns[firstM.id] = {
+          completedPos: Math.min(Math.max(1, firstM.postCount - 1), totalLegacyPos),
+          stars: 0,
+        };
+      }
+      merged = mergeExpeditionProgress(merged, { mountains: fallbackMtns });
+    }
+  }
+
+  return merged;
+}
+
+export function resolveEntrySeasonXp(entry) {
+  if (!entry || typeof entry !== 'object') return 0;
+  if (entry.seasonXp !== undefined && entry.seasonXp !== null) {
+    return Math.max(0, Math.floor(Number(entry.seasonXp) || 0));
+  }
+  if (entry.season_xp !== undefined && entry.season_xp !== null) {
+    return Math.max(0, Math.floor(Number(entry.season_xp) || 0));
+  }
+  const fallbackTotal = Math.max(0, Math.floor(Number(entry.xp_total ?? entry.xp) || 0));
+  return Math.min(fallbackTotal, SEASON_CONFIG.legacyMigrationCapXp);
+}
+
+/**
+ * Canonical deterministic leaderboard tie-break shared across SyncStateContext,
+ * LeaderboardScreen, ProfileScreen, and LeagueBadgesSection:
+ * 1. seasonXp DESC
+ * 2. xp_total DESC
+ * 3. streak DESC
+ * 4. full_name / name ASC (matches Supabase get_leaderboard_public)
+ * 5. id ASC (total order)
+ */
+export function compareLeaderboardEntries(a, b) {
+  const aSeason = resolveEntrySeasonXp(a);
+  const bSeason = resolveEntrySeasonXp(b);
+  if (bSeason !== aSeason) return bSeason - aSeason;
+
+  const aTotal = Math.max(0, Math.floor(Number(a?.xp_total ?? a?.xp) || 0));
+  const bTotal = Math.max(0, Math.floor(Number(b?.xp_total ?? b?.xp) || 0));
+  if (bTotal !== aTotal) return bTotal - aTotal;
+
+  const aStreak = Math.max(0, Math.floor(Number(a?.streak ?? a?.streak_days) || 0));
+  const bStreak = Math.max(0, Math.floor(Number(b?.streak ?? b?.streak_days) || 0));
+  if (bStreak !== aStreak) return bStreak - aStreak;
+
+  const aName = String(a?.name || a?.full_name || '').trim().toLowerCase();
+  const bName = String(b?.name || b?.full_name || '').trim().toLowerCase();
+  if (aName !== bName) return aName.localeCompare(bName, 'id');
+
+  return String(a?.id || '').localeCompare(String(b?.id || ''));
+}
+
+/**
+ * Safe Live-Override merge for own leaderboard row:
+ * NEVER overwrites higher cloud XP (e.g. 9.335) with lower/0 local XP.
+ */
+export function mergeOwnLeaderboardEntry(cloudEntry, localEntry) {
+  const c = cloudEntry && typeof cloudEntry === 'object' ? cloudEntry : null;
+  const l = localEntry && typeof localEntry === 'object' ? localEntry : {};
+
+  const cloudTotalXp = c ? Math.max(0, Math.floor(Number(c.xp_total ?? c.xp) || 0)) : 0;
+  const localTotalXp = Math.max(0, Math.floor(Number(l.xp_total ?? l.xp) || 0));
+  const mergedTotalXp = Math.max(cloudTotalXp, localTotalXp);
+
+  const cloudSeasonXp = c ? resolveEntrySeasonXp(c) : 0;
+  const localSeasonXp = resolveEntrySeasonXp(l);
+  const mergedSeasonXp = Math.max(cloudSeasonXp, localSeasonXp);
+
+  const cloudStreak = c ? Math.max(0, Math.floor(Number(c.streak ?? c.streak_days) || 0)) : 0;
+  const localStreak = Math.max(0, Math.floor(Number(l.streak ?? l.streak_days) || 0));
+  const mergedStreak = Math.max(cloudStreak, localStreak);
+
+  return {
+    ...(c || {}),
+    ...l,
+    id: l.id || c?.id || 'me-local',
+    name: l.name || c?.name || c?.full_name || 'Pendaki',
+    school: l.school || c?.school || 'SMA Indonesia',
+    xp: mergedTotalXp,
+    xp_total: mergedTotalXp,
+    seasonXp: mergedSeasonXp,
+    season_xp: mergedSeasonXp,
+    streak: mergedStreak,
+    streak_days: mergedStreak,
+    leagueTier: getTierBySeasonXp(mergedSeasonXp).id,
+    cloudXp: cloudTotalXp,
+    cloudSeasonXp,
+    isMe: true,
+  };
+}
+
+export function buildRankedLeaderboard(cloudBoard = [], localUser = {}, { grade = 11, myTotalXp = null, mySeasonXp = null } = {}) {
+  const myId = String(localUser?.id || '').trim();
+  const myEmail = String(localUser?.email || '').trim().toLowerCase();
+  const safeLocalTotal = Math.max(
+    0,
+    Math.floor(Number(myTotalXp !== null && myTotalXp !== undefined ? myTotalXp : (localUser?.xp_total ?? localUser?.xp)) || 0)
+  );
+  const safeLocalSeason = Math.max(
+    0,
+    Math.floor(Number(mySeasonXp !== null && mySeasonXp !== undefined ? mySeasonXp : (localUser?.seasonXp ?? localUser?.season_xp)) || 0)
+  );
+  const safeLocalStreak = Math.max(0, Math.floor(Number(localUser?.streak ?? localUser?.streak_days) || 0));
+
+  const isOwnEntry = (entry) => {
+    if (!entry) return false;
+    if (myId && entry.id && String(entry.id) === myId) return true;
+    if (myEmail && entry.email && String(entry.email).trim().toLowerCase() === myEmail) return true;
+    return false;
+  };
+
+  const localOwnEntry = {
+    ...localUser,
+    id: myId || 'me-local',
+    name: localUser?.name || localUser?.full_name || 'Pendaki',
+    school: localUser?.school || 'SMA Indonesia',
+    xp: safeLocalTotal,
+    xp_total: safeLocalTotal,
+    seasonXp: safeLocalSeason,
+    season_xp: safeLocalSeason,
+    streak: safeLocalStreak,
+    grade: Number(grade) || Number(localUser?.kelas || localUser?.grade) || 11,
+    isMe: true,
+    userObj: localUser,
+  };
+
+  const gradePeers = (Array.isArray(cloudBoard) ? cloudBoard : [])
+    .filter((entry) => entry && (isOwnEntry(entry) || !entry.grade || Number(entry.grade || entry.kelas) === Number(grade)))
+    .map((entry) => ({
+      ...entry,
+      seasonXp: resolveEntrySeasonXp(entry),
+      season_xp: resolveEntrySeasonXp(entry),
+      xp: Math.max(0, Math.floor(Number(entry.xp_total ?? entry.xp) || 0)),
+      xp_total: Math.max(0, Math.floor(Number(entry.xp_total ?? entry.xp) || 0)),
+      streak: Math.max(0, Math.floor(Number(entry.streak ?? entry.streak_days) || 0)),
+      isMe: false,
+      userObj: entry,
+    }));
+
+  const hasMe = gradePeers.some(isOwnEntry);
+  const merged = hasMe
+    ? gradePeers.map((entry) => (isOwnEntry(entry) ? mergeOwnLeaderboardEntry(entry, localOwnEntry) : entry))
+    : [localOwnEntry, ...gradePeers];
+
+  const sorted = merged
+    .slice()
+    .sort(compareLeaderboardEntries)
+    .map((item, idx) => ({ ...item, rank: idx + 1 }));
+
+  const myRow = sorted.find((item) => item.isMe) || { ...localOwnEntry, rank: 1 };
+  return {
+    list: sorted,
+    myEntry: myRow,
+    myRank: myRow.rank || 1,
+    effectiveMyTotalXp: Math.max(safeLocalTotal, Number(myRow.xp_total ?? myRow.xp) || 0),
+    effectiveMySeasonXp: Math.max(safeLocalSeason, resolveEntrySeasonXp(myRow)),
+  };
+}
+
+/**
+ * Pure cloud progress extractor across public.profiles, public.user_sync_state,
+ * mountain_progress, and local fallback. Always picks highest valid XP/SeasonXP/Streak/Mountains
+ * and NEVER touches local device preferences.
+ */
+export function resolveHighestCloudSnapshot({
+  profList = [],
+  ussList = [],
+  mountainRows = [],
+  userProgressRow = null,
+  localBase = null,
+  nowInput = undefined,
+} = {}) {
+  const safeProfs = Array.isArray(profList) ? profList.filter((r) => r && typeof r === 'object') : [];
+  const safeUss = Array.isArray(ussList) ? ussList.filter((r) => r && typeof r === 'object') : [];
+  const curSeasonNow = getCurrentSeasonInfo(nowInput);
+
+  const xpCandidates = [0];
+  const streakCandidates = [0];
+  const seasonCandidates = [];
+  const completedPostTokens = [];
+  const legacyPosMaps = [];
+
+  const pushSeasonCand = (id, xp, history) => {
+    const cleanId = String(id || '').trim();
+    const numXp = Math.max(0, Math.floor(Number(xp) || 0));
+    if (cleanId) {
+      seasonCandidates.push({
+        id: cleanId,
+        xp: numXp,
+        history: Array.isArray(history) ? history : [],
+      });
+    }
+    if (numXp > 0) xpCandidates.push(numXp);
+  };
+
+  let remoteExpMerged = {
+    schemaVersion: SCHEMA_VERSION,
+    mountains: {},
+    unlockedRewards: [],
+    seenStories: { levels: [], summits: [] },
+  };
+
+  safeProfs.forEach((p) => {
+    const pJson = safeParseJsonObject(p.prefs_json) || {};
+    const pPrefs = safeParseJsonObject(p.preferences) || {};
+    const cs1 = safeParseJsonObject(pJson.canonicalSync) || {};
+    const cs2 = safeParseJsonObject(pPrefs.canonicalSync) || {};
+    const lib1 = safeParseJsonObject(pJson.learningLib) || {};
+    const lib2 = safeParseJsonObject(pPrefs.learningLib) || {};
+
+    xpCandidates.push(
+      Number(p.xp_total) || 0,
+      Number(p.xp) || 0,
+      Number(p.season_xp) || 0,
+      Number(cs1.xp) || 0,
+      Number(cs1.xp_total) || 0,
+      Number(cs2.xp) || 0,
+      Number(cs2.xp_total) || 0,
+      Number(pPrefs.xp) || 0,
+      Number(pPrefs.xp_total) || 0
+    );
+    streakCandidates.push(
+      Number(p.streak_days) || 0,
+      Number(p.streak) || 0,
+      Number(cs1.streak) || 0,
+      Number(cs2.streak) || 0
+    );
+
+    pushSeasonCand(p.current_season_id, p.season_xp, p.season_history);
+    if (pPrefs.season && typeof pPrefs.season === 'object') {
+      pushSeasonCand(pPrefs.season.currentId, pPrefs.season.seasonXp, pPrefs.season.history);
+    }
+    pushSeasonCand(cs1.current_season_id, cs1.season_xp, cs1.season_history);
+    pushSeasonCand(cs2.current_season_id, cs2.season_xp, cs2.season_history);
+
+    [
+      p.mountain_expedition_progress,
+      lib1.mountainExpeditionProgress,
+      lib2.mountainExpeditionProgress,
+      cs1.mountain_expedition_progress,
+      cs1.mountainExpeditionProgress,
+      cs2.mountain_expedition_progress,
+      cs2.mountainExpeditionProgress,
+      pPrefs.mountainExpeditionProgress,
+      pPrefs.mountain_expedition_progress,
+    ].forEach((cand) => {
+      if (cand) remoteExpMerged = mergeExpeditionProgress(remoteExpMerged, cand);
+    });
+
+    [
+      p.completed_posts,
+      cs1.completed_posts,
+      cs2.completed_posts,
+      pPrefs.completed_posts,
+    ].forEach((arr) => {
+      safeParseJsonArray(arr).forEach((t) => completedPostTokens.push(t));
+    });
+  });
+
+  safeUss.forEach((u) => {
+    const study = safeParseJsonObject(u.study_state) || {};
+    const cs = safeParseJsonObject(study.canonicalSync) || {};
+    const uPrefs = safeParseJsonObject(u.preferences) || {};
+    const studyUser = safeParseJsonObject(study.user) || {};
+
+    xpCandidates.push(
+      Number(u.xp_total) || 0,
+      Number(u.xp) || 0,
+      Number(u.season_xp) || 0,
+      Number(cs.xp) || 0,
+      Number(cs.xp_total) || 0,
+      Number(study.xp) || 0,
+      Number(study.xp_total) || 0,
+      Number(studyUser.xp) || 0,
+      Number(studyUser.xp_total) || 0
+    );
+    streakCandidates.push(
+      Number(u.streak_days) || 0,
+      Number(u.streak) || 0,
+      Number(cs.streak) || 0
+    );
+
+    pushSeasonCand(u.current_season_id, u.season_xp, u.season_history);
+    if (study.season && typeof study.season === 'object') {
+      pushSeasonCand(study.season.currentId, study.season.seasonXp, study.season.history);
+    }
+    pushSeasonCand(cs.current_season_id, cs.season_xp, cs.season_history);
+    if (uPrefs.season && typeof uPrefs.season === 'object') {
+      pushSeasonCand(uPrefs.season.currentId, uPrefs.season.seasonXp, uPrefs.season.history);
+    }
+
+    [
+      u.mountain_expedition_progress,
+      study.mountainExpeditionProgress,
+      study.mountain_expedition_progress,
+      cs.mountain_expedition_progress,
+      cs.mountainExpeditionProgress,
+      uPrefs.mountainExpeditionProgress,
+      uPrefs.mountain_expedition_progress,
+    ].forEach((cand) => {
+      if (cand) remoteExpMerged = mergeExpeditionProgress(remoteExpMerged, cand);
+    });
+
+    if (u.completed_pos) legacyPosMaps.push(u.completed_pos);
+    if (u.mountain_state) legacyPosMaps.push(u.mountain_state);
+
+    [
+      u.completed_posts,
+      study.completed_posts,
+      cs.completed_posts,
+      uPrefs.completed_posts,
+    ].forEach((arr) => {
+      safeParseJsonArray(arr).forEach((t) => completedPostTokens.push(t));
+    });
+  });
+
+  if (userProgressRow && typeof userProgressRow === 'object') {
+    xpCandidates.push(Number(userProgressRow.xp_total) || 0, Number(userProgressRow.xp) || 0);
+  }
+
+  remoteExpMerged = applyCompletedPostsToExpedition(remoteExpMerged, completedPostTokens);
+  remoteExpMerged = applyLegacyMountainsToExpedition(remoteExpMerged, {
+    mountainRows,
+    legacyPosMaps,
+    legacyTrailState: localBase?.mountain || null,
+  });
+
+  const cloudXP = Math.max(0, ...xpCandidates.map((n) => (Number.isFinite(n) ? Math.floor(n) : 0)));
+  const cloudStreak = Math.max(0, ...streakCandidates.map((n) => (Number.isFinite(n) ? Math.floor(n) : 0)));
+
+  const localTotalXp = Math.max(
+    0,
+    Math.floor(Number(localBase?.user?.xp_total) || 0),
+    Math.floor(Number(localBase?.user?.xp) || 0)
+  );
+  const finalXP = Math.max(cloudXP, localTotalXp);
+
+  const mergedSeasonHistory = seasonCandidates.reduce(
+    (acc, c) => mergeSeasonHistories(acc, c.history),
+    mergeSeasonHistories(localBase?.season?.history, [])
+  );
+  const sameSeasonCloud = seasonCandidates.filter((c) => c.id === curSeasonNow.id);
+  const olderSeasonCloud = seasonCandidates.filter((c) => c.id && c.id !== curSeasonNow.id);
+  const localCurSeasonId = localBase?.season && typeof localBase.season.currentId === 'string'
+    ? localBase.season.currentId.trim()
+    : '';
+  const localSeasonXp = Math.max(0, Math.floor(Number(localBase?.season?.seasonXp ?? localBase?.user?.seasonXp) || 0));
+  const maxCloudSameSeasonXp = sameSeasonCloud.length ? Math.max(...sameSeasonCloud.map((c) => c.xp)) : -1;
+
+  let nextSeasonDraft = localBase?.season && typeof localBase.season === 'object' ? { ...localBase.season } : null;
+  if (sameSeasonCloud.length) {
+    let resolvedSeasonXp = localCurSeasonId === curSeasonNow.id
+      ? Math.max(localSeasonXp, maxCloudSameSeasonXp)
+      : maxCloudSameSeasonXp;
+    // Recover Season 1 XP when legacy/stale zero season_xp column exists alongside non-zero total XP and no prior season history
+    if (resolvedSeasonXp === 0 && finalXP > 0 && mergedSeasonHistory.length === 0) {
+      resolvedSeasonXp = Math.min(finalXP, SEASON_CONFIG.legacyMigrationCapXp);
+    }
+    nextSeasonDraft = {
+      ...(nextSeasonDraft || {}),
+      currentId: curSeasonNow.id,
+      seasonNumber: curSeasonNow.number,
+      seasonXp: resolvedSeasonXp,
+      history: mergedSeasonHistory,
+      pendingResetNotice: nextSeasonDraft?.pendingResetNotice || null,
+    };
+  } else if (olderSeasonCloud.length && !mergedSeasonHistory.some((h) => h.seasonId === olderSeasonCloud[0].id)) {
+    const topOld = [...olderSeasonCloud].sort((a, b) => b.xp - a.xp)[0];
+    nextSeasonDraft = {
+      ...(nextSeasonDraft || {}),
+      currentId: topOld.id,
+      seasonXp: topOld.xp,
+      history: mergedSeasonHistory,
+      pendingResetNotice: nextSeasonDraft?.pendingResetNotice || null,
+    };
+  } else if (!seasonCandidates.length && localSeasonXp === 0 && finalXP > 0) {
+    nextSeasonDraft = null;
+  } else if (nextSeasonDraft) {
+    nextSeasonDraft.history = mergedSeasonHistory;
+  }
+
+  return {
+    cloudXP,
+    finalXP,
+    cloudStreak,
+    remoteExpMerged,
+    completedPostTokens: Array.from(new Set(completedPostTokens.map((t) => String(t || '').trim()).filter(Boolean))),
+    seasonCandidates,
+    maxCloudSameSeasonXp,
+    nextSeasonDraft,
+  };
 }
 
 function stableSortedEntries(obj) {

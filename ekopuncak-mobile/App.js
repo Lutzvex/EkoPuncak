@@ -82,7 +82,7 @@ function createLegacyBridge(targetScreen, buildParams) {
 
 const LegacyGunungBridge = createLegacyBridge('MainTabs', (p) => ({
   screen: 'Belajar',
-  params: { ...p, initialSegment: 'gunung', nonce: Date.now() },
+  params: { ...p, initialSegment: 'gunung', openActiveMountain: true, nonce: Date.now() },
 }));
 const LegacyMaterialsBridge = createLegacyBridge('MainTabs', (p) => ({
   screen: 'Belajar',
@@ -121,27 +121,115 @@ function SolunaTabPlaceholder({ navigation }) {
 const isOAuthCallbackUrl = (url) =>
   typeof url === 'string' && /^ekopuncak:\/\/auth-callback(?:[/?#]|$)/i.test(url.trim());
 
+function parseEkoPuncakDeepLink(rawUrl) {
+  if (typeof rawUrl !== 'string') return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed || isOAuthCallbackUrl(trimmed)) return null;
+  if (!/^ekopuncak:\/\//i.test(trimmed)) return null;
+
+  const withoutScheme = trimmed.replace(/^ekopuncak:\/\//i, '');
+  const [pathPartRaw, queryPartRaw = ''] = withoutScheme.split('?');
+  const pathPart = String(pathPartRaw || '').replace(/^\/+|\/+$/g, '').toLowerCase();
+  const hostSeg = pathPart.split('/')[0] || '';
+  const queryParams = {};
+  if (queryPartRaw) {
+    queryPartRaw.split('&').forEach((pair) => {
+      if (!pair) return;
+      const [k, v = ''] = pair.split('=');
+      if (!k) return;
+      try {
+        queryParams[decodeURIComponent(k)] = decodeURIComponent(v);
+      } catch (e) {
+        queryParams[k] = v;
+      }
+    });
+  }
+
+  const nonce = Date.now();
+  if (hostSeg === 'mountain' || hostSeg === 'gunung') {
+    return {
+      route: 'MainTabs',
+      params: {
+        screen: 'Belajar',
+        params: {
+          initialSegment: 'gunung',
+          openActiveMountain: queryParams.autoOpen !== '0',
+          mountainId: queryParams.mountainId || undefined,
+          source: queryParams.source || 'widget',
+          nonce,
+        },
+      },
+    };
+  }
+  if (hostSeg === 'question-bank' || hostSeg === 'hots' || hostSeg === 'banksoal') {
+    return {
+      route: 'MainTabs',
+      params: {
+        screen: 'Belajar',
+        params: { initialSegment: 'hots', source: queryParams.source || 'widget', nonce },
+      },
+    };
+  }
+  if (hostSeg === 'materials' || hostSeg === 'materi') {
+    return {
+      route: 'MainTabs',
+      params: {
+        screen: 'Belajar',
+        params: { initialSegment: 'materi', source: queryParams.source || 'widget', nonce },
+      },
+    };
+  }
+  if (hostSeg === 'study' || hostSeg === 'belajar') {
+    return {
+      route: 'MainTabs',
+      params: {
+        screen: 'Belajar',
+        params: {
+          initialSegment: queryParams.segment || 'gunung',
+          openActiveMountain: queryParams.autoOpen === '1',
+          nonce,
+        },
+      },
+    };
+  }
+  if (hostSeg === 'dashboard' || hostSeg === 'beranda' || !hostSeg) {
+    return { route: 'MainTabs', params: { screen: 'Beranda' } };
+  }
+  if (hostSeg === 'room' || hostSeg === 'study-room') {
+    return { route: 'MainTabs', params: { screen: 'Ruang' } };
+  }
+  if (hostSeg === 'profile' || hostSeg === 'profil') {
+    return { route: 'MainTabs', params: { screen: 'Profil' } };
+  }
+  if (hostSeg === 'tutor') {
+    return { route: 'EkoTutor', params: { nonce } };
+  }
+  if (hostSeg === 'soluna') {
+    return { route: 'Soluna', params: { topic: queryParams.topic || '', mode: queryParams.mode || '' } };
+  }
+  if (hostSeg === 'leaderboard' || hostSeg === 'liga') {
+    return { route: 'Leaderboard', params: { initialTab: 'league', nonce } };
+  }
+  if (hostSeg === 'settings') {
+    return { route: 'Settings', params: { nonce } };
+  }
+  return {
+    route: 'MainTabs',
+    params: {
+      screen: 'Belajar',
+      params: { initialSegment: 'gunung', openActiveMountain: true, source: 'widget', nonce },
+    },
+  };
+}
+
 const NAV_LINKING = {
   prefixes: ['ekopuncak://'],
   async getInitialURL() {
-    try {
-      const url = await Linking.getInitialURL();
-      if (!url || isOAuthCallbackUrl(url)) return null;
-      return url;
-    } catch (e) {
-      return null;
-    }
+    // Ditangani terpusat oleh queue deep link RootNavigator agar cold-start dari widget tidak pernah hilang saat booting
+    return null;
   },
-  subscribe(listener) {
-    const sub = Linking.addEventListener('url', ({ url }) => {
-      if (!url || isOAuthCallbackUrl(url)) return;
-      listener(url);
-    });
-    return () => {
-      try {
-        sub?.remove?.();
-      } catch (e) {}
-    };
+  subscribe() {
+    return () => {};
   },
   config: {
     screens: {
@@ -303,9 +391,68 @@ function RootNavigator() {
   const { theme, languageCode, setThemeMode, syncLanguageFromCloud, updateAccessibility, t } = useTheme();
   const [rankUpInfo, setRankUpInfo] = useState(null);
   const [widgetPromptOpen, setWidgetPromptOpen] = useState(false);
+  const [navReady, setNavReady] = useState(false);
+  const [pendingDeepLinkTick, setPendingDeepLinkTick] = useState(0);
+  const pendingDeepLinkUrlRef = useRef(null);
+  const lastHandledDeepLinkRef = useRef({ url: '', at: 0 });
   const prevLeagueRef = useRef(null);
   const widgetPromptCheckedRef = useRef(false);
   const splashHiddenRef = useRef(false);
+
+  // Tangkap deep link Widget Android (cold-start & warm-start) sejak awal sebelum booting selesai
+  useEffect(() => {
+    let active = true;
+    const enqueueUrl = (rawUrl) => {
+      if (!active || typeof rawUrl !== 'string') return;
+      const clean = rawUrl.trim();
+      if (!clean || isOAuthCallbackUrl(clean) || !/^ekopuncak:\/\//i.test(clean)) return;
+      const now = Date.now();
+      if (
+        lastHandledDeepLinkRef.current.url === clean &&
+        now - lastHandledDeepLinkRef.current.at < 700
+      ) {
+        return;
+      }
+      pendingDeepLinkUrlRef.current = clean;
+      setPendingDeepLinkTick((n) => n + 1);
+    };
+
+    Linking.getInitialURL()
+      .then((initialUrl) => {
+        if (initialUrl) enqueueUrl(initialUrl);
+      })
+      .catch(() => {});
+
+    const sub = Linking.addEventListener('url', ({ url }) => {
+      if (url) enqueueUrl(url);
+    });
+
+    return () => {
+      active = false;
+      try {
+        sub?.remove?.();
+      } catch (e) {}
+    };
+  }, []);
+
+  // Eksekusi deep link tertunda segera setelah sesi pengguna & NavigationContainer siap
+  useEffect(() => {
+    const queuedUrl = pendingDeepLinkUrlRef.current;
+    if (!queuedUrl || booting || !navReady || !state?.user?.id || !navigationRef.isReady()) {
+      return;
+    }
+    if (state?.user?.role === 'teacher') {
+      pendingDeepLinkUrlRef.current = null;
+      return;
+    }
+    const target = parseEkoPuncakDeepLink(queuedUrl);
+    pendingDeepLinkUrlRef.current = null;
+    if (!target) return;
+    lastHandledDeepLinkRef.current = { url: queuedUrl, at: Date.now() };
+    try {
+      navigationRef.navigate(target.route, target.params);
+    } catch (e) {}
+  }, [booting, navReady, pendingDeepLinkTick, state?.user?.id, state?.user?.role]);
 
   const hideNativeSplashOnce = useCallback(() => {
     if (splashHiddenRef.current) return;
@@ -451,7 +598,12 @@ function RootNavigator() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <StatusBar style={theme.statusBarStyle} />
-      <NavigationContainer ref={navigationRef} linking={NAV_LINKING} theme={navTheme}>
+      <NavigationContainer
+        ref={navigationRef}
+        linking={NAV_LINKING}
+        theme={navTheme}
+        onReady={() => setNavReady(true)}
+      >
         <Stack.Navigator
           screenOptions={{
             headerShown: false,

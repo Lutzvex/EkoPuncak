@@ -2,7 +2,8 @@
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const PROMPTED_KEY = 'ekopuncak_notif_prompted_v1';
+export const NOTIF_PROMPT_HANDLED_KEY = 'ekopuncak_notif_prompt_handled';
+const LEGACY_PROMPTED_KEY = 'ekopuncak_notif_prompted_v1';
 const STREAK_ID_KEY = 'ekopuncak_notif_streak_id';
 const QUEST_ID_KEY = 'ekopuncak_notif_quest_id';
 
@@ -79,13 +80,14 @@ export async function getNotificationPermissionStatus() {
 
 export async function requestNotificationPermissions() {
   try {
+    // Android 13+ (API 33+): buat Notification Channel terlebih dahulu agar prompt izin OS tampil konsisten
     await ensureNotificationChannelAsync();
     const Notifications = getNotifications();
     if (!Notifications || typeof Notifications.requestPermissionsAsync !== 'function') {
       return { granted: false, status: 'unavailable', canAskAgain: false };
     }
     const existing = await Notifications.getPermissionsAsync();
-    if (existing?.granted || existing?.status === 'granted') {
+    if (existing?.status === 'granted') {
       return { granted: true, status: 'granted', canAskAgain: true };
     }
     const res = await Notifications.requestPermissionsAsync({
@@ -96,7 +98,7 @@ export async function requestNotificationPermissions() {
       },
     });
     const status = res?.status || 'denied';
-    const granted = Boolean(res?.granted || status === 'granted');
+    const granted = status === 'granted';
     const canAskAgain = res?.canAskAgain !== false;
     return { granted, status, canAskAgain };
   } catch (e) {
@@ -104,10 +106,22 @@ export async function requestNotificationPermissions() {
   }
 }
 
+export async function isNotifPromptHandledAsync() {
+  try {
+    const [handled, legacy] = await Promise.all([
+      AsyncStorage.getItem(NOTIF_PROMPT_HANDLED_KEY),
+      AsyncStorage.getItem(LEGACY_PROMPTED_KEY),
+    ]);
+    return handled === '1' || handled === 'true' || legacy === '1';
+  } catch (e) {
+    return false;
+  }
+}
+
 export async function shouldShowInitialNotifPrompt() {
   try {
-    const done = await AsyncStorage.getItem(PROMPTED_KEY);
-    if (done === '1') return false;
+    const handled = await isNotifPromptHandledAsync();
+    if (handled) return false;
     const status = await getNotificationPermissionStatus();
     return status !== 'granted';
   } catch (e) {
@@ -117,7 +131,10 @@ export async function shouldShowInitialNotifPrompt() {
 
 export async function markInitialNotifPromptShown() {
   try {
-    await AsyncStorage.setItem(PROMPTED_KEY, '1');
+    await Promise.all([
+      AsyncStorage.setItem(NOTIF_PROMPT_HANDLED_KEY, '1'),
+      AsyncStorage.setItem(LEGACY_PROMPTED_KEY, '1'),
+    ]);
   } catch (e) {}
 }
 

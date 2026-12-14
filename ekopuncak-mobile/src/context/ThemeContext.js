@@ -1,6 +1,7 @@
 // Global Theme, Accessibility & 0ms Static i18n Context
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, StyleSheet, useColorScheme, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DARK_THEME_COLORS, getThemeColors, LIGHT_THEME_COLORS } from '../theme/tokens';
 import { setHapticPreferences } from '../utils/haptics';
@@ -17,9 +18,13 @@ import {
   writeCanonicalLangAsync,
 } from '../i18n/translations';
 import { I18nProvider, T } from '../i18n/LiveTranslatorContext';
-
-const THEME_STORAGE_KEY = 'ekopuncak_theme_mode';
-const A11Y_STORAGE_KEY = 'ekopuncak_accessibility';
+import {
+  DEFAULT_DEVICE_PREFS,
+  DEVICE_PREFS_STORAGE_KEY,
+  normalizeDevicePrefs,
+  readDevicePrefsAsync,
+  writeDevicePrefsPatchAsync,
+} from '../utils/syncLogic';
 
 export const LIGHT_PALETTE = LIGHT_THEME_COLORS;
 
@@ -35,14 +40,16 @@ const ThemeContext = createContext(null);
 
 export function ThemeProvider({ children }) {
   const systemScheme = useColorScheme();
-  const [themeMode, setThemeModeState] = useState('light');
-  const [languageCode, setLanguageCodeState] = useState('id');
-  const [accessibility, setAccessibilityState] = useState({
-    textSize: 'normal',
-    highContrast: false,
-    reduceMotion: false,
-  });
+  const insets = useSafeAreaInsets();
+  const toastBottomOffset = Math.max(0, Number(insets?.bottom) || 0) + 88;
+  const [devicePrefs, setDevicePrefsState] = useState(() => normalizeDevicePrefs(DEFAULT_DEVICE_PREFS));
+  const [themeMode, setThemeModeState] = useState(DEFAULT_DEVICE_PREFS.theme_mode);
+  const [languageCode, setLanguageCodeState] = useState(DEFAULT_DEVICE_PREFS.language_code);
+  const [accessibility, setAccessibilityState] = useState(() => ({ ...DEFAULT_DEVICE_PREFS.accessibility }));
   const [systemReduceMotion, setSystemReduceMotion] = useState(false);
+
+  const devicePrefsRef = useRef(normalizeDevicePrefs(DEFAULT_DEVICE_PREFS));
+  const devicePrefsLoadedRef = useRef(false);
 
   useEffect(() => {
     let mounted = true;
@@ -65,30 +72,33 @@ export function ThemeProvider({ children }) {
   const toastAnim = useRef(new Animated.Value(0)).current;
   const toastTimerRef = useRef(null);
 
+  // Cold start: baca 1 key preferensi perangkat lokal (DEVICE_PREFS_STORAGE_KEY) lebih dulu
   useEffect(() => {
+    let mounted = true;
     (async () => {
       try {
-        const [savedTheme, langState, savedA11y] = await Promise.all([
-          AsyncStorage.getItem(THEME_STORAGE_KEY),
-          readCanonicalLangAsync(AsyncStorage),
-          AsyncStorage.getItem(A11Y_STORAGE_KEY),
-        ]);
-        if (savedTheme && ['light', 'dark', 'system'].includes(savedTheme)) {
-          setThemeModeState(savedTheme);
-        }
-        if (langState?.code) {
-          hasExplicitLocalLangRef.current = Boolean(langState.explicit);
-          setLanguageCodeState(langState.code);
-        }
-        if (savedA11y) {
-          const parsed = JSON.parse(savedA11y);
-          if (parsed && typeof parsed === 'object') {
-            setAccessibilityState((prev) => ({ ...prev, ...parsed }));
-          }
-        }
+        const res = await readDevicePrefsAsync(AsyncStorage, {
+          legacyLangReader: () => readCanonicalLangAsync(AsyncStorage),
+        });
+        if (!mounted) return;
+        const loaded = normalizeDevicePrefs(res?.prefs || DEFAULT_DEVICE_PREFS, DEFAULT_DEVICE_PREFS);
+        const normLang = normalizeLangCode(loaded.language_code);
+        const hydratedPrefs = { ...loaded, language_code: normLang };
+        devicePrefsRef.current = hydratedPrefs;
+        devicePrefsLoadedRef.current = true;
+        hasExplicitLocalLangRef.current = true;
+        setDevicePrefsState(hydratedPrefs);
+        setThemeModeState(hydratedPrefs.theme_mode);
+        setLanguageCodeState(normLang);
+        setAccessibilityState(hydratedPrefs.accessibility);
         cleanupLegacyTranslatorCaches(AsyncStorage).catch(() => {});
-      } catch (e) {}
+      } catch (e) {
+        devicePrefsLoadedRef.current = true;
+      }
     })();
+    return () => {
+      mounted = false;
+    };
   }, []);
 
   const resolvedReduceMotion = Boolean(accessibility.reduceMotion || systemReduceMotion);
@@ -118,11 +128,44 @@ export function ThemeProvider({ children }) {
     [resolvedReduceMotion, toastAnim]
   );
 
+  const updateDevicePrefs = useCallback(async (patch = {}) => {
+    const cleanPatch = { ...(patch || {}) };
+    if (cleanPatch.language_code !== undefined || cleanPatch.language !== undefined) {
+      cleanPatch.language_code = normalizeLangCode(cleanPatch.language_code ?? cleanPatch.language);
+      delete cleanPatch.language;
+      hasExplicitLocalLangRef.current = true;
+    }
+    const optimistic = normalizeDevicePrefs(cleanPatch, devicePrefsRef.current);
+    devicePrefsRef.current = optimistic;
+    setDevicePrefsState(optimistic);
+    if (cleanPatch.theme_mode !== undefined) {
+      setThemeModeState(optimistic.theme_mode);
+    }
+    if (cleanPatch.language_code !== undefined) {
+      setLanguageCodeState(optimistic.language_code);
+    }
+    if (cleanPatch.accessibility !== undefined) {
+      setAccessibilityState(optimistic.accessibility);
+    }
+    const persisted = await writeDevicePrefsPatchAsync(AsyncStorage, cleanPatch, optimistic);
+    devicePrefsRef.current = persisted;
+    setDevicePrefsState(persisted);
+    if (cleanPatch.language_code !== undefined) {
+      await writeCanonicalLangAsync(AsyncStorage, persisted.language_code);
+    }
+    return persisted;
+  }, []);
+
   const setThemeMode = useCallback(async (mode) => {
     const clean = ['light', 'dark', 'system'].includes(mode) ? mode : 'light';
     setThemeModeState(clean);
+    const optimistic = normalizeDevicePrefs({ theme_mode: clean }, devicePrefsRef.current);
+    devicePrefsRef.current = optimistic;
+    setDevicePrefsState(optimistic);
     try {
-      await AsyncStorage.setItem(THEME_STORAGE_KEY, clean);
+      const persisted = await writeDevicePrefsPatchAsync(AsyncStorage, { theme_mode: clean }, optimistic);
+      devicePrefsRef.current = persisted;
+      setDevicePrefsState(persisted);
     } catch (e) {}
   }, []);
 
@@ -130,24 +173,37 @@ export function ThemeProvider({ children }) {
     const norm = normalizeLangCode(code);
     hasExplicitLocalLangRef.current = true;
     setLanguageCodeState(norm);
+    const optimistic = normalizeDevicePrefs({ language_code: norm }, devicePrefsRef.current);
+    devicePrefsRef.current = optimistic;
+    setDevicePrefsState(optimistic);
+    await writeDevicePrefsPatchAsync(AsyncStorage, { language_code: norm }, optimistic);
     await writeCanonicalLangAsync(AsyncStorage, norm);
   }, []);
 
-  // Only adopt cloud language on a fresh install where no explicit local ekopuncak_lang exists yet
+  // Preferensi perangkat lokal dikunci terhadap cloud/Desktop: dilarang menimpa bahasa lokal
   const syncLanguageFromCloud = useCallback(async (cloudLang) => {
-    if (!cloudLang || hasExplicitLocalLangRef.current) return;
+    if (!cloudLang || hasExplicitLocalLangRef.current || devicePrefsLoadedRef.current) return;
     const norm = normalizeLangCode(cloudLang);
     hasExplicitLocalLangRef.current = true;
     setLanguageCodeState(norm);
+    const optimistic = normalizeDevicePrefs({ language_code: norm }, devicePrefsRef.current);
+    devicePrefsRef.current = optimistic;
+    setDevicePrefsState(optimistic);
+    await writeDevicePrefsPatchAsync(AsyncStorage, { language_code: norm }, optimistic);
     await writeCanonicalLangAsync(AsyncStorage, norm);
   }, []);
 
   const updateAccessibility = useCallback(async (patch = {}) => {
-    setAccessibilityState((prev) => {
-      const next = { ...prev, ...patch };
-      AsyncStorage.setItem(A11Y_STORAGE_KEY, JSON.stringify(next)).catch(() => {});
-      return next;
-    });
+    const nextA11y = normalizeDevicePrefs({ accessibility: patch }, devicePrefsRef.current).accessibility;
+    setAccessibilityState(nextA11y);
+    const optimistic = { ...devicePrefsRef.current, accessibility: nextA11y };
+    devicePrefsRef.current = optimistic;
+    setDevicePrefsState(optimistic);
+    try {
+      const persisted = await writeDevicePrefsPatchAsync(AsyncStorage, { accessibility: nextA11y }, optimistic);
+      devicePrefsRef.current = persisted;
+      setDevicePrefsState(persisted);
+    } catch (e) {}
   }, []);
 
   const resolvedDark = themeMode === 'dark' || (themeMode === 'system' && systemScheme === 'dark');
@@ -190,6 +246,9 @@ export function ThemeProvider({ children }) {
 
   const value = useMemo(
     () => ({
+      devicePrefs,
+      updateDevicePrefs,
+      devicePrefsStorageKey: DEVICE_PREFS_STORAGE_KEY,
       themeMode,
       setThemeMode,
       isDark: resolvedDark,
@@ -215,6 +274,8 @@ export function ThemeProvider({ children }) {
       showToast,
     }),
     [
+      devicePrefs,
+      updateDevicePrefs,
       themeMode,
       setThemeMode,
       resolvedDark,
@@ -251,6 +312,7 @@ export function ThemeProvider({ children }) {
               style={[
                 styles.toastWrap,
                 {
+                  bottom: toastBottomOffset,
                   opacity: toastAnim,
                   transform: [
                     {
@@ -286,6 +348,9 @@ export function useTheme() {
   const ctx = useContext(ThemeContext);
   if (!ctx) {
     return {
+      devicePrefs: normalizeDevicePrefs(DEFAULT_DEVICE_PREFS),
+      updateDevicePrefs: async () => normalizeDevicePrefs(DEFAULT_DEVICE_PREFS),
+      devicePrefsStorageKey: DEVICE_PREFS_STORAGE_KEY,
       themeMode: 'light',
       setThemeMode: () => {},
       isDark: false,
@@ -319,7 +384,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 16,
     right: 16,
-    bottom: 84,
+    bottom: 88,
     alignItems: 'center',
     zIndex: 999,
   },

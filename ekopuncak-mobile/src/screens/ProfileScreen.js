@@ -23,7 +23,7 @@ import useResponsive from '../hooks/useResponsive';
 import { useSyncState } from '../context/SyncStateContext';
 import { useTheme } from '../context/ThemeContext';
 import { getLeagueForXP, getLevelInfo, getSeasonTierProgress, LEAGUE_TIERS } from '../theme/colors';
-import { SEASON_CONFIG } from '../core/season-engine';
+import { buildRankedLeaderboard } from '../utils/syncLogic';
 import { getCardShadow, MIN_TOUCH_TARGET, radius, spacing, typography } from '../theme/tokens';
 import {
   AppButton,
@@ -60,18 +60,6 @@ function getNextMonthResetLabel() {
   return `1 ${MONTH_SHORT_ID[nextMonthIdx]}`;
 }
 
-function resolveEntrySeasonXp(entry) {
-  if (!entry || typeof entry !== 'object') return 0;
-  if (entry.seasonXp !== undefined && entry.seasonXp !== null) {
-    return Math.max(0, Math.floor(Number(entry.seasonXp) || 0));
-  }
-  if (entry.season_xp !== undefined && entry.season_xp !== null) {
-    return Math.max(0, Math.floor(Number(entry.season_xp) || 0));
-  }
-  const fallbackTotal = Math.max(0, Math.floor(Number(entry.xp_total ?? entry.xp) || 0));
-  return Math.min(fallbackTotal, SEASON_CONFIG.legacyMigrationCapXp);
-}
-
 function StaggerBlock({ index, reduceMotion, children }) {
   const animStyle = useStaggeredEntrance(index, reduceMotion);
   return <Animated.View style={animStyle}>{children}</Animated.View>;
@@ -101,6 +89,7 @@ export default function ProfileScreen({ navigation }) {
   } = useSyncState();
 
   const {
+    devicePrefs,
     themeMode,
     setThemeMode,
     langMeta,
@@ -119,11 +108,26 @@ export default function ProfileScreen({ navigation }) {
 
   const user = state?.user || {};
   const userId = user?.id || '';
-  const myTotalXp = Math.max(0, Math.floor(Number(user?.xp_total ?? user?.xp) || 0));
-  const mySeasonXp = Math.max(0, Math.floor(Number(seasonState?.seasonXp ?? user?.seasonXp) || 0));
+  const rawMyTotalXp = Math.max(0, Math.floor(Number(user?.xp_total ?? user?.xp) || 0));
+  const rawMySeasonXp = Math.max(0, Math.floor(Number(seasonState?.seasonXp ?? user?.seasonXp) || 0));
+
+  // Gunakan helper terpadu yang identik dengan LeaderboardScreen:
+  // Anti-downgrade (0 XP lokal tidak pernah menimpa XP cloud) + tie-break deterministik.
+  const rankedBoard = useMemo(
+    () =>
+      buildRankedLeaderboard(leaderboard, user, {
+        grade: userGrade,
+        myTotalXp: rawMyTotalXp,
+        mySeasonXp: rawMySeasonXp,
+      }),
+    [leaderboard, user, userGrade, rawMyTotalXp, rawMySeasonXp]
+  );
+
+  const myTotalXp = rankedBoard.effectiveMyTotalXp;
+  const mySeasonXp = rankedBoard.effectiveMySeasonXp;
   const levelInfo = useMemo(
-    () => (ctxLevelInfo && ctxLevelInfo.level ? ctxLevelInfo : getLevelInfo(myTotalXp)),
-    [ctxLevelInfo, myTotalXp]
+    () => (ctxLevelInfo && ctxLevelInfo.level && myTotalXp === rawMyTotalXp ? ctxLevelInfo : getLevelInfo(myTotalXp)),
+    [ctxLevelInfo, myTotalXp, rawMyTotalXp]
   );
 
   useFocusEffect(
@@ -165,68 +169,13 @@ export default function ProfileScreen({ navigation }) {
   const leagueProgress = useMemo(() => getSeasonTierProgress(mySeasonXp), [mySeasonXp]);
 
   const nearbyStandings = useMemo(() => {
-    const rawBoard = Array.isArray(leaderboard) ? leaderboard : [];
-    const myEmail = String(user?.email || '').trim().toLowerCase();
-    const isOwnEntry = (entry) => {
-      if (!entry) return false;
-      if (userId && entry.id && String(entry.id) === String(userId)) return true;
-      if (myEmail && entry.email && String(entry.email).trim().toLowerCase() === myEmail) return true;
-      return false;
-    };
-    const peerList = rawBoard.filter(
-      (entry) => entry && (isOwnEntry(entry) || !entry.grade || Number(entry.grade) === Number(userGrade))
-    );
-    const hasMe = peerList.some(isOwnEntry);
-    const combined = hasMe
-      ? peerList.map((entry) =>
-          isOwnEntry(entry)
-            ? {
-                ...entry,
-                name: user.name || entry.name,
-                seasonXp: mySeasonXp,
-                season_xp: mySeasonXp,
-                xp: myTotalXp,
-                xp_total: myTotalXp,
-                isMe: true,
-                userObj: user,
-              }
-            : { ...entry, seasonXp: resolveEntrySeasonXp(entry), isMe: false, userObj: entry }
-        )
-      : [
-          ...peerList.map((entry) => ({
-            ...entry,
-            seasonXp: resolveEntrySeasonXp(entry),
-            isMe: false,
-            userObj: entry,
-          })),
-          {
-            id: userId || 'me',
-            name: user.name || 'Pendaki',
-            seasonXp: mySeasonXp,
-            season_xp: mySeasonXp,
-            xp: myTotalXp,
-            xp_total: myTotalXp,
-            isMe: true,
-            userObj: user,
-          },
-        ];
-
-    const sorted = combined
-      .slice()
-      .sort(
-        (a, b) =>
-          (b.seasonXp - a.seasonXp) ||
-          ((Number(b.xp_total ?? b.xp) || 0) - (Number(a.xp_total ?? a.xp) || 0)) ||
-          (a.isMe ? -1 : b.isMe ? 1 : 0)
-      )
-      .map((item, idx) => ({ ...item, rank: idx + 1 }));
-
+    const sorted = rankedBoard.list;
     const myIdx = sorted.findIndex((item) => item.isMe);
     if (sorted.length <= 3) return sorted;
     if (myIdx <= 0) return sorted.slice(0, 3);
     if (myIdx >= sorted.length - 1) return sorted.slice(-3);
     return sorted.slice(myIdx - 1, myIdx + 2);
-  }, [leaderboard, mySeasonXp, user, userGrade, userId]);
+  }, [rankedBoard.list]);
 
   // Real daily quests & cosmetic badges evaluation
   const metrics = useMemo(() => getMetrics(state, userGrade), [state, userGrade]);
@@ -284,10 +233,11 @@ export default function ProfileScreen({ navigation }) {
   );
 
   const handleSelectTheme = useCallback(
-    (mode) => {
+    async (mode) => {
       if (mode === themeMode) return;
       triggerHaptic('selection');
-      setThemeMode(mode);
+      await setThemeMode(mode);
+      await updatePreferences?.({ theme_mode: mode });
       showToast?.(
         mode === 'dark'
           ? 'Tema Gelap aktif'
@@ -296,21 +246,22 @@ export default function ProfileScreen({ navigation }) {
             : 'Tema Terang aktif'
       );
     },
-    [setThemeMode, showToast, themeMode]
+    [setThemeMode, showToast, themeMode, updatePreferences]
   );
 
-  const handleQuickToggleTheme = useCallback(() => {
+  const handleQuickToggleTheme = useCallback(async () => {
     const nextMode = isDark ? 'light' : 'dark';
-    setThemeMode(nextMode);
+    await setThemeMode(nextMode);
+    await updatePreferences?.({ theme_mode: nextMode });
     showToast?.(nextMode === 'dark' ? 'Tema Gelap aktif' : 'Tema Terang aktif');
-  }, [isDark, setThemeMode, showToast]);
+  }, [isDark, setThemeMode, showToast, updatePreferences]);
 
   const handleToggleReduceMotion = useCallback(
-    (nextVal) => {
+    async (nextVal) => {
       const enabled = Boolean(nextVal);
       if (!enabled) triggerHaptic('selection');
-      updateAccessibility?.({ reduceMotion: enabled });
-      updatePreferences?.({
+      await updateAccessibility?.({ reduceMotion: enabled });
+      await updatePreferences?.({
         accessibility: {
           ...(accessibility || {}),
           reduceMotion: enabled,
@@ -344,9 +295,10 @@ export default function ProfileScreen({ navigation }) {
   const displayName = String(user?.name || '').trim() || getPreferredFirstName(user?.name, 'Pendaki');
   const seasonNum = Number(seasonInfo?.number) || 1;
   const seasonDays = Math.max(0, Number(seasonInfo?.remainingDays) || 0);
-  const reminderOn = state?.prefs?.notifications?.dailyStreak !== false;
+  const localNotifs = state?.prefs?.notifications || devicePrefs?.notifications || {};
+  const reminderOn = localNotifs.dailyStreak !== false;
   const reminderTimeLabel = reminderOn
-    ? state?.prefs?.notifications?.reminderTime || '19:30'
+    ? localNotifs.reminderTime || '19:30'
     : 'Nonaktif';
 
   const accountSettingsRows = useMemo(
@@ -810,7 +762,7 @@ export default function ProfileScreen({ navigation }) {
               noTranslate
               style={[typography.caption, { color: theme.muted, textAlign: 'center', marginTop: 2 }]}
             >
-              EkoPuncak Mobile v1.6
+              EkoPuncak Mobile v1.5.6
             </T>
           </View>
         </View>

@@ -1,4 +1,5 @@
 // Headless Android widget task handler and live refresh dispatcher (Expo Go & widget picker safe).
+import { Linking } from 'react-native';
 import { loadAndroidWidgetLibrary } from './widgetNativeBridge';
 import {
   ALL_WIDGET_NAMES,
@@ -47,8 +48,25 @@ export function buildWidgetElementByName(widgetName, snapshot, options = {}) {
 export async function widgetTaskHandler(props) {
   try {
     if (!props || typeof props !== 'object') return;
-    const { widgetInfo, widgetAction, renderWidget } = props;
+    const { widgetInfo, widgetAction, clickAction, clickActionData, renderWidget } = props;
     if (!widgetInfo || widgetAction === 'WIDGET_DELETED') return;
+
+    if (widgetAction === 'WIDGET_CLICK') {
+      const explicitUri =
+        clickActionData && typeof clickActionData.uri === 'string' && clickActionData.uri.trim()
+          ? clickActionData.uri.trim()
+          : '';
+      const fallbackUri =
+        explicitUri ||
+        (clickAction === 'OPEN_QUESTION_BANK'
+          ? 'ekopuncak://question-bank?source=widget'
+          : clickAction === 'OPEN_DASHBOARD'
+            ? 'ekopuncak://dashboard?source=widget'
+            : 'ekopuncak://mountain?autoOpen=1&source=widget');
+      if (fallbackUri) {
+        Linking.openURL(fallbackUri).catch(() => {});
+      }
+    }
 
     if (
       widgetAction === 'WIDGET_ADDED' ||

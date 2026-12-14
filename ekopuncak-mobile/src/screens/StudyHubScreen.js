@@ -2,7 +2,7 @@
 // Houses 3 segments: Gunung (Expedition) | Materi (Curriculum & Books) | Bank HOTS (Question Bank).
 // Preserves state across segment switches via lazy-mount keep-alive and provides quick EkoTutor AI access.
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Pressable,
@@ -32,6 +32,14 @@ function normalizeSegment(raw) {
   return 'gunung';
 }
 
+function hasDirectMountainTrailIntent(params) {
+  if (!params || typeof params !== 'object') return false;
+  const rawSeg = params.initialSegment || params.segment || params.tab;
+  const seg = rawSeg ? normalizeSegment(rawSeg) : 'gunung';
+  if (seg !== 'gunung') return false;
+  return Boolean(params.openActiveMountain || params.mountainId || params.nonce);
+}
+
 const GRADE_PHASE_LABEL = {
   10: 'Fase E · Mikroekonomi',
   11: 'Fase F1 · Makroekonomi',
@@ -55,7 +63,9 @@ export default function StudyHubScreen({ navigation, route }) {
   }));
   const [trackWidth, setTrackWidth] = useState(0);
   const [hotsFocusMode, setHotsFocusMode] = useState(false);
-  const [isInMountainTrail, setIsInMountainTrail] = useState(false);
+  const [isInMountainTrail, setIsInMountainTrail] = useState(() =>
+    hasDirectMountainTrailIntent(route?.params)
+  );
 
   const isHotsFocusMode = activeSegment === 'hots' && hotsFocusMode;
   const isTrailFocusMode = activeSegment === 'gunung' && isInMountainTrail;
@@ -87,18 +97,23 @@ export default function StudyHubScreen({ navigation, route }) {
     [activeSegment]
   );
 
-  // Respond to incoming route params (e.g. from Beranda Hero Card or legacy route bridges)
-  useEffect(() => {
+  // Respond to incoming route params synchronously before paint (zero Belajar header flash on direct mountain entry)
+  useLayoutEffect(() => {
     const p = route?.params;
     if (!p) return;
     const requested = p.initialSegment || p.segment || p.tab;
     if (requested) {
       activateSegment(requested, false);
     }
+    if (hasDirectMountainTrailIntent(p)) {
+      setIsInMountainTrail(true);
+    }
   }, [
     route?.params?.initialSegment,
     route?.params?.segment,
     route?.params?.tab,
+    route?.params?.openActiveMountain,
+    route?.params?.mountainId,
     route?.params?.nonce,
     activateSegment,
   ]);

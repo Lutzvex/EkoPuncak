@@ -442,15 +442,25 @@ export default function MountainWindingTrailView({
 
   const tryAutoScrollMidProgress = useCallback(() => {
     if (!mountain?.id || !trailModel?.shouldAutoScroll || !trailModel?.activeStepLoc) return;
-    const scrollKey = `${mountain.id}:${trailModel.activeStepLoc.posIndex}:${trailModel.activeStepLoc.stepIndex}`;
+    const posIdx = Math.max(1, Number(trailModel.activeStepLoc.posIndex) || 1);
+    const stepIdx = Math.max(1, Number(trailModel.activeStepLoc.stepIndex) || 1);
+    const scrollKey = `${mountain.id}:${posIdx}:${stepIdx}`;
     if (autoScrolledMountainRef.current === scrollKey) return;
-    const unitY = unitYMapRef.current[trailModel.activeStepLoc.posIndex];
+    const unitY = unitYMapRef.current[posIdx];
     if (typeof unitY !== 'number') return;
 
     autoScrolledMountainRef.current = scrollKey;
-    const stepRowIdx = Math.max(0, (Number(trailModel.activeStepLoc.stepIndex) || 1) - 1);
-    const approxBannerH = 136;
-    const targetY = Math.max(0, unitY + approxBannerH + TRACK_TOP_PAD + stepRowIdx * NODE_ROW_HEIGHT - 190);
+    const stepRowIdx = Math.max(0, stepIdx - 1);
+    // Jaga agar Banner POS 1 (maupun banner awal tiap Pos) selalu tampil 100% utuh di bawah HUD 1-baris
+    let targetY = 0;
+    if (posIdx === 1 && stepRowIdx <= 2) {
+      targetY = 0;
+    } else if (stepRowIdx <= 2) {
+      targetY = Math.max(0, unitY - 12);
+    } else {
+      const approxBannerH = 140;
+      targetY = Math.max(0, unitY + approxBannerH + TRACK_TOP_PAD + stepRowIdx * NODE_ROW_HEIGHT - 210);
+    }
     setTimeout(() => {
       scrollRef.current?.scrollTo?.({ y: targetY, animated: !reduceMotion });
     }, 90);
@@ -1419,6 +1429,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     gap: 6,
     borderBottomWidth: 1,
+    zIndex: 10,
+    elevation: 3,
   },
   hudLeft: {
     flex: 1,
@@ -1470,17 +1482,19 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: 12,
-    paddingTop: 8,
+    paddingTop: 12,
     gap: 10,
   },
   unitSection: {
     alignItems: 'center',
     marginTop: 4,
+    width: '100%',
   },
   unitBannerWrap: {
     width: '100%',
     borderRadius: 18,
     paddingBottom: 5,
+    overflow: 'visible',
   },
   unitBannerFace: {
     borderRadius: 17,

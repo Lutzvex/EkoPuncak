@@ -1,12 +1,13 @@
 // LeagueBadgesSection — Compact Season League Standings (3 nearest peers) + Local PNG Badges & Passport Preview.
 // Reuses existing AvatarRenderer, LeagueRankEmblem, BADGE_ASSETS, COSMETIC_ITEMS, and SectionHeader.
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { T } from '../../i18n/LiveTranslatorContext';
 import { BADGE_ASSETS, COSMETIC_ITEMS } from '../../data/avatarCosmetics';
 import { getCardShadow, hitSlop, radius, spacing, typography } from '../../theme/tokens';
+import { compareLeaderboardEntries, resolveEntrySeasonXp } from '../../utils/syncLogic';
 import AvatarRenderer, { getPreferredFirstName } from '../AvatarRenderer';
 import LeagueRankEmblem from '../LeagueRankEmblem';
 import AnimatedProgressBar from '../ui/AnimatedProgressBar';
@@ -40,6 +41,58 @@ export default function LeagueBadgesSection({
 }) {
   const { theme, isDark } = useUiRuntime();
   const cardShadow = getCardShadow(isDark);
+
+  // Guard anti-downgrade & tie-break identik dengan LeaderboardScreen:
+  // Jangan pernah biarkan 0 XP lokal menimpa XP cloud milik akun aktif.
+  const { safeStandings, effectiveSeasonXp } = useMemo(() => {
+    const rawList = Array.isArray(nearbyStandings) ? nearbyStandings.filter(Boolean) : [];
+    const propSeasonXp = Math.max(0, Math.floor(Number(mySeasonXp) || 0));
+    let bestMeSeasonXp = propSeasonXp;
+
+    const normalized = rawList.map((row) => {
+      const rowSeasonXp = Math.max(
+        resolveEntrySeasonXp(row),
+        Math.max(0, Math.floor(Number(row.cloudSeasonXp) || 0))
+      );
+      const rowTotalXp = Math.max(
+        Math.max(0, Math.floor(Number(row.xp_total ?? row.xp) || 0)),
+        Math.max(0, Math.floor(Number(row.cloudXp) || 0))
+      );
+      if (row.isMe) {
+        const safeMeSeason = Math.max(rowSeasonXp, propSeasonXp);
+        if (safeMeSeason > bestMeSeasonXp) bestMeSeasonXp = safeMeSeason;
+        return {
+          ...row,
+          seasonXp: safeMeSeason,
+          season_xp: safeMeSeason,
+          xp: Math.max(rowTotalXp, safeMeSeason),
+          xp_total: Math.max(rowTotalXp, safeMeSeason),
+        };
+      }
+      return {
+        ...row,
+        seasonXp: rowSeasonXp,
+        season_xp: rowSeasonXp,
+        xp: rowTotalXp,
+        xp_total: rowTotalXp,
+      };
+    });
+
+    const sorted = normalized.slice().sort(compareLeaderboardEntries);
+    const hasValidPrecomputedRanks =
+      sorted.length > 0 &&
+      sorted.every((r) => Number.isFinite(Number(r.rank)) && Number(r.rank) >= 1) &&
+      sorted.every((r, idx) => idx === 0 || Number(r.rank) > Number(sorted[idx - 1].rank));
+
+    const finalRows = hasValidPrecomputedRanks
+      ? sorted
+      : sorted.map((r, idx) => ({ ...r, rank: idx + 1 }));
+
+    return {
+      safeStandings: finalRows.slice(0, 3),
+      effectiveSeasonXp: bestMeSeasonXp,
+    };
+  }, [nearbyStandings, mySeasonXp]);
 
   const unlockedSet = new Set(Array.isArray(unlockedCosmeticIds) ? unlockedCosmeticIds : []);
   const sortedBadges = COSMETIC_ITEMS.slice().sort((a, b) => {
@@ -88,7 +141,7 @@ export default function LeagueBadgesSection({
                 </View>
               </View>
               <RollingNumber
-                value={mySeasonXp}
+                value={effectiveSeasonXp}
                 suffix=" XP musim ini"
                 delayMs={160}
                 style={[typography.caption, styles.seasonXpTxt, { color: theme.forestText }]}
@@ -112,9 +165,9 @@ export default function LeagueBadgesSection({
           </View>
 
           {/* Compact 3-Row Nearby Standings */}
-          {nearbyStandings.length > 0 ? (
+          {safeStandings.length > 0 ? (
             <View style={[styles.standingsList, { borderTopColor: theme.borderSubtle }]}>
-              {nearbyStandings.slice(0, 3).map((row) => (
+              {safeStandings.map((row) => (
                 <View
                   key={`${row.id || row.rank}`}
                   style={[

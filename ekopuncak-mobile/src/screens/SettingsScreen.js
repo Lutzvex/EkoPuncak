@@ -6,6 +6,7 @@ import {
   KeyboardAvoidingView,
   Linking,
   Modal,
+  PermissionsAndroid,
   Platform,
   ScrollView,
   StatusBar,
@@ -18,6 +19,11 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
+import {
+  getRecordingPermissionsAsync,
+  requestRecordingPermissionsAsync,
+} from 'expo-audio';
 import { COLORS, GRADE_THEME } from '../theme/colors';
 import { MIN_TOUCH_TARGET, radius, spacing, typography } from '../theme/tokens';
 import { AppButton, AppCard, StatusBarShield, triggerHaptic } from '../components/ui';
@@ -33,7 +39,9 @@ import BrandLogo from '../components/BrandLogo';
 import { StudentClassSettingsSection } from '../components/StudentClassHub';
 import { downloadAndSharePdf } from '../utils/pdf-generator';
 import {
+  ensureNotificationChannelAsync,
   getNotificationPermissionDetails,
+  markInitialNotifPromptShown,
   requestNotificationPermissions,
   scheduleDailyReminders,
 } from '../utils/notifications';
@@ -96,6 +104,8 @@ export default function SettingsScreen({ navigation, route }) {
   } = useSyncState();
 
   const {
+    devicePrefs,
+    updateDevicePrefs,
     themeMode,
     setThemeMode,
     theme,
@@ -117,7 +127,14 @@ export default function SettingsScreen({ navigation, route }) {
     : null;
 
   const user = state?.user || {};
-  const prefs = state?.prefs || {};
+  const prefs = {
+    ...(devicePrefs || {}),
+    ...(state?.prefs || {}),
+    notifications: {
+      ...(devicePrefs?.notifications || {}),
+      ...(state?.prefs?.notifications || {}),
+    },
+  };
   const notifs = prefs.notifications || {};
   const privacy = prefs.privacy || { showOnLeaderboard: true };
 
@@ -165,29 +182,182 @@ export default function SettingsScreen({ navigation, route }) {
   const [testingNotif, setTestingNotif] = useState(false);
   const [notifPerm, setNotifPerm] = useState({
     status: 'undetermined',
-    granted: true,
+    granted: false,
     canAskAgain: true,
+  });
+  const [devicePerms, setDevicePerms] = useState({
+    microphone: { status: 'undetermined', granted: false, canAskAgain: true },
+    camera: { status: 'undetermined', granted: false, canAskAgain: true },
+    gallery: { status: 'undetermined', granted: false, canAskAgain: true },
   });
   const [requestingNotifPerm, setRequestingNotifPerm] = useState(false);
 
-  const refreshNotifPermission = useCallback(async () => {
-    const details = await getNotificationPermissionDetails();
-    setNotifPerm(details);
-    return details;
+  const refreshDevicePermissions = useCallback(async () => {
+    const notifDetails = await getNotificationPermissionDetails();
+    setNotifPerm(notifDetails);
+
+    let micDetails = { status: 'undetermined', granted: false, canAskAgain: true };
+    try {
+      if (Platform.OS === 'android') {
+        const hasAudio = await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO);
+        if (hasAudio) {
+          micDetails = { status: 'granted', granted: true, canAskAgain: true };
+        } else if (typeof getRecordingPermissionsAsync === 'function') {
+          const rec = await getRecordingPermissionsAsync();
+          const st = rec?.status || (rec?.granted ? 'granted' : 'undetermined');
+          micDetails = { status: st, granted: st === 'granted' || Boolean(rec?.granted), canAskAgain: rec?.canAskAgain !== false };
+        }
+      } else if (typeof getRecordingPermissionsAsync === 'function') {
+        const rec = await getRecordingPermissionsAsync();
+        const st = rec?.status || (rec?.granted ? 'granted' : 'undetermined');
+        micDetails = { status: st, granted: st === 'granted' || Boolean(rec?.granted), canAskAgain: rec?.canAskAgain !== false };
+      }
+    } catch (e) {}
+
+    let camDetails = { status: 'undetermined', granted: false, canAskAgain: true };
+    try {
+      if (typeof ImagePicker.getCameraPermissionsAsync === 'function') {
+        const cam = await ImagePicker.getCameraPermissionsAsync();
+        const st = cam?.status || (cam?.granted ? 'granted' : 'undetermined');
+        camDetails = { status: st, granted: st === 'granted' || Boolean(cam?.granted), canAskAgain: cam?.canAskAgain !== false };
+      }
+    } catch (e) {}
+
+    let galDetails = { status: 'undetermined', granted: false, canAskAgain: true };
+    try {
+      if (typeof ImagePicker.getMediaLibraryPermissionsAsync === 'function') {
+        const gal = await ImagePicker.getMediaLibraryPermissionsAsync();
+        const st = gal?.status || (gal?.granted ? 'granted' : 'undetermined');
+        galDetails = { status: st, granted: st === 'granted' || Boolean(gal?.granted), canAskAgain: gal?.canAskAgain !== false };
+      }
+    } catch (e) {}
+
+    setDevicePerms({
+      microphone: micDetails,
+      camera: camDetails,
+      gallery: galDetails,
+    });
+    return { notifications: notifDetails, microphone: micDetails, camera: camDetails, gallery: galDetails };
   }, []);
 
+  const refreshNotifPermission = refreshDevicePermissions;
+
   useEffect(() => {
-    refreshNotifPermission();
-  }, [activePanel, refreshNotifPermission]);
+    refreshDevicePermissions();
+  }, [activePanel, refreshDevicePermissions]);
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'active') {
-        refreshNotifPermission();
+        refreshDevicePermissions();
       }
     });
     return () => sub.remove();
-  }, [refreshNotifPermission]);
+  }, [refreshDevicePermissions]);
+
+  const showOpenSettingsAlert = useCallback((titleTxt, msgTxt) => {
+    Alert.alert(titleTxt, msgTxt, [
+      { text: 'Nanti', style: 'cancel' },
+      { text: 'Buka Pengaturan', onPress: () => Linking.openSettings().catch(() => {}) },
+    ]);
+  }, []);
+
+  const handleQuickPermissionTap = useCallback(
+    async (kind) => {
+      triggerHaptic('selection');
+      if (kind === 'notifications') {
+        if (notifPerm.granted) {
+          Linking.openSettings().catch(() => {});
+          return;
+        }
+        await ensureNotificationChannelAsync();
+        const res = await requestNotificationPermissions();
+        await markInitialNotifPromptShown();
+        await refreshDevicePermissions();
+        if (res?.status === 'granted') {
+          showToast('Izin notifikasi aktif.');
+        } else if (res?.status !== 'unavailable') {
+          showOpenSettingsAlert(
+            'Izin Notifikasi Nonaktif',
+            'Aktifkan izin notifikasi di Pengaturan HP agar pengingat belajar EkoPuncak dapat tampil.'
+          );
+        }
+        return;
+      }
+
+      if (kind === 'microphone') {
+        if (devicePerms.microphone.granted) {
+          Linking.openSettings().catch(() => {});
+          return;
+        }
+        let granted = false;
+        try {
+          if (Platform.OS === 'android') {
+            const res = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO);
+            granted = res === PermissionsAndroid.RESULTS.GRANTED;
+          }
+          if (!granted && typeof requestRecordingPermissionsAsync === 'function') {
+            const rec = await requestRecordingPermissionsAsync();
+            granted = rec?.status === 'granted' || Boolean(rec?.granted);
+          }
+        } catch (e) {}
+        await refreshDevicePermissions();
+        if (granted) {
+          showToast('Izin mikrofon aktif untuk Soluna & EkoTutor.');
+        } else {
+          showOpenSettingsAlert(
+            'Izin Mikrofon Diperlukan',
+            'Aktifkan izin mikrofon di Pengaturan HP untuk Live Voice Soluna dan Dikte EkoTutor.'
+          );
+        }
+        return;
+      }
+
+      if (kind === 'camera') {
+        if (devicePerms.camera.granted) {
+          Linking.openSettings().catch(() => {});
+          return;
+        }
+        let granted = false;
+        try {
+          const cam = await ImagePicker.requestCameraPermissionsAsync();
+          granted = cam?.status === 'granted' || Boolean(cam?.granted);
+        } catch (e) {}
+        await refreshDevicePermissions();
+        if (granted) {
+          showToast('Izin kamera aktif.');
+        } else {
+          showOpenSettingsAlert(
+            'Izin Kamera Diperlukan',
+            'Aktifkan izin kamera di Pengaturan HP untuk memotret soal Ekonomi dan foto profil.'
+          );
+        }
+        return;
+      }
+
+      if (kind === 'gallery') {
+        if (devicePerms.gallery.granted) {
+          Linking.openSettings().catch(() => {});
+          return;
+        }
+        let granted = false;
+        try {
+          const gal = await ImagePicker.requestMediaLibraryPermissionsAsync();
+          granted = gal?.status === 'granted' || Boolean(gal?.granted);
+        } catch (e) {}
+        await refreshDevicePermissions();
+        if (granted) {
+          showToast('Izin galeri foto aktif.');
+        } else {
+          showOpenSettingsAlert(
+            'Izin Galeri Diperlukan',
+            'Aktifkan izin galeri foto di Pengaturan HP untuk memilih gambar soal dan avatar.'
+          );
+        }
+      }
+    },
+    [devicePerms, notifPerm.granted, refreshDevicePermissions, showOpenSettingsAlert, showToast]
+  );
 
   useEffect(() => {
     if (!user?.id) return;
@@ -354,15 +524,18 @@ export default function SettingsScreen({ navigation, route }) {
     if (requestingNotifPerm) return;
     setRequestingNotifPerm(true);
     try {
+      await ensureNotificationChannelAsync();
       const res = await requestNotificationPermissions();
+      await markInitialNotifPromptShown();
+      const isGranted = res?.status === 'granted';
       setNotifPerm({
-        status: res.status || (res.granted ? 'granted' : 'denied'),
-        granted: Boolean(res.granted),
+        status: res.status || (isGranted ? 'granted' : 'denied'),
+        granted: isGranted,
         canAskAgain: res.canAskAgain !== false,
       });
-      if (res.granted) {
+      if (isGranted) {
         triggerHaptic('success');
-        await scheduleSmartStudyReminders({
+        const sched = await scheduleSmartStudyReminders({
           enabled: reminderEnabled,
           timePreset: reminderTime,
           streak: Number(user?.streak) || 0,
@@ -370,16 +543,14 @@ export default function SettingsScreen({ navigation, route }) {
           packageCode: defaultPkgCode,
           characterName: solunaName,
         });
-        showToast('Izin notifikasi aktif! Pengingat belajar siap berjalan.');
+        if (sched?.scheduled !== false) {
+          showToast('Izin notifikasi aktif! Pengingat belajar siap berjalan.');
+        }
       } else {
         triggerHaptic('warning');
-        Alert.alert(
+        showOpenSettingsAlert(
           'Izin Notifikasi Nonaktif',
-          'Sistem HP belum mengizinkan notifikasi EkoPuncak. Buka Pengaturan HP untuk mengaktifkannya.',
-          [
-            { text: 'Nanti', style: 'cancel' },
-            { text: 'Buka Pengaturan HP', onPress: () => Linking.openSettings().catch(() => {}) },
-          ]
+          'Sistem HP belum mengizinkan notifikasi EkoPuncak. Buka Pengaturan HP untuk mengaktifkannya.'
         );
       }
     } finally {
@@ -389,17 +560,30 @@ export default function SettingsScreen({ navigation, route }) {
 
   const handleToggleNotif = async (key, val) => {
     triggerHaptic('selection');
-    const nextNotifs = { ...notifs, [key]: val };
-    await updatePreferences({ notifications: { [key]: val } });
-    let permRes = null;
     if (val) {
-      permRes = await requestNotificationPermissions();
+      await ensureNotificationChannelAsync();
+      const permRes = await requestNotificationPermissions();
+      await markInitialNotifPromptShown();
+      const isGranted = permRes?.status === 'granted';
       setNotifPerm({
-        status: permRes.status || (permRes.granted ? 'granted' : 'denied'),
-        granted: Boolean(permRes.granted),
+        status: permRes.status || (isGranted ? 'granted' : 'denied'),
+        granted: isGranted,
         canAskAgain: permRes.canAskAgain !== false,
       });
+      if (!isGranted) {
+        if (permRes?.status !== 'unavailable') {
+          showOpenSettingsAlert(
+            'Izin Notifikasi Belum Aktif',
+            'Aktifkan izin notifikasi di Pengaturan HP terlebih dahulu agar pengingat belajar dapat dijadwalkan.'
+          );
+        }
+        return;
+      }
     }
+
+    const nextNotifs = { ...notifs, [key]: val };
+    await updateDevicePrefs?.({ notifications: { [key]: val } });
+    await updatePreferences({ notifications: { [key]: val } });
     if (key === 'dailyStreak') {
       if (val) {
         await scheduleSmartStudyReminders({
@@ -409,7 +593,6 @@ export default function SettingsScreen({ navigation, route }) {
           grade: userGrade,
           packageCode: defaultPkgCode,
           characterName: solunaName,
-          requestIfNeeded: true,
         });
       } else {
         await cancelSmartStudyReminders();
@@ -417,22 +600,31 @@ export default function SettingsScreen({ navigation, route }) {
     } else {
       await scheduleDailyReminders(nextNotifs, t);
     }
-    if (val && permRes && !permRes.granted && permRes.status !== 'unavailable') {
-      Alert.alert(
-        'Izin Notifikasi Belum Aktif',
-        'Pengaturan pengingat disimpan, namun izin notifikasi HP masih nonaktif. Aktifkan di Pengaturan HP agar pengingat bisa muncul.',
-        [
-          { text: 'Tutup', style: 'cancel' },
-          { text: 'Buka Pengaturan HP', onPress: () => Linking.openSettings().catch(() => {}) },
-        ]
-      );
-      return;
-    }
     showToast(t('pref.savedToast'));
   };
 
   const handleSelectReminderPreset = async (presetId) => {
     triggerHaptic('selection');
+    await ensureNotificationChannelAsync();
+    const permRes = await requestNotificationPermissions();
+    await markInitialNotifPromptShown();
+    const isGranted = permRes?.status === 'granted';
+    setNotifPerm({
+      status: permRes.status || (isGranted ? 'granted' : 'denied'),
+      granted: isGranted,
+      canAskAgain: permRes.canAskAgain !== false,
+    });
+    if (!isGranted) {
+      if (permRes?.status !== 'unavailable') {
+        showOpenSettingsAlert(
+          'Izin Notifikasi Nonaktif',
+          `Aktifkan izin notifikasi di Pengaturan HP terlebih dahulu untuk menjadwalkan pengingat pukul ${presetId}.`
+        );
+      }
+      return;
+    }
+
+    await updateDevicePrefs?.({ notifications: { reminderTime: presetId, dailyStreak: true } });
     await updatePreferences({ notifications: { reminderTime: presetId, dailyStreak: true } });
     const res = await scheduleSmartStudyReminders({
       enabled: true,
@@ -441,25 +633,11 @@ export default function SettingsScreen({ navigation, route }) {
       grade: userGrade,
       packageCode: defaultPkgCode,
       characterName: solunaName,
-      requestIfNeeded: true,
     });
-    await refreshNotifPermission();
-    if (!res.scheduled && res.status !== 'unavailable') {
-      Alert.alert(
-        'Izin Notifikasi Nonaktif',
-        `Jam pengingat ${presetId} sudah disimpan. Aktifkan izin notifikasi di Pengaturan HP agar pengingat bisa tampil.`,
-        [
-          { text: 'Tutup', style: 'cancel' },
-          { text: 'Buka Pengaturan HP', onPress: () => Linking.openSettings().catch(() => {}) },
-        ]
-      );
-      return;
+    await refreshDevicePermissions();
+    if (res.scheduled) {
+      showToast(`Pengingat dijadwalkan setiap pukul ${presetId}`);
     }
-    showToast(
-      res.scheduled
-        ? `Pengingat dijadwalkan setiap pukul ${presetId}`
-        : `Jam pengingat ${presetId} disimpan`
-    );
   };
 
   const handleSendTestNotif = async () => {
@@ -770,6 +948,9 @@ export default function SettingsScreen({ navigation, route }) {
                   <Switch
                     value={prefs[row.key] !== false}
                     onValueChange={async (v) => {
+                      if (['sound', 'haptics', 'expeditionSfx', 'expeditionBgm'].includes(row.key)) {
+                        await updateDevicePrefs?.({ [row.key]: v });
+                      }
                       await updatePreferences({ [row.key]: v });
                       showToast(t('pref.savedToast'));
                     }}
@@ -1633,6 +1814,112 @@ export default function SettingsScreen({ navigation, route }) {
                 </View>
               </View>
             ))}
+
+            {/* Status Izin Perangkat Cepat (Notifikasi, Mikrofon, Kamera, Galeri) */}
+            <View style={{ gap: 6 }}>
+              <Text style={[styles.groupHeaderTxt, { color: theme.muted }]}>STATUS IZIN PERANGKAT</Text>
+              <View style={[styles.groupCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                {[
+                  {
+                    id: 'notifications',
+                    icon: 'notifications-outline',
+                    label: 'Notifikasi',
+                    sub: 'Pengingat streak & sesi fokus',
+                    granted: Boolean(notifPerm.granted),
+                    unavailable: notifPerm.status === 'unavailable',
+                  },
+                  {
+                    id: 'microphone',
+                    icon: 'mic-outline',
+                    label: 'Mikrofon',
+                    sub: 'Live Voice Soluna & Dikte EkoTutor',
+                    granted: Boolean(devicePerms.microphone.granted),
+                    unavailable: false,
+                  },
+                  {
+                    id: 'camera',
+                    icon: 'camera-outline',
+                    label: 'Kamera',
+                    sub: 'Foto soal Ekonomi & avatar profil',
+                    granted: Boolean(devicePerms.camera.granted),
+                    unavailable: false,
+                  },
+                  {
+                    id: 'gallery',
+                    icon: 'images-outline',
+                    label: 'Galeri Foto',
+                    sub: 'Unggah soal & gambar avatar',
+                    granted: Boolean(devicePerms.gallery.granted),
+                    unavailable: false,
+                  },
+                ].map((permItem, idx, arr) => {
+                  const statusLabel = permItem.unavailable
+                    ? 'Tidak Tersedia'
+                    : permItem.granted
+                      ? 'Aktif'
+                      : 'Nonaktif';
+                  const pillBg = permItem.granted
+                    ? theme.isDark
+                      ? 'rgba(16,185,129,0.18)'
+                      : '#ECFDF5'
+                    : theme.isDark
+                      ? 'rgba(245,158,11,0.18)'
+                      : '#FFFBEB';
+                  const pillBorder = permItem.granted
+                    ? theme.isDark
+                      ? 'rgba(52,211,153,0.4)'
+                      : '#A7F3D0'
+                    : theme.isDark
+                      ? 'rgba(251,191,36,0.4)'
+                      : '#FCD34D';
+                  const pillColor = permItem.granted
+                    ? theme.isDark
+                      ? '#6EE7B7'
+                      : '#047857'
+                    : theme.isDark
+                      ? '#FDE68A'
+                      : '#B45309';
+
+                  return (
+                    <TouchableOpacity
+                      key={permItem.id}
+                      activeOpacity={0.75}
+                      onPress={() => handleQuickPermissionTap(permItem.id)}
+                      style={[
+                        styles.menuRow,
+                        { borderBottomColor: theme.border },
+                        idx === arr.length - 1 && { borderBottomWidth: 0 },
+                      ]}
+                    >
+                      <View style={[styles.menuIcoBox, { backgroundColor: theme.elevated }]}>
+                        <Ionicons name={permItem.icon} size={17} color={permItem.granted ? theme.accent : theme.muted} />
+                      </View>
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text style={[styles.menuLabel, { color: theme.text, fontSize: sFont(13.5) }]} numberOfLines={1}>
+                          {permItem.label}
+                        </Text>
+                        <Text style={{ fontSize: sFont(11), fontWeight: '600', color: theme.muted }} numberOfLines={1}>
+                          {permItem.sub}
+                        </Text>
+                      </View>
+                      <View
+                        style={{
+                          paddingHorizontal: 9,
+                          paddingVertical: 4,
+                          borderRadius: 99,
+                          borderWidth: 1,
+                          backgroundColor: pillBg,
+                          borderColor: pillBorder,
+                        }}
+                      >
+                        <Text style={{ fontSize: 11, fontWeight: '800', color: pillColor }}>{statusLabel}</Text>
+                      </View>
+                      <Ionicons name="chevron-forward" size={16} color={theme.muted} />
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
 
             {/* Footer: Tombol Outline Logout + Masuk sebagai [email] + Quick Legal Links */}
             <View style={styles.footerBlock}>

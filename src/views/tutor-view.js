@@ -370,6 +370,7 @@ EK.views = EK.views || {};
     let activeSessionId = sessions[0].id;
     let drawerOpen = false;
     let workbenchOpen = false;
+    let hasMountedOnce = false;
     let destroyed = false;
 
     let activeRequestId = 0;
@@ -929,18 +930,26 @@ EK.views = EK.views || {};
     const toggleHistoryDrawer = (force) => {
       drawerOpen = force === undefined ? !drawerOpen : !!force;
       if (drawerOpen) workbenchOpen = false;
-      u.$('[data-tutor-sidebar]', root)?.classList.toggle('open', drawerOpen);
+      const sbEl = u.$('[data-tutor-sidebar]', root);
+      const wbEl = u.$('[data-tutor-workbench]', root);
+      sbEl?.classList.toggle('open', drawerOpen);
+      sbEl?.setAttribute('aria-hidden', drawerOpen ? 'false' : 'true');
       u.$('[data-tutor-backdrop]', root)?.classList.toggle('open', drawerOpen);
-      u.$('[data-tutor-workbench]', root)?.classList.toggle('open', workbenchOpen);
+      wbEl?.classList.toggle('open', workbenchOpen);
+      wbEl?.setAttribute('aria-hidden', workbenchOpen ? 'false' : 'true');
       u.$('[data-workbench-backdrop]', root)?.classList.toggle('open', workbenchOpen);
     };
 
     const toggleWorkbenchDrawer = (force) => {
       workbenchOpen = force === undefined ? !workbenchOpen : !!force;
       if (workbenchOpen) drawerOpen = false;
-      u.$('[data-tutor-workbench]', root)?.classList.toggle('open', workbenchOpen);
+      const sbEl = u.$('[data-tutor-sidebar]', root);
+      const wbEl = u.$('[data-tutor-workbench]', root);
+      wbEl?.classList.toggle('open', workbenchOpen);
+      wbEl?.setAttribute('aria-hidden', workbenchOpen ? 'false' : 'true');
       u.$('[data-workbench-backdrop]', root)?.classList.toggle('open', workbenchOpen);
-      u.$('[data-tutor-sidebar]', root)?.classList.toggle('open', drawerOpen);
+      sbEl?.classList.toggle('open', drawerOpen);
+      sbEl?.setAttribute('aria-hidden', drawerOpen ? 'false' : 'true');
       u.$('[data-tutor-backdrop]', root)?.classList.toggle('open', drawerOpen);
     };
 
@@ -986,11 +995,14 @@ EK.views = EK.views || {};
       });
       const gradeChapters = ((EK.data && EK.data.chapters) || []).filter((c) => c.kelas === myGrade);
 
+      const shellAnimClass = hasMountedOnce ? '' : 'view-enter ';
+      hasMountedOnce = true;
+
       root.innerHTML = `
-        <div class="view-enter tutor-modern-shell">
+        <div class="${shellAnimClass}tutor-modern-shell">
           <!-- Slide-Over Left Drawer: Riwayat Percakapan (TERTUTUP DEFAULT) -->
           <div class="tutor-drawer-overlay ${drawerOpen ? 'open' : ''}" data-tutor-backdrop></div>
-          <aside class="tutor-drawer-left ${drawerOpen ? 'open' : ''}" data-tutor-sidebar aria-label="Riwayat Obrolan">
+          <aside class="tutor-drawer-left ${drawerOpen ? 'open' : ''}" data-tutor-sidebar aria-label="Riwayat Obrolan" aria-hidden="${drawerOpen ? 'false' : 'true'}">
             <div class="tutor-drawer-head">
               <button type="button" data-new-chat-btn class="btn btn-primary btn-sm flex-1">
                 <i data-lucide="square-pen" class="ic-xs"></i><span>${u.esc(t('tutor.newChat'))}</span>
@@ -999,13 +1011,13 @@ EK.views = EK.views || {};
                 <i data-lucide="x"></i>
               </button>
             </div>
-            <div class="tutor-history-head">${u.esc(t('tutor.allChats'))} (${sessions.length})</div>
+            <div class="tutor-history-head" data-history-head>${u.esc(t('tutor.allChats'))} (${sessions.length})</div>
             <div class="tutor-history-list" data-history-list></div>
           </aside>
 
           <!-- Slide-Over Right Drawer: Alat Hitung & Generator Kuis (TERTUTUP DEFAULT) -->
           <div class="tutor-drawer-overlay ${workbenchOpen ? 'open' : ''}" data-workbench-backdrop></div>
-          <aside class="tutor-drawer-right ${workbenchOpen ? 'open' : ''}" data-tutor-workbench aria-label="Alat Bantu Hitung Ekonomi">
+          <aside class="tutor-drawer-right ${workbenchOpen ? 'open' : ''}" data-tutor-workbench aria-label="Alat Bantu Hitung Ekonomi" aria-hidden="${workbenchOpen ? 'false' : 'true'}">
             <div class="tutor-drawer-head">
               <div class="flex items-center gap-2 min-w-0">
                 <i data-lucide="calculator" class="ic-sm c-emerald"></i>
@@ -1214,6 +1226,8 @@ EK.views = EK.views || {};
       const renderHistoryList = () => {
         if (!historyListEl) return;
         sortSessions();
+        const headEl = u.$('[data-history-head]', root);
+        if (headEl) headEl.textContent = `${t('tutor.allChats')} (${sessions.length})`;
         historyListEl.innerHTML = sessions
           .map(
             (sess) => `
@@ -1311,8 +1325,8 @@ EK.views = EK.views || {};
               <div class="tutor-empty-mascot is-raka-circle">
                 ${renderRakaAvatarImg('tutor-empty-raka-img', isTeacher ? 'EkoTutor AI Asisten Pendidik' : 'Maskot Raka EkoTutor AI')}
               </div>
-              <h2 class="tutor-empty-title">${u.esc(isTeacher ? t('tutor.teacherWelcomeTitle') : t('tutor.welcomeTitle'))}</h2>
-              <p class="tutor-empty-sub">${u.esc(isTeacher ? t('tutor.teacherSubtitle') : t('tutor.subtitle', { grade: myGrade }))}</p>
+              <h2 class="tutor-empty-title" data-i18n-static="true">${u.esc(isTeacher ? t('tutor.teacherWelcomeTitle') : t('tutor.welcomeTitle'))}</h2>
+              <p class="tutor-empty-sub" data-i18n-static="true">${u.esc(isTeacher ? t('tutor.teacherSubtitle') : t('tutor.subtitle', { grade: myGrade }))}</p>
               <div class="tutor-empty-grid">
                 ${QUICK_CHIPS.slice(0, isTeacher ? 6 : 4)
                   .map(
@@ -3311,15 +3325,29 @@ EK.views = EK.views || {};
     root.addEventListener('click', onRootOutsideClick);
 
     let unsubCloudChat = null;
+    const syncChatUiInPlace = () => {
+      renderHistoryRef();
+      if (!isSendingPrompt && editingRawIdx < 0) {
+        renderStreamRef();
+      }
+    };
     syncLocalChatsToCloud()
       .then((merged) => {
         if (!destroyed && Array.isArray(merged) && merged.length) {
+          const prevActive = getActiveSession();
+          const prevMsgCount = Array.isArray(prevActive && prevActive.messages) ? prevActive.messages.length : 0;
+          const prevActiveId = activeSessionId;
           sessions = dedupeEmptySessions(merged, activeSessionId);
           if (!sessions.some((s) => s.id === activeSessionId)) {
             activeSessionId = sessions[0].id;
           }
-          if (!isSendingPrompt && editingRawIdx < 0) renderView();
-          else renderHistoryRef();
+          const nextActive = getActiveSession();
+          const nextMsgCount = Array.isArray(nextActive && nextActive.messages) ? nextActive.messages.length : 0;
+          if (activeSessionId === prevActiveId && prevMsgCount === 0 && nextMsgCount === 0) {
+            renderHistoryRef();
+          } else {
+            syncChatUiInPlace();
+          }
         }
       })
       .catch(() => {});
@@ -3332,7 +3360,7 @@ EK.views = EK.views || {};
         if (!sessions.some((s) => s.id === activeSessionId) && sessions.length) {
           activeSessionId = sessions[0].id;
         }
-        renderView();
+        syncChatUiInPlace();
       });
     }
 

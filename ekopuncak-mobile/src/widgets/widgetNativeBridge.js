@@ -64,8 +64,7 @@ export function isAndroidWidgetNativeAvailable() {
 }
 
 export function loadAndroidWidgetLibrary() {
-  if (cachedResolved) return cachedLib;
-  cachedResolved = true;
+  if (cachedResolved && cachedLib) return cachedLib;
 
   if (!hasAndroidWidgetTurboModule()) {
     cachedLib = null;
@@ -77,6 +76,7 @@ export function loadAndroidWidgetLibrary() {
     const pkg = require('react-native-android-widget');
     if (pkg && typeof pkg.FlexWidget === 'function' && typeof pkg.TextWidget === 'function') {
       cachedLib = pkg;
+      cachedResolved = true;
       return cachedLib;
     }
   } catch (e) {

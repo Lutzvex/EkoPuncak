@@ -29,9 +29,12 @@ function formatNumberId(n) {
   return String(Math.max(0, Math.round(Number(n) || 0))).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
 
-function resolveDayMeta(day, idx, ultraNarrow = false) {
+function resolveDayDow(day, idx) {
   let dow = -1;
-  if (day?.date) {
+  if (typeof day?.dayIndex === 'number' && day.dayIndex >= 0 && day.dayIndex <= 6) {
+    dow = day.dayIndex;
+  }
+  if (dow < 0 && day?.date) {
     const parsed = new Date(`${String(day.date).slice(0, 10)}T12:00:00`);
     if (!Number.isNaN(parsed.getTime())) {
       dow = parsed.getDay();
@@ -48,7 +51,13 @@ function resolveDayMeta(day, idx, ultraNarrow = false) {
     else if (raw.startsWith('sab') || raw.startsWith('sat')) dow = 6;
     else dow = FALLBACK_MON_TO_SUN[idx % 7];
   }
+  return dow;
+}
+
+function resolveDayMeta(day, idx, ultraNarrow = false) {
+  const dow = resolveDayDow(day, idx);
   return {
+    dow,
     shortLabel: ultraNarrow ? DAY_SHORT_1[dow] : DAY_SHORT_3[dow],
     fullLabel: DAY_FULL_ID[dow],
   };
@@ -104,16 +113,41 @@ export default function DailyCheckInStrip({
   const cardShadow = getCardShadow(isDark);
 
   const days = useMemo(() => {
-    if (Array.isArray(weekCalendar) && weekCalendar.length === 7) {
-      return weekCalendar;
-    }
-    if (Array.isArray(weekCalendar) && weekCalendar.length > 0) {
-      return weekCalendar.slice(-7);
+    const rawList = Array.isArray(weekCalendar) ? weekCalendar.slice(-7) : [];
+    if (rawList.length > 0) {
+      const byDow = new Map();
+      rawList.forEach((item, idx) => {
+        const dow = resolveDayDow(item, idx);
+        if (!byDow.has(dow)) {
+          byDow.set(dow, item);
+        }
+      });
+      // Selalu paksa urutan baku Sen–Min (Senin..Minggu)
+      return FALLBACK_MON_TO_SUN.map((dow, i) => {
+        const matched = byDow.get(dow);
+        if (matched) {
+          return {
+            ...matched,
+            dayIndex: dow,
+            label: DAY_SHORT_3[dow],
+          };
+        }
+        return {
+          key: `fallback-${dow}-${i}`,
+          dayIndex: dow,
+          label: DAY_SHORT_3[dow],
+          active: false,
+          isActive: false,
+          isToday: false,
+        };
+      });
     }
     return FALLBACK_MON_TO_SUN.map((dow, i) => ({
       key: `fallback-${dow}`,
+      dayIndex: dow,
       label: DAY_SHORT_3[dow],
       active: false,
+      isActive: false,
       isToday: i === 6,
     }));
   }, [weekCalendar]);
@@ -199,13 +233,15 @@ export default function DailyCheckInStrip({
         {days.map((day, idx) => {
           const meta = resolveDayMeta(day, idx, ultraNarrow);
           const isToday = Boolean(day?.isToday);
-          const isCompleted = Boolean(day?.active) || (isToday && safeXpToday > 0);
+          const isCompleted = Boolean(day?.isActive || day?.active) || (isToday && safeXpToday > 0);
           const isMilestoneDay = idx === days.length - 1;
 
           const prevDay = idx > 0 ? days[idx - 1] : null;
           const nextDay = idx < days.length - 1 ? days[idx + 1] : null;
-          const prevCompleted = Boolean(prevDay?.active) || (Boolean(prevDay?.isToday) && safeXpToday > 0);
-          const nextCompleted = Boolean(nextDay?.active) || (Boolean(nextDay?.isToday) && safeXpToday > 0);
+          const prevCompleted =
+            Boolean(prevDay?.isActive || prevDay?.active) || (Boolean(prevDay?.isToday) && safeXpToday > 0);
+          const nextCompleted =
+            Boolean(nextDay?.isActive || nextDay?.active) || (Boolean(nextDay?.isToday) && safeXpToday > 0);
 
           const connectLeft = isCompleted && prevCompleted;
           const connectRight = isCompleted && nextCompleted;

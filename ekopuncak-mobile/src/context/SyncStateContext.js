@@ -53,16 +53,22 @@ import {
   normalizeActiveDates,
 } from '../utils/progressEngine';
 import {
+  DEFAULT_DEVICE_PREFS,
+  DEVICE_PREFS_STORAGE_KEY,
   LEGACY_CHAT_KEY,
   LEGACY_STATE_KEY,
   applyClaimQuestIdempotent,
   applyCompletedPostsToExpedition,
+  applyDevicePrefsOverStatePrefs,
+  applyLegacyMountainsToExpedition,
   applyMountainStepCompletion,
   applyQuestionAttemptIdempotent,
   applyXpGainToState,
+  compareLeaderboardEntries,
   computeProgressDigest,
   countExpeditionChapterSteps,
   createActionLock,
+  extractDevicePrefsPatch,
   getLegacyUserChatKey,
   getLegacyUserStateKey,
   getUserChatStorageKey,
@@ -73,8 +79,13 @@ import {
   mergeExpeditionProgress,
   mergeQuestionAttempts,
   mergeXpHistory,
+  normalizeDevicePrefs,
   normalizeMountainProgress,
+  readDevicePrefsAsync,
   recordXpInCounters,
+  resolveHighestCloudSnapshot,
+  safeParseJsonObject,
+  writeDevicePrefsPatchAsync,
 } from '../utils/syncLogic';
 import { STEP_TYPES } from '../data/mountain-chapter-config';
 import {
@@ -662,6 +673,25 @@ export function SyncStateProvider({ children }) {
   const userSyncChannelRef = useRef(null);
   const realtimePullTimerRef = useRef(null);
   const offlineRetryTimerRef = useRef(null);
+  const devicePrefsRef = useRef(normalizeDevicePrefs(DEFAULT_DEVICE_PREFS));
+  const maxObservedCloudProgressRef = useRef({ uid: '', xp: 0, seasonXp: 0, mountainCount: 0 });
+
+  const loadLocalDevicePrefs = useCallback(async () => {
+    const res = await readDevicePrefsAsync(AsyncStorage, {
+      legacyLangReader: () => readCanonicalLangAsync(AsyncStorage),
+    });
+    devicePrefsRef.current = res.prefs;
+    return res;
+  }, []);
+
+  const persistLocalDevicePrefs = useCallback(async (patch = {}) => {
+    const next = await writeDevicePrefsPatchAsync(AsyncStorage, patch, devicePrefsRef.current);
+    devicePrefsRef.current = next;
+    if (patch.language_code !== undefined || patch.language !== undefined) {
+      writeCanonicalLangAsync(AsyncStorage, next.language_code).catch(() => {});
+    }
+    return next;
+  }, []);
 
   const isMissingTableErr = (err) => {
     if (!err) return false;
@@ -722,7 +752,9 @@ export function SyncStateProvider({ children }) {
     pendingCloudPushRef.current = false;
     lastSyncedDigestRef.current = '';
     lastPushedDigestRef.current = '';
+    maxObservedCloudProgressRef.current = { uid: '', xp: 0, seasonXp: 0, mountainCount: 0 };
     actionLockRef.current.reset();
+    // DILARANG menimpa atau menghapus preferensi perangkat lokal (devicePrefsRef & DEVICE_PREFS_STORAGE_KEY)
     stateRef.current = null;
     chatSessionsRef.current = [];
     activeChatIdRef.current = null;
@@ -735,7 +767,7 @@ export function SyncStateProvider({ children }) {
     setRooms([]);
   }, []);
 
-  const pushStateToCloud = useCallback(async (targetState, { allowBeforeHydrate = false, force = false } = {}) => {
+  const pushStateToCloud = useCallback(async (targetState, { allowBeforeHydrate = false, force = false, allowZeroOverwrite = false } = {}) => {
     const S = targetState || stateRef.current;
     if (!S || !S.user?.id || LEGACY_DEMO_IDS.has(S.user.id)) return { ok: false, skipped: true };
 
@@ -762,6 +794,61 @@ export function SyncStateProvider({ children }) {
           authUid,
         });
         return { ok: false, blocked: true, reason: 'user_id_mismatch' };
+      }
+
+      /* ANTI-ZERO-CLOBBER GUARD: cegah state 0 XP / 0 gunung menimpa progres non-nol di Supabase */
+      const localPushXp = Math.max(0, Math.floor(Number(S.user?.xp_total ?? S.user?.xp) || 0));
+      const localPushSeasonXp = Math.max(0, Math.floor(Number(S.season?.seasonXp ?? S.user?.seasonXp ?? S.user?.season_xp) || 0));
+      const localPushMtnCount = Object.values(S.mountainExpeditionProgress?.mountains || {}).filter(
+        (m) => Number(m?.stars) >= 1 || Number(m?.completedPos) >= 1
+      ).length;
+      if (!allowZeroOverwrite) {
+        const obs = maxObservedCloudProgressRef.current;
+        if (
+          obs &&
+          obs.uid === authUid &&
+          ((localPushXp === 0 && obs.xp > 0) ||
+            (localPushSeasonXp === 0 && obs.seasonXp > 0) ||
+            (localPushMtnCount === 0 && obs.mountainCount > 0))
+        ) {
+          devWarn('[EkoPuncak Mobile Sync] Menahan push 0 XP/gunung karena cloud tercatat memiliki progres lebih tinggi.', {
+            localPushXp,
+            obsXp: obs.xp,
+            obsMtn: obs.mountainCount,
+          });
+          return { ok: false, blocked: true, reason: 'anti_zero_clobber_cached' };
+        }
+        if (localPushXp === 0 && localPushMtnCount === 0) {
+          try {
+            const [pCheck, uCheck] = await Promise.all([
+              supabase.from(TABLES.profiles).select('id,xp_total,season_xp').eq('id', authUid).limit(1),
+              supabase
+                .from(TABLES.userSyncState)
+                .select('user_id,xp_total,season_xp,mountain_expedition_progress')
+                .eq('user_id', authUid)
+                .limit(1),
+            ]);
+            const pRow = Array.isArray(pCheck?.data) ? pCheck.data[0] : null;
+            const uRow = Array.isArray(uCheck?.data) ? uCheck.data[0] : null;
+            const remoteXp = Math.max(
+              Number(pRow?.xp_total) || 0,
+              Number(pRow?.season_xp) || 0,
+              Number(uRow?.xp_total) || 0,
+              Number(uRow?.season_xp) || 0
+            );
+            const remoteMtns = Object.keys(safeParseJsonObject(uRow?.mountain_expedition_progress)?.mountains || {}).length;
+            if (remoteXp > 0 || remoteMtns > 0) {
+              maxObservedCloudProgressRef.current = {
+                uid: authUid,
+                xp: Math.max(obs?.uid === authUid ? obs.xp : 0, remoteXp),
+                seasonXp: Math.max(obs?.uid === authUid ? obs.seasonXp : 0, Number(pRow?.season_xp) || 0, Number(uRow?.season_xp) || 0),
+                mountainCount: Math.max(obs?.uid === authUid ? obs.mountainCount : 0, remoteMtns),
+              };
+              devWarn('[EkoPuncak Mobile Sync] Menahan push 0 XP: Supabase memiliki progres aktif.', { remoteXp, remoteMtns });
+              return { ok: false, blocked: true, reason: 'anti_zero_clobber_live' };
+            }
+          } catch (e) {}
+        }
       }
 
       const SAuth = S;
@@ -954,7 +1041,7 @@ export function SyncStateProvider({ children }) {
   }, []);
 
   const updateState = useCallback(
-    (updater, { immediateCloud = false, silentCosmetics = false } = {}) => {
+    (updater, { immediateCloud = false, silentCosmetics = false, allowZeroOverwrite = false, skipCloud = false } = {}) => {
       setState((prev) => {
         if (!prev) return prev;
         let next = typeof updater === 'function' ? updater(prev) : { ...prev, ...updater };
@@ -990,16 +1077,18 @@ export function SyncStateProvider({ children }) {
         stateRef.current = next;
         const targetUid = String(next?.user?.id || '').trim();
         saveLocalState(next);
-        clearTimeout(syncTimerRef.current);
-        if (immediateCloud) {
-          pushStateToCloud(next);
-        } else {
-          syncTimerRef.current = setTimeout(() => {
-            const latest = stateRef.current;
-            if (latest && String(latest?.user?.id || '').trim() === targetUid) {
-              pushStateToCloud(latest);
-            }
-          }, 500);
+        if (!skipCloud) {
+          clearTimeout(syncTimerRef.current);
+          if (immediateCloud) {
+            pushStateToCloud(next, { allowZeroOverwrite });
+          } else {
+            syncTimerRef.current = setTimeout(() => {
+              const latest = stateRef.current;
+              if (latest && String(latest?.user?.id || '').trim() === targetUid) {
+                pushStateToCloud(latest);
+              }
+            }, 500);
+          }
         }
         return next;
       });
@@ -1014,6 +1103,10 @@ export function SyncStateProvider({ children }) {
       const fromRealtime = Boolean(opts?.fromRealtime);
       const cloudErrors = [];
       try {
+        // Baca preferensi perangkat lokal lebih dulu sebelum hidrasi agar tidak pernah tertimpa data cloud/Desktop
+        const localDeviceRes = await loadLocalDevicePrefs();
+        const lockedDevicePrefs = localDeviceRes?.prefs || devicePrefsRef.current;
+
         let authUid = String(userId || '').trim();
         let authEmail = emailFallback;
         let verifiedAuthEmail = '';
@@ -1061,7 +1154,8 @@ export function SyncStateProvider({ children }) {
           else addProfRows(pById?.data);
         } else if (cleanEmail) {
           const pByEmail = await supabase.from(TABLES.profiles).select('*').ilike('email', cleanEmail).limit(1);
-          if (!pByEmail?.error) addProfRows(pByEmail?.data);
+          if (pByEmail?.error) cloudErrors.push(`profiles: ${pByEmail.error.message || pByEmail.error.code}`);
+          else addProfRows(pByEmail?.data);
         }
 
         const ussList = [];
@@ -1082,13 +1176,24 @@ export function SyncStateProvider({ children }) {
           else addUssRows(uById?.data);
         } else if (cleanEmail) {
           const uByEmail = await supabase.from(TABLES.userSyncState).select('*').ilike('email', cleanEmail).limit(1);
-          if (!uByEmail?.error) addUssRows(uByEmail?.data);
+          if (uByEmail?.error) cloudErrors.push(`user_sync_state: ${uByEmail.error.message || uByEmail.error.code}`);
+          else addUssRows(uByEmail?.data);
         }
 
         const scoreRow = (r) => {
           if (!r || typeof r !== 'object') return -1;
-          const cs = r.study_state?.canonicalSync || r.prefs_json?.canonicalSync || {};
-          const rxp = Math.max(Number(r.xp_total) || 0, Number(r.xp) || 0, Number(cs.xp) || 0);
+          const cs =
+            safeParseJsonObject(r.study_state?.canonicalSync) ||
+            safeParseJsonObject(r.prefs_json?.canonicalSync) ||
+            safeParseJsonObject(r.preferences?.canonicalSync) ||
+            {};
+          const rxp = Math.max(
+            Number(r.xp_total) || 0,
+            Number(r.xp) || 0,
+            Number(r.season_xp) || 0,
+            Number(cs.xp) || 0,
+            Number(cs.season_xp) || 0
+          );
           const rst = Math.max(Number(r.streak_days) || 0, Number(r.streak) || 0, Number(cs.streak) || 0);
           const idMatch = authUid && (r.user_id === authUid || r.id === authUid) ? 0.5 : 0;
           return rxp * 1000 + rst * 10 + idMatch;
@@ -1135,6 +1240,7 @@ export function SyncStateProvider({ children }) {
               error: errTxt,
             };
           } else {
+            hasHydratedRef.current = true;
             const curXp = Number(stateRef.current?.user?.xp) || 0;
             lastSyncMetaRef.current = {
               ok: true,
@@ -1148,7 +1254,11 @@ export function SyncStateProvider({ children }) {
             };
           }
           if (seedFallback) {
-            const normalizedSeed = finalizeProgressDraft(seedFallback, { recordActivity: false });
+            const seedWithLockedPrefs = {
+              ...seedFallback,
+              prefs: applyDevicePrefsOverStatePrefs(seedFallback.prefs, lockedDevicePrefs),
+            };
+            const normalizedSeed = finalizeProgressDraft(seedWithLockedPrefs, { recordActivity: false });
             stateRef.current = normalizedSeed;
             setState(normalizedSeed);
             await saveLocalState(normalizedSeed);
@@ -1158,38 +1268,21 @@ export function SyncStateProvider({ children }) {
         }
 
         const profSafe = prof || {};
-        const prefs = profSafe.prefs_json && typeof profSafe.prefs_json === 'object' ? profSafe.prefs_json : {};
-        const csFromPrefs = prefs.canonicalSync && typeof prefs.canonicalSync === 'object' ? prefs.canonicalSync : {};
-        const csFromUss = uss?.study_state?.canonicalSync && typeof uss.study_state.canonicalSync === 'object' ? uss.study_state.canonicalSync : {};
-        const ussAvCfg = uss?.avatar_config && typeof uss.avatar_config === 'object' ? uss.avatar_config : {};
+        const cloudPrefsCol = safeParseJsonObject(profSafe.preferences) || {};
+        const prefs = {
+          ...(safeParseJsonObject(profSafe.prefs_json) || {}),
+          ...cloudPrefsCol,
+        };
+        const csFromPrefs = safeParseJsonObject(prefs.canonicalSync) || {};
+        const ussStudyObj = safeParseJsonObject(uss?.study_state) || {};
+        const csFromUss = safeParseJsonObject(ussStudyObj.canonicalSync) || {};
+        const ussAvCfg = safeParseJsonObject(uss?.avatar_config) || {};
         const avMeta = {
           ...(prefs.avatar && typeof prefs.avatar === 'object' ? prefs.avatar : {}),
           ...(profSafe.avatar_meta && typeof profSafe.avatar_meta === 'object' ? profSafe.avatar_meta : {}),
           ...(ussAvCfg && Object.keys(ussAvCfg).length ? { avatarConfig: { ...(profSafe.avatar_meta?.avatarConfig || {}), ...ussAvCfg } } : {}),
         };
 
-        const cloudXP = Math.max(
-          0,
-          Number(profSafe.xp_total) || 0,
-          Number(profSafe.xp) || 0,
-          Number(uss?.xp_total) || 0,
-          Number(uss?.xp) || 0,
-          Number(csFromPrefs.xp) || 0,
-          Number(csFromUss.xp) || 0,
-          ...profList.map((r) => Math.max(Number(r?.xp_total) || 0, Number(r?.xp) || 0, Number(r?.prefs_json?.canonicalSync?.xp) || 0)),
-          ...ussList.map((r) => Math.max(Number(r?.xp_total) || 0, Number(r?.xp) || 0, Number(r?.study_state?.canonicalSync?.xp) || 0))
-        );
-        const cloudStreak = Math.max(
-          0,
-          Number(uss?.streak_days) || 0,
-          Number(uss?.streak) || 0,
-          Number(profSafe.streak_days) || 0,
-          Number(profSafe.streak) || 0,
-          Number(csFromPrefs.streak) || 0,
-          Number(csFromUss.streak) || 0,
-          ...profList.map((r) => Math.max(Number(r?.streak_days) || 0, Number(r?.streak) || 0, Number(r?.prefs_json?.canonicalSync?.streak) || 0)),
-          ...ussList.map((r) => Math.max(Number(r?.streak_days) || 0, Number(r?.streak) || 0, Number(r?.study_state?.canonicalSync?.streak) || 0))
-        );
         const cloudName = profSafe.full_name || uss?.full_name || profSafe.username || seedFallback?.user?.name || 'Pendaki';
         const resolvedAvImg =
           uss?.avatar_url ||
@@ -1239,7 +1332,7 @@ export function SyncStateProvider({ children }) {
             if (mr.trail_id && nextMountain[mr.trail_id]) {
               nextMountain[mr.trail_id] = {
                 ...nextMountain[mr.trail_id],
-                pos: Math.max(nextMountain[mr.trail_id].pos || 0, Number(mr.current_pos) || 0),
+                pos: Math.max(nextMountain[mr.trail_id].pos || 0, Number(mr.best_pos ?? mr.current_pos) || 0),
                 attempts: Math.max(nextMountain[mr.trail_id].attempts || 0, Number(mr.attempts) || 0),
                 summits: mr.summit_reached ? Math.max(1, nextMountain[mr.trail_id].summits || 1) : (nextMountain[mr.trail_id].summits || 0),
                 best: mr.best_time_sec ? mr.best_time_sec * 1000 : (nextMountain[mr.trail_id].best || null),
@@ -1248,13 +1341,13 @@ export function SyncStateProvider({ children }) {
           });
         }
         ussList.forEach((ussItem) => {
-          const ussPos = ussItem?.completed_pos || ussItem?.mountain_state;
+          const ussPos = safeParseJsonObject(ussItem?.completed_pos) || safeParseJsonObject(ussItem?.mountain_state);
           if (ussPos && typeof ussPos === 'object') {
             Object.entries(ussPos).forEach(([tid, mr]) => {
               if (mr && nextMountain[tid]) {
                 nextMountain[tid] = {
                   ...nextMountain[tid],
-                  pos: Math.max(nextMountain[tid].pos || 0, Number(mr.pos ?? mr.current_pos) || 0),
+                  pos: Math.max(nextMountain[tid].pos || 0, Number(mr.pos ?? mr.current_pos ?? mr.best_pos) || 0),
                   attempts: Math.max(nextMountain[tid].attempts || 0, Number(mr.attempts) || 0),
                   summits: Math.max(nextMountain[tid].summits || 0, Number(mr.summits) || 0),
                   correct: Math.max(nextMountain[tid].correct || 0, Number(mr.correct) || 0),
@@ -1267,6 +1360,18 @@ export function SyncStateProvider({ children }) {
             });
           }
         });
+
+        /* Resolve progres tertinggi yang sah antara public.profiles, public.user_sync_state, completed_posts & fallback gunung legacy */
+        const cloudSnap = resolveHighestCloudSnapshot({
+          profList,
+          ussList,
+          mountainRows: mRows,
+          userProgressRow: upRow,
+          localBase: { ...base, mountain: nextMountain },
+        });
+        const cloudXP = cloudSnap.cloudXP;
+        const cloudStreak = cloudSnap.cloudStreak;
+        const remoteExpMerged = cloudSnap.remoteExpMerged;
 
         let remoteQbBag = {};
         if (prefs.qbAttempts && typeof prefs.qbAttempts === 'object') {
@@ -1372,42 +1477,14 @@ export function SyncStateProvider({ children }) {
           bossCleared: { ...(base.challenges?.bossCleared || {}), ...(lib.challenges?.bossCleared || {}), ...(ullCh.bossCleared || {}), ...(ussCh.bossCleared || {}) },
         };
 
-        const cloudPrefsCol = profSafe.preferences && typeof profSafe.preferences === 'object' ? profSafe.preferences : {};
-        const ussPrefs = uss?.preferences && typeof uss.preferences === 'object' ? uss.preferences : {};
-        const rawCloudLang =
-          ussPrefs.language ||
-          ussPrefs.language_code ||
-          cloudPrefsCol.language ||
-          cloudPrefsCol.language_code ||
-          prefs.language ||
-          prefs.language_code ||
-          '';
-        const localLangState = await readCanonicalLangAsync(AsyncStorage);
-        const resolvedCloudLang = localLangState.explicit
-          ? localLangState.code
-          : normalizeLangCode(rawCloudLang || base.prefs?.language || base.prefs?.language_code || 'id');
-        if (!localLangState.explicit && rawCloudLang) {
-          writeCanonicalLangAsync(AsyncStorage, resolvedCloudLang).catch(() => {});
-        }
-        const mergedPrefs = {
+        const ussPrefs = safeParseJsonObject(uss?.preferences) || {};
+        // Merge preferensi level akun dari cloud, LALU KUNCI penuh 6 preferensi perangkat lokal
+        // (Tema, Pengingat Belajar, Bahasa, Ukuran Teks, Kurangi Gerakan, SFX/BGM) agar TIDAK PERNAH tertimpa cloud/Desktop.
+        const rawAccountPrefs = {
           ...(base.prefs || {}),
           ...prefs,
           ...cloudPrefsCol,
           ...ussPrefs,
-          language: resolvedCloudLang,
-          language_code: resolvedCloudLang,
-          notifications: {
-            ...(base.prefs?.notifications || {}),
-            ...(prefs.notifications || {}),
-            ...(cloudPrefsCol.notifications || {}),
-            ...(ussPrefs.notifications || {}),
-          },
-          accessibility: {
-            ...(base.prefs?.accessibility || {}),
-            ...(prefs.accessibility || {}),
-            ...(cloudPrefsCol.accessibility || {}),
-            ...(ussPrefs.accessibility || {}),
-          },
           privacy: {
             ...(base.prefs?.privacy || {}),
             ...(prefs.privacy || {}),
@@ -1415,6 +1492,7 @@ export function SyncStateProvider({ children }) {
             ...(ussPrefs.privacy || {}),
           },
         };
+        const mergedPrefs = applyDevicePrefsOverStatePrefs(rawAccountPrefs, lockedDevicePrefs);
         delete mergedPrefs.avatar;
         delete mergedPrefs.qbAttempts;
         delete mergedPrefs.qbResults;
@@ -1517,25 +1595,16 @@ export function SyncStateProvider({ children }) {
         };
         const mergedCounters = mergeDailyCounters(base.counters, remoteCountersSeed, todayWibNow, cloudDailyXp);
 
-        let remoteExpMerged = mergeExpeditionProgress(lib.mountainExpeditionProgress, csFromPrefs.mountain_expedition_progress);
-        profList.forEach((pItem) => {
-          remoteExpMerged = mergeExpeditionProgress(remoteExpMerged, pItem?.prefs_json?.learningLib?.mountainExpeditionProgress);
-          remoteExpMerged = mergeExpeditionProgress(remoteExpMerged, pItem?.prefs_json?.canonicalSync?.mountain_expedition_progress);
-        });
-        ussList.forEach((uItem) => {
-          remoteExpMerged = mergeExpeditionProgress(remoteExpMerged, uItem?.mountain_expedition_progress);
-          remoteExpMerged = mergeExpeditionProgress(remoteExpMerged, uItem?.study_state?.mountainExpeditionProgress);
-          remoteExpMerged = mergeExpeditionProgress(remoteExpMerged, uItem?.study_state?.canonicalSync?.mountain_expedition_progress);
-        });
-
         const mergedCore = mergeSyncState(
           {
-            xp: Math.max(Number(sameUserPrev?.user?.xp) || 0, Number(sameUserPrev?.user?.xp_total) || 0),
-            daily_xp: Number(sameUserPrev?.counters?.xpToday) || 0,
-            daily_xp_date: sameUserPrev?.counters?.day || todayWibNow,
+            xp: Math.max(Number(base?.user?.xp) || 0, Number(base?.user?.xp_total) || 0),
+            season_xp: Number(base?.season?.seasonXp ?? base?.user?.seasonXp ?? base?.user?.season_xp) || 0,
+            current_season_id: base?.season?.currentId || base?.user?.currentSeasonId || '',
+            daily_xp: Number(base?.counters?.xpToday) || 0,
+            daily_xp_date: base?.counters?.day || todayWibNow,
             xp_history: base.counters?.xpHistory || {},
-            streak: Math.max(Number(sameUserPrev?.user?.streak) || 0, Number(sameUserPrev?.user?.streak_days) || 0),
-            last_active_date: sameUserPrev?.user?.last_active_date || sameUserPrev?.user?.lastActive || null,
+            streak: Math.max(Number(base?.user?.streak) || 0, Number(base?.user?.streak_days) || 0),
+            last_active_date: base?.user?.last_active_date || base?.user?.lastActive || null,
             active_dates: normalizeActiveDates(base),
             mountain_expedition_progress: base.mountainExpeditionProgress,
             completed_posts: [],
@@ -1553,15 +1622,7 @@ export function SyncStateProvider({ children }) {
             last_active_date: csFromUss.last_active_date || csFromPrefs.last_active_date || prefs.lastActiveDate || null,
             active_dates: mergedActiveDates,
             mountain_expedition_progress: remoteExpMerged,
-            completed_posts: [
-              ...(Array.isArray(ussStudy.completed_posts) ? ussStudy.completed_posts : []),
-              ...(Array.isArray(csFromUss.completed_posts) ? csFromUss.completed_posts : []),
-              ...(Array.isArray(csFromPrefs.completed_posts) ? csFromPrefs.completed_posts : []),
-              ...ussList.flatMap((r) => [
-                ...(Array.isArray(r?.study_state?.completed_posts) ? r.study_state.completed_posts : []),
-                ...(Array.isArray(r?.study_state?.canonicalSync?.completed_posts) ? r.study_state.canonicalSync.completed_posts : []),
-              ]),
-            ],
+            completed_posts: cloudSnap.completedPostTokens,
             seen_question_ids: [
               ...(Array.isArray(lib.seenQuestionIds) ? lib.seenQuestionIds : []),
               ...(Array.isArray(ussStudy.seenQuestionIds) ? ussStudy.seenQuestionIds : []),
@@ -1585,7 +1646,7 @@ export function SyncStateProvider({ children }) {
         );
 
         const mergedGrade = Number(uss?.grade || upRow?.grade_level || profSafe.grade) || base.grade;
-        const finalXP = mergedCore.xp;
+        const finalXP = Math.max(mergedCore.xp, cloudSnap.finalXP);
         const finalPhotoUrl = avCfg.type === 'upload' ? avCfg.uploadDataUrl : resolvedAvImg;
         mergedCounters.xpHistory = mergeXpHistory(mergedCounters.xpHistory, mergedCore.xp_history);
         if (mergedCore.daily_xp > 0 && (!mergedCounters.day || mergedCounters.day === todayWibNow)) {
@@ -1597,72 +1658,9 @@ export function SyncStateProvider({ children }) {
           );
         }
 
-        // Merge Season XP, current_season_id, and season_history from cloud + local, then evaluate rollover
-        const curSeasonNow = getCurrentSeasonInfo();
-        const cloudSeasonCandidates = [];
-        const pushSeasonCand = (id, xp, history) => {
-          const cleanId = String(id || '').trim();
-          if (!cleanId) return;
-          cloudSeasonCandidates.push({
-            id: cleanId,
-            xp: Math.max(0, Math.floor(Number(xp) || 0)),
-            history: Array.isArray(history) ? history : [],
-          });
-        };
-        ussList.forEach((r) => {
-          if (!r) return;
-          pushSeasonCand(r.current_season_id, r.season_xp, r.season_history);
-          const stS = r.study_state?.season;
-          if (stS && typeof stS === 'object') pushSeasonCand(stS.currentId, stS.seasonXp, stS.history);
-          const csS = r.study_state?.canonicalSync;
-          if (csS && typeof csS === 'object') pushSeasonCand(csS.current_season_id, csS.season_xp, csS.season_history);
-        });
-        profList.forEach((r) => {
-          if (!r) return;
-          pushSeasonCand(r.current_season_id, r.season_xp, r.season_history);
-          const pS = r.preferences?.season;
-          if (pS && typeof pS === 'object') pushSeasonCand(pS.currentId, pS.seasonXp, pS.history);
-          const pjS = r.prefs_json?.canonicalSync;
-          if (pjS && typeof pjS === 'object') pushSeasonCand(pjS.current_season_id, pjS.season_xp, pjS.season_history);
-        });
-
-        const mergedSeasonHistory = cloudSeasonCandidates.reduce(
-          (acc, c) => mergeSeasonHistories(acc, c.history),
-          mergeSeasonHistories(base.season?.history, [])
-        );
-        const sameSeasonCloud = cloudSeasonCandidates.filter((c) => c.id === curSeasonNow.id);
-        const olderSeasonCloud = cloudSeasonCandidates.filter((c) => c.id && c.id !== curSeasonNow.id);
-        const localCurSeasonId = base.season && typeof base.season.currentId === 'string' ? base.season.currentId.trim() : '';
-        const localSeasonXp = Math.max(0, Math.floor(Number(base.season?.seasonXp) || 0));
-        const maxCloudSameSeasonXp = sameSeasonCloud.length
-          ? Math.max(...sameSeasonCloud.map((c) => c.xp))
-          : -1;
-
-        let nextSeasonDraft = base.season && typeof base.season === 'object' ? { ...base.season } : null;
-        if (sameSeasonCloud.length) {
-          nextSeasonDraft = {
-            ...(nextSeasonDraft || {}),
-            currentId: curSeasonNow.id,
-            seasonNumber: curSeasonNow.number,
-            seasonXp: localCurSeasonId === curSeasonNow.id ? Math.max(localSeasonXp, maxCloudSameSeasonXp) : maxCloudSameSeasonXp,
-            history: mergedSeasonHistory,
-            pendingResetNotice: nextSeasonDraft?.pendingResetNotice || null,
-          };
-        } else if (olderSeasonCloud.length && !mergedSeasonHistory.some((h) => h.seasonId === olderSeasonCloud[0].id)) {
-          const topOld = [...olderSeasonCloud].sort((a, b) => b.xp - a.xp)[0];
-          nextSeasonDraft = {
-            ...(nextSeasonDraft || {}),
-            currentId: topOld.id,
-            seasonXp: topOld.xp,
-            history: mergedSeasonHistory,
-            pendingResetNotice: nextSeasonDraft?.pendingResetNotice || null,
-          };
-        } else if (!cloudSeasonCandidates.length && localSeasonXp === 0 && finalXP > 0) {
-          // First hydration for legacy cloud account without season metadata yet
-          nextSeasonDraft = null;
-        } else if (nextSeasonDraft) {
-          nextSeasonDraft.history = mergedSeasonHistory;
-        }
+        // Merge Season XP, current_season_id, and season_history from cloudSnap (termasuk pemulihan Season 1 jika season_xp=0)
+        const maxCloudSameSeasonXp = cloudSnap.maxCloudSameSeasonXp;
+        const nextSeasonDraft = cloudSnap.nextSeasonDraft;
 
         const rawNextState = {
           ...base,
@@ -1842,6 +1840,13 @@ export function SyncStateProvider({ children }) {
         ).length;
         const resolvedSeasonXp = Math.max(0, Number(nextState.season?.seasonXp ?? nextState.user?.seasonXp) || 0);
         const resolvedLeague = getTierBySeasonXp(resolvedSeasonXp);
+        const prevObs = maxObservedCloudProgressRef.current;
+        maxObservedCloudProgressRef.current = {
+          uid: effectiveUid,
+          xp: Math.max(prevObs?.uid === effectiveUid ? prevObs.xp : 0, cloudXP, Number(nextState.user?.xp) || 0),
+          seasonXp: Math.max(prevObs?.uid === effectiveUid ? prevObs.seasonXp : 0, Math.max(0, maxCloudSameSeasonXp), resolvedSeasonXp),
+          mountainCount: Math.max(prevObs?.uid === effectiveUid ? prevObs.mountainCount : 0, conqueredCount, Object.keys(remoteExpMerged?.mountains || {}).length),
+        };
         lastSyncMetaRef.current = {
           ok: true,
           xp: Number(nextState.user?.xp) || 0,
@@ -1870,13 +1875,16 @@ export function SyncStateProvider({ children }) {
         const mergedHistDays = Object.keys(nextState.counters?.xpHistory || {}).length;
         const remoteHistDays = Object.keys(remoteXpHistory || {}).length;
         const canonicalRowXp = Number(ussList.find((r) => r.user_id === effectiveUid)?.xp_total) || 0;
+        const canonicalProfXp = Number(profList.find((r) => r.id === effectiveUid)?.xp_total) || 0;
+        const hadPartialCloudError = cloudErrors.length > 0;
         const profileIncomplete =
-          !prof ||
-          !String(prof.school || '').trim() ||
-          !String(prof.full_name || '').trim() ||
-          (nextState.user?.role === 'teacher' && prof.role !== 'teacher');
+          !hadPartialCloudError &&
+          (!prof ||
+            !String(prof.school || '').trim() ||
+            !String(prof.full_name || '').trim() ||
+            (nextState.user?.role === 'teacher' && prof.role !== 'teacher'));
         const cloudBehind =
-          !uss ||
+          (!uss && !hadPartialCloudError) ||
           profileIncomplete ||
           seasonChangedByCloud ||
           cosmeticsReconciled ||
@@ -1884,13 +1892,15 @@ export function SyncStateProvider({ children }) {
           (maxCloudSameSeasonXp >= 0 && resolvedSeasonXp > maxCloudSameSeasonXp) ||
           mergedXp > cloudXP ||
           mergedXp > canonicalRowXp ||
+          mergedXp > canonicalProfXp ||
           mergedStreak > cloudStreak ||
           mergedMtnCnt > remoteMtnCnt ||
           mergedStepCnt > remoteStepCnt ||
           mergedQaCnt > remoteQaCnt ||
           mergedQuestCnt > remoteQuestCnt ||
           mergedHistDays > remoteHistDays;
-        if (cloudBehind && nextDigest !== lastPushedDigestRef.current) {
+        const safeToAutoHealPush = !hadPartialCloudError || mergedXp > 0 || mergedMtnCnt > 0;
+        if (cloudBehind && safeToAutoHealPush && nextDigest !== lastPushedDigestRef.current) {
           pushStateToCloud(nextState, { allowBeforeHydrate: true });
           if (profileIncomplete && nextState.user?.role === 'teacher' && nextState.user?.id) {
             updateTeacherProfileCloud(nextState.user.id, {
@@ -1933,7 +1943,12 @@ export function SyncStateProvider({ children }) {
           error: errMsg,
         };
         if (seedFallback) {
-          const normalizedSeed = finalizeProgressDraft(seedFallback, { recordActivity: false });
+          const lockedLocal = devicePrefsRef.current;
+          const seedWithLockedPrefs = {
+            ...seedFallback,
+            prefs: applyDevicePrefsOverStatePrefs(seedFallback.prefs, lockedLocal),
+          };
+          const normalizedSeed = finalizeProgressDraft(seedWithLockedPrefs, { recordActivity: false });
           stateRef.current = normalizedSeed;
           setState(normalizedSeed);
           await saveLocalState(normalizedSeed);
@@ -1942,7 +1957,7 @@ export function SyncStateProvider({ children }) {
         return null;
       }
     },
-    [pushStateToCloud, queryOptionalTable, saveLocalState]
+    [loadLocalDevicePrefs, pushStateToCloud, queryOptionalTable, saveLocalState]
   );
 
   const getCurrentGrade = useCallback((overrideGrade = null) => {
@@ -2037,10 +2052,34 @@ export function SyncStateProvider({ children }) {
             avatarConfig: r.avatar_config || avMeta.avatarConfig || null,
           };
         })
-        .sort((a, b) => (b.seasonXp - a.seasonXp) || (b.xp - a.xp) || (b.streak - a.streak));
+        .sort(compareLeaderboardEntries);
       setLeaderboard(list);
+
+      // Rekam XP cloud yang teramati untuk akun aktif & auto-heal jika state lokal masih 0 XP
+      const curState = stateRef.current;
+      const curUid = String(curState?.user?.id || '').trim();
+      if (curUid) {
+        const myCloudRow = list.find((item) => String(item?.id || '') === curUid);
+        if (myCloudRow) {
+          const rowXp = Math.max(0, Number(myCloudRow.xp_total ?? myCloudRow.xp) || 0);
+          const rowSeasonXp = Math.max(0, Number(myCloudRow.seasonXp ?? myCloudRow.season_xp) || 0);
+          if (rowXp > 0 || rowSeasonXp > 0) {
+            const prevObs = maxObservedCloudProgressRef.current;
+            maxObservedCloudProgressRef.current = {
+              uid: curUid,
+              xp: Math.max(prevObs?.uid === curUid ? prevObs.xp : 0, rowXp),
+              seasonXp: Math.max(prevObs?.uid === curUid ? prevObs.seasonXp : 0, rowSeasonXp),
+              mountainCount: prevObs?.uid === curUid ? prevObs.mountainCount : 0,
+            };
+            const curLocalXp = Math.max(0, Number(curState?.user?.xp_total ?? curState?.user?.xp) || 0);
+            if (curLocalXp === 0 && rowXp > 0) {
+              hydrateFromCloud(curUid, curState?.user?.email || '').catch(() => {});
+            }
+          }
+        }
+      }
     } catch (e) {}
-  }, [getCurrentGrade]);
+  }, [getCurrentGrade, hydrateFromCloud]);
 
   const refreshLobbyRooms = useCallback(async (gradeOverride = null) => {
     const targetGrade = getCurrentGrade(gradeOverride);
@@ -2128,13 +2167,18 @@ export function SyncStateProvider({ children }) {
             completedAt: ob.completedAt || new Date().toISOString(),
           }
         : null;
+      const localDevRes = await loadLocalDevicePrefs();
+      const lockedPrefs = localDevRes?.prefs || devicePrefsRef.current;
       const fresh = {
         ...baseZero,
-        prefs: {
-          ...baseZero.prefs,
-          daily_xp_target: dailyTarget,
-          ...(normalizedOb ? { onboarding: normalizedOb } : {}),
-        },
+        prefs: applyDevicePrefsOverStatePrefs(
+          {
+            ...baseZero.prefs,
+            daily_xp_target: dailyTarget,
+            ...(normalizedOb ? { onboarding: normalizedOb } : {}),
+          },
+          lockedPrefs
+        ),
       };
 
       resetInMemoryUserSession();
@@ -2150,9 +2194,10 @@ export function SyncStateProvider({ children }) {
       /* ATURAN ANTI-TIMPA: tarik data Cloud dulu jika akun sudah punya progres sebelum menulis seed baru */
       const existingHydrated = await hydrateFromCloud(userId, cleanEmail, fresh);
       const finalAccountState = existingHydrated || fresh;
-      hasHydratedRef.current = true;
       await saveLocalState(finalAccountState);
-      await pushStateToCloud(finalAccountState, { allowBeforeHydrate: true });
+      if (hasHydratedRef.current) {
+        await pushStateToCloud(finalAccountState, { allowBeforeHydrate: true });
+      }
       try {
         await AsyncStorage.removeItem('@ekopuncak_onboarding_draft');
       } catch (e) {}
@@ -2170,7 +2215,7 @@ export function SyncStateProvider({ children }) {
       }
       return { fresh: finalAccountState, activate };
     },
-    [hydrateFromCloud, pushStateToCloud, refreshLeaderboard, refreshLobbyRooms, resetInMemoryUserSession, saveLocalState]
+    [hydrateFromCloud, loadLocalDevicePrefs, pushStateToCloud, refreshLeaderboard, refreshLobbyRooms, resetInMemoryUserSession, saveLocalState]
   );
 
   const signUp = useCallback(
@@ -2662,7 +2707,6 @@ export function SyncStateProvider({ children }) {
             setActiveChatId(cachedChats[0].id);
           }
           const hydrated = await hydrateFromCloud(authUser.id, cleanEmail, cachedForUser || freshSeed);
-          hasHydratedRef.current = true;
           const effectiveGrade = Number(hydrated?.grade || hydrated?.user?.kelas) || resolvedGrade;
           refreshLeaderboard(effectiveGrade);
           refreshLobbyRooms(effectiveGrade);
@@ -2807,16 +2851,21 @@ export function SyncStateProvider({ children }) {
         avatarConfig: normAv,
       });
 
+      const localDevRes = await loadLocalDevicePrefs();
+      const lockedPrefs = localDevRes?.prefs || devicePrefsRef.current;
       const fresh = finalizeProgressDraft(
         {
           ...baseZero,
-          prefs: {
-            ...baseZero.prefs,
-            daily_xp_target: cleanTarget,
-            daily_target: cleanTarget,
-            profile_completed: true,
-            ...(normalizedOb ? { onboarding: normalizedOb } : {}),
-          },
+          prefs: applyDevicePrefsOverStatePrefs(
+            {
+              ...baseZero.prefs,
+              daily_xp_target: cleanTarget,
+              daily_target: cleanTarget,
+              profile_completed: true,
+              ...(normalizedOb ? { onboarding: normalizedOb } : {}),
+            },
+            lockedPrefs
+          ),
         },
         { recordActivity: false }
       );
@@ -2852,7 +2901,7 @@ export function SyncStateProvider({ children }) {
       refreshLobbyRooms(cleanGrade);
       return { ok: true };
     },
-    [pushStateToCloud, readOnboardingDraftSafe, refreshLeaderboard, refreshLobbyRooms, saveLocalState]
+    [loadLocalDevicePrefs, pushStateToCloud, readOnboardingDraftSafe, refreshLeaderboard, refreshLobbyRooms, saveLocalState]
   );
 
   const cancelPendingGoogleProfile = useCallback(async () => {
@@ -2891,6 +2940,7 @@ export function SyncStateProvider({ children }) {
         await supabase.from(TABLES.userQuestionAttempts).delete().eq('user_id', uid);
       } catch (e) {}
     }
+    maxObservedCloudProgressRef.current = { uid: uid || '', xp: 0, seasonXp: 0, mountainCount: 0 };
     updateState(
       (prev) => {
         const clean = createZeroState({
@@ -2900,9 +2950,12 @@ export function SyncStateProvider({ children }) {
         const cleanPrefs = { ...(prev.prefs || {}) };
         delete cleanPrefs.qbAttempts;
         delete cleanPrefs.qbResults;
-        return { ...clean, prefs: cleanPrefs };
+        return {
+          ...clean,
+          prefs: applyDevicePrefsOverStatePrefs(cleanPrefs, devicePrefsRef.current),
+        };
       },
-      { immediateCloud: true }
+      { immediateCloud: true, allowZeroOverwrite: true }
     );
   }, [updateState]);
 
@@ -2973,27 +3026,46 @@ export function SyncStateProvider({ children }) {
 
   const togglePref = useCallback(
     (key, value) => {
+      const { devicePatch, hasDeviceFields, hasAccountFields } = extractDevicePrefsPatch({ [key]: value });
+      if (hasDeviceFields) {
+        persistLocalDevicePrefs(devicePatch).catch(() => {});
+      }
       updateState(
-        (prev) => ({
-          ...prev,
-          prefs: { ...(prev.prefs || {}), [key]: value },
-        }),
-        { immediateCloud: false }
+        (prev) => {
+          const nextRaw = { ...(prev.prefs || {}), [key]: value };
+          const nextPrefs = hasDeviceFields
+            ? applyDevicePrefsOverStatePrefs(nextRaw, normalizeDevicePrefs(devicePatch, devicePrefsRef.current))
+            : nextRaw;
+          return {
+            ...prev,
+            prefs: nextPrefs,
+          };
+        },
+        { immediateCloud: false, skipCloud: !hasAccountFields }
       );
     },
-    [updateState]
+    [persistLocalDevicePrefs, updateState]
   );
 
   const updatePreferences = useCallback(
     async (patch = {}) => {
+      const { devicePatch, hasDeviceFields, hasAccountFields } = extractDevicePrefsPatch(patch);
+      let lockedDevice = devicePrefsRef.current;
+      if (hasDeviceFields) {
+        // Simpan segera ke 1 key AsyncStorage perangkat lokal (DEVICE_PREFS_STORAGE_KEY)
+        lockedDevice = await persistLocalDevicePrefs(devicePatch);
+      }
+
       const curNow = stateRef.current?.prefs || {};
-      const nextPrefsSnapshot = {
+      const mergedRawSnapshot = {
         ...curNow,
         ...patch,
         notifications: { ...(curNow.notifications || {}), ...(patch.notifications || {}) },
         accessibility: { ...(curNow.accessibility || {}), ...(patch.accessibility || {}) },
         privacy: { ...(curNow.privacy || {}), ...(patch.privacy || {}) },
       };
+      const nextPrefsSnapshot = applyDevicePrefsOverStatePrefs(mergedRawSnapshot, lockedDevice);
+
       updateState(
         (prev) => {
           const cur = prev.prefs || {};
@@ -3004,12 +3076,14 @@ export function SyncStateProvider({ children }) {
             accessibility: { ...(cur.accessibility || {}), ...(patch.accessibility || {}) },
             privacy: { ...(cur.privacy || {}), ...(patch.privacy || {}) },
           };
-          return { ...prev, prefs: merged };
+          return { ...prev, prefs: applyDevicePrefsOverStatePrefs(merged, lockedDevice) };
         },
-        { immediateCloud: true }
+        { immediateCloud: hasAccountFields, skipCloud: !hasAccountFields }
       );
+
+      // Hanya dorong preferensi level akun (bukan tema/bahasa/audio/pengingat perangkat lokal) ke cloud saat sudah terhidrasi
       const uid = stateRef.current?.user?.id;
-      if (uid && nextPrefsSnapshot) {
+      if (hasAccountFields && hasHydratedRef.current && uid && nextPrefsSnapshot) {
         try {
           const { error: prefErr } = await supabase
             .from(TABLES.profiles)
@@ -3024,7 +3098,7 @@ export function SyncStateProvider({ children }) {
       }
       return nextPrefsSnapshot;
     },
-    [updateState]
+    [persistLocalDevicePrefs, updateState]
   );
 
   const resetMountainProgress = useCallback(async () => {
@@ -5245,6 +5319,10 @@ export function SyncStateProvider({ children }) {
     let mounted = true;
     (async () => {
       try {
+        /* Cold start: baca preferensi perangkat lokal dari 1 key AsyncStorage LEBIH DULU sebelum memuat sesi/cloud */
+        const localDeviceBootRes = await loadLocalDevicePrefs();
+        const lockedDeviceBootPrefs = localDeviceBootRes?.prefs || devicePrefsRef.current;
+
         /* Pengaman cold-start apabila OS Android menutup app saat Chrome Custom Tabs OAuth terbuka */
         try {
           const initialUrl = await Linking.getInitialURL();
@@ -5258,7 +5336,7 @@ export function SyncStateProvider({ children }) {
         const authUid = String(sbSession?.user?.id || '').trim();
 
         if (!authUid) {
-          /* Tidak ada sesi login aktif -> pastikan memori bersih (0 kebocoran data akun lama) */
+          /* Tidak ada sesi login aktif -> pastikan memori bersih (tanpa menghapus preferensi perangkat lokal) */
           if (mounted) {
             resetInMemoryUserSession();
           }
@@ -5284,7 +5362,11 @@ export function SyncStateProvider({ children }) {
         }
 
         if (isolatedSavedState && isStateOwnedByUser(isolatedSavedState, authUid)) {
-          const parsed = finalizeProgressDraft(isolatedSavedState, { recordActivity: false });
+          const lockedLocalSaved = {
+            ...isolatedSavedState,
+            prefs: applyDevicePrefsOverStatePrefs(isolatedSavedState.prefs, lockedDeviceBootPrefs),
+          };
+          const parsed = finalizeProgressDraft(lockedLocalSaved, { recordActivity: false });
           if (mounted && parsed?.user?.id === authUid) {
             const authEmail = sbSession?.user?.email || parsed.user.email || '';
             stateRef.current = parsed;
@@ -5310,7 +5392,7 @@ export function SyncStateProvider({ children }) {
             setPendingGoogleProfile(pendingCtx);
           } else {
             const defaults = extractGoogleUserDefaults(u);
-            const fresh = createZeroState({
+            const freshRaw = createZeroState({
               id: u.id,
               email: u.email,
               name: m.full_name || defaults.name,
@@ -5323,12 +5405,15 @@ export function SyncStateProvider({ children }) {
               avatarImage: defaults.avatarUrl || '',
               avatarConfig: m.avatar_config || null,
             });
+            const fresh = {
+              ...freshRaw,
+              prefs: applyDevicePrefsOverStatePrefs(freshRaw.prefs, lockedDeviceBootPrefs),
+            };
             if (mounted) {
               await hydrateFromCloud(u.id, u.email || '', fresh);
             }
           }
         }
-        hasHydratedRef.current = true;
         refreshLeaderboard();
         refreshLobbyRooms();
       } finally {
@@ -5372,7 +5457,7 @@ export function SyncStateProvider({ children }) {
       mounted = false;
       try { authSub?.unsubscribe?.(); } catch (e) {}
     };
-  }, [hydrateFromCloud, inspectCloudProfileForOAuth, readOnboardingDraftSafe, refreshLeaderboard, refreshLobbyRooms, resetInMemoryUserSession, syncVerifiedEmailToCloud]);
+  }, [hydrateFromCloud, inspectCloudProfileForOAuth, loadLocalDevicePrefs, readOnboardingDraftSafe, refreshLeaderboard, refreshLobbyRooms, resetInMemoryUserSession, syncVerifiedEmailToCloud]);
 
   /* Refresh manual (Pull-to-Refresh) & otomatis dari Supabase dengan status hasil eksplisit */
   const refreshAllFromCloud = useCallback(async () => {

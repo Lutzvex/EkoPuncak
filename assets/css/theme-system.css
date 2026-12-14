@@ -2600,6 +2600,9 @@ html[lang="ru"] .qb-opt-btn {
   height: 100%;
   min-height: 0;
   position: relative;
+  z-index: 1;
+  isolation: isolate;
+  background: inherit;
 }
 
 /* 1 Topbar Tipis Minimalis (52px) */
@@ -2729,8 +2732,10 @@ html[lang="ru"] .qb-opt-btn {
   flex-direction: column;
   background: #FFFFFF;
   box-shadow: 0 18px 48px rgba(15, 23, 42, 0.22);
-  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.24s;
   overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
 }
 .tutor-drawer-left {
   left: 0;
@@ -2740,6 +2745,9 @@ html[lang="ru"] .qb-opt-btn {
 }
 .tutor-drawer-left.open {
   transform: translateX(0);
+  visibility: visible;
+  pointer-events: auto;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0s;
 }
 .tutor-drawer-right {
   right: 0;
@@ -2749,6 +2757,9 @@ html[lang="ru"] .qb-opt-btn {
 }
 .tutor-drawer-right.open {
   transform: translateX(0);
+  visibility: visible;
+  pointer-events: auto;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0s;
 }
 .tutor-drawer-head {
   flex-shrink: 0;
@@ -2817,10 +2828,17 @@ html[lang="ru"] .qb-opt-btn {
 }
 .tutor-empty-title {
   margin: 4px 0 0;
+  font-family: var(--font-display);
   font-size: clamp(21px, 3vw, 27px);
-  font-weight: 900;
+  font-weight: 800;
+  line-height: 1.28;
   color: #0F172A;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.015em;
+  text-shadow: none;
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  position: relative;
+  z-index: 2;
 }
 .tutor-empty-sub {
   margin: 0;

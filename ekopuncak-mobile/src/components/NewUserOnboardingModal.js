@@ -4,6 +4,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Alert,
   AppState,
   Linking,
   Modal,
@@ -29,6 +30,7 @@ import {
 } from './ui';
 import { getPreferredFirstName } from './AvatarRenderer';
 import {
+  ensureNotificationChannelAsync,
   getNotificationPermissionDetails,
   markInitialNotifPromptShown,
   requestNotificationPermissions,
@@ -244,6 +246,7 @@ export default function NewUserOnboardingModal() {
 
   const handleFinishTour = useCallback(() => {
     triggerHaptic('success');
+    markInitialNotifPromptShown().catch(() => {});
     ob?.completeNewUserTutorial?.();
   }, [ob]);
 
@@ -271,29 +274,42 @@ export default function NewUserOnboardingModal() {
     setRequestingNotif(true);
     try {
       await markInitialNotifPromptShown();
+      await ensureNotificationChannelAsync();
       const res = await requestNotificationPermissions();
+      const isGranted = res?.status === 'granted';
       setNotifPerm({
-        status: res.status || (res.granted ? 'granted' : 'denied'),
-        granted: Boolean(res.granted),
+        status: res.status || (isGranted ? 'granted' : 'denied'),
+        granted: isGranted,
         canAskAgain: res.canAskAgain !== false,
       });
       setNotifJustAttempted(true);
 
-      if (res.granted) {
+      if (isGranted) {
         triggerHaptic('success');
         await updatePreferences?.({ notifications: { dailyStreak: true, reminderTime } }).catch(() => {});
-        await scheduleSmartStudyReminders({
+        const sched = await scheduleSmartStudyReminders({
           enabled: true,
           timePreset: reminderTime,
           streak: Math.max(1, Number(user?.streak) || 0),
           grade: activeGrade,
           packageCode: getDefaultPackageCodeForGrade(activeGrade),
           characterName: solunaName,
-        }).catch(() => {});
-        showToast?.(`Notifikasi aktif! Pengingat belajar pukul ${reminderTime} siap menemani.`);
+        }).catch(() => ({ scheduled: false }));
+        if (sched?.scheduled !== false) {
+          showToast?.(`Notifikasi aktif! Pengingat belajar pukul ${reminderTime} siap menemani.`);
+        }
       } else {
         triggerHaptic('warning');
-        showToast?.('Izin notifikasi belum aktif. Kamu bisa mengaktifkannya lewat Pengaturan HP.');
+        if (res?.status !== 'unavailable') {
+          Alert.alert(
+            'Izin Notifikasi Nonaktif',
+            'Aktifkan izin notifikasi di Pengaturan HP jika kamu ingin menerima pengingat belajar EkoPuncak.',
+            [
+              { text: 'Nanti', style: 'cancel' },
+              { text: 'Buka Pengaturan', onPress: () => Linking.openSettings().catch(() => {}) },
+            ]
+          );
+        }
       }
     } finally {
       setRequestingNotif(false);

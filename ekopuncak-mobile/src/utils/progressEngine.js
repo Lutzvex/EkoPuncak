@@ -158,12 +158,16 @@ export function computeStreakFromActiveDates(activeDates, todayWib = getWibToday
 export function computeWeekCalendar(activeDates, todayWib = getWibToday()) {
   const set = new Set((Array.isArray(activeDates) ? activeDates : []).filter(isValidIsoDate));
   const todayDow = getDayOfWeek(todayWib);
-  const sundayIso = addCalendarDays(todayWib, -todayDow);
-  return DAYS_ID.map((label, idx) => {
-    const date = addCalendarDays(sundayIso, idx);
+  // Minggu berjalan mengikuti urutan Sen–Min (Senin = awal pekan, Minggu = Hari ke-7)
+  const daysSinceMonday = (todayDow + 6) % 7;
+  const mondayIso = addCalendarDays(todayWib, -daysSinceMonday);
+  const MON_TO_SUN_ORDER = [1, 2, 3, 4, 5, 6, 0];
+  return MON_TO_SUN_ORDER.map((dow, idx) => {
+    const label = DAYS_ID[dow];
+    const date = addCalendarDays(mondayIso, idx);
     return {
       date,
-      dayIndex: idx,
+      dayIndex: dow,
       label,
       short: label[0],
       isActive: set.has(date),

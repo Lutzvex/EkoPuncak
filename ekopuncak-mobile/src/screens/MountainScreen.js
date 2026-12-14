@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   AppState,
@@ -176,7 +176,27 @@ export default function MountainScreen({
   const bottomScrollPad = Math.max(insets.bottom, 16) + 124;
 
   const isScreenFocused = useIsFocused();
-  const [activeMountainId, setActiveMountainId] = useState(null);
+  const initialMountainFromRoute = useMemo(() => {
+    const p = route?.params;
+    if (!p) return null;
+    const rawSeg = String(p.initialSegment || p.segment || p.tab || '').trim().toLowerCase();
+    const isGunungIntent = !rawSeg || rawSeg === 'gunung';
+    if (!isGunungIntent) return null;
+    const explicitId = p.mountainId ? String(p.mountainId).trim() : '';
+    const hasIntent = Boolean(p.openActiveMountain || explicitId || p.nonce);
+    if (!hasIntent) return null;
+    const initProg = state?.mountainExpeditionProgress || {
+      mountains: {},
+      unlockedRewards: [],
+      seenStories: { levels: [], summits: [] },
+    };
+    const mtn =
+      (explicitId && MOUNTAIN_BY_ID[explicitId] && isMountainUnlocked(explicitId, initProg)
+        ? MOUNTAIN_BY_ID[explicitId]
+        : null) || findActiveMountainTarget(initProg);
+    return mtn?.id || null;
+  }, []);
+  const [activeMountainId, setActiveMountainId] = useState(initialMountainFromRoute);
   const [filterMode, setFilterMode] = useState('all');
   const [celebrateVictory, setCelebrateVictory] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -329,8 +349,8 @@ export default function MountainScreen({
     setSwElapsedMs(0);
   };
 
-  // Sync Focus Trail Mode visibility with parent StudyHubScreen
-  useEffect(() => {
+  // Sync Focus Trail Mode visibility with parent StudyHubScreen before paint (zero header flash)
+  useLayoutEffect(() => {
     onTrailModeChange?.(Boolean(activeMountainId));
   }, [activeMountainId, onTrailModeChange]);
 
@@ -355,6 +375,7 @@ export default function MountainScreen({
       ) {
         return false;
       }
+      onTrailModeChange?.(false);
       setSwRunning(false);
       setActiveMountainId(null);
       if (bgmOnRef.current) startExpeditionBgm(1);
@@ -456,6 +477,8 @@ export default function MountainScreen({
 
   const openMountainById = (mtn) => {
     if (!mtn) return;
+    // Sinkronkan mode Focus Trail pada render batch yang sama agar header Belajar tidak pernah flash
+    onTrailModeChange?.(true);
     handleResetStopwatch();
     setExtraO2Bonus(0);
     setConceptModal(null);
@@ -485,10 +508,14 @@ export default function MountainScreen({
   expProgressRef.current = expProgress;
   const openMountainRef = useRef(openMountainById);
   openMountainRef.current = openMountainById;
-  const lastHandledRouteNonceRef = useRef(null);
+  const lastHandledRouteNonceRef = useRef(
+    initialMountainFromRoute
+      ? (route?.params?.nonce ?? (route?.params?.mountainId ? `mtn:${route.params.mountainId}` : 'init-direct'))
+      : null
+  );
 
-  // Direct entry into Focus Trail Mode from Beranda -> "Lanjut" or deep mountainId params
-  useEffect(() => {
+  // Direct entry into Focus Trail Mode from Beranda -> "Lanjut", Android Widget, or deep mountainId params
+  useLayoutEffect(() => {
     const p = route?.params;
     if (!p) return;
     const rawSeg = String(p.initialSegment || p.segment || p.tab || '').trim().toLowerCase();
@@ -496,7 +523,9 @@ export default function MountainScreen({
     if (!isGunungIntent) return;
 
     const explicitId = p.mountainId ? String(p.mountainId).trim() : '';
-    const routeNonce = p.nonce ?? (explicitId ? `mtn:${explicitId}` : null);
+    const routeNonce =
+      p.nonce ??
+      (explicitId ? `mtn:${explicitId}` : p.openActiveMountain ? 'open-active' : null);
     if (!routeNonce || lastHandledRouteNonceRef.current === routeNonce) return;
     lastHandledRouteNonceRef.current = routeNonce;
 
@@ -512,6 +541,7 @@ export default function MountainScreen({
     route?.params?.initialSegment,
     route?.params?.segment,
     route?.params?.tab,
+    route?.params?.openActiveMountain,
     route?.params?.mountainId,
     route?.params?.nonce,
   ]);
@@ -875,6 +905,7 @@ export default function MountainScreen({
           getDynamicText={getDynamicText}
           onBack={() => {
             if (hapticsOn) triggerHaptic('selection');
+            onTrailModeChange?.(false);
             setSwRunning(false);
             setActiveMountainId(null);
             if (bgmOn) startExpeditionBgm(1);

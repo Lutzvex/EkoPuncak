@@ -6,6 +6,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
+  AppState,
   Linking,
   Modal,
   Pressable,
@@ -69,6 +70,8 @@ import {
 import { getTimeGreeting } from '../utils/greeting-time';
 import { useStaggeredEntrance } from '../utils/motion-presets';
 import {
+  ensureNotificationChannelAsync,
+  getNotificationPermissionDetails,
   markInitialNotifPromptShown,
   requestNotificationPermissions,
 } from '../utils/notifications';
@@ -225,10 +228,11 @@ export default function DashboardScreen({ navigation }) {
     normalizeMountainProgress,
     refreshAllFromCloud,
     refreshOnTabFocus,
+    updatePreferences,
     addXP,
   } = useSyncState();
 
-  const { localizeLeague, showToast } = useTheme();
+  const { devicePrefs, updateDevicePrefs, localizeLeague, showToast } = useTheme();
   const ob = useOnboarding();
   const { theme, isDark, reduceMotion } = useUiRuntime();
 
@@ -236,13 +240,30 @@ export default function DashboardScreen({ navigation }) {
   const [drillModal, setDrillModal] = useState(null);
   const [celebration, setCelebration] = useState(null);
   const [notifModalOpen, setNotifModalOpen] = useState(false);
+  const [notifPermGranted, setNotifPermGranted] = useState(false);
   const [solunaSnap, setSolunaSnap] = useState(DEFAULT_SOLUNA_SNAPSHOT);
 
   const user = state?.user || {};
   const userId = user?.id || '';
   const firstName = getPreferredFirstName(user?.name, 'Pendaki');
   const schoolLabel = String(user?.school || '').trim() || 'SMA Indonesia';
-  const notifsEnabled = Boolean(state?.prefs?.notifications?.enabled);
+  const notifPrefOn =
+    (devicePrefs?.notifications?.dailyStreak ?? state?.prefs?.notifications?.dailyStreak) !== false;
+  const notifsEnabled = Boolean(notifPermGranted && notifPrefOn);
+
+  const refreshNotifPermState = useCallback(async () => {
+    const details = await getNotificationPermissionDetails();
+    setNotifPermGranted(details.status === 'granted');
+    return details;
+  }, []);
+
+  useEffect(() => {
+    refreshNotifPermState();
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next === 'active') refreshNotifPermState();
+    });
+    return () => sub.remove();
+  }, [refreshNotifPermState]);
 
   useEffect(() => {
     let active = true;
@@ -258,6 +279,7 @@ export default function DashboardScreen({ navigation }) {
   useFocusEffect(
     useCallback(() => {
       refreshOnTabFocus?.();
+      refreshNotifPermState();
       if (userId) {
         fetchSolunaCompanionSnapshot(userId)
           .then((fresh) => {
@@ -265,7 +287,7 @@ export default function DashboardScreen({ navigation }) {
           })
           .catch(() => {});
       }
-    }, [refreshOnTabFocus, userId])
+    }, [refreshNotifPermState, refreshOnTabFocus, userId])
   );
 
   useEffect(() => {
@@ -311,24 +333,34 @@ export default function DashboardScreen({ navigation }) {
   const handleAllowNotifs = async () => {
     setNotifModalOpen(false);
     await markInitialNotifPromptShown();
+    await ensureNotificationChannelAsync();
     const res = await requestNotificationPermissions();
-    if (res.granted) {
-      const presetId = state?.prefs?.notifications?.reminderTime || '19:30';
-      await scheduleSmartStudyReminders({
+    const isGranted = res?.status === 'granted';
+    setNotifPermGranted(isGranted);
+    if (isGranted) {
+      const presetId =
+        devicePrefs?.notifications?.reminderTime ||
+        state?.prefs?.notifications?.reminderTime ||
+        '19:30';
+      await updateDevicePrefs?.({ notifications: { dailyStreak: true, reminderTime: presetId } });
+      await updatePreferences?.({ notifications: { dailyStreak: true, reminderTime: presetId } }).catch(() => {});
+      const sched = await scheduleSmartStudyReminders({
         enabled: true,
         timePreset: presetId,
         streak: Math.max(1, Number(unifiedProgress?.streak ?? user?.streak) || 0),
         grade: userGrade,
         characterName: solunaSnap.name,
       });
-      showToast?.(`Pengingat belajar aktif pukul ${presetId}`);
-    } else if (res.status !== 'unavailable') {
+      if (sched?.scheduled !== false) {
+        showToast?.(`Pengingat belajar aktif pukul ${presetId}`);
+      }
+    } else if (res?.status !== 'unavailable') {
       Alert.alert(
         'Izin Notifikasi Nonaktif',
         'Aktifkan izin notifikasi di Pengaturan HP jika kamu ingin menerima pengingat streak belajar.',
         [
           { text: 'Nanti', style: 'cancel' },
-          { text: 'Buka Pengaturan HP', onPress: () => Linking.openSettings().catch(() => {}) },
+          { text: 'Buka Pengaturan', onPress: () => Linking.openSettings().catch(() => {}) },
         ]
       );
     }

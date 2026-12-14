@@ -15,6 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { COLORS, getLeagueForXP, LEAGUE_TIERS, UI } from '../theme/colors';
 import { AnimatedProgressBar, AppCard, EmptyState, ListCardSkeleton, OfflineBanner, StatusBarShield, triggerHaptic } from '../components/ui';
 import { SEASON_CONFIG, getCurrentSeasonInfo, getSeasonTierProgress, getTierById } from '../core/season-engine';
+import { buildRankedLeaderboard, compareLeaderboardEntries, resolveEntrySeasonXp } from '../utils/syncLogic';
 import { useSyncState } from '../context/SyncStateContext';
 import useResponsive from '../hooks/useResponsive';
 import { useTheme } from '../context/ThemeContext';
@@ -54,18 +55,6 @@ const LEAGUE_ICONS = {
   diamond: 'sparkles-outline',
   zenith: 'flame-outline',
 };
-
-function resolveEntrySeasonXp(entry) {
-  if (!entry || typeof entry !== 'object') return 0;
-  if (entry.seasonXp !== undefined && entry.seasonXp !== null) {
-    return Math.max(0, Math.floor(Number(entry.seasonXp) || 0));
-  }
-  if (entry.season_xp !== undefined && entry.season_xp !== null) {
-    return Math.max(0, Math.floor(Number(entry.season_xp) || 0));
-  }
-  const fallbackTotal = Math.max(0, Math.floor(Number(entry.xp_total ?? entry.xp) || 0));
-  return Math.min(fallbackTotal, SEASON_CONFIG.legacyMigrationCapXp);
-}
 
 function formatXpDot(n) {
   return String(Math.max(0, Math.round(Number(n) || 0))).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
@@ -149,8 +138,8 @@ export default function LeaderboardScreen({ navigation, route }) {
   }, [refreshLeaderboard, userGrade]);
 
   useEffect(() => {
-    setSelectedTierId(leagueInfo.id);
-  }, [leagueInfo.id]);
+    setSelectedTierId(effectiveLeagueInfo.id);
+  }, [effectiveLeagueInfo.id]);
 
   useEffect(() => {
     if (arenaMode?.kind === 'speedrun' && !arenaMode.finished) {
@@ -177,8 +166,23 @@ export default function LeaderboardScreen({ navigation, route }) {
   }, [arenaMode?.kind, arenaMode?.finished, addXP, recordChallengeRun, userGrade]);
 
   const user = state?.user || {};
-  const myTotalXp = Math.max(0, Math.floor(Number(user?.xp_total ?? user?.xp) || 0));
-  const mySeasonXp = Math.max(0, Math.floor(Number(seasonState?.seasonXp ?? user?.seasonXp) || 0));
+  const rawMyTotalXp = Math.max(0, Math.floor(Number(user?.xp_total ?? user?.xp) || 0));
+  const rawMySeasonXp = Math.max(0, Math.floor(Number(seasonState?.seasonXp ?? user?.seasonXp) || 0));
+
+  // Gunakan helper terpadu (anti-downgrade: 0 XP lokal tidak pernah menimpa XP cloud + tie-break deterministik)
+  const rankedBoard = useMemo(
+    () =>
+      buildRankedLeaderboard(leaderboard, user, {
+        grade: userGrade,
+        myTotalXp: rawMyTotalXp,
+        mySeasonXp: rawMySeasonXp,
+      }),
+    [leaderboard, user, userGrade, rawMyTotalXp, rawMySeasonXp]
+  );
+  const fullList = rankedBoard.list;
+  const myTotalXp = rankedBoard.effectiveMyTotalXp;
+  const mySeasonXp = rankedBoard.effectiveMySeasonXp;
+  const effectiveLeagueInfo = useMemo(() => getLeagueForXP(mySeasonXp), [mySeasonXp]);
   const tierProgress = useMemo(() => getSeasonTierProgress(mySeasonXp), [mySeasonXp]);
   const nextTierInfo = tierProgress.nextTier;
   const activeSeason = liveSeason || seasonInfo || getCurrentSeasonInfo();
@@ -210,59 +214,25 @@ export default function LeaderboardScreen({ navigation, route }) {
     });
   }, [gradeAchs, badgeFilter, ownedBadges]);
 
-  const fullList = useMemo(() => {
-    const myId = user?.id || 'me-local';
-    const myEmail = String(user?.email || '').trim().toLowerCase();
-    const isOwnEntry = (e) => {
-      if (!e) return false;
-      if (myId && e.id && String(e.id) === String(myId)) return true;
-      if (myEmail && e.email && String(e.email).trim().toLowerCase() === myEmail) return true;
-      return false;
-    };
-    const myEntry = {
-      ...user,
-      id: myId,
-      name: user?.name || 'Pendaki',
-      school: user?.school || 'SMA Indonesia',
-      xp: myTotalXp,
-      xp_total: myTotalXp,
-      seasonXp: mySeasonXp,
-      season_xp: mySeasonXp,
-      grade: userGrade,
-    };
-    const gradePeers = (Array.isArray(leaderboard) ? leaderboard : [])
-      .filter((e) => e && (isOwnEntry(e) || (Number(e.grade || e.kelas) || userGrade) === userGrade))
-      .map((e) => ({
-        ...e,
-        seasonXp: resolveEntrySeasonXp(e),
-      }));
-    const hasMe = gradePeers.some(isOwnEntry);
-    const merged = hasMe
-      ? gradePeers.map((e) => (isOwnEntry(e) ? { ...e, ...myEntry } : e))
-      : [myEntry, ...gradePeers];
-    return merged.sort(
-      (a, b) =>
-        (resolveEntrySeasonXp(b) - resolveEntrySeasonXp(a)) ||
-        ((Number(b.xp_total ?? b.xp) || 0) - (Number(a.xp_total ?? a.xp) || 0)) ||
-        ((Number(b.streak) || 0) - (Number(a.streak) || 0))
-    );
-  }, [leaderboard, user, userGrade, myTotalXp, mySeasonXp]);
-
   const filtered = useMemo(() => {
     const myId = user?.id || 'me-local';
     if (scope === 'school') {
       const sKey = String(user.school || '').trim().toLowerCase();
-      return fullList.filter(
-        (e) => e.id === myId || String(e.school || '').trim().toLowerCase() === sKey
-      );
+      return fullList
+        .filter((e) => e.isMe || e.id === myId || String(e.school || '').trim().toLowerCase() === sKey)
+        .slice()
+        .sort(compareLeaderboardEntries);
     }
     if (scope === 'league') {
-      return fullList.filter((e) => getLeagueForXP(resolveEntrySeasonXp(e)).id === selectedTierId);
+      return fullList
+        .filter((e) => getLeagueForXP(resolveEntrySeasonXp(e)).id === selectedTierId)
+        .slice()
+        .sort(compareLeaderboardEntries);
     }
     return fullList;
   }, [fullList, scope, selectedTierId, user.id, user.school]);
 
-  const selectedTier = LEAGUE_TIERS.find((tierItem) => tierItem.id === selectedTierId) || leagueInfo;
+  const selectedTier = LEAGUE_TIERS.find((tierItem) => tierItem.id === selectedTierId) || effectiveLeagueInfo;
   const selectedResetTarget = getTierById(selectedTier.resetToId || 'bronze');
 
   const startSpeedrun = () => {
@@ -429,14 +399,24 @@ export default function LeaderboardScreen({ navigation, route }) {
           </TouchableOpacity>
         ) : null}
         <View style={{ flex: 1, minWidth: 0 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+          <View style={styles.titleRow}>
             <Ionicons name="trophy-outline" size={18} color={theme.accentDark} />
-            <Text style={[styles.title, { color: theme.text }]} numberOfLines={1}>
-              {`${t('lb.headerTitle')} · ${t('common.gradeLabel', { grade: userGrade })}`}
+            <Text style={[styles.title, { color: theme.text }]} numberOfLines={1} ellipsizeMode="tail">
+              {t('lb.headerTitle')}
             </Text>
+            <View
+              style={[
+                styles.gradeHeaderPill,
+                { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder || theme.border },
+              ]}
+            >
+              <Text style={[styles.gradeHeaderTxt, { color: theme.accentDark }]} numberOfLines={1}>
+                {t('common.gradeLabel', { grade: userGrade })}
+              </Text>
+            </View>
           </View>
-          <Text style={[styles.sub, { color: theme.muted }]} numberOfLines={1}>
-            {localizeLeague(leagueInfo.id, leagueInfo.name)} · {formatXpDot(mySeasonXp)} {t('season.xpLabel')} · {unlockedAchsCount}/{totalBadgesCount} {t('lb.badgesWord')}
+          <Text style={[styles.sub, { color: theme.muted }]} numberOfLines={1} ellipsizeMode="tail">
+            {localizeLeague(effectiveLeagueInfo.id, effectiveLeagueInfo.name)} · {formatXpDot(mySeasonXp)} {t('season.xpLabel')} · {unlockedAchsCount}/{totalBadgesCount} {t('lb.badgesWord')}
           </Text>
         </View>
         <TouchableOpacity onPress={() => setAvatarStudioOpen(true)} style={[styles.headBtn, { backgroundColor: theme.elevated }]}>
@@ -725,12 +705,23 @@ export default function LeaderboardScreen({ navigation, route }) {
                 <View
                   style={[
                     styles.seasonStatBox,
-                    { backgroundColor: isDark ? 'rgba(15, 23, 42, 0.65)' : '#FFFFFF', borderColor: theme.border },
+                    { backgroundColor: isDark ? 'rgba(15, 23, 42, 0.72)' : '#FFFFFF', borderColor: theme.border },
                   ]}
                 >
-                  <Text style={[styles.seasonStatLbl, { color: theme.muted }]} numberOfLines={1}>
-                    {t('season.xpLabel')}
-                  </Text>
+                  <View style={styles.seasonStatLabelRow}>
+                    <Ionicons name="sparkles-outline" size={12} color={isDark ? '#A5B4FC' : '#4F46E5'} />
+                    <Text
+                      style={[
+                        styles.seasonStatLbl,
+                        { color: isDark ? '#CBD5E1' : '#475569' },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {t('season.xpLabel') && t('season.xpLabel') !== 'season.xpLabel'
+                        ? t('season.xpLabel')
+                        : 'XP Musim'}
+                    </Text>
+                  </View>
                   <Text style={[styles.seasonStatVal, { color: theme.text }]} numberOfLines={1}>
                     {formatXpDot(mySeasonXp)} XP
                   </Text>
@@ -738,12 +729,23 @@ export default function LeaderboardScreen({ navigation, route }) {
                 <View
                   style={[
                     styles.seasonStatBox,
-                    { backgroundColor: isDark ? 'rgba(15, 23, 42, 0.65)' : '#FFFFFF', borderColor: theme.border },
+                    { backgroundColor: isDark ? 'rgba(15, 23, 42, 0.72)' : '#FFFFFF', borderColor: theme.border },
                   ]}
                 >
-                  <Text style={[styles.seasonStatLbl, { color: theme.muted }]} numberOfLines={1}>
-                    {t('season.totalXpLabel')}
-                  </Text>
+                  <View style={styles.seasonStatLabelRow}>
+                    <Ionicons name="ribbon-outline" size={12} color={isDark ? '#6EE7B7' : '#059669'} />
+                    <Text
+                      style={[
+                        styles.seasonStatLbl,
+                        { color: isDark ? '#CBD5E1' : '#475569' },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {t('season.totalXpLabel') && t('season.totalXpLabel') !== 'season.totalXpLabel'
+                        ? t('season.totalXpLabel')
+                        : 'XP Total Permanen'}
+                    </Text>
+                  </View>
                   <Text style={[styles.seasonStatVal, { color: theme.text }]} numberOfLines={1}>
                     {formatXpDot(myTotalXp)} XP
                   </Text>
@@ -762,13 +764,13 @@ export default function LeaderboardScreen({ navigation, route }) {
                 <View style={styles.tierProgressTop}>
                   <Text style={[styles.tierProgressTitle, { color: theme.text }]} numberOfLines={1}>
                     {tierProgress.isMaxTier
-                      ? localizeLeague(leagueInfo.id, leagueInfo.name)
-                      : `${localizeLeague(leagueInfo.id, leagueInfo.name)} → ${localizeLeague(nextTierInfo.id, nextTierInfo.name)}`}
+                      ? localizeLeague(effectiveLeagueInfo.id, effectiveLeagueInfo.name)
+                      : `${localizeLeague(effectiveLeagueInfo.id, effectiveLeagueInfo.name)} → ${localizeLeague(nextTierInfo.id, nextTierInfo.name)}`}
                   </Text>
                   <Text
                     style={[
                       styles.tierProgressPct,
-                      { color: isDark ? '#A5B4FC' : (leagueInfo.color || '#3730A3') },
+                      { color: isDark ? '#A5B4FC' : (effectiveLeagueInfo.color || '#3730A3') },
                     ]}
                   >
                     {`${tierProgress.progressPct}%`}
@@ -778,7 +780,7 @@ export default function LeaderboardScreen({ navigation, route }) {
                   progress={tierProgress.progressPct}
                   height={8}
                   trackColor={isDark ? 'rgba(148, 163, 184, 0.22)' : '#E2E8F0'}
-                  fillColor={leagueInfo.accent || '#58CC02'}
+                  fillColor={effectiveLeagueInfo.accent || '#58CC02'}
                 />
                 <Text style={[styles.tierProgressSub, { color: theme.muted }]} numberOfLines={2}>
                   {tierProgress.isMaxTier
@@ -816,8 +818,8 @@ export default function LeaderboardScreen({ navigation, route }) {
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }} contentContainerStyle={{ paddingRight: 20 }}>
               {LEAGUE_TIERS.map((tier) => {
                 const active = scope === 'league' && selectedTierId === tier.id;
-                const isMine = leagueInfo.id === tier.id;
-                const isLocked = (tier.order || 0) > (leagueInfo.order || 1);
+                const isMine = effectiveLeagueInfo.id === tier.id;
+                const isLocked = (tier.order || 0) > (effectiveLeagueInfo.order || 1);
                 const activeBg = isDark ? (tier.darkBg || theme.elevated) : tier.bg;
                 const activeBorder = isDark ? (tier.darkBorder || tier.border) : tier.border;
                 const tierTitleColor = isDark ? (tier.darkColor || theme.text) : tier.color;
@@ -1332,7 +1334,10 @@ export default function LeaderboardScreen({ navigation, route }) {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.bg },
   topHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 12, backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: COLORS.border },
-  title: { fontSize: 17, fontWeight: '800', color: COLORS.ink },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 },
+  title: { flexShrink: 1, fontSize: 16.5, fontWeight: '800', color: COLORS.ink },
+  gradeHeaderPill: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 99, borderWidth: 1, flexShrink: 0 },
+  gradeHeaderTxt: { fontSize: 10.5, fontWeight: '800' },
   sub: { fontSize: 11.5, fontWeight: '600', color: COLORS.muted, marginTop: 2 },
   headBtn: { width: 38, height: 38, borderRadius: 12, backgroundColor: COLORS.bg, alignItems: 'center', justifyContent: 'center' },
   mainSwitchRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 12 },
@@ -1411,13 +1416,17 @@ const styles = StyleSheet.create({
   seasonStatRow: { flexDirection: 'row', gap: 8 },
   seasonStatBox: {
     flex: 1,
+    minHeight: 58,
+    justifyContent: 'center',
     borderRadius: 13,
     borderWidth: 1,
     paddingHorizontal: 11,
-    paddingVertical: 9,
+    paddingVertical: 10,
+    gap: 4,
   },
-  seasonStatLbl: { fontSize: 10.5, fontWeight: '700' },
-  seasonStatVal: { fontSize: 15, fontWeight: '900', marginTop: 2 },
+  seasonStatLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 5, minWidth: 0 },
+  seasonStatLbl: { flex: 1, fontSize: 11.5, lineHeight: 15, fontWeight: '700' },
+  seasonStatVal: { fontSize: 15.5, lineHeight: 20, fontWeight: '900', fontVariant: ['tabular-nums'] },
   tierProgressBox: {
     borderRadius: 13,
     borderWidth: 1,

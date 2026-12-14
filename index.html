@@ -77,7 +77,7 @@
           "publisher": {
             "@id": "https://ekopuncak.my.id/#organization"
           },
-          "description": "Aplikasi belajar Ekonomi SMA Kurikulum Merdeka Kelas 10 sampai 12 dengan 32 bab, 27 gunung ekspedisi, 840 soal HOTS, EkoTutor AI, dan Portal Guru.",
+          "description": "Aplikasi belajar Ekonomi SMA Kurikulum Merdeka Kelas 10 sampai 12 dengan 32 bab, 27 gunung ekspedisi, 1.004 soal HOTS, EkoTutor AI, dan Portal Guru.",
           "offers": {
             "@type": "Offer",
             "price": "0",
@@ -117,7 +117,7 @@
               "name": "Bagaimana sistem Kasta Liga Musiman bekerja?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Papan Peringkat Nasional dibagi menjadi 7 Kasta Liga berbasis XP Musim dari Perunggu (0 XP) hingga Zenit (40.000+ XP). Setiap awal bulan (tanggal 1, 00:00 WIB) dilakukan soft reset Season untuk kompetisi baru, sementara XP Total serta Level permanen tetap tersimpan utuh."
+                "text": "Papan Peringkat Nasional dibagi menjadi 7 Kasta Liga berbasis XP Musim dari Perunggu (0 XP) hingga Zenit (50.000+ XP). Setiap awal bulan (tanggal 1, 00:00 WIB) dilakukan soft reset Season untuk kompetisi baru, sementara XP Total serta Level permanen tetap tersimpan utuh."
               }
             },
             {
@@ -216,21 +216,22 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'" />
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" /></noscript>
 
   <link rel="stylesheet" href="assets/css/core-theme.css?v=9.5" />
   <link rel="stylesheet" href="assets/css/components-3d.css?v=6.2" />
-  <link rel="stylesheet" href="assets/css/app-views.css?v=10.2" />
+  <link rel="stylesheet" href="assets/css/app-views.css?v=10.2" media="print" onload="this.media='all'" />
   <link rel="stylesheet" href="assets/css/landing-auth.css?v=11.0" />
-  <link rel="stylesheet" href="assets/css/theme-system.css?v=10.2" />
+  <link rel="stylesheet" href="assets/css/theme-system.css?v=10.2" media="print" onload="this.media='all'" />
   <link rel="stylesheet" href="assets/css/landing-upgrade.css?v=10.8" />
+  <noscript>
+    <link rel="stylesheet" href="assets/css/app-views.css?v=10.2" />
+    <link rel="stylesheet" href="assets/css/theme-system.css?v=10.2" />
+  </noscript>
 
-  <script src="assets/vendor/lucide.min.js"></script>
-  <script>
-    if (!window.lucide) {
-      document.write('<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"><\/script>');
-    }
-  </script>
+  <script src="assets/vendor/lucide.min.js" defer onerror="var s=document.createElement('script');s.src='https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js';s.async=true;s.onload=function(){if(window.EK&&window.EK.u&&window.EK.u.icons)window.EK.u.icons();};document.head.appendChild(s);"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" async></script>
 </head>
 <body>
@@ -387,7 +388,7 @@
             <div class="lp-trust-lbl">109 Pos Ekspedisi Interaktif</div>
           </div>
           <div class="lp-trust-item">
-            <div class="lp-trust-val"><span class="lp-countup" data-target="840">840</span> HOTS</div>
+            <div class="lp-trust-val"><span class="lp-countup" data-target="1004">1.004</span> HOTS</div>
             <div class="lp-trust-lbl">Mode Latihan dan Tryout UTBK</div>
           </div>
           <div class="lp-trust-item">
@@ -420,7 +421,24 @@
           </div>
         </div>
 
-        <div class="lp-preview-card" id="lpMiniMountain"></div>
+        <div class="lp-preview-card" id="lpMiniMountain">
+          <canvas class="lp-demo-confetti" id="lpDemoConfetti" aria-hidden="true" data-confetti-state="idle"></canvas>
+          <div class="lp-demo-meta-bar">
+            <span>Demo 1 Soal HOTS, Kelas 10, Elastisitas Permintaan</span>
+            <span class="lp-demo-meta-xp">+50 XP</span>
+          </div>
+          <div class="lp-mini-quiz">
+            <p class="lp-demo-q">Saat harga kopi kemasan naik dari Rp10.000 menjadi Rp12.000 per botol, jumlah permintaan di kantin sekolah turun dari 200 menjadi 140 botol. Berdasarkan koefisien elastisitasnya (Ed), sifat permintaan kopi tersebut adalah…</p>
+            <div id="lpMiniOpts" class="lp-demo-opts" role="group" aria-label="Pilihan jawaban soal HOTS">
+              <button type="button" class="lp-mini-opt" data-mini-ans="0"><span class="lp-mini-key">A</span><span class="flex-1">Inelastis (Ed = 0,67): konsumen tidak peka terhadap kenaikan harga</span></button>
+              <button type="button" class="lp-mini-opt" data-mini-ans="1"><span class="lp-mini-key">B</span><span class="flex-1">Elastis Uniter (Ed = 1,00): perubahan permintaan sama dengan harga</span></button>
+              <button type="button" class="lp-mini-opt" data-mini-ans="2"><span class="lp-mini-key">C</span><span class="flex-1">Elastis (Ed = 1,50): penurunan permintaan lebih besar dari kenaikan harga</span></button>
+              <button type="button" class="lp-mini-opt" data-mini-ans="3"><span class="lp-mini-key">D</span><span class="flex-1">Elastis Sempurna (Ed = ∞): sedikit kenaikan harga membuat permintaan nol</span></button>
+              <button type="button" class="lp-mini-opt" data-mini-ans="4"><span class="lp-mini-key">E</span><span class="flex-1">Inelastis Sempurna (Ed = 0): permintaan tetap meski harga berubah</span></button>
+            </div>
+            <div class="lp-demo-hint-foot">Pilih opsi A–E untuk lihat reaksi Raka dan pembahasan instan.</div>
+          </div>
+        </div>
       </div>
     </div>
   </section>
@@ -432,7 +450,7 @@
         <div class="lp-ticker-track" data-ticker-primary="1">
           <span class="lp-ticker-item"><span class="lp-ticker-lbl">Kurikulum Merdeka</span> <strong class="lp-ticker-val">32 Bab</strong></span>
           <span class="lp-ticker-sep" aria-hidden="true">/</span>
-          <span class="lp-ticker-item"><span class="lp-ticker-lbl">Bank Soal</span> <strong class="lp-ticker-val">840 HOTS</strong></span>
+          <span class="lp-ticker-item"><span class="lp-ticker-lbl">Bank Soal</span> <strong class="lp-ticker-val">1.004 HOTS</strong></span>
           <span class="lp-ticker-sep" aria-hidden="true">/</span>
           <span class="lp-ticker-item"><span class="lp-ticker-lbl">Ekspedisi</span> <strong class="lp-ticker-val">27 Gunung</strong></span>
           <span class="lp-ticker-sep" aria-hidden="true">/</span>
@@ -444,7 +462,7 @@
           <span class="lp-ticker-sep" aria-hidden="true">/</span>
           <span class="lp-ticker-item"><span class="lp-ticker-lbl">Portal Guru</span> <strong class="lp-ticker-val">Kode 6 Digit</strong></span>
           <span class="lp-ticker-sep" aria-hidden="true">/</span>
-          <span class="lp-ticker-item"><span class="lp-ticker-lbl">Liga Zenit</span> <strong class="lp-ticker-val">40.000+ XP</strong></span>
+          <span class="lp-ticker-item"><span class="lp-ticker-lbl">Liga Zenit</span> <strong class="lp-ticker-val">50.000+ XP</strong></span>
           <span class="lp-ticker-sep lp-ticker-sep-end" aria-hidden="true">/</span>
         </div>
       </div>
@@ -575,7 +593,7 @@
             <div class="lp-flow-acc-panel" id="lpFlowPanel1" role="region" aria-labelledby="lpFlowTrigger1">
               <div class="lp-flow-acc-body">
                 <p class="lp-flow-row-desc">
-                  Uji ketajaman analisis lewat 840 butir pilihan ganda 5 opsi (A–E), simulasi Tryout IRT ber-timer, dan lembar keseimbangan Debit–Kredit untuk akuntansi jasa maupun dagang.
+                  Uji ketajaman analisis lewat 1.004 butir pilihan ganda 5 opsi (A–E), simulasi Tryout IRT ber-timer, dan lembar keseimbangan Debit–Kredit untuk akuntansi jasa maupun dagang.
                 </p>
                 <button type="button" class="lp-inline-link" data-preview-modal="accounting">Lihat contoh jurnal penyesuaian</button>
               </div>
@@ -897,12 +915,12 @@
             </div>
 
             <p class="lp-league-range-line" aria-label="Rentang XP 7 Kasta Liga EkoPuncak">
-              <b>Rentang kasta:</b> Perunggu 0 XP, Perak 1.500 XP, Emas 4.000 XP, Safir 8.000 XP, Zamrud 15.000 XP, Berlian 25.000 XP, Zenit 40.000+ XP.
+              <b>Rentang kasta:</b> Perunggu 0 XP, Perak 2.000 XP, Emas 6.000 XP, Safir 12.000 XP, Zamrud 22.000 XP, Berlian 35.000 XP, Zenit 50.000+ XP.
             </p>
 
             <!-- Single 3D Holographic Collector Card: Liga Zenit -->
             <div class="lp-zenit-stage" id="lpZenitCardStage">
-              <article class="lp-zenit-card" id="lpZenitCard" aria-label="Kartu kolektor kasta tertinggi Liga Zenit, 40.000+ XP">
+              <article class="lp-zenit-card" id="lpZenitCard" aria-label="Kartu kolektor kasta tertinggi Liga Zenit, 50.000+ XP">
                 <div class="lp-zenit-surface" aria-hidden="true">
                   <svg class="lp-zenit-topo" viewBox="0 0 480 190" preserveAspectRatio="none" aria-hidden="true">
                     <path d="M-20 158 C70 120 135 148 220 112 C305 76 382 104 500 62" />
@@ -916,7 +934,7 @@
                 <div class="lp-zenit-inner">
                   <div class="lp-zenit-top">
                     <span class="lp-zenit-kicker">KASTA TERTINGGI</span>
-                    <span class="lp-zenit-xp">40.000+ XP</span>
+                    <span class="lp-zenit-xp">50.000+ XP</span>
                   </div>
 
                   <div class="lp-zenit-main">
@@ -1622,7 +1640,7 @@
           </button>
           <div class="lp-faq-a">
             <div class="lp-faq-a-inner">
-              Papan Peringkat Nasional dibagi menjadi <b>7 Kasta Liga</b> berbasis XP Musim dari Perunggu (0 XP) hingga Zenit (40.000+ XP). Setiap awal bulan (tanggal 1, 00:00 WIB) dilakukan <b>soft reset Season</b> untuk kompetisi baru, sementara <b>XP Total serta Level permanen tetap tersimpan utuh</b>.
+              Papan Peringkat Nasional dibagi menjadi <b>7 Kasta Liga</b> berbasis XP Musim dari Perunggu (0 XP) hingga Zenit (50.000+ XP). Setiap awal bulan (tanggal 1, 00:00 WIB) dilakukan <b>soft reset Season</b> untuk kompetisi baru, sementara <b>XP Total serta Level permanen tetap tersimpan utuh</b>.
             </div>
           </div>
         </div>
@@ -1721,7 +1739,7 @@
           </div>
         </div>
         <p class="lp-footer-verify">
-          840 soal HOTS dan 32 bab disusun selaras dengan Kurikulum Merdeka Ekonomi SMA Kelas 10–12.
+          1.004 soal HOTS dan 32 bab disusun selaras dengan Kurikulum Merdeka Ekonomi SMA Kelas 10–12.
         </p>
       </div>
 
@@ -1762,33 +1780,61 @@
   <div class="toast-stack" id="toastStack"></div>
   <canvas id="confetti"></canvas>
 
-  <!-- Scripts for Landing Page -->
-  <script src="src/config/download-config.js?v=1.5.6"></script>
-  <script src="src/config/supabase-config.js?v=5.8"></script>
-  <script src="src/config/app-config.js?v=6.1"></script>
-  <script src="src/config/ai-config.js?v=5.9"></script>
-  <script src="src/config/audio-fx.js?v=5.8"></script>
-  <script src="src/core/utils.js?v=8.6"></script>
-  <script src="src/i18n/dictionaries.js?v=3.0"></script>
-  <script src="src/core/i18n.js?v=9.3"></script>
-  <script src="src/core/db-client.js?v=10.6"></script>
-  <script src="src/data/economics-curriculum-videos.js?v=6.2"></script>
-  <script src="src/data/curriculum-kelas10.js?v=6.2"></script>
-  <script src="src/data/curriculum-kelas11.js?v=6.2"></script>
-  <script src="src/data/curriculum-kelas12.js?v=6.2"></script>
-  <script src="src/data/curriculum-data.js?v=6.2"></script>
-  <script src="src/data/community-data.js?v=6.2"></script>
-  <script src="src/core/season-engine.js?v=1.2"></script>
-  <script src="src/components/league-rank-emblem.js?v=8.6"></script>
-  <script src="src/data/avatarCosmetics.js?v=1.2"></script>
-  <script src="src/components/avatar-manifest.js?v=1.2"></script>
-  <script src="src/components/avatar-vector-engine.js?v=1.2"></script>
-  <script src="src/components/avatar-studio.js?v=1.2"></script>
-  <script src="src/components/avatar-with-frame.js?v=1.2"></script>
-  <script src="src/core/state.js?v=10.5"></script>
-  <script src="src/pages/landing-page.js?v=2.3.0"></script>
+  <!-- Scripts for Landing Page (deferred so Hero paints instantly; 2.5 MB dictionaries.js lazy-loaded only for non-ID languages) -->
   <script>
     (function () {
+      window.EkoPuncak = window.EkoPuncak || {};
+      window.EK = window.EkoPuncak;
+      window.EK.i18nDicts = window.EK.i18nDicts || {
+        id: {
+          'lp.heroCtaRegister': 'Daftar & Mulai Mendaki',
+          'lp.login': 'Masuk Akun',
+          'lp.navCurriculum': 'Kurikulum',
+          'lp.navDownload': 'Unduh App',
+          'lp.navFaq': 'Tanya Jawab',
+          'lp.portalGuru': 'Portal Guru',
+        },
+      };
+      var lang = (document.documentElement && document.documentElement.getAttribute('data-lang')) || 'id';
+      if (lang && lang !== 'id') {
+        var dictScript = document.createElement('script');
+        dictScript.src = 'src/i18n/dictionaries.js?v=1.5.6';
+        dictScript.async = true;
+        dictScript.onload = function () {
+          if (window.EK && window.EK.i18n && typeof window.EK.i18n.applyDom === 'function') {
+            window.EK.i18n.applyDom();
+          }
+        };
+        document.head.appendChild(dictScript);
+      }
+    })();
+  </script>
+  <script src="src/config/download-config.js?v=1.5.6" defer></script>
+  <script src="src/config/supabase-config.js?v=5.8" defer></script>
+  <script src="src/config/app-config.js?v=6.1" defer></script>
+  <script src="src/config/ai-config.js?v=5.9" defer></script>
+  <script src="src/config/audio-fx.js?v=5.8" defer></script>
+  <script src="src/core/utils.js?v=8.6" defer></script>
+  <script src="src/core/i18n.js?v=9.3" defer></script>
+  <script src="src/core/db-client.js?v=10.6" defer></script>
+  <script src="src/data/economics-curriculum-videos.js?v=6.2" defer></script>
+  <script src="src/data/curriculum-kelas10.js?v=6.2" defer></script>
+  <script src="src/data/curriculum-kelas11.js?v=6.2" defer></script>
+  <script src="src/data/curriculum-kelas12.js?v=6.2" defer></script>
+  <script src="src/data/curriculum-data.js?v=6.2" defer></script>
+  <script src="src/data/community-data.js?v=6.2" defer></script>
+  <script src="src/core/season-engine.js?v=1.2" defer></script>
+  <script src="src/components/league-rank-emblem.js?v=8.6" defer></script>
+  <script src="src/data/avatarCosmetics.js?v=1.2" defer></script>
+  <script src="src/components/avatar-manifest.js?v=1.2" defer></script>
+  <script src="src/components/avatar-vector-engine.js?v=1.2" defer></script>
+  <script src="src/components/avatar-studio.js?v=1.2" defer></script>
+  <script src="src/components/avatar-with-frame.js?v=1.2" defer></script>
+  <script src="src/core/state.js?v=10.5" defer></script>
+  <script src="src/pages/landing-page.js?v=2.3.1" defer></script>
+  <script>
+    (function () {
+      function bootLandingDownloads() {
       if ('serviceWorker' in navigator && typeof navigator.serviceWorker.getRegistrations === 'function') {
         navigator.serviceWorker.getRegistrations().then(function (regs) {
           regs.forEach(function (reg) {
@@ -2141,6 +2187,12 @@
               'Buka menu Chrome (ikon titik tiga ⋮ di kanan atas) lalu ketuk "Instal aplikasi" atau "Tambahkan ke layar utama" untuk memasang EkoPuncak secara instan.';
           }
         });
+      }
+      }
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bootLandingDownloads);
+      } else {
+        bootLandingDownloads();
       }
     })();
   </script>

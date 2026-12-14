@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   Alert,
   Image,
+  Linking,
   Modal,
   Platform,
   ScrollView,
@@ -478,15 +479,29 @@ export default function AvatarStudioModal({
       setProcessingImg(true);
       if (useCamera) {
         const perm = await ImagePicker.requestCameraPermissionsAsync();
-        if (!perm.granted) {
-          Alert.alert('Izin Kamera Diperlukan', 'Aktifkan izin kamera untuk memotret foto avatar.');
+        if (perm?.status !== 'granted' && !perm?.granted) {
+          Alert.alert(
+            'Izin Kamera Diperlukan',
+            'Aktifkan izin kamera di Pengaturan HP untuk memotret foto avatar.',
+            [
+              { text: 'Nanti', style: 'cancel' },
+              { text: 'Buka Pengaturan', onPress: () => Linking.openSettings().catch(() => {}) },
+            ]
+          );
           setProcessingImg(false);
           return;
         }
       } else {
         const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-        if (!perm.granted) {
-          Alert.alert('Izin Galeri Diperlukan', 'Aktifkan izin galeri untuk memilih foto.');
+        if (perm?.status !== 'granted' && !perm?.granted) {
+          Alert.alert(
+            'Izin Galeri Diperlukan',
+            'Aktifkan izin galeri foto di Pengaturan HP untuk memilih foto avatar.',
+            [
+              { text: 'Nanti', style: 'cancel' },
+              { text: 'Buka Pengaturan', onPress: () => Linking.openSettings().catch(() => {}) },
+            ]
+          );
           setProcessingImg(false);
           return;
         }

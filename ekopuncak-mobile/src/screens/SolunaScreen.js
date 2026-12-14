@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Alert,
+  AppState,
   BackHandler,
   Linking,
   Modal,
@@ -13,11 +14,12 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { requestRecordingPermissionsAsync } from 'expo-audio';
+import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync } from 'expo-audio';
 import { WebView } from 'react-native-webview';
 import { SUPABASE_CONFIG, supabase } from '../config/supabase-mobile';
 import { useSyncState } from '../context/SyncStateContext';
@@ -37,6 +39,22 @@ import {
 } from '../utils/soluna-local-server';
 
 const WEBVIEW_LOAD_TIMEOUT_MS = 8000;
+
+async function checkSolunaMicPermission() {
+  if (Platform.OS === 'android') {
+    try {
+      const has = await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO);
+      if (has) return true;
+    } catch (e) {}
+  }
+  try {
+    if (typeof getRecordingPermissionsAsync === 'function') {
+      const perm = await getRecordingPermissionsAsync();
+      return perm?.status === 'granted' || Boolean(perm?.granted);
+    }
+  } catch (e) {}
+  return false;
+}
 
 async function requestSolunaMicPermission() {
   if (Platform.OS === 'android') {
@@ -60,15 +78,55 @@ async function requestSolunaMicPermission() {
   try {
     if (typeof requestRecordingPermissionsAsync === 'function') {
       const perm = await requestRecordingPermissionsAsync();
-      return Boolean(perm?.granted);
+      return perm?.status === 'granted' || Boolean(perm?.granted);
     }
   } catch (e) {}
 
   return false;
 }
 
+const SOLUNA_HEADER_MEASURE_SCRIPT = `
+(function () {
+  if (window.__SOLUNA_HEADER_MEASURER__) return;
+  window.__SOLUNA_HEADER_MEASURER__ = true;
+  var lastBottom = 0;
+  function reportHeaderBottom() {
+    try {
+      var bar = document.querySelector('.soluna-root header > div') || document.querySelector('header > div') || document.querySelector('header');
+      if (!bar) return;
+      var rect = bar.getBoundingClientRect();
+      var b = Math.ceil(rect.bottom || 0);
+      if (b >= 48 && Math.abs(b - lastBottom) >= 2) {
+        lastBottom = b;
+        if (window.ReactNativeWebView && typeof window.ReactNativeWebView.postMessage === 'function') {
+          window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'SOLUNA_HEADER_BOTTOM', bottom: b }));
+        }
+      }
+    } catch (e) {}
+  }
+  function attach() {
+    reportHeaderBottom();
+    var bar = document.querySelector('.soluna-root header > div') || document.querySelector('header > div') || document.querySelector('header');
+    if (bar && typeof ResizeObserver === 'function') {
+      var ro = new ResizeObserver(reportHeaderBottom);
+      ro.observe(bar);
+    }
+    window.addEventListener('resize', reportHeaderBottom, { passive: true });
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', attach);
+  } else {
+    attach();
+  }
+  setTimeout(attach, 400);
+  setTimeout(reportHeaderBottom, 1200);
+})();
+true;
+`;
+
 export default function SolunaScreen({ navigation, route }) {
   const insets = useSafeAreaInsets();
+  const { width: winWidth } = useWindowDimensions();
   const { state } = useSyncState();
 
   const topic = typeof route?.params?.topic === 'string' ? route.params.topic.trim() : '';
@@ -87,6 +145,23 @@ export default function SolunaScreen({ navigation, route }) {
   const [solunaMounted, setSolunaMounted] = useState(false);
   const [bootRetryTick, setBootRetryTick] = useState(0);
   const [voiceQuotaModalOpen, setVoiceQuotaModalOpen] = useState(false);
+  const defaultHeaderBottom = winWidth >= 640 ? 74 : 118;
+  const [headerBottomPx, setHeaderBottomPx] = useState(defaultHeaderBottom);
+
+  useEffect(() => {
+    setHeaderBottomPx((prev) => (prev > 48 ? prev : defaultHeaderBottom));
+  }, [defaultHeaderBottom]);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next === 'active') {
+        checkSolunaMicPermission().then((ok) => {
+          if (mountedRef.current) setMicGranted(Boolean(ok));
+        });
+      }
+    });
+    return () => sub.remove();
+  }, []);
 
   const planTier = String(state?.user?.plan_tier || state?.prefs?.plan_tier || 'free').toLowerCase();
   const isProPlan = planTier === 'pro' || planTier === 'plus' || planTier === 'premium';
@@ -208,11 +283,11 @@ export default function SolunaScreen({ navigation, route }) {
 
       if (cancelled || !mountedRef.current) return;
 
-      const injected = buildSolunaBridgeInjectionScript({
+      const injected = `${buildSolunaBridgeInjectionScript({
         apiBase: SOLUNA_PROD_API_ORIGIN,
         supabaseConfig: SUPABASE_CONFIG,
         authSession,
-      });
+      })}\n${SOLUNA_HEADER_MEASURE_SCRIPT}`;
       setBridgeScript(injected);
 
       if (sourceMode === 'online') {
@@ -322,6 +397,14 @@ export default function SolunaScreen({ navigation, route }) {
           return;
         }
 
+        if (msg.type === 'SOLUNA_HEADER_BOTTOM') {
+          const measured = Math.round(Number(msg.bottom) || 0);
+          if (measured >= 48 && measured <= 220) {
+            setHeaderBottomPx(measured);
+          }
+          return;
+        }
+
         if (msg.type === 'SOLUNA_ERROR') {
           const errText = String(msg.message || 'Kesalahan runtime saat memuat Soluna 3D.');
           const srcInfo = msg.source
@@ -379,6 +462,16 @@ export default function SolunaScreen({ navigation, route }) {
         if (hasMic && resources.length > 0) {
           req.grant(resources);
           return;
+        }
+        if (!hasMic && audioResources.length > 0) {
+          Alert.alert(
+            'Izin Mikrofon Diperlukan',
+            'Aktifkan izin mikrofon di Pengaturan HP agar kamu dapat menggunakan Live Voice & Kuis Lisan bersama Soluna.',
+            [
+              { text: 'Nanti', style: 'cancel' },
+              { text: 'Buka Pengaturan', onPress: () => Linking.openSettings().catch(() => {}) },
+            ]
+          );
         }
       }
       if (typeof req.deny === 'function') {
@@ -486,13 +579,13 @@ export default function SolunaScreen({ navigation, route }) {
             overScrollMode="never"
           />
 
-          {/* Non-intrusive Live Voice Quota Badge overlay (uniform format: X/Y menit Live Voice • Reset 1 Bulan) */}
+          {/* Baris khusus pil kuota Live Voice tepat di bawah header Soluna (0px tabrakan dengan ← EkoPuncak SOLUNA & Luna | Ren) */}
           {!showLoadingOverlay ? (
             <View
               pointerEvents="box-none"
               style={[
                 styles.quotaOverlayWrap,
-                { top: topPad + 6, right: 14 },
+                { top: topPad + Math.max(defaultHeaderBottom, headerBottomPx) + 8 },
               ]}
             >
               <QuotaBadge
@@ -682,6 +775,9 @@ const styles = StyleSheet.create({
   },
   quotaOverlayWrap: {
     position: 'absolute',
+    left: 12,
+    right: 12,
+    alignItems: 'center',
     zIndex: 8,
     elevation: 8,
   },
