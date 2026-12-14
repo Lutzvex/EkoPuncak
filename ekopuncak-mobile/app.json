@@ -3,7 +3,7 @@
     "name": "EkoPuncak",
     "slug": "ekopuncak-mobile",
     "scheme": "ekopuncak",
-    "version": "1.6.7",
+    "version": "1.5.7",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",

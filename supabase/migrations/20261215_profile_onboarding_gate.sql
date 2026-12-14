@@ -1,4 +1,4 @@
--- EkoPuncak v1.6.7: Post-Google OAuth Profile Onboarding Gate
+-- EkoPuncak v1.5.7: Post-Google OAuth Profile Onboarding Gate
 -- Menambahkan kolom profile_completed, memperketat trigger handle_new_user,
 -- backfill aman akun lama valid, RPC saran sekolah non-PII, dan RPC onboarding terverifikasi.
 

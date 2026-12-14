@@ -1,4 +1,4 @@
-// EkoPuncak v1.6.7: Public Landing Page Controller (src/pages/landing-page.js)
+// EkoPuncak v1.5.7: Public Landing Page Controller (src/pages/landing-page.js)
 // Lean, zero-dependency controller for index.html: Theme, Drawer, Hero Quiz State Machine,
 // Scroll-Scrubbed Trail, Lazy Lottie Runtime, Download Config, FAQ Accordion & Supabase Live Leaderboard.
 
@@ -892,7 +892,7 @@
     const laptopImg = document.getElementById('lpSyncLaptopImg');
     const SCREENS = Object.freeze({
       desktop: {
-        src: (laptopImg && laptopImg.getAttribute('data-desktop-src')) || 'assets/mascot/landing/preview-desktop.webp?v=1.6.7-4',
+        src: (laptopImg && laptopImg.getAttribute('data-desktop-src')) || 'assets/mascot/landing/preview-desktop.webp?v=1.5.7-1',
         alt:
           (laptopImg && laptopImg.getAttribute('data-desktop-alt')) ||
           'Tampilan nyata dasbor EkoPuncak di laptop menampilkan progres Kelas 12, target harian, dan kode rombel Mode Guru',
@@ -900,7 +900,7 @@
         h: '575',
       },
       teacher: {
-        src: (laptopImg && laptopImg.getAttribute('data-teacher-src')) || 'assets/mascot/landing/preview-teacher.webp?v=1.6.7-4',
+        src: (laptopImg && laptopImg.getAttribute('data-teacher-src')) || 'assets/mascot/landing/preview-teacher.webp?v=1.5.7-1',
         alt:
           (laptopImg && laptopImg.getAttribute('data-teacher-alt')) ||
           'Tampilan asli Dasbor dan Analitik Kelas Portal Guru EkoPuncak',

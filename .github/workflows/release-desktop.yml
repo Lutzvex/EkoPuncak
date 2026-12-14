@@ -30,13 +30,12 @@ jobs:
 
           ### Pembaruan Utama ${{ github.ref_name }}
           - **Lintas Platform (Web, Desktop, & Mobile):**
-            - **Perbaikan Penuh Pilihan Ganda Kompleks (PGK / Multi-Jawaban):** Deteksi otomatis multi-jawaban di Mode Naik Gunung & Bank Soal HOTS (Latihan, Tryout, dan Kilat), pemilihan checkbox multi-opsi, penyimpanan utuh lintas nomor, serta koreksi tepat himpunan kunci tanpa fallback keliru ke opsi `A`.
-            - **Pengacakan Stabil & Variasi Tabel Benar/Salah:** Pengacakan urutan pernyataan (*Fisher-Yates*) yang stabil per sesi di Mode Naik Gunung, Bank Soal HOTS, dan Adaptif AI — lengkap dengan pemecahan pola monoton `Benar, Benar, Benar, Salah` di dataset soal maupun prompt generator Adaptif AI.
-            - **Navigasi Nomor CBT Otomatis Hijau & Batal Pilih (*Toggle Deselect*):** Kotak navigasi nomor langsung berubah hijau solid saat jawaban dipilih; mendukung batal pilih pada PG tunggal, PGK, dan Tabel Benar/Salah yang langsung mengembalikan warna kotak nomor ke netral dan menonaktifkan tombol *Periksa Jawaban* saat kosong.
+            - **Gerbang Lengkapi Profil Pasca-Google OAuth (*Profile Onboarding Gate*):** Validasi profil wajib (nama, peran Siswa/Guru, kelas, serta nama sekolah Indonesia terverifikasi) setelah masuk dengan Google OAuth, lengkap dengan migrasi `profile_completed` dan RPC terverifikasi di Supabase.
+            - **Pembaruan Landing Page & Hub Unduhan:** Tampilan halaman utama baru dengan tangkapan layar asli (Desktop, Mobile, dan Portal Guru), bingkai perangkat bergaya Apple, maskot Raka, animasi Lottie, serta logo aplikasi terbaru.
           - **Mobile (Android & iOS):**
-            - **Perbaikan Kuis, Materi, & Tata Letak Layar Bawah:** Perbaikan tombol *Periksa Jawaban* & *Kumpulkan Skor*, warna aksen opsi terpilih sebelum dikoreksi yang jelas, interpolasi dinamis jumlah video Materi, *safe-area padding* layar bawah, ruang peti hadiah jalur gunung, serta pembersihan cincin border luar avatar di header Beranda.
-          - **Desktop (Electron — Windows, macOS, Linux):**
-            - **Sinkronisasi Web `v1.5.5` & *Splash-Screen Auto-Updater*:** Seluruh peningkatan kuis PGK, Tabel Benar/Salah, dan Navigasi Nomor CBT ikut tersinkronisasi penuh bersama pembaruan otomatis via GitHub Releases (`latest.yml` & `.blockmap`).
+            - **Layar Lengkapi Profil & Pemilih Sekolah:** Penambahan layar `CompleteProfileScreen`, penyempurnaan `SchoolPickerModal`, integrasi alur Google OAuth mobile, serta sinkronisasi status profil otomatis dengan cloud.
+          - **Desktop (Electron: Windows, macOS, Linux):**
+            - **Sinkronisasi Web `${{ github.ref_name }}` & *Splash-Screen Auto-Updater*:** Seluruh pembaruan gerbang lengkapi profil, autentikasi, dan antarmuka Web `${{ github.ref_name }}` tersinkronisasi penuh ke bundle Desktop bersama pembaruan otomatis via GitHub Releases (`latest.yml` & `.blockmap`).
 
           ### Panduan Instalasi Singkat
           - **Windows (`EkoPuncak-Setup-Windows.exe`):** Jika muncul peringatan *Windows protected your PC (SmartScreen)* karena rilis independen belum menggunakan sertifikat komersial, klik **More info** lalu pilih **Run anyway**. Pembaruan berikutnya akan terpasang otomatis lewat *Splash-Screen Auto-Updater*.
