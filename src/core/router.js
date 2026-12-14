@@ -243,6 +243,10 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         ? await EK.authGuard.ensureSessionAsync()
         : (typeof EK.authGuard.ensureSession === 'function' ? EK.authGuard.ensureSession() : null);
       if (!sess) return;
+      if (typeof EK.authGuard.enforceProfileOnboardingGate === 'function') {
+        const gateRes = await EK.authGuard.enforceProfileOnboardingGate();
+        if (!gateRes || !gateRes.ok) return;
+      }
     }
 
     if (EK.topbar && typeof EK.topbar.init === 'function') {

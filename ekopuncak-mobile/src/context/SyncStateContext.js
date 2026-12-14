@@ -9,21 +9,30 @@ import {
   buildUserProgressRow,
   buildUserSyncStateRow,
   compactAvatarCfg,
+  completeProfileOnboardingMobile,
   evaluateProfileCompleteness,
+  evaluateProfileGateResult,
   exchangeOAuthCallbackUrl,
   extractGoogleUserDefaults,
+  extractUserProviders,
+  fetchServerProfileMobile,
   isEmailUnconfirmedError,
   isOAuthCallbackUrl,
   isValidSchoolName,
+  needsProfileOnboarding,
+  normalizeSchoolName,
   signInWithGoogleMobile,
   supabase,
   TABLES,
   translateAuthError,
 } from '../config/supabase-mobile';
 import {
+  checkTeacherIdentityAvailable,
+  classifyTeacherEmail,
   lookupTeacherEmailByIdentity,
   registerLocalIdentity,
   updateTeacherProfileCloud,
+  validateTeacherIdentities,
 } from '../utils/teacher-service';
 import { CHAPTERS, TRAILS } from '../data/curriculum-data';
 import { MOUNTAIN_BY_ID, calcStars } from '../data/mountains-expedition';
@@ -383,8 +392,13 @@ export function createZeroState(seedUser = {}) {
       name,
       email: seedUser.email || '',
       username: seedUser.username || String(seedUser.email || '').split('@')[0] || 'pendaki',
-      school: seedUser.school || seedUser.schoolName || 'SMA Indonesia',
-      schoolName: seedUser.schoolName || seedUser.school_name || seedUser.school || 'SMA Indonesia',
+      school: isValidSchoolName(seedUser.school || seedUser.schoolName)
+        ? normalizeSchoolName(seedUser.school || seedUser.schoolName)
+        : '',
+      schoolName: isValidSchoolName(seedUser.schoolName || seedUser.school_name || seedUser.school)
+        ? normalizeSchoolName(seedUser.schoolName || seedUser.school_name || seedUser.school)
+        : '',
+      profileCompleted: Boolean(seedUser.profileCompleted === true || seedUser.profile_completed === true),
       kelas: grade,
       role: resolvedRole,
       nuptk: seedUser.nuptk || '',
@@ -645,11 +659,19 @@ export function SyncStateProvider({ children }) {
   const [activeRoom, setActiveRoom] = useState(null);
   const [avatarStudioOpen, setAvatarStudioOpen] = useState(false);
   const [pendingGoogleProfile, setPendingGoogleProfile] = useState(null);
+  const [authSession, setAuthSession] = useState(null);
+  const [serverProfile, setServerProfile] = useState(null);
+  const [profileGateStatus, setProfileGateStatus] = useState('idle');
+  const [profileError, setProfileError] = useState(null);
 
   const stateRef = useRef(state);
   stateRef.current = state;
   const pendingGoogleProfileRef = useRef(pendingGoogleProfile);
   pendingGoogleProfileRef.current = pendingGoogleProfile;
+  const authSessionRef = useRef(authSession);
+  authSessionRef.current = authSession;
+  const profileGateStatusRef = useRef(profileGateStatus);
+  profileGateStatusRef.current = profileGateStatus;
   const oauthFlowInProgressRef = useRef(false);
   const chatSessionsRef = useRef(chatSessions);
   chatSessionsRef.current = chatSessions;
@@ -664,6 +686,7 @@ export function SyncStateProvider({ children }) {
   const missingOptionalTablesRef = useRef(new Set());
   const ussHasExpeditionColsRef = useRef(true);
   const profHasSeasonColsRef = useRef(true);
+  const profHasProfileCompletedColRef = useRef(true);
   const ussHasSeasonColsRef = useRef(true);
   const pendingCloudPushRef = useRef(false);
   const actionLockRef = useRef(createActionLock(2500));
@@ -853,7 +876,13 @@ export function SyncStateProvider({ children }) {
 
       const SAuth = S;
       const uni = computeUnifiedGradeProgress(SAuth, { grade: SAuth.user.kelas || SAuth.grade });
-      const safeExtPatch = buildSafeProfileUpdatePayload(SAuth, true, uni, profHasSeasonColsRef.current);
+      const safeExtPatch = buildSafeProfileUpdatePayload(
+        SAuth,
+        true,
+        uni,
+        profHasSeasonColsRef.current,
+        profHasProfileCompletedColRef.current
+      );
       const isColErr = (e) =>
         Boolean(e && /column|PGRST204|42703|schema cache/i.test(String(e.message || e.code || '')));
 
@@ -869,9 +898,19 @@ export function SyncStateProvider({ children }) {
       error = resUpd.error;
       updatedRows = resUpd.data;
 
-      if (isColErr(error) && profHasSeasonColsRef.current) {
-        profHasSeasonColsRef.current = false;
-        const retryNoSeasonPatch = buildSafeProfileUpdatePayload(SAuth, true, uni, false);
+      if (isColErr(error) && (profHasSeasonColsRef.current || profHasProfileCompletedColRef.current)) {
+        if (/profile_completed/i.test(String(error.message || ''))) {
+          profHasProfileCompletedColRef.current = false;
+        } else {
+          profHasSeasonColsRef.current = false;
+        }
+        const retryNoSeasonPatch = buildSafeProfileUpdatePayload(
+          SAuth,
+          true,
+          uni,
+          profHasSeasonColsRef.current,
+          profHasProfileCompletedColRef.current
+        );
         resUpd = await supabase
           .from(TABLES.profiles)
           .update(retryNoSeasonPatch)
@@ -882,7 +921,9 @@ export function SyncStateProvider({ children }) {
       }
 
       if (isColErr(error)) {
-        const safeBasePatch = buildSafeProfileUpdatePayload(SAuth, false, uni, false);
+        profHasSeasonColsRef.current = false;
+        profHasProfileCompletedColRef.current = false;
+        const safeBasePatch = buildSafeProfileUpdatePayload(SAuth, false, uni, false, false);
         resUpd = await supabase
           .from(TABLES.profiles)
           .update(safeBasePatch)
@@ -895,17 +936,41 @@ export function SyncStateProvider({ children }) {
       if (!error && (!Array.isArray(updatedRows) || updatedRows.length === 0)) {
         let resIns = await supabase
           .from(TABLES.profiles)
-          .insert({ id: authUid, ...buildSafeProfileUpdatePayload(SAuth, true, uni, profHasSeasonColsRef.current) });
+          .insert({
+            id: authUid,
+            ...buildSafeProfileUpdatePayload(
+              SAuth,
+              true,
+              uni,
+              profHasSeasonColsRef.current,
+              profHasProfileCompletedColRef.current
+            ),
+          });
         error = resIns.error;
-        if (isColErr(error) && profHasSeasonColsRef.current) {
-          profHasSeasonColsRef.current = false;
+        if (isColErr(error) && (profHasSeasonColsRef.current || profHasProfileCompletedColRef.current)) {
+          if (/profile_completed/i.test(String(error.message || ''))) {
+            profHasProfileCompletedColRef.current = false;
+          } else {
+            profHasSeasonColsRef.current = false;
+          }
           resIns = await supabase
             .from(TABLES.profiles)
-            .insert({ id: authUid, ...buildSafeProfileUpdatePayload(SAuth, true, uni, false) });
+            .insert({
+              id: authUid,
+              ...buildSafeProfileUpdatePayload(
+                SAuth,
+                true,
+                uni,
+                profHasSeasonColsRef.current,
+                profHasProfileCompletedColRef.current
+              ),
+            });
           error = resIns.error;
         }
         if (isColErr(error)) {
-          const safeBasePatch = buildSafeProfileUpdatePayload(SAuth, false, uni, false);
+          profHasSeasonColsRef.current = false;
+          profHasProfileCompletedColRef.current = false;
+          const safeBasePatch = buildSafeProfileUpdatePayload(SAuth, false, uni, false, false);
           resIns = await supabase.from(TABLES.profiles).insert({ id: authUid, ...safeBasePatch });
           error = resIns.error;
         }
@@ -1698,7 +1763,11 @@ export function SyncStateProvider({ children }) {
             id: effectiveUid,
             name: cloudName,
             email: verifiedAuthEmail || profSafe.email || uss?.email || base.user.email || cleanEmail,
-            school: profSafe.school || uss?.school || base.user.school,
+            school: profSafe.school || uss?.school || base.user.school || '',
+            profileCompleted:
+              typeof profSafe.profile_completed === 'boolean'
+                ? profSafe.profile_completed
+                : Boolean(base.user?.profileCompleted === true),
             kelas: mergedGrade,
             xp: finalXP,
             xp_total: finalXP,
@@ -1730,7 +1799,7 @@ export function SyncStateProvider({ children }) {
                 : (base.user?.role === 'teacher' ? 'teacher' : 'student'),
             nuptk: profSafe.nuptk || prefs?.teacherMeta?.nuptk || base.user?.nuptk || '',
             nip: profSafe.nip || prefs?.teacherMeta?.nip || base.user?.nip || '',
-            schoolName: profSafe.school_name || profSafe.school || prefs?.teacherMeta?.schoolName || base.user?.schoolName || base.user?.school || 'SMA Indonesia',
+            schoolName: profSafe.school_name || profSafe.school || prefs?.teacherMeta?.schoolName || base.user?.schoolName || base.user?.school || '',
             subjectFocus: profSafe.subject_focus || prefs?.teacherMeta?.subjectFocus || base.user?.subjectFocus || 'Ekonomi SMA',
             teacherAvatarBg:
               (profSafe.teacher_avatar_bg || prefs?.teacherMeta?.teacherAvatarBg || base.user?.teacherAvatarBg) === 'red'
@@ -2122,8 +2191,17 @@ export function SyncStateProvider({ children }) {
         ? Number(seed.grade ?? seed.grade_level)
         : 11;
       const dailyTarget = Number(seed.dailyTarget ?? seed.daily_target ?? seed.daily_xp_target) || 200;
-      const school = String(seed.school || seed.school_name || 'SMA Indonesia').trim() || 'SMA Indonesia';
+      const school = isValidSchoolName(seed.school || seed.school_name)
+        ? normalizeSchoolName(seed.school || seed.school_name)
+        : '';
+      const resolvedRole = seed.role === 'teacher' ? 'teacher' : 'student';
+      const isProfileCompleted = Boolean(
+        seed.profileCompleted === true ||
+        seed.profile_completed === true ||
+        (isValidSchoolName(school) && (resolvedRole === 'teacher' || [10, 11, 12].includes(lockedGrade)))
+      );
       const normAv = normalizeAvatarConfig({
+        role: resolvedRole,
         name: cleanName,
         avatarType: seed.avatarType || seed.avatar_type,
         avatarInitials: seed.avatarInitials || seed.avatar_initials,
@@ -2137,13 +2215,23 @@ export function SyncStateProvider({ children }) {
         name: cleanName,
         email: cleanEmail,
         school,
+        schoolName: school,
         grade: lockedGrade,
         dailyTarget,
+        role: resolvedRole,
+        nuptk: seed.nuptk || '',
+        nip: seed.nip || '',
+        subjectFocus: seed.subjectFocus || seed.subject_focus || 'Ekonomi SMA',
+        teacherAvatarBg: (seed.teacherAvatarBg || seed.teacher_avatar_bg) === 'red' ? 'red' : 'blue',
+        verificationStatus: (seed.verificationStatus || seed.verification_status) === 'verified' ? 'verified' : 'pending',
+        verificationMethod: seed.verificationMethod ?? seed.verification_method ?? null,
+        teacherAsnType: seed.teacherAsnType ?? seed.teacher_asn_type ?? null,
         avatarType: normAv.type,
         avatarInitials: normAv.initials,
         avatarColor: normAv.initialColor,
         avatarImage: normAv.type === 'upload' ? normAv.uploadDataUrl : '',
         avatarConfig: normAv,
+        profileCompleted: isProfileCompleted,
       });
       let ob = onboardingPrefs || seed.onboardingPrefs || seed.onboarding_prefs || null;
       if (!ob) {
@@ -2175,6 +2263,7 @@ export function SyncStateProvider({ children }) {
           {
             ...baseZero.prefs,
             daily_xp_target: dailyTarget,
+            profile_completed: isProfileCompleted,
             ...(normalizedOb ? { onboarding: normalizedOb } : {}),
           },
           lockedPrefs
@@ -2203,6 +2292,19 @@ export function SyncStateProvider({ children }) {
       } catch (e) {}
 
       const activate = () => {
+        const nextSess = {
+          userId,
+          email: cleanEmail,
+          authUser: { id: userId, email: cleanEmail },
+          providers: ['email'],
+          isGoogle: false,
+        };
+        authSessionRef.current = nextSess;
+        setAuthSession(nextSess);
+        pendingGoogleProfileRef.current = null;
+        setPendingGoogleProfile(null);
+        setProfileError(null);
+        setProfileGateStatus('complete');
         stateRef.current = finalAccountState;
         setState(finalAccountState);
         const effGrade = Number(finalAccountState?.grade || finalAccountState?.user?.kelas) || lockedGrade;
@@ -2222,7 +2324,7 @@ export function SyncStateProvider({ children }) {
     async ({ name, email, password, school, grade, dailyTarget, avatarConfig, onboardingPrefs = null, role = 'student', nuptk = '', nip = '', subjectFocus = 'Ekonomi SMA', teacherAvatarBg = 'blue', verificationStatus = 'pending', verificationMethod = null, teacherAsnType = null }) => {
       const cleanName = String(name || '').trim();
       const cleanEmail = String(email || '').trim().toLowerCase();
-      const cleanSchool = String(school || '').trim() || 'SMA Indonesia';
+      const cleanSchool = normalizeSchoolName(school);
       const cleanGrade = [10, 11, 12].includes(Number(grade)) ? Number(grade) : 11;
       const cleanTarget = Number(dailyTarget) || 200;
       const resolvedRole = role === 'teacher' ? 'teacher' : 'student';
@@ -2234,9 +2336,17 @@ export function SyncStateProvider({ children }) {
       if (!cleanName || !cleanEmail || !password) {
         return { ok: false, error: 'Lengkapi seluruh data pendaftaran.' };
       }
+      if (!isValidSchoolName(cleanSchool)) {
+        return { ok: false, error: 'Masukkan nama sekolah SMA/MA/SMK yang valid (minimal 4 karakter).' };
+      }
       if (String(password).length < 6) {
         return { ok: false, error: 'Kata sandi minimal harus 6 karakter.' };
       }
+
+      const isProfileCompleted = Boolean(
+        isValidSchoolName(cleanSchool) &&
+        (resolvedRole === 'teacher' ? Boolean(validNuptk || validNip) : [10, 11, 12].includes(cleanGrade))
+      );
 
       const normAv = normalizeAvatarConfig({
         role: resolvedRole,
@@ -2251,6 +2361,7 @@ export function SyncStateProvider({ children }) {
         grade_level: cleanGrade,
         daily_target: cleanTarget,
         daily_xp_target: cleanTarget,
+        profile_completed: isProfileCompleted,
         avatar_initials: normAv.initials,
         avatar_type: normAv.type,
         avatar_color: normAv.initialColor,
@@ -2268,97 +2379,105 @@ export function SyncStateProvider({ children }) {
         registerLocalIdentity({ nuptk: validNuptk, nip: validNip, email: cleanEmail }).catch(() => {});
       }
 
-      const { data, error } = await supabase.auth.signUp({
-        email: cleanEmail,
-        password,
-        options: { data: meta },
-      });
-
-      if (error) {
-        return { ok: false, error: translateAuthError(error.message) };
-      }
-
-      /* Deteksi email duplikat (konfirmasi email aktif -> identities kosong) */
-      if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
-        return {
-          ok: false,
-          duplicate: true,
-          error: translateAuthError('User already registered'),
-        };
-      }
-
-      const userId = data?.user?.id || `usr-${Date.now().toString(36)}`;
-      const pendingSignup = {
-        id: userId,
-        name: cleanName,
-        email: cleanEmail,
-        school: cleanSchool,
-        schoolName: cleanSchool,
-        grade: cleanGrade,
-        dailyTarget: cleanTarget,
-        role: resolvedRole,
-        nuptk: validNuptk || '',
-        nip: validNip || '',
-        subjectFocus: String(subjectFocus || 'Ekonomi SMA').trim(),
-        verificationStatus: verificationStatus === 'verified' ? 'verified' : 'pending',
-        verificationMethod: verificationMethod || null,
-        teacherAsnType: teacherAsnType || null,
-        avatarType: normAv.type,
-        avatarInitials: normAv.initials,
-        avatarColor: normAv.initialColor,
-        avatarImage: normAv.type === 'upload' ? normAv.uploadDataUrl : '',
-        avatarConfig: normAv,
-        onboardingPrefs: onboardingPrefs || null,
-      };
-
-      /* Jika verifikasi email OTP aktif, simpan sementara & tahan navigasi sampai 6 digit OTP lolos (anti error RLS) */
-      if (data?.user && !data?.session) {
-        try {
-          await AsyncStorage.setItem(
-            '@ekopuncak_pending_otp_signup_v1',
-            JSON.stringify({ email: cleanEmail, pendingSignup, savedAt: Date.now() })
-          );
-        } catch (e) {}
-        return {
-          ok: true,
-          needsOtp: true,
+      oauthFlowInProgressRef.current = true;
+      try {
+        const { data, error } = await supabase.auth.signUp({
           email: cleanEmail,
-          userId,
-          pendingSignup,
-        };
-      }
-
-      /* Fallback bila proyek tidak mewajibkan OTP: langsung aktifkan akun baru 0 XP */
-      await activateVerifiedAccount({
-        userId,
-        email: cleanEmail,
-        seed: pendingSignup,
-        onboardingPrefs,
-        deferActivate: false,
-      });
-      if (resolvedRole === 'teacher') {
-        const upRes = await updateTeacherProfileCloud(userId, {
-          email: cleanEmail,
-          full_name: cleanName,
-          school: cleanSchool,
-          grade: cleanGrade,
-          nuptk: validNuptk,
-          nip: validNip,
-          verification_status: verificationStatus === 'verified' ? 'verified' : 'pending',
-          verification_method: verificationMethod || null,
-          teacher_asn_type: teacherAsnType || null,
-          avatar_config: compactAvatarCfg(normAv),
-          avatar_url: '',
-          subject_focus: subjectFocus || 'Ekonomi SMA',
-        }).catch((err) => {
-          devWarn('[EkoPuncak Mobile SignUp] Exception upsert profil guru:', err?.message || err);
-          return { ok: false, cloud: false, error: err };
+          password,
+          options: { data: meta },
         });
-        if (upRes && !upRes.cloud) {
-          devWarn('[EkoPuncak Mobile SignUp] Upsert profil guru ke public.profiles tertunda:', upRes.error || 'unknown');
+
+        if (error) {
+          return { ok: false, error: translateAuthError(error.message) };
         }
+
+        /* Deteksi email duplikat (konfirmasi email aktif -> identities kosong) */
+        if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+          return {
+            ok: false,
+            duplicate: true,
+            error: translateAuthError('User already registered'),
+          };
+        }
+
+        const userId = data?.user?.id || `usr-${Date.now().toString(36)}`;
+        const pendingSignup = {
+          id: userId,
+          name: cleanName,
+          email: cleanEmail,
+          school: cleanSchool,
+          schoolName: cleanSchool,
+          grade: cleanGrade,
+          dailyTarget: cleanTarget,
+          role: resolvedRole,
+          nuptk: validNuptk || '',
+          nip: validNip || '',
+          subjectFocus: String(subjectFocus || 'Ekonomi SMA').trim(),
+          verificationStatus: verificationStatus === 'verified' ? 'verified' : 'pending',
+          verificationMethod: verificationMethod || null,
+          teacherAsnType: teacherAsnType || null,
+          avatarType: normAv.type,
+          avatarInitials: normAv.initials,
+          avatarColor: normAv.initialColor,
+          avatarImage: normAv.type === 'upload' ? normAv.uploadDataUrl : '',
+          avatarConfig: normAv,
+          onboardingPrefs: onboardingPrefs || null,
+          profileCompleted: isProfileCompleted,
+          profile_completed: isProfileCompleted,
+        };
+
+        /* Jika verifikasi email OTP aktif, simpan sementara & tahan navigasi sampai 6 digit OTP lolos (anti error RLS) */
+        if (data?.user && !data?.session) {
+          try {
+            await AsyncStorage.setItem(
+              '@ekopuncak_pending_otp_signup_v1',
+              JSON.stringify({ email: cleanEmail, pendingSignup, savedAt: Date.now() })
+            );
+          } catch (e) {}
+          return {
+            ok: true,
+            needsOtp: true,
+            email: cleanEmail,
+            userId,
+            pendingSignup,
+          };
+        }
+
+        /* Fallback bila proyek tidak mewajibkan OTP: langsung aktifkan akun baru 0 XP */
+        await activateVerifiedAccount({
+          userId,
+          email: cleanEmail,
+          seed: pendingSignup,
+          onboardingPrefs,
+          deferActivate: false,
+        });
+        if (resolvedRole === 'teacher') {
+          const upRes = await updateTeacherProfileCloud(userId, {
+            email: cleanEmail,
+            full_name: cleanName,
+            school: cleanSchool,
+            grade: cleanGrade,
+            nuptk: validNuptk,
+            nip: validNip,
+            verification_status: verificationStatus === 'verified' ? 'verified' : 'pending',
+            verification_method: verificationMethod || null,
+            teacher_asn_type: teacherAsnType || null,
+            avatar_config: compactAvatarCfg(normAv),
+            avatar_url: '',
+            subject_focus: subjectFocus || 'Ekonomi SMA',
+            profile_completed: isProfileCompleted,
+          }).catch((err) => {
+            devWarn('[EkoPuncak Mobile SignUp] Exception upsert profil guru:', err?.message || err);
+            return { ok: false, cloud: false, error: err };
+          });
+          if (upRes && !upRes.cloud) {
+            devWarn('[EkoPuncak Mobile SignUp] Upsert profil guru ke public.profiles tertunda:', upRes.error || 'unknown');
+          }
+        }
+        return { ok: true, needsOtp: false };
+      } finally {
+        oauthFlowInProgressRef.current = false;
       }
-      return { ok: true, needsOtp: false };
     },
     [activateVerifiedAccount]
   );
@@ -2374,94 +2493,110 @@ export function SyncStateProvider({ children }) {
         };
       }
 
-      const { data, error } = await supabase.auth.verifyOtp({
-        email: cleanEmail,
-        token: cleanToken,
-        type: 'signup',
-      });
-
-      if (error || !data?.user) {
-        return {
-          ok: false,
-          error: translateAuthError(error?.message || 'Invalid token'),
-        };
-      }
-
-      const meta = data.user.user_metadata || {};
-      let cachedPending = null;
-      if (!pendingSignup) {
-        try {
-          const raw = await AsyncStorage.getItem('@ekopuncak_pending_otp_signup_v1');
-          const parsed = raw ? JSON.parse(raw) : null;
-          if (parsed && String(parsed.email || '').toLowerCase() === cleanEmail && parsed.pendingSignup) {
-            cachedPending = parsed.pendingSignup;
-          }
-        } catch (e) {}
-      }
-      const effectivePending = pendingSignup || cachedPending || null;
-      const resolvedRole = (effectivePending?.role || meta.role) === 'teacher' ? 'teacher' : 'student';
-      const resolvedVerStatus =
-        (effectivePending?.verificationStatus || meta.verification_status) === 'verified' ? 'verified' : 'pending';
-      const resolvedVerMethod = effectivePending?.verificationMethod ?? meta.verification_method ?? null;
-      const resolvedAsnType = effectivePending?.teacherAsnType ?? meta.teacher_asn_type ?? null;
-
-      const seed = {
-        name: effectivePending?.name || meta.full_name || cleanEmail.split('@')[0],
-        school: effectivePending?.school || meta.school || meta.school_name || 'SMA Indonesia',
-        schoolName: effectivePending?.schoolName || effectivePending?.school || meta.school_name || meta.school || 'SMA Indonesia',
-        grade: Number(effectivePending?.grade ?? meta.grade ?? meta.grade_level) || 11,
-        dailyTarget: Number(effectivePending?.dailyTarget ?? meta.daily_target ?? meta.daily_xp_target) || 200,
-        role: resolvedRole,
-        nuptk: effectivePending?.nuptk || meta.nuptk || '',
-        nip: effectivePending?.nip || meta.nip || '',
-        verificationStatus: resolvedVerStatus,
-        verificationMethod: resolvedVerMethod,
-        teacherAsnType: resolvedAsnType,
-        subjectFocus: effectivePending?.subjectFocus || meta.subject_focus || 'Ekonomi SMA',
-        teacherAvatarBg: (effectivePending?.teacherAvatarBg || meta.teacher_avatar_bg) === 'red' ? 'red' : 'blue',
-        avatarType: effectivePending?.avatarType || meta.avatar_type,
-        avatarInitials: effectivePending?.avatarInitials || meta.avatar_initials,
-        avatarColor: effectivePending?.avatarColor || meta.avatar_color,
-        avatarImage: effectivePending?.avatarImage || '',
-        avatarConfig: effectivePending?.avatarConfig || meta.avatar_config || null,
-        onboardingPrefs: effectivePending?.onboardingPrefs || meta.onboarding_prefs || null,
-      };
+      oauthFlowInProgressRef.current = true;
       try {
-        await AsyncStorage.removeItem('@ekopuncak_pending_otp_signup_v1');
-      } catch (e) {}
-
-      const { activate } = await activateVerifiedAccount({
-        userId: data.user.id,
-        email: cleanEmail,
-        seed,
-        onboardingPrefs: seed.onboardingPrefs || null,
-        deferActivate,
-      });
-
-      if (seed.role === 'teacher') {
-        const upRes = await updateTeacherProfileCloud(data.user.id, {
+        const { data, error } = await supabase.auth.verifyOtp({
           email: cleanEmail,
-          full_name: seed.name,
-          school: seed.school || seed.schoolName || '',
-          grade: seed.grade || 11,
-          nuptk: seed.nuptk || null,
-          nip: seed.nip || null,
-          verification_status: seed.verificationStatus === 'verified' ? 'verified' : 'pending',
-          verification_method: seed.verificationMethod || null,
-          teacher_asn_type: seed.teacherAsnType || null,
-          avatar_config: compactAvatarCfg(seed.avatarConfig),
-          avatar_url: '',
-          subject_focus: seed.subjectFocus || 'Ekonomi SMA',
-        }).catch((err) => {
-          devWarn('[EkoPuncak Mobile OTP] Exception upsert profil guru pasca-OTP:', err?.message || err);
-          return { ok: false, cloud: false, error: err };
+          token: cleanToken,
+          type: 'signup',
         });
-        if (upRes && !upRes.cloud) {
-          devWarn('[EkoPuncak Mobile OTP] Upsert profil guru pasca-OTP tertunda:', upRes.error || 'unknown');
-        }
-      }
 
-      return { ok: true, activate };
+        if (error || !data?.user) {
+          return {
+            ok: false,
+            error: translateAuthError(error?.message || 'Invalid token'),
+          };
+        }
+
+        const meta = data.user.user_metadata || {};
+        let cachedPending = null;
+        if (!pendingSignup) {
+          try {
+            const raw = await AsyncStorage.getItem('@ekopuncak_pending_otp_signup_v1');
+            const parsed = raw ? JSON.parse(raw) : null;
+            if (parsed && String(parsed.email || '').toLowerCase() === cleanEmail && parsed.pendingSignup) {
+              cachedPending = parsed.pendingSignup;
+            }
+          } catch (e) {}
+        }
+        const effectivePending = pendingSignup || cachedPending || null;
+        const resolvedRole = (effectivePending?.role || meta.role) === 'teacher' ? 'teacher' : 'student';
+        const resolvedVerStatus =
+          (effectivePending?.verificationStatus || meta.verification_status) === 'verified' ? 'verified' : 'pending';
+        const resolvedVerMethod = effectivePending?.verificationMethod ?? meta.verification_method ?? null;
+        const resolvedAsnType = effectivePending?.teacherAsnType ?? meta.teacher_asn_type ?? null;
+
+        const normSeedSchool = normalizeSchoolName(
+          effectivePending?.school || meta.school || meta.school_name || ''
+        );
+        const seedCompleted = Boolean(
+          effectivePending?.profileCompleted === true ||
+          meta.profile_completed === true ||
+          (isValidSchoolName(normSeedSchool) && (resolvedRole === 'teacher' || [10, 11, 12].includes(Number(effectivePending?.grade ?? meta.grade ?? meta.grade_level))))
+        );
+        const seed = {
+          name: effectivePending?.name || meta.full_name || cleanEmail.split('@')[0],
+          school: normSeedSchool,
+          schoolName: normSeedSchool,
+          grade: Number(effectivePending?.grade ?? meta.grade ?? meta.grade_level) || 11,
+          dailyTarget: Number(effectivePending?.dailyTarget ?? meta.daily_target ?? meta.daily_xp_target) || 200,
+          role: resolvedRole,
+          nuptk: effectivePending?.nuptk || meta.nuptk || '',
+          nip: effectivePending?.nip || meta.nip || '',
+          verificationStatus: resolvedVerStatus,
+          verificationMethod: resolvedVerMethod,
+          teacherAsnType: resolvedAsnType,
+          subjectFocus: effectivePending?.subjectFocus || meta.subject_focus || 'Ekonomi SMA',
+          teacherAvatarBg: (effectivePending?.teacherAvatarBg || meta.teacher_avatar_bg) === 'red' ? 'red' : 'blue',
+          avatarType: effectivePending?.avatarType || meta.avatar_type,
+          avatarInitials: effectivePending?.avatarInitials || meta.avatar_initials,
+          avatarColor: effectivePending?.avatarColor || meta.avatar_color,
+          avatarImage: effectivePending?.avatarImage || '',
+          avatarConfig: effectivePending?.avatarConfig || meta.avatar_config || null,
+          onboardingPrefs: effectivePending?.onboardingPrefs || meta.onboarding_prefs || null,
+          profileCompleted: seedCompleted,
+          profile_completed: seedCompleted,
+        };
+        try {
+          await AsyncStorage.removeItem('@ekopuncak_pending_otp_signup_v1');
+        } catch (e) {}
+
+        const { activate } = await activateVerifiedAccount({
+          userId: data.user.id,
+          email: cleanEmail,
+          seed,
+          onboardingPrefs: seed.onboardingPrefs || null,
+          deferActivate,
+        });
+
+        if (seed.role === 'teacher') {
+          const upRes = await updateTeacherProfileCloud(data.user.id, {
+            email: cleanEmail,
+            full_name: seed.name,
+            school: seed.school || seed.schoolName || '',
+            grade: seed.grade || 11,
+            nuptk: seed.nuptk || null,
+            nip: seed.nip || null,
+            verification_status: seed.verificationStatus === 'verified' ? 'verified' : 'pending',
+            verification_method: seed.verificationMethod || null,
+            teacher_asn_type: seed.teacherAsnType || null,
+            avatar_config: compactAvatarCfg(seed.avatarConfig),
+            avatar_url: '',
+            subject_focus: seed.subjectFocus || 'Ekonomi SMA',
+            profile_completed: seedCompleted,
+          }).catch((err) => {
+            devWarn('[EkoPuncak Mobile OTP] Exception upsert profil guru pasca-OTP:', err?.message || err);
+            return { ok: false, cloud: false, error: err };
+          });
+          if (upRes && !upRes.cloud) {
+            devWarn('[EkoPuncak Mobile OTP] Upsert profil guru pasca-OTP tertunda:', upRes.error || 'unknown');
+          }
+        }
+
+        return { ok: true, activate };
+      } finally {
+        oauthFlowInProgressRef.current = false;
+      }
     },
     [activateVerifiedAccount]
   );
@@ -2480,6 +2615,207 @@ export function SyncStateProvider({ children }) {
     }
     return { ok: true };
   }, []);
+
+  const readOnboardingDraftSafe = useCallback(async (fallbackOb = null) => {
+    if (fallbackOb && typeof fallbackOb === 'object') return fallbackOb;
+    try {
+      const rawDraft = await AsyncStorage.getItem('@ekopuncak_onboarding_draft');
+      if (rawDraft) {
+        const parsed = JSON.parse(rawDraft);
+        if (parsed && typeof parsed === 'object') return parsed;
+      }
+    } catch (e) {}
+    return null;
+  }, []);
+
+  /**
+   * Central server profile gate check used by boot, Google OAuth, email login, and retry.
+   * Strictly separates network/server errors (profileError -> retry screen) from
+   * incomplete server profiles (needs_onboarding -> CompleteProfileScreen).
+   */
+  const verifyServerProfileForSession = useCallback(
+    async (authUser, opts = {}) => {
+      const uid = String(authUser?.id || '').trim();
+      if (!uid) {
+        authSessionRef.current = null;
+        setAuthSession(null);
+        setServerProfile(null);
+        setProfileError(null);
+        setProfileGateStatus('idle');
+        return { status: 'no_session' };
+      }
+
+      const defaults = extractGoogleUserDefaults(authUser);
+      const cleanEmail = defaults.email;
+      const providers = extractUserProviders(authUser);
+      const isGoogle = providers.includes('google');
+
+      const sessionMeta = {
+        userId: uid,
+        email: cleanEmail,
+        authUser,
+        providers,
+        isGoogle,
+      };
+      authSessionRef.current = sessionMeta;
+      setAuthSession(sessionMeta);
+      setProfileGateStatus('loading');
+      setProfileError(null);
+
+      const fetchRes = await fetchServerProfileMobile(uid);
+      const gate = evaluateProfileGateResult(fetchRes);
+
+      if (gate.status === 'error') {
+        pendingGoogleProfileRef.current = null;
+        setPendingGoogleProfile(null);
+        setServerProfile(null);
+        setProfileError({
+          message: gate.error,
+          code: fetchRes.code || 'NETWORK_ERROR',
+        });
+        setProfileGateStatus('error');
+        return { status: 'error', error: gate.error, code: fetchRes.code };
+      }
+
+      const prof = gate.profile || null;
+      setServerProfile(prof);
+
+      if (gate.status === 'needs_onboarding') {
+        const effectiveOnboarding = await readOnboardingDraftSafe(opts.onboardingPrefs || null);
+        const pendingCtx = {
+          userId: uid,
+          email: cleanEmail,
+          defaultName: String(prof?.full_name || defaults.name || '').trim() || 'Pendaki Baru',
+          avatarUrl: String(prof?.avatar_url || defaults.avatarUrl || '').trim(),
+          isGoogle,
+          serverProfile: prof,
+          onboardingPrefs: effectiveOnboarding,
+        };
+        pendingGoogleProfileRef.current = pendingCtx;
+        setPendingGoogleProfile(pendingCtx);
+        setProfileError(null);
+        setProfileGateStatus('needs_onboarding');
+        return { status: 'needs_onboarding', profile: prof, pendingProfile: pendingCtx };
+      }
+
+      const dbRole = prof?.role === 'teacher' ? 'teacher' : 'student';
+      if (opts.intentRole === 'teacher' && dbRole !== 'teacher') {
+        return {
+          status: 'teacher_rejected',
+          error:
+            'Akun Google ini bukan akun Guru terdaftar. Pendaftaran & login Portal Guru menggunakan formulir resmi Guru (Email/NUPTK & Kata Sandi).',
+        };
+      }
+
+      const m = authUser?.user_metadata || {};
+      const resolvedGrade = dbRole === 'teacher'
+        ? 11
+        : ([10, 11, 12].includes(Number(prof?.grade)) ? Number(prof.grade) : 11);
+      const resolvedSchool = normalizeSchoolName(prof?.school || prof?.school_name || m.school || '');
+      const pPrefs = prof?.preferences && typeof prof.preferences === 'object' ? prof.preferences : {};
+      const resolvedTarget = Number(pPrefs.daily_xp_target || pPrefs.daily_target || m.daily_target || 200) || 200;
+      const resolvedAvatarUrl = prof?.avatar_url || defaults.avatarUrl || '';
+
+      const freshSeedRaw = createZeroState({
+        id: uid,
+        email: cleanEmail,
+        name: prof?.full_name || defaults.name,
+        school: resolvedSchool,
+        schoolName: resolvedSchool,
+        grade: resolvedGrade,
+        dailyTarget: resolvedTarget,
+        role: dbRole,
+        nuptk: prof?.nuptk || m.nuptk || '',
+        nip: prof?.nip || m.nip || '',
+        subjectFocus: prof?.subject_focus || m.subject_focus || 'Ekonomi SMA',
+        teacherAvatarBg: (prof?.teacher_avatar_bg || m.teacher_avatar_bg) === 'red' ? 'red' : 'blue',
+        verificationStatus: (prof?.verification_status || m.verification_status) === 'verified' ? 'verified' : 'pending',
+        verificationMethod: prof?.verification_method ?? m.verification_method ?? null,
+        teacherAsnType: prof?.teacher_asn_type ?? m.teacher_asn_type ?? null,
+        avatarType: resolvedAvatarUrl ? 'upload' : m.avatar_type,
+        avatarUrl: resolvedAvatarUrl,
+        avatarImage: resolvedAvatarUrl,
+        avatarConfig: prof?.avatar_config || m.avatar_config || null,
+        avatarInitials: m.avatar_initials,
+        avatarColor: m.avatar_color,
+        profileCompleted: true,
+      });
+
+      const cachedForUser = opts.cachedLocalState || (await readIsolatedUserStateAsync(uid));
+      const cachedChats = await readIsolatedUserChatsAsync(uid);
+      if (Array.isArray(cachedChats) && cachedChats.length) {
+        chatSessionsRef.current = cachedChats;
+        activeChatIdRef.current = cachedChats[0].id;
+        setChatSessions(cachedChats);
+        setActiveChatId(cachedChats[0].id);
+      }
+
+      const lockedPrefs = opts.lockedDevicePrefs || devicePrefsRef.current;
+      let baseSeed = {
+        ...freshSeedRaw,
+        prefs: applyDevicePrefsOverStatePrefs(
+          { ...freshSeedRaw.prefs, profile_completed: true },
+          lockedPrefs
+        ),
+      };
+
+      if (cachedForUser && isStateOwnedByUser(cachedForUser, uid)) {
+        baseSeed = finalizeProgressDraft(
+          {
+            ...cachedForUser,
+            grade: resolvedGrade,
+            prefs: applyDevicePrefsOverStatePrefs(
+              { ...(cachedForUser.prefs || {}), profile_completed: true },
+              lockedPrefs
+            ),
+            user: {
+              ...cachedForUser.user,
+              name: prof?.full_name || cachedForUser.user.name,
+              school: resolvedSchool || cachedForUser.user.school,
+              schoolName: resolvedSchool || cachedForUser.user.schoolName,
+              kelas: resolvedGrade,
+              role: dbRole,
+              profileCompleted: true,
+            },
+          },
+          { recordActivity: false }
+        );
+      }
+
+      pendingGoogleProfileRef.current = null;
+      setPendingGoogleProfile(null);
+      setProfileError(null);
+      setProfileGateStatus('complete');
+      stateRef.current = baseSeed;
+      setState(baseSeed);
+
+      const hydrated = await hydrateFromCloud(uid, cleanEmail, baseSeed);
+      const effectiveGrade = Number(hydrated?.grade || hydrated?.user?.kelas) || resolvedGrade;
+      refreshLeaderboard(effectiveGrade);
+      refreshLobbyRooms(effectiveGrade);
+      return { status: 'complete', profile: prof, state: hydrated || baseSeed };
+    },
+    [hydrateFromCloud, readOnboardingDraftSafe, refreshLeaderboard, refreshLobbyRooms]
+  );
+
+  const retryProfileCheck = useCallback(async () => {
+    let authUser = authSessionRef.current?.authUser || null;
+    if (!authUser?.id) {
+      try {
+        const { data } = await supabase.auth.getSession();
+        authUser = data?.session?.user || null;
+      } catch (e) {}
+    }
+    if (!authUser?.id) {
+      authSessionRef.current = null;
+      setAuthSession(null);
+      setProfileError(null);
+      setProfileGateStatus('idle');
+      return { ok: false, status: 'no_session' };
+    }
+    const res = await verifyServerProfileForSession(authUser);
+    return { ok: res.status === 'complete' || res.status === 'needs_onboarding', ...res };
+  }, [verifyServerProfileForSession]);
 
   const signIn = useCallback(
     async ({ email, identifier, password }) => {
@@ -2507,122 +2843,43 @@ export function SyncStateProvider({ children }) {
         }
       }
       const cleanEmail = rawId.toLowerCase();
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: cleanEmail,
-        password,
-      });
-      if (error || !data?.user) {
-        const unconfirmed = isEmailUnconfirmedError(error?.message);
-        return {
-          ok: false,
-          emailUnconfirmed: unconfirmed,
+      oauthFlowInProgressRef.current = true;
+      try {
+        const { data, error } = await supabase.auth.signInWithPassword({
           email: cleanEmail,
-          error: translateAuthError(error?.message || 'Invalid login credentials'),
+          password,
+        });
+        if (error || !data?.user) {
+          const unconfirmed = isEmailUnconfirmedError(error?.message);
+          return {
+            ok: false,
+            emailUnconfirmed: unconfirmed,
+            email: cleanEmail,
+            error: translateAuthError(error?.message || 'Invalid login credentials'),
+          };
+        }
+
+        resetInMemoryUserSession();
+        if (data.session?.access_token && supabase?.realtime?.setAuth) {
+          try {
+            supabase.realtime.setAuth(data.session.access_token);
+          } catch (e) {}
+        }
+
+        const gateRes = await verifyServerProfileForSession(data.user);
+        if (gateRes.status === 'error') {
+          return { ok: true, profileError: gateRes.error };
+        }
+        return {
+          ok: true,
+          needsProfileCompletion: gateRes.status === 'needs_onboarding',
         };
+      } finally {
+        oauthFlowInProgressRef.current = false;
       }
-
-      /* Bersihkan penuh memori sesi sebelumnya sebelum memuat akun yang baru login */
-      resetInMemoryUserSession();
-      if (data.session?.access_token && supabase?.realtime?.setAuth) {
-        try {
-          supabase.realtime.setAuth(data.session.access_token);
-        } catch (e) {}
-      }
-
-      const m = data.user.user_metadata || {};
-      const lockedGrade = Number(m.grade ?? m.grade_level) || 11;
-      const freshSeed = createZeroState({
-        id: data.user.id,
-        email: cleanEmail,
-        name: m.full_name || cleanEmail.split('@')[0],
-        school: m.school || m.school_name || 'SMA Indonesia',
-        schoolName: m.school_name || m.school || 'SMA Indonesia',
-        grade: lockedGrade,
-        dailyTarget: Number(m.daily_target ?? m.daily_xp_target) || 200,
-        role: m.role === 'teacher' ? 'teacher' : 'student',
-        nuptk: m.nuptk || '',
-        nip: m.nip || '',
-        subjectFocus: m.subject_focus || 'Ekonomi SMA',
-        teacherAvatarBg: m.teacher_avatar_bg === 'red' ? 'red' : 'blue',
-        verificationStatus: m.verification_status === 'verified' ? 'verified' : 'pending',
-        verificationMethod: m.verification_method || null,
-        teacherAsnType: m.teacher_asn_type || null,
-        avatarConfig: m.avatar_config || null,
-        avatarInitials: m.avatar_initials,
-        avatarColor: m.avatar_color,
-      });
-
-      const cachedForUser = await readIsolatedUserStateAsync(data.user.id);
-      const cachedChats = await readIsolatedUserChatsAsync(data.user.id);
-      if (Array.isArray(cachedChats) && cachedChats.length) {
-        chatSessionsRef.current = cachedChats;
-        activeChatIdRef.current = cachedChats[0].id;
-        setChatSessions(cachedChats);
-        setActiveChatId(cachedChats[0].id);
-      }
-
-      /* Pull penuh data terbaru dari Cloud SEBELUM menampilkan Dashboard (jangan timpa dengan 0 XP lokal) */
-      const hydrated = await hydrateFromCloud(data.user.id, cleanEmail, cachedForUser || freshSeed);
-      const effectiveGrade = Number(hydrated?.grade || hydrated?.user?.kelas) || lockedGrade;
-      refreshLeaderboard(effectiveGrade);
-      refreshLobbyRooms(effectiveGrade);
-      return { ok: true };
     },
-    [hydrateFromCloud, refreshLeaderboard, refreshLobbyRooms, resetInMemoryUserSession]
+    [resetInMemoryUserSession, verifyServerProfileForSession]
   );
-
-  const inspectCloudProfileForOAuth = useCallback(async (authUser) => {
-    const uid = authUser?.id || '';
-    const cleanEmail = String(authUser?.email || '').trim().toLowerCase();
-    let prof = null;
-    let uss = null;
-
-    try {
-      if (uid) {
-        const pById = await supabase.from(TABLES.profiles).select('*').eq('id', uid).limit(1);
-        if (!pById?.error && Array.isArray(pById?.data) && pById.data[0]) {
-          prof = pById.data[0];
-        }
-      }
-      if (!prof && cleanEmail) {
-        const pByEmail = await supabase.from(TABLES.profiles).select('*').ilike('email', cleanEmail).limit(1);
-        if (!pByEmail?.error && Array.isArray(pByEmail?.data) && pByEmail.data[0]) {
-          prof = pByEmail.data[0];
-        }
-      }
-    } catch (e) {}
-
-    try {
-      const uidTarget = uid || prof?.id || '';
-      if (uidTarget) {
-        const uById = await supabase.from(TABLES.userSyncState).select('*').eq('user_id', uidTarget).limit(1);
-        if (!uById?.error && Array.isArray(uById?.data) && uById.data[0]) {
-          uss = uById.data[0];
-        }
-      }
-      if (!uss && cleanEmail) {
-        const uByEmail = await supabase.from(TABLES.userSyncState).select('*').ilike('email', cleanEmail).limit(1);
-        if (!uByEmail?.error && Array.isArray(uByEmail?.data) && uByEmail.data[0]) {
-          uss = uByEmail.data[0];
-        }
-      }
-    } catch (e) {}
-
-    const completeness = evaluateProfileCompleteness({ profile: prof, userSyncState: uss, authUser });
-    return { prof, uss, completeness };
-  }, []);
-
-  const readOnboardingDraftSafe = useCallback(async (fallbackOb = null) => {
-    if (fallbackOb && typeof fallbackOb === 'object') return fallbackOb;
-    try {
-      const rawDraft = await AsyncStorage.getItem('@ekopuncak_onboarding_draft');
-      if (rawDraft) {
-        const parsed = JSON.parse(rawDraft);
-        if (parsed && typeof parsed === 'object') return parsed;
-      }
-    } catch (e) {}
-    return null;
-  }, []);
 
   const signInWithGoogle = useCallback(
     async ({ intentRole = 'student', onboardingPrefs = null } = {}) => {
@@ -2641,94 +2898,47 @@ export function SyncStateProvider({ children }) {
         }
 
         const authUser = oauthRes.user;
-        const defaults = extractGoogleUserDefaults(authUser);
-        const cleanEmail = defaults.email;
-        const { prof, uss, completeness } = await inspectCloudProfileForOAuth(authUser);
+        resetInMemoryUserSession();
+        if (oauthRes.session?.access_token && supabase?.realtime?.setAuth) {
+          try {
+            supabase.realtime.setAuth(oauthRes.session.access_token);
+          } catch (e) {}
+        }
 
-        /* Keamanan Portal Guru: dilarang membuka pendaftaran otomatis guru lewat Google & tolak role non-guru */
-        if (intentRole === 'teacher' && completeness.role !== 'teacher') {
+        const gateRes = await verifyServerProfileForSession(authUser, {
+          intentRole,
+          onboardingPrefs,
+        });
+
+        if (gateRes.status === 'teacher_rejected') {
           try {
             await supabase.auth.signOut();
           } catch (e) {}
+          authSessionRef.current = null;
+          setAuthSession(null);
           pendingGoogleProfileRef.current = null;
           setPendingGoogleProfile(null);
+          setProfileError(null);
+          setProfileGateStatus('idle');
           return {
             ok: false,
             cancelled: false,
-            error:
-              'Akun Google ini bukan akun Guru terdaftar. Pendaftaran & login Portal Guru menggunakan formulir resmi Guru (Email/NUPTK & Kata Sandi).',
+            error: gateRes.error,
           };
         }
 
-        /* Profil lengkap (termasuk akun lama dengan Gmail sama atau akun Guru terdaftar) -> langsung masuk dasbor */
-        if (completeness.isComplete) {
-          resetInMemoryUserSession();
-          const m = authUser.user_metadata || {};
-          const resolvedRole = completeness.role === 'teacher' ? 'teacher' : 'student';
-          const resolvedGrade = completeness.grade || Number(m.grade ?? m.grade_level) || 11;
-          const resolvedSchool = completeness.school || m.school || m.school_name || 'SMA Indonesia';
-          const resolvedTarget = completeness.dailyTarget || Number(m.daily_target ?? m.daily_xp_target) || 200;
-          const resolvedAvatarUrl =
-            prof?.avatar_url ||
-            uss?.avatar_url ||
-            defaults.avatarUrl ||
-            '';
-          const freshSeed = createZeroState({
-            id: authUser.id,
-            email: cleanEmail,
-            name: prof?.full_name || uss?.full_name || defaults.name,
-            school: resolvedSchool,
-            schoolName: resolvedSchool,
-            grade: resolvedGrade,
-            dailyTarget: resolvedTarget,
-            role: resolvedRole,
-            nuptk: prof?.nuptk || m.nuptk || '',
-            nip: prof?.nip || m.nip || '',
-            subjectFocus: prof?.subject_focus || m.subject_focus || 'Ekonomi SMA',
-            teacherAvatarBg: (prof?.teacher_avatar_bg || m.teacher_avatar_bg) === 'red' ? 'red' : 'blue',
-            verificationStatus: (prof?.verification_status || m.verification_status) === 'verified' ? 'verified' : 'pending',
-            verificationMethod: prof?.verification_method ?? m.verification_method ?? null,
-            teacherAsnType: prof?.teacher_asn_type ?? m.teacher_asn_type ?? null,
-            avatarType: resolvedAvatarUrl ? 'upload' : m.avatar_type,
-            avatarUrl: resolvedAvatarUrl,
-            avatarImage: resolvedAvatarUrl,
-            avatarConfig: prof?.avatar_config || m.avatar_config || null,
-            avatarInitials: m.avatar_initials,
-            avatarColor: m.avatar_color,
-          });
-          pendingGoogleProfileRef.current = null;
-          setPendingGoogleProfile(null);
-          const cachedForUser = await readIsolatedUserStateAsync(authUser.id);
-          const cachedChats = await readIsolatedUserChatsAsync(authUser.id);
-          if (Array.isArray(cachedChats) && cachedChats.length) {
-            chatSessionsRef.current = cachedChats;
-            activeChatIdRef.current = cachedChats[0].id;
-            setChatSessions(cachedChats);
-            setActiveChatId(cachedChats[0].id);
-          }
-          const hydrated = await hydrateFromCloud(authUser.id, cleanEmail, cachedForUser || freshSeed);
-          const effectiveGrade = Number(hydrated?.grade || hydrated?.user?.kelas) || resolvedGrade;
-          refreshLeaderboard(effectiveGrade);
-          refreshLobbyRooms(effectiveGrade);
-          return { ok: true, needsProfileCompletion: false };
+        if (gateRes.status === 'error') {
+          return {
+            ok: true,
+            profileError: gateRes.error,
+            needsProfileCompletion: false,
+          };
         }
 
-        /* Pengguna Google baru (profil siswa belum lengkap) -> buka modal "Lengkapi Profil Pendaki" sebelum masuk dasbor */
-        const effectiveOnboarding = await readOnboardingDraftSafe(onboardingPrefs);
-        const pendingCtx = {
-          userId: authUser.id,
-          email: cleanEmail,
-          defaultName: defaults.name,
-          avatarUrl: defaults.avatarUrl,
-          onboardingPrefs: effectiveOnboarding,
-          missingFields: completeness.missingFields,
-        };
-        pendingGoogleProfileRef.current = pendingCtx;
-        setPendingGoogleProfile(pendingCtx);
         return {
           ok: true,
-          needsProfileCompletion: true,
-          pendingProfile: pendingCtx,
+          needsProfileCompletion: gateRes.status === 'needs_onboarding',
+          pendingProfile: gateRes.pendingProfile || null,
         };
       } catch (err) {
         return {
@@ -2740,21 +2950,23 @@ export function SyncStateProvider({ children }) {
         oauthFlowInProgressRef.current = false;
       }
     },
-    [hydrateFromCloud, inspectCloudProfileForOAuth, readOnboardingDraftSafe, refreshLeaderboard, refreshLobbyRooms, resetInMemoryUserSession]
+    [resetInMemoryUserSession, verifyServerProfileForSession]
   );
 
-  const completeGoogleStudentProfile = useCallback(
-    async ({ name, school, grade, dailyTarget }) => {
+  const completeProfileOnboarding = useCallback(
+    async ({ name, school, role = 'student', grade = null, dailyTarget = 200, nuptk = null, nip = null }) => {
       const ctx = pendingGoogleProfileRef.current;
-      let userId = ctx?.userId || '';
-      let cleanEmail = String(ctx?.email || '').trim().toLowerCase();
+      let authUser = authSessionRef.current?.authUser || null;
+      let userId = ctx?.userId || authSessionRef.current?.userId || '';
+      let cleanEmail = String(ctx?.email || authSessionRef.current?.email || '').trim().toLowerCase();
       let googleAvatarUrl = String(ctx?.avatarUrl || '').trim();
 
-      if (!userId || !cleanEmail) {
+      if (!userId || !cleanEmail || !authUser) {
         try {
           const { data } = await supabase.auth.getSession();
           const u = data?.session?.user;
           if (u) {
+            authUser = u;
             userId = userId || u.id;
             const defs = extractGoogleUserDefaults(u);
             cleanEmail = cleanEmail || defs.email;
@@ -2764,41 +2976,113 @@ export function SyncStateProvider({ children }) {
       }
 
       if (!userId) {
-        return { ok: false, error: 'Sesi Google tidak ditemukan. Silakan masuk ulang.' };
+        return { ok: false, error: 'Sesi login tidak ditemukan. Silakan masuk ulang.' };
       }
 
-      const cleanName = String(name || '').trim();
-      const cleanSchool = String(school || '').trim();
-      const cleanGrade = Number(grade);
-      const cleanTarget = Number(dailyTarget) || 200;
+      const cleanName = String(name || '').replace(/\s+/g, ' ').trim();
+      const normalizedSchool = normalizeSchoolName(school);
+      const targetRole = role === 'teacher' ? 'teacher' : 'student';
+      const cleanGrade = targetRole === 'student' ? Number(grade) : 11;
+      const cleanTarget = [100, 200, 300, 500].includes(Number(dailyTarget)) ? Number(dailyTarget) : 200;
 
-      if (cleanName.length < 2) {
-        return { ok: false, error: 'Masukkan Nama Lengkap minimal 2 karakter.' };
+      if (cleanName.length < 2 || cleanName.length > 100) {
+        return { ok: false, field: 'full_name', error: 'Nama tampilan wajib diisi (minimal 2 karakter).' };
       }
-      if (!isValidSchoolName(cleanSchool)) {
-        return { ok: false, error: 'Pilih Asal Sekolah (SMA/MA/SMK) kamu terlebih dahulu.' };
+      if (!isValidSchoolName(normalizedSchool) || normalizedSchool.length > 120) {
+        return {
+          ok: false,
+          field: 'school',
+          error: 'Masukkan nama sekolah yang valid (minimal 4 karakter, bukan placeholder seperti "-" atau "Umum").',
+        };
       }
-      if (![10, 11, 12].includes(cleanGrade)) {
-        return { ok: false, error: 'Pilih Kelas Ekonomi (10, 11, atau 12) terlebih dahulu.' };
+      if (targetRole === 'student' && ![10, 11, 12].includes(cleanGrade)) {
+        return { ok: false, field: 'grade', error: 'Pilih salah satu kelas (Kelas 10, Kelas 11, atau Kelas 12).' };
       }
+
+      let validatedNuptk = null;
+      let validatedNip = null;
+      if (targetRole === 'teacher') {
+        const emailCls = classifyTeacherEmail(cleanEmail);
+        if (emailCls.isStudentBelajarId) {
+          return {
+            ok: false,
+            field: 'role',
+            error: emailCls.error || 'Akun email belajar.id khusus Siswa tidak dapat didaftarkan sebagai Guru Ekonomi.',
+          };
+        }
+        const idCheck = validateTeacherIdentities({ nuptk: nuptk || '', nip: nip || '' });
+        if (!idCheck.ok) {
+          return { ok: false, field: idCheck.field || 'teacher_identity', error: idCheck.error };
+        }
+        const avail = await checkTeacherIdentityAvailable({
+          nuptk: idCheck.nuptk,
+          nip: idCheck.nip,
+          excludeUserId: userId,
+        });
+        if (avail && avail.available === false) {
+          return {
+            ok: false,
+            field: avail.field || 'teacher_identity',
+            error: avail.error || 'Identitas guru sudah terdaftar pada akun lain.',
+          };
+        }
+        validatedNuptk = idCheck.nuptk || null;
+        validatedNip = idCheck.nip || null;
+      }
+
+      // Save via server-side verified RPC complete_profile_onboarding (never raw client .update({ role: 'teacher' }))
+      const saveRes = await completeProfileOnboardingMobile({
+        userId,
+        email: cleanEmail,
+        fullName: cleanName,
+        school: normalizedSchool,
+        role: targetRole,
+        grade: targetRole === 'student' ? cleanGrade : null,
+        dailyTarget: cleanTarget,
+        nuptk: validatedNuptk,
+        nip: validatedNip,
+      });
+
+      if (!saveRes || !saveRes.ok) {
+        return {
+          ok: false,
+          field: saveRes?.field || null,
+          code: saveRes?.code || null,
+          error: saveRes?.error || 'Gagal menyimpan profil ke server. Silakan coba lagi.',
+        };
+      }
+
+      const savedRow = saveRes.profile || {};
+      const finalRole = savedRow.role === 'teacher' ? 'teacher' : 'student';
+      const finalName = String(savedRow.full_name || cleanName).trim();
+      const finalSchool = normalizeSchoolName(savedRow.school || normalizedSchool);
+      const finalGrade = finalRole === 'student'
+        ? ([10, 11, 12].includes(Number(savedRow.grade)) ? Number(savedRow.grade) : cleanGrade)
+        : 11;
+      const finalVerStatus = savedRow.verification_status === 'verified' ? 'verified' : 'pending';
+      const finalVerMethod = savedRow.verification_method || null;
+      const finalAsnType = savedRow.teacher_asn_type || null;
+      const finalNuptk = savedRow.nuptk || validatedNuptk || '';
+      const finalNip = savedRow.nip || validatedNip || '';
 
       const normAv = normalizeAvatarConfig({
-        role: 'student',
-        name: cleanName,
+        role: finalRole,
+        name: finalName,
         email: cleanEmail,
         avatarType: googleAvatarUrl ? 'upload' : 'initial',
         avatarUrl: googleAvatarUrl,
         avatarImage: googleAvatarUrl,
-        avatarConfig: googleAvatarUrl
-          ? { type: 'upload', uploadDataUrl: googleAvatarUrl }
-          : null,
+        avatarConfig: savedRow.avatar_config && Object.keys(savedRow.avatar_config).length
+          ? savedRow.avatar_config
+          : (googleAvatarUrl ? { type: 'upload', uploadDataUrl: googleAvatarUrl } : null),
+        ...(finalRole === 'teacher' && !googleAvatarUrl ? { avatarColor: '#059669' } : {}),
       });
 
-      const ob = await readOnboardingDraftSafe(ctx?.onboardingPrefs || null);
+      const ob = finalRole === 'student' ? await readOnboardingDraftSafe(ctx?.onboardingPrefs || null) : null;
       const normalizedOb = ob
         ? {
             ...ob,
-            grade: cleanGrade,
+            grade: finalGrade,
             dailyXpTarget: cleanTarget,
             dailyTarget: cleanTarget,
             learningStyle: ob.learningStyle || 'visual_video',
@@ -2808,15 +3092,14 @@ export function SyncStateProvider({ children }) {
           }
         : null;
 
-      /* 1. Simpan metadata resmi ke Supabase auth.users */
       try {
         await supabase.auth.updateUser({
           data: {
-            full_name: cleanName,
-            school: cleanSchool,
-            school_name: cleanSchool,
-            grade: cleanGrade,
-            grade_level: cleanGrade,
+            full_name: finalName,
+            school: finalSchool,
+            school_name: finalSchool,
+            grade: finalGrade,
+            grade_level: finalGrade,
             daily_target: cleanTarget,
             daily_xp_target: cleanTarget,
             profile_completed: true,
@@ -2826,39 +3109,69 @@ export function SyncStateProvider({ children }) {
             avatar_color: normAv.initialColor,
             avatar_config: compactAvatarCfg(normAv),
             onboarding_prefs: normalizedOb,
-            role: 'student',
+            role: finalRole,
+            ...(finalRole === 'teacher'
+              ? {
+                  nuptk: finalNuptk || null,
+                  nip: finalNip || null,
+                  teacher_asn_type: finalAsnType,
+                  verification_status: finalVerStatus,
+                  verification_method: finalVerMethod,
+                }
+              : {}),
           },
         });
       } catch (e) {
-        devWarn('[EkoPuncak Mobile Google Profile] updateUser warning:', e?.message || e);
+        devWarn('[EkoPuncak Mobile Onboarding] updateUser warning:', e?.message || e);
       }
 
-      /* 2. Bangun state pendaki lengkap & simpan ke public.profiles + public.user_sync_state SEBELUM masuk dasbor */
+      const cachedPrior = await readIsolatedUserStateAsync(userId);
       const baseZero = createZeroState({
         id: userId,
-        name: cleanName,
+        name: finalName,
         email: cleanEmail,
-        school: cleanSchool,
-        schoolName: cleanSchool,
-        grade: cleanGrade,
+        school: finalSchool,
+        schoolName: finalSchool,
+        grade: finalGrade,
         dailyTarget: cleanTarget,
-        role: 'student',
+        role: finalRole,
+        nuptk: finalNuptk,
+        nip: finalNip,
+        verificationStatus: finalVerStatus,
+        verificationMethod: finalVerMethod,
+        teacherAsnType: finalAsnType,
+        subjectFocus: savedRow.subject_focus || 'Ekonomi SMA',
         avatarType: normAv.type,
         avatarInitials: normAv.initials,
         avatarColor: normAv.initialColor,
         avatarUrl: normAv.type === 'upload' ? normAv.uploadDataUrl : '',
         avatarImage: normAv.type === 'upload' ? normAv.uploadDataUrl : '',
         avatarConfig: normAv,
+        profileCompleted: true,
       });
 
       const localDevRes = await loadLocalDevicePrefs();
       const lockedPrefs = localDevRes?.prefs || devicePrefsRef.current;
+      const mergedBase = cachedPrior && isStateOwnedByUser(cachedPrior, userId)
+        ? {
+            ...cachedPrior,
+            grade: finalGrade,
+            user: {
+              ...cachedPrior.user,
+              ...baseZero.user,
+              xp: Math.max(Number(cachedPrior.user?.xp) || 0, Number(savedRow.xp_total) || 0),
+              xp_total: Math.max(Number(cachedPrior.user?.xp_total) || 0, Number(savedRow.xp_total) || 0),
+              streak: Math.max(Number(cachedPrior.user?.streak) || 0, Number(savedRow.streak_days) || 0),
+            },
+          }
+        : baseZero;
+
       const fresh = finalizeProgressDraft(
         {
-          ...baseZero,
+          ...mergedBase,
           prefs: applyDevicePrefsOverStatePrefs(
             {
-              ...baseZero.prefs,
+              ...(mergedBase.prefs || {}),
               daily_xp_target: cleanTarget,
               daily_target: cleanTarget,
               profile_completed: true,
@@ -2870,50 +3183,98 @@ export function SyncStateProvider({ children }) {
         { recordActivity: false }
       );
 
-      const pushRes = await pushStateToCloud(fresh, { allowBeforeHydrate: true });
-      if (pushRes && pushRes.ok === false && pushRes.profileError && pushRes.syncError) {
-        return {
-          ok: false,
-          error: 'Gagal menyimpan profil ke server. Periksa koneksi internet lalu coba lagi.',
-        };
-      }
+      // Hydrate any prior cloud progress without overwriting newly saved profile fields
+      const hydrated = await hydrateFromCloud(userId, cleanEmail, fresh).catch(() => null);
+      const finalAccountState = hydrated
+        ? {
+            ...hydrated,
+            grade: finalGrade,
+            prefs: { ...(hydrated.prefs || {}), profile_completed: true },
+            user: {
+              ...hydrated.user,
+              name: finalName,
+              school: finalSchool,
+              schoolName: finalSchool,
+              kelas: finalGrade,
+              role: finalRole,
+              nuptk: finalNuptk,
+              nip: finalNip,
+              verificationStatus: finalVerStatus,
+              verification_status: finalVerStatus,
+              verificationMethod: finalVerMethod,
+              verification_method: finalVerMethod,
+              teacherAsnType: finalAsnType,
+              teacher_asn_type: finalAsnType,
+              profileCompleted: true,
+            },
+          }
+        : fresh;
 
-      const firstName = getPreferredFirstName(cleanName, 'Pendaki');
-      const initChat = [makeDefaultChat(firstName)];
-      chatSessionsRef.current = initChat;
-      activeChatIdRef.current = initChat[0].id;
-      setChatSessions(initChat);
-      setActiveChatId(initChat[0].id);
-      await AsyncStorage.setItem(userChatKey(userId), JSON.stringify(initChat));
+      await pushStateToCloud(finalAccountState, { allowBeforeHydrate: true }).catch(() => {});
+
+      const existingChats = await readIsolatedUserChatsAsync(userId);
+      if (Array.isArray(existingChats) && existingChats.length) {
+        chatSessionsRef.current = existingChats;
+        activeChatIdRef.current = existingChats[0].id;
+        setChatSessions(existingChats);
+        setActiveChatId(existingChats[0].id);
+      } else {
+        const firstName = getPreferredFirstName(finalName, 'Pendaki');
+        const initChat = [makeDefaultChat(firstName)];
+        chatSessionsRef.current = initChat;
+        activeChatIdRef.current = initChat[0].id;
+        setChatSessions(initChat);
+        setActiveChatId(initChat[0].id);
+        await AsyncStorage.setItem(userChatKey(userId), JSON.stringify(initChat));
+      }
       AsyncStorage.removeItem(CHAT_KEY).catch(() => {});
       try {
         await AsyncStorage.removeItem('@ekopuncak_onboarding_draft');
       } catch (e) {}
 
       hasHydratedRef.current = true;
-      lastSyncedDigestRef.current = computeProgressDigest(fresh);
-      await saveLocalState(fresh);
+      lastSyncedDigestRef.current = computeProgressDigest(finalAccountState);
+      await saveLocalState(finalAccountState);
+      setServerProfile({ ...savedRow, profile_completed: true });
       pendingGoogleProfileRef.current = null;
       setPendingGoogleProfile(null);
-      stateRef.current = fresh;
-      setState(fresh);
-      refreshLeaderboard(cleanGrade);
-      refreshLobbyRooms(cleanGrade);
-      return { ok: true };
+      setProfileError(null);
+      setProfileGateStatus('complete');
+      stateRef.current = finalAccountState;
+      setState(finalAccountState);
+      refreshLeaderboard(finalGrade);
+      refreshLobbyRooms(finalGrade);
+      return { ok: true, profile: savedRow, role: finalRole, grade: finalGrade };
     },
-    [loadLocalDevicePrefs, pushStateToCloud, readOnboardingDraftSafe, refreshLeaderboard, refreshLobbyRooms, saveLocalState]
+    [hydrateFromCloud, loadLocalDevicePrefs, pushStateToCloud, readOnboardingDraftSafe, refreshLeaderboard, refreshLobbyRooms, saveLocalState]
+  );
+
+  const completeGoogleStudentProfile = useCallback(
+    (payload) => completeProfileOnboarding({ ...payload, role: payload?.role || 'student' }),
+    [completeProfileOnboarding]
   );
 
   const cancelPendingGoogleProfile = useCallback(async () => {
+    authSessionRef.current = null;
+    setAuthSession(null);
+    setServerProfile(null);
+    setProfileError(null);
+    setProfileGateStatus('idle');
     pendingGoogleProfileRef.current = null;
     setPendingGoogleProfile(null);
+    resetInMemoryUserSession();
     try {
       await supabase.auth.signOut();
     } catch (e) {}
-  }, []);
+  }, [resetInMemoryUserSession]);
 
   const signOut = useCallback(async () => {
-    const prevUid = stateRef.current?.user?.id;
+    const prevUid = stateRef.current?.user?.id || authSessionRef.current?.userId;
+    authSessionRef.current = null;
+    setAuthSession(null);
+    setServerProfile(null);
+    setProfileError(null);
+    setProfileGateStatus('idle');
     pendingGoogleProfileRef.current = null;
     setPendingGoogleProfile(null);
     resetInMemoryUserSession();
@@ -2970,6 +3331,20 @@ export function SyncStateProvider({ children }) {
           const safePatch = { ...patch };
           delete safePatch.kelas;
           delete safePatch.grade;
+          if (safePatch.school != null) {
+            const ns = normalizeSchoolName(safePatch.school);
+            if (ns) {
+              safePatch.school = ns;
+              safePatch.schoolName = ns;
+            }
+          }
+          if (safePatch.schoolName != null) {
+            const ns = normalizeSchoolName(safePatch.schoolName);
+            if (ns) {
+              safePatch.schoolName = ns;
+              safePatch.school = ns;
+            }
+          }
           const mergedUser = { ...prev.user, ...safePatch, kelas: lockedGrade };
           const normAv = normalizeAvatarConfig(mergedUser);
           mergedUser.avatarConfig = normAv;
@@ -5336,8 +5711,12 @@ export function SyncStateProvider({ children }) {
         const authUid = String(sbSession?.user?.id || '').trim();
 
         if (!authUid) {
-          /* Tidak ada sesi login aktif -> pastikan memori bersih (tanpa menghapus preferensi perangkat lokal) */
           if (mounted) {
+            authSessionRef.current = null;
+            setAuthSession(null);
+            setServerProfile(null);
+            setProfileError(null);
+            setProfileGateStatus('idle');
             resetInMemoryUserSession();
           }
           return;
@@ -5349,73 +5728,13 @@ export function SyncStateProvider({ children }) {
           } catch (e) {}
         }
 
-        const [isolatedSavedState, isolatedSavedChats] = await Promise.all([
-          readIsolatedUserStateAsync(authUid),
-          readIsolatedUserChatsAsync(authUid),
-        ]);
-
-        if (mounted && Array.isArray(isolatedSavedChats) && isolatedSavedChats.length) {
-          chatSessionsRef.current = isolatedSavedChats;
-          activeChatIdRef.current = isolatedSavedChats[0].id;
-          setChatSessions(isolatedSavedChats);
-          setActiveChatId(isolatedSavedChats[0].id);
+        const isolatedSavedState = await readIsolatedUserStateAsync(authUid);
+        if (mounted && sbSession?.user) {
+          await verifyServerProfileForSession(sbSession.user, {
+            cachedLocalState: isolatedSavedState,
+            lockedDevicePrefs: lockedDeviceBootPrefs,
+          });
         }
-
-        if (isolatedSavedState && isStateOwnedByUser(isolatedSavedState, authUid)) {
-          const lockedLocalSaved = {
-            ...isolatedSavedState,
-            prefs: applyDevicePrefsOverStatePrefs(isolatedSavedState.prefs, lockedDeviceBootPrefs),
-          };
-          const parsed = finalizeProgressDraft(lockedLocalSaved, { recordActivity: false });
-          if (mounted && parsed?.user?.id === authUid) {
-            const authEmail = sbSession?.user?.email || parsed.user.email || '';
-            stateRef.current = parsed;
-            setState(parsed);
-            await hydrateFromCloud(authUid, authEmail, parsed);
-          }
-        } else if (sbSession?.user) {
-          const u = sbSession.user;
-          const m = u.user_metadata || {};
-          const { completeness } = await inspectCloudProfileForOAuth(u);
-          if (mounted && !completeness.isComplete) {
-            const defaults = extractGoogleUserDefaults(u);
-            const effectiveOnboarding = await readOnboardingDraftSafe(null);
-            const pendingCtx = {
-              userId: u.id,
-              email: defaults.email,
-              defaultName: defaults.name,
-              avatarUrl: defaults.avatarUrl,
-              onboardingPrefs: effectiveOnboarding,
-              missingFields: completeness.missingFields,
-            };
-            pendingGoogleProfileRef.current = pendingCtx;
-            setPendingGoogleProfile(pendingCtx);
-          } else {
-            const defaults = extractGoogleUserDefaults(u);
-            const freshRaw = createZeroState({
-              id: u.id,
-              email: u.email,
-              name: m.full_name || defaults.name,
-              school: completeness.school || m.school_name || m.school || 'SMA Indonesia',
-              grade: completeness.grade || Number(m.grade_level || m.grade) || 11,
-              dailyTarget: completeness.dailyTarget || Number(m.daily_target || m.daily_xp_target) || 200,
-              role: completeness.role === 'teacher' ? 'teacher' : 'student',
-              avatarType: defaults.avatarUrl ? 'upload' : m.avatar_type,
-              avatarUrl: defaults.avatarUrl || '',
-              avatarImage: defaults.avatarUrl || '',
-              avatarConfig: m.avatar_config || null,
-            });
-            const fresh = {
-              ...freshRaw,
-              prefs: applyDevicePrefsOverStatePrefs(freshRaw.prefs, lockedDeviceBootPrefs),
-            };
-            if (mounted) {
-              await hydrateFromCloud(u.id, u.email || '', fresh);
-            }
-          }
-        }
-        refreshLeaderboard();
-        refreshLobbyRooms();
       } finally {
         if (mounted) setBooting(false);
       }
@@ -5431,8 +5750,14 @@ export function SyncStateProvider({ children }) {
               supabase.realtime.setAuth(session.access_token);
             } catch (e) {}
           }
-          /* Hindari race condition saat alur Google OAuth atau modal Lengkapi Profil Pendaki masih aktif */
-          if (oauthFlowInProgressRef.current || pendingGoogleProfileRef.current) {
+          /* Hindari race condition saat alur auth, onboarding gate, atau error recovery sedang aktif */
+          if (
+            oauthFlowInProgressRef.current ||
+            pendingGoogleProfileRef.current ||
+            profileGateStatusRef.current === 'needs_onboarding' ||
+            profileGateStatusRef.current === 'error' ||
+            profileGateStatusRef.current === 'loading'
+          ) {
             return;
           }
           const prevUid = String(stateRef.current?.user?.id || '').trim();
@@ -5443,8 +5768,17 @@ export function SyncStateProvider({ children }) {
           if (session.user.email) {
             syncVerifiedEmailToCloud(nextUid, session.user.email).catch(() => {});
           }
-          hydrateFromCloud(nextUid, session.user.email || '');
+          if (!prevUid || prevUid !== nextUid) {
+            verifyServerProfileForSession(session.user).catch(() => {});
+          } else {
+            hydrateFromCloud(nextUid, session.user.email || '');
+          }
         } else if (event === 'SIGNED_OUT') {
+          authSessionRef.current = null;
+          setAuthSession(null);
+          setServerProfile(null);
+          setProfileError(null);
+          setProfileGateStatus('idle');
           pendingGoogleProfileRef.current = null;
           setPendingGoogleProfile(null);
           resetInMemoryUserSession();
@@ -5457,7 +5791,7 @@ export function SyncStateProvider({ children }) {
       mounted = false;
       try { authSub?.unsubscribe?.(); } catch (e) {}
     };
-  }, [hydrateFromCloud, inspectCloudProfileForOAuth, loadLocalDevicePrefs, readOnboardingDraftSafe, refreshLeaderboard, refreshLobbyRooms, resetInMemoryUserSession, syncVerifiedEmailToCloud]);
+  }, [hydrateFromCloud, loadLocalDevicePrefs, resetInMemoryUserSession, syncVerifiedEmailToCloud, verifyServerProfileForSession]);
 
   /* Refresh manual (Pull-to-Refresh) & otomatis dari Supabase dengan status hasil eksplisit */
   const refreshAllFromCloud = useCallback(async () => {
@@ -5744,12 +6078,18 @@ export function SyncStateProvider({ children }) {
     setActiveChatId,
     avatarStudioOpen,
     setAvatarStudioOpen,
+    authSession,
+    serverProfile,
+    profileGateStatus,
+    profileError,
     pendingGoogleProfile,
+    retryProfileCheck,
     signUp,
     verifySignupOtp,
     resendSignupOtp,
     signIn,
     signInWithGoogle,
+    completeProfileOnboarding,
     completeGoogleStudentProfile,
     cancelPendingGoogleProfile,
     signOut,

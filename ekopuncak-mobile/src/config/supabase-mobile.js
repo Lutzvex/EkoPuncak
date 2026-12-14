@@ -10,21 +10,33 @@ import {
 } from '../core/season-engine';
 import {
   GOOGLE_OAUTH_REDIRECT_URL,
+  VALID_GRADES,
   evaluateProfileCompleteness,
+  evaluateProfileGateResult,
   extractGoogleUserDefaults,
   extractUserProviders,
+  fetchSchoolSuggestions,
   isOAuthCallbackUrl,
   isValidSchoolName,
+  isValidStudentGrade,
+  needsProfileOnboarding,
+  normalizeSchoolName,
   parseAuthCallbackUrl,
 } from '../utils/oauth-helpers';
 
 export {
   GOOGLE_OAUTH_REDIRECT_URL,
+  VALID_GRADES,
   evaluateProfileCompleteness,
+  evaluateProfileGateResult,
   extractGoogleUserDefaults,
   extractUserProviders,
+  fetchSchoolSuggestions,
   isOAuthCallbackUrl,
   isValidSchoolName,
+  isValidStudentGrade,
+  needsProfileOnboarding,
+  normalizeSchoolName,
   parseAuthCallbackUrl,
 };
 
@@ -385,6 +397,226 @@ export async function signInWithGoogleMobile() {
   return exchangeOAuthCallbackUrl(callbackUrl);
 }
 
+function withQueryTimeout(promise, ms = 12000) {
+  let timerId = null;
+  const timeoutPromise = new Promise((_, reject) => {
+    timerId = setTimeout(() => reject(new Error('REQUEST_TIMEOUT')), ms);
+  });
+  return Promise.race([Promise.resolve(promise), timeoutPromise]).finally(() => {
+    if (timerId) clearTimeout(timerId);
+  });
+}
+
+/**
+ * Fetch server profile strictly by auth user id.
+ * Distinguishes network/timeout/server errors (ok: false) from missing row (ok: true, profile: null)
+ * so offline or timeout failures never route legacy users into CompleteProfileScreen.
+ */
+export async function fetchServerProfileMobile(userId) {
+  const uid = String(userId || '').trim();
+  if (!uid) {
+    return {
+      ok: false,
+      profile: null,
+      missingRow: false,
+      code: 'NO_USER_ID',
+      error: 'ID pengguna tidak ditemukan.',
+    };
+  }
+
+  try {
+    const res = await withQueryTimeout(
+      supabase.from(TABLES.profiles).select('*').eq('id', uid).maybeSingle(),
+      12000
+    );
+    if (res && res.error) {
+      return {
+        ok: false,
+        profile: null,
+        missingRow: false,
+        code: res.error.code || 'SERVER_ERROR',
+        error: 'Gagal memuat profil dari server. Periksa koneksi internet Anda lalu coba lagi.',
+        detail: res.error.message || String(res.error),
+      };
+    }
+    const row = (res && res.data) || null;
+    return {
+      ok: true,
+      profile: row,
+      missingRow: !row,
+      error: null,
+    };
+  } catch (err) {
+    const isTimeout = String(err?.message || '') === 'REQUEST_TIMEOUT';
+    return {
+      ok: false,
+      profile: null,
+      missingRow: false,
+      code: isTimeout ? 'TIMEOUT' : 'NETWORK_ERROR',
+      error: isTimeout
+        ? 'Koneksi ke server melewati batas waktu. Periksa jaringan Anda lalu coba lagi.'
+        : 'Koneksi ke server terganggu saat memuat profil. Periksa internet Anda lalu coba lagi.',
+      detail: err?.message || String(err),
+    };
+  }
+}
+
+export async function fetchSchoolSuggestionsMobile(queryText, limit = 10) {
+  return fetchSchoolSuggestions(queryText, { client: supabase, limit });
+}
+
+/**
+ * Verified server-side onboarding saver (exact parity with Web completeProfileOnboarding).
+ * Uses RPC complete_profile_onboarding for both students and teachers (never raw .update({ role: 'teacher' })).
+ */
+export async function completeProfileOnboardingMobile({
+  userId = '',
+  email = '',
+  fullName = '',
+  school = '',
+  role = 'student',
+  grade = null,
+  dailyTarget = 200,
+  nuptk = null,
+  nip = null,
+} = {}) {
+  const cleanName = String(fullName || '').replace(/\s+/g, ' ').trim();
+  const normalizedSchool = normalizeSchoolName(school);
+  const targetRole = role === 'teacher' ? 'teacher' : 'student';
+  const targetGrade = targetRole === 'student' ? Number(grade) : 11;
+  const targetDaily = [100, 200, 300, 500].includes(Number(dailyTarget)) ? Number(dailyTarget) : 200;
+  const cleanNuptk = nuptk ? String(nuptk).replace(/\D/g, '') : null;
+  const cleanNip = nip ? String(nip).replace(/\D/g, '') : null;
+
+  if (cleanName.length < 2 || cleanName.length > 100) {
+    return { ok: false, field: 'full_name', error: 'Nama tampilan wajib diisi (2 sampai 100 karakter).' };
+  }
+  if (!isValidSchoolName(normalizedSchool) || normalizedSchool.length > 120) {
+    return { ok: false, field: 'school', error: 'Masukkan nama sekolah yang valid (minimal 4 karakter).' };
+  }
+  if (targetRole === 'student' && ![10, 11, 12].includes(targetGrade)) {
+    return { ok: false, field: 'grade', error: 'Pilih kelas Ekonomi SMA yang valid (Kelas 10, 11, atau 12).' };
+  }
+
+  const rpcParams = {
+    p_full_name: cleanName,
+    p_school: normalizedSchool,
+    p_role: targetRole,
+    p_grade: targetRole === 'student' ? targetGrade : null,
+    p_daily_target: targetDaily,
+    p_nuptk: targetRole === 'teacher' ? cleanNuptk : null,
+    p_nip: targetRole === 'teacher' ? cleanNip : null,
+  };
+
+  const isMissingRpcErr = (err) => {
+    if (!err) return false;
+    const msg = String(err.message || err.details || '');
+    return err.code === 'PGRST202' || err.code === '42883' || /Could not find the function|does not exist/i.test(msg);
+  };
+
+  let rpcMissing = false;
+  try {
+    const { data, error } = await withQueryTimeout(
+      supabase.rpc('complete_profile_onboarding', rpcParams),
+      15000
+    );
+    if (!error && data && typeof data === 'object') {
+      if (data.ok === true) {
+        return { ok: true, profile: data.profile || null };
+      }
+      return {
+        ok: false,
+        field: data.field || null,
+        code: data.code || 'VALIDATION_ERROR',
+        error: data.error || 'Gagal menyimpan profil.',
+      };
+    }
+    if (isMissingRpcErr(error)) {
+      rpcMissing = true;
+    } else if (error) {
+      return {
+        ok: false,
+        code: error.code || 'SERVER_ERROR',
+        error: error.message || 'Gagal menyimpan profil ke server.',
+      };
+    }
+  } catch (err) {
+    if (isMissingRpcErr(err)) {
+      rpcMissing = true;
+    } else {
+      return {
+        ok: false,
+        code: String(err?.message || '') === 'REQUEST_TIMEOUT' ? 'TIMEOUT' : 'NETWORK_ERROR',
+        error: 'Koneksi terganggu saat menyimpan profil. Periksa internet Anda lalu coba lagi.',
+      };
+    }
+  }
+
+  if (rpcMissing) {
+    if (targetRole === 'teacher') {
+      return {
+        ok: false,
+        code: 'RPC_REQUIRED',
+        error: 'Verifikasi peran Guru membutuhkan migrasi SQL complete_profile_onboarding di Supabase terlebih dahulu.',
+      };
+    }
+
+    let uid = String(userId || '').trim();
+    if (!uid) {
+      try {
+        const { data } = await supabase.auth.getSession();
+        uid = String(data?.session?.user?.id || '').trim();
+      } catch (e) {}
+    }
+    if (!uid) {
+      return { ok: false, code: 'NOT_AUTHENTICATED', error: 'Sesi login tidak ditemukan. Silakan masuk ulang.' };
+    }
+
+    const safeStudentPatch = {
+      full_name: cleanName,
+      school: normalizedSchool,
+      grade: targetGrade,
+      profile_completed: true,
+      updated_at: new Date().toISOString(),
+    };
+    const isSchemaCol = (e) =>
+      Boolean(e && (e.code === 'PGRST204' || e.code === '42703' || /profile_completed|column/i.test(String(e.message || ''))));
+
+    try {
+      let upd = await supabase.from(TABLES.profiles).update(safeStudentPatch).eq('id', uid).select('*');
+      if (isSchemaCol(upd.error)) {
+        const { profile_completed: _omit, ...noColPatch } = safeStudentPatch;
+        upd = await supabase.from(TABLES.profiles).update(noColPatch).eq('id', uid).select('*');
+      }
+      if (!upd.error && Array.isArray(upd.data) && upd.data.length > 0) {
+        return { ok: true, profile: { ...upd.data[0], profile_completed: true } };
+      }
+      if (!upd.error) {
+        const insertRow = {
+          id: uid,
+          email: String(email || '').trim().toLowerCase(),
+          ...safeStudentPatch,
+        };
+        let ups = await supabase.from(TABLES.profiles).upsert(insertRow, { onConflict: 'id' }).select('*');
+        if (isSchemaCol(ups.error)) {
+          const { profile_completed: _omit2, ...noColInsert } = insertRow;
+          ups = await supabase.from(TABLES.profiles).upsert(noColInsert, { onConflict: 'id' }).select('*');
+        }
+        if (!ups.error) {
+          const saved = Array.isArray(ups.data) && ups.data[0] ? ups.data[0] : insertRow;
+          return { ok: true, profile: { ...saved, profile_completed: true } };
+        }
+        return { ok: false, error: ups.error?.message || 'Gagal menyimpan profil siswa.' };
+      }
+      return { ok: false, error: upd.error?.message || 'Gagal memperbarui profil siswa.' };
+    } catch (err) {
+      return { ok: false, error: 'Koneksi terganggu saat menyimpan profil siswa. Coba lagi.' };
+    }
+  }
+
+  return { ok: false, error: 'Gagal menyimpan profil ke server. Silakan coba lagi.' };
+}
+
 export const compactAvatarCfg = (cfg) => {
   if (!cfg || typeof cfg !== 'object') return null;
   const { history, ...rest } = cfg;
@@ -612,7 +844,8 @@ export function buildProfileRow(
   includeExtended = true,
   unifiedSnapshot = null,
   includeSyncExtCols = true,
-  includeSeasonCols = true
+  includeSeasonCols = true,
+  includeProfileCompletedCol = true
 ) {
   const usr = stateObj?.user || {};
   const xpVal = Math.max(0, Number(usr.xp) || 0, Number(usr.xp_total) || 0);
@@ -650,6 +883,9 @@ export function buildProfileRow(
     Number(stateObj.prefs?.daily_xp_target) ||
     Number(stateObj.prefs?.onboarding?.dailyXpTarget) ||
     200;
+  const rawSchool = String(usr.school || usr.schoolName || '').trim();
+  const resolvedSchool = isValidSchoolName(rawSchool) ? normalizeSchoolName(rawSchool) : '';
+  const isCompletedFlag = Boolean(usr.profileCompleted === true || stateObj?.prefs?.profile_completed === true);
   const mergedPrefs = {
     theme_mode: stateObj.prefs?.theme_mode || 'light',
     language: resolvedLang,
@@ -668,11 +904,10 @@ export function buildProfileRow(
     evalFocus: stateObj.prefs?.evalFocus || 'utbk',
     daily_xp_target: dailyXpTargetVal,
     daily_target: dailyXpTargetVal,
-    profile_completed: Boolean(stateObj.prefs?.profile_completed || isValidSchoolName(usr.school || usr.schoolName)),
+    profile_completed: isCompletedFlag,
     onboarding: stateObj.prefs?.onboarding || null,
   };
 
-  const resolvedSchool = String(usr.school || usr.schoolName || 'SMA Indonesia').trim();
   const isTeacher = usr.role === 'teacher';
   const row = {
     id: usr.id,
@@ -683,6 +918,9 @@ export function buildProfileRow(
     xp_total: xpVal,
     updated_at: new Date().toISOString(),
   };
+  if (includeProfileCompletedCol && isCompletedFlag) {
+    row.profile_completed = true;
+  }
 
   if (includeExtended) {
     row.avatar_url = avImg || '';
@@ -736,9 +974,17 @@ export function buildSafeProfileUpdatePayload(
   stateObj,
   includeExtended = true,
   unifiedProgress = null,
-  includeSeasonCols = true
+  includeSeasonCols = true,
+  includeProfileCompletedCol = true
 ) {
-  const full = buildProfileRow(stateObj, includeExtended, unifiedProgress, false, includeSeasonCols);
+  const full = buildProfileRow(
+    stateObj,
+    includeExtended,
+    unifiedProgress,
+    false,
+    includeSeasonCols,
+    includeProfileCompletedCol
+  );
   const {
     id: _omitId,
     role: _omitRole,
@@ -788,11 +1034,13 @@ export function buildUserSyncStateRow(
       : { schemaVersion: 2, mountains: {}, unlockedRewards: [], seenStories: { levels: [], summits: [] } };
   const seenIds = Array.isArray(stateObj?.seenQuestionIds) ? stateObj.seenQuestionIds.slice(-800) : [];
   const canonicalSync = buildCanonicalSyncPayload(stateObj, unifiedProgress);
+  const rawUssSchool = String(usr.school || usr.schoolName || '').trim();
+  const cleanUssSchool = isValidSchoolName(rawUssSchool) ? normalizeSchoolName(rawUssSchool) : '';
   const row = {
     user_id: uid,
     email: String(usr.email || '').trim().toLowerCase(),
     full_name: usr.name || 'Pendaki Baru',
-    school: usr.school || 'SMA Indonesia',
+    school: cleanUssSchool,
     grade: Number(unifiedProgress?.grade || usr.kelas || stateObj?.grade) || 11,
     xp_total: canonicalSync.xp,
     xp_today: canonicalSync.daily_xp,
@@ -836,7 +1084,7 @@ export function buildUserSyncStateRow(
         Number(stateObj?.prefs?.daily_xp_target) ||
         Number(stateObj?.prefs?.onboarding?.dailyXpTarget) ||
         200,
-      profile_completed: Boolean(stateObj?.prefs?.profile_completed || isValidSchoolName(usr.school || usr.schoolName)),
+      profile_completed: Boolean(usr.profileCompleted === true || stateObj?.prefs?.profile_completed === true),
       onboarding: stateObj?.prefs?.onboarding || null,
     },
     avatar_url: avImg || '',

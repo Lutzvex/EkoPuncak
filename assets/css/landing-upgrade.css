@@ -52,6 +52,8 @@ html[data-theme="light"] {
   --lp-shadow-hero: 0 18px 38px -14px rgba(16, 35, 24, 0.10);
   --lp-shadow-featured: 0 16px 32px -14px rgba(16, 35, 24, 0.09);
   --lp-rail-halo: #CEFFAD;
+  --lp-avatar-bg: #EEF4F0;
+  --lp-avatar-ring: rgba(16, 35, 24, 0.14);
 
   /* Apple-Style Hardware Showcase & Device Frame Tokens */
   --lp-sync-stage-bg: #F5F7F5;
@@ -114,6 +116,8 @@ html.dark {
   --lp-shadow-hero: 0 20px 42px -14px rgba(0, 0, 0, 0.42);
   --lp-shadow-featured: 0 16px 34px -14px rgba(0, 0, 0, 0.36);
   --lp-rail-halo: rgba(88, 204, 2, 0.22);
+  --lp-avatar-bg: #1C2F26;
+  --lp-avatar-ring: rgba(236, 245, 240, 0.22);
 
   /* Dark Mode Hardware Showcase & Device Frame Tokens */
   --lp-sync-stage-bg: #13221B;
@@ -1257,6 +1261,11 @@ html.dark .lp-ic-moon {
   gap: 16px;
 }
 
+.lp-ai-card,
+.lp-voice-card {
+  border-radius: var(--lp-radius-lg);
+}
+
 .lp-ai-head {
   display: flex;
   align-items: center;
@@ -1337,7 +1346,8 @@ html.dark .lp-ic-moon {
   object-fit: cover;
   object-position: center top;
   border: 2px solid var(--lp-surface-card);
-  background: var(--lp-surface-subtle);
+  background-color: var(--lp-avatar-bg);
+  box-shadow: 0 0 0 1px var(--lp-avatar-ring);
   flex-shrink: 0;
 }
 

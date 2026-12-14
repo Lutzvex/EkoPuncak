@@ -592,85 +592,90 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     return Array.from(set);
   };
 
-  const PLACEHOLDER_SCHOOL_NAMES = new Set(['', 'sma indonesia', 'sekolah indonesia', '-', 'n/a', 'none']);
+  const PLACEHOLDER_SCHOOL_NAMES = new Set([
+    '',
+    '-',
+    '--',
+    '---',
+    'belum diisi',
+    'belum ada',
+    'umum',
+    'n/a',
+    'na',
+    'test',
+    'testing',
+    'none',
+    'null',
+    'undefined',
+    'tidak ada',
+    'kosong',
+    'unknown',
+    'default',
+    'isi sekolah',
+    'nama sekolah',
+    'sma indonesia',
+    'sekolah indonesia',
+  ]);
+
+  const normalizeSchool = (rawSchool) => {
+    const helper = EK.profileOnboarding || (EK.utils && EK.utils.profileOnboarding);
+    if (helper && typeof helper.normalizeSchoolName === 'function') {
+      return helper.normalizeSchoolName(rawSchool);
+    }
+    return String(rawSchool || '').replace(/\s+/g, ' ').trim();
+  };
 
   const isValidSchoolName = (rawSchool) => {
-    const cleaned = String(rawSchool || '').trim();
-    if (!cleaned) return false;
+    const helper = EK.profileOnboarding || (EK.utils && EK.utils.profileOnboarding);
+    if (helper && typeof helper.isValidSchoolName === 'function') {
+      return helper.isValidSchoolName(rawSchool);
+    }
+    const cleaned = String(rawSchool || '').replace(/\s+/g, ' ').trim();
+    if (!cleaned || cleaned.length < 4 || /^\d+$/.test(cleaned) || !/[A-Za-z]/.test(cleaned)) {
+      return false;
+    }
     return !PLACEHOLDER_SCHOOL_NAMES.has(cleaned.toLowerCase());
   };
 
   const evaluateProfileCompleteness = ({ profile = null, userSyncState = null, authUser = null } = {}) => {
-    const p = profile && typeof profile === 'object' ? profile : {};
+    const p = profile && typeof profile === 'object' ? profile : null;
     const uss = userSyncState && typeof userSyncState === 'object' ? userSyncState : {};
     const meta = (authUser && authUser.user_metadata && typeof authUser.user_metadata === 'object') ? authUser.user_metadata : {};
-    const pPrefs = (p.preferences && typeof p.preferences === 'object') ? p.preferences : {};
-    const pPrefsLegacy = (p.prefs_json && typeof p.prefs_json === 'object') ? p.prefs_json : {};
+    const pPrefs = (p && p.preferences && typeof p.preferences === 'object') ? p.preferences : {};
+    const pPrefsLegacy = (p && p.prefs_json && typeof p.prefs_json === 'object') ? p.prefs_json : {};
     const ussPrefs = (uss.preferences && typeof uss.preferences === 'object') ? uss.preferences : {};
+    const helper = EK.profileOnboarding || (EK.utils && EK.utils.profileOnboarding);
 
-    const role = p.role === 'teacher' || meta.role === 'teacher' ? 'teacher' : 'student';
-    if (role === 'teacher') {
-      return {
-        isComplete: true,
-        role: 'teacher',
-        hasSchool: isValidSchoolName(p.school || p.school_name || meta.school || meta.school_name),
-        hasGrade: true,
-        hasDailyTarget: true,
-        school: String(p.school || p.school_name || meta.school || meta.school_name || '').trim(),
-        grade: 11,
-        dailyTarget: 200,
-      };
-    }
-
-    const schoolCandidates = [p.school, p.school_name, uss.school, meta.school, meta.school_name];
-    const resolvedSchool = schoolCandidates.find((s) => isValidSchoolName(s)) || '';
+    const role = (p && p.role === 'teacher') || (!p && meta.role === 'teacher') ? 'teacher' : 'student';
+    const rawSchool = (p && (p.school || p.school_name)) || uss.school || meta.school || meta.school_name || '';
+    const resolvedSchool = isValidSchoolName(rawSchool) ? normalizeSchool(rawSchool) : '';
     const hasSchool = Boolean(resolvedSchool);
 
+    const dbGrade = Number((p && p.grade) || uss.grade || 0);
     const explicitMetaGrade = Number(meta.grade || meta.grade_level || 0);
-    const dbGrade = Number(p.grade || uss.grade || 0);
     const resolvedGrade = [10, 11, 12].includes(dbGrade)
       ? dbGrade
       : ([10, 11, 12].includes(explicitMetaGrade) ? explicitMetaGrade : 0);
 
     const rawDailyTarget =
-      Number(p.daily_target) ||
+      Number(p && p.daily_target) ||
       Number(pPrefs.daily_xp_target || pPrefs.daily_target || pPrefs.dailyTarget) ||
       Number(pPrefsLegacy.daily_xp_target || pPrefsLegacy.daily_target || pPrefsLegacy.dailyTarget) ||
       Number(ussPrefs.daily_xp_target || ussPrefs.daily_target || ussPrefs.dailyTarget) ||
       Number(meta.daily_target || meta.daily_xp_target) ||
-      Number(pPrefs.onboarding && (pPrefs.onboarding.dailyXpTarget || pPrefs.onboarding.dailyTarget)) ||
-      Number(ussPrefs.onboarding && (ussPrefs.onboarding.dailyXpTarget || ussPrefs.onboarding.dailyTarget)) ||
-      0;
-    const hasExplicitDailyTarget = [100, 200, 300, 500].includes(rawDailyTarget) || rawDailyTarget >= 50;
+      200;
 
-    const explicitFlag = Boolean(
-      meta.profile_completed === true ||
-      pPrefs.profile_completed === true ||
-      ussPrefs.profile_completed === true
-    );
-    const hasExistingActivity = Boolean(
-      (uss && uss.user_id) ||
-      Number(p.xp_total || p.xp || 0) > 0 ||
-      Number(uss.xp_total || 0) > 0 ||
-      Number(p.streak_days || p.streak || 0) > 0
-    );
-
-    const hasGrade = [10, 11, 12].includes(resolvedGrade) && (
-      hasSchool ||
-      [10, 11, 12].includes(explicitMetaGrade) ||
-      explicitFlag ||
-      hasExistingActivity
-    );
-    const hasDailyTarget = hasExplicitDailyTarget || (hasSchool && (explicitFlag || hasExistingActivity));
-    const isComplete = Boolean(hasSchool && hasGrade && hasDailyTarget);
+    const needsOnboarding = helper && typeof helper.needsProfileOnboarding === 'function'
+      ? helper.needsProfileOnboarding(p)
+      : (!p || p.profile_completed !== true || !isValidSchoolName(p.school || p.school_name) || (role !== 'teacher' && ![10, 11, 12].includes(Number(p.grade))));
 
     return {
-      isComplete,
-      role: 'student',
+      isComplete: !needsOnboarding,
+      role,
       hasSchool,
-      hasGrade,
-      hasDailyTarget,
-      school: String(resolvedSchool || '').trim(),
+      hasGrade: role === 'teacher' ? true : [10, 11, 12].includes(resolvedGrade),
+      hasDailyTarget: true,
+      school: resolvedSchool,
       grade: [10, 11, 12].includes(resolvedGrade) ? resolvedGrade : 0,
       dailyTarget: rawDailyTarget > 0 ? rawDailyTarget : 200,
     };
@@ -720,8 +725,10 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     const verStatus = profile.verificationStatus || profile.verification_status || 'pending';
     const verMethod = profile.verificationMethod || profile.verification_method || null;
     const asnType = profile.teacherAsnType || profile.teacher_asn_type || null;
-    const schoolVal = profile.school || profile.schoolName || (profile.preserveEmptySchool ? '' : 'SMA Indonesia');
-    const schoolNameVal = profile.schoolName || profile.school || (profile.preserveEmptySchool ? '' : 'SMA Indonesia');
+    const rawSchool = profile.school || profile.schoolName || '';
+    const schoolVal = isValidSchoolName(rawSchool) ? normalizeSchool(rawSchool) : '';
+    const schoolNameVal = schoolVal;
+    const isCompletedFlag = profile.profileCompleted === true || profile.profile_completed === true;
     return {
       id: userId,
       email,
@@ -752,6 +759,8 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       verification_method: verMethod,
       teacherAsnType: asnType,
       teacher_asn_type: asnType,
+      profileCompleted: isCompletedFlag,
+      profile_completed: isCompletedFlag,
     };
   };
 
@@ -773,11 +782,17 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       const resolvedColor = avatarColor || 'linear-gradient(135deg, #10B981, #047857)';
       const compactCfg = compactAvatarCfg(avatarConfig);
       if (compactCfg && img) compactCfg.uploadDataUrl = '';
+      const cleanSchool = normalizeSchool(school);
+      const validGrade = [10, 11, 12].includes(+grade) ? +grade : 11;
+      const isProfileCompleted = Boolean(
+        isValidSchoolName(cleanSchool) &&
+        (resolvedRole === 'teacher' ? Boolean(validNuptk || validNip) : [10, 11, 12].includes(+grade))
+      );
       const profile = {
         fullName: resolvedName,
-        school,
-        schoolName: school,
-        grade: +grade || 11,
+        school: cleanSchool,
+        schoolName: cleanSchool,
+        grade: validGrade,
         dailyTarget: +dailyTarget || 200,
         initials: resolvedIni,
         avatarType: resolvedType,
@@ -794,14 +809,17 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         verificationStatus: verificationStatus === 'verified' ? 'verified' : 'pending',
         verificationMethod: verificationMethod || null,
         teacherAsnType: teacherAsnType || null,
+        profileCompleted: isProfileCompleted,
+        profile_completed: isProfileCompleted,
       };
       const meta = {
         full_name: resolvedName,
-        school: school,
-        grade: +grade || 11,
-        grade_level: +grade || 11,
+        school: cleanSchool,
+        grade: validGrade,
+        grade_level: validGrade,
         daily_target: +dailyTarget || 200,
         daily_xp_target: +dailyTarget || 200,
+        profile_completed: isProfileCompleted,
         avatar_initials: profile.initials,
         avatar_type: resolvedType,
         avatar_emoji: resolvedEmoji,
@@ -887,6 +905,17 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           return { ok: false, error: msg, message: msg };
         }
         const mergedProfile = profileFromMeta(user, pendingProfile || {});
+        if (mergedProfile.school) {
+          mergedProfile.school = normalizeSchool(mergedProfile.school);
+          mergedProfile.schoolName = mergedProfile.school;
+        }
+        const metaCompleted = Boolean(
+          (user && user.user_metadata && user.user_metadata.profile_completed === true) ||
+          (pendingProfile && (pendingProfile.profileCompleted === true || pendingProfile.profile_completed === true)) ||
+          (isValidSchoolName(mergedProfile.school) && (mergedProfile.role === 'teacher' || [10, 11, 12].includes(Number(mergedProfile.grade))))
+        );
+        mergedProfile.profileCompleted = metaCompleted;
+        mergedProfile.profile_completed = metaCompleted;
         if (pendingProfile && pendingProfile.avatarImage) mergedProfile.avatarImage = pendingProfile.avatarImage;
         if (pendingProfile && pendingProfile.avatarConfig) mergedProfile.avatarConfig = pendingProfile.avatarConfig;
         const uObj = toSessionUser(user.id, cleanEmail, mergedProfile);
@@ -937,6 +966,231 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     extractUserProviders,
     evaluateProfileCompleteness,
     isValidSchoolName,
+    normalizeSchoolName: normalizeSchool,
+
+    async fetchServerProfile(userId) {
+      const uid = String(userId || '').trim();
+      if (!uid) {
+        return { ok: false, profile: null, missingRow: false, code: 'NO_USER_ID', error: 'ID pengguna tidak ditemukan.' };
+      }
+
+      const sb = await waitForClient(6500);
+      if (sb && typeof sb.from === 'function') {
+        try {
+          const res = await withTimeout(
+            sb.from(T.profiles).select('*').eq('id', uid).maybeSingle(),
+            10000
+          );
+          if (res && res.error) {
+            const err = res.error;
+            return {
+              ok: false,
+              profile: null,
+              missingRow: false,
+              code: err.code || classify(err),
+              error: 'Gagal memuat profil dari server. Periksa koneksi internet Anda lalu coba lagi.',
+              detail: err.message || String(err),
+            };
+          }
+          const row = (res && res.data) || null;
+          return {
+            ok: true,
+            profile: row,
+            missingRow: !row,
+            error: null,
+          };
+        } catch (err) {
+          return {
+            ok: false,
+            profile: null,
+            missingRow: false,
+            code: classify(err),
+            error: 'Koneksi ke server terganggu saat memuat profil. Periksa internet Anda lalu coba lagi.',
+            detail: (err && err.message) || String(err),
+          };
+        }
+      }
+
+      try {
+        const rows = await db.select(T.profiles, { eq: { id: uid }, limit: 1 });
+        const row = Array.isArray(rows) && rows.length ? rows[0] : null;
+        return { ok: true, profile: row, missingRow: !row, error: null };
+      } catch (err) {
+        return {
+          ok: false,
+          profile: null,
+          missingRow: false,
+          code: classify(err),
+          error: 'Koneksi ke server terganggu saat memuat profil. Periksa internet Anda lalu coba lagi.',
+          detail: (err && err.message) || String(err),
+        };
+      }
+    },
+
+    async completeProfileOnboarding({
+      userId = '',
+      email = '',
+      fullName = '',
+      school = '',
+      role = 'student',
+      grade = null,
+      dailyTarget = 200,
+      nuptk = null,
+      nip = null,
+    } = {}) {
+      const cleanName = String(fullName || '').replace(/\s+/g, ' ').trim();
+      const normalizedSchool = normalizeSchool(school);
+      const targetRole = role === 'teacher' ? 'teacher' : 'student';
+      const targetGrade = targetRole === 'student' ? Number(grade) : 11;
+      const targetDaily = [100, 200, 300, 500].includes(Number(dailyTarget)) ? Number(dailyTarget) : 200;
+      const cleanNuptk = nuptk ? String(nuptk).replace(/\D/g, '') : null;
+      const cleanNip = nip ? String(nip).replace(/\D/g, '') : null;
+
+      if (cleanName.length < 2 || cleanName.length > 100) {
+        return { ok: false, field: 'full_name', error: 'Nama tampilan wajib diisi (2 sampai 100 karakter).' };
+      }
+      if (!isValidSchoolName(normalizedSchool) || normalizedSchool.length > 120) {
+        return { ok: false, field: 'school', error: 'Masukkan nama sekolah yang valid (minimal 4 karakter).' };
+      }
+      if (targetRole === 'student' && ![10, 11, 12].includes(targetGrade)) {
+        return { ok: false, field: 'grade', error: 'Pilih kelas Ekonomi SMA yang valid (Kelas 10, 11, atau 12).' };
+      }
+
+      const rpcParams = {
+        p_full_name: cleanName,
+        p_school: normalizedSchool,
+        p_role: targetRole,
+        p_grade: targetRole === 'student' ? targetGrade : null,
+        p_daily_target: targetDaily,
+        p_nuptk: targetRole === 'teacher' ? cleanNuptk : null,
+        p_nip: targetRole === 'teacher' ? cleanNip : null,
+      };
+
+      const isMissingRpcErr = (err) => {
+        if (!err) return false;
+        const msg = String(err.message || err.details || '');
+        return err.code === 'PGRST202' || err.code === '42883' || /Could not find the function|does not exist/i.test(msg);
+      };
+
+      const sb = await waitForClient(6500);
+      let rpcMissing = false;
+
+      if (sb && typeof sb.rpc === 'function') {
+        try {
+          const { data, error } = await withTimeout(sb.rpc('complete_profile_onboarding', rpcParams), 12000);
+          if (!error && data && typeof data === 'object') {
+            if (data.ok === true) {
+              return { ok: true, profile: data.profile || null };
+            }
+            return {
+              ok: false,
+              field: data.field || null,
+              code: data.code || 'VALIDATION_ERROR',
+              error: data.error || 'Gagal menyimpan profil.',
+            };
+          }
+          if (isMissingRpcErr(error)) {
+            rpcMissing = true;
+          } else if (error) {
+            return {
+              ok: false,
+              code: error.code || classify(error),
+              error: error.message || 'Gagal menyimpan profil ke server.',
+            };
+          }
+        } catch (err) {
+          if (isMissingRpcErr(err)) {
+            rpcMissing = true;
+          } else {
+            return {
+              ok: false,
+              code: classify(err),
+              error: 'Koneksi terganggu saat menyimpan profil. Silakan coba lagi.',
+            };
+          }
+        }
+      } else {
+        try {
+          const data = await db.rpc('complete_profile_onboarding', rpcParams);
+          if (data && typeof data === 'object') {
+            if (data.ok === true) return { ok: true, profile: data.profile || null };
+            return {
+              ok: false,
+              field: data.field || null,
+              code: data.code || 'VALIDATION_ERROR',
+              error: data.error || 'Gagal menyimpan profil.',
+            };
+          }
+        } catch (err) {
+          if (isMissingRpcErr(err)) {
+            rpcMissing = true;
+          } else {
+            return {
+              ok: false,
+              code: classify(err),
+              error: (err && err.message) || 'Koneksi terganggu saat menyimpan profil.',
+            };
+          }
+        }
+      }
+
+      if (rpcMissing) {
+        // Never allow client-side direct role escalation to teacher without server verification RPC
+        if (targetRole === 'teacher') {
+          return {
+            ok: false,
+            code: 'RPC_REQUIRED',
+            error: 'Verifikasi peran Guru membutuhkan migrasi SQL complete_profile_onboarding di Supabase terlebih dahulu.',
+          };
+        }
+
+        const uid = String(userId || '').trim() || (sb && sb.auth ? (await sb.auth.getSession().catch(() => null))?.data?.session?.user?.id || '' : '');
+        if (!uid) {
+          return { ok: false, code: 'NOT_AUTHENTICATED', error: 'Sesi login tidak ditemukan. Silakan masuk ulang.' };
+        }
+
+        const safeStudentPatch = {
+          full_name: cleanName,
+          school: normalizedSchool,
+          grade: targetGrade,
+          profile_completed: true,
+          updated_at: new Date().toISOString(),
+        };
+
+        const isSchemaCol = (e) => Boolean(e && (e.code === 'PGRST204' || e.code === '42703' || /profile_completed|column/i.test(String(e.message || ''))));
+
+        if (sb && typeof sb.from === 'function') {
+          let upd = await sb.from(T.profiles).update(safeStudentPatch).eq('id', uid).select('*');
+          if (isSchemaCol(upd.error)) {
+            const { profile_completed: _omit, ...noColPatch } = safeStudentPatch;
+            upd = await sb.from(T.profiles).update(noColPatch).eq('id', uid).select('*');
+          }
+          if (!upd.error && Array.isArray(upd.data) && upd.data.length > 0) {
+            return { ok: true, profile: { ...upd.data[0], profile_completed: true } };
+          }
+          if (!upd.error) {
+            const insertRow = {
+              id: uid,
+              email: String(email || '').trim().toLowerCase(),
+              ...safeStudentPatch,
+            };
+            let ups = await sb.from(T.profiles).upsert(insertRow, { onConflict: 'id' }).select('*');
+            if (isSchemaCol(ups.error)) {
+              const { profile_completed: _omit2, ...noColInsert } = insertRow;
+              ups = await sb.from(T.profiles).upsert(noColInsert, { onConflict: 'id' }).select('*');
+            }
+            if (!ups.error) {
+              const saved = Array.isArray(ups.data) && ups.data[0] ? ups.data[0] : insertRow;
+              return { ok: true, profile: { ...saved, profile_completed: true } };
+            }
+            return { ok: false, error: (ups.error && ups.error.message) || 'Gagal menyimpan profil siswa.' };
+          }
+          return { ok: false, error: (upd.error && upd.error.message) || 'Gagal memperbarui profil siswa.' };
+        }
+      }
+
+      return { ok: false, error: 'Gagal menyimpan profil ke server. Silakan coba lagi.' };
+    },
 
     /**
      * Memulai autentikasi Google OAuth lewat Supabase.
@@ -2127,6 +2381,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
   };
 
   let profHasSeasonCols = true;
+  let profHasProfileCompletedCol = true;
   let ussHasSeasonCols = true;
 
   const extractSeasonSnapshot = (S, xpVal) => {
@@ -2276,7 +2531,9 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     })();
     const resolvedThemeMode = canonicalThemeLs || ((S.prefs && S.prefs.theme_mode === 'dark') ? 'dark' : 'light');
     const resolvedDailyTarget = Number(S.user && S.user.dailyTarget) || 200;
-    const resolvedSchool = String(S.user.school || S.user.schoolName || 'SMA Indonesia').trim();
+    const rawUserSchool = String(S.user.school || S.user.schoolName || '').trim();
+    const resolvedSchool = isValidSchoolName(rawUserSchool) ? normalizeSchool(rawUserSchool) : '';
+    const isCompleted = Boolean(S.user && S.user.profileCompleted === true);
     const mergedPrefs = {
       theme_mode: resolvedThemeMode,
       language: resolvedLang,
@@ -2295,7 +2552,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       evalFocus: (S.prefs && S.prefs.evalFocus) || 'utbk',
       daily_xp_target: resolvedDailyTarget,
       daily_target: resolvedDailyTarget,
-      profile_completed: Boolean((S.user && S.user.profileCompleted) || isValidSchoolName(resolvedSchool)),
+      profile_completed: isCompleted,
     };
     const row = {
       id: S.user.id || S.userId || '',
@@ -2306,6 +2563,9 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       xp_total: xpVal,
       updated_at: new Date().toISOString(),
     };
+    if (profHasProfileCompletedCol && isCompleted) {
+      row.profile_completed = true;
+    }
     if (includeExtendedCols) {
       const isTeacher = S.user.role === 'teacher';
       const cosEq = isTeacher
@@ -2409,11 +2669,13 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       : { schemaVersion: 2, mountains: {}, unlockedRewards: [], seenStories: { levels: [], summits: [] } };
     const seenIds = Array.isArray(S.seenQuestionIds) ? S.seenQuestionIds.slice(-800) : [];
     const canonicalSync = buildCanonicalSyncPayload(S, unified);
+    const rawUssSchool = String(S.user.school || S.user.schoolName || '').trim();
+    const cleanUssSchool = isValidSchoolName(rawUssSchool) ? normalizeSchool(rawUssSchool) : '';
     const row = {
       user_id: uid,
       email: String(S.user.email || '').trim().toLowerCase(),
       full_name: S.user.name || 'Pendaki Baru',
-      school: S.user.school || 'SMA Indonesia',
+      school: cleanUssSchool,
       grade: Number(S.user.kelas || S.grade) || 11,
       xp_total: canonicalSync.xp,
       xp_today: canonicalSync.daily_xp,
@@ -2471,7 +2733,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         tutorStyle: (S.prefs && S.prefs.tutorStyle) || 'santai',
         daily_xp_target: Number(S.user && S.user.dailyTarget) || 200,
         daily_target: Number(S.user && S.user.dailyTarget) || 200,
-        profile_completed: Boolean((S.user && S.user.profileCompleted) || isValidSchoolName(S.user && (S.user.school || S.user.schoolName))),
+        profile_completed: Boolean(S.user && S.user.profileCompleted === true),
       },
       avatar_url: photoUrl || '',
       avatar_config: {
@@ -2655,14 +2917,20 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           let updRes = await sbClient.from(T.profiles).update(safeExtPatch).eq('id', authUid).select('id');
           let pErr = updRes.error;
           let updatedRows = updRes.data;
-          if (isSchemaColErr(pErr) && profHasSeasonCols) {
-            profHasSeasonCols = false;
-            const retryNoSeason = safeProfileUpdatePayload(SAuth, lv, true, false);
+          if (isSchemaColErr(pErr) && (profHasSeasonCols || profHasProfileCompletedCol)) {
+            if (/profile_completed/i.test(String(pErr.message || ''))) {
+              profHasProfileCompletedCol = false;
+            } else {
+              profHasSeasonCols = false;
+            }
+            const retryNoSeason = safeProfileUpdatePayload(SAuth, lv, true, profHasSeasonCols);
             updRes = await sbClient.from(T.profiles).update(retryNoSeason).eq('id', authUid).select('id');
             pErr = updRes.error;
             updatedRows = updRes.data;
           }
           if (isSchemaColErr(pErr)) {
+            profHasSeasonCols = false;
+            profHasProfileCompletedCol = false;
             const safeBasePatch = safeProfileUpdatePayload(SAuth, lv, false, false);
             updRes = await sbClient.from(T.profiles).update(safeBasePatch).eq('id', authUid).select('id');
             pErr = updRes.error;
@@ -2673,6 +2941,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
             pErr = insRes.error;
             if (isSchemaColErr(pErr)) {
               profHasSeasonCols = false;
+              profHasProfileCompletedCol = false;
               const safeBasePatch = safeProfileUpdatePayload(SAuth, lv, false, false);
               insRes = await sbClient.from(T.profiles).insert({ id: authUid, ...safeBasePatch });
               pErr = insRes.error;

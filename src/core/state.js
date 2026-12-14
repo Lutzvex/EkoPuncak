@@ -741,7 +741,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         name,
         email: seedUser.email || '',
         username: seedUser.username || '',
-        school: seedUser.school || 'SMA Indonesia',
+        school: String(seedUser.school || seedUser.schoolName || seedUser.school_name || '').trim(),
         kelas: grade,
         avatarInitials: (seedUser.avatarInitials || u.initials(name) || 'PB').toUpperCase().slice(0, 2),
         avatarType,
@@ -753,7 +753,8 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         role: seedUser.role === 'teacher' ? 'teacher' : 'student',
         nuptk: seedUser.nuptk || '',
         nip: seedUser.nip || '',
-        schoolName: seedUser.schoolName || seedUser.school_name || seedUser.school || 'SMA Indonesia',
+        schoolName: String(seedUser.schoolName || seedUser.school_name || seedUser.school || '').trim(),
+        profileCompleted: Boolean(seedUser.profileCompleted === true || seedUser.profile_completed === true),
         subjectFocus: seedUser.subjectFocus || seedUser.subject_focus || 'Ekonomi SMA',
         teacherAvatarBg: (seedUser.teacherAvatarBg || seedUser.teacher_avatar_bg) === 'red' ? 'red' : 'blue',
         teacher_avatar_bg: (seedUser.teacherAvatarBg || seedUser.teacher_avatar_bg) === 'red' ? 'red' : 'blue',
@@ -1462,8 +1463,17 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     // Profile & Preferences (Settings + Auth)
     updateProfile(patch = {}) {
       if (!patch || typeof patch !== 'object') return S.user;
+      const normSchool = (raw) => {
+        const helper = EK.profileOnboarding || (EK.utils && EK.utils.profileOnboarding);
+        return helper && typeof helper.normalizeSchoolName === 'function'
+          ? helper.normalizeSchoolName(raw)
+          : String(raw || '').replace(/\s+/g, ' ').trim();
+      };
       if (patch.name != null) S.user.name = String(patch.name).trim() || S.user.name;
-      if (patch.school != null) S.user.school = String(patch.school).trim() || S.user.school;
+      if (patch.school != null) {
+        const ns = normSchool(patch.school);
+        if (ns) S.user.school = ns;
+      }
       if (patch.email != null) S.user.email = String(patch.email).trim() || S.user.email;
       if (patch.username != null) S.user.username = String(patch.username).trim() || S.user.username;
       if (patch.motto != null) S.user.motto = String(patch.motto).trim();
@@ -1485,9 +1495,14 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       if (patch.nuptk !== undefined) S.user.nuptk = String(patch.nuptk || '').replace(/\D/g, '').slice(0, 16);
       if (patch.nip !== undefined) S.user.nip = String(patch.nip || '').trim();
       if (patch.schoolName !== undefined || patch.school_name !== undefined) {
-        const sn = String(patch.schoolName ?? patch.school_name ?? '').trim();
-        S.user.schoolName = sn || S.user.schoolName;
-        if (sn) S.user.school = sn;
+        const sn = normSchool(patch.schoolName ?? patch.school_name ?? '');
+        if (sn) {
+          S.user.schoolName = sn;
+          S.user.school = sn;
+        }
+      }
+      if (patch.profileCompleted !== undefined || patch.profile_completed !== undefined) {
+        S.user.profileCompleted = Boolean(patch.profileCompleted ?? patch.profile_completed);
       }
       if (patch.subjectFocus !== undefined || patch.subject_focus !== undefined) {
         S.user.subjectFocus = String(patch.subjectFocus ?? patch.subject_focus ?? 'Ekonomi SMA').trim();
@@ -1715,6 +1730,9 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       S.user.email = sessionUser.email || S.user.email;
       S.user.username = sessionUser.username || S.user.username;
       S.user.school = sessionUser.school || S.user.school;
+      if (sessionUser.profileCompleted !== undefined || sessionUser.profile_completed !== undefined) {
+        S.user.profileCompleted = Boolean(sessionUser.profileCompleted ?? sessionUser.profile_completed);
+      }
       const g = Number(sessionUser.kelas || sessionUser.grade) || S.user.kelas || 11;
       S.user.kelas = g;
       S.grade = g;
@@ -1933,6 +1951,9 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       S.user.name = p.full_name || (uss && uss.full_name) || S.user.name;
       S.user.school = p.school_name || p.school || (uss && uss.school) || S.user.school;
       S.user.schoolName = p.school_name || p.school || S.user.schoolName || S.user.school;
+      if (typeof p.profile_completed === 'boolean') {
+        S.user.profileCompleted = p.profile_completed;
+      }
       const tMeta = cloudPrefsJson.teacherMeta && typeof cloudPrefsJson.teacherMeta === 'object' ? cloudPrefsJson.teacherMeta : {};
       if (p.role === 'teacher' || tMeta.role === 'teacher') S.user.role = 'teacher';
       else if (p.role === 'student' && S.user.role !== 'teacher') S.user.role = 'student';

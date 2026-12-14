@@ -1177,8 +1177,20 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     syncFromCloud();
 
     const debounceMs = Number.isFinite(opts.debounceMs) ? opts.debounceMs : 100;
+    const rpcDebounceMs = Number.isFinite(opts.rpcDebounceMs) ? opts.rpcDebounceMs : 250;
+    const useRpcSuggestions = opts.useRpcSuggestions !== false;
     const popularLimit = opts.popularLimit || 50;
     const searchLimit = opts.limit || 60;
+    const getHelper = () => EK.profileOnboarding || (EK.utils && EK.utils.profileOnboarding) || null;
+    const normSchool = (raw) => {
+      const h = getHelper();
+      return h && typeof h.normalizeSchoolName === 'function' ? h.normalizeSchoolName(raw) : String(raw || '').replace(/\s+/g, ' ').trim();
+    };
+    const isValidSchool = (raw) => {
+      const h = getHelper();
+      if (h && typeof h.isValidSchoolName === 'function') return h.isValidSchoolName(raw);
+      return String(raw || '').replace(/\s+/g, ' ').trim().length >= 4;
+    };
 
     /* Hindari duplikasi wrapper bila fungsi dipanggil ulang */
     let wrap = input.closest('.school-autocomplete-wrap');
@@ -1228,6 +1240,10 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     let hasCustomOption = false;
     let currentRawQuery = '';
     let debounceTimer = null;
+    let rpcTimer = null;
+    let rpcSeq = 0;
+    let lastRpcQuery = null;
+    let lastRpcSchools = [];
     let closeTimer = null;
 
     const refreshIcon = () => {
@@ -1291,25 +1307,56 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       }
     };
 
-    const renderMenu = () => {
+    const renderMenu = (rpcSchoolsArg) => {
       const q = input.value.trim();
       currentRawQuery = q;
+      const rpcList = Array.isArray(rpcSchoolsArg) ? rpcSchoolsArg : (lastRpcQuery === q ? lastRpcSchools : []);
       const res = search(q, { limit: searchLimit, popularLimit });
-      currentItems = res.results || [];
-      hasCustomOption = q.length >= 6 && !res.exact;
+      const localItems = res.results || [];
+      const seenKeys = new Set();
+      const mergedItems = [];
+
+      rpcList.forEach((rawName) => {
+        const cleanName = normSchool(rawName);
+        if (!isValidSchool(cleanName)) return;
+        const k = cleanName.toLowerCase();
+        if (seenKeys.has(k)) return;
+        seenKeys.add(k);
+        mergedItems.push({
+          id: `rpc:${k}`,
+          name: cleanName,
+          city: '',
+          cityLabel: 'Terdaftar di EkoPuncak',
+          province: '',
+          badgeOverride: 'EkoPuncak',
+          fromRpc: true,
+        });
+      });
+
+      localItems.forEach((item) => {
+        const k = String(item.name || '').trim().toLowerCase();
+        if (!k || seenKeys.has(k)) return;
+        seenKeys.add(k);
+        mergedItems.push(item);
+      });
+
+      currentItems = mergedItems;
+      const normTyped = normSchool(q);
+      const exactInMerged = mergedItems.some((it) => String(it.name || '').trim().toLowerCase() === normTyped.toLowerCase());
+      hasCustomOption = isValidSchool(normTyped) && !res.exact && !exactInMerged;
 
       const totalOptions = currentItems.length + (hasCustomOption ? 1 : 0);
       if (activeIdx >= totalOptions) activeIdx = Math.max(0, totalOptions - 1);
 
       const hintHtml = !q
-        ? '<div class="school-autocomplete-hint">💡 Ketik untuk mencari sekolah...</div>'
+        ? '<div class="school-autocomplete-hint">Ketik untuk mencari nama sekolah...</div>'
         : '';
 
       const listHtml = currentItems.length
         ? currentItems.map((item, idx) => {
           const activeCls = idx === activeIdx ? 'is-active' : '';
-          const locLine = escHTML(formatLocationLine(item));
-          const badgeText = escHTML(shortProvince(item.province));
+          const locLine = item.fromRpc ? 'Terdaftar di EkoPuncak' : escHTML(formatLocationLine(item));
+          const badgeText = escHTML(item.badgeOverride || shortProvince(item.province));
           return `
             <button type="button" class="school-option-item ${activeCls}" role="option" data-school-idx="${idx}">
               <span class="school-option-icon" aria-hidden="true">${ICON_SCHOOL_SVG}</span>
@@ -1327,7 +1374,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       const customHtml = hasCustomOption
         ? `
           <button type="button" class="school-add-option ${activeIdx === customIdx ? 'is-active' : ''}" data-school-custom="1" style="white-space:normal;word-break:break-word;text-align:left">
-            <span>Gunakan nama sekolah: "<b>${escHTML(q)}</b>"</span>
+            <span>Gunakan nama sekolah: "<b>${escHTML(normTyped)}</b>"</span>
           </button>
         `
         : '';
@@ -1339,13 +1386,35 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       `;
     };
 
+    const triggerRpcLookup = (query) => {
+      if (!useRpcSuggestions) return;
+      const h = getHelper();
+      if (!h || typeof h.fetchSchoolSuggestions !== 'function') return;
+      const mySeq = ++rpcSeq;
+      const qClean = String(query || '').trim();
+      h.fetchSchoolSuggestions(qClean, { limit: 10 }).then((res) => {
+        if (mySeq !== rpcSeq) return;
+        if (res && res.ok && Array.isArray(res.schools)) {
+          lastRpcQuery = qClean;
+          lastRpcSchools = res.schools;
+          if (isOpen && input.value.trim() === qClean) {
+            renderMenu(res.schools);
+          }
+        }
+      }).catch(() => {});
+    };
+
     const chooseEntry = (entry, isNewCustom = false) => {
       if (!entry) return;
       if (debounceTimer) {
         clearTimeout(debounceTimer);
         debounceTimer = null;
       }
-      input.value = entry.name;
+      if (rpcTimer) {
+        clearTimeout(rpcTimer);
+        rpcTimer = null;
+      }
+      input.value = normSchool(entry.name);
       input.dataset.schoolProvince = entry.province || '';
       input.dataset.schoolCity = entry.city || '';
       refreshIcon();
@@ -1353,7 +1422,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       input.dispatchEvent(new Event('change', { bubbles: true }));
       if (typeof opts.onSelect === 'function') opts.onSelect(entry, isNewCustom);
       if (isNewCustom && EK.u && typeof EK.u.toast === 'function') {
-        EK.u.toast(`Sekolah "${entry.name}" Terdaftar!`, {
+        EK.u.toast(`Sekolah "${input.value}" Terdaftar!`, {
           type: 'success',
           sub: 'Tersimpan di database sekolah EkoPuncak.',
           duration: 2000,
@@ -1362,8 +1431,8 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     };
 
     const chooseCustomText = (rawText) => {
-      const clean = String(rawText || '').trim().replace(/\s+/g, ' ');
-      if (clean.length < 6) return;
+      const clean = normSchool(rawText);
+      if (!isValidSchool(clean)) return;
       // Simpan hanya pada input profil akun user tanpa menulis ke tabel master sekolah publik
       chooseEntry({ name: clean, province: '', city: '', custom: true }, false);
     };
@@ -1372,6 +1441,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       activeIdx = 0;
       renderMenu();
       openDropdown();
+      triggerRpcLookup(input.value.trim());
     });
 
     input.addEventListener('input', () => {
@@ -1383,6 +1453,20 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         renderMenu();
         openDropdown();
       }, debounceMs);
+      if (rpcTimer) clearTimeout(rpcTimer);
+      rpcTimer = setTimeout(() => {
+        rpcTimer = null;
+        triggerRpcLookup(input.value.trim());
+      }, rpcDebounceMs);
+    });
+
+    input.addEventListener('blur', () => {
+      if (opts.normalizeOnBlur === false) return;
+      const val = input.value.trim();
+      if (val && isValidSchool(val)) {
+        input.value = normSchool(val);
+        refreshIcon();
+      }
     });
 
     input.addEventListener('keydown', (e) => {

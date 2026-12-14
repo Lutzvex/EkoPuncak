@@ -1,6 +1,6 @@
 // Teacher Portal & Student Class Sync Service
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { supabase, SUPABASE_CONFIG, TABLES } from '../config/supabase-mobile';
+import { normalizeSchoolName, supabase, SUPABASE_CONFIG, TABLES } from '../config/supabase-mobile';
 import { getLeagueForXP } from '../theme/colors';
 import { CHAPTERS } from '../data/curriculum-data';
 import {
@@ -178,7 +178,10 @@ export async function updateTeacherProfileCloud(userId, patch = {}) {
     cleanPatch.full_name = String(patch.full_name ?? patch.name ?? '').trim();
   }
   if (patch.school !== undefined || patch.school_name !== undefined) {
-    cleanPatch.school = String(patch.school ?? patch.school_name ?? '').trim();
+    cleanPatch.school = normalizeSchoolName(patch.school ?? patch.school_name ?? '');
+  }
+  if (patch.profile_completed === true || patch.profileCompleted === true) {
+    cleanPatch.profile_completed = true;
   }
   if (patch.grade !== undefined) {
     const g = Number(patch.grade);

@@ -112,16 +112,27 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     let isLaunching = false;
     let isVerifyingOtp = false;
     let isOAuthStarting = false;
-    let isSavingOAuthProfile = false;
     let isProcessingDesktopCallback = false;
     let lastHandledDesktopCallbackUrl = '';
     let otpMode = false;
     let otpCountdown = 60;
     let otpTimerId = null;
     let pendingOtpCtx = null;
-    let pendingOAuthCtx = null;
     let unverifiedLoginEmail = '';
     const OAUTH_INTENT_SS_KEY = 'ekopuncak_oauth_intent_v1';
+
+    const poHelper = () => EK.profileOnboarding || (EK.utils && EK.utils.profileOnboarding) || null;
+    const normSchoolInput = (raw) => {
+      const h = poHelper();
+      return h && typeof h.normalizeSchoolName === 'function'
+        ? h.normalizeSchoolName(raw)
+        : String(raw || '').replace(/\s+/g, ' ').trim();
+    };
+    const isValidSchoolInput = (raw) => {
+      const h = poHelper();
+      if (h && typeof h.isValidSchoolName === 'function') return h.isValidSchoolName(raw);
+      return String(raw || '').replace(/\s+/g, ' ').trim().length >= 4;
+    };
 
     const authCard = document.getElementById('authCard');
     const authTabs = document.getElementById('authTabs');
@@ -137,7 +148,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     const teacherRegForm = document.getElementById('teacherRegForm');
     const waveHand = document.getElementById('authWaveHand');
 
-    /* Google OAuth & Complete Profile Modal Elements */
+    /* Google OAuth Elements */
     const loginGoogleOAuthWrap = document.getElementById('loginGoogleOAuthWrap');
     const regGoogleOAuthWrap = document.getElementById('regGoogleOAuthWrap');
     const btnGoogleLogin = document.getElementById('btnGoogleLogin');
@@ -146,19 +157,6 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     const oauthCallbackOverlay = document.getElementById('oauthCallbackOverlay');
     const oauthCallbackTitle = document.getElementById('oauthCallbackTitle');
     const oauthCallbackSub = document.getElementById('oauthCallbackSub');
-    const oauthProfileModal = document.getElementById('oauthProfileModal');
-    const oauthProfileForm = document.getElementById('oauthProfileForm');
-    const oauthProfileAvatar = document.getElementById('oauthProfileAvatar');
-    const oauthProfilePreviewName = document.getElementById('oauthProfilePreviewName');
-    const oauthProfilePreviewEmail = document.getElementById('oauthProfilePreviewEmail');
-    const oauthNameInp = document.getElementById('oauthName');
-    const oauthSchoolInp = document.getElementById('oauthSchool');
-    const oauthGradeInp = document.getElementById('oauthGrade');
-    const oauthGradeField = document.getElementById('oauthGradeField');
-    const oauthGradeHint = document.getElementById('oauthGradeHint');
-    const oauthTargetInp = document.getElementById('oauthTarget');
-    const oauthProfileSubmitBtn = document.getElementById('oauthProfileSubmitBtn');
-    const oauthProfileCancelBtn = document.getElementById('oauthProfileCancelBtn');
 
     /* Teacher Mode Switch & Elements */
     const teacherLoginBadge = document.getElementById('teacherLoginBadge');
@@ -561,15 +559,12 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     });
     loginEmailInp?.addEventListener('input', hideUnverifiedBox);
 
-    // School autocomplete for student and teacher registration
+    // School autocomplete for student and teacher registration (RPC get_school_suggestions + local catalog)
     if (regSchoolInp && EK.schools && typeof EK.schools.attachCombobox === 'function') {
-      EK.schools.attachCombobox(regSchoolInp, { popularLimit: 50, limit: 60, debounceMs: 100 });
+      EK.schools.attachCombobox(regSchoolInp, { popularLimit: 50, limit: 60, debounceMs: 100, useRpcSuggestions: true, rpcDebounceMs: 250 });
     }
     if (tRegSchoolInp && EK.schools && typeof EK.schools.attachCombobox === 'function') {
-      EK.schools.attachCombobox(tRegSchoolInp, { popularLimit: 50, limit: 60, debounceMs: 100 });
-    }
-    if (oauthSchoolInp && EK.schools && typeof EK.schools.attachCombobox === 'function') {
-      EK.schools.attachCombobox(oauthSchoolInp, { popularLimit: 50, limit: 60, debounceMs: 100 });
+      EK.schools.attachCombobox(tRegSchoolInp, { popularLimit: 50, limit: 60, debounceMs: 100, useRpcSuggestions: true, rpcDebounceMs: 250 });
     }
 
     // Live NIP (18-digit), NUPTK (16-digit), and belajar.id domain checks
@@ -1179,8 +1174,16 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           initialColor: verifiedUser.avatarColor || '#059669',
           initialFont: 'display',
         } : signupAvatarCfg);
+        const normalizedVerifiedSchool = normSchoolInput(verifiedUser.school || verifiedUser.schoolName || '');
+        const verifiedCompleted = Boolean(
+          verifiedUser.profileCompleted === true ||
+          (isValidSchoolInput(normalizedVerifiedSchool) && (isTeacher || [10, 11, 12].includes(Number(verifiedUser.grade || verifiedUser.kelas))))
+        );
         const freshPayload = {
           ...verifiedUser,
+          ...(normalizedVerifiedSchool ? { school: normalizedVerifiedSchool, schoolName: normalizedVerifiedSchool } : {}),
+          profileCompleted: verifiedCompleted,
+          profile_completed: verifiedCompleted,
           avatarType: verifiedUser.avatarType || avCfg?.type || 'initial',
           avatarImage: verifiedUser.avatarImage || (avCfg?.type === 'upload' ? (avCfg.uploadDataUrl || '') : ''),
           avatarEmoji: verifiedUser.avatarEmoji || regAvatarEmojiInp?.value || '🧗',
@@ -1196,7 +1199,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
             const upRes = await EK.teacherService.updateTeacherProfile(verifiedUser.id, {
               email: verifiedUser.email || pendingOtpCtx.email,
               full_name: verifiedUser.name,
-              school: verifiedUser.school || verifiedUser.schoolName || '',
+              school: normalizedVerifiedSchool || verifiedUser.school || verifiedUser.schoolName || '',
               grade: verifiedUser.grade || 11,
               nuptk: verifiedUser.nuptk || null,
               nip: verifiedUser.nip || null,
@@ -1206,6 +1209,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
               avatar_config: avCfg,
               avatar_url: verifiedUser.avatarUrl || '',
               subject_focus: verifiedUser.subjectFocus || 'Ekonomi SMA',
+              profile_completed: verifiedCompleted,
             }).catch((err) => {
               console.error('[EkoPuncak OTP] Gagal upsert profil guru pasca-OTP:', err);
               return { ok: false, cloud: false, error: err };
@@ -1535,7 +1539,8 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       if (isLaunching || isSubmitting) return;
 
       const name = regNameInp?.value.trim() || '';
-      const school = regSchoolInp?.value.trim() || '';
+      const school = normSchoolInput(regSchoolInp?.value || '');
+      if (regSchoolInp && school) regSchoolInp.value = school;
       const email = regEmailInp?.value.trim() || '';
       const password = regPasswordInp?.value || '';
       const confirmPassword = regConfirmInp?.value || '';
@@ -1548,14 +1553,14 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       const avatarImage = avatarType === 'upload' ? (signupAvatarCfg.uploadDataUrl || '') : '';
       const submitBtn = document.getElementById('regSubmitBtn');
 
-      /* Proteksi ketat sebelum submit: kosong, format email, password < 6, atau konfirmasi tidak cocok */
+      /* Proteksi ketat sebelum submit: kosong, sekolah tidak valid, format email, password < 6, atau konfirmasi tidak cocok */
       if (!name) {
         u.toast('Lengkapi Nama Lengkap', { type: 'error', sub: 'Nama lengkap siswa wajib diisi.' });
         shakeAndFocus(regNameInp);
         return;
       }
-      if (!school) {
-        u.toast('Lengkapi Asal Sekolah', { type: 'error', sub: 'Pilih atau ketik asal sekolah SMA/MA kamu.' });
+      if (!isValidSchoolInput(school)) {
+        u.toast('Nama Sekolah Belum Valid', { type: 'error', sub: 'Masukkan nama sekolah SMA/MA/SMK yang valid (minimal 4 karakter, bukan placeholder).' });
         shakeAndFocus(regSchoolInp);
         return;
       }
@@ -1649,6 +1654,10 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       if (EK.store && res.user) {
         EK.store.initFreshAccount({
           ...res.user,
+          school,
+          schoolName: school,
+          profileCompleted: true,
+          profile_completed: true,
           avatarType,
           avatarImage,
           avatarEmoji,
@@ -1675,7 +1684,8 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
       const ts = EK.teacherService;
       const name = (tRegNameInp?.value || '').trim();
-      const school = (tRegSchoolInp?.value || '').trim();
+      const school = normSchoolInput(tRegSchoolInp?.value || '');
+      if (tRegSchoolInp && school) tRegSchoolInp.value = school;
       const rawNuptk = tRegNuptkInp?.value || '';
       const rawNip = tRegNipInp?.value || '';
       const idCheck = ts && typeof ts.validateTeacherIdentities === 'function'
@@ -1697,8 +1707,8 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         shakeAndFocus(tRegNameInp);
         return;
       }
-      if (!school) {
-        u.toast('Lengkapi Nama Sekolah', { type: 'error', sub: 'Asal sekolah SMA/MA tempat mengajar wajib diisi.' });
+      if (!isValidSchoolInput(school)) {
+        u.toast('Nama Sekolah Belum Valid', { type: 'error', sub: 'Masukkan nama sekolah SMA/MA/SMK tempat mengajar yang valid (minimal 4 karakter).' });
         shakeAndFocus(tRegSchoolInp);
         return;
       }
@@ -1860,7 +1870,10 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           verificationStatus: verResult.verificationStatus,
           verificationMethod: verResult.verificationMethod,
           teacherAsnType,
+          school,
           schoolName: school,
+          profileCompleted: true,
+          profile_completed: true,
           avatarInitials: initials,
           avatarType: 'initial',
           avatarColor: defaultTeacherAvColor,
@@ -1880,6 +1893,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
             avatar_config: defaultTeacherAvCfg,
             avatar_url: '',
             subject_focus: 'Ekonomi SMA',
+            profile_completed: true,
           }).catch((err) => {
             console.error('[EkoPuncak TeacherSignUp] Exception upsert profil guru:', err);
             return { ok: false, cloud: false, error: err };
@@ -1959,146 +1973,52 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       hideEl(oauthCallbackOverlay);
     }
 
-    function renderOAuthAvatarPreview(name, photoUrl) {
-      if (!oauthProfileAvatar) return;
-      const ini = (u.initials(name || 'PB') || 'PB').slice(0, 2).toUpperCase();
-      oauthProfileAvatar.textContent = '';
-      const cleanUrl = String(photoUrl || '').trim();
-      if (cleanUrl && /^https?:\/\//i.test(cleanUrl)) {
-        const img = document.createElement('img');
-        img.src = cleanUrl;
-        img.alt = name || 'Foto Profil Google';
-        img.referrerPolicy = 'no-referrer';
-        img.onerror = () => {
-          oauthProfileAvatar.textContent = ini;
-        };
-        oauthProfileAvatar.appendChild(img);
-      } else {
-        oauthProfileAvatar.textContent = ini;
-      }
-    }
-
-    function selectOAuthGradeCard(gradeVal, animate = true) {
-      const safe = ['10', '11', '12'].includes(String(gradeVal)) ? String(gradeVal) : '';
-      if (oauthGradeInp) oauthGradeInp.value = safe;
-      let matched = null;
-      document.querySelectorAll('[data-oauth-grade-card]').forEach((card) => {
-        const active = Boolean(safe && card.getAttribute('data-oauth-grade-card') === safe);
-        card.classList.toggle('active', active);
-        card.setAttribute('aria-pressed', active ? 'true' : 'false');
-        if (active) matched = card;
-      });
-      if (oauthGradeHint) {
-        oauthGradeHint.classList.remove('is-err');
-        oauthGradeHint.textContent = safe
-          ? `✓ Kelas ${safe} dipilih — materi & peta gunung akan disesuaikan otomatis.`
-          : 'Pilih kelas Ekonomi SMA/MA yang sedang kamu tempuh saat ini.';
-      }
-      if (animate && matched) replayAnim(matched, 'is-popping');
-    }
-
-    function selectOAuthTargetPill(targetVal, animate = true) {
-      const safe = ['100', '200', '300', '500'].includes(String(targetVal)) ? String(targetVal) : '200';
-      if (oauthTargetInp) oauthTargetInp.value = safe;
-      let matched = null;
-      document.querySelectorAll('[data-oauth-target-pill]').forEach((pill) => {
-        const active = pill.getAttribute('data-oauth-target-pill') === safe;
-        pill.classList.toggle('active', active);
-        pill.setAttribute('aria-pressed', active ? 'true' : 'false');
-        if (active) matched = pill;
-      });
-      if (animate && matched) replayAnim(matched, 'is-popping');
-    }
-
-    document.querySelectorAll('[data-oauth-grade-card]').forEach((card) => {
-      card.addEventListener('click', () => {
-        selectOAuthGradeCard(card.getAttribute('data-oauth-grade-card') || '', true);
-      });
-    });
-
-    document.querySelectorAll('[data-oauth-target-pill]').forEach((pill) => {
-      pill.addEventListener('click', () => {
-        selectOAuthTargetPill(pill.getAttribute('data-oauth-target-pill') || '200', true);
-      });
-    });
-
-    oauthNameInp?.addEventListener('input', () => {
-      const val = oauthNameInp.value.trim() || 'Pendaki Baru';
-      if (oauthProfilePreviewName) oauthProfilePreviewName.textContent = val;
-      if (pendingOAuthCtx && !pendingOAuthCtx.googleAvatarUrl) {
-        renderOAuthAvatarPreview(val, '');
-      }
-    });
-
     function openOAuthProfileModal(ctx = {}) {
-      pendingOAuthCtx = ctx;
-      const authUser = ctx.authUser || {};
-      const meta = authUser.user_metadata || {};
-      const p = (ctx.pulled && ctx.pulled.profile) || {};
-      const email = String(authUser.email || ctx.email || '').trim().toLowerCase();
-      const suggestedName = String(
-        p.full_name || meta.full_name || meta.name || (email ? email.split('@')[0] : 'Pendaki Baru')
-      ).trim();
-      const googleAvatarUrl = String(
-        meta.avatar_url || meta.picture || p.avatar_url || ''
-      ).trim();
-      pendingOAuthCtx.googleAvatarUrl = googleAvatarUrl;
-      pendingOAuthCtx.email = email;
-
-      if (oauthNameInp) oauthNameInp.value = suggestedName;
-      if (oauthProfilePreviewName) oauthProfilePreviewName.textContent = suggestedName || 'Pendaki Baru';
-      if (oauthProfilePreviewEmail) oauthProfilePreviewEmail.textContent = email;
-      renderOAuthAvatarPreview(suggestedName, googleAvatarUrl);
-
-      const existingSchool = ctx.check && ctx.check.hasSchool ? ctx.check.school : '';
-      if (oauthSchoolInp) {
-        oauthSchoolInp.value = existingSchool;
-        oauthSchoolInp.dispatchEvent(new Event('input', { bubbles: true }));
-      }
-      const draftGrade = isDesktopApp && desktopOnboardingDraft && [10, 11, 12].includes(Number(desktopOnboardingDraft.grade))
-        ? Number(desktopOnboardingDraft.grade)
-        : 0;
-      if (ctx.check && ctx.check.hasGrade && [10, 11, 12].includes(ctx.check.grade)) {
-        selectOAuthGradeCard(String(ctx.check.grade), false);
-      } else if (draftGrade) {
-        selectOAuthGradeCard(String(draftGrade), false);
-      } else {
-        selectOAuthGradeCard('', false);
-      }
-      const draftTarget = isDesktopApp && desktopOnboardingDraft
-        ? Number(desktopOnboardingDraft.dailyXpTarget || desktopOnboardingDraft.dailyTarget)
-        : 0;
-      const presetTarget = ctx.check && ctx.check.hasDailyTarget && [100, 200, 300, 500].includes(Number(ctx.check.dailyTarget))
-        ? String(ctx.check.dailyTarget)
-        : ([100, 200, 300, 500].includes(draftTarget) ? String(draftTarget) : '200');
-      selectOAuthTargetPill(presetTarget, false);
-
-      if (oauthProfileSubmitBtn) {
-        oauthProfileSubmitBtn.disabled = false;
-        oauthProfileSubmitBtn.classList.remove('auth-btn-launching');
-        oauthProfileSubmitBtn.innerHTML = '<i data-lucide="mountain" class="ic-sm"></i> <span>Simpan Profil &amp; Mulai Mendaki</span>';
-      }
-
-      if (oauthProfileModal) {
-        oauthProfileModal.hidden = false;
-        document.body.style.overflow = 'hidden';
-        u.icons(oauthProfileModal);
-      }
-      setTimeout(() => {
-        if (!existingSchool && oauthSchoolInp && typeof oauthSchoolInp.focus === 'function') {
-          oauthSchoolInp.focus();
-        } else if (oauthNameInp && typeof oauthNameInp.focus === 'function') {
-          oauthNameInp.focus();
-        }
-      }, 120);
+      if (!EK.profileOnboardingGate) return;
+      EK.profileOnboardingGate.open({
+        authUser: ctx.authUser || {},
+        profile: ctx.profile || (ctx.pulled && ctx.pulled.profile) || null,
+        accessToken: ctx.accessToken || '',
+        pulled: ctx.pulled || null,
+        isGoogle: Boolean(ctx.isGoogle),
+        desktopOnboardingDraft,
+        onCompleted: async ({ user: completedUser }) => {
+          if (isDesktopApp && completedUser && completedUser.role === 'student' && EK.store) {
+            const st = EK.store.get && EK.store.get();
+            if (st && st.prefs) {
+              st.prefs.onboarding = buildDesktopOnboardingPrefs(completedUser.grade, completedUser.dailyTarget);
+              EK.store.save(true);
+            }
+          }
+          clearDesktopOnboardingDraft();
+          if (EK.audio && typeof EK.audio.summit === 'function') EK.audio.summit();
+          if (u && typeof u.confetti === 'function') u.confetti();
+          const isTeacher = completedUser && completedUser.role === 'teacher';
+          u.toast(`Profil "${completedUser.name}" Tersimpan`, {
+            type: 'success',
+            sub: isTeacher
+              ? `${completedUser.school} · Membuka Portal Guru EkoPuncak.`
+              : `${completedUser.school} · Kelas ${completedUser.grade} · Membuka Beranda.`,
+          });
+          launchSummitTransition(null, completedUser);
+        },
+        onSignOut: async () => {
+          if (EK.db && EK.db.auth && typeof EK.db.auth.signOut === 'function') {
+            await EK.db.auth.signOut();
+          }
+          renderAuthView({ instant: true });
+          u.toast('Keluar dari Akun', {
+            type: 'info',
+            sub: 'Silakan masuk dengan akun lain yang Anda inginkan.',
+          });
+        },
+      });
     }
 
     function closeOAuthProfileModal() {
-      pendingOAuthCtx = null;
-      if (oauthProfileModal) {
-        oauthProfileModal.hidden = true;
+      if (EK.profileOnboardingGate && typeof EK.profileOnboardingGate.close === 'function') {
+        EK.profileOnboardingGate.close();
       }
-      document.body.style.overflow = '';
     }
 
     async function startGoogleOAuth(btn) {
@@ -2144,7 +2064,6 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           type: 'info',
           sub: 'Selesaikan masuk akun Google di browser bawaan. Jendela EkoPuncak akan terbuka kembali otomatis.',
         });
-        /* Pulihkan tombol setelah browser terbuka agar pengguna bisa mencoba ulang bila menutup tab browser */
         setTimeout(() => {
           if (isOAuthStarting && !isProcessingDesktopCallback && !isLaunching) {
             isOAuthStarting = false;
@@ -2154,7 +2073,6 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         return;
       }
 
-      /* Cadangan: pulihkan tombol bila browser menahan redirect terlalu lama */
       setTimeout(() => {
         if (isOAuthStarting && document.visibilityState === 'visible') {
           isOAuthStarting = false;
@@ -2167,235 +2085,6 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       btn.addEventListener('click', () => startGoogleOAuth(btn));
     });
 
-    oauthProfileCancelBtn?.addEventListener('click', async () => {
-      if (isSavingOAuthProfile || isLaunching) return;
-      if (EK.db && EK.db.auth && typeof EK.db.auth.signOut === 'function') {
-        await EK.db.auth.signOut();
-      }
-      closeOAuthProfileModal();
-      renderAuthView({ instant: true });
-      u.toast('Keluar dari Akun Google', {
-        type: 'info',
-        sub: 'Silakan masuk dengan akun lain yang kamu inginkan.',
-      });
-    });
-
-    oauthProfileForm?.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (isSavingOAuthProfile || isLaunching || !pendingOAuthCtx) return;
-
-      const name = (oauthNameInp?.value || '').trim();
-      const school = (oauthSchoolInp?.value || '').trim();
-      const grade = Number(oauthGradeInp?.value || 0);
-      const dailyTarget = [100, 200, 300, 500].includes(Number(oauthTargetInp?.value))
-        ? Number(oauthTargetInp.value)
-        : 200;
-
-      if (!name || name.length < 2) {
-        u.toast('Lengkapi Nama Lengkap', { type: 'error', sub: 'Masukkan nama lengkapmu minimal 2 karakter.' });
-        shakeAndFocus(oauthNameInp);
-        return;
-      }
-      const isSchoolValid = EK.db && EK.db.auth && typeof EK.db.auth.isValidSchoolName === 'function'
-        ? EK.db.auth.isValidSchoolName(school)
-        : Boolean(school);
-      if (!isSchoolValid) {
-        u.toast('Lengkapi Asal Sekolah', { type: 'error', sub: 'Pilih atau ketik nama sekolah SMA/MA kamu.' });
-        shakeAndFocus(oauthSchoolInp);
-        return;
-      }
-      if (![10, 11, 12].includes(grade)) {
-        if (oauthGradeHint) {
-          oauthGradeHint.classList.add('is-err');
-          oauthGradeHint.textContent = '✕ Pilih salah satu kelas Ekonomi (Kelas 10, 11, atau 12) terlebih dahulu.';
-        }
-        replayAnim(oauthGradeField, 'is-shaking');
-        if (EK.audio && typeof EK.audio.wrong === 'function') EK.audio.wrong();
-        u.toast('Pilih Kelas Ekonomi', { type: 'error', sub: 'Tentukan jenjang kelasmu (10, 11, atau 12) sebelum melanjutkan.' });
-        return;
-      }
-
-      isSavingOAuthProfile = true;
-      if (oauthProfileSubmitBtn) {
-        oauthProfileSubmitBtn.disabled = true;
-        oauthProfileSubmitBtn.classList.add('auth-btn-launching');
-        oauthProfileSubmitBtn.innerHTML = '<span class="auth-btn-spinner" aria-hidden="true"></span><span>Menyimpan Profil Pendaki...</span>';
-      }
-
-      const authUser = pendingOAuthCtx.authUser || {};
-      const uid = String(authUser.id || '').trim();
-      const cleanEmail = String(pendingOAuthCtx.email || authUser.email || '').trim().toLowerCase();
-      const accessToken = pendingOAuthCtx.accessToken || '';
-      const googlePhoto = pendingOAuthCtx.googleAvatarUrl || '';
-      const initials = (u.initials(name) || 'PB').slice(0, 2).toUpperCase();
-      const defaultColor = 'linear-gradient(135deg, #10B981, #047857)';
-      const hasGooglePhoto = Boolean(googlePhoto && /^https?:\/\//i.test(googlePhoto));
-      const avatarType = hasGooglePhoto ? 'upload' : 'initial';
-      const avatarConfig = {
-        version: 3,
-        type: avatarType,
-        initials,
-        initialColor: defaultColor,
-        uploadDataUrl: hasGooglePhoto ? googlePhoto : '',
-      };
-
-      const completedProfile = {
-        fullName: name,
-        name,
-        school,
-        schoolName: school,
-        grade,
-        dailyTarget,
-        initials,
-        avatarInitials: initials,
-        avatarType,
-        avatarUrl: hasGooglePhoto ? googlePhoto : '',
-        avatarImage: hasGooglePhoto ? googlePhoto : '',
-        avatarEmoji: '🧗',
-        avatarColor: defaultColor,
-        avatarConfig,
-        role: 'student',
-        profileCompleted: true,
-      };
-
-      const desktopOnboardingPrefs = isDesktopApp ? buildDesktopOnboardingPrefs(grade, dailyTarget) : null;
-      const completedUserObj = {
-        id: uid,
-        email: cleanEmail,
-        name,
-        school,
-        schoolName: school,
-        grade,
-        kelas: grade,
-        dailyTarget,
-        avatarInitials: initials,
-        avatarType,
-        avatarUrl: hasGooglePhoto ? googlePhoto : '',
-        avatar_url: hasGooglePhoto ? googlePhoto : '',
-        avatarImage: hasGooglePhoto ? googlePhoto : '',
-        avatar_image: hasGooglePhoto ? googlePhoto : '',
-        avatarEmoji: '🧗',
-        avatarColor: defaultColor,
-        avatarConfig,
-        role: 'student',
-        profileCompleted: true,
-        onboarding: desktopOnboardingPrefs,
-      };
-
-      try {
-        // Update Supabase user_metadata so profile fields sync across devices
-        if (EK.db && EK.db.auth && typeof EK.db.auth.updateAuthMetadata === 'function') {
-          await EK.db.auth.updateAuthMetadata({
-            full_name: name,
-            school,
-            school_name: school,
-            grade,
-            grade_level: grade,
-            daily_target: dailyTarget,
-            daily_xp_target: dailyTarget,
-            profile_completed: true,
-            avatar_initials: initials,
-            avatar_type: avatarType,
-            avatar_url: hasGooglePhoto ? googlePhoto : '',
-            avatar_color: defaultColor,
-            role: 'student',
-          }).catch(() => {});
-        }
-
-        // Persist completed session in localStorage
-        if (EK.db && typeof EK.db.setSession === 'function') {
-          EK.db.setSession({
-            userId: uid,
-            email: cleanEmail,
-            name,
-            mode: 'cloud',
-            accessToken,
-            profile: completedProfile,
-            user: completedUserObj,
-            profileIncomplete: false,
-            isNew: true,
-          });
-        }
-
-        // Hydrate store without overwriting existing progress
-        const pulled = pendingOAuthCtx.pulled || null;
-        const hasPriorCloudProgress = Boolean(
-          pulled && (pulled.userSyncState || Number((pulled.profile && (pulled.profile.xp_total || pulled.profile.xp)) || 0) > 0)
-        );
-        if (EK.store) {
-          if (hasPriorCloudProgress) {
-            EK.store.hydrateFromSession(completedUserObj);
-            if (typeof EK.store.hydrateFromCloud === 'function') {
-              EK.store.hydrateFromCloud(pulled);
-            }
-            if (typeof EK.store.updateProfile === 'function') {
-              EK.store.updateProfile({
-                name,
-                school,
-                schoolName: school,
-                grade,
-                kelas: grade,
-                dailyTarget,
-                avatarInitials: initials,
-                avatarType,
-                avatarUrl: hasGooglePhoto ? googlePhoto : '',
-                avatarImage: hasGooglePhoto ? googlePhoto : '',
-                avatarColor: defaultColor,
-                avatarConfig,
-                role: 'student',
-              });
-            }
-          } else if (typeof EK.store.initFreshAccount === 'function') {
-            EK.store.initFreshAccount(completedUserObj, { skipCloudPush: true });
-          } else if (typeof EK.store.hydrateFromSession === 'function') {
-            EK.store.hydrateFromSession(completedUserObj);
-          }
-          const stNow = EK.store.get && EK.store.get();
-          if (stNow && stNow.user) {
-            stNow.user.profileCompleted = true;
-            EK.store.save(true);
-          }
-        }
-
-        // Persist profiles and user_sync_state to Supabase before redirecting to app.html
-        let pushRes = { ok: false };
-        if (EK.db && EK.db.sync && typeof EK.db.sync.pushNow === 'function' && EK.store) {
-          pushRes = await EK.db.sync.pushNow(EK.store.get());
-          if (!pushRes || !pushRes.ok) {
-            await new Promise((r) => setTimeout(r, 350));
-            pushRes = await EK.db.sync.pushNow(EK.store.get());
-          }
-        }
-        if (pushRes && !pushRes.ok) {
-          console.warn('[EkoPuncak OAuth] Sinkronisasi awal profil ke Supabase tertunda:', pushRes.error || pushRes);
-        }
-
-        isSavingOAuthProfile = false;
-        clearDesktopOnboardingDraft();
-        closeOAuthProfileModal();
-
-        if (EK.audio && typeof EK.audio.summit === 'function') EK.audio.summit();
-        if (u && typeof u.confetti === 'function') u.confetti();
-        u.toast(`Profil Pendaki "${name}" Siap!`, {
-          type: 'success',
-          sub: `${school} · Kelas ${grade} · Target ${dailyTarget} XP/hari`,
-        });
-        launchSummitTransition(null, completedUserObj);
-      } catch (err) {
-        isSavingOAuthProfile = false;
-        if (oauthProfileSubmitBtn) {
-          oauthProfileSubmitBtn.disabled = false;
-          oauthProfileSubmitBtn.classList.remove('auth-btn-launching');
-          oauthProfileSubmitBtn.innerHTML = '<i data-lucide="mountain" class="ic-sm"></i> <span>Simpan Profil &amp; Mulai Mendaki</span>';
-          u.icons(oauthProfileSubmitBtn);
-        }
-        u.toast('Gagal Menyimpan Profil', {
-          type: 'error',
-          sub: (err && err.message) || 'Terjadi kendala koneksi. Silakan coba klik Simpan lagi.',
-        });
-      }
-    });
-
     async function completeAuthenticatedCallback({ authUser, accessToken = '', cbUser = null, isGoogle = false, intentRole = '' }) {
       const uid = String((authUser && authUser.id) || (cbUser && cbUser.id) || '').trim();
       const cleanEmail = String((authUser && authUser.email) || (cbUser && cbUser.email) || '').trim().toLowerCase();
@@ -2406,9 +2095,48 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       }
 
       if (oauthCallbackSub) {
-        oauthCallbackSub.textContent = 'Memeriksa profil dan progres belajarmu di database EkoPuncak...';
+        oauthCallbackSub.textContent = 'Memeriksa profil dan progres belajar Anda di database EkoPuncak...';
       }
 
+      const fetchRes = EK.db && EK.db.auth && typeof EK.db.auth.fetchServerProfile === 'function'
+        ? await EK.db.auth.fetchServerProfile(uid)
+        : { ok: false, profile: null, error: 'Layanan profil server belum siap.' };
+
+      const h = poHelper();
+      const gate = h && typeof h.evaluateProfileGateResult === 'function'
+        ? h.evaluateProfileGateResult(fetchRes)
+        : (!fetchRes.ok
+            ? { status: 'error', needsOnboarding: false, profile: null, error: fetchRes.error }
+            : { status: 'complete', needsOnboarding: false, profile: fetchRes.profile, error: null });
+
+      // Network or server error: NEVER route legacy accounts to onboarding; show error + retry
+      if (gate.status === 'error') {
+        hideCallbackLoading();
+        renderAuthView({ instant: true });
+        if (EK.profileOnboardingGate && typeof EK.profileOnboardingGate.showError === 'function') {
+          EK.profileOnboardingGate.showError({
+            title: 'Gagal Memuat Profil',
+            message: gate.error || 'Koneksi ke server terganggu saat memeriksa profil. Periksa internet Anda lalu coba lagi.',
+            onRetry: async () => {
+              EK.profileOnboardingGate.close();
+              showCallbackLoading('Memeriksa Ulang Profil...', 'Menghubungkan ke server EkoPuncak...');
+              await completeAuthenticatedCallback({ authUser, accessToken, cbUser, isGoogle, intentRole });
+            },
+            onSignOut: async () => {
+              if (EK.db && EK.db.auth && typeof EK.db.auth.signOut === 'function') {
+                await EK.db.auth.signOut();
+              }
+              EK.profileOnboardingGate.close();
+              renderAuthView({ instant: true });
+            },
+          });
+        } else {
+          u.toast('Gagal Memuat Profil', { type: 'error', sub: gate.error || 'Periksa koneksi internet Anda lalu coba lagi.' });
+        }
+        return;
+      }
+
+      const p = gate.profile || null;
       let pulled = null;
       if (EK.db && EK.db.sync && typeof EK.db.sync.pullUser === 'function') {
         try {
@@ -2417,11 +2145,36 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           pulled = null;
         }
       }
-
-      const p = (pulled && pulled.profile) || null;
       const uss = (pulled && pulled.userSyncState) || null;
       const meta = (authUser && authUser.user_metadata) || {};
-      const dbRole = (p && p.role === 'teacher') ? 'teacher' : ((meta.role === 'teacher' && !isGoogle) ? 'teacher' : 'student');
+      const dbRole = p && p.role === 'teacher' ? 'teacher' : 'student';
+
+      // Profile loaded from server and needs mandatory onboarding completion
+      if (gate.status === 'needs_onboarding') {
+        if (EK.db && typeof EK.db.setSession === 'function') {
+          EK.db.setSession({
+            userId: uid,
+            email: cleanEmail,
+            name: (p && p.full_name) || (cbUser && cbUser.name) || meta.full_name || meta.name || 'Pendaki Baru',
+            mode: 'cloud',
+            accessToken,
+            profile: { ...(cbUser || {}), role: dbRole },
+            user: { ...(cbUser || {}), id: uid, email: cleanEmail, role: dbRole, profileCompleted: false },
+            profileIncomplete: true,
+          });
+        }
+        hideCallbackLoading();
+        renderAuthView({ instant: true });
+        openOAuthProfileModal({
+          authUser,
+          profile: p,
+          accessToken,
+          email: cleanEmail,
+          pulled,
+          isGoogle,
+        });
+        return;
+      }
 
       // Reject non-teacher accounts attempting Google login on the Teacher Portal
       if (isGoogle && (intentRole === 'teacher' || roleQuery === 'teacher') && dbRole !== 'teacher') {
@@ -2438,17 +2191,16 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         return;
       }
 
-      /* Akun Guru yang sudah terdaftar resmi di database -> langsung masuk Portal Guru */
       if (dbRole === 'teacher') {
         const teacherName = String((p && p.full_name) || meta.full_name || (cbUser && cbUser.name) || 'Guru Ekonomi').trim();
-        const teacherSchool = String((p && (p.school || p.school_name)) || meta.school || '').trim();
+        const teacherSchool = normSchoolInput((p && (p.school || p.school_name)) || meta.school || '');
         const teacherSessionUser = {
           ...(cbUser || {}),
           id: uid,
           email: cleanEmail,
           name: teacherName,
-          school: teacherSchool || 'SMA Indonesia',
-          schoolName: teacherSchool || 'SMA Indonesia',
+          school: teacherSchool,
+          schoolName: teacherSchool,
           role: 'teacher',
           nuptk: (p && p.nuptk) || meta.nuptk || '',
           nip: (p && p.nip) || meta.nip || '',
@@ -2459,6 +2211,8 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           avatarUrl: (p && p.avatar_url) || (cbUser && cbUser.avatarUrl) || '',
           avatarImage: (p && p.avatar_url) || (cbUser && cbUser.avatarImage) || '',
           avatarConfig: (p && p.avatar_config) || (cbUser && cbUser.avatarConfig) || null,
+          profileCompleted: true,
+          profile_completed: true,
         };
         if (EK.db && typeof EK.db.setSession === 'function') {
           EK.db.setSession({
@@ -2487,45 +2241,14 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         return;
       }
 
-      /* Evaluasi kelengkapan profil siswa (Asal Sekolah SMA/MA, Kelas 10/11/12, Target Belajar Harian) */
-      const check = EK.db && EK.db.auth && typeof EK.db.auth.evaluateProfileCompleteness === 'function'
-        ? EK.db.auth.evaluateProfileCompleteness({ profile: p, userSyncState: uss, authUser })
-        : { isComplete: false, school: '', grade: 0, dailyTarget: 200 };
-
-      if (!check.isComplete) {
-        /* Simpan sesi sementara dengan tanda profileIncomplete agar app.html tidak bisa diakses sebelum melengkapi profil */
-        if (EK.db && typeof EK.db.setSession === 'function') {
-          EK.db.setSession({
-            userId: uid,
-            email: cleanEmail,
-            name: (cbUser && cbUser.name) || meta.full_name || meta.name || 'Pendaki Baru',
-            mode: 'cloud',
-            accessToken,
-            profile: { ...(cbUser || {}), role: 'student' },
-            user: { ...(cbUser || {}), id: uid, email: cleanEmail, role: 'student' },
-            profileIncomplete: true,
-          });
-        }
-        hideCallbackLoading();
-        renderAuthView({ instant: true });
-        openOAuthProfileModal({
-          authUser,
-          accessToken,
-          email: cleanEmail,
-          pulled,
-          check,
-          isGoogle,
-        });
-        return;
-      }
-
-      // Profile complete — redirect straight into the app
+      // Complete student profile: enter Beranda directly
       const resolvedName = String(
         (p && p.full_name) || (uss && uss.full_name) || meta.full_name || meta.name || (cbUser && cbUser.name) || 'Pendaki'
       ).trim();
-      const resolvedSchool = check.school || String((p && p.school) || (uss && uss.school) || meta.school || 'SMA Indonesia').trim();
-      const resolvedGrade = [10, 11, 12].includes(check.grade) ? check.grade : 11;
-      const resolvedDailyTarget = Number(check.dailyTarget) || 200;
+      const resolvedSchool = normSchoolInput((p && (p.school || p.school_name)) || (uss && uss.school) || meta.school || '');
+      const resolvedGrade = [10, 11, 12].includes(Number(p && p.grade)) ? Number(p.grade) : 11;
+      const pPrefs = (p && p.preferences && typeof p.preferences === 'object') ? p.preferences : {};
+      const resolvedDailyTarget = Number(pPrefs.daily_xp_target || pPrefs.daily_target || meta.daily_target || 200) || 200;
       const existingAvatarUrl = String(
         (uss && uss.avatar_url) || (p && (p.avatar_url || p.avatar_image)) || ''
       ).trim();
@@ -2569,6 +2292,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         },
         role: 'student',
         profileCompleted: true,
+        profile_completed: true,
       };
 
       if (EK.db && typeof EK.db.setSession === 'function') {
@@ -2597,9 +2321,9 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
       const finalUser = (EK.store && EK.store.get ? EK.store.get().user : finalSessionUser) || finalSessionUser;
       if (EK.audio && typeof EK.audio.summit === 'function') EK.audio.summit();
-      u.toast(isGoogle ? `Selamat datang kembali, ${finalUser.name}!` : '🎉 Email Terverifikasi!', {
+      u.toast(isGoogle ? `Selamat datang kembali, ${finalUser.name}!` : 'Email Terverifikasi!', {
         type: 'success',
-        sub: isGoogle ? 'Masuk dengan Google berhasil. Progres pendakianmu siap dilanjutkan.' : 'Menyiapkan Ekspedisimu menuju Dashboard EkoPuncak...',
+        sub: isGoogle ? 'Masuk dengan Google berhasil. Progres pendakian siap dilanjutkan.' : 'Menyiapkan Dashboard EkoPuncak...',
       });
       launchSummitTransition(null, finalUser);
     }

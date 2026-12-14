@@ -1,9 +1,9 @@
 import './src/config/expo-runtime-shim';
 import 'react-native-gesture-handler';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { createNavigationContainerRef, DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -27,7 +27,9 @@ import { OnboardingProvider } from './src/context/OnboardingContext';
 import { MIN_TOUCH_TARGET, radius, shadows } from './src/theme/tokens';
 import {
   AdaptiveStudentTabBar,
+  AppButton,
   DashboardSkeleton,
+  ErrorState,
   setHapticPreferences,
   SkeletonBox,
   triggerHaptic,
@@ -38,7 +40,7 @@ import { AdaptiveGuideModal, StudentSetupModal } from './src/components/Onboardi
 import NewUserOnboardingModal from './src/components/NewUserOnboardingModal';
 import AvatarStudioModal from './src/components/AvatarStudioModal';
 import BrandLogo from './src/components/BrandLogo';
-import CompleteGoogleProfileModal from './src/components/CompleteGoogleProfileModal';
+import CompleteProfileScreen from './src/screens/CompleteProfileScreen';
 import { RankUpCelebrationModal } from './src/components/LeagueRankEmblem';
 import { WidgetPinPromptModal } from './src/components/WidgetShowcase';
 import {
@@ -376,6 +378,76 @@ function MainTabs() {
   );
 }
 
+function ProfileGateErrorScreen() {
+  const { theme } = useTheme();
+  const { profileError, retryProfileCheck, signOut } = useSyncState();
+  const [retrying, setRetrying] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
+    return () => {
+      try {
+        sub.remove();
+      } catch (e) {}
+    };
+  }, []);
+
+  const handleRetry = async () => {
+    if (retrying || signingOut) return;
+    setRetrying(true);
+    try {
+      await retryProfileCheck();
+    } finally {
+      setRetrying(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    if (retrying || signingOut) return;
+    setSigningOut(true);
+    try {
+      await signOut();
+    } finally {
+      setSigningOut(false);
+    }
+  };
+
+  return (
+    <SafeAreaView style={[styles.profileErrSafe, { backgroundColor: theme.bg }]} edges={['top', 'bottom']}>
+      <View style={styles.profileErrWrap}>
+        <View style={styles.bootBrandRow}>
+          <BrandLogo size="lg" onDark={theme.isDark} />
+        </View>
+        <ErrorState
+          title="Gagal Memuat Profil"
+          reason={
+            profileError?.message ||
+            'Koneksi ke server terganggu saat memeriksa profil. Periksa internet Anda lalu coba lagi.'
+          }
+          retryLabel="Coba Lagi"
+          onRetry={handleRetry}
+          retrying={retrying}
+          errorCode={profileError?.code || undefined}
+          noTranslate
+        />
+        <View style={styles.profileErrSignOutWrap}>
+          <AppButton
+            title="Keluar / Ganti Akun"
+            onPress={handleSignOut}
+            loading={signingOut}
+            disabled={retrying || signingOut}
+            variant="secondary"
+            leftIcon="log-out-outline"
+            fullWidth
+            noTranslate
+          />
+        </View>
+      </View>
+    </SafeAreaView>
+  );
+}
+
 function RootNavigator() {
   const {
     booting,
@@ -383,9 +455,10 @@ function RootNavigator() {
     leagueInfo,
     avatarStudioOpen,
     setAvatarStudioOpen,
+    authSession,
+    profileGateStatus,
+    profileError,
     pendingGoogleProfile,
-    completeGoogleStudentProfile,
-    cancelPendingGoogleProfile,
     updateProfile,
   } = useSyncState();
   const { theme, languageCode, setThemeMode, syncLanguageFromCloud, updateAccessibility, t } = useTheme();
@@ -435,10 +508,29 @@ function RootNavigator() {
     };
   }, []);
 
+  const hasActiveSession = Boolean(authSession?.userId);
+  const showProfileError =
+    hasActiveSession && (profileGateStatus === 'error' || Boolean(profileError));
+  const showCompleteProfile =
+    hasActiveSession &&
+    !showProfileError &&
+    (profileGateStatus === 'needs_onboarding' || Boolean(pendingGoogleProfile));
+  const showProfileLoading =
+    hasActiveSession &&
+    !showProfileError &&
+    !showCompleteProfile &&
+    profileGateStatus === 'loading' &&
+    !state?.user?.id;
+  const isMainSessionReady =
+    Boolean(state?.user?.id) &&
+    !showProfileError &&
+    !showCompleteProfile &&
+    !showProfileLoading;
+
   // Eksekusi deep link tertunda segera setelah sesi pengguna & NavigationContainer siap
   useEffect(() => {
     const queuedUrl = pendingDeepLinkUrlRef.current;
-    if (!queuedUrl || booting || !navReady || !state?.user?.id || !navigationRef.isReady()) {
+    if (!queuedUrl || booting || !navReady || !isMainSessionReady || !navigationRef.isReady()) {
       return;
     }
     if (state?.user?.role === 'teacher') {
@@ -452,7 +544,7 @@ function RootNavigator() {
     try {
       navigationRef.navigate(target.route, target.params);
     } catch (e) {}
-  }, [booting, navReady, pendingDeepLinkTick, state?.user?.id, state?.user?.role]);
+  }, [booting, isMainSessionReady, navReady, pendingDeepLinkTick, state?.user?.role]);
 
   const hideNativeSplashOnce = useCallback(() => {
     if (splashHiddenRef.current) return;
@@ -580,7 +672,7 @@ function RootNavigator() {
     [theme]
   );
 
-  if (booting) {
+  if (booting || showProfileLoading) {
     return (
       <View
         onLayout={hideNativeSplashOnce}
@@ -610,7 +702,19 @@ function RootNavigator() {
             contentStyle: { backgroundColor: theme.bg },
           }}
         >
-          {!state?.user?.id ? (
+          {showProfileError ? (
+            <Stack.Screen
+              name="ProfileGateError"
+              component={ProfileGateErrorScreen}
+              options={{ gestureEnabled: false, headerBackVisible: false }}
+            />
+          ) : showCompleteProfile ? (
+            <Stack.Screen
+              name="CompleteProfile"
+              component={CompleteProfileScreen}
+              options={{ gestureEnabled: false, headerBackVisible: false }}
+            />
+          ) : !isMainSessionReady ? (
             <>
               <Stack.Screen name="WelcomeOnboarding" component={WelcomeOnboardingScreen} />
               <Stack.Screen name="Auth" component={AuthScreen} />
@@ -650,16 +754,7 @@ function RootNavigator() {
         </Stack.Navigator>
       </NavigationContainer>
 
-      {!state?.user?.id && Boolean(pendingGoogleProfile) ? (
-        <CompleteGoogleProfileModal
-          visible={Boolean(pendingGoogleProfile)}
-          pendingProfile={pendingGoogleProfile}
-          onSubmit={completeGoogleStudentProfile}
-          onCancel={cancelPendingGoogleProfile}
-        />
-      ) : null}
-
-      {state?.user?.id && state?.user?.role !== 'teacher' ? (
+      {isMainSessionReady && state?.user?.role !== 'teacher' ? (
         <>
           <AvatarStudioModal
             visible={avatarStudioOpen}
@@ -682,7 +777,7 @@ function RootNavigator() {
         </>
       ) : null}
 
-      {state?.user?.id ? <AdaptiveGuideModal navigationRef={navigationRef} /> : null}
+      {isMainSessionReady ? <AdaptiveGuideModal navigationRef={navigationRef} /> : null}
     </View>
   );
 }
@@ -712,6 +807,20 @@ const styles = StyleSheet.create({
   bootBrandRow: {
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  profileErrSafe: {
+    flex: 1,
+  },
+  profileErrWrap: {
+    flex: 1,
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+    gap: 16,
+  },
+  profileErrSignOutWrap: {
+    width: '100%',
+    maxWidth: 320,
+    alignSelf: 'center',
   },
   tabBar: {
     height: 64,

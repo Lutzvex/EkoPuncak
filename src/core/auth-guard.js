@@ -47,11 +47,6 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         return null;
       }
 
-      if (sess.profileIncomplete === true && sess.user.role !== 'teacher') {
-        window.location.replace('login.html?complete_profile=1');
-        return null;
-      }
-
       if (EK.store && sess.user) {
         EK.store.hydrateFromSession(sess.user);
       }
@@ -61,8 +56,8 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     },
 
     /**
-     * Versi asinkron: memeriksa dulu apakah URL membawa token verifikasi email dari inbox.
-     * Jika ya, aktifkan sesi, lengkapi/sinkronkan profil, dan langsung lanjut ke Dashboard.
+     * Versi asinkron: memeriksa dulu apakah URL membawa token verifikasi/OAuth callback.
+     * Jika ya, aktifkan sesi lalu biarkan enforceProfileOnboardingGate() memverifikasi profil server.
      */
     async ensureSessionAsync() {
       const params = new URLSearchParams(window.location.search || '');
@@ -76,71 +71,20 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       if (EK.db && EK.db.auth && typeof EK.db.auth.hasUrlAuthCallback === 'function' && EK.db.auth.hasUrlAuthCallback()) {
         const cb = await EK.db.auth.consumeEmailConfirmCallback(window.location, { deferLocalSession: true });
         if (cb && cb.ok && cb.user) {
-          let pulled = null;
-          if (EK.db.sync && typeof EK.db.sync.pullUser === 'function') {
-            try {
-              pulled = await EK.db.sync.pullUser(cb.user.id, cb.user.email);
-            } catch (e) {}
-          }
-          const dbRole = (pulled && pulled.profile && pulled.profile.role === 'teacher') ? 'teacher' : 'student';
-          const check = typeof EK.db.auth.evaluateProfileCompleteness === 'function'
-            ? EK.db.auth.evaluateProfileCompleteness({
-                profile: pulled && pulled.profile,
-                userSyncState: pulled && pulled.userSyncState,
-                authUser: cb.authUser,
-              })
-            : { isComplete: true };
-
-          if (dbRole !== 'teacher' && !check.isComplete) {
-            if (typeof EK.db.setSession === 'function') {
-              EK.db.setSession({
+          const savedSess = typeof EK.db.setSession === 'function'
+            ? EK.db.setSession({
                 userId: cb.user.id,
                 email: cb.user.email,
                 name: cb.user.name,
                 mode: 'cloud',
                 accessToken: cb.accessToken || '',
                 profile: cb.profile || cb.user,
-                user: { ...cb.user, role: 'student' },
+                user: cb.user,
                 profileIncomplete: true,
-              });
-            }
-            window.location.replace('login.html?complete_profile=1');
-            return null;
-          }
-
-          const finalUserObj = {
-            ...cb.user,
-            role: dbRole,
-            ...(pulled && pulled.profile && pulled.profile.full_name ? { name: pulled.profile.full_name } : {}),
-            ...(check.school ? { school: check.school, schoolName: check.school } : {}),
-            ...([10, 11, 12].includes(check.grade) ? { grade: check.grade, kelas: check.grade } : {}),
-            ...(check.dailyTarget ? { dailyTarget: check.dailyTarget } : {}),
-            profileCompleted: true,
-          };
-          const savedSess = typeof EK.db.setSession === 'function'
-            ? EK.db.setSession({
-                userId: finalUserObj.id,
-                email: finalUserObj.email,
-                name: finalUserObj.name,
-                mode: 'cloud',
-                accessToken: cb.accessToken || '',
-                profile: finalUserObj,
-                user: finalUserObj,
-                profileIncomplete: false,
               })
             : cb.session;
-
-          if (EK.store) {
-            EK.store.hydrateFromSession(finalUserObj);
-            if (pulled && (pulled.profile || pulled.userSyncState) && typeof EK.store.hydrateFromCloud === 'function') {
-              EK.store.hydrateFromCloud(pulled);
-            } else if (typeof EK.db.sync.pushNow === 'function') {
-              await EK.db.sync.pushNow(EK.store.get());
-            }
-          }
-          const targetHash = dbRole === 'teacher' ? '#teacher-dashboard' : '#dashboard';
-          if (window.location.hash !== targetHash) {
-            window.location.hash = targetHash;
+          if (EK.store && cb.user) {
+            EK.store.hydrateFromSession(cb.user);
           }
           this.initialized = true;
           return savedSess || EK.db.getSession();
@@ -148,6 +92,154 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       }
 
       return this.ensureSession();
+    },
+
+    /**
+     * Gerbang wajib Lengkapi Profil saat boot app.html.
+     * Memuat profil aktual dari server terlebih dahulu:
+     * - Jika gagal karena jaringan: tampilkan state error + Coba Lagi (JANGAN arahkan ke onboarding).
+     * - Jika berhasil dan needsProfileOnboarding(profile) === true: tahan user di modal Lengkapi Profil Pendaki.
+     */
+    async enforceProfileOnboardingGate() {
+      const sess = EK.db ? EK.db.getSession() : null;
+      const uid = String((sess && sess.user && sess.user.id) || (sess && sess.userId) || '').trim();
+      if (!sess || !uid) return { ok: false, reason: 'NO_SESSION' };
+
+      const isPureLocal = Boolean(sess.mode === 'local' && !sess.accessToken);
+      if (isPureLocal) {
+        return { ok: true, localOnly: true };
+      }
+
+      const helper = EK.profileOnboarding || (EK.utils && EK.utils.profileOnboarding);
+      const gateUi = EK.profileOnboardingGate;
+      if (!helper || !gateUi || !(EK.db && EK.db.auth && typeof EK.db.auth.fetchServerProfile === 'function')) {
+        return { ok: true, skipped: true };
+      }
+
+      const runCheck = async (showSpinner) => {
+        if (showSpinner || sess.profileIncomplete === true) {
+          gateUi.showLoading({
+            title: 'Memeriksa Profil Akun...',
+            subtitle: 'Memuat data profil Anda dari server EkoPuncak.',
+          });
+        }
+
+        const fetchRes = await EK.db.auth.fetchServerProfile(uid);
+        const evalRes = helper.evaluateProfileGateResult(fetchRes);
+
+        if (evalRes.status === 'error') {
+          return new Promise((resolve) => {
+            gateUi.showError({
+              title: 'Gagal Memuat Profil',
+              message: evalRes.error || 'Koneksi ke server terganggu. Periksa internet Anda lalu coba lagi.',
+              onRetry: async () => {
+                const retryRes = await runCheck(true);
+                resolve(retryRes);
+              },
+              onSignOut: async () => {
+                await this.logout();
+                resolve({ ok: false, signedOut: true });
+              },
+            });
+          });
+        }
+
+        const serverProfile = evalRes.profile;
+        if (evalRes.status === 'complete' && serverProfile) {
+          gateUi.close();
+          const normSchool = helper.normalizeSchoolName(serverProfile.school || serverProfile.school_name || '');
+          const nextGrade = [10, 11, 12].includes(Number(serverProfile.grade))
+            ? Number(serverProfile.grade)
+            : (Number(sess.user && (sess.user.kelas || sess.user.grade)) || 11);
+          const nextUser = {
+            ...(sess.user || {}),
+            id: uid,
+            email: serverProfile.email || (sess.user && sess.user.email) || sess.email || '',
+            name: serverProfile.full_name || (sess.user && sess.user.name) || sess.name || 'Pendaki',
+            school: normSchool,
+            schoolName: normSchool,
+            grade: nextGrade,
+            kelas: nextGrade,
+            role: serverProfile.role === 'teacher' ? 'teacher' : 'student',
+            nuptk: serverProfile.nuptk || (sess.user && sess.user.nuptk) || '',
+            nip: serverProfile.nip || (sess.user && sess.user.nip) || '',
+            verificationStatus: serverProfile.verification_status || (sess.user && sess.user.verificationStatus) || 'pending',
+            verification_status: serverProfile.verification_status || (sess.user && sess.user.verificationStatus) || 'pending',
+            verificationMethod: serverProfile.verification_method !== undefined ? serverProfile.verification_method : (sess.user && sess.user.verificationMethod) || null,
+            verification_method: serverProfile.verification_method !== undefined ? serverProfile.verification_method : (sess.user && sess.user.verificationMethod) || null,
+            teacherAsnType: serverProfile.teacher_asn_type !== undefined ? serverProfile.teacher_asn_type : (sess.user && sess.user.teacherAsnType) || null,
+            teacher_asn_type: serverProfile.teacher_asn_type !== undefined ? serverProfile.teacher_asn_type : (sess.user && sess.user.teacherAsnType) || null,
+            profileCompleted: true,
+            profile_completed: true,
+          };
+          if (typeof EK.db.saveSession === 'function') {
+            EK.db.saveSession({
+              ...sess,
+              name: nextUser.name,
+              email: nextUser.email,
+              user: nextUser,
+              profile: nextUser,
+              profileIncomplete: false,
+            });
+          }
+          if (EK.store && typeof EK.store.hydrateFromSession === 'function') {
+            EK.store.hydrateFromSession(nextUser);
+          }
+          return { ok: true, profile: serverProfile, user: nextUser };
+        }
+
+        // Profil berhasil dimuat dan perlu dilengkapi -> tahan di modal wajib Lengkapi Profil Pendaki
+        if (typeof EK.db.saveSession === 'function') {
+          EK.db.saveSession({ ...sess, profileIncomplete: true });
+        }
+
+        let activeCloud = null;
+        if (typeof EK.db.auth.getActiveCloudUser === 'function') {
+          activeCloud = await EK.db.auth.getActiveCloudUser().catch(() => null);
+        }
+        let pulled = null;
+        if (EK.db.sync && typeof EK.db.sync.pullUser === 'function') {
+          pulled = await EK.db.sync.pullUser(uid, (sess.user && sess.user.email) || sess.email || '').catch(() => null);
+        }
+
+        const authUser = (activeCloud && activeCloud.authUser) || {
+          id: uid,
+          email: (sess.user && sess.user.email) || sess.email || '',
+          user_metadata: {
+            full_name: (sess.user && sess.user.name) || sess.name || '',
+            avatar_url: (sess.user && (sess.user.avatarUrl || sess.user.avatar_url)) || '',
+          },
+        };
+        const isGoogle = Boolean(activeCloud && Array.isArray(activeCloud.providers) && activeCloud.providers.includes('google'));
+
+        const modalRes = await gateUi.open({
+          authUser,
+          profile: serverProfile || (pulled && pulled.profile) || null,
+          accessToken: (activeCloud && activeCloud.accessToken) || sess.accessToken || '',
+          pulled,
+          isGoogle,
+          onSignOut: async () => {
+            await this.logout();
+          },
+        });
+
+        if (!modalRes || modalRes.signedOut) {
+          return { ok: false, signedOut: true };
+        }
+
+        if (modalRes.completed && modalRes.user) {
+          const isTeacher = modalRes.user.role === 'teacher';
+          const targetHash = isTeacher ? '#teacher-dashboard' : '#dashboard';
+          if (window.location.hash !== targetHash) {
+            window.location.hash = targetHash;
+          }
+          return { ok: true, profile: modalRes.profile, user: modalRes.user, justCompleted: true };
+        }
+
+        return { ok: false };
+      };
+
+      return runCheck(false);
     },
 
     // Background two-way sync with cloud storage
@@ -253,10 +345,17 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
                 ...(cp.teacher_asn_type !== undefined
                   ? { teacherAsnType: cp.teacher_asn_type, teacher_asn_type: cp.teacher_asn_type }
                   : {}),
+                ...(typeof cp.profile_completed === 'boolean'
+                  ? { profileCompleted: cp.profile_completed, profile_completed: cp.profile_completed }
+                  : {}),
+                ...([10, 11, 12].includes(Number(cp.grade))
+                  ? { grade: Number(cp.grade), kelas: Number(cp.grade) }
+                  : {}),
               };
               EK.db.saveSession({
                 ...sess,
                 ...(verifiedAuthEmail ? { email: verifiedAuthEmail } : {}),
+                ...(typeof cp.profile_completed === 'boolean' ? { profileIncomplete: !cp.profile_completed } : {}),
                 user: nextSessUser,
               });
             }

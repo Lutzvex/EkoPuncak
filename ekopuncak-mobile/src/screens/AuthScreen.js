@@ -29,6 +29,7 @@ import AvatarStudioModal from '../components/AvatarStudioModal';
 import { extractTeacherInitials } from '../components/TeacherAvatar';
 import SchoolPickerModal from '../components/SchoolPickerModal';
 import GoogleAuthButton, { OrDivider } from '../components/GoogleAuthButton';
+import { isValidSchoolName, normalizeSchoolName } from '../utils/profile-onboarding';
 import { ONBOARDING_DRAFT_KEY } from './WelcomeOnboardingScreen';
 import {
   checkTeacherIdentityAvailable,
@@ -323,11 +324,15 @@ export default function AuthScreen({ navigation, route }) {
       Alert.alert('Identitas Guru Tidak Valid', idCheck.error);
       return;
     }
-    if (!regSchool.trim()) {
+    const normalizedTeacherSchool = normalizeSchoolName(regSchool);
+    if (!isValidSchoolName(normalizedTeacherSchool)) {
       setRegErrorField('school');
       triggerShake();
-      Alert.alert('Lengkapi Nama Sekolah', 'Pilih atau ketik nama sekolah tempat mengajar.');
+      Alert.alert('Nama Sekolah Belum Valid', 'Pilih atau ketik nama sekolah SMA/MA/SMK yang valid (minimal 4 karakter).');
       return;
+    }
+    if (normalizedTeacherSchool !== regSchool) {
+      setRegSchool(normalizedTeacherSchool);
     }
     const emailCheck = classifyTeacherEmail(emailTrimmed);
     if (emailCheck.isStudentBelajarId) {
@@ -381,7 +386,7 @@ export default function AuthScreen({ navigation, route }) {
       name: regName.trim(),
       email: emailTrimmed,
       password: regPass,
-      school: regSchool.trim(),
+      school: normalizedTeacherSchool,
       grade: 11,
       dailyTarget: 200,
       role: 'teacher',
@@ -436,11 +441,15 @@ export default function AuthScreen({ navigation, route }) {
       Alert.alert('Lengkapi Nama', 'Nama lengkap siswa wajib diisi.');
       return;
     }
-    if (!regSchool.trim()) {
+    const normalizedStudentSchool = normalizeSchoolName(regSchool);
+    if (!isValidSchoolName(normalizedStudentSchool)) {
       setRegErrorField('school');
       triggerShake();
-      Alert.alert('Lengkapi Asal Sekolah', 'Pilih asal sekolah SMA / MA kamu terlebih dahulu.');
+      Alert.alert('Nama Sekolah Belum Valid', 'Pilih atau ketik nama sekolah SMA/MA/SMK yang valid (minimal 4 karakter).');
       return;
+    }
+    if (normalizedStudentSchool !== regSchool) {
+      setRegSchool(normalizedStudentSchool);
     }
     if (!emailValid) {
       setRegErrorField('email');
@@ -501,7 +510,7 @@ export default function AuthScreen({ navigation, route }) {
       name: regName.trim(),
       email: emailTrimmed,
       password: regPass,
-      school: regSchool.trim(),
+      school: normalizedStudentSchool,
       grade: regGrade,
       dailyTarget: regTarget,
       avatarConfig: regAvatarCfg,
@@ -1737,7 +1746,7 @@ export default function AuthScreen({ navigation, route }) {
       <SchoolPickerModal
         visible={schoolPickerOpen}
         selectedSchool={regSchool}
-        onSelect={(schoolName) => setRegSchool(schoolName)}
+        onSelect={(schoolName) => setRegSchool(normalizeSchoolName(schoolName))}
         onClose={() => setSchoolPickerOpen(false)}
         userEmail={regEmail}
       />

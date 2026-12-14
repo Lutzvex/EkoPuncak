@@ -294,7 +294,12 @@ window.EK = window.EkoPuncak;
       cleanPatch.full_name = String(patch.full_name ?? patch.name ?? '').trim();
     }
     if (patch.school !== undefined || patch.school_name !== undefined) {
-      cleanPatch.school = String(patch.school ?? patch.school_name ?? '').trim();
+      const rawSch = String(patch.school ?? patch.school_name ?? '').trim();
+      const po = EK.profileOnboarding || (EK.utils && EK.utils.profileOnboarding);
+      cleanPatch.school = po && typeof po.normalizeSchoolName === 'function' ? po.normalizeSchoolName(rawSch) : rawSch;
+    }
+    if (patch.profile_completed === true || patch.profileCompleted === true) {
+      cleanPatch.profile_completed = true;
     }
     if (patch.grade !== undefined) {
       const g = Number(patch.grade);

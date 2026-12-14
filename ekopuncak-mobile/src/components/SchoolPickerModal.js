@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
   Modal,
@@ -13,6 +13,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { T, useLiveTranslator } from '../i18n/LiveTranslatorContext';
+import {
+  fetchSchoolSuggestionsMobile,
+  isValidSchoolName,
+  normalizeSchoolName,
+} from '../config/supabase-mobile';
 import {
   formatSchoolLocation,
   loadCustomSchools,
@@ -34,32 +39,86 @@ export default function SchoolPickerModal({
   const bottomPad = Math.max(insets.bottom, 16);
   const [query, setQuery] = useState('');
   const [readyVersion, setReadyVersion] = useState(0);
+  const [rpcSchools, setRpcSchools] = useState([]);
+  const rpcSeqRef = useRef(0);
 
   useEffect(() => {
     if (!visible) return;
     setQuery('');
+    setRpcSchools([]);
     loadCustomSchools().then(() => setReadyVersion((v) => v + 1));
     syncSchoolsFromCloud().then((n) => {
       if (n > 0) setReadyVersion((v) => v + 1);
     });
   }, [visible]);
 
+  useEffect(() => {
+    if (!visible) return undefined;
+    const seq = ++rpcSeqRef.current;
+    const timer = setTimeout(() => {
+      fetchSchoolSuggestionsMobile(query, 10)
+        .then((res) => {
+          if (seq !== rpcSeqRef.current) return;
+          if (res?.ok && Array.isArray(res.schools)) {
+            setRpcSchools(res.schools);
+          }
+        })
+        .catch(() => {});
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [visible, query]);
+
   const searchResult = useMemo(() => {
-    return searchSchools(query, { limit: 60, popularLimit: 50 });
-  }, [query, readyVersion]);
+    const localRes = searchSchools(query, { limit: 60, popularLimit: 50 });
+    const seen = new Set();
+    const merged = [];
+
+    rpcSchools.forEach((rawName) => {
+      const cleanName = normalizeSchoolName(rawName);
+      if (!isValidSchoolName(cleanName)) return;
+      const key = cleanName.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      merged.push({
+        key: `rpc:${key}`,
+        name: cleanName,
+        province: 'EkoPuncak',
+        city: '',
+        cityLabel: 'Terdaftar di EkoPuncak',
+        fromRpc: true,
+      });
+    });
+
+    (localRes.results || []).forEach((item) => {
+      const key = String(item.name || '').trim().toLowerCase();
+      if (!key || seen.has(key)) return;
+      seen.add(key);
+      merged.push(item);
+    });
+
+    const normalizedTyped = normalizeSchoolName(query);
+    const exactInMerged = merged.some(
+      (it) => String(it.name || '').trim().toLowerCase() === normalizedTyped.toLowerCase()
+    );
+    return {
+      results: merged,
+      exact: Boolean(localRes.exact || exactInMerged),
+      normalizedTyped,
+    };
+  }, [query, readyVersion, rpcSchools]);
 
   const showCustomAdd =
-    query.trim().length >= 6 && !searchResult.exact;
+    isValidSchoolName(searchResult.normalizedTyped) && !searchResult.exact;
 
   const handleChoose = (item) => {
-    onSelect?.(item.name, item);
+    const normalized = normalizeSchoolName(item.name);
+    onSelect?.(normalized, { ...item, name: normalized });
     onClose?.();
   };
 
   const handleUseCustom = () => {
-    const clean = query.trim().replace(/\s+/g, ' ');
-    if (clean.length < 6) return;
-    // Simpan hanya ke profil akun user tanpa menulis ke tabel master sekolah global
+    const clean = normalizeSchoolName(query);
+    if (!isValidSchoolName(clean)) return;
     onSelect?.(clean, { name: clean, province: '', city: '', custom: true });
     onClose?.();
   };
@@ -120,7 +179,7 @@ export default function SchoolPickerModal({
                   <Ionicons name="checkmark-circle" size={22} color={COLORS.green} />
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.customTitle, { color: theme.accentDark }]}>
-                      Gunakan nama sekolah: &ldquo;{query.trim()}&rdquo;
+                      Gunakan nama sekolah: &ldquo;{searchResult.normalizedTyped}&rdquo;
                     </Text>
                     <T style={[styles.customSub, { color: theme.muted }]}>
                       Disimpan pada profil akun Anda
@@ -153,11 +212,13 @@ export default function SchoolPickerModal({
                       {item.name}
                     </Text>
                     <Text style={[styles.schoolLoc, { color: theme.muted }]} numberOfLines={1}>
-                      {formatSchoolLocation(item)}
+                      {item.fromRpc ? 'Terdaftar di EkoPuncak' : formatSchoolLocation(item)}
                     </Text>
                   </View>
                   <View style={[styles.provBadge, { backgroundColor: theme.elevated, borderColor: theme.border }]}>
-                    <Text style={[styles.provText, { color: theme.textSecondary }]}>{shortProvince(item.province)}</Text>
+                    <Text style={[styles.provText, { color: theme.textSecondary }]}>
+                      {item.fromRpc ? 'Terdaftar' : shortProvince(item.province)}
+                    </Text>
                   </View>
                 </TouchableOpacity>
               );

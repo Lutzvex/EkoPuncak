@@ -1,24 +1,25 @@
 // Pure OAuth & Profile Completeness Helpers (shared by supabase-mobile.js, SyncStateContext.js, and unit tests)
+import {
+  VALID_GRADES,
+  evaluateProfileGateResult,
+  fetchSchoolSuggestions,
+  isValidSchoolName,
+  isValidStudentGrade,
+  needsProfileOnboarding,
+  normalizeSchoolName,
+} from './profile-onboarding';
+
+export {
+  VALID_GRADES,
+  evaluateProfileGateResult,
+  fetchSchoolSuggestions,
+  isValidSchoolName,
+  isValidStudentGrade,
+  needsProfileOnboarding,
+  normalizeSchoolName,
+};
 
 export const GOOGLE_OAUTH_REDIRECT_URL = 'ekopuncak://auth-callback';
-
-const GENERIC_SCHOOL_PLACEHOLDERS = new Set([
-  '',
-  '-',
-  'sma indonesia',
-  'belum diatur',
-  'n/a',
-  'na',
-  'none',
-  'null',
-  'undefined',
-]);
-
-export function isValidSchoolName(schoolVal) {
-  const clean = String(schoolVal || '').trim();
-  if (clean.length < 2) return false;
-  return !GENERIC_SCHOOL_PLACEHOLDERS.has(clean.toLowerCase());
-}
 
 export function extractUserProviders(authUser) {
   const providers = new Set();
@@ -140,14 +141,15 @@ export function parseAuthCallbackUrl(rawUrl) {
  * - Akun Siswa lama (termasuk akun Email+Password dengan Gmail sama) yang punya sekolah valid & kelas 10/11/12 -> isComplete: true.
  */
 export function evaluateProfileCompleteness({ profile = null, userSyncState = null, authUser = null } = {}) {
+  const p = profile && typeof profile === 'object' ? profile : null;
   const meta = authUser?.user_metadata || {};
   const profPrefs =
-    profile?.preferences && typeof profile.preferences === 'object'
-      ? profile.preferences
+    p?.preferences && typeof p.preferences === 'object'
+      ? p.preferences
       : {};
   const profLegacyPrefs =
-    profile?.prefs_json && typeof profile.prefs_json === 'object'
-      ? profile.prefs_json
+    p?.prefs_json && typeof p.prefs_json === 'object'
+      ? p.prefs_json
       : {};
   const ussPrefs =
     userSyncState?.preferences && typeof userSyncState.preferences === 'object'
@@ -155,37 +157,15 @@ export function evaluateProfileCompleteness({ profile = null, userSyncState = nu
       : {};
 
   const role =
-    profile?.role === 'teacher' || meta.role === 'teacher'
+    p?.role === 'teacher' || (!p && meta.role === 'teacher')
       ? 'teacher'
       : 'student';
 
-  if (role === 'teacher') {
-    return {
-      isComplete: true,
-      isTeacher: true,
-      role: 'teacher',
-      school: String(profile?.school || meta.school || meta.school_name || '').trim(),
-      grade: Number(profile?.grade || meta.grade || meta.grade_level) || 11,
-      dailyTarget: 200,
-      missingFields: [],
-    };
-  }
-
-  const schoolCandidates = [
-    profile?.school,
-    userSyncState?.school,
-    meta.school,
-    meta.school_name,
-  ];
-  const validSchool = schoolCandidates.find((s) => isValidSchoolName(s)) || '';
+  const rawSchool = p?.school || p?.school_name || userSyncState?.school || meta.school || meta.school_name || '';
+  const validSchool = isValidSchoolName(rawSchool) ? normalizeSchoolName(rawSchool) : '';
   const hasValidSchool = Boolean(validSchool);
 
-  const gradeCandidates = [
-    userSyncState?.grade,
-    profile?.grade,
-    meta.grade,
-    meta.grade_level,
-  ];
+  const gradeCandidates = [p?.grade, userSyncState?.grade, meta.grade, meta.grade_level];
   const resolvedGrade =
     gradeCandidates.map((g) => Number(g)).find((g) => [10, 11, 12].includes(g)) || null;
   const hasValidGrade = resolvedGrade !== null;
@@ -209,49 +189,21 @@ export function evaluateProfileCompleteness({ profile = null, userSyncState = nu
   const resolvedDailyTarget =
     targetCandidates
       .map((v) => Number(v))
-      .find((n) => Number.isFinite(n) && n >= 50 && n <= 2000) || null;
-  const hasExplicitDailyTarget = resolvedDailyTarget !== null;
+      .find((n) => Number.isFinite(n) && n >= 50 && n <= 2000) || 200;
 
-  const explicitProfileCompleted = Boolean(
-    profPrefs.profile_completed ||
-      ussPrefs.profile_completed ||
-      meta.profile_completed
-  );
-
-  const hasExistingSyncOrProgress = Boolean(
-    (userSyncState && (userSyncState.user_id || userSyncState.id)) ||
-      Number(profile?.xp_total || profile?.xp || 0) > 0 ||
-      Number(profile?.streak_days || 0) > 0
-  );
-
-  const providers = extractUserProviders(authUser);
-  const hasEmailIdentity = providers.includes('email');
-
-  const isComplete = Boolean(
-    hasValidSchool &&
-      hasValidGrade &&
-      (hasExplicitDailyTarget ||
-        explicitProfileCompleted ||
-        hasExistingSyncOrProgress ||
-        hasEmailIdentity)
-  );
-
+  const needsOnboarding = needsProfileOnboarding(p);
   const missingFields = [];
   if (!hasValidSchool) missingFields.push('school');
-  if (!hasValidGrade || (!hasValidSchool && !explicitProfileCompleted && !hasExistingSyncOrProgress)) {
-    missingFields.push('grade');
-  }
-  if (!hasExplicitDailyTarget && !explicitProfileCompleted && !hasExistingSyncOrProgress && !hasEmailIdentity) {
-    missingFields.push('dailyTarget');
-  }
+  if (role !== 'teacher' && !hasValidGrade) missingFields.push('grade');
+  if (!p || p.profile_completed !== true) missingFields.push('profile_completed');
 
   return {
-    isComplete,
-    isTeacher: false,
-    role: 'student',
-    school: String(validSchool || '').trim(),
-    grade: resolvedGrade || 11,
-    dailyTarget: resolvedDailyTarget || 200,
+    isComplete: !needsOnboarding,
+    isTeacher: role === 'teacher',
+    role,
+    school: validSchool,
+    grade: role === 'teacher' ? 11 : (resolvedGrade || 0),
+    dailyTarget: resolvedDailyTarget,
     missingFields: Array.from(new Set(missingFields)),
   };
 }
