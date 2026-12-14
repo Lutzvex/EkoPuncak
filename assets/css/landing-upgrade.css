@@ -1438,20 +1438,20 @@ html.dark .lp-ic-moon {
 .lp-laptop-lid {
   position: relative;
   z-index: 2;
-  width: 89%;
+  width: 92%;
   background: var(--lp-device-bezel);
-  border: 1.5px solid var(--lp-device-rim);
+  border: 1px solid var(--lp-device-rim);
   border-bottom: 0;
-  border-radius: 16px 16px 3px 3px;
-  padding: 9px 9px 11px;
+  border-radius: 13px 13px 3px 3px;
+  padding: 5px 5px 6px;
   box-shadow: var(--lp-shadow-device);
 }
 
 .lp-laptop-screen {
   position: relative;
   width: 100%;
-  aspect-ratio: 16 / 10;
-  border-radius: 7px 7px 2px 2px;
+  aspect-ratio: 16 / 9.5;
+  border-radius: 8px 8px 2px 2px;
   overflow: hidden;
   background: #111315;
   display: flex;
@@ -1460,8 +1460,8 @@ html.dark .lp-ic-moon {
 
 .lp-laptop-menubar {
   position: relative;
-  height: 9.2%;
-  min-height: 13px;
+  height: 5.4%;
+  min-height: 10px;
   background: #111315;
   display: flex;
   align-items: center;
@@ -1470,12 +1470,12 @@ html.dark .lp-ic-moon {
 }
 
 .lp-laptop-camera {
-  width: 15%;
-  min-width: 36px;
-  max-width: 72px;
+  width: 13%;
+  min-width: 32px;
+  max-width: 60px;
   height: 100%;
   background: #0B0D0F;
-  border-radius: 0 0 6px 6px;
+  border-radius: 0 0 5px 5px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1483,14 +1483,15 @@ html.dark .lp-ic-moon {
 
 .lp-laptop-camera::after {
   content: '';
-  width: 5px;
-  height: 5px;
+  width: 4px;
+  height: 4px;
   border-radius: 50%;
   background: #2A323B;
   border: 1px solid #45505C;
 }
 
 .lp-laptop-viewport {
+  position: relative;
   flex: 1 1 auto;
   min-height: 0;
   width: 100%;
@@ -1502,7 +1503,7 @@ html.dark .lp-ic-moon {
   position: relative;
   z-index: 3;
   width: 100%;
-  height: 15px;
+  height: 12px;
   background: linear-gradient(
     180deg,
     var(--lp-laptop-deck-top) 0%,
@@ -1545,23 +1546,23 @@ html.dark .lp-laptop-base {
   position: relative;
   width: 100%;
   background: var(--lp-device-bezel);
-  border: 2px solid var(--lp-device-rim);
-  border-radius: 28px;
-  padding: 6px;
+  border: 1.5px solid var(--lp-device-rim);
+  border-radius: 24px;
+  padding: 4px;
   box-shadow: var(--lp-shadow-device-front);
 }
 
 .lp-phone-island {
   position: absolute;
-  top: 6px;
+  top: 4px;
   left: 50%;
   transform: translateX(-50%);
-  width: 28%;
-  min-width: 34px;
-  max-width: 58px;
-  height: 8px;
+  width: 24%;
+  min-width: 28px;
+  max-width: 48px;
+  height: 6px;
   background: var(--lp-device-bezel);
-  border-radius: 0 0 7px 7px;
+  border-radius: 0 0 6px 6px;
   z-index: 3;
   display: flex;
   align-items: center;
@@ -1570,8 +1571,8 @@ html.dark .lp-laptop-base {
 
 .lp-phone-island::after {
   content: '';
-  width: 4px;
-  height: 4px;
+  width: 3.5px;
+  height: 3.5px;
   border-radius: 50%;
   background: #2A323B;
 }
@@ -1580,7 +1581,7 @@ html.dark .lp-laptop-base {
   position: relative;
   width: 100%;
   aspect-ratio: 476 / 983;
-  border-radius: 22px;
+  border-radius: 20px;
   overflow: hidden;
   background: #FFFFFF;
 }
@@ -1591,6 +1592,17 @@ html.dark .lp-laptop-base {
   height: 100%;
   object-fit: cover;
   object-position: top center;
+  transition: opacity 220ms var(--lp-ease-apple);
+}
+
+.lp-device-screen-img.is-swapping {
+  opacity: 0.22;
+}
+
+.lp-device-screen-img.is-teacher-preview {
+  object-fit: contain;
+  object-position: top center;
+  background: #FFFFFF;
 }
 
 /* Spotlight 3: Apple-Style Hardware Accordion Showcase */
@@ -1698,11 +1710,11 @@ html.dark .lp-laptop-base {
 .lp-hardware-duo {
   position: relative;
   width: 100%;
-  padding: 10px 0 26px;
+  padding: 8px 0 42px;
 }
 
 .lp-sync-laptop {
-  width: 86%;
+  width: 88%;
   margin-left: auto;
   position: relative;
   z-index: 2;
@@ -1712,11 +1724,11 @@ html.dark .lp-laptop-base {
 
 .lp-sync-phone {
   position: absolute;
-  left: 0;
-  bottom: 0;
-  width: 29.5%;
-  min-width: 112px;
-  max-width: 168px;
+  left: -14px;
+  bottom: -4px;
+  width: 26%;
+  min-width: 104px;
+  max-width: 150px;
   z-index: 4;
   transition: transform 420ms var(--lp-ease-apple), opacity 340ms var(--lp-ease-apple);
 }
@@ -1730,11 +1742,11 @@ html.dark .lp-laptop-base {
 }
 
 .lp-sync-stage[data-sync-view="dashboard"] .lp-sync-laptop {
-  transform: translate3d(-3.6%, 4px, 0) scale(1.09);
+  transform: translate3d(-3%, 4px, 0) scale(1.07);
 }
 
 .lp-sync-stage[data-sync-view="teacher"] .lp-sync-laptop {
-  transform: translate3d(-1.6%, -4px, 0) scale(1.13);
+  transform: translate3d(-2%, -2px, 0) scale(1.10);
 }
 
 /* ==========================================================================
@@ -2158,16 +2170,17 @@ html.dark .lp-laptop-base {
 }
 
 .lp-dl-phone .lp-phone-body {
-  border-radius: 32px;
-  padding: 7px;
+  border-radius: 28px;
+  padding: 5px;
 }
 
 .lp-dl-phone .lp-phone-island {
-  top: 7px;
+  top: 5px;
+  height: 7px;
 }
 
 .lp-dl-phone .lp-phone-screen {
-  border-radius: 25px;
+  border-radius: 23px;
 }
 
 /* Tab 1: Android APK -> 1 Upright Centered Smartphone */
@@ -2201,14 +2214,14 @@ html.dark .lp-laptop-base {
 /* Tab 3: Web & iPhone/iPad -> Smartphone Front-Left + Laptop Back-Right Duo */
 .lp-dl-layout[data-active-platform="web"] .lp-dl-laptop {
   opacity: 1;
-  transform: translate3d(0, calc(-50% - 8px), 0) scale(0.86);
+  transform: translate3d(6px, calc(-50% - 14px), 0) scale(0.89);
   pointer-events: auto;
 }
 
 .lp-dl-layout[data-active-platform="web"] .lp-dl-phone {
   left: 0;
   opacity: 1;
-  transform: translate3d(0, -6px, 0) scale(0.82);
+  transform: translate3d(-12px, 10px, 0) scale(0.76);
   pointer-events: auto;
 }
 
@@ -2957,6 +2970,10 @@ html.dark .lp-laptop-base {
     margin-inline: auto;
   }
 
+  .lp-sync-phone {
+    left: -6px;
+  }
+
   .lp-tier-rail {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
@@ -3143,38 +3160,40 @@ html.dark .lp-laptop-base {
   }
 
   .lp-hardware-duo {
-    padding: 4px 0 18px;
+    padding: 4px 0 28px;
   }
 
   .lp-sync-phone {
-    width: 31%;
-    min-width: 96px;
-    max-width: 128px;
+    left: -4px;
+    bottom: -2px;
+    width: 27%;
+    min-width: 86px;
+    max-width: 114px;
   }
 
   .lp-sync-phone .lp-phone-body {
-    border-radius: 20px;
-    padding: 4px;
+    border-radius: 17px;
+    padding: 3px;
   }
 
   .lp-sync-phone .lp-phone-island {
-    top: 4px;
-    height: 6px;
-    min-width: 28px;
+    top: 3px;
+    height: 5px;
+    min-width: 24px;
   }
 
   .lp-sync-phone .lp-phone-screen {
-    border-radius: 16px;
+    border-radius: 14px;
   }
 
   .lp-laptop-lid {
-    padding: 6px 6px 8px;
-    border-radius: 12px 12px 2px 2px;
+    padding: 4px 4px 5px;
+    border-radius: 10px 10px 2px 2px;
   }
 
   .lp-laptop-base {
-    height: 11px;
-    border-radius: 2px 2px 9px 9px;
+    height: 9px;
+    border-radius: 2px 2px 8px 8px;
   }
 
   /* Mobile Swipe Rail for 7 Kasta Liga (0 page horizontal overflow!) */
@@ -3227,22 +3246,26 @@ html.dark .lp-laptop-base {
   }
 
   .lp-dl-phone .lp-phone-body {
-    border-radius: 24px;
-    padding: 5px;
+    border-radius: 22px;
+    padding: 4px;
   }
 
   .lp-dl-phone .lp-phone-island {
-    top: 5px;
-    height: 6px;
-    min-width: 28px;
+    top: 4px;
+    height: 5px;
+    min-width: 24px;
   }
 
   .lp-dl-phone .lp-phone-screen {
-    border-radius: 19px;
+    border-radius: 18px;
+  }
+
+  .lp-dl-layout[data-active-platform="web"] .lp-dl-laptop {
+    transform: translate3d(4px, calc(-50% - 10px), 0) scale(0.88);
   }
 
   .lp-dl-layout[data-active-platform="web"] .lp-dl-phone {
-    transform: translate3d(0, -4px, 0) scale(0.74);
+    transform: translate3d(-4px, 8px, 0) scale(0.70);
   }
 
   /* Deep Forest CTA Panel Mobile Reflow */

@@ -889,8 +889,99 @@
     const triggers = Array.from(accordion.querySelectorAll('.lp-sync-trigger[data-sync-target]'));
     if (!triggers.length) return;
 
+    const laptopImg = document.getElementById('lpSyncLaptopImg');
+    const SCREENS = Object.freeze({
+      desktop: {
+        src: (laptopImg && laptopImg.getAttribute('data-desktop-src')) || 'assets/mascot/landing/preview-desktop.webp?v=1.6.7-4',
+        alt:
+          (laptopImg && laptopImg.getAttribute('data-desktop-alt')) ||
+          'Tampilan nyata dasbor EkoPuncak di laptop menampilkan progres Kelas 12, target harian, dan kode rombel Mode Guru',
+        w: '1024',
+        h: '575',
+      },
+      teacher: {
+        src: (laptopImg && laptopImg.getAttribute('data-teacher-src')) || 'assets/mascot/landing/preview-teacher.webp?v=1.6.7-4',
+        alt:
+          (laptopImg && laptopImg.getAttribute('data-teacher-alt')) ||
+          'Tampilan asli Dasbor dan Analitik Kelas Portal Guru EkoPuncak',
+        w: '1024',
+        h: '503',
+      },
+    });
+
+    let teacherPreloaded = false;
+    let currentScreenMode = 'desktop';
+    let swapTimer = null;
+    let swapToken = 0;
+
+    function preloadTeacherPreview() {
+      if (teacherPreloaded) return;
+      teacherPreloaded = true;
+      const im = new Image();
+      im.src = SCREENS.teacher.src;
+    }
+
+    function applyScreenAsset(mode) {
+      if (!laptopImg) return;
+      const next = SCREENS[mode] || SCREENS.desktop;
+      laptopImg.setAttribute('src', next.src);
+      laptopImg.setAttribute('alt', next.alt);
+      laptopImg.setAttribute('width', next.w);
+      laptopImg.setAttribute('height', next.h);
+      laptopImg.classList.toggle('is-teacher-preview', mode === 'teacher');
+    }
+
+    function syncLaptopScreen(targetKey) {
+      if (!laptopImg) return;
+      const nextMode = targetKey === 'teacher' ? 'teacher' : 'desktop';
+      if (nextMode === 'teacher') preloadTeacherPreview();
+      if (nextMode === currentScreenMode) return;
+
+      currentScreenMode = nextMode;
+      swapToken += 1;
+      const token = swapToken;
+      if (swapTimer) {
+        clearTimeout(swapTimer);
+        swapTimer = null;
+      }
+
+      if (prefersReducedMotion()) {
+        laptopImg.classList.remove('is-swapping');
+        applyScreenAsset(nextMode);
+        return;
+      }
+
+      laptopImg.classList.add('is-swapping');
+      swapTimer = setTimeout(() => {
+        swapTimer = null;
+        if (token !== swapToken) return;
+
+        const reveal = () => {
+          if (token !== swapToken) return;
+          requestAnimationFrame(() => {
+            if (token === swapToken) laptopImg.classList.remove('is-swapping');
+          });
+        };
+
+        applyScreenAsset(nextMode);
+        if (laptopImg.complete && laptopImg.naturalWidth > 0) {
+          reveal();
+        } else {
+          laptopImg.addEventListener('load', reveal, { once: true });
+          laptopImg.addEventListener('error', reveal, { once: true });
+        }
+      }, 140);
+    }
+
+    if (typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(preloadTeacherPreview, { timeout: 2200 });
+    } else {
+      setTimeout(preloadTeacherPreview, 1200);
+    }
+
     function activateView(targetKey, focusTrigger) {
       stage.setAttribute('data-sync-view', targetKey);
+      syncLaptopScreen(targetKey);
       triggers.forEach((btn) => {
         const item = btn.closest('.lp-sync-item');
         const isMatch = btn.getAttribute('data-sync-target') === targetKey;
@@ -901,6 +992,9 @@
     }
 
     triggers.forEach((btn, idx) => {
+      btn.addEventListener('pointerenter', preloadTeacherPreview, { once: true });
+      btn.addEventListener('focus', preloadTeacherPreview, { once: true });
+
       btn.addEventListener('click', () => {
         const key = btn.getAttribute('data-sync-target') || 'sync';
         activateView(key, false);
@@ -924,6 +1018,8 @@
         }
       });
     });
+
+    syncLaptopScreen(stage.getAttribute('data-sync-view') || 'sync');
   }
 
   // --------------------------------------------------------------------------
