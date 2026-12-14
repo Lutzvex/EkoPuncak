@@ -1456,6 +1456,7 @@ html.dark .lp-ic-moon {
   background: #111315;
   display: flex;
   flex-direction: column;
+  transition: aspect-ratio 340ms var(--lp-ease-apple);
 }
 
 .lp-laptop-menubar {
@@ -1497,6 +1498,7 @@ html.dark .lp-ic-moon {
   width: 100%;
   overflow: hidden;
   background: #FFFFFF;
+  transition: background-color 220ms var(--lp-ease-apple);
 }
 
 .lp-laptop-base {
@@ -1602,7 +1604,7 @@ html.dark .lp-laptop-base {
 .lp-device-screen-img.is-teacher-preview {
   object-fit: contain;
   object-position: top center;
-  background: #FFFFFF;
+  background-color: #F5F7FB;
 }
 
 /* Spotlight 3: Apple-Style Hardware Accordion Showcase */
@@ -1658,6 +1660,9 @@ html.dark .lp-laptop-base {
   line-height: 1.3;
   color: var(--lp-ink-muted);
   transition: color 180ms var(--lp-ease-apple);
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .lp-sync-trigger:hover,
@@ -1747,6 +1752,14 @@ html.dark .lp-laptop-base {
 
 .lp-sync-stage[data-sync-view="teacher"] .lp-sync-laptop {
   transform: translate3d(-2%, -2px, 0) scale(1.10);
+}
+
+.lp-sync-stage[data-sync-view="teacher"] .lp-sync-laptop .lp-laptop-screen {
+  aspect-ratio: 16 / 8.6;
+}
+
+.lp-sync-stage[data-sync-view="teacher"] .lp-sync-laptop .lp-laptop-viewport {
+  background-color: #F5F7FB;
 }
 
 /* ==========================================================================
@@ -2269,6 +2282,9 @@ html.dark .lp-laptop-base {
   color: var(--lp-ink-muted);
   text-align: center;
   transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .lp-dl-tab:hover {
@@ -2372,6 +2388,9 @@ html.dark .lp-laptop-base {
   gap: 16px;
   text-align: left;
   color: var(--lp-ink);
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .lp-install-help-trigger:hover .lp-install-help-title {
@@ -2507,6 +2526,9 @@ html.dark .lp-laptop-base {
   font-size: 18px;
   font-weight: 600;
   color: var(--lp-ink);
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .lp-faq-trigger:hover {
@@ -2974,13 +2996,36 @@ html.dark .lp-laptop-base {
     left: -6px;
   }
 
-  .lp-tier-rail {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
   .lp-dl-layout {
     grid-template-columns: 1fr;
     gap: 32px;
+  }
+
+  .lp-dl-visual {
+    order: -1;
+  }
+
+  .lp-dl-panel {
+    order: 0;
+    width: 100%;
+  }
+
+  .lp-dl-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .lp-dl-tab {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    min-height: 44px;
+    white-space: normal;
+    line-height: 1.2;
+    text-align: center;
+    overflow-wrap: break-word;
   }
 
   .lp-cta-panel {
@@ -2995,6 +3040,24 @@ html.dark .lp-laptop-base {
 
   .lp-footer-col-brand {
     grid-column: span 2;
+  }
+}
+
+@media (min-width: 769px) and (max-width: 1024px) {
+  .lp-tier-rail {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+  }
+
+  .lp-tier-card {
+    flex: 0 0 calc(25% - 12px);
+  }
+
+  .lp-dl-panel {
+    max-width: 640px;
+    margin-inline: auto;
   }
 }
 
@@ -3047,17 +3110,10 @@ html.dark .lp-laptop-base {
 
   .lp-hero-stage {
     grid-template-columns: 1fr;
-    gap: 14px;
+    gap: 0;
   }
 
-  /* Compact horizontal 3-node rail on Mobile so Quiz Card stays high above fold */
   .lp-hero-rail {
-    flex-direction: row;
-    justify-content: space-between;
-    padding: 12px 16px;
-  }
-
-  .lp-rail-svg {
     display: none;
   }
 
@@ -3216,19 +3272,14 @@ html.dark .lp-laptop-base {
     padding: 20px 16px;
   }
 
-  /* Hub Unduh Mobile: installer tabs above visual preview for instant tap access */
+  /* Hub Unduh Mobile: device preview above single-row 3 tabs */
   .lp-dl-layout {
     margin-top: 30px;
     gap: 24px;
   }
 
   .lp-dl-panel {
-    order: -1;
     padding: 20px 18px;
-  }
-
-  .lp-dl-tabs {
-    grid-template-columns: 1fr;
   }
 
   .lp-dl-spec-row {
@@ -3336,6 +3387,19 @@ html.dark .lp-laptop-base {
   .lp-footer-actions .lp-btn-ghost,
   .lp-footer-actions .lp-btn-primary {
     flex: 1 1 auto;
+  }
+}
+
+@media (max-width: 480px) {
+  .lp-dl-tabs {
+    gap: 6px;
+    padding: 5px;
+  }
+
+  .lp-dl-tab {
+    padding: 8px 6px;
+    font-size: 12.5px;
+    line-height: 1.2;
   }
 }
 
