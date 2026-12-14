@@ -1,4 +1,4 @@
-// EkoPuncak v1.6.7 — Public Landing Page Controller (src/pages/landing-page.js)
+// EkoPuncak v1.6.7: Public Landing Page Controller (src/pages/landing-page.js)
 // Lean, zero-dependency controller for index.html: Theme, Drawer, Hero Quiz State Machine,
 // Scroll-Scrubbed Trail, Lazy Lottie Runtime, Download Config, FAQ Accordion & Supabase Live Leaderboard.
 
@@ -1161,6 +1161,125 @@
   }
 
   // --------------------------------------------------------------------------
+  // 11. Installation Troubleshooting Accordion ("Kendala instalasi?")
+  // --------------------------------------------------------------------------
+  function initInstallHelpAccordion() {
+    const wrap = document.getElementById('lpInstallHelp');
+    const toggle = document.getElementById('lpInstallHelpToggle');
+    if (!wrap || !toggle) return;
+
+    toggle.addEventListener('click', () => {
+      const willOpen = !wrap.classList.contains('is-open');
+      wrap.classList.toggle('is-open', willOpen);
+      toggle.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    });
+  }
+
+  // --------------------------------------------------------------------------
+  // 12. Accessible Public Report Modal ("Lapor Soal / Bug" -> POST /api/feedback)
+  // --------------------------------------------------------------------------
+  function initReportModal() {
+    const openBtn = document.getElementById('lpBtnOpenReport');
+    const modal = document.getElementById('lpReportModal');
+    const closeBtn = document.getElementById('lpReportModalClose');
+    const cancelBtn = document.getElementById('lpReportCancelBtn');
+    const form = document.getElementById('lpReportForm');
+    const nameInput = document.getElementById('lpReportName');
+    const catInput = document.getElementById('lpReportCategory');
+    const msgInput = document.getElementById('lpReportMessage');
+    const hpInput = document.getElementById('lpReportWebsite');
+    const statusEl = document.getElementById('lpReportStatus');
+    const submitBtn = document.getElementById('lpReportSubmitBtn');
+    if (!openBtn || !modal || !form) return;
+
+    function setStatus(text, kind) {
+      if (!statusEl) return;
+      if (!text) {
+        statusEl.hidden = true;
+        statusEl.textContent = '';
+        statusEl.className = 'lp-report-status';
+        return;
+      }
+      statusEl.hidden = false;
+      statusEl.textContent = text;
+      statusEl.className = 'lp-report-status' + (kind ? ' is-' + kind : '');
+    }
+
+    function openModal() {
+      modal.hidden = false;
+      document.body.style.overflow = 'hidden';
+      setStatus('', '');
+      requestAnimationFrame(() => {
+        if (msgInput) msgInput.focus();
+      });
+    }
+
+    function closeModal() {
+      if (modal.hidden) return;
+      modal.hidden = true;
+      document.body.style.overflow = '';
+      openBtn.focus();
+    }
+
+    openBtn.addEventListener('click', openModal);
+    if (closeBtn) closeBtn.addEventListener('click', closeModal);
+    if (cancelBtn) cancelBtn.addEventListener('click', closeModal);
+    modal.addEventListener('click', (ev) => {
+      if (ev.target === modal) closeModal();
+    });
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape' && !modal.hidden) {
+        ev.preventDefault();
+        closeModal();
+      }
+    });
+
+    form.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const message = String((msgInput && msgInput.value) || '').trim();
+      if (message.length < 10) {
+        setStatus('Tuliskan detail laporan minimal 10 karakter agar tim mudah menelusuri kendalanya.', 'error');
+        if (msgInput) msgInput.focus();
+        return;
+      }
+
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Mengirim...';
+      }
+      setStatus('Mengirim laporan ke tim EkoPuncak...', '');
+
+      try {
+        const res = await fetch('/api/feedback', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({
+            type: 'public_report',
+            name: String((nameInput && nameInput.value) || '').trim(),
+            category: String((catInput && catInput.value) || 'hots_key'),
+            message,
+            pageUrl: window.location.href,
+            website: String((hpInput && hpInput.value) || ''),
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          throw new Error((data && data.error) || 'Layanan laporan sedang sibuk.');
+        }
+        form.reset();
+        setStatus(data.message || 'Terima kasih! Laporanmu sudah kami terima.', 'success');
+      } catch (err) {
+        setStatus('Laporan belum terkirim otomatis. Kamu dapat mengirim langsung ke ekopuncak64@gmail.com atau GitHub Issues.', 'error');
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Kirim Laporan';
+        }
+      }
+    });
+  }
+
+  // --------------------------------------------------------------------------
   // Boot
   // --------------------------------------------------------------------------
   function boot() {
@@ -1168,6 +1287,8 @@
     initMobileDrawer();
     initNavSpy();
     initFaqAccordion();
+    initInstallHelpAccordion();
+    initReportModal();
     initDownloadLinks();
 
     const lottieMgr = createLottieManager();

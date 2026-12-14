@@ -1,4 +1,4 @@
-/* EkoPuncak v1.6.7 — Public Landing Page Stylesheet (assets/css/landing-upgrade.css) */
+/* EkoPuncak v1.6.7: Public Landing Page Stylesheet (assets/css/landing-upgrade.css) */
 /* Self-contained Stitch Alpine-Emerald design system with full WCAG AA Light & Dark Mode */
 
 :root,
@@ -11,6 +11,7 @@ html[data-theme="light"] {
   --lp-surface-alpine: #F5F9F6;
   --lp-surface-card: #FFFFFF;
   --lp-surface-subtle: #EFF5F0;
+  --lp-footer-bg: #F5F9F6;
   --lp-ink: #102318;
   --lp-ink-muted: #4A6357;
   --lp-outline: #C8D7CE;
@@ -70,6 +71,7 @@ html.dark {
   --lp-surface-alpine: #101B16;
   --lp-surface-card: #13221B;
   --lp-surface-subtle: #182C23;
+  --lp-footer-bg: #0B1310;
   --lp-ink: #ECF5F0;
   --lp-ink-muted: #9FB5AA;
   --lp-outline: #2D4A3D;
@@ -650,7 +652,7 @@ html.dark .lp-ic-moon {
 .lp-hero {
   position: relative;
   background: var(--lp-surface);
-  padding: 76px 0 96px;
+  padding: 72px 0 92px;
   overflow: hidden;
 }
 
@@ -679,25 +681,8 @@ html.dark .lp-ic-moon {
   flex-direction: column;
   align-items: flex-start;
   gap: 22px;
+  padding-top: 8px;
   min-width: 0;
-}
-
-.lp-hero-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
-  border-radius: var(--lp-radius-sm);
-  background: var(--lp-primary-soft);
-  color: var(--lp-on-primary-soft);
-  font-size: 13px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.lp-hero-badge svg {
-  color: var(--lp-emerald-text);
-  flex-shrink: 0;
 }
 
 .lp-hero-title {
@@ -1392,31 +1377,30 @@ html.dark .lp-ic-moon {
 
 .lp-voice-avatars {
   display: flex;
+  align-items: center;
   flex-shrink: 0;
 }
 
 .lp-voice-av {
-  width: 40px;
-  height: 40px;
-  border-radius: 9999px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: center top;
   border: 2px solid var(--lp-surface-card);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--lp-font-display);
-  font-size: 15px;
-  font-weight: 800;
+  background: var(--lp-surface-subtle);
+  flex-shrink: 0;
 }
 
 .lp-voice-av.is-luna {
-  background: var(--lp-primary);
-  color: var(--lp-on-primary);
+  position: relative;
+  z-index: 2;
 }
 
 .lp-voice-av.is-ren {
-  margin-left: -10px;
-  background: #0EA5E9;
-  color: #001E2F;
+  position: relative;
+  z-index: 1;
+  margin-left: -12px;
 }
 
 .lp-voice-meta {
@@ -1553,7 +1537,7 @@ html.dark .lp-ic-moon {
 }
 
 /* ==========================================================================
-   4. DARK ALPINE CLIMAX (#0B1310) — 7 KASTA LIGA & LIVE SUPABASE LEADERBOARD
+   4. DARK ALPINE CLIMAX (#0B1310): 7 KASTA LIGA & LIVE SUPABASE LEADERBOARD
    ========================================================================== */
 .lp-alpine {
   background: var(--lp-alpine-bg);
@@ -1586,6 +1570,13 @@ html.dark .lp-ic-moon {
   align-items: center;
   text-align: center;
   gap: 8px;
+}
+
+.lp-tier-emblem {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  flex-shrink: 0;
 }
 
 .lp-tier-card.is-emerald {
@@ -2009,6 +2000,109 @@ html.dark .lp-ic-moon {
   color: var(--lp-ink);
 }
 
+/* Compact Hairline Installation Guide Accordion */
+.lp-install-help {
+  margin-top: 28px;
+  border-top: 1px solid var(--lp-outline-variant);
+  border-bottom: 1px solid var(--lp-outline-variant);
+  padding: 8px 14px;
+}
+
+.lp-install-help-trigger {
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 4px;
+  background: transparent;
+  border: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  text-align: left;
+  color: var(--lp-ink);
+}
+
+.lp-install-help-trigger:hover .lp-install-help-title {
+  color: var(--lp-emerald-text);
+}
+
+.lp-install-help-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  min-width: 0;
+}
+
+.lp-install-help-title {
+  font-family: var(--lp-font-display);
+  font-size: 15.5px;
+  font-weight: 800;
+  color: var(--lp-ink);
+  transition: color 140ms ease;
+}
+
+.lp-install-help-sub {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--lp-ink-muted);
+}
+
+.lp-install-help-chevron {
+  color: var(--lp-emerald-text);
+  flex-shrink: 0;
+  transition: transform 200ms var(--lp-ease);
+}
+
+.lp-install-help.is-open .lp-install-help-chevron {
+  transform: rotate(180deg);
+}
+
+.lp-install-help-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 220ms var(--lp-ease);
+}
+
+.lp-install-help.is-open .lp-install-help-panel {
+  grid-template-rows: 1fr;
+}
+
+.lp-install-help-inner {
+  overflow: hidden;
+}
+
+.lp-install-guide-list {
+  list-style: none;
+  margin: 4px 0 14px;
+  padding: 12px 4px 0;
+  border-top: 1px solid var(--lp-outline-variant);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 24px;
+}
+
+.lp-install-guide-list li {
+  font-size: 13.5px;
+  line-height: 1.58;
+  color: var(--lp-ink-muted);
+}
+
+.lp-install-guide-list strong {
+  color: var(--lp-ink);
+  font-weight: 700;
+}
+
+.lp-install-guide-list code {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--lp-surface-card);
+  border: 1px solid var(--lp-outline-variant);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  color: var(--lp-ink);
+}
+
 /* ==========================================================================
    6. BORDERLESS FAQ (grid-template-rows) + DEEP FOREST CTA (#102318)
    ========================================================================== */
@@ -2210,15 +2304,137 @@ html.dark .lp-ic-moon {
 }
 
 /* ==========================================================================
-   7. MINIMAL 1-ROW FOOTER
+   7. 3-COLUMN EDITORIAL FOOTER (Light #F5F9F6 & Dark #0B1310)
    ========================================================================== */
 .lp-footer {
-  background: var(--lp-surface);
+  background: var(--lp-footer-bg);
   border-top: 1px solid var(--lp-outline-variant);
+  padding-top: 56px;
 }
 
-.lp-footer-inner {
-  padding-block: 28px;
+.lp-footer-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 0.9fr);
+  gap: 40px 44px;
+  padding-bottom: 40px;
+}
+
+.lp-footer-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.lp-footer-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+
+.lp-footer-logo {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.lp-footer-brand-name {
+  font-family: var(--lp-font-display);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--lp-ink);
+}
+
+.lp-footer-sub {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--lp-ink);
+  line-height: 1.5;
+}
+
+.lp-footer-desc {
+  margin: 0;
+  max-width: 380px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.6;
+  color: var(--lp-ink-muted);
+}
+
+.lp-footer-heading {
+  margin: 0;
+  font-family: var(--lp-font-display);
+  font-size: 15.5px;
+  font-weight: 800;
+  color: var(--lp-ink);
+}
+
+.lp-footer-nav-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 20px;
+}
+
+.lp-footer-nav-col,
+.lp-footer-support {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.lp-footer-support {
+  gap: 8px;
+}
+
+.lp-footer-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--lp-ink-muted);
+  transition: color 140ms ease;
+}
+
+.lp-footer-link:hover {
+  color: var(--lp-emerald-text);
+}
+
+.lp-report-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 18px;
+  border-radius: 9999px;
+  background: var(--lp-surface-card);
+  color: var(--lp-ink);
+  border: 1px solid var(--lp-outline);
+  font-size: 13.5px;
+  font-weight: 700;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 100ms ease;
+}
+
+.lp-report-pill-btn:hover {
+  background: var(--lp-surface-subtle);
+  border-color: var(--lp-emerald-text);
+}
+
+.lp-report-pill-btn:active {
+  transform: translateY(1px);
+}
+
+.lp-footer-bottom {
+  border-top: 1px solid var(--lp-outline-variant);
+  padding: 20px 12px 26px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2226,46 +2442,136 @@ html.dark .lp-ic-moon {
   flex-wrap: wrap;
 }
 
-.lp-footer-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  font-family: var(--lp-font-display);
-  font-size: 16px;
-  font-weight: 800;
-  color: var(--lp-ink);
-}
-
-.lp-footer-logo {
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
-}
-
-.lp-footer-links,
-.lp-footer-meta {
+.lp-footer-copy {
   margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 14px;
-  font-weight: 500;
+  font-size: 13.5px;
+  font-weight: 600;
   color: var(--lp-ink-muted);
   font-variant-numeric: tabular-nums;
 }
 
-.lp-footer-links a,
-.lp-footer-meta a {
-  display: inline-flex;
+.lp-footer-actions {
+  display: flex;
   align-items: center;
-  min-height: 44px;
-  transition: color 140ms ease;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 
-.lp-footer-links a:hover,
-.lp-footer-meta a:hover {
+/* Accessible Public Report Modal */
+.lp-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(11, 19, 16, 0.62);
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow-y: auto;
+}
+
+.lp-modal-card {
+  width: 100%;
+  max-width: 480px;
+  background: var(--lp-surface-card);
+  border: 1px solid var(--lp-outline-variant);
+  border-radius: var(--lp-radius-xl);
+  padding: 26px;
+  box-shadow: var(--lp-shadow-hero);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.lp-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.lp-modal-title {
+  margin: 0;
+  font-family: var(--lp-font-display);
+  font-size: 20px;
+  font-weight: 800;
   color: var(--lp-ink);
+}
+
+.lp-modal-desc {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--lp-ink-muted);
+}
+
+.lp-report-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.lp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lp-field label {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--lp-ink);
+}
+
+.lp-field input,
+.lp-field select,
+.lp-field textarea {
+  width: 100%;
+  padding: 11px 14px;
+  border-radius: 10px;
+  background: var(--lp-surface-alpine);
+  border: 1px solid var(--lp-outline);
+  color: var(--lp-ink);
+  font-family: var(--lp-font-body);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.lp-field textarea {
+  resize: vertical;
+  min-height: 96px;
+}
+
+.lp-report-status {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  background: var(--lp-surface-alpine);
+  color: var(--lp-ink);
+  border: 1px solid var(--lp-outline-variant);
+}
+
+.lp-report-status.is-success {
+  background: var(--lp-primary-soft);
+  color: var(--lp-on-primary-soft);
+  border-color: var(--lp-primary);
+}
+
+.lp-report-status.is-error {
+  background: var(--lp-error-bg);
+  color: var(--lp-error-ink);
+  border-color: var(--lp-error-border);
+}
+
+.lp-modal-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 4px;
 }
 
 /* ==========================================================================
@@ -2319,6 +2625,15 @@ html.dark .lp-ic-moon {
   .lp-cta-panel {
     padding: 44px 36px 56px;
     grid-template-columns: 1.2fr 0.8fr;
+  }
+
+  .lp-footer-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 32px;
+  }
+
+  .lp-footer-col-brand {
+    grid-column: span 2;
   }
 }
 
@@ -2544,12 +2859,38 @@ html.dark .lp-ic-moon {
     height: 52px;
   }
 
-  /* Footer Mobile Center */
-  .lp-footer-inner {
+  .lp-install-guide-list {
+    grid-template-columns: 1fr;
+  }
+
+  /* Footer Mobile 1-Column Stack */
+  .lp-footer {
+    padding-top: 40px;
+  }
+
+  .lp-footer-grid {
+    grid-template-columns: 1fr;
+    gap: 28px;
+    padding-bottom: 28px;
+  }
+
+  .lp-footer-col-brand {
+    grid-column: auto;
+  }
+
+  .lp-footer-bottom {
     flex-direction: column;
-    text-align: center;
-    gap: 8px;
-    padding-block: 22px;
+    align-items: flex-start;
+    padding: 18px 8px 24px;
+  }
+
+  .lp-footer-actions {
+    width: 100%;
+  }
+
+  .lp-footer-actions .lp-btn-ghost,
+  .lp-footer-actions .lp-btn-primary {
+    flex: 1 1 auto;
   }
 }
 

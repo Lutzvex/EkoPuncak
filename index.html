@@ -181,7 +181,7 @@
     html[data-theme="dark"],html[data-theme="dark"] body{background:#0B1310;color:#ECF5F0;}
   </style>
 
-  <!-- Non-blocking Google Fonts (Nunito Display + IBM Plex Sans Body — EkoPuncak brand pairing) -->
+  <!-- Non-blocking Google Fonts (Nunito Display + IBM Plex Sans Body, EkoPuncak brand pairing) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" />
@@ -200,7 +200,7 @@
     <!-- 1. STICKY NAVBAR (72px) -->
     <header class="lp-nav" id="lpNav">
       <div class="lp-container lp-nav-inner">
-        <a href="#beranda" class="lp-brand" aria-label="EkoPuncak v1.6.7 Beranda">
+        <a href="#beranda" class="lp-brand" aria-label="EkoPuncak Beranda">
           <img
             src="assets/brand/logo-192.png?v=2"
             alt="Logo EkoPuncak"
@@ -210,7 +210,6 @@
             decoding="async"
           />
           <span class="lp-brand-name">EkoPuncak</span>
-          <span class="lp-version-pill">v1.6.7</span>
         </a>
 
         <nav class="lp-nav-links" aria-label="Navigasi utama">
@@ -271,7 +270,6 @@
         <a href="#beranda" class="lp-brand" data-lp-drawer-close>
           <img src="assets/brand/logo-192.png?v=2" alt="Logo EkoPuncak" class="lp-brand-logo" width="32" height="32" decoding="async" />
           <span class="lp-brand-name">EkoPuncak</span>
-          <span class="lp-version-pill">v1.6.7</span>
         </a>
         <button type="button" class="lp-icon-btn" id="lpDrawerClose" aria-label="Tutup menu navigasi">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
@@ -325,13 +323,6 @@
         <div class="lp-container lp-hero-grid">
           <!-- Left Column (50%) -->
           <div class="lp-hero-copy">
-            <div class="lp-hero-badge">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
-                <path d="M14 6l-3.75 5 2.85 3.8-1.6 1.2C9.81 13.75 7 10 7 10l-6 8h22L14 6z"></path>
-              </svg>
-              <span>Kurikulum Merdeka &amp; UTBK-SNBT · v1.6.7</span>
-            </div>
-
             <h1 class="lp-hero-title" id="lpHeroTitle">
               Taklukkan Ekonomi SMA Setinggi Puncak.
             </h1>
@@ -615,12 +606,28 @@
                 </div>
               </div>
 
-              <!-- Soluna Live Voice Pill with Lazy Lottie voice-wave.json + Pause/Play Control -->
+              <!-- Soluna Live Voice Pill with Luna & Ren Avatars + Lazy Lottie voice-wave.json -->
               <div class="lp-card lp-voice-pill">
                 <div class="lp-voice-left">
-                  <div class="lp-voice-avatars" aria-hidden="true">
-                    <span class="lp-voice-av is-luna">L</span>
-                    <span class="lp-voice-av is-ren">R</span>
+                  <div class="lp-voice-avatars">
+                    <img
+                      src="assets/mascot/landing/luna-avatar.webp"
+                      alt="Avatar Luna, pendamping suara Soluna 3D"
+                      class="lp-voice-av is-luna"
+                      width="44"
+                      height="44"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                    <img
+                      src="assets/mascot/landing/ren-avatar.webp"
+                      alt="Avatar Ren, pendamping suara Soluna 3D"
+                      class="lp-voice-av is-ren"
+                      width="44"
+                      height="44"
+                      loading="lazy"
+                      decoding="async"
+                    />
                   </div>
                   <div class="lp-voice-meta">
                     <p class="lp-voice-title">Soluna Live Voice · Luna &amp; Ren</p>
@@ -738,60 +745,46 @@
             </p>
           </div>
 
-          <!-- 7 League Tiers (7-col grid desktop, smooth swipe rail mobile) -->
+          <!-- 7 Official EkoPuncak League Emblems (7-col grid desktop, smooth swipe rail mobile) -->
           <div class="lp-tier-rail" role="list" aria-label="7 Kasta Liga Nasional EkoPuncak">
             <div class="lp-tier-card" role="listitem">
-              <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-                <path d="M16 3L27 9.5V22.5L16 29L5 22.5V9.5L16 3Z" fill="#B45309" fill-opacity="0.35" stroke="#F59E0B" stroke-width="2"></path>
-              </svg>
+              <img src="public/assets/ranks/rank_bronze.png" alt="Logo Liga Perunggu" class="lp-tier-emblem" width="48" height="48" loading="lazy" decoding="async" />
               <span class="lp-tier-name">Perunggu</span>
               <span class="lp-tier-xp">0 XP</span>
             </div>
 
             <div class="lp-tier-card" role="listitem">
-              <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-                <path d="M16 3L27 9.5V22.5L16 29L5 22.5V9.5L16 3Z" fill="#94A3B8" fill-opacity="0.3" stroke="#CBD5E1" stroke-width="2"></path>
-              </svg>
+              <img src="public/assets/ranks/rank_silver.png" alt="Logo Liga Perak" class="lp-tier-emblem" width="48" height="48" loading="lazy" decoding="async" />
               <span class="lp-tier-name">Perak</span>
               <span class="lp-tier-xp">2.000 XP</span>
             </div>
 
             <div class="lp-tier-card" role="listitem">
-              <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-                <path d="M16 3L27 9.5V22.5L16 29L5 22.5V9.5L16 3Z" fill="#F59E0B" fill-opacity="0.3" stroke="#FBBF24" stroke-width="2"></path>
-              </svg>
+              <img src="public/assets/ranks/rank_gold.png" alt="Logo Liga Emas" class="lp-tier-emblem" width="48" height="48" loading="lazy" decoding="async" />
               <span class="lp-tier-name">Emas</span>
               <span class="lp-tier-xp">6.000 XP</span>
             </div>
 
             <div class="lp-tier-card" role="listitem">
-              <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-                <path d="M16 3L27 9.5V22.5L16 29L5 22.5V9.5L16 3Z" fill="#0EA5E9" fill-opacity="0.3" stroke="#38BDF8" stroke-width="2"></path>
-              </svg>
+              <img src="public/assets/ranks/rank_sapphire.png" alt="Logo Liga Safir" class="lp-tier-emblem" width="48" height="48" loading="lazy" decoding="async" />
               <span class="lp-tier-name">Safir</span>
               <span class="lp-tier-xp">12.000 XP</span>
             </div>
 
             <div class="lp-tier-card is-emerald" role="listitem">
-              <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-                <path d="M16 3L27 9.5V22.5L16 29L5 22.5V9.5L16 3Z" fill="#58CC02" fill-opacity="0.35" stroke="#58CC02" stroke-width="2"></path>
-              </svg>
+              <img src="public/assets/ranks/rank_emerald.png" alt="Logo Liga Zamrud" class="lp-tier-emblem" width="48" height="48" loading="lazy" decoding="async" />
               <span class="lp-tier-name is-emerald-txt">Zamrud</span>
               <span class="lp-tier-xp">22.000 XP</span>
             </div>
 
             <div class="lp-tier-card" role="listitem">
-              <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-                <path d="M16 3L28 13L16 29L4 13L16 3Z" fill="#0EA5E9" fill-opacity="0.25" stroke="#7DD3FC" stroke-width="2"></path>
-              </svg>
+              <img src="public/assets/ranks/rank_diamond.png" alt="Logo Liga Berlian" class="lp-tier-emblem" width="48" height="48" loading="lazy" decoding="async" />
               <span class="lp-tier-name">Berlian</span>
               <span class="lp-tier-xp">35.000 XP</span>
             </div>
 
             <div class="lp-tier-card is-zenit" role="listitem">
-              <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-                <path d="M6 23L9 10L16 16L23 10L26 23H6Z" fill="#F59E0B" stroke="#FCD34D" stroke-width="2" stroke-linejoin="round"></path>
-              </svg>
+              <img src="public/assets/ranks/rank_zenith.png" alt="Logo Liga Zenit" class="lp-tier-emblem" width="48" height="48" loading="lazy" decoding="async" />
               <span class="lp-tier-name is-gold-txt">Zenit</span>
               <span class="lp-tier-xp">50.000+ XP</span>
             </div>
@@ -850,7 +843,7 @@
               </div>
             </article>
 
-            <!-- Android (.apk v1.6.7) — Highlighted + First on Mobile -->
+            <!-- Android (.apk v1.6.7): Highlighted + First on Mobile -->
             <article class="lp-dl-card is-featured is-mobile-first">
               <div class="lp-dl-card-body">
                 <div class="lp-dl-card-top">
@@ -914,6 +907,47 @@
                 </a>
               </div>
             </article>
+          </div>
+
+          <!-- Compact Hairline Installation Guide Accordion -->
+          <div class="lp-install-help" id="lpInstallHelp">
+            <button
+              type="button"
+              class="lp-install-help-trigger"
+              id="lpInstallHelpToggle"
+              aria-expanded="false"
+              aria-controls="lpInstallHelpPanel"
+            >
+              <span class="lp-install-help-head">
+                <strong class="lp-install-help-title">Kendala instalasi?</strong>
+                <span class="lp-install-help-sub">Panduan izin Android APK, Windows SmartScreen, macOS Gatekeeper, Linux AppImage, &amp; iPhone/iPad (PWA)</span>
+              </span>
+              <svg class="lp-install-help-chevron" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m6 9 6 6 6-6"></path>
+              </svg>
+            </button>
+
+            <div class="lp-install-help-panel" id="lpInstallHelpPanel" role="region" aria-labelledby="lpInstallHelpToggle">
+              <div class="lp-install-help-inner">
+                <ul class="lp-install-guide-list">
+                  <li>
+                    <strong>Android APK (v1.6.7):</strong> Unduh <code>EkoPuncak.apk</code>, lalu izinkan <em>Instal aplikasi tidak dikenal</em> di browser atau File Manager bila diminta. Versi baru langsung menimpa versi lama tanpa menghapus progres akun.
+                  </li>
+                  <li>
+                    <strong>Windows SmartScreen (v1.6.7):</strong> Jika muncul layar <em>Windows protected your PC</em> saat menjalankan <code>EkoPuncak-Setup-Windows.exe</code>, klik <strong>More info</strong> lalu pilih <strong>Run anyway</strong>.
+                  </li>
+                  <li>
+                    <strong>macOS Gatekeeper:</strong> Buka file <code>.dmg</code>, seret <strong>EkoPuncak</strong> ke folder <strong>Applications</strong>, lalu klik kanan ikon aplikasi dan pilih <strong>Open</strong> (atau izinkan melalui <em>System Settings &gt; Privacy &amp; Security &gt; Open Anyway</em>).
+                  </li>
+                  <li>
+                    <strong>Linux AppImage:</strong> Beri izin eksekusi melalui terminal dengan <code>chmod +x EkoPuncak-Linux.AppImage</code>, kemudian jalankan <code>./EkoPuncak-Linux.AppImage</code>.
+                  </li>
+                  <li>
+                    <strong>iPhone &amp; iPad (PWA):</strong> Buka <code>www.ekopuncak.my.id</code> di Safari, ketuk ikon <strong>Bagikan (Share)</strong>, lalu pilih <strong>Tambahkan ke Layar Utama (Add to Home Screen)</strong>.
+                  </li>
+                </ul>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -1018,7 +1052,7 @@
                     <path d="M15.5 22.5L20 27L29 17.5" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path>
                   </svg>
                 </div>
-                <span class="lp-cta-kicker">Ekspedisi Puncak v1.6.7</span>
+                <span class="lp-cta-kicker">Ekspedisi Puncak</span>
               </div>
 
               <h2 class="lp-cta-title">Siap Menaklukkan Puncak Ekonomi Hari Ini?</h2>
@@ -1061,27 +1095,105 @@
       </section>
     </main>
 
-    <!-- MINIMAL 1-ROW FOOTER -->
+    <!-- 3-COLUMN EDITORIAL FOOTER (Light #F5F9F6 & Dark #0B1310) -->
     <footer class="lp-footer">
-      <div class="lp-container lp-footer-inner">
-        <a href="#beranda" class="lp-footer-brand">
-          <img src="assets/brand/logo-192.png?v=2" alt="Logo EkoPuncak" class="lp-footer-logo" width="24" height="24" loading="lazy" decoding="async" />
-          <span>EkoPuncak v1.6.7</span>
-        </a>
+      <div class="lp-container">
+        <div class="lp-footer-grid">
+          <!-- Column 1: Brand & Description -->
+          <div class="lp-footer-col lp-footer-col-brand">
+            <a href="#beranda" class="lp-footer-brand">
+              <img src="assets/brand/logo-192.png?v=2" alt="Logo EkoPuncak" class="lp-footer-logo" width="36" height="36" loading="lazy" decoding="async" />
+              <span class="lp-footer-brand-name">EkoPuncak</span>
+            </a>
+            <p class="lp-footer-sub">Belajar Ekonomi SMA &amp; Bank Soal HOTS AI, www.ekopuncak.my.id</p>
+            <p class="lp-footer-desc">
+              1.004 soal HOTS dan 27 gunung disusun selaras dengan materi Ekonomi SMA Kelas 10-12.
+            </p>
+          </div>
 
-        <nav class="lp-footer-links" aria-label="Tautan legal">
-          <a href="privacy.html">Kebijakan Privasi</a>
-          <span aria-hidden="true">·</span>
-          <a href="terms.html">Syarat &amp; Ketentuan</a>
-        </nav>
+          <!-- Column 2: Navigation & Legal (2 sub-columns) -->
+          <div class="lp-footer-col">
+            <h2 class="lp-footer-heading">Navigasi &amp; Legal</h2>
+            <nav class="lp-footer-nav-grid" aria-label="Navigasi footer dan legal">
+              <div class="lp-footer-nav-col">
+                <a href="#fitur" class="lp-footer-link">Fitur</a>
+                <a href="#liga" class="lp-footer-link">Liga</a>
+                <a href="#unduh" class="lp-footer-link">Unduh App</a>
+                <a href="#faq" class="lp-footer-link">Tanya Jawab</a>
+              </div>
+              <div class="lp-footer-nav-col">
+                <a href="privacy.html" class="lp-footer-link">Kebijakan Privasi</a>
+                <a href="terms.html" class="lp-footer-link">Syarat &amp; Ketentuan</a>
+              </div>
+            </nav>
+          </div>
 
-        <p class="lp-footer-meta">
-          <a href="mailto:ekopuncak64@gmail.com">ekopuncak64@gmail.com</a>
-          <span aria-hidden="true">·</span>
-          <span>&copy; 2026 EkoPuncak</span>
-        </p>
+          <!-- Column 3: Contact & Report Bug -->
+          <div class="lp-footer-col">
+            <h2 class="lp-footer-heading">Hubungi Kami &amp; Lapor Soal</h2>
+            <div class="lp-footer-support">
+              <button type="button" class="lp-report-pill-btn" id="lpBtnOpenReport">Lapor Soal / Bug</button>
+              <a href="mailto:ekopuncak64@gmail.com" class="lp-footer-link">ekopuncak64@gmail.com</a>
+              <a href="https://github.com/Lutzvex/EkoPuncak/issues" target="_blank" rel="noopener noreferrer" class="lp-footer-link">GitHub Issues</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="lp-footer-bottom">
+          <p class="lp-footer-copy">&copy; 2026 EkoPuncak · Web, Desktop &amp; Mobile</p>
+          <div class="lp-footer-actions">
+            <a href="login.html" class="lp-btn-ghost lp-btn-sm">Masuk</a>
+            <a href="login.html?mode=register" class="lp-btn-primary lp-btn-sm">Mulai Gratis</a>
+          </div>
+        </div>
       </div>
     </footer>
+  </div>
+
+  <!-- Accessible Public Report Modal ("Lapor Soal / Bug") -->
+  <div class="lp-modal-backdrop" id="lpReportModal" role="dialog" aria-modal="true" aria-labelledby="lpReportModalTitle" hidden>
+    <div class="lp-modal-card">
+      <div class="lp-modal-head">
+        <h2 class="lp-modal-title" id="lpReportModalTitle">Lapor Soal atau Kendala Teknis</h2>
+        <button type="button" class="lp-icon-btn" id="lpReportModalClose" aria-label="Tutup dialog laporan">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <p class="lp-modal-desc">
+        Temukan salah ketik, kekeliruan kunci HOTS, atau bug? Kirim laporan singkat di bawah ini agar tim EkoPuncak segera menindaklanjuti.
+      </p>
+      <form class="lp-report-form" id="lpReportForm" novalidate>
+        <div class="lp-field">
+          <label for="lpReportName">Nama atau asal sekolah (opsional)</label>
+          <input type="text" id="lpReportName" name="name" maxlength="80" placeholder="Nama lengkap atau asal sekolah" autocomplete="name" />
+        </div>
+        <div class="lp-field">
+          <label for="lpReportCategory">Kategori laporan</label>
+          <select id="lpReportCategory" name="category">
+            <option value="hots_key">Kunci Soal HOTS</option>
+            <option value="typo">Salah Ketik Materi / Soal</option>
+            <option value="technical">Kendala Teknis / Bug</option>
+            <option value="teacher_portal">Portal Guru</option>
+          </select>
+        </div>
+        <div class="lp-field">
+          <label for="lpReportMessage">Detail laporan (minimal 10 karakter)</label>
+          <textarea id="lpReportMessage" name="message" rows="4" maxlength="1200" required placeholder="Sebutkan topik atau langkah yang memicu kendala..."></textarea>
+        </div>
+        <div class="lp-sr-only" aria-hidden="true">
+          <label for="lpReportWebsite">Website</label>
+          <input type="text" id="lpReportWebsite" name="website" tabindex="-1" autocomplete="off" />
+        </div>
+        <p class="lp-report-status" id="lpReportStatus" role="status" aria-live="polite" hidden></p>
+        <div class="lp-modal-actions">
+          <button type="button" class="lp-btn-secondary lp-btn-sm" id="lpReportCancelBtn">Batal</button>
+          <button type="submit" class="lp-btn-primary lp-btn-sm" id="lpReportSubmitBtn">Kirim Laporan</button>
+        </div>
+      </form>
+    </div>
   </div>
 
   <!-- Lazy i18n guard: never loads 2.5 MB dictionaries.js for default 'id' -->
