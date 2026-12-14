@@ -79,6 +79,10 @@
     }
   }
 
+  function stripMiddleDot(str) {
+    return String(str == null ? '' : str).replace(/\s*\u00B7\s*/g, ', ');
+  }
+
   function getActiveSeasonMeta() {
     const offsetMs = 7 * 3600 * 1000; // WIB (UTC+7)
     const shifted = new Date(Date.now() + offsetMs);
@@ -89,7 +93,7 @@
     return {
       id: 'S' + seasonNum + '-' + year + '-' + mm,
       number: seasonNum,
-      label: 'Season ' + seasonNum + ' · ' + (MONTH_NAMES_ID[month - 1] || 'Desember') + ' ' + year,
+      label: 'Season ' + seasonNum + ' (' + (MONTH_NAMES_ID[month - 1] || 'Desember') + ' ' + year + ')',
     };
   }
 
@@ -552,8 +556,8 @@
     const optsRoot = document.getElementById('hero-quiz-options');
     const feedback = document.getElementById('lpHeroQuizFeedback');
     const resetBtn = document.getElementById('lpHeroQuizReset');
-    const xpChip = document.getElementById('lpHeroXpChip');
-    const xpChipText = document.getElementById('lpHeroXpChipText');
+    const xpToast = document.getElementById('lpHeroXpToast');
+    const xpToastText = document.getElementById('lpHeroXpToastText');
     const xpPop = document.getElementById('lpHeroXpPop');
     if (!card || !stage || !img || !optsRoot) return;
 
@@ -598,12 +602,12 @@
       stage.setAttribute('data-state', 'idle');
       setMascotAsset(MASCOT.think);
       if (feedback) {
-        feedback.textContent = 'Pilih opsi A–D untuk uji jawaban secara instan.';
+        feedback.textContent = 'Pilih opsi A sampai D untuk uji jawaban secara instan.';
         feedback.className = 'lp-quiz-feedback';
       }
       if (resetBtn) resetBtn.hidden = true;
-      if (xpChip) xpChip.classList.remove('is-boosted');
-      if (xpChipText) xpChipText.textContent = '+150 XP · Streak 7 Hari';
+      if (xpToast) xpToast.hidden = true;
+      if (xpToastText) xpToastText.textContent = '+150 XP ditambahkan';
       if (xpPop) xpPop.classList.remove('is-popping');
     }
 
@@ -627,12 +631,8 @@
       }
       if (resetBtn) resetBtn.hidden = false;
 
-      if (xpChip) {
-        xpChip.classList.remove('is-boosted');
-        void xpChip.offsetWidth;
-        xpChip.classList.add('is-boosted');
-      }
-      if (xpChipText) xpChipText.textContent = '+150 XP · Jawaban Tepat!';
+      if (xpToastText) xpToastText.textContent = '+150 XP ditambahkan';
+      if (xpToast) xpToast.hidden = false;
       if (xpPop && !prefersReducedMotion()) {
         xpPop.classList.remove('is-popping');
         void xpPop.offsetWidth;
@@ -656,6 +656,9 @@
       card.setAttribute('data-quiz-state', 'wrong');
       setMascotAsset(MASCOT.headThink);
       stage.setAttribute('data-state', 'wrong');
+
+      if (xpToast) xpToast.hidden = true;
+      if (xpPop) xpPop.classList.remove('is-popping');
 
       if (feedback) {
         feedback.textContent = 'Coba opsi lain! Petunjuk: samakan Qd = Qs (120 − 2P = −30 + 3P).';
@@ -877,7 +880,7 @@
   }
 
   // --------------------------------------------------------------------------
-  // 9. Multi-Platform Download Hub Links (strictly from src/config/download-config.js)
+  // 9. Multi-Platform Download Hub Links & Interactive Platform Tabs
   // --------------------------------------------------------------------------
   function initDownloadLinks() {
     const cfg = window.EKOPUNCAK_DOWNLOADS;
@@ -887,6 +890,7 @@
       ['lpDownloadAndroidBtn', cfg.androidApkUrl],
       ['lpDownloadWindowsBtn', cfg.windowsUrl],
       ['lpDownloadMacLink', cfg.macArm64Url],
+      ['lpDownloadMacX64Link', cfg.macX64Url],
       ['lpDownloadLinuxLink', cfg.linuxUrl],
       ['lpDownloadReleasesLink', cfg.releasesPageUrl],
     ];
@@ -901,8 +905,51 @@
 
     const androidMeta = document.getElementById('lpAndroidMeta');
     if (androidMeta && cfg.androidFileSize) {
-      androidMeta.textContent = String(cfg.androidFileSize);
+      androidMeta.textContent = stripMiddleDot(cfg.androidFileSize);
     }
+  }
+
+  function initDownloadTabs() {
+    const layout = document.getElementById('lpDownloadLayout');
+    if (!layout) return;
+    const tabs = Array.from(layout.querySelectorAll('[data-dl-tab]'));
+    const panels = Array.from(layout.querySelectorAll('[data-dl-panel]'));
+    if (!tabs.length || !panels.length) return;
+
+    function activateTab(key, focusTab) {
+      layout.setAttribute('data-active-platform', key);
+      tabs.forEach((tab) => {
+        const isSelected = tab.getAttribute('data-dl-tab') === key;
+        tab.classList.toggle('is-active', isSelected);
+        tab.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+        tab.setAttribute('tabindex', isSelected ? '0' : '-1');
+        if (isSelected && focusTab) tab.focus();
+      });
+      panels.forEach((panel) => {
+        const match = panel.getAttribute('data-dl-panel') === key;
+        panel.hidden = !match;
+      });
+    }
+
+    tabs.forEach((tab, idx) => {
+      tab.addEventListener('click', () => {
+        const key = tab.getAttribute('data-dl-tab') || 'android';
+        activateTab(key, false);
+      });
+
+      tab.addEventListener('keydown', (ev) => {
+        let nextIdx = -1;
+        if (ev.key === 'ArrowRight') nextIdx = (idx + 1) % tabs.length;
+        else if (ev.key === 'ArrowLeft') nextIdx = (idx - 1 + tabs.length) % tabs.length;
+        else if (ev.key === 'Home') nextIdx = 0;
+        else if (ev.key === 'End') nextIdx = tabs.length - 1;
+        if (nextIdx >= 0) {
+          ev.preventDefault();
+          const key = tabs[nextIdx].getAttribute('data-dl-tab') || 'android';
+          activateTab(key, true);
+        }
+      });
+    });
   }
 
   // --------------------------------------------------------------------------
@@ -998,7 +1045,7 @@
             avatarHtml +
             '<div class="lp-lb-info">' +
               '<p class="lp-lb-name">' + escHtml(name) + '</p>' +
-              '<p class="lp-lb-meta">' + escHtml(school) + ' · ' + escHtml(league.shortName) + '</p>' +
+              '<p class="lp-lb-meta">' + escHtml(school) + ', ' + escHtml(league.shortName) + '</p>' +
             '</div>' +
           '</div>' +
           '<div class="lp-lb-right">' +
@@ -1022,7 +1069,7 @@
 
     function render() {
       if (seasonEl && state.season && state.season.label) {
-        seasonEl.textContent = state.season.label;
+        seasonEl.textContent = stripMiddleDot(state.season.label);
       }
 
       if (state.loading) {
@@ -1290,6 +1337,7 @@
     initInstallHelpAccordion();
     initReportModal();
     initDownloadLinks();
+    initDownloadTabs();
 
     const lottieMgr = createLottieManager();
     initHeroQuiz(lottieMgr);
