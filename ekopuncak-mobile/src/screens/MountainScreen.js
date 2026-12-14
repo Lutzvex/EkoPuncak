@@ -15,7 +15,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSyncState } from '../context/SyncStateContext';
 import useResponsive from '../hooks/useResponsive';
@@ -25,17 +25,23 @@ import { readCachedSolunaSnapshot } from '../utils/soluna-companion-snapshot';
 import { useContentTranslationTick } from '../i18n/LiveTranslatorContext';
 import { getDynamicText, translateQuestionObject, translateStoryObject } from '../i18n/content-translator';
 import {
-  EXPEDITION_LEVELS,
-  LEVEL_BY_NUM,
-  MOUNTAIN_BY_ID,
-  MOUNTAINS,
   buildPosNodes,
+  EXPEDITION_LEVELS,
   formatElevation,
   getMountainEntry,
   getQuestionsCountForMountain,
   isMountainUnlocked,
+  LEVEL_BY_NUM,
+  MOUNTAIN_BY_ID,
+  MOUNTAINS,
   summarizeExpedition,
 } from '../data/mountains-expedition';
+import {
+  getJumpTestConfig,
+  getMountainAllSteps,
+  normalizeMountainProgress as normalizeMountainProgressFallback,
+} from '../data/mountain-chapter-config';
+import { getRakaPathAsset } from '../data/raka-path-assets';
 import { MOUNTAIN_CARDS, MOUNTAIN_ICONS } from '../data/mountain-manifest';
 import {
   buildWrongQuestionsTutorPrompt,
@@ -52,8 +58,18 @@ import {
   stopExpeditionBgm,
 } from '../core/expedition-audio';
 import { CHAPTERS } from '../data/curriculum-data';
-import { drawMountainQuestionsAsync } from '../utils/mountain-question-engine';
+import {
+  drawMountainQuestionsAsync,
+  recordWrongQuestionsAsync,
+} from '../utils/mountain-question-engine';
+import { buildMountainTrailModel } from '../utils/mountain-path-helpers';
 import MountainWindingTrailView from '../components/MountainWindingTrailView';
+import {
+  ChestStepModal,
+  ConceptStepModal,
+  JumpTestConfirmModal,
+  MatchGameModal,
+} from '../components/MountainStepModals';
 import QuizBattleModal from '../components/QuizBattleModal';
 import {
   ExpeditionStoryModal,
@@ -103,14 +119,50 @@ function StarRow({ stars = 0, compact = false, mini = false }) {
   );
 }
 
-export default function MountainScreen({ navigation, embedded = false }) {
+function findActiveMountainTarget(expProgress) {
+  const safeProg =
+    expProgress && typeof expProgress === 'object'
+      ? expProgress
+      : { mountains: {}, unlockedRewards: [], seenStories: { levels: [], summits: [] } };
+
+  for (const mtn of MOUNTAINS) {
+    if (!isMountainUnlocked(mtn.id, safeProg)) continue;
+    const entry = getMountainEntry(safeProg, mtn.id);
+    const done = Math.min(mtn.postCount, Number(entry?.completedPos) || 0);
+    const isConquered = (Number(entry?.stars) || 0) >= 1 || done >= mtn.postCount;
+    if (!isConquered && done > 0) return mtn;
+  }
+
+  for (const mtn of MOUNTAINS) {
+    if (!isMountainUnlocked(mtn.id, safeProg)) continue;
+    const entry = getMountainEntry(safeProg, mtn.id);
+    const done = Math.min(mtn.postCount, Number(entry?.completedPos) || 0);
+    const isConquered = (Number(entry?.stars) || 0) >= 1 || done >= mtn.postCount;
+    if (!isConquered) return mtn;
+  }
+
+  let latestUnlocked = MOUNTAINS[0];
+  for (const mtn of MOUNTAINS) {
+    if (isMountainUnlocked(mtn.id, safeProg)) latestUnlocked = mtn;
+  }
+  return latestUnlocked;
+}
+
+export default function MountainScreen({
+  navigation,
+  route,
+  embedded = false,
+  isActiveSegment = true,
+  onTrailModeChange,
+}) {
   const {
     state,
     userGrade,
     seasonState,
     unifiedProgress,
     updatePreferences,
-    recordExpeditionPosResult,
+    recordMountainStepCompletion,
+    normalizeMountainProgress,
     markExpeditionStorySeen,
     markHybridQuestionsSeen,
     refreshAllFromCloud,
@@ -123,6 +175,7 @@ export default function MountainScreen({ navigation, embedded = false }) {
   const topHeaderPad = embedded ? 12 : Math.max(insets.top, androidTop, 20) + 8;
   const bottomScrollPad = Math.max(insets.bottom, 16) + 124;
 
+  const isScreenFocused = useIsFocused();
   const [activeMountainId, setActiveMountainId] = useState(null);
   const [filterMode, setFilterMode] = useState('all');
   const [celebrateVictory, setCelebrateVictory] = useState(false);
@@ -154,12 +207,18 @@ export default function MountainScreen({ navigation, embedded = false }) {
     });
   }, [state?.user?.id]);
 
-  /* Quiz Modal State */
+  /* Quiz & 7-Step Modals State */
   const [quizOpen, setQuizOpen] = useState(false);
   const [quizLoading, setQuizLoading] = useState(false);
   const [quizPosNode, setQuizPosNode] = useState(null);
+  const [quizStepCtx, setQuizStepCtx] = useState(null);
   const [quizQuestions, setQuizQuestions] = useState([]);
   const [finishRewardBanner, setFinishRewardBanner] = useState(null);
+  const [extraO2Bonus, setExtraO2Bonus] = useState(0);
+  const [conceptModal, setConceptModal] = useState(null);
+  const [chestModal, setChestModal] = useState(null);
+  const [matchModal, setMatchModal] = useState(null);
+  const [jumpConfirmModal, setJumpConfirmModal] = useState(null);
 
   /* Preferensi Audio & Cerita tersinkron ke Supabase profiles.preferences */
   const sfxOn = state?.prefs?.expeditionSfx !== false;
@@ -270,11 +329,30 @@ export default function MountainScreen({ navigation, embedded = false }) {
     setSwElapsedMs(0);
   };
 
+  // Sync Focus Trail Mode visibility with parent StudyHubScreen
+  useEffect(() => {
+    onTrailModeChange?.(Boolean(activeMountainId));
+  }, [activeMountainId, onTrailModeChange]);
+
+  useEffect(() => () => {
+    onTrailModeChange?.(false);
+  }, [onTrailModeChange]);
+
   // Android hardware Back cleanly exits Mountain Detail back to the 10-Level Mountain Map
   useEffect(() => {
-    if (!activeMountainId) return undefined;
+    if (!activeMountainId || !isScreenFocused || !isActiveSegment) return undefined;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (quizOpen || storyModal || passportCelebration || passportBookOpen || posCelebration) {
+      if (
+        quizOpen ||
+        storyModal ||
+        passportCelebration ||
+        passportBookOpen ||
+        posCelebration ||
+        conceptModal ||
+        chestModal ||
+        matchModal ||
+        jumpConfirmModal
+      ) {
         return false;
       }
       setSwRunning(false);
@@ -283,7 +361,20 @@ export default function MountainScreen({ navigation, embedded = false }) {
       return true;
     });
     return () => sub.remove();
-  }, [activeMountainId, passportBookOpen, passportCelebration, posCelebration, quizOpen, storyModal]);
+  }, [
+    activeMountainId,
+    isScreenFocused,
+    isActiveSegment,
+    chestModal,
+    conceptModal,
+    jumpConfirmModal,
+    matchModal,
+    passportBookOpen,
+    passportCelebration,
+    posCelebration,
+    quizOpen,
+    storyModal,
+  ]);
 
   const expProgress = state?.mountainExpeditionProgress || {
     mountains: {},
@@ -366,6 +457,11 @@ export default function MountainScreen({ navigation, embedded = false }) {
   const openMountainById = (mtn) => {
     if (!mtn) return;
     handleResetStopwatch();
+    setExtraO2Bonus(0);
+    setConceptModal(null);
+    setChestModal(null);
+    setMatchModal(null);
+    setJumpConfirmModal(null);
     setActiveMountainId(mtn.id);
     playSfx('step_pos');
     if (bgmOn) startExpeditionBgm(mtn.level);
@@ -385,8 +481,43 @@ export default function MountainScreen({ navigation, embedded = false }) {
     }
   };
 
-  const loadPosQuestionsAndOpen = useCallback(
-    async (mtn, posNode, { isRetry = false } = {}) => {
+  const expProgressRef = useRef(expProgress);
+  expProgressRef.current = expProgress;
+  const openMountainRef = useRef(openMountainById);
+  openMountainRef.current = openMountainById;
+  const lastHandledRouteNonceRef = useRef(null);
+
+  // Direct entry into Focus Trail Mode from Beranda -> "Lanjut" or deep mountainId params
+  useEffect(() => {
+    const p = route?.params;
+    if (!p) return;
+    const rawSeg = String(p.initialSegment || p.segment || p.tab || '').trim().toLowerCase();
+    const isGunungIntent = !rawSeg || rawSeg === 'gunung';
+    if (!isGunungIntent) return;
+
+    const explicitId = p.mountainId ? String(p.mountainId).trim() : '';
+    const routeNonce = p.nonce ?? (explicitId ? `mtn:${explicitId}` : null);
+    if (!routeNonce || lastHandledRouteNonceRef.current === routeNonce) return;
+    lastHandledRouteNonceRef.current = routeNonce;
+
+    const curProg = expProgressRef.current;
+    const targetMtn =
+      (explicitId && MOUNTAIN_BY_ID[explicitId] && isMountainUnlocked(explicitId, curProg)
+        ? MOUNTAIN_BY_ID[explicitId]
+        : null) || findActiveMountainTarget(curProg);
+    if (targetMtn) {
+      openMountainRef.current?.(targetMtn);
+    }
+  }, [
+    route?.params?.initialSegment,
+    route?.params?.segment,
+    route?.params?.tab,
+    route?.params?.mountainId,
+    route?.params?.nonce,
+  ]);
+
+  const loadStepQuestionsAndOpen = useCallback(
+    async (mtn, posNode, { step = null, isJumpTest = false, isRetry = false } = {}) => {
       if (!mtn || !posNode || posNode.type === 'basecamp') return;
       if (hapticsOn) triggerHaptic('selection');
       playSfx('step_pos');
@@ -395,16 +526,37 @@ export default function MountainScreen({ navigation, embedded = false }) {
         swStartRef.current = Date.now();
         setSwRunning(true);
       }
+
+      const effStepType = isJumpTest
+        ? 'jump_test'
+        : String(step?.stepType || step?.stepId || 'boss').trim().toLowerCase();
+      const effStepId = isJumpTest ? 'jump_test' : String(step?.stepId || effStepType).trim().toLowerCase();
+      const qCount = isJumpTest
+        ? Math.max(3, Number(step?.questionCount) || 5)
+        : Math.max(2, Number(step?.questionCount) || getQuestionsCountForMountain(mtn));
+
       setQuizPosNode(posNode);
+      setQuizStepCtx({
+        posIndex: posNode.index,
+        stepId: effStepId,
+        stepType: effStepType,
+        stepTitle: isJumpTest ? `Tes Loncat Pos ${posNode.index}` : (step?.title || `Pos ${posNode.index}`),
+        isJumpTest: Boolean(isJumpTest),
+        passThresholdPct: isJumpTest
+          ? Number(step?.passThresholdPct) || 80
+          : effStepId === 'boss'
+            ? Number(step?.passThresholdPct) || 60
+            : 0,
+        step,
+      });
       setFinishRewardBanner(null);
       setLastPosResult(null);
       setQuizQuestions([]);
       setQuizLoading(true);
       setQuizOpen(true);
 
-      const qCount = getQuestionsCountForMountain(mtn);
       const seenIds = Array.isArray(state?.seenQuestionIds) ? state.seenQuestionIds : [];
-      const activeUid = state?.user?.id || state?.user?.email || state?.user?.name || 'guest';
+      const activeUid = state?.user?.id || state?.user?.email || 'guest';
       try {
         const list = await drawMountainQuestionsAsync({
           mountainId: mtn.id,
@@ -413,6 +565,8 @@ export default function MountainScreen({ navigation, embedded = false }) {
           totalPos: mtn.postCount,
           grade: userGrade,
           count: qCount,
+          stepId: effStepId,
+          stepType: effStepType,
           isRetry,
           userId: activeUid,
           legacySeenIds: seenIds,
@@ -426,6 +580,8 @@ export default function MountainScreen({ navigation, embedded = false }) {
           totalPos: mtn.postCount,
           grade: userGrade,
           count: qCount,
+          stepId: effStepId,
+          stepType: effStepType,
           isRetry: true,
           userId: activeUid,
           autoRecord: false,
@@ -435,7 +591,7 @@ export default function MountainScreen({ navigation, embedded = false }) {
         setQuizLoading(false);
       }
     },
-    [swRunning, hapticsOn, bgmOn, state?.seenQuestionIds, state?.user?.id, state?.user?.email, state?.user?.name, userGrade]
+    [swRunning, hapticsOn, bgmOn, state?.seenQuestionIds, state?.user?.id, state?.user?.email, userGrade]
   );
 
   const translatedQuizQuestions = useMemo(
@@ -455,21 +611,50 @@ export default function MountainScreen({ navigation, embedded = false }) {
       }
       if (!activeMountain || !quizPosNode) return;
 
+      const activeUid = state?.user?.id || state?.user?.email || 'guest';
+      const wrongIds = Array.isArray(meta?.wrongIds) && meta.wrongIds.length
+        ? meta.wrongIds
+        : (Array.isArray(meta?.wrongItems) ? meta.wrongItems : [])
+            .map((wi) => wi?.question?.id)
+            .filter(Boolean)
+            .map(String);
+      const correctIds = Array.isArray(meta?.correctIds) ? meta.correctIds : [];
+
       if (meta?.oxygenDepleted) {
+        if (wrongIds.length) {
+          recordWrongQuestionsAsync({
+            userId: activeUid,
+            questionIds: wrongIds,
+            mountainId: activeMountain.id,
+            grade: userGrade,
+          }).catch(() => {});
+        }
         if (answeredIds.length) markHybridQuestionsSeen?.(answeredIds, { pushCloud: true });
         setLastPosResult(null);
         return;
       }
 
-      const res = recordExpeditionPosResult({
+      const stepId = quizStepCtx?.stepId || 'boss';
+      const stepType = quizStepCtx?.stepType || stepId;
+      const isJumpTest = Boolean(quizStepCtx?.isJumpTest);
+      const isGateStep = isJumpTest || stepId === 'boss';
+
+      const res = recordMountainStepCompletion({
         mountainId: activeMountain.id,
         posIndex: quizPosNode.index,
+        stepId,
+        stepType,
         score,
         total,
         elapsedMs: swAccumRef.current || swElapsedMs,
         answeredIds,
+        wrongIds,
+        correctIds,
+        isJumpTest,
+        passed: isGateStep ? null : true,
         comboBonusXp: Number(meta?.comboBonusXp) || 0,
       });
+
       setLastPosResult(res);
       if (res?.conqueredNow && res?.rewardName) {
         setFinishRewardBanner(res.rewardName);
@@ -480,26 +665,29 @@ export default function MountainScreen({ navigation, embedded = false }) {
         if (res.conqueredNow) {
           setTimeout(() => playSfx('chest_unlock'), 420);
         }
-        // Single `success` haptic is triggered by CelebrationModal below — do NOT stack a second haptic here
-        setQuizOpen(false);
-        const safeTotal = Math.max(1, Number(total) || 1);
-        const safeScore = Math.max(0, Number(score) || 0);
-        const xpGain = Math.max(
-          20,
-          Number(res?.xpAwarded ?? res?.xpGain) || safeScore * 20 + (Number(meta?.comboBonusXp) || 0)
-        );
-        const nextPosIdx = quizPosNode.index < activeMountain.postCount ? quizPosNode.index + 1 : null;
-        setPosCelebration({
-          mountain: activeMountain,
-          posIndex: quizPosNode.index,
-          nextPosIndex: nextPosIdx,
-          isSummitPass: Boolean(res.isSummitPass),
-          resultInfo: res,
-          xpEarned: xpGain,
-          correctCount: safeScore,
-          totalCount: safeTotal,
-          durationSec: Number(meta?.durationSec) || Math.round((swAccumRef.current || swElapsedMs) / 1000),
-        });
+        if (isGateStep) {
+          // Gate steps (Boss / JumpTest) advance Pos and show Peak-End CelebrationModal
+          setQuizOpen(false);
+          const safeTotal = Math.max(1, Number(total) || 1);
+          const safeScore = Math.max(0, Number(score) || 0);
+          const xpGain = Math.max(
+            20,
+            Number(res?.xpAwarded ?? res?.xpGain) || safeScore * 20 + (Number(meta?.comboBonusXp) || 0)
+          );
+          const nextPosIdx = quizPosNode.index < activeMountain.postCount ? quizPosNode.index + 1 : null;
+          setPosCelebration({
+            mountain: activeMountain,
+            posIndex: quizPosNode.index,
+            nextPosIndex: nextPosIdx,
+            isSummitPass: Boolean(res.isSummitPass),
+            isJumpTest,
+            resultInfo: res,
+            xpEarned: xpGain,
+            correctCount: safeScore,
+            totalCount: safeTotal,
+            durationSec: Number(meta?.durationSec) || Math.round((swAccumRef.current || swElapsedMs) / 1000),
+          });
+        }
         setTimeout(() => setCelebrateVictory(false), 3200);
       }
     },
@@ -508,9 +696,12 @@ export default function MountainScreen({ navigation, embedded = false }) {
       swElapsedMs,
       activeMountain,
       quizPosNode,
-      recordExpeditionPosResult,
+      quizStepCtx,
+      state?.user?.id,
+      state?.user?.email,
+      userGrade,
+      recordMountainStepCompletion,
       markHybridQuestionsSeen,
-      hapticsOn,
     ]
   );
 
@@ -566,47 +757,104 @@ export default function MountainScreen({ navigation, embedded = false }) {
     ? '48.6%'
     : Math.min(276, Math.max(232, Math.round(screenWidth * 0.72)));
 
-  // VIEW 2: HALAMAN DALAM GUNUNG — JALUR PENDAKIAN BERLIKU (S-CURVE) ALA DUOLINGO & AIMASUKPTN
+  // VIEW 2: HALAMAN DALAM GUNUNG - JALUR 7-NODE PADAT GAYA DUOLINGO (v1.5.6d PARITY)
   if (activeMountain && activeEntry) {
     const lv = LEVEL_BY_NUM[activeMountain.level] || EXPEDITION_LEVELS[0];
     const allNodes = buildPosNodes(activeMountain);
-    const playableNodes = allNodes.filter((n) => n.type !== 'basecamp');
-    const completedPos = Math.min(activeMountain.postCount, activeEntry.completedPos);
-    const nextFrontierIdx = Math.min(activeMountain.postCount, completedPos + 1);
-    const rawPosTip = getPosBubbleTip(activeMountain.id, nextFrontierIdx);
-    const posTipClean = String(rawPosTip || '')
-      .replace(/^(?:Raka\s*:\s*|Tips\s+Raka\s*:\s*)+/gi, '')
-      .trim();
-    const posTip = getDynamicText(
-      `mtn:${activeMountain.id}:p${nextFrontierIdx}:tip`,
-      posTipClean,
-      { lang: languageCode, autoQueue: true }
-    );
     const maxO2 = maxOxygenForLevel(activeMountain.level);
-    const qPerPos = getQuestionsCountForMountain(activeMountain);
-    const allPosCleared = completedPos >= activeMountain.postCount && activeEntry.stars >= 1;
+    const normEntry =
+      typeof normalizeMountainProgress === 'function'
+        ? normalizeMountainProgress(expProgress, activeMountain)
+        : normalizeMountainProgressFallback(expProgress, activeMountain);
+    const allStepsData = getMountainAllSteps(activeMountain.id, userGrade);
+    const trailModel = buildMountainTrailModel({
+      mountain: activeMountain,
+      normEntry,
+      allStepsData,
+      grade: userGrade,
+      allChapters: CHAPTERS,
+      legacyNodes: allNodes,
+      getPosTip: (mid, pIdx) => {
+        const raw = getPosBubbleTip(mid, pIdx);
+        return getDynamicText(`mtn:${mid}:p${pIdx}:tip`, raw, { lang: languageCode, autoQueue: true });
+      },
+    });
 
-    // Pick 1 real curriculum chapter for the locked account grade as optional Cheat Sheet side node
-    const gradeChapters = Array.isArray(CHAPTERS)
-      ? CHAPTERS.filter((ch) => Number(ch.grade_level) === Number(userGrade))
-      : [];
-    const cheatSheetChapter = gradeChapters.length
-      ? gradeChapters[(Math.max(1, Number(activeMountain.order) || 1) - 1) % gradeChapters.length]
-      : null;
+    const handleOpenStep = (unit, step) => {
+      if (!unit || !step) return;
+      if (step.stepId === 'concept') {
+        playSfx('step_pos');
+        setConceptModal({ unit, step });
+        return;
+      }
+      if (step.stepId === 'chest') {
+        playSfx('step_pos');
+        setChestModal({ unit, step });
+        return;
+      }
+      if (step.stepId === 'match') {
+        playSfx('step_pos');
+        setMatchModal({ unit, step });
+        return;
+      }
+      const posNode = allNodes.find((n) => n.index === unit.posIndex) || {
+        index: unit.posIndex,
+        type: unit.isSummit ? 'summit' : 'pos',
+        label: `Pos ${unit.posIndex}`,
+      };
+      loadStepQuestionsAndOpen(activeMountain, posNode, { step, isJumpTest: false });
+    };
+
+    const handleOpenJumpTest = (unit) => {
+      if (!unit) return;
+      playSfx('step_pos');
+      setJumpConfirmModal({ unit });
+    };
+
+    const activeQuizStepId = quizStepCtx?.stepId || 'boss';
+    const hasWrongReviewItems =
+      activeQuizStepId === 'review' &&
+      quizQuestions.some((q) => Boolean(q && q._isReviewWrongItem));
+    const quizRakaHeaderSource = quizStepCtx?.isJumpTest
+      ? getRakaPathAsset('speedrun')
+      : activeQuizStepId === 'applied'
+        ? getRakaPathAsset('chart')
+        : activeQuizStepId === 'review'
+          ? getRakaPathAsset('restO2')
+          : activeQuizStepId === 'boss'
+            ? getRakaPathAsset('climb')
+            : getRakaPathAsset('climb');
+    const quizRakaVictorySource = quizStepCtx?.isJumpTest
+      ? getRakaPathAsset('speedrun')
+      : activeQuizStepId === 'boss'
+        ? getRakaPathAsset('summit')
+        : activeQuizStepId === 'review'
+          ? getRakaPathAsset('thumbsUp')
+          : null;
+    const quizStepNote = quizStepCtx?.isJumpTest
+      ? 'Tes Loncat Pos: raih akurasi minimal 80% (4/5 benar) untuk menuntaskan Pos ini seketika.'
+      : activeQuizStepId === 'applied'
+        ? 'Kasus & Hitungan: perhatikan tabel matriks B/S dan data angka sebelum memilih jawaban.'
+        : activeQuizStepId === 'review'
+          ? hasWrongReviewItems
+            ? 'Review Kesalahan: tuntaskan soal yang sempat keliru sebelumnya untuk menaikkan akurasi.'
+            : 'Belum ada riwayat salah. Ini 3 soal pemantapan ringan sesuai topik Pos ini.'
+          : activeQuizStepId === 'boss'
+            ? 'Uji Puncak Pos: raih minimal 60% untuk membuka Pos berikutnya dan mengumpulkan 1-3 bintang.'
+            : `Latihan Inti Kelas ${userGrade}: perkuat pemahaman materi bab ini tanpa terburu-buru.`;
 
     return (
       <View style={[styles.root, { backgroundColor: theme.bg }]}>
         <MountainWindingTrailView
           mountain={activeMountain}
           levelMeta={lv}
-          entry={activeEntry}
-          playableNodes={playableNodes}
-          completedPos={completedPos}
-          nextFrontierIdx={nextFrontierIdx}
-          allPosCleared={allPosCleared}
+          normEntry={normEntry}
+          trailModel={trailModel}
+          expProgress={expProgress}
+          mountainsList={MOUNTAINS}
+          streakCount={Math.max(0, Number(unifiedProgress?.streak ?? state?.user?.streak) || 0)}
           maxO2={maxO2}
-          qPerPos={qPerPos}
-          user={state?.user}
+          extraO2Bonus={extraO2Bonus}
           userGrade={userGrade}
           languageCode={languageCode}
           theme={theme}
@@ -621,11 +869,8 @@ export default function MountainScreen({ navigation, embedded = false }) {
           bgmOn={bgmOn}
           swRunning={swRunning}
           swElapsedMs={swElapsedMs}
-          celebrateVictory={celebrateVictory}
           refreshing={refreshing}
           syncToast={syncToast}
-          posTip={posTip}
-          cheatSheetChapter={cheatSheetChapter}
           t={t}
           getDynamicText={getDynamicText}
           onBack={() => {
@@ -634,47 +879,193 @@ export default function MountainScreen({ navigation, embedded = false }) {
             setActiveMountainId(null);
             if (bgmOn) startExpeditionBgm(1);
           }}
+          onSelectMountain={(nextMtn) => {
+            if (!nextMtn) return;
+            openMountainById(nextMtn);
+          }}
+          onOpenTutor={() => {
+            if (hapticsOn) triggerHaptic('light');
+            stopExpeditionBgm();
+            navigation?.navigate?.('EkoTutor', {
+              suggestedContext: `Bantu aku memahami materi "${trailModel.chapterTitle}" untuk pendakian ${activeMountain.name} (Kelas ${userGrade}).`,
+              source: 'mountain_trail',
+              nonce: Date.now(),
+            });
+          }}
           onRefresh={onRefresh}
           onToggleSfx={handleToggleSfx}
           onToggleBgm={() => handleToggleBgm(activeMountain.level)}
           onToggleStopwatch={handleToggleStopwatch}
           onResetStopwatch={handleResetStopwatch}
-          onStartPos={(mtn, nd) => loadPosQuestionsAndOpen(mtn, nd)}
+          onPressStep={handleOpenStep}
+          onPressJumpTest={handleOpenJumpTest}
           onOpenPassportBook={() => setPassportBookOpen(true)}
-          onOpenMaterialsTab={() => {
-            setSwRunning(false);
-            navigation?.navigate?.('Belajar', {
-              initialSegment: 'materi',
-              nonce: Date.now(),
-            });
-          }}
-          onPlayChestSfx={() => playSfx('chest_unlock')}
         />
 
-        {/* Modal Kuis Pos Hibrida + Oksigen + Combo + Sumber Soal + Bedah EkoTutor AI */}
+        {/* Step 1: Modal Pahami Konsep */}
+        <ConceptStepModal
+          visible={Boolean(conceptModal)}
+          mountain={activeMountain}
+          posIndex={conceptModal?.unit?.posIndex || 1}
+          step={conceptModal?.step}
+          grade={userGrade}
+          chapterTitle={conceptModal?.unit?.chapterTitle || trailModel.chapterTitle}
+          stageHeading={conceptModal?.unit?.stageInfo?.posHeadingTitle || ''}
+          allChapters={CHAPTERS}
+          posUnlocked={Boolean(conceptModal?.unit?.posUnlocked)}
+          alreadyDone={Boolean(conceptModal?.step?.isStepDone)}
+          theme={theme}
+          isDark={isDark}
+          hapticsOn={hapticsOn}
+          onComplete={() => {
+            if (conceptModal?.unit && conceptModal?.unit?.posUnlocked) {
+              const res = recordMountainStepCompletion({
+                mountainId: activeMountain.id,
+                posIndex: conceptModal.unit.posIndex,
+                stepId: 'concept',
+                stepType: 'concept',
+                accuracyPct: 100,
+                passed: true,
+              });
+              playSfx('step_pos');
+              if (res?.xpGain > 0 && !conceptModal?.step?.isStepDone) {
+                showSyncToast(true, `Konsep Pos ${conceptModal.unit.posIndex} tuntas · +${res.xpGain} XP`);
+              }
+            }
+            setConceptModal(null);
+          }}
+          onRequestJumpTest={() => {
+            const targetUnit = conceptModal?.unit;
+            setConceptModal(null);
+            if (targetUnit) setJumpConfirmModal({ unit: targetUnit });
+          }}
+          onClose={() => setConceptModal(null)}
+        />
+
+        {/* Step 4: Modal Peti Bekal */}
+        <ChestStepModal
+          visible={Boolean(chestModal)}
+          posIndex={chestModal?.unit?.posIndex || 1}
+          step={chestModal?.step}
+          alreadyClaimed={Boolean(chestModal?.unit?.chestClaimed)}
+          theme={theme}
+          isDark={isDark}
+          hapticsOn={hapticsOn}
+          onClaim={({ bonusO2 }) => {
+            if (chestModal?.unit && !chestModal?.unit?.chestClaimed) {
+              const res = recordMountainStepCompletion({
+                mountainId: activeMountain.id,
+                posIndex: chestModal.unit.posIndex,
+                stepId: 'chest',
+                stepType: 'chest',
+                accuracyPct: 100,
+                passed: true,
+              });
+              playSfx('chest_unlock');
+              setExtraO2Bonus((prev) => Math.min(3, prev + (Number(bonusO2) || 1)));
+              showSyncToast(
+                true,
+                `Peti Bekal Pos ${chestModal.unit.posIndex} diklaim! +${res?.xpGain || 30} XP & +${bonusO2 || 1} O2`
+              );
+            }
+            setChestModal(null);
+          }}
+          onClose={() => setChestModal(null)}
+        />
+
+        {/* Step 6: Mini-Game Pasangkan Konsep/Rumus/Akun */}
+        <MatchGameModal
+          visible={Boolean(matchModal)}
+          posIndex={matchModal?.unit?.posIndex || 1}
+          step={matchModal?.step}
+          grade={userGrade}
+          theme={theme}
+          isDark={isDark}
+          reduceMotion={reduceMotion}
+          hapticsOn={hapticsOn}
+          sfxOn={sfxOn}
+          onComplete={({ score, total, accuracyPct }) => {
+            if (!matchModal?.unit) return null;
+            return recordMountainStepCompletion({
+              mountainId: activeMountain.id,
+              posIndex: matchModal.unit.posIndex,
+              stepId: 'match',
+              stepType: 'match',
+              score,
+              total,
+              accuracyPct,
+              passed: true,
+            });
+          }}
+          onClose={() => setMatchModal(null)}
+        />
+
+        {/* Modal Konfirmasi Tes Loncat Pos */}
+        <JumpTestConfirmModal
+          visible={Boolean(jumpConfirmModal)}
+          posIndex={jumpConfirmModal?.unit?.posIndex || 2}
+          chapterTitle={jumpConfirmModal?.unit?.chapterTitle || trailModel.chapterTitle}
+          stageHeading={jumpConfirmModal?.unit?.stageInfo?.posHeadingTitle || ''}
+          grade={userGrade}
+          jumpCfg={
+            jumpConfirmModal?.unit?.jumpTest ||
+            getJumpTestConfig(activeMountain.id, jumpConfirmModal?.unit?.posIndex || 2, userGrade)
+          }
+          theme={theme}
+          isDark={isDark}
+          hapticsOn={hapticsOn}
+          onStartJump={() => {
+            const targetUnit = jumpConfirmModal?.unit;
+            setJumpConfirmModal(null);
+            if (!targetUnit) return;
+            const jumpCfg =
+              targetUnit.jumpTest ||
+              getJumpTestConfig(activeMountain.id, targetUnit.posIndex, userGrade);
+            const posNode = allNodes.find((n) => n.index === targetUnit.posIndex) || {
+              index: targetUnit.posIndex,
+              type: targetUnit.isSummit ? 'summit' : 'pos',
+              label: `Pos ${targetUnit.posIndex}`,
+            };
+            loadStepQuestionsAndOpen(activeMountain, posNode, { step: jumpCfg, isJumpTest: true });
+          }}
+          onClose={() => setJumpConfirmModal(null)}
+        />
+
+        {/* Modal Kuis Step (Practice, Applied, Review, Boss, JumpTest) + O2 + Combo + Raka Visual */}
         <QuizBattleModal
           visible={quizOpen}
           loading={quizLoading}
-          title={`${activeMountain.name} • ${t('mtn.posNodeLabel', { pos: quizPosNode?.index || 1 })}`}
-          subtitle={`${t('common.gradeLabel', { grade: userGrade })} • Lv.${activeMountain.difficultyTier} (${localizeBloomLabel(activeMountain.bloomRange, t)})`}
+          title={`${activeMountain.name} · Pos ${quizPosNode?.index || 1} · ${quizStepCtx?.stepTitle || 'Latihan'}`}
+          subtitle={`${t('common.gradeLabel', { grade: userGrade })} · ${trailModel.chapterTitle}`}
           questions={translatedQuizQuestions}
-          maxOxygen={maxO2}
+          maxOxygen={maxO2 + extraO2Bonus}
           hapticsEnabled={hapticsOn}
           showAudioControls
           sfxEnabled={sfxOn}
           bgmEnabled={bgmOn}
           onToggleSfx={handleToggleSfx}
           onToggleBgm={() => handleToggleBgm(activeMountain.level)}
+          rakaHeaderSource={quizRakaHeaderSource}
+          rakaVictorySource={quizRakaVictorySource}
+          rakaDepletedSource={getRakaPathAsset('restO2')}
+          stepContextNote={quizStepNote}
+          passThresholdPct={quizStepCtx?.passThresholdPct ?? 60}
           finishBanner={finishRewardBanner}
-          finishStepLabel="Selesaikan Pos"
+          finishStepLabel={quizStepCtx?.isJumpTest ? 'Selesaikan Tes Loncat' : 'Selesaikan Langkah'}
           finishPrimaryLabel={
             lastPosResult?.isSummitPass && lastPosResult?.passed
               ? getDynamicText('mtn:openPassport', 'Buka Paspor Puncak!', { lang: languageCode, autoQueue: true })
-              : null
+              : 'Selesai & Lanjut Jalur'
           }
           onPrimaryFinish={handlePrimaryCloseQuiz}
           onFinish={handleFinishPosQuiz}
-          onRetry={() => loadPosQuestionsAndOpen(activeMountain, quizPosNode, { isRetry: true })}
+          onRetry={() =>
+            loadStepQuestionsAndOpen(activeMountain, quizPosNode, {
+              step: quizStepCtx?.step,
+              isJumpTest: Boolean(quizStepCtx?.isJumpTest),
+              isRetry: true,
+            })
+          }
           onReviewWithTutor={handleReviewWrongWithTutor}
           onClose={() => {
             if (swRunning && swStartRef.current) {
@@ -761,10 +1152,10 @@ export default function MountainScreen({ navigation, embedded = false }) {
               return;
             }
             if (snap.nextPosIndex && snap.mountain) {
-              const allNodes = buildPosNodes(snap.mountain);
-              const targetNode = allNodes.find((n) => n.index === snap.nextPosIndex);
-              if (targetNode) {
-                loadPosQuestionsAndOpen(snap.mountain, targetNode);
+              const nextUnit = trailModel.units.find((u) => u.posIndex === snap.nextPosIndex);
+              const firstStep = nextUnit?.steps?.[0];
+              if (nextUnit && firstStep) {
+                handleOpenStep(nextUnit, firstStep);
                 return;
               }
             }

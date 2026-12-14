@@ -122,6 +122,67 @@ export const palette = Object.freeze({
     coralDarkEdge: '#991B1B',
   }),
 
+  // Playful Alpine Gamification v1.6 tokens (ekopuncak-mobile/DESIGN-expo.md)
+  alpine: Object.freeze({
+    lightCanvas: '#F8FAF7',
+    lightSurface: '#FFFFFF',
+    lightBgSoft: '#EEF5EC',
+    lightBorder: '#DCE6DF',
+    lightCardLip: '#DCE6DF',
+    lightInk: '#102318',          // 16.46:1 on #FFFFFF
+    lightInkSecondary: '#3B5246', // 8.46:1 on #FFFFFF
+    lightInkMuted: '#526A5E',     // 5.86:1 on #FFFFFF (WCAG AA)
+    headerWashLight: Object.freeze(['#D9F2A6', '#EDF8D8', '#F8FAF7']),
+    headerWashTopLight: '#D9F2A6',
+
+    darkCanvas: '#0B1310',
+    darkSurface: '#131F1A',
+    darkSurfaceElevated: '#1A2B24',
+    darkBorder: '#22362D',
+    darkCardLip: '#0D1612',
+    darkInk: '#F1F7F3',           // 15.61:1 on #131F1A
+    darkInkSecondary: '#B8CEC1',  // 10.20:1 on #131F1A
+    darkInkMuted: '#8AA596',      // 6.38:1 on #131F1A (WCAG AA)
+    headerWashDark: Object.freeze(['#0B1310', '#0B1310']),
+    headerWashTopDark: '#0B1310',
+
+    heroBg: '#14281D',            // 15.54:1 with #FFFFFF
+    heroBorderLight: '#244732',
+    heroBorderDark: '#2E5C41',
+    heroLip: '#0C1A12',
+    heroTrack: '#1E3A2A',
+    heroText: '#FFFFFF',
+    heroSubtext: '#C6DFD0',       // 11.00:1 on #14281D
+
+    ctaPrimary: '#58CC02',        // 8.24:1 with #0B1F13 (WCAG AAA)
+    ctaPrimaryPressed: '#4EB800',
+    ctaPrimaryLip: '#3E9200',
+    ctaPrimaryInk: '#0B1F13',
+    accentLime: '#84CC16',        // 7.87:1 on #14281D, 8.58:1 on #131F1A
+    forestText: '#2D7A00',        // 5.14:1 on #F8FAF7 (WCAG AA)
+    forestSoft: '#EEF8E4',
+    forestInkSoft: '#266B00',     // 6.02:1 on #EEF8E4
+    pineFill: '#15803D',          // 5.02:1 with #FFFFFF (WCAG AA)
+    pinePressed: '#166534',
+    pineLip: '#14532D',
+
+    o2Sky: '#0EA5E9',
+    o2SkyTextLight: '#0369A1',    // 5.93:1 on #FFFFFF
+    o2SkyTextDark: '#38BDF8',     // 7.91:1 on #131F1A
+    o2SkySoftLight: '#E0F2FE',
+    o2SkySoftDark: 'rgba(56, 189, 248, 0.16)',
+    o2SkyBorderLight: '#BAE6FD',
+    o2SkyBorderDark: 'rgba(56, 189, 248, 0.34)',
+
+    streakAmberTextLight: '#B45309', // 5.02:1 on #FFFFFF
+    streakAmberTextDark: '#FBBF24',  // 10.16:1 on #131F1A
+    streakAmberFill: '#F59E0B',
+    streakAmberSoftLight: '#FEF3C7',
+    streakAmberSoftDark: 'rgba(251, 191, 36, 0.16)',
+    streakAmberBorderLight: '#FCD34D',
+    streakAmberBorderDark: 'rgba(251, 191, 36, 0.36)',
+  }),
+
   // Legacy accents kept ONLY for backward compatibility with untouched existing screens.
   // Do NOT use indigo/violet/pink in new Phase 1+ components or screens.
   legacy: Object.freeze({
@@ -157,30 +218,33 @@ const LIGHT_THEME_BASE = Object.freeze({
   isDark: false,
   statusBarStyle: 'dark',
 
-  // 1 Main Background + 1 Card Surface (with disciplined depth steps)
-  bg: palette.neutral.lightBg,
-  bgSoft: palette.neutral.lightBgSoft,
-  bgSubtle: palette.neutral.lightBgSoft,
-  card: palette.neutral.lightSurface,
-  surface: palette.neutral.lightSurface,
-  surfaceAlt: palette.neutral.lightBgSoft,
-  elevated: palette.neutral.lightBgSoft,
-  surfaceElevated: palette.neutral.lightSurface,
+  // 1 Main Background + 1 Card Surface (Playful Alpine Light Mode)
+  bg: palette.alpine.lightCanvas,
+  bgSoft: palette.alpine.lightBgSoft,
+  bgSubtle: palette.alpine.lightBgSoft,
+  card: palette.alpine.lightSurface,
+  surface: palette.alpine.lightSurface,
+  surfaceAlt: palette.alpine.lightBgSoft,
+  elevated: palette.alpine.lightBgSoft,
+  surfaceElevated: palette.alpine.lightSurface,
   surfaceTinted: palette.neutral.lightSurfaceTinted,
-  inputBg: palette.neutral.lightBg,
-  tabBg: palette.neutral.lightSurface,
+  inputBg: palette.alpine.lightCanvas,
+  tabBg: palette.alpine.lightSurface,
+  headerWash: palette.alpine.headerWashLight,
+  headerWashTop: palette.alpine.headerWashTopLight,
+  cardLip: palette.alpine.lightCardLip,
 
   // Text Hierarchy (WCAG AA verified)
-  text: palette.neutral.lightText,
-  textSecondary: palette.neutral.lightTextSecondary,
-  muted: palette.neutral.lightTextMuted,
-  textMuted: palette.neutral.lightTextMuted,
+  text: palette.alpine.lightInk,
+  textSecondary: palette.alpine.lightInkSecondary,
+  muted: palette.alpine.lightInkMuted,
+  textMuted: palette.alpine.lightInkMuted,
   faint: palette.neutral.lightTextFaint,
   textFaint: palette.neutral.lightTextFaint,
 
   // Borders & Hairlines
   borderSubtle: palette.neutral.lightBorderSubtle,
-  border: palette.neutral.lightBorder,
+  border: palette.alpine.lightBorder,
   borderStrong: palette.neutral.lightBorderStrong,
 
   // 1 Primary Brand Accent (Alpine Pine / Emerald) + 3D Tactile Bottom Edges
@@ -194,13 +258,36 @@ const LIGHT_THEME_BASE = Object.freeze({
   accentBorder: palette.pine[200],
   accentSubtle: 'rgba(4, 120, 87, 0.10)',
 
-  // Hero Card Surface & 3D Edge (Fresh Vibrant Emerald)
-  heroBg: palette.pine[700],
-  heroBgEnd: palette.pine[500],
-  heroEdge: palette.pine[200],
-  heroBorder: 'rgba(255, 255, 255, 0.24)',
-  heroText: palette.neutral.white,
-  heroSubtext: 'rgba(240, 253, 244, 0.92)',
+  // Playful Alpine Gamification CTA & Accent Tokens (v1.6)
+  ctaPrimary: palette.alpine.ctaPrimary,
+  ctaPrimaryPressed: palette.alpine.ctaPrimaryPressed,
+  ctaPrimaryLip: palette.alpine.ctaPrimaryLip,
+  ctaPrimaryInk: palette.alpine.ctaPrimaryInk,
+  accentLime: palette.alpine.accentLime,
+  forestText: palette.alpine.forestText,
+  forestSoft: palette.alpine.forestSoft,
+  forestInkSoft: palette.alpine.forestInkSoft,
+  pineFill: palette.alpine.pineFill,
+  pinePressed: palette.alpine.pinePressed,
+  pineLip: palette.alpine.pineLip,
+  o2Sky: palette.alpine.o2Sky,
+  o2SkyText: palette.alpine.o2SkyTextLight,
+  o2SkySoft: palette.alpine.o2SkySoftLight,
+  o2SkyBorder: palette.alpine.o2SkyBorderLight,
+  streakAccent: palette.alpine.streakAmberTextLight,
+  streakFill: palette.alpine.streakAmberFill,
+  streakSoft: palette.alpine.streakAmberSoftLight,
+  streakBorder: palette.alpine.streakAmberBorderLight,
+
+  // Hero Card Surface & 3D Edge (Deep Pine Focal Anchor)
+  heroBg: palette.alpine.heroBg,
+  heroBgEnd: palette.alpine.heroBg,
+  heroEdge: palette.alpine.heroLip,
+  heroLip: palette.alpine.heroLip,
+  heroBorder: palette.alpine.heroBorderLight,
+  heroTrack: palette.alpine.heroTrack,
+  heroText: palette.alpine.heroText,
+  heroSubtext: palette.alpine.heroSubtext,
 
   // Adventure-Tactile Gamified Tokens (Bright Summit Gold, Sky Mastery, Coral, Soluna Violet)
   gold: palette.semantic.goldLight,
@@ -262,30 +349,33 @@ const DARK_THEME_BASE = Object.freeze({
   isDark: true,
   statusBarStyle: 'light',
 
-  // 1 Main Background + 1 Card Surface (AMOLED-calm elevation steps)
-  bg: palette.neutral.darkBg,
+  // 1 Main Background + 1 Card Surface (Playful Alpine Night Camp)
+  bg: palette.alpine.darkCanvas,
   bgSoft: palette.neutral.darkBgSoft,
   bgSubtle: palette.neutral.darkBgSoft,
-  card: palette.neutral.darkSurface,
-  surface: palette.neutral.darkSurface,
-  surfaceAlt: palette.neutral.darkSurfaceElevated,
-  elevated: palette.neutral.darkSurfaceElevated,
-  surfaceElevated: palette.neutral.darkSurfaceElevated,
+  card: palette.alpine.darkSurface,
+  surface: palette.alpine.darkSurface,
+  surfaceAlt: palette.alpine.darkSurfaceElevated,
+  elevated: palette.alpine.darkSurfaceElevated,
+  surfaceElevated: palette.alpine.darkSurfaceElevated,
   surfaceTinted: palette.neutral.darkSurfaceTinted,
   inputBg: palette.neutral.darkBgSoft,
   tabBg: palette.neutral.darkTabBg,
+  headerWash: palette.alpine.headerWashDark,
+  headerWashTop: palette.alpine.headerWashTopDark,
+  cardLip: palette.alpine.darkCardLip,
 
   // Text Hierarchy (WCAG AA verified, zero harsh white glare)
-  text: palette.neutral.darkText,
-  textSecondary: palette.neutral.darkTextSecondary,
-  muted: palette.neutral.darkTextMuted,
-  textMuted: palette.neutral.darkTextMuted,
+  text: palette.alpine.darkInk,
+  textSecondary: palette.alpine.darkInkSecondary,
+  muted: palette.alpine.darkInkMuted,
+  textMuted: palette.alpine.darkInkMuted,
   faint: palette.neutral.darkTextFaint,
   textFaint: palette.neutral.darkTextFaint,
 
   // Borders & Hairlines (subtle, no heavy cuts)
   borderSubtle: palette.neutral.darkBorderSubtle,
-  border: palette.neutral.darkBorder,
+  border: palette.alpine.darkBorder,
   borderStrong: palette.neutral.darkBorderStrong,
 
   // 1 Primary Brand Accent (Alpine Pine / Emerald Luminous) + 3D Tactile Edges
@@ -299,13 +389,36 @@ const DARK_THEME_BASE = Object.freeze({
   accentBorder: 'rgba(52, 211, 153, 0.30)',
   accentSubtle: 'rgba(52, 211, 153, 0.12)',
 
-  // Hero Card Surface & 3D Edge (Luminous Dark Emerald)
-  heroBg: palette.pine[800],
-  heroBgEnd: palette.pine[600],
-  heroEdge: palette.pine[700],
-  heroBorder: 'rgba(52, 211, 153, 0.42)',
-  heroText: palette.neutral.white,
-  heroSubtext: 'rgba(236, 253, 245, 0.90)',
+  // Playful Alpine Gamification CTA & Accent Tokens (v1.6)
+  ctaPrimary: palette.alpine.ctaPrimary,
+  ctaPrimaryPressed: palette.alpine.ctaPrimaryPressed,
+  ctaPrimaryLip: palette.alpine.ctaPrimaryLip,
+  ctaPrimaryInk: palette.alpine.ctaPrimaryInk,
+  accentLime: palette.alpine.accentLime,
+  forestText: palette.alpine.accentLime,
+  forestSoft: 'rgba(88, 204, 2, 0.16)',
+  forestInkSoft: palette.alpine.accentLime,
+  pineFill: palette.alpine.pineFill,
+  pinePressed: palette.alpine.pinePressed,
+  pineLip: palette.alpine.pineLip,
+  o2Sky: palette.alpine.o2Sky,
+  o2SkyText: palette.alpine.o2SkyTextDark,
+  o2SkySoft: palette.alpine.o2SkySoftDark,
+  o2SkyBorder: palette.alpine.o2SkyBorderDark,
+  streakAccent: palette.alpine.streakAmberTextDark,
+  streakFill: palette.alpine.streakAmberFill,
+  streakSoft: palette.alpine.streakAmberSoftDark,
+  streakBorder: palette.alpine.streakAmberBorderDark,
+
+  // Hero Card Surface & 3D Edge (Deep Pine Focal Anchor)
+  heroBg: palette.alpine.heroBg,
+  heroBgEnd: palette.alpine.heroBg,
+  heroEdge: palette.alpine.heroLip,
+  heroLip: palette.alpine.heroLip,
+  heroBorder: palette.alpine.heroBorderDark,
+  heroTrack: palette.alpine.heroTrack,
+  heroText: palette.alpine.heroText,
+  heroSubtext: palette.alpine.heroSubtext,
 
   // Adventure-Tactile Gamified Tokens (Bright Summit Gold, Sky Mastery, Coral, Soluna Violet)
   gold: palette.semantic.goldDark,
@@ -405,6 +518,9 @@ export const radius = Object.freeze({
   chip: 10,
   badge: 12,
   inner: 16,
+  heroCta: 20,
+  metricCard: 20,
+  checkInCard: 22,
   card: 24,
   pill: 999,
 });

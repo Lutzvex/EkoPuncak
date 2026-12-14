@@ -55,18 +55,21 @@ export default function StudyHubScreen({ navigation, route }) {
   }));
   const [trackWidth, setTrackWidth] = useState(0);
   const [hotsFocusMode, setHotsFocusMode] = useState(false);
+  const [isInMountainTrail, setIsInMountainTrail] = useState(false);
 
-  const isFocusMode = activeSegment === 'hots' && hotsFocusMode;
+  const isHotsFocusMode = activeSegment === 'hots' && hotsFocusMode;
+  const isTrailFocusMode = activeSegment === 'gunung' && isInMountainTrail;
+  const hideHubHeader = isHotsFocusMode || isTrailFocusMode;
 
   useEffect(() => {
     if (!navigation || typeof navigation.setOptions !== 'function') return undefined;
     navigation.setOptions({
-      tabBarStyle: isFocusMode ? { display: 'none' } : { overflow: 'visible' },
+      tabBarStyle: isHotsFocusMode ? { display: 'none' } : { overflow: 'visible' },
     });
     return () => {
       navigation.setOptions({ tabBarStyle: { overflow: 'visible' } });
     };
-  }, [isFocusMode, navigation]);
+  }, [isHotsFocusMode, navigation]);
 
   const indicatorAnim = useRef(
     new Animated.Value(Math.max(0, SEGMENTS.findIndex((s) => s.id === initialSeg)))
@@ -169,7 +172,7 @@ export default function StudyHubScreen({ navigation, route }) {
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
-      {!isFocusMode ? (
+      {!hideHubHeader ? (
         <>
           <StatusBarShield backgroundColor={theme.surface} />
           {/* Clean Header + 3-Segment Control */}
@@ -323,7 +326,13 @@ export default function StudyHubScreen({ navigation, route }) {
             style={[styles.pane, { backgroundColor: theme.bg }, activeSegment !== 'gunung' && styles.paneHidden]}
             pointerEvents={activeSegment === 'gunung' ? 'auto' : 'none'}
           >
-            <MountainScreen navigation={navigation} route={route} embedded />
+            <MountainScreen
+              navigation={navigation}
+              route={route}
+              embedded
+              isActiveSegment={activeSegment === 'gunung'}
+              onTrailModeChange={setIsInMountainTrail}
+            />
           </View>
         ) : null}
 

@@ -1,4 +1,9 @@
-import { LEAGUE_TIERS as SEASON_LEAGUE_TIERS, getTierBySeasonXp } from '../core/season-engine';
+import {
+  LEAGUE_TIERS as SEASON_LEAGUE_TIERS,
+  MAX_TIER_LABEL,
+  getSeasonTierProgress,
+  getTierBySeasonXp,
+} from '../core/season-engine';
 import {
   DARK_THEME_COLORS,
   getCardShadow,
@@ -185,9 +190,11 @@ export function getLeagueForXP(xp = 0) {
 export {
   DARK_THEME_COLORS,
   getCardShadow,
+  getSeasonTierProgress,
   getThemeColors,
   hitSlop,
   LIGHT_THEME_COLORS,
+  MAX_TIER_LABEL,
   MIN_TOUCH_TARGET,
   motion,
   palette,

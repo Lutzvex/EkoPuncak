@@ -569,20 +569,30 @@ export function buildCanonicalSyncPayload(stateObj, unifiedSnapshot = null) {
     : (usr.last_active_date || usr.lastActive || null);
   const expProg =
     stateObj?.mountainExpeditionProgress && typeof stateObj.mountainExpeditionProgress === 'object'
-      ? stateObj.mountainExpeditionProgress
-      : { mountains: {}, unlockedRewards: [], seenStories: { levels: [], summits: [] } };
+      ? { schemaVersion: Math.max(2, Number(stateObj.mountainExpeditionProgress.schemaVersion) || 0), ...stateObj.mountainExpeditionProgress }
+      : { schemaVersion: 2, mountains: {}, unlockedRewards: [], seenStories: { levels: [], summits: [] } };
   const seenIds = Array.isArray(stateObj?.seenQuestionIds) ? stateObj.seenQuestionIds.slice(-800) : [];
   const readPdfs = Array.isArray(stateObj?.pdfsRead) ? Array.from(new Set(stateObj.pdfsRead)) : [];
   const doneVideos = Array.isArray(stateObj?.videosWatched) ? Array.from(new Set(stateObj.videosWatched)) : [];
   const unlockedBadges = unifiedSnapshot?.unlockedBadges
     ? Array.from(new Set([...(stateObj?.badges || []), ...unifiedSnapshot.unlockedBadges]))
     : (Array.isArray(stateObj?.badges) ? Array.from(new Set(stateObj.badges)) : []);
+  const xpHistory =
+    stateObj?.counters?.xpHistory && typeof stateObj.counters.xpHistory === 'object'
+      ? stateObj.counters.xpHistory
+      : {};
+  const dailyXpDate = String(stateObj?.counters?.day || '').trim().slice(0, 10);
+  const claimedQuests =
+    stateObj?.claimedQuests && typeof stateObj.claimedQuests === 'object' ? stateObj.claimedQuests : {};
   return {
     xp: xpVal,
     season_xp: seasonSnap.seasonXp,
     current_season_id: seasonSnap.currentId,
     season_history: seasonSnap.history,
     daily_xp: dailyXpVal,
+    daily_xp_date: dailyXpDate,
+    xp_history: xpHistory,
+    claimed_quests: claimedQuests,
     streak: streakVal,
     last_active_date: lastActiveDate,
     active_dates: activeDates,
@@ -774,8 +784,8 @@ export function buildUserSyncStateRow(
     : (Array.isArray(stateObj?.badges) ? stateObj.badges : []);
   const expProg =
     stateObj?.mountainExpeditionProgress && typeof stateObj.mountainExpeditionProgress === 'object'
-      ? stateObj.mountainExpeditionProgress
-      : { mountains: {}, unlockedRewards: [], seenStories: { levels: [], summits: [] } };
+      ? { schemaVersion: Math.max(2, Number(stateObj.mountainExpeditionProgress.schemaVersion) || 0), ...stateObj.mountainExpeditionProgress }
+      : { schemaVersion: 2, mountains: {}, unlockedRewards: [], seenStories: { levels: [], summits: [] } };
   const seenIds = Array.isArray(stateObj?.seenQuestionIds) ? stateObj.seenQuestionIds.slice(-800) : [];
   const canonicalSync = buildCanonicalSyncPayload(stateObj, unifiedProgress);
   const row = {

@@ -13,8 +13,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, getLeagueForXP, LEAGUE_TIERS, UI } from '../theme/colors';
-import { AppCard, EmptyState, ListCardSkeleton, OfflineBanner, StatusBarShield, triggerHaptic } from '../components/ui';
-import { SEASON_CONFIG, getCurrentSeasonInfo, getTierById } from '../core/season-engine';
+import { AnimatedProgressBar, AppCard, EmptyState, ListCardSkeleton, OfflineBanner, StatusBarShield, triggerHaptic } from '../components/ui';
+import { SEASON_CONFIG, getCurrentSeasonInfo, getSeasonTierProgress, getTierById } from '../core/season-engine';
 import { useSyncState } from '../context/SyncStateContext';
 import useResponsive from '../hooks/useResponsive';
 import { useTheme } from '../context/ThemeContext';
@@ -179,6 +179,8 @@ export default function LeaderboardScreen({ navigation, route }) {
   const user = state?.user || {};
   const myTotalXp = Math.max(0, Math.floor(Number(user?.xp_total ?? user?.xp) || 0));
   const mySeasonXp = Math.max(0, Math.floor(Number(seasonState?.seasonXp ?? user?.seasonXp) || 0));
+  const tierProgress = useMemo(() => getSeasonTierProgress(mySeasonXp), [mySeasonXp]);
+  const nextTierInfo = tierProgress.nextTier;
   const activeSeason = liveSeason || seasonInfo || getCurrentSeasonInfo();
   const seasonHistory = Array.isArray(seasonState?.history) ? seasonState.history : [];
   const pendingResetNotice = seasonState?.pendingResetNotice || null;
@@ -210,6 +212,13 @@ export default function LeaderboardScreen({ navigation, route }) {
 
   const fullList = useMemo(() => {
     const myId = user?.id || 'me-local';
+    const myEmail = String(user?.email || '').trim().toLowerCase();
+    const isOwnEntry = (e) => {
+      if (!e) return false;
+      if (myId && e.id && String(e.id) === String(myId)) return true;
+      if (myEmail && e.email && String(e.email).trim().toLowerCase() === myEmail) return true;
+      return false;
+    };
     const myEntry = {
       ...user,
       id: myId,
@@ -222,19 +231,19 @@ export default function LeaderboardScreen({ navigation, route }) {
       grade: userGrade,
     };
     const gradePeers = (Array.isArray(leaderboard) ? leaderboard : [])
-      .filter((e) => e && (e.id === myId || (Number(e.grade || e.kelas) || userGrade) === userGrade))
+      .filter((e) => e && (isOwnEntry(e) || (Number(e.grade || e.kelas) || userGrade) === userGrade))
       .map((e) => ({
         ...e,
         seasonXp: resolveEntrySeasonXp(e),
       }));
-    const hasMe = gradePeers.some((e) => e.id === myId);
+    const hasMe = gradePeers.some(isOwnEntry);
     const merged = hasMe
-      ? gradePeers.map((e) => (e.id === myId ? { ...e, ...myEntry } : e))
+      ? gradePeers.map((e) => (isOwnEntry(e) ? { ...e, ...myEntry } : e))
       : [myEntry, ...gradePeers];
     return merged.sort(
       (a, b) =>
         (resolveEntrySeasonXp(b) - resolveEntrySeasonXp(a)) ||
-        ((Number(b.xp) || 0) - (Number(a.xp) || 0)) ||
+        ((Number(b.xp_total ?? b.xp) || 0) - (Number(a.xp_total ?? a.xp) || 0)) ||
         ((Number(b.streak) || 0) - (Number(a.streak) || 0))
     );
   }, [leaderboard, user, userGrade, myTotalXp, mySeasonXp]);
@@ -739,6 +748,43 @@ export default function LeaderboardScreen({ navigation, route }) {
                     {formatXpDot(myTotalXp)} XP
                   </Text>
                 </View>
+              </View>
+
+              <View
+                style={[
+                  styles.tierProgressBox,
+                  {
+                    backgroundColor: isDark ? 'rgba(15, 23, 42, 0.65)' : '#FFFFFF',
+                    borderColor: theme.border,
+                  },
+                ]}
+              >
+                <View style={styles.tierProgressTop}>
+                  <Text style={[styles.tierProgressTitle, { color: theme.text }]} numberOfLines={1}>
+                    {tierProgress.isMaxTier
+                      ? localizeLeague(leagueInfo.id, leagueInfo.name)
+                      : `${localizeLeague(leagueInfo.id, leagueInfo.name)} → ${localizeLeague(nextTierInfo.id, nextTierInfo.name)}`}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.tierProgressPct,
+                      { color: isDark ? '#A5B4FC' : (leagueInfo.color || '#3730A3') },
+                    ]}
+                  >
+                    {`${tierProgress.progressPct}%`}
+                  </Text>
+                </View>
+                <AnimatedProgressBar
+                  progress={tierProgress.progressPct}
+                  height={8}
+                  trackColor={isDark ? 'rgba(148, 163, 184, 0.22)' : '#E2E8F0'}
+                  fillColor={leagueInfo.accent || '#58CC02'}
+                />
+                <Text style={[styles.tierProgressSub, { color: theme.muted }]} numberOfLines={2}>
+                  {tierProgress.isMaxTier
+                    ? tierProgress.maxTierLabel
+                    : `${formatXpDot(tierProgress.earnedInTier)} / ${formatXpDot(tierProgress.tierSpan)} XP · ${formatXpDot(tierProgress.remainingXp)} XP lagi menuju ${localizeLeague(nextTierInfo.id, nextTierInfo.name)}`}
+                </Text>
               </View>
 
               <TouchableOpacity
@@ -1372,6 +1418,34 @@ const styles = StyleSheet.create({
   },
   seasonStatLbl: { fontSize: 10.5, fontWeight: '700' },
   seasonStatVal: { fontSize: 15, fontWeight: '900', marginTop: 2 },
+  tierProgressBox: {
+    borderRadius: 13,
+    borderWidth: 1,
+    paddingHorizontal: 11,
+    paddingVertical: 10,
+    gap: 6,
+  },
+  tierProgressTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  tierProgressTitle: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  tierProgressPct: {
+    fontSize: 12,
+    fontWeight: '900',
+    fontVariant: ['tabular-nums'],
+  },
+  tierProgressSub: {
+    fontSize: 11,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
   seasonRulesBtn: {
     flexDirection: 'row',
     alignItems: 'center',

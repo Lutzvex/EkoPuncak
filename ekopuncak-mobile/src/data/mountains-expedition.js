@@ -651,6 +651,7 @@ export function getMountainEntry(progressMap, mountainId) {
       bestTimeMs: null,
       endlessWave: 0,
       rewardClaimed: false,
+      chapters: {},
     };
   }
   return {
@@ -662,6 +663,7 @@ export function getMountainEntry(progressMap, mountainId) {
     bestTimeMs: m.bestTimeMs ? Number(m.bestTimeMs) : null,
     endlessWave: Math.max(0, Number(m.endlessWave) || 0),
     rewardClaimed: Boolean(m.rewardClaimed),
+    chapters: m.chapters && typeof m.chapters === 'object' ? m.chapters : {},
   };
 }
 

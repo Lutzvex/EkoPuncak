@@ -286,10 +286,15 @@ export default function TeacherProfileScreen() {
 
           <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 14, marginTop: 6 }}>
             <TouchableOpacity
-              onPress={() => {
-                Linking.openURL('https://www.ekopuncak.my.id/privacy.html').catch(() => {
+              onPress={async () => {
+                const privacyUrl = 'https://www.ekopuncak.my.id/privacy.html';
+                try {
+                  const ok = await Linking.canOpenURL(privacyUrl);
+                  if (!ok) throw new Error('Cannot open privacy URL');
+                  await Linking.openURL(privacyUrl);
+                } catch (e) {
                   Alert.alert('Kebijakan Privasi', 'Buka https://www.ekopuncak.my.id/privacy.html untuk membaca Kebijakan Privasi.');
-                });
+                }
               }}
             >
               <Text style={{ fontSize: 12, fontWeight: '700', color: theme.muted }}>Kebijakan Privasi</Text>

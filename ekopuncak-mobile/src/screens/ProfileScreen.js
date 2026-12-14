@@ -1,42 +1,56 @@
-// ProfileScreen — Unified "Profil" Tab (Phase 2).
-// Combines Student Identity, 7-Tier League & Achievements, EkoPuncak Pro & AI Quota,
-// and direct structured access to full Settings (SettingsScreen).
+// ProfileScreen — Progres & Profil Playful Alpine Gamification v1.6.
+// Combines ProfileIdentityHero, 60 FPS WeeklyActivityBarChart (Minggu/Bulan), MasterySummaryRow,
+// LeagueBadgesSection (3 nearest peers + local PNG badges & Passport), Pro/AI Quota,
+// and full grouped Settings & Account controls (Theme, Reduce Motion, Sync, Logout, Delete Account).
+// 100% live SyncStateContext data (zero dummy stats), Expo Go native-ready, Light & Dark Mode verified.
 
 import React, { useCallback, useMemo, useState } from 'react';
 import {
+  Alert,
   Modal,
-  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
-  StatusBar,
   StyleSheet,
-  useWindowDimensions,
+  Switch,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useFocusEffect } from '@react-navigation/native';
+import Animated from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { T } from '../i18n/LiveTranslatorContext';
 import useResponsive from '../hooks/useResponsive';
 import { useSyncState } from '../context/SyncStateContext';
 import { useTheme } from '../context/ThemeContext';
-import { getLeagueForXP, LEAGUE_TIERS } from '../theme/colors';
-import { hitSlop, MIN_TOUCH_TARGET, radius, spacing, typography } from '../theme/tokens';
+import { getLeagueForXP, getLevelInfo, getSeasonTierProgress, LEAGUE_TIERS } from '../theme/colors';
+import { SEASON_CONFIG } from '../core/season-engine';
+import { getCardShadow, MIN_TOUCH_TARGET, radius, spacing, typography } from '../theme/tokens';
 import {
-  AnimatedProgressBar,
   AppButton,
   AppCard,
+  OfflineBanner,
   ProfileSkeleton,
   QuotaBadge,
-  RollingNumber,
   SectionHeader,
   StatusBarShield,
   triggerHaptic,
   useUiRuntime,
 } from '../components/ui';
-import AvatarRenderer, { getPreferredFirstName } from '../components/AvatarRenderer';
-import LeagueRankEmblem from '../components/LeagueRankEmblem';
-import { getAchievementsByGrade, getDailyQuests, getMetrics } from '../data/challenges-data';
+import { Tactile3DButton } from '../components/home';
+import {
+  buildRealActivityData,
+  computeMasteryStats,
+  LeagueBadgesSection,
+  MasterySummaryRow,
+  ProfileIdentityHero,
+  WeeklyActivityBarChart,
+} from '../components/profile';
+import { getPreferredFirstName } from '../components/AvatarRenderer';
+import { PassportBookModal } from '../components/ExpeditionModals';
+import DeleteAccountModal from '../components/DeleteAccountModal';
+import { evaluateCosmetics } from '../data/avatarCosmetics';
+import { getDailyQuests, getMetrics } from '../data/challenges-data';
+import { useStaggeredEntrance } from '../utils/motion-presets';
 
 const MONTH_SHORT_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
@@ -46,8 +60,21 @@ function getNextMonthResetLabel() {
   return `1 ${MONTH_SHORT_ID[nextMonthIdx]}`;
 }
 
-function formatNumberId(n) {
-  return String(Math.max(0, Math.round(Number(n) || 0))).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+function resolveEntrySeasonXp(entry) {
+  if (!entry || typeof entry !== 'object') return 0;
+  if (entry.seasonXp !== undefined && entry.seasonXp !== null) {
+    return Math.max(0, Math.floor(Number(entry.seasonXp) || 0));
+  }
+  if (entry.season_xp !== undefined && entry.season_xp !== null) {
+    return Math.max(0, Math.floor(Number(entry.season_xp) || 0));
+  }
+  const fallbackTotal = Math.max(0, Math.floor(Number(entry.xp_total ?? entry.xp) || 0));
+  return Math.min(fallbackTotal, SEASON_CONFIG.legacyMigrationCapXp);
+}
+
+function StaggerBlock({ index, reduceMotion, children }) {
+  const animStyle = useStaggeredEntrance(index, reduceMotion);
+  return <Animated.View style={animStyle}>{children}</Animated.View>;
 }
 
 export default function ProfileScreen({ navigation }) {
@@ -59,11 +86,18 @@ export default function ProfileScreen({ navigation }) {
   const {
     state,
     userGrade,
+    syncOnline,
+    levelInfo: ctxLevelInfo,
     seasonInfo,
     seasonState,
     unifiedProgress,
+    leaderboard,
     setAvatarStudioOpen,
+    updatePreferences,
+    refreshLeaderboard,
     refreshAllFromCloud,
+    refreshOnTabFocus,
+    signOut,
   } = useSyncState();
 
   const {
@@ -71,56 +105,140 @@ export default function ProfileScreen({ navigation }) {
     setThemeMode,
     langMeta,
     accessibility,
+    updateAccessibility,
     t,
     localizeLeague,
     showToast,
   } = useTheme();
-  const { theme, isDark } = useUiRuntime();
+  const { theme, isDark, reduceMotion } = useUiRuntime();
 
   const [refreshing, setRefreshing] = useState(false);
   const [proModalOpen, setProModalOpen] = useState(false);
+  const [passportOpen, setPassportOpen] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
 
   const user = state?.user || {};
+  const userId = user?.id || '';
   const myTotalXp = Math.max(0, Math.floor(Number(user?.xp_total ?? user?.xp) || 0));
   const mySeasonXp = Math.max(0, Math.floor(Number(seasonState?.seasonXp ?? user?.seasonXp) || 0));
-  const streakCount = Math.max(0, Number(unifiedProgress?.streak ?? user?.streak) || 0);
+  const levelInfo = useMemo(
+    () => (ctxLevelInfo && ctxLevelInfo.level ? ctxLevelInfo : getLevelInfo(myTotalXp)),
+    [ctxLevelInfo, myTotalXp]
+  );
 
-  // Centralized 7-tier league resolution
+  useFocusEffect(
+    useCallback(() => {
+      refreshOnTabFocus?.();
+      if (!Array.isArray(leaderboard) || leaderboard.length === 0) {
+        Promise.resolve(refreshLeaderboard?.(userGrade)).catch(() => {});
+      }
+    }, [leaderboard, refreshLeaderboard, refreshOnTabFocus, userGrade])
+  );
+
+  // Real activity series for WeeklyActivityBarChart (Minggu: Sen-Min, Bulan: M1-M4)
+  const activityData = useMemo(
+    () => buildRealActivityData(state, unifiedProgress, userGrade),
+    [state, unifiedProgress, userGrade]
+  );
+
+  // Real Mastery Summary metrics (27 mountains, 1.004 bank + accuracy, Speedrun/Streak)
+  const masteryStats = useMemo(
+    () => computeMasteryStats(state, unifiedProgress, userGrade),
+    [state, unifiedProgress, userGrade]
+  );
+
+  // Real 7-Tier League + 3 nearest peers in leaderboard
   const activeLeague = useMemo(() => getLeagueForXP(mySeasonXp), [mySeasonXp]);
+  const localizedLeagueName = useMemo(
+    () => localizeLeague(activeLeague.id, activeLeague.name),
+    [activeLeague.id, activeLeague.name, localizeLeague]
+  );
   const nextLeague = useMemo(() => {
     if (!activeLeague?.nextId) return null;
     return LEAGUE_TIERS.find((tier) => tier.id === activeLeague.nextId) || null;
   }, [activeLeague]);
+  const nextLeagueName = useMemo(
+    () => (nextLeague ? localizeLeague(nextLeague.id, nextLeague.name) : ''),
+    [localizeLeague, nextLeague]
+  );
 
-  const leagueProgress = useMemo(() => {
-    if (!nextLeague || !activeLeague?.nextMinXP) {
-      return { pct: 100, remaining: 0, maxTier: true };
-    }
-    const span = Math.max(1, activeLeague.nextMinXP - (activeLeague.minXP || 0));
-    const into = Math.max(0, mySeasonXp - (activeLeague.minXP || 0));
-    const pct = Math.min(100, Math.max(6, Math.round((into / span) * 100)));
-    const remaining = Math.max(0, activeLeague.nextMinXP - mySeasonXp);
-    return { pct, remaining, maxTier: false };
-  }, [activeLeague, mySeasonXp, nextLeague]);
+  const leagueProgress = useMemo(() => getSeasonTierProgress(mySeasonXp), [mySeasonXp]);
 
+  const nearbyStandings = useMemo(() => {
+    const rawBoard = Array.isArray(leaderboard) ? leaderboard : [];
+    const myEmail = String(user?.email || '').trim().toLowerCase();
+    const isOwnEntry = (entry) => {
+      if (!entry) return false;
+      if (userId && entry.id && String(entry.id) === String(userId)) return true;
+      if (myEmail && entry.email && String(entry.email).trim().toLowerCase() === myEmail) return true;
+      return false;
+    };
+    const peerList = rawBoard.filter(
+      (entry) => entry && (isOwnEntry(entry) || !entry.grade || Number(entry.grade) === Number(userGrade))
+    );
+    const hasMe = peerList.some(isOwnEntry);
+    const combined = hasMe
+      ? peerList.map((entry) =>
+          isOwnEntry(entry)
+            ? {
+                ...entry,
+                name: user.name || entry.name,
+                seasonXp: mySeasonXp,
+                season_xp: mySeasonXp,
+                xp: myTotalXp,
+                xp_total: myTotalXp,
+                isMe: true,
+                userObj: user,
+              }
+            : { ...entry, seasonXp: resolveEntrySeasonXp(entry), isMe: false, userObj: entry }
+        )
+      : [
+          ...peerList.map((entry) => ({
+            ...entry,
+            seasonXp: resolveEntrySeasonXp(entry),
+            isMe: false,
+            userObj: entry,
+          })),
+          {
+            id: userId || 'me',
+            name: user.name || 'Pendaki',
+            seasonXp: mySeasonXp,
+            season_xp: mySeasonXp,
+            xp: myTotalXp,
+            xp_total: myTotalXp,
+            isMe: true,
+            userObj: user,
+          },
+        ];
+
+    const sorted = combined
+      .slice()
+      .sort(
+        (a, b) =>
+          (b.seasonXp - a.seasonXp) ||
+          ((Number(b.xp_total ?? b.xp) || 0) - (Number(a.xp_total ?? a.xp) || 0)) ||
+          (a.isMe ? -1 : b.isMe ? 1 : 0)
+      )
+      .map((item, idx) => ({ ...item, rank: idx + 1 }));
+
+    const myIdx = sorted.findIndex((item) => item.isMe);
+    if (sorted.length <= 3) return sorted;
+    if (myIdx <= 0) return sorted.slice(0, 3);
+    if (myIdx >= sorted.length - 1) return sorted.slice(-3);
+    return sorted.slice(myIdx - 1, myIdx + 2);
+  }, [leaderboard, mySeasonXp, user, userGrade, userId]);
+
+  // Real daily quests & cosmetic badges evaluation
   const metrics = useMemo(() => getMetrics(state, userGrade), [state, userGrade]);
-  const gradeAchievements = useMemo(
-    () => getAchievementsByGrade(userGrade, metrics),
-    [metrics, userGrade]
-  );
-  const unlockedBadges = useMemo(
-    () => gradeAchievements.filter((a) => a.done).length,
-    [gradeAchievements]
-  );
-  const totalBadges = gradeAchievements.length || unifiedProgress?.totalBadges || 24;
-
   const dailyQuests = useMemo(() => getDailyQuests(userGrade, metrics), [metrics, userGrade]);
   const completedQuestsToday = useMemo(
     () => dailyQuests.filter((q) => q.done).length,
     [dailyQuests]
   );
 
-  // Plan & AI Quota overview (read-only derived from user/prefs metadata)
+  const cosmeticEval = useMemo(() => evaluateCosmetics(state), [state]);
+
+  // Plan & AI Quota overview (derived from live user/prefs metadata)
   const planTier = String(user?.plan_tier || state?.prefs?.plan_tier || 'free').toLowerCase();
   const isPro = planTier === 'pro' || planTier === 'plus' || planTier === 'premium';
   const voiceLimitMin = isPro ? 120 : 20;
@@ -133,12 +251,21 @@ export default function ProfileScreen({ navigation }) {
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
-      await refreshAllFromCloud?.();
+      const [res] = await Promise.all([
+        refreshAllFromCloud?.(),
+        refreshLeaderboard?.(userGrade),
+      ]);
+      if (res && res.ok) {
+        showToast?.('Progres & klasemen tersinkron');
+      } else if (res && !res.ok) {
+        showToast?.('Mode offline · Data lokal tetap aman');
+      }
     } catch (e) {
+      showToast?.('Mode offline · Data lokal tetap aman');
     } finally {
       setRefreshing(false);
     }
-  }, [refreshAllFromCloud]);
+  }, [refreshAllFromCloud, refreshLeaderboard, showToast, userGrade]);
 
   const openSettingsPanel = useCallback(
     (panelId = null) => {
@@ -161,7 +288,7 @@ export default function ProfileScreen({ navigation }) {
       if (mode === themeMode) return;
       triggerHaptic('selection');
       setThemeMode(mode);
-      showToast(
+      showToast?.(
         mode === 'dark'
           ? 'Tema Gelap aktif'
           : mode === 'system'
@@ -172,40 +299,98 @@ export default function ProfileScreen({ navigation }) {
     [setThemeMode, showToast, themeMode]
   );
 
-  const androidTop = Platform.OS === 'android' ? StatusBar.currentHeight || 28 : 0;
-  const topPad = Math.max(insets.top, androidTop, 16) + spacing.sm;
-  const bottomPad = Math.max(insets.bottom, 16) + spacing.xl;
+  const handleQuickToggleTheme = useCallback(() => {
+    const nextMode = isDark ? 'light' : 'dark';
+    setThemeMode(nextMode);
+    showToast?.(nextMode === 'dark' ? 'Tema Gelap aktif' : 'Tema Terang aktif');
+  }, [isDark, setThemeMode, showToast]);
+
+  const handleToggleReduceMotion = useCallback(
+    (nextVal) => {
+      const enabled = Boolean(nextVal);
+      if (!enabled) triggerHaptic('selection');
+      updateAccessibility?.({ reduceMotion: enabled });
+      updatePreferences?.({
+        accessibility: {
+          ...(accessibility || {}),
+          reduceMotion: enabled,
+        },
+      });
+      showToast?.(enabled ? 'Kurangi Gerakan aktif' : 'Animasi penuh aktif');
+    },
+    [accessibility, showToast, updateAccessibility, updatePreferences]
+  );
+
+  const handleSignOutPrompt = useCallback(() => {
+    triggerHaptic('warning');
+    Alert.alert(
+      'Keluar dari EkoPuncak?',
+      'Progres belajarmu yang sudah tersinkron tetap aman di akunmu dan bisa dilanjutkan kapan saja.',
+      [
+        { text: 'Batal', style: 'cancel' },
+        {
+          text: 'Ya, Keluar',
+          style: 'destructive',
+          onPress: () => {
+            Promise.resolve(signOut?.()).catch(() => {});
+          },
+        },
+      ]
+    );
+  }, [signOut]);
 
   const phaseCode = userGrade === 10 ? 'Fase E' : userGrade === 12 ? 'Fase F2' : 'Fase F1';
   const schoolLabel = String(user?.school || '').trim() || 'SMA Indonesia';
   const displayName = String(user?.name || '').trim() || getPreferredFirstName(user?.name, 'Pendaki');
   const seasonNum = Number(seasonInfo?.number) || 1;
   const seasonDays = Math.max(0, Number(seasonInfo?.remainingDays) || 0);
-
   const reminderOn = state?.prefs?.notifications?.dailyStreak !== false;
   const reminderTimeLabel = reminderOn
     ? state?.prefs?.notifications?.reminderTime || '19:30'
     : 'Nonaktif';
 
-  const settingsRows = useMemo(
+  const accountSettingsRows = useMemo(
     () => [
+      {
+        id: 'avatar_studio',
+        icon: 'color-palette-outline',
+        title: 'Avatar Studio',
+        value: `${cosmeticEval.unlockedIds.length} lencana`,
+        onPress: () => {
+          triggerHaptic('selection');
+          setAvatarStudioOpen(true);
+        },
+      },
+      {
+        id: 'passport',
+        icon: 'book-outline',
+        title: 'Paspor Gunung',
+        value: `${masteryStats.conqueredCount}/${masteryStats.totalMountains}`,
+        onPress: () => {
+          triggerHaptic('selection');
+          setPassportOpen(true);
+        },
+      },
       {
         id: 'profile',
         icon: 'person-outline',
-        title: 'Profil & Akun',
+        title: 'Edit Profil & Keamanan',
         value: getPreferredFirstName(user?.name, 'Profil'),
+        onPress: () => openSettingsPanel('profile'),
       },
       {
         id: 'grade',
         icon: 'school-outline',
-        title: 'Kelas & Kurikulum',
+        title: 'Ganti Kelas & Kurikulum',
         value: `Kelas ${userGrade}`,
+        onPress: () => openSettingsPanel('grade'),
       },
       {
         id: 'learning',
         icon: 'locate-outline',
         title: 'Target Harian',
         value: `${user?.dailyTarget || 200} XP`,
+        onPress: () => openSettingsPanel('learning'),
       },
       {
         id: 'language',
@@ -213,37 +398,47 @@ export default function ProfileScreen({ navigation }) {
         title: 'Bahasa',
         value: `${langMeta?.flag || '🇮🇩'} ${langMeta?.nativeName || 'Bahasa Indonesia'}`.trim(),
         isPill: true,
+        onPress: () => openSettingsPanel('language'),
       },
       {
         id: 'accessibility',
         icon: 'accessibility-outline',
-        title: 'Ukuran Teks',
+        title: 'Ukuran Teks & Kontras',
         value: t(`a11y.${accessibility?.textSize || 'normal'}`),
+        onPress: () => openSettingsPanel('accessibility'),
       },
       {
         id: 'notifications',
         icon: 'notifications-outline',
         title: 'Pengingat Belajar',
         value: reminderTimeLabel,
+        onPress: () => openSettingsPanel('notifications'),
       },
       {
         id: 'offline',
         icon: 'download-outline',
         title: 'Materi Offline',
         value: `${Array.isArray(state?.pdfsRead) ? state.pdfsRead.length : 0} PDF`,
+        onPress: () => openSettingsPanel('offline'),
       },
       {
         id: 'widget',
         icon: 'apps-outline',
         title: 'Widget Layar Utama',
         value: '2×2 · 4×2 · 4×4',
+        onPress: () => openSettingsPanel('widget'),
       },
     ],
     [
       accessibility?.textSize,
+      cosmeticEval.unlockedIds.length,
       langMeta?.flag,
       langMeta?.nativeName,
+      masteryStats.conqueredCount,
+      masteryStats.totalMountains,
+      openSettingsPanel,
       reminderTimeLabel,
+      setAvatarStudioOpen,
       state?.pdfsRead,
       t,
       user?.dailyTarget,
@@ -252,7 +447,10 @@ export default function ProfileScreen({ navigation }) {
     ]
   );
 
-  if (!user?.id) {
+  const cardShadow = getCardShadow(isDark);
+  const bottomPad = Math.max(insets.bottom, 16) + spacing.xl;
+
+  if (!userId) {
     return (
       <View style={[styles.root, { backgroundColor: theme.bg }]}>
         <StatusBarShield backgroundColor={theme.bg} />
@@ -261,217 +459,78 @@ export default function ProfileScreen({ navigation }) {
     );
   }
 
-  return (
-    <View style={[styles.root, { backgroundColor: theme.bg }]}>
-      {/* Solid Status Bar Shield OUTSIDE ScrollView — prevents titles/cards crossing behind clock/battery */}
-      <StatusBarShield backgroundColor={theme.bg} />
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={[
-          styles.scroll,
-          tabletWrap,
-          { paddingHorizontal: horizontalPadding, paddingTop: spacing.sm, paddingBottom: bottomPad },
-        ]}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={theme.accent}
-            colors={[theme.accent]}
-          />
-        }
-      >
-        {/* Top Bar */}
-        <View style={styles.topRow}>
-          <T style={[typography.h1, { color: theme.text }]}>Profil</T>
-          <Pressable
-            onPress={() => openSettingsPanel(null)}
-            hitSlop={hitSlop.default}
-            accessibilityRole="button"
-            accessibilityLabel="Buka Semua Pengaturan"
-            style={({ pressed }) => [
-              styles.iconActionBtn,
+  const renderChartAndMastery = () => (
+    <>
+      <StaggerBlock index={1} reduceMotion={reduceMotion}>
+        <WeeklyActivityBarChart activityData={activityData} />
+      </StaggerBlock>
+
+      <StaggerBlock index={2} reduceMotion={reduceMotion}>
+        <MasterySummaryRow
+          mastery={masteryStats}
+          onPressMountains={() => setPassportOpen(true)}
+          onPressQuestionBank={() =>
+            navigation.navigate('Belajar', { initialSegment: 'hots', nonce: Date.now() })
+          }
+          onPressRecord={() => openLeagueFull('challenge')}
+        />
+      </StaggerBlock>
+    </>
+  );
+
+  const renderLeagueAndBadges = () => (
+    <StaggerBlock index={3} reduceMotion={reduceMotion}>
+      <LeagueBadgesSection
+        activeLeague={activeLeague}
+        localizedLeagueName={localizedLeagueName}
+        nextLeagueName={nextLeagueName}
+        leagueProgress={leagueProgress}
+        mySeasonXp={mySeasonXp}
+        seasonNum={seasonNum}
+        seasonDays={seasonDays}
+        nearbyStandings={nearbyStandings}
+        completedQuestsToday={completedQuestsToday}
+        totalDailyQuests={dailyQuests.length}
+        unlockedCosmeticIds={cosmeticEval.unlockedIds}
+        cosmeticProgressById={cosmeticEval.progressById}
+        conqueredMountains={masteryStats.conqueredCount}
+        totalMountains={masteryStats.totalMountains}
+        onOpenLeague={() => openLeagueFull('league')}
+        onOpenChallenges={() => openLeagueFull('challenge')}
+        onOpenPassport={() => setPassportOpen(true)}
+        onOpenAvatarStudio={() => setAvatarStudioOpen(true)}
+      />
+    </StaggerBlock>
+  );
+
+  const renderProQuotaAndSettings = () => (
+    <>
+      {/* Paket & Kuota AI (preserved compactly) */}
+      <StaggerBlock index={4} reduceMotion={reduceMotion}>
+        <View style={styles.sectionBlock}>
+          <SectionHeader title="Paket & Kuota AI" />
+          <View
+            style={[
+              styles.surfaceCard,
               {
                 backgroundColor: theme.surface,
                 borderColor: theme.border,
-                opacity: pressed ? 0.8 : 1,
+                borderBottomColor: theme.cardLip,
               },
+              cardShadow,
             ]}
           >
-            <Ionicons name="settings-outline" size={20} color={theme.text} />
-          </Pressable>
-        </View>
-
-        {/* 1. Identity & Core Stats Card */}
-        <AppCard padding="comfortable">
-          <View style={styles.identityRow}>
-            <Pressable
-              onPress={() => {
-                triggerHaptic('selection');
-                setAvatarStudioOpen(true);
-              }}
-              accessibilityRole="button"
-              accessibilityLabel="Ubah Avatar"
-              style={styles.avatarWrap}
-            >
-              <AvatarRenderer user={user} size={64} />
-              <View
-                style={[
-                  styles.avatarEditBadge,
-                  {
-                    backgroundColor: theme.surface,
-                    borderColor: theme.border,
-                  },
-                ]}
-              >
-                <Ionicons name="pencil" size={12} color={theme.accent} />
-              </View>
-            </Pressable>
-
-            <View style={styles.identityInfo}>
-              <T noTranslate numberOfLines={1} style={[typography.h2, { color: theme.text }]}>
-                {displayName}
-              </T>
-              <T noTranslate numberOfLines={1} style={[typography.bodySmall, { color: theme.textSecondary }]}>
-                {schoolLabel}
-              </T>
-              <View style={styles.gradeTagRow}>
-                <View
-                  style={[
-                    styles.gradeTag,
-                    {
-                      backgroundColor: theme.accentSoft,
-                      borderColor: theme.accentBorder,
-                    },
-                  ]}
-                >
-                  <T noTranslate style={[typography.caption, styles.boldText, { color: theme.accent }]}>
-                    {`Kelas ${userGrade} · ${phaseCode}`}
-                  </T>
-                </View>
-              </View>
-            </View>
-          </View>
-
-          {/* 3 Clean Tabular-Nums Stat Tiles (No Redundant Labels) */}
-          <View style={[styles.statGrid, { borderTopColor: theme.borderSubtle }]}>
-            <View style={styles.statCell}>
-              <RollingNumber
-                value={myTotalXp}
-                suffix=" XP"
-                delayMs={120}
-                style={[typography.h3, { color: theme.text }]}
-              />
-              <T style={[typography.caption, { color: theme.muted }]}>Total</T>
-            </View>
-            <View style={[styles.statDivider, { backgroundColor: theme.borderSubtle }]} />
-            <View style={styles.statCell}>
-              <RollingNumber
-                value={streakCount}
-                suffix=" hari"
-                delayMs={120}
-                style={[typography.h3, { color: theme.text }]}
-              />
-              <T style={[typography.caption, { color: theme.muted }]}>Streak</T>
-            </View>
-            <View style={[styles.statDivider, { backgroundColor: theme.borderSubtle }]} />
-            <View style={styles.statCell}>
-              <T noTranslate style={[typography.h3, typography.tabularNums, { color: theme.text }]}>
-                {`${unlockedBadges}/${totalBadges}`}
-              </T>
-              <T style={[typography.caption, { color: theme.muted }]}>Lencana</T>
-            </View>
-          </View>
-        </AppCard>
-
-        {/* 2. Liga & Pencapaian */}
-        <View style={styles.sectionBlock}>
-          <SectionHeader
-            title="Liga & Pencapaian"
-            actionLabel="Buka Liga"
-            onAction={() => openLeagueFull('league')}
-          />
-
-          <AppCard padding="comfortable" onPress={() => openLeagueFull('league')}>
-            <View style={styles.leagueTopRow}>
-              <LeagueRankEmblem tier={activeLeague.id} size={46} showGlow={false} animate={false} />
-              <View style={styles.leagueInfoCol}>
-                <View style={styles.leagueTitleLine}>
-                  <T noTranslate numberOfLines={1} style={[typography.h3, { color: theme.text }]}>
-                    {localizeLeague(activeLeague.id, activeLeague.name)}
-                  </T>
-                  <View style={[styles.seasonChip, { backgroundColor: theme.bgSoft, borderColor: theme.border }]}>
-                    <T noTranslate style={[typography.caption, typography.tabularNums, { color: theme.textSecondary }]}>
-                      {`S${seasonNum} · ${seasonDays}h`}
-                    </T>
-                  </View>
-                </View>
-                <RollingNumber
-                  value={mySeasonXp}
-                  suffix=" XP musim ini"
-                  delayMs={160}
-                  style={[typography.bodySmall, { color: theme.accent, fontWeight: '700' }]}
-                />
-              </View>
-              <Ionicons name="chevron-forward" size={18} color={theme.muted} />
-            </View>
-
-            {/* Progress Bar to Next Tier */}
-            <View style={styles.leagueProgressWrap}>
-              <AnimatedProgressBar
-                progress={leagueProgress.pct}
-                height={8}
-                trackColor={theme.bgSoft}
-                fillColor={theme.accent}
-              />
-              <T noTranslate style={[typography.caption, typography.tabularNums, { color: theme.muted }]}>
-                {leagueProgress.maxTier
-                  ? 'Kasta tertinggi tercapai musim ini'
-                  : `${formatNumberId(leagueProgress.remaining)} XP lagi menuju ${localizeLeague(nextLeague.id, nextLeague.name)}`}
+            <View style={styles.proBadgeRow}>
+              <Ionicons name="sparkles-outline" size={16} color={theme.forestText} />
+              <T noTranslate style={[typography.h3, { color: theme.text }]}>
+                {isPro ? 'EkoPuncak Pro' : 'EkoPuncak Gratis'}
               </T>
             </View>
-
-            {/* Quick Summary Footer: Daily Quests & Badges */}
-            <View style={[styles.achievementRow, { borderTopColor: theme.borderSubtle }]}>
-              <View style={styles.achPill}>
-                <Ionicons name="checkmark-done-outline" size={15} color={theme.accent} />
-                <T noTranslate style={[typography.caption, typography.tabularNums, { color: theme.textSecondary }]}>
-                  {`${completedQuestsToday}/${dailyQuests.length} misi harian`}
-                </T>
-              </View>
-              <Pressable
-                onPress={() => openLeagueFull('challenge')}
-                hitSlop={hitSlop.sm}
-                accessibilityRole="button"
-                accessibilityLabel="Lihat Misi & Lencana"
-              >
-                <T style={[typography.caption, styles.boldText, { color: theme.accent }]}>
-                  Lihat Tantangan
-                </T>
-              </Pressable>
-            </View>
-          </AppCard>
-        </View>
-
-        {/* 3. EkoPuncak Pro & Kuota AI */}
-        <View style={styles.sectionBlock}>
-          <SectionHeader title="Paket & Kuota AI" />
-          <AppCard variant="tinted" padding="comfortable">
-            <View style={styles.proHeaderRow}>
-              <View style={styles.proTitleCol}>
-                <View style={styles.proBadgeRow}>
-                  <Ionicons name="sparkles-outline" size={16} color={theme.accent} />
-                  <T noTranslate style={[typography.h3, { color: theme.text }]}>
-                    {isPro ? 'EkoPuncak Pro' : 'EkoPuncak Gratis'}
-                  </T>
-                </View>
-                <T style={[typography.bodySmall, { color: theme.textSecondary }]}>
-                  {isPro
-                    ? 'Akses penuh Live Voice Soluna & pembahasan mendalam EkoTutor.'
-                    : 'Materi, Gunung 31 Pos, Bank HOTS, dan Soluna Pomodoro gratis selamanya.'}
-                </T>
-              </View>
-            </View>
+            <T style={[typography.bodySmall, { color: theme.textSecondary, marginTop: 4 }]}>
+              {isPro
+                ? 'Akses penuh Live Voice Soluna dan pembahasan mendalam EkoTutor.'
+                : 'Materi kurikulum, Ekspedisi 27 Gunung, Bank HOTS, dan Soluna Pomodoro gratis selamanya.'}
+            </T>
 
             <View style={{ marginTop: spacing.md }}>
               <QuotaBadge
@@ -486,7 +545,7 @@ export default function ProfileScreen({ navigation }) {
             </View>
 
             <View style={{ marginTop: spacing.md }}>
-              <AppButton
+              <Tactile3DButton
                 title={isPro ? 'Kelola Langganan Pro' : 'Pelajari EkoPuncak Pro'}
                 variant="secondary"
                 size="sm"
@@ -495,19 +554,31 @@ export default function ProfileScreen({ navigation }) {
                 onPress={() => setProModalOpen(true)}
               />
             </View>
-          </AppCard>
+          </View>
         </View>
+      </StaggerBlock>
 
-        {/* 4. Pengaturan & Tampilan */}
+      {/* Panel Pengaturan & Akun */}
+      <StaggerBlock index={5} reduceMotion={reduceMotion}>
         <View style={styles.sectionBlock}>
           <SectionHeader
-            title="Pengaturan"
+            title="Pengaturan & Akun"
             actionLabel="Semua"
             onAction={() => openSettingsPanel(null)}
           />
 
-          {/* Quick Theme Mode Card */}
-          <AppCard padding="base">
+          {/* Tampilan, Reduce Motion & Cloud Sync */}
+          <View
+            style={[
+              styles.surfaceCard,
+              {
+                backgroundColor: theme.surface,
+                borderColor: theme.border,
+                borderBottomColor: theme.cardLip,
+              },
+              cardShadow,
+            ]}
+          >
             <T style={[typography.label, { color: theme.text, marginBottom: spacing.sm }]}>
               Tampilan Layar
             </T>
@@ -533,7 +604,11 @@ export default function ProfileScreen({ navigation }) {
                       },
                     ]}
                   >
-                    <Ionicons name={opt.icon} size={15} color={active ? theme.accent : theme.muted} />
+                    <Ionicons
+                      name={opt.icon}
+                      size={15}
+                      color={active ? theme.forestText : theme.muted}
+                    />
                     <T
                       noTranslate
                       style={[
@@ -547,16 +622,87 @@ export default function ProfileScreen({ navigation }) {
                 );
               })}
             </View>
-          </AppCard>
 
-          {/* Grouped Settings Shortcuts */}
-          <AppCard padding="none" style={{ marginTop: spacing.md }}>
-            {settingsRows.map((row, index) => {
-              const isLast = index === settingsRows.length - 1;
+            {/* Inline Reduce Motion Toggle */}
+            <View style={[styles.inlineToggleRow, { borderTopColor: theme.borderSubtle }]}>
+              <View style={[styles.settingIconBox, { backgroundColor: theme.forestSoft }]}>
+                <Ionicons name="eye-outline" size={17} color={theme.forestText} />
+              </View>
+              <View style={styles.inlineTextCol}>
+                <T noTranslate style={[typography.bodySmall, styles.settingTitleTxt, { color: theme.text }]}>
+                  Kurangi Gerakan
+                </T>
+                <T noTranslate numberOfLines={1} style={[typography.caption, { color: theme.muted }]}>
+                  Hentikan animasi bobbing, denyut & transisi berat
+                </T>
+              </View>
+              <Switch
+                value={Boolean(accessibility?.reduceMotion)}
+                onValueChange={handleToggleReduceMotion}
+                trackColor={{ false: theme.border, true: theme.ctaPrimary }}
+                thumbColor={theme.surface}
+                accessibilityLabel="Aktifkan Kurangi Gerakan"
+              />
+            </View>
+
+            {/* Cloud Sync Status Row */}
+            <Pressable
+              onPress={onRefresh}
+              accessibilityRole="button"
+              accessibilityLabel={
+                syncOnline
+                  ? 'Status Cloud Sync online, ketuk untuk sinkron ulang'
+                  : 'Status offline, ketuk untuk coba sinkron'
+              }
+              style={({ pressed }) => [
+                styles.inlineToggleRow,
+                { borderTopColor: theme.borderSubtle, opacity: pressed ? 0.8 : 1 },
+              ]}
+            >
+              <View
+                style={[
+                  styles.settingIconBox,
+                  { backgroundColor: syncOnline ? theme.forestSoft : theme.streakSoft },
+                ]}
+              >
+                <Ionicons
+                  name={syncOnline ? 'cloud-done-outline' : 'cloud-offline-outline'}
+                  size={17}
+                  color={syncOnline ? theme.forestText : theme.streakAccent}
+                />
+              </View>
+              <View style={styles.inlineTextCol}>
+                <T noTranslate style={[typography.bodySmall, styles.settingTitleTxt, { color: theme.text }]}>
+                  Status Cloud Sync
+                </T>
+                <T noTranslate numberOfLines={1} style={[typography.caption, { color: theme.muted }]}>
+                  {syncOnline
+                    ? 'Tersinkron otomatis dengan Supabase'
+                    : 'Mode offline, data lokal tetap aman'}
+                </T>
+              </View>
+              <Ionicons name="refresh-outline" size={17} color={theme.muted} />
+            </Pressable>
+          </View>
+
+          {/* Grouped Settings & Feature Shortcuts */}
+          <View
+            style={[
+              styles.groupedCard,
+              {
+                backgroundColor: theme.surface,
+                borderColor: theme.border,
+                borderBottomColor: theme.cardLip,
+              },
+              cardShadow,
+            ]}
+          >
+            {accountSettingsRows.map((row, index) => {
+              const isLast = index === accountSettingsRows.length - 1;
               return (
                 <Pressable
                   key={row.id}
-                  onPress={() => openSettingsPanel(row.id)}
+                  onPress={row.onPress}
                   accessibilityRole="button"
                   accessibilityLabel={row.title}
                   style={({ pressed }) => [
@@ -565,8 +711,8 @@ export default function ProfileScreen({ navigation }) {
                     pressed && { backgroundColor: theme.bgSoft },
                   ]}
                 >
-                  <View style={[styles.settingIconBox, { backgroundColor: theme.accentSoft }]}>
-                    <Ionicons name={row.icon} size={18} color={theme.accent} />
+                  <View style={[styles.settingIconBox, { backgroundColor: theme.forestSoft }]}>
+                    <Ionicons name={row.icon} size={18} color={theme.forestText} />
                   </View>
                   <T style={[typography.bodySmall, styles.settingTitle, { color: theme.text }]} numberOfLines={1}>
                     {row.title}
@@ -574,20 +720,18 @@ export default function ProfileScreen({ navigation }) {
                   {row.value ? (
                     row.isPill ? (
                       <View
-                        style={{
-                          paddingHorizontal: 10,
-                          paddingVertical: 4,
-                          borderRadius: radius.pill,
-                          borderWidth: 1,
-                          backgroundColor: theme.accentSoft,
-                          borderColor: theme.accentBorder,
-                          flexShrink: 0,
-                        }}
+                        style={[
+                          styles.langPill,
+                          {
+                            backgroundColor: theme.forestSoft,
+                            borderColor: theme.border,
+                          },
+                        ]}
                       >
                         <T
                           noTranslate
                           numberOfLines={1}
-                          style={[typography.caption, { color: theme.accent, fontWeight: '800' }]}
+                          style={[typography.caption, { color: theme.forestInkSoft, fontWeight: '800' }]}
                         >
                           {row.value}
                         </T>
@@ -606,30 +750,165 @@ export default function ProfileScreen({ navigation }) {
                 </Pressable>
               );
             })}
-          </AppCard>
+          </View>
 
-          <View style={{ marginTop: spacing.md, gap: spacing.sm }}>
-            <AppButton
+          {/* Full Settings + Account Exit & Delete */}
+          <View style={styles.accountActionsWrap}>
+            <Tactile3DButton
               title="Buka Pengaturan Lengkap"
               variant="secondary"
+              size="md"
               fullWidth
               leftIcon="options-outline"
               onPress={() => openSettingsPanel(null)}
             />
+
+            <View style={styles.dangerRow}>
+              <Pressable
+                onPress={handleSignOutPrompt}
+                accessibilityRole="button"
+                accessibilityLabel="Keluar dari akun"
+                style={({ pressed }) => [
+                  styles.accountDangerBtn,
+                  {
+                    backgroundColor: theme.surface,
+                    borderColor: theme.border,
+                    opacity: pressed ? 0.82 : 1,
+                  },
+                ]}
+              >
+                <Ionicons name="log-out-outline" size={17} color={theme.text} />
+                <T noTranslate numberOfLines={1} style={[typography.caption, styles.boldText, { color: theme.text }]}>
+                  Keluar
+                </T>
+              </Pressable>
+
+              <Pressable
+                onPress={() => {
+                  triggerHaptic('warning');
+                  setDeleteModalOpen(true);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Hapus akun permanen"
+                style={({ pressed }) => [
+                  styles.accountDangerBtn,
+                  {
+                    backgroundColor: theme.dangerSoft,
+                    borderColor: theme.dangerBorder,
+                    opacity: pressed ? 0.82 : 1,
+                  },
+                ]}
+              >
+                <Ionicons name="trash-outline" size={17} color={theme.danger} />
+                <T noTranslate numberOfLines={1} style={[typography.caption, styles.boldText, { color: theme.danger }]}>
+                  Hapus Akun
+                </T>
+              </Pressable>
+            </View>
+
             <T
               noTranslate
-              style={[
-                typography.caption,
-                { color: theme.faint, textAlign: 'center', marginTop: 2 },
-              ]}
+              style={[typography.caption, { color: theme.muted, textAlign: 'center', marginTop: 2 }]}
             >
-              EkoPuncak v1.5.5
+              EkoPuncak Mobile v1.6
             </T>
           </View>
         </View>
+      </StaggerBlock>
+    </>
+  );
+
+  return (
+    <View style={[styles.root, { backgroundColor: theme.bg }]}>
+      <StatusBarShield backgroundColor={theme.headerWashTop} />
+
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: bottomPad }}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={theme.forestText}
+            colors={[theme.ctaPrimary, theme.forestText]}
+          />
+        }
+      >
+        {/* 1. Top Alpine Wash Header + Deep-Pine Focal Identity Hero */}
+        <StaggerBlock index={0} reduceMotion={reduceMotion}>
+          <ProfileIdentityHero
+            user={user}
+            displayName={displayName}
+            userGrade={userGrade}
+            phaseCode={phaseCode}
+            schoolLabel={schoolLabel}
+            levelInfo={levelInfo}
+            totalXp={myTotalXp}
+            activeLeague={activeLeague}
+            localizedLeagueName={localizedLeagueName}
+            horizontalPadding={horizontalPadding}
+            containerStyle={tabletWrap}
+            onPressAvatar={() => setAvatarStudioOpen(true)}
+            onPressLeague={() => openLeagueFull('league')}
+            onToggleQuickTheme={handleQuickToggleTheme}
+            onPressSettings={() => openSettingsPanel(null)}
+          />
+        </StaggerBlock>
+
+        {/* Main Content Sections */}
+        <View
+          style={[
+            styles.bodyWrap,
+            tabletWrap,
+            { paddingHorizontal: horizontalPadding },
+          ]}
+        >
+          {!syncOnline ? (
+            <OfflineBanner
+              visible={!syncOnline}
+              onRetry={onRefresh}
+              retrying={refreshing}
+            />
+          ) : null}
+
+          {isTablet ? (
+            <View style={styles.tabletTwoCol}>
+              <View style={styles.tabletCol}>
+                {renderChartAndMastery()}
+                {renderLeagueAndBadges()}
+              </View>
+              <View style={styles.tabletCol}>
+                {renderProQuotaAndSettings()}
+              </View>
+            </View>
+          ) : (
+            <>
+              {renderChartAndMastery()}
+              {renderLeagueAndBadges()}
+              {renderProQuotaAndSettings()}
+            </>
+          )}
+        </View>
       </ScrollView>
 
-      {/* Calm Pro Info Modal */}
+      {/* Paspor Gunung Modal */}
+      <PassportBookModal
+        visible={passportOpen}
+        progressMap={state?.mountainExpeditionProgress}
+        user={user}
+        onClose={() => setPassportOpen(false)}
+      />
+
+      {/* Delete Account Re-Authentication Modal */}
+      <DeleteAccountModal
+        visible={deleteModalOpen}
+        onClose={() => setDeleteModalOpen(false)}
+        onDeleted={() => setDeleteModalOpen(false)}
+        accountName={displayName}
+        fallbackEmail={user?.email || ''}
+      />
+
+      {/* EkoPuncak Pro Info Modal */}
       <Modal
         visible={proModalOpen}
         transparent
@@ -639,8 +918,8 @@ export default function ProfileScreen({ navigation }) {
         <View style={[styles.modalOverlay, { backgroundColor: theme.scrim }]}>
           <AppCard variant="elevated" padding="comfortable" style={styles.modalCard}>
             <View style={styles.modalHeader}>
-              <View style={[styles.settingIconBox, { backgroundColor: theme.accentSoft }]}>
-                <Ionicons name="sparkles-outline" size={20} color={theme.accent} />
+              <View style={[styles.settingIconBox, { backgroundColor: theme.forestSoft }]}>
+                <Ionicons name="sparkles-outline" size={20} color={theme.forestText} />
               </View>
               <View style={{ flex: 1 }}>
                 <T style={[typography.h3, { color: theme.text }]}>EkoPuncak Pro</T>
@@ -654,16 +933,16 @@ export default function ProfileScreen({ navigation }) {
               {[
                 'Kuota Live Voice Soluna hingga 120 menit/bulan',
                 'Pembahasan HOTS & UTBK mendalam dengan EkoTutor AI',
-                'Seluruh materi kurikulum, Gunung 31 Pos & Pomodoro tetap gratis',
+                'Seluruh materi kurikulum, Ekspedisi 27 Gunung & Pomodoro tetap gratis',
               ].map((line) => (
                 <View key={line} style={styles.proBulletRow}>
-                  <Ionicons name="checkmark-circle" size={16} color={theme.accent} />
+                  <Ionicons name="checkmark-circle" size={16} color={theme.forestText} />
                   <T style={[typography.bodySmall, { color: theme.textSecondary, flex: 1 }]}>{line}</T>
                 </View>
               ))}
             </View>
 
-            <AppButton
+            <Tactile3DButton
               title="Tutup"
               variant="primary"
               fullWidth
@@ -681,141 +960,40 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
   },
-  scroll: {
-    paddingHorizontal: spacing.screen,
+  bodyWrap: {
+    gap: spacing.base,
+    paddingTop: 2,
+  },
+  tabletTwoCol: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
     gap: spacing.lg,
   },
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.md,
-  },
-  iconActionBtn: {
-    width: MIN_TOUCH_TARGET,
-    height: MIN_TOUCH_TARGET,
-    borderRadius: radius.inner,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  identityRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.base,
-  },
-  avatarWrap: {
-    position: 'relative',
-  },
-  avatarEditBadge: {
-    position: 'absolute',
-    right: -2,
-    bottom: -2,
-    width: 24,
-    height: 24,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  identityInfo: {
+  tabletCol: {
     flex: 1,
     minWidth: 0,
-    gap: 2,
-  },
-  gradeTagRow: {
-    flexDirection: 'row',
-    marginTop: spacing.xs,
-  },
-  gradeTag: {
-    paddingHorizontal: spacing.sm + 2,
-    paddingVertical: 3,
-    borderRadius: radius.chip,
-    borderWidth: 1,
-  },
-  boldText: {
-    fontWeight: '700',
-  },
-  statGrid: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: spacing.base,
-    paddingTop: spacing.base,
-    borderTopWidth: 1,
-  },
-  statCell: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 2,
-  },
-  statDivider: {
-    width: 1,
-    height: 28,
+    gap: spacing.base,
   },
   sectionBlock: {
     gap: spacing.sm,
   },
-  leagueTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  leagueInfoCol: {
-    flex: 1,
-    minWidth: 0,
-    gap: 3,
-  },
-  leagueTitleLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  seasonChip: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-    borderRadius: radius.chip,
+  surfaceCard: {
+    borderRadius: radius.checkInCard,
     borderWidth: 1,
+    borderBottomWidth: 3,
+    padding: spacing.base,
   },
-  leagueProgressWrap: {
-    marginTop: spacing.md,
-    gap: spacing.xs + 2,
-  },
-  progressTrack: {
-    height: 8,
-    borderRadius: radius.pill,
+  groupedCard: {
+    borderRadius: radius.checkInCard,
+    borderWidth: 1,
+    borderBottomWidth: 3,
     overflow: 'hidden',
-  },
-  progressFill: {
-    height: '100%',
-    borderRadius: radius.pill,
-  },
-  achievementRow: {
-    marginTop: spacing.md,
-    paddingTop: spacing.md,
-    borderTopWidth: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-  },
-  achPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs + 2,
-  },
-  proHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.md,
-  },
-  proTitleCol: {
-    flex: 1,
-    gap: spacing.xs,
+    marginTop: 4,
   },
   proBadgeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs + 2,
+    gap: 6,
   },
   themeTrack: {
     flexDirection: 'row',
@@ -831,12 +1009,29 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: spacing.xs + 2,
+    gap: 6,
+  },
+  inlineToggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    marginTop: spacing.md,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+    minHeight: MIN_TOUCH_TARGET,
+  },
+  inlineTextCol: {
+    flex: 1,
+    minWidth: 0,
+    gap: 1,
+  },
+  settingTitleTxt: {
+    fontWeight: '700',
   },
   settingRow: {
-    minHeight: 54,
+    minHeight: 52,
     paddingHorizontal: spacing.base,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.md - 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
@@ -847,6 +1042,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.chip,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   settingTitle: {
     flex: 1,
@@ -855,6 +1051,36 @@ const styles = StyleSheet.create({
   },
   settingValue: {
     flexShrink: 0,
+    fontWeight: '600',
+  },
+  langPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    flexShrink: 0,
+  },
+  accountActionsWrap: {
+    gap: spacing.sm + 2,
+    marginTop: 4,
+  },
+  dangerRow: {
+    flexDirection: 'row',
+    gap: spacing.sm + 2,
+  },
+  accountDangerBtn: {
+    flex: 1,
+    minHeight: MIN_TOUCH_TARGET,
+    borderRadius: radius.inner,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    paddingHorizontal: spacing.md,
+  },
+  boldText: {
+    fontWeight: '800',
   },
   modalOverlay: {
     flex: 1,

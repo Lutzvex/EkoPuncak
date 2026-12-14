@@ -9,8 +9,10 @@ export const SEASON_CONFIG = Object.freeze({
   anchorYear: 2026,
   anchorMonth: 12, // December 2026 = Season 1
   maxHistory: 24,
-  legacyMigrationCapXp: 14999,
+  legacyMigrationCapXp: 21999,
 });
+
+export const MAX_TIER_LABEL = 'Kasta Tertinggi Tercapai';
 
 export const LEAGUE_TIERS = Object.freeze([
   Object.freeze({
@@ -21,8 +23,8 @@ export const LEAGUE_TIERS = Object.freeze([
     shortName: 'Perunggu',
     label: 'Liga Perunggu',
     minXP: 0,
-    maxXP: 1499,
-    nextMinXP: 1500,
+    maxXP: 1999,
+    nextMinXP: 2000,
     nextId: 'silver',
     resetToId: 'bronze',
     resetToSlug: 'perunggu',
@@ -42,9 +44,9 @@ export const LEAGUE_TIERS = Object.freeze([
     name: 'Liga Perak',
     shortName: 'Perak',
     label: 'Liga Perak',
-    minXP: 1500,
-    maxXP: 3999,
-    nextMinXP: 4000,
+    minXP: 2000,
+    maxXP: 5999,
+    nextMinXP: 6000,
     nextId: 'gold',
     resetToId: 'bronze',
     resetToSlug: 'perunggu',
@@ -64,13 +66,13 @@ export const LEAGUE_TIERS = Object.freeze([
     name: 'Liga Emas',
     shortName: 'Emas',
     label: 'Liga Emas',
-    minXP: 4000,
-    maxXP: 7999,
-    nextMinXP: 8000,
+    minXP: 6000,
+    maxXP: 11999,
+    nextMinXP: 12000,
     nextId: 'sapphire',
     resetToId: 'silver',
     resetToSlug: 'perak',
-    resetStartXp: 1500,
+    resetStartXp: 2000,
     color: '#B45309',
     accent: '#F59E0B',
     bg: '#FEF3C7',
@@ -86,13 +88,13 @@ export const LEAGUE_TIERS = Object.freeze([
     name: 'Liga Safir',
     shortName: 'Safir',
     label: 'Liga Safir',
-    minXP: 8000,
-    maxXP: 14999,
-    nextMinXP: 15000,
+    minXP: 12000,
+    maxXP: 21999,
+    nextMinXP: 22000,
     nextId: 'emerald',
     resetToId: 'silver',
     resetToSlug: 'perak',
-    resetStartXp: 1500,
+    resetStartXp: 2000,
     color: '#0369A1',
     accent: '#0EA5E9',
     bg: '#E0F2FE',
@@ -108,13 +110,13 @@ export const LEAGUE_TIERS = Object.freeze([
     name: 'Liga Zamrud',
     shortName: 'Zamrud',
     label: 'Liga Zamrud',
-    minXP: 15000,
-    maxXP: 24999,
-    nextMinXP: 25000,
+    minXP: 22000,
+    maxXP: 34999,
+    nextMinXP: 35000,
     nextId: 'diamond',
     resetToId: 'gold',
     resetToSlug: 'emas',
-    resetStartXp: 4000,
+    resetStartXp: 6000,
     color: '#047857',
     accent: '#10B981',
     bg: '#ECFDF5',
@@ -130,13 +132,13 @@ export const LEAGUE_TIERS = Object.freeze([
     name: 'Liga Berlian',
     shortName: 'Berlian',
     label: 'Liga Berlian',
-    minXP: 25000,
-    maxXP: 39999,
-    nextMinXP: 40000,
+    minXP: 35000,
+    maxXP: 49999,
+    nextMinXP: 50000,
     nextId: 'zenith',
     resetToId: 'sapphire',
     resetToSlug: 'safir',
-    resetStartXp: 8000,
+    resetStartXp: 12000,
     color: '#0284C7',
     accent: '#38BDF8',
     bg: '#E0F2FE',
@@ -152,13 +154,13 @@ export const LEAGUE_TIERS = Object.freeze([
     name: 'Liga Zenit',
     shortName: 'Zenit',
     label: 'Liga Zenit',
-    minXP: 40000,
+    minXP: 50000,
     maxXP: Infinity,
     nextMinXP: null,
     nextId: null,
     resetToId: 'emerald',
     resetToSlug: 'zamrud',
-    resetStartXp: 15000,
+    resetStartXp: 22000,
     color: '#7E22CE',
     accent: '#A855F7',
     bg: '#F3E8FF',
@@ -335,18 +337,47 @@ export function getTierBySeasonXp(seasonXp) {
   }
   const next = cur.nextId ? getTierById(cur.nextId) : null;
   const resetTarget = getTierById(cur.resetToId);
-  const span = next ? Math.max(1, next.minXP - cur.minXP) : 1;
-  const pct = next ? Math.min(100, Math.max(0, Math.round(((safeXp - cur.minXP) / span) * 100))) : 100;
-  const xpToNext = next ? Math.max(0, next.minXP - safeXp) : 0;
+  const earnedInTier = Math.max(0, safeXp - cur.minXP);
+  const tierSpan = next ? Math.max(1, next.minXP - cur.minXP) : 1;
+  const progressPct = next ? Math.min(100, Math.max(0, Math.round((earnedInTier / tierSpan) * 100))) : 100;
+  const remainingXp = next ? Math.max(0, next.minXP - safeXp) : 0;
+  const isMaxTier = !next;
 
   return {
     ...cur,
+    minXp: cur.minXP,
+    maxXp: cur.maxXP,
+    nextMinXp: cur.nextMinXP,
     xp: safeXp,
     seasonXp: safeXp,
     nextTier: next ? { ...next } : null,
     resetToTier: { ...resetTarget },
-    pct,
-    xpToNext,
+    earnedInTier,
+    tierSpan,
+    progressPct,
+    remainingXp,
+    isMaxTier,
+    maxTierLabel: MAX_TIER_LABEL,
+    pct: progressPct,
+    xpToNext: remainingXp,
+  };
+}
+
+export function getSeasonTierProgress(currentXp) {
+  const info = getTierBySeasonXp(currentXp);
+  return {
+    currentTier: info,
+    nextTier: info.nextTier,
+    currentXp: info.seasonXp,
+    earnedInTier: info.earnedInTier,
+    tierSpan: info.tierSpan,
+    progressPct: info.progressPct,
+    remainingXp: info.remainingXp,
+    isMaxTier: info.isMaxTier,
+    maxTierLabel: MAX_TIER_LABEL,
+    pct: info.progressPct,
+    remaining: info.remainingXp,
+    maxTier: info.isMaxTier,
   };
 }
 
@@ -408,7 +439,7 @@ export function evaluateSeasonRollover(state, nowInput, configOverride) {
 
   // Safe migration for legacy accounts without season metadata yet
   if (!rawSeason || !prevId) {
-    const migratedSeasonXp = Math.min(existingTotalXp, Math.max(0, Number(cfg.legacyMigrationCapXp) || 14999));
+    const migratedSeasonXp = Math.min(existingTotalXp, Math.max(0, Number(cfg.legacyMigrationCapXp) || 21999));
     const tier = getTierBySeasonXp(migratedSeasonXp);
     const nextSeason = {
       currentId: currentSeason.id,
@@ -566,6 +597,8 @@ const seasonEngine = {
   getCurrentSeasonInfo,
   parseSeasonMetaFromId,
   getTierBySeasonXp,
+  getSeasonTierProgress,
+  MAX_TIER_LABEL,
   getSoftResetTarget,
   normalizeHistoryEntry,
   mergeSeasonHistories,

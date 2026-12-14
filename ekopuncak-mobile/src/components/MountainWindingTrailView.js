@@ -1,289 +1,392 @@
-// MountainWindingTrailView — Duolingo / aimasukptn-inspired Winding S-Curve Trail for Mountain Detail.
+// MountainWindingTrailView — Focus Trail Mode ala Duolingo (Expo Go 100%, Light & Dark WCAG AA)
 // Features:
-// - Compact sticky full-color mountain unit banner (Name, Lv./mdpl, Pos progress, O2, Back, SFX, BGM, collapsible Stopwatch)
-// - Full-width atmospheric canvas harmonized for Light Mode & Dark Mode
-// - 60 FPS Reanimated 3D tactile S-curve Pos nodes with SVG dashed curved trail
-// - Active node circular progress ring + gently bouncing "MULAI" balloon (honors reduceMotion)
-// - Treasure Chest 3D node at trail end + optional Cheat Sheet (Ringkasan Materi) side node
-// - Interactive new RakaMascot standing beside the path with tap-to-open "Tips Raka" speech bubble
+// - Single StatusBarShield + 1-row slim Duolingo HUD (50dp): Back, Quick Mountain Switcher pill, Streak, O2, More (...)
+// - Compact "..." popover: SFX toggle, BGM toggle, Info Gunung & Speedrun sheet, EkoTutor shortcut
+// - Colored Pos Header Banner immediately below HUD (6 rotating palettes preserved intact)
+// - Clean Duolingo S-curve 7-node path: zero permanent text pills on done/locked nodes, 0px overlap MULAI balloon on active node
+// - 1 clean primary RakaTrackCompanion per Pos on open pocket, zero node collision, respects reduceMotion
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Animated,
+  Easing,
   Image,
-  ImageBackground,
   Modal,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import Svg, { Circle, Path } from 'react-native-svg';
-import Animated, {
-  cancelAnimation,
-  Easing,
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withSequence,
-  withSpring,
-  withTiming,
-} from 'react-native-reanimated';
+import Svg, { Path } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
-import { RakaMascot, StatusBarShield, triggerHaptic } from './ui';
-import AvatarRenderer from './AvatarRenderer';
-import { MOUNTAIN_CARDS, MOUNTAIN_ICONS } from '../data/mountain-manifest';
+import { StatusBarShield, triggerHaptic } from './ui';
+import RakaTrackCompanion from './RakaTrackCompanion';
+import { MOUNTAIN_ICONS } from '../data/mountain-manifest';
 import { AVATAR_ASSETS } from './avatar-manifest';
-import { formatElevation } from '../data/mountains-expedition';
+import { getRakaPathAsset } from '../data/raka-path-assets';
+import {
+  formatElevation,
+  getMountainEntry,
+  isMountainUnlocked,
+} from '../data/mountains-expedition';
+import {
+  S_CURVE_SHIFTS,
+  SPECIAL_NODE_PALETTES,
+  STEP_IONICONS,
+  STEP_SHORT_LABELS,
+  formatStopwatchFull,
+} from '../utils/mountain-path-helpers';
 
-const NODE_SIZE = 74;
-const NODE_LIP = 6;
-const RING_SIZE = 92;
-const STEP_SPACING = 122;
-const TOP_CANVAS_PAD = 56;
-const BOTTOM_CANVAS_PAD = 48;
+const NODE_SIZE = 66;
+const BOSS_NODE_SIZE = 74;
+const NODE_LIP = 5;
+const NODE_HALO_PAD = 8;
+const NODE_ROW_HEIGHT = 114;
+const TRACK_TOP_PAD = 46;
+const TRACK_BOTTOM_PAD = 36;
 
-// Subtle, balanced S-curve horizontal offsets (fraction of canvas width)
-const S_CURVE_PATTERN = [0, -0.21, -0.23, 0.02, 0.22, 0.20, -0.04, -0.21, 0];
-
-const BANNER_PALETTE_BY_ACCENT = {
-  '#10B981': { bg: '#059669', lip: '#047857', gradEnd: '#10B981' },
-  '#059669': { bg: '#047857', lip: '#065F46', gradEnd: '#059669' },
-  '#0EA5E9': { bg: '#0284C7', lip: '#0369A1', gradEnd: '#0EA5E9' },
-  '#0284C7': { bg: '#0369A1', lip: '#075985', gradEnd: '#0284C7' },
-  '#6366F1': { bg: '#4F46E5', lip: '#3730A3', gradEnd: '#6366F1' },
-  '#4F46E5': { bg: '#4338CA', lip: '#312E81', gradEnd: '#6366F1' },
-  '#8B5CF6': { bg: '#7C3AED', lip: '#5B21B6', gradEnd: '#8B5CF6' },
-  '#D97706': { bg: '#D97706', lip: '#92400E', gradEnd: '#F59E0B' },
-  '#DC2626': { bg: '#DC2626', lip: '#991B1B', gradEnd: '#EF4444' },
-  '#B45309': { bg: '#B45309', lip: '#78350F', gradEnd: '#D97706' },
-  '#E11D48': { bg: '#BE123C', lip: '#881337', gradEnd: '#E11D48' },
-};
-
-function formatStopwatchShort(ms) {
-  const safe = Math.max(0, Math.floor(Number(ms) || 0));
-  const mins = Math.floor(safe / 60000);
-  const secs = Math.floor((safe % 60000) / 1000);
-  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-}
-
-function formatStopwatchFull(ms) {
-  const safe = Math.max(0, Math.floor(Number(ms) || 0));
-  const mins = Math.floor(safe / 60000);
-  const secs = Math.floor((safe % 60000) / 1000);
-  const cs = Math.floor((safe % 1000) / 10);
-  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${String(cs).padStart(2, '0')}`;
-}
-
-/**
- * Floating "MULAI" balloon hovering gently above the active Pos node (60 FPS Reanimated).
- */
-function FloatingStartBalloon({ label = 'MULAI', accentColor = '#059669', isDark, reduceMotion }) {
-  const bobY = useSharedValue(0);
+function FloatingStartBalloon({ label = 'MULAI', textColor, borderColor, isDark, reduceMotion }) {
+  const bob = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     if (reduceMotion) {
-      cancelAnimation(bobY);
-      bobY.value = 0;
+      bob.setValue(0);
       return undefined;
     }
-    bobY.value = withRepeat(
-      withSequence(
-        withTiming(-6, { duration: 780, easing: Easing.inOut(Easing.sin) }),
-        withTiming(0, { duration: 780, easing: Easing.inOut(Easing.sin) })
-      ),
-      -1,
-      false
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(bob, {
+          toValue: -4,
+          duration: 760,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(bob, {
+          toValue: 0,
+          duration: 760,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ])
     );
-    return () => cancelAnimation(bobY);
-  }, [bobY, reduceMotion]);
+    loop.start();
+    return () => loop.stop();
+  }, [bob, reduceMotion]);
 
-  const animStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: bobY.value }],
-  }));
-
-  const pillBg = isDark ? '#142620' : '#FFFFFF';
-  const pillBorder = isDark ? '#34D399' : accentColor;
-
+  const bg = isDark ? '#131F1A' : '#FFFFFF';
   return (
-    <Animated.View pointerEvents="none" style={[styles.startBalloonWrap, animStyle]}>
-      <View style={[styles.startBalloonPill, { backgroundColor: pillBg, borderColor: pillBorder }]}>
-        <Text style={[styles.startBalloonTxt, { color: isDark ? '#6EE7B7' : accentColor }]} numberOfLines={1}>
+    <Animated.View
+      pointerEvents="none"
+      style={[styles.mulaiWrap, { transform: [{ translateY: bob }] }]}
+    >
+      <View style={[styles.mulaiPill, { backgroundColor: bg, borderColor }]}>
+        <Text style={[styles.mulaiTxt, { color: textColor }]} numberOfLines={1}>
           {label}
         </Text>
       </View>
-      <View
-        style={[
-          styles.startBalloonCaret,
-          {
-            borderTopColor: pillBorder,
-          },
-        ]}
-      />
+      <View style={[styles.mulaiCaret, { borderTopColor: borderColor }]} />
     </Animated.View>
   );
 }
 
-/**
- * Circular SVG Progress Ring around the active Pos node.
- */
-function ActiveNodeProgressRing({ progress = 0.25, accentColor = '#10B981', isDark }) {
-  const strokeW = 5;
-  const r = (RING_SIZE - strokeW) / 2;
-  const circumference = 2 * Math.PI * r;
-  const clamped = Math.max(0.14, Math.min(1, Number(progress) || 0.14));
-  const dashOffset = circumference * (1 - clamped);
+function ActivePulseRing({ size, ringColor, reduceMotion }) {
+  const pulse = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (reduceMotion) {
+      pulse.setValue(0.35);
+      return undefined;
+    }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, {
+          toValue: 1,
+          duration: 1050,
+          easing: Easing.out(Easing.quad),
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulse, {
+          toValue: 0,
+          duration: 1050,
+          easing: Easing.in(Easing.quad),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [pulse, reduceMotion]);
+
+  const scale = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.14] });
+  const opacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.82, 0.24] });
+  const ringSize = size + NODE_HALO_PAD * 2;
 
   return (
-    <View pointerEvents="none" style={styles.activeRingWrap}>
-      <Svg width={RING_SIZE} height={RING_SIZE} viewBox={`0 0 ${RING_SIZE} ${RING_SIZE}`}>
-        <Circle
-          cx={RING_SIZE / 2}
-          cy={RING_SIZE / 2}
-          r={r}
-          stroke={isDark ? 'rgba(52,211,153,0.18)' : 'rgba(16,185,129,0.2)'}
-          strokeWidth={strokeW}
-          fill="none"
-        />
-        <Circle
-          cx={RING_SIZE / 2}
-          cy={RING_SIZE / 2}
-          r={r}
-          stroke={accentColor}
-          strokeWidth={strokeW}
-          strokeDasharray={`${circumference} ${circumference}`}
-          strokeDashoffset={dashOffset}
-          strokeLinecap="round"
-          fill="none"
-          rotation={-90}
-          origin={`${RING_SIZE / 2}, ${RING_SIZE / 2}`}
-        />
-      </Svg>
-    </View>
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        styles.pulseRing,
+        {
+          width: ringSize,
+          height: ringSize,
+          borderRadius: ringSize / 2,
+          borderColor: ringColor,
+          backgroundColor: ringColor,
+          opacity,
+          transform: [{ scale }],
+        },
+      ]}
+    />
   );
 }
 
-/**
- * 3D Physical Tactile Button for Pos / Chest / Cheat Sheet nodes (60 FPS Reanimated press).
- */
-function Tactile3DNodeButton({
-  size = NODE_SIZE,
-  lipHeight = NODE_LIP,
-  faceColor,
-  lipColor,
-  borderColor,
-  disabledVisual = false,
-  glowColor = null,
-  reduceMotion = false,
+function Tactile3DStepNode({
+  step,
+  unitPalette,
+  isDark,
+  reduceMotion,
+  hapticsOn,
   onPress,
-  accessibilityLabel,
-  children,
 }) {
-  const pressY = useSharedValue(0);
+  const pressY = useRef(new Animated.Value(0)).current;
 
-  const capStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: pressY.value }],
-  }));
+  const isBoss = step.stepId === 'boss';
+  const isChest = step.stepId === 'chest';
+  const isLocked = step.state === 'locked';
+  const isGuideOnly = step.state === 'guide-open';
+  const isDone = step.state === 'done';
+  const isActive = step.state === 'active';
 
-  const handlePressIn = useCallback(() => {
+  const size = isBoss ? BOSS_NODE_SIZE : NODE_SIZE;
+  const radius = Math.round(size / 2);
+  const stageSize = size + NODE_HALO_PAD * 2;
+
+  let faceColor = unitPalette.node;
+  let lipColor = unitPalette.lip;
+  let borderColor = 'rgba(255,255,255,0.34)';
+  let iconColor = '#FFFFFF';
+  let ringColor = unitPalette.ring;
+
+  if (isLocked) {
+    const lp = isDark ? SPECIAL_NODE_PALETTES.lockedDark : SPECIAL_NODE_PALETTES.lockedLight;
+    faceColor = lp.node;
+    lipColor = lp.lip;
+    borderColor = lp.border;
+    iconColor = lp.icon;
+  } else if (isGuideOnly) {
+    faceColor = isDark ? '#1A2B24' : '#FFFFFF';
+    lipColor = unitPalette.lip;
+    borderColor = unitPalette.node;
+    iconColor = isDark ? unitPalette.tooltipTextDark : unitPalette.banner;
+  } else if (isChest) {
+    faceColor = SPECIAL_NODE_PALETTES.chest.node;
+    lipColor = SPECIAL_NODE_PALETTES.chest.lip;
+    borderColor = SPECIAL_NODE_PALETTES.chest.border;
+    iconColor = SPECIAL_NODE_PALETTES.chest.icon;
+    ringColor = SPECIAL_NODE_PALETTES.chest.ring;
+  } else if (isBoss) {
+    faceColor = SPECIAL_NODE_PALETTES.boss.node;
+    lipColor = SPECIAL_NODE_PALETTES.boss.lip;
+    borderColor = SPECIAL_NODE_PALETTES.boss.border;
+    iconColor = SPECIAL_NODE_PALETTES.boss.icon;
+    ringColor = SPECIAL_NODE_PALETTES.boss.ring;
+  }
+
+  const iconName = STEP_IONICONS[step.stepId] || 'star';
+  const shortLabel = STEP_SHORT_LABELS[step.stepId] || step.title;
+
+  const handlePressIn = () => {
     if (reduceMotion) {
-      pressY.value = lipHeight - 1;
+      pressY.setValue(NODE_LIP - 1);
       return;
     }
-    pressY.value = withSpring(lipHeight - 1, { damping: 18, stiffness: 420, mass: 0.6 });
-  }, [lipHeight, pressY, reduceMotion]);
+    Animated.timing(pressY, {
+      toValue: NODE_LIP - 1,
+      duration: 70,
+      useNativeDriver: true,
+    }).start();
+  };
 
-  const handlePressOut = useCallback(() => {
+  const handlePressOut = () => {
     if (reduceMotion) {
-      pressY.value = 0;
+      pressY.setValue(0);
       return;
     }
-    pressY.value = withSpring(0, { damping: 14, stiffness: 360, mass: 0.7 });
-  }, [pressY, reduceMotion]);
+    Animated.spring(pressY, {
+      toValue: 0,
+      friction: 6,
+      tension: 240,
+      useNativeDriver: true,
+    }).start();
+  };
 
-  const radius = Math.round(size * 0.44);
+  const handleTap = () => {
+    if (hapticsOn) triggerHaptic(isLocked ? 'warning' : 'selection');
+    onPress?.();
+  };
+
+  const balloonBorder = isChest
+    ? SPECIAL_NODE_PALETTES.chest.node
+    : isBoss
+      ? SPECIAL_NODE_PALETTES.boss.node
+      : unitPalette.node;
+  const balloonText = isChest
+    ? isDark
+      ? '#FDE68A'
+      : '#B45309'
+    : isBoss
+      ? isDark
+        ? '#FEF08A'
+        : '#A16207'
+      : isDark
+        ? unitPalette.tooltipTextDark
+        : unitPalette.tooltipText;
 
   return (
-    <Pressable
-      onPress={onPress}
-      onPressIn={handlePressIn}
-      onPressOut={handlePressOut}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      style={{ width: size, height: size + lipHeight, alignItems: 'center', justifyContent: 'flex-start' }}
-    >
-      {/* 3D Bottom Shadow Lip */}
-      <View
-        pointerEvents="none"
-        style={[
-          styles.node3dLip,
-          {
-            width: size,
-            height: size,
-            top: lipHeight,
-            borderRadius: radius,
-            backgroundColor: lipColor,
-            shadowColor: glowColor || '#000000',
-            shadowOpacity: glowColor ? 0.34 : 0.16,
-            shadowRadius: glowColor ? 12 : 6,
-            shadowOffset: { width: 0, height: 4 },
-            elevation: glowColor ? 6 : 3,
-          },
-        ]}
-      />
-      {/* Top Tactile Cap */}
-      <Animated.View
-        style={[
-          styles.node3dCap,
-          {
-            width: size,
-            height: size,
-            borderRadius: radius,
-            backgroundColor: faceColor,
-            borderColor: borderColor || 'rgba(255,255,255,0.28)',
-            opacity: disabledVisual ? 0.92 : 1,
-          },
-          capStyle,
-        ]}
-      >
-        {/* Subtle Glossy Top Rim */}
-        <View
-          pointerEvents="none"
-          style={[
-            styles.nodeGlossRim,
-            {
-              width: size * 0.56,
-              borderRadius: 99,
-              backgroundColor: disabledVisual ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.28)',
-            },
-          ]}
+    <View style={styles.nodeColumnWrap}>
+      {isActive ? (
+        <FloatingStartBalloon
+          label="MULAI"
+          textColor={balloonText}
+          borderColor={balloonBorder}
+          isDark={isDark}
+          reduceMotion={reduceMotion}
         />
-        {children}
-      </Animated.View>
-    </Pressable>
+      ) : null}
+
+      <View
+        style={{
+          width: stageSize,
+          height: stageSize + NODE_LIP,
+          alignItems: 'center',
+          justifyContent: 'flex-start',
+        }}
+      >
+        {isActive ? (
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              width: stageSize,
+              height: stageSize,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <ActivePulseRing size={size} ringColor={ringColor} reduceMotion={reduceMotion} />
+          </View>
+        ) : null}
+
+        <Pressable
+          onPress={handleTap}
+          onPressIn={handlePressIn}
+          onPressOut={handlePressOut}
+          hitSlop={6}
+          accessibilityRole="button"
+          accessibilityLabel={`Pos ${step.posIndex} langkah ${step.stepIndex}: ${shortLabel}${isDone ? ', selesai' : isLocked ? ', terkunci' : isActive ? ', langkah aktif' : ''}`}
+          style={{
+            position: 'absolute',
+            top: NODE_HALO_PAD,
+            width: size,
+            height: size + NODE_LIP,
+            alignItems: 'center',
+            justifyContent: 'flex-start',
+          }}
+        >
+          <View
+            pointerEvents="none"
+            style={[
+              styles.nodeLip,
+              {
+                width: size,
+                height: size,
+                top: NODE_LIP,
+                borderRadius: radius,
+                backgroundColor: lipColor,
+              },
+            ]}
+          />
+          <Animated.View
+            style={[
+              styles.nodeCap,
+              {
+                width: size,
+                height: size,
+                borderRadius: radius,
+                backgroundColor: faceColor,
+                borderColor,
+                transform: [{ translateY: pressY }],
+              },
+            ]}
+          >
+            <View
+              pointerEvents="none"
+              style={[
+                styles.nodeGloss,
+                {
+                  width: Math.round(size * 0.52),
+                  backgroundColor: isLocked ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.32)',
+                },
+              ]}
+            />
+            <Ionicons name={iconName} size={isBoss ? 29 : 25} color={iconColor} />
+          </Animated.View>
+
+          {isDone ? (
+            <View
+              pointerEvents="none"
+              style={[
+                styles.doneBadge,
+                {
+                  backgroundColor: isBoss ? '#CA8A04' : '#16A34A',
+                  borderColor: isDark ? '#0B1310' : '#FFFFFF',
+                },
+              ]}
+            >
+              <Ionicons name={isBoss ? 'star' : 'checkmark'} size={12} color="#FFFFFF" />
+            </View>
+          ) : isLocked ? (
+            <View
+              pointerEvents="none"
+              style={[
+                styles.lockBadge,
+                {
+                  backgroundColor: isDark ? '#1A2B24' : '#FFFFFF',
+                  borderColor: isDark ? '#334155' : '#CBD5E1',
+                },
+              ]}
+            >
+              <Ionicons name="lock-closed" size={10} color={isDark ? '#94A3B8' : '#64748B'} />
+            </View>
+          ) : null}
+        </Pressable>
+      </View>
+    </View>
   );
 }
 
 export default function MountainWindingTrailView({
   mountain,
   levelMeta,
-  entry,
-  playableNodes,
-  completedPos,
-  nextFrontierIdx,
-  allPosCleared,
+  normEntry,
+  trailModel,
+  expProgress,
+  mountainsList = [],
+  streakCount = 0,
   maxO2,
-  qPerPos,
-  user,
+  extraO2Bonus = 0,
   userGrade,
   languageCode,
   theme,
   isDark,
   reduceMotion,
-  embedded,
   insets,
   screenWidth,
   isTablet,
@@ -292,51 +395,83 @@ export default function MountainWindingTrailView({
   bgmOn,
   swRunning,
   swElapsedMs,
-  celebrateVictory,
   refreshing,
   syncToast,
-  posTip,
-  cheatSheetChapter,
-  t,
   getDynamicText,
   onBack,
+  onSelectMountain,
+  onOpenTutor,
   onRefresh,
   onToggleSfx,
   onToggleBgm,
   onToggleStopwatch,
   onResetStopwatch,
-  onStartPos,
+  onPressStep,
+  onPressJumpTest,
   onOpenPassportBook,
-  onOpenMaterialsTab,
-  onPlayChestSfx,
 }) {
-  const [swExpanded, setSwExpanded] = useState(false);
-  const [rakaTipOpen, setRakaTipOpen] = useState(false);
-  const [rakaPokeTick, setRakaPokeTick] = useState(0);
+  const scrollRef = useRef(null);
+  const unitYMapRef = useRef({});
+  const autoScrolledMountainRef = useRef('');
+  const [openCompanionPos, setOpenCompanionPos] = useState(null);
   const [inlineHint, setInlineHint] = useState(null);
-  const [chestModalOpen, setChestModalOpen] = useState(false);
-  const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [infoModalOpen, setInfoModalOpen] = useState(false);
+  const [switcherOpen, setSwitcherOpen] = useState(false);
   const hintTimerRef = useRef(null);
 
-  useEffect(() => {
-    return () => clearTimeout(hintTimerRef.current);
-  }, []);
+  useEffect(() => () => clearTimeout(hintTimerRef.current), []);
 
-  // Reset contextual popups when switching mountains
+  // Reset per-mountain local UI state and apply scroll rule (top=0 when conquered or Pos 1 Step 1)
   useEffect(() => {
-    setRakaTipOpen(false);
+    setOpenCompanionPos(null);
     setInlineHint(null);
-    setChestModalOpen(false);
-    setCheatSheetOpen(false);
-  }, [mountain?.id]);
+    setMenuOpen(false);
+    setInfoModalOpen(false);
+    setSwitcherOpen(false);
+    unitYMapRef.current = {};
+    autoScrolledMountainRef.current = '';
+    if (!trailModel?.shouldAutoScroll) {
+      const id = setTimeout(() => {
+        scrollRef.current?.scrollTo?.({ y: 0, animated: false });
+      }, 40);
+      return () => clearTimeout(id);
+    }
+    return undefined;
+  }, [mountain?.id, trailModel?.shouldAutoScroll]);
 
-  const showInlineHint = useCallback((text) => {
+  const tryAutoScrollMidProgress = useCallback(() => {
+    if (!mountain?.id || !trailModel?.shouldAutoScroll || !trailModel?.activeStepLoc) return;
+    const scrollKey = `${mountain.id}:${trailModel.activeStepLoc.posIndex}:${trailModel.activeStepLoc.stepIndex}`;
+    if (autoScrolledMountainRef.current === scrollKey) return;
+    const unitY = unitYMapRef.current[trailModel.activeStepLoc.posIndex];
+    if (typeof unitY !== 'number') return;
+
+    autoScrolledMountainRef.current = scrollKey;
+    const stepRowIdx = Math.max(0, (Number(trailModel.activeStepLoc.stepIndex) || 1) - 1);
+    const approxBannerH = 136;
+    const targetY = Math.max(0, unitY + approxBannerH + TRACK_TOP_PAD + stepRowIdx * NODE_ROW_HEIGHT - 190);
+    setTimeout(() => {
+      scrollRef.current?.scrollTo?.({ y: targetY, animated: !reduceMotion });
+    }, 90);
+  }, [mountain?.id, reduceMotion, trailModel?.activeStepLoc, trailModel?.shouldAutoScroll]);
+
+  const showInlineHint = useCallback((msg) => {
     clearTimeout(hintTimerRef.current);
-    setInlineHint(String(text || ''));
-    hintTimerRef.current = setTimeout(() => setInlineHint(null), 2800);
+    setInlineHint(String(msg || ''));
+    hintTimerRef.current = setTimeout(() => setInlineHint(null), 3000);
   }, []);
 
-  const palette = BANNER_PALETTE_BY_ACCENT[levelMeta?.accent] || BANNER_PALETTE_BY_ACCENT['#10B981'];
+  const containerMaxW = isTablet ? 640 : screenWidth;
+  const trackWidth = Math.max(300, Math.min(containerMaxW - 24, 580));
+  const centerX = trackWidth / 2;
+  const maxAmplitude = Math.max(48, Math.min(82, Math.round((trackWidth - NODE_SIZE - 44) * 0.34)));
+  const rakaSize = screenWidth <= 380 ? 96 : 106;
+
+  const totalSteps = Math.max(1, trailModel?.totalAllSteps || 21);
+  const doneSteps = Math.min(totalSteps, trailModel?.totalDoneSteps || 0);
+  const progressPct = Math.round((doneSteps / totalSteps) * 100);
+  const mountainStars = Math.max(0, Math.min(3, Number(normEntry?.stars) || 0));
   const rewardAsset = mountain?.unlockAvatarRewardId
     ? AVATAR_ASSETS[mountain.unlockAvatarRewardId]
     : null;
@@ -345,827 +480,914 @@ export default function MountainWindingTrailView({
     mountain.unlockAvatarRewardName,
     { lang: languageCode, autoQueue: true }
   );
+  const safeMaxO2 = Math.max(1, Number(maxO2) || 4);
+  const totalO2 = safeMaxO2 + Math.max(0, Number(extraO2Bonus) || 0);
+  const safeStreak = Math.max(0, Math.floor(Number(streakCount) || 0));
+  const bottomPad = Math.max(insets?.bottom || 0, 16) + 104;
+  const androidTop = Platform.OS === 'android' ? StatusBar.currentHeight || 28 : 0;
+  const popoverTopOffset = Math.max(insets?.top || 0, androidTop, 0) + 54;
 
-  // Ordered progression along the winding trail: Pos 1 -> Pos 2 -> ... -> Summit Pos -> Treasure Chest
-  const trailItems = useMemo(() => {
-    const posItems = playableNodes.map((nd) => {
-      const idx = nd.index;
-      const isSummit = nd.type === 'summit' || idx >= mountain.postCount;
-      const posStars = Number(entry?.posStars?.[String(idx)]) || 0;
-      const posAcc = Number(entry?.posAccuracy?.[String(idx)]) || 0;
-      const isDone = posStars >= 1 || idx <= completedPos;
-      const isCurrent = idx === nextFrontierIdx && !allPosCleared;
-      const isLocked = idx > nextFrontierIdx && !mountain.isEndless;
+  const canvasBg = theme.bg || (isDark ? '#0B1310' : '#F8FAF7');
+  const hudSurface = theme.surface || (isDark ? '#131F1A' : '#FFFFFF');
+  const cardSurface = theme.card || hudSurface;
+  const modalAnim = reduceMotion ? 'none' : 'fade';
 
+  const switcherItems = useMemo(() => {
+    const safeProg = expProgress || { mountains: {} };
+    return (Array.isArray(mountainsList) ? mountainsList : []).map((m) => {
+      const unlocked = isMountainUnlocked(m.id, safeProg);
+      const entry = getMountainEntry(safeProg, m.id);
+      const donePos = Math.min(m.postCount, Number(entry?.completedPos) || 0);
+      const stars = Math.max(0, Math.min(3, Number(entry?.stars) || 0));
       return {
-        kind: 'pos',
-        key: `pos-${idx}`,
-        node: nd,
-        index: idx,
-        isSummit,
-        posStars,
-        posAcc,
-        isDone,
-        isCurrent,
-        isLocked,
+        mountain: m,
+        unlocked,
+        donePos,
+        stars,
+        isCurrent: m.id === mountain?.id,
       };
     });
+  }, [expProgress, mountain?.id, mountainsList]);
 
-    posItems.push({
-      kind: 'chest',
-      key: `chest-${mountain.id}`,
-      isDone: Boolean(allPosCleared),
-      isLocked: !allPosCleared,
-    });
-
-    return posItems;
-  }, [allPosCleared, completedPos, entry?.posAccuracy, entry?.posStars, mountain.id, mountain.isEndless, mountain.postCount, nextFrontierIdx, playableNodes]);
-
-  // Compute responsive S-Curve canvas coordinates
-  const canvasWidth = Math.min(screenWidth, isTablet ? 520 : screenWidth);
-  const centerX = canvasWidth / 2;
-  const maxSwingX = Math.max(46, Math.min(92, (canvasWidth - NODE_SIZE - 56) * 0.42));
-
-  const positionedItems = useMemo(() => {
-    return trailItems.map((item, i) => {
-      const patternVal = S_CURVE_PATTERN[i % S_CURVE_PATTERN.length];
-      // Keep the Treasure Chest gracefully centered at the trail finish
-      const offsetX = item.kind === 'chest' ? 0 : Math.round(patternVal * (maxSwingX / 0.23));
-      const cx = centerX + offsetX;
-      const cy = TOP_CANVAS_PAD + i * STEP_SPACING + NODE_SIZE / 2;
-      return { ...item, cx, cy, offsetX };
-    });
-  }, [centerX, maxSwingX, trailItems]);
-
-  const canvasHeight =
-    TOP_CANVAS_PAD +
-    Math.max(1, positionedItems.length - 1) * STEP_SPACING +
-    NODE_SIZE +
-    82 +
-    BOTTOM_CANVAS_PAD;
-
-  // Determine Raka standing spot beside the active frontier node (opposite open side of S-curve)
-  const rakaAnchor = useMemo(() => {
-    const activeIdx = positionedItems.findIndex((it) => it.kind === 'pos' && it.isCurrent);
-    const targetIdx = activeIdx >= 0 ? activeIdx : Math.min(1, positionedItems.length - 1);
-    const anchorItem = positionedItems[targetIdx] || positionedItems[0];
-    if (!anchorItem) return null;
-    // Place Raka on the side with more horizontal breathing room
-    const placeOnRight = anchorItem.offsetX <= 8;
-    const rakaSize = 86;
-    const x = placeOnRight
-      ? Math.min(canvasWidth - rakaSize - 10, anchorItem.cx + NODE_SIZE / 2 + 24)
-      : Math.max(10, anchorItem.cx - NODE_SIZE / 2 - rakaSize - 24);
-    const y = Math.max(18, anchorItem.cy - rakaSize / 2 + 2);
-    return { x, y, placeOnRight, rakaSize };
-  }, [canvasWidth, positionedItems]);
-
-  // Determine optional Cheat Sheet book node position (tucked cleanly opposite a non-Raka trail node)
-  const cheatSheetAnchor = useMemo(() => {
-    if (!cheatSheetChapter || positionedItems.length < 3) return null;
-    // Pick a middle node that doesn't collide with Raka
-    const activeIdx = positionedItems.findIndex((it) => it.kind === 'pos' && it.isCurrent);
-    let candidateIdx = positionedItems.length >= 4 ? 2 : 1;
-    if (candidateIdx === activeIdx) {
-      candidateIdx = activeIdx === 0 ? 1 : 0;
+  const handleStepTap = (unit, step) => {
+    if (step.state === 'locked') {
+      const prevHint = step.prevStepTitle
+        ? `Selesaikan "${step.prevStepTitle}" dulu untuk membuka ${STEP_SHORT_LABELS[step.stepId] || step.title}.`
+        : `Tuntaskan Pos ${Math.max(1, unit.posIndex - 1)} atau ikuti Tes Loncat Pos ${unit.posIndex} dulu.`;
+      showInlineHint(prevHint);
+      return;
     }
-    const anchor = positionedItems[candidateIdx];
-    if (!anchor) return null;
-    const miniSize = 54;
-    const placeOnRight = anchor.offsetX <= 0;
-    const x = placeOnRight
-      ? Math.min(canvasWidth - miniSize - 16, anchor.cx + NODE_SIZE / 2 + 34)
-      : Math.max(16, anchor.cx - NODE_SIZE / 2 - miniSize - 34);
-    const y = anchor.cy - miniSize / 2;
-    return { x, y, miniSize, anchorCx: anchor.cx, anchorCy: anchor.cy };
-  }, [canvasWidth, cheatSheetChapter, positionedItems]);
+    setOpenCompanionPos(null);
+    onPressStep?.(unit, step);
+  };
 
-  const progressRatio = Math.max(0, Math.min(1, completedPos / Math.max(1, mountain.postCount)));
-  const bottomScrollPad = Math.max(insets.bottom, 20) + 140;
-  const activeMood = celebrateVictory
-    ? 'cheering'
-    : allPosCleared
-      ? 'cheering'
-      : mountain.level >= 7
-        ? 'thinking'
-        : 'idle';
+  const buildUnitSvgPaths = useCallback(
+    (unit) => {
+      const steps = unit.steps || [];
+      const dir = unit.curveDir || 1;
+      const pts = steps.map((st, idx) => {
+        const shift = S_CURVE_SHIFTS[idx] ?? 0;
+        const x = Math.round(centerX + shift * maxAmplitude * dir);
+        const y = TRACK_TOP_PAD + idx * NODE_ROW_HEIGHT + Math.round(NODE_SIZE / 2);
+        return { x, y, done: st.isStepDone };
+      });
+      const segments = [];
+      for (let i = 0; i < pts.length - 1; i += 1) {
+        const a = pts[i];
+        const b = pts[i + 1];
+        const midY = Math.round((a.y + b.y) / 2);
+        const d = `M ${a.x} ${a.y} C ${a.x} ${midY}, ${b.x} ${midY}, ${b.x} ${b.y}`;
+        segments.push({ key: `${i}-${i + 1}`, d, done: a.done && b.done });
+      }
+      return { pts, segments };
+    },
+    [centerX, maxAmplitude]
+  );
+
+  const trackHeight =
+    TRACK_TOP_PAD + 6 * NODE_ROW_HEIGHT + BOSS_NODE_SIZE + NODE_LIP + TRACK_BOTTOM_PAD;
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.bg }]}>
-      {!embedded ? <StatusBarShield backgroundColor={palette.bg} /> : null}
+    <View style={[styles.root, { backgroundColor: canvasBg }]}>
+      {/* Single SafeArea StatusBar Shield owner in Focus Trail Mode */}
+      <StatusBarShield backgroundColor={hudSurface} />
 
-      {/* 1. STICKY FULL-COLOR MOUNTAIN UNIT BANNER (Compact, Tactile, High-Craft) */}
+      {/* 1-Row Slim Duolingo HUD (height: 50dp) */}
       <View
         style={[
-          styles.stickyBannerOuter,
+          styles.hudBar,
           {
-            backgroundColor: theme.bg,
-            paddingTop: embedded ? 8 : 6,
+            backgroundColor: hudSurface,
+            borderBottomColor: theme.border,
           },
         ]}
       >
-        <View
-          style={[
-            styles.bannerFrame,
-            isTablet && { maxWidth: 640, alignSelf: 'center', width: '100%' },
-            { backgroundColor: palette.lip },
-          ]}
-        >
-          <LinearGradient
-            colors={[palette.bg, palette.gradEnd]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.bannerSurface}
+        {/* Left: Back (44x44) + Quick Mountain Switcher Pill */}
+        <View style={styles.hudLeft}>
+          <Pressable
+            onPress={() => {
+              if (hapticsOn) triggerHaptic('selection');
+              onBack?.();
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Kembali ke Peta Gunung"
+            style={({ pressed }) => [
+              styles.hudIconBtn,
+              {
+                backgroundColor: pressed ? theme.bgSoft : 'transparent',
+              },
+            ]}
           >
-            {/* Row 1: Back + Full Mountain Name (zero truncation) + O2 Pill */}
-            <View style={styles.bannerTopRow}>
-              <TouchableOpacity
-                onPress={onBack}
-                activeOpacity={0.82}
-                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                accessibilityRole="button"
-                accessibilityLabel={t('mtn.backToMap')}
-                style={styles.bannerBackBtn}
-              >
-                <Ionicons name="arrow-back" size={18} color="#FFFFFF" />
-              </TouchableOpacity>
+            <Ionicons name="arrow-back" size={22} color={theme.text} />
+          </Pressable>
 
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={styles.bannerTitle} numberOfLines={1}>
-                  {mountain.name}
-                </Text>
-              </View>
+          <Pressable
+            onPress={() => {
+              if (hapticsOn) triggerHaptic('selection');
+              setSwitcherOpen(true);
+            }}
+            hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}
+            accessibilityRole="button"
+            accessibilityLabel={`Ganti gunung cepat, saat ini ${mountain.name}`}
+            style={({ pressed }) => [
+              styles.mtnSwitcherPill,
+              {
+                backgroundColor: theme.bgSoft,
+                borderColor: theme.border,
+                opacity: pressed ? 0.82 : 1,
+              },
+            ]}
+          >
+            <Text style={[styles.mtnSwitcherTxt, { color: theme.text }]} numberOfLines={1}>
+              {mountain.name}
+            </Text>
+            <Ionicons name="chevron-down" size={14} color={theme.muted} />
+          </Pressable>
+        </View>
 
-              <View style={styles.o2Badge} accessibilityLabel={`${maxO2} Oksigen`}>
-                <Ionicons name="water" size={11} color="#BAE6FD" />
-                <Text style={styles.o2BadgeTxt}>{maxO2} O₂</Text>
-              </View>
-            </View>
+        {/* Right: Streak + O2 + More (...) */}
+        <View style={styles.hudRight}>
+          <View
+            accessible
+            accessibilityLabel={`Streak belajar ${safeStreak} hari`}
+            style={styles.hudStatItem}
+          >
+            <Ionicons name="flame" size={17} color={isDark ? '#FB923C' : '#EA580C'} />
+            <Text
+              style={[
+                styles.hudStatTxt,
+                { color: isDark ? '#FDBA74' : '#C2410C' },
+              ]}
+              numberOfLines={1}
+            >
+              {safeStreak}
+            </Text>
+          </View>
 
-            {/* Row 2: Lv. · Elevation · Pos Progress + Compact SFX / BGM / Stopwatch Pills */}
-            <View style={styles.bannerSubRow}>
-              <Text style={styles.bannerMetaTxt} numberOfLines={1}>
-                {`${levelMeta.code} · ${formatElevation(mountain)} · ${completedPos}/${mountain.postCount} Pos`}
-              </Text>
+          <Pressable
+            onPress={() => {
+              if (hapticsOn) triggerHaptic('selection');
+              setInfoModalOpen(true);
+            }}
+            hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+            accessibilityRole="button"
+            accessibilityLabel={`Stamina O2 ${totalO2} dari ${safeMaxO2}, ketuk info gunung`}
+            style={({ pressed }) => [
+              styles.hudStatItem,
+              { opacity: pressed ? 0.75 : 1 },
+            ]}
+          >
+            <Ionicons name="water" size={16} color={isDark ? '#38BDF8' : '#0EA5E9'} />
+            <Text
+              style={[
+                styles.hudStatTxt,
+                { color: isDark ? '#7DD3FC' : '#0369A1' },
+              ]}
+              numberOfLines={1}
+            >
+              {totalO2}/{safeMaxO2}
+            </Text>
+          </Pressable>
 
-              <View style={styles.bannerToolsRow}>
-                <TouchableOpacity
-                  onPress={onToggleSfx}
-                  activeOpacity={0.82}
-                  accessibilityRole="button"
-                  accessibilityLabel={sfxOn ? 'Matikan SFX' : 'Nyalakan SFX'}
-                  style={[styles.bannerIconPill, sfxOn && styles.bannerIconPillOn]}
-                >
-                  <Ionicons
-                    name={sfxOn ? 'volume-high' : 'volume-mute'}
-                    size={13.5}
-                    color={sfxOn ? '#FFFFFF' : 'rgba(255,255,255,0.58)'}
-                  />
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  onPress={onToggleBgm}
-                  activeOpacity={0.82}
-                  accessibilityRole="button"
-                  accessibilityLabel={bgmOn ? 'Matikan BGM' : 'Nyalakan BGM'}
-                  style={[styles.bannerIconPill, bgmOn && styles.bannerIconPillOn]}
-                >
-                  <Ionicons
-                    name={bgmOn ? 'musical-notes' : 'musical-note-outline'}
-                    size={13.5}
-                    color={bgmOn ? '#FFFFFF' : 'rgba(255,255,255,0.58)'}
-                  />
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  onPress={() => {
-                    if (hapticsOn) triggerHaptic('selection');
-                    setSwExpanded((prev) => !prev);
-                  }}
-                  activeOpacity={0.82}
-                  accessibilityRole="button"
-                  accessibilityLabel="Stopwatch Speedrun"
-                  style={[
-                    styles.bannerIconPill,
-                    (swRunning || swExpanded) && styles.bannerTimerPillActive,
-                    swRunning && { width: 'auto', paddingHorizontal: 8, gap: 4 },
-                  ]}
-                >
-                  <Ionicons
-                    name="timer-outline"
-                    size={13.5}
-                    color={swRunning ? '#FEF3C7' : '#FFFFFF'}
-                  />
-                  {swRunning ? (
-                    <Text style={styles.bannerTimerMiniTxt}>{formatStopwatchShort(swElapsedMs)}</Text>
-                  ) : null}
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            {/* Collapsible Mini Stopwatch Bar (only shown when expanded) */}
-            {swExpanded ? (
-              <View style={styles.swDrawerRow}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
-                  <Ionicons name="stopwatch-outline" size={15} color="#FEF3C7" />
-                  <Text style={styles.swDrawerTxt}>
-                    Speedrun: <Text style={{ fontWeight: '900' }}>{formatStopwatchFull(swElapsedMs)}</Text>
-                  </Text>
-                </View>
-                <TouchableOpacity
-                  onPress={onToggleStopwatch}
-                  style={[styles.swDrawerBtn, { backgroundColor: swRunning ? '#F59E0B' : '#FFFFFF' }]}
-                >
-                  <Ionicons
-                    name={swRunning ? 'pause' : 'play'}
-                    size={13}
-                    color={swRunning ? '#FFFFFF' : palette.bg}
-                  />
-                  <Text style={[styles.swDrawerBtnTxt, { color: swRunning ? '#FFFFFF' : palette.bg }]}>
-                    {swRunning ? 'Jeda' : 'Mulai'}
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={onResetStopwatch}
-                  style={[styles.swDrawerBtn, { backgroundColor: 'rgba(15,23,42,0.32)' }]}
-                >
-                  <Ionicons name="refresh" size={13} color="#FFFFFF" />
-                </TouchableOpacity>
-              </View>
-            ) : null}
-
-            {/* Slim Progress Track inside Banner */}
-            <View style={styles.bannerProgTrack}>
-              <View
-                style={[
-                  styles.bannerProgFill,
-                  { width: `${Math.max(4, Math.round(progressRatio * 100))}%` },
-                ]}
-              />
-            </View>
-          </LinearGradient>
+          <Pressable
+            onPress={() => {
+              if (hapticsOn) triggerHaptic('selection');
+              setMenuOpen(true);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Buka menu SFX, BGM, Info Gunung, dan EkoTutor"
+            style={({ pressed }) => [
+              styles.hudIconBtn,
+              {
+                backgroundColor: pressed ? theme.bgSoft : 'transparent',
+              },
+            ]}
+          >
+            <Ionicons name="ellipsis-horizontal" size={20} color={theme.text} />
+          </Pressable>
         </View>
       </View>
 
-      {/* 2. FULL-WIDTH WINDING S-CURVE TRAIL */}
+      {/* Trail ScrollView — Colored Pos Banner immediately below HUD */}
       <ScrollView
+        ref={scrollRef}
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingBottom: bottomScrollPad, alignItems: 'center' }}
-        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[
+          styles.scrollContent,
+          isTablet && { maxWidth: 640, width: '100%', alignSelf: 'center' },
+          { paddingBottom: bottomPad },
+        ]}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor="#10B981"
-            colors={['#10B981']}
+            tintColor="#15803D"
+            colors={['#15803D']}
           />
         }
+        showsVerticalScrollIndicator={false}
       >
-        {/* Subtle Atmospheric Mountain Backdrop (Full-Width, Harmonized Light & Dark) */}
-        <View style={[styles.trailAtmosphere, { width: '100%' }]}>
-          <View pointerEvents="none" style={styles.backdropArtWrap}>
-            <ImageBackground
-              source={MOUNTAIN_CARDS[mountain.cardImageKey]}
-              style={StyleSheet.absoluteFill}
-              imageStyle={{ opacity: isDark ? 0.16 : 0.12, resizeMode: 'cover' }}
-            >
-              <LinearGradient
-                colors={
-                  isDark
-                    ? ['rgba(11,18,16,0.15)', 'rgba(11,18,16,0.78)', theme.bg]
-                    : ['rgba(244,250,247,0.2)', 'rgba(244,250,247,0.82)', theme.bg]
-                }
-                locations={[0, 0.55, 1]}
-                style={StyleSheet.absoluteFill}
-              />
-            </ImageBackground>
-          </View>
+        {(trailModel?.units || []).map((unit, unitIdx) => {
+          const pal = unit.unitPalette;
+          const { pts, segments } = buildUnitSvgPaths(unit);
+          const isCompanionOpen = openCompanionPos === unit.posIndex;
+          const companionTop = TRACK_TOP_PAD + Math.round(NODE_ROW_HEIGHT * 1.35);
+          const companionSideOffset = 10;
 
-          {/* Compact Trail Context Chip (Grade Lock + Questions/Pos) */}
-          <View style={styles.trailIntroRow}>
+          return (
             <View
+              key={`pos-unit-${unit.posIndex}`}
+              onLayout={(ev) => {
+                unitYMapRef.current[unit.posIndex] = ev.nativeEvent.layout.y;
+                if (trailModel?.activeStepLoc?.posIndex === unit.posIndex) {
+                  tryAutoScrollMidProgress();
+                }
+              }}
               style={[
-                styles.trailMetaPill,
-                {
-                  backgroundColor: isDark ? 'rgba(20,32,28,0.88)' : 'rgba(255,255,255,0.9)',
-                  borderColor: theme.border,
-                },
+                styles.unitSection,
+                unitIdx === 0 && { marginTop: 0 },
+                { zIndex: isCompanionOpen ? 60 : 1, elevation: isCompanionOpen ? 10 : 0 },
               ]}
             >
-              <Ionicons name="school-outline" size={13} color={theme.accent} />
-              <Text style={[styles.trailMetaPillTxt, { color: theme.textSecondary }]}>
-                {`Kelas ${userGrade} · ${qPerPos} Soal/Pos · ${getDynamicText(`mtn:${mountain.id}:country`, mountain.country, { lang: languageCode, autoQueue: true })}`}
-              </Text>
-            </View>
-          </View>
-
-          {/* Winding S-Curve Stage */}
-          <View style={[styles.windingCanvas, { width: canvasWidth, height: canvasHeight }]}>
-            {/* SVG Curved Dashed Footpath connecting all S-Curve nodes */}
-            <Svg
-              pointerEvents="none"
-              width={canvasWidth}
-              height={canvasHeight}
-              style={StyleSheet.absoluteFill}
-            >
-              {/* Soft decorative mountain contour wave behind path */}
-              <Path
-                d={`M 0 ${canvasHeight - 64} Q ${canvasWidth * 0.28} ${canvasHeight - 122} ${canvasWidth * 0.55} ${canvasHeight - 76} T ${canvasWidth} ${canvasHeight - 96} L ${canvasWidth} ${canvasHeight} L 0 ${canvasHeight} Z`}
-                fill={isDark ? 'rgba(16,185,129,0.06)' : 'rgba(16,185,129,0.07)'}
-              />
-
-              {/* Curved Bézier dashed trail segments between consecutive nodes */}
-              {positionedItems.map((item, idx) => {
-                if (idx >= positionedItems.length - 1) return null;
-                const next = positionedItems[idx + 1];
-                const midY = (item.cy + next.cy) / 2;
-                const d = `M ${item.cx} ${item.cy} C ${item.cx} ${midY}, ${next.cx} ${midY}, ${next.cx} ${next.cy}`;
-                const segmentDone = Boolean(item.isDone);
-                const underStroke = segmentDone
-                  ? isDark
-                    ? 'rgba(16,185,129,0.22)'
-                    : 'rgba(16,185,129,0.18)'
-                  : isDark
-                    ? 'rgba(148,163,184,0.1)'
-                    : 'rgba(148,163,184,0.2)';
-                const dashStroke = segmentDone
-                  ? '#10B981'
-                  : isDark
-                    ? '#475569'
-                    : '#CBD5E1';
-
-                return (
-                  <React.Fragment key={`seg-${item.key}`}>
-                    <Path
-                      d={d}
-                      fill="none"
-                      stroke={underStroke}
-                      strokeWidth={12}
-                      strokeLinecap="round"
-                    />
-                    <Path
-                      d={d}
-                      fill="none"
-                      stroke={dashStroke}
-                      strokeWidth={4.5}
-                      strokeDasharray="9,8"
-                      strokeLinecap="round"
-                    />
-                  </React.Fragment>
-                );
-              })}
-
-              {/* Subtle dashed spur to the optional Cheat Sheet side node */}
-              {cheatSheetAnchor ? (
-                <Path
-                  d={`M ${cheatSheetAnchor.anchorCx} ${cheatSheetAnchor.anchorCy} Q ${(cheatSheetAnchor.anchorCx + cheatSheetAnchor.x + cheatSheetAnchor.miniSize / 2) / 2} ${cheatSheetAnchor.anchorCy - 12} ${cheatSheetAnchor.x + cheatSheetAnchor.miniSize / 2} ${cheatSheetAnchor.y + cheatSheetAnchor.miniSize / 2}`}
-                  fill="none"
-                  stroke={isDark ? 'rgba(129,140,248,0.45)' : 'rgba(99,102,241,0.38)'}
-                  strokeWidth={2.5}
-                  strokeDasharray="5,5"
-                  strokeLinecap="round"
-                />
-              ) : null}
-            </Svg>
-
-            {/* Optional Cheat Sheet / Ringkasan Materi Mini 3D Node on Trail Bend */}
-            {cheatSheetAnchor && cheatSheetChapter ? (
+              {/* Vibrant Rotating Pos Header Banner (6 Duolingo Palettes Preserved) */}
               <View
                 style={[
-                  styles.sideNodeAbs,
+                  styles.unitBannerWrap,
                   {
-                    left: cheatSheetAnchor.x,
-                    top: cheatSheetAnchor.y,
-                    width: cheatSheetAnchor.miniSize + 24,
-                    marginLeft: -12,
+                    backgroundColor: pal.bannerLip,
                   },
                 ]}
               >
-                <Tactile3DNodeButton
-                  size={cheatSheetAnchor.miniSize}
-                  lipHeight={5}
-                  faceColor={isDark ? '#4F46E5' : '#6366F1'}
-                  lipColor={isDark ? '#312E81' : '#4338CA'}
-                  borderColor="rgba(255,255,255,0.3)"
-                  reduceMotion={reduceMotion}
-                  accessibilityLabel="Buka Ringkasan Materi Cheat Sheet"
-                  onPress={() => {
-                    if (hapticsOn) triggerHaptic('selection');
-                    setCheatSheetOpen(true);
-                  }}
-                >
-                  <Ionicons name="book" size={22} color="#FFFFFF" />
-                </Tactile3DNodeButton>
-                <View
-                  style={[
-                    styles.miniNodeTag,
-                    {
-                      backgroundColor: isDark ? '#1E1B4B' : '#EEF2FF',
-                      borderColor: isDark ? '#6366F1' : '#C7D2FE',
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[styles.miniNodeTagTxt, { color: isDark ? '#C7D2FE' : '#4338CA' }]}
-                    numberOfLines={1}
-                  >
-                    Ringkasan
-                  </Text>
-                </View>
-              </View>
-            ) : null}
-
-            {/* Interactive Raka Mascot Standing Beside the Winding Path */}
-            {rakaAnchor ? (
-              <View
-                style={[
-                  styles.rakaSideWrap,
-                  {
-                    left: rakaAnchor.x,
-                    top: rakaAnchor.y,
-                    width: rakaAnchor.rakaSize,
-                  },
-                ]}
-              >
-                <RakaMascot
-                  mood={activeMood}
-                  size={rakaAnchor.rakaSize}
-                  animated={!reduceMotion}
-                  interactive
-                  triggerKey={rakaPokeTick}
-                  accessibilityLabel="Ketuk Raka untuk melihat tips pendakian"
-                  onPoke={() => {
-                    setRakaPokeTick((k) => k + 1);
-                    setRakaTipOpen((prev) => !prev);
-                  }}
-                />
-                <TouchableOpacity
-                  activeOpacity={0.85}
-                  onPress={() => {
-                    if (hapticsOn) triggerHaptic('selection');
-                    setRakaPokeTick((k) => k + 1);
-                    setRakaTipOpen((prev) => !prev);
-                  }}
-                  style={[
-                    styles.rakaHintChip,
-                    {
-                      backgroundColor: isDark ? '#142620' : '#FFFFFF',
-                      borderColor: isDark ? '#34D399' : '#A7F3D0',
-                    },
-                  ]}
-                >
-                  <Ionicons name="chatbubble-ellipses" size={11} color="#059669" />
-                  <Text style={[styles.rakaHintChipTxt, { color: isDark ? '#6EE7B7' : '#047857' }]}>
-                    {rakaTipOpen ? 'Tutup Tips' : 'Tips Raka'}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            ) : null}
-
-            {/* Tap-Triggered "Tips Raka" Speech Bubble (opens below Raka when near top to avoid MULAI overlap) */}
-            {rakaTipOpen && rakaAnchor ? (
-              <Pressable
-                onPress={() => setRakaTipOpen(false)}
-                style={[
-                  styles.rakaBubbleOverlay,
-                  {
-                    top:
-                      rakaAnchor.y < 110
-                        ? rakaAnchor.y + rakaAnchor.rakaSize + 24
-                        : Math.max(8, rakaAnchor.y - 86),
-                    backgroundColor: isDark ? '#0F221C' : '#FFFFFF',
-                    borderColor: isDark ? '#34D399' : '#10B981',
-                  },
-                ]}
-              >
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                    <Ionicons name="sparkles" size={13} color="#10B981" />
-                    <Text style={[styles.rakaBubbleLabel, { color: isDark ? '#6EE7B7' : '#047857' }]}>
-                      {t('mtn.rakaTips')}
-                    </Text>
-                  </View>
-                  <Ionicons name="close" size={15} color={theme.muted} />
-                </View>
-                <Text style={[styles.rakaBubbleTxt, { color: theme.text }]}>
-                  {posTip}
-                </Text>
-              </Pressable>
-            ) : null}
-
-            {/* Render All Positioned S-Curve Nodes (Pos 1..N + Treasure Chest) */}
-            {positionedItems.map((item) => {
-              if (item.kind === 'chest') {
-                const chestUnlocked = item.isDone;
-                const faceCol = chestUnlocked
-                  ? '#F59E0B'
-                  : isDark
-                    ? '#334155'
-                    : '#CBD5E1';
-                const lipCol = chestUnlocked
-                  ? '#B45309'
-                  : isDark
-                    ? '#1E293B'
-                    : '#94A3B8';
-
-                return (
-                  <View
-                    key={item.key}
-                    style={[
-                      styles.nodeAnchor,
-                      {
-                        left: item.cx - 88,
-                        top: item.cy - NODE_SIZE / 2,
-                        width: 176,
-                      },
-                    ]}
-                  >
-                    {chestUnlocked ? (
-                      <FloatingStartBalloon
-                        label="KLAIM HADIAH"
-                        accentColor="#D97706"
-                        isDark={isDark}
-                        reduceMotion={reduceMotion}
-                      />
-                    ) : null}
-
-                    <Tactile3DNodeButton
-                      size={NODE_SIZE + 4}
-                      lipHeight={NODE_LIP + 1}
-                      faceColor={faceCol}
-                      lipColor={lipCol}
-                      borderColor={chestUnlocked ? '#FDE68A' : 'rgba(255,255,255,0.2)'}
-                      glowColor={chestUnlocked ? '#F59E0B' : null}
-                      disabledVisual={!chestUnlocked}
-                      reduceMotion={reduceMotion}
-                      accessibilityLabel={`Peti Hadiah ${rewardDisplayName}`}
-                      onPress={() => {
-                        if (!chestUnlocked) {
-                          if (hapticsOn) triggerHaptic('warning');
-                          showInlineHint(
-                            `Selesaikan seluruh ${mountain.postCount} Pos hingga Puncak untuk membuka peti "${rewardDisplayName}"!`
-                          );
-                          return;
-                        }
-                        if (hapticsOn) triggerHaptic('success');
-                        onPlayChestSfx?.();
-                        setChestModalOpen(true);
-                      }}
-                    >
-                      <Image
-                        source={MOUNTAIN_ICONS.icon_chest}
-                        style={{
-                          width: 38,
-                          height: 38,
-                          opacity: chestUnlocked ? 1 : 0.62,
-                        }}
-                        resizeMode="contain"
-                      />
-                    </Tactile3DNodeButton>
-
-                    <View
-                      style={[
-                        styles.nodeLabelPill,
-                        {
-                          backgroundColor: chestUnlocked
-                            ? isDark
-                              ? 'rgba(245,158,11,0.2)'
-                              : '#FFFBEB'
-                            : isDark
-                              ? 'rgba(30,41,59,0.88)'
-                              : 'rgba(255,255,255,0.92)',
-                          borderColor: chestUnlocked ? '#F59E0B' : theme.border,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.nodeLabelTitle,
-                          { color: chestUnlocked ? (isDark ? '#FDE68A' : '#92400E') : theme.text },
-                        ]}
-                        numberOfLines={1}
-                      >
-                        {rewardDisplayName}
-                      </Text>
-                      <Text
-                        style={[
-                          styles.nodeLabelSub,
-                          { color: chestUnlocked ? (isDark ? '#FBBF24' : '#B45309') : theme.muted },
-                        ]}
-                        numberOfLines={1}
-                      >
-                        {chestUnlocked ? 'Hadiah Puncak Terbuka ✓' : 'Peti Hadiah Puncak'}
+                <View style={[styles.unitBannerFace, { backgroundColor: pal.banner }]}>
+                  <View style={styles.unitBannerTop}>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <View style={styles.eyebrowRow}>
+                        <Text style={styles.unitEyebrow} numberOfLines={1}>
+                          POS {unit.posIndex} · {unit.elevation.toLocaleString('id-ID')} {mountain.elevationUnit || 'mdpl'} · {unit.chapterTitle}
+                        </Text>
+                      </View>
+                      <Text style={styles.unitHeading} numberOfLines={2}>
+                        {unit.stageInfo.posHeadingTitle}
                       </Text>
                     </View>
                   </View>
-                );
-              }
 
-              // Standard / Active / Done / Locked Pos Node
-              const { node: nd, index, isSummit, posStars, posAcc, isDone, isCurrent, isLocked } = item;
+                  <View style={styles.unitBannerFooter}>
+                    <View style={styles.unitProgressRow}>
+                      <View style={styles.unitProgressChip}>
+                        <Text style={styles.unitProgressTxt}>
+                          {unit.doneCount}/{unit.totalSteps} langkah
+                        </Text>
+                      </View>
+                      <View style={styles.unitStarsRow}>
+                        {[1, 2, 3].map((s) => (
+                          <Ionicons
+                            key={s}
+                            name={s <= unit.posStars ? 'star' : 'star-outline'}
+                            size={14}
+                            color={s <= unit.posStars ? '#FDE047' : 'rgba(255,255,255,0.52)'}
+                          />
+                        ))}
+                      </View>
+                      {unit.jumped ? (
+                        <View style={styles.jumpedTag}>
+                          <Text style={styles.jumpedTagTxt}>LONCAT</Text>
+                        </View>
+                      ) : null}
+                    </View>
 
-              let faceColor = '#10B981';
-              let lipColor = '#047857';
-              let borderColor = '#6EE7B7';
-              let glowColor = null;
+                    <View style={styles.unitActionRow}>
+                      <TouchableOpacity
+                        onPress={() => {
+                          if (hapticsOn) triggerHaptic('selection');
+                          const conceptStep =
+                            (unit.steps || []).find((st) => st.stepId === 'concept') || unit.steps?.[0];
+                          if (conceptStep) onPressStep?.(unit, conceptStep);
+                        }}
+                        hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Panduan materi Pos ${unit.posIndex}`}
+                        style={styles.guideBtn}
+                      >
+                        <Ionicons name="book-outline" size={14} color="#FFFFFF" />
+                        <Text style={styles.guideBtnTxt}>Panduan</Text>
+                      </TouchableOpacity>
 
-              if (isLocked) {
-                faceColor = isDark ? '#334155' : '#CBD5E1';
-                lipColor = isDark ? '#1E293B' : '#94A3B8';
-                borderColor = isDark ? '#475569' : '#E2E8F0';
-              } else if (isDone) {
-                if (posStars >= 3) {
-                  faceColor = '#F59E0B';
-                  lipColor = '#B45309';
-                  borderColor = '#FDE68A';
-                  glowColor = '#F59E0B';
-                } else {
-                  faceColor = '#10B981';
-                  lipColor = '#047857';
-                  borderColor = '#6EE7B7';
-                }
-              } else if (isCurrent) {
-                faceColor = palette.bg;
-                lipColor = palette.lip;
-                borderColor = '#A7F3D0';
-                glowColor = palette.bg;
-              }
+                      {!unit.posUnlocked ? (
+                        <TouchableOpacity
+                          onPress={() => {
+                            if (hapticsOn) triggerHaptic('selection');
+                            onPressJumpTest?.(unit);
+                          }}
+                          hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Tes loncat ke Pos ${unit.posIndex}`}
+                          style={styles.jumpBtn}
+                        >
+                          <Ionicons name="play-forward" size={14} color="#78350F" />
+                          <Text style={styles.jumpBtnTxt}>Loncat</Text>
+                        </TouchableOpacity>
+                      ) : null}
+                    </View>
+                  </View>
+                </View>
+              </View>
 
-              const shortLabel = isSummit
-                ? `Pos ${index} · Puncak`
-                : index === 1
-                  ? 'Pos 1 · Basecamp'
-                  : `Pos ${index}`;
+              {/* Seamless Open S-Curve Track Canvas */}
+              <View style={[styles.openTrackCanvas, { width: trackWidth, height: trackHeight }]}>
+                <Svg
+                  width={trackWidth}
+                  height={trackHeight}
+                  pointerEvents="none"
+                  style={StyleSheet.absoluteFill}
+                >
+                  {segments.map((seg) => (
+                    <Path
+                      key={seg.key}
+                      d={seg.d}
+                      fill="none"
+                      stroke={
+                        seg.done
+                          ? pal.trailDone
+                          : isDark
+                            ? 'rgba(148, 163, 184, 0.34)'
+                            : 'rgba(148, 163, 184, 0.62)'
+                      }
+                      strokeOpacity={seg.done ? 0.66 : 1}
+                      strokeWidth={4}
+                      strokeDasharray="7,7"
+                      strokeLinecap="round"
+                    />
+                  ))}
+                </Svg>
 
-              return (
+                {/* 1 Clean Primary RakaTrackCompanion per Pos on open pocket */}
                 <View
-                  key={item.key}
                   style={[
-                    styles.nodeAnchor,
+                    styles.companionAnchor,
                     {
-                      left: item.cx - 82,
-                      top: item.cy - NODE_SIZE / 2,
-                      width: 164,
+                      top: companionTop,
+                      ...(unit.companionSide === 'left'
+                        ? { left: companionSideOffset }
+                        : { right: companionSideOffset }),
+                      zIndex: isCompanionOpen ? 85 : 15,
                     },
                   ]}
                 >
-                  {/* Floating Bouncing "MULAI" Balloon above Active Pos */}
-                  {isCurrent ? (
-                    <FloatingStartBalloon
-                      label={isSummit ? 'TAKLUKKAN' : 'MULAI'}
-                      accentColor={palette.bg}
-                      isDark={isDark}
-                      reduceMotion={reduceMotion}
-                    />
-                  ) : null}
-
-                  <View style={styles.nodeRingHost}>
-                    {isCurrent ? (
-                      <ActiveNodeProgressRing
-                        progress={Math.max(0.22, progressRatio)}
-                        accentColor={palette.bg}
-                        isDark={isDark}
-                      />
-                    ) : null}
-
-                    <Tactile3DNodeButton
-                      size={NODE_SIZE}
-                      lipHeight={NODE_LIP}
-                      faceColor={faceColor}
-                      lipColor={lipColor}
-                      borderColor={borderColor}
-                      glowColor={glowColor}
-                      disabledVisual={isLocked}
-                      reduceMotion={reduceMotion}
-                      accessibilityLabel={`${shortLabel} ${isLocked ? 'terkunci' : isDone ? 'selesai' : 'siap dimulai'}`}
-                      onPress={() => {
-                        if (isLocked) {
-                          if (hapticsOn) triggerHaptic('warning');
-                          showInlineHint(t('mtn.unlockPrevPos', { pos: index - 1 }));
-                          return;
-                        }
-                        onStartPos(mountain, nd);
-                      }}
-                    >
-                      {isLocked ? (
-                        <Ionicons
-                          name="lock-closed"
-                          size={28}
-                          color={isDark ? '#94A3B8' : '#64748B'}
-                        />
-                      ) : isCurrent ? (
-                        <View style={styles.activeAvatarRing}>
-                          <AvatarRenderer
-                            user={user}
-                            size={44}
-                            celebrate={celebrateVictory}
-                          />
-                        </View>
-                      ) : isDone ? (
-                        <View style={{ alignItems: 'center', justifyContent: 'center' }}>
-                          <Ionicons
-                            name={isSummit ? 'trophy' : 'checkmark-sharp'}
-                            size={30}
-                            color="#FFFFFF"
-                          />
-                        </View>
-                      ) : (
-                        <Ionicons
-                          name={isSummit ? 'flag' : 'compass'}
-                          size={28}
-                          color="#FFFFFF"
-                        />
-                      )}
-                    </Tactile3DNodeButton>
-                  </View>
-
-                  {/* Compact Node Caption + Stars/Elevation */}
-                  <View
-                    style={[
-                      styles.nodeLabelPill,
-                      {
-                        backgroundColor: isCurrent
-                          ? isDark
-                            ? 'rgba(6,78,59,0.92)'
-                            : '#ECFDF5'
-                          : isDark
-                            ? 'rgba(20,32,28,0.9)'
-                            : 'rgba(255,255,255,0.94)',
-                        borderColor: isCurrent
-                          ? '#10B981'
-                          : isDone
-                            ? isDark
-                              ? 'rgba(251,191,36,0.45)'
-                              : '#FDE68A'
-                            : theme.border,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.nodeLabelTitle,
-                        { color: isLocked ? theme.muted : theme.text },
-                      ]}
-                      numberOfLines={1}
-                    >
-                      {shortLabel}
-                    </Text>
-
-                    {isDone ? (
-                      <View style={styles.nodeDoneStarsRow}>
-                        {[1, 2, 3].map((st) => (
-                          <Ionicons
-                            key={st}
-                            name={st <= Math.max(1, posStars) ? 'star' : 'star-outline'}
-                            size={11}
-                            color={st <= Math.max(1, posStars) ? '#F59E0B' : theme.muted}
-                          />
-                        ))}
-                        {posAcc > 0 ? (
-                          <Text style={[styles.nodeLabelSub, { color: isDark ? '#FDE68A' : '#B45309', marginLeft: 3 }]}>
-                            {Math.round(posAcc)}%
-                          </Text>
-                        ) : null}
-                      </View>
-                    ) : (
-                      <Text style={[styles.nodeLabelSub, { color: theme.muted }]} numberOfLines={1}>
-                        {`${nd.elevation.toLocaleString('id-ID')} ${mountain.elevationUnit || 'mdpl'}`}
-                      </Text>
-                    )}
-                  </View>
+                  <RakaTrackCompanion
+                    poseKey={unit.companionPose}
+                    side={unit.companionSide}
+                    size={rakaSize}
+                    posIndex={unit.posIndex}
+                    chapterTitle={unit.stageInfo.posHeadingTitle}
+                    tipText={unit.tipText}
+                    open={isCompanionOpen}
+                    onToggleOpen={(nextOpen) => setOpenCompanionPos(nextOpen ? unit.posIndex : null)}
+                    isDark={isDark}
+                    reduceMotion={reduceMotion}
+                    hapticsOn={hapticsOn}
+                    screenWidth={screenWidth}
+                  />
                 </View>
-              );
-            })}
-          </View>
-        </View>
+
+                {/* 7 Clean Tactile 3D Step Nodes (Zero Permanent Pills, Exact SVG Center Alignment) */}
+                {(unit.steps || []).map((step, sIdx) => {
+                  const pt = pts[sIdx] || { x: centerX, y: TRACK_TOP_PAD + sIdx * NODE_ROW_HEIGHT + 33 };
+                  const nodeSize = step.stepId === 'boss' ? BOSS_NODE_SIZE : NODE_SIZE;
+                  const wrapperW = nodeSize + NODE_HALO_PAD * 2 + 24;
+                  return (
+                    <View
+                      key={step.id || `${unit.posIndex}-${step.stepId}`}
+                      style={[
+                        styles.nodeAbsolute,
+                        {
+                          left: Math.round(pt.x - wrapperW / 2),
+                          top: Math.round(pt.y - (nodeSize / 2 + NODE_HALO_PAD)),
+                          width: wrapperW,
+                          zIndex: step.state === 'active' ? 30 : 20,
+                        },
+                      ]}
+                    >
+                      <Tactile3DStepNode
+                        step={step}
+                        unitPalette={pal}
+                        isDark={isDark}
+                        reduceMotion={reduceMotion}
+                        hapticsOn={hapticsOn}
+                        onPress={() => handleStepTap(unit, step)}
+                      />
+                    </View>
+                  );
+                })}
+              </View>
+            </View>
+          );
+        })}
       </ScrollView>
 
-      {/* Inline Tooltip for Locked Pos / Locked Chest */}
+      {/* Popover Menu (...) — SFX, BGM, Info Gunung, EkoTutor */}
+      <Modal
+        visible={menuOpen}
+        transparent
+        animationType={modalAnim}
+        onRequestClose={() => setMenuOpen(false)}
+      >
+        <Pressable style={styles.modalBackdrop} onPress={() => setMenuOpen(false)}>
+          <Pressable
+            onPress={() => {}}
+            style={[
+              styles.popoverCard,
+              {
+                top: popoverTopOffset,
+                backgroundColor: hudSurface,
+                borderColor: theme.border,
+              },
+            ]}
+          >
+            <Pressable
+              onPress={() => {
+                onToggleSfx?.();
+              }}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: Boolean(sfxOn) }}
+              accessibilityLabel={`Efek suara SFX ${sfxOn ? 'aktif' : 'mati'}`}
+              style={({ pressed }) => [
+                styles.popoverRow,
+                { borderBottomColor: theme.borderSubtle || theme.border, opacity: pressed ? 0.78 : 1 },
+              ]}
+            >
+              <Ionicons
+                name={sfxOn ? 'volume-high' : 'volume-mute'}
+                size={19}
+                color={sfxOn ? (isDark ? '#84CC16' : '#2D7A00') : theme.muted}
+              />
+              <Text style={[styles.popoverRowTxt, { color: theme.text }]}>Efek Suara (SFX)</Text>
+              <View
+                style={[
+                  styles.popoverStateChip,
+                  {
+                    backgroundColor: sfxOn
+                      ? isDark
+                        ? 'rgba(132, 204, 22, 0.2)'
+                        : '#ECFCCB'
+                      : theme.bgSoft,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.popoverStateTxt,
+                    { color: sfxOn ? (isDark ? '#BEF264' : '#2D7A00') : theme.muted },
+                  ]}
+                >
+                  {sfxOn ? 'Aktif' : 'Mati'}
+                </Text>
+              </View>
+            </Pressable>
+
+            <Pressable
+              onPress={() => {
+                onToggleBgm?.();
+              }}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: Boolean(bgmOn) }}
+              accessibilityLabel={`Musik latar BGM ${bgmOn ? 'aktif' : 'mati'}`}
+              style={({ pressed }) => [
+                styles.popoverRow,
+                { borderBottomColor: theme.borderSubtle || theme.border, opacity: pressed ? 0.78 : 1 },
+              ]}
+            >
+              <Ionicons
+                name={bgmOn ? 'musical-notes' : 'musical-note-outline'}
+                size={19}
+                color={bgmOn ? (isDark ? '#84CC16' : '#2D7A00') : theme.muted}
+              />
+              <Text style={[styles.popoverRowTxt, { color: theme.text }]}>Musik Latar (BGM)</Text>
+              <View
+                style={[
+                  styles.popoverStateChip,
+                  {
+                    backgroundColor: bgmOn
+                      ? isDark
+                        ? 'rgba(132, 204, 22, 0.2)'
+                        : '#ECFCCB'
+                      : theme.bgSoft,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.popoverStateTxt,
+                    { color: bgmOn ? (isDark ? '#BEF264' : '#2D7A00') : theme.muted },
+                  ]}
+                >
+                  {bgmOn ? 'Aktif' : 'Mati'}
+                </Text>
+              </View>
+            </Pressable>
+
+            <Pressable
+              onPress={() => {
+                if (hapticsOn) triggerHaptic('selection');
+                setMenuOpen(false);
+                setInfoModalOpen(true);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Buka Info Gunung dan Speedrun"
+              style={({ pressed }) => [
+                styles.popoverRow,
+                { borderBottomColor: theme.borderSubtle || theme.border, opacity: pressed ? 0.78 : 1 },
+              ]}
+            >
+              <Ionicons name="information-circle-outline" size={20} color={isDark ? '#38BDF8' : '#0369A1'} />
+              <Text style={[styles.popoverRowTxt, { color: theme.text }]}>Info Gunung</Text>
+              <Text style={[styles.popoverMetaTxt, { color: theme.muted }]}>{progressPct}%</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => {
+                setMenuOpen(false);
+                onOpenTutor?.();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Buka EkoTutor AI untuk materi gunung ini"
+              style={({ pressed }) => [
+                styles.popoverRow,
+                { borderBottomWidth: 0, opacity: pressed ? 0.78 : 1 },
+              ]}
+            >
+              <Ionicons name="sparkles-outline" size={19} color={isDark ? '#C4B5FD' : '#6D28D9'} />
+              <Text style={[styles.popoverRowTxt, { color: theme.text }]}>Tanya EkoTutor</Text>
+              <Ionicons name="chevron-forward" size={16} color={theme.muted} />
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Info Gunung & Speedrun Sheet */}
+      <Modal
+        visible={infoModalOpen}
+        transparent
+        animationType={modalAnim}
+        onRequestClose={() => setInfoModalOpen(false)}
+      >
+        <Pressable style={styles.sheetBackdrop} onPress={() => setInfoModalOpen(false)}>
+          <Pressable
+            onPress={() => {}}
+            style={[
+              styles.sheetCard,
+              {
+                backgroundColor: cardSurface,
+                borderColor: theme.border,
+                paddingBottom: Math.max(insets?.bottom || 0, 16) + 8,
+              },
+            ]}
+          >
+            <View style={styles.sheetHeader}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={[styles.sheetTitle, { color: theme.text }]} numberOfLines={1}>
+                  {mountain.name}
+                </Text>
+                <Text style={[styles.sheetSub, { color: theme.muted }]} numberOfLines={1}>
+                  {levelMeta?.code || `Lv.${mountain.level}`} · {formatElevation(mountain)} · Kelas {userGrade}
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => setInfoModalOpen(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Tutup Info Gunung"
+                style={[styles.sheetCloseBtn, { backgroundColor: theme.bgSoft }]}
+              >
+                <Ionicons name="close" size={20} color={theme.text} />
+              </Pressable>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
+              <View style={styles.summaryTopRow}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <View style={styles.summaryBadgesRow}>
+                    <View style={[styles.levelChip, { backgroundColor: levelMeta?.accent || '#15803D' }]}>
+                      <Text style={styles.levelChipTxt}>{levelMeta?.code || `Lv.${mountain.level}`}</Text>
+                    </View>
+                    <View
+                      style={[
+                        styles.metaChip,
+                        {
+                          backgroundColor: isDark ? '#0C4A6E' : '#E0F2FE',
+                          borderColor: isDark ? '#0284C7' : '#7DD3FC',
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.metaChipTxt, { color: isDark ? '#7DD3FC' : '#0369A1' }]}>
+                        {totalO2}/{safeMaxO2} O2{extraO2Bonus > 0 ? ` (+${extraO2Bonus})` : ''}
+                      </Text>
+                    </View>
+                  </View>
+                  <Text style={[styles.summaryTitle, { color: theme.text }]} numberOfLines={2}>
+                    {trailModel?.chapterTitle || mountain.name}
+                  </Text>
+                  <Text style={[styles.summarySub, { color: theme.muted }]} numberOfLines={1}>
+                    {mountain.postCount} Pos ({totalSteps} Langkah)
+                    {mountain.isEndless && normEntry?.endlessWave > 0 ? ` · Wave ${normEntry.endlessWave}` : ''}
+                  </Text>
+                </View>
+
+                <View style={styles.summaryStarsBox}>
+                  <View style={{ flexDirection: 'row', gap: 2 }}>
+                    {[1, 2, 3].map((i) => (
+                      <Ionicons
+                        key={i}
+                        name={i <= mountainStars ? 'star' : 'star-outline'}
+                        size={16}
+                        color={i <= mountainStars ? '#F59E0B' : theme.borderStrong || '#94A3B8'}
+                      />
+                    ))}
+                  </View>
+                  <Text style={[styles.summaryPctTxt, { color: isDark ? '#84CC16' : '#2D7A00' }]}>
+                    {progressPct}%
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.progRow}>
+                <View style={[styles.progTrack, { backgroundColor: theme.bgSoft }]}>
+                  <View
+                    style={[
+                      styles.progFill,
+                      {
+                        width: `${Math.max(progressPct > 0 ? 4 : 0, progressPct)}%`,
+                        backgroundColor: trailModel?.mountainConquered ? '#EAB308' : '#22C55E',
+                      },
+                    ]}
+                  />
+                </View>
+                <Text style={[styles.progCountTxt, { color: theme.muted }]}>
+                  {doneSteps}/{totalSteps}
+                </Text>
+              </View>
+
+              {rewardDisplayName ? (
+                <View
+                  style={[
+                    styles.rewardRow,
+                    {
+                      backgroundColor: isDark ? '#1A2B24' : '#FFFBEB',
+                      borderColor: isDark ? '#2E473B' : '#FDE68A',
+                    },
+                  ]}
+                >
+                  <Image
+                    source={rewardAsset || MOUNTAIN_ICONS.icon_chest}
+                    style={styles.rewardThumb}
+                    resizeMode="contain"
+                  />
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={[styles.rewardLabel, { color: isDark ? '#FDE68A' : '#B45309' }]}>
+                      {trailModel?.mountainConquered ? 'HADIAH PUNCAK TERBUKA' : 'HADIAH TAKLUKKAN GUNUNG'}
+                    </Text>
+                    <Text style={[styles.rewardName, { color: theme.text }]} numberOfLines={1}>
+                      {rewardDisplayName}
+                    </Text>
+                  </View>
+                </View>
+              ) : null}
+
+              {/* Mode Speedrun Stopwatch */}
+              <View
+                style={[
+                  styles.speedrunBar,
+                  {
+                    backgroundColor: isDark ? '#0B1310' : '#F8FAF7',
+                    borderColor: theme.border,
+                  },
+                ]}
+              >
+                <Image
+                  source={getRakaPathAsset('speedrun')}
+                  style={styles.speedrunRaka}
+                  resizeMode="contain"
+                />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={[styles.speedrunEyebrow, { color: isDark ? '#38BDF8' : '#0369A1' }]}>
+                    MODE SPEEDRUN
+                  </Text>
+                  <Text
+                    style={[
+                      styles.speedrunClock,
+                      { color: theme.text, fontVariant: ['tabular-nums'] },
+                    ]}
+                  >
+                    {formatStopwatchFull(swElapsedMs)}
+                  </Text>
+                  {normEntry?.bestTimeMs ? (
+                    <Text style={[styles.speedrunBest, { color: theme.muted }]}>
+                      Rekor: {formatStopwatchFull(normEntry.bestTimeMs)}
+                    </Text>
+                  ) : null}
+                </View>
+                <View style={styles.speedrunBtns}>
+                  <TouchableOpacity
+                    onPress={onToggleStopwatch}
+                    accessibilityLabel={swRunning ? 'Jeda Stopwatch Speedrun' : 'Mulai Stopwatch Speedrun'}
+                    style={[
+                      styles.swBtn,
+                      { backgroundColor: swRunning ? '#DC2626' : '#15803D' },
+                    ]}
+                  >
+                    <Ionicons name={swRunning ? 'pause' : 'play'} size={17} color="#FFFFFF" />
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={onResetStopwatch}
+                    accessibilityLabel="Reset Stopwatch Speedrun"
+                    style={[
+                      styles.swBtn,
+                      { backgroundColor: theme.bgSoft, borderWidth: 1, borderColor: theme.border },
+                    ]}
+                  >
+                    <Ionicons name="refresh" size={17} color={theme.text} />
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              <Pressable
+                onPress={() => {
+                  if (hapticsOn) triggerHaptic('selection');
+                  setInfoModalOpen(false);
+                  onOpenPassportBook?.();
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Buka Buku Paspor Puncak"
+                style={({ pressed }) => [
+                  styles.sheetActionBtn,
+                  {
+                    backgroundColor: isDark ? '#451A03' : '#FEF3C7',
+                    borderColor: isDark ? '#B45309' : '#FCD34D',
+                    opacity: pressed ? 0.84 : 1,
+                  },
+                ]}
+              >
+                <Ionicons name="book-outline" size={18} color={isDark ? '#FDE68A' : '#92400E'} />
+                <Text style={[styles.sheetActionTxt, { color: isDark ? '#FDE68A' : '#92400E' }]}>
+                  Buku Paspor Puncak
+                </Text>
+                <Ionicons name="chevron-forward" size={16} color={isDark ? '#FDE68A' : '#92400E'} />
+              </Pressable>
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Quick Mountain Switcher Sheet ([Nama Gunung] ▾) */}
+      <Modal
+        visible={switcherOpen}
+        transparent
+        animationType={modalAnim}
+        onRequestClose={() => setSwitcherOpen(false)}
+      >
+        <Pressable style={styles.sheetBackdrop} onPress={() => setSwitcherOpen(false)}>
+          <Pressable
+            onPress={() => {}}
+            style={[
+              styles.sheetCard,
+              {
+                maxHeight: '76%',
+                backgroundColor: cardSurface,
+                borderColor: theme.border,
+                paddingBottom: Math.max(insets?.bottom || 0, 16) + 8,
+              },
+            ]}
+          >
+            <View style={styles.sheetHeader}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={[styles.sheetTitle, { color: theme.text }]} numberOfLines={1}>
+                  Ganti Gunung Cepat
+                </Text>
+                <Text style={[styles.sheetSub, { color: theme.muted }]} numberOfLines={1}>
+                  27 Puncak Ekspedisi · Kelas {userGrade}
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => setSwitcherOpen(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Tutup pemilih gunung"
+                style={[styles.sheetCloseBtn, { backgroundColor: theme.bgSoft }]}
+              >
+                <Ionicons name="close" size={20} color={theme.text} />
+              </Pressable>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+              {switcherItems.map(({ mountain: item, unlocked, donePos, stars, isCurrent }) => (
+                <Pressable
+                  key={item.id}
+                  onPress={() => {
+                    if (!unlocked) {
+                      if (hapticsOn) triggerHaptic('warning');
+                      showInlineHint(`Taklukkan gunung sebelumnya dulu untuk membuka ${item.name}.`);
+                      return;
+                    }
+                    if (hapticsOn) triggerHaptic('selection');
+                    setSwitcherOpen(false);
+                    if (!isCurrent) onSelectMountain?.(item);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${item.name}, ${unlocked ? `${donePos} dari ${item.postCount} pos` : 'terkunci'}`}
+                  style={({ pressed }) => [
+                    styles.switcherRow,
+                    {
+                      backgroundColor: isCurrent
+                        ? isDark
+                          ? 'rgba(88, 204, 2, 0.16)'
+                          : '#ECFCCB'
+                        : theme.bgSoft,
+                      borderColor: isCurrent
+                        ? isDark
+                          ? '#84CC16'
+                          : '#58CC02'
+                        : theme.border,
+                      opacity: !unlocked ? 0.56 : pressed ? 0.8 : 1,
+                    },
+                  ]}
+                >
+                  <View style={styles.switcherLvPill}>
+                    <Text style={[styles.switcherLvTxt, { color: isDark ? '#84CC16' : '#2D7A00' }]}>
+                      {item.isSecret ? '★' : `L${item.level}`}
+                    </Text>
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={[styles.switcherName, { color: theme.text }]} numberOfLines={1}>
+                      {item.name}
+                    </Text>
+                    <Text style={[styles.switcherMeta, { color: theme.muted }]} numberOfLines={1}>
+                      {formatElevation(item)} · {donePos}/{item.postCount} Pos
+                      {stars > 0 ? ` · ${stars}/3 ★` : ''}
+                    </Text>
+                  </View>
+                  {isCurrent ? (
+                    <Ionicons name="checkmark-circle" size={20} color={isDark ? '#84CC16' : '#2D7A00'} />
+                  ) : !unlocked ? (
+                    <Ionicons name="lock-closed" size={16} color={theme.muted} />
+                  ) : (
+                    <Ionicons name="chevron-forward" size={16} color={theme.muted} />
+                  )}
+                </Pressable>
+              ))}
+            </ScrollView>
+
+            <Pressable
+              onPress={() => {
+                if (hapticsOn) triggerHaptic('selection');
+                setSwitcherOpen(false);
+                onBack?.();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Kembali ke Peta 10 Level"
+              style={({ pressed }) => [
+                styles.sheetActionBtn,
+                {
+                  marginTop: 10,
+                  backgroundColor: theme.bgSoft,
+                  borderColor: theme.border,
+                  opacity: pressed ? 0.8 : 1,
+                },
+              ]}
+            >
+              <Ionicons name="map-outline" size={18} color={theme.text} />
+              <Text style={[styles.sheetActionTxt, { color: theme.text }]}>Lihat Peta 10 Level</Text>
+              <Ionicons name="chevron-forward" size={16} color={theme.muted} />
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Non-blocking Locked-Step Inline Hint */}
       {inlineHint ? (
         <View
           pointerEvents="none"
           style={[
-            styles.inlineTooltip,
+            styles.inlineHintToast,
             {
-              bottom: Math.max(insets.bottom, 14) + 92,
-              backgroundColor: isDark ? '#1E293B' : '#0F172A',
-              borderColor: '#F59E0B',
+              bottom: Math.max(insets?.bottom || 0, 14) + 14,
+              backgroundColor: isDark ? '#1A2B24' : '#14281D',
+              borderColor: '#38BDF8',
             },
           ]}
         >
-          <Ionicons name="lock-closed-outline" size={16} color="#FBBF24" />
-          <Text style={styles.inlineTooltipTxt}>{inlineHint}</Text>
+          <Ionicons name="information-circle" size={17} color="#38BDF8" />
+          <Text style={styles.inlineHintTxt} numberOfLines={3}>
+            {inlineHint}
+          </Text>
         </View>
       ) : null}
 
       {/* Cloud Sync Toast */}
-      {syncToast ? (
+      {syncToast && !inlineHint ? (
         <View
           pointerEvents="none"
           style={[
-            styles.syncToast,
+            styles.inlineHintToast,
             {
-              bottom: Math.max(insets.bottom, 14) + 92,
+              bottom: Math.max(insets?.bottom || 0, 14) + 14,
               backgroundColor: syncToast.ok ? '#065F46' : '#991B1B',
               borderColor: syncToast.ok ? '#34D399' : '#FCA5A5',
             },
@@ -1176,618 +1398,567 @@ export default function MountainWindingTrailView({
             size={16}
             color="#FFFFFF"
           />
-          <Text style={styles.syncToastTxt} numberOfLines={2}>
+          <Text style={styles.inlineHintTxt} numberOfLines={2}>
             {syncToast.text}
           </Text>
         </View>
       ) : null}
-
-      {/* Modal Peti Hadiah Puncak */}
-      <Modal
-        visible={chestModalOpen}
-        transparent
-        animationType={reduceMotion ? 'none' : 'fade'}
-        onRequestClose={() => setChestModalOpen(false)}
-      >
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, { backgroundColor: theme.card, borderColor: '#F59E0B' }]}>
-            <View style={{ alignItems: 'center', gap: 10 }}>
-              <View style={styles.chestModalRewardCircle}>
-                {rewardAsset ? (
-                  <Image source={rewardAsset} style={{ width: 64, height: 64 }} resizeMode="contain" />
-                ) : (
-                  <Image source={MOUNTAIN_ICONS.icon_chest} style={{ width: 58, height: 58 }} resizeMode="contain" />
-                )}
-              </View>
-              <Text style={[styles.modalKicker, { color: '#D97706' }]}>HADIAH PUNCAK TERBUKA</Text>
-              <Text style={[styles.modalTitle, { color: theme.text }]}>{rewardDisplayName}</Text>
-              <Text style={[styles.modalBody, { color: theme.muted }]}>
-                Selamat menaklukkan {mountain.name} ({formatElevation(mountain)}) dengan {Math.max(1, entry?.stars || 1)}★! Hadiah avatar ini sudah tersimpan otomatis di Studio Avatar &amp; Paspor Puncakmu.
-              </Text>
-            </View>
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
-              <TouchableOpacity
-                onPress={() => setChestModalOpen(false)}
-                style={[styles.modalSecondaryBtn, { backgroundColor: theme.elevated, borderColor: theme.border }]}
-              >
-                <Text style={{ fontSize: 13, fontWeight: '800', color: theme.text }}>Tutup</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => {
-                  setChestModalOpen(false);
-                  onOpenPassportBook?.();
-                }}
-                style={[styles.modalPrimaryBtn, { backgroundColor: '#059669' }]}
-              >
-                <Ionicons name="book-outline" size={16} color="#FFFFFF" />
-                <Text style={{ fontSize: 13, fontWeight: '900', color: '#FFFFFF' }}>Paspor Puncak</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
-
-      {/* Modal Ringkasan Materi / Cheat Sheet */}
-      <Modal
-        visible={cheatSheetOpen && Boolean(cheatSheetChapter)}
-        transparent
-        animationType={reduceMotion ? 'none' : 'fade'}
-        onRequestClose={() => setCheatSheetOpen(false)}
-      >
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, { backgroundColor: theme.card, borderColor: theme.border, maxHeight: '82%' }]}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <View style={[styles.cheatIconBox, { backgroundColor: isDark ? 'rgba(99,102,241,0.22)' : '#EEF2FF' }]}>
-                <Ionicons name="book-outline" size={20} color={isDark ? '#A5B4FC' : '#4F46E5'} />
-              </View>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={[styles.modalKicker, { color: isDark ? '#A5B4FC' : '#4F46E5' }]}>
-                  {`CHEAT SHEET · KELAS ${userGrade}`}
-                </Text>
-                <Text style={[styles.modalTitleLeft, { color: theme.text }]} numberOfLines={2}>
-                  {cheatSheetChapter?.title}
-                </Text>
-              </View>
-              <TouchableOpacity onPress={() => setCheatSheetOpen(false)} style={{ padding: 4 }}>
-                <Ionicons name="close" size={20} color={theme.muted} />
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView showsVerticalScrollIndicator={false} style={{ marginTop: 10 }} contentContainerStyle={{ gap: 10 }}>
-              {cheatSheetChapter?.summary ? (
-                <Text style={[styles.cheatSummaryTxt, { color: theme.textSecondary }]}>
-                  {cheatSheetChapter.summary}
-                </Text>
-              ) : null}
-
-              {Array.isArray(cheatSheetChapter?.subtopics) && cheatSheetChapter.subtopics.length > 0 ? (
-                <View style={{ gap: 6 }}>
-                  <Text style={{ fontSize: 11, fontWeight: '900', color: theme.muted, letterSpacing: 0.5 }}>
-                    POIN KUNCI BAB INI
-                  </Text>
-                  {cheatSheetChapter.subtopics.slice(0, 5).map((sub, i) => (
-                    <View
-                      key={i}
-                      style={[
-                        styles.cheatBulletRow,
-                        { backgroundColor: theme.elevated, borderColor: theme.border },
-                      ]}
-                    >
-                      <Ionicons name="checkmark-circle" size={15} color="#10B981" style={{ marginTop: 1 }} />
-                      <Text style={{ flex: 1, fontSize: 12.5, fontWeight: '700', color: theme.text, lineHeight: 18 }}>
-                        {sub}
-                      </Text>
-                    </View>
-                  ))}
-                </View>
-              ) : null}
-            </ScrollView>
-
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
-              <TouchableOpacity
-                onPress={() => setCheatSheetOpen(false)}
-                style={[styles.modalSecondaryBtn, { backgroundColor: theme.elevated, borderColor: theme.border }]}
-              >
-                <Text style={{ fontSize: 13, fontWeight: '800', color: theme.text }}>Tutup</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => {
-                  setCheatSheetOpen(false);
-                  onOpenMaterialsTab?.();
-                }}
-                style={[styles.modalPrimaryBtn, { backgroundColor: '#4F46E5' }]}
-              >
-                <Ionicons name="library-outline" size={16} color="#FFFFFF" />
-                <Text style={{ fontSize: 13, fontWeight: '900', color: '#FFFFFF' }}>Buka Materi</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1 },
-
-  /* Sticky Full-Color Unit Banner */
-  stickyBannerOuter: {
-    paddingHorizontal: 14,
-    paddingBottom: 8,
-    zIndex: 10,
+  root: {
+    flex: 1,
   },
-  bannerFrame: {
-    borderRadius: 18,
-    paddingBottom: 4,
-    shadowColor: '#000',
-    shadowOpacity: 0.14,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 4,
-  },
-  bannerSurface: {
-    borderRadius: 16,
-    paddingHorizontal: 12,
-    paddingTop: 10,
-    paddingBottom: 9,
-    gap: 8,
-  },
-  bannerTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 9,
-  },
-  bannerBackBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 11,
-    backgroundColor: 'rgba(0,0,0,0.2)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.22)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  bannerTitle: {
-    fontSize: 16,
-    fontWeight: '900',
-    color: '#FFFFFF',
-    letterSpacing: -0.2,
-  },
-  bannerSubRow: {
+  hudBar: {
+    height: 50,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
+    paddingHorizontal: 8,
+    gap: 6,
+    borderBottomWidth: 1,
   },
-  bannerMetaTxt: {
+  hudLeft: {
     flex: 1,
     minWidth: 0,
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: 'rgba(255,255,255,0.9)',
-  },
-  bannerToolsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    flexShrink: 0,
-  },
-  o2Badge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 7,
-    height: 28,
-    borderRadius: 99,
-    backgroundColor: 'rgba(15,23,42,0.26)',
-    borderWidth: 1,
-    borderColor: 'rgba(186,230,253,0.42)',
-  },
-  o2BadgeTxt: {
-    fontSize: 10.5,
-    fontWeight: '900',
-    color: '#E0F2FE',
-  },
-  bannerIconPill: {
-    width: 28,
-    height: 28,
-    borderRadius: 9,
-    backgroundColor: 'rgba(15,23,42,0.22)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.18)',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  bannerIconPillOn: {
-    backgroundColor: 'rgba(255,255,255,0.22)',
-    borderColor: 'rgba(255,255,255,0.42)',
-  },
-  bannerTimerPillActive: {
-    backgroundColor: 'rgba(245,158,11,0.34)',
-    borderColor: '#FDE68A',
-  },
-  bannerTimerMiniTxt: {
-    fontSize: 10.5,
-    fontWeight: '900',
-    color: '#FEF3C7',
-    fontVariant: ['tabular-nums'],
-  },
-  swDrawerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 11,
-    backgroundColor: 'rgba(15,23,42,0.24)',
-    borderWidth: 1,
-    borderColor: 'rgba(253,230,138,0.38)',
-  },
-  swDrawerTxt: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: '#FEF3C7',
-    fontVariant: ['tabular-nums'],
-  },
-  swDrawerBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: 8,
   },
-  swDrawerBtnTxt: {
-    fontSize: 11,
+  hudRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexShrink: 0,
+  },
+  hudIconBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  mtnSwitcherPill: {
+    flexShrink: 1,
+    minHeight: 36,
+    paddingHorizontal: 10,
+    borderRadius: 99,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  mtnSwitcherTxt: {
+    flexShrink: 1,
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  hudStatItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 2,
+    minHeight: 32,
+  },
+  hudStatTxt: {
+    fontSize: 13,
     fontWeight: '900',
+    fontVariant: ['tabular-nums'],
   },
-  bannerProgTrack: {
-    height: 5,
-    borderRadius: 99,
-    backgroundColor: 'rgba(0,0,0,0.2)',
-    overflow: 'hidden',
+  scrollContent: {
+    paddingHorizontal: 12,
+    paddingTop: 8,
+    gap: 10,
   },
-  bannerProgFill: {
-    height: '100%',
-    borderRadius: 99,
-    backgroundColor: '#FFFFFF',
-  },
-
-  /* Trail Canvas */
-  trailAtmosphere: {
-    position: 'relative',
+  unitSection: {
     alignItems: 'center',
-    minHeight: 460,
+    marginTop: 4,
   },
-  backdropArtWrap: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 360,
+  unitBannerWrap: {
+    width: '100%',
+    borderRadius: 18,
+    paddingBottom: 5,
   },
-  trailIntroRow: {
-    marginTop: 8,
-    alignItems: 'center',
-    paddingHorizontal: 16,
+  unitBannerFace: {
+    borderRadius: 17,
+    paddingHorizontal: 15,
+    paddingVertical: 13,
+    gap: 10,
   },
-  trailMetaPill: {
+  unitBannerTop: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  eyebrowRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 999,
-    borderWidth: 1,
+    marginBottom: 3,
   },
-  trailMetaPillTxt: {
+  unitEyebrow: {
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: '800',
+    color: 'rgba(255, 255, 255, 0.9)',
+    letterSpacing: 0.25,
   },
-  windingCanvas: {
+  unitHeading: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: '#FFFFFF',
+    lineHeight: 23,
+  },
+  unitBannerFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  unitProgressRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  unitProgressChip: {
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 99,
+  },
+  unitProgressTxt: {
+    fontSize: 11.5,
+    fontWeight: '900',
+    color: '#FFFFFF',
+    fontVariant: ['tabular-nums'],
+  },
+  unitStarsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+  },
+  jumpedTag: {
+    backgroundColor: '#FEF3C7',
+    paddingHorizontal: 7,
+    paddingVertical: 2.5,
+    borderRadius: 99,
+  },
+  jumpedTagTxt: {
+    fontSize: 9.5,
+    fontWeight: '900',
+    color: '#92400E',
+  },
+  unitActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  guideBtn: {
+    minHeight: 38,
+    paddingHorizontal: 11,
+    borderRadius: 11,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    borderWidth: 1.4,
+    borderColor: 'rgba(255, 255, 255, 0.45)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  guideBtnTxt: {
+    fontSize: 12,
+    fontWeight: '900',
+    color: '#FFFFFF',
+  },
+  jumpBtn: {
+    minHeight: 38,
+    paddingHorizontal: 11,
+    borderRadius: 11,
+    backgroundColor: '#FEF08A',
+    borderWidth: 1.4,
+    borderColor: '#FDE047',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  jumpBtnTxt: {
+    fontSize: 12,
+    fontWeight: '900',
+    color: '#78350F',
+  },
+  openTrackCanvas: {
+    position: 'relative',
+    alignSelf: 'center',
+    overflow: 'visible',
+  },
+  companionAnchor: {
+    position: 'absolute',
+  },
+  nodeAbsolute: {
+    position: 'absolute',
+    alignItems: 'center',
+  },
+  nodeColumnWrap: {
+    alignItems: 'center',
     position: 'relative',
   },
-
-  /* 3D Nodes */
-  nodeAnchor: {
+  pulseRing: {
     position: 'absolute',
-    alignItems: 'center',
-    zIndex: 4,
+    borderWidth: 3,
   },
-  nodeRingHost: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-  },
-  activeRingWrap: {
+  nodeLip: {
     position: 'absolute',
-    top: -(RING_SIZE - NODE_SIZE) / 2,
-    left: -(RING_SIZE - NODE_SIZE) / 2,
-    width: RING_SIZE,
-    height: RING_SIZE,
+  },
+  nodeCap: {
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  node3dLip: {
-    position: 'absolute',
-    left: 0,
-  },
-  node3dCap: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    borderWidth: 2.5,
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderWidth: 2,
     overflow: 'hidden',
   },
-  nodeGlossRim: {
+  nodeGloss: {
     position: 'absolute',
     top: 6,
-    height: 5,
+    height: 6,
+    borderRadius: 99,
   },
-  activeAvatarRing: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    backgroundColor: 'rgba(255,255,255,0.22)',
+  doneBadge: {
+    position: 'absolute',
+    top: -3,
+    right: -3,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
-
-  /* Floating "MULAI" Balloon */
-  startBalloonWrap: {
+  lockBadge: {
     position: 'absolute',
-    top: -42,
+    top: -3,
+    right: -3,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 1.5,
     alignItems: 'center',
-    zIndex: 8,
+    justifyContent: 'center',
   },
-  startBalloonPill: {
-    paddingHorizontal: 13,
-    paddingVertical: 5,
-    borderRadius: 11,
+  mulaiWrap: {
+    position: 'absolute',
+    top: -24,
+    alignItems: 'center',
+    zIndex: 40,
+  },
+  mulaiPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 10,
     borderWidth: 2,
     shadowColor: '#000',
     shadowOpacity: 0.14,
-    shadowRadius: 5,
+    shadowRadius: 4,
     shadowOffset: { width: 0, height: 2 },
     elevation: 4,
   },
-  startBalloonTxt: {
-    fontSize: 11.5,
+  mulaiTxt: {
+    fontSize: 10.5,
     fontWeight: '900',
     letterSpacing: 0.6,
   },
-  startBalloonCaret: {
+  mulaiCaret: {
     width: 0,
     height: 0,
     borderLeftWidth: 6,
     borderRightWidth: 6,
-    borderTopWidth: 7,
+    borderTopWidth: 6,
     borderLeftColor: 'transparent',
     borderRightColor: 'transparent',
     marginTop: -1,
   },
-
-  /* Labels under Nodes */
-  nodeLabelPill: {
-    marginTop: 7,
-    paddingHorizontal: 10,
+  /* Popover & Bottom Sheets */
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(11, 19, 16, 0.36)',
+  },
+  popoverCard: {
+    position: 'absolute',
+    right: 10,
+    width: 256,
+    borderRadius: 18,
+    borderWidth: 1.2,
     paddingVertical: 4,
-    borderRadius: 10,
-    borderWidth: 1,
-    alignItems: 'center',
-    maxWidth: 162,
+    shadowColor: '#000',
+    shadowOpacity: 0.22,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 12,
   },
-  nodeLabelTitle: {
-    fontSize: 11.5,
-    fontWeight: '800',
-    textAlign: 'center',
-  },
-  nodeLabelSub: {
-    fontSize: 10,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  nodeDoneStarsRow: {
+  popoverRow: {
+    minHeight: 48,
+    paddingHorizontal: 14,
     flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderBottomWidth: 1,
+  },
+  popoverRowTxt: {
+    flex: 1,
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
+  popoverStateChip: {
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 99,
+  },
+  popoverStateTxt: {
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  popoverMetaTxt: {
+    fontSize: 12,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+  },
+  sheetBackdrop: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(11, 19, 16, 0.52)',
+  },
+  sheetCard: {
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderWidth: 1,
+    borderBottomWidth: 0,
+    paddingHorizontal: 16,
+    paddingTop: 16,
+  },
+  sheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 14,
+  },
+  sheetTitle: {
+    fontSize: 17,
+    fontWeight: '900',
+  },
+  sheetSub: {
+    fontSize: 12,
+    fontWeight: '600',
+    marginTop: 2,
+  },
+  sheetCloseBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 2,
-    marginTop: 1,
   },
-
-  /* Side Cheat Sheet Node */
-  sideNodeAbs: {
-    position: 'absolute',
-    alignItems: 'center',
-    zIndex: 5,
+  summaryTopRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 10,
   },
-  miniNodeTag: {
-    marginTop: 5,
-    paddingHorizontal: 8,
-    paddingVertical: 2.5,
-    borderRadius: 8,
-    borderWidth: 1,
-  },
-  miniNodeTagTxt: {
-    fontSize: 10,
-    fontWeight: '800',
-  },
-
-  /* Raka Mascot & Tap Speech Bubble */
-  rakaSideWrap: {
-    position: 'absolute',
-    alignItems: 'center',
-    zIndex: 6,
-  },
-  rakaHintChip: {
-    marginTop: -4,
+  summaryBadgesRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    flexWrap: 'wrap',
+    gap: 6,
+    marginBottom: 6,
+  },
+  levelChip: {
+    paddingHorizontal: 9,
+    paddingVertical: 3.5,
+    borderRadius: 99,
+  },
+  levelChipTxt: {
+    fontSize: 10.5,
+    fontWeight: '900',
+    color: '#FFFFFF',
+  },
+  metaChip: {
     paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingVertical: 3.5,
     borderRadius: 99,
     borderWidth: 1,
   },
-  rakaHintChipTxt: {
+  metaChipTxt: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+  },
+  summaryTitle: {
+    fontSize: 16,
+    fontWeight: '900',
+    lineHeight: 21,
+  },
+  summarySub: {
+    fontSize: 12,
+    fontWeight: '700',
+    marginTop: 2,
+  },
+  summaryStarsBox: {
+    alignItems: 'flex-end',
+    gap: 4,
+  },
+  summaryPctTxt: {
+    fontSize: 15,
+    fontWeight: '900',
+    fontVariant: ['tabular-nums'],
+  },
+  progRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  progTrack: {
+    flex: 1,
+    height: 10,
+    borderRadius: 99,
+    overflow: 'hidden',
+  },
+  progFill: {
+    height: '100%',
+    borderRadius: 99,
+  },
+  progCountTxt: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+  },
+  rewardRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 13,
+    borderWidth: 1,
+  },
+  rewardThumb: {
+    width: 34,
+    height: 34,
+  },
+  rewardLabel: {
+    fontSize: 9.5,
+    fontWeight: '900',
+    letterSpacing: 0.4,
+  },
+  rewardName: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    marginTop: 1,
+  },
+  speedrunBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  speedrunRaka: {
+    width: 46,
+    height: 46,
+  },
+  speedrunEyebrow: {
     fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 0.4,
+  },
+  speedrunClock: {
+    fontSize: 16.5,
+    fontWeight: '900',
+    marginTop: 1,
+  },
+  speedrunBest: {
+    fontSize: 10.5,
+    fontWeight: '700',
+  },
+  speedrunBtns: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  swBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sheetActionBtn: {
+    minHeight: 46,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  sheetActionTxt: {
+    flex: 1,
+    fontSize: 13.5,
     fontWeight: '800',
   },
-  rakaBubbleOverlay: {
+  switcherRow: {
+    minHeight: 52,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 14,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  switcherLvPill: {
+    width: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  switcherLvTxt: {
+    fontSize: 12,
+    fontWeight: '900',
+    fontVariant: ['tabular-nums'],
+  },
+  switcherName: {
+    fontSize: 13.5,
+    fontWeight: '800',
+  },
+  switcherMeta: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    marginTop: 1,
+    fontVariant: ['tabular-nums'],
+  },
+  inlineHintToast: {
     position: 'absolute',
     left: 16,
     right: 16,
-    zIndex: 12,
-    borderRadius: 16,
-    borderWidth: 1.5,
-    paddingHorizontal: 13,
-    paddingVertical: 10,
-    gap: 4,
-    shadowColor: '#000',
-    shadowOpacity: 0.16,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 6,
-  },
-  rakaBubbleLabel: {
-    fontSize: 11,
-    fontWeight: '900',
-    letterSpacing: 0.3,
-  },
-  rakaBubbleTxt: {
-    fontSize: 12.5,
-    fontWeight: '600',
-    lineHeight: 18,
-  },
-
-  /* Inline Locked Tooltip & Sync Toast */
-  inlineTooltip: {
-    position: 'absolute',
-    left: 18,
-    right: 18,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 9,
+    gap: 8,
     paddingHorizontal: 14,
-    paddingVertical: 11,
+    paddingVertical: 10,
     borderRadius: 14,
     borderWidth: 1.5,
-    elevation: 6,
+    elevation: 10,
     shadowColor: '#000',
     shadowOpacity: 0.24,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 3 },
   },
-  inlineTooltipTxt: {
+  inlineHintTxt: {
     flex: 1,
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '800',
     color: '#FFFFFF',
     lineHeight: 17,
-  },
-  syncToast: {
-    position: 'absolute',
-    left: 16,
-    right: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    elevation: 6,
-    shadowColor: '#000',
-    shadowOpacity: 0.22,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 3 },
-  },
-  syncToastTxt: { flex: 1, fontSize: 12.5, fontWeight: '800', color: '#FFFFFF' },
-
-  /* Modals */
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(15,23,42,0.62)',
-    justifyContent: 'center',
-    padding: 20,
-  },
-  modalCard: {
-    borderRadius: 22,
-    borderWidth: 1.5,
-    padding: 18,
-  },
-  chestModalRewardCircle: {
-    width: 88,
-    height: 88,
-    borderRadius: 44,
-    backgroundColor: 'rgba(245,158,11,0.16)',
-    borderWidth: 2,
-    borderColor: '#F59E0B',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalKicker: {
-    fontSize: 10.5,
-    fontWeight: '900',
-    letterSpacing: 0.6,
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: '900',
-    textAlign: 'center',
-  },
-  modalTitleLeft: {
-    fontSize: 15.5,
-    fontWeight: '900',
-    marginTop: 2,
-  },
-  modalBody: {
-    fontSize: 12.5,
-    fontWeight: '600',
-    textAlign: 'center',
-    lineHeight: 18,
-  },
-  modalSecondaryBtn: {
-    flex: 1,
-    minHeight: 44,
-    borderRadius: 13,
-    borderWidth: 1.2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalPrimaryBtn: {
-    flex: 1.3,
-    minHeight: 44,
-    borderRadius: 13,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  cheatIconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cheatSummaryTxt: {
-    fontSize: 13,
-    fontWeight: '600',
-    lineHeight: 20,
-  },
-  cheatBulletRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
-    paddingHorizontal: 11,
-    paddingVertical: 9,
-    borderRadius: 12,
-    borderWidth: 1,
   },
 });

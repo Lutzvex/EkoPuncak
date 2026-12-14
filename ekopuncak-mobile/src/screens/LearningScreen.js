@@ -1146,11 +1146,15 @@ export default function LearningScreen({ navigation, route, embedded = false }) 
                   <View style={styles.btnRow}>
                     <TouchableOpacity
                       onPress={async () => {
-                        if (!activeVid.url) return;
+                        const rawUrl = String(activeVid?.url || '').trim();
+                        if (!rawUrl || !/^https?:\/\//i.test(rawUrl)) {
+                          Alert.alert(t('learn.playVideoBtn'), tr('Tautan video tidak valid atau belum tersedia.'));
+                          return;
+                        }
                         try {
-                          const ok = await Linking.canOpenURL(activeVid.url);
+                          const ok = await Linking.canOpenURL(rawUrl);
                           if (!ok) throw new Error('No video player available.');
-                          await Linking.openURL(activeVid.url);
+                          await Linking.openURL(rawUrl);
                         } catch (e) {
                           Alert.alert(t('learn.playVideoBtn'), tr('Pastikan aplikasi YouTube atau browser tersedia dan koneksi internet aktif.'));
                         }
