@@ -79,7 +79,7 @@ jobs:
             fi
           done
           if [ "$ALL_OK" = "true" ]; then
-            for META in latest.yml EkoPuncak-Setup-Windows.exe.blockmap latest-mac.yml latest-linux.yml; do
+            for META in latest.yml EkoPuncak-Setup-Windows.exe.blockmap latest-mac.yml EkoPuncak-macOS-arm64.dmg.blockmap EkoPuncak-macOS-x64.dmg.blockmap latest-linux.yml; do
               SIZE=$(echo "$ASSETS_JSON" | jq -r --arg name "$META" '.assets[] | select(.name == $name) | .size' | head -n 1)
               if [ -z "$SIZE" ] || [ "$SIZE" -le 0 ]; then
                 ALL_OK=false
@@ -101,7 +101,7 @@ jobs:
           - os: windows-latest
             label: Windows x64
             builder_args: --win --x64
-          - os: macos-latest
+          - os: macos-15-intel
             label: macOS arm64 & x64
             builder_args: --mac --arm64 --x64
           - os: ubuntu-latest
@@ -181,11 +181,119 @@ jobs:
             fi
           done
 
-  publish-release:
-    name: Publish GitHub Release
+  check-mac-fallback:
+    name: Check macOS Fallback Needed
     needs: [prepare-release, build]
     runs-on: ubuntu-latest
-    if: always() && startsWith(github.ref, 'refs/tags/v') && (needs.build.result == 'success' || needs.build.result == 'cancelled' || (needs.build.result == 'skipped' && needs.prepare-release.outputs.has_all_desktop == 'true'))
+    if: always() && startsWith(github.ref, 'refs/tags/v') && needs.prepare-release.result == 'success' && needs.prepare-release.outputs.has_all_desktop != 'true' && (needs.build.result == 'failure' || needs.build.result == 'cancelled')
+    outputs:
+      needs_mac_fallback: ${{ steps.check-mac.outputs.needs_mac_fallback }}
+    steps:
+      - name: Check whether any macOS release assets are missing
+        id: check-mac
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          ASSETS_JSON=$(gh release view "$TAG" --repo "$REPO" --json assets 2>/dev/null || echo '{"assets":[]}')
+          MISSING=false
+          for REQUIRED in EkoPuncak-macOS-arm64.dmg EkoPuncak-macOS-x64.dmg; do
+            SIZE=$(echo "$ASSETS_JSON" | jq -r --arg name "$REQUIRED" '.assets[] | select(.name == $name) | .size' | head -n 1)
+            if [ -z "$SIZE" ] || [ "$SIZE" -lt 50000000 ]; then
+              MISSING=true
+              break
+            fi
+          done
+          if [ "$MISSING" = "false" ]; then
+            for META in EkoPuncak-macOS-arm64.dmg.blockmap EkoPuncak-macOS-x64.dmg.blockmap latest-mac.yml; do
+              SIZE=$(echo "$ASSETS_JSON" | jq -r --arg name "$META" '.assets[] | select(.name == $name) | .size' | head -n 1)
+              if [ -z "$SIZE" ] || [ "$SIZE" -le 0 ]; then
+                MISSING=true
+                break
+              fi
+            done
+          fi
+          echo "needs_mac_fallback=$MISSING" >> "$GITHUB_OUTPUT"
+          echo "macOS fallback build required for $TAG: $MISSING"
+
+  build-mac-fallback:
+    name: Build (macOS arm64 & x64 — Fallback)
+    needs: [prepare-release, build, check-mac-fallback]
+    runs-on: macos-15
+    if: always() && startsWith(github.ref, 'refs/tags/v') && needs.check-mac-fallback.result == 'success' && needs.check-mac-fallback.outputs.needs_mac_fallback == 'true'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install desktop dependencies
+        working-directory: ekopuncak-desktop
+        shell: bash
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci || npm install
+          else
+            npm install
+          fi
+
+      - name: Sync web application bundle
+        working-directory: ekopuncak-desktop
+        shell: bash
+        run: npm run sync
+
+      - name: Build desktop installer (macOS arm64 & x64 — Fallback)
+        working-directory: ekopuncak-desktop
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+        run: |
+          echo "Running fallback electron-builder (--mac --arm64 --x64) with --publish always"
+          npx electron-builder --mac --arm64 --x64 --publish always
+
+      - name: Upload missing macOS assets and updater metadata to release
+        working-directory: ekopuncak-desktop
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          set +o pipefail
+          echo "Generated macOS release artifacts in dist/:"
+          ls -lh dist/*.dmg dist/*.blockmap dist/latest-mac.yml 2>/dev/null || true
+          EXISTING_ASSETS=$(gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[].name' 2>/dev/null || true)
+          shopt -s nullglob
+          for f in dist/*.dmg dist/*.blockmap dist/latest-mac.yml; do
+            BASE=$(basename "$f")
+            if printf '%s\n' "$EXISTING_ASSETS" | grep -Fx -- "$BASE" >/dev/null 2>&1; then
+              echo "Asset $BASE already present on release $TAG — preserving verified asset."
+            else
+              echo "Uploading asset $BASE to release $TAG..."
+              for attempt in 1 2 3; do
+                if gh release upload "$TAG" "$f" --repo "$REPO" --clobber; then
+                  break
+                fi
+                if [ "$attempt" -eq 3 ]; then
+                  echo "ERROR: Failed to upload $BASE after 3 attempts."
+                  exit 1
+                fi
+                echo "Upload attempt $attempt for $BASE failed, retrying in 4s..."
+                sleep 4
+              done
+            fi
+          done
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [prepare-release, build, build-mac-fallback]
+    runs-on: ubuntu-latest
+    if: always() && startsWith(github.ref, 'refs/tags/v') && needs.prepare-release.result == 'success' && (needs.build.result == 'success' || needs.build-mac-fallback.result == 'success' || (needs.build.result == 'skipped' && needs.prepare-release.outputs.has_all_desktop == 'true'))
     steps:
       - name: Verify Desktop binaries and auto-updater metadata exist on Release before publishing
         env:
@@ -203,7 +311,7 @@ jobs:
             fi
             echo "Verified $REQUIRED ($SIZE bytes)"
           done
-          for META in latest.yml EkoPuncak-Setup-Windows.exe.blockmap latest-mac.yml latest-linux.yml; do
+          for META in latest.yml EkoPuncak-Setup-Windows.exe.blockmap latest-mac.yml EkoPuncak-macOS-arm64.dmg.blockmap EkoPuncak-macOS-x64.dmg.blockmap latest-linux.yml; do
             SIZE=$(echo "$ASSETS_JSON" | jq -r --arg name "$META" '.assets[] | select(.name == $name) | .size' | head -n 1)
             if [ -z "$SIZE" ] || [ "$SIZE" -le 0 ]; then
               echo "ERROR: Required auto-updater metadata $META is missing or empty (size=${SIZE:-0})."
