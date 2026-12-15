@@ -202,7 +202,12 @@ EK.components = EK.components || {};
   function renderMultiSelect({ qItem, answer, checked, evaluation, mode = 'latihan' }) {
     const letters = ['A', 'B', 'C', 'D', 'E'];
     const opts = Array.isArray(qItem.opts) ? qItem.opts : (Array.isArray(qItem.options) ? qItem.options : []);
-    const pickedSet = new Set((Array.isArray(answer) ? answer : []).map(Number));
+    const pickedSet = new Set(
+      (Array.isArray(answer) ? answer : [])
+        .filter((v) => v !== null && v !== undefined && v !== '' && typeof v !== 'boolean' && typeof v !== 'object')
+        .map(Number)
+        .filter((n) => Number.isInteger(n) && n >= 0 && n < opts.length)
+    );
     const rawKeys = Array.isArray(qItem.correctIndices)
       ? qItem.correctIndices
       : Array.isArray(qItem.correctAnswers)

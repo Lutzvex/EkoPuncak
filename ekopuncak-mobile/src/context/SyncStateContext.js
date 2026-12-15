@@ -2103,7 +2103,7 @@ export function SyncStateProvider({ children }) {
             id: r.id,
             name: r.full_name || r.username || 'Pendaki',
             email: r.email || '',
-            school: r.school || 'SMA Indonesia',
+            school: r.school || '',
             grade: Number(r.grade) || targetGrade,
             xp,
             xp_total: xp,

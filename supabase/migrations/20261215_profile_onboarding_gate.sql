@@ -32,6 +32,7 @@ begin
   if v_lower in (
     '-',
     '--',
+    '---',
     'belum diisi',
     'belum ada',
     'umum',
@@ -179,7 +180,8 @@ begin
       profile_completed = (coalesce(public.profiles.profile_completed, false) or excluded.profile_completed),
       updated_at = now();
   exception when unique_violation then
-    -- Jangan pernah menggagalkan pembuatan auth.users jika terjadi bentrok nip/nuptk
+    -- Jangan pernah menggagalkan pembuatan auth.users jika terjadi bentrok nip/nuptk;
+    -- bila role guru kehilangan nip/nuptk akibat bentrok, wajib tetap melewati onboarding.
     insert into public.profiles (
       id, email, full_name, school, grade, xp_total,
       role, teacher_asn_type, verification_status, verification_method,
@@ -187,8 +189,8 @@ begin
     )
     values (
       new.id, v_email, v_full_name, v_school, v_grade, 0,
-      v_role, v_asn, v_ver_status, v_ver_method,
-      v_subject, v_avatar_url, v_avatar_cfg, v_profile_completed, coalesce(new.created_at, now()), now()
+      v_role, case when v_role = 'teacher' then null else v_asn end, v_ver_status, v_ver_method,
+      v_subject, v_avatar_url, v_avatar_cfg, case when v_role = 'teacher' then false else v_profile_completed end, coalesce(new.created_at, now()), now()
     )
     on conflict (id) do update set
       email = coalesce(nullif(excluded.email, ''), public.profiles.email),
@@ -515,8 +517,12 @@ begin
        or v_final_nuptk ~ '^0000'
        or v_final_nuptk ~ '000000$'
        or v_final_nuptk ~ '^([0-9]{2,4})\1+$'
-       or position(substr(v_final_nuptk, 1, 8) in '01234567890123456789') > 0
-       or position(substr(v_final_nuptk, 1, 8) in '98765432109876543210') > 0
+       or exists (
+         select 1
+         from generate_series(1, 9) as g(pos)
+         where position(substr(v_final_nuptk, g.pos, 8) in '01234567890123456789') > 0
+            or position(substr(v_final_nuptk, g.pos, 8) in '98765432109876543210') > 0
+       )
     then
       return jsonb_build_object('ok', false, 'field', 'nuptk', 'error', 'Nomor NUPTK tidak valid (terdeteksi pola angka tidak wajar).');
     end if;

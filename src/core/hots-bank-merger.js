@@ -747,9 +747,10 @@ EK.core = EK.core || {};
         : Array.isArray(qItem.correctAnswers)
           ? qItem.correctAnswers
           : [];
-      const expectedArr = Array.from(new Set(rawKeys.map(Number).filter((n) => Number.isInteger(n) && n >= 0))).sort((a, b) => a - b);
+      const expectedArr = Array.from(new Set(rawKeys.filter((v) => v !== null && v !== undefined && v !== '' && typeof v !== 'boolean' && typeof v !== 'object').map(Number).filter((n) => Number.isInteger(n) && n >= 0))).sort((a, b) => a - b);
       const expectedSet = new Set(expectedArr);
-      const pickedArr = Array.from(new Set((Array.isArray(userAnswer) ? userAnswer : []).map(Number).filter((n) => Number.isInteger(n) && n >= 0))).sort((a, b) => a - b);
+      const optsLen = (Array.isArray(qItem.options) ? qItem.options : (Array.isArray(qItem.opts) ? qItem.opts : [])).length || 5;
+      const pickedArr = Array.from(new Set((Array.isArray(userAnswer) ? userAnswer : []).filter((v) => v !== null && v !== undefined && v !== '' && typeof v !== 'boolean' && typeof v !== 'object').map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n < optsLen))).sort((a, b) => a - b);
       const keyLabels = expectedArr.map((i) => LETTERS[i] || String.fromCharCode(65 + i));
       const keyText = keyLabels.join(', ');
       if (!pickedArr.length) {
@@ -786,12 +787,28 @@ EK.core = EK.core || {};
     }
 
     /* mcq & cause_effect */
-    if (userAnswer === null || userAnswer === undefined || Number.isNaN(Number(userAnswer))) {
+    if (
+      userAnswer === null ||
+      userAnswer === undefined ||
+      userAnswer === '' ||
+      Array.isArray(userAnswer) ||
+      typeof userAnswer === 'object' ||
+      typeof userAnswer === 'boolean'
+    ) {
       return { isValid: false, isCorrect: false, scoreRatio: 0, selectedOption: null, answerPayload: null };
     }
     const sel = Number(userAnswer);
-    const expected = Number(qItem.correctIndex);
-    const isCorrect = sel === expected;
+    if (!Number.isInteger(sel) || sel < 0) {
+      return { isValid: false, isCorrect: false, scoreRatio: 0, selectedOption: null, answerPayload: null };
+    }
+    const rawExpected =
+      qItem.correctIndex !== undefined
+        ? qItem.correctIndex
+        : qItem.answerIndex !== undefined
+          ? qItem.answerIndex
+          : qItem.correct_index;
+    const expected = Number(rawExpected);
+    const isCorrect = Number.isInteger(expected) && sel === expected;
     return {
       isValid: true,
       isCorrect,

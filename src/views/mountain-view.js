@@ -1262,8 +1262,9 @@ EK.views = EK.views || {};
               btn.addEventListener('click', () => {
                 const [rStr, vStr] = String(btn.dataset.tfPick || '').split(':');
                 const rIdx = Number(rStr);
-                if (Number.isNaN(rIdx)) return;
-                matrixSelections[rIdx] = vStr === 'true';
+                if (!Number.isInteger(rIdx) || rIdx < 0) return;
+                const val = vStr === 'true';
+                matrixSelections[rIdx] = matrixSelections[rIdx] === val ? null : val;
                 renderQuiz();
               });
             });

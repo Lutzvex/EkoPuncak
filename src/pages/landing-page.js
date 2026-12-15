@@ -230,6 +230,7 @@
       document.body.style.overflow = 'hidden';
 
       requestAnimationFrame(() => {
+        if (!isOpen) return;
         drawer.classList.add('is-open');
         backdrop.classList.add('is-open');
         if (closeBtn) closeBtn.focus();

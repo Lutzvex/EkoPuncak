@@ -374,6 +374,8 @@ window.EK = window.EkoPuncak;
         }
         const safePatch = { ...cleanPatch };
         delete safePatch.role;
+        delete safePatch.verification_status;
+        delete safePatch.verification_method;
         const upsertRow = { id: userId, ...cleanPatch, updated_at: new Date().toISOString() };
         const { data: updRows, error: updErrFirst } = await cli
           .from(T.profiles || 'profiles')
@@ -534,7 +536,7 @@ window.EK = window.EkoPuncak;
       joined_at: r.joined_at || new Date().toISOString(),
       full_name: r.full_name || r.name || 'Siswa EkoPuncak',
       email: r.email || '',
-      school: r.school || 'SMA Indonesia',
+      school: r.school || '',
       grade: Number(r.grade) || 11,
       xp,
       xp_today: Number(r.xp_today) || 0,
@@ -589,7 +591,7 @@ window.EK = window.EkoPuncak;
               joined_at: m.joined_at,
               full_name: p.full_name || u.full_name || 'Siswa EkoPuncak',
               email: p.email || u.email || '',
-              school: p.school || u.school || 'SMA Indonesia',
+              school: p.school || u.school || '',
               grade: u.grade || p.grade || 11,
               xp: Math.max(Number(u.xp_total) || 0, Number(p.xp_total) || 0),
               xp_today: Number(u.xp_today || p.xp_today) || 0,
@@ -1102,7 +1104,7 @@ window.EK = window.EkoPuncak;
           student_id: sid,
           full_name: stState.user?.name || 'Siswa',
           email: stState.user?.email || '',
-          school: stState.user?.school || 'SMA Indonesia',
+          school: stState.user?.school || '',
           grade: stState.user?.kelas || stState.grade || 11,
           xp: stState.user?.xp || 0,
           streak: stState.user?.streak || 0,
@@ -1129,7 +1131,7 @@ window.EK = window.EkoPuncak;
         academic_year: cls.academic_year,
         teacher_id: cls.teacher_id,
         teacher_name: cls.teacher_name || tProf.full_name || 'Guru Ekonomi',
-        teacher_school: cls.teacher_school || tProf.school_name || 'SMA Indonesia',
+        teacher_school: cls.teacher_school || tProf.school || tProf.school_name || '',
         teacher_avatar_bg: cls.teacher_avatar_bg || tProf.teacher_avatar_bg || 'blue',
         teacher_avatar_url: cls.teacher_avatar_url || tProf.avatar_url || '',
       },
@@ -1168,7 +1170,7 @@ window.EK = window.EkoPuncak;
             return {
               ...c,
               teacher_name: tp.full_name || c.teacher_name || 'Guru Ekonomi',
-              teacher_school: tp.school || 'SMA Indonesia',
+              teacher_school: tp.school || '',
               teacher_avatar_bg: tp.teacher_avatar_bg || '',
               teacher_avatar_url: tp.avatar_url || '',
               teacher_avatar_config: tp.avatar_config || null,
@@ -1188,7 +1190,7 @@ window.EK = window.EkoPuncak;
         return {
           ...c,
           teacher_name: c.teacher_name || tp.full_name || 'Guru Ekonomi',
-          teacher_school: c.teacher_school || tp.school_name || 'SMA Indonesia',
+          teacher_school: c.teacher_school || tp.school || tp.school_name || '',
           teacher_avatar_bg: c.teacher_avatar_bg || tp.teacher_avatar_bg || 'blue',
           teacher_avatar_url: c.teacher_avatar_url || tp.avatar_url || '',
         };
@@ -1775,8 +1777,7 @@ window.EK = window.EkoPuncak;
                 <span class="tp-school-grade-badge g${st.grade}">Kelas ${st.grade}</span>
               </div>
               <div class="t-xs fw-7 c-muted truncate mt-1">
-                <span data-no-translate="true">${u.esc(st.school_name || 'SMA Indonesia')}</span>
-                · Aktif ${u.esc(formatRelativeTimeId(st.last_active_at))}
+                ${(st.school_name || st.school) ? `<span data-no-translate="true">${u.esc(st.school_name || st.school)}</span> · ` : ''}Aktif ${u.esc(formatRelativeTimeId(st.last_active_at))}
               </div>
             </div>
           </div>

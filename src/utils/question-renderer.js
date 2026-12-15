@@ -652,7 +652,12 @@
     const expectedKeys = getMultiSelectKeys(q);
     const expectedSet = new Set(expectedKeys);
     const pickedArr = Array.from(
-      new Set((Array.isArray(selectedIndices) ? selectedIndices : []).map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n < opts.length))
+      new Set(
+        (Array.isArray(selectedIndices) ? selectedIndices : [])
+          .filter((v) => v !== null && v !== undefined && v !== '' && typeof v !== 'boolean' && typeof v !== 'object')
+          .map(Number)
+          .filter((n) => Number.isInteger(n) && n >= 0 && n < opts.length)
+      )
     ).sort((a, b) => a - b);
     const pickedSet = new Set(pickedArr);
     const targetCount = expectedKeys.length;
@@ -1133,7 +1138,12 @@
       const expectedSet = new Set(expectedIndices);
       const optsLen = (Array.isArray(question.options) ? question.options : (Array.isArray(question.opts) ? question.opts : [])).length || 5;
       const selectedIndices = Array.from(
-        new Set((Array.isArray(userAnswer) ? userAnswer : []).map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n < optsLen))
+        new Set(
+          (Array.isArray(userAnswer) ? userAnswer : [])
+            .filter((v) => v !== null && v !== undefined && v !== '' && typeof v !== 'boolean' && typeof v !== 'object')
+            .map(Number)
+            .filter((n) => Number.isInteger(n) && n >= 0 && n < optsLen)
+        )
       ).sort((a, b) => a - b);
       const keyLabels = expectedIndices.map((i) => LETTERS[i] || String(i + 1));
       const keyText = keyLabels.join(', ');
@@ -1222,10 +1232,20 @@
     }
 
     /* Pilihan Ganda (pg) */
-    if (userAnswer === null || userAnswer === undefined || Number.isNaN(Number(userAnswer))) {
+    if (
+      userAnswer === null ||
+      userAnswer === undefined ||
+      userAnswer === '' ||
+      Array.isArray(userAnswer) ||
+      typeof userAnswer === 'object' ||
+      typeof userAnswer === 'boolean'
+    ) {
       return { isValid: false, isCorrect: false, scoreRatio: 0, summary: 'Pilih salah satu opsi A–E.' };
     }
     const selectedIndex = Number(userAnswer);
+    if (!Number.isInteger(selectedIndex) || selectedIndex < 0) {
+      return { isValid: false, isCorrect: false, scoreRatio: 0, summary: 'Pilih salah satu opsi A–E.' };
+    }
     const expectedIndex =
       question.answerIndex !== undefined
         ? Number(question.answerIndex)
