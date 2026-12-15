@@ -1,7 +1,7 @@
 // Service worker: bypasses /api/*, /_vercel/*, and external origins, network-first for HTML, SWR for local static assets.
 'use strict';
 
-const CACHE_VERSION = 'v58-1.5.7';
+const CACHE_VERSION = 'v59-1.5.7';
 const PAGE_CACHE = `ekopuncak-pages-${CACHE_VERSION}`;
 const STATIC_CACHE = `ekopuncak-static-${CACHE_VERSION}`;
 const ACTIVE_CACHES = new Set([PAGE_CACHE, STATIC_CACHE]);

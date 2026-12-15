@@ -896,7 +896,7 @@
         src: (laptopImg && laptopImg.getAttribute('data-desktop-src')) || 'assets/mascot/landing/preview-desktop.webp?v=1.5.7-1',
         alt:
           (laptopImg && laptopImg.getAttribute('data-desktop-alt')) ||
-          'Tampilan nyata dasbor EkoPuncak di laptop menampilkan progres Kelas 12, target harian, dan kode rombel Mode Guru',
+          'Dasbor Akademik EkoPuncak di laptop menampilkan target harian Kelas 12 dan kolom kode kelas 6 digit',
         w: '1024',
         h: '575',
       },
@@ -904,7 +904,7 @@
         src: (laptopImg && laptopImg.getAttribute('data-teacher-src')) || 'assets/mascot/landing/preview-teacher.webp?v=1.5.7-1',
         alt:
           (laptopImg && laptopImg.getAttribute('data-teacher-alt')) ||
-          'Tampilan asli Dasbor dan Analitik Kelas Portal Guru EkoPuncak',
+          'Dasbor Analitik Kelas Portal Guru EkoPuncak dengan ringkasan rombel',
         w: '1024',
         h: '503',
       },
@@ -1062,9 +1062,9 @@
     if (!tabs.length || !panels.length) return;
 
     const CAPTIONS = {
-      android: 'Tampilan asli beranda EkoPuncak di ponsel Android dengan kartu ekspedisi dan Check-in 7 Hari.',
-      desktop: 'Tampilan asli dasbor EkoPuncak di layar laptop untuk membaca grafik, bank soal, dan Mode Guru.',
-      web: 'Buka langsung lewat browser di HP maupun laptop. Progres akun selalu tersinkron otomatis.',
+      android: 'Beranda EkoPuncak di Android menampilkan progres bab aktif dan papan Check-in 7 Hari.',
+      desktop: 'Dasbor EkoPuncak di laptop menampilkan target harian 200 XP dan peringkat liga angkatan.',
+      web: 'Versi Web dan PWA menampilkan tata letak beranda ponsel serta dasbor layar lebar di browser.',
     };
 
     function activateTab(key, focusTab) {
