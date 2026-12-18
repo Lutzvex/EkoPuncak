@@ -879,7 +879,9 @@ EK.views = EK.views || {};
       if (activeCls && selectedClassId !== activeCls.id) selectedClassId = activeCls.id;
 
       const ts = EK.teacherService;
+      if (EK.examGuard && typeof EK.examGuard.ensureStyles === 'function') EK.examGuard.ensureStyles();
       const subByAsg = new Map((studentFeed.submissions || []).map((s) => [s.assignment_id, s]));
+      const sessByAsg = new Map((studentFeed.examSessions || []).map((s) => [s.assignment_id, s]));
       const activeClassAsg = activeCls
         ? (studentFeed.assignments || []).filter((a) => a.class_id === activeCls.id)
         : [];
@@ -1080,17 +1082,37 @@ EK.views = EK.views || {};
                                             ? activeClassAsg
                                                 .map((a) => {
                                                   const sub = subByAsg.get(a.id);
+                                                  const sess = sessByAsg.get(a.id);
+                                                  const isGuard = Boolean(a.exam_guard_enabled);
+                                                  const isLocked = isGuard && sess && sess.status === 'locked';
+                                                  const isFinishedGuard = isGuard && Boolean(sub);
+                                                  const btnLabel = isFinishedGuard
+                                                    ? 'Selesai'
+                                                    : isLocked
+                                                      ? 'Cek Status Kunci'
+                                                      : isGuard && sess && (sess.status === 'in_progress' || sess.status === 'kicked')
+                                                        ? 'Lanjutkan Ujian'
+                                                        : sub
+                                                          ? t('settings.myclassRedoTask', null, 'Ulangi Tugas')
+                                                          : isGuard
+                                                            ? 'Mulai Ujian Aman'
+                                                            : t('settings.myclassDoTask', null, 'Kerjakan Tugas');
                                                   return `
                                                     <div class="flex items-center justify-between gap-3 p-3 rounded-xl flex-wrap" style="background:var(--surface-soft,#F8FAFC);border:1px solid var(--border,#E2E8F0)">
                                                       <div class="min-w-0 flex-1">
-                                                        <div class="fw-8 t-sm c-ink truncate">${u.esc(a.title)}</div>
+                                                        <div class="flex items-center gap-2 flex-wrap">
+                                                          <div class="fw-8 t-sm c-ink truncate">${u.esc(a.title)}</div>
+                                                          ${isGuard ? '<span class="eg-badge is-guard">Mode Ujian Aman</span>' : ''}
+                                                          ${isGuard && a.exam_guard_require_app ? '<span class="eg-badge is-app">Wajib Aplikasi</span>' : ''}
+                                                          ${isLocked ? '<span class="eg-badge is-locked">Terkunci</span>' : ''}
+                                                        </div>
                                                         <div class="t-xs fw-6 c-muted">
                                                           KKTP ${a.kktp_score ?? 80} · ${a.duration_minutes || 45} ${u.esc(t('common.minutesShort', null, 'mnt'))}
                                                           ${sub ? ` · <strong class="c-emerald">${u.esc(t('qb.scoreLabel', null, 'Skor'))}: ${Math.round(Number(sub.score) || 0)}</strong>` : ''}
                                                         </div>
                                                       </div>
-                                                      <button type="button" class="btn ${sub ? 'btn-secondary' : 'btn-primary'} btn-xs" data-room-do-asg="${u.esc(a.id)}">
-                                                        ${u.esc(sub ? t('settings.myclassRedoTask', null, 'Ulangi Tugas') : t('settings.myclassDoTask', null, 'Kerjakan Tugas →'))}
+                                                      <button type="button" class="btn ${isFinishedGuard ? 'btn-secondary' : isLocked ? 'btn-danger' : sub ? 'btn-secondary' : 'btn-primary'} btn-xs" data-room-do-asg="${u.esc(a.id)}" ${isFinishedGuard ? 'disabled' : ''}>
+                                                        ${u.esc(btnLabel)}
                                                       </button>
                                                     </div>`;
                                                 })

@@ -6,17 +6,30 @@ EK.views = EK.views || {};
 (function () {
   const EK = window.EK;
 
+  function toLocalDateTimeInput(isoStr) {
+    if (!isoStr) return '';
+    const d = new Date(isoStr);
+    if (Number.isNaN(d.getTime())) return '';
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
   EK.views.teacherAssignments = function renderTeacherAssignments(root) {
     const u = EK.u;
     const store = EK.store;
     const ts = EK.teacherService;
+    const eg = EK.examGuard;
     const user = store.get().user || {};
+
+    if (eg && typeof eg.ensureStyles === 'function') eg.ensureStyles();
 
     let classes = [];
     let assignments = [];
     let submissions = [];
     let wizardOpen = false;
+    let editingAssignmentId = null;
     let wizardSourceTab = 'hots'; // 'hots' | 'custom'
+    let saving = false;
     let disposed = false;
 
     /* State Form Tugas */
@@ -26,6 +39,14 @@ EK.views = EK.views || {};
     let formDueAt = '';
     let formDuration = 45;
     let formKktp = 80;
+
+    /* State Konfigurasi Mode Ujian Aman (default mati untuk kompatibilitas mundur PR biasa) */
+    let egEnabled = false;
+    let egMaxViolations = 3;
+    let egLockAction = 'lock'; // 'lock' | 'auto_submit'
+    let egRequireApp = false;
+    let egShuffleQuestions = false;
+    let egShuffleOptions = false;
 
     /* State Picker Bank Soal HOTS */
     let filterGrade = 11;
@@ -80,7 +101,6 @@ EK.views = EK.views || {};
         } catch (e) {}
       }
 
-      /* Pastikan seluruh soal Buku Paket & Arsip Internet kelas aktif juga ikut tampil */
       const tbList = Array.isArray(EK.data && EK.data.hotsTextbookQuestions) ? EK.data.hotsTextbookQuestions : [];
       tbList.filter((q) => Number(q.grade) === g).forEach((q) => pushQ({ ...q, source_type: 'textbook' }, q.id));
       const netList = Array.isArray(EK.data && EK.data.hotsInternetQuestions) ? EK.data.hotsInternetQuestions : [];
@@ -109,12 +129,19 @@ EK.views = EK.views || {};
     };
 
     const resetWizard = () => {
+      editingAssignmentId = null;
       formTitle = '';
       formDesc = '';
       formClassId = classes[0]?.id || '';
       formDueAt = '';
       formDuration = 45;
       formKktp = 80;
+      egEnabled = false;
+      egMaxViolations = 3;
+      egLockAction = 'lock';
+      egRequireApp = false;
+      egShuffleQuestions = false;
+      egShuffleOptions = false;
       selectedHotsIds.clear();
       customQuestions = [];
       cqType = 'mcq';
@@ -130,32 +157,77 @@ EK.views = EK.views || {};
       cqExp = '';
     };
 
+    const openEditWizard = (asg) => {
+      if (!asg) return;
+      editingAssignmentId = asg.id;
+      formTitle = asg.title || '';
+      formDesc = asg.description || '';
+      formClassId = asg.class_id || classes[0]?.id || '';
+      formDueAt = toLocalDateTimeInput(asg.due_at);
+      formDuration = Number(asg.duration_minutes) > 0 ? Number(asg.duration_minutes) : 45;
+      formKktp = Number(asg.kktp_score ?? 80);
+
+      const cfg = eg ? eg.normalizeConfig(asg) : {
+        enabled: Boolean(asg.exam_guard_enabled),
+        maxViolations: Number(asg.exam_guard_max_violations) || 3,
+        lockAction: asg.exam_guard_lock_action === 'auto_submit' ? 'auto_submit' : 'lock',
+        requireApp: Boolean(asg.exam_guard_require_app),
+        shuffleQuestions: Boolean(asg.exam_guard_shuffle_questions),
+        shuffleOptions: Boolean(asg.exam_guard_shuffle_options),
+      };
+      egEnabled = cfg.enabled;
+      egMaxViolations = cfg.maxViolations;
+      egLockAction = cfg.lockAction;
+      egRequireApp = cfg.requireApp;
+      egShuffleQuestions = cfg.shuffleQuestions;
+      egShuffleOptions = cfg.shuffleOptions;
+
+      selectedHotsIds.clear();
+      (Array.isArray(asg.question_ids) ? asg.question_ids : []).forEach((id) => {
+        if (id) selectedHotsIds.add(String(id));
+      });
+      customQuestions = Array.isArray(asg.custom_questions)
+        ? asg.custom_questions.map((cq) => ({ ...cq }))
+        : [];
+      const targetClass = classes.find((c) => c.id === formClassId);
+      if (targetClass) filterGrade = Number(targetClass.grade) || 11;
+      wizardSourceTab = customQuestions.length > 0 && selectedHotsIds.size === 0 ? 'custom' : 'hots';
+      wizardOpen = true;
+      paint();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
     const paint = () => {
       if (disposed || (root.dataset.routeKey && root.dataset.routeKey !== 'teacher-assignments')) return;
       const classMap = new Map(classes.map((c) => [c.id, c]));
       const filteredHots = wizardOpen && wizardSourceTab === 'hots' ? getFilteredHots().slice(0, 40) : [];
       const totalSelectedQ = selectedHotsIds.size + customQuestions.length;
+      const durationInvalid = egEnabled && (!Number.isFinite(Number(formDuration)) || Number(formDuration) <= 0);
 
       root.innerHTML = `
         <div class="tp-shell stack-5">
           <div class="flex items-center justify-between gap-3 flex-wrap">
             <div>
               <h2 class="h-section c-ink">Tugas &amp; Ujian Kuis</h2>
-              <p class="t-xs fw-6 c-muted">Pilih soal dari Bank Soal HOTS EkoPuncak atau susun soal mandiri lengkap dengan KKTP &amp; timer.</p>
+              <p class="t-xs fw-6 c-muted">Pilih soal dari Bank Soal HOTS EkoPuncak atau susun soal mandiri lengkap dengan KKTP, timer, dan Mode Ujian Aman.</p>
             </div>
             <button type="button" id="tpToggleWizardBtn" class="btn ${wizardOpen ? 'btn-secondary' : 'btn-primary'} btn-sm">
-              <i data-lucide="${wizardOpen ? 'x' : 'plus'}" class="ic-xs"></i> ${wizardOpen ? 'Tutup Form Tugas' : '+ Buat Tugas / Kuis Baru'}
+              <i data-lucide="${wizardOpen ? 'x' : 'plus'}" class="ic-xs"></i> ${wizardOpen ? 'Tutup Form Tugas' : 'Buat Tugas / Kuis Baru'}
             </button>
           </div>
 
           ${
             wizardOpen
               ? `<section class="card p-5 stack-4">
-                   <h3 class="h-card c-ink">Wizard Pembuatan Tugas &amp; Ujian</h3>
+                   <div class="flex items-center justify-between gap-2 flex-wrap">
+                     <h3 class="h-card c-ink">${editingAssignmentId ? 'Edit Tugas &amp; Ujian' : 'Wizard Pembuatan Tugas &amp; Ujian'}</h3>
+                     ${editingAssignmentId ? '<span class="eg-badge is-app">Sedang Mengedit Tugas</span>' : ''}
+                   </div>
+
                    <div class="grid-2 gap-3">
                      <div>
                        <label class="auth-label" for="tpAsgTitle">Judul Tugas / Ulangan</label>
-                       <input id="tpAsgTitle" class="input" type="text" value="${u.esc(formTitle)}" placeholder="Contoh: UH 2 — Kebijakan Moneter &amp; Inflasi" />
+                       <input id="tpAsgTitle" class="input" type="text" value="${u.esc(formTitle)}" placeholder="Contoh: UH 2 Kebijakan Moneter dan Inflasi" />
                      </div>
                      <div>
                        <label class="auth-label" for="tpAsgClass">Target Kelas</label>
@@ -185,13 +257,125 @@ EK.views = EK.views || {};
                        <input id="tpAsgDue" class="input" type="datetime-local" value="${u.esc(formDueAt)}" />
                      </div>
                      <div>
-                       <label class="auth-label" for="tpAsgDuration">Batas Durasi (Menit)</label>
-                       <input id="tpAsgDuration" class="input" type="number" min="5" max="180" value="${formDuration}" />
+                       <label class="auth-label" for="tpAsgDuration">Batas Durasi (Menit) ${egEnabled ? '<span class="c-red">*</span>' : ''}</label>
+                       <input id="tpAsgDuration" class="input" type="number" min="1" max="360" value="${formDuration}" aria-invalid="${durationInvalid ? 'true' : 'false'}" />
+                       ${durationInvalid ? '<div class="t-xs fw-7 c-red mt-1">Batas durasi wajib diisi lebih dari 0 menit saat Mode Ujian Aman aktif.</div>' : ''}
                      </div>
                      <div>
                        <label class="auth-label" for="tpAsgKktp">Batas Tuntas / KKTP</label>
                        <input id="tpAsgKktp" class="input" type="number" min="0" max="100" value="${formKktp}" />
                      </div>
+                   </div>
+
+                   <!-- Panel Mode Ujian Aman (Anti-Curang ala GO Expert) -->
+                   <div class="eg-config-card ${egEnabled ? 'is-enabled' : ''}" id="tpExamGuardPanel">
+                     <div class="eg-config-head">
+                       <div class="flex items-start gap-3 min-w-0 flex-1">
+                         <span class="ico-box ${egEnabled ? 'emerald' : 'slate'}"><i data-lucide="shield-check" class="ic-sm"></i></span>
+                         <div class="min-w-0">
+                           <div class="fw-8 t-sm c-ink">Mode Ujian Aman (Anti-Curang)</div>
+                           <div class="t-xs fw-6 c-muted">Sembunyikan soal otomatis saat siswa pindah tab, minimize, atau keluar layar penuh dengan timer berbasis jam server.</div>
+                         </div>
+                       </div>
+                       <label class="eg-switch-label" for="tpEgEnabled">
+                         <input id="tpEgEnabled" class="eg-switch-input" type="checkbox" ${egEnabled ? 'checked' : ''} />
+                         <span class="t-xs fw-8 ${egEnabled ? 'c-emerald' : 'c-muted'}">${egEnabled ? 'Aktif' : 'Nonaktif'}</span>
+                       </label>
+                     </div>
+
+                     ${
+                       egEnabled
+                         ? `<div class="eg-config-body">
+                              <div class="stack-2">
+                                <div class="t-xs fw-8 c-ink">Batas Toleransi Keluar Layar</div>
+                                <div class="eg-choice-grid" role="radiogroup" aria-label="Batas toleransi keluar layar">
+                                  ${[
+                                    { v: 1, title: 'Ketat (1x keluar)', sub: 'Pelanggaran pertama langsung ditindak.' },
+                                    { v: 3, title: 'Standar GO (3x keluar)', sub: '2x peringatan, keluar ke-3 ditindak.' },
+                                    { v: 5, title: 'Longgar (5x keluar)', sub: 'Toleransi lebih longgar untuk perangkat sensitif.' },
+                                  ]
+                                    .map(
+                                      (opt) => `
+                                        <button
+                                          type="button"
+                                          class="eg-choice-btn ${egMaxViolations === opt.v ? 'is-selected' : ''}"
+                                          role="radio"
+                                          aria-checked="${egMaxViolations === opt.v ? 'true' : 'false'}"
+                                          data-eg-max="${opt.v}"
+                                        >
+                                          <span class="eg-choice-title">${opt.title}</span>
+                                          <span class="eg-choice-sub">${opt.sub}</span>
+                                        </button>`
+                                    )
+                                    .join('')}
+                                </div>
+                              </div>
+
+                              <div class="stack-2">
+                                <div class="t-xs fw-8 c-ink">Tindakan Saat Batas Tercapai</div>
+                                <div class="eg-choice-grid cols-2" role="radiogroup" aria-label="Tindakan saat batas pelanggaran tercapai">
+                                  <button
+                                    type="button"
+                                    class="eg-choice-btn ${egLockAction === 'lock' ? 'is-selected' : ''}"
+                                    role="radio"
+                                    aria-checked="${egLockAction === 'lock' ? 'true' : 'false'}"
+                                    data-eg-action="lock"
+                                  >
+                                    <span class="eg-choice-title">Kunci Ujian (Tunggu Izin Guru)</span>
+                                    <span class="eg-choice-sub">Siswa tertahan di layar terkunci hingga guru menekan Buka Kunci di menu Rekap Nilai.</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    class="eg-choice-btn ${egLockAction === 'auto_submit' ? 'is-selected' : ''}"
+                                    role="radio"
+                                    aria-checked="${egLockAction === 'auto_submit' ? 'true' : 'false'}"
+                                    data-eg-action="auto_submit"
+                                  >
+                                    <span class="eg-choice-title">Kumpulkan Otomatis (Auto-Submit)</span>
+                                    <span class="eg-choice-sub">Jawaban sementara langsung dinilai dan dikirim permanen ke rekap nilai.</span>
+                                  </button>
+                                </div>
+                              </div>
+
+                              <div class="stack-2">
+                                <div class="eg-toggle-row">
+                                  <div class="min-w-0">
+                                    <label class="fw-8 t-xs c-ink block" for="tpEgRequireApp">Wajib Aplikasi EkoPuncak (Android / Desktop)</label>
+                                    <div class="t-xs fw-6 c-muted">Siswa di browser Web akan diarahkan untuk mengerjakan lewat aplikasi resmi EkoPuncak.</div>
+                                  </div>
+                                  <input id="tpEgRequireApp" class="eg-switch-input" type="checkbox" ${egRequireApp ? 'checked' : ''} />
+                                </div>
+
+                                ${
+                                  egRequireApp
+                                    ? `<div class="eg-note-box">
+                                         <i data-lucide="smartphone" class="ic-sm shrink-0"></i>
+                                         <span>Blokir tangkapan layar (screenshot) dan rekam layar tingkat sistem operasi hanya bekerja penuh di aplikasi EkoPuncak Android dan Desktop. Opsi ini tidak membatasi guru saat membuat atau mengedit tugas di Web.</span>
+                                       </div>`
+                                    : ''
+                                }
+
+                                <div class="grid-2 gap-2">
+                                  <div class="eg-toggle-row">
+                                    <div class="min-w-0">
+                                      <label class="fw-8 t-xs c-ink block" for="tpEgShuffleQ">Acak Urutan Soal</label>
+                                      <div class="t-xs fw-6 c-muted">Urutan unik dan konsisten per siswa.</div>
+                                    </div>
+                                    <input id="tpEgShuffleQ" class="eg-switch-input" type="checkbox" ${egShuffleQuestions ? 'checked' : ''} />
+                                  </div>
+
+                                  <div class="eg-toggle-row">
+                                    <div class="min-w-0">
+                                      <label class="fw-8 t-xs c-ink block" for="tpEgShuffleOpt">Acak Opsi Jawaban</label>
+                                      <div class="t-xs fw-6 c-muted">Pemetaan kunci otomatis akurat; kolom Benar/Salah tetap.</div>
+                                    </div>
+                                    <input id="tpEgShuffleOpt" class="eg-switch-input" type="checkbox" ${egShuffleOptions ? 'checked' : ''} />
+                                  </div>
+                                </div>
+                              </div>
+                            </div>`
+                         : ''
+                     }
                    </div>
 
                    <!-- Switch 2 Mode Sumber Soal -->
@@ -208,24 +392,24 @@ EK.views = EK.views || {};
                      wizardSourceTab === 'hots'
                        ? `<div class="stack-3">
                             <div class="tp-filter-strip">
-                              <select id="tpHotsGrade" class="input" style="width:130px;height:36px;padding:4px 10px;font-size:12.5px">
+                              <select id="tpHotsGrade" class="input" aria-label="Filter kelas bank soal" style="width:130px;height:36px;padding:4px 10px;font-size:12.5px">
                                 <option value="10" ${filterGrade === 10 ? 'selected' : ''}>${u.esc(EK.t ? EK.t('common.gradeLabel', { grade: 10 }) : 'Kelas 10')}</option>
                                 <option value="11" ${filterGrade === 11 ? 'selected' : ''}>${u.esc(EK.t ? EK.t('common.gradeLabel', { grade: 11 }) : 'Kelas 11')}</option>
                                 <option value="12" ${filterGrade === 12 ? 'selected' : ''}>${u.esc(EK.t ? EK.t('common.gradeLabel', { grade: 12 }) : 'Kelas 12')}</option>
                               </select>
-                              <select id="tpHotsDiff" class="input" style="width:140px;height:36px;padding:4px 10px;font-size:12.5px">
+                              <select id="tpHotsDiff" class="input" aria-label="Filter tingkat kesulitan" style="width:140px;height:36px;padding:4px 10px;font-size:12.5px">
                                 <option value="all" ${filterDiff === 'all' ? 'selected' : ''}>Semua Tingkat</option>
                                 <option value="standar" ${filterDiff === 'standar' ? 'selected' : ''}>Standar</option>
                                 <option value="menengah" ${filterDiff === 'menengah' ? 'selected' : ''}>Menengah</option>
                                 <option value="ekstrem" ${filterDiff === 'ekstrem' ? 'selected' : ''}>Ekstrem</option>
                               </select>
-                              <select id="tpHotsSource" class="input" style="width:165px;height:36px;padding:4px 10px;font-size:12.5px">
+                              <select id="tpHotsSource" class="input" aria-label="Filter sumber soal" style="width:165px;height:36px;padding:4px 10px;font-size:12.5px">
                                 <option value="all" ${filterSource === 'all' ? 'selected' : ''}>Semua 3 Sumber</option>
                                 <option value="textbook" ${filterSource === 'textbook' ? 'selected' : ''}>Buku Paket Resmi</option>
                                 <option value="internet" ${filterSource === 'internet' ? 'selected' : ''}>Arsip Internet</option>
                                 <option value="ai" ${filterSource === 'ai' ? 'selected' : ''}>Soal AI</option>
                               </select>
-                              <input id="tpHotsSearch" class="input flex-1" style="min-width:160px;height:36px;padding:4px 10px;font-size:12.5px" type="text" value="${u.esc(filterSearch)}" placeholder="Cari bab atau kata kunci soal..." />
+                              <input id="tpHotsSearch" class="input flex-1" aria-label="Cari kata kunci soal" style="min-width:160px;height:36px;padding:4px 10px;font-size:12.5px" type="text" value="${u.esc(filterSearch)}" placeholder="Cari bab atau kata kunci soal..." />
                             </div>
 
                             <div class="tp-hots-pick-list">
@@ -264,18 +448,18 @@ EK.views = EK.views || {};
                               <div class="flex items-center justify-between gap-2 flex-wrap">
                                 <div class="fw-8 t-sm c-ink">Tambah Soal Mandiri Baru</div>
                                 <div class="flex gap-2">
-                                  <button type="button" class="btn btn-xs ${cqType === 'mcq' ? 'btn-primary' : 'btn-secondary'}" data-cq-type="mcq">Pilihan Ganda (A–E)</button>
+                                  <button type="button" class="btn btn-xs ${cqType === 'mcq' ? 'btn-primary' : 'btn-secondary'}" data-cq-type="mcq">Pilihan Ganda (A-E)</button>
                                   <button type="button" class="btn btn-xs ${cqType === 'true_false_table' ? 'btn-primary' : 'btn-secondary'}" data-cq-type="true_false_table">Tabel Benar / Salah</button>
                                 </div>
                               </div>
 
                               <div>
-                                <label class="auth-label">Teks Pertanyaan / Stimulus</label>
+                                <label class="auth-label" for="tpCqText">Teks Pertanyaan / Stimulus</label>
                                 <textarea id="tpCqText" class="input" rows="2" style="height:auto;padding:10px" placeholder="Tulis pertanyaan HOTS Ekonomi di sini...">${u.esc(cqText)}</textarea>
                               </div>
 
                               <div>
-                                <label class="auth-label">Lampiran Gambar Soal (URL atau Unggah File Opsional)</label>
+                                <label class="auth-label" for="tpCqImgUrl">Lampiran Gambar Soal (URL atau Unggah File Opsional)</label>
                                 <div class="flex gap-2 flex-wrap">
                                   <input id="tpCqImgUrl" class="input flex-1" type="text" value="${u.esc(cqImageUrl)}" placeholder="https://... (opsional)" />
                                   <input id="tpCqImgFile" type="file" accept="image/jpeg,image/png,image/webp" style="display:none" />
@@ -286,12 +470,12 @@ EK.views = EK.views || {};
                               ${
                                 cqType === 'mcq'
                                   ? `<div class="stack-2">
-                                       <div class="t-xs fw-8 c-muted">Opsi Jawaban (A–E) &amp; Kunci Jawaban</div>
+                                       <div class="t-xs fw-8 c-muted">Opsi Jawaban (A-E) &amp; Kunci Jawaban</div>
                                        ${['A', 'B', 'C', 'D', 'E']
                                          .map(
                                            (ltr, i) => `
                                              <div class="flex items-center gap-2">
-                                               <input type="radio" name="tpCqKey" value="${i}" ${cqAnswerIdx === i ? 'checked' : ''} />
+                                               <input type="radio" name="tpCqKey" value="${i}" aria-label="Pilih ${ltr} sebagai kunci jawaban" ${cqAnswerIdx === i ? 'checked' : ''} />
                                                <span class="fw-8 t-xs c-emerald" style="width:18px">${ltr}.</span>
                                                <input class="input flex-1" style="height:36px;font-size:13px" data-cq-opt="${i}" value="${u.esc(cqOpts[i] || '')}" placeholder="Isi opsi ${ltr}..." />
                                              </div>`
@@ -305,7 +489,7 @@ EK.views = EK.views || {};
                                            (st, idx) => `
                                              <div class="flex items-center gap-2 flex-wrap">
                                                <input class="input flex-1" style="height:36px;font-size:13px;min-width:160px" data-cq-st-txt="${idx}" value="${u.esc(st.text)}" placeholder="Pernyataan ${idx + 1}..." />
-                                               <select class="input" style="width:110px;height:36px;padding:4px 8px;font-size:12.5px" data-cq-st-val="${idx}">
+                                               <select class="input" aria-label="Kunci pernyataan ${idx + 1}" style="width:110px;height:36px;padding:4px 8px;font-size:12.5px" data-cq-st-val="${idx}">
                                                  <option value="true" ${st.is_true ? 'selected' : ''}>Benar</option>
                                                  <option value="false" ${!st.is_true ? 'selected' : ''}>Salah</option>
                                                </select>
@@ -316,8 +500,8 @@ EK.views = EK.views || {};
                               }
 
                               <div>
-                                <label class="auth-label">Pembahasan Singkat</label>
-                                <input id="tpCqExp" class="input" type="text" value="${u.esc(cqExp)}" placeholder="Jelaskan konsep / rumus singkat di balik kunci jawaban..." />
+                                <label class="auth-label" for="tpCqExp">Pembahasan Singkat</label>
+                                <input id="tpCqExp" class="input" type="text" value="${u.esc(cqExp)}" placeholder="Jelaskan konsep atau rumus singkat di balik kunci jawaban..." />
                               </div>
 
                               <div class="flex justify-end">
@@ -334,7 +518,7 @@ EK.views = EK.views || {};
                                          (cq, idx) => `
                                            <div class="flex items-center justify-between gap-2 p-3 rounded-xl" style="background:var(--surface-soft,#F8FAFC);border:1px solid var(--border,#E2E8F0)">
                                              <div class="min-w-0 flex-1">
-                                               <span class="tp-chip-soft">${cq.question_type === 'true_false_table' ? 'Tabel Benar/Salah' : 'Pilihan Ganda A–E'}</span>
+                                               <span class="tp-chip-soft">${cq.question_type === 'true_false_table' ? 'Tabel Benar/Salah' : 'Pilihan Ganda A-E'}</span>
                                                <div class="t-xs fw-7 c-ink mt-1 truncate">${idx + 1}. ${u.esc(cq.question_text)}</div>
                                              </div>
                                              <button type="button" class="btn btn-xs" style="color:#DC2626" data-del-cq="${idx}">Hapus</button>
@@ -352,9 +536,13 @@ EK.views = EK.views || {};
                        Total Soal Terpilih: <span class="c-emerald">${totalSelectedQ} Soal</span>
                        <span class="t-xs fw-6 c-muted">(${selectedHotsIds.size} Bank Soal HOTS · ${customQuestions.length} Soal Mandiri)</span>
                      </div>
-                     <button type="button" id="tpPublishAsgBtn" class="btn btn-primary">
-                       <i data-lucide="send" class="ic-sm"></i> Terbitkan Tugas ke Kelas
-                     </button>
+                     <div class="flex items-center gap-2 flex-wrap">
+                       ${editingAssignmentId ? '<button type="button" id="tpCancelEditBtn" class="btn btn-secondary btn-sm">Batal Edit</button>' : ''}
+                       <button type="button" id="tpPublishAsgBtn" class="btn btn-primary" ${saving ? 'disabled' : ''}>
+                         <i data-lucide="${editingAssignmentId ? 'save' : 'send'}" class="ic-sm"></i>
+                         ${saving ? 'Menyimpan...' : (editingAssignmentId ? 'Simpan Perubahan Tugas' : 'Terbitkan Tugas ke Kelas')}
+                       </button>
+                     </div>
                    </div>
                  </section>`
               : ''
@@ -367,7 +555,7 @@ EK.views = EK.views || {};
               !assignments.length
                 ? `<div class="card p-6 text-center">
                      <div class="fw-8 t-sm c-ink">Belum ada tugas yang diterbitkan</div>
-                     <p class="t-xs fw-6 c-muted mt-1">Klik tombol <strong>+ Buat Tugas / Kuis Baru</strong> di kanan atas untuk memilih soal HOTS atau membuat soal mandiri.</p>
+                     <p class="t-xs fw-6 c-muted mt-1">Klik tombol <strong>Buat Tugas / Kuis Baru</strong> di kanan atas untuk memilih soal HOTS atau membuat soal mandiri.</p>
                    </div>`
                 : assignments
                     .map((a) => {
@@ -377,23 +565,37 @@ EK.views = EK.views || {};
                       const avgScore = subs.length
                         ? Math.round(subs.reduce((acc, s) => acc + (Number(s.score) || 0), 0) / subs.length)
                         : null;
+                      const cfg = eg ? eg.normalizeConfig(a) : { enabled: Boolean(a.exam_guard_enabled), requireApp: Boolean(a.exam_guard_require_app), maxViolations: Number(a.exam_guard_max_violations) || 3, lockAction: a.exam_guard_lock_action || 'lock' };
                       return `
                         <div class="card p-4 flex items-center justify-between gap-3 flex-wrap">
                           <div class="min-w-0 flex-1">
                             <div class="flex items-center gap-2 flex-wrap mb-1">
                               <span class="tp-grade-chip">${u.esc(cls?.name || 'Kelas')}</span>
                               <span class="tp-chip-soft">${qTotal} Soal · ${a.duration_minutes || 45} mnt · KKTP ${a.kktp_score ?? 80}</span>
+                              ${
+                                cfg.enabled
+                                  ? `<span class="eg-badge is-guard"><i data-lucide="shield-check" class="ic-xs"></i> Mode Ujian Aman (${cfg.maxViolations}x · ${cfg.lockAction === 'auto_submit' ? 'Auto-Submit' : 'Kunci Guru'})</span>`
+                                  : ''
+                              }
+                              ${
+                                cfg.enabled && cfg.requireApp
+                                  ? '<span class="eg-badge is-app"><i data-lucide="smartphone" class="ic-xs"></i> Wajib Aplikasi</span>'
+                                  : ''
+                              }
                               ${a.due_at ? `<span class="t-xs fw-7 c-muted">Tenggat: ${new Date(a.due_at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}</span>` : ''}
                             </div>
                             <div class="fw-8 t-md c-ink">${u.esc(a.title)}</div>
                             ${a.description ? `<div class="t-xs fw-6 c-muted mt-1">${u.esc(a.description)}</div>` : ''}
                           </div>
-                          <div class="flex items-center gap-3">
-                            <div class="text-right">
+                          <div class="flex items-center gap-2">
+                            <div class="text-right" style="margin-right:4px">
                               <div class="fw-8 t-sm c-emerald tabular">${subs.length} Mengumpulkan</div>
                               <div class="t-xs fw-6 c-muted">${avgScore != null ? `Rata-rata: ${avgScore}` : 'Belum ada nilai'}</div>
                             </div>
-                            <button type="button" class="icon-btn" data-del-asg="${u.esc(a.id)}" title="Hapus Tugas" style="color:#DC2626">
+                            <button type="button" class="icon-btn" data-edit-asg="${u.esc(a.id)}" title="Edit Tugas &amp; Pengaturan Ujian" aria-label="Edit Tugas ${u.esc(a.title)}">
+                              <i data-lucide="pencil" class="ic-sm"></i>
+                            </button>
+                            <button type="button" class="icon-btn" data-del-asg="${u.esc(a.id)}" title="Hapus Tugas" aria-label="Hapus Tugas ${u.esc(a.title)}" style="color:#DC2626">
                               <i data-lucide="trash-2" class="ic-sm"></i>
                             </button>
                           </div>
@@ -406,8 +608,20 @@ EK.views = EK.views || {};
 
       /* Bind Events */
       u.$('#tpToggleWizardBtn', root)?.addEventListener('click', () => {
-        wizardOpen = !wizardOpen;
-        if (wizardOpen && !formClassId && classes.length) formClassId = classes[0].id;
+        if (wizardOpen) {
+          wizardOpen = false;
+          resetWizard();
+        } else {
+          resetWizard();
+          wizardOpen = true;
+          if (!formClassId && classes.length) formClassId = classes[0].id;
+        }
+        paint();
+      });
+
+      u.$('#tpCancelEditBtn', root)?.addEventListener('click', () => {
+        resetWizard();
+        wizardOpen = false;
         paint();
       });
 
@@ -419,8 +633,42 @@ EK.views = EK.views || {};
       });
       u.$('#tpAsgDesc', root)?.addEventListener('input', (e) => { formDesc = e.target.value; });
       u.$('#tpAsgDue', root)?.addEventListener('input', (e) => { formDueAt = e.target.value; });
-      u.$('#tpAsgDuration', root)?.addEventListener('input', (e) => { formDuration = Number(e.target.value) || 45; });
-      u.$('#tpAsgKktp', root)?.addEventListener('input', (e) => { formKktp = Number(e.target.value) || 80; });
+      u.$('#tpAsgDuration', root)?.addEventListener('input', (e) => {
+        const raw = e.target.value;
+        formDuration = raw === '' ? 0 : Number(raw);
+      });
+      u.$('#tpAsgKktp', root)?.addEventListener('input', (e) => { formKktp = Number(e.target.value) || 0; });
+
+      /* Bind Mode Ujian Aman Controls */
+      u.$('#tpEgEnabled', root)?.addEventListener('change', (e) => {
+        egEnabled = Boolean(e.target.checked);
+        if (egEnabled && (!Number.isFinite(Number(formDuration)) || Number(formDuration) <= 0)) {
+          formDuration = 45;
+        }
+        paint();
+      });
+      u.$$('[data-eg-max]', root).forEach((btn) => {
+        btn.addEventListener('click', () => {
+          egMaxViolations = Number(btn.getAttribute('data-eg-max')) || 3;
+          paint();
+        });
+      });
+      u.$$('[data-eg-action]', root).forEach((btn) => {
+        btn.addEventListener('click', () => {
+          egLockAction = btn.getAttribute('data-eg-action') === 'auto_submit' ? 'auto_submit' : 'lock';
+          paint();
+        });
+      });
+      u.$('#tpEgRequireApp', root)?.addEventListener('change', (e) => {
+        egRequireApp = Boolean(e.target.checked);
+        paint();
+      });
+      u.$('#tpEgShuffleQ', root)?.addEventListener('change', (e) => {
+        egShuffleQuestions = Boolean(e.target.checked);
+      });
+      u.$('#tpEgShuffleOpt', root)?.addEventListener('change', (e) => {
+        egShuffleOptions = Boolean(e.target.checked);
+      });
 
       u.$$('[data-src-tab]', root).forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -459,7 +707,7 @@ EK.views = EK.views || {};
         const up = await ts.uploadClassMaterial(formClassId || 'quiz_img', file);
         if (up.ok) {
           cqImageUrl = up.url;
-          u.toast('Gambar soal terunggah!', { type: 'success' });
+          u.toast('Gambar soal terunggah.', { type: 'success' });
           paint();
         } else {
           u.toast(up.error || 'Gagal mengunggah gambar.', { type: 'error' });
@@ -494,7 +742,7 @@ EK.views = EK.views || {};
         if (cqType === 'mcq') {
           const cleanOpts = cqOpts.map((o) => String(o || '').trim()).filter(Boolean);
           if (cleanOpts.length < 4) {
-            u.toast('Isi minimal 4 opsi jawaban (A–D/E).', { type: 'error' });
+            u.toast('Isi minimal 4 opsi jawaban (A-D/E).', { type: 'error' });
             return;
           }
           customQuestions.push({
@@ -531,7 +779,7 @@ EK.views = EK.views || {};
           { text: '', is_true: true },
         ];
         cqExp = '';
-        u.toast('Soal mandiri ditambahkan!', { type: 'success' });
+        u.toast('Soal mandiri ditambahkan.', { type: 'success' });
         paint();
       });
 
@@ -543,12 +791,18 @@ EK.views = EK.views || {};
       });
 
       u.$('#tpPublishAsgBtn', root)?.addEventListener('click', async () => {
+        if (saving) return;
         if (!formClassId) {
-          u.toast('Buat & pilih kelas target terlebih dahulu.', { type: 'error' });
+          u.toast('Buat dan pilih kelas target terlebih dahulu.', { type: 'error' });
           return;
         }
         if (!formTitle.trim()) {
           u.toast('Judul tugas wajib diisi.', { type: 'error' });
+          return;
+        }
+        if (egEnabled && (!Number.isFinite(Number(formDuration)) || Number(formDuration) <= 0)) {
+          u.toast('Batas durasi wajib lebih dari 0 menit saat Mode Ujian Aman aktif.', { type: 'error' });
+          paint();
           return;
         }
         if (selectedHotsIds.size === 0 && customQuestions.length === 0) {
@@ -556,7 +810,7 @@ EK.views = EK.views || {};
           return;
         }
         const assignmentType = customQuestions.length > 0 && selectedHotsIds.size === 0 ? 'custom_quiz' : 'quiz_hots';
-        const res = await ts.createAssignment({
+        const payload = {
           class_id: formClassId,
           teacher_id: user.id,
           title: formTitle.trim(),
@@ -565,21 +819,52 @@ EK.views = EK.views || {};
           question_ids: Array.from(selectedHotsIds),
           custom_questions: customQuestions,
           due_at: formDueAt ? new Date(formDueAt).toISOString() : null,
-          duration_minutes: formDuration,
+          duration_minutes: Number(formDuration) > 0 ? Math.round(Number(formDuration)) : 45,
           kktp_score: formKktp,
           is_published: true,
-        });
-        if (!res.ok) {
-          u.toast(res.error || 'Gagal menerbitkan tugas.', { type: 'error' });
+          exam_guard_enabled: egEnabled,
+          exam_guard_max_violations: egMaxViolations,
+          exam_guard_lock_action: egLockAction,
+          exam_guard_require_app: egEnabled ? egRequireApp : false,
+          exam_guard_shuffle_questions: egEnabled ? egShuffleQuestions : false,
+          exam_guard_shuffle_options: egEnabled ? egShuffleOptions : false,
+        };
+
+        saving = true;
+        paint();
+        let res;
+        try {
+          res = editingAssignmentId
+            ? await ts.updateAssignment(editingAssignmentId, user.id, payload)
+            : await ts.createAssignment(payload);
+        } finally {
+          saving = false;
+        }
+        if (!res || !res.ok) {
+          u.toast((res && res.error) || 'Gagal menyimpan tugas.', { type: 'error' });
+          paint();
           return;
         }
-        u.toast(`Tugas "${res.data.title}" berhasil diterbitkan!`, { type: 'success' });
-        if (EK.onboarding && typeof EK.onboarding.completeTeacherStep === 'function') {
+        u.toast(
+          editingAssignmentId
+            ? `Tugas "${res.data.title}" berhasil diperbarui.`
+            : `Tugas "${res.data.title}" berhasil diterbitkan.`,
+          { type: 'success' }
+        );
+        if (!editingAssignmentId && EK.onboarding && typeof EK.onboarding.completeTeacherStep === 'function') {
           EK.onboarding.completeTeacherStep('assign_task');
         }
         resetWizard();
         wizardOpen = false;
         await loadAll();
+      });
+
+      u.$$('[data-edit-asg]', root).forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-edit-asg');
+          const found = assignments.find((a) => a.id === id);
+          if (found) openEditWizard(found);
+        });
       });
 
       u.$$('[data-del-asg]', root).forEach((btn) => {

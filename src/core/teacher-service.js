@@ -48,11 +48,12 @@ window.EK = window.EkoPuncak;
         members: Array.isArray(db.members) ? db.members : [],
         assignments: Array.isArray(db.assignments) ? db.assignments : [],
         submissions: Array.isArray(db.submissions) ? db.submissions : [],
+        examSessions: Array.isArray(db.examSessions) ? db.examSessions : [],
         announcements: Array.isArray(db.announcements) ? db.announcements : [],
         profiles: db.profiles && typeof db.profiles === 'object' ? db.profiles : {},
       };
     }
-    return { classes: [], members: [], assignments: [], submissions: [], announcements: [], profiles: {} };
+    return { classes: [], members: [], assignments: [], submissions: [], examSessions: [], announcements: [], profiles: {} };
   }
 
   function saveLocalDb(db) {
@@ -664,7 +665,27 @@ window.EK = window.EkoPuncak;
     return ldb.assignments.filter((a) => (classId ? a.class_id === classId : !teacherId || a.teacher_id === teacherId));
   }
 
+  function normalizeExamGuardFields(payload = {}) {
+    const enabled = Boolean(payload.exam_guard_enabled);
+    const rawMax = Number(payload.exam_guard_max_violations);
+    const maxViolations = Number.isInteger(rawMax) ? Math.max(1, Math.min(10, rawMax)) : 3;
+    const lockAction = payload.exam_guard_lock_action === 'auto_submit' ? 'auto_submit' : 'lock';
+    return {
+      exam_guard_enabled: enabled,
+      exam_guard_max_violations: maxViolations,
+      exam_guard_lock_action: lockAction,
+      exam_guard_require_app: enabled ? Boolean(payload.exam_guard_require_app) : false,
+      exam_guard_shuffle_questions: enabled ? Boolean(payload.exam_guard_shuffle_questions) : false,
+      exam_guard_shuffle_options: enabled ? Boolean(payload.exam_guard_shuffle_options) : false,
+    };
+  }
+
   async function createAssignment(payload) {
+    const eg = normalizeExamGuardFields(payload);
+    const rawDuration = Number(payload.duration_minutes);
+    if (eg.exam_guard_enabled && (!Number.isFinite(rawDuration) || rawDuration <= 0)) {
+      return { ok: false, error: 'Batas durasi (menit) wajib lebih dari 0 saat Mode Ujian Aman aktif.' };
+    }
     const row = {
       id: uuidLike(),
       class_id: payload.class_id,
@@ -677,9 +698,10 @@ window.EK = window.EkoPuncak;
       question_ids: Array.isArray(payload.question_ids) ? payload.question_ids : [],
       custom_questions: Array.isArray(payload.custom_questions) ? payload.custom_questions : [],
       due_at: payload.due_at || null,
-      duration_minutes: Math.max(5, Number(payload.duration_minutes) || 45),
+      duration_minutes: Math.max(1, Math.min(360, Number.isFinite(rawDuration) && rawDuration > 0 ? Math.round(rawDuration) : 45)),
       kktp_score: Math.min(100, Math.max(0, Number(payload.kktp_score ?? 80))),
       is_published: payload.is_published !== false,
+      ...eg,
       created_at: new Date().toISOString(),
     };
     if (!row.class_id || !row.teacher_id || !row.title) {
@@ -700,12 +722,123 @@ window.EK = window.EkoPuncak;
           saveLocalDb(ldb);
           return { ok: true, data, cloud: true };
         }
+        if (error && (error.code === 'PGRST204' || error.code === '42703' || /exam_guard|schema cache/i.test(String(error.message || '')))) {
+          if (eg.exam_guard_enabled) {
+            return {
+              ok: false,
+              error: 'Kolom Mode Ujian Aman belum terpasang di Supabase. Jalankan migrasi supabase/migrations/20261219_exam_guard_v158.sql terlebih dahulu.',
+            };
+          }
+          const legacyPayload = { ...insertPayload };
+          delete legacyPayload.exam_guard_enabled;
+          delete legacyPayload.exam_guard_max_violations;
+          delete legacyPayload.exam_guard_lock_action;
+          delete legacyPayload.exam_guard_require_app;
+          delete legacyPayload.exam_guard_shuffle_questions;
+          delete legacyPayload.exam_guard_shuffle_options;
+          const { data: legData, error: legErr } = await cli
+            .from(T.teacherAssignments || 'teacher_assignments')
+            .insert(legacyPayload)
+            .select()
+            .single();
+          if (!legErr && legData) {
+            const merged = { ...eg, ...legData };
+            const ldb = getLocalDb();
+            ldb.assignments = [merged, ...ldb.assignments.filter((a) => a.id !== merged.id)];
+            saveLocalDb(ldb);
+            return { ok: true, data: merged, cloud: true };
+          }
+        }
       }
     } catch (e) {}
     const ldb = getLocalDb();
     ldb.assignments.unshift(row);
     saveLocalDb(ldb);
     return { ok: true, data: row, cloud: false };
+  }
+
+  async function updateAssignment(assignmentId, teacherId, payload) {
+    if (!assignmentId || !teacherId) return { ok: false, error: 'ID tugas tidak valid.' };
+    const eg = normalizeExamGuardFields(payload);
+    const rawDuration = Number(payload.duration_minutes);
+    if (eg.exam_guard_enabled && (!Number.isFinite(rawDuration) || rawDuration <= 0)) {
+      return { ok: false, error: 'Batas durasi (menit) wajib lebih dari 0 saat Mode Ujian Aman aktif.' };
+    }
+    const patch = {
+      class_id: payload.class_id,
+      title: String(payload.title || '').trim(),
+      description: String(payload.description || '').trim(),
+      assignment_type: ['quiz_hots', 'custom_quiz', 'pdf_reading'].includes(payload.assignment_type)
+        ? payload.assignment_type
+        : 'quiz_hots',
+      question_ids: Array.isArray(payload.question_ids) ? payload.question_ids : [],
+      custom_questions: Array.isArray(payload.custom_questions) ? payload.custom_questions : [],
+      due_at: payload.due_at || null,
+      duration_minutes: Math.max(1, Math.min(360, Number.isFinite(rawDuration) && rawDuration > 0 ? Math.round(rawDuration) : 45)),
+      kktp_score: Math.min(100, Math.max(0, Number(payload.kktp_score ?? 80))),
+      is_published: payload.is_published !== false,
+      ...eg,
+    };
+    if (!patch.class_id || !patch.title) {
+      return { ok: false, error: 'Judul tugas dan kelas target wajib diisi.' };
+    }
+    try {
+      const cli = getClient();
+      if (cli) {
+        const { data, error } = await cli
+          .from(T.teacherAssignments || 'teacher_assignments')
+          .update(patch)
+          .eq('id', assignmentId)
+          .eq('teacher_id', teacherId)
+          .select()
+          .single();
+        if (!error && data) {
+          const ldb = getLocalDb();
+          ldb.assignments = ldb.assignments.map((a) => (a.id === assignmentId ? data : a));
+          saveLocalDb(ldb);
+          return { ok: true, data, cloud: true };
+        }
+        if (error && (error.code === 'PGRST204' || error.code === '42703' || /exam_guard|schema cache/i.test(String(error.message || '')))) {
+          if (eg.exam_guard_enabled) {
+            return {
+              ok: false,
+              error: 'Kolom Mode Ujian Aman belum terpasang di Supabase. Jalankan migrasi supabase/migrations/20261219_exam_guard_v158.sql terlebih dahulu.',
+            };
+          }
+          const legacyPatch = { ...patch };
+          delete legacyPatch.exam_guard_enabled;
+          delete legacyPatch.exam_guard_max_violations;
+          delete legacyPatch.exam_guard_lock_action;
+          delete legacyPatch.exam_guard_require_app;
+          delete legacyPatch.exam_guard_shuffle_questions;
+          delete legacyPatch.exam_guard_shuffle_options;
+          const { data: legData, error: legErr } = await cli
+            .from(T.teacherAssignments || 'teacher_assignments')
+            .update(legacyPatch)
+            .eq('id', assignmentId)
+            .eq('teacher_id', teacherId)
+            .select()
+            .single();
+          if (!legErr && legData) {
+            const merged = { ...eg, ...legData };
+            const ldb = getLocalDb();
+            ldb.assignments = ldb.assignments.map((a) => (a.id === assignmentId ? merged : a));
+            saveLocalDb(ldb);
+            return { ok: true, data: merged, cloud: true };
+          }
+        }
+        if (error) return { ok: false, error: error.message || 'Gagal memperbarui tugas.' };
+      }
+    } catch (e) {}
+    const ldb = getLocalDb();
+    let updated = null;
+    ldb.assignments = ldb.assignments.map((a) => {
+      if (a.id !== assignmentId) return a;
+      updated = { ...a, ...patch };
+      return updated;
+    });
+    saveLocalDb(ldb);
+    return updated ? { ok: true, data: updated, cloud: false } : { ok: false, error: 'Tugas tidak ditemukan.' };
   }
 
   async function deleteAssignment(assignmentId, teacherId) {
@@ -754,6 +887,131 @@ window.EK = window.EkoPuncak;
     } catch (e) {}
     const idSet = new Set(cleanIds);
     return ldb.submissions.filter((s) => idSet.has(s.assignment_id));
+  }
+
+  // Exam Guard Sessions & Secure RPC Wrappers
+  async function listExamGuardSessions(assignmentIds = []) {
+    const cleanIds = Array.isArray(assignmentIds) ? assignmentIds.filter(Boolean) : [];
+    if (!cleanIds.length) return [];
+    const ldb = getLocalDb();
+    try {
+      const cli = getClient();
+      if (cli) {
+        const { data, error } = await cli
+          .from(T.examGuardSessions || 'exam_guard_sessions')
+          .select('*')
+          .in('assignment_id', cleanIds)
+          .order('updated_at', { ascending: false });
+        if (!error && Array.isArray(data)) {
+          const idSet = new Set(cleanIds);
+          ldb.examSessions = [...data, ...ldb.examSessions.filter((s) => !idSet.has(s.assignment_id))];
+          saveLocalDb(ldb);
+          return data;
+        }
+      }
+    } catch (e) {}
+    const idSet = new Set(cleanIds);
+    return ldb.examSessions.filter((s) => idSet.has(s.assignment_id));
+  }
+
+  async function startOrResumeExamSession(assignmentId, platform = 'web') {
+    if (!assignmentId) return { ok: false, error: 'ID tugas tidak valid.' };
+    try {
+      const res = await callRpc('start_or_resume_exam_session', {
+        p_assignment_id: assignmentId,
+        p_platform: String(platform || 'web'),
+      });
+      if (res && typeof res === 'object') {
+        if (res.session) {
+          const ldb = getLocalDb();
+          ldb.examSessions = [
+            res.session,
+            ...ldb.examSessions.filter(
+              (s) => !(s.assignment_id === res.session.assignment_id && String(s.student_id) === String(res.session.student_id))
+            ),
+          ];
+          saveLocalDb(ldb);
+        }
+        return res;
+      }
+    } catch (e) {
+      return {
+        ok: false,
+        code: 'RPC_ERROR',
+        error: (e && e.message) || 'Gagal memulai sesi Mode Ujian Aman di server.',
+      };
+    }
+    return { ok: false, code: 'RPC_ERROR', error: 'Server Mode Ujian Aman tidak merespons.' };
+  }
+
+  async function saveExamGuardDraft(assignmentId, draftAnswers = {}) {
+    if (!assignmentId) return { ok: false, error: 'ID tugas tidak valid.' };
+    try {
+      const res = await callRpc('save_exam_guard_draft', {
+        p_assignment_id: assignmentId,
+        p_draft_answers: draftAnswers && typeof draftAnswers === 'object' ? draftAnswers : {},
+      });
+      if (res && typeof res === 'object') return res;
+    } catch (e) {
+      return { ok: false, error: (e && e.message) || 'Gagal menyimpan draft jawaban ke server.' };
+    }
+    return { ok: false, error: 'Tidak dapat menyimpan draft jawaban.' };
+  }
+
+  async function recordExamViolation(assignmentId, reason, platform = 'web', draftAnswers = null) {
+    if (!assignmentId) return { ok: false, error: 'ID tugas tidak valid.' };
+    try {
+      const res = await callRpc('record_exam_violation', {
+        p_assignment_id: assignmentId,
+        p_reason: String(reason || 'left_exam_screen'),
+        p_platform: String(platform || 'web'),
+        p_draft_answers: draftAnswers && typeof draftAnswers === 'object' ? draftAnswers : null,
+      });
+      if (res && typeof res === 'object') {
+        if (res.session) {
+          const ldb = getLocalDb();
+          ldb.examSessions = [
+            res.session,
+            ...ldb.examSessions.filter(
+              (s) => !(s.assignment_id === res.session.assignment_id && String(s.student_id) === String(res.session.student_id))
+            ),
+          ];
+          saveLocalDb(ldb);
+        }
+        return res;
+      }
+    } catch (e) {
+      return { ok: false, error: (e && e.message) || 'Gagal mencatat pelanggaran ujian.' };
+    }
+    return { ok: false, error: 'Tidak dapat mencatat pelanggaran ujian.' };
+  }
+
+  async function unlockExamSession({ assignmentId, studentId, extraViolations = 2, extraMinutes = 0 }) {
+    if (!assignmentId || !studentId) return { ok: false, error: 'ID tugas dan siswa wajib diisi.' };
+    try {
+      const res = await callRpc('unlock_exam_session', {
+        p_assignment_id: assignmentId,
+        p_student_id: studentId,
+        p_extra_violations: Math.max(0, Math.min(20, Number(extraViolations) || 0)),
+        p_extra_minutes: Math.max(0, Math.min(180, Number(extraMinutes) || 0)),
+      });
+      if (res && typeof res === 'object') {
+        if (res.session) {
+          const ldb = getLocalDb();
+          ldb.examSessions = [
+            res.session,
+            ...ldb.examSessions.filter(
+              (s) => !(s.assignment_id === res.session.assignment_id && String(s.student_id) === String(res.session.student_id))
+            ),
+          ];
+          saveLocalDb(ldb);
+        }
+        return res;
+      }
+    } catch (e) {
+      return { ok: false, error: (e && e.message) || 'Gagal membuka kunci ujian siswa.' };
+    }
+    return { ok: false, error: 'Gagal membuka kunci ujian siswa.' };
   }
 
   // Announcements & material attachments
@@ -998,10 +1256,13 @@ window.EK = window.EkoPuncak;
     return s;
   }
 
-  function buildGradesCsv({ classObj, students = [], assignments = [], submissions = [] }) {
+  function buildGradesCsv({ classObj, students = [], assignments = [], submissions = [], examSessions = [] }) {
     const subMap = new Map();
     submissions.forEach((s) => subMap.set(`${s.assignment_id}::${s.student_id}`, s));
+    const sessMap = new Map();
+    (examSessions || []).forEach((s) => sessMap.set(`${s.assignment_id}::${String(s.student_id)}`, s));
 
+    const guardedAssignments = assignments.filter((a) => Boolean(a.exam_guard_enabled));
     const header = [
       'No',
       'Nama Siswa',
@@ -1009,6 +1270,8 @@ window.EK = window.EkoPuncak;
       ...assignments.map((a) => `${a.title} (KKTP ${a.kktp_score ?? 80})`),
       'Rata-Rata',
       'Status KKTP',
+      'Status Integritas',
+      'Jumlah Keluar',
     ];
     const lines = [header.map(csvCell).join(',')];
 
@@ -1029,15 +1292,56 @@ window.EK = window.EkoPuncak;
       });
       const avg = count > 0 ? Math.round(sum / count) : '';
       const status = count === 0 ? 'Belum Mengumpulkan' : avg >= avgKktp ? 'Tuntas' : 'Remedial';
-      lines.push([idx + 1, st.full_name, classObj?.name || '', ...scores, avg === '' ? '-' : avg, status].map(csvCell).join(','));
+
+      let totalViolations = 0;
+      let hasLocked = false;
+      let hasAutoSubmit = false;
+      let hasAnySession = false;
+      let hasAnyGuardedSub = false;
+      guardedAssignments.forEach((a) => {
+        const sess = sessMap.get(`${a.id}::${String(st.student_id)}`);
+        if (sess) {
+          hasAnySession = true;
+          totalViolations += Math.max(0, Number(sess.violation_count) || 0);
+          if (sess.status === 'locked') hasLocked = true;
+          if (sess.status === 'auto_submitted') hasAutoSubmit = true;
+        }
+        if (subMap.has(`${a.id}::${st.student_id}`)) {
+          hasAnyGuardedSub = true;
+        }
+      });
+
+      let integrityStatus = 'Reguler';
+      if (guardedAssignments.length > 0) {
+        if (hasLocked) integrityStatus = 'Terkunci';
+        else if (hasAutoSubmit) integrityStatus = 'Auto-Submit';
+        else if (totalViolations > 0) integrityStatus = `Keluar ${totalViolations}x`;
+        else if (hasAnySession || hasAnyGuardedSub) integrityStatus = 'Aman';
+        else integrityStatus = 'Belum Mulai';
+      }
+
+      lines.push(
+        [
+          idx + 1,
+          st.full_name,
+          classObj?.name || '',
+          ...scores,
+          avg === '' ? '-' : avg,
+          status,
+          integrityStatus,
+          totalViolations,
+        ]
+          .map(csvCell)
+          .join(',')
+      );
     });
 
     // UTF-8 BOM agar karakter Indonesia & pemisah kolom rapi saat dibuka di Microsoft Excel / Google Sheets
     return `\uFEFF${lines.join('\r\n')}`;
   }
 
-  function exportGradesCsv({ classObj, students, assignments, submissions }) {
-    const csv = buildGradesCsv({ classObj, students, assignments, submissions });
+  function exportGradesCsv({ classObj, students, assignments, submissions, examSessions = [] }) {
+    const csv = buildGradesCsv({ classObj, students, assignments, submissions, examSessions });
     const safeName = String(classObj?.name || 'Kelas').replace(/[^a-zA-Z0-9_-]/g, '_');
     const filename = `Rekap_Nilai_${safeName}_${new Date().toISOString().slice(0, 10)}.csv`;
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -1205,6 +1509,7 @@ window.EK = window.EkoPuncak;
 
     let assignments = [];
     let submissions = [];
+    let examSessions = [];
     let announcements = [];
     const ldb = getLocalDb();
 
@@ -1218,17 +1523,30 @@ window.EK = window.EkoPuncak;
         if (!aRes.error && Array.isArray(aRes.data)) assignments = aRes.data;
         if (!anRes.error && Array.isArray(anRes.data)) announcements = anRes.data;
         if (assignments.length) {
-          const sRes = await cli
-            .from(T.assignmentSubmissions || 'assignment_submissions')
-            .select('*')
-            .eq('student_id', studentId)
-            .in('assignment_id', assignments.map((a) => a.id));
+          const asgIds = assignments.map((a) => a.id);
+          const guardedIds = assignments.filter((a) => a.exam_guard_enabled).map((a) => a.id);
+          const [sRes, egRes] = await Promise.all([
+            cli
+              .from(T.assignmentSubmissions || 'assignment_submissions')
+              .select('*')
+              .eq('student_id', studentId)
+              .in('assignment_id', asgIds),
+            guardedIds.length
+              ? cli
+                  .from(T.examGuardSessions || 'exam_guard_sessions')
+                  .select('*')
+                  .eq('student_id', studentId)
+                  .in('assignment_id', guardedIds)
+              : Promise.resolve({ data: [], error: null }),
+          ]);
           if (!sRes.error && Array.isArray(sRes.data)) submissions = sRes.data;
+          if (!egRes.error && Array.isArray(egRes.data)) examSessions = egRes.data;
         }
         return {
           classes,
           assignments: assignments.map((a) => ({ ...a, class_name: classMap.get(a.class_id)?.name || '' })),
           submissions,
+          examSessions,
           announcements: announcements.map((an) => ({ ...an, class_name: classMap.get(an.class_id)?.name || '' })),
         };
       }
@@ -1239,10 +1557,11 @@ window.EK = window.EkoPuncak;
       .filter((a) => idSet.has(a.class_id) && a.is_published !== false)
       .map((a) => ({ ...a, class_name: classMap.get(a.class_id)?.name || '' }));
     submissions = ldb.submissions.filter((s) => s.student_id === studentId);
+    examSessions = (ldb.examSessions || []).filter((s) => String(s.student_id) === String(studentId));
     announcements = ldb.announcements
       .filter((an) => idSet.has(an.class_id))
       .map((an) => ({ ...an, class_name: classMap.get(an.class_id)?.name || '' }));
-    return { classes, assignments, submissions, announcements };
+    return { classes, assignments, submissions, examSessions, announcements };
   }
 
   async function submitAssignmentResult({ assignmentId, studentId, score, correctCount, totalQuestions, answers = {} }) {
@@ -1271,6 +1590,9 @@ window.EK = window.EkoPuncak;
           saveLocalDb(ldb);
           return { ok: true, data, cloud: true };
         }
+        if (error && (error.code === '42501' || /terkunci|sudah dikumpulkan|akses ditolak/i.test(String(error.message || '')))) {
+          return { ok: false, blocked: true, code: error.code || '42501', error: error.message || 'Pengumpulan ditolak oleh server.' };
+        }
       }
     } catch (e) {}
     const ldb = getLocalDb();
@@ -1293,42 +1615,68 @@ window.EK = window.EkoPuncak;
       ];
       const byId = new Map(richPool.map((q) => [String(q.id), q]));
 
+      const normalizeResolvedHots = (found, key) => {
+        const rawSts = Array.isArray(found.statements) ? found.statements : [];
+        const normSts = rawSts.map((st) => {
+          const expected = typeof st?.is_true === 'boolean'
+            ? st.is_true
+            : (typeof st?.answer === 'boolean' ? st.answer : Boolean(st?.isTrue));
+          return { ...st, text: String(st?.text || ''), is_true: expected, isTrue: expected, answer: expected };
+        });
+        const opts = Array.isArray(found.options) && found.options.length
+          ? found.options.slice()
+          : (Array.isArray(found.opts) ? found.opts.slice() : []);
+        const rawMulti = Array.isArray(found.correctIndices)
+          ? found.correctIndices
+          : (Array.isArray(found.correctAnswers)
+            ? found.correctAnswers
+            : (Array.isArray(found.answerIndices) ? found.answerIndices : null));
+        return {
+          ...found,
+          id: key,
+          question_text: found.question_text || found.prompt || found.q || '',
+          options: opts,
+          opts,
+          answer_index: Number(found.answer_index ?? found.answerIndex ?? found.correctIndex ?? found.a ?? 0),
+          ...(rawMulti ? { correctIndices: rawMulti.slice(), correctAnswers: rawMulti.slice() } : {}),
+          ...(normSts.length ? { statements: normSts } : {}),
+        };
+      };
+
       hotsIds.forEach((rawId) => {
         const key = String(rawId || '');
         if (key.includes('::') && merger && typeof merger.getMergedInstantQuestion === 'function') {
           const [sc, qi] = key.split('::');
           const found = merger.getMergedInstantQuestion(sc, Number(qi) || 1);
           if (found) {
-            resolved.push({
-              ...found,
-              id: key,
-              question_text: found.question_text || found.prompt || found.q || '',
-              options: Array.isArray(found.options) ? found.options : (Array.isArray(found.opts) ? found.opts : []),
-              answer_index: Number(found.answer_index ?? found.correctIndex ?? found.a ?? 0),
-            });
+            resolved.push(normalizeResolvedHots(found, key));
             return;
           }
         }
         const direct = byId.get(key);
         if (direct) {
-          resolved.push({
-            ...direct,
-            id: key,
-            question_text: direct.question_text || direct.prompt || direct.q || '',
-            options: Array.isArray(direct.options) ? direct.options : (Array.isArray(direct.opts) ? direct.opts : []),
-            answer_index: Number(direct.answer_index ?? direct.correctIndex ?? direct.a ?? 0),
-          });
+          resolved.push(normalizeResolvedHots(direct, key));
         }
       });
     }
     custom.forEach((cq, idx) => {
+      const rawSts = Array.isArray(cq.statements) ? cq.statements : [];
+      const normSts = rawSts.map((st) => {
+        const expected = typeof st?.is_true === 'boolean'
+          ? st.is_true
+          : (typeof st?.answer === 'boolean' ? st.answer : Boolean(st?.isTrue));
+        return { ...st, text: String(st?.text || ''), is_true: expected, isTrue: expected, answer: expected };
+      });
+      const opts = Array.isArray(cq.options) ? cq.options.slice() : [];
       resolved.push({
         id: cq.id || `custom-${idx + 1}`,
         question_type: cq.question_type || 'mcq',
         question_text: cq.question_text || cq.prompt || '',
-        options: Array.isArray(cq.options) ? cq.options : [],
+        options: opts,
+        opts,
         answer_index: Number(cq.answer_index ?? 0),
-        statements: Array.isArray(cq.statements) ? cq.statements : [],
+        ...(Array.isArray(cq.correctIndices) ? { correctIndices: cq.correctIndices.slice(), correctAnswers: cq.correctIndices.slice() } : {}),
+        statements: normSts,
         image_url: cq.image_url || '',
         explanation: cq.explanation || '',
         source_type: 'teacher_custom',
@@ -2253,8 +2601,14 @@ window.EK = window.EkoPuncak;
     removeClassMember,
     listClassAssignments,
     createAssignment,
+    updateAssignment,
     deleteAssignment,
     listAssignmentSubmissions,
+    listExamGuardSessions,
+    startOrResumeExamSession,
+    saveExamGuardDraft,
+    recordExamViolation,
+    unlockExamSession,
     listClassAnnouncements,
     uploadClassMaterial,
     createAnnouncement,

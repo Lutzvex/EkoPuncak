@@ -150,6 +150,9 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       : (key !== lastRenderedRoute);
     lastRenderedRoute = key;
 
+    if (typeof EK._activeExamGuardCleanup === 'function') {
+      try { EK._activeExamGuardCleanup(); } catch (e) { console.error(e); }
+    }
     if (cleanupView) {
       try { cleanupView(); } catch (e) { console.error(e); }
       cleanupView = null;
