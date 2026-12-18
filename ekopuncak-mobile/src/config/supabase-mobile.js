@@ -89,6 +89,7 @@ export const SUPABASE_CONFIG = Object.freeze({
     classMessages: 'class_messages',
     classLiveSessions: 'class_live_sessions',
     classLiveAttendance: 'class_live_attendance',
+    examGuardSessions: 'exam_guard_sessions',
   }),
 });
 
@@ -1151,4 +1152,156 @@ export function buildUserProgressRow(stateObj, unifiedProgress = null) {
     claimed_quests: stateObj?.claimedQuests && typeof stateObj.claimedQuests === 'object' ? stateObj.claimedQuests : {},
     updated_at: new Date().toISOString(),
   };
+}
+
+// ============================================================================
+// Exam Guard RPC Wrappers & Session Queries (v1.5.8 Mobile Parity)
+// ============================================================================
+export async function fetchExamGuardSessionsMobile(assignmentIds = [], studentId = '') {
+  const cleanIds = Array.isArray(assignmentIds) ? assignmentIds.filter(Boolean) : [];
+  if (!cleanIds.length) return [];
+  try {
+    let qb = supabase
+      .from(TABLES.examGuardSessions || 'exam_guard_sessions')
+      .select('*')
+      .in('assignment_id', cleanIds)
+      .order('updated_at', { ascending: false });
+    if (studentId) {
+      qb = qb.eq('student_id', studentId);
+    }
+    const { data, error } = await withQueryTimeout(qb, 12000);
+    if (!error && Array.isArray(data)) return data;
+  } catch (e) {}
+  return [];
+}
+
+export async function startOrResumeExamSessionMobile(assignmentId, platform = 'android') {
+  if (!assignmentId) {
+    return { ok: false, code: 'INVALID_ASSIGNMENT', error: 'ID tugas tidak valid.' };
+  }
+  try {
+    const { data, error } = await withQueryTimeout(
+      supabase.rpc('start_or_resume_exam_session', {
+        p_assignment_id: assignmentId,
+        p_platform: String(platform || 'android'),
+      }),
+      15000
+    );
+    if (error) {
+      return {
+        ok: false,
+        code: error.code || 'RPC_ERROR',
+        error: error.message || 'Gagal memulai sesi Mode Ujian Aman di server.',
+      };
+    }
+    if (data && typeof data === 'object') return data;
+    return { ok: false, code: 'RPC_ERROR', error: 'Server Mode Ujian Aman tidak merespons.' };
+  } catch (e) {
+    const isTimeout = String(e?.message || '') === 'REQUEST_TIMEOUT';
+    return {
+      ok: false,
+      code: isTimeout ? 'TIMEOUT' : 'NETWORK_ERROR',
+      error: isTimeout
+        ? 'Koneksi ke server ujian melewati batas waktu. Periksa jaringan lalu coba lagi.'
+        : (e?.message || 'Koneksi terganggu saat memulai sesi ujian aman.'),
+    };
+  }
+}
+
+export async function saveExamGuardDraftMobile(assignmentId, draftAnswers = {}) {
+  if (!assignmentId) return { ok: false, code: 'INVALID_ASSIGNMENT', error: 'ID tugas tidak valid.' };
+  try {
+    const { data, error } = await withQueryTimeout(
+      supabase.rpc('save_exam_guard_draft', {
+        p_assignment_id: assignmentId,
+        p_draft_answers: draftAnswers && typeof draftAnswers === 'object' ? draftAnswers : {},
+      }),
+      12000
+    );
+    if (error) {
+      return {
+        ok: false,
+        code: error.code || 'RPC_ERROR',
+        error: error.message || 'Gagal menyimpan jawaban sementara ke server.',
+      };
+    }
+    if (data && typeof data === 'object') return data;
+    return { ok: false, code: 'RPC_ERROR', error: 'Tidak dapat menyimpan jawaban sementara.' };
+  } catch (e) {
+    return {
+      ok: false,
+      code: String(e?.message || '') === 'REQUEST_TIMEOUT' ? 'TIMEOUT' : 'NETWORK_ERROR',
+      error: e?.message || 'Koneksi terganggu saat menyimpan jawaban sementara.',
+    };
+  }
+}
+
+export async function recordExamViolationMobile(assignmentId, reason, platform = 'android', draftAnswers = null) {
+  if (!assignmentId) return { ok: false, code: 'INVALID_ASSIGNMENT', error: 'ID tugas tidak valid.' };
+  try {
+    const { data, error } = await withQueryTimeout(
+      supabase.rpc('record_exam_violation', {
+        p_assignment_id: assignmentId,
+        p_reason: String(reason || 'app_background'),
+        p_platform: String(platform || 'android'),
+        p_draft_answers: draftAnswers && typeof draftAnswers === 'object' ? draftAnswers : null,
+      }),
+      12000
+    );
+    if (error) {
+      return {
+        ok: false,
+        code: error.code || 'RPC_ERROR',
+        error: error.message || 'Gagal mencatat pelanggaran ujian ke server.',
+      };
+    }
+    if (data && typeof data === 'object') return data;
+    return { ok: false, code: 'RPC_ERROR', error: 'Tidak dapat mencatat pelanggaran ujian.' };
+  } catch (e) {
+    const isTimeout = String(e?.message || '') === 'REQUEST_TIMEOUT';
+    return {
+      ok: false,
+      code: isTimeout ? 'TIMEOUT' : 'NETWORK_ERROR',
+      error: isTimeout
+        ? 'Koneksi melewati batas waktu saat mencatat pelanggaran.'
+        : (e?.message || 'Koneksi terganggu saat mencatat pelanggaran ujian.'),
+    };
+  }
+}
+
+export async function unlockExamSessionMobile({
+  assignmentId,
+  studentId,
+  extraViolations = 2,
+  extraMinutes = 0,
+} = {}) {
+  if (!assignmentId || !studentId) {
+    return { ok: false, code: 'INVALID_PARAMS', error: 'ID tugas dan siswa wajib diisi.' };
+  }
+  try {
+    const { data, error } = await withQueryTimeout(
+      supabase.rpc('unlock_exam_session', {
+        p_assignment_id: assignmentId,
+        p_student_id: studentId,
+        p_extra_violations: Math.max(0, Math.min(20, Number(extraViolations) || 0)),
+        p_extra_minutes: Math.max(0, Math.min(180, Number(extraMinutes) || 0)),
+      }),
+      15000
+    );
+    if (error) {
+      return {
+        ok: false,
+        code: error.code || 'RPC_ERROR',
+        error: error.message || 'Gagal membuka kunci ujian siswa.',
+      };
+    }
+    if (data && typeof data === 'object') return data;
+    return { ok: false, code: 'RPC_ERROR', error: 'Gagal membuka kunci ujian siswa.' };
+  } catch (e) {
+    return {
+      ok: false,
+      code: String(e?.message || '') === 'REQUEST_TIMEOUT' ? 'TIMEOUT' : 'NETWORK_ERROR',
+      error: e?.message || 'Koneksi terganggu saat membuka kunci ujian siswa.',
+    };
+  }
 }

@@ -14,7 +14,9 @@ import {
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { UI } from '../theme/colors';
+import { MIN_TOUCH_TARGET, radius } from '../theme/tokens';
 import { useTheme } from '../context/ThemeContext';
+import { normalizeExamGuardConfig, summarizeSessionIntegrity } from '../utils/exam-guard-mobile';
 import TeacherAvatar from './TeacherAvatar';
 import { TeacherVerifiedBadge } from './TeacherVerificationUI';
 import { StudentLiveQuickBanner } from './ClassLivePanel';
@@ -32,7 +34,7 @@ import { getMergedInstantQuestion } from '../core/hots-bank-merger';
 import { HOTS_TEXTBOOK_QUESTIONS } from '../data/hots-textbook-questions';
 import { HOTS_INTERNET_QUESTIONS } from '../data/hots-internet-questions';
 
-function resolveAssignmentQuestionsMobile(asg) {
+export function resolveAssignmentQuestionsMobile(asg) {
   const out = [];
   const hotsIds = Array.isArray(asg?.question_ids) ? asg.question_ids : [];
   if (hotsIds.length) {
@@ -70,11 +72,12 @@ function resolveAssignmentQuestionsMobile(asg) {
   }
   (Array.isArray(asg?.custom_questions) ? asg.custom_questions : []).forEach((cq, idx) => {
     out.push({
+      ...cq,
       id: cq.id || `custom-${idx + 1}`,
-      question_type: cq.question_type || 'mcq',
-      question_text: cq.question_text || cq.prompt || '',
-      options: Array.isArray(cq.options) ? cq.options : [],
-      answer_index: Number(cq.answer_index ?? 0),
+      question_type: cq.question_type || cq.questionType || 'mcq',
+      question_text: cq.question_text || cq.prompt || cq.q || '',
+      options: Array.isArray(cq.options) ? cq.options : (Array.isArray(cq.opts) ? cq.opts : []),
+      answer_index: Number(cq.answer_index ?? cq.correctIndex ?? cq.a ?? 0),
       statements: Array.isArray(cq.statements) ? cq.statements : [],
     });
   });
@@ -89,7 +92,8 @@ function StudentAssignmentQuizModal({ assignment, studentId, onClose, onSubmitte
   const [result, setResult] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
-  if (!assignment) return null;
+  // Jangan pernah merender tugas Mode Ujian Aman di dalam <Modal> Android (Dialog tidak mewarisi FLAG_SECURE)
+  if (!assignment || assignment.exam_guard_enabled) return null;
   const q = questions[idx];
 
   const handleSubmit = async () => {
@@ -240,7 +244,7 @@ export function StudentClassBannerCard({ studentId, focusTick = 0 }) {
   const { theme, t } = useTheme();
   const navigation = useNavigation();
   const isFocused = useIsFocused();
-  const [feed, setFeed] = useState({ classes: [], assignments: [], submissions: [], announcements: [] });
+  const [feed, setFeed] = useState({ classes: [], assignments: [], submissions: [], examSessions: [], announcements: [] });
   const [joinCode, setJoinCode] = useState('');
   const [joining, setJoining] = useState(false);
   const [activeAssignment, setActiveAssignment] = useState(null);
@@ -393,6 +397,20 @@ export function StudentClassBannerCard({ studentId, focusTick = 0 }) {
 
   const cls = feed.classes[0];
   const subMap = new Map(feed.submissions.map((s) => [s.assignment_id, s]));
+  const sessionMap = new Map((feed.examSessions || []).map((s) => [s.assignment_id, s]));
+
+  const handleOpenAssignment = (asg) => {
+    if (!asg) return;
+    if (asg.exam_guard_enabled || typeof navigation?.navigate === 'function') {
+      navigation.navigate('ClassExam', {
+        assignment: asg,
+        studentId,
+        className: asg.class_name || cls.name,
+      });
+      return;
+    }
+    setActiveAssignment(asg);
+  };
 
   return (
     <>
@@ -483,16 +501,71 @@ export function StudentClassBannerCard({ studentId, focusTick = 0 }) {
 
         {feed.assignments.slice(0, 2).map((a) => {
           const sub = subMap.get(a.id);
+          const sess = sessionMap.get(a.id) || null;
+          const egCfg = normalizeExamGuardConfig(a);
+          const integrity = summarizeSessionIntegrity(sess, a, sub);
+          const isSubmittedGuarded =
+            egCfg.enabled && (Boolean(sub) || sess?.status === 'submitted' || sess?.status === 'auto_submitted');
+          const actionLabel = isSubmittedGuarded
+            ? 'Selesai'
+            : integrity.isLocked
+              ? 'Terkunci'
+              : egCfg.enabled
+                ? (sess ? 'Lanjutkan' : 'Mulai Aman')
+                : (sub ? 'Ulangi' : 'Kerjakan');
           return (
             <View key={a.id} style={[styles.itemBox, { backgroundColor: theme.bgSoft, borderColor: theme.border }]}>
-              <View style={{ flex: 1, minWidth: 0 }}>
+              <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+                {egCfg.enabled ? (
+                  <View style={styles.guardBadgeRow}>
+                    <View
+                      style={[
+                        styles.guardPill,
+                        { backgroundColor: theme.successSoft, borderColor: theme.successBorder },
+                      ]}
+                    >
+                      <Ionicons name="shield-checkmark" size={11} color={theme.success} />
+                      <Text style={[styles.guardPillTxt, { color: theme.success }]}>Mode Ujian Aman</Text>
+                    </View>
+                    {integrity.isLocked ? (
+                      <View
+                        style={[
+                          styles.guardPill,
+                          { backgroundColor: theme.dangerSoft, borderColor: theme.dangerBorder },
+                        ]}
+                      >
+                        <Text style={[styles.guardPillTxt, { color: theme.danger }]}>{integrity.label}</Text>
+                      </View>
+                    ) : null}
+                  </View>
+                ) : null}
                 <Text style={{ fontSize: 13, fontWeight: '800', color: theme.text }} numberOfLines={1}>{a.title}</Text>
-                <Text style={{ fontSize: 11, color: theme.muted, marginTop: 2 }}>
+                <Text style={{ fontSize: 11, color: theme.muted }}>
                   KKTP {a.kktp_score ?? 80} · {a.duration_minutes || 45} mnt{sub ? ` · Skor ${Math.round(Number(sub.score) || 0)}` : ''}
                 </Text>
               </View>
-              <TouchableOpacity onPress={() => setActiveAssignment(a)} style={styles.doBtn}>
-                <Text style={styles.doBtnTxt}>{sub ? 'Ulangi' : 'Kerjakan Tugas →'}</Text>
+              <TouchableOpacity
+                disabled={isSubmittedGuarded}
+                onPress={() => handleOpenAssignment(a)}
+                style={[
+                  styles.doBtn,
+                  {
+                    backgroundColor: isSubmittedGuarded
+                      ? theme.borderStrong
+                      : integrity.isLocked
+                        ? theme.dangerSolid
+                        : theme.accent,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.doBtnTxt,
+                    { color: isSubmittedGuarded ? theme.textSecondary : (integrity.isLocked ? theme.onDanger : theme.onAccent) },
+                  ]}
+                >
+                  {actionLabel}
+                </Text>
               </TouchableOpacity>
             </View>
           );
@@ -593,8 +666,26 @@ const styles = StyleSheet.create({
   joinBtn: { backgroundColor: '#059669', borderRadius: 11, paddingHorizontal: 14, height: 40, alignItems: 'center', justifyContent: 'center' },
   joinBtnTxt: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '800' },
   itemBox: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderRadius: 12, borderWidth: 1 },
-  doBtn: { backgroundColor: '#059669', borderRadius: 9, paddingHorizontal: 10, paddingVertical: 7 },
-  doBtnTxt: { color: '#FFFFFF', fontSize: 11.5, fontWeight: '800' },
+  doBtn: {
+    backgroundColor: '#047857',
+    borderRadius: radius.badge,
+    paddingHorizontal: 12,
+    minHeight: MIN_TOUCH_TARGET,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  doBtnTxt: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
+  guardBadgeRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 5 },
+  guardPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+  },
+  guardPillTxt: { fontSize: 10.5, fontWeight: '800' },
   iconClose: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   optBtn: { flexDirection: 'row', alignItems: 'center', padding: 13, borderRadius: 13, borderWidth: 1.5 },
   tfBtn: { flex: 1, paddingVertical: 9, borderRadius: 10, borderWidth: 1.5, alignItems: 'center' },

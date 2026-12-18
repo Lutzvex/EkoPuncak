@@ -36,6 +36,7 @@ import {
 } from './src/components/ui';
 import useResponsive from './src/hooks/useResponsive';
 import { setAudioPreferences } from './src/core/expedition-audio';
+import { releaseExamGuardScreenCaptureAsync } from './src/utils/exam-guard-mobile';
 import { AdaptiveGuideModal, StudentSetupModal } from './src/components/OnboardingComponents';
 import NewUserOnboardingModal from './src/components/NewUserOnboardingModal';
 import AvatarStudioModal from './src/components/AvatarStudioModal';
@@ -60,6 +61,7 @@ import StudyRoomScreen from './src/screens/StudyRoomScreen';
 import LeaderboardScreen from './src/screens/LeaderboardScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import SolunaScreen from './src/screens/SolunaScreen';
+import ClassAssignmentExamScreen from './src/screens/ClassAssignmentExamScreen';
 import SunMoonIcon from './src/components/SunMoonIcon';
 import TeacherOverviewScreen from './src/screens/teacher/TeacherOverviewScreen';
 import TeacherSchoolStudentsScreen from './src/screens/teacher/TeacherSchoolStudentsScreen';
@@ -694,14 +696,21 @@ function RootNavigator() {
     [theme]
   );
 
+  const handleErrorBoundaryError = useCallback(() => {
+    releaseExamGuardScreenCaptureAsync().catch(() => {});
+    ob?.setBlockingModal?.('exam_guard_active', false);
+  }, [ob]);
+
   const handleErrorBoundaryReset = useCallback(() => {
+    releaseExamGuardScreenCaptureAsync().catch(() => {});
+    ob?.setBlockingModal?.('exam_guard_active', false);
     pendingDeepLinkUrlRef.current = null;
     setAvatarStudioOpen(false);
     setRankUpInfo(null);
     setWidgetPromptOpen(false);
     setNavReady(false);
     setNavResetKey((prev) => prev + 1);
-  }, [setAvatarStudioOpen]);
+  }, [ob, setAvatarStudioOpen]);
 
   const homeRouteName = state?.user?.role === 'teacher' ? 'TeacherTabs' : 'MainTabs';
   const homeRouteParams = useMemo(
@@ -732,6 +741,7 @@ function RootNavigator() {
         navigationRef={navigationRef}
         homeRouteName={homeRouteName}
         homeRouteParams={homeRouteParams}
+        onError={handleErrorBoundaryError}
         onBeforeReset={handleErrorBoundaryReset}
       >
         <NavigationContainer
@@ -772,6 +782,15 @@ function RootNavigator() {
                   component={SolunaScreen}
                   options={{ animation: 'fade_from_bottom', gestureEnabled: false }}
                 />
+                <Stack.Screen
+                  name="ClassExam"
+                  component={ClassAssignmentExamScreen}
+                  options={{
+                    animation: 'slide_from_bottom',
+                    gestureEnabled: false,
+                    headerBackVisible: false,
+                  }}
+                />
               </>
             ) : (
               <>
@@ -784,6 +803,15 @@ function RootNavigator() {
                   name="Soluna"
                   component={SolunaScreen}
                   options={{ animation: 'fade_from_bottom', gestureEnabled: false }}
+                />
+                <Stack.Screen
+                  name="ClassExam"
+                  component={ClassAssignmentExamScreen}
+                  options={{
+                    animation: 'slide_from_bottom',
+                    gestureEnabled: false,
+                    headerBackVisible: false,
+                  }}
                 />
                 {/* Backward-compatible legacy route bridges (zero dead routes) */}
                 <Stack.Screen name="Gunung" component={LegacyGunungBridge} options={{ animation: 'none' }} />
@@ -802,27 +830,29 @@ function RootNavigator() {
         {isMainSessionReady && state?.user?.role !== 'teacher' ? (
           <>
             <AvatarStudioModal
-              visible={avatarStudioOpen}
+              visible={avatarStudioOpen && !ob?.examGuardActive}
               user={state.user}
               onSave={(payload) => updateProfile(payload)}
               onClose={() => setAvatarStudioOpen(false)}
             />
             <RankUpCelebrationModal
-              visible={Boolean(rankUpInfo)}
+              visible={Boolean(rankUpInfo) && !ob?.examGuardActive}
               newTier={rankUpInfo?.newTier}
               prevTierName={rankUpInfo?.prevTierName}
               onClose={() => setRankUpInfo(null)}
             />
             <WidgetPinPromptModal
-              visible={widgetPromptOpen}
+              visible={widgetPromptOpen && !ob?.examGuardActive}
               onClose={() => setWidgetPromptOpen(false)}
             />
-            <StudentSetupModal />
-            <NewUserOnboardingModal />
+            {!ob?.examGuardActive ? <StudentSetupModal /> : null}
+            {!ob?.examGuardActive ? <NewUserOnboardingModal /> : null}
           </>
         ) : null}
 
-        {isMainSessionReady ? <AdaptiveGuideModal navigationRef={navigationRef} /> : null}
+        {isMainSessionReady && !ob?.examGuardActive ? (
+          <AdaptiveGuideModal navigationRef={navigationRef} />
+        ) : null}
       </ErrorBoundary>
     </View>
   );

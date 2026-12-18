@@ -29,6 +29,10 @@ import {
   translateAuthError,
 } from '../config/supabase-mobile';
 import {
+  clearAllUserExamGuardStorageAsync,
+  releaseExamGuardScreenCaptureAsync,
+} from '../utils/exam-guard-mobile';
+import {
   buildOnboardingHandoffPayload,
   hasStudentExistingProgress,
   normalizeStudentOnboardingState,
@@ -3413,6 +3417,12 @@ export function SyncStateProvider({ children }) {
       await supabase.auth.signOut();
     } catch (e) {}
     try {
+      await releaseExamGuardScreenCaptureAsync();
+    } catch (e) {}
+    try {
+      if (prevUid) {
+        await clearAllUserExamGuardStorageAsync(prevUid, AsyncStorage);
+      }
       const transientKeys = [
         '@ekopuncak_onboarding_draft',
         '@ekopuncak_pending_otp_signup_v1',
@@ -3435,6 +3445,9 @@ export function SyncStateProvider({ children }) {
     setPendingGoogleProfile(null);
     resetInMemoryUserSession();
     try {
+      await releaseExamGuardScreenCaptureAsync();
+    } catch (e) {}
+    try {
       await supabase.auth.signOut();
     } catch (e) {}
     /* Hapus slot global legacy & cache sesi sementara; cache per-user terisolasi aman per user.id */
@@ -3451,6 +3464,9 @@ export function SyncStateProvider({ children }) {
         getLegacyUserChatKey(prevUid),
         onboardingHandoffCacheKey(prevUid)
       );
+      try {
+        await clearAllUserExamGuardStorageAsync(prevUid, AsyncStorage);
+      } catch (e) {}
     }
     try {
       await AsyncStorage.multiRemove(keysToRemove.filter(Boolean));
@@ -5983,6 +5999,8 @@ export function SyncStateProvider({ children }) {
           const prevUid = String(stateRef.current?.user?.id || '').trim();
           const nextUid = String(session.user.id || '').trim();
           if (prevUid && nextUid && prevUid !== nextUid) {
+            releaseExamGuardScreenCaptureAsync().catch(() => {});
+            clearAllUserExamGuardStorageAsync(prevUid, AsyncStorage).catch(() => {});
             resetInMemoryUserSession();
           }
           if (session.user.email) {
@@ -5994,6 +6012,11 @@ export function SyncStateProvider({ children }) {
             hydrateFromCloud(nextUid, session.user.email || '');
           }
         } else if (event === 'SIGNED_OUT') {
+          const signedOutUid = String(stateRef.current?.user?.id || authSessionRef.current?.userId || '').trim();
+          releaseExamGuardScreenCaptureAsync().catch(() => {});
+          if (signedOutUid) {
+            clearAllUserExamGuardStorageAsync(signedOutUid, AsyncStorage).catch(() => {});
+          }
           authSessionRef.current = null;
           setAuthSession(null);
           setServerProfile(null);

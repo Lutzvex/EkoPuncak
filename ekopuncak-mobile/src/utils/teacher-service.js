@@ -1,6 +1,17 @@
 // Teacher Portal & Student Class Sync Service
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { normalizeSchoolName, supabase, SUPABASE_CONFIG, TABLES } from '../config/supabase-mobile';
+import {
+  fetchExamGuardSessionsMobile,
+  normalizeSchoolName,
+  recordExamViolationMobile,
+  saveExamGuardDraftMobile,
+  startOrResumeExamSessionMobile,
+  supabase,
+  SUPABASE_CONFIG,
+  TABLES,
+  unlockExamSessionMobile,
+} from '../config/supabase-mobile';
+import { buildExamGuardAssignmentFields } from './exam-guard-mobile';
 import { getLeagueForXP } from '../theme/colors';
 import { CHAPTERS } from '../data/curriculum-data';
 import {
@@ -29,10 +40,15 @@ export {
   classifyTeacherEmail,
   cleanNip,
   cleanNuptk,
+  fetchExamGuardSessionsMobile,
   formatAsnLabel,
   formatNip,
   formatNuptk,
+  recordExamViolationMobile,
   resolveTeacherVerification,
+  saveExamGuardDraftMobile,
+  startOrResumeExamSessionMobile,
+  unlockExamSessionMobile,
   validateNipOrNiPppk,
   validateNuptk,
   validateTeacherIdentities,
@@ -503,6 +519,146 @@ export async function listAssignmentSubmissions(assignmentIds = []) {
   return [];
 }
 
+export async function listExamGuardSessionsMobile(assignmentIds = [], studentId = '') {
+  return fetchExamGuardSessionsMobile(assignmentIds, studentId);
+}
+
+export async function createTeacherAssignmentMobile(payload = {}) {
+  const eg = buildExamGuardAssignmentFields(payload);
+  const rawDuration = Number(payload.duration_minutes);
+  if (eg.exam_guard_enabled && (!Number.isFinite(rawDuration) || rawDuration <= 0)) {
+    return { ok: false, error: 'Batas durasi (menit) wajib lebih dari 0 saat Mode Ujian Aman aktif.' };
+  }
+  const cleanTitle = String(payload.title || '').trim();
+  if (!payload.class_id || !payload.teacher_id || !cleanTitle) {
+    return { ok: false, error: 'Judul tugas dan kelas target wajib diisi.' };
+  }
+  const insertPayload = {
+    class_id: payload.class_id,
+    teacher_id: payload.teacher_id,
+    title: cleanTitle,
+    description: String(payload.description || '').trim(),
+    assignment_type: ['quiz_hots', 'custom_quiz', 'pdf_reading'].includes(payload.assignment_type)
+      ? payload.assignment_type
+      : 'quiz_hots',
+    question_ids: Array.isArray(payload.question_ids) ? payload.question_ids : [],
+    custom_questions: Array.isArray(payload.custom_questions) ? payload.custom_questions : [],
+    due_at: payload.due_at || null,
+    duration_minutes: Math.max(
+      1,
+      Math.min(360, Number.isFinite(rawDuration) && rawDuration > 0 ? Math.round(rawDuration) : 45)
+    ),
+    kktp_score: Math.min(100, Math.max(0, Number(payload.kktp_score ?? 80))),
+    is_published: payload.is_published !== false,
+    ...eg,
+  };
+
+  try {
+    const { data, error } = await supabase
+      .from(TABLES.teacherAssignments)
+      .insert(insertPayload)
+      .select()
+      .single();
+    if (!error && data) return { ok: true, data };
+    if (error && (error.code === 'PGRST204' || error.code === '42703' || /exam_guard|schema cache/i.test(String(error.message || '')))) {
+      if (eg.exam_guard_enabled) {
+        return {
+          ok: false,
+          error: 'Kolom Mode Ujian Aman belum terpasang di Supabase. Jalankan migrasi SQL Exam Guard terlebih dahulu.',
+        };
+      }
+      const {
+        exam_guard_enabled: _e1,
+        exam_guard_max_violations: _e2,
+        exam_guard_lock_action: _e3,
+        exam_guard_require_app: _e4,
+        exam_guard_shuffle_questions: _e5,
+        exam_guard_shuffle_options: _e6,
+        ...legacyPayload
+      } = insertPayload;
+      const { data: legData, error: legErr } = await supabase
+        .from(TABLES.teacherAssignments)
+        .insert(legacyPayload)
+        .select()
+        .single();
+      if (!legErr && legData) return { ok: true, data: { ...eg, ...legData } };
+      return { ok: false, error: legErr?.message || 'Gagal membuat tugas.' };
+    }
+    return { ok: false, error: error?.message || 'Gagal membuat tugas.' };
+  } catch (e) {
+    return { ok: false, error: e?.message || 'Gagal membuat tugas.' };
+  }
+}
+
+export async function updateTeacherAssignmentMobile(assignmentId, teacherId, payload = {}) {
+  if (!assignmentId || !teacherId) {
+    return { ok: false, error: 'ID tugas atau akun guru tidak valid.' };
+  }
+  const eg = buildExamGuardAssignmentFields(payload);
+  const rawDuration = Number(payload.duration_minutes);
+  if (eg.exam_guard_enabled && (!Number.isFinite(rawDuration) || rawDuration <= 0)) {
+    return { ok: false, error: 'Batas durasi (menit) wajib lebih dari 0 saat Mode Ujian Aman aktif.' };
+  }
+
+  const patch = {
+    ...(payload.title !== undefined ? { title: String(payload.title || '').trim() } : {}),
+    ...(payload.description !== undefined ? { description: String(payload.description || '').trim() } : {}),
+    ...(payload.due_at !== undefined ? { due_at: payload.due_at || null } : {}),
+    ...(payload.kktp_score !== undefined
+      ? { kktp_score: Math.min(100, Math.max(0, Number(payload.kktp_score ?? 80))) }
+      : {}),
+    duration_minutes: Math.max(
+      1,
+      Math.min(360, Number.isFinite(rawDuration) && rawDuration > 0 ? Math.round(rawDuration) : 45)
+    ),
+    ...eg,
+  };
+
+  if (patch.title !== undefined && !patch.title) {
+    return { ok: false, error: 'Judul tugas tidak boleh kosong.' };
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from(TABLES.teacherAssignments)
+      .update(patch)
+      .eq('id', assignmentId)
+      .eq('teacher_id', teacherId)
+      .select()
+      .single();
+    if (!error && data) return { ok: true, data };
+    if (error && (error.code === 'PGRST204' || error.code === '42703' || /exam_guard|schema cache/i.test(String(error.message || '')))) {
+      if (eg.exam_guard_enabled) {
+        return {
+          ok: false,
+          error: 'Kolom Mode Ujian Aman belum terpasang di Supabase. Jalankan migrasi SQL Exam Guard terlebih dahulu.',
+        };
+      }
+      const {
+        exam_guard_enabled: _e1,
+        exam_guard_max_violations: _e2,
+        exam_guard_lock_action: _e3,
+        exam_guard_require_app: _e4,
+        exam_guard_shuffle_questions: _e5,
+        exam_guard_shuffle_options: _e6,
+        ...legacyPatch
+      } = patch;
+      const { data: legData, error: legErr } = await supabase
+        .from(TABLES.teacherAssignments)
+        .update(legacyPatch)
+        .eq('id', assignmentId)
+        .eq('teacher_id', teacherId)
+        .select()
+        .single();
+      if (!legErr && legData) return { ok: true, data: { ...eg, ...legData } };
+      return { ok: false, error: legErr?.message || 'Gagal memperbarui pengaturan tugas.' };
+    }
+    return { ok: false, error: error?.message || 'Gagal memperbarui pengaturan tugas.' };
+  } catch (e) {
+    return { ok: false, error: e?.message || 'Gagal memperbarui pengaturan tugas.' };
+  }
+}
+
 export async function listClassAnnouncements(teacherId, classId = '') {
   try {
     let qb = supabase.from(TABLES.classAnnouncements).select('*').order('created_at', { ascending: false });
@@ -602,14 +758,14 @@ export async function joinClassByCodeMobile(rawCode) {
 }
 
 export async function loadStudentClassFeedMobile(studentId) {
-  if (!studentId) return { classes: [], assignments: [], submissions: [], announcements: [] };
+  if (!studentId) return { classes: [], assignments: [], submissions: [], examSessions: [], announcements: [] };
   try {
     const { data: memberships, error } = await supabase
       .from(TABLES.classMembers)
       .select('class_id, joined_at')
       .eq('student_id', studentId);
     if (error || !Array.isArray(memberships) || !memberships.length) {
-      return { classes: [], assignments: [], submissions: [], announcements: [] };
+      return { classes: [], assignments: [], submissions: [], examSessions: [], announcements: [] };
     }
     const classIds = memberships.map((m) => m.class_id);
     const [{ data: clsRows }, { data: aRows }, { data: anRows }] = await Promise.all([
@@ -643,18 +799,25 @@ export async function loadStudentClassFeedMobile(studentId) {
     const classMap = new Map(classes.map((c) => [c.id, c]));
     const assignments = (aRows || []).map((a) => ({ ...a, class_name: classMap.get(a.class_id)?.name || '' }));
     let submissions = [];
+    let examSessions = [];
     if (assignments.length) {
-      const { data: sRows } = await supabase
-        .from(TABLES.assignmentSubmissions)
-        .select('*')
-        .eq('student_id', studentId)
-        .in('assignment_id', assignments.map((a) => a.id));
+      const asgIds = assignments.map((a) => a.id);
+      const guardedIds = assignments.filter((a) => Boolean(a.exam_guard_enabled)).map((a) => a.id);
+      const [{ data: sRows }, sessRows] = await Promise.all([
+        supabase
+          .from(TABLES.assignmentSubmissions)
+          .select('*')
+          .eq('student_id', studentId)
+          .in('assignment_id', asgIds),
+        guardedIds.length ? fetchExamGuardSessionsMobile(guardedIds, studentId) : Promise.resolve([]),
+      ]);
       submissions = Array.isArray(sRows) ? sRows : [];
+      examSessions = Array.isArray(sessRows) ? sessRows : [];
     }
     const announcements = (anRows || []).map((an) => ({ ...an, class_name: classMap.get(an.class_id)?.name || '' }));
-    return { classes, assignments, submissions, announcements };
+    return { classes, assignments, submissions, examSessions, announcements };
   } catch (e) {
-    return { classes: [], assignments: [], submissions: [], announcements: [] };
+    return { classes: [], assignments: [], submissions: [], examSessions: [], announcements: [] };
   }
 }
 

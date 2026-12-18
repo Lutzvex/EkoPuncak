@@ -38,6 +38,10 @@ import {
   loadStudentClassFeedMobile,
 } from '../utils/teacher-service';
 import {
+  normalizeExamGuardConfig,
+  summarizeSessionIntegrity,
+} from '../utils/exam-guard-mobile';
+import {
   fetchActiveSessionsForClasses,
   fetchMyAttendanceForSessions,
   subscribeClassesLiveOverview,
@@ -80,10 +84,13 @@ export default function StudyRoomScreen({ navigation, route }) {
         ? 'Siklus Akuntansi Dagang & HPP'
         : 'Pendapatan Nasional, Moneter & Inflasi';
 
-  // Bagian Utama Ruang Belajar: 'classes' (Chat Guru-Siswa & Kelas Live) | 'study' (Study Room Kolaboratif)
+  // Bagian Utama Ruang Belajar: 'classes' (Chat Guru-Siswa, Tugas & Kelas Live) | 'study' (Study Room Kolaboratif)
   const [section, setSection] = useState('classes');
-  const [classDetailTab, setClassDetailTab] = useState('chat'); // 'chat' | 'private' | 'live'
+  const [classDetailTab, setClassDetailTab] = useState('chat'); // 'chat' | 'tasks' | 'private' | 'live'
   const [studentClasses, setStudentClasses] = useState([]);
+  const [studentAssignments, setStudentAssignments] = useState([]);
+  const [studentSubmissions, setStudentSubmissions] = useState([]);
+  const [studentExamSessions, setStudentExamSessions] = useState([]);
   const [selectedClassId, setSelectedClassId] = useState('');
   const [loadingClasses, setLoadingClasses] = useState(true);
   const [refreshingClasses, setRefreshingClasses] = useState(false);
@@ -126,7 +133,12 @@ export default function StudyRoomScreen({ navigation, route }) {
     if (p.section === 'classes' || p.section === 'study') {
       setSection(p.section);
     }
-    if (p.detailTab === 'chat' || p.detailTab === 'private' || p.detailTab === 'live') {
+    if (
+      p.detailTab === 'chat' ||
+      p.detailTab === 'tasks' ||
+      p.detailTab === 'private' ||
+      p.detailTab === 'live'
+    ) {
       setSection('classes');
       setClassDetailTab(p.detailTab);
     }
@@ -159,6 +171,9 @@ export default function StudyRoomScreen({ navigation, route }) {
         if (!mountedRef.current) return;
         const list = Array.isArray(feed?.classes) ? feed.classes : [];
         setStudentClasses(list);
+        setStudentAssignments(Array.isArray(feed?.assignments) ? feed.assignments : []);
+        setStudentSubmissions(Array.isArray(feed?.submissions) ? feed.submissions : []);
+        setStudentExamSessions(Array.isArray(feed?.examSessions) ? feed.examSessions : []);
         setSelectedClassId((prev) => {
           if (prev && list.some((c) => c.id === prev)) return prev;
           return list[0]?.id || '';
@@ -383,6 +398,37 @@ export default function StudyRoomScreen({ navigation, route }) {
 
   const activeClsLiveSession = activeCls ? liveSessionsByClass.get(String(activeCls.id)) || null : null;
   const anyLiveActive = liveSessionsByClass.size > 0 || activeLiveList.length > 0;
+  const activeClassAssignments = useMemo(() => {
+    if (!activeCls) return [];
+    return studentAssignments.filter((a) => String(a.class_id) === String(activeCls.id));
+  }, [activeCls, studentAssignments]);
+  const submissionByAssignmentId = useMemo(
+    () => new Map(studentSubmissions.map((s) => [String(s.assignment_id), s])),
+    [studentSubmissions]
+  );
+  const examSessionByAssignmentId = useMemo(
+    () => new Map(studentExamSessions.map((s) => [String(s.assignment_id), s])),
+    [studentExamSessions]
+  );
+  const pendingClassTaskCount = useMemo(
+    () =>
+      activeClassAssignments.filter((a) => !submissionByAssignmentId.has(String(a.id))).length,
+    [activeClassAssignments, submissionByAssignmentId]
+  );
+
+  const openClassAssignment = useCallback(
+    (asg) => {
+      if (!asg) return;
+      triggerHaptic('light');
+      navigation?.navigate?.('ClassExam', {
+        assignment: asg,
+        studentId: myUserId,
+        studentName: user.name || 'Siswa EkoPuncak',
+        className: activeCls?.name || asg.class_name || 'Kelas Ekonomi',
+      });
+    },
+    [activeCls?.name, myUserId, navigation, user.name]
+  );
 
   const handleClassLockSynced = useCallback((classIdTarget, locked) => {
     setStudentClasses((prev) =>
@@ -776,12 +822,17 @@ export default function StudyRoomScreen({ navigation, route }) {
               </ScrollView>
             ) : null}
 
-            {/* 3 Sub-tab: Diskusi Kelas | Pesan Privat | Kelas Live */}
+            {/* 4 Sub-tab: Diskusi | Tugas | Privat | Live */}
             <View style={[styles.subTabBar, { backgroundColor: theme.bgSoft }]}>
               {[
-                { id: 'chat', label: 'Diskusi Kelas', icon: 'chatbubbles-outline' },
-                { id: 'private', label: 'Pesan Privat', icon: 'chatbubble-ellipses-outline' },
-                { id: 'live', label: 'Kelas Live', icon: 'videocam-outline', dot: anyLiveActive },
+                { id: 'chat', label: 'Diskusi', icon: 'chatbubbles-outline' },
+                {
+                  id: 'tasks',
+                  label: pendingClassTaskCount > 0 ? `Tugas (${pendingClassTaskCount})` : 'Tugas',
+                  icon: 'clipboard-outline',
+                },
+                { id: 'private', label: 'Privat', icon: 'chatbubble-ellipses-outline' },
+                { id: 'live', label: 'Live', icon: 'videocam-outline', dot: anyLiveActive },
               ].map((tabItem) => {
                 const act = classDetailTab === tabItem.id;
                 return (
@@ -796,7 +847,7 @@ export default function StudyRoomScreen({ navigation, route }) {
                     <Ionicons
                       name={tabItem.icon}
                       size={14}
-                      color={act ? '#059669' : theme.muted}
+                      color={act ? theme.accent : theme.muted}
                     />
                     <Text
                       style={[styles.subTabTxt, { color: act ? theme.text : theme.muted }]}
@@ -941,6 +992,151 @@ export default function StudyRoomScreen({ navigation, route }) {
               onLockChanged={(locked) => handleClassLockSynced(activeCls.id, locked)}
             />
           </View>
+        ) : classDetailTab === 'tasks' ? (
+          /* Mode Tugas & Ujian Kelas (mendukung Mode Ujian Aman native FLAG_SECURE) */
+          <ScrollView
+            contentContainerStyle={[styles.scroll, roomCenterStyle, { paddingBottom: bottomPad }]}
+            refreshControl={
+              <RefreshControl
+                refreshing={refreshingClasses}
+                onRefresh={() => loadStudentClassesAndLive(true)}
+                tintColor={theme.accent}
+              />
+            }
+          >
+            {activeClassAssignments.length === 0 ? (
+              <AppCard padding="comfortable">
+                <EmptyState
+                  compact
+                  icon="clipboard-outline"
+                  title="Belum ada tugas di kelas ini"
+                  description="Tugas atau ujian dari guru Ekonomimu akan muncul otomatis di sini."
+                />
+              </AppCard>
+            ) : (
+              activeClassAssignments.map((asg) => {
+                const sub = submissionByAssignmentId.get(String(asg.id)) || null;
+                const sess = examSessionByAssignmentId.get(String(asg.id)) || null;
+                const egCfg = normalizeExamGuardConfig(asg);
+                const integrity = summarizeSessionIntegrity(sess, asg, sub);
+                const isSubmittedGuarded =
+                  egCfg.enabled && (Boolean(sub) || sess?.status === 'submitted' || sess?.status === 'auto_submitted');
+                const scoreNum = sub ? Math.round(Number(sub.score) || 0) : null;
+                const passed = scoreNum !== null && scoreNum >= Number(asg.kktp_score ?? 80);
+
+                return (
+                  <AppCard key={asg.id} padding="comfortable" style={{ gap: spacing.sm }}>
+                    <View style={styles.taskBadgeRow}>
+                      {egCfg.enabled ? (
+                        <View
+                          style={[
+                            styles.taskPill,
+                            { backgroundColor: theme.successSoft, borderColor: theme.successBorder },
+                          ]}
+                        >
+                          <Ionicons name="shield-checkmark" size={12} color={theme.success} />
+                          <Text style={[styles.taskPillTxt, { color: theme.success }]}>Mode Ujian Aman</Text>
+                        </View>
+                      ) : (
+                        <View
+                          style={[
+                            styles.taskPill,
+                            { backgroundColor: theme.bgSoft, borderColor: theme.border },
+                          ]}
+                        >
+                          <Text style={[styles.taskPillTxt, { color: theme.textSecondary }]}>Tugas Reguler</Text>
+                        </View>
+                      )}
+                      {egCfg.enabled && egCfg.requireApp ? (
+                        <View
+                          style={[
+                            styles.taskPill,
+                            { backgroundColor: theme.infoSoft, borderColor: theme.infoBorder },
+                          ]}
+                        >
+                          <Ionicons name="phone-portrait-outline" size={12} color={theme.o2SkyText} />
+                          <Text style={[styles.taskPillTxt, { color: theme.o2SkyText }]}>Wajib Aplikasi</Text>
+                        </View>
+                      ) : null}
+                      {integrity.isLocked ? (
+                        <View
+                          style={[
+                            styles.taskPill,
+                            { backgroundColor: theme.dangerSoft, borderColor: theme.dangerBorder },
+                          ]}
+                        >
+                          <Ionicons name="lock-closed" size={12} color={theme.danger} />
+                          <Text style={[styles.taskPillTxt, { color: theme.danger }]}>{integrity.label}</Text>
+                        </View>
+                      ) : scoreNum !== null ? (
+                        <View
+                          style={[
+                            styles.taskPill,
+                            {
+                              backgroundColor: passed ? theme.successSoft : theme.warningSoft,
+                              borderColor: passed ? theme.successBorder : theme.warningBorder,
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.taskPillTxt,
+                              { color: passed ? theme.success : theme.warning },
+                            ]}
+                          >
+                            Skor {scoreNum} · {passed ? 'Tuntas' : 'Belum KKTP'}
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
+
+                    <Text style={[typography.h3, { color: theme.text }]}>{asg.title}</Text>
+                    {asg.description ? (
+                      <Text style={[typography.bodySmall, { color: theme.textSecondary }]} numberOfLines={2}>
+                        {asg.description}
+                      </Text>
+                    ) : null}
+                    <Text style={[typography.caption, { color: theme.muted }]}>
+                      Durasi {asg.duration_minutes || 45} menit · KKTP {asg.kktp_score ?? 80}
+                      {egCfg.enabled ? ` · Toleransi keluar ${egCfg.maxViolations}x` : ''}
+                    </Text>
+
+                    <View style={{ marginTop: spacing.xs }}>
+                      {isSubmittedGuarded ? (
+                        <AppButton
+                          title={`Sudah Dikumpulkan · Skor ${scoreNum ?? '-'}`}
+                          variant="secondary"
+                          leftIcon="checkmark-circle-outline"
+                          disabled
+                          fullWidth
+                        />
+                      ) : (
+                        <AppButton
+                          title={
+                            integrity.isLocked
+                              ? 'Cek Status Buka Kunci'
+                              : egCfg.enabled
+                                ? (sess ? 'Lanjutkan Ujian Aman' : 'Mulai Ujian Aman')
+                                : (sub ? 'Kerjakan Ulang Tugas' : 'Kerjakan Tugas')
+                          }
+                          variant={integrity.isLocked ? 'danger' : 'primary'}
+                          leftIcon={
+                            integrity.isLocked
+                              ? 'key-outline'
+                              : egCfg.enabled
+                                ? 'shield-checkmark-outline'
+                                : 'create-outline'
+                          }
+                          fullWidth
+                          onPress={() => openClassAssignment(asg)}
+                        />
+                      )}
+                    </View>
+                  </AppCard>
+                );
+              })
+            )}
+          </ScrollView>
         ) : (
           /* Mode Kelas Live */
           <ScrollView
@@ -1441,5 +1637,24 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.border,
     alignItems: 'center',
+  },
+  taskBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  taskPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+  },
+  taskPillTxt: {
+    fontSize: 11,
+    fontWeight: '800',
   },
 });

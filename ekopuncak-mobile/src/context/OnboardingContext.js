@@ -201,6 +201,8 @@ export function OnboardingProvider({ children }) {
     [blockingModalsMap]
   );
 
+  const examGuardActive = Boolean(blockingModalsMap.exam_guard_active);
+
   const registerSpotlightTarget = useCallback((targetId, nodeRef) => {
     const key = String(targetId || '').trim();
     if (!key || !nodeRef) return;
@@ -248,6 +250,13 @@ export function OnboardingProvider({ children }) {
       return { ...prev, [cleanKey]: nextBool };
     });
   }, []);
+
+  const setExamGuardActive = useCallback(
+    (active) => {
+      setBlockingModal('exam_guard_active', Boolean(active));
+    },
+    [setBlockingModal]
+  );
 
   useEffect(() => {
     let mounted = true;
@@ -1153,6 +1162,8 @@ export function OnboardingProvider({ children }) {
       setNavigationRef,
       setDashboardFocused,
       setBlockingModal,
+      examGuardActive,
+      setExamGuardActive,
       // Portal Guru
       teacherReady,
       teacherAutoSkipped,
@@ -1182,6 +1193,7 @@ export function OnboardingProvider({ children }) {
       dismissMissionCard,
       dismissSetupModal,
       dismissTeacherCard,
+      examGuardActive,
       getDashboardScroll,
       getSpotlightTarget,
       guideModalOpen,
@@ -1200,6 +1212,7 @@ export function OnboardingProvider({ children }) {
       restoreTeacherCard,
       setBlockingModal,
       setDashboardFocused,
+      setExamGuardActive,
       setNavigationRef,
       setupModalOpen,
       shareTeacherInvite,
