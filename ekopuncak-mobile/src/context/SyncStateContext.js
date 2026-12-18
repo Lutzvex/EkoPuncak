@@ -4183,7 +4183,7 @@ export function SyncStateProvider({ children }) {
             rating: intRating,
             message: cleanMsg,
             platform: 'mobile',
-            appVersion: '1.5.7',
+            appVersion: '1.5.8',
             currentView: String(currentView || 'settings').slice(0, 80),
           }),
         });

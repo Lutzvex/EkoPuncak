@@ -775,7 +775,7 @@ export default function ProfileScreen({ navigation }) {
               noTranslate
               style={[typography.caption, { color: theme.muted, textAlign: 'center', marginTop: 2 }]}
             >
-              EkoPuncak Mobile v1.5.7
+              EkoPuncak Mobile v1.5.8
             </T>
           </View>
         </View>

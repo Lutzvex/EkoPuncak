@@ -1227,7 +1227,7 @@ function registerSplashIpcHandlers() {
 }
 
 function runPreviewUpdaterSimulation() {
-  const previewVersion = '1.5.7';
+  const previewVersion = '1.5.8';
   const showManualFallback = process.argv.includes(PREVIEW_UPDATER_MANUAL_FLAG);
 
   sendUpdaterStatus({
