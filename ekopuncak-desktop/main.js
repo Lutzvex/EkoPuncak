@@ -778,11 +778,16 @@ function createMainWindow(opts = {}) {
     }
   });
 
-  // Reset penghitung recovery setiap kali halaman normal berhasil dimuat
+  // Reset penghitung recovery setiap kali halaman normal berhasil dimuat, dan flush deep-link OAuth tertunda di login.html
   win.webContents.on('did-finish-load', () => {
     const currentUrl = String(win.webContents.getURL() || '');
     if (currentUrl.startsWith(APP_ORIGIN) && !isRecoveryUrl(currentUrl)) {
       consecutiveRecoveryLoads = 0;
+    }
+    if (pendingAuthCallbackUrl && /^app:\/\/ekopuncak\/login(?:\.html)?(?:[?#]|$)/i.test(currentUrl)) {
+      try {
+        win.webContents.send(AUTH_CALLBACK_IPC_CHANNEL, pendingAuthCallbackUrl);
+      } catch (e) {}
     }
   });
 

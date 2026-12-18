@@ -65,7 +65,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     }
   };
 
-  const purgeUserScopedStorage = ({ clearSupabaseAuth = false } = {}) => {
+  const purgeUserScopedStorage = ({ clearSupabaseAuth = false, preserveDesktopDraft = false } = {}) => {
     cancelPendingSync();
     lastPushedDigest = '';
     lastPushedDigestUid = '';
@@ -89,8 +89,10 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         'ekopuncak_chat_sessions_owner',
         'ekopuncak_teacher_portal_local_v1',
         'ekopuncak_lp_hots_demo',
-        'ekopuncak_onboarding_draft',
       ];
+      if (!preserveDesktopDraft) {
+        sharedKeys.push('ekopuncak_onboarding_draft');
+      }
       sharedKeys.forEach((k) => {
         try { localStorage.removeItem(k); } catch (e) {}
       });
@@ -1511,7 +1513,10 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         (prevSess.userId === verifiedUser.id || (prevSess.user && prevSess.user.id === verifiedUser.id))
       );
       if (!samePrevUser) {
-        purgeUserScopedStorage({ clearSupabaseAuth: !clientSessionUpdated });
+        purgeUserScopedStorage({
+          clearSupabaseAuth: !clientSessionUpdated,
+          preserveDesktopDraft: !prevSess,
+        });
         try {
           if (EK.store && typeof EK.store.clearActiveUserState === 'function') {
             EK.store.clearActiveUserState();

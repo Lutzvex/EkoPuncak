@@ -2044,8 +2044,9 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         sessionStorage.removeItem('ekopuncak_spotlight_tour_v2');
         sessionStorage.removeItem('ekopuncak_ob_just_completed_v1');
         localStorage.removeItem('ekopuncak_lp_hots_demo');
-        if (!isDesktopApp) {
+        if (!isDesktopApp || (authMode === 'login' && fromQuery !== 'onboarding')) {
           localStorage.removeItem(DESKTOP_ONBOARDING_DRAFT_KEY);
+          desktopOnboardingDraft = null;
         }
       } catch (e) {}
       saveOAuthIntent({ provider: 'google', role: 'student', mode: authMode });
