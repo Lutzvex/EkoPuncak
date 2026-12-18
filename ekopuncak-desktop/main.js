@@ -6,6 +6,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { app, BrowserWindow, desktopCapturer, dialog, ipcMain, protocol, session, shell } = require('electron');
+const examGuardHelper = require('./exam-guard-desktop');
 
 const APP_SCHEME = 'app';
 const APP_HOST = 'ekopuncak';
@@ -102,6 +103,7 @@ let mainWindow = null;
 let splashWindow = null;
 let mainWindowLaunched = false;
 let splashClosedByUser = false;
+let isAppQuitting = false;
 let isQuittingForUpdate = false;
 let waitingForManualAction = false;
 let latestSplashStatus = null;
@@ -133,6 +135,16 @@ function appendDesktopLog(level, message, meta) {
     const extra = meta !== undefined ? ` ${JSON.stringify(meta)}` : '';
     fs.appendFileSync(logFile, `[${ts}] [${level}] ${message}${extra}\n`, 'utf8');
   } catch (e) {}
+}
+
+const examGuardController = examGuardHelper.createExamGuardController({
+  platform: process.platform,
+  transitionGraceMs: 500,
+  logFn: appendDesktopLog,
+});
+
+function releaseExamGuard(win, reason = 'manual') {
+  return examGuardController.release(win || mainWindow, reason);
 }
 
 function withTimeout(promise, ms) {
@@ -226,9 +238,14 @@ function focusMainWindow() {
   if (!targetWin.isVisible()) targetWin.show();
   if (process.platform === 'win32') {
     try {
-      targetWin.setAlwaysOnTop(true);
-      targetWin.focus();
-      targetWin.setAlwaysOnTop(false);
+      if (examGuardController.isActive()) {
+        targetWin.setAlwaysOnTop(true, 'screen-saver');
+        targetWin.focus();
+      } else {
+        targetWin.setAlwaysOnTop(true);
+        targetWin.focus();
+        targetWin.setAlwaysOnTop(false);
+      }
     } catch (e) {
       targetWin.focus();
     }
@@ -463,6 +480,7 @@ function registerAuthIpcHandlers() {
 
   ipcMain.handle('ekopuncak:recover-app', async (_event, opts = {}) => {
     try {
+      releaseExamGuard(mainWindow, 'recover_app');
       await clearDesktopCaches({ includeHttpAndCodeCache: true });
       consecutiveRecoveryLoads = 0;
       const target = opts && opts.target === 'app' ? START_URL : LOGIN_URL;
@@ -477,6 +495,44 @@ function registerAuthIpcHandlers() {
     } catch (err) {
       return { ok: false, error: (err && err.message) || 'Gagal memulihkan cache aplikasi.' };
     }
+  });
+}
+
+function registerExamGuardIpcHandlers() {
+  ipcMain.handle('exam-guard:set', (event, rawPayload) => {
+    if (!examGuardHelper.isTrustedExamGuardSender(event, mainWindow, APP_ORIGIN)) {
+      appendDesktopLog('WARN', 'Menolak IPC exam-guard:set dari sender/origin tidak tepercaya');
+      return {
+        ok: false,
+        active: examGuardController.isActive(),
+        contentProtectionActive: examGuardController.isContentProtectionActive(),
+        platform: process.platform,
+        error: 'Akses IPC Exam Guard ditolak.',
+      };
+    }
+
+    const enabled = typeof rawPayload === 'boolean'
+      ? rawPayload
+      : Boolean(rawPayload && typeof rawPayload === 'object' && rawPayload.enabled);
+    const options = rawPayload && typeof rawPayload === 'object' ? rawPayload : {};
+
+    if (enabled) {
+      return examGuardController.enable(mainWindow, options);
+    }
+    return releaseExamGuard(mainWindow, 'ipc_disable');
+  });
+
+  ipcMain.handle('exam-guard:status', (event) => {
+    if (!examGuardHelper.isTrustedExamGuardSender(event, mainWindow, APP_ORIGIN)) {
+      return {
+        ok: false,
+        active: false,
+        contentProtectionActive: false,
+        platform: process.platform,
+        error: 'Akses IPC Exam Guard ditolak.',
+      };
+    }
+    return examGuardController.getStatus();
   });
 }
 
@@ -749,7 +805,11 @@ function createMainWindow(opts = {}) {
   win.once('ready-to-show', revealMainWindow);
 
   // Link eksternal & rapat live (target="_blank" atau window.open ke https://) dibuka di browser bawaan OS
+  // Saat Mode Ujian Aman aktif, tolak seluruh pembukaan jendela baru.
   win.webContents.setWindowOpenHandler(({ url }) => {
+    if (examGuardController.isActive()) {
+      return { action: 'deny' };
+    }
     const validMeetingUrl = validateAllowedMeetingUrl(url);
     if (validMeetingUrl) {
       shell.openExternal(validMeetingUrl).catch(() => {});
@@ -766,7 +826,33 @@ function createMainWindow(opts = {}) {
     return { action: 'deny' };
   });
 
+  // Blokir shortcut berisiko (F11, F12, F5, Alt+F4, Cmd+Q, Ctrl/Cmd+C/V/X/A/R/P/N/W, PrintScreen, dll.) saat Exam Guard aktif
+  win.webContents.on('before-input-event', (event, input) => {
+    const verdict = examGuardHelper.shouldBlockInputEvent(input, {
+      active: examGuardController.isActive(),
+      platform: process.platform,
+    });
+    if (verdict.block) {
+      event.preventDefault();
+    }
+  });
+
+  // Blokir menu klik kanan bawaan saat Exam Guard aktif
+  win.webContents.on('context-menu', (event) => {
+    if (examGuardController.isActive()) {
+      event.preventDefault();
+    }
+  });
+
   win.webContents.on('will-navigate', (event, targetUrl) => {
+    if (examGuardController.isActive()) {
+      if (examGuardHelper.isAuthOrRecoveryNavigationUrl(targetUrl, APP_ORIGIN)) {
+        releaseExamGuard(win, 'auth_navigation');
+        return;
+      }
+      event.preventDefault();
+      return;
+    }
     if (isValidAuthCallbackUrl(targetUrl)) {
       event.preventDefault();
       handleIncomingAuthCallback(targetUrl);
@@ -775,6 +861,12 @@ function createMainWindow(opts = {}) {
     if (isExternalHttpUrl(targetUrl)) {
       event.preventDefault();
       shell.openExternal(targetUrl).catch(() => {});
+    }
+  });
+
+  win.webContents.on('did-navigate', (_event, targetUrl) => {
+    if (examGuardController.isActive() && examGuardHelper.isAuthOrRecoveryNavigationUrl(targetUrl, APP_ORIGIN)) {
+      releaseExamGuard(win, 'auth_navigation');
     }
   });
 
@@ -805,6 +897,7 @@ function createMainWindow(opts = {}) {
 
   // Tangani renderer crash secara terkendali tanpa auto-relaunch loop
   win.webContents.on('render-process-gone', (_event, details) => {
+    releaseExamGuard(win, 'render_process_gone');
     const reason = (details && details.reason) || 'crashed';
     const exitCode = details && details.exitCode;
     appendDesktopLog('ERROR', 'render-process-gone', { reason, exitCode });
@@ -851,7 +944,35 @@ function createMainWindow(opts = {}) {
     }
   });
 
+  // Tangani upaya tutup jendela & pelacakan fokus saat Mode Ujian Aman aktif (tanpa menahan shutdown OS)
+  win.on('close', (event) => {
+    if (!examGuardController.isActive()) return;
+    if (!isAppQuitting && !isQuittingForUpdate) {
+      event.preventDefault();
+      examGuardController.emitEvent(win, 'close_attempt');
+      return;
+    }
+    releaseExamGuard(win, 'app_quit');
+  });
+
+  win.on('blur', () => {
+    examGuardController.emitEvent(win, 'window_blur');
+  });
+
+  win.on('minimize', () => {
+    examGuardController.emitEvent(win, 'window_minimize');
+  });
+
+  win.on('leave-full-screen', () => {
+    examGuardController.emitEvent(win, 'leave_fullscreen');
+  });
+
+  win.on('leave-html-full-screen', () => {
+    examGuardController.emitEvent(win, 'leave_fullscreen');
+  });
+
   win.on('closed', () => {
+    releaseExamGuard(win, 'window_closed');
     if (showFallbackTimer) {
       clearTimeout(showFallbackTimer);
       showFallbackTimer = null;
@@ -1534,13 +1655,21 @@ function setupMediaAndScreenPermissions() {
   if (!ses) return;
 
   // Batasi izin mic, kamera, dan screen share khusus ke origin app://ekopuncak
+  // Saat Mode Ujian Aman aktif, blokir display-capture agar layar ujian tidak bisa direkam.
   ses.setPermissionRequestHandler((webContents, permission, callback, details) => {
+    if (examGuardController.isActive() && permission === 'display-capture') {
+      callback(false);
+      return;
+    }
     const reqUrl = (details && details.requestingUrl) || (webContents && webContents.getURL()) || '';
     const allowed = ALLOWED_MEDIA_PERMISSIONS.has(permission) && isTrustedDesktopAppOrigin(reqUrl);
     callback(allowed);
   });
 
   ses.setPermissionCheckHandler((webContents, permission, requestingOrigin) => {
+    if (examGuardController.isActive() && permission === 'display-capture') {
+      return false;
+    }
     const originToCheck = requestingOrigin || (webContents && webContents.getURL()) || '';
     return ALLOWED_MEDIA_PERMISSIONS.has(permission) && isTrustedDesktopAppOrigin(originToCheck);
   });
@@ -1548,6 +1677,10 @@ function setupMediaAndScreenPermissions() {
   // Tangani getDisplayMedia() dari app://ekopuncak untuk Share Screen Soluna
   if (typeof ses.setDisplayMediaRequestHandler === 'function') {
     ses.setDisplayMediaRequestHandler((request, callback) => {
+      if (examGuardController.isActive()) {
+        callback({});
+        return;
+      }
       const originUrl =
         (request && request.frame && request.frame.url) ||
         (request && request.securityOrigin) ||
@@ -1618,6 +1751,7 @@ if (!gotSingleInstanceLock) {
     registerDeepLinkProtocol();
     registerAppProtocol();
     registerAuthIpcHandlers();
+    registerExamGuardIpcHandlers();
     setupYoutubeEmbedHeaders();
     setupMediaAndScreenPermissions();
     startupPrepPromise = ensureCleanCacheOnStartup().catch((err) => {
@@ -1634,6 +1768,11 @@ if (!gotSingleInstanceLock) {
         createMainWindow();
       }
     });
+  });
+
+  app.on('before-quit', () => {
+    isAppQuitting = true;
+    releaseExamGuard(mainWindow, 'before_quit');
   });
 
   app.on('window-all-closed', () => {

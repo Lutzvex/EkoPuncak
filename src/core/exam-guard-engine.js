@@ -24,7 +24,10 @@
   const VIOLATION_REASON_LABELS = Object.freeze({
     tab_hidden: 'Berpindah tab atau meminimalkan browser',
     window_blur: 'Jendela ujian kehilangan fokus',
+    window_minimize: 'Meminimalkan jendela ujian',
     fullscreen_exit: 'Keluar dari mode layar penuh',
+    leave_fullscreen: 'Keluar dari mode layar penuh',
+    close_attempt: 'Mencoba menutup jendela ujian',
     app_background: 'Aplikasi berpindah ke latar belakang',
     left_exam_screen: 'Meninggalkan layar ujian',
   });
@@ -52,37 +55,160 @@
     };
   }
 
-  function isDesktopApp(win) {
+  function getDesktopBridge(win) {
     const w = win || (typeof window !== 'undefined' ? window : null);
-    if (!w) return false;
-    return Boolean(
-      w.ekopuncakDesktop ||
-      (w.EKOPUNCAK_DESKTOP && w.EKOPUNCAK_DESKTOP.isDesktop === true)
-    );
+    if (!w) return null;
+    if (w.ekopuncakDesktop && typeof w.ekopuncakDesktop === 'object') {
+      return w.ekopuncakDesktop;
+    }
+    if (w.EKOPUNCAK_DESKTOP && w.EKOPUNCAK_DESKTOP.isDesktop === true) {
+      return w.EKOPUNCAK_DESKTOP;
+    }
+    return null;
+  }
+
+  function isDesktopApp(win) {
+    return Boolean(getDesktopBridge(win));
   }
 
   function getPlatformTag(win) {
     return isDesktopApp(win) ? 'desktop' : 'web';
   }
 
-  function setDesktopExamGuard(active, win) {
-    const w = win || (typeof window !== 'undefined' ? window : null);
-    if (!w) return false;
+  async function setDesktopExamGuard(active, options = {}, win = null) {
+    const isWindowArg =
+      options &&
+      typeof options === 'object' &&
+      ('ekopuncakDesktop' in options || 'EKOPUNCAK_DESKTOP' in options);
+    const resolvedWin = win || (isWindowArg ? options : null);
+    const resolvedOpts = isWindowArg ? {} : (options && typeof options === 'object' ? options : {});
+    const bridge = getDesktopBridge(resolvedWin);
     const flag = Boolean(active);
-    let invoked = false;
+
+    if (!bridge || typeof bridge.setExamGuard !== 'function') {
+      return { ok: false, active: false, contentProtectionActive: false, platform: 'web' };
+    }
     try {
-      if (w.ekopuncakDesktop && typeof w.ekopuncakDesktop.setExamGuard === 'function') {
-        w.ekopuncakDesktop.setExamGuard(flag);
-        invoked = true;
-      }
-    } catch (e) {}
+      const res = await bridge.setExamGuard(flag, resolvedOpts);
+      if (res && typeof res === 'object') return res;
+      return {
+        ok: true,
+        active: flag,
+        contentProtectionActive: false,
+        platform: String(bridge.platform || 'desktop'),
+      };
+    } catch (e) {
+      return {
+        ok: false,
+        active: false,
+        contentProtectionActive: false,
+        platform: String(bridge.platform || 'desktop'),
+        error: e && e.message ? String(e.message) : 'Gagal mengubah status Exam Guard Desktop.',
+      };
+    }
+  }
+
+  async function getDesktopExamGuardStatus(win = null) {
+    const bridge = getDesktopBridge(win);
+    if (!bridge || typeof bridge.getExamGuardStatus !== 'function') {
+      return { ok: false, active: false, contentProtectionActive: false, platform: 'web' };
+    }
     try {
-      if (!invoked && w.EKOPUNCAK_DESKTOP && typeof w.EKOPUNCAK_DESKTOP.setExamGuard === 'function') {
-        w.EKOPUNCAK_DESKTOP.setExamGuard(flag);
-        invoked = true;
-      }
+      const res = await bridge.getExamGuardStatus();
+      if (res && typeof res === 'object') return res;
     } catch (e) {}
-    return invoked;
+    return { ok: false, active: false, contentProtectionActive: false, platform: String(bridge.platform || 'desktop') };
+  }
+
+  function subscribeDesktopExamGuardEvents(callback, win = null) {
+    if (typeof callback !== 'function') return () => {};
+    const bridge = getDesktopBridge(win);
+    if (!bridge || typeof bridge.onExamGuardEvent !== 'function') return () => {};
+    try {
+      const unsub = bridge.onExamGuardEvent((payload) => {
+        try {
+          callback(payload && typeof payload === 'object' ? payload : { type: String(payload || 'window_blur') });
+        } catch (e) {}
+      });
+      return typeof unsub === 'function' ? unsub : () => {};
+    } catch (e) {
+      return () => {};
+    }
+  }
+
+  function createDesktopExamGuardHandshake(opts = {}) {
+    const violationGuard = opts.violationGuard;
+    const win = opts.win || null;
+    const stabilizeMs = Math.max(0, Number(opts.stabilizeMs ?? 400));
+    const onRawEvent = typeof opts.onRawEvent === 'function' ? opts.onRawEvent : null;
+    const sleepFn = typeof opts.sleepFn === 'function'
+      ? opts.sleepFn
+      : (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const nowFn = typeof opts.nowFn === 'function' ? opts.nowFn : () => Date.now();
+
+    let unsubscribe = null;
+    let disposed = false;
+
+    function ensureSubscribed() {
+      if (unsubscribe || disposed) return;
+      unsubscribe = subscribeDesktopExamGuardEvents((payload) => {
+        if (disposed) return;
+        const type = String((payload && payload.type) || 'window_blur').trim();
+        if (onRawEvent) {
+          try { onRawEvent(payload || { type }); } catch (e) {}
+        }
+        if (
+          violationGuard &&
+          typeof violationGuard.handleSignal === 'function' &&
+          (type === 'window_blur' || type === 'window_minimize' || type === 'leave_fullscreen' || type === 'close_attempt')
+        ) {
+          violationGuard.handleSignal(type, nowFn());
+        }
+      }, win);
+    }
+
+    async function activate(enableOptions = {}) {
+      disposed = false;
+      // Pause guard selama transisi masuk fullscreen Electron agar tidak ada pelanggaran palsu di detik ke-0
+      if (violationGuard && typeof violationGuard.pauseForWarning === 'function') {
+        violationGuard.pauseForWarning();
+      }
+      ensureSubscribed();
+      const res = await setDesktopExamGuard(true, enableOptions, win);
+      if (disposed) {
+        await setDesktopExamGuard(false, {}, win);
+        return { ok: false, aborted: true, active: false, contentProtectionActive: false, platform: res.platform || 'desktop' };
+      }
+      if (stabilizeMs > 0) {
+        await sleepFn(stabilizeMs);
+      }
+      if (disposed) {
+        await setDesktopExamGuard(false, {}, win);
+        return { ok: false, aborted: true, active: false, contentProtectionActive: false, platform: res.platform || 'desktop' };
+      }
+      if (violationGuard && typeof violationGuard.arm === 'function') {
+        violationGuard.arm(nowFn());
+      }
+      return res;
+    }
+
+    function deactivate() {
+      disposed = true;
+      if (violationGuard && typeof violationGuard.disarm === 'function') {
+        violationGuard.disarm();
+      }
+      if (typeof unsubscribe === 'function') {
+        try { unsubscribe(); } catch (e) {}
+      }
+      unsubscribe = null;
+      return setDesktopExamGuard(false, {}, win);
+    }
+
+    return {
+      activate,
+      deactivate,
+      isSubscribed: () => Boolean(unsubscribe),
+    };
   }
 
   // ==========================================================================
@@ -1302,9 +1428,13 @@
     TOLERANCE_PRESETS,
     VIOLATION_REASON_LABELS,
     normalizeConfig,
+    getDesktopBridge,
     isDesktopApp,
     getPlatformTag,
     setDesktopExamGuard,
+    getDesktopExamGuardStatus,
+    subscribeDesktopExamGuardEvents,
+    createDesktopExamGuardHandshake,
     hashSeed32,
     createSeededRng,
     buildDeterministicPermutation,

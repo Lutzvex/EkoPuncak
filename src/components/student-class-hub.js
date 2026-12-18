@@ -390,11 +390,23 @@ window.EK = window.EkoPuncak;
 
     const violationGuard = eg.createViolationGuard({
       cooldownMs: 1500,
-      resumeGraceMs: 800,
+      resumeGraceMs: runningInDesktop ? 500 : 800,
       onViolation: (reason) => {
         handleViolationDetected(reason);
       },
     });
+
+    const desktopHandshake = runningInDesktop && typeof eg.createDesktopExamGuardHandshake === 'function'
+      ? eg.createDesktopExamGuardHandshake({
+          violationGuard,
+          stabilizeMs: 400,
+          onRawEvent: (payload) => {
+            if (payload && payload.type === 'close_attempt' && stage === 'kicked') {
+              u.toast('Selesaikan atau kumpulkan ujian terlebih dahulu sebelum menutup aplikasi.', { type: 'info' });
+            }
+          },
+        })
+      : null;
 
     const m = u.modal({
       size: 'lg',
@@ -495,7 +507,7 @@ window.EK = window.EkoPuncak;
     };
 
     let listenersAttached = false;
-    const attachProtections = () => {
+    const attachDomProtections = () => {
       if (listenersAttached || typeof document === 'undefined') return;
       listenersAttached = true;
       document.body.classList.add('eko-exam-guard-active');
@@ -507,10 +519,12 @@ window.EK = window.EkoPuncak;
       document.addEventListener('keydown', onKeyDown, true);
       document.addEventListener('visibilitychange', onVisibilityChange);
       window.addEventListener('blur', onWindowBlur);
-      document.addEventListener('fullscreenchange', onFullscreenChange);
-      document.addEventListener('webkitfullscreenchange', onFullscreenChange);
+      // Di Desktop Electron, kontrol fullscreen diserahkan penuh ke main.js agar tombol Esc tidak memicu desinkronisasi HTML5 fullscreen
+      if (!runningInDesktop) {
+        document.addEventListener('fullscreenchange', onFullscreenChange);
+        document.addEventListener('webkitfullscreenchange', onFullscreenChange);
+      }
       window.addEventListener('beforeunload', onBeforeUnload);
-      eg.setDesktopExamGuard(true);
     };
 
     const detachProtections = () => {
@@ -524,16 +538,25 @@ window.EK = window.EkoPuncak;
           document.removeEventListener('keydown', onKeyDown, true);
           document.removeEventListener('visibilitychange', onVisibilityChange);
           window.removeEventListener('blur', onWindowBlur);
-          document.removeEventListener('fullscreenchange', onFullscreenChange);
-          document.removeEventListener('webkitfullscreenchange', onFullscreenChange);
+          if (!runningInDesktop) {
+            document.removeEventListener('fullscreenchange', onFullscreenChange);
+            document.removeEventListener('webkitfullscreenchange', onFullscreenChange);
+          }
           window.removeEventListener('beforeunload', onBeforeUnload);
         }
       }
       listenersAttached = false;
       hadEnteredFullscreen = false;
       unmountWatermark();
-      exitFullscreenSafe();
-      eg.setDesktopExamGuard(false);
+      if (runningInDesktop) {
+        if (desktopHandshake) {
+          desktopHandshake.deactivate().catch(() => {});
+        } else {
+          eg.setDesktopExamGuard(false).catch(() => {});
+        }
+      } else {
+        exitFullscreenSafe();
+      }
     };
 
     const stopTimers = () => {
@@ -773,10 +796,13 @@ window.EK = window.EkoPuncak;
     };
 
     const enterOrResumeExamFromGesture = async ({ isResume = false } = {}) => {
-      // Minta fullscreen langsung di dalam handler klik pengguna (graceful bila ditolak / iOS Safari)
-      const fsEntered = await requestFullscreenSafe(document.documentElement);
-      if (fsEntered && getFullscreenElement()) {
-        hadEnteredFullscreen = true;
+      // Di Web browser, minta HTML5 fullscreen langsung di dalam gesture klik.
+      // Di Desktop Electron, lewati HTML5 fullscreen dan serahkan kontrol penuh ke Electron main.js.
+      if (!runningInDesktop) {
+        const fsEntered = await requestFullscreenSafe(document.documentElement);
+        if (fsEntered && getFullscreenElement()) {
+          hadEnteredFullscreen = true;
+        }
       }
 
       stage = 'loading';
@@ -838,16 +864,23 @@ window.EK = window.EkoPuncak;
       canonicalAnswers = { ...localDraft, ...serverDraft, ...canonicalAnswers };
       eg.writeLocalDraft(user.id, assignment.id, canonicalAnswers);
 
-      attachProtections();
+      attachDomProtections();
+
+      if (runningInDesktop && desktopHandshake) {
+        // Aktifkan proteksi OS Electron dan tunggu stabilisasi (~400ms) SEBELUM violationGuard.arm()
+        await desktopHandshake.activate({ assignmentId: assignment.id });
+        if (cleanedUp) return;
+      }
+
       startServerTimer();
       startPeriodicDraftSync();
 
       stage = 'active';
       statusMessage = '';
       render();
-      // Selalu panggil arm() agar sesi yang baru mulai, dilanjutkan dari kicked,
-      // maupun dilanjutkan setelah dibuka kunci oleh guru sama-sama aktif terproteksi.
-      violationGuard.arm();
+      if (!runningInDesktop) {
+        violationGuard.arm();
+      }
     };
 
     const render = () => {

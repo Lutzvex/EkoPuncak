@@ -39,6 +39,7 @@
     "files": [
       "main.js",
       "preload.js",
+      "exam-guard-desktop.js",
       "splash.html",
       "splash-preload.js",
       "welcome.html",
