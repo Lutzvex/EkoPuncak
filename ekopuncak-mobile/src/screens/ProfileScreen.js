@@ -22,6 +22,7 @@ import { T } from '../i18n/LiveTranslatorContext';
 import useResponsive from '../hooks/useResponsive';
 import { useSyncState } from '../context/SyncStateContext';
 import { useTheme } from '../context/ThemeContext';
+import { useOnboarding } from '../context/OnboardingContext';
 import { getLeagueForXP, getLevelInfo, getSeasonTierProgress, LEAGUE_TIERS } from '../theme/colors';
 import { buildRankedLeaderboard } from '../utils/syncLogic';
 import { getCardShadow, MIN_TOUCH_TARGET, radius, spacing, typography } from '../theme/tokens';
@@ -100,6 +101,7 @@ export default function ProfileScreen({ navigation }) {
     showToast,
   } = useTheme();
   const { theme, isDark, reduceMotion } = useUiRuntime();
+  const ob = useOnboarding();
 
   const [refreshing, setRefreshing] = useState(false);
   const [proModalOpen, setProModalOpen] = useState(false);
@@ -380,6 +382,16 @@ export default function ProfileScreen({ navigation }) {
         value: '2×2 · 4×2 · 4×4',
         onPress: () => openSettingsPanel('widget'),
       },
+      {
+        id: 'panduan',
+        icon: 'help-circle-outline',
+        title: 'Panduan & Tur Interaktif',
+        value: `Kelas ${userGrade}`,
+        onPress: () => {
+          triggerHaptic('selection');
+          ob?.openGuideModal?.();
+        },
+      },
     ],
     [
       accessibility?.textSize,
@@ -388,6 +400,7 @@ export default function ProfileScreen({ navigation }) {
       langMeta?.nativeName,
       masteryStats.conqueredCount,
       masteryStats.totalMountains,
+      ob,
       openSettingsPanel,
       reminderTimeLabel,
       setAvatarStudioOpen,

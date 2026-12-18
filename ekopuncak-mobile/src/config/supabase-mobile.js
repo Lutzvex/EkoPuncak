@@ -22,6 +22,8 @@ import {
   needsProfileOnboarding,
   normalizeSchoolName,
   parseAuthCallbackUrl,
+  parseValidGrade,
+  resolveGradeWithFallback,
 } from '../utils/oauth-helpers';
 
 export {
@@ -38,6 +40,8 @@ export {
   needsProfileOnboarding,
   normalizeSchoolName,
   parseAuthCallbackUrl,
+  parseValidGrade,
+  resolveGradeWithFallback,
 };
 
 if (
@@ -483,7 +487,7 @@ export async function completeProfileOnboardingMobile({
   const cleanName = String(fullName || '').replace(/\s+/g, ' ').trim();
   const normalizedSchool = normalizeSchoolName(school);
   const targetRole = role === 'teacher' ? 'teacher' : 'student';
-  const targetGrade = targetRole === 'student' ? Number(grade) : 11;
+  const targetGrade = targetRole === 'student' ? parseValidGrade(grade) : 11;
   const targetDaily = [100, 200, 300, 500].includes(Number(dailyTarget)) ? Number(dailyTarget) : 200;
   const cleanNuptk = nuptk ? String(nuptk).replace(/\D/g, '') : null;
   const cleanNip = nip ? String(nip).replace(/\D/g, '') : null;
@@ -494,7 +498,7 @@ export async function completeProfileOnboardingMobile({
   if (!isValidSchoolName(normalizedSchool) || normalizedSchool.length > 120) {
     return { ok: false, field: 'school', error: 'Masukkan nama sekolah yang valid (minimal 4 karakter).' };
   }
-  if (targetRole === 'student' && ![10, 11, 12].includes(targetGrade)) {
+  if (targetRole === 'student' && !targetGrade) {
     return { ok: false, field: 'grade', error: 'Pilih kelas Ekonomi SMA yang valid (Kelas 10, 11, atau 12).' };
   }
 
@@ -914,7 +918,7 @@ export function buildProfileRow(
     email: String(usr.email || '').trim().toLowerCase(),
     full_name: String(usr.name || 'Pendaki Baru').trim(),
     school: resolvedSchool,
-    grade: Number(usr.kelas || stateObj.grade) || 11,
+    grade: resolveGradeWithFallback([usr.kelas, stateObj?.grade], 11),
     xp_total: xpVal,
     updated_at: new Date().toISOString(),
   };
@@ -1041,7 +1045,7 @@ export function buildUserSyncStateRow(
     email: String(usr.email || '').trim().toLowerCase(),
     full_name: usr.name || 'Pendaki Baru',
     school: cleanUssSchool,
-    grade: Number(unifiedProgress?.grade || usr.kelas || stateObj?.grade) || 11,
+    grade: resolveGradeWithFallback([unifiedProgress?.grade, usr.kelas, stateObj?.grade], 11),
     xp_total: canonicalSync.xp,
     xp_today: canonicalSync.daily_xp,
     streak_days: canonicalSync.streak,
@@ -1129,7 +1133,7 @@ export function buildUserSyncStateRow(
 
 export function buildUserProgressRow(stateObj, unifiedProgress = null) {
   const usr = stateObj?.user || {};
-  const gradeLevel = Number(unifiedProgress?.grade || usr.kelas || stateObj?.grade) || 11;
+  const gradeLevel = resolveGradeWithFallback([unifiedProgress?.grade, usr.kelas, stateObj?.grade], 11);
   return {
     user_id: usr.id,
     grade_level: gradeLevel,

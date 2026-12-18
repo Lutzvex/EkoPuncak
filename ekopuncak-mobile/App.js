@@ -23,7 +23,7 @@ try {
 
 import { SyncStateProvider, useSyncState } from './src/context/SyncStateContext';
 import { ThemeProvider, useTheme } from './src/context/ThemeContext';
-import { OnboardingProvider } from './src/context/OnboardingContext';
+import { OnboardingProvider, useOnboarding } from './src/context/OnboardingContext';
 import { MIN_TOUCH_TARGET, radius, shadows } from './src/theme/tokens';
 import {
   AdaptiveStudentTabBar,
@@ -454,6 +454,7 @@ function RootNavigator() {
     booting,
     state,
     leagueInfo,
+    seasonState,
     avatarStudioOpen,
     setAvatarStudioOpen,
     authSession,
@@ -463,6 +464,7 @@ function RootNavigator() {
     updateProfile,
   } = useSyncState();
   const { theme, languageCode, setThemeMode, syncLanguageFromCloud, updateAccessibility, t } = useTheme();
+  const ob = useOnboarding();
   const [rankUpInfo, setRankUpInfo] = useState(null);
   const [widgetPromptOpen, setWidgetPromptOpen] = useState(false);
   const [navReady, setNavReady] = useState(false);
@@ -473,6 +475,24 @@ function RootNavigator() {
   const prevLeagueRef = useRef(null);
   const widgetPromptCheckedRef = useRef(false);
   const splashHiddenRef = useRef(false);
+
+  useEffect(() => {
+    if (!ob) return undefined;
+    ob.setNavigationRef?.(navigationRef);
+    return () => {
+      ob.setNavigationRef?.(null);
+    };
+  }, [ob]);
+
+  useEffect(() => {
+    const rootBlocked = Boolean(
+      avatarStudioOpen || rankUpInfo || widgetPromptOpen || seasonState?.pendingResetNotice
+    );
+    ob?.setBlockingModal?.('root_modals', rootBlocked);
+    return () => {
+      ob?.setBlockingModal?.('root_modals', false);
+    };
+  }, [avatarStudioOpen, ob, rankUpInfo, seasonState?.pendingResetNotice, widgetPromptOpen]);
 
   // Tangkap deep link Widget Android (cold-start & warm-start) sejak awal sebelum booting selesai
   useEffect(() => {

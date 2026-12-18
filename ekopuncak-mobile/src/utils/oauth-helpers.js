@@ -7,6 +7,8 @@ import {
   isValidStudentGrade,
   needsProfileOnboarding,
   normalizeSchoolName,
+  parseValidGrade,
+  resolveGradeWithFallback,
 } from './profile-onboarding';
 
 export {
@@ -17,6 +19,8 @@ export {
   isValidStudentGrade,
   needsProfileOnboarding,
   normalizeSchoolName,
+  parseValidGrade,
+  resolveGradeWithFallback,
 };
 
 export const GOOGLE_OAUTH_REDIRECT_URL = 'ekopuncak://auth-callback';
@@ -167,7 +171,7 @@ export function evaluateProfileCompleteness({ profile = null, userSyncState = nu
 
   const gradeCandidates = [p?.grade, userSyncState?.grade, meta.grade, meta.grade_level];
   const resolvedGrade =
-    gradeCandidates.map((g) => Number(g)).find((g) => [10, 11, 12].includes(g)) || null;
+    gradeCandidates.map((g) => parseValidGrade(g)).find((g) => g !== null) ?? null;
   const hasValidGrade = resolvedGrade !== null;
 
   const targetCandidates = [

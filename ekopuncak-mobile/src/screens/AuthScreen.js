@@ -29,7 +29,7 @@ import AvatarStudioModal from '../components/AvatarStudioModal';
 import { extractTeacherInitials } from '../components/TeacherAvatar';
 import SchoolPickerModal from '../components/SchoolPickerModal';
 import GoogleAuthButton, { OrDivider } from '../components/GoogleAuthButton';
-import { isValidSchoolName, normalizeSchoolName } from '../utils/profile-onboarding';
+import { isValidSchoolName, normalizeSchoolName, parseValidGrade } from '../utils/profile-onboarding';
 import { ONBOARDING_DRAFT_KEY } from './WelcomeOnboardingScreen';
 import {
   checkTeacherIdentityAvailable,
@@ -115,7 +115,9 @@ export default function AuthScreen({ navigation, route }) {
   const [showRegPass, setShowRegPass] = useState(false);
   const [showRegConfirm, setShowRegConfirm] = useState(false);
   const [regErrorField, setRegErrorField] = useState('');
-  const [regGrade, setRegGrade] = useState(Number(params?.onboarding?.grade) || 11);
+  const [regGrade, setRegGrade] = useState(
+    parseValidGrade(params?.onboarding?.grade ?? params?.onboarding?.selectedTrack) || 11
+  );
   const [regTarget, setRegTarget] = useState(
     Number(params?.onboarding?.dailyXpTarget || params?.onboarding?.dailyTarget) || 200
   );
@@ -165,7 +167,8 @@ export default function AuthScreen({ navigation, route }) {
     }
     if (p.onboarding) {
       setOnboardingData(p.onboarding);
-      if (p.onboarding.grade) setRegGrade(Number(p.onboarding.grade));
+      const parsedObGrade = parseValidGrade(p.onboarding.grade ?? p.onboarding.selectedTrack);
+      if (parsedObGrade) setRegGrade(parsedObGrade);
       const xpT = Number(p.onboarding.dailyXpTarget || p.onboarding.dailyTarget);
       if (xpT) setRegTarget(xpT);
     }
@@ -181,8 +184,9 @@ export default function AuthScreen({ navigation, route }) {
         const parsed = JSON.parse(raw);
         if (!parsed || typeof parsed !== 'object') return;
         setOnboardingData(parsed);
-        if (parsed.grade && [10, 11, 12].includes(Number(parsed.grade))) {
-          setRegGrade(Number(parsed.grade));
+        const parsedDraftGrade = parseValidGrade(parsed.grade ?? parsed.selectedTrack);
+        if (parsedDraftGrade) {
+          setRegGrade(parsedDraftGrade);
         }
         const xpT = Number(parsed.dailyXpTarget || parsed.dailyTarget);
         if (xpT && TARGET_PILLS.includes(xpT)) {

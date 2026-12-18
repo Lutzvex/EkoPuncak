@@ -1184,11 +1184,14 @@ export function AdaptiveGuideModal({ navigationRef }) {
               onPress={() => {
                 ob.replayNewUserTutorial?.();
               }}
-              style={[styles.restoreBtn, { backgroundColor: theme.bgSoft, borderColor: theme.border }]}
+              style={[
+                styles.restoreBtn,
+                { backgroundColor: theme.bgSoft, borderColor: theme.border, minHeight: 48 },
+              ]}
             >
-              <Ionicons name="compass-outline" size={15} color={theme.accent || '#059669'} />
+              <Ionicons name="compass-outline" size={16} color={theme.accent || '#059669'} />
               <Text style={[styles.restoreBtnTxt, { color: theme.text }]} numberOfLines={1}>
-                Ulangi Tutorial
+                Putar Tur Interaktif
               </Text>
             </TouchableOpacity>
             <TouchableOpacity

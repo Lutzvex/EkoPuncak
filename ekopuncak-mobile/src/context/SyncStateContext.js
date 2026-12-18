@@ -21,11 +21,20 @@ import {
   isValidSchoolName,
   needsProfileOnboarding,
   normalizeSchoolName,
+  parseValidGrade,
+  resolveGradeWithFallback,
   signInWithGoogleMobile,
   supabase,
   TABLES,
   translateAuthError,
 } from '../config/supabase-mobile';
+import {
+  buildOnboardingHandoffPayload,
+  hasStudentExistingProgress,
+  normalizeStudentOnboardingState,
+  onboardingHandoffCacheKey,
+  resolveAuthoritativeGrade,
+} from '../utils/spotlight-onboarding';
 import {
   checkTeacherIdentityAvailable,
   classifyTeacherEmail,
@@ -372,7 +381,7 @@ function finalizeProgressDraft(draft, { recordActivity = true } = {}) {
 export function createZeroState(seedUser = {}) {
   const curSeason = getCurrentSeasonInfo();
   const name = seedUser.name || seedUser.fullName || 'Pendaki Baru';
-  const grade = Number(seedUser.kelas || seedUser.grade) || 11;
+  const grade = parseValidGrade(seedUser.kelas ?? seedUser.grade ?? seedUser.grade_level) || 11;
   const img = seedUser.avatarImage || seedUser.avatar_image || '';
   const avCfg = normalizeAvatarConfig({
     name,
@@ -663,6 +672,7 @@ export function SyncStateProvider({ children }) {
   const [serverProfile, setServerProfile] = useState(null);
   const [profileGateStatus, setProfileGateStatus] = useState('idle');
   const [profileError, setProfileError] = useState(null);
+  const [cloudHydrated, setCloudHydrated] = useState(false);
 
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -772,6 +782,7 @@ export function SyncStateProvider({ children }) {
       } catch (e) {}
     }
     hasHydratedRef.current = false;
+    setCloudHydrated(false);
     pendingCloudPushRef.current = false;
     lastSyncedDigestRef.current = '';
     lastPushedDigestRef.current = '';
@@ -1306,6 +1317,7 @@ export function SyncStateProvider({ children }) {
             };
           } else {
             hasHydratedRef.current = true;
+            setCloudHydrated(true);
             const curXp = Number(stateRef.current?.user?.xp) || 0;
             lastSyncMetaRef.current = {
               ok: true,
@@ -1710,7 +1722,14 @@ export function SyncStateProvider({ children }) {
           }
         );
 
-        const mergedGrade = Number(uss?.grade || upRow?.grade_level || profSafe.grade) || base.grade;
+        const mergedGrade = resolveAuthoritativeGrade({
+          profile: profSafe,
+          userSyncState: uss,
+          userProgress: upRow,
+          authUser: authSessionRef.current?.authUser || null,
+          fallbackState: base,
+          defaultGrade: parseValidGrade(base?.user?.kelas ?? base?.grade) || 11,
+        });
         const finalXP = Math.max(mergedCore.xp, cloudSnap.finalXP);
         const finalPhotoUrl = avCfg.type === 'upload' ? avCfg.uploadDataUrl : resolvedAvImg;
         mergedCounters.xpHistory = mergeXpHistory(mergedCounters.xpHistory, mergedCore.xp_history);
@@ -1902,6 +1921,7 @@ export function SyncStateProvider({ children }) {
           }
         }
         hasHydratedRef.current = true;
+        setCloudHydrated(true);
         setSyncOnline(true);
 
         const conqueredCount = Object.values(nextState.mountainExpeditionProgress?.mountains || {}).filter(
@@ -2030,8 +2050,9 @@ export function SyncStateProvider({ children }) {
   );
 
   const getCurrentGrade = useCallback((overrideGrade = null) => {
-    const g = Number(overrideGrade ?? stateRef.current?.user?.kelas ?? stateRef.current?.grade);
-    return [10, 11, 12].includes(g) ? g : 11;
+    return (
+      parseValidGrade(overrideGrade ?? stateRef.current?.user?.kelas ?? stateRef.current?.grade) || 11
+    );
   }, []);
 
   const refreshLeaderboard = useCallback(async (gradeOverride = null) => {
@@ -2187,9 +2208,7 @@ export function SyncStateProvider({ children }) {
     async ({ userId, email, seed = {}, onboardingPrefs = null, deferActivate = false }) => {
       const cleanEmail = String(email || '').trim().toLowerCase();
       const cleanName = String(seed.name || seed.full_name || cleanEmail.split('@')[0] || 'Pendaki Baru').trim();
-      const lockedGrade = [10, 11, 12].includes(Number(seed.grade ?? seed.grade_level))
-        ? Number(seed.grade ?? seed.grade_level)
-        : 11;
+      const lockedGrade = parseValidGrade(seed.grade ?? seed.grade_level) || 11;
       const dailyTarget = Number(seed.dailyTarget ?? seed.daily_target ?? seed.daily_xp_target) || 200;
       const school = isValidSchoolName(seed.school || seed.school_name)
         ? normalizeSchoolName(seed.school || seed.school_name)
@@ -2283,9 +2302,34 @@ export function SyncStateProvider({ children }) {
       /* ATURAN ANTI-TIMPA: tarik data Cloud dulu jika akun sudah punya progres sebelum menulis seed baru */
       const existingHydrated = await hydrateFromCloud(userId, cleanEmail, fresh);
       const finalAccountState = existingHydrated || fresh;
-      await saveLocalState(finalAccountState);
+      const effectiveSignupGrade =
+        parseValidGrade(finalAccountState?.grade ?? finalAccountState?.user?.kelas) || lockedGrade;
+      const syncedFinalAccountState =
+        effectiveSignupGrade !== finalAccountState.grade ||
+        effectiveSignupGrade !== finalAccountState?.user?.kelas
+          ? {
+              ...finalAccountState,
+              grade: effectiveSignupGrade,
+              user: { ...finalAccountState.user, kelas: effectiveSignupGrade },
+            }
+          : finalAccountState;
+      await saveLocalState(syncedFinalAccountState);
       if (hasHydratedRef.current) {
-        await pushStateToCloud(finalAccountState, { allowBeforeHydrate: true });
+        await pushStateToCloud(syncedFinalAccountState, { allowBeforeHydrate: true, force: true });
+      }
+      const handoffKey = onboardingHandoffCacheKey(userId);
+      if (resolvedRole === 'student' && !hasStudentExistingProgress(syncedFinalAccountState)) {
+        const handoffPayload = buildOnboardingHandoffPayload({
+          userId,
+          grade: effectiveSignupGrade,
+          role: 'student',
+          source: 'email_signup',
+        });
+        if (handoffKey && handoffPayload) {
+          AsyncStorage.setItem(handoffKey, JSON.stringify(handoffPayload)).catch(() => {});
+        }
+      } else if (handoffKey) {
+        AsyncStorage.removeItem(handoffKey).catch(() => {});
       }
       try {
         await AsyncStorage.removeItem('@ekopuncak_onboarding_draft');
@@ -2295,19 +2339,44 @@ export function SyncStateProvider({ children }) {
         const nextSess = {
           userId,
           email: cleanEmail,
-          authUser: { id: userId, email: cleanEmail },
+          authUser: {
+            id: userId,
+            email: cleanEmail,
+            user_metadata: {
+              full_name: cleanName,
+              school: school,
+              grade: effectiveSignupGrade,
+              grade_level: effectiveSignupGrade,
+              role: resolvedRole,
+              profile_completed: isProfileCompleted,
+              ...(resolvedRole === 'student'
+                ? {
+                    ekopuncak_onboarding: normalizeStudentOnboardingState({
+                      onboarding_done: true,
+                      grade_level: effectiveSignupGrade,
+                      spotlight_done: false,
+                      mobile_tour_done: false,
+                    }),
+                  }
+                : {}),
+            },
+          },
           providers: ['email'],
           isGoogle: false,
         };
+        hasHydratedRef.current = true;
+        setCloudHydrated(true);
         authSessionRef.current = nextSess;
         setAuthSession(nextSess);
         pendingGoogleProfileRef.current = null;
         setPendingGoogleProfile(null);
         setProfileError(null);
         setProfileGateStatus('complete');
-        stateRef.current = finalAccountState;
-        setState(finalAccountState);
-        const effGrade = Number(finalAccountState?.grade || finalAccountState?.user?.kelas) || lockedGrade;
+        stateRef.current = syncedFinalAccountState;
+        setState(syncedFinalAccountState);
+        const effGrade =
+          parseValidGrade(syncedFinalAccountState?.grade ?? syncedFinalAccountState?.user?.kelas) ||
+          lockedGrade;
         refreshLeaderboard(effGrade);
         refreshLobbyRooms(effGrade);
       };
@@ -2315,7 +2384,7 @@ export function SyncStateProvider({ children }) {
       if (!deferActivate) {
         activate();
       }
-      return { fresh: finalAccountState, activate };
+      return { fresh: syncedFinalAccountState, activate };
     },
     [hydrateFromCloud, loadLocalDevicePrefs, pushStateToCloud, refreshLeaderboard, refreshLobbyRooms, resetInMemoryUserSession, saveLocalState]
   );
@@ -2325,7 +2394,7 @@ export function SyncStateProvider({ children }) {
       const cleanName = String(name || '').trim();
       const cleanEmail = String(email || '').trim().toLowerCase();
       const cleanSchool = normalizeSchoolName(school);
-      const cleanGrade = [10, 11, 12].includes(Number(grade)) ? Number(grade) : 11;
+      const cleanGrade = parseValidGrade(grade) || 11;
       const cleanTarget = Number(dailyTarget) || 200;
       const resolvedRole = role === 'teacher' ? 'teacher' : 'student';
       const cleanNuptkDigits = resolvedRole === 'teacher' ? String(nuptk || '').replace(/\D/g, '') : '';
@@ -2374,6 +2443,16 @@ export function SyncStateProvider({ children }) {
         verification_status: verificationStatus === 'verified' ? 'verified' : 'pending',
         verification_method: verificationMethod || null,
         teacher_asn_type: teacherAsnType || null,
+        ...(resolvedRole === 'student'
+          ? {
+              ekopuncak_onboarding: normalizeStudentOnboardingState({
+                onboarding_done: true,
+                grade_level: cleanGrade,
+                spotlight_done: false,
+                mobile_tour_done: false,
+              }),
+            }
+          : {}),
       };
       if (resolvedRole === 'teacher' && (validNuptk || validNip)) {
         registerLocalIdentity({ nuptk: validNuptk, nip: validNip, email: cleanEmail }).catch(() => {});
@@ -2529,16 +2608,19 @@ export function SyncStateProvider({ children }) {
         const normSeedSchool = normalizeSchoolName(
           effectivePending?.school || meta.school || meta.school_name || ''
         );
+        const parsedOtpGrade = parseValidGrade(
+          effectivePending?.grade ?? meta.grade ?? meta.grade_level
+        );
         const seedCompleted = Boolean(
           effectivePending?.profileCompleted === true ||
           meta.profile_completed === true ||
-          (isValidSchoolName(normSeedSchool) && (resolvedRole === 'teacher' || [10, 11, 12].includes(Number(effectivePending?.grade ?? meta.grade ?? meta.grade_level))))
+          (isValidSchoolName(normSeedSchool) && (resolvedRole === 'teacher' || parsedOtpGrade !== null))
         );
         const seed = {
           name: effectivePending?.name || meta.full_name || cleanEmail.split('@')[0],
           school: normSeedSchool,
           schoolName: normSeedSchool,
-          grade: Number(effectivePending?.grade ?? meta.grade ?? meta.grade_level) || 11,
+          grade: parsedOtpGrade || 11,
           dailyTarget: Number(effectivePending?.dailyTarget ?? meta.daily_target ?? meta.daily_xp_target) || 200,
           role: resolvedRole,
           nuptk: effectivePending?.nuptk || meta.nuptk || '',
@@ -2710,7 +2792,7 @@ export function SyncStateProvider({ children }) {
       const m = authUser?.user_metadata || {};
       const resolvedGrade = dbRole === 'teacher'
         ? 11
-        : ([10, 11, 12].includes(Number(prof?.grade)) ? Number(prof.grade) : 11);
+        : resolveGradeWithFallback([prof?.grade, m.grade, m.grade_level, m.ekopuncak_onboarding?.grade_level], 11);
       const resolvedSchool = normalizeSchoolName(prof?.school || prof?.school_name || m.school || '');
       const pPrefs = prof?.preferences && typeof prof.preferences === 'object' ? prof.preferences : {};
       const resolvedTarget = Number(pPrefs.daily_xp_target || pPrefs.daily_target || m.daily_target || 200) || 200;
@@ -2790,7 +2872,8 @@ export function SyncStateProvider({ children }) {
       setState(baseSeed);
 
       const hydrated = await hydrateFromCloud(uid, cleanEmail, baseSeed);
-      const effectiveGrade = Number(hydrated?.grade || hydrated?.user?.kelas) || resolvedGrade;
+      const effectiveGrade =
+        parseValidGrade(hydrated?.grade ?? hydrated?.user?.kelas) || resolvedGrade;
       refreshLeaderboard(effectiveGrade);
       refreshLobbyRooms(effectiveGrade);
       return { status: 'complete', profile: prof, state: hydrated || baseSeed };
@@ -2982,7 +3065,7 @@ export function SyncStateProvider({ children }) {
       const cleanName = String(name || '').replace(/\s+/g, ' ').trim();
       const normalizedSchool = normalizeSchoolName(school);
       const targetRole = role === 'teacher' ? 'teacher' : 'student';
-      const cleanGrade = targetRole === 'student' ? Number(grade) : 11;
+      const cleanGrade = targetRole === 'student' ? parseValidGrade(grade) : 11;
       const cleanTarget = [100, 200, 300, 500].includes(Number(dailyTarget)) ? Number(dailyTarget) : 200;
 
       if (cleanName.length < 2 || cleanName.length > 100) {
@@ -2995,7 +3078,7 @@ export function SyncStateProvider({ children }) {
           error: 'Masukkan nama sekolah yang valid (minimal 4 karakter, bukan placeholder seperti "-" atau "Umum").',
         };
       }
-      if (targetRole === 'student' && ![10, 11, 12].includes(cleanGrade)) {
+      if (targetRole === 'student' && !cleanGrade) {
         return { ok: false, field: 'grade', error: 'Pilih salah satu kelas (Kelas 10, Kelas 11, atau Kelas 12).' };
       }
 
@@ -3057,7 +3140,7 @@ export function SyncStateProvider({ children }) {
       const finalName = String(savedRow.full_name || cleanName).trim();
       const finalSchool = normalizeSchoolName(savedRow.school || normalizedSchool);
       const finalGrade = finalRole === 'student'
-        ? ([10, 11, 12].includes(Number(savedRow.grade)) ? Number(savedRow.grade) : cleanGrade)
+        ? (parseValidGrade(savedRow.grade) ?? cleanGrade ?? 11)
         : 11;
       const finalVerStatus = savedRow.verification_status === 'verified' ? 'verified' : 'pending';
       const finalVerMethod = savedRow.verification_method || null;
@@ -3092,35 +3175,66 @@ export function SyncStateProvider({ children }) {
           }
         : null;
 
+      const existingMetaOb =
+        authUser?.user_metadata?.ekopuncak_onboarding &&
+        typeof authUser.user_metadata.ekopuncak_onboarding === 'object'
+          ? normalizeStudentOnboardingState(authUser.user_metadata.ekopuncak_onboarding)
+          : null;
+      const nextStudentOb =
+        finalRole === 'student'
+          ? normalizeStudentOnboardingState({
+              ...(existingMetaOb || {}),
+              onboarding_done: true,
+              grade_level: finalGrade,
+              spotlight_done: Boolean(existingMetaOb?.spotlight_done || existingMetaOb?.mobile_tour_done),
+              mobile_tour_done: Boolean(existingMetaOb?.spotlight_done || existingMetaOb?.mobile_tour_done),
+            })
+          : null;
+
+      const nextUserMetaPayload = {
+        full_name: finalName,
+        school: finalSchool,
+        school_name: finalSchool,
+        grade: finalGrade,
+        grade_level: finalGrade,
+        daily_target: cleanTarget,
+        daily_xp_target: cleanTarget,
+        profile_completed: true,
+        avatar_url: googleAvatarUrl || '',
+        avatar_type: normAv.type,
+        avatar_initials: normAv.initials,
+        avatar_color: normAv.initialColor,
+        avatar_config: compactAvatarCfg(normAv),
+        onboarding_prefs: normalizedOb,
+        role: finalRole,
+        ...(nextStudentOb ? { ekopuncak_onboarding: nextStudentOb } : {}),
+        ...(finalRole === 'teacher'
+          ? {
+              nuptk: finalNuptk || null,
+              nip: finalNip || null,
+              teacher_asn_type: finalAsnType,
+              verification_status: finalVerStatus,
+              verification_method: finalVerMethod,
+            }
+          : {}),
+      };
+
+      let refreshedAuthUser = authUser;
       try {
-        await supabase.auth.updateUser({
-          data: {
-            full_name: finalName,
-            school: finalSchool,
-            school_name: finalSchool,
-            grade: finalGrade,
-            grade_level: finalGrade,
-            daily_target: cleanTarget,
-            daily_xp_target: cleanTarget,
-            profile_completed: true,
-            avatar_url: googleAvatarUrl || '',
-            avatar_type: normAv.type,
-            avatar_initials: normAv.initials,
-            avatar_color: normAv.initialColor,
-            avatar_config: compactAvatarCfg(normAv),
-            onboarding_prefs: normalizedOb,
-            role: finalRole,
-            ...(finalRole === 'teacher'
-              ? {
-                  nuptk: finalNuptk || null,
-                  nip: finalNip || null,
-                  teacher_asn_type: finalAsnType,
-                  verification_status: finalVerStatus,
-                  verification_method: finalVerMethod,
-                }
-              : {}),
-          },
+        const updRes = await supabase.auth.updateUser({
+          data: nextUserMetaPayload,
         });
+        if (updRes?.data?.user) {
+          refreshedAuthUser = updRes.data.user;
+        } else if (authUser) {
+          refreshedAuthUser = {
+            ...authUser,
+            user_metadata: {
+              ...(authUser.user_metadata || {}),
+              ...nextUserMetaPayload,
+            },
+          };
+        }
       } catch (e) {
         devWarn('[EkoPuncak Mobile Onboarding] updateUser warning:', e?.message || e);
       }
@@ -3210,7 +3324,27 @@ export function SyncStateProvider({ children }) {
           }
         : fresh;
 
-      await pushStateToCloud(finalAccountState, { allowBeforeHydrate: true }).catch(() => {});
+      await pushStateToCloud(finalAccountState, { allowBeforeHydrate: true, force: true }).catch(() => {});
+
+      const handoffKey = onboardingHandoffCacheKey(userId);
+      if (
+        finalRole === 'student' &&
+        !hasStudentExistingProgress(finalAccountState) &&
+        !nextStudentOb?.spotlight_done &&
+        !nextStudentOb?.mobile_tour_done
+      ) {
+        const handoffPayload = buildOnboardingHandoffPayload({
+          userId,
+          grade: finalGrade,
+          role: 'student',
+          source: 'complete_profile',
+        });
+        if (handoffKey && handoffPayload) {
+          await AsyncStorage.setItem(handoffKey, JSON.stringify(handoffPayload)).catch(() => {});
+        }
+      } else if (handoffKey) {
+        await AsyncStorage.removeItem(handoffKey).catch(() => {});
+      }
 
       const existingChats = await readIsolatedUserChatsAsync(userId);
       if (Array.isArray(existingChats) && existingChats.length) {
@@ -3232,10 +3366,21 @@ export function SyncStateProvider({ children }) {
         await AsyncStorage.removeItem('@ekopuncak_onboarding_draft');
       } catch (e) {}
 
+      if (refreshedAuthUser) {
+        const nextSess = {
+          ...(authSessionRef.current || {}),
+          userId,
+          email: cleanEmail,
+          authUser: refreshedAuthUser,
+        };
+        authSessionRef.current = nextSess;
+        setAuthSession(nextSess);
+      }
       hasHydratedRef.current = true;
+      setCloudHydrated(true);
       lastSyncedDigestRef.current = computeProgressDigest(finalAccountState);
       await saveLocalState(finalAccountState);
-      setServerProfile({ ...savedRow, profile_completed: true });
+      setServerProfile({ ...savedRow, grade: finalGrade, profile_completed: true });
       pendingGoogleProfileRef.current = null;
       setPendingGoogleProfile(null);
       setProfileError(null);
@@ -3255,6 +3400,7 @@ export function SyncStateProvider({ children }) {
   );
 
   const cancelPendingGoogleProfile = useCallback(async () => {
+    const prevUid = pendingGoogleProfileRef.current?.userId || authSessionRef.current?.userId || '';
     authSessionRef.current = null;
     setAuthSession(null);
     setServerProfile(null);
@@ -3265,6 +3411,16 @@ export function SyncStateProvider({ children }) {
     resetInMemoryUserSession();
     try {
       await supabase.auth.signOut();
+    } catch (e) {}
+    try {
+      const transientKeys = [
+        '@ekopuncak_onboarding_draft',
+        '@ekopuncak_pending_otp_signup_v1',
+        prevUid ? onboardingHandoffCacheKey(prevUid) : '',
+      ].filter(Boolean);
+      if (transientKeys.length) {
+        await AsyncStorage.multiRemove(transientKeys);
+      }
     } catch (e) {}
   }, [resetInMemoryUserSession]);
 
@@ -3282,9 +3438,19 @@ export function SyncStateProvider({ children }) {
       await supabase.auth.signOut();
     } catch (e) {}
     /* Hapus slot global legacy & cache sesi sementara; cache per-user terisolasi aman per user.id */
-    const keysToRemove = [STATE_KEY, CHAT_KEY, '@ekopuncak_teacher_portal_cache_v1'];
+    const keysToRemove = [
+      STATE_KEY,
+      CHAT_KEY,
+      '@ekopuncak_teacher_portal_cache_v1',
+      '@ekopuncak_onboarding_draft',
+      '@ekopuncak_pending_otp_signup_v1',
+    ];
     if (prevUid) {
-      keysToRemove.push(getLegacyUserStateKey(prevUid), getLegacyUserChatKey(prevUid));
+      keysToRemove.push(
+        getLegacyUserStateKey(prevUid),
+        getLegacyUserChatKey(prevUid),
+        onboardingHandoffCacheKey(prevUid)
+      );
     }
     try {
       await AsyncStorage.multiRemove(keysToRemove.filter(Boolean));
@@ -3327,7 +3493,7 @@ export function SyncStateProvider({ children }) {
     (patch = {}) => {
       updateState(
         (prev) => {
-          const lockedGrade = Number(prev.user?.kelas || prev.grade) || 11;
+          const lockedGrade = parseValidGrade(prev.user?.kelas ?? prev.grade) || 11;
           const safePatch = { ...patch };
           delete safePatch.kelas;
           delete safePatch.grade;
@@ -3371,15 +3537,26 @@ export function SyncStateProvider({ children }) {
   /* Satu-satunya fungsi resmi untuk "Ubah Tingkat Kelas / Naik Kelas" dari Pengaturan */
   const changeUserGrade = useCallback(
     async (nextGrade) => {
-      const g = Number(nextGrade);
-      if (![10, 11, 12].includes(g)) return { ok: false, error: 'Tingkat kelas tidak valid.' };
+      const g = parseValidGrade(nextGrade);
+      if (!g) return { ok: false, error: 'Tingkat kelas tidak valid.' };
       const cur = stateRef.current;
       if (!cur) return { ok: false, error: 'Sesi pengguna tidak ditemukan.' };
       const nextChId = g === 10 ? 'k10-1' : g === 11 ? 'k11-1' : 'k12-1';
+      const nowIso = new Date().toISOString();
+      const nextPrefs =
+        cur.prefs && typeof cur.prefs === 'object'
+          ? {
+              ...cur.prefs,
+              ...(cur.prefs.onboarding && typeof cur.prefs.onboarding === 'object'
+                ? { onboarding: { ...cur.prefs.onboarding, grade: g } }
+                : {}),
+            }
+          : cur.prefs;
       const nextState = {
         ...cur,
         grade: g,
         activeChapterId: nextChId,
+        prefs: nextPrefs,
         user: {
           ...cur.user,
           kelas: g,
@@ -3387,11 +3564,54 @@ export function SyncStateProvider({ children }) {
       };
       setState(nextState);
       stateRef.current = nextState;
+      setServerProfile((prev) => (prev ? { ...prev, grade: g, updated_at: nowIso } : prev));
       setActiveRoom(null);
       setRooms([]);
       setLeaderboard([]);
       await saveLocalState(nextState);
-      await pushStateToCloud(nextState);
+      suppressPullRef.current = Date.now() + 3000;
+      await pushStateToCloud(nextState, { force: true });
+
+      const curUid = String(cur.user?.id || '').trim();
+      const isStudent = cur.user?.role !== 'teacher';
+      if (curUid) {
+        try {
+          const { data: sessData } = await supabase.auth.getSession();
+          const authUser = sessData?.session?.user || authSessionRef.current?.authUser || null;
+          if (!authUser?.id || String(authUser.id) === curUid) {
+            const existingOb =
+              authUser?.user_metadata?.ekopuncak_onboarding &&
+              typeof authUser.user_metadata.ekopuncak_onboarding === 'object'
+                ? normalizeStudentOnboardingState(authUser.user_metadata.ekopuncak_onboarding)
+                : null;
+            const metaPatch = {
+              grade: g,
+              grade_level: g,
+              ...(isStudent
+                ? {
+                    ekopuncak_onboarding: normalizeStudentOnboardingState({
+                      ...(existingOb || {}),
+                      onboarding_done: true,
+                      grade_level: g,
+                    }),
+                  }
+                : {}),
+            };
+            const updRes = await supabase.auth.updateUser({ data: metaPatch });
+            if (updRes?.data?.user && authSessionRef.current?.userId === curUid) {
+              const nextSess = {
+                ...authSessionRef.current,
+                authUser: updRes.data.user,
+              };
+              authSessionRef.current = nextSess;
+              setAuthSession(nextSess);
+            }
+          }
+        } catch (e) {
+          devWarn('[EkoPuncak Mobile Grade] Sync user_metadata tertunda:', e?.message || e);
+        }
+      }
+
       refreshLeaderboard(g);
       refreshLobbyRooms(g);
       return { ok: true, grade: g };
@@ -5770,7 +5990,7 @@ export function SyncStateProvider({ children }) {
           }
           if (!prevUid || prevUid !== nextUid) {
             verifyServerProfileForSession(session.user).catch(() => {});
-          } else {
+          } else if (event !== 'USER_UPDATED' || Date.now() >= suppressPullRef.current) {
             hydrateFromCloud(nextUid, session.user.email || '');
           }
         } else if (event === 'SIGNED_OUT') {
@@ -6019,8 +6239,7 @@ export function SyncStateProvider({ children }) {
   }, [state?.user?.id, hydrateFromCloud, pullChatSessionsFromCloud, refreshLeaderboard, refreshLobbyRooms, fetchRoomByCode]);
 
   const userGrade = useMemo(() => {
-    const g = Number(state?.user?.kelas || state?.grade);
-    return [10, 11, 12].includes(g) ? g : 11;
+    return parseValidGrade(state?.user?.kelas) ?? parseValidGrade(state?.grade) ?? 11;
   }, [state?.user?.kelas, state?.grade]);
 
   const seasonInfo = useMemo(
@@ -6059,6 +6278,7 @@ export function SyncStateProvider({ children }) {
 
   const value = {
     booting,
+    cloudHydrated,
     state,
     userGrade,
     syncOnline,

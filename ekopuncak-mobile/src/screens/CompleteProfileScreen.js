@@ -26,6 +26,7 @@ import {
   fetchSchoolSuggestionsMobile,
   isValidSchoolName,
   normalizeSchoolName,
+  parseValidGrade,
 } from '../config/supabase-mobile';
 import { searchSchools } from '../data/indonesia-schools';
 import {
@@ -80,16 +81,22 @@ export default function CompleteProfileScreen() {
   }, [effectiveProfile?.school, effectiveProfile?.school_name]);
 
   const initialGrade = useMemo(() => {
-    const obGrade = Number(pendingGoogleProfile?.onboardingPrefs?.grade);
-    if ([10, 11, 12].includes(obGrade)) return obGrade;
-    if (
-      effectiveProfile?.profile_completed === true &&
-      [10, 11, 12].includes(Number(effectiveProfile?.grade))
-    ) {
-      return Number(effectiveProfile.grade);
+    const obGrade = parseValidGrade(
+      pendingGoogleProfile?.onboardingPrefs?.grade ?? pendingGoogleProfile?.onboardingPrefs?.selectedTrack
+    );
+    if (obGrade !== null) return obGrade;
+    if (effectiveProfile?.profile_completed === true) {
+      const profGrade = parseValidGrade(effectiveProfile?.grade ?? effectiveProfile?.kelas);
+      if (profGrade !== null) return profGrade;
     }
     return null;
-  }, [pendingGoogleProfile?.onboardingPrefs?.grade, effectiveProfile?.grade, effectiveProfile?.profile_completed]);
+  }, [
+    pendingGoogleProfile?.onboardingPrefs?.grade,
+    pendingGoogleProfile?.onboardingPrefs?.selectedTrack,
+    effectiveProfile?.grade,
+    effectiveProfile?.kelas,
+    effectiveProfile?.profile_completed,
+  ]);
 
   const initialTarget = useMemo(() => {
     const t = Number(
@@ -275,7 +282,7 @@ export default function CompleteProfileScreen() {
     }
 
     if (role === 'student') {
-      if (![10, 11, 12].includes(Number(grade))) {
+      if (!parseValidGrade(grade)) {
         nextErrors.grade = 'Pilih salah satu kelas (Kelas 10, Kelas 11, atau Kelas 12).';
       }
     } else {
@@ -313,7 +320,7 @@ export default function CompleteProfileScreen() {
         name: cleanName,
         school: normalizedSchool,
         role,
-        grade: role === 'student' ? Number(grade) : null,
+        grade: role === 'student' ? parseValidGrade(grade) : null,
         dailyTarget: initialTarget,
         nuptk: role === 'teacher' ? nuptk : null,
         nip: role === 'teacher' ? nip : null,

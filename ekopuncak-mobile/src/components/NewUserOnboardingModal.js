@@ -1,757 +1,977 @@
-// Interactive 5-Step New User Onboarding Tour for Mobile (aligned with Web & Desktop EkoPuncak).
-// Automatically shown once per new student account on entering Beranda, and replayable anytime
-// from Pengaturan -> Bantuan & FAQ -> "Ulangi Tutorial Pengguna Baru".
-
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+// Native EA FC Mobile Style Interactive Spotlight Tour Overlay for EkoPuncak Mobile
+// Adapted to Adventure-Tactile Alpine DashboardScreen + AdaptiveStudentTabBar (Grades 10, 11, and 12).
+// - True dimmed 4-pane cutout around measured Dashboard & Tab Bar components
+// - Pixel-calibrated Android coordinates via Modal statusBarTranslucent + relative root measureInWindow
+// - Smooth auto-scroll on DashboardScreen when target sits outside viewport + safe centered fallback
+// - Morning Ridge (Light) & Alpine Night (Dark) WCAG AA tokens, 48dp+ buttons, reduceMotion safe.
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert,
-  AppState,
-  Linking,
+  Animated,
+  Easing,
+  Image,
+  InteractionManager,
   Modal,
   Platform,
   Pressable,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
-  TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useOnboarding } from '../context/OnboardingContext';
-import { useSyncState } from '../context/SyncStateContext';
+import * as Haptics from 'expo-haptics';
 import { useTheme } from '../context/ThemeContext';
+import { useSyncState } from '../context/SyncStateContext';
+import { useOnboarding } from '../context/OnboardingContext';
 import useResponsive from '../hooks/useResponsive';
-import {
-  AnimatedProgressBar,
-  AppButton,
-  RakaMascot,
-  triggerHaptic,
-  useUiRuntime,
-} from './ui';
+import { MIN_TOUCH_TARGET, radius, spacing } from '../theme/tokens';
 import { getPreferredFirstName } from './AvatarRenderer';
+import { getMountainEntry, isMountainUnlocked, MOUNTAINS } from '../data/mountains-expedition';
+import { getMountainTopicConfig } from '../data/mountain-chapter-config';
 import {
-  ensureNotificationChannelAsync,
-  getNotificationPermissionDetails,
-  markInitialNotifPromptShown,
-  requestNotificationPermissions,
-} from '../utils/notifications';
-import {
-  getDefaultPackageCodeForGrade,
-  scheduleSmartStudyReminders,
-} from '../utils/smart-reminders';
-import { readCachedSolunaSnapshot } from '../utils/soluna-companion-snapshot';
+  buildSpotlightSteps,
+  computeSpotlightPlacement,
+  parseValidGrade,
+} from '../utils/spotlight-onboarding';
 
-const TOTAL_STEPS = 5;
+const RAKA_MASCOT_SOURCES = {
+  wave: require('../../assets/mascot/raka-wave-1.webp'),
+  checklist: require('../../assets/mascot/raka-guide-checklist.webp'),
+  map: require('../../assets/mascot/raka-guide-map.webp'),
+  celebrate: require('../../assets/mascot/raka-guide-celebrate.webp'),
+};
+
+function findActiveMountainSummary(expProgress) {
+  const safeProg =
+    expProgress && typeof expProgress === 'object'
+      ? expProgress
+      : { mountains: {}, unlockedRewards: [], seenStories: { levels: [], summits: [] } };
+
+  for (let i = 0; i < MOUNTAINS.length; i += 1) {
+    const mtn = MOUNTAINS[i];
+    if (!isMountainUnlocked(mtn.id, safeProg)) continue;
+    const entry = getMountainEntry(safeProg, mtn.id);
+    const done = Math.min(mtn.postCount, Number(entry?.completedPos) || 0);
+    const isConquered = (Number(entry?.stars) || 0) >= 1 || done >= mtn.postCount;
+    if (!isConquered) {
+      return {
+        mountain: mtn,
+        nextPos: Math.min(mtn.postCount, done + 1),
+        totalPosts: mtn.postCount,
+      };
+    }
+  }
+  const fallback = MOUNTAINS[0] || { id: 'wycheproof', name: 'Mount Wycheproof', postCount: 3 };
+  return {
+    mountain: fallback,
+    nextPos: 1,
+    totalPosts: fallback.postCount || 3,
+  };
+}
+
+function measureNodeInWindow(refOrNode) {
+  return new Promise((resolve) => {
+    const node = refOrNode && refOrNode.current ? refOrNode.current : refOrNode;
+    if (!node || typeof node.measureInWindow !== 'function') {
+      resolve(null);
+      return;
+    }
+    try {
+      node.measureInWindow((x, y, width, height) => {
+        if (
+          Number.isFinite(x) &&
+          Number.isFinite(y) &&
+          Number.isFinite(width) &&
+          Number.isFinite(height) &&
+          width > 2 &&
+          height > 2
+        ) {
+          resolve({ x, y, width, height });
+        } else {
+          resolve(null);
+        }
+      });
+    } catch (e) {
+      resolve(null);
+    }
+  });
+}
+
+function waitMs(ms) {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+function waitFrame() {
+  return new Promise((resolve) => {
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => resolve());
+    } else {
+      setTimeout(resolve, 16);
+    }
+  });
+}
 
 export default function NewUserOnboardingModal() {
+  const { width: winWidth, height: winHeight } = useWindowDimensions();
+  const { insets } = useResponsive();
+  const { theme } = useTheme();
+  const { state, userGrade } = useSyncState();
   const ob = useOnboarding();
-  const { state, userGrade, updatePreferences } = useSyncState();
-  const { showToast } = useTheme();
-  const { theme, isDark, reduceMotion } = useUiRuntime();
-  const { isTablet, insets } = useResponsive();
 
-  const visible = Boolean(ob?.tourModalOpen);
   const [stepIdx, setStepIdx] = useState(0);
-  const [notifPerm, setNotifPerm] = useState({
-    status: 'undetermined',
-    granted: false,
-    canAskAgain: true,
-  });
-  const [requestingNotif, setRequestingNotif] = useState(false);
-  const [notifJustAttempted, setNotifJustAttempted] = useState(false);
-  const [solunaName, setSolunaName] = useState('Luna');
+  const [measuredRect, setMeasuredRect] = useState(null);
+  const [overlaySize, setOverlaySize] = useState({ width: winWidth, height: winHeight });
+  const [cardMeasuredH, setCardMeasuredH] = useState(258);
 
-  const user = state?.user || {};
-  const firstName = getPreferredFirstName(user.name, 'Pendaki');
-  const activeGrade = [10, 11, 12].includes(Number(userGrade)) ? Number(userGrade) : 11;
-  const dailyTarget = Math.max(50, Number(user.dailyTarget) || 200);
-  const reminderTime = state?.prefs?.notifications?.reminderTime || '19:30';
+  const overlayRootRef = useRef(null);
+  const measureSeqRef = useRef(0);
+  const cardAnim = useRef(new Animated.Value(1)).current;
+  const ringPulse = useRef(new Animated.Value(0)).current;
 
-  const refreshNotifPerm = useCallback(async () => {
-    const details = await getNotificationPermissionDetails();
-    setNotifPerm(details);
-    return details;
-  }, []);
+  const visible = Boolean(ob && !ob.isTeacher && ob.tourModalOpen);
+  const reduceMotion = Boolean(ob?.reduceMotion);
+  const isDark = Boolean(theme?.isDark);
 
-  useEffect(() => {
-    if (!visible) return undefined;
-    setStepIdx(0);
-    setNotifJustAttempted(false);
-    refreshNotifPerm();
-    if (user?.id) {
-      readCachedSolunaSnapshot(user.id)
-        .then((snap) => {
-          if (snap?.name) setSolunaName(snap.name);
-        })
-        .catch(() => {});
-    }
-    return undefined;
-  }, [refreshNotifPerm, user?.id, visible]);
-
-  // Re-check OS notification permission when returning from Android/iOS Settings
-  useEffect(() => {
-    if (!visible) return undefined;
-    const sub = AppState.addEventListener('change', (nextState) => {
-      if (nextState === 'active') {
-        refreshNotifPerm();
-      }
-    });
-    return () => sub.remove();
-  }, [refreshNotifPerm, visible]);
-
-  const steps = useMemo(
-    () => [
-      {
-        id: 'welcome',
-        kicker: 'LANGKAH 1 DARI 5 · SELAMAT DATANG',
-        title: `Halo ${firstName}, kenalan dulu yuk!`,
-        subtitle:
-          'Aku Raka, pemandu ekspedisi Ekonomi SMA-mu. Setiap hari belajar di EkoPuncak membantu menjaga ritme belajarmu sampai Puncak!',
-        mood: 'cheering',
-        accent: '#059669',
-        softBg: isDark ? 'rgba(16,185,129,0.16)' : '#ECFDF5',
-        borderCol: isDark ? 'rgba(52,211,153,0.38)' : '#A7F3D0',
-        highlights: [
-          {
-            icon: 'flame-outline',
-            iconColor: '#EA580C',
-            iconBg: isDark ? 'rgba(234,88,12,0.18)' : '#FFF7ED',
-            title: 'Jaga Streak Harian',
-            desc: 'Selesaikan minimal 1 aktivitas tiap hari agar api streak tetap menyala (dilindungi Streak Freeze).',
-          },
-          {
-            icon: 'flash-outline',
-            iconColor: '#059669',
-            iconBg: isDark ? 'rgba(16,185,129,0.18)' : '#ECFDF5',
-            title: `Target ${dailyTarget} XP per Hari`,
-            desc: 'Kumpulkan XP dari Pos Gunung & Bank HOTS untuk naik tingkat di 7 Liga Zamrud.',
-          },
-        ],
-      },
-      {
-        id: 'mountain',
-        kicker: 'LANGKAH 2 DARI 5 · EKSPEDISI GUNUNG',
-        title: 'Daki Gunung & Pos dari Basecamp ke Puncak',
-        subtitle:
-          'Belajar Ekonomi jadi serasa mendaki gunung sungguhan — satu pos demi satu pos sampai menaklukkan Puncak!',
-        mood: 'happy',
-        accent: '#0284C7',
-        softBg: isDark ? 'rgba(14,165,233,0.16)' : '#F0F9FF',
-        borderCol: isDark ? 'rgba(56,189,248,0.38)' : '#BAE6FD',
-        highlights: [
-          {
-            icon: 'trail-sign-outline',
-            iconColor: '#0284C7',
-            iconBg: isDark ? 'rgba(14,165,233,0.18)' : '#E0F2FE',
-            title: 'Progres Bertahap per Pos',
-            desc: 'Buka tab Belajar → Gunung, selesaikan kuis tiap pos untuk meraih 1–3 bintang.',
-          },
-          {
-            icon: 'ribbon-outline',
-            iconColor: '#D97706',
-            iconBg: isDark ? 'rgba(245,158,11,0.18)' : '#FEF3C7',
-            title: 'Cerita Raka & Lencana Puncak',
-            desc: 'Buka gunung baru dan simpan koleksi lencana puncak di profil pendakimu.',
-          },
-        ],
-      },
-      {
-        id: 'hots',
-        kicker: `LANGKAH 3 DARI 5 · KHUSUS KELAS ${activeGrade} SMA`,
-        title: 'Bank Soal HOTS & Materi Kelasmu',
-        subtitle: `Seluruh materi, video, modul PDF, dan paket Bank Soal HOTS sudah otomatis terkunci mengikuti Kelas ${activeGrade} akunmu.`,
-        mood: 'thinking',
-        accent: '#4F46E5',
-        softBg: isDark ? 'rgba(99,102,241,0.16)' : '#EEF2FF',
-        borderCol: isDark ? 'rgba(129,140,248,0.38)' : '#C7D2FE',
-        highlights: [
-          {
-            icon: 'library-outline',
-            iconColor: '#4F46E5',
-            iconBg: isDark ? 'rgba(99,102,241,0.18)' : '#E0E7FF',
-            title: 'Latihan Fokus & Simulasi Tryout',
-            desc: 'Dilengkapi tabel data, kurva pasar, diagram alur, matriks Benar/Salah, dan pembahasan tuntas.',
-          },
-          {
-            icon: 'book-outline',
-            iconColor: '#0D9488',
-            iconBg: isDark ? 'rgba(20,184,166,0.18)' : '#CCFBF1',
-            title: 'Materi Ringkas & Cheat Sheet',
-            desc: 'Baca rangkuman bab & rumus inti di tab Belajar → Materi kapan saja sebelum latihan.',
-          },
-        ],
-      },
-      {
-        id: 'soluna_tutor',
-        kicker: 'LANGKAH 4 DARI 5 · SOLUNA 3D & EKOTUTOR AI',
-        title: 'Teman Fokus 3D & Tanya Jawab Instan',
-        subtitle:
-          'Butuh teman fokus belajar atau mentok saat ngerjain soal? Dua asisten cerdas ini siap menemanimu 24/7.',
-        mood: 'focus',
-        accent: '#7C3AED',
-        softBg: isDark ? 'rgba(139,92,246,0.16)' : '#F5F3FF',
-        borderCol: isDark ? 'rgba(167,139,250,0.38)' : '#DDD6FE',
-        highlights: [
-          {
-            icon: 'planet-outline',
-            iconColor: '#7C3AED',
-            iconBg: isDark ? 'rgba(139,92,246,0.18)' : '#EDE9FE',
-            title: 'Ruang Soluna 3D',
-            desc: `Ketuk tombol orb Soluna 3D di tengah bilah bawah untuk sesi fokus belajar bersama ${solunaName}.`,
-          },
-          {
-            icon: 'sparkles-outline',
-            iconColor: '#059669',
-            iconBg: isDark ? 'rgba(16,185,129,0.18)' : '#D1FAE5',
-            title: 'EkoTutor AI (Teks, Foto, & Suara)',
-            desc: 'Kirim pertanyaan, foto soal Ekonomi, atau ngobrol langsung lewat Mode Suara Live.',
-          },
-        ],
-      },
-      {
-        id: 'permissions',
-        kicker: 'LANGKAH 5 DARI 5 · IZIN & PENGINGAT BELAJAR',
-        title: 'Aktifkan Pengingat Belajar Harian',
-        subtitle:
-          'Izinkan notifikasi agar Raka bisa mengingatkanmu sekali sehari sebelum streak padam — tanpa spam, dan bebas diatur kapan saja.',
-        mood: notifPerm.granted ? 'cheering' : 'encouraging',
-        accent: '#059669',
-        softBg: isDark ? 'rgba(16,185,129,0.16)' : '#ECFDF5',
-        borderCol: isDark ? 'rgba(52,211,153,0.38)' : '#A7F3D0',
-        highlights: [
-          {
-            icon: 'notifications-outline',
-            iconColor: '#059669',
-            iconBg: isDark ? 'rgba(16,185,129,0.18)' : '#D1FAE5',
-            title: `Sapaan Hangat Pukul ${reminderTime}`,
-            desc: 'Pengingat singkat 2 menit untuk jaga streak & ajakan sesi fokus dari Soluna.',
-          },
-          {
-            icon: 'mic-outline',
-            iconColor: '#0284C7',
-            iconBg: isDark ? 'rgba(14,165,233,0.18)' : '#E0F2FE',
-            title: 'Izin Mikrofon Saat Dibutuhkan',
-            desc: 'Akses mikrofon hanya akan diminta saat kamu menekan tombol suara/Live Voice di EkoTutor AI.',
-          },
-        ],
-      },
-    ],
-    [activeGrade, dailyTarget, firstName, isDark, notifPerm.granted, reminderTime, solunaName]
+  const activeGrade = useMemo(
+    () => parseValidGrade(userGrade ?? state?.user?.kelas ?? state?.grade) || 11,
+    [state?.grade, state?.user?.kelas, userGrade]
   );
 
-  const currentStep = steps[stepIdx] || steps[0];
-  const isFirst = stepIdx === 0;
-  const isLast = stepIdx === TOTAL_STEPS - 1;
-  const progressPct = ((stepIdx + 1) / TOTAL_STEPS) * 100;
+  const firstName = useMemo(
+    () => getPreferredFirstName(state?.user?.name, 'Pendaki'),
+    [state?.user?.name]
+  );
 
-  const handleFinishTour = useCallback(() => {
-    triggerHaptic('success');
-    markInitialNotifPromptShown().catch(() => {});
-    ob?.completeNewUserTutorial?.();
-  }, [ob]);
+  const dailyTarget = Math.max(50, Number(state?.user?.dailyTarget) || 200);
 
-  const handleSkipTour = useCallback(() => {
-    triggerHaptic('selection');
-    ob?.completeNewUserTutorial?.();
-  }, [ob]);
+  const activeMountainCtx = useMemo(() => {
+    const summary = findActiveMountainSummary(state?.mountainExpeditionProgress);
+    const topicCfg = summary?.mountain?.id
+      ? getMountainTopicConfig(summary.mountain.id, activeGrade)
+      : null;
+    return {
+      mountainName: summary?.mountain?.name || 'Mount Wycheproof',
+      activePos: summary?.nextPos || 1,
+      totalPosts: summary?.totalPosts || 3,
+      chapterTitle: topicCfg?.chapterTitle || '',
+    };
+  }, [activeGrade, state?.mountainExpeditionProgress]);
 
-  const handleNext = useCallback(() => {
-    triggerHaptic('selection');
-    if (stepIdx < TOTAL_STEPS - 1) {
-      setStepIdx((prev) => Math.min(TOTAL_STEPS - 1, prev + 1));
-    } else {
-      handleFinishTour();
+  const steps = useMemo(
+    () =>
+      buildSpotlightSteps({
+        grade: activeGrade,
+        firstName,
+        mountainName: activeMountainCtx.mountainName,
+        activePos: activeMountainCtx.activePos,
+        totalPosts: activeMountainCtx.totalPosts,
+        chapterTitle: activeMountainCtx.chapterTitle,
+        dailyTarget,
+      }),
+    [
+      activeGrade,
+      activeMountainCtx.activePos,
+      activeMountainCtx.chapterTitle,
+      activeMountainCtx.mountainName,
+      activeMountainCtx.totalPosts,
+      dailyTarget,
+      firstName,
+    ]
+  );
+
+  const safeStepIdx = Math.max(0, Math.min(steps.length - 1, stepIdx));
+  const currentStep = steps[safeStepIdx] || steps[0];
+  const isFirst = safeStepIdx === 0;
+  const isLast = safeStepIdx === steps.length - 1;
+
+  // Reset step to 0 whenever tour opens
+  useEffect(() => {
+    if (visible) {
+      setStepIdx(0);
+      setMeasuredRect(null);
     }
-  }, [handleFinishTour, stepIdx]);
+  }, [visible]);
 
-  const handleBack = useCallback(() => {
-    triggerHaptic('selection');
-    setStepIdx((prev) => Math.max(0, prev - 1));
-  }, []);
+  // Subtle entrance animation for tooltip card
+  useEffect(() => {
+    if (!visible) return;
+    if (reduceMotion) {
+      cardAnim.setValue(1);
+      return;
+    }
+    cardAnim.setValue(0);
+    Animated.timing(cardAnim, {
+      toValue: 1,
+      duration: 210,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [cardAnim, reduceMotion, safeStepIdx, visible]);
 
-  const handleRequestNotifications = useCallback(async () => {
-    if (requestingNotif) return;
-    setRequestingNotif(true);
-    try {
-      await markInitialNotifPromptShown();
-      await ensureNotificationChannelAsync();
-      const res = await requestNotificationPermissions();
-      const isGranted = res?.status === 'granted';
-      setNotifPerm({
-        status: res.status || (isGranted ? 'granted' : 'denied'),
-        granted: isGranted,
-        canAskAgain: res.canAskAgain !== false,
-      });
-      setNotifJustAttempted(true);
+  // Subtle pulse on spotlight highlight ring (disabled in reduceMotion)
+  useEffect(() => {
+    if (!visible || reduceMotion) {
+      ringPulse.setValue(0);
+      return undefined;
+    }
+    ringPulse.setValue(0);
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(ringPulse, {
+          toValue: 1,
+          duration: 1100,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(ringPulse, {
+          toValue: 0,
+          duration: 1100,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [reduceMotion, ringPulse, visible]);
 
-      if (isGranted) {
-        triggerHaptic('success');
-        await updatePreferences?.({ notifications: { dailyStreak: true, reminderTime } }).catch(() => {});
-        const sched = await scheduleSmartStudyReminders({
-          enabled: true,
-          timePreset: reminderTime,
-          streak: Math.max(1, Number(user?.streak) || 0),
-          grade: activeGrade,
-          packageCode: getDefaultPackageCodeForGrade(activeGrade),
-          characterName: solunaName,
-        }).catch(() => ({ scheduled: false }));
-        if (sched?.scheduled !== false) {
-          showToast?.(`Notifikasi aktif! Pengingat belajar pukul ${reminderTime} siap menemani.`);
-        }
-      } else {
-        triggerHaptic('warning');
-        if (res?.status !== 'unavailable') {
-          Alert.alert(
-            'Izin Notifikasi Nonaktif',
-            'Aktifkan izin notifikasi di Pengaturan HP jika kamu ingin menerima pengingat belajar EkoPuncak.',
-            [
-              { text: 'Nanti', style: 'cancel' },
-              { text: 'Buka Pengaturan', onPress: () => Linking.openSettings().catch(() => {}) },
-            ]
-          );
+  // Calibrated Android & iOS measurement + smooth auto-scroll when target is outside viewport
+  const measureActiveTarget = useCallback(async () => {
+    if (!visible || !currentStep || !ob?.getSpotlightTarget) {
+      setMeasuredRect(null);
+      return;
+    }
+
+    const seq = ++measureSeqRef.current;
+    const targetRef = ob.getSpotlightTarget(currentStep.targetId);
+    if (!targetRef?.current) {
+      if (seq === measureSeqRef.current) setMeasuredRect(null);
+      return;
+    }
+
+    await waitFrame();
+    if (seq !== measureSeqRef.current) return;
+
+    const getRelativeMeasurement = async () => {
+      const [rootRect, rawTarget] = await Promise.all([
+        measureNodeInWindow(overlayRootRef),
+        measureNodeInWindow(targetRef),
+      ]);
+      const effW = rootRect?.width || overlaySize.width || winWidth;
+      const effH = rootRect?.height || overlaySize.height || winHeight;
+      if (!rawTarget) {
+        return { rel: null, effW, effH };
+      }
+
+      // Subtracting overlayRootRef's own window origin cancels Android StatusBar / translucent offset exactly.
+      let originX = rootRect ? rootRect.x : 0;
+      let originY = rootRect ? rootRect.y : 0;
+      if (!rootRect && Platform.OS === 'android') {
+        originY = -(StatusBar.currentHeight || 0);
+      }
+
+      const rel = {
+        x: rawTarget.x - originX,
+        y: rawTarget.y - originY,
+        width: rawTarget.width,
+        height: rawTarget.height,
+      };
+      return { rel, effW, effH };
+    };
+
+    let firstPass = await getRelativeMeasurement();
+    if (seq !== measureSeqRef.current) return;
+
+    if (!firstPass.rel) {
+      // Retry once after short frame in case tab/screen just finished mounting
+      await waitMs(120);
+      if (seq !== measureSeqRef.current) return;
+      firstPass = await getRelativeMeasurement();
+      if (seq !== measureSeqRef.current) return;
+    }
+
+    let finalRect = firstPass.rel;
+    const effH = firstPass.effH;
+    const safeTop = Math.max(insets.top, 20) + 14;
+    const safeBottom = effH - Math.max(insets.bottom, 14) - 102;
+
+    // Auto-scroll DashboardScreen ScrollView if target is clipped or outside viewport
+    if (finalRect && currentStep.scrollable && ob?.getDashboardScroll) {
+      const scrollInfo = ob.getDashboardScroll();
+      const scrollNode = scrollInfo?.scrollRef?.current;
+      const curScrollY = Math.max(0, Number(scrollInfo?.scrollYRef?.current) || 0);
+
+      if (scrollNode && typeof scrollNode.scrollTo === 'function') {
+        const isHeaderTarget = currentStep.id === 'guide_btn';
+        const outAbove = finalRect.y < safeTop;
+        const outBelow = finalRect.y + finalRect.height > safeBottom;
+
+        if ((isHeaderTarget && curScrollY > 4) || outAbove || outBelow) {
+          let nextScrollY = curScrollY;
+          if (isHeaderTarget) {
+            nextScrollY = 0;
+          } else if (outAbove) {
+            nextScrollY = Math.max(0, curScrollY - (safeTop - finalRect.y) - 16);
+          } else if (outBelow) {
+            const overflowBottom = finalRect.y + finalRect.height - safeBottom + 24;
+            const maxShiftWithoutClippingTop = Math.max(0, finalRect.y - safeTop - 16);
+            const delta = Math.min(overflowBottom, maxShiftWithoutClippingTop || overflowBottom);
+            nextScrollY = Math.max(0, curScrollY + delta);
+          }
+
+          if (Math.abs(nextScrollY - curScrollY) > 6) {
+            try {
+              scrollNode.scrollTo({ y: nextScrollY, animated: !reduceMotion });
+            } catch (e) {}
+            await waitMs(reduceMotion ? 90 : 360);
+            if (seq !== measureSeqRef.current) return;
+            const secondPass = await getRelativeMeasurement();
+            if (seq !== measureSeqRef.current) return;
+            finalRect = secondPass.rel;
+          }
         }
       }
-    } finally {
-      setRequestingNotif(false);
     }
-  }, [activeGrade, reminderTime, requestingNotif, showToast, solunaName, updatePreferences, user?.streak]);
 
-  const handleOpenSystemSettings = useCallback(() => {
-    triggerHaptic('selection');
-    Linking.openSettings().catch(() => {});
-  }, []);
+    if (seq !== measureSeqRef.current) return;
 
-  if (!visible) return null;
+    if (
+      finalRect &&
+      finalRect.width > 4 &&
+      finalRect.height > 4 &&
+      finalRect.y + finalRect.height > 0 &&
+      finalRect.y < effH
+    ) {
+      setMeasuredRect(finalRect);
+    } else {
+      setMeasuredRect(null);
+    }
+  }, [
+    currentStep,
+    insets.bottom,
+    insets.top,
+    ob,
+    overlaySize.height,
+    overlaySize.width,
+    reduceMotion,
+    visible,
+    winHeight,
+    winWidth,
+  ]);
 
-  const isPermanentlyDenied =
-    !notifPerm.granted &&
-    notifPerm.status !== 'unavailable' &&
-    (notifPerm.status === 'denied' && (!notifPerm.canAskAgain || notifJustAttempted));
+  useEffect(() => {
+    if (!visible) return undefined;
+    let cancelled = false;
+    let timerId = null;
+
+    const handle = InteractionManager.runAfterInteractions(() => {
+      if (cancelled) return;
+      timerId = setTimeout(() => {
+        if (!cancelled) {
+          measureActiveTarget();
+        }
+      }, 45);
+    });
+
+    return () => {
+      cancelled = true;
+      try {
+        handle?.cancel?.();
+      } catch (e) {}
+      if (timerId) clearTimeout(timerId);
+    };
+  }, [measureActiveTarget, ob?.isDashboardFocused, safeStepIdx, visible, winHeight, winWidth]);
+
+  const handleSkip = useCallback(() => {
+    Haptics.selectionAsync().catch(() => {});
+    ob?.completeNewUserTutorial?.();
+  }, [ob]);
+
+  const handlePrev = useCallback(() => {
+    if (isFirst) return;
+    Haptics.selectionAsync().catch(() => {});
+    setStepIdx((prev) => Math.max(0, prev - 1));
+  }, [isFirst]);
+
+  const handleNext = useCallback(() => {
+    Haptics.selectionAsync().catch(() => {});
+    if (isLast) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      ob?.completeNewUserTutorial?.();
+      return;
+    }
+    setStepIdx((prev) => Math.min(steps.length - 1, prev + 1));
+  }, [isLast, ob, steps.length]);
+
+  const effectiveViewportW = overlaySize.width || winWidth;
+  const effectiveViewportH = overlaySize.height || winHeight;
+
+  const placement = useMemo(
+    () =>
+      computeSpotlightPlacement({
+        targetRect: measuredRect,
+        viewportWidth: effectiveViewportW,
+        viewportHeight: effectiveViewportH,
+        insets,
+        cardHeightEstimate: cardMeasuredH,
+      }),
+    [cardMeasuredH, effectiveViewportH, effectiveViewportW, insets, measuredRect]
+  );
+
+  // Morning Ridge (Light) & Alpine Night (Dark) WCAG AA verified palette
+  const palette = useMemo(
+    () =>
+      isDark
+        ? {
+            scrim: 'rgba(6, 12, 9, 0.80)',
+            ring: '#34D399',
+            ringGlow: 'rgba(52, 211, 153, 0.28)',
+            cardBg: '#131F1A',
+            cardBorder: '#24382F',
+            cardLip: '#09110E',
+            title: '#F1F7F3',
+            body: '#B8CEC1',
+            kickerBg: '#173326',
+            kickerText: '#6EE7B7',
+            badgeBg: '#1A3127',
+            badgeBorder: '#284B3C',
+            badgeText: '#A7F3D0',
+            skipText: '#B8CEC1',
+            secondaryBg: '#1D3028',
+            secondaryBorder: '#2C473B',
+            secondaryText: '#F1F7F3',
+            primaryBg: '#34D399',
+            primaryLip: '#059669',
+            primaryText: '#062016',
+            dotActive: '#34D399',
+            dotInactive: '#2C473B',
+          }
+        : {
+            scrim: 'rgba(10, 22, 16, 0.72)',
+            ring: '#10B981',
+            ringGlow: 'rgba(16, 185, 129, 0.28)',
+            cardBg: '#FFFFFF',
+            cardBorder: '#CFE0D5',
+            cardLip: '#CFE0D5',
+            title: '#102318',
+            body: '#364D40',
+            kickerBg: '#E2F3E7',
+            kickerText: '#047857',
+            badgeBg: '#F0F7F2',
+            badgeBorder: '#CFE0D5',
+            badgeText: '#065F46',
+            skipText: '#364D40',
+            secondaryBg: '#EEF4F0',
+            secondaryBorder: '#CFE0D5',
+            secondaryText: '#102318',
+            primaryBg: '#047857',
+            primaryLip: '#065F46',
+            primaryText: '#FFFFFF',
+            dotActive: '#047857',
+            dotInactive: '#CFE0D5',
+          },
+    [isDark]
+  );
+
+  if (!visible || !currentStep) return null;
+
+  const cutout = placement.cutout;
+  const cutoutRadius = Number(currentStep.cutoutRadius) || 20;
+  const mascotSrc = RAKA_MASCOT_SOURCES[currentStep.mascotKey] || RAKA_MASCOT_SOURCES.map;
+
+  const cardAnimatedStyle = reduceMotion
+    ? null
+    : {
+        opacity: cardAnim,
+        transform: [
+          {
+            translateY: cardAnim.interpolate({
+              inputRange: [0, 1],
+              outputRange: [placement.placement === 'above' ? -8 : 8, 0],
+            }),
+          },
+        ],
+      };
+
+  const ringGlowOpacity = reduceMotion
+    ? 0.45
+    : ringPulse.interpolate({
+        inputRange: [0, 1],
+        outputRange: [0.28, 0.65],
+      });
 
   return (
     <Modal
       visible={visible}
       transparent
-      animationType={reduceMotion ? 'none' : 'fade'}
       statusBarTranslucent
-      onRequestClose={handleSkipTour}
+      animationType="none"
+      onRequestClose={handleSkip}
     >
       <View
-        style={[
-          styles.backdrop,
-          {
-            paddingTop: Math.max(insets.top + 12, 24),
-            paddingBottom: Math.max(insets.bottom + 12, 24),
-          },
-        ]}
+        ref={overlayRootRef}
+        collapsable={false}
+        style={styles.overlayRoot}
+        onLayout={(e) => {
+          const { width, height } = e.nativeEvent.layout;
+          if (width > 0 && height > 0) {
+            setOverlaySize((prev) =>
+              Math.abs(prev.width - width) > 2 || Math.abs(prev.height - height) > 2
+                ? { width, height }
+                : prev
+            );
+          }
+        }}
       >
-        <View
+        {/* 4-pane spotlight scrim forming an unobstructed window over the live component */}
+        {cutout ? (
+          <>
+            <View
+              pointerEvents="auto"
+              style={[
+                styles.scrimPane,
+                {
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  height: Math.max(0, cutout.y),
+                  backgroundColor: palette.scrim,
+                },
+              ]}
+            />
+            <View
+              pointerEvents="auto"
+              style={[
+                styles.scrimPane,
+                {
+                  top: cutout.y + cutout.height,
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  backgroundColor: palette.scrim,
+                },
+              ]}
+            />
+            <View
+              pointerEvents="auto"
+              style={[
+                styles.scrimPane,
+                {
+                  top: cutout.y,
+                  left: 0,
+                  width: Math.max(0, cutout.x),
+                  height: cutout.height,
+                  backgroundColor: palette.scrim,
+                },
+              ]}
+            />
+            <View
+              pointerEvents="auto"
+              style={[
+                styles.scrimPane,
+                {
+                  top: cutout.y,
+                  left: cutout.x + cutout.width,
+                  right: 0,
+                  height: cutout.height,
+                  backgroundColor: palette.scrim,
+                },
+              ]}
+            />
+
+            {/* Outer soft halo + crisp pine highlight border */}
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                styles.cutoutGlow,
+                {
+                  left: cutout.x - 4,
+                  top: cutout.y - 4,
+                  width: cutout.width + 8,
+                  height: cutout.height + 8,
+                  borderRadius: cutoutRadius + 4,
+                  borderColor: palette.ringGlow,
+                  opacity: ringGlowOpacity,
+                },
+              ]}
+            />
+            <View
+              pointerEvents="none"
+              style={[
+                styles.cutoutFrame,
+                {
+                  left: cutout.x,
+                  top: cutout.y,
+                  width: cutout.width,
+                  height: cutout.height,
+                  borderRadius: cutoutRadius,
+                  borderColor: palette.ring,
+                },
+              ]}
+            />
+          </>
+        ) : (
+          <View
+            pointerEvents="auto"
+            style={[StyleSheet.absoluteFill, { backgroundColor: palette.scrim }]}
+          />
+        )}
+
+        {/* Floating Adventure-Tactile Tooltip Card */}
+        <Animated.View
+          accessibilityViewIsModal
+          accessibilityLabel={`Panduan langkah ${safeStepIdx + 1} dari ${steps.length}: ${currentStep.title}`}
+          onLayout={(e) => {
+            const h = Math.round(e.nativeEvent.layout.height);
+            if (h > 120 && Math.abs(h - cardMeasuredH) > 8) {
+              setCardMeasuredH(h);
+            }
+          }}
           style={[
-            styles.card,
+            styles.tooltipCard,
             {
-              backgroundColor: theme.card,
-              borderColor: theme.border,
-              maxWidth: isTablet ? 500 : 420,
+              left: placement.cardLeft,
+              ...(typeof placement.cardBottom === 'number'
+                ? { bottom: placement.cardBottom }
+                : { top: placement.cardTop }),
+              width: placement.cardWidth,
+              maxHeight: placement.maxCardHeight,
+              backgroundColor: palette.cardBg,
+              borderColor: palette.cardBorder,
+              borderBottomColor: palette.cardLip,
             },
+            cardAnimatedStyle,
           ]}
         >
-          {/* Top Progress Bar & Skip */}
-          <View style={styles.topRow}>
-            <View style={{ flex: 1, gap: 6 }}>
-              <View style={styles.topMetaRow}>
-                <Text style={[styles.kickerTxt, { color: isDark ? '#6EE7B7' : currentStep.accent }]} numberOfLines={1}>
-                  {currentStep.kicker}
-                </Text>
-                <TouchableOpacity
-                  onPress={handleSkipTour}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  style={[styles.skipPill, { backgroundColor: theme.elevated, borderColor: theme.border }]}
-                >
-                  <Text style={[styles.skipTxt, { color: theme.muted }]}>Lewati</Text>
-                </TouchableOpacity>
-              </View>
-              <AnimatedProgressBar
-                progress={progressPct}
-                height={6}
-                fillColor={currentStep.accent}
-                trackColor={isDark ? 'rgba(148,163,184,0.18)' : '#E2E8F0'}
-              />
-            </View>
-          </View>
+          {/* Directional Pointer Arrow */}
+          {placement.arrowDirection === 'up' ? (
+            <View
+              pointerEvents="none"
+              style={[
+                styles.arrowUp,
+                {
+                  left: Math.max(18, Math.min(placement.cardWidth - 32, placement.arrowX - placement.cardLeft - 7)),
+                  backgroundColor: palette.cardBg,
+                  borderTopColor: palette.cardBorder,
+                  borderLeftColor: palette.cardBorder,
+                },
+              ]}
+            />
+          ) : null}
 
           <ScrollView
+            bounces={false}
             showsVerticalScrollIndicator={false}
-            contentContainerStyle={styles.scrollBody}
+            contentContainerStyle={styles.cardInner}
           >
-            {/* Hero Mascot Stage */}
+            {/* Header Row: Raka + Step Kicker + Skip */}
+            <View style={styles.headerRow}>
+              <View style={styles.mascotWrap}>
+                <Image source={mascotSrc} style={styles.mascotImg} resizeMode="contain" />
+              </View>
+
+              <View style={styles.kickerCol}>
+                <View style={[styles.kickerPill, { backgroundColor: palette.kickerBg }]}>
+                  <Ionicons name={currentStep.icon || 'compass-outline'} size={13} color={palette.kickerText} />
+                  <Text style={[styles.kickerTxt, { color: palette.kickerText }]} numberOfLines={1}>
+                    {`LANGKAH ${safeStepIdx + 1}/${steps.length} · ${currentStep.kicker}`}
+                  </Text>
+                </View>
+              </View>
+
+              <Pressable
+                onPress={handleSkip}
+                accessibilityRole="button"
+                accessibilityLabel="Lewati panduan interaktif"
+                style={({ pressed }) => [styles.skipBtn, pressed && { opacity: 0.72 }]}
+              >
+                <Text style={[styles.skipTxt, { color: palette.skipText }]}>Lewati</Text>
+              </Pressable>
+            </View>
+
+            {/* Title & Dynamic Grade Body Copy */}
+            <Text style={[styles.titleTxt, { color: palette.title }]}>{currentStep.title}</Text>
+            <Text style={[styles.bodyTxt, { color: palette.body }]}>{currentStep.body}</Text>
+
+            {/* Active Grade & Focus Pill */}
             <View
               style={[
-                styles.heroBox,
+                styles.gradeBadge,
                 {
-                  backgroundColor: currentStep.softBg,
-                  borderColor: currentStep.borderCol,
+                  backgroundColor: palette.badgeBg,
+                  borderColor: palette.badgeBorder,
                 },
               ]}
             >
-              <RakaMascot
-                mood={currentStep.mood}
-                size={88}
-                animated={!reduceMotion}
-                interactive={!reduceMotion}
-                triggerKey={stepIdx}
-                accessibilityLabel="Maskot Raka memandu tutorial"
-              />
-              <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-                <Text style={[styles.heroTitle, { color: theme.text }]}>{currentStep.title}</Text>
-                <Text style={[styles.heroSub, { color: theme.textSecondary }]}>{currentStep.subtitle}</Text>
-              </View>
+              <Ionicons name="school-outline" size={14} color={palette.badgeText} />
+              <Text style={[styles.gradeBadgeTxt, { color: palette.badgeText }]} numberOfLines={1}>
+                {currentStep.badge}
+              </Text>
             </View>
 
-            {/* Feature Highlight Rows */}
-            <View style={{ gap: 10 }}>
-              {currentStep.highlights.map((hl) => (
-                <View
-                  key={hl.title}
-                  style={[
-                    styles.highlightRow,
-                    {
-                      backgroundColor: theme.elevated,
-                      borderColor: theme.border,
-                    },
-                  ]}
-                >
-                  <View style={[styles.highlightIconBox, { backgroundColor: hl.iconBg }]}>
-                    <Ionicons name={hl.icon} size={19} color={hl.iconColor} />
-                  </View>
-                  <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                    <Text style={[styles.highlightTitle, { color: theme.text }]}>{hl.title}</Text>
-                    <Text style={[styles.highlightDesc, { color: theme.muted }]}>{hl.desc}</Text>
-                  </View>
-                </View>
-              ))}
-            </View>
-
-            {/* Step 5 Live Permission Feedback Box */}
-            {isLast ? (
-              notifPerm.granted ? (
-                <View
-                  style={[
-                    styles.permStatusBox,
-                    {
-                      backgroundColor: isDark ? 'rgba(16,185,129,0.16)' : '#ECFDF5',
-                      borderColor: isDark ? 'rgba(52,211,153,0.42)' : '#6EE7B7',
-                    },
-                  ]}
-                >
-                  <Ionicons name="checkmark-circle" size={20} color={isDark ? '#34D399' : '#059669'} />
-                  <Text style={[styles.permStatusTxt, { color: isDark ? '#A7F3D0' : '#065F46' }]}>
-                    Izin notifikasi sudah aktif! Pengingat belajar harian pukul {reminderTime} siap menemanimu.
-                  </Text>
-                </View>
-              ) : isPermanentlyDenied ? (
-                <View
-                  style={[
-                    styles.permStatusBox,
-                    {
-                      backgroundColor: isDark ? 'rgba(245,158,11,0.15)' : '#FFFBEB',
-                      borderColor: isDark ? 'rgba(251,191,36,0.42)' : '#FCD34D',
-                      flexDirection: 'column',
-                      alignItems: 'stretch',
-                      gap: 8,
-                    },
-                  ]}
-                >
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <Ionicons name="alert-circle" size={19} color={isDark ? '#FBBF24' : '#D97706'} />
-                    <Text style={[styles.permStatusTxt, { color: isDark ? '#FDE68A' : '#92400E' }]}>
-                      Izin notifikasi masih nonaktif di pengaturan {Platform.OS === 'android' ? 'HP Android' : 'perangkat'}mu.
-                    </Text>
-                  </View>
-                  <TouchableOpacity
-                    onPress={handleOpenSystemSettings}
-                    activeOpacity={0.85}
+            {/* Step Progress Dots */}
+            <View style={styles.dotsRow} accessible={false}>
+              {steps.map((st, i) => {
+                const active = i === safeStepIdx;
+                return (
+                  <View
+                    key={st.id}
                     style={[
-                      styles.settingsMiniBtn,
+                      styles.dot,
                       {
-                        backgroundColor: isDark ? 'rgba(245,158,11,0.24)' : '#FEF3C7',
-                        borderColor: isDark ? '#FBBF24' : '#F59E0B',
+                        width: active ? 22 : 7,
+                        backgroundColor: active ? palette.dotActive : palette.dotInactive,
                       },
                     ]}
-                  >
-                    <Ionicons name="settings-outline" size={15} color={isDark ? '#FEF3C7' : '#92400E'} />
-                    <Text style={[styles.settingsMiniBtnTxt, { color: isDark ? '#FEF3C7' : '#92400E' }]}>
-                      Buka Pengaturan HP
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              ) : null
-            ) : null}
-          </ScrollView>
+                  />
+                );
+              })}
+            </View>
 
-          {/* Step Dots */}
-          <View style={styles.dotsRow}>
-            {steps.map((st, idx) => {
-              const active = idx === stepIdx;
-              return (
+            {/* Action Buttons Row (all >= 48dp touch target) */}
+            <View style={styles.actionsRow}>
+              {!isFirst ? (
                 <Pressable
-                  key={st.id}
-                  onPress={() => {
-                    triggerHaptic('selection');
-                    setStepIdx(idx);
-                  }}
-                  hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+                  onPress={handlePrev}
                   accessibilityRole="button"
-                  accessibilityLabel={`Ke langkah ${idx + 1}`}
-                  style={[
-                    styles.dot,
+                  accessibilityLabel="Langkah sebelumnya"
+                  style={({ pressed }) => [
+                    styles.secondaryBtn,
                     {
-                      width: active ? 22 : 7,
-                      backgroundColor: active
-                        ? currentStep.accent
-                        : isDark
-                          ? 'rgba(148,163,184,0.32)'
-                          : '#CBD5E1',
+                      backgroundColor: palette.secondaryBg,
+                      borderColor: palette.secondaryBorder,
+                      opacity: pressed ? 0.82 : 1,
                     },
                   ]}
+                >
+                  <Ionicons name="arrow-back" size={16} color={palette.secondaryText} />
+                  <Text style={[styles.secondaryBtnTxt, { color: palette.secondaryText }]}>
+                    Kembali
+                  </Text>
+                </Pressable>
+              ) : null}
+
+              <Pressable
+                onPress={handleNext}
+                accessibilityRole="button"
+                accessibilityLabel={isLast ? 'Mulai Ekspedisi' : 'Lanjut ke langkah berikutnya'}
+                style={({ pressed }) => [
+                  styles.primaryBtn,
+                  {
+                    backgroundColor: palette.primaryBg,
+                    borderBottomColor: palette.primaryLip,
+                    opacity: pressed ? 0.88 : 1,
+                    transform: [{ translateY: pressed ? 1 : 0 }],
+                  },
+                ]}
+              >
+                <Text style={[styles.primaryBtnTxt, { color: palette.primaryText }]}>
+                  {isLast ? 'Mulai Ekspedisi' : 'Lanjut'}
+                </Text>
+                <Ionicons
+                  name={isLast ? 'rocket-outline' : 'arrow-forward'}
+                  size={17}
+                  color={palette.primaryText}
                 />
-              );
-            })}
-          </View>
+              </Pressable>
+            </View>
+          </ScrollView>
 
-          {/* Footer Action Buttons */}
-          <View style={[styles.footer, { borderTopColor: theme.border }]}>
-            {isLast ? (
-              <View style={{ gap: 8, width: '100%' }}>
-                <View style={styles.footerRow}>
-                  <TouchableOpacity
-                    onPress={handleBack}
-                    style={[styles.backBtn, { backgroundColor: theme.elevated, borderColor: theme.border }]}
-                  >
-                    <Ionicons name="chevron-back" size={17} color={theme.text} />
-                    <Text style={[styles.backBtnTxt, { color: theme.text }]}>Kembali</Text>
-                  </TouchableOpacity>
-
-                  {notifPerm.granted || isPermanentlyDenied ? (
-                    <AppButton
-                      title="Mulai Belajar Sekarang!"
-                      variant="primary"
-                      size="md"
-                      rightIcon="arrow-forward"
-                      noTranslate
-                      onPress={handleFinishTour}
-                      style={{ flex: 1 }}
-                    />
-                  ) : (
-                    <AppButton
-                      title="Izinkan Notifikasi"
-                      variant="primary"
-                      size="md"
-                      leftIcon="notifications-outline"
-                      loading={requestingNotif}
-                      noTranslate
-                      onPress={handleRequestNotifications}
-                      style={{ flex: 1 }}
-                    />
-                  )}
-                </View>
-
-                {!notifPerm.granted && !isPermanentlyDenied ? (
-                  <TouchableOpacity onPress={handleFinishTour} style={styles.laterLinkBtn}>
-                    <Text style={[styles.laterLinkTxt, { color: theme.muted }]}>
-                      Nanti Saja, Langsung Masuk Beranda
-                    </Text>
-                  </TouchableOpacity>
-                ) : null}
-              </View>
-            ) : (
-              <View style={styles.footerRow}>
-                {!isFirst ? (
-                  <TouchableOpacity
-                    onPress={handleBack}
-                    style={[styles.backBtn, { backgroundColor: theme.elevated, borderColor: theme.border }]}
-                  >
-                    <Ionicons name="chevron-back" size={17} color={theme.text} />
-                    <Text style={[styles.backBtnTxt, { color: theme.text }]}>Kembali</Text>
-                  </TouchableOpacity>
-                ) : null}
-                <AppButton
-                  title="Lanjut"
-                  variant="primary"
-                  size="md"
-                  rightIcon="arrow-forward"
-                  noTranslate
-                  onPress={handleNext}
-                  style={{ flex: 1 }}
-                />
-              </View>
-            )}
-          </View>
-        </View>
+          {placement.arrowDirection === 'down' ? (
+            <View
+              pointerEvents="none"
+              style={[
+                styles.arrowDown,
+                {
+                  left: Math.max(18, Math.min(placement.cardWidth - 32, placement.arrowX - placement.cardLeft - 7)),
+                  backgroundColor: palette.cardBg,
+                  borderBottomColor: palette.cardBorder,
+                  borderRightColor: palette.cardBorder,
+                },
+              ]}
+            />
+          ) : null}
+        </Animated.View>
       </View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
+  overlayRoot: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.72)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 16,
+    position: 'relative',
   },
-  card: {
-    width: '100%',
-    maxHeight: '90%',
-    borderRadius: 24,
+  scrimPane: {
+    position: 'absolute',
+  },
+  cutoutGlow: {
+    position: 'absolute',
+    borderWidth: 5,
+  },
+  cutoutFrame: {
+    position: 'absolute',
+    borderWidth: 2.5,
+  },
+  tooltipCard: {
+    position: 'absolute',
+    borderRadius: radius.xl,
     borderWidth: 1.5,
-    overflow: 'hidden',
+    borderBottomWidth: 4,
+    shadowColor: '#0A1912',
+    shadowOpacity: 0.24,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 16,
   },
-  topRow: {
-    paddingHorizontal: 18,
-    paddingTop: 16,
-    paddingBottom: 10,
+  cardInner: {
+    paddingHorizontal: spacing.base,
+    paddingVertical: spacing.base,
+    gap: 10,
   },
-  topMetaRow: {
+  arrowUp: {
+    position: 'absolute',
+    top: -8,
+    width: 14,
+    height: 14,
+    borderTopWidth: 1.5,
+    borderLeftWidth: 1.5,
+    transform: [{ rotate: '45deg' }],
+    zIndex: 2,
+  },
+  arrowDown: {
+    position: 'absolute',
+    bottom: -9,
+    width: 14,
+    height: 14,
+    borderBottomWidth: 1.5,
+    borderRightWidth: 1.5,
+    transform: [{ rotate: '45deg' }],
+    zIndex: 2,
+  },
+  headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
+    gap: 10,
   },
-  kickerTxt: {
-    flex: 1,
-    fontSize: 10.5,
-    fontWeight: '900',
-    letterSpacing: 0.6,
-  },
-  skipPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  skipTxt: {
-    fontSize: 11.5,
-    fontWeight: '800',
-  },
-  scrollBody: {
-    paddingHorizontal: 18,
-    paddingBottom: 12,
-    gap: 12,
-  },
-  heroBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    borderRadius: 18,
-    borderWidth: 1.2,
-    padding: 13,
-  },
-  heroTitle: {
-    fontSize: 16,
-    fontWeight: '900',
-    lineHeight: 22,
-  },
-  heroSub: {
-    fontSize: 12.5,
-    fontWeight: '600',
-    lineHeight: 18,
-  },
-  highlightRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 11,
-    borderRadius: 15,
-    borderWidth: 1,
-    padding: 12,
-  },
-  highlightIconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 11,
+  mascotWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
   },
-  highlightTitle: {
-    fontSize: 13.5,
-    fontWeight: '800',
-    lineHeight: 18,
+  mascotImg: {
+    width: 44,
+    height: 44,
   },
-  highlightDesc: {
-    fontSize: 12,
-    fontWeight: '600',
-    lineHeight: 17,
-  },
-  permStatusBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 9,
-    borderRadius: 14,
-    borderWidth: 1.2,
-    padding: 12,
-  },
-  permStatusTxt: {
+  kickerCol: {
     flex: 1,
-    fontSize: 12,
-    fontWeight: '700',
-    lineHeight: 17,
+    minWidth: 0,
+    alignItems: 'flex-start',
   },
-  settingsMiniBtn: {
+  kickerPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
+    gap: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+    maxWidth: '100%',
   },
-  settingsMiniBtnTxt: {
+  kickerTxt: {
     fontSize: 12,
     fontWeight: '800',
+    letterSpacing: 0.25,
+    flexShrink: 1,
+  },
+  skipBtn: {
+    minWidth: MIN_TOUCH_TARGET,
+    minHeight: MIN_TOUCH_TARGET,
+    paddingHorizontal: 8,
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  skipTxt: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  titleTxt: {
+    fontSize: 17,
+    lineHeight: 23,
+    fontWeight: '800',
+    letterSpacing: -0.25,
+  },
+  bodyTxt: {
+    fontSize: 13.5,
+    lineHeight: 20,
+    fontWeight: '500',
+  },
+  gradeBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: radius.inner,
+    borderWidth: 1,
+  },
+  gradeBadgeTxt: {
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '700',
+    flex: 1,
   },
   dotsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: 8,
+    paddingTop: 2,
   },
   dot: {
     height: 7,
-    borderRadius: 99,
+    borderRadius: 999,
   },
-  footer: {
-    paddingHorizontal: 18,
-    paddingVertical: 14,
-    borderTopWidth: 1,
-  },
-  footerRow: {
+  actionsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+    marginTop: 2,
   },
-  backBtn: {
+  secondaryBtn: {
+    minHeight: MIN_TOUCH_TARGET,
+    paddingHorizontal: 14,
+    borderRadius: radius.inner,
+    borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
-    minHeight: 46,
-    paddingHorizontal: 13,
-    borderRadius: 14,
-    borderWidth: 1,
+    gap: 6,
   },
-  backBtnTxt: {
-    fontSize: 13,
-    fontWeight: '800',
-  },
-  laterLinkBtn: {
-    alignItems: 'center',
-    paddingVertical: 6,
-  },
-  laterLinkTxt: {
-    fontSize: 12,
+  secondaryBtnTxt: {
+    fontSize: 14,
     fontWeight: '700',
+  },
+  primaryBtn: {
+    flex: 1,
+    minHeight: MIN_TOUCH_TARGET,
+    paddingHorizontal: 16,
+    borderRadius: radius.inner,
+    borderBottomWidth: 3,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  primaryBtnTxt: {
+    fontSize: 14.5,
+    fontWeight: '800',
   },
 });

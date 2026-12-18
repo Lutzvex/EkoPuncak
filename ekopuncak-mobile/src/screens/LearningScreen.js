@@ -60,6 +60,7 @@ export default function LearningScreen({ navigation, route, embedded = false }) 
 
   const {
     state,
+    userGrade: ctxUserGrade,
     seasonState,
     unifiedProgress,
     markChapterStudied,
@@ -96,7 +97,7 @@ export default function LearningScreen({ navigation, route, embedded = false }) 
     });
   }, [state?.user?.id]);
 
-  const userGrade = Number(state?.user?.kelas || state?.grade) || 11;
+  const userGrade = Number(ctxUserGrade) || Number(state?.user?.kelas || state?.grade) || 11;
   const gTheme = GRADE_THEME[userGrade] || GRADE_THEME[11];
 
   const watchedList = useMemo(() => (Array.isArray(state?.videosWatched) ? state.videosWatched : []), [state?.videosWatched]);

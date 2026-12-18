@@ -1,6 +1,7 @@
-// Sistem Onboarding Lintas Perangkat (Mobile Native — Expo/React Native)
-// Zero-Schema: berbagi user_metadata.ekopuncak_onboarding & user_metadata.ekopuncak_teacher_onboarding dengan Web App
-// Anti-Flicker, Auto-Skip (Siswa Lama XP > 0 & Guru Lama), Anti-Loop USER_UPDATED
+// Sistem Onboarding Lintas Perangkat (Mobile Native - Expo/React Native)
+// Zero-Schema: berbagi user_metadata.ekopuncak_onboarding & user_metadata.ekopuncak_teacher_onboarding dengan Web & Desktop
+// Anti-Flicker, Isolasi per user.id, Auto-Skip (Siswa Lama berprogres & Guru), Anti-Loop USER_UPDATED,
+// & Native Spotlight Target Registry untuk DashboardScreen Adventure-Tactile Alpine.
 import React, {
   createContext,
   useCallback,
@@ -10,7 +11,14 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { AccessibilityInfo, Alert, Clipboard, NativeModules, Share } from 'react-native';
+import {
+  AccessibilityInfo,
+  Alert,
+  Clipboard,
+  InteractionManager,
+  NativeModules,
+  Share,
+} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import { supabase } from '../config/supabase-mobile';
@@ -22,68 +30,25 @@ import {
   listTeacherAssignments,
   listTeacherClasses,
 } from '../utils/teacher-service';
-
-const MISSION_KEYS = ['pos1', 'materi', 'hots', 'ekotutor'];
-const TEACHER_STEP_KEYS = ['create_class', 'assign_task', 'view_analytics'];
-
-function defaultStudentState() {
-  return {
-    onboarding_done: false,
-    grade_level: null,
-    missions: {
-      pos1: false,
-      materi: false,
-      hots: false,
-      ekotutor: false,
-    },
-    mission_card_dismissed: false,
-    celebration_seen: false,
-    spotlight_done: false,
-    mobile_tour_done: false,
-  };
-}
-
-function normalizeGrade(val) {
-  const n = Number(val);
-  return n === 10 || n === 11 || n === 12 ? n : null;
-}
-
-function normalizeStudentState(raw) {
-  const src = raw && typeof raw === 'object' ? raw : {};
-  const m = src.missions && typeof src.missions === 'object' ? src.missions : {};
-  return {
-    onboarding_done: Boolean(src.onboarding_done),
-    grade_level: normalizeGrade(src.grade_level),
-    missions: {
-      pos1: Boolean(m.pos1),
-      materi: Boolean(m.materi),
-      hots: Boolean(m.hots),
-      ekotutor: Boolean(m.ekotutor),
-    },
-    mission_card_dismissed: Boolean(src.mission_card_dismissed),
-    celebration_seen: Boolean(src.celebration_seen),
-    spotlight_done: Boolean(src.spotlight_done),
-    mobile_tour_done: Boolean(src.mobile_tour_done),
-  };
-}
-
-function canonicalStudentJson(st) {
-  const n = normalizeStudentState(st);
-  return JSON.stringify({
-    onboarding_done: n.onboarding_done,
-    grade_level: n.grade_level,
-    missions: {
-      pos1: n.missions.pos1,
-      materi: n.missions.materi,
-      hots: n.missions.hots,
-      ekotutor: n.missions.ekotutor,
-    },
-    mission_card_dismissed: n.mission_card_dismissed,
-    celebration_seen: n.celebration_seen,
-    spotlight_done: n.spotlight_done,
-    mobile_tour_done: n.mobile_tour_done,
-  });
-}
+import {
+  MISSION_KEYS,
+  TEACHER_STEP_KEYS,
+  canonicalStudentOnboardingJson,
+  defaultStudentOnboardingState,
+  evaluateSpotlightAutoLaunch,
+  hasPassiveHotsProgress,
+  hasPassiveMateriProgress,
+  hasPassivePos1Progress,
+  hasStudentExistingProgress,
+  legacyMobileTourCacheKey,
+  normalizeStudentOnboardingState,
+  onboardingHandoffCacheKey,
+  parseValidGrade,
+  parseValidOnboardingHandoff,
+  spotlightDoneCacheKey,
+  studentOnboardingCacheKey,
+  teacherOnboardingCacheKey,
+} from '../utils/spotlight-onboarding';
 
 function defaultTeacherState() {
   return {
@@ -124,54 +89,6 @@ function canonicalTeacherJson(st) {
   });
 }
 
-const studentCacheKeyFor = (uid) => `${String(uid)}:ekopuncak_onboarding`;
-const mobileTourCacheKeyFor = (uid) => `${String(uid)}:ekopuncak_mobile_tour_v1`;
-const teacherCacheKeyFor = (uid) => `${String(uid)}:ekopuncak_teacher_onboarding`;
-
-function hasPassivePos1(S) {
-  if (!S || typeof S !== 'object') return false;
-  if (Array.isArray(S.completed_posts) && S.completed_posts.length > 0) return true;
-  const exp = S.mountain_expedition_progress || S.mountainExpeditionProgress;
-  if (exp && typeof exp === 'object') {
-    const bag = exp.mountains && typeof exp.mountains === 'object' ? exp.mountains : exp;
-    for (const [k, m] of Object.entries(bag)) {
-      if (k === 'unlockedRewards' || k === 'seenStories' || !m || typeof m !== 'object') continue;
-      if ((Number(m.completedPos) || 0) >= 1) return true;
-      if (m.posStars && Object.values(m.posStars).some((v) => Number(v) >= 1)) return true;
-    }
-  }
-  if (S.trails && typeof S.trails === 'object') {
-    for (const tr of Object.values(S.trails)) {
-      if (tr && (Number(tr.pos) || 0) >= 1) return true;
-    }
-  }
-  return false;
-}
-
-function hasPassiveMateri(S) {
-  if (!S || typeof S !== 'object') return false;
-  if (Array.isArray(S.videosWatched) && S.videosWatched.length > 0) return true;
-  if (Array.isArray(S.completed_videos) && S.completed_videos.length > 0) return true;
-  if (Array.isArray(S.pdfsRead) && S.pdfsRead.length > 0) return true;
-  if (Array.isArray(S.read_pdf_ids) && S.read_pdf_ids.length > 0) return true;
-  if (S.chapters && typeof S.chapters === 'object') {
-    if (Object.values(S.chapters).some((c) => c && (c.read || c.quiz != null))) return true;
-  }
-  return false;
-}
-
-function hasPassiveHots(S) {
-  if (!S || typeof S !== 'object') return false;
-  const qa = S.questionAttempts || S.question_attempts;
-  if (qa && typeof qa === 'object') {
-    for (const subMap of Object.values(qa)) {
-      if (subMap && typeof subMap === 'object' && Object.keys(subMap).length > 0) return true;
-    }
-  }
-  if (Array.isArray(S.seen_question_ids) && S.seen_question_ids.length > 0) return true;
-  return false;
-}
-
 export function buildTeacherInviteText(cls, teacherName = 'Guru Ekonomi') {
   const className = String((cls && cls.name) || 'Kelas Ekonomi').trim();
   const joinCode = String((cls && cls.join_code) || '').trim().toUpperCase();
@@ -194,20 +111,54 @@ export function buildTeacherInviteText(cls, teacherName = 'Guru Ekonomi') {
 const OnboardingContext = createContext(null);
 
 export function OnboardingProvider({ children }) {
-  const { booting, state, changeUserGrade } = useSyncState();
+  const {
+    booting,
+    cloudHydrated,
+    state,
+    userGrade,
+    authSession,
+    profileGateStatus,
+    profileError,
+    pendingGoogleProfile,
+    changeUserGrade,
+  } = useSyncState();
   const { accessibility, showToast } = useTheme();
 
   const uid = String(state?.user?.id || '').trim();
-  const role = String(state?.user?.role || 'student').trim();
+  const role = String(state?.user?.role || 'student').trim().toLowerCase();
   const isTeacher = role === 'teacher';
-  const totalXp = Math.max(Number(state?.user?.xp) || 0, Number(state?.xp) || 0);
+  const hasExistingProgress = useMemo(() => hasStudentExistingProgress(state), [state]);
+
+  const hasActiveSession = Boolean(authSession?.userId);
+  const showProfileError =
+    hasActiveSession && (profileGateStatus === 'error' || Boolean(profileError));
+  const showCompleteProfile =
+    hasActiveSession &&
+    !showProfileError &&
+    (profileGateStatus === 'needs_onboarding' || Boolean(pendingGoogleProfile));
+  const showProfileLoading =
+    hasActiveSession &&
+    !showProfileError &&
+    !showCompleteProfile &&
+    profileGateStatus === 'loading' &&
+    !state?.user?.id;
+  const isMainSessionReady =
+    Boolean(state?.user?.id) &&
+    !showProfileError &&
+    !showCompleteProfile &&
+    !showProfileLoading;
 
   const [systemReduceMotion, setSystemReduceMotion] = useState(false);
   const [ready, setReady] = useState(false);
   const [autoSkipped, setAutoSkipped] = useState(false);
-  const [studentState, setStudentState] = useState(defaultStudentState);
+  const [studentState, setStudentState] = useState(defaultStudentOnboardingState);
   const [setupModalOpen, setSetupModalOpen] = useState(false);
   const [tourModalOpen, setTourModalOpen] = useState(false);
+  const [localTourDoneState, setLocalTourDoneState] = useState(false);
+  const [hasFreshHandoffState, setHasFreshHandoffState] = useState(false);
+
+  const [isDashboardFocused, setIsDashboardFocused] = useState(false);
+  const [blockingModalsMap, setBlockingModalsMap] = useState({});
 
   const [teacherReady, setTeacherReady] = useState(false);
   const [teacherAutoSkipped, setTeacherAutoSkipped] = useState(false);
@@ -225,6 +176,8 @@ export function OnboardingProvider({ children }) {
   const lastTeacherCloudSigRef = useRef(null);
   const cloudWriteChainRef = useRef(Promise.resolve());
   const initUidRef = useRef('');
+  const prevUidRef = useRef('');
+  const autoLaunchEvaluatedUidRef = useRef('');
   const teacherReadyRef = useRef(false);
   teacherReadyRef.current = teacherReady;
   const teacherAutoSkippedRef = useRef(false);
@@ -233,6 +186,68 @@ export function OnboardingProvider({ children }) {
   readyRef.current = ready;
   const autoSkippedRef = useRef(false);
   autoSkippedRef.current = autoSkipped;
+  const authSessionRef = useRef(authSession);
+  authSessionRef.current = authSession;
+  const stateRef = useRef(state);
+  stateRef.current = state;
+
+  // Spotlight target & scroll registry (ref-backed so layout updates cause zero re-renders)
+  const spotlightTargetsRef = useRef(new Map());
+  const dashboardScrollRef = useRef({ scrollRef: null, scrollYRef: null });
+  const navigationRefHolder = useRef(null);
+
+  const hasExternalBlockingModal = useMemo(
+    () => Object.values(blockingModalsMap).some(Boolean),
+    [blockingModalsMap]
+  );
+
+  const registerSpotlightTarget = useCallback((targetId, nodeRef) => {
+    const key = String(targetId || '').trim();
+    if (!key || !nodeRef) return;
+    spotlightTargetsRef.current.set(key, nodeRef);
+  }, []);
+
+  const unregisterSpotlightTarget = useCallback((targetId, nodeRef) => {
+    const key = String(targetId || '').trim();
+    if (!key) return;
+    const existing = spotlightTargetsRef.current.get(key);
+    if (!nodeRef || existing === nodeRef) {
+      spotlightTargetsRef.current.delete(key);
+    }
+  }, []);
+
+  const getSpotlightTarget = useCallback((targetId) => {
+    const key = String(targetId || '').trim();
+    if (!key) return null;
+    return spotlightTargetsRef.current.get(key) || null;
+  }, []);
+
+  const registerDashboardScroll = useCallback((scrollRef, scrollYRef) => {
+    dashboardScrollRef.current = {
+      scrollRef: scrollRef || null,
+      scrollYRef: scrollYRef || null,
+    };
+  }, []);
+
+  const getDashboardScroll = useCallback(() => dashboardScrollRef.current, []);
+
+  const setNavigationRef = useCallback((navRef) => {
+    navigationRefHolder.current = navRef || null;
+  }, []);
+
+  const setDashboardFocused = useCallback((focused) => {
+    setIsDashboardFocused(Boolean(focused));
+  }, []);
+
+  const setBlockingModal = useCallback((key, isOpen) => {
+    const cleanKey = String(key || '').trim();
+    if (!cleanKey) return;
+    const nextBool = Boolean(isOpen);
+    setBlockingModalsMap((prev) => {
+      if (Boolean(prev[cleanKey]) === nextBool) return prev;
+      return { ...prev, [cleanKey]: nextBool };
+    });
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -246,69 +261,65 @@ export function OnboardingProvider({ children }) {
     });
     return () => {
       mounted = false;
-      try { sub?.remove?.(); } catch (e) {}
+      try {
+        sub?.remove?.();
+      } catch (e) {}
     };
   }, []);
 
   const reduceMotion = Boolean(systemReduceMotion || accessibility?.reduceMotion);
 
-  const queueStudentCloudUpdate = useCallback(
-    (payload, targetUid) => {
-      const normalized = normalizeStudentState(payload);
-      const sig = canonicalStudentJson(normalized);
-      if (!targetUid || sig === lastCloudSigRef.current) return;
-      lastCloudSigRef.current = sig;
-      cloudWriteChainRef.current = cloudWriteChainRef.current
-        .catch(() => {})
-        .then(async () => {
-          try {
-            const { data } = await supabase.auth.getSession();
-            if (data?.session?.user?.id === targetUid) {
-              await supabase.auth.updateUser({
-                data: { ekopuncak_onboarding: normalized },
-              });
-            }
-          } catch (e) {}
-        });
-    },
-    []
-  );
+  const queueStudentCloudUpdate = useCallback((payload, targetUid) => {
+    const normalized = normalizeStudentOnboardingState(payload);
+    const sig = canonicalStudentOnboardingJson(normalized);
+    if (!targetUid || sig === lastCloudSigRef.current) return;
+    lastCloudSigRef.current = sig;
+    cloudWriteChainRef.current = cloudWriteChainRef.current
+      .catch(() => {})
+      .then(async () => {
+        try {
+          const { data } = await supabase.auth.getSession();
+          if (data?.session?.user?.id === targetUid) {
+            await supabase.auth.updateUser({
+              data: { ekopuncak_onboarding: normalized },
+            });
+          }
+        } catch (e) {}
+      });
+  }, []);
 
-  const queueTeacherCloudUpdate = useCallback(
-    (payload, targetUid) => {
-      const normalized = normalizeTeacherState(payload);
-      const sig = canonicalTeacherJson(normalized);
-      if (!targetUid || sig === lastTeacherCloudSigRef.current) return;
-      lastTeacherCloudSigRef.current = sig;
-      cloudWriteChainRef.current = cloudWriteChainRef.current
-        .catch(() => {})
-        .then(async () => {
-          try {
-            const { data } = await supabase.auth.getSession();
-            if (data?.session?.user?.id === targetUid) {
-              await supabase.auth.updateUser({
-                data: { ekopuncak_teacher_onboarding: normalized },
-              });
-            }
-          } catch (e) {}
-        });
-    },
-    []
-  );
+  const queueTeacherCloudUpdate = useCallback((payload, targetUid) => {
+    const normalized = normalizeTeacherState(payload);
+    const sig = canonicalTeacherJson(normalized);
+    if (!targetUid || sig === lastTeacherCloudSigRef.current) return;
+    lastTeacherCloudSigRef.current = sig;
+    cloudWriteChainRef.current = cloudWriteChainRef.current
+      .catch(() => {})
+      .then(async () => {
+        try {
+          const { data } = await supabase.auth.getSession();
+          if (data?.session?.user?.id === targetUid) {
+            await supabase.auth.updateUser({
+              data: { ekopuncak_teacher_onboarding: normalized },
+            });
+          }
+        } catch (e) {}
+      });
+  }, []);
 
   const saveStudentChange = useCallback(
     (mutator) => {
       if (!uid || isTeacher) return false;
-      const prevSig = canonicalStudentJson(studentStateRef.current);
-      const draft = normalizeStudentState(studentStateRef.current);
+      const prevSig = canonicalStudentOnboardingJson(studentStateRef.current);
+      const draft = normalizeStudentOnboardingState(studentStateRef.current);
       mutator(draft);
-      const next = normalizeStudentState(draft);
-      const nextSig = canonicalStudentJson(next);
+      const next = normalizeStudentOnboardingState(draft);
+      const nextSig = canonicalStudentOnboardingJson(next);
       if (nextSig === prevSig) return false;
 
       studentStateRef.current = next;
       setStudentState(next);
-      AsyncStorage.setItem(studentCacheKeyFor(uid), nextSig).catch(() => {});
+      AsyncStorage.setItem(studentOnboardingCacheKey(uid), nextSig).catch(() => {});
       queueStudentCloudUpdate(next, uid);
       return true;
     },
@@ -327,67 +338,96 @@ export function OnboardingProvider({ children }) {
 
       teacherStateRef.current = next;
       setTeacherState(next);
-      AsyncStorage.setItem(teacherCacheKeyFor(uid), nextSig).catch(() => {});
+      AsyncStorage.setItem(teacherOnboardingCacheKey(uid), nextSig).catch(() => {});
       queueTeacherCloudUpdate(next, uid);
       return true;
     },
     [isTeacher, queueTeacherCloudUpdate, uid]
   );
 
-  // Reset saat logout / ganti akun
+  // Strict reset on logout OR direct uidA -> uidB account switch (zero cross-account leak)
   useEffect(() => {
-    if (!uid) {
+    if (prevUidRef.current !== uid) {
+      prevUidRef.current = uid;
       initUidRef.current = '';
+      autoLaunchEvaluatedUidRef.current = '';
       lastCloudSigRef.current = null;
       lastTeacherCloudSigRef.current = null;
       setReady(false);
       setAutoSkipped(false);
       setSetupModalOpen(false);
       setTourModalOpen(false);
-      setStudentState(defaultStudentState());
+      setLocalTourDoneState(false);
+      setHasFreshHandoffState(false);
+      const cleanStudent = defaultStudentOnboardingState();
+      studentStateRef.current = cleanStudent;
+      setStudentState(cleanStudent);
       setTeacherReady(false);
       setTeacherAutoSkipped(false);
-      setTeacherState(defaultTeacherState());
+      const cleanTeacher = defaultTeacherState();
+      teacherStateRef.current = cleanTeacher;
+      setTeacherState(cleanTeacher);
       setTeacherClasses([]);
       setGuideModalOpen(false);
     }
   }, [uid]);
 
-  // Inisialisasi anti-flicker setelah SyncStateContext selesai booting
+  // Inisialisasi anti-flicker setelah SyncStateContext selesai booting, profile gate selesai, dan cloud terhidrasi
   useEffect(() => {
-    if (booting || !uid) return;
+    if (booting || !uid || !isMainSessionReady || !cloudHydrated) return undefined;
     const initKey = `${uid}:${role}`;
-    if (initUidRef.current === initKey) return;
+    if (initUidRef.current === initKey) return undefined;
     initUidRef.current = initKey;
 
     let cancelled = false;
     (async () => {
       let authUser = null;
+      const ctxAuthUser = authSessionRef.current?.authUser || null;
+      if (ctxAuthUser && String(ctxAuthUser.id || '').trim() === uid) {
+        authUser = ctxAuthUser;
+      }
+
       try {
         const { data } = await supabase.auth.getSession();
-        authUser = data?.session?.user || null;
-        if (!authUser) {
+        const sessUser = data?.session?.user || null;
+        if (sessUser && String(sessUser.id || '').trim() === uid) {
+          const sessHasOb = Boolean(sessUser.user_metadata?.ekopuncak_onboarding);
+          const ctxHasOb = Boolean(authUser?.user_metadata?.ekopuncak_onboarding);
+          if (!authUser || sessHasOb || !ctxHasOb) {
+            authUser = sessUser;
+          }
+        }
+        if (!authUser || !authUser.user_metadata?.ekopuncak_onboarding) {
           const uRes = await supabase.auth.getUser();
-          authUser = uRes?.data?.user || null;
+          const freshUser = uRes?.data?.user || null;
+          if (freshUser && String(freshUser.id || '').trim() === uid) {
+            authUser = freshUser;
+          }
         }
       } catch (e) {}
 
       if (cancelled) return;
-      const meta = authUser?.user_metadata && typeof authUser.user_metadata === 'object'
-        ? authUser.user_metadata
-        : {};
+      const verifiedMatch = authUser && String(authUser.id || '').trim() === uid;
+      const meta =
+        verifiedMatch && authUser.user_metadata && typeof authUser.user_metadata === 'object'
+          ? authUser.user_metadata
+          : {};
 
       // === ALUR PORTAL GURU ===
       if (isTeacher || meta.role === 'teacher') {
+        autoLaunchEvaluatedUidRef.current = uid;
+        setTourModalOpen(false);
+        setSetupModalOpen(false);
         setAutoSkipped(true);
         setReady(true);
 
-        const cloudTob = meta.ekopuncak_teacher_onboarding && typeof meta.ekopuncak_teacher_onboarding === 'object'
-          ? normalizeTeacherState(meta.ekopuncak_teacher_onboarding)
-          : null;
+        const cloudTob =
+          meta.ekopuncak_teacher_onboarding && typeof meta.ekopuncak_teacher_onboarding === 'object'
+            ? normalizeTeacherState(meta.ekopuncak_teacher_onboarding)
+            : null;
         let localTob = null;
         try {
-          const raw = await AsyncStorage.getItem(teacherCacheKeyFor(uid));
+          const raw = await AsyncStorage.getItem(teacherOnboardingCacheKey(uid));
           if (raw) localTob = normalizeTeacherState(JSON.parse(raw));
         } catch (e) {}
 
@@ -419,7 +459,6 @@ export function OnboardingProvider({ children }) {
         const hasTasksOrAnn = asgList.length > 0 || annList.length > 0;
         const hasSubs = Array.isArray(subList) && subList.length > 0;
 
-        // Auto-skip guru lama yang sudah memiliki kelas beserta tugas/pengumuman/progres siswa
         if (!cloudTob && !localTob && hasClasses && (hasTasksOrAnn || hasSubs)) {
           setTeacherAutoSkipped(true);
           setTeacherReady(true);
@@ -460,12 +499,12 @@ export function OnboardingProvider({ children }) {
         setTeacherState(normalized);
 
         if (autoStepChanged || afterSig !== beforeSig || (localTob && !cloudTob)) {
-          AsyncStorage.setItem(teacherCacheKeyFor(uid), afterSig).catch(() => {});
+          AsyncStorage.setItem(teacherOnboardingCacheKey(uid), afterSig).catch(() => {});
           if (afterSig !== lastTeacherCloudSigRef.current) {
             queueTeacherCloudUpdate(normalized, uid);
           }
         } else if (cloudTob) {
-          AsyncStorage.setItem(teacherCacheKeyFor(uid), afterSig).catch(() => {});
+          AsyncStorage.setItem(teacherOnboardingCacheKey(uid), afterSig).catch(() => {});
         }
 
         setTeacherAutoSkipped(false);
@@ -473,38 +512,66 @@ export function OnboardingProvider({ children }) {
         return;
       }
 
-      // === ALUR SISWA ("PENDAKI PEMULA") ===
-      const cloudOb = meta.ekopuncak_onboarding && typeof meta.ekopuncak_onboarding === 'object'
-        ? normalizeStudentState(meta.ekopuncak_onboarding)
-        : null;
+      // === ALUR SISWA ("PENDAKI PEMULA" + SPOTLIGHT INTERAKTIF) ===
+      const cloudOb =
+        meta.ekopuncak_onboarding && typeof meta.ekopuncak_onboarding === 'object'
+          ? normalizeStudentOnboardingState(meta.ekopuncak_onboarding)
+          : null;
+
       let localOb = null;
-      let localTourDone = false;
+      let localSpotlightDone = false;
+      let localLegacyTourDone = false;
+      let validHandoff = null;
       try {
-        const [raw, tourFlag] = await Promise.all([
-          AsyncStorage.getItem(studentCacheKeyFor(uid)),
-          AsyncStorage.getItem(mobileTourCacheKeyFor(uid)),
+        const [rawOb, spotFlag, legacyFlag, rawHandoff] = await Promise.all([
+          AsyncStorage.getItem(studentOnboardingCacheKey(uid)),
+          AsyncStorage.getItem(spotlightDoneCacheKey(uid)),
+          AsyncStorage.getItem(legacyMobileTourCacheKey(uid)),
+          AsyncStorage.getItem(onboardingHandoffCacheKey(uid)),
         ]);
-        if (raw) localOb = normalizeStudentState(JSON.parse(raw));
-        localTourDone = tourFlag === '1';
+        if (rawOb) localOb = normalizeStudentOnboardingState(JSON.parse(rawOb));
+        localSpotlightDone = spotFlag === '1';
+        localLegacyTourDone = legacyFlag === '1';
+        validHandoff = parseValidOnboardingHandoff(rawHandoff, uid);
       } catch (e) {}
 
       if (cancelled) return;
       if (cloudOb) {
-        lastCloudSigRef.current = canonicalStudentJson(cloudOb);
+        lastCloudSigRef.current = canonicalStudentOnboardingJson(cloudOb);
       }
 
-      // Auto-skip akun siswa lama (XP > 0 dan belum punya state onboarding)
-      if (totalXp > 0 && !cloudOb && !localOb) {
+      const localTourDone = Boolean(localSpotlightDone || localLegacyTourDone);
+      setLocalTourDoneState(localTourDone);
+      setHasFreshHandoffState(Boolean(validHandoff));
+
+      const currentState = stateRef.current;
+      const existingProgress = hasStudentExistingProgress(currentState);
+      const authoritativeGrade =
+        parseValidGrade(currentState?.user?.kelas ?? currentState?.grade) ??
+        parseValidGrade(userGrade) ??
+        parseValidGrade(meta.grade ?? meta.grade_level) ??
+        parseValidGrade(validHandoff?.grade);
+
+      // Auto-skip akun siswa lama (sudah punya XP atau progres pasif dan belum punya state onboarding)
+      if (existingProgress && !cloudOb && !localOb && !validHandoff) {
+        autoLaunchEvaluatedUidRef.current = uid;
         setAutoSkipped(true);
         setReady(true);
         return;
       }
 
-      let merged = defaultStudentState();
+      let merged = defaultStudentOnboardingState();
       if (cloudOb && localOb) {
-        merged = normalizeStudentState({
+        const unifiedDone = Boolean(
+          cloudOb.spotlight_done ||
+            cloudOb.mobile_tour_done ||
+            localOb.spotlight_done ||
+            localOb.mobile_tour_done ||
+            localTourDone
+        );
+        merged = normalizeStudentOnboardingState({
           onboarding_done: cloudOb.onboarding_done || localOb.onboarding_done,
-          grade_level: cloudOb.grade_level || localOb.grade_level,
+          grade_level: authoritativeGrade || cloudOb.grade_level || localOb.grade_level,
           missions: {
             pos1: cloudOb.missions.pos1 || localOb.missions.pos1,
             materi: cloudOb.missions.materi || localOb.missions.materi,
@@ -513,88 +580,219 @@ export function OnboardingProvider({ children }) {
           },
           mission_card_dismissed: cloudOb.mission_card_dismissed,
           celebration_seen: cloudOb.celebration_seen,
-          spotlight_done: cloudOb.spotlight_done || localOb.spotlight_done,
-          mobile_tour_done: cloudOb.mobile_tour_done || localOb.mobile_tour_done || localTourDone,
+          spotlight_done: unifiedDone,
+          mobile_tour_done: unifiedDone,
         });
       } else if (cloudOb) {
-        merged = normalizeStudentState({
+        const unifiedDone = Boolean(
+          cloudOb.spotlight_done || cloudOb.mobile_tour_done || localTourDone
+        );
+        merged = normalizeStudentOnboardingState({
           ...cloudOb,
-          mobile_tour_done: cloudOb.mobile_tour_done || localTourDone,
+          grade_level: authoritativeGrade || cloudOb.grade_level,
+          spotlight_done: unifiedDone,
+          mobile_tour_done: unifiedDone,
         });
       } else if (localOb) {
-        merged = normalizeStudentState({
+        const unifiedDone = Boolean(
+          localOb.spotlight_done || localOb.mobile_tour_done || localTourDone
+        );
+        merged = normalizeStudentOnboardingState({
           ...localOb,
-          mobile_tour_done: localOb.mobile_tour_done || localTourDone,
+          grade_level: authoritativeGrade || localOb.grade_level,
+          spotlight_done: unifiedDone,
+          mobile_tour_done: unifiedDone,
         });
       } else if (localTourDone) {
-        merged = normalizeStudentState({ ...merged, mobile_tour_done: true });
+        merged = normalizeStudentOnboardingState({
+          ...merged,
+          grade_level: authoritativeGrade,
+          spotlight_done: true,
+          mobile_tour_done: true,
+        });
       }
 
-      const beforeSig = canonicalStudentJson(merged);
+      const beforeSig = canonicalStudentOnboardingJson(merged);
       let shouldPersist = false;
 
-      if (!merged.missions.pos1 && hasPassivePos1(state)) {
+      if (!merged.missions.pos1 && hasPassivePos1Progress(currentState)) {
         merged.missions.pos1 = true;
         shouldPersist = true;
       }
-      if (!merged.missions.materi && hasPassiveMateri(state)) {
+      if (!merged.missions.materi && hasPassiveMateriProgress(currentState)) {
         merged.missions.materi = true;
         shouldPersist = true;
       }
-      if (!merged.missions.hots && hasPassiveHots(state)) {
+      if (!merged.missions.hots && hasPassiveHotsProgress(currentState)) {
         merged.missions.hots = true;
         shouldPersist = true;
       }
 
-      // Lewati Setup Card 1 layar jika registrasi/profil sudah menyertakan pilihan kelas eksplisit (10/11/12)
-      if (!merged.onboarding_done) {
-        const explicitGrade = normalizeGrade(
-          meta.grade || meta.grade_level || (state?.user?.profileCompleted ? (state?.user?.kelas || state?.grade) : null)
-        );
-        if (explicitGrade) {
-          merged.onboarding_done = true;
-          merged.grade_level = explicitGrade;
-          shouldPersist = true;
-        }
+      // Tandai onboarding_done = true jika kelas eksplisit (10/11/12) sudah tersimpan di profil atau signup
+      if (!merged.onboarding_done && authoritativeGrade) {
+        merged.onboarding_done = true;
+        merged.grade_level = authoritativeGrade;
+        shouldPersist = true;
+      } else if (authoritativeGrade && merged.grade_level !== authoritativeGrade) {
+        merged.grade_level = authoritativeGrade;
+        shouldPersist = true;
       }
 
-      const normalized = normalizeStudentState(merged);
-      const afterSig = canonicalStudentJson(normalized);
+      const normalized = normalizeStudentOnboardingState(merged);
+      const afterSig = canonicalStudentOnboardingJson(normalized);
 
       studentStateRef.current = normalized;
       setStudentState(normalized);
 
+      if (normalized.spotlight_done && !localSpotlightDone) {
+        AsyncStorage.setItem(spotlightDoneCacheKey(uid), '1').catch(() => {});
+        AsyncStorage.setItem(legacyMobileTourCacheKey(uid), '1').catch(() => {});
+        setLocalTourDoneState(true);
+      }
+
       if (shouldPersist || afterSig !== beforeSig || (localOb && !cloudOb)) {
-        AsyncStorage.setItem(studentCacheKeyFor(uid), afterSig).catch(() => {});
+        AsyncStorage.setItem(studentOnboardingCacheKey(uid), afterSig).catch(() => {});
         if (afterSig !== lastCloudSigRef.current) {
           queueStudentCloudUpdate(normalized, uid);
         }
       } else if (cloudOb) {
-        AsyncStorage.setItem(studentCacheKeyFor(uid), afterSig).catch(() => {});
+        AsyncStorage.setItem(studentOnboardingCacheKey(uid), afterSig).catch(() => {});
       }
 
       setAutoSkipped(false);
       setReady(true);
 
-      if (!normalized.onboarding_done) {
+      if (!normalized.onboarding_done && !existingProgress) {
         setSetupModalOpen(true);
-      } else if (!normalized.mobile_tour_done && !localTourDone) {
-        setTourModalOpen(true);
       }
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [booting, isTeacher, queueStudentCloudUpdate, queueTeacherCloudUpdate, role, state, totalXp, uid]);
+  }, [
+    booting,
+    cloudHydrated,
+    isMainSessionReady,
+    isTeacher,
+    queueStudentCloudUpdate,
+    queueTeacherCloudUpdate,
+    role,
+    uid,
+    userGrade,
+  ]);
+
+  // Sinkronisasi pasif grade manual dari Pengaturan -> OnboardingContext (anti-revert)
+  useEffect(() => {
+    if (!ready || isTeacher || !uid) return;
+    const validGrade = parseValidGrade(userGrade);
+    if (!validGrade) return;
+    if (studentStateRef.current.grade_level === validGrade) return;
+    saveStudentChange((draft) => {
+      draft.grade_level = validGrade;
+      draft.onboarding_done = true;
+    });
+  }, [isTeacher, ready, saveStudentChange, uid, userGrade]);
+
+  // Koordinator Auto-Launch Spotlight Interaktif (tunggu Beranda aktif, hidrasi tuntas, & 0 modal penghalang)
+  const autoLaunchDecision = useMemo(
+    () =>
+      evaluateSpotlightAutoLaunch({
+        uid,
+        role,
+        isMainSessionReady,
+        cloudHydrated,
+        isDashboardFocused,
+        hasBlockingModal: Boolean(
+          hasExternalBlockingModal || setupModalOpen || guideModalOpen || tourModalOpen
+        ),
+        onboardingState: studentState,
+        localTourDone: localTourDoneState,
+        hasFreshHandoff: hasFreshHandoffState,
+        hasExistingProgress,
+      }),
+    [
+      cloudHydrated,
+      guideModalOpen,
+      hasExistingProgress,
+      hasExternalBlockingModal,
+      hasFreshHandoffState,
+      isDashboardFocused,
+      isMainSessionReady,
+      localTourDoneState,
+      role,
+      setupModalOpen,
+      studentState,
+      tourModalOpen,
+      uid,
+    ]
+  );
+
+  const spotlightPending = useMemo(() => {
+    if (!ready || !uid || isTeacher) return false;
+    if (autoLaunchEvaluatedUidRef.current === uid) return false;
+    const alreadyDone = Boolean(
+      studentState.spotlight_done || studentState.mobile_tour_done || localTourDoneState
+    );
+    if (alreadyDone || hasExistingProgress) return false;
+    return Boolean(hasFreshHandoffState || studentState.onboarding_done);
+  }, [
+    hasExistingProgress,
+    hasFreshHandoffState,
+    isTeacher,
+    localTourDoneState,
+    ready,
+    studentState.mobile_tour_done,
+    studentState.onboarding_done,
+    studentState.spotlight_done,
+    uid,
+  ]);
+
+  useEffect(() => {
+    if (!ready || !uid) return undefined;
+    if (autoLaunchEvaluatedUidRef.current === uid) return undefined;
+
+    if (autoLaunchDecision.terminal) {
+      autoLaunchEvaluatedUidRef.current = uid;
+      if (hasFreshHandoffState) {
+        setHasFreshHandoffState(false);
+        AsyncStorage.removeItem(onboardingHandoffCacheKey(uid)).catch(() => {});
+      }
+      return undefined;
+    }
+
+    if (!autoLaunchDecision.shouldLaunch) return undefined;
+
+    let cancelled = false;
+    let timerId = null;
+    const interactionHandle = InteractionManager.runAfterInteractions(() => {
+      if (cancelled) return;
+      timerId = setTimeout(() => {
+        if (cancelled) return;
+        if (autoLaunchEvaluatedUidRef.current === uid) return;
+        autoLaunchEvaluatedUidRef.current = uid;
+        setHasFreshHandoffState(false);
+        AsyncStorage.removeItem(onboardingHandoffCacheKey(uid)).catch(() => {});
+        setTourModalOpen(true);
+      }, 320);
+    });
+
+    return () => {
+      cancelled = true;
+      try {
+        interactionHandle?.cancel?.();
+      } catch (e) {}
+      if (timerId) clearTimeout(timerId);
+    };
+  }, [autoLaunchDecision, hasFreshHandoffState, ready, uid]);
 
   // Deteksi pasif progres misi siswa secara real-time saat state belajar berubah
   useEffect(() => {
     if (!ready || isTeacher || autoSkipped || !uid) return;
     const cur = studentStateRef.current;
-    const nextPos1 = !cur.missions.pos1 && hasPassivePos1(state);
-    const nextMateri = !cur.missions.materi && hasPassiveMateri(state);
-    const nextHots = !cur.missions.hots && hasPassiveHots(state);
+    const nextPos1 = !cur.missions.pos1 && hasPassivePos1Progress(state);
+    const nextMateri = !cur.missions.materi && hasPassiveMateriProgress(state);
+    const nextHots = !cur.missions.hots && hasPassiveHotsProgress(state);
     if (!nextPos1 && !nextMateri && !nextHots) return;
 
     saveStudentChange((draft) => {
@@ -602,18 +800,11 @@ export function OnboardingProvider({ children }) {
       if (nextMateri) draft.missions.materi = true;
       if (nextHots) draft.missions.hots = true;
     });
-  }, [
-    autoSkipped,
-    isTeacher,
-    ready,
-    saveStudentChange,
-    state,
-    uid,
-  ]);
+  }, [autoSkipped, isTeacher, ready, saveStudentChange, state, uid]);
 
   const completeStudentGradeSetup = useCallback(
     async (grade) => {
-      const g = normalizeGrade(grade);
+      const g = parseValidGrade(grade);
       if (!g) return;
       Haptics.selectionAsync().catch(() => {});
       setAutoSkipped(false);
@@ -622,13 +813,10 @@ export function OnboardingProvider({ children }) {
         draft.onboarding_done = true;
       });
       setSetupModalOpen(false);
-      if (typeof changeUserGrade === 'function' && Number(state?.grade) !== g) {
+      if (typeof changeUserGrade === 'function' && parseValidGrade(state?.grade) !== g) {
         changeUserGrade(g).catch(() => {});
       }
       showToast?.(`Materi & Bank Soal Kelas ${g} siap digunakan.`);
-      if (!studentStateRef.current?.mobile_tour_done) {
-        setTimeout(() => setTourModalOpen(true), 240);
-      }
     },
     [changeUserGrade, saveStudentChange, showToast, state?.grade]
   );
@@ -648,29 +836,57 @@ export function OnboardingProvider({ children }) {
       draft.onboarding_done = true;
     });
     setSetupModalOpen(false);
-    if (!studentStateRef.current?.mobile_tour_done) {
-      setTimeout(() => setTourModalOpen(true), 240);
-    }
   }, [saveStudentChange]);
 
   const completeNewUserTutorial = useCallback(() => {
     setTourModalOpen(false);
     if (!uid) return;
-    AsyncStorage.setItem(mobileTourCacheKeyFor(uid), '1').catch(() => {});
+    autoLaunchEvaluatedUidRef.current = uid;
+    setLocalTourDoneState(true);
+    setHasFreshHandoffState(false);
+    AsyncStorage.setItem(spotlightDoneCacheKey(uid), '1').catch(() => {});
+    AsyncStorage.setItem(legacyMobileTourCacheKey(uid), '1').catch(() => {});
+    AsyncStorage.removeItem(onboardingHandoffCacheKey(uid)).catch(() => {});
     if (!isTeacher) {
+      const validGrade = parseValidGrade(userGrade);
       saveStudentChange((draft) => {
+        draft.spotlight_done = true;
         draft.mobile_tour_done = true;
         draft.onboarding_done = true;
+        if (validGrade) draft.grade_level = validGrade;
       });
     }
-  }, [isTeacher, saveStudentChange, uid]);
+  }, [isTeacher, saveStudentChange, uid, userGrade]);
 
   const replayNewUserTutorial = useCallback(() => {
+    // Guard ketat Portal Guru: tur siswa TIDAK boleh pernah terbuka untuk akun guru
+    if (isTeacher || !uid) return;
     Haptics.selectionAsync().catch(() => {});
     setGuideModalOpen(false);
     setSetupModalOpen(false);
-    setTourModalOpen(true);
-  }, []);
+
+    const nav = navigationRefHolder.current;
+    let needsNav = false;
+    if (nav && typeof nav.isReady === 'function' && nav.isReady()) {
+      try {
+        const curRoute = nav.getCurrentRoute?.()?.name;
+        if (curRoute !== 'Beranda') {
+          needsNav = true;
+          nav.navigate('MainTabs', { screen: 'Beranda' });
+        }
+      } catch (e) {}
+    }
+
+    if (needsNav) {
+      InteractionManager.runAfterInteractions(() => {
+        setTimeout(() => {
+          setTourModalOpen(true);
+        }, 260);
+      });
+    } else {
+      setTourModalOpen(true);
+    }
+  }, [isTeacher, uid]);
 
   const closeNewUserTutorial = useCallback(() => {
     completeNewUserTutorial();
@@ -728,14 +944,14 @@ export function OnboardingProvider({ children }) {
       draft.celebration_seen = false;
     });
     if (!changed && uid) {
-      const next = normalizeStudentState({
+      const next = normalizeStudentOnboardingState({
         ...studentStateRef.current,
         mission_card_dismissed: false,
         celebration_seen: false,
       });
       studentStateRef.current = next;
       setStudentState(next);
-      AsyncStorage.setItem(studentCacheKeyFor(uid), canonicalStudentJson(next)).catch(() => {});
+      AsyncStorage.setItem(studentOnboardingCacheKey(uid), canonicalStudentOnboardingJson(next)).catch(() => {});
       queueStudentCloudUpdate(next, uid);
     }
     setGuideModalOpen(false);
@@ -818,7 +1034,7 @@ export function OnboardingProvider({ children }) {
       });
       teacherStateRef.current = next;
       setTeacherState(next);
-      AsyncStorage.setItem(teacherCacheKeyFor(uid), canonicalTeacherJson(next)).catch(() => {});
+      AsyncStorage.setItem(teacherOnboardingCacheKey(uid), canonicalTeacherJson(next)).catch(() => {});
       queueTeacherCloudUpdate(next, uid);
     }
     setGuideModalOpen(false);
@@ -832,7 +1048,10 @@ export function OnboardingProvider({ children }) {
       const inviteMsg = buildTeacherInviteText(cls, state?.user?.name || 'Guru Ekonomi');
       let copied = false;
       try {
-        if (NativeModules?.ExpoClipboard && typeof NativeModules.ExpoClipboard.setStringAsync === 'function') {
+        if (
+          NativeModules?.ExpoClipboard &&
+          typeof NativeModules.ExpoClipboard.setStringAsync === 'function'
+        ) {
           await NativeModules.ExpoClipboard.setStringAsync(inviteMsg);
           copied = true;
         }
@@ -847,7 +1066,11 @@ export function OnboardingProvider({ children }) {
       }
       if (!copied) {
         try {
-          if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          if (
+            typeof navigator !== 'undefined' &&
+            navigator.clipboard &&
+            typeof navigator.clipboard.writeText === 'function'
+          ) {
             await navigator.clipboard.writeText(inviteMsg);
             copied = true;
           }
@@ -860,7 +1083,7 @@ export function OnboardingProvider({ children }) {
       }
       try {
         await Share.share({
-          title: `Undangan Kelas ${cls.name} — EkoPuncak`,
+          title: `Undangan Kelas ${cls.name} - EkoPuncak`,
           message: inviteMsg,
         });
         showToast?.(`Undangan kelas ${cls.join_code} siap dibagikan ke WhatsApp.`);
@@ -875,6 +1098,15 @@ export function OnboardingProvider({ children }) {
     },
     [showToast, state?.user?.name]
   );
+
+  const openGuideModal = useCallback(() => {
+    Haptics.selectionAsync().catch(() => {});
+    setGuideModalOpen(true);
+  }, []);
+
+  const closeGuideModal = useCallback(() => {
+    setGuideModalOpen(false);
+  }, []);
 
   const isMissionCardVisible = useMemo(() => {
     if (!ready || isTeacher || autoSkipped) return false;
@@ -900,6 +1132,8 @@ export function OnboardingProvider({ children }) {
       setupModalOpen,
       setSetupModalOpen,
       tourModalOpen,
+      spotlightPending,
+      isDashboardFocused,
       replayNewUserTutorial,
       completeNewUserTutorial,
       closeNewUserTutorial,
@@ -910,6 +1144,15 @@ export function OnboardingProvider({ children }) {
       dismissMissionCard,
       restoreMissionCard,
       classCodeFocusTick,
+      // Spotlight Target & Coordination Registry
+      registerSpotlightTarget,
+      unregisterSpotlightTarget,
+      getSpotlightTarget,
+      registerDashboardScroll,
+      getDashboardScroll,
+      setNavigationRef,
+      setDashboardFocused,
+      setBlockingModal,
       // Portal Guru
       teacherReady,
       teacherAutoSkipped,
@@ -924,15 +1167,13 @@ export function OnboardingProvider({ children }) {
       shareTeacherInvite,
       // Panduan (?) adaptif
       guideModalOpen,
-      openGuideModal: () => {
-        Haptics.selectionAsync().catch(() => {});
-        setGuideModalOpen(true);
-      },
-      closeGuideModal: () => setGuideModalOpen(false),
+      openGuideModal,
+      closeGuideModal,
     }),
     [
       autoSkipped,
       classCodeFocusTick,
+      closeGuideModal,
       closeNewUserTutorial,
       completeMission,
       completeNewUserTutorial,
@@ -941,18 +1182,28 @@ export function OnboardingProvider({ children }) {
       dismissMissionCard,
       dismissSetupModal,
       dismissTeacherCard,
+      getDashboardScroll,
+      getSpotlightTarget,
       guideModalOpen,
+      isDashboardFocused,
       isMissionCardVisible,
       isTeacher,
       isTeacherCardVisible,
       jumpToClassCodeFromSetup,
+      openGuideModal,
       ready,
       reduceMotion,
+      registerDashboardScroll,
+      registerSpotlightTarget,
       replayNewUserTutorial,
       restoreMissionCard,
       restoreTeacherCard,
+      setBlockingModal,
+      setDashboardFocused,
+      setNavigationRef,
       setupModalOpen,
       shareTeacherInvite,
+      spotlightPending,
       studentState,
       syncTeacherContext,
       teacherAutoSkipped,
@@ -961,6 +1212,7 @@ export function OnboardingProvider({ children }) {
       teacherState,
       toggleTeacherCollapsed,
       tourModalOpen,
+      unregisterSpotlightTarget,
     ]
   );
 

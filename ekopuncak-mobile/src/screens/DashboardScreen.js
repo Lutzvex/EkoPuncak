@@ -3,7 +3,7 @@
 // maxOxygenForLevel, getWeeklyQuests, and transparent local Raka .webp assets (zero dummy numbers).
 // 100% Expo Go compatible, WCAG AA verified in Light & Dark Mode, 60 FPS Reanimated + Reduce Motion safe.
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   AppState,
@@ -243,6 +243,13 @@ export default function DashboardScreen({ navigation }) {
   const [notifPermGranted, setNotifPermGranted] = useState(false);
   const [solunaSnap, setSolunaSnap] = useState(DEFAULT_SOLUNA_SNAPSHOT);
 
+  const scrollViewRef = useRef(null);
+  const scrollYRef = useRef(0);
+  const heroSpotlightRef = useRef(null);
+  const checkInSpotlightRef = useRef(null);
+  const quickActionsSpotlightRef = useRef(null);
+  const guideBtnSpotlightRef = useRef(null);
+
   const user = state?.user || {};
   const userId = user?.id || '';
   const firstName = getPreferredFirstName(user?.name, 'Pendaki');
@@ -276,8 +283,32 @@ export default function DashboardScreen({ navigation }) {
     };
   }, [userId]);
 
+  useEffect(() => {
+    if (!ob) return undefined;
+    ob.registerDashboardScroll?.(scrollViewRef, scrollYRef);
+    ob.registerSpotlightTarget?.('dashboard_hero', heroSpotlightRef);
+    ob.registerSpotlightTarget?.('dashboard_checkin', checkInSpotlightRef);
+    ob.registerSpotlightTarget?.('dashboard_quick_actions', quickActionsSpotlightRef);
+    ob.registerSpotlightTarget?.('dashboard_guide_btn', guideBtnSpotlightRef);
+    return () => {
+      ob.unregisterSpotlightTarget?.('dashboard_hero', heroSpotlightRef);
+      ob.unregisterSpotlightTarget?.('dashboard_checkin', checkInSpotlightRef);
+      ob.unregisterSpotlightTarget?.('dashboard_quick_actions', quickActionsSpotlightRef);
+      ob.unregisterSpotlightTarget?.('dashboard_guide_btn', guideBtnSpotlightRef);
+    };
+  }, [ob]);
+
+  useEffect(() => {
+    const blocked = Boolean(notifModalOpen || drillModal || celebration);
+    ob?.setBlockingModal?.('dashboard_local', blocked);
+    return () => {
+      ob?.setBlockingModal?.('dashboard_local', false);
+    };
+  }, [celebration, drillModal, notifModalOpen, ob]);
+
   useFocusEffect(
     useCallback(() => {
+      ob?.setDashboardFocused?.(true);
       refreshOnTabFocus?.();
       refreshNotifPermState();
       if (userId) {
@@ -287,11 +318,24 @@ export default function DashboardScreen({ navigation }) {
           })
           .catch(() => {});
       }
-    }, [refreshNotifPermState, refreshOnTabFocus, userId])
+      return () => {
+        ob?.setDashboardFocused?.(false);
+      };
+    }, [ob, refreshNotifPermState, refreshOnTabFocus, userId])
   );
 
   useEffect(() => {
-    if (drillModal || celebration || !userId || ob?.tourModalOpen || ob?.setupModalOpen) return undefined;
+    if (
+      drillModal ||
+      celebration ||
+      !userId ||
+      !ob?.ready ||
+      ob?.tourModalOpen ||
+      ob?.setupModalOpen ||
+      ob?.spotlightPending
+    ) {
+      return undefined;
+    }
     let active = true;
     shouldOfferReciprocityNotifPrompt(state).then((show) => {
       if (active && show) setNotifModalOpen(true);
@@ -302,7 +346,9 @@ export default function DashboardScreen({ navigation }) {
   }, [
     celebration,
     drillModal,
+    ob?.ready,
     ob?.setupModalOpen,
+    ob?.spotlightPending,
     ob?.tourModalOpen,
     state?.counters?.xpToday,
     state?.counters?.quizDay,
@@ -638,41 +684,45 @@ export default function DashboardScreen({ navigation }) {
 
   const renderHeroSection = () => (
     <StaggerBlock index={2} reduceMotion={reduceMotion}>
-      <HeroContinueCard
-        mountainName={heroData.mountainName}
-        activePos={heroData.activePos}
-        totalPosts={heroData.totalPosts}
-        mountainLevel={heroData.mountainLevel}
-        earnedStars={heroData.earnedStars}
-        maxStars={heroData.maxStars}
-        chapterTitle={heroData.chapterTitle}
-        nextStepSubtitle={heroData.nextStepSubtitle}
-        segments={heroData.segments}
-        completedStepsCount={heroData.completedStepsCount}
-        totalStepsCount={heroData.totalStepsCount}
-        nextStepXp={heroData.nextStepXp}
-        ctaLabel={heroData.ctaLabel}
-        onContinue={navigateToActiveMountain}
-      />
+      <View ref={heroSpotlightRef} collapsable={false}>
+        <HeroContinueCard
+          mountainName={heroData.mountainName}
+          activePos={heroData.activePos}
+          totalPosts={heroData.totalPosts}
+          mountainLevel={heroData.mountainLevel}
+          earnedStars={heroData.earnedStars}
+          maxStars={heroData.maxStars}
+          chapterTitle={heroData.chapterTitle}
+          nextStepSubtitle={heroData.nextStepSubtitle}
+          segments={heroData.segments}
+          completedStepsCount={heroData.completedStepsCount}
+          totalStepsCount={heroData.totalStepsCount}
+          nextStepXp={heroData.nextStepXp}
+          ctaLabel={heroData.ctaLabel}
+          onContinue={navigateToActiveMountain}
+        />
+      </View>
     </StaggerBlock>
   );
 
   const renderCheckInSection = () => (
     <StaggerBlock index={3} reduceMotion={reduceMotion}>
-      <DailyCheckInStrip
-        weekCalendar={weekCalendar}
-        streakCount={streakCount}
-        xpToday={xpTodayVal}
-        dailyTarget={dailyTargetVal}
-        weeklyMilestoneXp={weeklyStreakRewardXp}
-        onPressMilestone={() => openChallengesAndLeague('challenge')}
-      />
+      <View ref={checkInSpotlightRef} collapsable={false}>
+        <DailyCheckInStrip
+          weekCalendar={weekCalendar}
+          streakCount={streakCount}
+          xpToday={xpTodayVal}
+          dailyTarget={dailyTargetVal}
+          weeklyMilestoneXp={weeklyStreakRewardXp}
+          onPressMilestone={() => openChallengesAndLeague('challenge')}
+        />
+      </View>
     </StaggerBlock>
   );
 
   const renderQuickActionsSection = () => (
     <StaggerBlock index={4} reduceMotion={reduceMotion}>
-      <View style={styles.sectionBlock}>
+      <View ref={quickActionsSpotlightRef} collapsable={false} style={styles.sectionBlock}>
         <SectionHeader
           title="Aksi Cepat"
           actionLabel="Tantangan"
@@ -986,6 +1036,11 @@ export default function DashboardScreen({ navigation }) {
       <StatusBarShield backgroundColor={theme.headerWashTop} />
 
       <ScrollView
+        ref={scrollViewRef}
+        onScroll={(e) => {
+          scrollYRef.current = e.nativeEvent?.contentOffset?.y || 0;
+        }}
+        scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: bottomPad }}
         refreshControl={
@@ -1063,6 +1118,33 @@ export default function DashboardScreen({ navigation }) {
                       {`${heroData.maxO2}/${heroData.maxO2}`}
                     </T>
                   </Pressable>
+
+                  {/* Interactive Spotlight Guide Button ("Panduan") */}
+                  <View ref={guideBtnSpotlightRef} collapsable={false}>
+                    <Pressable
+                      onPress={() => {
+                        triggerHaptic('selection');
+                        ob?.replayNewUserTutorial?.();
+                      }}
+                      hitSlop={hitSlop.sm}
+                      accessibilityRole="button"
+                      accessibilityLabel="Putar ulang panduan interaktif Beranda"
+                      style={({ pressed }) => [
+                        styles.bellBtn,
+                        {
+                          backgroundColor: theme.forestSoft,
+                          borderColor: theme.border,
+                        },
+                        pressed && styles.cardPressed,
+                      ]}
+                    >
+                      <Ionicons
+                        name="help-circle-outline"
+                        size={20}
+                        color={theme.forestText}
+                      />
+                    </Pressable>
+                  </View>
 
                   {/* Notification Bell Button */}
                   <Pressable

@@ -7,7 +7,7 @@
 //   zero noisy active background pill, WCAG AA >= 4.5:1 Light & Dark tokens, 48dp+ touch targets,
 //   soft Reanimated press feedback, haptic selection, keyboard auto-hide, and full reduceMotion support.
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Keyboard, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   cancelAnimation,
@@ -20,6 +20,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import useResponsive from '../../hooks/useResponsive';
+import { useOnboarding } from '../../context/OnboardingContext';
 import { MIN_TOUCH_TARGET } from '../../theme/tokens';
 import { triggerHaptic, useUiRuntime } from './uiRuntime';
 
@@ -120,7 +121,17 @@ export default function AdaptiveStudentTabBar({ state, descriptors, navigation }
   const effectiveReduceMotion = Boolean(reduceMotion || osReducedMotion);
 
   const { navMode, insets } = useResponsive();
+  const ob = useOnboarding();
+  const tabBarSpotlightRef = useRef(null);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
+
+  useEffect(() => {
+    if (!ob) return undefined;
+    ob.registerSpotlightTarget?.('student_tab_bar', tabBarSpotlightRef);
+    return () => {
+      ob.unregisterSpotlightTarget?.('student_tab_bar', tabBarSpotlightRef);
+    };
+  }, [ob]);
 
   useEffect(() => {
     const showEvt = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
@@ -237,6 +248,8 @@ export default function AdaptiveStudentTabBar({ state, descriptors, navigation }
         ]}
       >
         <View
+          ref={tabBarSpotlightRef}
+          collapsable={false}
           style={[
             styles.railPill,
             !isDark && styles.pillShadowLight,
@@ -264,6 +277,8 @@ export default function AdaptiveStudentTabBar({ state, descriptors, navigation }
       ]}
     >
       <View
+        ref={tabBarSpotlightRef}
+        collapsable={false}
         style={[
           styles.dockPill,
           !isDark && styles.pillShadowLight,

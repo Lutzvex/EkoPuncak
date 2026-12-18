@@ -1468,29 +1468,31 @@ export default function SettingsScreen({ navigation, route }) {
               <Text style={{ fontSize: sFont(12), fontWeight: '600', color: theme.muted, lineHeight: 18 }}>
                 {t('settings.helpSub')}
               </Text>
-              <TouchableOpacity
-                onPress={() => {
-                  triggerHaptic('selection');
-                  ob?.replayNewUserTutorial?.();
-                }}
-                activeOpacity={0.85}
-                style={{
-                  marginTop: 10,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 8,
-                  minHeight: 44,
-                  borderRadius: 12,
-                  backgroundColor: '#059669',
-                  paddingHorizontal: 14,
-                }}
-              >
-                <Ionicons name="compass-outline" size={18} color="#FFFFFF" />
-                <Text style={{ fontSize: sFont(13), fontWeight: '800', color: '#FFFFFF' }}>
-                  Ulangi Tutorial Pengguna Baru
-                </Text>
-              </TouchableOpacity>
+              {!ob?.isTeacher ? (
+                <TouchableOpacity
+                  onPress={() => {
+                    triggerHaptic('selection');
+                    ob?.replayNewUserTutorial?.();
+                  }}
+                  activeOpacity={0.85}
+                  style={{
+                    marginTop: 10,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 8,
+                    minHeight: 48,
+                    borderRadius: 12,
+                    backgroundColor: '#047857',
+                    paddingHorizontal: 14,
+                  }}
+                >
+                  <Ionicons name="compass-outline" size={18} color="#FFFFFF" />
+                  <Text style={{ fontSize: sFont(13), fontWeight: '800', color: '#FFFFFF' }}>
+                    Putar Ulang Tur Interaktif
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
               <TouchableOpacity
                 onPress={() => ob?.openGuideModal?.()}
                 activeOpacity={0.85}

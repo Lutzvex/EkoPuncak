@@ -143,9 +143,37 @@ export function isValidSchoolName(raw) {
   return true;
 }
 
+export function parseValidGrade(raw) {
+  if (raw === null || raw === undefined || raw === '') return null;
+  if (typeof raw === 'number') {
+    return Number.isInteger(raw) && VALID_GRADES.includes(raw) ? raw : null;
+  }
+  const direct = Number(raw);
+  if (Number.isInteger(direct) && VALID_GRADES.includes(direct)) {
+    return direct;
+  }
+  const str = String(raw).trim();
+  if (!str) return null;
+  const match = str.match(/^(?:kelas|grade|k)?[\s_-]*(10|11|12)(?:\b.*)?$/i);
+  if (match) {
+    const parsed = Number(match[1]);
+    if (VALID_GRADES.includes(parsed)) return parsed;
+  }
+  return null;
+}
+
+export function resolveGradeWithFallback(candidates = [], fallback = 11) {
+  if (Array.isArray(candidates)) {
+    for (let i = 0; i < candidates.length; i += 1) {
+      const parsed = parseValidGrade(candidates[i]);
+      if (parsed !== null) return parsed;
+    }
+  }
+  return parseValidGrade(fallback) ?? 11;
+}
+
 export function isValidStudentGrade(grade) {
-  const num = Number(grade);
-  return Number.isInteger(num) && VALID_GRADES.includes(num);
+  return parseValidGrade(grade) !== null;
 }
 
 /**
