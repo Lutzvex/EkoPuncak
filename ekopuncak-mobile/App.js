@@ -40,6 +40,7 @@ import { AdaptiveGuideModal, StudentSetupModal } from './src/components/Onboardi
 import NewUserOnboardingModal from './src/components/NewUserOnboardingModal';
 import AvatarStudioModal from './src/components/AvatarStudioModal';
 import BrandLogo from './src/components/BrandLogo';
+import ErrorBoundary from './src/components/ErrorBoundary';
 import CompleteProfileScreen from './src/screens/CompleteProfileScreen';
 import { RankUpCelebrationModal } from './src/components/LeagueRankEmblem';
 import { WidgetPinPromptModal } from './src/components/WidgetShowcase';
@@ -465,6 +466,7 @@ function RootNavigator() {
   const [rankUpInfo, setRankUpInfo] = useState(null);
   const [widgetPromptOpen, setWidgetPromptOpen] = useState(false);
   const [navReady, setNavReady] = useState(false);
+  const [navResetKey, setNavResetKey] = useState(0);
   const [pendingDeepLinkTick, setPendingDeepLinkTick] = useState(0);
   const pendingDeepLinkUrlRef = useRef(null);
   const lastHandledDeepLinkRef = useRef({ url: '', at: 0 });
@@ -672,6 +674,21 @@ function RootNavigator() {
     [theme]
   );
 
+  const handleErrorBoundaryReset = useCallback(() => {
+    pendingDeepLinkUrlRef.current = null;
+    setAvatarStudioOpen(false);
+    setRankUpInfo(null);
+    setWidgetPromptOpen(false);
+    setNavReady(false);
+    setNavResetKey((prev) => prev + 1);
+  }, [setAvatarStudioOpen]);
+
+  const homeRouteName = state?.user?.role === 'teacher' ? 'TeacherTabs' : 'MainTabs';
+  const homeRouteParams = useMemo(
+    () => (state?.user?.role === 'teacher' ? { screen: 'Ringkasan' } : { screen: 'Beranda' }),
+    [state?.user?.role]
+  );
+
   if (booting || showProfileLoading) {
     return (
       <View
@@ -690,94 +707,103 @@ function RootNavigator() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <StatusBar style={theme.statusBarStyle} />
-      <NavigationContainer
-        ref={navigationRef}
-        linking={NAV_LINKING}
-        theme={navTheme}
-        onReady={() => setNavReady(true)}
+      <ErrorBoundary
+        theme={theme}
+        navigationRef={navigationRef}
+        homeRouteName={homeRouteName}
+        homeRouteParams={homeRouteParams}
+        onBeforeReset={handleErrorBoundaryReset}
       >
-        <Stack.Navigator
-          screenOptions={{
-            headerShown: false,
-            contentStyle: { backgroundColor: theme.bg },
-          }}
+        <NavigationContainer
+          key={`nav-${navResetKey}`}
+          ref={navigationRef}
+          linking={NAV_LINKING}
+          theme={navTheme}
+          onReady={() => setNavReady(true)}
         >
-          {showProfileError ? (
-            <Stack.Screen
-              name="ProfileGateError"
-              component={ProfileGateErrorScreen}
-              options={{ gestureEnabled: false, headerBackVisible: false }}
-            />
-          ) : showCompleteProfile ? (
-            <Stack.Screen
-              name="CompleteProfile"
-              component={CompleteProfileScreen}
-              options={{ gestureEnabled: false, headerBackVisible: false }}
-            />
-          ) : !isMainSessionReady ? (
-            <>
-              <Stack.Screen name="WelcomeOnboarding" component={WelcomeOnboardingScreen} />
-              <Stack.Screen name="Auth" component={AuthScreen} />
-            </>
-          ) : state?.user?.role === 'teacher' ? (
-            <>
-              <Stack.Screen name="TeacherTabs" component={TeacherTabs} />
+          <Stack.Navigator
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: theme.bg },
+            }}
+          >
+            {showProfileError ? (
               <Stack.Screen
-                name="Soluna"
-                component={SolunaScreen}
-                options={{ animation: 'fade_from_bottom', gestureEnabled: false }}
+                name="ProfileGateError"
+                component={ProfileGateErrorScreen}
+                options={{ gestureEnabled: false, headerBackVisible: false }}
               />
-            </>
-          ) : (
-            <>
-              <Stack.Screen name="MainTabs" component={MainTabs} />
-              <Stack.Screen name="EkoTutor" component={TutorScreen} />
-              <Stack.Screen name="Learning" component={LearningScreen} />
-              <Stack.Screen name="Leaderboard" component={LeaderboardScreen} />
-              <Stack.Screen name="Settings" component={SettingsScreen} />
+            ) : showCompleteProfile ? (
               <Stack.Screen
-                name="Soluna"
-                component={SolunaScreen}
-                options={{ animation: 'fade_from_bottom', gestureEnabled: false }}
+                name="CompleteProfile"
+                component={CompleteProfileScreen}
+                options={{ gestureEnabled: false, headerBackVisible: false }}
               />
-              {/* Backward-compatible legacy route bridges (zero dead routes) */}
-              <Stack.Screen name="Gunung" component={LegacyGunungBridge} options={{ animation: 'none' }} />
-              <Stack.Screen name="Mountain" component={LegacyGunungBridge} options={{ animation: 'none' }} />
-              <Stack.Screen name="Materials" component={LegacyMaterialsBridge} options={{ animation: 'none' }} />
-              <Stack.Screen name="BankSoal" component={LegacyBankSoalBridge} options={{ animation: 'none' }} />
-              <Stack.Screen name="QuestionBank" component={LegacyBankSoalBridge} options={{ animation: 'none' }} />
-              <Stack.Screen name="Room" component={LegacyRoomBridge} options={{ animation: 'none' }} />
-              <Stack.Screen name="Liga" component={LegacyLigaBridge} options={{ animation: 'none' }} />
-              <Stack.Screen name="Tutor" component={LegacyTutorBridge} options={{ animation: 'none' }} />
-            </>
-          )}
-        </Stack.Navigator>
-      </NavigationContainer>
+            ) : !isMainSessionReady ? (
+              <>
+                <Stack.Screen name="WelcomeOnboarding" component={WelcomeOnboardingScreen} />
+                <Stack.Screen name="Auth" component={AuthScreen} />
+              </>
+            ) : state?.user?.role === 'teacher' ? (
+              <>
+                <Stack.Screen name="TeacherTabs" component={TeacherTabs} />
+                <Stack.Screen
+                  name="Soluna"
+                  component={SolunaScreen}
+                  options={{ animation: 'fade_from_bottom', gestureEnabled: false }}
+                />
+              </>
+            ) : (
+              <>
+                <Stack.Screen name="MainTabs" component={MainTabs} />
+                <Stack.Screen name="EkoTutor" component={TutorScreen} />
+                <Stack.Screen name="Learning" component={LearningScreen} />
+                <Stack.Screen name="Leaderboard" component={LeaderboardScreen} />
+                <Stack.Screen name="Settings" component={SettingsScreen} />
+                <Stack.Screen
+                  name="Soluna"
+                  component={SolunaScreen}
+                  options={{ animation: 'fade_from_bottom', gestureEnabled: false }}
+                />
+                {/* Backward-compatible legacy route bridges (zero dead routes) */}
+                <Stack.Screen name="Gunung" component={LegacyGunungBridge} options={{ animation: 'none' }} />
+                <Stack.Screen name="Mountain" component={LegacyGunungBridge} options={{ animation: 'none' }} />
+                <Stack.Screen name="Materials" component={LegacyMaterialsBridge} options={{ animation: 'none' }} />
+                <Stack.Screen name="BankSoal" component={LegacyBankSoalBridge} options={{ animation: 'none' }} />
+                <Stack.Screen name="QuestionBank" component={LegacyBankSoalBridge} options={{ animation: 'none' }} />
+                <Stack.Screen name="Room" component={LegacyRoomBridge} options={{ animation: 'none' }} />
+                <Stack.Screen name="Liga" component={LegacyLigaBridge} options={{ animation: 'none' }} />
+                <Stack.Screen name="Tutor" component={LegacyTutorBridge} options={{ animation: 'none' }} />
+              </>
+            )}
+          </Stack.Navigator>
+        </NavigationContainer>
 
-      {isMainSessionReady && state?.user?.role !== 'teacher' ? (
-        <>
-          <AvatarStudioModal
-            visible={avatarStudioOpen}
-            user={state.user}
-            onSave={(payload) => updateProfile(payload)}
-            onClose={() => setAvatarStudioOpen(false)}
-          />
-          <RankUpCelebrationModal
-            visible={Boolean(rankUpInfo)}
-            newTier={rankUpInfo?.newTier}
-            prevTierName={rankUpInfo?.prevTierName}
-            onClose={() => setRankUpInfo(null)}
-          />
-          <WidgetPinPromptModal
-            visible={widgetPromptOpen}
-            onClose={() => setWidgetPromptOpen(false)}
-          />
-          <StudentSetupModal />
-          <NewUserOnboardingModal />
-        </>
-      ) : null}
+        {isMainSessionReady && state?.user?.role !== 'teacher' ? (
+          <>
+            <AvatarStudioModal
+              visible={avatarStudioOpen}
+              user={state.user}
+              onSave={(payload) => updateProfile(payload)}
+              onClose={() => setAvatarStudioOpen(false)}
+            />
+            <RankUpCelebrationModal
+              visible={Boolean(rankUpInfo)}
+              newTier={rankUpInfo?.newTier}
+              prevTierName={rankUpInfo?.prevTierName}
+              onClose={() => setRankUpInfo(null)}
+            />
+            <WidgetPinPromptModal
+              visible={widgetPromptOpen}
+              onClose={() => setWidgetPromptOpen(false)}
+            />
+            <StudentSetupModal />
+            <NewUserOnboardingModal />
+          </>
+        ) : null}
 
-      {isMainSessionReady ? <AdaptiveGuideModal navigationRef={navigationRef} /> : null}
+        {isMainSessionReady ? <AdaptiveGuideModal navigationRef={navigationRef} /> : null}
+      </ErrorBoundary>
     </View>
   );
 }

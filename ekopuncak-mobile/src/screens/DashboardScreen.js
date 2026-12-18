@@ -393,7 +393,7 @@ export default function DashboardScreen({ navigation }) {
   }, [userGrade]);
 
   // Real 7-Tier League + live rank from leaderboard state
-  const activeLeague = useMemo(() => getLeagueForXP(mySeasonXp), [mySeasonXp]);
+  const activeLeague = useMemo(() => getLeagueForXP(mySeasonXp) || LEAGUE_TIERS[0], [mySeasonXp]);
   const localizedLeagueName = useMemo(
     () => localizeLeague(activeLeague.id, activeLeague.name),
     [activeLeague.id, activeLeague.name, localizeLeague]
@@ -405,6 +405,7 @@ export default function DashboardScreen({ navigation }) {
   }, [activeLeague]);
 
   const leagueProgress = useMemo(() => getSeasonTierProgress(mySeasonXp), [mySeasonXp]);
+  const resolvedNextLeague = nextLeague || leagueProgress?.nextTier || null;
 
   const rankSummary = useMemo(() => {
     const rawBoard = Array.isArray(leaderboard) ? leaderboard : [];
@@ -969,9 +970,9 @@ export default function DashboardScreen({ navigation }) {
             numberOfLines={1}
             style={[typography.caption, typography.tabularNums, { color: theme.muted }]}
           >
-            {leagueProgress.isMaxTier
-              ? leagueProgress.maxTierLabel
-              : `${formatNumberId(leagueProgress.remainingXp)} XP menuju ${localizeLeague(nextLeague.id, nextLeague.name)} (${leagueProgress.progressPct}%)`}
+            {leagueProgress?.isMaxTier || !resolvedNextLeague
+              ? (leagueProgress?.maxTierLabel || 'Kasta Tertinggi Tercapai')
+              : `${formatNumberId(leagueProgress?.remainingXp ?? 0)} XP menuju ${localizeLeague(resolvedNextLeague.id, resolvedNextLeague.name)} (${leagueProgress?.progressPct ?? 0}%)`}
           </T>
         </View>
         <Ionicons name="chevron-forward" size={18} color={theme.muted} />

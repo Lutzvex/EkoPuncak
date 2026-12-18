@@ -71,8 +71,8 @@ export default function LeaderboardScreen({ navigation, route }) {
   const {
     state,
     userGrade,
-    syncOnline,
-    leaderboard,
+    syncOnline = true,
+    leaderboard = [],
     leagueInfo,
     seasonInfo,
     seasonState,
@@ -85,32 +85,65 @@ export default function LeaderboardScreen({ navigation, route }) {
     claimQuest,
     recordChallengeRun,
     chapterProgress,
-  } = useSyncState();
+  } = useSyncState() || {};
 
   const { theme, isDark, languageCode, t, fs, localizeLeague } = useTheme();
   const { tr } = useLiveTranslator();
   const _trTick = useContentTranslationTick();
   const { isTablet, contentMaxWidth, insets } = useResponsive();
+  const safeGrade = [10, 11, 12].includes(Number(userGrade)) ? Number(userGrade) : 11;
   const hubCenterStyle = isTablet
     ? { maxWidth: contentMaxWidth.hub, width: '100%', alignSelf: 'center' }
     : null;
   const androidTop = Platform.OS === 'android' ? (StatusBar.currentHeight || 28) : 0;
-  const topHeaderPad = Math.max(insets.top, androidTop, 20) + 8;
-  const bottomScrollPad = Math.max(insets.bottom, 16) + 24;
+  const topHeaderPad = Math.max(insets?.top || 0, androidTop, 20) + 8;
+  const bottomScrollPad = Math.max(insets?.bottom || 0, 16) + 24;
+
+  const user = state?.user && typeof state.user === 'object' ? state.user : {};
+  const rawMyTotalXp = Math.max(0, Math.floor(Number(user?.xp_total ?? user?.xp) || 0));
+  const rawMySeasonXp = Math.max(0, Math.floor(Number(seasonState?.seasonXp ?? user?.seasonXp) || 0));
+  const fallbackTier =
+    (leagueInfo && typeof leagueInfo === 'object' && leagueInfo.id ? leagueInfo : null) ||
+    LEAGUE_TIERS[0];
+
+  // Gunakan helper terpadu (anti-downgrade: 0 XP lokal tidak pernah menimpa XP cloud + tie-break deterministik)
+  const rankedBoard = useMemo(
+    () =>
+      buildRankedLeaderboard(leaderboard, user, {
+        grade: safeGrade,
+        myTotalXp: rawMyTotalXp,
+        mySeasonXp: rawMySeasonXp,
+      }),
+    [leaderboard, user, safeGrade, rawMyTotalXp, rawMySeasonXp]
+  );
+  const fullList = Array.isArray(rankedBoard?.list) ? rankedBoard.list : [];
+  const myTotalXp = Math.max(0, Math.floor(Number(rankedBoard?.effectiveMyTotalXp ?? rawMyTotalXp) || 0));
+  const mySeasonXp = Math.max(0, Math.floor(Number(rankedBoard?.effectiveMySeasonXp ?? rawMySeasonXp) || 0));
+  const effectiveLeagueInfo = useMemo(
+    () => getLeagueForXP(mySeasonXp) || fallbackTier || LEAGUE_TIERS[0],
+    [mySeasonXp, fallbackTier]
+  );
+  const tierProgress = useMemo(() => getSeasonTierProgress(mySeasonXp), [mySeasonXp]);
+  const nextTierInfo = tierProgress?.nextTier || null;
+  const isMaxTier = Boolean(tierProgress?.isMaxTier || !nextTierInfo);
+
   const [mainTab, setMainTab] = useState(route?.params?.initialTab === 'league' ? 'league' : 'challenge'); // 'challenge' | 'league'
+  const [chSubTab, setChSubTab] = useState('quests'); // 'quests' | 'modes' | 'boss' | 'badges'
+  const [badgeFilter, setBadgeFilter] = useState('all');
+  const [scope, setScope] = useState('league');
+  const [selectedTierId, setSelectedTierId] = useState(() => effectiveLeagueInfo.id);
+  const [rulesModalOpen, setRulesModalOpen] = useState(false);
+  const [loadingLb, setLoadingLb] = useState(true);
+  const [liveSeason, setLiveSeason] = useState(() => seasonInfo || getCurrentSeasonInfo());
+  /* Active Mini-Mode Modal State */
+  const [arenaMode, setArenaMode] = useState(null); // null | { kind: 'speedrun'|'sudden'|'boss', pool, idx, correct, wrong, streak, scorePts, timeLeft, boss, finished, failedQ, failedPick }
+  const timerRef = useRef(null);
 
   useEffect(() => {
     if (route?.params?.initialTab === 'league' || route?.params?.initialTab === 'challenge') {
       setMainTab(route.params.initialTab);
     }
   }, [route?.params?.initialTab, route?.params?.nonce]);
-  const [chSubTab, setChSubTab] = useState('quests'); // 'quests' | 'modes' | 'boss' | 'badges'
-  const [badgeFilter, setBadgeFilter] = useState('all');
-  const [scope, setScope] = useState('league');
-  const [selectedTierId, setSelectedTierId] = useState(leagueInfo.id);
-  const [rulesModalOpen, setRulesModalOpen] = useState(false);
-  const [loadingLb, setLoadingLb] = useState(true);
-  const [liveSeason, setLiveSeason] = useState(() => seasonInfo || getCurrentSeasonInfo());
 
   useEffect(() => {
     setLiveSeason(seasonInfo || getCurrentSeasonInfo());
@@ -120,14 +153,10 @@ export default function LeaderboardScreen({ navigation, route }) {
     return () => clearInterval(id);
   }, [seasonInfo]);
 
-  /* Active Mini-Mode Modal State */
-  const [arenaMode, setArenaMode] = useState(null); // null | { kind: 'speedrun'|'sudden'|'boss', pool, idx, correct, wrong, streak, scorePts, timeLeft, boss, finished, failedQ, failedPick }
-  const timerRef = useRef(null);
-
   useEffect(() => {
     let active = true;
     setLoadingLb(true);
-    Promise.resolve(refreshLeaderboard(userGrade))
+    Promise.resolve(refreshLeaderboard?.(safeGrade))
       .catch(() => {})
       .finally(() => {
         if (active) setLoadingLb(false);
@@ -135,11 +164,13 @@ export default function LeaderboardScreen({ navigation, route }) {
     return () => {
       active = false;
     };
-  }, [refreshLeaderboard, userGrade]);
+  }, [refreshLeaderboard, safeGrade]);
 
   useEffect(() => {
-    setSelectedTierId(effectiveLeagueInfo.id);
-  }, [effectiveLeagueInfo.id]);
+    if (effectiveLeagueInfo?.id) {
+      setSelectedTierId(effectiveLeagueInfo.id);
+    }
+  }, [effectiveLeagueInfo?.id]);
 
   useEffect(() => {
     if (arenaMode?.kind === 'speedrun' && !arenaMode.finished) {
@@ -149,8 +180,8 @@ export default function LeaderboardScreen({ navigation, route }) {
           if (prev.timeLeft <= 1) {
             clearInterval(timerRef.current);
             const xpGain = prev.correct * 12;
-            if (xpGain > 0) addXP(xpGain);
-            recordChallengeRun({ mode: 'speedrun', grade: userGrade, score: prev.correct, streak: prev.correct, durationSec: 180 });
+            if (xpGain > 0) addXP?.(xpGain);
+            recordChallengeRun?.({ mode: 'speedrun', grade: safeGrade, score: prev.correct, streak: prev.correct, durationSec: 180 });
             sendInstantNotification({
               title: 'Uji Cepat 3 Menit Selesai',
               body: `Kamu menjawab ${prev.correct} soal benar (+${xpGain} XP)!`,
@@ -163,51 +194,37 @@ export default function LeaderboardScreen({ navigation, route }) {
       return () => clearInterval(timerRef.current);
     }
     return undefined;
-  }, [arenaMode?.kind, arenaMode?.finished, addXP, recordChallengeRun, userGrade]);
+  }, [arenaMode?.kind, arenaMode?.finished, addXP, recordChallengeRun, safeGrade]);
 
-  const user = state?.user || {};
-  const rawMyTotalXp = Math.max(0, Math.floor(Number(user?.xp_total ?? user?.xp) || 0));
-  const rawMySeasonXp = Math.max(0, Math.floor(Number(seasonState?.seasonXp ?? user?.seasonXp) || 0));
-
-  // Gunakan helper terpadu (anti-downgrade: 0 XP lokal tidak pernah menimpa XP cloud + tie-break deterministik)
-  const rankedBoard = useMemo(
-    () =>
-      buildRankedLeaderboard(leaderboard, user, {
-        grade: userGrade,
-        myTotalXp: rawMyTotalXp,
-        mySeasonXp: rawMySeasonXp,
-      }),
-    [leaderboard, user, userGrade, rawMyTotalXp, rawMySeasonXp]
-  );
-  const fullList = rankedBoard.list;
-  const myTotalXp = rankedBoard.effectiveMyTotalXp;
-  const mySeasonXp = rankedBoard.effectiveMySeasonXp;
-  const effectiveLeagueInfo = useMemo(() => getLeagueForXP(mySeasonXp), [mySeasonXp]);
-  const tierProgress = useMemo(() => getSeasonTierProgress(mySeasonXp), [mySeasonXp]);
-  const nextTierInfo = tierProgress.nextTier;
   const activeSeason = liveSeason || seasonInfo || getCurrentSeasonInfo();
   const seasonHistory = Array.isArray(seasonState?.history) ? seasonState.history : [];
   const pendingResetNotice = seasonState?.pendingResetNotice || null;
-  const metrics = useMemo(() => unifiedProgress?.metrics || getMetrics(state, userGrade), [unifiedProgress, state, userGrade]);
+  const metrics = useMemo(() => unifiedProgress?.metrics || getMetrics(state, safeGrade), [unifiedProgress, state, safeGrade]);
   const dailyQuests = useMemo(
-    () => (unifiedProgress?.dailyQuests?.length ? unifiedProgress.dailyQuests : getDailyQuests(userGrade)),
-    [unifiedProgress, userGrade]
+    () => (Array.isArray(unifiedProgress?.dailyQuests) && unifiedProgress.dailyQuests.length ? unifiedProgress.dailyQuests : getDailyQuests(safeGrade)),
+    [unifiedProgress, safeGrade]
   );
   const weeklyQuests = useMemo(
-    () => (unifiedProgress?.weeklyQuests?.length ? unifiedProgress.weeklyQuests : getWeeklyQuests(userGrade)),
-    [unifiedProgress, userGrade]
+    () => (Array.isArray(unifiedProgress?.weeklyQuests) && unifiedProgress.weeklyQuests.length ? unifiedProgress.weeklyQuests : getWeeklyQuests(safeGrade)),
+    [unifiedProgress, safeGrade]
   );
-  const bosses = useMemo(() => getBossBattles(userGrade), [userGrade]);
-  const gradeAchs = useMemo(
-    () => (unifiedProgress?.achievements?.length ? unifiedProgress.achievements : getAchievementsByGrade(userGrade)),
-    [unifiedProgress, userGrade]
-  );
-  const ownedBadges = useMemo(() => new Set(state?.badges || []), [state?.badges]);
-  const unlockedAchsCount = unifiedProgress?.unlockedBadgeCount ?? gradeAchs.filter((a) => ownedBadges.has(a.id)).length;
+  const bosses = useMemo(() => {
+    const list = getBossBattles(safeGrade);
+    return Array.isArray(list) ? list : [];
+  }, [safeGrade]);
+  const gradeAchs = useMemo(() => {
+    const raw = Array.isArray(unifiedProgress?.achievements) && unifiedProgress.achievements.length
+      ? unifiedProgress.achievements
+      : getAchievementsByGrade(safeGrade);
+    return Array.isArray(raw) ? raw.filter((a) => a && typeof a === 'object') : [];
+  }, [unifiedProgress, safeGrade]);
+  const ownedBadges = useMemo(() => new Set(Array.isArray(state?.badges) ? state.badges : []), [state?.badges]);
+  const unlockedAchsCount = unifiedProgress?.unlockedBadgeCount ?? gradeAchs.filter((a) => a?.id && ownedBadges.has(a.id)).length;
   const totalBadgesCount = unifiedProgress?.totalBadges ?? gradeAchs.length;
   const filteredAchs = useMemo(() => {
     return gradeAchs.filter((a) => {
-      const isOwned = typeof a.unlocked === 'boolean' ? a.unlocked : ownedBadges.has(a.id);
+      if (!a || typeof a !== 'object') return false;
+      const isOwned = typeof a.unlocked === 'boolean' ? a.unlocked : Boolean(a.id && ownedBadges.has(a.id));
       if (badgeFilter === 'unlocked') return isOwned;
       if (['bronze', 'silver', 'gold'].includes(badgeFilter)) return a.tier === badgeFilter;
       return true;
@@ -217,45 +234,51 @@ export default function LeaderboardScreen({ navigation, route }) {
   const filtered = useMemo(() => {
     const myId = user?.id || 'me-local';
     if (scope === 'school') {
-      const sKey = String(user.school || '').trim().toLowerCase();
+      const sKey = String(user?.school || '').trim().toLowerCase();
       return fullList
-        .filter((e) => e.isMe || e.id === myId || String(e.school || '').trim().toLowerCase() === sKey)
+        .filter((e) => e && typeof e === 'object' && (e.isMe || (e.id && e.id === myId) || String(e.school || '').trim().toLowerCase() === sKey))
         .slice()
         .sort(compareLeaderboardEntries);
     }
     if (scope === 'league') {
       return fullList
-        .filter((e) => getLeagueForXP(resolveEntrySeasonXp(e)).id === selectedTierId)
+        .filter((e) => e && typeof e === 'object' && (getLeagueForXP(resolveEntrySeasonXp(e))?.id || 'bronze') === selectedTierId)
         .slice()
         .sort(compareLeaderboardEntries);
     }
-    return fullList;
-  }, [fullList, scope, selectedTierId, user.id, user.school]);
+    return fullList.filter((e) => e && typeof e === 'object');
+  }, [fullList, scope, selectedTierId, user?.id, user?.school]);
 
-  const selectedTier = LEAGUE_TIERS.find((tierItem) => tierItem.id === selectedTierId) || effectiveLeagueInfo;
-  const selectedResetTarget = getTierById(selectedTier.resetToId || 'bronze');
+  const selectedTier =
+    LEAGUE_TIERS.find((tierItem) => tierItem?.id === selectedTierId) ||
+    effectiveLeagueInfo ||
+    LEAGUE_TIERS[0];
+  const selectedResetTarget = getTierById(selectedTier?.resetToId || 'bronze') || LEAGUE_TIERS[0];
 
   const startSpeedrun = () => {
-    const pool = buildGradeQuestionPool(userGrade, 40);
+    const pool = buildGradeQuestionPool(safeGrade, 40);
     if (!pool.length) return;
     setArenaMode({ kind: 'speedrun', pool, idx: 0, correct: 0, wrong: 0, timeLeft: 180, finished: false, xpGain: 0 });
   };
 
   const startSuddenDeath = () => {
-    const pool = buildGradeQuestionPool(userGrade, 35);
+    const pool = buildGradeQuestionPool(safeGrade, 35);
     if (!pool.length) return;
     setArenaMode({ kind: 'sudden', pool, idx: 0, streak: 0, scorePts: 0, finished: false, xpGain: 0 });
   };
 
   const startBossBattle = (boss) => {
-    const pool = buildGradeQuestionPool(userGrade, boss.questionCount, boss.chapterId);
+    if (!boss || typeof boss !== 'object') return;
+    const questionCount = Math.max(1, Number(boss.questionCount) || 20);
+    const pool = buildGradeQuestionPool(safeGrade, questionCount, boss.chapterId);
     if (!pool.length) return;
-    setArenaMode({ kind: 'boss', boss, pool, idx: 0, correct: 0, finished: false, xpGain: 0 });
+    setArenaMode({ kind: 'boss', boss: { ...boss, questionCount }, pool, idx: 0, correct: 0, finished: false, xpGain: 0 });
   };
 
   const answerArena = (optIdx) => {
-    if (!arenaMode || arenaMode.finished) return;
+    if (!arenaMode || arenaMode.finished || !Array.isArray(arenaMode.pool) || arenaMode.pool.length === 0) return;
     const curQ = arenaMode.pool[arenaMode.idx % arenaMode.pool.length];
+    if (!curQ) return;
     const ok = optIdx === curQ.a;
     triggerHaptic(ok ? 'success' : 'error');
 
@@ -273,19 +296,23 @@ export default function LeaderboardScreen({ navigation, route }) {
         setArenaMode((prev) => ({ ...prev, streak: nextStreak, scorePts: pts, idx: prev.idx + 1 }));
       } else {
         const xpGain = Math.min(350, Math.round(arenaMode.scorePts / 10));
-        if (xpGain > 0) addXP(xpGain);
-        recordChallengeRun({ mode: 'sudden_death', grade: userGrade, score: arenaMode.streak, streak: arenaMode.streak });
+        if (xpGain > 0) addXP?.(xpGain);
+        recordChallengeRun?.({ mode: 'sudden_death', grade: safeGrade, score: arenaMode.streak, streak: arenaMode.streak });
         setArenaMode((prev) => ({ ...prev, finished: true, xpGain, failedQ: curQ, failedPick: optIdx }));
       }
     } else if (arenaMode.kind === 'boss') {
+      const activeBoss = arenaMode.boss && typeof arenaMode.boss === 'object' ? arenaMode.boss : {};
+      const qCount = Math.max(1, Number(activeBoss.questionCount) || 20);
+      const passScore = Math.max(1, Number(activeBoss.passScore) || 14);
+      const bossXpReward = Math.max(0, Number(activeBoss.xpReward) || 250);
       const nextCorrect = arenaMode.correct + (ok ? 1 : 0);
       const nextIdx = arenaMode.idx + 1;
-      if (nextIdx >= arenaMode.boss.questionCount) {
-        const won = nextCorrect >= arenaMode.boss.passScore;
-        const xpGain = won ? arenaMode.boss.xpReward : nextCorrect * 8;
-        if (xpGain > 0) addXP(xpGain);
-        if (won) {
-          recordChallengeRun({ mode: 'boss', grade: userGrade, chapterId: arenaMode.boss.chapterId, score: nextCorrect, streak: nextCorrect, passed: true });
+      if (nextIdx >= qCount) {
+        const won = nextCorrect >= passScore;
+        const xpGain = won ? bossXpReward : nextCorrect * 8;
+        if (xpGain > 0) addXP?.(xpGain);
+        if (won && activeBoss.chapterId) {
+          recordChallengeRun?.({ mode: 'boss', grade: safeGrade, chapterId: activeBoss.chapterId, score: nextCorrect, streak: nextCorrect, passed: true });
         }
         setArenaMode((prev) => ({ ...prev, correct: nextCorrect, idx: nextIdx, finished: true, won, xpGain }));
       } else {
@@ -303,19 +330,23 @@ export default function LeaderboardScreen({ navigation, route }) {
     return { route: 'MainTabs', params: { screen: 'Belajar', params: { initialSegment: 'hots', nonce: Date.now() } } };
   };
 
-  const renderQuestCard = (q) => {
-    const val = typeof q.val === 'number' ? Math.min(q.target, q.val) : Math.min(q.target, Number(metrics[q.metric] || 0));
-    const pct = typeof q.pct === 'number' ? q.pct : Math.min(100, Math.round((val / q.target) * 100));
-    const done = typeof q.done === 'boolean' ? q.done : val >= q.target;
-    const claimed = typeof q.claimed === 'boolean' ? q.claimed : isQuestClaimed(q.id, q.period);
+  const renderQuestCard = (q, qIdx) => {
+    if (!q || typeof q !== 'object') return null;
+    const qId = q.id || `quest-${qIdx}`;
+    const target = Math.max(1, Number(q.target) || 1);
+    const xpReward = Math.max(0, Number(q.xp) || 0);
+    const val = typeof q.val === 'number' ? Math.min(target, q.val) : Math.min(target, Number(metrics?.[q.metric] || 0));
+    const pct = typeof q.pct === 'number' ? q.pct : Math.min(100, Math.round((val / target) * 100));
+    const done = typeof q.done === 'boolean' ? q.done : val >= target;
+    const claimed = typeof q.claimed === 'boolean' ? q.claimed : Boolean(isQuestClaimed?.(qId, q.period));
     const targetDest = resolveQuestTarget(q);
-    const qKey = QUEST_KEY_MAP[q.id];
-    const qTitle = qKey ? t(`quest.${qKey}.title`, { grade: userGrade }) : getDynamicText(`quest:${q.id}:t`, q.title, { lang: languageCode, autoQueue: true });
-    const qDesc = qKey ? t(`quest.${qKey}.desc`, { grade: userGrade }) : getDynamicText(`quest:${q.id}:d`, q.desc, { lang: languageCode, autoQueue: true });
+    const qKey = QUEST_KEY_MAP[qId];
+    const qTitle = qKey ? t(`quest.${qKey}.title`, { grade: safeGrade }) : getDynamicText(`quest:${qId}:t`, q.title || '', { lang: languageCode, autoQueue: true });
+    const qDesc = qKey ? t(`quest.${qKey}.desc`, { grade: safeGrade }) : getDynamicText(`quest:${qId}:d`, q.desc || '', { lang: languageCode, autoQueue: true });
     const qCta = qKey ? t(`quest.${qKey}.cta`) : `${t('common.start')} →`;
     return (
       <View
-        key={q.id}
+        key={qId}
         style={[
           styles.questCard,
           { backgroundColor: theme.card, borderColor: done ? COLORS.green : theme.border },
@@ -324,7 +355,7 @@ export default function LeaderboardScreen({ navigation, route }) {
         <View style={styles.rowBetween}>
           <Text style={[styles.questTitle, { color: theme.text }]} numberOfLines={2}>{qTitle}</Text>
           <View style={[styles.xpBadge, { backgroundColor: theme.amberSoft }]}>
-            <Text style={[styles.xpBadgeTxt, { color: theme.amberDark }]}>+{q.xp} XP</Text>
+            <Text style={[styles.xpBadgeTxt, { color: theme.amberDark }]}>+{xpReward} XP</Text>
           </View>
         </View>
         <Text style={[styles.questDesc, { color: theme.muted }]}>{qDesc}</Text>
@@ -333,7 +364,7 @@ export default function LeaderboardScreen({ navigation, route }) {
         </View>
         <View style={[styles.rowBetween, { marginTop: 10 }]}>
           <Text style={{ fontSize: 12, fontWeight: '800', color: done ? theme.accentDark : theme.textSecondary }}>
-            {val}/{q.target}
+            {val}/{target}
           </Text>
           {claimed ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
@@ -343,15 +374,15 @@ export default function LeaderboardScreen({ navigation, route }) {
           ) : done ? (
             <TouchableOpacity
               onPress={() => {
-                if (claimQuest(q.id, q.period, q.xp)) {
+                if (claimQuest?.(qId, q.period, xpReward)) {
                   triggerHaptic('success');
-                  Alert.alert(t('lb.claimedBtn'), t('dash.questClaimedToast', { xp: q.xp }));
+                  Alert.alert(t('lb.claimedBtn'), t('dash.questClaimedToast', { xp: xpReward }));
                 }
               }}
               style={[styles.claimBtn, { flexDirection: 'row', alignItems: 'center', gap: 5 }]}
             >
               <Ionicons name="gift-outline" size={13} color="#FFFFFF" />
-              <Text style={styles.claimBtnTxt}>{t('lb.claimXpBtn', { xp: q.xp })}</Text>
+              <Text style={styles.claimBtnTxt}>{t('lb.claimXpBtn', { xp: xpReward })}</Text>
             </TouchableOpacity>
           ) : (
             <TouchableOpacity
@@ -389,7 +420,7 @@ export default function LeaderboardScreen({ navigation, route }) {
           <TouchableOpacity
             onPress={() => {
               triggerHaptic('selection');
-              navigation.goBack();
+              navigation?.goBack?.();
             }}
             style={[styles.headBtn, { backgroundColor: theme.elevated }]}
             accessibilityRole="button"
@@ -411,7 +442,7 @@ export default function LeaderboardScreen({ navigation, route }) {
               ]}
             >
               <Text style={[styles.gradeHeaderTxt, { color: theme.accentDark }]} numberOfLines={1}>
-                {t('common.gradeLabel', { grade: userGrade })}
+                {t('common.gradeLabel', { grade: safeGrade })}
               </Text>
             </View>
           </View>
@@ -419,10 +450,10 @@ export default function LeaderboardScreen({ navigation, route }) {
             {localizeLeague(effectiveLeagueInfo.id, effectiveLeagueInfo.name)} · {formatXpDot(mySeasonXp)} {t('season.xpLabel')} · {unlockedAchsCount}/{totalBadgesCount} {t('lb.badgesWord')}
           </Text>
         </View>
-        <TouchableOpacity onPress={() => setAvatarStudioOpen(true)} style={[styles.headBtn, { backgroundColor: theme.elevated }]}>
+        <TouchableOpacity onPress={() => setAvatarStudioOpen?.(true)} style={[styles.headBtn, { backgroundColor: theme.elevated }]}>
           <AvatarRenderer user={user} size={32} />
         </TouchableOpacity>
-        <TouchableOpacity onPress={() => navigation.navigate('Settings')} style={[styles.headBtn, { backgroundColor: theme.elevated }]}>
+        <TouchableOpacity onPress={() => navigation?.navigate?.('Settings')} style={[styles.headBtn, { backgroundColor: theme.elevated }]}>
           <Ionicons name="settings-outline" size={20} color={theme.text} />
         </TouchableOpacity>
       </View>
@@ -433,7 +464,7 @@ export default function LeaderboardScreen({ navigation, route }) {
           <OfflineBanner
             visible={!syncOnline}
             subtitle="Peringkat liga butuh internet · Progres latihanmu tetap tersimpan lokal dan akan sinkron otomatis."
-            onRetry={() => refreshLeaderboard(userGrade)}
+            onRetry={() => refreshLeaderboard?.(safeGrade)}
           />
         </View>
       ) : null}
@@ -509,7 +540,7 @@ export default function LeaderboardScreen({ navigation, route }) {
                 <Text style={[styles.secHeading, { color: theme.text }]}>{t('lb.dailyQuestsTitle')} · 00:00 WIB</Text>
                 {dailyQuests.map(renderQuestCard)}
                 <Text style={[styles.secHeading, { color: theme.text, marginTop: 8 }]}>
-                  {t('lb.weeklyExpTitle')} · {t('common.gradeLabel', { grade: userGrade })}
+                  {t('lb.weeklyExpTitle')} · {t('common.gradeLabel', { grade: safeGrade })}
                 </Text>
                 {weeklyQuests.map(renderQuestCard)}
               </View>
@@ -522,10 +553,10 @@ export default function LeaderboardScreen({ navigation, route }) {
                     <Text style={[styles.modeTag, { color: theme.amberDark }]}>{`3 ${t('common.minutesShort')} (180s)`}</Text>
                   </View>
                   <Text style={[styles.modeTitle, { color: theme.text }]}>
-                    {t('lb.speedrunTitle')} · {t('common.gradeLabel', { grade: userGrade })}
+                    {t('lb.speedrunTitle')} · {t('common.gradeLabel', { grade: safeGrade })}
                   </Text>
                   <Text style={[styles.modeDesc, { color: theme.muted }]}>
-                    {`${t('lb.speedrunDesc', { grade: userGrade })} (${t('mtn.bestRecord')}: ${metrics.speedrunBest || 0})`}
+                    {`${t('lb.speedrunDesc', { grade: safeGrade })} (${t('mtn.bestRecord')}: ${metrics?.speedrunBest || 0})`}
                   </Text>
                   <TactileButton title={t('lb.speedrunBtn')} color={COLORS.amber} borderBottomColor={COLORS.amberDark} onPress={startSpeedrun} style={{ marginTop: 12 }} />
                 </View>
@@ -535,10 +566,10 @@ export default function LeaderboardScreen({ navigation, route }) {
                     <Text style={[styles.modeTag, { color: theme.danger }]}>{t('lb.suddenDeathLives')}</Text>
                   </View>
                   <Text style={[styles.modeTitle, { color: theme.text }]}>
-                    {t('lb.suddenDeathTitle')} · {t('common.gradeLabel', { grade: userGrade })}
+                    {t('lb.suddenDeathTitle')} · {t('common.gradeLabel', { grade: safeGrade })}
                   </Text>
                   <T style={[styles.modeDesc, { color: theme.muted }]}>
-                    {`Salah 1 kali langsung selesai! Raih pengali skor ×1 → ×1.5 → ×2 → ×3! (Rentetan Terbaik: ${metrics.suddenDeathBest || 0})`}
+                    {`Salah 1 kali langsung selesai! Raih pengali skor ×1 → ×1.5 → ×2 → ×3! (Rentetan Terbaik: ${metrics?.suddenDeathBest || 0})`}
                   </T>
                   <TactileButton title={t('lb.suddenDeathBtn')} color="#EF4444" borderBottomColor="#B91C1C" onPress={startSuddenDeath} style={{ marginTop: 12 }} />
                 </View>
@@ -549,13 +580,16 @@ export default function LeaderboardScreen({ navigation, route }) {
               <View style={{ gap: 12 }}>
                 <Text style={[styles.secHeading, { color: theme.text }]}>{t('lb.bossBattleTitle')} · {t('lb.bossUnlockHint')}</Text>
                 <View style={isTablet ? { flexDirection: 'row', flexWrap: 'wrap', gap: 12 } : { gap: 12 }}>
-                {bosses.map((b) => {
-                  const pct = unifiedProgress?.chaptersById?.[b.chapterId]?.progress ?? chapterProgress(b.chapterId);
-                  const unlocked = pct >= b.unlockPct;
-                  const cleared = Boolean(state?.challenges?.bossCleared?.[b.chapterId]);
+                {bosses.map((b, bIdx) => {
+                  if (!b || typeof b !== 'object') return null;
+                  const bossId = b.id || `boss-${bIdx}`;
+                  const pct = unifiedProgress?.chaptersById?.[b.chapterId]?.progress ?? (typeof chapterProgress === 'function' ? chapterProgress(b.chapterId) : 0);
+                  const unlockPct = Number(b.unlockPct) || 50;
+                  const unlocked = pct >= unlockPct;
+                  const cleared = Boolean(b.chapterId && state?.challenges?.bossCleared?.[b.chapterId]);
                   return (
                     <View
-                      key={b.id}
+                      key={bossId}
                       style={[
                         styles.questCard,
                         isTablet ? { width: '48.8%' } : null,
@@ -564,7 +598,7 @@ export default function LeaderboardScreen({ navigation, route }) {
                     >
                       <View style={styles.rowBetween}>
                         <Text style={{ fontSize: 13.5, fontWeight: '800', color: theme.text, flex: 1 }}>
-                          {getDynamicText(`boss:${b.id}:trophy`, b.trophy, { lang: languageCode, autoQueue: true })}
+                          {getDynamicText(`boss:${bossId}:trophy`, b.trophy || '', { lang: languageCode, autoQueue: true })}
                         </Text>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                           <Ionicons
@@ -573,12 +607,12 @@ export default function LeaderboardScreen({ navigation, route }) {
                             color={cleared ? theme.accentDark : unlocked ? theme.amberDark : theme.muted}
                           />
                           <Text style={{ fontSize: 11, fontWeight: '700', color: cleared ? theme.accentDark : unlocked ? theme.amberDark : theme.muted }}>
-                            {cleared ? t('common.done') : unlocked ? t('mtn.readyToClimb') : `${t('mtn.lockedLabel')} ${pct}%/50%`}
+                            {cleared ? t('common.done') : unlocked ? t('mtn.readyToClimb') : `${t('mtn.lockedLabel')} ${pct}%/${unlockPct}%`}
                           </Text>
                         </View>
                       </View>
                       <Text style={[styles.questDesc, { color: theme.muted }]}>
-                        {getDynamicText(`boss:${b.id}:title`, b.title, { lang: languageCode, autoQueue: true })} · {b.bossName}
+                        {getDynamicText(`boss:${bossId}:title`, b.title || '', { lang: languageCode, autoQueue: true })} · {b.bossName || ''}
                       </Text>
                       <TouchableOpacity
                         disabled={!unlocked}
@@ -590,7 +624,7 @@ export default function LeaderboardScreen({ navigation, route }) {
                       >
                         <Text style={[styles.claimBtnTxt, !unlocked && { color: theme.muted }]}>
                           {unlocked
-                            ? (cleared ? `${t('common.retry')} · ${t('lb.bossBattleTitle')}` : `${t('common.start')} · +250 XP`)
+                            ? (cleared ? `${t('common.retry')} · ${t('lb.bossBattleTitle')}` : `${t('common.start')} · +${Number(b.xpReward) || 250} XP`)
                             : t('lb.bossUnlockHint')}
                         </Text>
                       </TouchableOpacity>
@@ -604,7 +638,7 @@ export default function LeaderboardScreen({ navigation, route }) {
             {chSubTab === 'badges' && (
               <View style={{ gap: 12 }}>
                 <Text style={[styles.secHeading, { color: theme.text }]}>
-                  {t('lb.subBadgesCount', { done: unlockedAchsCount, total: totalBadgesCount })} · {t('common.gradeLabel', { grade: userGrade })}
+                  {t('lb.subBadgesCount', { done: unlockedAchsCount, total: totalBadgesCount })} · {t('common.gradeLabel', { grade: safeGrade })}
                 </Text>
                 <ScrollView
                   horizontal
@@ -640,13 +674,15 @@ export default function LeaderboardScreen({ navigation, route }) {
                   ))}
                 </ScrollView>
                 <View style={styles.badgeGrid}>
-                  {filteredAchs.map((a) => {
-                    const owned = typeof a.unlocked === 'boolean' ? a.unlocked : ownedBadges.has(a.id);
-                    const curVal = typeof a.current === 'number' ? Math.min(a.target, a.current) : Math.min(a.target, Number(metrics[a.metric] || 0));
+                  {filteredAchs.map((a, aIdx) => {
+                    const achId = a.id || `ach-${aIdx}`;
+                    const achTarget = Math.max(1, Number(a.target) || 1);
+                    const owned = typeof a.unlocked === 'boolean' ? a.unlocked : ownedBadges.has(achId);
+                    const curVal = typeof a.current === 'number' ? Math.min(achTarget, a.current) : Math.min(achTarget, Number(metrics?.[a.metric] || 0));
                     const tierTxt = a.tier === 'bronze' ? t('league.bronze') : a.tier === 'silver' ? t('league.silver') : t('league.gold');
                     return (
                       <View
-                        key={a.id}
+                        key={achId}
                         style={[
                           styles.badgeTile,
                           { backgroundColor: theme.card, borderColor: theme.border },
@@ -655,13 +691,13 @@ export default function LeaderboardScreen({ navigation, route }) {
                       >
                         <View style={styles.rowBetween}>
                           <Text style={{ fontSize: 10.5, fontWeight: '800', color: theme.textSecondary }}>{tierTxt}</Text>
-                          <Text style={{ fontSize: 10.5, fontWeight: '900', color: owned ? theme.accentDark : theme.muted }}>{curVal}/{a.target}</Text>
+                          <Text style={{ fontSize: 10.5, fontWeight: '900', color: owned ? theme.accentDark : theme.muted }}>{curVal}/{achTarget}</Text>
                         </View>
                         <Text style={{ fontSize: 12.5, fontWeight: '900', color: theme.text, marginTop: 4 }}>
-                          {getDynamicText(`ach:${a.id}:n`, a.name, { lang: languageCode, autoQueue: true })}
+                          {getDynamicText(`ach:${achId}:n`, a.name || '', { lang: languageCode, autoQueue: true })}
                         </Text>
                         <Text style={{ fontSize: 10.5, color: theme.muted, marginTop: 2 }}>
-                          {getDynamicText(`ach:${a.id}:d`, a.desc, { lang: languageCode, autoQueue: true })}
+                          {getDynamicText(`ach:${achId}:d`, a.desc || '', { lang: languageCode, autoQueue: true })}
                         </Text>
                       </View>
                     );
@@ -763,7 +799,7 @@ export default function LeaderboardScreen({ navigation, route }) {
               >
                 <View style={styles.tierProgressTop}>
                   <Text style={[styles.tierProgressTitle, { color: theme.text }]} numberOfLines={1}>
-                    {tierProgress.isMaxTier
+                    {isMaxTier
                       ? localizeLeague(effectiveLeagueInfo.id, effectiveLeagueInfo.name)
                       : `${localizeLeague(effectiveLeagueInfo.id, effectiveLeagueInfo.name)} → ${localizeLeague(nextTierInfo.id, nextTierInfo.name)}`}
                   </Text>
@@ -773,19 +809,19 @@ export default function LeaderboardScreen({ navigation, route }) {
                       { color: isDark ? '#A5B4FC' : (effectiveLeagueInfo.color || '#3730A3') },
                     ]}
                   >
-                    {`${tierProgress.progressPct}%`}
+                    {`${tierProgress?.progressPct ?? 0}%`}
                   </Text>
                 </View>
                 <AnimatedProgressBar
-                  progress={tierProgress.progressPct}
+                  progress={tierProgress?.progressPct ?? 0}
                   height={8}
                   trackColor={isDark ? 'rgba(148, 163, 184, 0.22)' : '#E2E8F0'}
                   fillColor={effectiveLeagueInfo.accent || '#58CC02'}
                 />
                 <Text style={[styles.tierProgressSub, { color: theme.muted }]} numberOfLines={2}>
-                  {tierProgress.isMaxTier
-                    ? tierProgress.maxTierLabel
-                    : `${formatXpDot(tierProgress.earnedInTier)} / ${formatXpDot(tierProgress.tierSpan)} XP · ${formatXpDot(tierProgress.remainingXp)} XP lagi menuju ${localizeLeague(nextTierInfo.id, nextTierInfo.name)}`}
+                  {isMaxTier
+                    ? (tierProgress?.maxTierLabel || 'Kasta Tertinggi Tercapai')
+                    : `${formatXpDot(tierProgress?.earnedInTier ?? 0)} / ${formatXpDot(tierProgress?.tierSpan ?? 1)} XP · ${formatXpDot(tierProgress?.remainingXp ?? 0)} XP lagi menuju ${localizeLeague(nextTierInfo.id, nextTierInfo.name)}`}
                 </Text>
               </View>
 
@@ -869,8 +905,8 @@ export default function LeaderboardScreen({ navigation, route }) {
             <View style={styles.scopeBar}>
               {[
                 { id: 'league', icon: 'trophy-outline', label: t('lb.scopeMyLeague') },
-                { id: 'school', icon: 'school-outline', label: t('lb.scopeSchool', { grade: t('common.gradeShort', { grade: userGrade }) }) },
-                { id: 'global', icon: 'globe-outline', label: t('lb.scopeNational', { grade: t('common.gradeShort', { grade: userGrade }) }) },
+                { id: 'school', icon: 'school-outline', label: t('lb.scopeSchool', { grade: t('common.gradeShort', { grade: safeGrade }) }) },
+                { id: 'global', icon: 'globe-outline', label: t('lb.scopeNational', { grade: t('common.gradeShort', { grade: safeGrade }) }) },
               ].map((s) => (
                 <TouchableOpacity
                   key={s.id}
@@ -919,7 +955,7 @@ export default function LeaderboardScreen({ navigation, route }) {
                     }}
                     numberOfLines={2}
                   >
-                    {localizeLeague(selectedTier.id, selectedTier.name)} — {t('lb.cohortGrade', { grade: userGrade })}
+                    {localizeLeague(selectedTier.id, selectedTier.name)} · {t('lb.cohortGrade', { grade: safeGrade })}
                   </Text>
                   <Text style={{ fontWeight: '700', fontSize: 11.5, color: theme.textSecondary, marginTop: 4 }}>
                     {selectedTier.nextMinXP
@@ -954,10 +990,11 @@ export default function LeaderboardScreen({ navigation, route }) {
               </AppCard>
             ) : (
               filtered.map((p, idx) => {
+                if (!p || typeof p !== 'object') return null;
                 const rank = idx + 1;
-                const isMe = p.id === user.id;
+                const isMe = Boolean(p.isMe || (user?.id && p.id && String(p.id) === String(user.id)));
                 const entrySeasonXp = resolveEntrySeasonXp(p);
-                const tInfo = getLeagueForXP(entrySeasonXp);
+                const tInfo = getLeagueForXP(entrySeasonXp) || LEAGUE_TIERS[0];
                 const allowPromo = !(scope === 'league' && selectedTier.id === 'zenith');
                 const allowDemo = !(scope === 'league' && selectedTier.id === 'bronze');
                 const zoneBadge = allowPromo && rank <= 3
@@ -965,9 +1002,11 @@ export default function LeaderboardScreen({ navigation, route }) {
                   : allowDemo && idx >= filtered.length - 2 && filtered.length >= 6
                     ? { icon: 'arrow-down', txt: t('lb.zoneDemo'), color: theme.danger, bg: theme.dangerSoft }
                     : { icon: 'shield-checkmark-outline', txt: t('lb.zoneSafe'), color: theme.muted, bg: theme.elevated };
+                const participantName = p.name || p.full_name || 'Pendaki';
+                const participantSchool = p.school || 'SMA Indonesia';
                 return (
                   <View
-                    key={p.id || idx}
+                    key={String(p.id || `rank-${idx}`)}
                     style={[
                       styles.rankRow,
                       { backgroundColor: theme.card, borderColor: theme.border },
@@ -978,12 +1017,12 @@ export default function LeaderboardScreen({ navigation, route }) {
                     <AvatarRenderer user={p} size={40} celebrate={rank === 1 && isMe} />
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <Text style={[styles.rowName, { color: theme.text, fontSize: fs(13.5) }]} numberOfLines={1}>
-                        {p.name} {isMe ? `(${t('lb.youTag')})` : ''}
+                        {participantName} {isMe ? `(${t('lb.youTag')})` : ''}
                       </Text>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
                         <LeagueRankEmblem tier={tInfo.id} size={22} showGlow={false} animate={false} />
                         <Text style={[styles.rowSchool, { color: theme.muted, fontSize: fs(11.5), flex: 1 }]} numberOfLines={1}>
-                          {p.school} · {localizeLeague(tInfo.id, tInfo.name)}
+                          {participantSchool} · {localizeLeague(tInfo.id, tInfo.name)}
                         </Text>
                       </View>
                     </View>
@@ -1031,11 +1070,12 @@ export default function LeaderboardScreen({ navigation, route }) {
                 />
               ) : (
                 <View style={styles.historyGrid}>
-                  {seasonHistory.map((h) => {
-                    const hTier = getTierById(h.finalTierId || 'bronze');
+                  {seasonHistory.map((h, hIdx) => {
+                    if (!h || typeof h !== 'object') return null;
+                    const hTier = getTierById(h.finalTierId || 'bronze') || LEAGUE_TIERS[0];
                     return (
                       <View
-                        key={h.seasonId}
+                        key={String(h.seasonId || `season-${hIdx}`)}
                         style={[
                           styles.historyBadgeItem,
                           {
@@ -1047,7 +1087,7 @@ export default function LeaderboardScreen({ navigation, route }) {
                         <LeagueRankEmblem tier={hTier.id} size={36} showGlow={false} animate={false} />
                         <View style={{ flex: 1, minWidth: 0 }}>
                           <Text style={[styles.historySeasonLbl, { color: theme.muted }]} numberOfLines={1}>
-                            {h.label || h.seasonId}
+                            {h.label || h.seasonId || 'Season'}
                           </Text>
                           <Text
                             style={[
@@ -1175,8 +1215,8 @@ export default function LeaderboardScreen({ navigation, route }) {
         onRequestClose={() => dismissSeasonResetNotice?.()}
       >
         {pendingResetNotice ? (() => {
-          const prevTier = getTierById(pendingResetNotice.prevTierId || 'bronze');
-          const nextTier = getTierById(pendingResetNotice.newTierId || 'bronze');
+          const prevTier = getTierById(pendingResetNotice.prevTierId || 'bronze') || LEAGUE_TIERS[0];
+          const nextTier = getTierById(pendingResetNotice.newTierId || 'bronze') || LEAGUE_TIERS[0];
           const prevName = localizeLeague(prevTier.id, prevTier.name);
           const nextName = localizeLeague(nextTier.id, nextTier.name);
           return (
@@ -1268,7 +1308,7 @@ export default function LeaderboardScreen({ navigation, route }) {
                 <Text style={{ fontSize: 15, fontWeight: '900', color: theme.text, flex: 1 }}>
                   {arenaMode.kind === 'speedrun' ? `${tr('Uji Cepat')} · ${fmtMMSS(arenaMode.timeLeft)}`
                     : arenaMode.kind === 'sudden' ? `${tr('1 Nyawa')} · ${arenaMode.streak} (x${streakMultiplier(arenaMode.streak)})`
-                      : `${getDynamicText(`boss:${arenaMode.boss.id || 'b'}:name`, arenaMode.boss.bossName, { lang: languageCode, autoQueue: true })} (${Math.min(arenaMode.idx + 1, arenaMode.boss.questionCount)}/${arenaMode.boss.questionCount})`}
+                      : `${getDynamicText(`boss:${arenaMode.boss?.id || 'b'}:name`, arenaMode.boss?.bossName || 'Ujian Bos', { lang: languageCode, autoQueue: true })} (${Math.min(arenaMode.idx + 1, arenaMode.boss?.questionCount || 20)}/${arenaMode.boss?.questionCount || 20})`}
                 </Text>
                 <TouchableOpacity onPress={() => { clearInterval(timerRef.current); setArenaMode(null); }} style={[styles.headBtn, { backgroundColor: theme.elevated }]}>
                   <Ionicons name="close" size={20} color={theme.text} />
@@ -1279,7 +1319,7 @@ export default function LeaderboardScreen({ navigation, route }) {
                 <View style={[styles.modeCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
                   <Text style={{ fontSize: 18, fontWeight: '900', color: theme.text, textAlign: 'center' }}>
                     {arenaMode.kind === 'boss'
-                      ? (arenaMode.won ? `${getDynamicText(`boss:${arenaMode.boss.id || 'b'}:trophy`, arenaMode.boss.trophy, { lang: languageCode, autoQueue: true })} ${tr('TERBUKA!')}` : `${tr('Skor')} ${arenaMode.correct}/${arenaMode.boss.questionCount}`)
+                      ? (arenaMode.won ? `${getDynamicText(`boss:${arenaMode.boss?.id || 'b'}:trophy`, arenaMode.boss?.trophy || '', { lang: languageCode, autoQueue: true })} ${tr('TERBUKA!')}` : `${tr('Skor')} ${arenaMode.correct}/${arenaMode.boss?.questionCount || 20}`)
                       : arenaMode.kind === 'sudden'
                         ? `${tr('Gugur di Rentetan')} ${arenaMode.streak}!`
                         : `${tr('Uji Cepat Selesai')}: ${arenaMode.correct} ${tr('Benar')}!`}
@@ -1292,21 +1332,32 @@ export default function LeaderboardScreen({ navigation, route }) {
                     return (
                       <View style={{ backgroundColor: theme.dangerSoft, padding: 12, borderRadius: 12, marginTop: 12 }}>
                         <Text style={{ fontSize: 12, fontWeight: '800', color: theme.danger }}>
-                          {tr('Kunci Benar')}: {KEYS[dispFailed.a]}. {(dispFailed.opts || [])[dispFailed.a]}
+                          {tr('Kunci Benar')}: {KEYS[dispFailed.a] || ''}. {(dispFailed.opts || [])[dispFailed.a] || ''}
                         </Text>
-                        <Text style={{ fontSize: 11.5, color: theme.textSecondary, marginTop: 4 }}>{dispFailed.exp}</Text>
+                        <Text style={{ fontSize: 11.5, color: theme.textSecondary, marginTop: 4 }}>{dispFailed.exp || ''}</Text>
                       </View>
                     );
                   })()}
                   <TactileButton title={tr('Tutup Arena')} onPress={() => setArenaMode(null)} style={{ marginTop: 14 }} />
                 </View>
               ) : (() => {
-                const rawCurQ = arenaMode.pool[arenaMode.idx % arenaMode.pool.length];
+                const safePool = Array.isArray(arenaMode.pool) ? arenaMode.pool : [];
+                const rawCurQ = safePool.length > 0 ? safePool[arenaMode.idx % safePool.length] : null;
+                if (!rawCurQ) {
+                  return (
+                    <View style={[styles.modeCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                      <Text style={{ fontSize: 14, fontWeight: '700', color: theme.text, textAlign: 'center' }}>
+                        {tr('Soal arena belum tersedia untuk kelas ini.')}
+                      </Text>
+                      <TactileButton title={tr('Tutup Arena')} onPress={() => setArenaMode(null)} style={{ marginTop: 14 }} />
+                    </View>
+                  );
+                }
                 const curQ = translateQuestionObject(rawCurQ, { lang: languageCode, autoQueue: true }) || rawCurQ;
                 return (
                   <View style={{ gap: 10 }}>
                     <View style={[styles.modeCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
-                      <Text style={{ fontSize: 14.5, fontWeight: '800', color: theme.text, lineHeight: 22 }}>{curQ.q}</Text>
+                      <Text style={{ fontSize: 14.5, fontWeight: '800', color: theme.text, lineHeight: 22 }}>{curQ.q || ''}</Text>
                     </View>
                     {(curQ.opts || []).map((opt, oi) => (
                       <TouchableOpacity
@@ -1315,7 +1366,7 @@ export default function LeaderboardScreen({ navigation, route }) {
                         style={[styles.arenaOpt, { backgroundColor: theme.card, borderColor: theme.border }]}
                       >
                         <View style={[styles.arenaKey, { backgroundColor: theme.indigoSoft }]}>
-                          <Text style={{ fontWeight: '900', color: theme.indigo }}>{KEYS[oi]}</Text>
+                          <Text style={{ fontWeight: '900', color: theme.indigo }}>{KEYS[oi] || String(oi + 1)}</Text>
                         </View>
                         <Text style={{ flex: 1, fontSize: 13, fontWeight: '700', color: theme.text }}>{opt}</Text>
                       </TouchableOpacity>

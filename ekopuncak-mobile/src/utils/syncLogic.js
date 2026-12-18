@@ -1092,44 +1092,48 @@ export function mergeOwnLeaderboardEntry(cloudEntry, localEntry) {
 }
 
 export function buildRankedLeaderboard(cloudBoard = [], localUser = {}, { grade = 11, myTotalXp = null, mySeasonXp = null } = {}) {
-  const myId = String(localUser?.id || '').trim();
-  const myEmail = String(localUser?.email || '').trim().toLowerCase();
+  const safeLocalUser = localUser && typeof localUser === 'object' ? localUser : {};
+  const myId = String(safeLocalUser?.id || '').trim();
+  const myEmail = String(safeLocalUser?.email || '').trim().toLowerCase();
   const safeLocalTotal = Math.max(
     0,
-    Math.floor(Number(myTotalXp !== null && myTotalXp !== undefined ? myTotalXp : (localUser?.xp_total ?? localUser?.xp)) || 0)
+    Math.floor(Number(myTotalXp !== null && myTotalXp !== undefined ? myTotalXp : (safeLocalUser?.xp_total ?? safeLocalUser?.xp)) || 0)
   );
   const safeLocalSeason = Math.max(
     0,
-    Math.floor(Number(mySeasonXp !== null && mySeasonXp !== undefined ? mySeasonXp : (localUser?.seasonXp ?? localUser?.season_xp)) || 0)
+    Math.floor(Number(mySeasonXp !== null && mySeasonXp !== undefined ? mySeasonXp : (safeLocalUser?.seasonXp ?? safeLocalUser?.season_xp)) || 0)
   );
-  const safeLocalStreak = Math.max(0, Math.floor(Number(localUser?.streak ?? localUser?.streak_days) || 0));
+  const safeLocalStreak = Math.max(0, Math.floor(Number(safeLocalUser?.streak ?? safeLocalUser?.streak_days) || 0));
 
   const isOwnEntry = (entry) => {
-    if (!entry) return false;
+    if (!entry || typeof entry !== 'object') return false;
     if (myId && entry.id && String(entry.id) === myId) return true;
     if (myEmail && entry.email && String(entry.email).trim().toLowerCase() === myEmail) return true;
     return false;
   };
 
   const localOwnEntry = {
-    ...localUser,
+    ...safeLocalUser,
     id: myId || 'me-local',
-    name: localUser?.name || localUser?.full_name || 'Pendaki',
-    school: localUser?.school || 'SMA Indonesia',
+    name: safeLocalUser?.name || safeLocalUser?.full_name || 'Pendaki',
+    school: safeLocalUser?.school || 'SMA Indonesia',
     xp: safeLocalTotal,
     xp_total: safeLocalTotal,
     seasonXp: safeLocalSeason,
     season_xp: safeLocalSeason,
     streak: safeLocalStreak,
-    grade: Number(grade) || Number(localUser?.kelas || localUser?.grade) || 11,
+    grade: Number(grade) || Number(safeLocalUser?.kelas || safeLocalUser?.grade) || 11,
     isMe: true,
-    userObj: localUser,
+    userObj: safeLocalUser,
   };
 
   const gradePeers = (Array.isArray(cloudBoard) ? cloudBoard : [])
-    .filter((entry) => entry && (isOwnEntry(entry) || !entry.grade || Number(entry.grade || entry.kelas) === Number(grade)))
-    .map((entry) => ({
+    .filter((entry) => entry && typeof entry === 'object' && (isOwnEntry(entry) || !entry.grade || Number(entry.grade || entry.kelas) === Number(grade)))
+    .map((entry, idx) => ({
       ...entry,
+      id: entry.id || `peer-${idx}`,
+      name: entry.name || entry.full_name || 'Pendaki',
+      school: entry.school || 'SMA Indonesia',
       seasonXp: resolveEntrySeasonXp(entry),
       season_xp: resolveEntrySeasonXp(entry),
       xp: Math.max(0, Math.floor(Number(entry.xp_total ?? entry.xp) || 0)),
