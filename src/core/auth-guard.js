@@ -3,6 +3,18 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 (function () {
   const EK = window.EK;
 
+  function parseValidGrade(val) {
+    if (val === null || val === undefined || val === '') return null;
+    const direct = Number(val);
+    if (direct === 10 || direct === 11 || direct === 12) return direct;
+    const match = String(val).trim().match(/^(?:kelas|grade|k)?[\s_-]*(10|11|12)$/i);
+    if (match) {
+      const n = Number(match[1]);
+      if (n === 10 || n === 11 || n === 12) return n;
+    }
+    return null;
+  }
+
   function resetPublicSurfaceOnLogout() {
     try {
       // Pertahankan ekopuncak_theme dan ekopuncak_lang agar preferensi user tetap sinkron setelah logout
@@ -148,9 +160,10 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         if (evalRes.status === 'complete' && serverProfile) {
           gateUi.close();
           const normSchool = helper.normalizeSchoolName(serverProfile.school || serverProfile.school_name || '');
-          const nextGrade = [10, 11, 12].includes(Number(serverProfile.grade))
-            ? Number(serverProfile.grade)
-            : (Number(sess.user && (sess.user.kelas || sess.user.grade)) || 11);
+          const nextGrade =
+            parseValidGrade(serverProfile.grade ?? serverProfile.grade_level) ||
+            parseValidGrade(sess.user && (sess.user.kelas ?? sess.user.grade)) ||
+            11;
           const nextUser = {
             ...(sess.user || {}),
             id: uid,
@@ -228,6 +241,9 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         }
 
         if (modalRes.completed && modalRes.user) {
+          if (EK.store && typeof EK.store.hydrateFromSession === 'function') {
+            EK.store.hydrateFromSession(modalRes.user);
+          }
           const isTeacher = modalRes.user.role === 'teacher';
           const targetHash = isTeacher ? '#teacher-dashboard' : '#dashboard';
           if (window.location.hash !== targetHash) {
@@ -348,8 +364,11 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
                 ...(typeof cp.profile_completed === 'boolean'
                   ? { profileCompleted: cp.profile_completed, profile_completed: cp.profile_completed }
                   : {}),
-                ...([10, 11, 12].includes(Number(cp.grade))
-                  ? { grade: Number(cp.grade), kelas: Number(cp.grade) }
+                ...(parseValidGrade(cp.grade ?? cp.grade_level)
+                  ? {
+                      grade: parseValidGrade(cp.grade ?? cp.grade_level),
+                      kelas: parseValidGrade(cp.grade ?? cp.grade_level),
+                    }
                   : {}),
               };
               EK.db.saveSession({

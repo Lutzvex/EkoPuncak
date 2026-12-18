@@ -32,6 +32,18 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     return clean ? `${PROGRESS_KEY_PREFIX}${clean}` : `${PROGRESS_KEY_PREFIX}guest`;
   }
 
+  function parseValidGrade(val) {
+    if (val === null || val === undefined || val === '') return null;
+    const direct = Number(val);
+    if (direct === 10 || direct === 11 || direct === 12) return direct;
+    const match = String(val).trim().match(/^(?:kelas|grade|k)?[\s_-]*(10|11|12)$/i);
+    if (match) {
+      const n = Number(match[1]);
+      if (n === 10 || n === 11 || n === 12) return n;
+    }
+    return null;
+  }
+
   function isStateOwnedByUser(raw, expectedUid) {
     const exp = String(expectedUid || '').trim();
     if (!exp || !raw || typeof raw !== 'object') return false;
@@ -728,7 +740,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
   }
 
   const defaults = (seedUser = {}) => {
-    const grade = Number(seedUser.kelas || seedUser.grade) || 11;
+    const grade = parseValidGrade(seedUser.kelas ?? seedUser.grade) || 11;
     const name = seedUser.name || seedUser.fullName || 'Pendaki Baru';
     const img = seedUser.avatarImage || seedUser.avatar_image || '';
     const cfgType = seedUser.avatarConfig && seedUser.avatarConfig.type;
@@ -981,7 +993,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       accessibility: { ...def.prefs.accessibility, ...((raw.prefs && raw.prefs.accessibility) || {}) },
       privacy: { ...def.prefs.privacy, ...((raw.prefs && raw.prefs.privacy) || {}) },
     };
-    const lockedGrade = Number(raw.user.kelas || raw.grade) || 11;
+    const lockedGrade = parseValidGrade(raw.user.kelas ?? raw.grade) || 11;
     raw.user.kelas = lockedGrade;
     raw.grade = lockedGrade;
     raw.mountain = {
@@ -1534,9 +1546,12 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       }
 
       if (patch.kelas != null || patch.grade != null) {
-        const g = Number(patch.kelas || patch.grade) || 11;
-        S.user.kelas = g;
-        S.grade = g;
+        const g = parseValidGrade(patch.kelas ?? patch.grade);
+        if (g) {
+          S.user.kelas = g;
+          S.grade = g;
+          S.activeChapterId = defaultChapterForGrade(g);
+        }
       }
       if (patch.dailyTarget != null) S.user.dailyTarget = Number(patch.dailyTarget) || 200;
       if (patch.passingTarget != null) S.user.passingTarget = Math.max(50, Math.min(100, Number(patch.passingTarget) || 80));
@@ -1581,6 +1596,8 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
               nuptk: S.user.nuptk || '',
               nip: S.user.nip || '',
               schoolName: S.user.schoolName || S.user.school || '',
+              profileCompleted: Boolean(S.user.profileCompleted),
+              profile_completed: Boolean(S.user.profileCompleted),
               subjectFocus: S.user.subjectFocus || 'Ekonomi SMA',
               teacherAvatarBg: S.user.teacherAvatarBg || 'blue',
               teacher_avatar_bg: S.user.teacherAvatarBg || 'blue',
@@ -1733,7 +1750,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       if (sessionUser.profileCompleted !== undefined || sessionUser.profile_completed !== undefined) {
         S.user.profileCompleted = Boolean(sessionUser.profileCompleted ?? sessionUser.profile_completed);
       }
-      const g = Number(sessionUser.kelas || sessionUser.grade) || S.user.kelas || 11;
+      const g = parseValidGrade(sessionUser.kelas ?? sessionUser.grade) || parseValidGrade(S.user.kelas ?? S.grade) || 11;
       S.user.kelas = g;
       S.grade = g;
       S.activeChapterId = defaultChapterForGrade(g);
@@ -1980,9 +1997,17 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         S.user.teacherAsnType = at;
         S.user.teacher_asn_type = at;
       }
-      const syncedGrade = Number(p.grade || (uss && uss.grade)) || S.user.kelas || 11;
+      const prevGrade = parseValidGrade(S.user.kelas ?? S.grade) || 11;
+      const syncedGrade =
+        parseValidGrade(p.grade ?? p.grade_level) ||
+        parseValidGrade(uss && (uss.grade ?? uss.grade_level)) ||
+        prevGrade;
+      const gradeChangedByCloud = syncedGrade !== prevGrade;
       S.user.kelas = syncedGrade;
       S.grade = syncedGrade;
+      if (gradeChangedByCloud || !S.activeChapterId) {
+        S.activeChapterId = defaultChapterForGrade(syncedGrade);
+      }
       S.user.avatarInitials = p.avatar_initials || avMeta.avatarInitials || (uss && uss.avatar_config && uss.avatar_config.avatarInitials) || S.user.avatarInitials;
       const incomingAvCfg = (uss && uss.avatar_config && Object.keys(uss.avatar_config).length)
         ? uss.avatar_config
@@ -2392,7 +2417,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       const cosRec = store.reconcileCosmetics({ silent: true, persist: false, pushIfChanged: false });
       const cosmeticsReconciled = Boolean(cosRec && cosRec.changed);
       const afterDigest = computeProgressDigest(S);
-      const stateActuallyChanged = !EK._webEverHydratedFromCloud || afterDigest !== beforeDigest;
+      const stateActuallyChanged = !EK._webEverHydratedFromCloud || afterDigest !== beforeDigest || gradeChangedByCloud;
       EK._webEverHydratedFromCloud = true;
 
       if (stateActuallyChanged) {
@@ -2400,6 +2425,13 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         store.emit('mountain', S.mountainExpeditionProgress);
         store.emit('questionAttempts', S.questionAttempts);
         store.emit('quests', S.claimedQuests);
+        if (gradeChangedByCloud) {
+          store.emit('grade', syncedGrade);
+          store.emit('profile', S.user);
+          if (EK.onboarding && typeof EK.onboarding.syncActiveGrade === 'function') {
+            EK.onboarding.syncActiveGrade(syncedGrade, { skipCloud: true });
+          }
+        }
         store.notifyProgressChanged('cloud_sync');
       }
 
@@ -2860,24 +2892,24 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     },
 
     // Grade selection (grade-locked curriculum)
+    parseValidGrade,
     userGrade() {
-      const g = Number((S.user && S.user.kelas) || S.grade) || 11;
-      return [10, 11, 12].includes(g) ? g : 11;
+      return parseValidGrade((S.user && S.user.kelas) ?? S.grade) || 11;
     },
     setGrade(g, opts = {}) {
       if (!opts || opts.fromSettings !== true) {
         return store.userGrade();
       }
-      const num = [10, 11, 12].includes(Number(g)) ? Number(g) : store.userGrade();
+      const num = parseValidGrade(g) || store.userGrade();
       S.user.kelas = num;
       S.grade = num;
       S.activeChapterId = defaultChapterForGrade(num);
-      store.save();
+      store.save(Boolean(opts.skipCloud));
       store.emit('grade', num);
       return num;
     },
     async changeUserGrade(nextGrade) {
-      const num = [10, 11, 12].includes(Number(nextGrade)) ? Number(nextGrade) : store.userGrade();
+      const num = parseValidGrade(nextGrade) || store.userGrade();
       S.user.kelas = num;
       S.grade = num;
       S.activeChapterId = defaultChapterForGrade(num);
@@ -2888,6 +2920,12 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       }
       store.save(true);
       await store.syncCloudNow();
+      if (EK.onboarding && typeof EK.onboarding.syncActiveGrade === 'function') {
+        EK.onboarding.syncActiveGrade(num);
+      }
+      if (EK.db && EK.db.auth && typeof EK.db.auth.updateAuthMetadata === 'function' && S.user && S.user.id) {
+        EK.db.auth.updateAuthMetadata({ grade: num, grade_level: num }).catch(() => {});
+      }
       if (EK.db && EK.db.community) {
         if (typeof EK.db.community.fetchLeaderboard === 'function') {
           EK.db.community.fetchLeaderboard(num).catch(() => {});

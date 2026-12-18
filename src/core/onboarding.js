@@ -13,6 +13,8 @@ window.EK = window.EkoPuncak;
   const CHAT_SESSIONS_KEY = 'ekopuncak_chat_sessions';
   const SPOTLIGHT_SESSION_KEY = 'ekopuncak_spotlight_tour_v2';
   const SPOTLIGHT_SESSION_TTL_MS = 30 * 60 * 1000; // 30 menit per sesi tab aktif
+  const ONBOARDING_HANDOFF_KEY = 'ekopuncak_ob_just_completed_v1';
+  const ONBOARDING_HANDOFF_TTL_MS = 10 * 60 * 1000; // 10 menit handoff pasca Lengkapi Profil
 
   const ASSETS = Object.freeze({
     wave1: 'assets/img/raka-wave-1.webp',
@@ -104,8 +106,15 @@ window.EK = window.EkoPuncak;
   }
 
   function normalizeGrade(val) {
+    if (val === null || val === undefined || val === '') return null;
     const n = Number(val);
-    return n === 10 || n === 11 || n === 12 ? n : null;
+    if (n === 10 || n === 11 || n === 12) return n;
+    const match = String(val).trim().match(/^(?:kelas|grade|k)?[\s_-]*(10|11|12)$/i);
+    if (match) {
+      const parsed = Number(match[1]);
+      if (parsed === 10 || parsed === 11 || parsed === 12) return parsed;
+    }
+    return null;
   }
 
   function normalizeState(raw) {
@@ -250,17 +259,70 @@ window.EK = window.EkoPuncak;
     }
   }
 
+  function readOnboardingHandoff(uid) {
+    if (!uid) return null;
+    try {
+      const raw = sessionStorage.getItem(ONBOARDING_HANDOFF_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || String(parsed.uid || '') !== String(uid)) return null;
+      const age = Date.now() - Number(parsed.ts || 0);
+      if (age < -60000 || age > ONBOARDING_HANDOFF_TTL_MS) {
+        clearOnboardingHandoff();
+        return null;
+      }
+      return {
+        uid: String(parsed.uid),
+        grade: normalizeGrade(parsed.grade),
+        role: parsed.role === 'teacher' ? 'teacher' : 'student',
+        fresh: Boolean(parsed.fresh),
+      };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function clearOnboardingHandoff() {
+    try {
+      sessionStorage.removeItem(ONBOARDING_HANDOFF_KEY);
+    } catch (e) {}
+  }
+
+  function isCurrentUserTeacher() {
+    if (isTeacher) return true;
+    try {
+      const storeRole = EK.store && typeof EK.store.get === 'function' ? EK.store.get()?.user?.role : '';
+      const sessRole = EK.db && typeof EK.db.getSession === 'function' ? EK.db.getSession()?.user?.role : '';
+      return storeRole === 'teacher' || sessRole === 'teacher';
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function hasBlockingModalOpen() {
+    if (setupModalApi || guideModalApi) return true;
+    try {
+      const gateRoot = document.getElementById('profileOnboardingGateRoot');
+      if (gateRoot && !gateRoot.hidden && gateRoot.childElementCount > 0) return true;
+      const modalRoot = document.getElementById('modalRoot');
+      if (modalRoot && modalRoot.childElementCount > 0) return true;
+      const spotCel = document.getElementById('obSpotCelebration');
+      if (spotCel && spotCel.isConnected) return true;
+    } catch (e) {}
+    return false;
+  }
+
   function extractExplicitRegistrationGrade(authUser, sess) {
     const meta = (authUser && authUser.user_metadata && typeof authUser.user_metadata === 'object')
       ? authUser.user_metadata
       : {};
-    const metaGrade = normalizeGrade(meta.grade || meta.grade_level);
+    const metaGrade = normalizeGrade(meta.grade ?? meta.grade_level);
     if (metaGrade) return metaGrade;
 
     const su = (sess && sess.user && typeof sess.user === 'object') ? sess.user : {};
     const sp = (sess && sess.profile && typeof sess.profile === 'object') ? sess.profile : {};
-    if (su.profileCompleted === true || meta.profile_completed === true) {
-      const sGrade = normalizeGrade(su.grade || su.kelas || sp.grade || sp.kelas);
+    if (su.profileCompleted === true || su.profile_completed === true || meta.profile_completed === true) {
+      const sGrade = normalizeGrade(su.grade ?? su.kelas ?? sp.grade ?? sp.kelas);
       if (sGrade) return sGrade;
     }
     return null;
@@ -290,6 +352,7 @@ window.EK = window.EkoPuncak;
   let guideModalApi = null;
   let spotlightRuntime = null;
   let spotlightAutoTimer = null;
+  let eligibleForAutoSpotlight = false;
   let teacherReady = false;
   let teacherAutoSkipped = false;
   let teacherInitialHadNoState = false;
@@ -1395,7 +1458,8 @@ window.EK = window.EkoPuncak;
             sub: t('ob.setup.gradeReadySub'),
           });
         }
-        if (!state.spotlight_done && !autoSkipped && !isTeacher) {
+        if (!state.spotlight_done && !autoSkipped && !isCurrentUserTeacher()) {
+          eligibleForAutoSpotlight = true;
           scheduleSpotlightAutoStart(260);
         }
       });
@@ -1430,8 +1494,9 @@ window.EK = window.EkoPuncak;
     }
 
     const activeGrade =
-      state.grade_level ||
-      (EK.store && typeof EK.store.userGrade === 'function' ? EK.store.userGrade() : 11);
+      (EK.store && typeof EK.store.userGrade === 'function' ? normalizeGrade(EK.store.userGrade()) : null) ||
+      normalizeGrade(state.grade_level) ||
+      11;
     const doneCount = countCompletedMissions(state);
     const pct = Math.round((doneCount / 4) * 100);
     const isAllDone = doneCount === 4;
@@ -1606,19 +1671,11 @@ window.EK = window.EkoPuncak;
       return;
     }
     if (id === 'materi') {
-      const targetGrade = normalizeGrade(state.grade_level);
-      if (targetGrade && EK.store && typeof EK.store.userGrade === 'function' && EK.store.userGrade() !== targetGrade) {
-        applyChosenGrade(targetGrade);
-      }
       if (typeof EK.navigateTo === 'function') EK.navigateTo('learning');
       else window.location.hash = '#learning';
       return;
     }
     if (id === 'hots') {
-      const targetGrade = normalizeGrade(state.grade_level);
-      if (targetGrade && EK.store && typeof EK.store.userGrade === 'function' && EK.store.userGrade() !== targetGrade) {
-        applyChosenGrade(targetGrade);
-      }
       EK.onboardingOpenHotsPractice = true;
       if (typeof EK.navigateTo === 'function') EK.navigateTo('question-bank');
       else window.location.hash = '#question-bank';
@@ -2053,12 +2110,28 @@ window.EK = window.EkoPuncak;
   }
 
   function getCurrentRouteKey() {
-    const raw = (window.location.hash || '').replace(/^#/, '').trim();
-    return raw || 'dashboard';
+    const raw = String(window.location.hash || '')
+      .replace(/^#\/?/, '')
+      .split(/[?&/]/)[0]
+      .trim()
+      .toLowerCase();
+    if (raw) return raw;
+    try {
+      const viewEl = document.getElementById('view');
+      const renderedKey = viewEl && viewEl.dataset ? String(viewEl.dataset.routeKey || '').trim().toLowerCase() : '';
+      if (renderedKey) return renderedKey;
+    } catch (e) {}
+    return 'dashboard';
   }
 
   function isOnDashboardRoute() {
-    return getCurrentRouteKey() === 'dashboard';
+    const key = getCurrentRouteKey();
+    if (key === 'dashboard') return true;
+    try {
+      const viewEl = document.getElementById('view');
+      if (viewEl && viewEl.dataset && viewEl.dataset.routeKey === 'dashboard') return true;
+    } catch (e) {}
+    return false;
   }
 
   function writeSpotlightSession(stepIdx, forceFlag) {
@@ -2283,10 +2356,10 @@ window.EK = window.EkoPuncak;
     const startIdx = Number.isInteger(opts && opts.stepIdx) ? opts.stepIdx : 0;
     const u = EK.u;
     if (!u || !document.body) return false;
-    if (isTeacher) return false;
+    if (isCurrentUserTeacher()) return false;
     if (!force) {
-      if (autoSkipped || state.spotlight_done || !state.onboarding_done) return false;
-      if (setupModalApi || guideModalApi) return false;
+      if (autoSkipped || state.spotlight_done || !state.onboarding_done || !eligibleForAutoSpotlight) return false;
+      if (hasBlockingModalOpen()) return false;
       if (startIdx === 0 && !isOnDashboardRoute()) return false;
     }
 
@@ -2917,6 +2990,8 @@ window.EK = window.EkoPuncak;
     window.addEventListener('hashchange', rt.onHashChange);
     document.addEventListener('click', rt.onDocumentClickCapture, true);
 
+    clearOnboardingHandoff();
+    if (!force) eligibleForAutoSpotlight = false;
     writeSpotlightSession(rt.stepIdx, rt.force);
     renderCurrentStep();
     return true;
@@ -2925,29 +3000,104 @@ window.EK = window.EkoPuncak;
   function onRouteRendered(routeKey) {
     if (spotlightRuntime && typeof spotlightRuntime.handleRouteChange === 'function') {
       spotlightRuntime.handleRouteChange(routeKey);
+      return;
+    }
+    const cleanRoute = String(routeKey || '').replace(/^#\/?/, '').split(/[?&/]/)[0].trim().toLowerCase();
+    if (
+      cleanRoute === 'dashboard' &&
+      ready &&
+      !isCurrentUserTeacher() &&
+      !autoSkipped &&
+      eligibleForAutoSpotlight &&
+      state.onboarding_done &&
+      !state.spotlight_done &&
+      !spotlightAutoTimer
+    ) {
+      scheduleSpotlightAutoStart(220);
     }
   }
 
-  function scheduleSpotlightAutoStart(delayMs = 240, triesLeft = 10) {
+  function scheduleSpotlightAutoStart(delayMs = 240, triesLeft = 24) {
     if (spotlightAutoTimer) {
       clearTimeout(spotlightAutoTimer);
       spotlightAutoTimer = null;
     }
-    if (isTeacher || autoSkipped || state.spotlight_done || !state.onboarding_done) return;
+    if (isCurrentUserTeacher() || autoSkipped || state.spotlight_done || !state.onboarding_done || !eligibleForAutoSpotlight) return;
     if (!isOnDashboardRoute()) return;
 
     spotlightAutoTimer = setTimeout(() => {
       spotlightAutoTimer = null;
-      if (isTeacher || autoSkipped || state.spotlight_done || !state.onboarding_done) return;
-      if (!isOnDashboardRoute() || setupModalApi || guideModalApi || spotlightRuntime) return;
+      if (isCurrentUserTeacher() || autoSkipped || state.spotlight_done || !state.onboarding_done || !eligibleForAutoSpotlight) return;
+      if (!isOnDashboardRoute() || spotlightRuntime) return;
+
+      if (hasBlockingModalOpen()) {
+        if (triesLeft > 0) {
+          scheduleSpotlightAutoStart(200, triesLeft - 1);
+        }
+        return;
+      }
 
       const firstTarget = findVisibleSpotlightTarget(getSpotlightStep(0));
       if (firstTarget) {
         startSpotlightTour({ force: false, stepIdx: 0 });
       } else if (triesLeft > 0) {
-        scheduleSpotlightAutoStart(160, triesLeft - 1);
+        scheduleSpotlightAutoStart(180, triesLeft - 1);
       }
     }, delayMs);
+  }
+
+  function resetForUserSwitch() {
+    closeSpotlightTour({ markDone: false, showCelebration: false });
+    clearOnboardingHandoff();
+    if (setupModalApi && typeof setupModalApi.close === 'function') {
+      try { setupModalApi.close(); } catch (e) {}
+    }
+    if (guideModalApi && typeof guideModalApi.close === 'function') {
+      try { guideModalApi.close(); } catch (e) {}
+    }
+    setupModalApi = null;
+    guideModalApi = null;
+    currentUid = '';
+    ready = false;
+    autoSkipped = false;
+    isTeacher = false;
+    state = defaultState();
+    lastCloudSig = null;
+    fromLpHotsDemo = false;
+    initPromise = null;
+    eligibleForAutoSpotlight = false;
+    teacherReady = false;
+    teacherAutoSkipped = false;
+    teacherInitialHadNoState = false;
+    teacherInitialQueryTimedOut = false;
+    teacherUserInteracted = false;
+    teacherState = defaultTeacherState();
+    lastTeacherCloudSig = null;
+    teacherClasses = [];
+    lastCopiedInviteText = '';
+  }
+
+  function syncActiveGrade(nextGrade, opts = {}) {
+    const g = normalizeGrade(nextGrade);
+    if (!g || isCurrentUserTeacher()) return false;
+    const uid =
+      currentUid ||
+      String(
+        (EK.store && typeof EK.store.get === 'function' && EK.store.get()?.user?.id) ||
+        (EK.db && typeof EK.db.getSession === 'function' && EK.db.getSession()?.user?.id) ||
+        ''
+      ).trim();
+    if (!uid) return false;
+    if (currentUid && currentUid !== uid) return false;
+    if (state.grade_level === g) return false;
+
+    state = normalizeState({ ...state, grade_level: g });
+    writeLocalCache(uid, state);
+    if (!opts.skipCloud && ready && !autoSkipped && currentUid === uid) {
+      queueCloudMetadataUpdate(state);
+    }
+    notify();
+    return true;
   }
 
   function completeMission(missionKey) {
@@ -2983,31 +3133,58 @@ window.EK = window.EkoPuncak;
     return updated;
   }
 
-  async function resolveAuthUserSafe() {
+  async function resolveAuthUserSafe(expectedUid = '') {
     if (!EK.db) return null;
+    const wantUid = String(expectedUid || currentUid || '').trim();
+    const matchesExpected = (u) => Boolean(u && u.id && (!wantUid || String(u.id) === wantUid));
     try {
       const sb = typeof EK.db.getClient === 'function' ? EK.db.getClient() : null;
+      let cachedUser = null;
       if (sb && sb.auth && typeof sb.auth.getSession === 'function') {
         const res = await Promise.race([
           sb.auth.getSession(),
           new Promise((resolve) => setTimeout(() => resolve(null), 2200)),
         ]);
         const sUser = res && res.data && res.data.session && res.data.session.user;
-        if (sUser && sUser.id) return sUser;
+        if (matchesExpected(sUser)) {
+          cachedUser = sUser;
+          const m = (sUser.user_metadata && typeof sUser.user_metadata === 'object') ? sUser.user_metadata : {};
+          if (m.ekopuncak_onboarding || (m.profile_completed === true && normalizeGrade(m.grade ?? m.grade_level))) {
+            return sUser;
+          }
+        }
       }
+      if (sb && sb.auth && typeof sb.auth.getUser === 'function') {
+        const uRes = await Promise.race([
+          sb.auth.getUser(),
+          new Promise((resolve) => setTimeout(() => resolve(null), 2500)),
+        ]);
+        const freshUser = uRes && uRes.data && uRes.data.user;
+        if (matchesExpected(freshUser)) return freshUser;
+      }
+      if (cachedUser) return cachedUser;
       if (EK.db.auth && typeof EK.db.auth.getActiveCloudUser === 'function') {
         const active = await Promise.race([
           EK.db.auth.getActiveCloudUser(),
           new Promise((resolve) => setTimeout(() => resolve(null), 2500)),
         ]);
-        if (active && active.ok && active.authUser) return active.authUser;
+        if (active && active.ok && matchesExpected(active.authUser)) return active.authUser;
       }
     } catch (e) {}
     return null;
   }
 
   async function initAfterHydration() {
-    if (initPromise) return initPromise;
+    const liveS = EK.store && typeof EK.store.get === 'function' ? EK.store.get() : null;
+    const liveSess = EK.db && typeof EK.db.getSession === 'function' ? EK.db.getSession() : null;
+    const liveUid = String((liveS && liveS.user && liveS.user.id) || (liveSess && liveSess.user && liveSess.user.id) || '').trim();
+    if (initPromise) {
+      if (currentUid && liveUid && currentUid !== liveUid) {
+        resetForUserSwitch();
+      } else {
+        return initPromise;
+      }
+    }
     initPromise = (async () => {
       try {
         const S = EK.store && typeof EK.store.get === 'function' ? EK.store.get() : null;
@@ -3017,13 +3194,14 @@ window.EK = window.EkoPuncak;
         currentUid = uid;
         if (!uid) {
           autoSkipped = true;
+          eligibleForAutoSpotlight = false;
           ready = true;
           notify();
           return;
         }
 
-        // Load user_metadata before rendering onboarding UI to avoid flicker
-        const authUser = await resolveAuthUserSafe();
+        // Load user_metadata strictly scoped to uid before rendering onboarding UI
+        const authUser = await resolveAuthUserSafe(uid);
         const meta = (authUser && authUser.user_metadata && typeof authUser.user_metadata === 'object')
           ? authUser.user_metadata
           : {};
@@ -3031,13 +3209,17 @@ window.EK = window.EkoPuncak;
         // Teacher accounts skip student onboarding and run teacher quickstart instead
         const roleNow = (S && S.user && S.user.role) || (sess && sess.user && sess.user.role) || meta.role || 'student';
         if (roleNow === 'teacher' || meta.role === 'teacher') {
+          clearOnboardingHandoff();
+          clearSpotlightSession();
           isTeacher = true;
           autoSkipped = true;
+          eligibleForAutoSpotlight = false;
           ready = true;
           await initTeacherOnboarding(uid, authUser);
           return;
         }
 
+        const handoff = readOnboardingHandoff(uid);
         const hasCloudOb = Boolean(meta.ekopuncak_onboarding && typeof meta.ekopuncak_onboarding === 'object');
         const cloudOb = hasCloudOb ? normalizeState(meta.ekopuncak_onboarding) : null;
         const localOb = readLocalCache(uid);
@@ -3046,10 +3228,17 @@ window.EK = window.EkoPuncak;
           lastCloudSig = canonicalJson(cloudOb);
         }
 
-        // Auto-skip returning students with existing XP and no onboarding flag yet
+        // Protect legacy/returning students who already have progress from forced tour replay
         const totalXp = getTotalUserXp(S, sess);
-        if (totalXp > 0 && !cloudOb && !localOb) {
+        const hasAnyPassiveProgress = Boolean(
+          totalXp > 0 ||
+          hasPassivePos1Progress(S) ||
+          hasPassiveMateriProgress(S) ||
+          hasPassiveHotsProgress(S)
+        );
+        if (!handoff && hasAnyPassiveProgress && !cloudOb && !localOb) {
           autoSkipped = true;
+          eligibleForAutoSpotlight = false;
           ready = true;
           notify();
           return;
@@ -3112,14 +3301,49 @@ window.EK = window.EkoPuncak;
           shouldPersist = true;
         }
 
-        // Skip grade picker if the student already chose a grade during registration
+        // Resolve authoritative grade from profile onboarding / profiles / user_sync_state / Settings
+        const storeGrade = (EK.store && typeof EK.store.userGrade === 'function')
+          ? normalizeGrade(EK.store.userGrade())
+          : null;
+        const hasAuthoritativeProfileGrade = Boolean(
+          (S && S.user && S.user.profileCompleted === true) ||
+          (sess && sess.user && (sess.user.profileCompleted === true || sess.user.profile_completed === true)) ||
+          meta.profile_completed === true ||
+          Boolean(handoff && handoff.grade)
+        );
+        const authoritativeGrade =
+          (handoff && handoff.grade) ||
+          (hasAuthoritativeProfileGrade ? (storeGrade || extractExplicitRegistrationGrade(authUser, sess)) : null);
+
+        if (handoff && handoff.role === 'student') {
+          if (!merged.onboarding_done) {
+            merged.onboarding_done = true;
+            shouldPersist = true;
+          }
+          if (handoff.grade && merged.grade_level !== handoff.grade) {
+            merged.grade_level = handoff.grade;
+            shouldPersist = true;
+          }
+          if (handoff.fresh && merged.spotlight_done) {
+            merged.spotlight_done = false;
+            shouldPersist = true;
+          }
+        }
+
+        // Skip grade picker if the student already chose a grade during registration or onboarding gate
         if (!merged.onboarding_done) {
-          const regGrade = extractExplicitRegistrationGrade(authUser, sess);
+          const regGrade = authoritativeGrade || extractExplicitRegistrationGrade(authUser, sess);
           if (regGrade) {
             merged.onboarding_done = true;
             merged.grade_level = regGrade;
             shouldPersist = true;
           }
+        }
+
+        // Keep onboarding grade aligned WITH authoritative profile/Settings grade (never revert Settings grade)
+        if (authoritativeGrade && merged.grade_level !== authoritativeGrade) {
+          merged.grade_level = authoritativeGrade;
+          shouldPersist = true;
         }
 
         state = normalizeState(merged);
@@ -3141,15 +3365,36 @@ window.EK = window.EkoPuncak;
           clearLpHotsDemo();
         }
 
-        // Terapkan filter kelas default jika tersimpan di state onboarding
+        // Only apply grade to EK.store when fresh handoff differs or profile has no authoritative grade yet
         if (
+          handoff &&
+          handoff.grade &&
+          EK.store &&
+          typeof EK.store.userGrade === 'function' &&
+          EK.store.userGrade() !== handoff.grade &&
+          typeof EK.store.setGrade === 'function'
+        ) {
+          EK.store.setGrade(handoff.grade, { fromSettings: true, skipCloud: true });
+        } else if (
+          !hasAuthoritativeProfileGrade &&
           state.grade_level &&
           EK.store &&
           typeof EK.store.userGrade === 'function' &&
           EK.store.userGrade() !== state.grade_level &&
           typeof EK.store.setGrade === 'function'
         ) {
-          EK.store.setGrade(state.grade_level, { fromSettings: true });
+          EK.store.setGrade(state.grade_level, { fromSettings: true, skipCloud: true });
+        }
+
+        eligibleForAutoSpotlight = Boolean(
+          !isCurrentUserTeacher() &&
+          !autoSkipped &&
+          state.onboarding_done &&
+          !state.spotlight_done &&
+          (Boolean(handoff && handoff.fresh) || !hasAnyPassiveProgress)
+        );
+        if (!eligibleForAutoSpotlight) {
+          clearOnboardingHandoff();
         }
 
         preloadOnboardingAssets();
@@ -3157,11 +3402,12 @@ window.EK = window.EkoPuncak;
         notify();
 
         // Resume active tour from sessionStorage, or start spotlight/setup card for new students
-        if (!isTeacher) {
+        if (!isCurrentUserTeacher()) {
           const resumed = readSpotlightSession(uid);
           if (resumed && (resumed.force || (!autoSkipped && !state.spotlight_done))) {
             const expectedStep = getSpotlightStep(resumed.stepIdx);
             if (expectedStep && expectedStep.route === getCurrentRouteKey()) {
+              if (!resumed.force) eligibleForAutoSpotlight = true;
               setTimeout(() => startSpotlightTour({ force: resumed.force, stepIdx: resumed.stepIdx }), 220);
             } else {
               clearSpotlightSession();
@@ -3169,7 +3415,7 @@ window.EK = window.EkoPuncak;
           } else if (!autoSkipped) {
             if (!state.onboarding_done) {
               openSetupCard();
-            } else if (!state.spotlight_done && isOnDashboardRoute()) {
+            } else if (eligibleForAutoSpotlight && isOnDashboardRoute()) {
               scheduleSpotlightAutoStart(220);
             }
           }
@@ -3206,6 +3452,8 @@ window.EK = window.EkoPuncak;
     // API bersama
     getSnapshot,
     initAfterHydration,
+    resetForUserSwitch,
+    syncActiveGrade,
     renderMissionCard,
     openSetupCard,
     openGuideModal,

@@ -2040,6 +2040,14 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
       isOAuthStarting = true;
       setGoogleBtnsLoading(true, btn);
+      try {
+        sessionStorage.removeItem('ekopuncak_spotlight_tour_v2');
+        sessionStorage.removeItem('ekopuncak_ob_just_completed_v1');
+        localStorage.removeItem('ekopuncak_lp_hots_demo');
+        if (!isDesktopApp) {
+          localStorage.removeItem(DESKTOP_ONBOARDING_DRAFT_KEY);
+        }
+      } catch (e) {}
       saveOAuthIntent({ provider: 'google', role: 'student', mode: authMode });
 
       const desktopBridge = window.EKOPUNCAK_DESKTOP;
@@ -2246,7 +2254,14 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         (p && p.full_name) || (uss && uss.full_name) || meta.full_name || meta.name || (cbUser && cbUser.name) || 'Pendaki'
       ).trim();
       const resolvedSchool = normSchoolInput((p && (p.school || p.school_name)) || (uss && uss.school) || meta.school || '');
-      const resolvedGrade = [10, 11, 12].includes(Number(p && p.grade)) ? Number(p.grade) : 11;
+      const parseGradeVal = (v) => {
+        if (v === null || v === undefined || v === '') return null;
+        const n = Number(v);
+        if (n === 10 || n === 11 || n === 12) return n;
+        const m = String(v).trim().match(/^(?:kelas|grade|k)?[\s_-]*(10|11|12)$/i);
+        return m ? Number(m[1]) : null;
+      };
+      const resolvedGrade = parseGradeVal(p && (p.grade ?? p.grade_level)) || parseGradeVal(uss && (uss.grade ?? uss.grade_level)) || 11;
       const pPrefs = (p && p.preferences && typeof p.preferences === 'object') ? p.preferences : {};
       const resolvedDailyTarget = Number(pPrefs.daily_xp_target || pPrefs.daily_target || meta.daily_target || 200) || 200;
       const existingAvatarUrl = String(

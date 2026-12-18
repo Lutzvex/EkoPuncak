@@ -45,9 +45,24 @@ window.EK = window.EkoPuncak;
     '<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/>' +
     '</svg>';
 
+  const SPOTLIGHT_SESSION_KEY = 'ekopuncak_spotlight_tour_v2';
+  const ONBOARDING_HANDOFF_KEY = 'ekopuncak_ob_just_completed_v1';
+
   let rootEl = null;
   let activeCleanup = null;
   let previousFocusEl = null;
+
+  function parseValidGrade(val) {
+    if (val === null || val === undefined || val === '') return null;
+    const direct = Number(val);
+    if (direct === 10 || direct === 11 || direct === 12) return direct;
+    const match = String(val).trim().match(/^(?:kelas|grade|k)?[\s_-]*(10|11|12)$/i);
+    if (match) {
+      const n = Number(match[1]);
+      if (n === 10 || n === 11 || n === 12) return n;
+    }
+    return null;
+  }
 
   function esc(str) {
     return String(str == null ? '' : str)
@@ -316,10 +331,10 @@ window.EK = window.EkoPuncak;
           };
 
     let selectedRole = isExistingTeacher ? 'teacher' : 'student';
-    const draftGrade = desktopDraft && [10, 11, 12].includes(Number(desktopDraft.grade)) ? Number(desktopDraft.grade) : 0;
+    const draftGrade = desktopDraft ? (parseValidGrade(desktopDraft.grade) || 0) : 0;
     const serverCompletedGrade =
-      serverProfile.profile_completed === true && [10, 11, 12].includes(Number(serverProfile.grade))
-        ? Number(serverProfile.grade)
+      serverProfile.profile_completed === true
+        ? (parseValidGrade(serverProfile.grade ?? serverProfile.grade_level) || 0)
         : 0;
     let selectedGrade = serverCompletedGrade || draftGrade || 0;
 
@@ -551,7 +566,7 @@ window.EK = window.EkoPuncak;
       }
 
       function setGrade(nextGrade) {
-        const g = [10, 11, 12].includes(Number(nextGrade)) ? Number(nextGrade) : 0;
+        const g = parseValidGrade(nextGrade) || 0;
         selectedGrade = g;
         gradeBtns.forEach((btn) => {
           const active = g > 0 && Number(btn.getAttribute('data-pog-grade')) === g;
@@ -977,14 +992,83 @@ window.EK = window.EkoPuncak;
           const finalRole = savedRow.role === 'teacher' ? 'teacher' : 'student';
           const finalName = String(savedRow.full_name || cleanName).trim();
           const finalSchool = normalizeSchool(savedRow.school || normalizedSchool);
+          const parsedSavedGrade = parseValidGrade(savedRow.grade ?? savedRow.grade_level);
+          const parsedSelectedGrade = parseValidGrade(selectedGrade);
           const finalGrade = finalRole === 'student'
-            ? ([10, 11, 12].includes(Number(savedRow.grade)) ? Number(savedRow.grade) : selectedGrade)
+            ? (parsedSavedGrade || parsedSelectedGrade || 11)
             : 11;
           const finalVerStatus = savedRow.verification_status === 'verified' ? 'verified' : 'pending';
           const finalVerMethod = savedRow.verification_method || null;
           const finalAsnType = savedRow.teacher_asn_type || null;
           const finalNuptk = savedRow.nuptk || validatedNuptk || '';
           const finalNip = savedRow.nip || validatedNip || '';
+
+          const ussObj = pulled && pulled.userSyncState && typeof pulled.userSyncState === 'object' ? pulled.userSyncState : null;
+          const priorXp = Math.max(
+            Number((pulled && pulled.profile && (pulled.profile.xp_total || pulled.profile.xp)) || 0),
+            Number((ussObj && (ussObj.xp_total || ussObj.xp)) || 0),
+            Number(savedRow.xp_total || savedRow.xp || 0)
+          );
+          const ussHasActivity = Boolean(
+            ussObj && (
+              (Array.isArray(ussObj.completed_videos) && ussObj.completed_videos.length > 0) ||
+              (Array.isArray(ussObj.completed_pdfs) && ussObj.completed_pdfs.length > 0) ||
+              (ussObj.question_attempts && Object.keys(ussObj.question_attempts).length > 0) ||
+              (ussObj.mountain_expedition_progress && ussObj.mountain_expedition_progress.mountains && Object.keys(ussObj.mountain_expedition_progress.mountains).length > 0)
+            )
+          );
+          const hasPriorProgress = Boolean(priorXp > 0 || ussHasActivity);
+          const isFreshStudent = finalRole === 'student' && !hasPriorProgress;
+
+          let existingUidOb = null;
+          if (uid && finalRole === 'student') {
+            try {
+              const rawOb = localStorage.getItem(`${uid}:ekopuncak_onboarding`);
+              if (rawOb) {
+                const parsedOb = JSON.parse(rawOb);
+                if (parsedOb && typeof parsedOb === 'object') existingUidOb = parsedOb;
+              }
+            } catch (e) {}
+          }
+
+          const studentObState = finalRole === 'student'
+            ? {
+                onboarding_done: true,
+                grade_level: finalGrade,
+                missions: {
+                  pos1: Boolean(hasPriorProgress && existingUidOb && existingUidOb.missions && existingUidOb.missions.pos1),
+                  materi: Boolean(hasPriorProgress && existingUidOb && existingUidOb.missions && existingUidOb.missions.materi),
+                  hots: Boolean(hasPriorProgress && existingUidOb && existingUidOb.missions && existingUidOb.missions.hots),
+                  ekotutor: Boolean(hasPriorProgress && existingUidOb && existingUidOb.missions && existingUidOb.missions.ekotutor),
+                },
+                mission_card_dismissed: Boolean(hasPriorProgress && existingUidOb && existingUidOb.mission_card_dismissed),
+                celebration_seen: Boolean(hasPriorProgress && existingUidOb && existingUidOb.celebration_seen),
+                spotlight_done: Boolean(hasPriorProgress && existingUidOb && existingUidOb.spotlight_done),
+              }
+            : null;
+
+          try {
+            sessionStorage.removeItem(SPOTLIGHT_SESSION_KEY);
+            if (uid && studentObState) {
+              localStorage.setItem(`${uid}:ekopuncak_onboarding`, JSON.stringify(studentObState));
+              if (!studentObState.spotlight_done) {
+                sessionStorage.setItem(
+                  ONBOARDING_HANDOFF_KEY,
+                  JSON.stringify({
+                    uid,
+                    grade: finalGrade,
+                    role: finalRole,
+                    fresh: isFreshStudent,
+                    ts: Date.now(),
+                  })
+                );
+              } else {
+                sessionStorage.removeItem(ONBOARDING_HANDOFF_KEY);
+              }
+            } else {
+              sessionStorage.removeItem(ONBOARDING_HANDOFF_KEY);
+            }
+          } catch (e) {}
 
           const ini = initialsOf(finalName, finalRole === 'teacher' ? 'GR' : 'PB');
           const hasGooglePhoto = Boolean(googleAvatarUrl && /^https?:\/\//i.test(googleAvatarUrl));
@@ -1017,6 +1101,7 @@ window.EK = window.EkoPuncak;
               avatar_type: avatarType,
               avatar_url: hasGooglePhoto ? googleAvatarUrl : '',
               avatar_color: defaultColor,
+              ...(studentObState ? { ekopuncak_onboarding: studentObState } : {}),
               ...(finalRole === 'teacher'
                 ? {
                     nuptk: finalNuptk || null,
@@ -1075,13 +1160,14 @@ window.EK = window.EkoPuncak;
           }
 
           if (EK.store) {
-            const hasPriorProgress = Boolean(
-              pulled && (pulled.userSyncState || Number((pulled.profile && (pulled.profile.xp_total || pulled.profile.xp)) || 0) > 0)
-            );
             if (hasPriorProgress) {
               EK.store.hydrateFromSession(completedUserObj);
               if (typeof EK.store.hydrateFromCloud === 'function') {
-                EK.store.hydrateFromCloud({ ...pulled, profile: { ...(pulled.profile || {}), ...savedRow, profile_completed: true } });
+                EK.store.hydrateFromCloud({
+                  ...pulled,
+                  profile: { ...(pulled.profile || {}), ...savedRow, grade: finalGrade, profile_completed: true },
+                  userSyncState: ussObj ? { ...ussObj, grade: finalGrade } : null,
+                });
               }
               if (typeof EK.store.updateProfile === 'function') {
                 EK.store.updateProfile(completedUserObj);
@@ -1099,8 +1185,15 @@ window.EK = window.EkoPuncak;
               st.user.role = finalRole;
               st.user.kelas = finalGrade;
               st.grade = finalGrade;
+              if (typeof EK.store.setGrade === 'function') {
+                EK.store.setGrade(finalGrade, { fromSettings: true, skipCloud: true });
+              }
               EK.store.save(true);
             }
+          }
+
+          if (EK.onboarding && typeof EK.onboarding.syncActiveGrade === 'function' && finalRole === 'student') {
+            EK.onboarding.syncActiveGrade(finalGrade, { skipCloud: true });
           }
 
           // Update user_sync_state so cross-platform sync carries the completed school & grade

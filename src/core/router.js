@@ -309,6 +309,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     if (EK.authGuard && typeof EK.authGuard.syncWithCloud === 'function') {
       const beforeRole = store.get()?.user?.role || '';
       const beforeVer = store.get()?.user?.verificationStatus || store.get()?.user?.verification_status || '';
+      const beforeGrade = typeof store.userGrade === 'function' ? store.userGrade() : null;
       EK.authGuard.syncWithCloud().then(() => {
         renderChrome();
         if (EK.contentTranslator && typeof EK.contentTranslator.flushPending === 'function') {
@@ -319,8 +320,14 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         }
         const afterRole = store.get()?.user?.role || '';
         const afterVer = store.get()?.user?.verificationStatus || store.get()?.user?.verification_status || '';
-        // Re-render view aktif saat role/status verifikasi berubah atau saat guru selesai hidrasi cloud
-        if (afterRole === 'teacher' || afterRole !== beforeRole || afterVer !== beforeVer) {
+        const afterGrade = typeof store.userGrade === 'function' ? store.userGrade() : null;
+        // Re-render view aktif saat role/status verifikasi/kelas berubah atau saat guru selesai hidrasi cloud
+        if (
+          afterRole === 'teacher' ||
+          afterRole !== beforeRole ||
+          afterVer !== beforeVer ||
+          (beforeGrade !== null && afterGrade !== null && afterGrade !== beforeGrade)
+        ) {
           route({ animate: false });
         }
         if (EK.crossSync && typeof EK.crossSync.start === 'function') {

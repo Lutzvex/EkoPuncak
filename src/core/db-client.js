@@ -88,10 +88,21 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         'ekopuncak_chat_sessions',
         'ekopuncak_chat_sessions_owner',
         'ekopuncak_teacher_portal_local_v1',
+        'ekopuncak_lp_hots_demo',
+        'ekopuncak_onboarding_draft',
       ];
       sharedKeys.forEach((k) => {
         try { localStorage.removeItem(k); } catch (e) {}
       });
+      try {
+        sessionStorage.removeItem('ekopuncak_spotlight_tour_v2');
+        sessionStorage.removeItem('ekopuncak_ob_just_completed_v1');
+      } catch (e) {}
+      try {
+        if (EK.onboarding && typeof EK.onboarding.resetForUserSwitch === 'function') {
+          EK.onboarding.resetForUserSwitch();
+        }
+      } catch (e) {}
       if (clearSupabaseAuth) {
         try { localStorage.removeItem('ekopuncak-sb-auth'); } catch (e) {}
         for (let i = localStorage.length - 1; i >= 0; i -= 1) {
@@ -637,6 +648,18 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     return !PLACEHOLDER_SCHOOL_NAMES.has(cleaned.toLowerCase());
   };
 
+  const parseValidGrade = (val) => {
+    if (val === null || val === undefined || val === '') return null;
+    const direct = Number(val);
+    if (direct === 10 || direct === 11 || direct === 12) return direct;
+    const match = String(val).trim().match(/^(?:kelas|grade|k)?[\s_-]*(10|11|12)$/i);
+    if (match) {
+      const n = Number(match[1]);
+      if (n === 10 || n === 11 || n === 12) return n;
+    }
+    return null;
+  };
+
   const evaluateProfileCompleteness = ({ profile = null, userSyncState = null, authUser = null } = {}) => {
     const p = profile && typeof profile === 'object' ? profile : null;
     const uss = userSyncState && typeof userSyncState === 'object' ? userSyncState : {};
@@ -651,8 +674,8 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     const resolvedSchool = isValidSchoolName(rawSchool) ? normalizeSchool(rawSchool) : '';
     const hasSchool = Boolean(resolvedSchool);
 
-    const dbGrade = Number((p && p.grade) || uss.grade || 0);
-    const explicitMetaGrade = Number(meta.grade || meta.grade_level || 0);
+    const dbGrade = parseValidGrade((p && (p.grade ?? p.grade_level)) ?? (uss.grade ?? uss.grade_level)) || 0;
+    const explicitMetaGrade = parseValidGrade(meta.grade ?? meta.grade_level) || 0;
     const resolvedGrade = [10, 11, 12].includes(dbGrade)
       ? dbGrade
       : ([10, 11, 12].includes(explicitMetaGrade) ? explicitMetaGrade : 0);
@@ -693,7 +716,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       fullName: m.full_name || m.name || fallback.fullName || fallback.name || (user && user.email ? user.email.split('@')[0] : 'Pendaki'),
       school: m.school || m.school_name || fallback.school || fallback.schoolName || '',
       schoolName: m.school_name || m.school || fallback.schoolName || fallback.school || '',
-      grade: +(m.grade || m.grade_level || fallback.grade || 11),
+      grade: parseValidGrade(m.grade ?? m.grade_level ?? fallback.grade ?? fallback.kelas) || 11,
       dailyTarget: +(m.daily_target || m.daily_xp_target || fallback.dailyTarget || 200),
       initials: m.avatar_initials || fallback.initials || fallback.avatarInitials || '',
       avatarType: (m.avatar_type === 'teacher_pasfoto' ? 'initial' : m.avatar_type) || (fallback.avatarType === 'teacher_pasfoto' ? 'initial' : fallback.avatarType) || (resolvedAvatarUrl ? 'upload' : 'initial'),
@@ -1041,7 +1064,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       const cleanName = String(fullName || '').replace(/\s+/g, ' ').trim();
       const normalizedSchool = normalizeSchool(school);
       const targetRole = role === 'teacher' ? 'teacher' : 'student';
-      const targetGrade = targetRole === 'student' ? Number(grade) : 11;
+      const targetGrade = targetRole === 'student' ? (parseValidGrade(grade) || 0) : 11;
       const targetDaily = [100, 200, 300, 500].includes(Number(dailyTarget)) ? Number(dailyTarget) : 200;
       const cleanNuptk = nuptk ? String(nuptk).replace(/\D/g, '') : null;
       const cleanNip = nip ? String(nip).replace(/\D/g, '') : null;
@@ -1288,13 +1311,27 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     async updateAuthMetadata(metaPatch = {}) {
       const sb = await waitForClient(5000);
       if (!metaPatch || typeof metaPatch !== 'object') return { ok: false };
+      const localSess = getSession();
+      const expectedUid = String((localSess && localSess.user && localSess.user.id) || (localSess && localSess.userId) || '').trim();
       try {
         if (sb && sb.auth && typeof sb.auth.updateUser === 'function') {
-          const { data, error } = await withTimeout(sb.auth.updateUser({ data: metaPatch }), 8000);
-          if (error) throw error;
-          return { ok: true, user: (data && data.user) || null };
+          let canUseClient = true;
+          if (expectedUid && typeof sb.auth.getSession === 'function') {
+            try {
+              const { data: sData } = await withTimeout(sb.auth.getSession(), 3500);
+              const sbUid = String(sData?.session?.user?.id || '').trim();
+              if (sbUid && sbUid !== expectedUid) {
+                canUseClient = false;
+              }
+            } catch (e) {}
+          }
+          if (canUseClient) {
+            const { data, error } = await withTimeout(sb.auth.updateUser({ data: metaPatch }), 8000);
+            if (error) throw error;
+            return { ok: true, user: (data && data.user) || null };
+          }
         }
-        const tok = await accessToken();
+        const tok = (localSess && localSess.accessToken) || (await accessToken());
         if (!tok || tok === CFG.SUPABASE_ANON_KEY) return { ok: false, error: 'NO_TOKEN' };
         const res = await withTimeout(fetch(`${CFG.SUPABASE_URL}/auth/v1/user`, {
           method: 'PUT',
@@ -1412,6 +1449,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
       let verifiedUser = null;
       let verifiedToken = accessTokenVal;
+      let clientSessionUpdated = false;
 
       try {
         if (accessTokenVal && refreshToken && client && client.auth && typeof client.auth.setSession === 'function') {
@@ -1419,16 +1457,19 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           if (error) throw error;
           verifiedUser = data && (data.user || (data.session && data.session.user));
           verifiedToken = (data && data.session && data.session.access_token) || accessTokenVal;
+          clientSessionUpdated = true;
         } else if (authCode && client && client.auth && typeof client.auth.exchangeCodeForSession === 'function') {
           const { data, error } = await withTimeout(client.auth.exchangeCodeForSession(authCode), 10000);
           if (error) throw error;
           verifiedUser = data && (data.user || (data.session && data.session.user));
           verifiedToken = (data && data.session && data.session.access_token) || '';
+          clientSessionUpdated = true;
         } else if (tokenHash && client && client.auth && typeof client.auth.verifyOtp === 'function') {
           const { data, error } = await withTimeout(client.auth.verifyOtp({ token_hash: tokenHash, type: cbType || 'signup' }), 10000);
           if (error) throw error;
           verifiedUser = data && (data.user || (data.session && data.session.user));
           verifiedToken = (data && data.session && data.session.access_token) || '';
+          clientSessionUpdated = true;
         } else if (accessTokenVal) {
           /* Fallback REST: ambil profil user terverifikasi memakai access_token dari hash */
           const res = await withTimeout(fetch(`${CFG.SUPABASE_URL}/auth/v1/user`, {
@@ -1469,6 +1510,14 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         prevSess &&
         (prevSess.userId === verifiedUser.id || (prevSess.user && prevSess.user.id === verifiedUser.id))
       );
+      if (!samePrevUser) {
+        purgeUserScopedStorage({ clearSupabaseAuth: !clientSessionUpdated });
+        try {
+          if (EK.store && typeof EK.store.clearActiveUserState === 'function') {
+            EK.store.clearActiveUserState();
+          }
+        } catch (e) {}
+      }
       const mergedProfile = profileFromMeta(verifiedUser, samePrevUser ? (prevSess.profile || {}) : {});
       if (isOAuth || opts.deferLocalSession) {
         mergedProfile.preserveEmptySchool = true;
@@ -2559,7 +2608,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       email: String(S.user.email || '').trim().toLowerCase(),
       full_name: String(S.user.name || 'Pendaki Baru').trim(),
       school: resolvedSchool,
-      grade: Number(S.user.kelas || S.grade) || 11,
+      grade: parseValidGrade(S.user.kelas ?? S.grade) || 11,
       xp_total: xpVal,
       updated_at: new Date().toISOString(),
     };
@@ -2676,7 +2725,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       email: String(S.user.email || '').trim().toLowerCase(),
       full_name: S.user.name || 'Pendaki Baru',
       school: cleanUssSchool,
-      grade: Number(S.user.kelas || S.grade) || 11,
+      grade: parseValidGrade(S.user.kelas ?? S.grade) || 11,
       xp_total: canonicalSync.xp,
       xp_today: canonicalSync.daily_xp,
       streak_days: canonicalSync.streak,
@@ -2802,7 +2851,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       : null;
     return {
       user_id: uid,
-      grade_level: Number(S.user.kelas || S.grade) || 11,
+      grade_level: parseValidGrade(S.user.kelas ?? S.grade) || 11,
       active_dates: unified ? unified.activeDates : (Array.isArray(S.user.active_dates) ? S.user.active_dates : []),
       class_mastery_pct: unified ? unified.classMasteryPct : 0,
       mastered_chapters_count: unified ? unified.masteredChaptersCount : 0,

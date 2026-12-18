@@ -368,14 +368,19 @@ window.EK = window.EkoPuncak;
         }
 
         if (pulled && (pulled.profile || pulled.userSyncState) && EK.store && typeof EK.store.hydrateFromCloud === 'function') {
+          const beforeGrade = typeof EK.store.userGrade === 'function' ? EK.store.userGrade() : null;
           const res = EK.store.hydrateFromCloud(pulled);
+          const afterGrade = typeof EK.store.userGrade === 'function' ? EK.store.userGrade() : null;
           const prefs = pulled.profile && pulled.profile.prefs_json;
           if (prefs && Array.isArray(prefs.chatSessions)) {
             const merged = mergeChatSessionLists(readLocalChats(cleanUid), prefs.chatSessions);
             writeLocalChats(merged, cleanUid);
           }
-          if (!res || res.changed !== false) {
+          if (!res || res.changed !== false || (beforeGrade !== null && afterGrade !== null && afterGrade !== beforeGrade)) {
             refreshActiveUiAfterRemoteSync();
+            if (beforeGrade !== null && afterGrade !== null && afterGrade !== beforeGrade && EK.router && typeof EK.router.route === 'function') {
+              EK.router.route({ animate: false });
+            }
             emit(reason || 'profile_updated', { userId: cleanUid });
           }
         }
