@@ -22,7 +22,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       render: (el) => EK.views.mountain(el),
     },
     'question-bank': {
-      title: 'Bank Soal HOTS Ekonomi & UTBK-SNBT',
+      title: 'Bank Soal HOTS & TKA Ekonomi',
       crumb: 'Drilling Sub-Bab Ber-Kode · Simulasi Tryout Timer · Rekap Kelemahan',
       render: (el) => EK.views.questionBank(el),
     },
@@ -135,14 +135,27 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     }
   }
 
+  function resolveRouteKey(rawKey, teacherMode) {
+    const clean = String(rawKey || '').replace(/^#/, '').split('?')[0].trim();
+    if (teacherMode) {
+      if (clean === 'soluna' || clean.startsWith('soluna/')) return 'teacher-dashboard';
+      return ROUTES[clean] && ROUTES[clean].teacherOnly ? clean : 'teacher-dashboard';
+    }
+    return ROUTES[clean] && !ROUTES[clean].teacherOnly ? clean : 'dashboard';
+  }
+
   function route(routeOpts = {}) {
     const isTeacher = isTeacherAccount();
     const raw = (location.hash || (isTeacher ? '#teacher-dashboard' : '#dashboard')).replace('#', '');
-    let key;
-    if (isTeacher) {
-      key = ROUTES[raw] && ROUTES[raw].teacherOnly ? raw : 'teacher-dashboard';
-    } else {
-      key = ROUTES[raw] && !ROUTES[raw].teacherOnly ? raw : 'dashboard';
+    const key = resolveRouteKey(raw, isTeacher);
+    if (isTeacher && (raw === 'soluna' || raw.startsWith('soluna?') || raw.startsWith('soluna/'))) {
+      try {
+        if (window.history && typeof window.history.replaceState === 'function') {
+          window.history.replaceState(null, '', '#teacher-dashboard');
+        } else {
+          location.hash = '#teacher-dashboard';
+        }
+      } catch (e) {}
     }
     const cfg = ROUTES[key];
     const isRealTransition = routeOpts && routeOpts.animate === false
@@ -303,6 +316,25 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     });
 
     window.addEventListener('hashchange', route);
+    if (!document.documentElement.dataset.boundTeacherSolunaGuard) {
+      document.documentElement.dataset.boundTeacherSolunaGuard = '1';
+      document.addEventListener(
+        'click',
+        (ev) => {
+          if (!isTeacherAccount()) return;
+          const anchor = ev.target && ev.target.closest ? ev.target.closest('a[href], [data-route="soluna"]') : null;
+          if (!anchor) return;
+          const href = String(anchor.getAttribute('href') || '').trim().toLowerCase();
+          const dataRoute = String(anchor.getAttribute('data-route') || '').trim().toLowerCase();
+          if (dataRoute === 'soluna' || href === '#soluna' || href === '/soluna' || href.startsWith('/soluna?') || href.startsWith('soluna.html')) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            navigateTo('teacher-dashboard');
+          }
+        },
+        true
+      );
+    }
     route();
 
     /* Ping & sinkronisasi awal ke Supabase Cloud + WebSocket real-time lintas platform */
@@ -346,8 +378,8 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
   }
 
   function navigateTo(routeKey) {
-    const clean = String(routeKey || 'dashboard').replace(/^#/, '');
-    const key = ROUTES[clean] ? clean : 'dashboard';
+    const isTeacher = isTeacherAccount();
+    const key = resolveRouteKey(routeKey || (isTeacher ? 'teacher-dashboard' : 'dashboard'), isTeacher);
     const nextHash = `#${key}`;
     if (location.hash === nextHash) {
       route();
@@ -361,7 +393,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
   EK.navigateTo = navigateTo;
   window.navigateTo = navigateTo;
-  EK.router = { route, navigateTo, renderChrome, ROUTES };
+  EK.router = { route, navigateTo, renderChrome, resolveRouteKey, ROUTES };
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', initApp);

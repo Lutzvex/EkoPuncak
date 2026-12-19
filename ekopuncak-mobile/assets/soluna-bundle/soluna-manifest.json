@@ -1,9 +1,9 @@
 {
   "appVersion": "1.5.8",
-  "bundleHash": "167252a6a69575d6",
-  "syncedAt": "2026-12-15T00:09:41.181Z",
+  "bundleHash": "f637dd2633d34e62",
+  "syncedAt": "2026-12-18T17:58:03.440Z",
   "totalFiles": 14,
-  "totalBytes": 73719220,
+  "totalBytes": 73720047,
   "files": [
     {
       "path": "assets/brand/apple-touch-icon.png",
@@ -18,11 +18,11 @@
       "size": 3364
     },
     {
-      "path": "assets/soluna/chunks/SolunaApp-BS0l9fzi.js",
-      "size": 583253
+      "path": "assets/soluna/chunks/SolunaApp-Bty5HRz8.js",
+      "size": 583287
     },
     {
-      "path": "assets/soluna/chunks/VrmStage-Bl2Xijtf.js",
+      "path": "assets/soluna/chunks/VrmStage-BSkIgdr-.js",
       "size": 813532
     },
     {
@@ -31,7 +31,7 @@
     },
     {
       "path": "assets/soluna/soluna.js",
-      "size": 222669
+      "size": 223413
     },
     {
       "path": "favicon.ico",
@@ -59,7 +59,7 @@
     },
     {
       "path": "src/config/supabase-config.js",
-      "size": 2752
+      "size": 2801
     }
   ]
 }

@@ -1362,7 +1362,7 @@ window.EK = window.EkoPuncak;
       },
       {
         grade: 12,
-        title: `${t('common.gradeLabel', { grade: 12 })} / UTBK`,
+        title: `${t('common.gradeLabel', { grade: 12 })} / TKA`,
         sub: `${locPhase(12)} · ${t('ob.setup.g12Sub')}`,
         cls: 'g12',
         icon: 'graduation-cap',

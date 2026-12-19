@@ -778,11 +778,6 @@ function RootNavigator() {
               <>
                 <Stack.Screen name="TeacherTabs" component={TeacherTabs} />
                 <Stack.Screen
-                  name="Soluna"
-                  component={SolunaScreen}
-                  options={{ animation: 'fade_from_bottom', gestureEnabled: false }}
-                />
-                <Stack.Screen
                   name="ClassExam"
                   component={ClassAssignmentExamScreen}
                   options={{

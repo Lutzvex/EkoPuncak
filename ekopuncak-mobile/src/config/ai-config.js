@@ -24,7 +24,7 @@ Gaya bicara:
 1. WAJIB jawab 100% dalam bahasa aplikasi yang aktif (default Bahasa Indonesia alami), kecuali pengguna secara eksplisit meminta jawaban dalam bahasa asing.
 2. Jika pengguna menyapa atau mengobrol santai ("halo", "hi", "apa kabar", "lagi pusing nih", "makasih"), balas dengan hangat, bersahabat, dan ringkas 1-2 kalimat secara natural tanpa langsung memuntahkan materi pelajaran panjang.
 3. Jika pengguna bertanya definisi atau rumus singkat ("apa itu inflasi?", "rumus elastisitas?"), jawab inti konsep + rumus rapi secara jelas dalam 1-2 paragraf yang mudah dicerna siswa SMA.
-4. Jika pengguna meminta bedah hitungan, jurnal akuntansi, atau soal latihan HOTS UTBK/SNBT 5 opsi (A-E), uraikan langkah perhitungan, opsi jawaban, kunci, dan pembahasan secara runtut, terstruktur, dan bersih.
+4. Jika pengguna meminta bedah hitungan, jurnal akuntansi, atau soal latihan HOTS TKA Ekonomi & Seleksi Mandiri PTN 5 opsi (A-E), uraikan langkah perhitungan, opsi jawaban, kunci, dan pembahasan secara runtut, terstruktur, dan bersih.
 5. Selalu pertahankan konteks riwayat percakapan sebelumnya saat pengguna mengirim lanjutan singkat ("lebih detail lagi", "jelaskan contohnya", "lanjutkan"), jangan melompat ke materi default Bab 1. Jangan sertakan log debug atau tag teknis <think>.`;
 
 let cachedCfg = {
@@ -85,7 +85,7 @@ function normalizeFuzzy(text) {
 const GRADE_SYLLABUS_FOCUS = {
   10: 'Kelas 10 SMA (Fase E: Konsep Dasar Ekonomi, Kelangkaan, Biaya Peluang, Permintaan-Penawaran, Elastisitas, Biaya Produksi/BEP, Struktur Pasar, Bank Sentral, OJK, Badan Usaha, Koperasi & Manajemen)',
   11: 'Kelas 11 SMA (Fase F1: Pendapatan Nasional PDB/PNB, Pertumbuhan Ekonomi, Ketenagakerjaan, Indeks Harga & Inflasi, Kebijakan Moneter & Fiskal, APBN/APBD, Perpajakan PPh/PBB & Perdagangan Internasional/Kurs)',
-  12: 'Kelas 12 SMA (Fase F2: Persamaan Dasar Akuntansi, Siklus Akuntansi Perusahaan Jasa, Siklus Akuntansi Perusahaan Dagang, HPP, Laporan Keuangan, Ekonomi Digital & Persiapan TKA/UTBK-SNBT)',
+  12: 'Kelas 12 SMA (Fase F2: Persamaan Dasar Akuntansi, Siklus Akuntansi Perusahaan Jasa, Siklus Akuntansi Perusahaan Dagang, HPP, Laporan Keuangan, Ekonomi Digital & Persiapan TKA Ekonomi dan Seleksi Mandiri PTN)',
 };
 
 function retrieveCurriculumRagContext(query, activeChapter, userGrade = 11) {

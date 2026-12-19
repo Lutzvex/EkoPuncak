@@ -56,13 +56,13 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     passingDefault: 80,
     evalFocus: [
       { id: 'sekolah', label: 'Ujian Sekolah', desc: 'Fokus materi kurikulum & PAS/PAT' },
-      { id: 'utbk', label: 'UTBK-SNBT', desc: 'Soal HOTS & penalaran kuantitatif' },
+      { id: 'utbk', label: 'TKA & Mandiri PTN', desc: 'Soal HOTS & penalaran kuantitatif' },
       { id: 'osn', label: 'OSN Ekonomi', desc: 'Analisis mendalam tingkat olimpiade' },
     ],
     tutorStyles: [
       { id: 'santai', label: 'Kakak Mentor (Santai)', greet: 'Halo! Yuk kita bedah pelan-pelan ya 😊' },
       { id: 'akademik', label: 'Dosen Akademik (Formal)', greet: 'Selamat datang. Mari kita tinjau konsepnya secara sistematis.' },
-      { id: 'utbk', label: 'Coach UTBK (Ringkas)', greet: 'Langsung ke inti: konsep → rumus → trik cepat.' },
+      { id: 'utbk', label: 'Coach TKA (Ringkas)', greet: 'Langsung ke inti: konsep → rumus → trik cepat.' },
     ],
     videoQualities: [
       { id: 'hemat', label: 'Hemat Data (480p)' },

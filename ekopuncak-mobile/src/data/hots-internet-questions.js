@@ -38,7 +38,7 @@ export const HOTS_INTERNET_QUESTIONS = [
       }
     ],
     "source_type": "internet_archive",
-    "source_name": "Arsip SBMPTN / UTBK-SNBT Ekonomi",
+    "source_name": "Arsip TKA Ekonomi & Seleksi Mandiri PTN",
     "source_detail": "Portal Resmi SNPMB Kemendikbudristek · Penalaran Kuantitatif Keseimbangan Pasar",
     "source_url": "https://snpmb.bppp.kemdikbud.go.id"
   },
@@ -614,7 +614,7 @@ export const HOTS_INTERNET_QUESTIONS = [
       }
     ],
     "source_type": "internet_archive",
-    "source_name": "Arsip SBMPTN / UTBK-SNBT Ekonomi",
+    "source_name": "Arsip TKA Ekonomi & Seleksi Mandiri PTN",
     "source_detail": "Portal SNPMB Kemendikbudristek · Analisis Kurva Lorenz & Koefisien Gini",
     "source_url": "https://snpmb.bppp.kemdikbud.go.id"
   },
@@ -1030,7 +1030,7 @@ export const HOTS_INTERNET_QUESTIONS = [
       }
     ],
     "source_type": "internet_archive",
-    "source_name": "Arsip UTBK-SNBT & Edukasi APBN Kemenkeu",
+    "source_name": "Arsip TKA Ekonomi & Edukasi APBN Kemenkeu",
     "source_detail": "Portal SNPMB Kemendikbudristek · Analisis Postur & Disiplin Fiskal APBN",
     "source_url": "https://snpmb.bppp.kemdikbud.go.id"
   },
@@ -1207,7 +1207,7 @@ export const HOTS_INTERNET_QUESTIONS = [
       }
     ],
     "source_type": "internet_archive",
-    "source_name": "Arsip SBMPTN / UTBK-SNBT Ekonomi",
+    "source_name": "Arsip TKA Ekonomi & Seleksi Mandiri PTN",
     "source_detail": "Portal SNPMB Kemendikbudristek · Jurnal Khusus & Retur Perusahaan Dagang",
     "source_url": "https://snpmb.bppp.kemdikbud.go.id"
   },
@@ -1281,7 +1281,7 @@ export const HOTS_INTERNET_QUESTIONS = [
       }
     ],
     "source_type": "internet_archive",
-    "source_name": "Arsip UN & UTBK Ekonomi Akuntansi",
+    "source_name": "Arsip UN & TKA Ekonomi Akuntansi",
     "source_detail": "Pusmendik Kemendikbudristek · Perhitungan HPP & Laba Kotor Perusahaan Dagang",
     "source_url": "https://pusmendik.kemdikbud.go.id"
   },
@@ -1531,7 +1531,7 @@ export const HOTS_INTERNET_QUESTIONS = [
     "explanation": "Kedua pernyataan BENAR dan berhubungan sebab-akibat. Karena konsumen sangat kurang peka terhadap kenaikan harga (inelastis), produsen dapat meneruskan (forward shifting) mayoritas pajak kepada pembeli.",
     "stimulus_media": [],
     "source_type": "internet_archive",
-    "source_name": "Arsip UTBK-SNBT / SBMPTN Ekonomi",
+    "source_name": "Arsip TKA Ekonomi & Seleksi Mandiri PTN",
     "source_detail": "Portal SNPMB Kemendikbudristek · Insidensi Pajak & Elastisitas Pasar",
     "source_url": "https://snpmb.bppp.kemdikbud.go.id"
   },

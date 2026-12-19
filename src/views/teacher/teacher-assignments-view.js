@@ -433,7 +433,7 @@ EK.views = EK.views || {};
                                                 <span class="tp-chip-soft">${u.esc(srcTag)}</span>
                                                 <span class="tp-chip-soft">${u.esc(q.difficulty || 'menengah')}</span>
                                                 <span class="tp-chip-soft">${u.esc(q.question_type || 'mcq')}</span>
-                                                <span class="t-xs fw-7 c-muted truncate">${u.esc(q.subchapter_title || q.chapter_code || '')}</span>
+                                                <span class="t-xs fw-7 c-muted truncate">${u.esc(String(q.subchapter_title || q.chapter_code || '').replace(/^UTBK\./i, 'TKA.'))}</span>
                                               </div>
                                               <div class="t-xs fw-7 c-ink" style="line-height:1.45">${u.esc(String(q.question_text || '').slice(0, 200))}</div>
                                             </div>

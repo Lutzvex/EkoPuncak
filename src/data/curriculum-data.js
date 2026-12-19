@@ -132,7 +132,7 @@ EK.data = EK.data || {};
       { id: 'k11-1-v1', category: 'konsep', title: 'Bedah Konsep Inti: Urutan PDB/GDP, PNB/GNP, NNP, NNI, PI & DI', channel: 'Edcent', duration: '26:15', youtubeId: 'zqQJ2_IQP8o', focus: 'Perbedaan kewilayahan (GDP) vs kewarganegaraan (GNP) & transfer payment.' },
       { id: 'k11-1-v2', category: 'praktik', title: 'Langkah Hitungan 3 Metode PDB (Produksi/Value Added, Pendapatan, Pengeluaran)', channel: 'Edcent', duration: '26:15', youtubeId: 'zqQJ2_IQP8o', focus: 'Menghindari double counting pada metode nilai tambah.' },
       { id: 'k11-1-v3', category: 'praktik', title: 'Simulasi Kurva Lorenz, Rasio Gini & Pendapatan Per Kapita', channel: 'ekopedia', duration: '18:45', youtubeId: '1aJGC2seOwo', focus: 'Membaca tingkat ketimpangan distribusi pendapatan dari kurva.' },
-      { id: 'k11-1-v4', category: 'hots', title: 'Pembahasan Soal HOTS Perhitungan Terbalik (Mencari Pajak Langsung & PFLN)', channel: 'ekopedia', duration: '18:45', youtubeId: '1aJGC2seOwo', focus: 'Jebakan angka pengalih pada tabel data pendapatan nasional UTBK.' },
+      { id: 'k11-1-v4', category: 'hots', title: 'Pembahasan Soal HOTS Perhitungan Terbalik (Mencari Pajak Langsung & PFLN)', channel: 'ekopedia', duration: '18:45', youtubeId: '1aJGC2seOwo', focus: 'Jebakan angka pengalih pada tabel data pendapatan nasional TKA Ekonomi.' },
     ],
     'k11-2': [
       { id: 'k11-2-v1', category: 'konsep', title: 'Bedah Konsep Inti: Pertumbuhan vs Pembangunan & Teori Rostow-Schumpeter-Solow', channel: 'Husna Nurdina', duration: '23:52', youtubeId: 'zFxZP1Vlopg', focus: '5 tahap Rostow, inovasi entrepreneur Schumpeter & model Harrod-Domar.' },
@@ -209,7 +209,7 @@ EK.data = EK.data || {};
       { id: 'k12-4-v1', category: 'konsep', title: 'Bedah Konsep Inti: 6 Akun Wajib Disesuaikan (AJP) pada Akhir Periode Jasa', channel: 'Akuntansi Pendidik', duration: '24:06', youtubeId: '5mPr1vaTWVo', focus: 'Perlengkapan, penyusutan, dibayar di muka, diterima di muka & akrual.' },
       { id: 'k12-4-v2', category: 'praktik', title: 'Langkah Pembuatan AJP Beban Dibayar di Muka: Pendekatan Harta vs Pendekatan Beban', channel: 'Akuntansi Pendidik', duration: '24:06', youtubeId: '5mPr1vaTWVo', focus: 'Trik cepat menentukan nominal yang sudah terpakai vs belum terpakai.' },
       { id: 'k12-4-v3', category: 'praktik', title: 'Simulasi Penyusunan Kertas Kerja (Worksheet 10 Kolom) Perusahaan Jasa', channel: 'dewi noor sani', duration: '1:15:55', youtubeId: 'CX57HM76WMc', focus: 'Memindahkan NSD ke kolom Laba Rugi vs kolom Neraca tanpa salah posisi.' },
-      { id: 'k12-4-v4', category: 'hots', title: 'Pembahasan Soal HOTS Jebakan AJP Gaji Akrual, Prive di Kertas Kerja & Nilai Buku', channel: 'Akuntansi Pendidik', duration: '24:06', youtubeId: '5mPr1vaTWVo', focus: 'Mengecek kebenaran baris kertas kerja parsial (tipe soal UTBK).' },
+      { id: 'k12-4-v4', category: 'hots', title: 'Pembahasan Soal HOTS Jebakan AJP Gaji Akrual, Prive di Kertas Kerja & Nilai Buku', channel: 'Akuntansi Pendidik', duration: '24:06', youtubeId: '5mPr1vaTWVo', focus: 'Mengecek kebenaran baris kertas kerja parsial (tipe soal TKA & Mandiri PTN).' },
     ],
     'k12-5': [
       { id: 'k12-5-v1', category: 'konsep', title: 'Bedah Konsep Inti: Keterkaitan Laba Rugi, Perubahan Modal & Neraca Perusahaan Jasa', channel: 'dewi noor sani', duration: '1:15:55', youtubeId: 'CX57HM76WMc', focus: 'Alur angka dari Laba Bersih → Modal Akhir → Neraca balance.' },
@@ -238,8 +238,8 @@ EK.data = EK.data || {};
     'k12-9': [
       { id: 'k12-9-v1', category: 'konsep', title: 'Bedah Konsep Inti: Ekonomi Digital, E-Commerce (B2B/B2C/C2C) & Fintech BI vs OJK', channel: 'kejarcita', duration: '08:16', youtubeId: 'HIVWlZAHJvY', focus: 'Peta pengawasan Fintech Payment (BI) vs P2P Lending & Crowdfunding (OJK).' },
       { id: 'k12-9-v2', category: 'praktik', title: 'Simulasi Literasi Keuangan (50/30/20), Prinsip 2L & Analisis Net Profit Margin', channel: 'Kelas Aaranna', duration: '22:38', youtubeId: 'wqXitRwOxJU', focus: 'Menyusun anggaran bulanan sehat dan menilai rasio keuangan usaha.' },
-      { id: 'k12-9-v3', category: 'hots', title: 'Bedah Soal HOTS UTBK-SNBT: Integrasi Kebijakan Moneter-Fiskal ke Laporan Keuangan', channel: 'Kelas Aaranna', duration: '22:38', youtubeId: 'wqXitRwOxJU', focus: 'Menghubungkan suku bunga, kurs valas, dan biaya modal perusahaan.' },
-      { id: 'k12-9-v4', category: 'hots', title: 'Trik Cepat Menaklukkan Soal Analitis Multi-Pernyataan & Sebab-Akibat Ekonomi', channel: 'kejarcita', duration: '08:16', youtubeId: 'HIVWlZAHJvY', focus: 'Strategi eliminasi dan pengecekan logika kausalitas soal UTBK.' },
+      { id: 'k12-9-v3', category: 'hots', title: 'Bedah Soal HOTS TKA Ekonomi: Integrasi Kebijakan Moneter-Fiskal ke Laporan Keuangan', channel: 'Kelas Aaranna', duration: '22:38', youtubeId: 'wqXitRwOxJU', focus: 'Menghubungkan suku bunga, kurs valas, dan biaya modal perusahaan.' },
+      { id: 'k12-9-v4', category: 'hots', title: 'Trik Cepat Menaklukkan Soal Analitis Multi-Pernyataan & Sebab-Akibat Ekonomi', channel: 'kejarcita', duration: '08:16', youtubeId: 'HIVWlZAHJvY', focus: 'Strategi eliminasi dan pengecekan logika kausalitas soal TKA & Mandiri PTN.' },
     ],
     'k12-10': [
       { id: 'k12-10-v1', category: 'konsep', title: 'Bedah Konsep Inti: Faktor Pendorong, Manfaat & Kebijakan Perdagangan Internasional', channel: 'Edcent', duration: '26:06', youtubeId: 'Y5CATMbHApU', focus: 'Tarif bea masuk, kuota impor, subsidi ekspor, dumping & embargo (Buku Paket XII Bab 2).' },

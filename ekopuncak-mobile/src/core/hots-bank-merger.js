@@ -264,7 +264,7 @@ function adaptCuratedUniversalItem(raw, forcedSource = null) {
     (mappedSource === 'textbook'
       ? `Buku Ekonomi SMA Kelas ${grade} Kemendikbudristek`
       : mappedSource === 'internet_archive'
-        ? 'Arsip UTBK-SNBT / OSN Ekonomi'
+        ? 'Arsip TKA & Seleksi Mandiri PTN / OSN Ekonomi'
         : 'Adaptif AI — Studi Kasus Modern');
 
   const adapted = {

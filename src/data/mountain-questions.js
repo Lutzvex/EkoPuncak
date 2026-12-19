@@ -104,7 +104,7 @@ EK.data = EK.data || {};
       mapHeight: 980,
       tint: 'g12',
       name: 'Gunung Fase F2 (9 Pos)',
-      full: 'Gunung Akuntansi, Fintech & UTBK · Kelas 12 (Fase F2: 9 Pos)',
+      full: 'Gunung Akuntansi, Fintech & TKA · Kelas 12 (Fase F2: 9 Pos)',
       icon: 'notebook-pen',
       color: '#10B981',
       dark: '#059669',
@@ -133,7 +133,7 @@ EK.data = EK.data || {};
         { label: 'Pos 28', posOrder: 28, topic: 'Bab 6: 5 Jurnal Khusus & Buku Pembantu Dagang', chapter: 'k12-6', alt: 3000, diff: 'Menantang', code: 'POS-28' },
         { label: 'Pos 29', posOrder: 29, topic: 'Bab 7: HPP & Penilaian Persediaan Dagang', chapter: 'k12-7', alt: 3270, diff: 'Menantang', code: 'POS-29' },
         { label: 'Pos 30', posOrder: 30, topic: 'Bab 8: Kertas Kerja, Laba Rugi & Penutup Dagang', chapter: 'k12-8', alt: 3540, diff: 'HOTS', code: 'POS-30' },
-        { label: 'Puncak 31', posOrder: 31, topic: 'Bab 9: Ekonomi Digital, Fintech & Sintesis UTBK', chapter: 'k12-9', alt: 3805, diff: 'PUNCAK TERTINGGI', code: 'PUNCAK-31' },
+        { label: 'Puncak 31', posOrder: 31, topic: 'Bab 9: Ekonomi Digital, Fintech & Sintesis TKA', chapter: 'k12-9', alt: 3805, diff: 'PUNCAK TERTINGGI', code: 'PUNCAK-31' },
       ],
     },
   ];

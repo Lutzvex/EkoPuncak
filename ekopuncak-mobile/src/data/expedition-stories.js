@@ -121,7 +121,7 @@ const RAKA_MASCOT = Object.freeze({
       title: 'Peringatan Ketinggian Ekstrem — Fase Boss Dimulai',
       tone: 'epic',
       lines: [
-        { speaker: 'raka', pose: 'pose_think', text: 'Angin menderu di atas 6.800 meter. Ojos del Salado, Aconcagua, dan Annapurna I bukan lagi latihan biasa—ini arena HOTS UTBK, SIMAK, dan OSN!' },
+        { speaker: 'raka', pose: 'pose_think', text: 'Angin menderu di atas 6.800 meter. Ojos del Salado, Aconcagua, dan Annapurna I bukan lagi latihan biasa, ini arena HOTS TKA, SIMAK, dan OSN!' },
         { speaker: 'user', pose: 'pose_ready', text: 'Cuma 2 tabung Oksigen di setiap Pos... artinya tidak boleh gegabah!' },
         { speaker: 'raka', pose: 'pose_ready', text: 'Setiap keputusan di zona tipis ini bernilai tinggi. Baca data dengan presisi bedah, jaga Combo, dan tumbangkan para Raksasa Andes & Himalaya!' },
       ],
@@ -152,7 +152,7 @@ const RAKA_MASCOT = Object.freeze({
       tone: 'epic',
       lines: [
         { speaker: 'raka', pose: 'pose_celebrate', text: 'KODE RAHASIA TERBUKA! Everest sudah di bawah kakimu—kini roket EkoPuncak mendaratkan kita di Olympus Mons, gunung tertinggi di Tata Surya!' },
-        { speaker: 'user', pose: 'pose_celebrate', text: '21.900 meter di Planet Mars?! Mode Endless HOTS UTBK/OSN, ayo mulai!' },
+        { speaker: 'user', pose: 'pose_celebrate', text: '21.900 meter di Planet Mars?! Mode Endless HOTS TKA/OSN, ayo mulai!' },
         { speaker: 'raka', pose: 'pose_ready', text: 'Di sinilah para legenda ditempa. Taklukkan gelombang HOTS tanpa henti dan klaim kostum Astronot Puncak eksklusifmu!' },
       ],
     },
@@ -302,7 +302,7 @@ const RAKA_MASCOT = Object.freeze({
       ],
       posTips: [
         'Memasuki Level 5: Oksigen kini 3 tabung per Pos. Analisis tiap opsi dengan cermat!',
-        'Tips Fuji: Mulai muncul soal arsip SBMPTN/UTBK—perhatikan baris sumber soalnya!',
+        'Tips Fuji: Mulai muncul soal arsip TKA & Seleksi Mandiri PTN, perhatikan baris sumber soalnya!',
         'Ketelitian ala Jepang: periksa ulang operasi pembagian & persentase sebelum klik.',
         'Puncak Fuji 3.776 mdpl! Tunjukkan standar analisis Asia!',
       ],
@@ -385,7 +385,7 @@ const RAKA_MASCOT = Object.freeze({
         { speaker: 'user', pose: 'pose_celebrate', text: 'Menembus 5.600 mdpl! Lanjut ke Afrika: Kilimanjaro!' },
       ],
       posTips: [
-        'Level 7: soal analisis berlapis UTBK & SIMAK mulai hadir—jangan tergesa-gesa!',
+        'Level 7: soal analisis berlapis TKA & SIMAK mulai hadir, jangan tergesa-gesa!',
         'Tips Elbrus: Ingat hubungan multiplier, pajak, dan dampaknya pada pendapatan keseimbangan.',
         'Kubah es barat semakin dekat—pertahankan Combo!',
         'Puncak Elbrus 5.642 mdpl! Tancapkan bendera Eropa!',
@@ -428,7 +428,7 @@ const RAKA_MASCOT = Object.freeze({
       ],
       posTips: [
         'PERINGATAN BOSS ZONE: Hanya 2 tabung Oksigen & 7 soal HOTS per Pos!',
-        'Tips Ojos: Baca setiap premis soal UTBK/OSN dua kali sebelum mengunci jawaban.',
+        'Tips Ojos: Baca setiap premis soal TKA/OSN dua kali sebelum mengunci jawaban.',
         'Jangan biarkan Oksigen habis—akurasi lebih berharga dari kecepatan!',
         'Puncak 6.893 mdpl! Tumbangkan gunung berapi tertinggi di Bumi!',
       ],
@@ -531,7 +531,7 @@ const RAKA_MASCOT = Object.freeze({
         { speaker: 'user', pose: 'pose_celebrate', text: 'Kostum Astronot Puncak resmi terbuka! Ayo lanjut ke gelombang Endless HOTS berikutnya!' },
       ],
       posTips: [
-        'Misi Mars Gelombang Endless — HOTS UTBK & OSN tanpa batas menanti!',
+        'Misi Mars Gelombang Endless: HOTS TKA & OSN tanpa batas menanti!',
         'Gravitasi Mars rendah, tapi soal C5–C6 tetap tajam—tetap teliti!',
         'Periksa setiap detail angka, asumsi makro, dan logika akuntansi!',
         'Setengah kawah raksasa Mars sudah terlewati—pertahankan Combo!',

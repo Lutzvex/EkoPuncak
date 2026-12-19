@@ -555,7 +555,7 @@ Gaya bicaramu cerdas, santai, jelas, langsung ke inti, dan luwes berbahasa Indon
   const GRADE_SYLLABUS_FOCUS = {
     10: 'Kelas 10 SMA (Fase E: Konsep Dasar Ekonomi, Kelangkaan, Biaya Peluang, Permintaan-Penawaran, Elastisitas, Biaya Produksi/BEP, Struktur Pasar, Bank Sentral, OJK, Badan Usaha, Koperasi & Manajemen)',
     11: 'Kelas 11 SMA (Fase F1: Pendapatan Nasional PDB/PNB, Pertumbuhan Ekonomi, Ketenagakerjaan, Indeks Harga & Inflasi, Kebijakan Moneter & Fiskal, APBN/APBD, Perpajakan PPh/PBB & Perdagangan Internasional/Kurs)',
-    12: 'Kelas 12 SMA (Fase F2: Persamaan Dasar Akuntansi, Siklus Akuntansi Perusahaan Jasa, Siklus Akuntansi Perusahaan Dagang, HPP, Laporan Keuangan, Ekonomi Digital & Persiapan TKA/UTBK-SNBT)',
+    12: 'Kelas 12 SMA (Fase F2: Persamaan Dasar Akuntansi, Siklus Akuntansi Perusahaan Jasa, Siklus Akuntansi Perusahaan Dagang, HPP, Laporan Keuangan, Ekonomi Digital & Persiapan TKA Ekonomi dan Seleksi Mandiri PTN)',
   };
 
   // Fungsi utama yang dipanggil oleh `#tutor` dan `#teacher-tutor`:

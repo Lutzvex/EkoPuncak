@@ -1,4 +1,4 @@
-// HOTS question bank & UTBK-SNBT practice view (#question-bank)
+// HOTS question bank & TKA Ekonomi practice view (#question-bank)
 window.EkoPuncak = window.EkoPuncak || {};
 window.EK = window.EkoPuncak;
 EK.views = EK.views || {};
@@ -14,6 +14,14 @@ EK.views = EK.views || {};
     11: ['EKO-XI02'],
     12: ['EKO-XII03', 'UTBK-HOTS'],
   };
+
+  function formatDisplayCode(code) {
+    const s = String(code || '').trim();
+    if (!s) return '';
+    if (s.toUpperCase() === 'UTBK-HOTS') return 'TKA & MANDIRI';
+    if (/^UTBK\./i.test(s)) return `TKA.${s.slice(5)}`;
+    return s;
+  }
 
   function countPackagesQuestions(pkgs) {
     return (pkgs || []).reduce((acc, pkg) => {
@@ -77,9 +85,9 @@ EK.views = EK.views || {};
       ];
     }
     return [
-      { id: 'all', label: fmtCountOpt('qb.filterAll12', totalAll, `Semua Paket Kelas 12 & UTBK (${totalAll} Soal)`) },
+      { id: 'all', label: fmtCountOpt('qb.filterAll12', totalAll, `Semua Paket Kelas 12 & TKA (${totalAll} Soal)`) },
       { id: 'curriculum', label: fmtCountOpt('qb.filterCur12', totalCur, `Latihan Kurikulum Kelas 12 (EKO-XII03 · ${totalCur} Soal)`) },
-      { id: 'utbk', label: fmtCountOpt('qb.filterUtbk12', totalUtbk, `Intensif TKA & UTBK-SNBT (UTBK-HOTS · ${totalUtbk} Soal)`) },
+      { id: 'utbk', label: fmtCountOpt('qb.filterUtbk12', totalUtbk, `Intensif TKA & Mandiri PTN (TKA & MANDIRI · ${totalUtbk} Soal)`) },
       { id: 'accounting_quant', label: withQuantCount('qb.filterQuant12', 'Kasus Akuntansi & Hitungan') },
     ];
   }
@@ -1228,7 +1236,7 @@ EK.views = EK.views || {};
                 <div class="ic-box sm solid t-amber"><i data-lucide="flag"></i></div>
                 <div class="min-w-0 flex-1">
                   <div class="eyebrow">Konfirmasi Akhiri Sesi</div>
-                  <h3 class="h-card c-ink">Selesaikan (${u.esc(ws.subMeta.code)})?</h3>
+                  <h3 class="h-card c-ink">Selesaikan (${u.esc(formatDisplayCode(ws.subMeta.code))})?</h3>
                 </div>
                 <button type="button" data-close class="icon-btn" aria-label="Tutup"><i data-lucide="x"></i></button>
               </div>
@@ -1418,7 +1426,7 @@ EK.views = EK.views || {};
           : '';
         bodyLines = `${optsLines}${userLine}`;
       }
-      EK.pendingPrompt = `Tolong bantu bedah soal HOTS Ekonomi (${sc ? `${sc.code} - ${sc.title}` : qItem.subchapterCode}) nomor #${qItem.questionIndex} ini langkah demi langkah:\n\n${qItem.stem}\n\n${bodyLines}\n\nJelaskan alur logika/hitungannya serta kenapa opsi/pernyataan lainnya salah.`;
+      EK.pendingPrompt = `Tolong bantu bedah soal HOTS Ekonomi (${sc ? `${formatDisplayCode(sc.code)} - ${sc.title}` : formatDisplayCode(qItem.subchapterCode)}) nomor #${qItem.questionIndex} ini langkah demi langkah:\n\n${qItem.stem}\n\n${bodyLines}\n\nJelaskan alur logika/hitungannya serta kenapa opsi/pernyataan lainnya salah.`;
       location.hash = '#tutor';
     }
 
@@ -1481,7 +1489,7 @@ EK.views = EK.views || {};
                 <div class="qb-pkg-head" data-qb-toggle-pkg="${pkg.code}" role="button" tabindex="0" aria-expanded="${isOpen}">
                   <div class="qb-pkg-main">
                     <div class="qb-pkg-badges">
-                      <span class="qb-code-pill tone-${pkg.tone}" data-no-translate="true" dir="ltr">${u.esc(pkg.code)}</span>
+                      <span class="qb-code-pill tone-${pkg.tone}" data-no-translate="true" dir="ltr">${u.esc(pkg.displayCode || formatDisplayCode(pkg.code))}</span>
                       <span class="qb-total-pill">${pTotal} ${u.esc(t('qb.questionsUnit'))} HOTS</span>
                       <span class="qb-prog-pill ${pStat.attempted >= pTotal && pTotal > 0 ? 'is-done' : ''}">
                         ${u.esc(t('qb.progressWork'))} : <b class="tabular" data-no-translate="true" dir="ltr">${pStat.attempted}/${pTotal}</b>
@@ -1512,7 +1520,7 @@ EK.views = EK.views || {};
                         <div class="qb-chap-card ${chOpen ? 'is-open' : ''}">
                           <button type="button" class="qb-chap-head" data-qb-toggle-ch="${ch.code}" aria-expanded="${chOpen}">
                             <div class="qb-chap-info">
-                              <span class="qb-chap-code">${u.esc(t('common.chapterWord'))} ${u.esc(ch.code)}</span>
+                              <span class="qb-chap-code">${u.esc(t('common.chapterWord'))} ${u.esc(ch.displayCode || formatDisplayCode(ch.code))}</span>
                               <strong class="qb-chap-title">${u.esc(lc(ch.title, `qb:ch:${ch.code}`))}</strong>
                               <span class="qb-chap-meta">${u.esc(t('qb.subchaptersCount'))} ${ch.subchapters.length} &nbsp;|&nbsp; ${u.esc(t('qb.progressWork'))}: <b class="${cStat.attempted >= cStat.total ? 'c-green' : 'c-amber'}">${cStat.attempted}</b>/${cStat.total}</span>
                             </div>
@@ -1537,7 +1545,7 @@ EK.views = EK.views || {};
                                   <div class="qb-sub-row" role="button" tabindex="0" data-qb-open-sub="${sc.code}">
                                     <div class="qb-sub-left">
                                       <div class="qb-sub-title">
-                                        <span class="qb-sub-code" data-no-translate="true" dir="ltr">(${u.esc(sc.code)})</span> - <span>${u.esc(lc(sc.title, `qb:sub:${sc.code}`))}</span>
+                                        <span class="qb-sub-code" data-no-translate="true" dir="ltr">(${u.esc(formatDisplayCode(sc.code))})</span> - <span>${u.esc(lc(sc.title, `qb:sub:${sc.code}`))}</span>
                                       </div>
                                       <div class="qb-sub-progress flex items-center gap-2 flex-wrap">
                                         <span class="badge ${diffMeta.badgeCls}" style="font-size:10.5px;padding:2px 8px"><i class="diff-dot ${diffMeta.dotCls || 'is-amber'}"></i><span>${u.esc(diffLabel)}</span></span>
@@ -1609,7 +1617,7 @@ EK.views = EK.views || {};
         <div class="qb-recap-panel">
           <div class="flex items-center justify-between flex-wrap gap-3 mb-4">
             <div>
-              <h2 class="h-section c-ink">${targetPkg ? `${u.esc(t('qb.hubRecapTitle'))} · ${u.esc(targetPkg.code)}` : u.esc(t('qb.recapWeaknessTitle', { grade: myGrade }))}</h2>
+              <h2 class="h-section c-ink">${targetPkg ? `${u.esc(t('qb.hubRecapTitle'))} · ${u.esc(targetPkg.displayCode || formatDisplayCode(targetPkg.code))}` : u.esc(t('qb.recapWeaknessTitle', { grade: myGrade }))}</h2>
               <p class="t-sm fw-7 c-muted mt-1">${targetPkg ? u.esc(lc(targetPkg.title, `qb:pkg:${targetPkg.code}:t`)) : u.esc(t('qb.recapWeaknessSub', { grade: myGrade }))}</p>
             </div>
             <div class="flex gap-2">
@@ -1644,7 +1652,7 @@ EK.views = EK.views || {};
                   ${weakSubchapters.slice(0, 12).map((w) => `
                     <div class="qb-weak-item">
                       <div class="flex justify-between gap-2 t-sm fw-8">
-                        <span class="truncate">(${u.esc(w.sc.code)}) ${u.esc(lc(w.sc.title, `qb:sub:${w.sc.code}`))}</span>
+                        <span class="truncate">(${u.esc(formatDisplayCode(w.sc.code))}) ${u.esc(lc(w.sc.title, `qb:sub:${w.sc.code}`))}</span>
                         <span class="${w.acc >= 75 ? 'c-green' : 'c-amber'} shrink-0 tabular">${w.acc}%</span>
                       </div>
                       <div class="prog xs ${w.acc >= 75 ? 'green' : 'amber'} mt-2"><span style="width:${w.acc}%"></span></div>
@@ -1961,7 +1969,7 @@ EK.views = EK.views || {};
                 </div>
               </div>
               <h2 class="h-section c-ink mt-2">
-                ${ws.timedOut ? 'Waktu Ujian Habis — Hasil Tersimpan!' : `Hasil Pengerjaan (${u.esc(ws.subMeta.code)})`}
+                ${ws.timedOut ? 'Waktu Ujian Habis, Hasil Tersimpan!' : `Hasil Pengerjaan (${u.esc(formatDisplayCode(ws.subMeta.code))})`}
               </h2>
               <div class="t-sm fw-8 c-ink2 mt-1">${u.esc(lc(ws.subMeta.title, `qb:sub:${ws.subMeta.code}`))}</div>
               <p class="t-xs fw-6 c-muted mt-1">${pred.sub}</p>
@@ -2050,7 +2058,7 @@ EK.views = EK.views || {};
               </button>
               ${nextSub ? `
                 <button type="button" class="btn btn-primary btn-md qb-btn-finish-3d" data-qb-next-sub="${u.esc(nextSub.code)}">
-                  ${u.esc(t('qb.nextSub'))} (${u.esc(nextSub.code)})
+                  ${u.esc(t('qb.nextSub'))} (${u.esc(formatDisplayCode(nextSub.code))})
                 </button>
               ` : ''}
             </div>
@@ -2381,7 +2389,7 @@ EK.views = EK.views || {};
           <div class="qb-ws-topbar card card-pad-sm">
             <button type="button" class="btn btn-secondary btn-sm" data-qb-back-list>${u.esc(t('qb.backToPackages'))}</button>
             <div class="min-w-0 flex-1">
-              <div class="t-xs fw-9 c-indigo" data-no-translate="true" dir="ltr">(${u.esc(ws.subMeta.code)}) · ${u.esc(ws.subMeta.packageCode)}</div>
+              <div class="t-xs fw-9 c-indigo" data-no-translate="true" dir="ltr">(${u.esc(formatDisplayCode(ws.subMeta.code))}) · ${u.esc(formatDisplayCode(ws.subMeta.packageCode))}</div>
               <h2 class="t-md fw-9 c-ink truncate">${u.esc(lc(ws.subMeta.title, `qb:sub:${ws.subMeta.code}`))}</h2>
             </div>
             <div class="qb-mode-switch" role="group" aria-label="Mode Pengerjaan">
@@ -2823,7 +2831,7 @@ EK.views = EK.views || {};
           <div class="qb-tryout-grid">
             ${allSubs.slice(0, 12).map((sc) => `
               <button type="button" class="qb-try-pick" data-qb-start-tryout="${u.esc(sc.code)}">
-                <b>(${u.esc(sc.code)}) · ${sc.questionCount} Soal</b>
+                <b>(${u.esc(formatDisplayCode(sc.code))}) · ${sc.questionCount} Soal</b>
                 <span>${u.esc(lc(sc.title, `qb:sub:${sc.code}`))}</span>
               </button>
             `).join('')}

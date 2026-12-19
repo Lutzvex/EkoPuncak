@@ -43,10 +43,10 @@ export const GRADE_SPOTLIGHT_META = Object.freeze({
   12: Object.freeze({
     grade: 12,
     phase: 'Fase F2',
-    curriculumLabel: 'Kelas 12 (Fase F2 & UTBK)',
-    focus: 'Siklus Akuntansi, Ekonomi Digital & SNBT',
+    curriculumLabel: 'Kelas 12 (Fase F2 & TKA)',
+    focus: 'Siklus Akuntansi, Ekonomi Digital & TKA Ekonomi',
     mountainLabel: 'Gunung Akuntansi',
-    hotsPackage: 'Paket EKO-XII03 & simulasi UTBK Kelas 12',
+    hotsPackage: 'Paket EKO-XII03 & simulasi TKA Ekonomi Kelas 12',
   }),
 });
 
@@ -330,7 +330,7 @@ export function evaluateSpotlightAutoLaunch({
 /**
  * Dynamic 5-step EA FC Mobile style spotlight steps adapted natively for
  * EkoPuncak Mobile Adventure-Tactile Alpine DashboardScreen + AdaptiveStudentTabBar.
- * Works dynamically across Grades 10 (Fase E), 11 (Fase F1), and 12 (Fase F2 & UTBK).
+ * Works dynamically across Grades 10 (Fase E), 11 (Fase F1), and 12 (Fase F2 & TKA).
  */
 export function buildSpotlightSteps({
   grade = 11,

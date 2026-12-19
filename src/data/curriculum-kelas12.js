@@ -350,10 +350,10 @@ EK.data.chapters.push(
   {
     id: 'k12-9', chapter_order: 31, pos_number: 31, pos_label: 'Puncak 31 (Puncak Fase F2)', phase: 'Fase F2',
     kelas: 12, grade_level: 12, no: 9, chapter_number: 9, icon: 'smartphone', color: '#10B981', minutes: 16,
-    title: 'Bab 9: Ekonomi Digital, Fintech & Bedah Analitis UTBK-SNBT',
-    subtitle: 'E-Commerce (B2B/B2C/C2C), Fintech (BI vs OJK), Prinsip 2L, Literasi 50/30/20 & Sintesis Lintas-Bab UTBK-SNBT',
-    subtopics: ['Transformasi Ekonomi Digital & Model E-Commerce (B2B, B2C, C2C, B2G)', 'Fintech (Payment Gateway/BI, P2P Lending & Crowdfunding/OJK) & Prinsip 2L', 'Strategi Literasi Keuangan (50/30/20) & Keamanan Siber Finansial', 'Sintesis Lintas-Bab UTBK-SNBT: Mikro, Makro, Kebijakan & Akuntansi'],
-    tags: ['Ekonomi Digital', 'Fintech P2P & Crowdfunding', 'Literasi Keuangan 50/30/20', 'Sintesis UTBK-SNBT'],
+    title: 'Bab 9: Ekonomi Digital, Fintech & Bedah Analitis TKA Ekonomi',
+    subtitle: 'E-Commerce (B2B/B2C/C2C), Fintech (BI vs OJK), Prinsip 2L, Literasi 50/30/20 & Sintesis Lintas-Bab TKA Ekonomi',
+    subtopics: ['Transformasi Ekonomi Digital & Model E-Commerce (B2B, B2C, C2C, B2G)', 'Fintech (Payment Gateway/BI, P2P Lending & Crowdfunding/OJK) & Prinsip 2L', 'Strategi Literasi Keuangan (50/30/20) & Keamanan Siber Finansial', 'Sintesis Lintas-Bab TKA & Mandiri PTN: Mikro, Makro, Kebijakan & Akuntansi'],
+    tags: ['Ekonomi Digital', 'Fintech P2P & Crowdfunding', 'Literasi Keuangan 50/30/20', 'Sintesis TKA Ekonomi'],
     video: null,
     primary_video_title: 'Ekonomi Digital, E-Commerce & Fintech | Ekonomi SMA Kelas 12',
     primary_video_channel: 'kejarcita',
@@ -368,13 +368,13 @@ EK.data.chapters.push(
     sections: [
       { h: 'Transformasi Ekonomi Digital & Model Bisnis E-Commerce', p: '<b>Ekonomi Digital</b> memanfaatkan internet, cloud, dan analitik data untuk menurunkan biaya transaksi. Model <b>E-Commerce</b> meliputi: <b>B2B</b> (<i>Business-to-Business</i>, antarperusahaan), <b>B2C</b> (<i>Business-to-Consumer</i>, toko resmi ke konsumen), <b>C2C</b> (<i>Consumer-to-Consumer</i>, marketplace antarpengguna), dan <b>B2G</b> (<i>Business-to-Government</i>, e-katalog pengadaan pemerintah).' },
       { h: 'Financial Technology (Fintech): Pengawasan BI vs OJK & Prinsip 2L', p: '1) <b>Fintech Sistem Pembayaran</b> (E-Wallet, Payment Gateway, QRIS) diatur & diawasi <b>Bank Indonesia (BI)</b>. 2) <b>Fintech P2P Lending</b> (pinjaman daring) dan <b>Securities Crowdfunding (SCF)</b> diatur & diawasi <b>OJK</b>. Prinsip anti-penipuan <b>2L (Legal dan Logis)</b>: cek izin resmi OJK/BI, pastikan imbal hasil wajar, dan jaga kerahasiaan kode OTP/PIN.' },
-      { h: 'Perencanaan Keuangan 50/30/20 & Sintesis UTBK-SNBT', p: 'Metode alokasi pendapatan pribadi <b>50/30/20</b>: 50% kebutuhan pokok (<i>needs</i>), 30% keinginan (<i>wants</i>), dan 20% tabungan, dana darurat, serta investasi. Pada soal sintesis <b>UTBK-SNBT</b>, siswa diminta menghubungkan dampak kebijakan makro (BI-Rate, kurs, pajak) dengan perilaku konsumen/produsen (elastisitas, laba) hingga implikasinya pada laporan keuangan perusahaan (HPP, rasio laba bersih, ekuitas).' },
+      { h: 'Perencanaan Keuangan 50/30/20 & Sintesis TKA Ekonomi', p: 'Metode alokasi pendapatan pribadi <b>50/30/20</b>: 50% kebutuhan pokok (<i>needs</i>), 30% keinginan (<i>wants</i>), dan 20% tabungan, dana darurat, serta investasi. Pada soal sintesis <b>TKA Ekonomi & Seleksi Mandiri PTN</b>, siswa diminta menghubungkan dampak kebijakan makro (BI-Rate, kurs, pajak) dengan perilaku konsumen/produsen (elastisitas, laba) hingga implikasinya pada laporan keuangan perusahaan (HPP, rasio laba bersih, ekuitas).' },
     ],
     keyPoints: [
       'Fintech Sistem Pembayaran (E-Wallet, QRIS, Payment Gateway) diawasi BI; P2P Lending & Crowdfunding diawasi OJK.',
       'Prinsip 2L: Legal (berizin resmi OJK/BI) dan Logis (imbal hasil wajar sesuai risiko).',
       'Rumus 50/30/20: 50% Kebutuhan, 30% Keinginan, 20% Tabungan/Dana Darurat/Investasi.',
-      'Kunci UTBK-SNBT: kuasai keterkaitan sebab-akibat antara Mikro (kurva), Makro (moneter-fiskal), dan Akuntansi (HPP/laba).',
+      'Kunci TKA & Mandiri PTN: kuasai keterkaitan sebab-akibat antara Mikro (kurva), Makro (moneter-fiskal), dan Akuntansi (HPP/laba).',
     ],
     formulas: [
       { name: 'Aturan Anggaran 50/30/20', f: '50% Kebutuhan Pokok  |  30% Keinginan  |  20% Tabungan, Dana Darurat & Investasi', note: '' },

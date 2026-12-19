@@ -385,7 +385,7 @@ const EKOPUNCAK_CURRICULUM_TOC = [
   '  Bab 6: Siklus Akuntansi Dagang — Jurnal Khusus & Buku Besar Pembantu',
   '  Bab 7: Harga Pokok Penjualan (HPP) & Penilaian Persediaan Dagang',
   '  Bab 8: Kertas Kerja, Laporan Keuangan & Penutupan Perusahaan Dagang',
-  '  Bab 9: Ekonomi Digital, Fintech & Bedah Analitis UTBK-SNBT',
+  '  Bab 9: Ekonomi Digital, Fintech & Bedah Analitis TKA Ekonomi',
   '  Bab 10: Ekonomi Internasional — Perdagangan, Neraca Pembayaran & Kerja Sama',
 ].join('\n');
 

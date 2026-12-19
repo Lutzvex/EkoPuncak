@@ -700,7 +700,7 @@ export const MOUNTAIN_TOPIC_MAP = Object.freeze({
     },
   }),
 
-  /* ==================== LV. 10 & LV. ★: HOTS / TKA / UTBK TERPADU (D5) ==================== */
+  /* ==================== LV. 10 & LV. ★: HOTS / TKA / MANDIRI TERPADU (D5) ==================== */
   everest: makeMountainConfig({
     mountainId: 'everest',
     level: 10,
@@ -720,7 +720,7 @@ export const MOUNTAIN_TOPIC_MAP = Object.freeze({
       chapters: ['k11-5', 'k11-4', 'k11-7', 'k11-9'],
     },
     g12: {
-      title: 'Simulasi TKA & UTBK-SNBT Akuntansi–Ekonomi',
+      title: 'Simulasi TKA & Seleksi Mandiri PTN Akuntansi-Ekonomi',
       primary: [
         'UTBK.01.02', 'UTBK.02.01', 'UTBK.02.04', 'UTBK.02.05',
         'UTBK.03.03', 'UTBK.03.04', 'UTBK.03.05',
@@ -750,7 +750,7 @@ export const MOUNTAIN_TOPIC_MAP = Object.freeze({
       chapters: ['k11-1', 'k11-5', 'k11-9', 'k11-10'],
     },
     g12: {
-      title: 'Master Endless HOTS UTBK & OSN Ekonomi',
+      title: 'Master Endless HOTS TKA & OSN Ekonomi',
       primary: [
         'UTBK.01.02', 'UTBK.02.01', 'UTBK.02.04', 'UTBK.02.05',
         'UTBK.03.03', 'UTBK.03.04', 'UTBK.03.05',

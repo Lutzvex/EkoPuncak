@@ -79,10 +79,10 @@ const TRACK_OPTIONS = [
     posRange: 'Pos 1 – Puncak 31 (Lintas Fase)',
     startPos: 1,
     endPos: 31,
-    title: 'Ekspedisi Lengkap (Persiapan TKA / UTBK-SNBT)',
+    title: 'Ekspedisi Lengkap (Persiapan TKA & Mandiri PTN)',
     sub: '31 Bab Lintas Fase E–F · Penguatan soal HOTS Mikro, Makro, dan Akuntansi',
-    shortLabel: 'Lintas Fase / UTBK · 31 Bab',
-    compactLabel: 'Lintas Fase (TKA/UTBK)',
+    shortLabel: 'Lintas Fase / TKA · 31 Bab',
+    compactLabel: 'Lintas Fase (TKA & Mandiri)',
     iconColor: '#D97706',
     iconBg: '#FEF3C7',
   },
@@ -183,8 +183,8 @@ const MOTIVATION_OPTIONS = [
     icon: 'school-outline',
     iconBg: '#EDE9FE',
     iconColor: '#6D28D9',
-    short: 'TKA & UTBK-SNBT',
-    label: 'Persiapan Lolos TKA & UTBK-SNBT ke PTN Impian',
+    short: 'TKA & Mandiri PTN',
+    label: 'Persiapan Lolos TKA Ekonomi & Seleksi Mandiri PTN Impian',
     recommendedFeature: 'Bank Soal HOTS (840 Soal) & Simulasi Tryout',
   },
   {
@@ -246,7 +246,7 @@ const RITME_OPTIONS = [
     iconColor: '#4F46E5',
     timeLabel: '45 mnt / hari',
     tagLabel: 'Ambis Puncak',
-    sub: 'Latihan intensif siap TKA / UTBK-SNBT & Liga Zamrud',
+    sub: 'Latihan intensif siap TKA & Mandiri PTN serta Liga Zamrud',
   },
 ];
 

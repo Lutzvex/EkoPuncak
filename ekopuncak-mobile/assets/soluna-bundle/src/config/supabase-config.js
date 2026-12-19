@@ -52,6 +52,7 @@ window.EK = window.EkoPuncak;
       classMembers: 'class_members',
       teacherAssignments: 'teacher_assignments',
       assignmentSubmissions: 'assignment_submissions',
+      examGuardSessions: 'exam_guard_sessions',
       classAnnouncements: 'class_announcements',
       classMessages: 'class_messages',
       classLiveSessions: 'class_live_sessions',

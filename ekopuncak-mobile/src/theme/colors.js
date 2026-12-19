@@ -94,7 +94,7 @@ export const UI = {
 };
 
 const KEEP_UPPER_WORDS = new Set([
-  'SMA', 'HOTS', 'UTBK', 'SNBT', 'TKA', 'PDF', 'XP', 'OJK', 'APBN', 'APBD',
+  'SMA', 'HOTS', 'UTBK', 'SNBT', 'TKA', 'PTN', 'PDF', 'XP', 'OJK', 'APBN', 'APBD',
   'PDB', 'PNB', 'BEP', 'HPP', 'AJP', 'POAC', 'BI', 'IRT', 'AI', 'PPH', 'PPN',
   'UMKM', 'BUMN', 'BUMS', 'KPR', 'SHU', 'FIFO', 'LIFO', 'WIB', 'X', 'XI', 'XII',
   'I', 'II', 'III', 'EKO-X01', 'EKO-XI02', 'EKO-XII03', 'UTBK-HOTS',

@@ -450,6 +450,7 @@ export default function TutorScreen({ navigation, route }) {
   };
 
   const handleOpenSolunaDrill = useCallback(() => {
+    if (isTeacher) return;
     triggerHaptic('selection');
     const msgs = Array.isArray(activeSession?.messages) ? activeSession.messages : [];
     let latestUserText = '';
@@ -474,7 +475,7 @@ export default function TutorScreen({ navigation, route }) {
     } else {
       navigation?.navigate?.('Soluna', { topic, mode: 'drill' });
     }
-  }, [activeSession, activeChapter, userGrade, navigation]);
+  }, [isTeacher, activeSession, activeChapter, userGrade, navigation]);
 
   const handleResetActiveChat = () => {
     if (!activeSession) return;
@@ -1253,20 +1254,22 @@ export default function TutorScreen({ navigation, route }) {
             <Text style={[styles.actionPillTxt, { color: isDark ? '#93C5FD' : '#2563EB' }]}>{t('mobile.tutorCalc')}</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity
-            onPress={handleOpenSolunaDrill}
-            style={[
-              styles.actionPill,
-              {
-                backgroundColor: theme.surfaceTinted || theme.accentSoft,
-                borderColor: theme.accentBorder || theme.border,
-              },
-            ]}
-            accessibilityLabel="Buka Soluna 3D Kuis Lisan"
-          >
-            <SunMoonIcon size={14} color={theme.accent} strokeWidth={2.2} />
-            <Text style={[styles.actionPillTxt, { color: theme.accent }]}>Soluna</Text>
-          </TouchableOpacity>
+          {!isTeacher ? (
+            <TouchableOpacity
+              onPress={handleOpenSolunaDrill}
+              style={[
+                styles.actionPill,
+                {
+                  backgroundColor: theme.surfaceTinted || theme.accentSoft,
+                  borderColor: theme.accentBorder || theme.border,
+                },
+              ]}
+              accessibilityLabel="Buka Soluna 3D Kuis Lisan"
+            >
+              <SunMoonIcon size={14} color={theme.accent} strokeWidth={2.2} />
+              <Text style={[styles.actionPillTxt, { color: theme.accent }]}>Soluna</Text>
+            </TouchableOpacity>
+          ) : null}
 
           {!isTeacher ? (
             <QuotaBadge
@@ -1286,7 +1289,11 @@ export default function TutorScreen({ navigation, route }) {
         <View style={{ paddingHorizontal: 14, paddingTop: 10 }}>
           <OfflineBanner
             visible={!syncOnline}
-            subtitle="EkoTutor AI butuh internet · Bank Soal HOTS, Materi tersimpan & Soluna Pomodoro tetap aktif lokal."
+            subtitle={
+              isTeacher
+                ? 'EkoTutor AI butuh internet. Manajemen Kelas dan Rekap Nilai akan sinkron kembali saat terhubung.'
+                : 'EkoTutor AI butuh internet · Bank Soal HOTS, Materi tersimpan & Soluna Pomodoro tetap aktif lokal.'
+            }
           />
         </View>
       ) : null}
@@ -1831,6 +1838,15 @@ export default function TutorScreen({ navigation, route }) {
                   >
                     <Ionicons name="arrow-up" size={20} color="#FFFFFF" />
                   </TouchableOpacity>
+                ) : isTeacher ? (
+                  <TouchableOpacity
+                    disabled
+                    style={[styles.primaryCircleBtn, { opacity: 0.42 }]}
+                    accessibilityLabel={t('tutor.sendBtn')}
+                    accessibilityState={{ disabled: true }}
+                  >
+                    <Ionicons name="arrow-up" size={20} color="#FFFFFF" />
+                  </TouchableOpacity>
                 ) : (
                   <TouchableOpacity
                     onPress={openVoiceOverlay}
@@ -1994,8 +2010,8 @@ export default function TutorScreen({ navigation, route }) {
         </View>
       </Modal>
 
-      {/* Fullscreen Overlay Mode Suara Ultra-Minimalis */}
-      <Modal visible={voiceOpen} animationType="fade" statusBarTranslucent onRequestClose={closeVoiceOverlay}>
+      {/* Fullscreen Overlay Mode Suara Ultra-Minimalis (khusus Siswa) */}
+      <Modal visible={voiceOpen && !isTeacher} animationType="fade" statusBarTranslucent onRequestClose={closeVoiceOverlay}>
         <View style={[styles.voiceRoot, { paddingTop: topHeaderPad + 12, paddingBottom: bottomBarPad + 24 }]}>
           <View style={styles.voiceTopBarCenter}>
             <View style={styles.voiceBrandPill}>

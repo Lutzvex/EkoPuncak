@@ -37,7 +37,7 @@ export const BOSS_TROPHIES = {
   'k12-6':  { trophy: '👑 Spesialis Jurnal Khusus', bossName: 'Special Ledger Commander' },
   'k12-7':  { trophy: '👑 Master HPP & Persediaan', bossName: 'Inventory FIFO Colossus' },
   'k12-8':  { trophy: '👑 Auditor Muda Dagang', bossName: 'Worksheet Grand Auditor' },
-  'k12-9':  { trophy: '👑 Juara Fintech & UTBK', bossName: 'Digital Economy Apex' },
+  'k12-9':  { trophy: '👑 Juara Fintech & TKA', bossName: 'Digital Economy Apex' },
 };
 
 export function getDailyQuests(grade) {

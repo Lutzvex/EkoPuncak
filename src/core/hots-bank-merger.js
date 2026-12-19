@@ -260,7 +260,7 @@ EK.core = EK.core || {};
         (mappedSource === 'textbook'
           ? `Buku Ekonomi SMA Kelas ${grade} Kemendikbudristek`
           : mappedSource === 'internet_archive'
-            ? 'Arsip UTBK-SNBT / OSN Ekonomi'
+            ? 'Arsip TKA & Seleksi Mandiri PTN / OSN Ekonomi'
             : 'Adaptif AI — Bank Soal Terkurasi'),
       source_detail: raw.chapter || raw.source_detail || `Kurikulum Ekonomi SMA Kelas ${grade}`,
       source_url: mappedSource === 'internet_archive' ? String(raw.source_url || 'https://snpmb.bppp.kemdikbud.go.id') : null,

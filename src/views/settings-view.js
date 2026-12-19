@@ -156,7 +156,7 @@ window.EK = window.EkoPuncak;
       const dailyTargets = appCfg.DAILY_TARGETS || [
         { xp: 100, label: '100 XP · Santai', desc: '±10 menit/hari · 1 kuis & 1 materi' },
         { xp: 200, label: '200 XP · Reguler', desc: '±20 menit/hari · 2 pos gunung & latihan' },
-        { xp: 300, label: '300 XP · Intensif', desc: '±35 menit/hari · Persiapan UTBK-SNBT' },
+        { xp: 300, label: '300 XP · Intensif', desc: '±35 menit/hari · Persiapan TKA & Mandiri PTN' },
         { xp: 500, label: '500 XP · Olimpiade OSN', desc: '±60 menit/hari · Target Juara Nasional' },
       ];
 
@@ -909,7 +909,7 @@ window.EK = window.EkoPuncak;
               <div class="legal-doc-box">
                 <div>
                   <h4>Tentang EkoPuncak v1.5.8</h4>
-                  <p>EkoPuncak dirancang untuk membuat pembelajaran Ekonomi SMA (Mikroekonomi Kelas 10, Makroekonomi &amp; Moneter Kelas 11, serta Akuntansi &amp; TKA/UTBK-SNBT Kelas 12) menjadi visual, analitis, dan menyenangkan seperti ekspedisi pendakian gunung.</p>
+                  <p>EkoPuncak dirancang untuk membuat pembelajaran Ekonomi SMA (Mikroekonomi Kelas 10, Makroekonomi &amp; Moneter Kelas 11, serta Akuntansi &amp; TKA Ekonomi Kelas 12) menjadi visual, analitis, dan menyenangkan seperti ekspedisi pendakian gunung.</p>
                 </div>
                 <div>
                   <h4>Ucapan Terima Kasih</h4>

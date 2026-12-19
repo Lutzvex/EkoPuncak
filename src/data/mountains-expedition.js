@@ -96,7 +96,7 @@ window.EK = window.EkoPuncak;
       accent: '#D97706',
       badgeBg: '#FEF3C7',
       questionsPerPos: 7,
-      subtitle: 'Dominasi arsip UTBK/SBMPTN/SIMAK UI & kalkulasi tingkat lanjut.',
+      subtitle: 'Dominasi arsip TKA Ekonomi, Seleksi Mandiri PTN, SIMAK UI & kalkulasi tingkat lanjut.',
     },
     {
       level: 9,
@@ -107,7 +107,7 @@ window.EK = window.EkoPuncak;
       accent: '#DC2626',
       badgeBg: '#FEE2E2',
       questionsPerPos: 7,
-      subtitle: '5 Pos ekstrem standar OSN-K/P dan UTBK papan atas.',
+      subtitle: '5 Pos ekstrem standar OSN-K/P dan TKA Ekonomi papan atas.',
     },
     {
       level: 10,
@@ -125,12 +125,12 @@ window.EK = window.EkoPuncak;
       code: 'Lv. ★',
       title: 'Puncak Rahasia',
       bloomLabel: 'C5–C6 Endless HOTS',
-      difficultyLabel: 'Endless UTBK/OSN',
+      difficultyLabel: 'Endless TKA/OSN',
       accent: '#E11D48',
       badgeBg: '#FFE4E6',
       questionsPerPos: 7,
       isSecret: true,
-      subtitle: 'Terbuka setelah Mount Everest minimal 1★ — Mode Endless HOTS UTBK/OSN di Mars.',
+      subtitle: 'Terbuka setelah Mount Everest minimal 1★: Mode Endless HOTS TKA/OSN di Mars.',
     },
   ]);
 
@@ -615,7 +615,7 @@ window.EK = window.EkoPuncak;
       starThresholds: STAR_THRESHOLDS,
       isSecret: true,
       isEndless: true,
-      tagline: 'Mode Endless HOTS UTBK/OSN — gunung tertinggi di Tata Surya (21.900 m)!',
+      tagline: 'Mode Endless HOTS TKA/OSN di gunung tertinggi di Tata Surya (21.900 m)!',
     },
   ]);
 

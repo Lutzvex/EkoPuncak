@@ -65,6 +65,14 @@ const GRADE_PACKAGE_CODES = {
   12: ['EKO-XII03', 'UTBK-HOTS'],
 };
 
+function formatDisplayCode(code) {
+  const s = String(code || '').trim();
+  if (!s) return '';
+  if (s.toUpperCase() === 'UTBK-HOTS') return 'TKA & MANDIRI';
+  if (/^UTBK\./i.test(s)) return `TKA.${s.slice(5)}`;
+  return s;
+}
+
 function resolveBankQType(qItem) {
   if (!qItem || typeof qItem !== 'object') return 'mcq';
   const rawQt = String(qItem.questionType || qItem.question_type || qItem.type || '').trim().toLowerCase();
@@ -798,7 +806,7 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
     const subCode = wsSub.code;
     Alert.alert(
       'Ulangi Paket dari Awal?',
-      `Semua jawaban pada paket (${subCode}) akan dihapus agar kamu dapat mengerjakan ulang dari Soal No. 1. XP yang sudah diperoleh tidak akan berkurang.`,
+      `Semua jawaban pada paket (${formatDisplayCode(subCode)}) akan dihapus agar kamu dapat mengerjakan ulang dari Soal No. 1. XP yang sudah diperoleh tidak akan berkurang.`,
       [
         { text: 'Batal', style: 'cancel' },
         {
@@ -1296,7 +1304,7 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
           : '';
       detailLines = `${optsLines}${chosenNote}`;
     }
-    const prompt = `Tolong bantu bedah soal HOTS Ekonomi (${sc ? `${sc.code} - ${sc.title}` : item.subchapterCode}) nomor #${item.questionIndex} langkah demi langkah:\n\n${item.stem}\n\n${detailLines}\n\nJelaskan cara berpikir/hitungannya dan kenapa opsi/pernyataan lain keliru.`;
+    const prompt = `Tolong bantu bedah soal HOTS Ekonomi (${sc ? `${formatDisplayCode(sc.code)} - ${sc.title}` : formatDisplayCode(item.subchapterCode)}) nomor #${item.questionIndex} langkah demi langkah:\n\n${item.stem}\n\n${detailLines}\n\nJelaskan cara berpikir/hitungannya dan kenapa opsi/pernyataan lain keliru.`;
     navigation.navigate('EkoTutor', { prefillPrompt: prompt, nonce: Date.now() });
   };
 
@@ -1460,7 +1468,7 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
             </View>
 
             <Text style={styles.resultTitleTxt}>
-              {timedOut ? tr('Waktu Ujian Habis — Hasil Tersimpan!') : `${tr('Hasil Pengerjaan')} (${wsSub.code})`}
+              {timedOut ? tr('Waktu Ujian Habis, Hasil Tersimpan!') : `${tr('Hasil Pengerjaan')} (${formatDisplayCode(wsSub.code)})`}
             </Text>
             <Text style={styles.resultSubTitleTxt}>{translatedSubTitle || wsSub.title}</Text>
             <T style={styles.resultPredSub}>{pred.sub}</T>
@@ -1756,7 +1764,7 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
                 />
                 {nextSub ? (
                   <AppButton
-                    title={`Lanjut Paket Berikutnya (${nextSub.code})`}
+                    title={`Lanjut Paket Berikutnya (${formatDisplayCode(nextSub.code)})`}
                     variant="secondary"
                     fullWidth
                     rightIcon="arrow-forward"
@@ -1791,7 +1799,7 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
               <>
                 {nextSub ? (
                   <AppButton
-                    title={`Lanjut Paket Berikutnya (${nextSub.code})`}
+                    title={`Lanjut Paket Berikutnya (${formatDisplayCode(nextSub.code)})`}
                     variant="primary"
                     fullWidth
                     rightIcon="arrow-forward"
@@ -1852,7 +1860,7 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
             <Ionicons name="arrow-back" size={20} color={theme.text} />
           </TouchableOpacity>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={[styles.wsCode, { color: theme.indigo }]}>({wsSub.code}) · {wsSub.packageCode}</Text>
+            <Text style={[styles.wsCode, { color: theme.indigo }]}>({formatDisplayCode(wsSub.code)}) · {formatDisplayCode(wsSub.packageCode)}</Text>
             <Text style={[styles.wsTitle, { color: theme.text }]} numberOfLines={1}>
               {translatedSubTitle || wsSub.title}
             </Text>
@@ -2380,7 +2388,7 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
           <View style={styles.modalBackdrop}>
             <View style={[styles.modalCard, { backgroundColor: theme.card }]}>
               <Text style={{ fontWeight: '900', fontSize: 16.5, color: theme.text }}>
-                {tr('Selesaikan')} ({wsSub.code})?
+                {tr('Selesaikan')} ({formatDisplayCode(wsSub.code)})?
               </Text>
               <Text style={{ fontSize: 13, fontWeight: '600', color: theme.textSecondary, marginTop: 8, lineHeight: 20 }}>
                 {tr('Masih ada')}{' '}
@@ -2435,7 +2443,7 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
             (hotsCelebration?.wrongCount || 0) > 0
               ? `Bahas ${hotsCelebration.wrongCount} Soal Salah bareng EkoTutor`
               : nextSub
-                ? `Lanjut Paket (${nextSub.code})`
+                ? `Lanjut Paket (${formatDisplayCode(nextSub.code)})`
                 : 'Latihan 5 Soal Kilat'
           }
           primaryActionIcon={(hotsCelebration?.wrongCount || 0) > 0 ? 'sparkles-outline' : 'arrow-forward'}
@@ -2691,7 +2699,7 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
           <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <View style={styles.rowBetween}>
               <Text style={[styles.sectionH, { color: theme.text }]}>
-                {recapPkgCode ? `${t('qb.hubRecapTitle')} · ${recapPkgCode}` : t('qb.hubRecapTitle')}
+                {recapPkgCode ? `${t('qb.hubRecapTitle')} · ${formatDisplayCode(recapPkgCode)}` : t('qb.hubRecapTitle')}
               </Text>
               <TouchableOpacity onPress={() => setScreenMode('list')} style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
                 <Ionicons name="arrow-back-outline" size={14} color={theme.indigo} />
@@ -2828,7 +2836,7 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
                   >
                     <View style={styles.pkgBadgeRow}>
                       <View style={[styles.codePill, { backgroundColor: pkg.softBg }]}>
-                        <Text style={[styles.codePillTxt, { color: pkg.tone }]}>{pkg.code}</Text>
+                        <Text style={[styles.codePillTxt, { color: pkg.tone }]}>{pkg.displayCode || formatDisplayCode(pkg.code)}</Text>
                       </View>
                       <View style={[styles.totalPill, { backgroundColor: theme.elevated }]}>
                         <Text style={[styles.totalPillTxt, { color: theme.textSecondary }]}>
@@ -2896,7 +2904,7 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
                               style={styles.chapHead}
                             >
                               <View style={{ flex: 1, minWidth: 0 }}>
-                                <Text style={[styles.chapCode, { color: theme.indigo }]}>{t('common.chapterWord')} {ch.code}</Text>
+                                <Text style={[styles.chapCode, { color: theme.indigo }]}>{t('common.chapterWord')} {ch.displayCode || formatDisplayCode(ch.code)}</Text>
                                 <Text style={[styles.chapTitle, { color: theme.text }]}>
                                   {getDynamicText(`qb:ch:${ch.code}:t`, ch.title, { lang: languageCode, autoQueue: true })}
                                 </Text>
@@ -2932,7 +2940,7 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
                                     >
                                       <View style={styles.subLeftCol}>
                                         <Text style={[styles.subTitle, { color: theme.text }]}>
-                                          <Text style={{ color: theme.indigo }}>({sc.code})</Text> —{' '}
+                                          <Text style={{ color: theme.indigo }}>({formatDisplayCode(sc.code)})</Text> -{' '}
                                           {getDynamicText(`qb:sub:${sc.code}:t`, sc.title, { lang: languageCode, autoQueue: true })}
                                         </Text>
 
@@ -3302,7 +3310,7 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
                   style={[styles.tryItem, { backgroundColor: theme.elevated, borderColor: theme.border }]}
                 >
                   <Text style={{ fontWeight: '900', fontSize: 12.5, color: theme.indigo }}>
-                    ({sc.code}) · {sc.questionCount} {t('qb.questionsUnit')} · {formatTimer(sc.questionCount * 90)}
+                    ({formatDisplayCode(sc.code)}) · {sc.questionCount} {t('qb.questionsUnit')} · {formatTimer(sc.questionCount * 90)}
                   </Text>
                   <Text style={{ fontWeight: '700', fontSize: 12.5, color: theme.text, marginTop: 2 }}>
                     {getDynamicText(`qb:sub:${sc.code}:t`, sc.title, { lang: languageCode, autoQueue: true })}

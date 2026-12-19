@@ -897,7 +897,7 @@ export default function ProfileScreen({ navigation }) {
             <View style={styles.proBulletList}>
               {[
                 'Kuota Live Voice Soluna hingga 120 menit/bulan',
-                'Pembahasan HOTS & UTBK mendalam dengan EkoTutor AI',
+                'Pembahasan HOTS & TKA Ekonomi mendalam dengan EkoTutor AI',
                 'Seluruh materi kurikulum, Ekspedisi 27 Gunung & Pomodoro tetap gratis',
               ].map((line) => (
                 <View key={line} style={styles.proBulletRow}>

@@ -43,7 +43,7 @@ function hasDirectMountainTrailIntent(params) {
 const GRADE_PHASE_LABEL = {
   10: 'Fase E · Mikroekonomi',
   11: 'Fase F1 · Makroekonomi',
-  12: 'Fase F2 · Akuntansi & UTBK',
+  12: 'Fase F2 · Akuntansi & TKA',
 };
 
 export default function StudyHubScreen({ navigation, route }) {

@@ -22,7 +22,7 @@ EK.views = EK.views || {};
     12: {
       phase: 'Fase F2',
       icon: 'notebook-pen',
-      desc: 'Ekonomi Internasional, Sistem Informasi & Persamaan Dasar Akuntansi, Siklus Akuntansi Jasa & Dagang Lengkap (Jurnal Khusus, HPP, Laporan Keuangan), Ekonomi Digital & Bedah UTBK-SNBT',
+      desc: 'Ekonomi Internasional, Sistem Informasi & Persamaan Dasar Akuntansi, Siklus Akuntansi Jasa & Dagang Lengkap (Jurnal Khusus, HPP, Laporan Keuangan), Ekonomi Digital & Bedah TKA Ekonomi',
     },
   };
 
@@ -648,13 +648,13 @@ EK.views = EK.views || {};
                 </div>`}
             </div>` : ''}
 
-          <!-- KHUSUS KELAS 12: LAMPIRAN REVIEW UTBK (BUKU KELAS XII 2022) -->
+          <!-- KHUSUS KELAS 12: LAMPIRAN REVIEW TKA & MANDIRI PTN (BUKU KELAS XII 2022) -->
           ${showTextbooks && myGrade === 12 && visibleReviewSlices.length > 0 ? `
             <div class="stack-3 pt-2">
               <div class="card card-pad-sm" style="border-style:dashed;border-color:var(--indigo);background:var(--bg-soft)">
                 <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
                   <div>
-                    <div class="eyebrow" style="color:var(--indigo)">SNBT / TKA</div>
+                    <div class="eyebrow" style="color:var(--indigo)">TKA / MANDIRI PTN</div>
                     <h3 class="h-card c-ink mt-1">${u.esc(t('learn.utbkAppendixTitle'))}</h3>
                     <p class="t-xs fw-6 c-muted mt-1">${u.esc(t('learn.utbkAppendixSub'))}</p>
                   </div>

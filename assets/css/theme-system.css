@@ -3424,6 +3424,13 @@ html[lang="ru"] .qb-opt-btn {
   transform: scale(1.06);
   filter: brightness(1.04);
 }
+.tutor-primary-action-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+  filter: none;
+}
 .tutor-primary-action-btn i,
 .tutor-primary-action-btn svg {
   width: 18px;

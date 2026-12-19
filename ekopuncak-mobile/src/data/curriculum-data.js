@@ -2894,7 +2894,7 @@ export const CHAPTERS = [
         "channel": "ekopedia",
         "duration": "18:45",
         "youtubeId": "1aJGC2seOwo",
-        "focus": "Jebakan angka pengalih pada tabel data pendapatan nasional UTBK.",
+        "focus": "Jebakan angka pengalih pada tabel data pendapatan nasional TKA Ekonomi.",
         "index": 4,
         "chapterId": "k11-1",
         "chapterTitle": "Bab 1: Pendapatan Nasional & Kesenjangan Ekonomi",
@@ -5958,7 +5958,7 @@ export const CHAPTERS = [
         "channel": "Akuntansi Pendidik",
         "duration": "24:06",
         "youtubeId": "5mPr1vaTWVo",
-        "focus": "Mengecek kebenaran baris kertas kerja parsial (tipe soal UTBK).",
+        "focus": "Mengecek kebenaran baris kertas kerja parsial (tipe soal TKA & Mandiri PTN).",
         "index": 4,
         "chapterId": "k12-4",
         "chapterTitle": "Bab 4: Jurnal Penyesuaian (AJP) & Kertas Kerja Perusahaan Jasa",
@@ -7042,16 +7042,16 @@ export const CHAPTERS = [
     "phase": "Fase F2",
     "trail_id": "akuntansi",
     "alt_mdpl": 3805,
-    "title": "Bab 9: Ekonomi Digital, Fintech & Bedah Analitis UTBK-SNBT",
-    "subtitle": "E-Commerce (B2B/B2C/C2C), Fintech (BI vs OJK), Prinsip 2L, Literasi 50/30/20 & Sintesis Lintas-Bab UTBK-SNBT",
+    "title": "Bab 9: Ekonomi Digital, Fintech & Bedah Analitis TKA Ekonomi",
+    "subtitle": "E-Commerce (B2B/B2C/C2C), Fintech (BI vs OJK), Prinsip 2L, Literasi 50/30/20 & Sintesis Lintas-Bab TKA Ekonomi",
     "minutes": 16,
     "subtopics": [
       "Transformasi Ekonomi Digital & Model E-Commerce (B2B, B2C, C2C, B2G)",
       "Fintech (Payment Gateway/BI, P2P Lending & Crowdfunding/OJK) & Prinsip 2L",
       "Strategi Literasi Keuangan (50/30/20) & Keamanan Siber Finansial",
-      "Sintesis Lintas-Bab UTBK-SNBT: Mikro, Makro, Kebijakan & Akuntansi"
+      "Sintesis Lintas-Bab TKA & Mandiri PTN: Mikro, Makro, Kebijakan & Akuntansi"
     ],
-    "subtopics_text": "Transformasi Ekonomi Digital & Model E-Commerce (B2B, B2C, C2C, B2G), Fintech (Payment Gateway/BI, P2P Lending & Crowdfunding/OJK) & Prinsip 2L, Strategi Literasi Keuangan (50/30/20) & Keamanan Siber Finansial, Sintesis Lintas-Bab UTBK-SNBT: Mikro, Makro, Kebijakan & Akuntansi",
+    "subtopics_text": "Transformasi Ekonomi Digital & Model E-Commerce (B2B, B2C, C2C, B2G), Fintech (Payment Gateway/BI, P2P Lending & Crowdfunding/OJK) & Prinsip 2L, Strategi Literasi Keuangan (50/30/20) & Keamanan Siber Finansial, Sintesis Lintas-Bab TKA & Mandiri PTN: Mikro, Makro, Kebijakan & Akuntansi",
     "summary": "Ekonomi Digital memanfaatkan internet, cloud, dan analitik data untuk menurunkan biaya transaksi. Model E-Commerce meliputi: B2B (Business-to-Business, antarperusahaan), B2C (Business-to-Consumer, toko resmi ke konsumen), C2C (Consumer-to-Consumer, marketplace antarpengguna), dan B2G (Business-to-Government, e-katalog pengadaan pemerintah).",
     "sections": [
       {
@@ -7063,15 +7063,15 @@ export const CHAPTERS = [
         "p": "1) Fintech Sistem Pembayaran (E-Wallet, Payment Gateway, QRIS) diatur & diawasi Bank Indonesia (BI). 2) Fintech P2P Lending (pinjaman daring) dan Securities Crowdfunding (SCF) diatur & diawasi OJK. Prinsip anti-penipuan 2L (Legal dan Logis): cek izin resmi OJK/BI, pastikan imbal hasil wajar, dan jaga kerahasiaan kode OTP/PIN."
       },
       {
-        "h": "Perencanaan Keuangan 50/30/20 & Sintesis UTBK-SNBT",
-        "p": "Metode alokasi pendapatan pribadi 50/30/20: 50% kebutuhan pokok (needs), 30% keinginan (wants), dan 20% tabungan, dana darurat, serta investasi. Pada soal sintesis UTBK-SNBT, siswa diminta menghubungkan dampak kebijakan makro (BI-Rate, kurs, pajak) dengan perilaku konsumen/produsen (elastisitas, laba) hingga implikasinya pada laporan keuangan perusahaan (HPP, rasio laba bersih, ekuitas)."
+        "h": "Perencanaan Keuangan 50/30/20 & Sintesis TKA Ekonomi",
+        "p": "Metode alokasi pendapatan pribadi 50/30/20: 50% kebutuhan pokok (needs), 30% keinginan (wants), dan 20% tabungan, dana darurat, serta investasi. Pada soal sintesis TKA Ekonomi & Seleksi Mandiri PTN, siswa diminta menghubungkan dampak kebijakan makro (BI-Rate, kurs, pajak) dengan perilaku konsumen/produsen (elastisitas, laba) hingga implikasinya pada laporan keuangan perusahaan (HPP, rasio laba bersih, ekuitas)."
       }
     ],
     "keyPoints": [
       "Fintech Sistem Pembayaran (E-Wallet, QRIS, Payment Gateway) diawasi BI; P2P Lending & Crowdfunding diawasi OJK.",
       "Prinsip 2L: Legal (berizin resmi OJK/BI) dan Logis (imbal hasil wajar sesuai risiko).",
       "Rumus 50/30/20: 50% Kebutuhan, 30% Keinginan, 20% Tabungan/Dana Darurat/Investasi.",
-      "Kunci UTBK-SNBT: kuasai keterkaitan sebab-akibat antara Mikro (kurva), Makro (moneter-fiskal), dan Akuntansi (HPP/laba)."
+      "Kunci TKA & Mandiri PTN: kuasai keterkaitan sebab-akibat antara Mikro (kurva), Makro (moneter-fiskal), dan Akuntansi (HPP/laba)."
     ],
     "formulas": [
       {
@@ -7114,7 +7114,7 @@ export const CHAPTERS = [
         "focus": "Peta pengawasan Fintech Payment (BI) vs P2P Lending & Crowdfunding (OJK).",
         "index": 1,
         "chapterId": "k12-9",
-        "chapterTitle": "Bab 9: Ekonomi Digital, Fintech & Bedah Analitis UTBK-SNBT",
+        "chapterTitle": "Bab 9: Ekonomi Digital, Fintech & Bedah Analitis TKA Ekonomi",
         "grade": 12,
         "categoryLabel": "Konsep Inti",
         "categoryBadge": "🎬 Video 1: Bedah Konsep Inti",
@@ -7134,7 +7134,7 @@ export const CHAPTERS = [
         "focus": "Menyusun anggaran bulanan sehat dan menilai rasio keuangan usaha.",
         "index": 2,
         "chapterId": "k12-9",
-        "chapterTitle": "Bab 9: Ekonomi Digital, Fintech & Bedah Analitis UTBK-SNBT",
+        "chapterTitle": "Bab 9: Ekonomi Digital, Fintech & Bedah Analitis TKA Ekonomi",
         "grade": 12,
         "categoryLabel": "Simulasi & Hitungan",
         "categoryBadge": "📐 Video 2: Simulasi Kurva / Langkah Hitungan / Jurnal",
@@ -7147,14 +7147,14 @@ export const CHAPTERS = [
       {
         "id": "k12-9-v3",
         "category": "hots",
-        "title": "Bedah Soal HOTS UTBK-SNBT: Integrasi Kebijakan Moneter-Fiskal ke Laporan Keuangan",
+        "title": "Bedah Soal HOTS TKA Ekonomi: Integrasi Kebijakan Moneter-Fiskal ke Laporan Keuangan",
         "channel": "Kelas Aaranna",
         "duration": "22:38",
         "youtubeId": "wqXitRwOxJU",
         "focus": "Menghubungkan suku bunga, kurs valas, dan biaya modal perusahaan.",
         "index": 3,
         "chapterId": "k12-9",
-        "chapterTitle": "Bab 9: Ekonomi Digital, Fintech & Bedah Analitis UTBK-SNBT",
+        "chapterTitle": "Bab 9: Ekonomi Digital, Fintech & Bedah Analitis TKA Ekonomi",
         "grade": 12,
         "categoryLabel": "Soal HOTS & Jebakan",
         "categoryBadge": "🔥 Video 3: Pembahasan Soal HOTS & Jebakan Ujian",
@@ -7171,10 +7171,10 @@ export const CHAPTERS = [
         "channel": "kejarcita",
         "duration": "08:16",
         "youtubeId": "HIVWlZAHJvY",
-        "focus": "Strategi eliminasi dan pengecekan logika kausalitas soal UTBK.",
+        "focus": "Strategi eliminasi dan pengecekan logika kausalitas soal TKA & Mandiri PTN.",
         "index": 4,
         "chapterId": "k12-9",
-        "chapterTitle": "Bab 9: Ekonomi Digital, Fintech & Bedah Analitis UTBK-SNBT",
+        "chapterTitle": "Bab 9: Ekonomi Digital, Fintech & Bedah Analitis TKA Ekonomi",
         "grade": 12,
         "categoryLabel": "Soal HOTS & Jebakan",
         "categoryBadge": "🔥 Video 3: Pembahasan Soal HOTS & Jebakan Ujian",
@@ -7190,7 +7190,7 @@ export const CHAPTERS = [
         "id": "k12-9-modul",
         "chapterId": "k12-9",
         "chapterNo": 9,
-        "chapterTitle": "Bab 9: Ekonomi Digital, Fintech & Bedah Analitis UTBK-SNBT",
+        "chapterTitle": "Bab 9: Ekonomi Digital, Fintech & Bedah Analitis TKA Ekonomi",
         "grade": 12,
         "type": "modul",
         "badge": "📘 Modul Lengkap Bab (.pdf)",
@@ -7198,7 +7198,7 @@ export const CHAPTERS = [
         "icon": "book-open",
         "tone": "t-sky",
         "pages": 4,
-        "title": "Modul Lengkap Bab 9: Ekonomi Digital, Fintech & Bedah Analitis UTBK-SNBT",
+        "title": "Modul Lengkap Bab 9: Ekonomi Digital, Fintech & Bedah Analitis TKA Ekonomi",
         "subtitle": "Materi mendalam, konsep inti, studi kasus ekonomi nyata & rangkuman bab.",
         "fileName": "EkoPuncak-Kls12-Bab9-modul.pdf"
       },
@@ -7206,7 +7206,7 @@ export const CHAPTERS = [
         "id": "k12-9-cheatsheet",
         "chapterId": "k12-9",
         "chapterNo": 9,
-        "chapterTitle": "Bab 9: Ekonomi Digital, Fintech & Bedah Analitis UTBK-SNBT",
+        "chapterTitle": "Bab 9: Ekonomi Digital, Fintech & Bedah Analitis TKA Ekonomi",
         "grade": 12,
         "type": "cheatsheet",
         "badge": "⚡ Cheat Sheet Rumus & Kurva (.pdf)",
@@ -7214,7 +7214,7 @@ export const CHAPTERS = [
         "icon": "zap",
         "tone": "t-gold",
         "pages": 2,
-        "title": "Cheat Sheet Rumus & Kurva — Ekonomi Digital, Fintech & Bedah Analitis UTBK-SNBT",
+        "title": "Cheat Sheet Rumus & Kurva: Ekonomi Digital, Fintech & Bedah Analitis TKA Ekonomi",
         "subtitle": "Ringkasan 1–2 halaman super-padat rumus kunci, kurva penting & trik cepat ujian.",
         "fileName": "EkoPuncak-Kls12-Bab9-cheatsheet.pdf"
       },
@@ -7222,7 +7222,7 @@ export const CHAPTERS = [
         "id": "k12-9-lks",
         "chapterId": "k12-9",
         "chapterNo": 9,
-        "chapterTitle": "Bab 9: Ekonomi Digital, Fintech & Bedah Analitis UTBK-SNBT",
+        "chapterTitle": "Bab 9: Ekonomi Digital, Fintech & Bedah Analitis TKA Ekonomi",
         "grade": 12,
         "type": "lks",
         "badge": "📝 Lembar Kerja Latihan Mandiri (.pdf)",
@@ -7230,7 +7230,7 @@ export const CHAPTERS = [
         "icon": "clipboard-check",
         "tone": "t-green",
         "pages": 3,
-        "title": "Lembar Kerja Latihan Mandiri — Ekonomi Digital, Fintech & Bedah Analitis UTBK-SNBT",
+        "title": "Lembar Kerja Latihan Mandiri: Ekonomi Digital, Fintech & Bedah Analitis TKA Ekonomi",
         "subtitle": "Latihan soal HOTS terstruktur lengkap dengan Kunci Jawaban & Pembahasan di halaman akhir.",
         "fileName": "EkoPuncak-Kls12-Bab9-lks.pdf"
       }
@@ -7753,7 +7753,7 @@ export const TRAILS = [
     "posRange": "Pos 23 – Puncak 31",
     "maxPos": 9,
     "name": "Gunung Fase F2 (9 Pos)",
-    "full": "Gunung Akuntansi, Fintech & UTBK · Kelas 12 (Fase F2: 9 Pos)",
+    "full": "Gunung Akuntansi, Fintech & TKA · Kelas 12 (Fase F2: 9 Pos)",
     "color": "#10B981",
     "dark": "#059669",
     "soft": "#D1FAE5",
@@ -7840,7 +7840,7 @@ export const TRAILS = [
       {
         "label": "Puncak 31",
         "posOrder": 31,
-        "topic": "Bab 9: Ekonomi Digital, Fintech & Sintesis UTBK",
+        "topic": "Bab 9: Ekonomi Digital, Fintech & Sintesis TKA",
         "chapter": "k12-9",
         "alt": 3805,
         "diff": "PUNCAK TERTINGGI",

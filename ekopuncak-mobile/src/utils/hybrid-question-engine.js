@@ -211,7 +211,7 @@ const RAW_OFFICIAL_ARCHIVE_SEED = [
     correct_index: 2,
     explanation: 'Selama tambahan biaya (MC) < rata-rata (AC), rata-rata AC akan terus turun; saat MC > AC, AC naik. Oleh karena itu MC selalu memotong AC tepat di titik minimum AC.',
     source_type: 'official_archive',
-    source_label: 'UTBK-SBMPTN Ekonomi 2019',
+    source_label: 'Arsip Seleksi Mandiri PTN Ekonomi',
     source_url: 'https://snpmb.bppp.kemdikbud.go.id',
     is_verified: true,
   },
@@ -274,7 +274,7 @@ const RAW_OFFICIAL_ARCHIVE_SEED = [
     correct_index: 1,
     explanation: 'Price ceiling di bawah Pe membuat Qd > Qs (excess demand/shortage). Akibat pasokan terbatas sementara peminat tinggi, timbul antrean dan risiko pasar gelap (black market).',
     source_type: 'official_archive',
-    source_label: 'UTBK-SNBT Literasi Ekonomi 2023',
+    source_label: 'Arsip TKA Ekonomi & Seleksi Mandiri PTN',
     source_url: 'https://snpmb.bppp.kemdikbud.go.id',
     is_verified: true,
   },
@@ -573,7 +573,7 @@ const RAW_OFFICIAL_ARCHIVE_SEED = [
     correct_index: 1,
     explanation: 'Koefisien Gini berkisar 0 (merata sempurna) hingga 1 (timpang sempurna). Penurunan dari 0,46 ke 0,34 berarti distribusi pendapatan makin merata sehingga Kurva Lorenz makin mendekati garis diagonal.',
     source_type: 'official_archive',
-    source_label: 'UTBK-SBMPTN Ekonomi 2019',
+    source_label: 'Arsip Seleksi Mandiri PTN Ekonomi',
     source_url: 'https://snpmb.bppp.kemdikbud.go.id',
     is_verified: true,
   },
@@ -630,7 +630,7 @@ const RAW_OFFICIAL_ARCHIVE_SEED = [
     correct_index: 3,
     explanation: 'MPC = 0,75 sehingga angka pengganda belanja pemerintah kG = 1 / (1 - MPC) = 1 / 0,25 = 4. Maka ΔY = kG × ΔG = 4 × Rp50 triliun = Rp200 triliun.',
     source_type: 'official_archive',
-    source_label: 'UTBK-SNBT Literasi Ekonomi 2023',
+    source_label: 'Arsip TKA Ekonomi & Seleksi Mandiri PTN',
     source_url: 'https://snpmb.bppp.kemdikbud.go.id',
     is_verified: true,
   },
@@ -935,7 +935,7 @@ const RAW_OFFICIAL_ARCHIVE_SEED = [
     correct_index: 1,
     explanation: 'Karena penyesuaian Beban Asuransi (D) / Asuransi Dibayar di Muka (K) lupa dibuat, Beban terlalu rendah (sehingga Laba Bersih overstated) dan Aset Asuransi Dibayar di Muka belum dikurangi (overstated).',
     source_type: 'official_archive',
-    source_label: 'UTBK-SBMPTN Ekonomi 2019',
+    source_label: 'Arsip Seleksi Mandiri PTN Ekonomi',
     source_url: 'https://snpmb.bppp.kemdikbud.go.id',
     is_verified: true,
   },
@@ -998,7 +998,7 @@ const RAW_OFFICIAL_ARCHIVE_SEED = [
     correct_index: 1,
     explanation: 'Metode Ikhtisar Laba/Rugi: (1) Hapus persediaan awal: Ikhtisar L/R (D) / Persediaan (K); (2) Munculkan persediaan akhir: Persediaan Barang Dagang (D) / Ikhtisar Laba/Rugi (K).',
     source_type: 'official_archive',
-    source_label: 'UTBK-SNBT Literasi Ekonomi 2023',
+    source_label: 'Arsip TKA Ekonomi & Seleksi Mandiri PTN',
     source_url: 'https://snpmb.bppp.kemdikbud.go.id',
     is_verified: true,
   },
@@ -1818,7 +1818,7 @@ async function generateAiQuestions(grade, difficultyLevel, count = 2) {
   const sysPrompt =
     'Kamu adalah pembuat soal Ekonomi SMA profesional untuk platform EkoPuncak. ' +
     'WAJIB balas HANYA berupa JSON array valid tanpa markdown tambahan. ' +
-    'DILARANG mengarang label sumber ujian resmi (seperti UN/UTBK/SIMAK/OSN). ' +
+    'DILARANG mengarang label sumber ujian resmi (seperti UN/TKA/SIMAK/OSN). ' +
     'Setiap elemen JSON wajib memiliki field: chapter_code, bloom_level (C1..C6), question_text, options (array tepat 5 string A-E tanpa huruf depan), correct_index (0..4), explanation. ' +
     'ATURAN TABEL BENAR/SALAH (true_false_table / matrix_tf): Jika membuat soal Tabel Benar/Salah, DILARANG keras memakai pola berulang Benar, Benar, Benar, Salah (B-B-B-S) — wajib mengacak jumlah dan posisi kunci Benar/Salah secara variatif (misalnya S-B-S-B, B-S-S-B, S-S-B-B, S-B-B-S, atau B-S-S-S).';
   const userPrompt = `Buat tepat ${count} soal pilihan ganda (5 opsi) yang orisinal, akurat, dan tidak pasaran untuk ${syllabus} pada tingkat kesulitan Level ${difficultyLevel}/10 (${bloom}). Pastikan hitungan jika ada 100% akurat dan 5 opsi berbeda satu sama lain.`;

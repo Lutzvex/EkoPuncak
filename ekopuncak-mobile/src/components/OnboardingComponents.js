@@ -138,8 +138,8 @@ export function StudentSetupModal() {
     },
     {
       grade: 12,
-      title: 'Kelas 12 / UTBK',
-      sub: 'Fase F2 · Siklus Akuntansi, Ekonomi Digital & SNBT',
+      title: 'Kelas 12 / TKA',
+      sub: 'Fase F2 · Siklus Akuntansi, Ekonomi Digital & TKA',
       icon: 'ribbon-outline',
       accent: isDark ? '#34D399' : '#059669',
       bg: isDark ? 'rgba(16,185,129,0.18)' : '#ECFDF5',
@@ -1099,7 +1099,7 @@ export function AdaptiveGuideModal({ navigationRef }) {
     },
     {
       icon: 'library-outline',
-      title: 'Bank Soal HOTS & UTBK',
+      title: 'Bank Soal HOTS & TKA',
       desc: 'Latihan drilling sub-bab, pembahasan tuntas, dan simulasi tryout berbatas waktu.',
       onPress: () => navigateSafe('MainTabs', { screen: 'Belajar', params: { initialSegment: 'hots', nonce: Date.now() } }),
     },

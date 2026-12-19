@@ -1097,9 +1097,13 @@ EK.views = EK.views || {};
                 </div>
               </div>
               <div class="tutor-topbar-right">
-                <button type="button" data-open-soluna-3d class="tutor-top-pill-btn tutor-soluna-pill-btn" title="${u.esc(t('tutor.solunaModeTip'))}" aria-label="${u.esc(t('tutor.solunaMode'))}">
+                ${
+                  !isTeacher
+                    ? `<button type="button" data-open-soluna-3d class="tutor-top-pill-btn tutor-soluna-pill-btn" title="${u.esc(t('tutor.solunaModeTip'))}" aria-label="${u.esc(t('tutor.solunaMode'))}">
                   <i data-lucide="sun-moon"></i><span>${u.esc(t('tutor.solunaMode'))}</span>
-                </button>
+                </button>`
+                    : ''
+                }
                 <button type="button" data-toggle-workbench-sheet class="tutor-top-pill-btn" title="${u.esc(t('tutor.calcAndQuiz'))}" aria-label="${u.esc(t('tutor.calcAndQuiz'))}">
                   <i data-lucide="calculator"></i><span>${u.esc(t('tutor.calcAndQuiz'))}</span>
                 </button>
@@ -1189,15 +1193,19 @@ EK.views = EK.views || {};
                     </div>
 
                     <div class="tutor-composer-right">
-                      <button type="button" class="tutor-icon-btn tutor-mic-btn" data-dictate-btn title="${u.esc(t('tutor.voiceMode'))}" aria-label="${u.esc(t('tutor.voiceMode'))}">
+                      <button type="button" class="tutor-icon-btn tutor-mic-btn" data-dictate-btn title="Dikte suara ke teks" aria-label="Dikte suara ke teks">
                         <i data-lucide="mic"></i>
                       </button>
 
-                      <!-- 1 Tombol Aksi Utama Bulat: Gelombang Mode Suara (saat kosong) <-> Kirim (saat ada teks/lampiran) <-> Hentikan (saat AI merespons) -->
-                      <button type="button" class="tutor-primary-action-btn is-voice" data-voice-mode-btn title="${u.esc(t('tutor.voiceMode'))}" aria-label="${u.esc(t('tutor.voiceMode'))}">
+                      <!-- 1 Tombol Aksi Utama Bulat: Siswa (Mode Suara <-> Kirim <-> Stop), Guru (Kirim <-> Stop) -->
+                      ${
+                        !isTeacher
+                          ? `<button type="button" class="tutor-primary-action-btn is-voice" data-voice-mode-btn title="${u.esc(t('tutor.voiceMode'))}" aria-label="${u.esc(t('tutor.voiceMode'))}">
                         <i data-lucide="audio-lines"></i>
-                      </button>
-                      <button type="submit" class="tutor-primary-action-btn is-send" data-send-btn title="${u.esc(t('tutor.sendBtn'))}" aria-label="${u.esc(t('tutor.sendBtn'))}" hidden>
+                      </button>`
+                          : ''
+                      }
+                      <button type="submit" class="tutor-primary-action-btn is-send" data-send-btn title="${u.esc(t('tutor.sendBtn'))}" aria-label="${u.esc(t('tutor.sendBtn'))}" ${isTeacher ? 'disabled' : 'hidden'}>
                         <i data-lucide="arrow-up"></i>
                       </button>
                       <button type="button" class="tutor-primary-action-btn is-stop" data-stop-btn title="${u.esc(t('tutor.stopResponse'))}" aria-label="${u.esc(t('tutor.stopResponse'))}" hidden>
@@ -1537,8 +1545,19 @@ EK.views = EK.views || {};
         const curText = input ? input.value : draftInputText;
         const hasInputOrAttach = Boolean((curText && curText.trim()) || attachedImage || attachedDoc || attachedChapter);
         if (stopBtn) stopBtn.hidden = !isGenerating;
-        if (sendBtn) sendBtn.hidden = isGenerating || !hasInputOrAttach;
-        if (voiceBtn) voiceBtn.hidden = isGenerating || hasInputOrAttach;
+        if (isTeacher) {
+          if (sendBtn) {
+            sendBtn.hidden = isGenerating;
+            sendBtn.disabled = !hasInputOrAttach;
+          }
+          if (voiceBtn) voiceBtn.hidden = true;
+        } else {
+          if (sendBtn) {
+            sendBtn.hidden = isGenerating || !hasInputOrAttach;
+            sendBtn.disabled = false;
+          }
+          if (voiceBtn) voiceBtn.hidden = isGenerating || hasInputOrAttach;
+        }
 
         if (input) {
           input.disabled = false;
@@ -2765,6 +2784,7 @@ EK.views = EK.views || {};
       };
 
       const openVoiceOverlay = async () => {
+        if (isTeacher) return;
         stopDictationCleanup({ cancel: true });
         plusMenuOpen = false;
         syncComposerUi();
@@ -3306,6 +3326,7 @@ EK.views = EK.views || {};
     };
 
     u.on(root, 'click', '[data-open-soluna-3d]', () => {
+      if (isTeacher) return;
       if (u && typeof u.stopSpeak === 'function') u.stopSpeak();
       const topic = resolveLatestSolunaTopic();
       const targetUrl = topic ? `/soluna?topic=${encodeURIComponent(topic)}` : '/soluna';

@@ -128,6 +128,7 @@ export default function SolunaScreen({ navigation, route }) {
   const insets = useSafeAreaInsets();
   const { width: winWidth } = useWindowDimensions();
   const { state } = useSyncState();
+  const isTeacher = state?.user?.role === 'teacher';
 
   const topic = typeof route?.params?.topic === 'string' ? route.params.topic.trim() : '';
   const mode = typeof route?.params?.mode === 'string' ? route.params.mode.trim().toLowerCase() : '';
@@ -232,8 +233,20 @@ export default function SolunaScreen({ navigation, route }) {
     setBootRetryTick((n) => n + 1);
   }, []);
 
+  // Guard khusus akun Guru: Soluna 3D hanya untuk akun Siswa
+  useEffect(() => {
+    if (!isTeacher) return;
+    stopSolunaLocalServer().catch(() => {});
+    if (navigation && typeof navigation.replace === 'function') {
+      navigation.replace('TeacherTabs');
+    } else if (navigation && typeof navigation.navigate === 'function') {
+      navigation.navigate('TeacherTabs');
+    }
+  }, [isTeacher, navigation]);
+
   // Boot: 1) Minta izin mikrofon runtime, 2) Baca sesi Supabase aktif, 3) Jalankan local HTTP server (atau Mode Online)
   useEffect(() => {
+    if (isTeacher) return undefined;
     exitingRef.current = false;
     let cancelled = false;
 
@@ -537,6 +550,8 @@ export default function SolunaScreen({ navigation, route }) {
 
   const topPad = Math.max(insets.top, Platform.OS === 'android' ? StatusBar.currentHeight || 24 : 20);
   const showLoadingOverlay = !webLoaded || !solunaMounted;
+
+  if (isTeacher) return null;
 
   return (
     <View style={styles.root}>

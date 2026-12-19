@@ -26,7 +26,7 @@ const TARGET_PILLS = [100, 200, 300, 500];
 const GRADE_OPTIONS = [
   { g: 10, phase: 'Fase E', pos: 'Basecamp' },
   { g: 11, phase: 'Fase F', pos: 'Pos Menengah' },
-  { g: 12, phase: 'Fase F+', pos: 'Puncak UTBK' },
+  { g: 12, phase: 'Fase F+', pos: 'Puncak TKA' },
 ];
 
 export default function CompleteGoogleProfileModal({

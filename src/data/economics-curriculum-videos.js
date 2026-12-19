@@ -524,9 +524,9 @@ EK.data = EK.data || {};
     {
       id: 'k12-9', chapter_order: 31, pos_number: 31, pos_label: 'Puncak 31 (Puncak Fase F2)', phase: 'Fase F2', trail_id: 'akuntansi', alt_mdpl: 3805,
       grade_level: 12, chapter_number: 9,
-      title: 'Bab 9: Ekonomi Digital, Fintech & Bedah Analitis UTBK-SNBT',
-      subtopics: ['Transformasi Ekonomi Digital & Model E-Commerce (B2B, B2C, C2C, B2G)', 'Fintech (Payment Gateway/BI, P2P Lending & Crowdfunding/OJK) & Prinsip 2L', 'Strategi Literasi Keuangan (50/30/20) & Keamanan Siber Finansial', 'Sintesis Lintas-Bab UTBK-SNBT: Mikro, Makro, Kebijakan & Akuntansi'],
-      subtopics_text: 'Ekonomi Digital, E-Commerce, Fintech (Payment, P2P Lending, Crowdfunding), Literasi Keuangan 50/30/20 & Bedah Analitis UTBK-SNBT Ekonomi',
+      title: 'Bab 9: Ekonomi Digital, Fintech & Bedah Analitis TKA Ekonomi',
+      subtopics: ['Transformasi Ekonomi Digital & Model E-Commerce (B2B, B2C, C2C, B2G)', 'Fintech (Payment Gateway/BI, P2P Lending & Crowdfunding/OJK) & Prinsip 2L', 'Strategi Literasi Keuangan (50/30/20) & Keamanan Siber Finansial', 'Sintesis Lintas-Bab TKA & Mandiri PTN: Mikro, Makro, Kebijakan & Akuntansi'],
+      subtopics_text: 'Ekonomi Digital, E-Commerce, Fintech (Payment, P2P Lending, Crowdfunding), Literasi Keuangan 50/30/20 & Bedah Analitis TKA Ekonomi',
       primary_video_title: 'Ekonomi Digital, E-Commerce & Fintech | Ekonomi SMA Kelas 12',
       primary_video_channel: 'kejarcita',
       primary_video_duration: '08:16',

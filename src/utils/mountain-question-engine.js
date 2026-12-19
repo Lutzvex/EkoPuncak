@@ -378,7 +378,7 @@
 
     // Master / Summit / Endless (Lv. 10 & Lv. ★)
     return {
-      tierName: 'Master / HOTS UTBK',
+      tierName: 'Master / HOTS TKA',
       primary: [5, 4],
       secondary: [3],
       tertiary: [2, 1],
@@ -549,7 +549,7 @@
           .filter((q) => Number(q && q.grade) === g)
           .forEach((q) => rawItems.push(q));
       }
-      // Internet archive questions (UTBK/OSN/BI/BPS)
+      // Internet archive questions (TKA/OSN/BI/BPS)
       if (Array.isArray(EK.data.hotsInternetQuestions)) {
         EK.data.hotsInternetQuestions
           .filter((q) => Number(q && q.grade) === g)

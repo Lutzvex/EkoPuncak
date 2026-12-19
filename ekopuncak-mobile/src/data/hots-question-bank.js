@@ -1,4 +1,4 @@
-/* Bank Soal HOTS Ekonomi SMA & UTBK-SNBT — Dual-Layer Engine (1.520 Soal: 420 / 440 / 480 + 180) */
+/* Bank Soal HOTS Ekonomi SMA & TKA Ekonomi / Seleksi Mandiri PTN (Dual-Layer Engine) */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   generateStructuredJson,
@@ -20,13 +20,13 @@ export const QUESTION_TYPES = Object.freeze({
 export const DIFFICULTY_LEVELS = Object.freeze({
   standar: { id: 'standar', label: 'HOTS Standar', short: 'HOTS Standar', color: '#059669', bg: '#D1FAE5' },
   menengah: { id: 'menengah', label: 'HOTS Menengah (Analisis Data)', short: 'HOTS Menengah', color: '#B45309', bg: '#FEF3C7' },
-  ekstrem: { id: 'ekstrem', label: 'HOTS Ekstrem (Olimpiade/UTBK)', short: 'HOTS Ekstrem', color: '#BE123C', bg: '#FFE4E6' },
+  ekstrem: { id: 'ekstrem', label: 'HOTS Ekstrem (Olimpiade/TKA)', short: 'HOTS Ekstrem', color: '#BE123C', bg: '#FFE4E6' },
 });
 
 export const FILTER_OPTIONS = Object.freeze([
   { id: 'all', label: 'Semua Paket HOTS' },
   { id: 'curriculum', label: 'Drilling Kurikulum (Kelas 10–12)' },
-  { id: 'utbk', label: 'Intensif TKA & UTBK-SNBT' },
+  { id: 'utbk', label: 'Intensif TKA & Mandiri PTN' },
   { id: 'accounting_quant', label: 'Kasus Akuntansi & Hitungan' },
 ]);
 
@@ -709,17 +709,19 @@ export const HOTS_PACKAGES = [
   },
   {
     "code": "UTBK-HOTS",
+    "displayCode": "TKA & MANDIRI",
     "grade": 12,
     "category": "utbk",
     "tone": "#D97706",
     "softBg": "#FEF3C7",
-    "title": "PAKET INTENSIF TKA & UTBK-SNBT EKONOMI (ANALITIS CAMPURAN)",
+    "title": "PAKET INTENSIF TKA EKONOMI & SELEKSI MANDIRI PTN (ANALITIS CAMPURAN)",
     "subtitle": "180 Soal HOTS Ekstrem · Penalaran Kuantitatif Kurva, Kebijakan Agregat, Akuntansi Terpadu & PTN",
     "totalQuestions": 180,
     "chapters": [
       {
         "code": "UTBK.01",
-        "title": "Simulasi HOTS Mikroekonomi & Kurva Ekuilibrium (TKA/UTBK)",
+        "displayCode": "TKA.01",
+        "title": "Simulasi HOTS Mikroekonomi & Kurva Ekuilibrium (TKA & Mandiri PTN)",
         "subchapters": [
           {
             "code": "UTBK.01.01",
@@ -759,7 +761,8 @@ export const HOTS_PACKAGES = [
       },
       {
         "code": "UTBK.02",
-        "title": "Simulasi HOTS Makroekonomi, Kebijakan & Perdagangan Global (TKA/UTBK)",
+        "displayCode": "TKA.02",
+        "title": "Simulasi HOTS Makroekonomi, Kebijakan & Perdagangan Global (TKA & Mandiri PTN)",
         "subchapters": [
           {
             "code": "UTBK.02.01",
@@ -799,6 +802,7 @@ export const HOTS_PACKAGES = [
       },
       {
         "code": "UTBK.03",
+        "displayCode": "TKA.03",
         "title": "Simulasi HOTS Kasus Akuntansi Terpadu & Penalaran Sebab-Akibat",
         "subchapters": [
           {
@@ -827,13 +831,13 @@ export const HOTS_PACKAGES = [
           },
           {
             "code": "UTBK.03.04",
-            "title": "Paket Soal Sebab-Akibat (Pernyataan — SEBAB) Lintas Mikro, Makro & Akuntansi",
+            "title": "Paket Soal Sebab-Akibat (Pernyataan - SEBAB) Lintas Mikro, Makro & Akuntansi",
             "questionCount": 12,
             "difficulty": "ekstrem"
           },
           {
             "code": "UTBK.03.05",
-            "title": "Paket Soal Penalaran Multi-Pernyataan (1),(2),(3),(4) Standar UTBK-SNBT",
+            "title": "Paket Soal Penalaran Multi-Pernyataan (1),(2),(3),(4) Standar TKA & Mandiri PTN",
             "questionCount": 12,
             "difficulty": "ekstrem"
           }
@@ -1940,10 +1944,10 @@ export async function fetchOrGenerateQuestion(subchapterCode, questionIndex) {
     hitungan: 'Hitungan Kuantitatif / Analisis Tabel / Fungsi Kurva ekonomi dengan angka akurat.',
     akuntansi: 'Kasus Siklus Akuntansi Jasa/Dagang lengkap dengan nominal transaksi, jurnal, atau penyesuaian akurat.',
     sebab_akibat: 'Soal Sebab-Akibat standar PTN: tulis PERNYATAAN, SEBAB, ALASAN serta 5 opsi evaluasi A–E.',
-    kompleks: 'Soal Multi-Pernyataan (1), (2), (3), (4) berstandar UTBK-SNBT dengan 5 opsi kombinasi.',
+    kompleks: 'Soal Multi-Pernyataan (1), (2), (3), (4) berstandar TKA Ekonomi & Seleksi Mandiri PTN dengan 5 opsi kombinasi.',
   };
 
-  const sysPrompt = `Kamu adalah penulis soal Olimpiade Ekonomi & UTBK-SNBT level HOTS (C4/C5/C6) untuk EkoPuncak.
+  const sysPrompt = `Kamu adalah penulis soal Olimpiade Ekonomi, TKA Ekonomi, dan Seleksi Mandiri PTN level HOTS (C4/C5/C6) untuk EkoPuncak.
 Keluarkan HANYA objek JSON valid tanpa markdown fence tambahan. Soal wajib akurat matematis, bebas template berulang, punya 5 opsi (A–E), dan menyertakan pembahasan langkah demi langkah.
 ATURAN TABEL BENAR/SALAH (true_false_table / matrix_tf): Jika menyusun soal Tabel Benar/Salah, DILARANG memakai pola berulang Benar, Benar, Benar, Salah (B-B-B-S) — wajib mengacak jumlah dan posisi kunci Benar/Salah secara variatif (mis. S-B-S-B, B-S-S-B, S-S-B-B, S-B-B-S, atau B-S-S-S).`;
 

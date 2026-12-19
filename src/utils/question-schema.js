@@ -51,7 +51,7 @@
       'Bab 6: Siklus Akuntansi Dagang — Jurnal Khusus & Buku Besar Pembantu',
       'Bab 7: Harga Pokok Penjualan (HPP) & Penilaian Persediaan Dagang',
       'Bab 8: Kertas Kerja, Laporan Keuangan & Penutupan Perusahaan Dagang',
-      'Bab 9: Ekonomi Digital, Fintech & Bedah Analitis UTBK-SNBT',
+      'Bab 9: Ekonomi Digital, Fintech & Bedah Analitis TKA Ekonomi',
       'Bab 10: Ekonomi Internasional — Perdagangan, Neraca Pembayaran & Kerja Sama',
     ]),
   });
@@ -149,7 +149,7 @@
       11: 'Buku Ekonomi SMA Kelas XI Kemendikbudristek',
       12: 'Buku Ekonomi SMA Kelas XII Kemendikbudristek',
     },
-    arsip_internet: 'Arsip UTBK-SNBT / OSN Ekonomi',
+    arsip_internet: 'Arsip TKA & Seleksi Mandiri PTN / OSN Ekonomi',
     adaptif_ai: 'Adaptif AI — Studi Kasus Modern',
   });
 
@@ -308,7 +308,7 @@
     }
     // Kelas 12
     if (/ekonomi internasional|perdagangan internasional|neraca pembayaran|kurs|tarif impor/.test(probe)) return list[9];
-    if (/fintech|ekonomi digital|utbk|snbt|e-commerce|startup|qris/.test(probe)) return list[8];
+    if (/fintech|ekonomi digital|tka|mandiri|utbk|snbt|e-commerce|startup|qris/.test(probe)) return list[8];
     if (/kertas kerja.*dagang|laporan.*dagang|penutup.*dagang|laba kotor.*dagang/.test(probe)) return list[7];
     if (/hpp|harga pokok penjualan|persediaan|fifo|lifo|average|btud/.test(probe)) return list[6];
     if (/jurnal khusus|buku besar pembantu|perusahaan dagang|fob|syarat pembayaran|2\/10/.test(probe)) return list[5];
@@ -332,7 +332,7 @@
       return 'adaptif_ai';
     }
     if (/kemendikbud|buku\s+paket|buku\s+ekonomi/i.test(label)) return 'buku_paket';
-    if (/utbk|sbmptn|osn|simak|utul|snbt|un\s+ekonomi|arsip/i.test(label)) return 'arsip_internet';
+    if (/tka|seleksi\s+mandiri|utbk|sbmptn|osn|simak|utul|snbt|un\s+ekonomi|arsip/i.test(label)) return 'arsip_internet';
     return 'adaptif_ai';
   }
 

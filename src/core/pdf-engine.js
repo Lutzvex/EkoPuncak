@@ -224,7 +224,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         heading: `Cheat Sheet: ${ch.title}`,
         subtitle: 'Ringkasan kilat rumus inti, kata kunci pembeda, dan konsep wajib hafal dalam 3 menit.',
         blocks: [
-          { kind: 'meta', items: [`Tingkat: ${accent.label}`, 'Format: Ringkasan Kilat 2 Halaman', 'Cocok untuk: Review H-1 Ulangan / PTS / PAS / UTBK'] },
+          { kind: 'meta', items: [`Tingkat: ${accent.label}`, 'Format: Ringkasan Kilat 2 Halaman', 'Cocok untuk: Review H-1 Ulangan / PTS / PAS / TKA'] },
           { kind: 'subheading', text: 'Rumus Inti & Kaidah Cepat' },
           ...formBlocks,
           { kind: 'subheading', text: 'Poin Emas Wajib Ingat' },

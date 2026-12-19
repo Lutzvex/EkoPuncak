@@ -346,7 +346,7 @@ export function getTargetDifficultyProfile(mountainLevel, posIndex = 1, totalPos
   }
 
   return {
-    tierName: 'Master / HOTS UTBK',
+    tierName: 'Master / HOTS TKA',
     primary: [5, 4],
     secondary: [3],
     tertiary: [2, 1],

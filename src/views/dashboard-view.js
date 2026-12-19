@@ -47,13 +47,13 @@ EK.views = EK.views || {};
       icon: 'notebook-pen',
       trail: 'akuntansi',
       maxPos: 9,
-      headline: 'Peta Progres Ekonomi Kelas 12 — Ekonomi Internasional, Siklus Akuntansi & UTBK',
-      summary: '10 Bab · 40 Video (3 Kategori) · 6 PDF Buku Paket Resmi + 10 Cheat Sheet · 280 Soal HOTS + UTBK · Puncak Akuntansi (9 Pos)',
+      headline: 'Peta Progres Ekonomi Kelas 12: Ekonomi Internasional, Siklus Akuntansi & TKA',
+      summary: '10 Bab · 40 Video (3 Kategori) · 6 PDF Buku Paket Resmi + 10 Cheat Sheet · 280 Soal HOTS + TKA · Puncak Akuntansi (9 Pos)',
       pillars: [
         { icon: 'scale', title: 'Sistem Informasi & PDA (H = U + M)', desc: 'Pemakai informasi, prinsip entitas, saldo normal & tabel PDA' },
         { icon: 'book-open', title: 'Siklus Akuntansi Perusahaan Jasa', desc: 'Jurnal umum, buku besar, AJP, worksheet 10 kolom & penutup' },
         { icon: 'shopping-bag', title: 'Siklus Akuntansi Perusahaan Dagang', desc: '5 jurnal khusus, HPP, FIFO/Average & laporan laba rugi dagang' },
-        { icon: 'cpu', title: 'Ekonomi Digital, Fintech & UTBK-SNBT', desc: 'E-commerce, pengawasan BI vs OJK, 50/30/20 & sintesis UTBK' },
+        { icon: 'cpu', title: 'Ekonomi Digital, Fintech & TKA Ekonomi', desc: 'E-commerce, pengawasan BI vs OJK, 50/30/20 & sintesis TKA' },
       ],
     },
   };

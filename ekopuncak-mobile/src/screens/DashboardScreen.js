@@ -737,7 +737,7 @@ export default function DashboardScreen({ navigation }) {
               navigateToHotsBank();
             }}
             accessibilityRole="button"
-            accessibilityLabel="Bank 1.004 Soal HOTS, Latihan UTBK dan TKA"
+            accessibilityLabel="Bank 1.004 Soal HOTS, Latihan TKA Ekonomi dan Seleksi Mandiri PTN"
             style={({ pressed }) => [
               styles.quickPrimaryCard,
               {
@@ -772,7 +772,7 @@ export default function DashboardScreen({ navigation }) {
               numberOfLines={1}
               style={[typography.caption, { color: theme.muted }]}
             >
-              {`Latihan Kelas ${userGrade} & UTBK`}
+              {`Latihan Kelas ${userGrade} & TKA`}
             </T>
           </Pressable>
 
