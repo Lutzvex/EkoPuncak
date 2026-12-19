@@ -356,7 +356,12 @@ export default function StudyHubScreen({ navigation, route }) {
             style={[styles.pane, { backgroundColor: theme.bg }, activeSegment !== 'materi' && styles.paneHidden]}
             pointerEvents={activeSegment === 'materi' ? 'auto' : 'none'}
           >
-            <LearningScreen navigation={navigation} route={materiRoute} embedded />
+            <LearningScreen
+              navigation={navigation}
+              route={materiRoute}
+              embedded
+              onOpenHotsTab={() => activateSegment('hots', true)}
+            />
           </View>
         ) : null}
 

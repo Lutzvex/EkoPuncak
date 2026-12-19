@@ -97,6 +97,14 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         try { localStorage.removeItem(k); } catch (e) {}
       });
       try {
+        for (let i = localStorage.length - 1; i >= 0; i -= 1) {
+          const lk = localStorage.key(i);
+          if (lk && (lk === 'ekopuncak_osn_progress_v1' || lk.endsWith(':ekopuncak_osn_progress_v1'))) {
+            try { localStorage.removeItem(lk); } catch (e) {}
+          }
+        }
+      } catch (e) {}
+      try {
         sessionStorage.removeItem('ekopuncak_spotlight_tour_v2');
         sessionStorage.removeItem('ekopuncak_ob_just_completed_v1');
       } catch (e) {}

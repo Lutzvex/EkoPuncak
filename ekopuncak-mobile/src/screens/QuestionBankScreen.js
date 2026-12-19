@@ -57,6 +57,7 @@ import {
   getSubchapterQuestionIndices,
 } from '../core/hots-bank-merger';
 import { extractQuestionCodeTag, getMediaArray, stripRawLatex } from '../utils/question-text-cleaner';
+import OsnQuestionBankSection from '../components/OsnQuestionBankSection';
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E'];
 const GRADE_PACKAGE_CODES = {
@@ -2694,6 +2695,15 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
             </View>
           </View>
         </View>
+
+        {screenMode === 'list' ? (
+          <OsnQuestionBankSection
+            grade={activeGrade}
+            uid={state?.user?.id || ''}
+            theme={theme}
+            isDark={isDark}
+          />
+        ) : null}
 
         {screenMode === 'recap' ? (
           <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>

@@ -127,7 +127,7 @@ EK.views = EK.views || {};
     };
 
     const uiState = {
-      screen: 'list', // 'list' | 'recap' | 'workspace'
+      screen: 'list', // 'list' | 'recap' | 'workspace' | 'osn_workspace'
       filter: 'all', // 'all' | 'curriculum' | 'utbk' | 'accounting_quant'
       difficultyFilter: 'all', // 'all' | 'standar' | 'menengah' | 'ekstrem'
       sourceFilter: 'all', // 'all' | 'textbook' | 'internet_archive' | 'ai_generated'
@@ -136,6 +136,465 @@ EK.views = EK.views || {};
       openChapters: new Set(),
       ws: null, // Active workspace session state
       tryoutPickerOpen: false,
+      osnYearFilter: 'all', // 'all' | '2025' | '2024' | '2023'
+      osnSession: null, // { level, year, questions, index, showTranslation, finished }
+    };
+
+    const escHtml = (val) => (typeof u.escapeHtml === 'function' ? u.escapeHtml(val) : u.esc(val));
+    const getOsnData = () => (EK.data && EK.data.osnEkonomi) || (typeof window !== 'undefined' && window.OSN_EKONOMI_DATA) || null;
+    const isOsnEligible = (g = getMyGrade()) => {
+      const osn = getOsnData();
+      if (!osn || !Array.isArray(osn.eligibleGrades)) return false;
+      return osn.eligibleGrades.map(Number).includes(Number(g));
+    };
+    const getOsnProgressKey = () => {
+      const uObj = (store.get && store.get().user) || {};
+      const uid = String(uObj.id || '').trim() || 'anon';
+      return `${uid}:ekopuncak_osn_progress_v1`;
+    };
+    const readOsnProgress = () => {
+      try {
+        const raw = localStorage.getItem(getOsnProgressKey());
+        if (!raw) return { v: 1, attempts: {}, updatedAt: 0 };
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object' && parsed.attempts && typeof parsed.attempts === 'object') {
+          return parsed;
+        }
+      } catch (e) {}
+      return { v: 1, attempts: {}, updatedAt: 0 };
+    };
+    const writeOsnProgress = (prog) => {
+      try {
+        localStorage.setItem(getOsnProgressKey(), JSON.stringify({
+          v: 1,
+          attempts: (prog && prog.attempts) || {},
+          updatedAt: Date.now(),
+        }));
+      } catch (e) {}
+    };
+    const recordOsnAttempt = (q, selectedIndex) => {
+      if (!q || !q.id) return null;
+      const idx = Number(selectedIndex);
+      if (!Number.isInteger(idx) || idx < 0) return null;
+      const prog = readOsnProgress();
+      const entry = {
+        selectedIndex: idx,
+        isCorrect: idx === Number(q.answerIndex),
+        level: q.level || '',
+        year: Number(q.year) || 0,
+        ts: Date.now(),
+      };
+      prog.attempts[q.id] = entry;
+      writeOsnProgress(prog);
+      return entry;
+    };
+    const clearOsnProgress = (onlyIds = null) => {
+      if (!Array.isArray(onlyIds)) {
+        try {
+          localStorage.removeItem(getOsnProgressKey());
+        } catch (e) {}
+        return;
+      }
+      const prog = readOsnProgress();
+      onlyIds.forEach((id) => {
+        if (prog.attempts && Object.prototype.hasOwnProperty.call(prog.attempts, id)) {
+          delete prog.attempts[id];
+        }
+      });
+      writeOsnProgress(prog);
+    };
+    const getOsnFilteredQuestions = (level = 'all', year = 'all') => {
+      const osn = getOsnData();
+      const all = osn && Array.isArray(osn.questions) ? osn.questions : [];
+      return all.filter((q) => {
+        if (level !== 'all' && q.level !== level) return false;
+        if (year !== 'all' && String(q.year) !== String(year)) return false;
+        return true;
+      });
+    };
+    const startOsnSession = (level = 'all', year = uiState.osnYearFilter || 'all') => {
+      if (!isOsnEligible(getMyGrade())) return;
+      const list = getOsnFilteredQuestions(level, year);
+      if (!list.length) return;
+      stopTimer();
+      uiState.ws = null;
+      uiState.tryoutPickerOpen = false;
+      uiState.osnSession = {
+        level,
+        year: String(year || 'all'),
+        questions: list,
+        index: 0,
+        showTranslation: false,
+        finished: false,
+      };
+      uiState.screen = 'osn_workspace';
+      render();
+      if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    };
+    const osnLevelPillClass = (lv) => {
+      if (lv === 'OSN-N') return 'osn-pill-gold';
+      if (lv === 'OSN-P') return 'osn-pill-sky';
+      return 'osn-pill-pine';
+    };
+    const renderOsnMediaTable = (media) => {
+      if (!media || media.type !== 'table') return '';
+      const headers = Array.isArray(media.headers) ? media.headers : [];
+      const rows = Array.isArray(media.rows) ? media.rows : [];
+      return `
+        <div class="stack-2" data-osn-media-table="true">
+          ${media.title ? `<div class="t-xs fw-9 c-ink">${escHtml(media.title)}</div>` : ''}
+          <div class="osn-table-wrap">
+            <table class="osn-table">
+              ${headers.length ? `<thead><tr>${headers.map((h) => `<th>${escHtml(h)}</th>`).join('')}</tr></thead>` : ''}
+              <tbody>
+                ${rows.map((r) => `<tr>${(Array.isArray(r) ? r : []).map((cell) => `<td>${escHtml(cell)}</td>`).join('')}</tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+          ${media.caption ? `<div class="t-xs fw-6 c-muted">${escHtml(media.caption)}</div>` : ''}
+        </div>`;
+    };
+    const renderOsnBankCard = (myGrade) => {
+      if (!isOsnEligible(myGrade)) return '';
+      const osn = getOsnData();
+      if (!osn || !Array.isArray(osn.questions) || !osn.questions.length) return '';
+      const allQs = osn.questions;
+      const prog = readOsnProgress();
+      const attempts = prog.attempts || {};
+      const totalAll = allQs.length;
+      const doneAll = allQs.filter((q) => attempts[q.id]).length;
+      const correctAll = allQs.filter((q) => attempts[q.id] && attempts[q.id].isCorrect).length;
+      const pctAll = totalAll > 0 ? Math.round((doneAll / totalAll) * 100) : 0;
+
+      const years = Array.from(new Set(allQs.map((q) => Number(q.year)).filter(Boolean))).sort((a, b) => b - a);
+      const activeYear = uiState.osnYearFilter || 'all';
+      const filteredAllCount = getOsnFilteredQuestions('all', activeYear).length;
+
+      const levelsMeta = [
+        { code: 'OSN-K', label: 'OSN-K (Kabupaten/Kota)', yearsRange: '2024-2025', pillClass: 'osn-pill-pine' },
+        { code: 'OSN-P', label: 'OSN-P (Provinsi)', yearsRange: '2023-2025', pillClass: 'osn-pill-sky' },
+        { code: 'OSN-N', label: 'OSN-N (Nasional)', yearsRange: '2024-2025', pillClass: 'osn-pill-gold' },
+      ];
+
+      return `
+        <section id="osnBankCard" data-osn-bank-card="true" class="osn-shell" aria-labelledby="osnBankHeading">
+          <div class="osn-header">
+            <div class="osn-head-copy">
+              <div class="osn-pill-row">
+                <span class="osn-pill osn-pill-gold">PAKET OLIMPIADE</span>
+                <span class="osn-pill osn-pill-pine">100% Naskah Resmi Puspresnas</span>
+                <span class="osn-pill osn-pill-sky tabular" data-osn-overall-progress>Progres ${doneAll}/${totalAll} (${pctAll}%)</span>
+                <span class="osn-pill osn-pill-slate">Khusus Kelas 10 &amp; 11</span>
+              </div>
+              <h2 id="osnBankHeading" class="osn-title">PAKET OLIMPIADE: OSN EKONOMI (OSN-K · OSN-P · OSN-N)</h2>
+              <p class="osn-sub">Latihan ${totalAll} soal pilihan ganda asli naskah resmi Puspresnas dengan atribusi nomor soal, toggle terjemahan Bahasa Indonesia, serta pembahasan matematis terverifikasi. Progres tersimpan terpisah per akun dan tidak mengubah progres kurikulum reguler.</p>
+              <div class="mt-3">
+                <div class="osn-prog-track"><span class="osn-prog-fill" style="width:${pctAll}%"></span></div>
+                <div class="flex items-center justify-between flex-wrap gap-2 mt-1 t-xs fw-7 c-muted">
+                  <span>Terjawab: ${doneAll} dari ${totalAll} soal</span>
+                  <span>Benar: ${correctAll}${doneAll > 0 ? ` (${Math.round((correctAll / doneAll) * 100)}%)` : ''}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="osn-subtabs" role="group" aria-label="Filter tahun naskah OSN">
+            <span class="t-xs fw-9 c-muted uppercase" style="align-self:center;margin-right:4px">Filter Tahun:</span>
+            <button type="button" class="osn-btn osn-btn-sm ${activeYear === 'all' ? 'osn-btn-primary' : ''}" data-osn-year="all" aria-pressed="${activeYear === 'all' ? 'true' : 'false'}">Semua Tahun (${totalAll})</button>
+            ${years.map((yr) => {
+              const yrCnt = allQs.filter((q) => Number(q.year) === yr).length;
+              const isAct = String(activeYear) === String(yr);
+              return `<button type="button" class="osn-btn osn-btn-sm ${isAct ? 'osn-btn-primary' : ''}" data-osn-year="${yr}" aria-pressed="${isAct ? 'true' : 'false'}">${yr} (${yrCnt})</button>`;
+            }).join('')}
+          </div>
+
+          <div class="osn-level-grid">
+            ${levelsMeta.map((lv) => {
+              const lvAll = allQs.filter((q) => q.level === lv.code);
+              const lvFiltered = getOsnFilteredQuestions(lv.code, activeYear);
+              const lvDone = lvAll.filter((q) => attempts[q.id]).length;
+              const lvCorrect = lvAll.filter((q) => attempts[q.id] && attempts[q.id].isCorrect).length;
+              const lvPct = lvAll.length > 0 ? Math.round((lvDone / lvAll.length) * 100) : 0;
+              return `
+                <article class="osn-level-card" data-osn-level-card="${escHtml(lv.code)}">
+                  <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <span class="osn-pill ${lv.pillClass}">${escHtml(lv.code)}</span>
+                    <span class="t-xs fw-8 c-muted tabular">${lvAll.length} soal (${escHtml(lv.yearsRange)})</span>
+                  </div>
+                  <div>
+                    <h3 class="h-card c-ink" style="font-size:15.5px">${escHtml(lv.label)}</h3>
+                    <p class="t-xs fw-6 c-muted mt-1">Progres: ${lvDone}/${lvAll.length} selesai${lvDone > 0 ? ` · ${lvCorrect} benar` : ''}</p>
+                  </div>
+                  <div class="osn-prog-track"><span class="osn-prog-fill" style="width:${lvPct}%"></span></div>
+                  <button type="button" class="osn-btn osn-btn-primary osn-btn-sm mt-auto" data-osn-start-level="${escHtml(lv.code)}" ${lvFiltered.length === 0 ? 'disabled' : ''}>
+                    <i data-lucide="play-circle"></i><span>${lvFiltered.length > 0 ? `Latihan ${escHtml(lv.code)} (${lvFiltered.length} Soal)` : `0 Soal di Tahun ${escHtml(String(activeYear))}`}</span>
+                  </button>
+                </article>`;
+            }).join('')}
+          </div>
+
+          <div class="flex items-center justify-between flex-wrap gap-3 mt-4">
+            <button type="button" class="osn-btn osn-btn-gold" data-osn-start-level="all" ${filteredAllCount === 0 ? 'disabled' : ''}>
+              <i data-lucide="layers"></i><span>Latihan Gabungan Semua Jenjang (${filteredAllCount} Soal)</span>
+            </button>
+            ${doneAll > 0 ? `
+              <button type="button" class="osn-btn osn-btn-sm" data-osn-reset-all>
+                <i data-lucide="rotate-ccw"></i><span>Reset Progres OSN</span>
+              </button>` : ''}
+          </div>
+        </section>`;
+    };
+    const renderOsnWorkspace = (myGrade) => {
+      if (!isOsnEligible(myGrade) || !uiState.osnSession || !Array.isArray(uiState.osnSession.questions) || !uiState.osnSession.questions.length) {
+        uiState.osnSession = null;
+        uiState.screen = 'list';
+        return '';
+      }
+      const sess = uiState.osnSession;
+      const total = sess.questions.length;
+      const safeIdx = Math.max(0, Math.min(Number(sess.index) || 0, total - 1));
+      sess.index = safeIdx;
+      const q = sess.questions[safeIdx];
+      const prog = readOsnProgress();
+      const attempts = prog.attempts || {};
+      const attempt = attempts[q.id] || null;
+      const sessionAnswered = sess.questions.filter((item) => attempts[item.id]).length;
+      const sessionCorrect = sess.questions.filter((item) => attempts[item.id] && attempts[item.id].isCorrect).length;
+      const sessionWrong = sessionAnswered - sessionCorrect;
+      const sessionPct = total > 0 ? Math.round((sessionCorrect / total) * 100) : 0;
+      const levelTitle = sess.level === 'all' ? 'Semua Jenjang OSN' : sess.level;
+      const yearLabel = sess.year === 'all' ? 'Semua Tahun' : `Tahun ${sess.year}`;
+
+      if (sess.finished) {
+        return `
+          <div class="osn-ws-wrap view-enter" data-osn-workspace="true" data-osn-summary="true">
+            <div class="osn-shell">
+              <div class="flex items-center justify-between flex-wrap gap-3">
+                <button type="button" class="osn-btn osn-btn-sm" data-osn-exit>
+                  <i data-lucide="arrow-left"></i><span>Kembali ke Bank Soal</span>
+                </button>
+                <span class="osn-pill ${osnLevelPillClass(sess.level)}">${escHtml(levelTitle)} · ${escHtml(yearLabel)}</span>
+              </div>
+              <div class="mt-4">
+                <h2 class="osn-title">Ringkasan Latihan OSN Ekonomi</h2>
+                <p class="osn-sub">Hasil pengerjaan tersimpan otomatis ke akunmu di penyimpanan progres OSN terpisah.</p>
+              </div>
+              <div class="osn-summary-grid mt-4">
+                <div class="osn-summary-tile">
+                  <div class="t-xs fw-8 c-muted uppercase">Skor Sesi</div>
+                  <div class="mt-1 tabular osn-score-val">${sessionPct}%</div>
+                </div>
+                <div class="osn-summary-tile">
+                  <div class="t-xs fw-8 c-muted uppercase">Benar / Terjawab</div>
+                  <div class="mt-1 tabular" style="font-size:24px;font-weight:900">${sessionCorrect} / ${sessionAnswered}</div>
+                </div>
+                <div class="osn-summary-tile">
+                  <div class="t-xs fw-8 c-muted uppercase">Salah / Belum</div>
+                  <div class="mt-1 tabular" style="font-size:24px;font-weight:900">${sessionWrong} / ${total - sessionAnswered}</div>
+                </div>
+              </div>
+              <div class="flex items-center flex-wrap gap-2 mt-4">
+                <button type="button" class="osn-btn osn-btn-primary" data-osn-review>
+                  <i data-lucide="eye"></i><span>Tinjau Soal & Pembahasan</span>
+                </button>
+                <button type="button" class="osn-btn osn-btn-gold" data-osn-restart>
+                  <i data-lucide="rotate-ccw"></i><span>Ulangi Sesi Ini</span>
+                </button>
+                <button type="button" class="osn-btn" data-osn-exit>
+                  <span>Kembali ke Bank Soal</span>
+                </button>
+              </div>
+            </div>
+          </div>`;
+      }
+
+      const keyLabel = q.keySource === 'official_key' ? 'Kunci Resmi' : 'Terverifikasi Matematis';
+      const hasTranslation = Boolean(q.translationId && String(q.translationId).trim());
+      const solutionSteps = Array.isArray(q.solution) && q.solution.length ? q.solution : (q.explanation ? [q.explanation] : []);
+
+      return `
+        <div class="osn-ws-wrap view-enter" data-osn-workspace="true" data-osn-qid="${escHtml(q.id)}">
+          <div class="osn-shell" style="padding:14px 16px">
+            <div class="flex items-center justify-between flex-wrap gap-3">
+              <button type="button" class="osn-btn osn-btn-sm" data-osn-exit>
+                <i data-lucide="arrow-left"></i><span>Kembali ke Bank Soal</span>
+              </button>
+              <div class="osn-pill-row">
+                <span class="osn-pill ${osnLevelPillClass(sess.level)}">${escHtml(levelTitle)} · ${escHtml(yearLabel)}</span>
+                <span class="osn-pill osn-pill-slate tabular">Soal ${safeIdx + 1} / ${total}</span>
+                <span class="osn-pill osn-pill-pine tabular">Benar ${sessionCorrect}/${sessionAnswered}</span>
+              </div>
+              <button type="button" class="osn-btn osn-btn-gold osn-btn-sm" data-osn-finish>
+                <i data-lucide="bar-chart-3"></i><span>Ringkasan Skor</span>
+              </button>
+            </div>
+          </div>
+
+          <article class="osn-q-card">
+            <div class="osn-pill-row" data-osn-attribution="true">
+              <span class="osn-pill ${osnLevelPillClass(q.level)}">${escHtml(q.level)} ${escHtml(String(q.year))} · Soal #${escHtml(String(q.questionNumber))}</span>
+              <span class="osn-pill osn-pill-pine">${escHtml(keyLabel)}</span>
+              <span class="osn-pill osn-pill-slate">${escHtml(q.sourceName || 'Puspresnas')}</span>
+              ${q.topic ? `<span class="osn-pill osn-pill-sky">${escHtml(q.topic)}</span>` : ''}
+            </div>
+
+            <div class="osn-q-prompt" data-osn-prompt="true">${escHtml(q.prompt).replace(/\n/g, '<br/>')}</div>
+
+            ${q.media ? renderOsnMediaTable(q.media) : ''}
+
+            ${hasTranslation ? `
+              <div>
+                <button type="button" class="osn-btn osn-btn-sky osn-btn-sm" data-osn-toggle-tr aria-expanded="${sess.showTranslation ? 'true' : 'false'}">
+                  <i data-lucide="languages"></i><span>${sess.showTranslation ? 'Sembunyikan Terjemahan ID' : 'Lihat Terjemahan ID'}</span>
+                </button>
+                ${sess.showTranslation ? `
+                  <div class="osn-translation-box mt-3" data-osn-translation-box="true">
+                    <div class="t-xs fw-9 uppercase">Terjemahan Bahasa Indonesia</div>
+                    <div class="mt-1">${escHtml(q.translationId).replace(/\n/g, '<br/>')}</div>
+                  </div>` : ''}
+              </div>` : ''}
+
+            <div class="osn-opts-list" role="group" aria-label="Pilihan jawaban soal OSN">
+              ${(Array.isArray(q.options) ? q.options : []).map((opt, idx) => {
+                const isAnswer = idx === Number(q.answerIndex);
+                const isPicked = attempt && Number(attempt.selectedIndex) === idx;
+                let cls = 'osn-opt-btn';
+                if (attempt) {
+                  if (isAnswer) cls += ' is-correct';
+                  else if (isPicked) cls += ' is-wrong';
+                }
+                return `
+                  <button type="button" class="${cls}" data-osn-pick="${idx}" ${attempt ? 'disabled' : ''}>
+                    <span class="osn-opt-letter">${LETTERS[idx] || String(idx + 1)}</span>
+                    <span class="min-w-0 flex-1">${escHtml(opt)}</span>
+                  </button>`;
+              }).join('')}
+            </div>
+
+            ${attempt ? `
+              <div class="osn-solution-box" data-osn-solution-box="true">
+                <div class="flex items-center justify-between flex-wrap gap-2">
+                  <strong class="t-sm">${attempt.isCorrect ? 'Jawaban Benar' : 'Jawaban Belum Tepat'}</strong>
+                  <span class="osn-pill osn-pill-pine">Kunci: ${LETTERS[Number(q.answerIndex)] || '-'}</span>
+                </div>
+                ${q.formulaHint ? `
+                  <div class="osn-detail-block">
+                    <div class="t-xs fw-9 uppercase">Rumus & Prinsip Inti</div>
+                    <div class="t-xs fw-7 mt-1" style="line-height:1.55">${escHtml(q.formulaHint)}</div>
+                  </div>` : ''}
+                <div>
+                  <div class="t-xs fw-9 uppercase">Pembahasan Bahasa Indonesia</div>
+                  <ol class="osn-list-clean">
+                    ${solutionSteps.map((st) => `<li>${escHtml(st)}</li>`).join('')}
+                  </ol>
+                </div>
+              </div>` : ''}
+
+            <div class="flex items-center justify-between flex-wrap gap-2 pt-2">
+              <button type="button" class="osn-btn" data-osn-prev ${safeIdx <= 0 ? 'disabled' : ''}>
+                <i data-lucide="chevron-left"></i><span>Sebelumnya</span>
+              </button>
+              ${safeIdx < total - 1 ? `
+                <button type="button" class="osn-btn osn-btn-primary" data-osn-next>
+                  <span>Berikutnya</span><i data-lucide="chevron-right"></i>
+                </button>` : `
+                <button type="button" class="osn-btn osn-btn-primary" data-osn-finish>
+                  <span>Lihat Ringkasan Skor</span><i data-lucide="check-circle-2"></i>
+                </button>`}
+            </div>
+          </article>
+
+          <div class="osn-shell" style="padding:14px 16px">
+            <div class="t-xs fw-9 c-muted uppercase mb-2">Navigasi Nomor Soal (${total})</div>
+            <div class="osn-nav-strip">
+              ${sess.questions.map((item, i) => {
+                const att = attempts[item.id];
+                let dotCls = 'osn-nav-dot';
+                if (i === safeIdx) dotCls += ' is-current';
+                else if (att) dotCls += att.isCorrect ? ' is-right' : ' is-wrong';
+                return `<button type="button" class="${dotCls}" data-osn-jump="${i}" aria-label="Soal ${i + 1}">${i + 1}</button>`;
+              }).join('')}
+            </div>
+          </div>
+        </div>`;
+    };
+    const bindOsnWorkspaceEvents = () => {
+      u.$$('[data-osn-exit]', root).forEach((b) =>
+        b.addEventListener('click', () => {
+          uiState.osnSession = null;
+          uiState.screen = 'list';
+          render();
+        })
+      );
+      u.$('[data-osn-toggle-tr]', root)?.addEventListener('click', () => {
+        if (!uiState.osnSession) return;
+        uiState.osnSession.showTranslation = !uiState.osnSession.showTranslation;
+        render();
+      });
+      u.$$('[data-osn-pick]', root).forEach((b) =>
+        b.addEventListener('click', () => {
+          const sess = uiState.osnSession;
+          if (!sess) return;
+          const q = sess.questions[sess.index];
+          if (!q) return;
+          const prog = readOsnProgress();
+          if (prog.attempts && prog.attempts[q.id]) return;
+          const idx = Number(b.getAttribute('data-osn-pick'));
+          recordOsnAttempt(q, idx);
+          render();
+        })
+      );
+      u.$('[data-osn-prev]', root)?.addEventListener('click', () => {
+        const sess = uiState.osnSession;
+        if (!sess || sess.index <= 0) return;
+        sess.index -= 1;
+        sess.showTranslation = false;
+        render();
+      });
+      u.$('[data-osn-next]', root)?.addEventListener('click', () => {
+        const sess = uiState.osnSession;
+        if (!sess || sess.index >= sess.questions.length - 1) return;
+        sess.index += 1;
+        sess.showTranslation = false;
+        render();
+      });
+      u.$$('[data-osn-jump]', root).forEach((b) =>
+        b.addEventListener('click', () => {
+          const sess = uiState.osnSession;
+          if (!sess) return;
+          const target = Number(b.getAttribute('data-osn-jump'));
+          if (!Number.isInteger(target) || target < 0 || target >= sess.questions.length) return;
+          sess.index = target;
+          sess.showTranslation = false;
+          render();
+        })
+      );
+      u.$$('[data-osn-finish]', root).forEach((b) =>
+        b.addEventListener('click', () => {
+          if (!uiState.osnSession) return;
+          uiState.osnSession.finished = true;
+          uiState.osnSession.showTranslation = false;
+          render();
+        })
+      );
+      u.$('[data-osn-review]', root)?.addEventListener('click', () => {
+        if (!uiState.osnSession) return;
+        uiState.osnSession.finished = false;
+        uiState.osnSession.index = 0;
+        uiState.osnSession.showTranslation = false;
+        render();
+      });
+      u.$('[data-osn-restart]', root)?.addEventListener('click', () => {
+        const sess = uiState.osnSession;
+        if (!sess) return;
+        clearOsnProgress(sess.questions.map((item) => item.id));
+        sess.index = 0;
+        sess.showTranslation = false;
+        sess.finished = false;
+        render();
+      });
     };
 
     let timerHandle = null;
@@ -2849,6 +3308,18 @@ EK.views = EK.views || {};
         uiState.filter = 'all';
       }
 
+      if (uiState.screen === 'osn_workspace') {
+        if (!isOsnEligible(myGrade) || !uiState.osnSession) {
+          uiState.osnSession = null;
+          uiState.screen = 'list';
+        } else {
+          root.innerHTML = renderOsnWorkspace(myGrade);
+          bindOsnWorkspaceEvents();
+          u.icons(root);
+          return;
+        }
+      }
+
       if (uiState.screen === 'workspace' && uiState.ws) {
         root.innerHTML = renderWorkspaceShell();
         u.$('[data-qb-back-list]', root)?.addEventListener('click', () => {
@@ -2949,6 +3420,7 @@ EK.views = EK.views || {};
 
           ${renderQuickHub()}
           ${renderTryoutModal()}
+          ${uiState.screen === 'list' ? renderOsnBankCard(myGrade) : ''}
           ${uiState.screen === 'recap' ? renderRecapView() : renderPackageAccordion()}
         </div>
       `;
@@ -3100,6 +3572,26 @@ EK.views = EK.views || {};
         render();
       });
 
+      u.$$('[data-osn-year]', root).forEach((b) =>
+        b.addEventListener('click', () => {
+          uiState.osnYearFilter = b.getAttribute('data-osn-year') || 'all';
+          render();
+        })
+      );
+
+      u.$$('[data-osn-start-level]', root).forEach((b) =>
+        b.addEventListener('click', () => {
+          const lv = b.getAttribute('data-osn-start-level') || 'all';
+          startOsnSession(lv, uiState.osnYearFilter || 'all');
+        })
+      );
+
+      u.$('[data-osn-reset-all]', root)?.addEventListener('click', () => {
+        clearOsnProgress();
+        if (u.toast) u.toast('Progres latihan OSN berhasil direset.', { type: 'info' });
+        render();
+      });
+
       u.icons(root);
       if (EK.i18n && typeof EK.i18n.applyDom === 'function') {
         EK.i18n.applyDom(root);
@@ -3112,7 +3604,7 @@ EK.views = EK.views || {};
     const unsubSync = EK.crossSync && EK.crossSync.onSyncEvent
       ? EK.crossSync.onSyncEvent((ev) => {
           if (destroyed) return;
-          if (ev && (ev.type === 'question_attempts_updated' || ev.type === 'subchapter_results_updated') && uiState.screen !== 'workspace') {
+          if (ev && (ev.type === 'question_attempts_updated' || ev.type === 'subchapter_results_updated') && uiState.screen !== 'workspace' && uiState.screen !== 'osn_workspace') {
             render();
           }
         })
@@ -3120,7 +3612,7 @@ EK.views = EK.views || {};
 
     const unsubRes = store.on('subchapterResults', () => {
       if (destroyed) return;
-      if (uiState.screen !== 'workspace') render();
+      if (uiState.screen !== 'workspace' && uiState.screen !== 'osn_workspace') render();
     });
 
     const unsubGrade = store.on('grade', () => {
@@ -3129,6 +3621,8 @@ EK.views = EK.views || {};
       clearSavedTryout();
       uiState.screen = 'list';
       uiState.ws = null;
+      uiState.osnSession = null;
+      uiState.osnYearFilter = 'all';
       uiState.filter = 'all';
       uiState.sourceFilter = 'all';
       uiState.recapPackageCode = null;
@@ -3145,7 +3639,7 @@ EK.views = EK.views || {};
 
     let _inProgressRender = false;
     const onProgressUpdated = () => {
-      if (destroyed || _inProgressRender || uiState.screen === 'workspace') return;
+      if (destroyed || _inProgressRender || uiState.screen === 'workspace' || uiState.screen === 'osn_workspace') return;
       _inProgressRender = true;
       try {
         render();
@@ -3155,7 +3649,14 @@ EK.views = EK.views || {};
     };
     window.addEventListener('eko:progress-updated', onProgressUpdated);
 
-    if (EK.onboardingOpenHotsPractice) {
+    if (EK.openOsnBankRequested) {
+      EK.openOsnBankRequested = false;
+      render();
+      const osnEl = u.$('#osnBankCard', root);
+      if (osnEl && typeof osnEl.scrollIntoView === 'function') {
+        osnEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    } else if (EK.onboardingOpenHotsPractice) {
       EK.onboardingOpenHotsPractice = false;
       const pkgs = getAllowedPackages(getMyGrade());
       const firstSub = pkgs

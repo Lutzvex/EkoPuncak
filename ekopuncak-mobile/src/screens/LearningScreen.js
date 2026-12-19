@@ -42,8 +42,9 @@ import { T, useContentTranslationTick } from '../i18n/LiveTranslatorContext';
 import { getDynamicText, translateChapterFullObject, translateChapterMetaObject, translatePdfDocObject } from '../i18n/content-translator';
 import TactileButton from '../components/TactileButton';
 import SunMoonIcon from '../components/SunMoonIcon';
+import OsnLearningSection from '../components/OsnLearningSection';
 
-export default function LearningScreen({ navigation, route, embedded = false }) {
+export default function LearningScreen({ navigation, route, embedded = false, onOpenHotsTab }) {
   const { isTablet, contentMaxWidth, insets } = useResponsive();
   const tabletContainerStyle = isTablet
     ? { maxWidth: contentMaxWidth.hub, width: '100%', alignSelf: 'center' }
@@ -720,6 +721,18 @@ export default function LearningScreen({ navigation, route, embedded = false }) 
                 })}
               </View>
             )}
+            <OsnLearningSection
+              grade={userGrade}
+              theme={theme}
+              isDark={isDark}
+              onPressOpenBank={() => {
+                if (typeof onOpenHotsTab === 'function') {
+                  onOpenHotsTab();
+                } else if (navigation && typeof navigation.navigate === 'function') {
+                  navigation.navigate('StudyHub', { initialSegment: 'hots' });
+                }
+              }}
+            />
           </View>
         ) : (
           <View style={{ gap: 12 }}>

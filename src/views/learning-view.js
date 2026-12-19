@@ -100,10 +100,307 @@ EK.views = EK.views || {};
     let searchQ = '';
     let showOriginalChapter = false;
     let destroyed = false;
+    let osnSubTab = 'syllabus'; // 'syllabus' | 'videos' | 'cases'
+    let osnVideoLevel = 'all';  // 'all' | 'OSN-K' | 'OSN-P' | 'OSN-N'
+    let osnOpenModules = new Set(['osn-mod-1']);
+    let osnOpenCases = new Set();
+    let activeOsnVideoModal = null;
     EK.selectedChapter = null;
     EK.selectedVideoRole = null;
     EK.selectedVideoItemId = null;
     EK.selectedLearningTab = null;
+
+    const esc = (str) => (typeof u.escapeHtml === 'function' ? u.escapeHtml(str) : u.esc(str));
+    const getOsnData = () => (EK.data && EK.data.osnEkonomi) || (typeof window !== 'undefined' && window.OSN_EKONOMI_DATA) || null;
+    const isOsnEligible = (gradeNum) => {
+      const osnData = getOsnData();
+      if (!osnData || !Array.isArray(osnData.eligibleGrades)) return false;
+      return osnData.eligibleGrades.map(Number).includes(Number(gradeNum));
+    };
+    const getOsnCaseStudies = (osnData) => {
+      if (!osnData || !Array.isArray(osnData.syllabusModules)) return [];
+      return osnData.syllabusModules.flatMap((mod) =>
+        Array.isArray(mod.caseStudies)
+          ? mod.caseStudies.map((cs) => ({ ...cs, moduleTitle: mod.title || '' }))
+          : []
+      );
+    };
+    const closeOsnVideoModal = () => {
+      if (activeOsnVideoModal && typeof activeOsnVideoModal.close === 'function') {
+        try { activeOsnVideoModal.close(); } catch (e) {}
+      }
+      activeOsnVideoModal = null;
+    };
+    const openExternalYoutube = (url) => {
+      const safe = typeof u.safeUrl === 'function' ? u.safeUrl(url) : url;
+      if (!safe) return;
+      if (typeof window !== 'undefined' && window.EKOPUNCAK_DESKTOP && typeof window.EKOPUNCAK_DESKTOP.openExternal === 'function') {
+        window.EKOPUNCAK_DESKTOP.openExternal(safe);
+        return;
+      }
+      if (typeof window !== 'undefined' && typeof window.open === 'function') {
+        window.open(safe, '_blank', 'noopener,noreferrer');
+      }
+    };
+    const osnLevelPillClass = (lvl) => {
+      if (lvl === 'OSN-N') return 'osn-pill-gold';
+      if (lvl === 'OSN-P') return 'osn-pill-sky';
+      return 'osn-pill-pine';
+    };
+    const openOsnVideoPlayer = (videoId) => {
+      const osnData = getOsnData();
+      if (!osnData || !Array.isArray(osnData.videos)) return;
+      const vid = osnData.videos.find((v) => v && v.id === videoId);
+      if (!vid) return;
+      closeOsnVideoModal();
+      const watchUrl = typeof u.safeUrl === 'function' ? u.safeUrl(vid.url || `https://www.youtube.com/watch?v=${vid.youtubeId}`) : '';
+      const embedUrl = typeof u.safeUrl === 'function' ? u.safeUrl(vid.embedUrl || `https://www.youtube.com/embed/${vid.youtubeId}?rel=0&modestbranding=1`) : '';
+      const modalHtml = `
+        <div class="card card-pad stack-4" data-osn-video-modal="true">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0 flex-1">
+              <div class="osn-pill-row">
+                <span class="osn-pill ${osnLevelPillClass(vid.level)}">${esc(vid.level || 'OSN')}</span>
+                <span class="osn-pill osn-pill-slate">${esc(vid.topic || 'OSN Ekonomi')}</span>
+                <span class="osn-pill osn-pill-slate">${esc(vid.duration || '')}</span>
+              </div>
+              <h3 class="h-card c-ink mt-2">${esc(vid.title)}</h3>
+              <p class="t-xs fw-7 c-muted mt-1">Channel: ${esc(vid.channel || 'YouTube')}</p>
+            </div>
+            <button type="button" class="osn-btn osn-btn-sm" data-close aria-label="Tutup pemutar video">
+              <i data-lucide="x"></i><span>Tutup</span>
+            </button>
+          </div>
+          <div class="osn-video-frame">
+            ${embedUrl ? `<iframe src="${esc(embedUrl)}" title="${esc(vid.title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>` : ''}
+          </div>
+          ${vid.focus ? `<p class="t-sm fw-6 c-muted">${esc(vid.focus)}</p>` : ''}
+          <div class="flex items-center justify-between flex-wrap gap-3 pt-1">
+            <p class="t-xs fw-6 c-muted">Jika video terbatasi di aplikasi desktop atau jaringan sekolah, gunakan tombol buka langsung di YouTube.</p>
+            <div class="flex items-center gap-2 flex-wrap">
+              ${watchUrl ? `<a href="${esc(watchUrl)}" target="_blank" rel="noopener noreferrer" data-osn-open-yt="${esc(watchUrl)}" class="osn-btn osn-btn-primary"><i data-lucide="external-link"></i><span>Buka di YouTube</span></a>` : ''}
+              <button type="button" class="osn-btn" data-close>Selesai</button>
+            </div>
+          </div>
+        </div>`;
+      const modalHandle = u.modal({
+        html: modalHtml,
+        size: 'lg',
+        dismissible: true,
+        onClose: () => {
+          activeOsnVideoModal = null;
+        },
+      });
+      activeOsnVideoModal = modalHandle;
+      if (modalHandle && modalHandle.el) {
+        u.icons(modalHandle.el);
+        const extLink = u.$('[data-osn-open-yt]', modalHandle.el);
+        if (extLink) {
+          extLink.addEventListener('click', (ev) => {
+            if (typeof window !== 'undefined' && window.EKOPUNCAK_DESKTOP && typeof window.EKOPUNCAK_DESKTOP.openExternal === 'function') {
+              ev.preventDefault();
+              openExternalYoutube(extLink.getAttribute('data-osn-open-yt') || watchUrl);
+            }
+          });
+        }
+      }
+    };
+
+    const renderOsnSection = (myGrade) => {
+      if (!isOsnEligible(myGrade)) return '';
+      const osnData = getOsnData();
+      if (!osnData) return '';
+      const modules = Array.isArray(osnData.syllabusModules) ? osnData.syllabusModules : [];
+      const videos = Array.isArray(osnData.videos) ? osnData.videos : [];
+      const cases = getOsnCaseStudies(osnData);
+      const qCount = Array.isArray(osnData.questions) ? osnData.questions.length : 0;
+
+      const countByLevel = {
+        'OSN-K': videos.filter((v) => v.level === 'OSN-K').length,
+        'OSN-P': videos.filter((v) => v.level === 'OSN-P').length,
+        'OSN-N': videos.filter((v) => v.level === 'OSN-N').length,
+      };
+      const filteredVideos = osnVideoLevel === 'all'
+        ? videos
+        : videos.filter((v) => v.level === osnVideoLevel);
+
+      let panelHtml = '';
+      if (osnSubTab === 'syllabus') {
+        panelHtml = `
+          <div class="osn-acc-list" role="tabpanel" aria-label="Materi Silabus Puspresnas">
+            ${modules.map((mod) => {
+              const isOpen = osnOpenModules.has(mod.id);
+              const sections = Array.isArray(mod.sections) ? mod.sections : [];
+              const formulas = Array.isArray(mod.coreFormulas) ? mod.coreFormulas : [];
+              const traps = Array.isArray(mod.commonTraps) ? mod.commonTraps : [];
+              const examples = Array.isArray(mod.workedExamples) ? mod.workedExamples : [];
+              return `
+                <article class="osn-acc-card ${isOpen ? 'is-open' : ''}" data-osn-mod-card="${esc(mod.id)}">
+                  <button type="button" class="osn-acc-head" data-osn-toggle-mod="${esc(mod.id)}" aria-expanded="${isOpen ? 'true' : 'false'}">
+                    <div class="min-w-0 flex-1">
+                      <div class="osn-pill-row">
+                        <span class="osn-pill osn-pill-pine">Modul ${esc(String(mod.order || ''))}</span>
+                        ${(mod.targetLevels || []).map((lv) => `<span class="osn-pill ${osnLevelPillClass(lv)}">${esc(lv)}</span>`).join('')}
+                      </div>
+                      <h3 class="h-card c-ink mt-2">${esc(mod.title)}</h3>
+                      <p class="osn-sub">${esc(mod.subtitle)}</p>
+                    </div>
+                    <span class="osn-pill osn-pill-slate" aria-hidden="true">
+                      <i data-lucide="${isOpen ? 'chevron-up' : 'chevron-down'}"></i>
+                    </span>
+                  </button>
+                  ${isOpen ? `
+                    <div class="osn-acc-body">
+                      <p class="t-sm fw-6 c-ink pt-3" style="line-height:1.65">${esc(mod.summary)}</p>
+                      ${sections.length ? `
+                        <div class="stack-2">
+                          <div class="t-xs fw-9 c-muted uppercase">Konsep Inti Silabus Puspresnas</div>
+                          ${sections.map((sec) => `
+                            <div class="osn-detail-block">
+                              <div class="fw-8 t-sm c-ink">${esc(sec.h)}</div>
+                              <p class="t-xs fw-6 c-muted mt-1" style="line-height:1.6">${esc(sec.p)}</p>
+                            </div>`).join('')}
+                        </div>` : ''}
+                      ${formulas.length ? `
+                        <div class="stack-2">
+                          <div class="t-xs fw-9 c-muted uppercase">Rumus Kunci Olimpiade</div>
+                          <div class="osn-formula-grid">
+                            ${formulas.map((fm) => `
+                              <div class="osn-formula-item">
+                                <div class="t-xs fw-8 c-muted">${esc(fm.name)}</div>
+                                <div class="osn-formula-expr">${esc(fm.f)}</div>
+                                ${fm.note ? `<div class="t-xs fw-6 c-muted mt-1">${esc(fm.note)}</div>` : ''}
+                              </div>`).join('')}
+                          </div>
+                        </div>` : ''}
+                      ${traps.length ? `
+                        <div class="osn-trap-block">
+                          <div class="t-xs fw-9 uppercase">Jebakan Umum OSN yang Sering Muncul</div>
+                          <ul class="osn-list-clean">
+                            ${traps.map((tr) => `<li>${esc(tr)}</li>`).join('')}
+                          </ul>
+                        </div>` : ''}
+                      ${examples.length ? `
+                        <div class="stack-2">
+                          <div class="t-xs fw-9 c-muted uppercase">Contoh Pembahasan Soal Resmi</div>
+                          ${examples.map((ex) => `
+                            <div class="osn-detail-block">
+                              <div class="fw-8 t-sm c-ink">${esc(ex.title)}</div>
+                              <p class="t-xs fw-6 c-muted mt-1" style="line-height:1.6">${esc(ex.summary)}</p>
+                            </div>`).join('')}
+                        </div>` : ''}
+                    </div>` : ''}
+                </article>`;
+            }).join('')}
+          </div>`;
+      } else if (osnSubTab === 'videos') {
+        panelHtml = `
+          <div role="tabpanel" aria-label="Video Pembahasan OSN">
+            <div class="osn-subtabs" role="group" aria-label="Filter tingkat video OSN">
+              <button type="button" class="osn-btn osn-btn-sm ${osnVideoLevel === 'all' ? 'osn-btn-primary' : ''}" data-osn-vid-level="all" aria-pressed="${osnVideoLevel === 'all' ? 'true' : 'false'}">Semua (${videos.length})</button>
+              <button type="button" class="osn-btn osn-btn-sm ${osnVideoLevel === 'OSN-K' ? 'osn-btn-primary' : ''}" data-osn-vid-level="OSN-K" aria-pressed="${osnVideoLevel === 'OSN-K' ? 'true' : 'false'}">OSN-K (${countByLevel['OSN-K']})</button>
+              <button type="button" class="osn-btn osn-btn-sm ${osnVideoLevel === 'OSN-P' ? 'osn-btn-primary' : ''}" data-osn-vid-level="OSN-P" aria-pressed="${osnVideoLevel === 'OSN-P' ? 'true' : 'false'}">OSN-P (${countByLevel['OSN-P']})</button>
+              <button type="button" class="osn-btn osn-btn-sm ${osnVideoLevel === 'OSN-N' ? 'osn-btn-primary' : ''}" data-osn-vid-level="OSN-N" aria-pressed="${osnVideoLevel === 'OSN-N' ? 'true' : 'false'}">OSN-N (${countByLevel['OSN-N']})</button>
+            </div>
+            <div class="osn-video-grid">
+              ${filteredVideos.map((v) => {
+                const thumbUrl = typeof u.safeUrl === 'function' ? u.safeUrl(v.thumbnailUrl || `https://i.ytimg.com/vi/${v.youtubeId}/hqdefault.jpg`) : '';
+                const ytUrl = typeof u.safeUrl === 'function' ? u.safeUrl(v.url || `https://www.youtube.com/watch?v=${v.youtubeId}`) : '';
+                return `
+                  <article class="osn-video-card" data-osn-video-card="${esc(v.id)}">
+                    <div class="osn-video-thumb-wrap">
+                      ${thumbUrl ? `<img class="osn-video-thumb" src="${esc(thumbUrl)}" alt="${esc(v.title)}" width="320" height="180" loading="lazy" />` : ''}
+                      <span class="osn-video-dur">${esc(v.duration || '')}</span>
+                    </div>
+                    <div class="osn-video-body">
+                      <div class="osn-pill-row">
+                        <span class="osn-pill ${osnLevelPillClass(v.level)}">${esc(v.level || 'OSN')}</span>
+                        <span class="osn-pill osn-pill-slate">${esc(v.topic || 'OSN Ekonomi')}</span>
+                      </div>
+                      <h4 class="h-card c-ink" style="font-size:15px;line-height:1.35">${esc(v.title)}</h4>
+                      <p class="t-xs fw-7 c-muted">${esc(v.channel || '')}</p>
+                      ${v.focus ? `<p class="t-xs fw-6 c-muted" style="line-height:1.5">${esc(v.focus)}</p>` : ''}
+                      <div class="flex items-center gap-2 flex-wrap mt-auto pt-2">
+                        <button type="button" class="osn-btn osn-btn-primary osn-btn-sm flex-1" data-osn-play-vid="${esc(v.id)}">
+                          <i data-lucide="play-circle"></i><span>Putar Video</span>
+                        </button>
+                        ${ytUrl ? `<a href="${esc(ytUrl)}" target="_blank" rel="noopener noreferrer" data-osn-open-yt="${esc(ytUrl)}" class="osn-btn osn-btn-sm" aria-label="Buka di YouTube: ${esc(v.title)}"><i data-lucide="external-link"></i><span>YouTube</span></a>` : ''}
+                      </div>
+                    </div>
+                  </article>`;
+              }).join('')}
+            </div>
+          </div>`;
+      } else {
+        panelHtml = `
+          <div class="osn-acc-list" role="tabpanel" aria-label="Studi Kasus Esai OSN-N">
+            ${cases.map((cs) => {
+              const isOpen = osnOpenCases.has(cs.id);
+              const steps = Array.isArray(cs.solutionSteps) ? cs.solutionSteps : [];
+              const keyLabel = cs.keySource === 'official_key' ? 'Kunci Resmi' : 'Terverifikasi Matematis';
+              return `
+                <article class="osn-acc-card ${isOpen ? 'is-open' : ''}" data-osn-case-card="${esc(cs.id)}">
+                  <div class="p-4 stack-3">
+                    <div class="osn-pill-row">
+                      <span class="osn-pill osn-pill-gold">${esc(cs.level || 'OSN-N')} ${esc(String(cs.year || ''))}</span>
+                      <span class="osn-pill osn-pill-pine">${esc(keyLabel)}</span>
+                      <span class="osn-pill osn-pill-slate">${esc(cs.sourceName || 'Puspresnas')}</span>
+                    </div>
+                    <h3 class="h-card c-ink">${esc(cs.title)}</h3>
+                    <p class="t-sm fw-6 c-ink" style="line-height:1.65;overflow-wrap:anywhere">${esc(cs.prompt)}</p>
+                    <div>
+                      <button type="button" class="osn-btn osn-btn-sky osn-btn-sm" data-osn-toggle-case="${esc(cs.id)}" aria-expanded="${isOpen ? 'true' : 'false'}">
+                        <i data-lucide="${isOpen ? 'eye-off' : 'eye'}"></i>
+                        <span>${isOpen ? 'Sembunyikan Pembahasan & Rubrik Resmi' : 'Lihat Pembahasan & Rubrik Resmi'}</span>
+                      </button>
+                    </div>
+                    ${isOpen ? `
+                      <div class="osn-solution-box" data-osn-case-solution="${esc(cs.id)}">
+                        <div class="t-xs fw-9 uppercase">Pembahasan & Rubrik Resmi</div>
+                        <ol class="osn-list-clean">
+                          ${steps.map((st) => `<li>${esc(st)}</li>`).join('')}
+                        </ol>
+                      </div>` : ''}
+                  </div>
+                </article>`;
+            }).join('')}
+          </div>`;
+      }
+
+      return `
+        <section id="osnLearningSection" data-osn-learning-section="true" class="osn-shell" aria-labelledby="osnLearningHeading">
+          <div class="osn-header">
+            <div class="osn-head-copy">
+              <div class="osn-pill-row">
+                <span class="osn-pill osn-pill-pine">KHUSUS KELAS 10 &amp; 11</span>
+                <span class="osn-pill osn-pill-gold">SILABUS PUSPRESNAS</span>
+                <span class="osn-pill osn-pill-sky">${modules.length} Modul · ${videos.length} Video · ${cases.length} Kasus OSN-N</span>
+              </div>
+              <h2 id="osnLearningHeading" class="osn-title">Persiapan OSN Ekonomi (OSN-K · OSN-P · OSN-N)</h2>
+              <p class="osn-sub">Jalur pembinaan olimpiade ekonomi SMA terpisah dari buku paket reguler Kelas ${esc(String(myGrade))}. Seluruh modul, video pembahasan YouTube, dan studi kasus esai OSN-N bersumber dari naskah resmi terverifikasi.</p>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <button type="button" class="osn-btn osn-btn-primary" data-osn-goto-bank>
+                <i data-lucide="award"></i><span>Latihan ${qCount} Soal OSN</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="osn-subtabs" role="tablist" aria-label="Sub-tab Persiapan OSN Ekonomi">
+            <button type="button" role="tab" aria-selected="${osnSubTab === 'syllabus' ? 'true' : 'false'}" class="osn-subtab-btn ${osnSubTab === 'syllabus' ? 'is-active' : ''}" data-osn-subtab="syllabus">
+              <i data-lucide="book-marked"></i><span>Materi Silabus Puspresnas (${modules.length})</span>
+            </button>
+            <button type="button" role="tab" aria-selected="${osnSubTab === 'videos' ? 'true' : 'false'}" class="osn-subtab-btn ${osnSubTab === 'videos' ? 'is-active' : ''}" data-osn-subtab="videos">
+              <i data-lucide="youtube"></i><span>Video Pembahasan OSN (${videos.length})</span>
+            </button>
+            <button type="button" role="tab" aria-selected="${osnSubTab === 'cases' ? 'true' : 'false'}" class="osn-subtab-btn ${osnSubTab === 'cases' ? 'is-active' : ''}" data-osn-subtab="cases">
+              <i data-lucide="file-text"></i><span>Studi Kasus Esai OSN-N (${cases.length})</span>
+            </button>
+          </div>
+
+          ${panelHtml}
+        </section>`;
+    };
 
     const renderChapterReader = (rawCh) => {
       if (EK.onboarding && typeof EK.onboarding.completeMission === 'function') {
@@ -758,6 +1055,10 @@ EK.views = EK.views || {};
               </button>
             </div>
             <div class="learn-top-badges flex items-center gap-2 flex-wrap">
+              ${tab === 'curriculum' && isOsnEligible(myGrade) ? `
+                <button type="button" class="osn-btn osn-btn-gold osn-btn-sm" data-osn-scroll-section>
+                  <i data-lucide="award"></i><span>Persiapan OSN</span>
+                </button>` : ''}
               <span class="badge t-green">${u.esc(t('learn.pdfReadBadge', { done: tbReadTotal, total: tbTotal }))}</span>
               <span class="badge t-sky">${u.esc(t('learn.masteredPct', { pct: gradePct }))}</span>
             </div>
@@ -909,6 +1210,7 @@ EK.views = EK.views || {};
                   </div>`
               )}
             </section>
+            ${renderOsnSection(myGrade)}
           ` : renderPdfLibraryTab(myGrade, gMeta)}
         </div>`;
 
@@ -1133,11 +1435,68 @@ EK.views = EK.views || {};
       window.addEventListener('eko:progress-updated', onProgressUpdated);
     }
 
+    u.on(root, 'click', '[data-osn-scroll-section]', () => {
+      const sec = u.$('#osnLearningSection', root);
+      if (sec && typeof sec.scrollIntoView === 'function') {
+        sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    });
+
+    u.on(root, 'click', '[data-osn-goto-bank]', () => {
+      EK.openOsnBankRequested = true;
+      location.hash = '#question-bank';
+    });
+
+    u.on(root, 'click', '[data-osn-subtab]', (_, b) => {
+      const next = b.getAttribute('data-osn-subtab') || 'syllabus';
+      osnSubTab = ['syllabus', 'videos', 'cases'].includes(next) ? next : 'syllabus';
+      render();
+    });
+
+    u.on(root, 'click', '[data-osn-toggle-mod]', (_, b) => {
+      const id = b.getAttribute('data-osn-toggle-mod');
+      if (!id) return;
+      if (osnOpenModules.has(id)) osnOpenModules.delete(id);
+      else osnOpenModules.add(id);
+      render();
+    });
+
+    u.on(root, 'click', '[data-osn-vid-level]', (_, b) => {
+      const lvl = b.getAttribute('data-osn-vid-level') || 'all';
+      osnVideoLevel = ['all', 'OSN-K', 'OSN-P', 'OSN-N'].includes(lvl) ? lvl : 'all';
+      render();
+    });
+
+    u.on(root, 'click', '[data-osn-play-vid]', (_, b) => {
+      const vidId = b.getAttribute('data-osn-play-vid');
+      if (vidId) openOsnVideoPlayer(vidId);
+    });
+
+    u.on(root, 'click', '[data-osn-open-yt]', (ev, b) => {
+      if (typeof window !== 'undefined' && window.EKOPUNCAK_DESKTOP && typeof window.EKOPUNCAK_DESKTOP.openExternal === 'function') {
+        ev.preventDefault();
+        openExternalYoutube(b.getAttribute('data-osn-open-yt') || b.getAttribute('href') || '');
+      }
+    });
+
+    u.on(root, 'click', '[data-osn-toggle-case]', (_, b) => {
+      const id = b.getAttribute('data-osn-toggle-case');
+      if (!id) return;
+      if (osnOpenCases.has(id)) osnOpenCases.delete(id);
+      else osnOpenCases.add(id);
+      render();
+    });
+
     const unsubGrade = store.on('grade', () => {
+      closeOsnVideoModal();
       openChapterId = null;
       activeVideoId = null;
       searchQ = '';
       showOriginalChapter = false;
+      osnSubTab = 'syllabus';
+      osnVideoLevel = 'all';
+      osnOpenModules = new Set(['osn-mod-1']);
+      osnOpenCases = new Set();
       render();
     });
 
@@ -1148,6 +1507,7 @@ EK.views = EK.views || {};
     // Async translations patch DOM in-place; do not trigger a full re-render
     return () => {
       destroyed = true;
+      closeOsnVideoModal();
       if (EK.contentTranslator && typeof EK.contentTranslator.cancelScope === 'function') {
         EK.contentTranslator.cancelScope('learning-chapter');
       }

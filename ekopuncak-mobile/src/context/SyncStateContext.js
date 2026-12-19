@@ -32,6 +32,7 @@ import {
   clearAllUserExamGuardStorageAsync,
   releaseExamGuardScreenCaptureAsync,
 } from '../utils/exam-guard-mobile';
+import { clearOsnProgressOnSignOutAsync } from '../utils/osn-progress';
 import {
   buildOnboardingHandoffPayload,
   hasStudentExistingProgress,
@@ -3423,6 +3424,7 @@ export function SyncStateProvider({ children }) {
       if (prevUid) {
         await clearAllUserExamGuardStorageAsync(prevUid, AsyncStorage);
       }
+      await clearOsnProgressOnSignOutAsync(prevUid, AsyncStorage);
       const transientKeys = [
         '@ekopuncak_onboarding_draft',
         '@ekopuncak_pending_otp_signup_v1',
@@ -3469,6 +3471,9 @@ export function SyncStateProvider({ children }) {
       } catch (e) {}
     }
     try {
+      await clearOsnProgressOnSignOutAsync(prevUid, AsyncStorage);
+    } catch (e) {}
+    try {
       await AsyncStorage.multiRemove(keysToRemove.filter(Boolean));
     } catch (e) {}
   }, [resetInMemoryUserSession]);
@@ -3481,6 +3486,9 @@ export function SyncStateProvider({ children }) {
       } catch (e) {}
       try {
         await supabase.from(TABLES.userQuestionAttempts).delete().eq('user_id', uid);
+      } catch (e) {}
+      try {
+        await clearOsnProgressOnSignOutAsync(uid, AsyncStorage);
       } catch (e) {}
     }
     maxObservedCloudProgressRef.current = { uid: uid || '', xp: 0, seasonXp: 0, mountainCount: 0 };
