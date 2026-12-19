@@ -1,5 +1,5 @@
 // Paket Olimpiade OSN Ekonomi (OSN-K, OSN-P, OSN-N) untuk Layar Bank Soal HOTS Mobile
-// Khusus Kelas 10 dan 11; progres terisolasi per akun (${uid}:ekopuncak_osn_progress_v1)
+// Khusus Kelas 10 dan 11; akordeon 2 tab (Per Jenjang & Tahun | Per Topik Silabus) tanpa tombol 0 Soal
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Modal,
@@ -25,9 +25,18 @@ import { StatusBarShield, triggerHaptic } from './ui';
 const LETTERS = ['A', 'B', 'C', 'D', 'E'];
 
 const LEVELS_META = [
-  { code: 'OSN-K', label: 'OSN-K (Kabupaten/Kota)', yearsRange: '2024-2025' },
-  { code: 'OSN-P', label: 'OSN-P (Provinsi)', yearsRange: '2023-2025' },
-  { code: 'OSN-N', label: 'OSN-N (Nasional)', yearsRange: '2024-2025' },
+  { code: 'OSN-K', label: 'OSN-K · Kabupaten/Kota' },
+  { code: 'OSN-P', label: 'OSN-P · Provinsi' },
+  { code: 'OSN-N', label: 'OSN-N · Nasional' },
+];
+
+const TOPIC_ORDER = [
+  'Mikroekonomi Menengah',
+  'Makroekonomi & Kebijakan Moneter-Fiskal',
+  'Ekonomi Internasional & Kurs',
+  'Akuntansi & Analisis Keuangan',
+  'Literasi Keuangan, Pasar Modal & Risiko',
+  'Strategi & Peta Jalan OSN',
 ];
 
 function getLevelColors(level, isDark) {
@@ -46,6 +55,11 @@ function getLevelColors(level, isDark) {
     : { bg: '#E8F6F0', border: '#A7F3D0', text: '#065F46' };
 }
 
+function formatYearSubLabel(levelCode, yearVal, qs) {
+  const allFinal = Array.isArray(qs) && qs.length > 0 && qs.every((q) => /final/i.test(String(q.sourceName || '')));
+  return allFinal ? `${levelCode} Final ${yearVal}` : `${levelCode} ${yearVal}`;
+}
+
 export default function OsnQuestionBankSection({
   grade,
   uid,
@@ -56,11 +70,12 @@ export default function OsnQuestionBankSection({
   const isEligible = OSN_ELIGIBLE_GRADES.includes(Number(grade));
 
   const [attempts, setAttempts] = useState({});
-  const [yearFilter, setYearFilter] = useState('all');
-  const [session, setSession] = useState(null); // { level, year, questions, index, finished }
+  const [cardOpen, setCardOpen] = useState(false);
+  const [browseTab, setBrowseTab] = useState('level'); // 'level' | 'topic'
+  const [session, setSession] = useState(null); // { level, year, topic, label, questions, index, finished }
   const [showTranslation, setShowTranslation] = useState(false);
 
-  // Muat progres OSN khusus akun aktif
+  // Muat progres OSN khusus akun aktif (${uid}:ekopuncak_osn_progress_v1)
   useEffect(() => {
     let active = true;
     loadOsnProgressAsync(uid, AsyncStorage).then((prog) => {
@@ -76,7 +91,8 @@ export default function OsnQuestionBankSection({
     if (!isEligible) {
       setSession(null);
       setShowTranslation(false);
-      setYearFilter('all');
+      setCardOpen(false);
+      setBrowseTab('level');
     }
   }, [isEligible, grade]);
 
@@ -86,14 +102,11 @@ export default function OsnQuestionBankSection({
     setShowTranslation(false);
   }, [currentQuestionId, session?.index, session?.finished]);
 
-  const availableYears = useMemo(() => {
-    return Array.from(new Set(OSN_QUESTIONS.map((q) => Number(q.year)).filter(Boolean))).sort((a, b) => b - a);
-  }, []);
-
-  const getFilteredQuestions = useCallback((level, yr) => {
+  const getFilteredQuestions = useCallback(({ level = 'all', year = 'all', topic = 'all' } = {}) => {
     return OSN_QUESTIONS.filter((q) => {
       if (level !== 'all' && q.level !== level) return false;
-      if (yr !== 'all' && String(q.year) !== String(yr)) return false;
+      if (year !== 'all' && String(q.year) !== String(year)) return false;
+      if (topic !== 'all' && String(q.topic || '') !== String(topic)) return false;
       return true;
     });
   }, []);
@@ -106,20 +119,72 @@ export default function OsnQuestionBankSection({
     return { total, done, correct, pct };
   }, [attempts]);
 
-  const startSession = useCallback((level) => {
+  const levelGroups = useMemo(() => {
+    return LEVELS_META.map((lv) => {
+      const qs = OSN_QUESTIONS.filter((q) => q.level === lv.code);
+      const years = Array.from(new Set(qs.map((q) => Number(q.year)).filter(Boolean))).sort((a, b) => b - a);
+      const yearSubPackages = years
+        .map((yr) => {
+          const subQs = qs.filter((q) => Number(q.year) === yr);
+          return {
+            year: yr,
+            label: formatYearSubLabel(lv.code, yr, subQs),
+            questions: subQs,
+          };
+        })
+        .filter((sub) => sub.questions.length > 0);
+      return {
+        ...lv,
+        questions: qs,
+        yearSubPackages,
+      };
+    }).filter((lv) => lv.questions.length > 0);
+  }, []);
+
+  const topicGroups = useMemo(() => {
+    const map = new Map();
+    OSN_QUESTIONS.forEach((q) => {
+      const tp = String(q.topic || '').trim();
+      if (!tp) return;
+      if (!map.has(tp)) map.set(tp, []);
+      map.get(tp).push(q);
+    });
+    return Array.from(map.entries())
+      .filter(([, qs]) => qs.length > 0)
+      .sort((a, b) => {
+        const ia = TOPIC_ORDER.indexOf(a[0]);
+        const ib = TOPIC_ORDER.indexOf(b[0]);
+        if (ia !== -1 && ib !== -1) return ia - ib;
+        if (ia !== -1) return -1;
+        if (ib !== -1) return 1;
+        return b[1].length - a[1].length;
+      })
+      .map(([name, questions]) => ({ name, questions }));
+  }, []);
+
+  const startSession = useCallback(({ level = 'all', year = 'all', topic = 'all', label = '' } = {}) => {
     if (!isEligible) return;
-    const list = getFilteredQuestions(level, yearFilter);
+    const list = getFilteredQuestions({ level, year, topic });
     if (!list.length) return;
     triggerHaptic('selection');
     setShowTranslation(false);
+    const resolvedLabel = label || (
+      topic !== 'all'
+        ? topic
+        : level === 'all'
+          ? 'Latihan Campuran OSN'
+          : (year !== 'all' ? `${level} ${year}` : `Semua ${level}`)
+    );
     setSession({
       level,
-      year: yearFilter,
+      year: String(year || 'all'),
+      topic: String(topic || 'all'),
+      label: resolvedLabel,
       questions: list,
       index: 0,
       finished: false,
     });
-  }, [getFilteredQuestions, isEligible, yearFilter]);
+  }, [getFilteredQuestions, isEligible]);
 
   const handlePickOption = useCallback(async (q, optionIndex) => {
     if (!q || !q.id || attempts[q.id]) return;
@@ -158,7 +223,6 @@ export default function OsnQuestionBankSection({
   const pinePill = getLevelColors('OSN-K', isDark);
   const goldPill = getLevelColors('OSN-N', isDark);
   const skyPill = getLevelColors('OSN-P', isDark);
-  const filteredAllCount = getFilteredQuestions('all', yearFilter).length;
 
   const activeQ = session && !session.finished ? session.questions[session.index] : null;
   const activeAttempt = activeQ ? attempts[activeQ.id] || null : null;
@@ -178,192 +242,302 @@ export default function OsnQuestionBankSection({
         styles.shell,
         {
           backgroundColor: surfaceBg,
-          borderColor: isDark ? '#2A4339' : '#A7F3D0',
+          borderColor: cardOpen ? primaryBg : (isDark ? '#2A4339' : '#A7F3D0'),
         },
       ]}
     >
-      {/* Kartu Paket Olimpiade OSN Ekonomi */}
-      <View style={styles.pillRow}>
-        <View style={[styles.pill, { backgroundColor: goldPill.bg, borderColor: goldPill.border }]}>
-          <Text style={[styles.pillTxt, { color: goldPill.text }]}>PAKET OLIMPIADE</Text>
+      {/* Header Akordeon Seragam dengan Kartu Paket Lainnya */}
+      <TouchableOpacity
+        activeOpacity={0.85}
+        onPress={() => {
+          triggerHaptic('selection');
+          setCardOpen((prev) => !prev);
+        }}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: cardOpen }}
+        style={styles.accHeaderTap}
+      >
+        <View style={styles.pillRow}>
+          <View style={[styles.pill, { backgroundColor: goldPill.bg, borderColor: goldPill.border }]}>
+            <Text style={[styles.pillTxt, { color: goldPill.text }]}>OSN-HOTS</Text>
+          </View>
+          <View style={[styles.pill, { backgroundColor: pinePill.bg, borderColor: pinePill.border }]}>
+            <Text style={[styles.pillTxt, { color: pinePill.text }]}>{`${overallStats.total} SOAL ASLI`}</Text>
+          </View>
+          <View style={[styles.pill, { backgroundColor: skyPill.bg, borderColor: skyPill.border }]}>
+            <Text style={[styles.pillTxt, { color: skyPill.text }]}>
+              {`Pengerjaan Soal: ${overallStats.done}/${overallStats.total}`}
+            </Text>
+          </View>
         </View>
-        <View style={[styles.pill, { backgroundColor: pinePill.bg, borderColor: pinePill.border }]}>
-          <Text style={[styles.pillTxt, { color: pinePill.text }]}>100% Naskah Resmi Puspresnas</Text>
-        </View>
-        <View style={[styles.pill, { backgroundColor: skyPill.bg, borderColor: skyPill.border }]}>
-          <Text style={[styles.pillTxt, { color: skyPill.text }]}>
-            {`Progres ${overallStats.done}/${overallStats.total}`}
-          </Text>
-        </View>
-      </View>
 
-      <Text style={[styles.title, { color: theme.text }]}>
-        Paket Olimpiade: OSN Ekonomi (75 Soal Asli Puspresnas)
-      </Text>
-      <Text style={[styles.subtitle, { color: theme.textSecondary || theme.muted }]}>
-        Khusus Kelas 10 &amp; 11. Tersimpan terpisah per akun sehingga tidak mengubah persentase paket kurikulum reguler.
-      </Text>
-
-      {/* Progress Bar */}
-      <View style={{ gap: 6 }}>
-        <View style={[styles.progTrack, { backgroundColor: isDark ? '#1F2F28' : '#E2E8F0' }]}>
-          <View style={[styles.progFill, { width: `${overallStats.pct}%`, backgroundColor: primaryBg }]} />
-        </View>
         <View style={styles.rowBetween}>
-          <Text style={[styles.metaTxt, { color: theme.muted }]}>
-            {`Terjawab: ${overallStats.done}/${overallStats.total} (${overallStats.pct}%)`}
-          </Text>
-          <Text style={[styles.metaTxt, { color: theme.muted }]}>
-            {`Benar: ${overallStats.correct}`}
-          </Text>
-        </View>
-      </View>
-
-      {/* Filter Tahun */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
-        <TouchableOpacity
-          activeOpacity={0.85}
-          onPress={() => {
-            triggerHaptic('selection');
-            setYearFilter('all');
-          }}
-          accessibilityRole="button"
-          accessibilityState={{ selected: yearFilter === 'all' }}
-          style={[
-            styles.filterChip,
-            {
-              backgroundColor: yearFilter === 'all' ? primaryBg : subSurfaceBg,
-              borderColor: yearFilter === 'all' ? primaryBg : borderCol,
-            },
-          ]}
-        >
-          <Text style={[styles.filterChipTxt, { color: yearFilter === 'all' ? primaryInk : theme.text }]}>
-            {`Semua Tahun (${overallStats.total})`}
-          </Text>
-        </TouchableOpacity>
-        {availableYears.map((yr) => {
-          const active = String(yearFilter) === String(yr);
-          const cnt = OSN_QUESTIONS.filter((q) => Number(q.year) === yr).length;
-          return (
-            <TouchableOpacity
-              key={yr}
-              activeOpacity={0.85}
-              onPress={() => {
-                triggerHaptic('selection');
-                setYearFilter(String(yr));
-              }}
-              accessibilityRole="button"
-              accessibilityState={{ selected: active }}
-              style={[
-                styles.filterChip,
-                {
-                  backgroundColor: active ? primaryBg : subSurfaceBg,
-                  borderColor: active ? primaryBg : borderCol,
-                },
-              ]}
-            >
-              <Text style={[styles.filterChipTxt, { color: active ? primaryInk : theme.text }]}>
-                {`${yr} (${cnt})`}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
-
-      {/* 3 Jenjang OSN */}
-      <View style={{ gap: 10 }}>
-        {LEVELS_META.map((lv) => {
-          const lvCol = getLevelColors(lv.code, isDark);
-          const lvAll = OSN_QUESTIONS.filter((q) => q.level === lv.code);
-          const lvFiltered = getFilteredQuestions(lv.code, yearFilter);
-          const lvDone = lvAll.filter((q) => Boolean(attempts[q.id])).length;
-          const lvCorrect = lvAll.filter((q) => attempts[q.id]?.isCorrect).length;
-          const lvPct = lvAll.length > 0 ? Math.round((lvDone / lvAll.length) * 100) : 0;
-          const disabled = lvFiltered.length === 0;
-          return (
-            <View
-              key={lv.code}
-              style={[styles.levelCard, { backgroundColor: subSurfaceBg, borderColor: borderCol }]}
-            >
-              <View style={styles.rowBetween}>
-                <View style={[styles.pill, { backgroundColor: lvCol.bg, borderColor: lvCol.border }]}>
-                  <Text style={[styles.pillTxt, { color: lvCol.text }]}>{lv.code}</Text>
-                </View>
-                <Text style={[styles.metaTxt, { color: theme.muted }]}>
-                  {`${lvAll.length} soal (${lv.yearsRange})`}
-                </Text>
-              </View>
-              <Text style={[styles.levelTitle, { color: theme.text }]}>{lv.label}</Text>
-              <Text style={[styles.metaTxt, { color: theme.textSecondary || theme.muted }]}>
-                {`Progres: ${lvDone}/${lvAll.length}${lvDone > 0 ? ` · ${lvCorrect} benar` : ''}`}
-              </Text>
-              <View style={[styles.progTrack, { backgroundColor: isDark ? '#1F2F28' : '#E2E8F0' }]}>
-                <View style={[styles.progFill, { width: `${lvPct}%`, backgroundColor: primaryBg }]} />
-              </View>
-              <TouchableOpacity
-                activeOpacity={0.85}
-                disabled={disabled}
-                onPress={() => startSession(lv.code)}
-                accessibilityRole="button"
-                accessibilityState={{ disabled }}
-                style={[
-                  styles.ctaBtn,
-                  {
-                    backgroundColor: primaryBg,
-                    opacity: disabled ? 0.5 : 1,
-                  },
-                ]}
-              >
-                <Ionicons name="play-circle-outline" size={18} color={primaryInk} />
-                <Text style={[styles.ctaBtnTxt, { color: primaryInk }]}>
-                  {disabled ? `0 Soal di Tahun ${yearFilter}` : `Latihan ${lv.code} (${lvFiltered.length} Soal)`}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          );
-        })}
-      </View>
-
-      <View style={styles.footerActionRow}>
-        <TouchableOpacity
-          activeOpacity={0.85}
-          disabled={filteredAllCount === 0}
-          onPress={() => startSession('all')}
-          accessibilityRole="button"
-          style={[
-            styles.secondaryBtn,
-            {
-              flex: 1,
-              backgroundColor: goldPill.bg,
-              borderColor: goldPill.border,
-              opacity: filteredAllCount === 0 ? 0.5 : 1,
-            },
-          ]}
-        >
-          <Ionicons name="layers-outline" size={17} color={goldPill.text} />
-          <Text style={[styles.secondaryBtnTxt, { color: goldPill.text }]} numberOfLines={1}>
-            {`Semua Jenjang (${filteredAllCount})`}
-          </Text>
-        </TouchableOpacity>
-
-        {overallStats.done > 0 ? (
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={handleResetAll}
-            accessibilityRole="button"
+          <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+            <Text style={[styles.title, { color: theme.text }]}>
+              PAKET OLIMPIADE: OSN EKONOMI (OSN-K · OSN-P · OSN-N)
+            </Text>
+            <Text style={[styles.subtitle, { color: theme.textSecondary || theme.muted }]}>
+              {`${overallStats.total} soal asli naskah resmi Puspresnas (OSN-K, OSN-P, dan OSN-N) lengkap dengan terjemahan Indonesia dan pembahasan matematis.`}
+            </Text>
+          </View>
+          <View
             style={[
-              styles.secondaryBtn,
+              styles.chevronCircle,
               {
-                backgroundColor: subSurfaceBg,
-                borderColor: borderCol,
+                backgroundColor: cardOpen ? subSurfaceBg : primaryBg,
+                borderColor: cardOpen ? borderCol : primaryBg,
               },
             ]}
           >
-            <Ionicons name="refresh-outline" size={17} color={theme.text} />
-            <Text style={[styles.secondaryBtnTxt, { color: theme.text }]}>Reset</Text>
-          </TouchableOpacity>
-        ) : null}
-      </View>
+            <Ionicons
+              name={cardOpen ? 'chevron-up' : 'chevron-down'}
+              size={18}
+              color={cardOpen ? theme.text : primaryInk}
+            />
+          </View>
+        </View>
+
+        <View style={{ gap: 6 }}>
+          <View style={[styles.progTrack, { backgroundColor: isDark ? '#1F2F28' : '#E2E8F0' }]}>
+            <View style={[styles.progFill, { width: `${overallStats.pct}%`, backgroundColor: primaryBg }]} />
+          </View>
+          <View style={styles.rowBetween}>
+            <Text style={[styles.metaTxt, { color: theme.muted }]}>
+              {`Progres: ${overallStats.pct}% (${overallStats.done}/${overallStats.total})`}
+            </Text>
+            <Text style={[styles.metaTxt, { color: theme.muted }]}>
+              {cardOpen ? 'Ketuk untuk tutup' : 'Ketuk untuk pilih latihan'}
+            </Text>
+          </View>
+        </View>
+      </TouchableOpacity>
+
+      {/* Isi Akordeon: 2 Tab Mode Pilih Latihan (Bebas Tombol 0 Soal) */}
+      {cardOpen ? (
+        <View style={[styles.accBody, { borderTopColor: borderCol }]}>
+          <View style={styles.browseTabRow} accessibilityRole="tablist">
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => {
+                triggerHaptic('selection');
+                setBrowseTab('level');
+              }}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: browseTab === 'level' }}
+              style={[
+                styles.browseTabBtn,
+                {
+                  backgroundColor: browseTab === 'level' ? primaryBg : subSurfaceBg,
+                  borderColor: browseTab === 'level' ? primaryBg : borderCol,
+                },
+              ]}
+            >
+              <Ionicons
+                name="trophy-outline"
+                size={15}
+                color={browseTab === 'level' ? primaryInk : theme.text}
+              />
+              <Text
+                style={[styles.browseTabTxt, { color: browseTab === 'level' ? primaryInk : theme.text }]}
+                numberOfLines={1}
+              >
+                Per Jenjang &amp; Tahun
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => {
+                triggerHaptic('selection');
+                setBrowseTab('topic');
+              }}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: browseTab === 'topic' }}
+              style={[
+                styles.browseTabBtn,
+                {
+                  backgroundColor: browseTab === 'topic' ? primaryBg : subSurfaceBg,
+                  borderColor: browseTab === 'topic' ? primaryBg : borderCol,
+                },
+              ]}
+            >
+              <Ionicons
+                name="book-outline"
+                size={15}
+                color={browseTab === 'topic' ? primaryInk : theme.text}
+              />
+              <Text
+                style={[styles.browseTabTxt, { color: browseTab === 'topic' ? primaryInk : theme.text }]}
+                numberOfLines={1}
+              >
+                {`Per Topik Silabus (${topicGroups.length})`}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {browseTab === 'level' ? (
+            <View style={{ gap: 10 }}>
+              {levelGroups.map((lv) => {
+                const lvCol = getLevelColors(lv.code, isDark);
+                const lvDone = lv.questions.filter((q) => Boolean(attempts[q.id])).length;
+                const lvCorrect = lv.questions.filter((q) => attempts[q.id]?.isCorrect).length;
+                const lvPct = Math.round((lvDone / lv.questions.length) * 100);
+                return (
+                  <View
+                    key={lv.code}
+                    style={[styles.levelCard, { backgroundColor: subSurfaceBg, borderColor: borderCol }]}
+                  >
+                    <View style={styles.rowBetween}>
+                      <View style={[styles.pill, { backgroundColor: lvCol.bg, borderColor: lvCol.border }]}>
+                        <Text style={[styles.pillTxt, { color: lvCol.text }]}>{lv.code}</Text>
+                      </View>
+                      <Text style={[styles.metaTxt, { color: theme.muted }]}>
+                        {`${lv.questions.length} Soal`}
+                      </Text>
+                    </View>
+                    <Text style={[styles.levelTitle, { color: theme.text }]}>{lv.label}</Text>
+                    <Text style={[styles.metaTxt, { color: theme.textSecondary || theme.muted }]}>
+                      {`Progres: ${lvDone}/${lv.questions.length}${lvDone > 0 ? ` · ${lvCorrect} benar` : ''}`}
+                    </Text>
+                    <View style={[styles.progTrack, { backgroundColor: isDark ? '#1F2F28' : '#E2E8F0' }]}>
+                      <View style={[styles.progFill, { width: `${lvPct}%`, backgroundColor: primaryBg }]} />
+                    </View>
+
+                    <View style={{ gap: 8, marginTop: 2 }}>
+                      {lv.yearSubPackages.map((sub) => {
+                        const subDone = sub.questions.filter((q) => Boolean(attempts[q.id])).length;
+                        return (
+                          <TouchableOpacity
+                            key={`${lv.code}-${sub.year}`}
+                            activeOpacity={0.85}
+                            onPress={() =>
+                              startSession({
+                                level: lv.code,
+                                year: String(sub.year),
+                                topic: 'all',
+                                label: sub.label,
+                              })
+                            }
+                            accessibilityRole="button"
+                            style={[styles.subPkgBtn, { backgroundColor: surfaceBg, borderColor: borderCol }]}
+                          >
+                            <Text style={[styles.subPkgTxt, { color: theme.text }]}>
+                              {`${sub.label} (${sub.questions.length} Soal)`}
+                            </Text>
+                            <Text style={[styles.metaTxt, { color: theme.muted }]}>
+                              {`${subDone}/${sub.questions.length}`}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+
+                      <TouchableOpacity
+                        activeOpacity={0.85}
+                        onPress={() =>
+                          startSession({
+                            level: lv.code,
+                            year: 'all',
+                            topic: 'all',
+                            label: `Semua ${lv.code}`,
+                          })
+                        }
+                        accessibilityRole="button"
+                        style={[styles.ctaBtn, { backgroundColor: primaryBg }]}
+                      >
+                        <Ionicons name="play-circle-outline" size={18} color={primaryInk} />
+                        <Text style={[styles.ctaBtnTxt, { color: primaryInk }]}>
+                          {`Semua ${lv.code} (${lv.questions.length} Soal)`}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                );
+              })}
+
+              <View style={styles.footerActionRow}>
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  onPress={() =>
+                    startSession({
+                      level: 'all',
+                      year: 'all',
+                      topic: 'all',
+                      label: 'Latihan Campuran Semua Jenjang',
+                    })
+                  }
+                  accessibilityRole="button"
+                  style={[styles.ctaBtn, { flex: 1, backgroundColor: primaryBg }]}
+                >
+                  <Ionicons name="layers-outline" size={18} color={primaryInk} />
+                  <Text style={[styles.ctaBtnTxt, { color: primaryInk }]} numberOfLines={1}>
+                    {`Latihan Campuran Semua Jenjang (${overallStats.total} Soal)`}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              {overallStats.done > 0 ? (
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  onPress={handleResetAll}
+                  accessibilityRole="button"
+                  style={[styles.secondaryBtn, { backgroundColor: subSurfaceBg, borderColor: borderCol }]}
+                >
+                  <Ionicons name="refresh-outline" size={17} color={theme.text} />
+                  <Text style={[styles.secondaryBtnTxt, { color: theme.text }]}>Reset Progres OSN</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+          ) : (
+            <View style={{ gap: 10 }}>
+              {topicGroups.map((tp) => {
+                const tDone = tp.questions.filter((q) => Boolean(attempts[q.id])).length;
+                const tCorrect = tp.questions.filter((q) => attempts[q.id]?.isCorrect).length;
+                const tPct = Math.round((tDone / tp.questions.length) * 100);
+                return (
+                  <View
+                    key={tp.name}
+                    style={[styles.levelCard, { backgroundColor: subSurfaceBg, borderColor: borderCol }]}
+                  >
+                    <View style={styles.rowBetween}>
+                      <View style={[styles.pill, { backgroundColor: skyPill.bg, borderColor: skyPill.border }]}>
+                        <Text style={[styles.pillTxt, { color: skyPill.text }]}>Topik Silabus</Text>
+                      </View>
+                      <Text style={[styles.metaTxt, { color: theme.muted }]}>
+                        {`${tp.questions.length} Soal`}
+                      </Text>
+                    </View>
+                    <Text style={[styles.levelTitle, { color: theme.text }]}>{tp.name}</Text>
+                    <Text style={[styles.metaTxt, { color: theme.textSecondary || theme.muted }]}>
+                      {`Progres: ${tDone}/${tp.questions.length}${tDone > 0 ? ` · ${tCorrect} benar` : ''}`}
+                    </Text>
+                    <View style={[styles.progTrack, { backgroundColor: isDark ? '#1F2F28' : '#E2E8F0' }]}>
+                      <View style={[styles.progFill, { width: `${tPct}%`, backgroundColor: primaryBg }]} />
+                    </View>
+                    <TouchableOpacity
+                      activeOpacity={0.85}
+                      onPress={() =>
+                        startSession({
+                          level: 'all',
+                          year: 'all',
+                          topic: tp.name,
+                          label: tp.name,
+                        })
+                      }
+                      accessibilityRole="button"
+                      style={[styles.ctaBtn, { backgroundColor: primaryBg }]}
+                    >
+                      <Ionicons name="play-circle-outline" size={18} color={primaryInk} />
+                      <Text style={[styles.ctaBtnTxt, { color: primaryInk }]}>
+                        {`Latihan Topik (${tp.questions.length} Soal)`}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                );
+              })}
+            </View>
+          )}
+        </View>
+      ) : null}
 
       {/* Modal Latihan Soal OSN Ekonomi */}
       <Modal
@@ -396,7 +570,7 @@ export default function OsnQuestionBankSection({
 
             <View style={{ flex: 1, minWidth: 0, alignItems: 'center' }}>
               <Text style={[styles.headerTitle, { color: theme.text }]} numberOfLines={1}>
-                {session?.level === 'all' ? 'OSN Ekonomi' : (session?.level || 'OSN Ekonomi')}
+                {session?.label || 'OSN Ekonomi'}
               </Text>
               {session && !session.finished ? (
                 <Text style={[styles.metaTxt, { color: theme.muted }]}>
@@ -431,7 +605,7 @@ export default function OsnQuestionBankSection({
               <View style={[styles.qCard, { backgroundColor: surfaceBg, borderColor: borderCol }]}>
                 <Text style={[styles.title, { color: theme.text }]}>Ringkasan Latihan OSN Ekonomi</Text>
                 <Text style={[styles.subtitle, { color: theme.textSecondary || theme.muted }]}>
-                  Progres latihan tersimpan otomatis ke akunmu secara terpisah dari paket kurikulum reguler.
+                  Hasil latihan tersimpan otomatis di akunmu.
                 </Text>
                 <View style={styles.summaryRow}>
                   <View style={[styles.summaryTile, { backgroundColor: subSurfaceBg, borderColor: borderCol }]}>
@@ -476,7 +650,6 @@ export default function OsnQuestionBankSection({
               </View>
             ) : activeQ ? (
               <View style={[styles.qCard, { backgroundColor: surfaceBg, borderColor: borderCol }]}>
-                {/* Lencana Atribusi Sumber Transparan */}
                 <View style={styles.pillRow}>
                   {(() => {
                     const lvCol = getLevelColors(activeQ.level, isDark);
@@ -501,11 +674,8 @@ export default function OsnQuestionBankSection({
                 </View>
 
                 <Text style={[styles.sourceSub, { color: theme.muted }]}>{activeQ.sourceName}</Text>
-
-                {/* Teks Soal Asli */}
                 <Text style={[styles.promptTxt, { color: theme.text }]}>{activeQ.prompt}</Text>
 
-                {/* Tabel Terstruktur jika ada */}
                 {activeQ.media && activeQ.media.type === 'table' ? (
                   <View style={{ gap: 6 }}>
                     {activeQ.media.title ? (
@@ -545,7 +715,6 @@ export default function OsnQuestionBankSection({
                   </View>
                 ) : null}
 
-                {/* Toggle Terjemahan ID (>= 48dp, otomatis reset tertutup saat pindah soal) */}
                 {activeQ.translationId ? (
                   <View style={{ gap: 8 }}>
                     <TouchableOpacity
@@ -590,7 +759,6 @@ export default function OsnQuestionBankSection({
                   </View>
                 ) : null}
 
-                {/* Pilihan Jawaban A-E */}
                 <View style={{ gap: 10 }}>
                   {(Array.isArray(activeQ.options) ? activeQ.options : []).map((opt, idx) => {
                     const isAnswer = idx === Number(activeQ.answerIndex);
@@ -643,7 +811,6 @@ export default function OsnQuestionBankSection({
                   })}
                 </View>
 
-                {/* Pembahasan Bahasa Indonesia */}
                 {activeAttempt ? (
                   <View
                     style={[
@@ -689,7 +856,6 @@ export default function OsnQuestionBankSection({
                   </View>
                 ) : null}
 
-                {/* Navigasi Sebelumnya / Berikutnya */}
                 <View style={styles.navRow}>
                   <TouchableOpacity
                     activeOpacity={0.85}
@@ -749,7 +915,6 @@ export default function OsnQuestionBankSection({
                   )}
                 </View>
 
-                {/* Strip Nomor Soal */}
                 <View style={{ gap: 8, marginTop: 4 }}>
                   <Text style={[styles.sectionKicker, { color: theme.muted }]}>
                     {`NAVIGASI SOAL (${session.questions.length})`}
@@ -812,6 +977,43 @@ const styles = StyleSheet.create({
     padding: spacing.base || 16,
     gap: 12,
   },
+  accHeaderTap: {
+    gap: 10,
+  },
+  accBody: {
+    borderTopWidth: 1,
+    paddingTop: 12,
+    gap: 12,
+  },
+  chevronCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  browseTabRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  browseTabBtn: {
+    flex: 1,
+    minHeight: MIN_TOUCH_TARGET,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  browseTabTxt: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    flexShrink: 1,
+  },
   pillRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -828,9 +1030,9 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   title: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: '900',
-    lineHeight: 24,
+    lineHeight: 23,
   },
   subtitle: {
     fontSize: 13,
@@ -851,27 +1053,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
-    flexWrap: 'wrap',
   },
   metaTxt: {
     fontSize: 12,
     fontWeight: '700',
-  },
-  filterRow: {
-    gap: 8,
-    paddingRight: 8,
-  },
-  filterChip: {
-    minHeight: MIN_TOUCH_TARGET,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    justifyContent: 'center',
-  },
-  filterChipTxt: {
-    fontSize: 13,
-    fontWeight: '800',
   },
   levelCard: {
     borderWidth: 1.5,
@@ -881,6 +1066,23 @@ const styles = StyleSheet.create({
   },
   levelTitle: {
     fontSize: 15,
+    fontWeight: '800',
+  },
+  subPkgBtn: {
+    minHeight: MIN_TOUCH_TARGET,
+    borderWidth: 1.5,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  subPkgTxt: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: 13,
     fontWeight: '800',
   },
   ctaBtn: {
@@ -896,6 +1098,7 @@ const styles = StyleSheet.create({
   ctaBtnTxt: {
     fontSize: 13.5,
     fontWeight: '800',
+    flexShrink: 1,
   },
   footerActionRow: {
     flexDirection: 'row',

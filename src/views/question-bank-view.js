@@ -136,8 +136,9 @@ EK.views = EK.views || {};
       openChapters: new Set(),
       ws: null, // Active workspace session state
       tryoutPickerOpen: false,
-      osnYearFilter: 'all', // 'all' | '2025' | '2024' | '2023'
-      osnSession: null, // { level, year, questions, index, showTranslation, finished }
+      osnCardOpen: false,
+      osnBrowseTab: 'level', // 'level' | 'topic'
+      osnSession: null, // { level, year, topic, label, questions, index, showTranslation, finished }
     };
 
     const escHtml = (val) => (typeof u.escapeHtml === 'function' ? u.escapeHtml(val) : u.esc(val));
@@ -203,25 +204,43 @@ EK.views = EK.views || {};
       });
       writeOsnProgress(prog);
     };
-    const getOsnFilteredQuestions = (level = 'all', year = 'all') => {
+    const OSN_TOPIC_ORDER = [
+      'Mikroekonomi Menengah',
+      'Makroekonomi & Kebijakan Moneter-Fiskal',
+      'Ekonomi Internasional & Kurs',
+      'Akuntansi & Analisis Keuangan',
+      'Literasi Keuangan, Pasar Modal & Risiko',
+      'Strategi & Peta Jalan OSN',
+    ];
+    const getOsnFilteredQuestions = ({ level = 'all', year = 'all', topic = 'all' } = {}) => {
       const osn = getOsnData();
       const all = osn && Array.isArray(osn.questions) ? osn.questions : [];
       return all.filter((q) => {
         if (level !== 'all' && q.level !== level) return false;
         if (year !== 'all' && String(q.year) !== String(year)) return false;
+        if (topic !== 'all' && String(q.topic || '') !== String(topic)) return false;
         return true;
       });
     };
-    const startOsnSession = (level = 'all', year = uiState.osnYearFilter || 'all') => {
+    const startOsnSession = ({ level = 'all', year = 'all', topic = 'all', label = '' } = {}) => {
       if (!isOsnEligible(getMyGrade())) return;
-      const list = getOsnFilteredQuestions(level, year);
+      const list = getOsnFilteredQuestions({ level, year, topic });
       if (!list.length) return;
       stopTimer();
       uiState.ws = null;
       uiState.tryoutPickerOpen = false;
+      const resolvedLabel = label || (
+        topic !== 'all'
+          ? topic
+          : level === 'all'
+            ? 'Semua Jenjang OSN'
+            : (year !== 'all' ? `${level} ${year}` : `Semua ${level}`)
+      );
       uiState.osnSession = {
         level,
         year: String(year || 'all'),
+        topic: String(topic || 'all'),
+        label: resolvedLabel,
         questions: list,
         index: 0,
         showTranslation: false,
@@ -237,6 +256,10 @@ EK.views = EK.views || {};
       if (lv === 'OSN-N') return 'osn-pill-gold';
       if (lv === 'OSN-P') return 'osn-pill-sky';
       return 'osn-pill-pine';
+    };
+    const formatOsnYearLabel = (levelCode, yearVal, qs) => {
+      const allFinal = Array.isArray(qs) && qs.length > 0 && qs.every((q) => /final/i.test(String(q.sourceName || '')));
+      return allFinal ? `${levelCode} Final ${yearVal}` : `${levelCode} ${yearVal}`;
     };
     const renderOsnMediaTable = (media) => {
       if (!media || media.type !== 'table') return '';
@@ -267,83 +290,150 @@ EK.views = EK.views || {};
       const doneAll = allQs.filter((q) => attempts[q.id]).length;
       const correctAll = allQs.filter((q) => attempts[q.id] && attempts[q.id].isCorrect).length;
       const pctAll = totalAll > 0 ? Math.round((doneAll / totalAll) * 100) : 0;
-
-      const years = Array.from(new Set(allQs.map((q) => Number(q.year)).filter(Boolean))).sort((a, b) => b - a);
-      const activeYear = uiState.osnYearFilter || 'all';
-      const filteredAllCount = getOsnFilteredQuestions('all', activeYear).length;
+      const isOpen = Boolean(uiState.osnCardOpen);
+      const activeBrowseTab = uiState.osnBrowseTab === 'topic' ? 'topic' : 'level';
 
       const levelsMeta = [
-        { code: 'OSN-K', label: 'OSN-K (Kabupaten/Kota)', yearsRange: '2024-2025', pillClass: 'osn-pill-pine' },
-        { code: 'OSN-P', label: 'OSN-P (Provinsi)', yearsRange: '2023-2025', pillClass: 'osn-pill-sky' },
-        { code: 'OSN-N', label: 'OSN-N (Nasional)', yearsRange: '2024-2025', pillClass: 'osn-pill-gold' },
+        { code: 'OSN-K', label: 'OSN-K · Kabupaten/Kota', pillClass: 'osn-pill-pine' },
+        { code: 'OSN-P', label: 'OSN-P · Provinsi', pillClass: 'osn-pill-sky' },
+        { code: 'OSN-N', label: 'OSN-N · Nasional', pillClass: 'osn-pill-gold' },
       ];
 
+      // Bangun daftar topik dinamis (HANYA topik dengan count > 0)
+      const topicBucket = new Map();
+      allQs.forEach((q) => {
+        const tp = String(q.topic || '').trim();
+        if (!tp) return;
+        if (!topicBucket.has(tp)) topicBucket.set(tp, []);
+        topicBucket.get(tp).push(q);
+      });
+      const topicGroups = Array.from(topicBucket.entries())
+        .filter(([, qs]) => qs.length > 0)
+        .sort((a, b) => {
+          const ia = OSN_TOPIC_ORDER.indexOf(a[0]);
+          const ib = OSN_TOPIC_ORDER.indexOf(b[0]);
+          if (ia !== -1 && ib !== -1) return ia - ib;
+          if (ia !== -1) return -1;
+          if (ib !== -1) return 1;
+          return b[1].length - a[1].length;
+        });
+
+      let bodyHtml = '';
+      if (isOpen) {
+        if (activeBrowseTab === 'level') {
+          bodyHtml = `
+            <div class="osn-level-grid" role="tabpanel" aria-label="Pilih latihan per jenjang dan tahun">
+              ${levelsMeta.map((lv) => {
+                const lvQs = allQs.filter((q) => q.level === lv.code);
+                if (!lvQs.length) return '';
+                const lvDone = lvQs.filter((q) => attempts[q.id]).length;
+                const lvCorrect = lvQs.filter((q) => attempts[q.id] && attempts[q.id].isCorrect).length;
+                const lvPct = Math.round((lvDone / lvQs.length) * 100);
+                const yearsInLevel = Array.from(new Set(lvQs.map((q) => Number(q.year)).filter(Boolean))).sort((a, b) => b - a);
+                return `
+                  <article class="osn-level-card" data-osn-level-card="${escHtml(lv.code)}">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                      <span class="osn-pill ${lv.pillClass}">${escHtml(lv.code)}</span>
+                      <span class="t-xs fw-8 c-muted tabular">${lvQs.length} Soal</span>
+                    </div>
+                    <div>
+                      <h3 class="h-card c-ink" style="font-size:15.5px">${escHtml(lv.label)}</h3>
+                      <p class="t-xs fw-6 c-muted mt-1">Progres: ${lvDone}/${lvQs.length} selesai${lvDone > 0 ? ` · ${lvCorrect} benar` : ''}</p>
+                    </div>
+                    <div class="osn-prog-track"><span class="osn-prog-fill" style="width:${lvPct}%"></span></div>
+                    <div class="osn-subpkg-list">
+                      ${yearsInLevel.map((yr) => {
+                        const subQs = lvQs.filter((q) => Number(q.year) === yr);
+                        if (!subQs.length) return '';
+                        const subDone = subQs.filter((q) => attempts[q.id]).length;
+                        const subLabel = formatOsnYearLabel(lv.code, yr, subQs);
+                        return `
+                          <button type="button" class="osn-subpkg-btn" data-osn-start-level="${escHtml(lv.code)}" data-osn-start-year="${yr}" data-osn-start-label="${escHtml(subLabel)}">
+                            <span>${escHtml(subLabel)} (${subQs.length} Soal)</span>
+                            <span class="osn-subpkg-meta tabular">${subDone}/${subQs.length}</span>
+                          </button>`;
+                      }).join('')}
+                      <button type="button" class="osn-btn osn-btn-primary osn-btn-sm mt-1" data-osn-start-level="${escHtml(lv.code)}" data-osn-start-year="all" data-osn-start-label="Semua ${escHtml(lv.code)}">
+                        <i data-lucide="play-circle"></i><span>Semua ${escHtml(lv.code)} (${lvQs.length} Soal)</span>
+                      </button>
+                    </div>
+                  </article>`;
+              }).join('')}
+            </div>
+            <div class="flex items-center justify-between flex-wrap gap-3 mt-4">
+              <button type="button" class="osn-btn osn-btn-primary" data-osn-start-level="all" data-osn-start-year="all" data-osn-start-label="Latihan Campuran Semua Jenjang">
+                <i data-lucide="layers"></i><span>Latihan Campuran Semua Jenjang (${totalAll} Soal)</span>
+              </button>
+              ${doneAll > 0 ? `
+                <button type="button" class="osn-btn osn-btn-sm" data-osn-reset-all>
+                  <i data-lucide="rotate-ccw"></i><span>Reset Progres OSN</span>
+                </button>` : ''}
+            </div>`;
+        } else {
+          bodyHtml = `
+            <div class="osn-topic-grid" role="tabpanel" aria-label="Pilih latihan per topik silabus">
+              ${topicGroups.map(([topicName, tQs]) => {
+                const tDone = tQs.filter((q) => attempts[q.id]).length;
+                const tCorrect = tQs.filter((q) => attempts[q.id] && attempts[q.id].isCorrect).length;
+                const tPct = Math.round((tDone / tQs.length) * 100);
+                return `
+                  <article class="osn-topic-card" data-osn-topic-card="${escHtml(topicName)}">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                      <span class="osn-pill osn-pill-sky">Topik Silabus</span>
+                      <span class="t-xs fw-8 c-muted tabular">${tQs.length} Soal</span>
+                    </div>
+                    <h3 class="h-card c-ink" style="font-size:15px">${escHtml(topicName)}</h3>
+                    <p class="t-xs fw-6 c-muted">Progres: ${tDone}/${tQs.length} selesai${tDone > 0 ? ` · ${tCorrect} benar` : ''}</p>
+                    <div class="osn-prog-track"><span class="osn-prog-fill" style="width:${tPct}%"></span></div>
+                    <button type="button" class="osn-btn osn-btn-primary osn-btn-sm mt-auto" data-osn-start-topic="${escHtml(topicName)}">
+                      <i data-lucide="play-circle"></i><span>Latihan Topik (${tQs.length} Soal)</span>
+                    </button>
+                  </article>`;
+              }).join('')}
+            </div>`;
+        }
+      }
+
       return `
-        <section id="osnBankCard" data-osn-bank-card="true" class="osn-shell" aria-labelledby="osnBankHeading">
-          <div class="osn-header">
-            <div class="osn-head-copy">
-              <div class="osn-pill-row">
-                <span class="osn-pill osn-pill-gold">PAKET OLIMPIADE</span>
-                <span class="osn-pill osn-pill-pine">100% Naskah Resmi Puspresnas</span>
-                <span class="osn-pill osn-pill-sky tabular" data-osn-overall-progress>Progres ${doneAll}/${totalAll} (${pctAll}%)</span>
-                <span class="osn-pill osn-pill-slate">Khusus Kelas 10 &amp; 11</span>
-              </div>
-              <h2 id="osnBankHeading" class="osn-title">PAKET OLIMPIADE: OSN EKONOMI (OSN-K · OSN-P · OSN-N)</h2>
-              <p class="osn-sub">Latihan ${totalAll} soal pilihan ganda asli naskah resmi Puspresnas dengan atribusi nomor soal, toggle terjemahan Bahasa Indonesia, serta pembahasan matematis terverifikasi. Progres tersimpan terpisah per akun dan tidak mengubah progres kurikulum reguler.</p>
-              <div class="mt-3">
-                <div class="osn-prog-track"><span class="osn-prog-fill" style="width:${pctAll}%"></span></div>
-                <div class="flex items-center justify-between flex-wrap gap-2 mt-1 t-xs fw-7 c-muted">
-                  <span>Terjawab: ${doneAll} dari ${totalAll} soal</span>
-                  <span>Benar: ${correctAll}${doneAll > 0 ? ` (${Math.round((correctAll / doneAll) * 100)}%)` : ''}</span>
+        <section id="osnBankCard" data-osn-bank-card="true" class="osn-shell mt-4" aria-labelledby="osnBankHeading">
+          <button type="button" class="osn-pkg-toggle-head" data-osn-toggle-card aria-expanded="${isOpen ? 'true' : 'false'}">
+            <div class="flex items-start justify-between gap-3 flex-wrap w-full">
+              <div class="osn-head-copy">
+                <div class="osn-pill-row">
+                  <span class="osn-pill osn-pill-gold">OSN-HOTS</span>
+                  <span class="osn-pill osn-pill-pine">${totalAll} SOAL ASLI</span>
+                  <span class="osn-pill osn-pill-sky tabular" data-osn-overall-progress>Pengerjaan Soal: ${doneAll}/${totalAll}</span>
+                  <span class="osn-pill osn-pill-slate">Khusus Kelas 10 &amp; 11</span>
                 </div>
+                <h2 id="osnBankHeading" class="osn-title">PAKET OLIMPIADE: OSN EKONOMI (OSN-K · OSN-P · OSN-N)</h2>
+                <p class="osn-sub">${totalAll} soal asli naskah resmi Puspresnas (OSN-K, OSN-P, dan OSN-N) lengkap dengan terjemahan Indonesia dan pembahasan matematis.</p>
+              </div>
+              <span class="osn-btn osn-btn-sm ${isOpen ? '' : 'osn-btn-primary'}" aria-hidden="true">
+                <span>${isOpen ? 'Tutup' : 'Buka Paket OSN'}</span>
+                <i data-lucide="${isOpen ? 'chevron-up' : 'chevron-down'}"></i>
+              </span>
+            </div>
+            <div class="w-full">
+              <div class="osn-prog-track"><span class="osn-prog-fill" style="width:${pctAll}%"></span></div>
+              <div class="flex items-center justify-between flex-wrap gap-2 mt-1 t-xs fw-7 c-muted">
+                <span>Progres keseluruhan: ${pctAll}% (${doneAll}/${totalAll} soal)</span>
+                <span>Benar: ${correctAll}${doneAll > 0 ? ` (${Math.round((correctAll / doneAll) * 100)}%)` : ''}</span>
               </div>
             </div>
-          </div>
+          </button>
 
-          <div class="osn-subtabs" role="group" aria-label="Filter tahun naskah OSN">
-            <span class="t-xs fw-9 c-muted uppercase" style="align-self:center;margin-right:4px">Filter Tahun:</span>
-            <button type="button" class="osn-btn osn-btn-sm ${activeYear === 'all' ? 'osn-btn-primary' : ''}" data-osn-year="all" aria-pressed="${activeYear === 'all' ? 'true' : 'false'}">Semua Tahun (${totalAll})</button>
-            ${years.map((yr) => {
-              const yrCnt = allQs.filter((q) => Number(q.year) === yr).length;
-              const isAct = String(activeYear) === String(yr);
-              return `<button type="button" class="osn-btn osn-btn-sm ${isAct ? 'osn-btn-primary' : ''}" data-osn-year="${yr}" aria-pressed="${isAct ? 'true' : 'false'}">${yr} (${yrCnt})</button>`;
-            }).join('')}
-          </div>
-
-          <div class="osn-level-grid">
-            ${levelsMeta.map((lv) => {
-              const lvAll = allQs.filter((q) => q.level === lv.code);
-              const lvFiltered = getOsnFilteredQuestions(lv.code, activeYear);
-              const lvDone = lvAll.filter((q) => attempts[q.id]).length;
-              const lvCorrect = lvAll.filter((q) => attempts[q.id] && attempts[q.id].isCorrect).length;
-              const lvPct = lvAll.length > 0 ? Math.round((lvDone / lvAll.length) * 100) : 0;
-              return `
-                <article class="osn-level-card" data-osn-level-card="${escHtml(lv.code)}">
-                  <div class="flex items-center justify-between gap-2 flex-wrap">
-                    <span class="osn-pill ${lv.pillClass}">${escHtml(lv.code)}</span>
-                    <span class="t-xs fw-8 c-muted tabular">${lvAll.length} soal (${escHtml(lv.yearsRange)})</span>
-                  </div>
-                  <div>
-                    <h3 class="h-card c-ink" style="font-size:15.5px">${escHtml(lv.label)}</h3>
-                    <p class="t-xs fw-6 c-muted mt-1">Progres: ${lvDone}/${lvAll.length} selesai${lvDone > 0 ? ` · ${lvCorrect} benar` : ''}</p>
-                  </div>
-                  <div class="osn-prog-track"><span class="osn-prog-fill" style="width:${lvPct}%"></span></div>
-                  <button type="button" class="osn-btn osn-btn-primary osn-btn-sm mt-auto" data-osn-start-level="${escHtml(lv.code)}" ${lvFiltered.length === 0 ? 'disabled' : ''}>
-                    <i data-lucide="play-circle"></i><span>${lvFiltered.length > 0 ? `Latihan ${escHtml(lv.code)} (${lvFiltered.length} Soal)` : `0 Soal di Tahun ${escHtml(String(activeYear))}`}</span>
-                  </button>
-                </article>`;
-            }).join('')}
-          </div>
-
-          <div class="flex items-center justify-between flex-wrap gap-3 mt-4">
-            <button type="button" class="osn-btn osn-btn-gold" data-osn-start-level="all" ${filteredAllCount === 0 ? 'disabled' : ''}>
-              <i data-lucide="layers"></i><span>Latihan Gabungan Semua Jenjang (${filteredAllCount} Soal)</span>
-            </button>
-            ${doneAll > 0 ? `
-              <button type="button" class="osn-btn osn-btn-sm" data-osn-reset-all>
-                <i data-lucide="rotate-ccw"></i><span>Reset Progres OSN</span>
-              </button>` : ''}
-          </div>
+          ${isOpen ? `
+            <div class="pt-3 mt-3" style="border-top:1px solid var(--line, #E2E8F0)" data-osn-card-body="true">
+              <div class="osn-subtabs" role="tablist" aria-label="Mode pilih latihan OSN">
+                <button type="button" role="tab" aria-selected="${activeBrowseTab === 'level' ? 'true' : 'false'}" class="osn-subtab-btn ${activeBrowseTab === 'level' ? 'is-active' : ''}" data-osn-browse-tab="level">
+                  <i data-lucide="award"></i><span>Per Jenjang &amp; Tahun</span>
+                </button>
+                <button type="button" role="tab" aria-selected="${activeBrowseTab === 'topic' ? 'true' : 'false'}" class="osn-subtab-btn ${activeBrowseTab === 'topic' ? 'is-active' : ''}" data-osn-browse-tab="topic">
+                  <i data-lucide="book-marked"></i><span>Per Topik Silabus (${topicGroups.length})</span>
+                </button>
+              </div>
+              ${bodyHtml}
+            </div>` : ''}
         </section>`;
     };
     const renderOsnWorkspace = (myGrade) => {
@@ -364,8 +454,7 @@ EK.views = EK.views || {};
       const sessionCorrect = sess.questions.filter((item) => attempts[item.id] && attempts[item.id].isCorrect).length;
       const sessionWrong = sessionAnswered - sessionCorrect;
       const sessionPct = total > 0 ? Math.round((sessionCorrect / total) * 100) : 0;
-      const levelTitle = sess.level === 'all' ? 'Semua Jenjang OSN' : sess.level;
-      const yearLabel = sess.year === 'all' ? 'Semua Tahun' : `Tahun ${sess.year}`;
+      const sessionBadge = sess.label || (sess.level === 'all' ? 'Semua Jenjang OSN' : sess.level);
 
       if (sess.finished) {
         return `
@@ -375,11 +464,11 @@ EK.views = EK.views || {};
                 <button type="button" class="osn-btn osn-btn-sm" data-osn-exit>
                   <i data-lucide="arrow-left"></i><span>Kembali ke Bank Soal</span>
                 </button>
-                <span class="osn-pill ${osnLevelPillClass(sess.level)}">${escHtml(levelTitle)} · ${escHtml(yearLabel)}</span>
+                <span class="osn-pill ${osnLevelPillClass(sess.level)}">${escHtml(sessionBadge)}</span>
               </div>
               <div class="mt-4">
                 <h2 class="osn-title">Ringkasan Latihan OSN Ekonomi</h2>
-                <p class="osn-sub">Hasil pengerjaan tersimpan otomatis ke akunmu di penyimpanan progres OSN terpisah.</p>
+                <p class="osn-sub">Hasil latihan tersimpan otomatis di akunmu.</p>
               </div>
               <div class="osn-summary-grid mt-4">
                 <div class="osn-summary-tile">
@@ -422,7 +511,7 @@ EK.views = EK.views || {};
                 <i data-lucide="arrow-left"></i><span>Kembali ke Bank Soal</span>
               </button>
               <div class="osn-pill-row">
-                <span class="osn-pill ${osnLevelPillClass(sess.level)}">${escHtml(levelTitle)} · ${escHtml(yearLabel)}</span>
+                <span class="osn-pill ${osnLevelPillClass(sess.level)}">${escHtml(sessionBadge)}</span>
                 <span class="osn-pill osn-pill-slate tabular">Soal ${safeIdx + 1} / ${total}</span>
                 <span class="osn-pill osn-pill-pine tabular">Benar ${sessionCorrect}/${sessionAnswered}</span>
               </div>
@@ -3362,6 +3451,11 @@ EK.views = EK.views || {};
 
       const g = computeGlobalStats();
       const gradeBadgeLabel = t(`qb.gradeBadge${myGrade}`);
+      const dynamicPageTitle = Number(myGrade) === 12
+        ? 'Bank Soal HOTS & TKA Ekonomi'
+        : 'Bank Soal HOTS & OSN Ekonomi';
+      const topbarTitleEl = typeof document !== 'undefined' && document.getElementById ? document.getElementById('pageTitle') : null;
+      if (topbarTitleEl) topbarTitleEl.textContent = dynamicPageTitle;
       root.innerHTML = `
         <div class="qb-page view-enter">
           <!-- Header & Dropdown Filter Paket Khusus Kelas Aktif -->
@@ -3372,7 +3466,7 @@ EK.views = EK.views || {};
                 <span class="badge badge-slate tabular" data-qb-attempted-pill>${u.esc(t('qb.attemptedStat', { done: g.attempted, total: g.total }))}</span>
                 <span class="badge t-indigo tabular" data-qb-unified-mastery>${u.esc(t('qb.masteryStat', { pct: g.masteryPct }))} · ${g.attempted > 0 ? u.esc(t('qb.accuracyStat', { acc: g.acc })) : u.esc(t('qb.correctStat', { done: g.correct, total: g.total }))}</span>
               </div>
-              <h1 class="qb-page-title mt-2">${u.esc(t('qb.heroTitle', { grade: myGrade }))}</h1>
+              <h1 class="qb-page-title mt-2" data-qb-dynamic-title="true">${u.esc(dynamicPageTitle)}</h1>
               <p class="t-sm fw-6 c-muted">${u.esc(t('qb.heroSubtitle', { grade: myGrade }))}</p>
             </div>
             <div class="qb-filter-box">
@@ -3420,8 +3514,8 @@ EK.views = EK.views || {};
 
           ${renderQuickHub()}
           ${renderTryoutModal()}
-          ${uiState.screen === 'list' ? renderOsnBankCard(myGrade) : ''}
           ${uiState.screen === 'recap' ? renderRecapView() : renderPackageAccordion()}
+          ${uiState.screen === 'list' ? renderOsnBankCard(myGrade) : ''}
         </div>
       `;
 
@@ -3572,9 +3666,15 @@ EK.views = EK.views || {};
         render();
       });
 
-      u.$$('[data-osn-year]', root).forEach((b) =>
+      u.$('[data-osn-toggle-card]', root)?.addEventListener('click', () => {
+        uiState.osnCardOpen = !uiState.osnCardOpen;
+        render();
+      });
+
+      u.$$('[data-osn-browse-tab]', root).forEach((b) =>
         b.addEventListener('click', () => {
-          uiState.osnYearFilter = b.getAttribute('data-osn-year') || 'all';
+          const nextTab = b.getAttribute('data-osn-browse-tab') || 'level';
+          uiState.osnBrowseTab = nextTab === 'topic' ? 'topic' : 'level';
           render();
         })
       );
@@ -3582,7 +3682,16 @@ EK.views = EK.views || {};
       u.$$('[data-osn-start-level]', root).forEach((b) =>
         b.addEventListener('click', () => {
           const lv = b.getAttribute('data-osn-start-level') || 'all';
-          startOsnSession(lv, uiState.osnYearFilter || 'all');
+          const yr = b.getAttribute('data-osn-start-year') || 'all';
+          const lbl = b.getAttribute('data-osn-start-label') || '';
+          startOsnSession({ level: lv, year: yr, topic: 'all', label: lbl });
+        })
+      );
+
+      u.$$('[data-osn-start-topic]', root).forEach((b) =>
+        b.addEventListener('click', () => {
+          const tp = b.getAttribute('data-osn-start-topic') || 'all';
+          startOsnSession({ level: 'all', year: 'all', topic: tp, label: tp });
         })
       );
 
@@ -3622,7 +3731,8 @@ EK.views = EK.views || {};
       uiState.screen = 'list';
       uiState.ws = null;
       uiState.osnSession = null;
-      uiState.osnYearFilter = 'all';
+      uiState.osnCardOpen = false;
+      uiState.osnBrowseTab = 'level';
       uiState.filter = 'all';
       uiState.sourceFilter = 'all';
       uiState.recapPackageCode = null;
@@ -3651,6 +3761,7 @@ EK.views = EK.views || {};
 
     if (EK.openOsnBankRequested) {
       EK.openOsnBankRequested = false;
+      uiState.osnCardOpen = true;
       render();
       const osnEl = u.$('#osnBankCard', root);
       if (osnEl && typeof osnEl.scrollIntoView === 'function') {

@@ -41,8 +41,8 @@ function hasDirectMountainTrailIntent(params) {
 }
 
 const GRADE_PHASE_LABEL = {
-  10: 'Fase E · Mikroekonomi',
-  11: 'Fase F1 · Makroekonomi',
+  10: 'Fase E · Mikroekonomi & OSN',
+  11: 'Fase F1 · Makroekonomi & OSN',
   12: 'Fase F2 · Akuntansi & TKA',
 };
 
@@ -205,8 +205,18 @@ export default function StudyHubScreen({ navigation, route }) {
             <View style={[styles.headerInner, headerCenterStyle]}>
               <View style={styles.headerTopRow}>
                 <View style={styles.titleCol}>
-                  <T style={[typography.h1, { color: theme.text }]} numberOfLines={1}>
-                    Belajar
+                  <T
+                    noTranslate={activeSegment === 'hots'}
+                    style={[typography.h1, { color: theme.text }]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.78}
+                  >
+                    {activeSegment === 'hots'
+                      ? (Number(userGrade) === 12
+                        ? 'Bank Soal HOTS & TKA Ekonomi'
+                        : 'Bank Soal HOTS & OSN Ekonomi')
+                      : 'Belajar'}
                   </T>
                   <T
                     noTranslate

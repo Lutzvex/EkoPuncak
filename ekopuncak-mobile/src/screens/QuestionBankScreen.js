@@ -2570,11 +2570,11 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
                 style={[typography.label, typography.tabularNums, { color: theme.text, fontWeight: '800', fontSize: 12.5 }]}
                 numberOfLines={1}
                 adjustsFontSizeToFit
-                minimumFontScale={0.86}
+                minimumFontScale={0.82}
               >
-                {filteredPackages.length > 1
-                  ? `Kelas ${activeGrade} · ${filteredPackages.length} Paket`
-                  : `Kelas ${activeGrade}`}
+                {Number(activeGrade) === 12
+                  ? 'Bank Soal HOTS & TKA Ekonomi'
+                  : 'Bank Soal HOTS & OSN Ekonomi'}
               </Text>
               <Text
                 style={[typography.caption, typography.tabularNums, { color: theme.muted, fontWeight: '600', fontSize: 11 }]}
@@ -2582,7 +2582,7 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
                 adjustsFontSizeToFit
                 minimumFontScale={0.84}
               >
-                {`${globalStats.attempted}/${globalStats.total} selesai · ${globalStats.acc}%`}
+                {`Kelas ${activeGrade} · ${globalStats.attempted}/${globalStats.total} selesai · ${globalStats.acc}%`}
               </Text>
             </View>
 
@@ -2695,15 +2695,6 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
             </View>
           </View>
         </View>
-
-        {screenMode === 'list' ? (
-          <OsnQuestionBankSection
-            grade={activeGrade}
-            uid={state?.user?.id || ''}
-            theme={theme}
-            isDark={isDark}
-          />
-        ) : null}
 
         {screenMode === 'recap' ? (
           <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
@@ -3043,6 +3034,15 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
             })}
           </View>
         )}
+
+        {screenMode === 'list' ? (
+          <OsnQuestionBankSection
+            grade={activeGrade}
+            uid={state?.user?.id || ''}
+            theme={theme}
+            isDark={isDark}
+          />
+        ) : null}
       </ScrollView>
 
       {/* Bottom Sheet Filter Lengkap (flexWrap: 'wrap'; centered 540dp dialog on Tablet) */}

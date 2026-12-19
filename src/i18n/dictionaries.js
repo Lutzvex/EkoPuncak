@@ -44,6 +44,7 @@ window.EK = window.EkoPuncak;
     "route.mountain.title": "Naik Gunung — Peta Pos Ekonomi",
     "route.mountain.crumb": "Jalur Pendakian Ekonomi · Kuis 5 Opsi (A–E)",
     "route.questionBank.title": "Bank Soal HOTS & TKA Ekonomi",
+    "route.questionBank.titleOsn": "Bank Soal HOTS & OSN Ekonomi",
     "route.questionBank.crumb": "Latihan Sub-Bab · Simulasi Ujian · Pembahasan Lengkap",
     "route.tutor.title": "EkoTutor AI — Pembimbing Pribadi",
     "route.tutor.crumb": "Tanya Konsep, Rumus & Pengecek Hitungan Otomatis",

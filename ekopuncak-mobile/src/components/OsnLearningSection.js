@@ -28,6 +28,15 @@ const SUBTABS = [
 ];
 
 const VIDEO_LEVELS = ['all', 'OSN-K', 'OSN-P', 'OSN-N'];
+const VIDEO_PAGE_SIZE = 6;
+const TOPIC_SHORT_LABELS = {
+  'Mikroekonomi Menengah': 'Mikroekonomi',
+  'Makroekonomi & Kebijakan Moneter-Fiskal': 'Makro & Moneter',
+  'Ekonomi Internasional & Kurs': 'Ekonomi Internasional',
+  'Akuntansi & Analisis Keuangan': 'Akuntansi & Keuangan',
+  'Literasi Keuangan, Pasar Modal & Risiko': 'Literasi Keuangan',
+  'Strategi & Peta Jalan OSN': 'Strategi OSN',
+};
 
 function getLevelColors(level, isDark) {
   if (level === 'OSN-N') {
@@ -55,6 +64,8 @@ export default function OsnLearningSection({
 
   const [subTab, setSubTab] = useState('syllabus');
   const [videoLevel, setVideoLevel] = useState('all');
+  const [videoTopic, setVideoTopic] = useState('all');
+  const [videoLimit, setVideoLimit] = useState(VIDEO_PAGE_SIZE);
   const [openModuleIds, setOpenModuleIds] = useState(() => ({ 'osn-mod-1': true }));
   const [openCaseIds, setOpenCaseIds] = useState({});
 
@@ -62,6 +73,8 @@ export default function OsnLearningSection({
     if (!isEligible) {
       setSubTab('syllabus');
       setVideoLevel('all');
+      setVideoTopic('all');
+      setVideoLimit(VIDEO_PAGE_SIZE);
       setOpenModuleIds({ 'osn-mod-1': true });
       setOpenCaseIds({});
     }
@@ -75,10 +88,42 @@ export default function OsnLearningSection({
     );
   }, []);
 
-  const filteredVideos = useMemo(() => {
+  const levelVideos = useMemo(() => {
     if (videoLevel === 'all') return OSN_VIDEOS;
     return OSN_VIDEOS.filter((v) => v.level === videoLevel);
   }, [videoLevel]);
+
+  const availableTopics = useMemo(() => {
+    const counts = new Map();
+    levelVideos.forEach((v) => {
+      const tp = String(v.topic || '').trim();
+      if (!tp) return;
+      counts.set(tp, (counts.get(tp) || 0) + 1);
+    });
+    return Array.from(counts.entries())
+      .filter(([, count]) => count > 0)
+      .map(([name, count]) => ({
+        name,
+        shortLabel: TOPIC_SHORT_LABELS[name] || name,
+        count,
+      }));
+  }, [levelVideos]);
+
+  const activeTopic = useMemo(() => {
+    if (videoTopic === 'all') return 'all';
+    return availableTopics.some((t) => t.name === videoTopic) ? videoTopic : 'all';
+  }, [availableTopics, videoTopic]);
+
+  const filteredVideos = useMemo(() => {
+    if (activeTopic === 'all') return levelVideos;
+    return levelVideos.filter((v) => v.topic === activeTopic);
+  }, [levelVideos, activeTopic]);
+
+  const visibleVideos = useMemo(() => {
+    return filteredVideos.slice(0, videoLimit);
+  }, [filteredVideos, videoLimit]);
+
+  const remainingVideos = Math.max(0, filteredVideos.length - visibleVideos.length);
 
   const levelVideoCounts = useMemo(() => ({
     all: OSN_VIDEOS.length,
@@ -152,7 +197,7 @@ export default function OsnLearningSection({
           Jalur OSN Ekonomi (OSN-K · OSN-P · OSN-N)
         </Text>
         <Text style={[styles.subtitle, { color: theme.textSecondary || theme.muted }]}>
-          Materi olimpiade terstruktur, video pembahasan terverifikasi, dan studi kasus esai resmi OSN-N yang terpisah dari kurikulum reguler.
+          {`Materi silabus Puspresnas, ${OSN_VIDEOS.length} video pembahasan terpilih, dan studi kasus esai resmi OSN-N.`}
         </Text>
 
         {typeof onPressOpenBank === 'function' ? (
@@ -355,7 +400,7 @@ export default function OsnLearningSection({
         </View>
       ) : null}
 
-      {/* Panel 2: 15 Video Pembahasan OSN Terverifikasi */}
+      {/* Panel 2: Video Pembahasan OSN Terverifikasi */}
       {subTab === 'videos' ? (
         <View style={styles.panelStack}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
@@ -369,6 +414,8 @@ export default function OsnLearningSection({
                   onPress={() => {
                     triggerHaptic('selection');
                     setVideoLevel(lv);
+                    setVideoTopic('all');
+                    setVideoLimit(VIDEO_PAGE_SIZE);
                   }}
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
@@ -386,7 +433,60 @@ export default function OsnLearningSection({
             })}
           </ScrollView>
 
-          {filteredVideos.map((v) => {
+          {availableTopics.length > 1 ? (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => {
+                  triggerHaptic('selection');
+                  setVideoTopic('all');
+                  setVideoLimit(VIDEO_PAGE_SIZE);
+                }}
+                accessibilityRole="button"
+                accessibilityState={{ selected: activeTopic === 'all' }}
+                style={[
+                  styles.topicChip,
+                  {
+                    backgroundColor: activeTopic === 'all' ? skyPill.bg : subSurfaceBg,
+                    borderColor: activeTopic === 'all' ? skyPill.border : borderCol,
+                  },
+                ]}
+              >
+                <Text style={[styles.topicChipTxt, { color: activeTopic === 'all' ? skyPill.text : theme.text }]}>
+                  {`Semua Topik (${levelVideos.length})`}
+                </Text>
+              </TouchableOpacity>
+              {availableTopics.map((tp) => {
+                const act = activeTopic === tp.name;
+                return (
+                  <TouchableOpacity
+                    key={tp.name}
+                    activeOpacity={0.85}
+                    onPress={() => {
+                      triggerHaptic('selection');
+                      setVideoTopic(tp.name);
+                      setVideoLimit(VIDEO_PAGE_SIZE);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: act }}
+                    style={[
+                      styles.topicChip,
+                      {
+                        backgroundColor: act ? skyPill.bg : subSurfaceBg,
+                        borderColor: act ? skyPill.border : borderCol,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.topicChipTxt, { color: act ? skyPill.text : theme.text }]}>
+                      {`${tp.shortLabel} (${tp.count})`}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          ) : null}
+
+          {visibleVideos.map((v) => {
             const lvCol = getLevelColors(v.level, isDark);
             return (
               <View
@@ -409,7 +509,9 @@ export default function OsnLearningSection({
                       <Text style={[styles.pillTxt, { color: lvCol.text }]}>{v.level}</Text>
                     </View>
                     <View style={[styles.pill, { backgroundColor: surfaceBg, borderColor: borderCol }]}>
-                      <Text style={[styles.pillTxt, { color: theme.textSecondary || theme.muted }]}>{v.topic}</Text>
+                      <Text style={[styles.pillTxt, { color: theme.textSecondary || theme.muted }]}>
+                        {TOPIC_SHORT_LABELS[v.topic] || v.topic}
+                      </Text>
                     </View>
                   </View>
                   <Text style={[styles.cardTitle, { color: theme.text }]}>{v.title}</Text>
@@ -431,6 +533,40 @@ export default function OsnLearningSection({
               </View>
             );
           })}
+
+          {filteredVideos.length > VIDEO_PAGE_SIZE ? (
+            remainingVideos > 0 ? (
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => {
+                  triggerHaptic('selection');
+                  setVideoLimit((prev) => prev + VIDEO_PAGE_SIZE);
+                }}
+                accessibilityRole="button"
+                style={[styles.toggleBtn, { backgroundColor: skyPill.bg, borderColor: skyPill.border }]}
+              >
+                <Ionicons name="chevron-down" size={18} color={skyPill.text} />
+                <Text style={[styles.toggleBtnTxt, { color: skyPill.text }]}>
+                  {`Tampilkan Lebih Banyak (sisa ${remainingVideos} video)`}
+                </Text>
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => {
+                  triggerHaptic('selection');
+                  setVideoLimit(VIDEO_PAGE_SIZE);
+                }}
+                accessibilityRole="button"
+                style={[styles.toggleBtn, { backgroundColor: subSurfaceBg, borderColor: borderCol }]}
+              >
+                <Ionicons name="chevron-up" size={18} color={theme.text} />
+                <Text style={[styles.toggleBtnTxt, { color: theme.text }]}>
+                  Tampilkan Lebih Sedikit
+                </Text>
+              </TouchableOpacity>
+            )
+          ) : null}
         </View>
       ) : null}
 
@@ -687,6 +823,18 @@ const styles = StyleSheet.create({
   },
   filterChipTxt: {
     fontSize: 13,
+    fontWeight: '800',
+  },
+  topicChip: {
+    minHeight: MIN_TOUCH_TARGET,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    justifyContent: 'center',
+  },
+  topicChipTxt: {
+    fontSize: 12.5,
     fontWeight: '800',
   },
   videoCard: {

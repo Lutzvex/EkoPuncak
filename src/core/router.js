@@ -135,6 +135,64 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     }
   }
 
+  const ROUTE_I18N_MAP = {
+    dashboard: ['route.dashboard.title', 'route.dashboard.crumb'],
+    learning: ['route.learning.title', 'route.learning.crumb'],
+    mountain: ['route.mountain.title', 'route.mountain.crumb'],
+    'question-bank': ['route.questionBank.title', 'route.questionBank.crumb'],
+    tutor: ['route.tutor.title', 'route.tutor.crumb'],
+    room: ['route.room.title', 'route.room.crumb'],
+    leaderboard: ['route.leaderboard.title', 'route.leaderboard.crumb'],
+    settings: ['route.settings.title', 'route.settings.crumb'],
+    'teacher-dashboard': ['route.teacherDash.title', 'route.teacherDash.crumb'],
+    'teacher-classes': ['route.teacherClasses.title', 'route.teacherClasses.crumb'],
+    'teacher-assignments': ['route.teacherAssignments.title', 'route.teacherAssignments.crumb'],
+    'teacher-tutor': ['route.teacherTutor.title', 'route.teacherTutor.crumb'],
+    'teacher-grades': ['route.teacherGrades.title', 'route.teacherGrades.crumb'],
+    'teacher-announcements': ['route.teacherAnnouncements.title', 'route.teacherAnnouncements.crumb'],
+    'teacher-profile': ['route.teacherProfile.title', 'route.teacherProfile.crumb'],
+  };
+
+  function getActiveStudentGrade() {
+    if (store && typeof store.userGrade === 'function') return Number(store.userGrade()) || 11;
+    const s = store && typeof store.get === 'function' ? store.get() : null;
+    return Number(s && ((s.user && s.user.kelas) || s.grade)) || 11;
+  }
+
+  function getDynamicRouteTitle(key, gradeOverride = null) {
+    const g = Number(gradeOverride != null ? gradeOverride : getActiveStudentGrade()) || 11;
+    const cfg = ROUTES[key] || ROUTES.dashboard;
+    const t = (k, p) => (EK.t ? EK.t(k, p) : k);
+    if (key === 'question-bank') {
+      if (g === 12) {
+        const tr12 = EK.t ? t('route.questionBank.title', { grade: 12 }) : '';
+        return tr12 && tr12 !== 'route.questionBank.title' ? tr12 : 'Bank Soal HOTS & TKA Ekonomi';
+      }
+      const trOsn = EK.t ? t('route.questionBank.titleOsn', { grade: g }) : '';
+      return trOsn && trOsn !== 'route.questionBank.titleOsn' ? trOsn : 'Bank Soal HOTS & OSN Ekonomi';
+    }
+    const pair = ROUTE_I18N_MAP[key];
+    return pair && EK.t ? t(pair[0], { grade: g }) : cfg.title;
+  }
+
+  function syncRouteHeader(keyOverride = null) {
+    const isTeacher = isTeacherAccount();
+    const raw = (location.hash || (isTeacher ? '#teacher-dashboard' : '#dashboard')).replace('#', '');
+    const key = keyOverride || resolveRouteKey(raw, isTeacher);
+    const cfg = ROUTES[key] || ROUTES.dashboard;
+    const myGrade = getActiveStudentGrade();
+    const t = (k, p) => (EK.t ? EK.t(k, p) : k);
+    const i18nPair = ROUTE_I18N_MAP[key];
+    const titleEl = u.$('#pageTitle');
+    const crumbEl = u.$('#pageCrumb');
+    if (titleEl) titleEl.textContent = getDynamicRouteTitle(key, myGrade);
+    if (crumbEl) {
+      crumbEl.textContent = i18nPair && EK.t
+        ? t(i18nPair[1], { grade: myGrade })
+        : cfg.crumb;
+    }
+  }
+
   function resolveRouteKey(rawKey, teacherMode) {
     const clean = String(rawKey || '').replace(/^#/, '').split('?')[0].trim();
     if (teacherMode) {
@@ -183,34 +241,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       });
     }
 
-    const t = (k, p) => (EK.t ? EK.t(k, p) : k);
-    const routeI18nMap = {
-      dashboard: ['route.dashboard.title', 'route.dashboard.crumb'],
-      learning: ['route.learning.title', 'route.learning.crumb'],
-      mountain: ['route.mountain.title', 'route.mountain.crumb'],
-      'question-bank': ['route.questionBank.title', 'route.questionBank.crumb'],
-      tutor: ['route.tutor.title', 'route.tutor.crumb'],
-      room: ['route.room.title', 'route.room.crumb'],
-      leaderboard: ['route.leaderboard.title', 'route.leaderboard.crumb'],
-      settings: ['route.settings.title', 'route.settings.crumb'],
-      'teacher-dashboard': ['route.teacherDash.title', 'route.teacherDash.crumb'],
-      'teacher-classes': ['route.teacherClasses.title', 'route.teacherClasses.crumb'],
-      'teacher-assignments': ['route.teacherAssignments.title', 'route.teacherAssignments.crumb'],
-      'teacher-tutor': ['route.teacherTutor.title', 'route.teacherTutor.crumb'],
-      'teacher-grades': ['route.teacherGrades.title', 'route.teacherGrades.crumb'],
-      'teacher-announcements': ['route.teacherAnnouncements.title', 'route.teacherAnnouncements.crumb'],
-      'teacher-profile': ['route.teacherProfile.title', 'route.teacherProfile.crumb'],
-    };
-    const myGrade = typeof store.userGrade === 'function' ? store.userGrade() : (Number(store.get().user.kelas || store.get().grade) || 11);
-    const titleEl = u.$('#pageTitle');
-    const crumbEl = u.$('#pageCrumb');
-    const i18nPair = routeI18nMap[key];
-    if (titleEl) titleEl.textContent = i18nPair && EK.t ? t(i18nPair[0], { grade: myGrade }) : cfg.title;
-    if (crumbEl) {
-      crumbEl.textContent = i18nPair && EK.t
-        ? t(i18nPair[1], { grade: myGrade })
-        : cfg.crumb;
-    }
+    syncRouteHeader(key);
 
     closeMobileSidebar();
     const viewEl = u.$('#view');
@@ -275,38 +306,17 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     renderChrome();
     store.on('change', renderChrome);
     store.on('profile', renderChrome);
-    store.on('grade', renderChrome);
+    store.on('grade', () => {
+      renderChrome();
+      syncRouteHeader();
+    });
     window.addEventListener('eko:progress-updated', renderChrome);
     store.on('language', () => {
       renderChrome();
       if (EK.i18n && typeof EK.i18n.applyDom === 'function') EK.i18n.applyDom();
       const raw = (location.hash || '#dashboard').replace('#', '');
       const key = ROUTES[raw] ? raw : 'dashboard';
-      const myG = typeof store.userGrade === 'function' ? store.userGrade() : 11;
-      const t = (k, p) => (EK.t ? EK.t(k, p) : k);
-      const map = {
-        dashboard: ['route.dashboard.title', 'route.dashboard.crumb'],
-        learning: ['route.learning.title', 'route.learning.crumb'],
-        mountain: ['route.mountain.title', 'route.mountain.crumb'],
-        'question-bank': ['route.questionBank.title', 'route.questionBank.crumb'],
-        tutor: ['route.tutor.title', 'route.tutor.crumb'],
-        room: ['route.room.title', 'route.room.crumb'],
-        leaderboard: ['route.leaderboard.title', 'route.leaderboard.crumb'],
-        settings: ['route.settings.title', 'route.settings.crumb'],
-        'teacher-dashboard': ['route.teacherDash.title', 'route.teacherDash.crumb'],
-        'teacher-classes': ['route.teacherClasses.title', 'route.teacherClasses.crumb'],
-        'teacher-assignments': ['route.teacherAssignments.title', 'route.teacherAssignments.crumb'],
-        'teacher-tutor': ['route.teacherTutor.title', 'route.teacherTutor.crumb'],
-        'teacher-grades': ['route.teacherGrades.title', 'route.teacherGrades.crumb'],
-        'teacher-announcements': ['route.teacherAnnouncements.title', 'route.teacherAnnouncements.crumb'],
-        'teacher-profile': ['route.teacherProfile.title', 'route.teacherProfile.crumb'],
-      };
-      if (map[key]) {
-        const te = u.$('#pageTitle');
-        const ce = u.$('#pageCrumb');
-        if (te) te.textContent = t(map[key][0], { grade: myG });
-        if (ce) ce.textContent = t(map[key][1], { grade: myG });
-      }
+      syncRouteHeader(key);
       /* Render ulang view aktif saat bahasa berubah (settings me-render ulang panelnya sendiri secara presisi) */
       if (key !== 'settings') {
         route({ animate: false });
@@ -393,7 +403,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
   EK.navigateTo = navigateTo;
   window.navigateTo = navigateTo;
-  EK.router = { route, navigateTo, renderChrome, resolveRouteKey, ROUTES };
+  EK.router = { route, navigateTo, renderChrome, resolveRouteKey, getDynamicRouteTitle, syncRouteHeader, ROUTES };
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', initApp);

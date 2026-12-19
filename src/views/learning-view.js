@@ -100,8 +100,19 @@ EK.views = EK.views || {};
     let searchQ = '';
     let showOriginalChapter = false;
     let destroyed = false;
+    const OSN_VIDEO_PAGE_SIZE = 6;
+    const OSN_TOPIC_SHORT_LABELS = {
+      'Mikroekonomi Menengah': 'Mikroekonomi',
+      'Makroekonomi & Kebijakan Moneter-Fiskal': 'Makro & Moneter',
+      'Ekonomi Internasional & Kurs': 'Ekonomi Internasional',
+      'Akuntansi & Analisis Keuangan': 'Akuntansi & Keuangan',
+      'Literasi Keuangan, Pasar Modal & Risiko': 'Literasi Keuangan',
+      'Strategi & Peta Jalan OSN': 'Strategi OSN',
+    };
     let osnSubTab = 'syllabus'; // 'syllabus' | 'videos' | 'cases'
     let osnVideoLevel = 'all';  // 'all' | 'OSN-K' | 'OSN-P' | 'OSN-N'
+    let osnVideoTopic = 'all';  // 'all' | topic string
+    let osnVideoLimit = OSN_VIDEO_PAGE_SIZE;
     let osnOpenModules = new Set(['osn-mod-1']);
     let osnOpenCases = new Set();
     let activeOsnVideoModal = null;
@@ -220,9 +231,30 @@ EK.views = EK.views || {};
         'OSN-P': videos.filter((v) => v.level === 'OSN-P').length,
         'OSN-N': videos.filter((v) => v.level === 'OSN-N').length,
       };
-      const filteredVideos = osnVideoLevel === 'all'
+      const levelVideos = osnVideoLevel === 'all'
         ? videos
         : videos.filter((v) => v.level === osnVideoLevel);
+      const topicCountsMap = new Map();
+      levelVideos.forEach((v) => {
+        const tp = String(v.topic || '').trim();
+        if (!tp) return;
+        topicCountsMap.set(tp, (topicCountsMap.get(tp) || 0) + 1);
+      });
+      const availableTopics = Array.from(topicCountsMap.entries())
+        .filter(([, cnt]) => cnt > 0)
+        .map(([name, count]) => ({
+          name,
+          shortLabel: OSN_TOPIC_SHORT_LABELS[name] || name,
+          count,
+        }));
+      if (osnVideoTopic !== 'all' && !topicCountsMap.has(osnVideoTopic)) {
+        osnVideoTopic = 'all';
+      }
+      const filteredVideos = osnVideoTopic === 'all'
+        ? levelVideos
+        : levelVideos.filter((v) => v.topic === osnVideoTopic);
+      const visibleVideos = filteredVideos.slice(0, osnVideoLimit);
+      const remainingVideos = Math.max(0, filteredVideos.length - visibleVideos.length);
 
       let panelHtml = '';
       if (osnSubTab === 'syllabus') {
@@ -302,8 +334,15 @@ EK.views = EK.views || {};
               <button type="button" class="osn-btn osn-btn-sm ${osnVideoLevel === 'OSN-P' ? 'osn-btn-primary' : ''}" data-osn-vid-level="OSN-P" aria-pressed="${osnVideoLevel === 'OSN-P' ? 'true' : 'false'}">OSN-P (${countByLevel['OSN-P']})</button>
               <button type="button" class="osn-btn osn-btn-sm ${osnVideoLevel === 'OSN-N' ? 'osn-btn-primary' : ''}" data-osn-vid-level="OSN-N" aria-pressed="${osnVideoLevel === 'OSN-N' ? 'true' : 'false'}">OSN-N (${countByLevel['OSN-N']})</button>
             </div>
-            <div class="osn-video-grid">
-              ${filteredVideos.map((v) => {
+            ${availableTopics.length > 1 ? `
+              <div class="osn-topic-bar" role="group" aria-label="Filter topik silabus video OSN" data-osn-vid-topic-bar="true">
+                <button type="button" class="osn-topic-chip ${osnVideoTopic === 'all' ? 'is-active' : ''}" data-osn-vid-topic="all" aria-pressed="${osnVideoTopic === 'all' ? 'true' : 'false'}">Semua Topik (${levelVideos.length})</button>
+                ${availableTopics.map((tp) => `
+                  <button type="button" class="osn-topic-chip ${osnVideoTopic === tp.name ? 'is-active' : ''}" data-osn-vid-topic="${esc(tp.name)}" aria-pressed="${osnVideoTopic === tp.name ? 'true' : 'false'}">${esc(tp.shortLabel)} (${tp.count})</button>
+                `).join('')}
+              </div>` : ''}
+            <div class="osn-video-grid" data-osn-video-grid="true">
+              ${visibleVideos.map((v) => {
                 const thumbUrl = typeof u.safeUrl === 'function' ? u.safeUrl(v.thumbnailUrl || `https://i.ytimg.com/vi/${v.youtubeId}/hqdefault.jpg`) : '';
                 const ytUrl = typeof u.safeUrl === 'function' ? u.safeUrl(v.url || `https://www.youtube.com/watch?v=${v.youtubeId}`) : '';
                 return `
@@ -315,7 +354,7 @@ EK.views = EK.views || {};
                     <div class="osn-video-body">
                       <div class="osn-pill-row">
                         <span class="osn-pill ${osnLevelPillClass(v.level)}">${esc(v.level || 'OSN')}</span>
-                        <span class="osn-pill osn-pill-slate">${esc(v.topic || 'OSN Ekonomi')}</span>
+                        <span class="osn-pill osn-pill-slate">${esc(OSN_TOPIC_SHORT_LABELS[v.topic] || v.topic || 'OSN Ekonomi')}</span>
                       </div>
                       <h4 class="h-card c-ink" style="font-size:15px;line-height:1.35">${esc(v.title)}</h4>
                       <p class="t-xs fw-7 c-muted">${esc(v.channel || '')}</p>
@@ -330,6 +369,16 @@ EK.views = EK.views || {};
                   </article>`;
               }).join('')}
             </div>
+            ${filteredVideos.length > OSN_VIDEO_PAGE_SIZE ? `
+              <div class="flex items-center justify-center gap-2 flex-wrap mt-4" data-osn-vid-pagination="true">
+                ${remainingVideos > 0 ? `
+                  <button type="button" class="osn-btn osn-btn-sky" data-osn-vid-more>
+                    <i data-lucide="chevron-down"></i><span>Tampilkan Lebih Banyak (sisa ${remainingVideos} video)</span>
+                  </button>` : `
+                  <button type="button" class="osn-btn" data-osn-vid-less>
+                    <i data-lucide="chevron-up"></i><span>Tampilkan Lebih Sedikit</span>
+                  </button>`}
+              </div>` : ''}
           </div>`;
       } else {
         panelHtml = `
@@ -377,7 +426,7 @@ EK.views = EK.views || {};
                 <span class="osn-pill osn-pill-sky">${modules.length} Modul · ${videos.length} Video · ${cases.length} Kasus OSN-N</span>
               </div>
               <h2 id="osnLearningHeading" class="osn-title">Persiapan OSN Ekonomi (OSN-K · OSN-P · OSN-N)</h2>
-              <p class="osn-sub">Jalur pembinaan olimpiade ekonomi SMA terpisah dari buku paket reguler Kelas ${esc(String(myGrade))}. Seluruh modul, video pembahasan YouTube, dan studi kasus esai OSN-N bersumber dari naskah resmi terverifikasi.</p>
+              <p class="osn-sub">Materi silabus Puspresnas, ${videos.length} video pembahasan terpilih, dan studi kasus esai resmi OSN-N untuk pendalaman olimpiade Kelas ${esc(String(myGrade))}.</p>
             </div>
             <div class="flex items-center gap-2 flex-wrap">
               <button type="button" class="osn-btn osn-btn-primary" data-osn-goto-bank>
@@ -1464,6 +1513,29 @@ EK.views = EK.views || {};
     u.on(root, 'click', '[data-osn-vid-level]', (_, b) => {
       const lvl = b.getAttribute('data-osn-vid-level') || 'all';
       osnVideoLevel = ['all', 'OSN-K', 'OSN-P', 'OSN-N'].includes(lvl) ? lvl : 'all';
+      osnVideoLimit = OSN_VIDEO_PAGE_SIZE;
+      const osnData = getOsnData();
+      const vids = osnData && Array.isArray(osnData.videos) ? osnData.videos : [];
+      const inLvl = osnVideoLevel === 'all' ? vids : vids.filter((v) => v.level === osnVideoLevel);
+      if (osnVideoTopic !== 'all' && !inLvl.some((v) => v.topic === osnVideoTopic)) {
+        osnVideoTopic = 'all';
+      }
+      render();
+    });
+
+    u.on(root, 'click', '[data-osn-vid-topic]', (_, b) => {
+      osnVideoTopic = b.getAttribute('data-osn-vid-topic') || 'all';
+      osnVideoLimit = OSN_VIDEO_PAGE_SIZE;
+      render();
+    });
+
+    u.on(root, 'click', '[data-osn-vid-more]', () => {
+      osnVideoLimit += OSN_VIDEO_PAGE_SIZE;
+      render();
+    });
+
+    u.on(root, 'click', '[data-osn-vid-less]', () => {
+      osnVideoLimit = OSN_VIDEO_PAGE_SIZE;
       render();
     });
 
@@ -1495,6 +1567,8 @@ EK.views = EK.views || {};
       showOriginalChapter = false;
       osnSubTab = 'syllabus';
       osnVideoLevel = 'all';
+      osnVideoTopic = 'all';
+      osnVideoLimit = OSN_VIDEO_PAGE_SIZE;
       osnOpenModules = new Set(['osn-mod-1']);
       osnOpenCases = new Set();
       render();
