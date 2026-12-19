@@ -40,3 +40,6 @@ __pycache__/
 AGENTS.md
 
 skills-lock.json
+
+# Raw downloaded OSN source documents (PDF/archives)
+docs/osn-sources/
