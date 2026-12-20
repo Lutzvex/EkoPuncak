@@ -9,7 +9,6 @@ import {
   Animated,
   Easing,
   Image,
-  InteractionManager,
   Modal,
   Platform,
   Pressable,
@@ -35,6 +34,7 @@ import {
   computeSpotlightPlacement,
   parseValidGrade,
 } from '../utils/spotlight-onboarding';
+import { scheduleAfterInteractions } from '../utils/safeInteractions';
 
 const RAKA_MASCOT_SOURCES = {
   wave: require('../../assets/mascot/raka-wave-1.webp'),
@@ -353,23 +353,18 @@ export default function NewUserOnboardingModal() {
   useEffect(() => {
     if (!visible) return undefined;
     let cancelled = false;
-    let timerId = null;
 
-    const handle = InteractionManager.runAfterInteractions(() => {
-      if (cancelled) return;
-      timerId = setTimeout(() => {
-        if (!cancelled) {
-          measureActiveTarget();
-        }
-      }, 45);
-    });
+    const scheduledTask = scheduleAfterInteractions(() => {
+      if (!cancelled) {
+        measureActiveTarget();
+      }
+    }, 45);
 
     return () => {
       cancelled = true;
       try {
-        handle?.cancel?.();
+        scheduledTask?.cancel?.();
       } catch (e) {}
-      if (timerId) clearTimeout(timerId);
     };
   }, [measureActiveTarget, ob?.isDashboardFocused, safeStepIdx, visible, winHeight, winWidth]);
 

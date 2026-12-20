@@ -854,16 +854,42 @@ function RootNavigator() {
 }
 
 export default function App() {
+  const [rootResetKey, setRootResetKey] = useState(0);
+
+  const handleOuterBoundaryError = useCallback(() => {
+    try {
+      SplashScreen.hideAsync().catch(() => {});
+    } catch (e) {}
+    releaseExamGuardScreenCaptureAsync().catch(() => {});
+  }, []);
+
+  const handleOuterBoundaryReset = useCallback(() => {
+    try {
+      SplashScreen.hideAsync().catch(() => {});
+    } catch (e) {}
+    releaseExamGuardScreenCaptureAsync().catch(() => {});
+    setRootResetKey((prev) => prev + 1);
+  }, []);
+
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <ThemeProvider>
-          <SyncStateProvider>
-            <OnboardingProvider>
-              <RootNavigator />
-            </OnboardingProvider>
-          </SyncStateProvider>
-        </ThemeProvider>
+        <ErrorBoundary
+          onError={handleOuterBoundaryError}
+          onBeforeReset={handleOuterBoundaryReset}
+          title="Aplikasi mengalami gangguan"
+          description="Sesi dihentikan sementara agar aplikasi tidak tertutup paksa. Progres belajarmu tetap tersimpan aman."
+          actionLabel="Muat Ulang Aplikasi"
+          actionIcon="refresh-outline"
+        >
+          <ThemeProvider key={`root-providers-${rootResetKey}`}>
+            <SyncStateProvider>
+              <OnboardingProvider>
+                <RootNavigator />
+              </OnboardingProvider>
+            </SyncStateProvider>
+          </ThemeProvider>
+        </ErrorBoundary>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

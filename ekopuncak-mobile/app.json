@@ -2,6 +2,7 @@
   "expo": {
     "name": "EkoPuncak",
     "slug": "ekopuncak-mobile",
+    "owner": "ekopuncaks-team",
     "scheme": "ekopuncak",
     "version": "1.5.9",
     "orientation": "default",
@@ -14,8 +15,8 @@
       "infoPlist": {
         "NSPhotoLibraryUsageDescription": "EkoPuncak memerlukan akses galeri foto untuk memilih foto profil Pendaki dan mengunggah foto soal Ekonomi ke EkoTutor AI.",
         "NSCameraUsageDescription": "EkoPuncak memerlukan akses kamera untuk memotret soal Ekonomi yang ingin dibahas bersama EkoTutor AI atau mengambil foto avatar Pendaki.",
-        "NSMicrophoneUsageDescription": "EkoPuncak memerlukan akses mikrofon untuk fitur Live Voice & Kuis Lisan bersama Soluna 3D AI Companion serta Mode Suara EkoTutor AI.",
-        "NSSpeechRecognitionUsageDescription": "EkoPuncak memerlukan pengenalan suara langsung untuk percakapan hands-free bersama EkoTutor AI.",
+        "NSMicrophoneUsageDescription": "Izinkan EkoPuncak mengakses mikrofon untuk Mode Suara Live bersama EkoTutor AI.",
+        "NSSpeechRecognitionUsageDescription": "Izinkan EkoPuncak mengenali suara secara langsung untuk percakapan 2 arah bersama EkoTutor AI.",
         "NSAppTransportSecurity": {
           "NSAllowsLocalNetworking": true
         }
@@ -33,18 +34,50 @@
         {
           "action": "VIEW",
           "data": [
-            { "scheme": "ekopuncak", "host": "mountain" },
-            { "scheme": "ekopuncak", "host": "dashboard" },
-            { "scheme": "ekopuncak", "host": "question-bank" },
-            { "scheme": "ekopuncak", "host": "study" },
-            { "scheme": "ekopuncak", "host": "materials" },
-            { "scheme": "ekopuncak", "host": "tutor" },
-            { "scheme": "ekopuncak", "host": "soluna" },
-            { "scheme": "ekopuncak", "host": "leaderboard" },
-            { "scheme": "ekopuncak", "host": "settings" },
-            { "scheme": "ekopuncak" }
+            {
+              "scheme": "ekopuncak",
+              "host": "mountain"
+            },
+            {
+              "scheme": "ekopuncak",
+              "host": "dashboard"
+            },
+            {
+              "scheme": "ekopuncak",
+              "host": "question-bank"
+            },
+            {
+              "scheme": "ekopuncak",
+              "host": "study"
+            },
+            {
+              "scheme": "ekopuncak",
+              "host": "materials"
+            },
+            {
+              "scheme": "ekopuncak",
+              "host": "tutor"
+            },
+            {
+              "scheme": "ekopuncak",
+              "host": "soluna"
+            },
+            {
+              "scheme": "ekopuncak",
+              "host": "leaderboard"
+            },
+            {
+              "scheme": "ekopuncak",
+              "host": "settings"
+            },
+            {
+              "scheme": "ekopuncak"
+            }
           ],
-          "category": ["BROWSABLE", "DEFAULT"]
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
         }
       ],
       "permissions": [
@@ -165,7 +198,7 @@
     ],
     "extra": {
       "eas": {
-        "projectId": "f0558c13-1e63-42e9-9d67-5027930ae08d"
+        "projectId": "dade631d-57f2-4d54-b834-bfb6d69bddee"
       }
     }
   }

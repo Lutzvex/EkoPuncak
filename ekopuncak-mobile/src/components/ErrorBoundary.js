@@ -111,6 +111,22 @@ export default class ErrorBoundary extends React.Component {
       : LIGHT_THEME_COLORS;
     const isDark = Boolean(theme.isDark);
     const cardShadow = getCardShadow(isDark);
+    const title =
+      typeof this.props.title === 'string' && this.props.title.trim()
+        ? this.props.title
+        : 'Halaman gagal ditampilkan';
+    const description =
+      typeof this.props.description === 'string' && this.props.description.trim()
+        ? this.props.description
+        : 'Tampilan ini dihentikan sementara agar aplikasi tidak tertutup paksa. Progres belajarmu tetap tersimpan aman.';
+    const actionLabel =
+      typeof this.props.actionLabel === 'string' && this.props.actionLabel.trim()
+        ? this.props.actionLabel
+        : 'Kembali ke Beranda';
+    const actionIcon =
+      typeof this.props.actionIcon === 'string' && this.props.actionIcon.trim()
+        ? this.props.actionIcon
+        : 'home-outline';
     const diagnosticLine = this.state.errorLocation
       ? `${this.state.errorSummary} (${this.state.errorLocation})`
       : this.state.errorSummary;
@@ -159,7 +175,7 @@ export default class ErrorBoundary extends React.Component {
                 { color: theme.text || LIGHT_THEME_COLORS.text },
               ]}
             >
-              Halaman gagal ditampilkan
+              {title}
             </Text>
 
             <Text
@@ -169,7 +185,7 @@ export default class ErrorBoundary extends React.Component {
                 { color: theme.textSecondary || LIGHT_THEME_COLORS.textSecondary },
               ]}
             >
-              Tampilan ini dihentikan sementara agar aplikasi tidak tertutup paksa. Progres belajarmu tetap tersimpan aman.
+              {description}
             </Text>
 
             {diagnosticLine ? (
@@ -209,7 +225,7 @@ export default class ErrorBoundary extends React.Component {
             <Pressable
               onPress={this.handleRecoverHome}
               accessibilityRole="button"
-              accessibilityLabel="Kembali ke Beranda"
+              accessibilityLabel={actionLabel}
               style={({ pressed }) => [
                 styles.ctaBtn,
                 {
@@ -224,7 +240,7 @@ export default class ErrorBoundary extends React.Component {
               ]}
             >
               <Ionicons
-                name="home-outline"
+                name={actionIcon}
                 size={18}
                 color={theme.onAccent || LIGHT_THEME_COLORS.onAccent}
               />
@@ -235,7 +251,7 @@ export default class ErrorBoundary extends React.Component {
                   { color: theme.onAccent || LIGHT_THEME_COLORS.onAccent },
                 ]}
               >
-                Kembali ke Beranda
+                {actionLabel}
               </Text>
             </Pressable>
           </View>
