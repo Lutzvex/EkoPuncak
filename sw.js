@@ -54,11 +54,20 @@ function isHtmlNavigationRequest(request, url) {
   return url.pathname === '/' || /\.html$/i.test(url.pathname);
 }
 
+function isCacheablePublicResponse(response) {
+  if (!response || !response.ok || response.type !== 'basic') return false;
+  const cc = String(response.headers.get('cache-control') || '').toLowerCase();
+  if (cc.includes('no-store') || cc.includes('private')) return false;
+  return true;
+}
+
+const SENSITIVE_AUTH_URL_RE = /[?&](?:code|token_hash|access_token|refresh_token|type=recovery|oauth_callback|error)=/i;
+
 async function networkFirstHtml(request) {
   const cache = await caches.open(PAGE_CACHE);
   try {
     const fresh = await fetch(request);
-    if (fresh && fresh.ok && fresh.type === 'basic' && !/[?&](?:code|token_hash|error)=/i.test(request.url)) {
+    if (isCacheablePublicResponse(fresh) && !SENSITIVE_AUTH_URL_RE.test(request.url)) {
       cache.put(request, fresh.clone()).catch(() => {});
     }
     return fresh;
@@ -82,7 +91,7 @@ async function staleWhileRevalidateStatic(request, event) {
 
   const networkPromise = fetch(request)
     .then((fresh) => {
-      if (fresh && fresh.ok && fresh.type === 'basic') {
+      if (isCacheablePublicResponse(fresh)) {
         cache.put(request, fresh.clone()).catch(() => {});
       }
       return fresh;
@@ -102,6 +111,7 @@ async function staleWhileRevalidateStatic(request, event) {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (!request || request.method !== 'GET') return;
+  if (request.headers && request.headers.has('authorization')) return;
 
   let url;
   try {

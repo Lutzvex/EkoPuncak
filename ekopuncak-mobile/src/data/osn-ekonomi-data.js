@@ -5,7 +5,7 @@ export const OSN_EKONOMI_DATA = {
     "moduleId": "osn-ekonomi",
     "title": "OSN Ekonomi SMA (OSN-K, OSN-P, OSN-N)",
     "subtitle": "Dataset Resmi Terverifikasi Khusus Kelas 10 dan 11 (Silabus Puspresnas/BPTI)",
-    "version": "1.5.8-stage-a",
+    "version": "1.5.9",
     "eligibleGrades": [
       10,
       11

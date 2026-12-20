@@ -189,7 +189,14 @@ window.EK = window.EkoPuncak;
       body: JSON.stringify(params),
     });
     const text = await res.text();
-    const json = text ? JSON.parse(text) : null;
+    let json = null;
+    if (text) {
+      try {
+        json = JSON.parse(text);
+      } catch (e) {
+        json = null;
+      }
+    }
     if (!res.ok) throw new Error((json && json.message) || res.statusText || 'RPC error');
     return json;
   }

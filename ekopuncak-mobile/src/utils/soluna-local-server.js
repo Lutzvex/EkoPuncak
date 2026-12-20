@@ -367,23 +367,28 @@ export function validateSolunaTokenEndpoint(rawUrl) {
  * Meminta ephemeral token Gemini Live langsung dari lapisan native React Native
  * (bebas CORS loopback sambil tetap menjaga GEMINI_API_KEY 100% di server Vercel).
  */
-export async function fetchSolunaTokenNative(requestedEndpoint = '') {
+export async function fetchSolunaTokenNative(requestedEndpoint = '', accessToken = '') {
   const primaryUrl = validateSolunaTokenEndpoint(requestedEndpoint);
   const fallbackUrl = `${SOLUNA_FALLBACK_API_ORIGIN}${SOLUNA_TOKEN_PATH}`;
   const candidates = primaryUrl === fallbackUrl ? [primaryUrl] : [primaryUrl, fallbackUrl];
 
   let lastStatus = 0;
   let lastError = 'Gagal menghubungi server token Soluna.';
+  const cleanToken = String(accessToken || '').trim();
 
   for (let i = 0; i < candidates.length; i += 1) {
     const url = candidates[i];
     try {
+      const headers = {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+      };
+      if (cleanToken) {
+        headers.Authorization = `Bearer ${cleanToken}`;
+      }
       const res = await fetch(url, {
         method: 'POST',
-        headers: {
-          Accept: 'application/json',
-          'Content-Type': 'application/json',
-        },
+        headers,
       });
       lastStatus = res.status;
       const data = await res.json().catch(() => ({}));

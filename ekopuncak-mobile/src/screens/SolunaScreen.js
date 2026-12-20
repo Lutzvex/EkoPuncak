@@ -385,7 +385,12 @@ export default function SolunaScreen({ navigation, route }) {
               error: `Kuota Live Voice bulan ini telah tercapai (${voiceUsedMin}/${voiceLimitMin} menit). Kuota otomatis direset tanggal ${nextResetLabel}.`,
             };
           } else {
-            result = await fetchSolunaTokenNative(msg.endpoint);
+            let accessToken = '';
+            try {
+              const { data } = await supabase.auth.getSession();
+              accessToken = String(data?.session?.access_token || '').trim();
+            } catch (e) {}
+            result = await fetchSolunaTokenNative(msg.endpoint, accessToken);
           }
           if (!mountedRef.current || !webViewRef.current) return;
           const callbackJs = `

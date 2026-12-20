@@ -2,6 +2,9 @@
 
 const TOKEN_TTL_MS = 30 * 60 * 1000;
 const NEW_SESSION_TTL_MS = 2 * 60 * 1000;
+const DEFAULT_SUPABASE_ORIGIN = 'https://tpmlnvzildurclxxdqkj.supabase.co';
+const AUTH_VERIFY_TIMEOUT_MS = 2500;
+const MAX_BODY_BYTES = 16 * 1024;
 
 const DEFAULT_ALLOWED_ORIGINS = [
   'https://www.ekopuncak.my.id',
@@ -17,6 +20,61 @@ const RATE_WINDOW_MS = 60_000;
 const RATE_MAX_REQUESTS = Math.max(5, Number(process.env.SOLUNA_TOKEN_RATE_LIMIT_PER_MIN) || 20);
 const RATE_MIN_GAP_MS = Math.max(500, Number(process.env.SOLUNA_TOKEN_COOLDOWN_MS) || 1200);
 const rateBuckets = new Map();
+const tokenUserCache = new Map();
+
+function normalizeSupabaseOrigin(rawInput) {
+  const cleaned = cleanEnv(rawInput);
+  if (!cleaned) return DEFAULT_SUPABASE_ORIGIN;
+  const withProto = /^https?:\/\//i.test(cleaned) ? cleaned : `https://${cleaned}`;
+  try {
+    const parsed = new URL(withProto);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.origin;
+    }
+  } catch (e) {}
+  return DEFAULT_SUPABASE_ORIGIN;
+}
+
+async function verifyOptionalSupabaseJwt(headers) {
+  const rawAuth = getHeaderCaseInsensitive(headers, 'authorization').trim();
+  const m = rawAuth.match(/^Bearer\s+([A-Za-z0-9._-]+)$/i);
+  if (!m) return null;
+  const token = m[1];
+  const url = normalizeSupabaseOrigin(
+    process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || DEFAULT_SUPABASE_ORIGIN
+  );
+  const anonKey =
+    cleanEnv(process.env.SUPABASE_ANON_KEY) ||
+    cleanEnv(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) ||
+    cleanEnv(process.env.SUPABASE_PUBLISHABLE_KEY) ||
+    cleanEnv(process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
+  if (!url || !anonKey) return null;
+
+  const cacheKey = `${url}|${token.slice(-32)}`;
+  const cached = tokenUserCache.get(cacheKey);
+  if (cached && cached.exp > Date.now()) return cached.uid;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), AUTH_VERIFY_TIMEOUT_MS);
+  try {
+    const res = await fetch(`${url}/auth/v1/user`, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}`, apikey: anonKey, Accept: 'application/json' },
+      signal: controller.signal,
+    });
+    if (!res || !res.ok) return null;
+    const data = await res.json().catch(() => null);
+    const uid = data && data.id ? String(data.id) : null;
+    if (!uid) return null;
+    if (tokenUserCache.size > 1000) tokenUserCache.clear();
+    tokenUserCache.set(cacheKey, { uid, exp: Date.now() + 120_000 });
+    return uid;
+  } catch (e) {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 function cleanEnv(val) {
   return String(val || '')
@@ -169,7 +227,23 @@ module.exports = async function handler(req, res) {
     });
   }
 
-  const rl = checkRateLimit(`ip:${getClientIp(req)}`);
+  const contentLength = Number(getHeaderCaseInsensitive(req && req.headers, 'content-length') || 0);
+  if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
+    return res.status(413).json({
+      error: 'Ukuran permintaan melebihi batas maksimal.',
+    });
+  }
+
+  const authUserId = await verifyOptionalSupabaseJwt(req && req.headers);
+  const requireAuth = cleanEnv(process.env.SOLUNA_REQUIRE_AUTH).toLowerCase() === 'true';
+  if (requireAuth && !authUserId) {
+    return res.status(401).json({
+      error: 'Sesi login diperlukan untuk menggunakan Soluna Live Voice.',
+    });
+  }
+
+  const rateKey = authUserId ? `u:${authUserId}` : `ip:${getClientIp(req)}`;
+  const rl = checkRateLimit(rateKey);
   if (!rl.allowed) {
     res.setHeader('Retry-After', String(rl.retryAfterSec));
     return res.status(429).json({
@@ -179,8 +253,8 @@ module.exports = async function handler(req, res) {
 
   const apiKey = resolveGeminiApiKey();
   if (!apiKey) {
-    return res.status(500).json({
-      error: 'GEMINI_API_KEY belum dikonfigurasi di server (.env.local).',
+    return res.status(503).json({
+      error: 'Layanan Soluna Live Voice belum tersedia di server saat ini.',
     });
   }
 

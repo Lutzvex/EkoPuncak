@@ -69,6 +69,13 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     cancelPendingSync();
     lastPushedDigest = '';
     lastPushedDigestUid = '';
+    let activeUid = '';
+    try {
+      activeUid =
+        getActiveStoreUid() ||
+        String(localStorage.getItem(ACTIVE_UID_KEY) || '').trim() ||
+        String(lastAuthUid || '').trim();
+    } catch (e) {}
     try {
       if (EK.crossSync && typeof EK.crossSync.stop === 'function') {
         EK.crossSync.stop();
@@ -88,7 +95,13 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         'ekopuncak_chat_sessions',
         'ekopuncak_chat_sessions_owner',
         'ekopuncak_teacher_portal_local_v1',
+        'ekopuncak_teacher_nuptk_registry_v1',
         'ekopuncak_lp_hots_demo',
+        'ekopuncak_hots_cache_v1',
+        'ekopuncak_offline_pdfs_v1',
+        'soluna_progress_v1',
+        'soluna_last_active_at',
+        'soluna.phase1.progress.v1',
       ];
       if (!preserveDesktopDraft) {
         sharedKeys.push('ekopuncak_onboarding_draft');
@@ -96,10 +109,45 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       sharedKeys.forEach((k) => {
         try { localStorage.removeItem(k); } catch (e) {}
       });
+      const preserveDeviceKeys = new Set([
+        'ekopuncak_theme',
+        'ekopuncak_theme_mode',
+        'ep_theme',
+        'theme',
+        'ekopuncak_lang',
+        'ekopuncak_language_code',
+        'ekopuncak_accessibility',
+        'ekopuncak_sidebar_collapsed',
+        'soluna_lite_mode',
+        'ekopuncak_state_version',
+      ]);
+      if (preserveDesktopDraft) {
+        preserveDeviceKeys.add('ekopuncak_onboarding_draft');
+      }
       try {
         for (let i = localStorage.length - 1; i >= 0; i -= 1) {
           const lk = localStorage.key(i);
-          if (lk && (lk === 'ekopuncak_osn_progress_v1' || lk.endsWith(':ekopuncak_osn_progress_v1'))) {
+          if (!lk || preserveDeviceKeys.has(lk)) continue;
+          const isUserScopedKey =
+            lk === 'ekopuncak_osn_progress_v1' ||
+            lk.endsWith(':ekopuncak_osn_progress_v1') ||
+            lk.includes(':exam_draft:') ||
+            lk.endsWith(':ekopuncak_onboarding') ||
+            lk.endsWith(':ekopuncak_teacher_onboarding') ||
+            lk.startsWith('ekopuncak_progress_') ||
+            lk.startsWith('ekopuncak-state-v2-') ||
+            lk.startsWith('ekopuncak-user-progress-') ||
+            lk.startsWith('ekopuncak_chat_sessions_') ||
+            lk.startsWith('ekopuncak_hots_progress_v1_') ||
+            lk.startsWith('ekopuncak_hots_tryout_v1_') ||
+            lk.startsWith('ekopuncak_notif_inbox_') ||
+            lk.startsWith('ekopuncak_avatar_history_') ||
+            lk.startsWith('ekopuncak_onboarding_') ||
+            lk.startsWith('ekopuncak_teacher_onboarding_') ||
+            lk.startsWith('soluna_progress_v1_') ||
+            lk.startsWith('soluna_last_active_at_') ||
+            (activeUid && (lk.startsWith(`${activeUid}:`) || lk.endsWith(`_${activeUid}`) || lk.endsWith(`-${activeUid}`)));
+          if (isUserScopedKey) {
             try { localStorage.removeItem(lk); } catch (e) {}
           }
         }
@@ -107,6 +155,12 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       try {
         sessionStorage.removeItem('ekopuncak_spotlight_tour_v2');
         sessionStorage.removeItem('ekopuncak_ob_just_completed_v1');
+        for (let i = sessionStorage.length - 1; i >= 0; i -= 1) {
+          const sk = sessionStorage.key(i);
+          if (sk && (/^ekopuncak/i.test(sk) || /^sb-/i.test(sk) || (activeUid && sk.includes(activeUid)))) {
+            try { sessionStorage.removeItem(sk); } catch (e) {}
+          }
+        }
       } catch (e) {}
       try {
         if (EK.onboarding && typeof EK.onboarding.resetForUserSwitch === 'function') {
@@ -312,7 +366,14 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     if (prefer) headers.Prefer = prefer;
     const res = await withTimeout(fetch(`${CFG.SUPABASE_REST_URL}${table}${query ? `?${query}` : ''}`, { method, headers, body: body ? JSON.stringify(body) : undefined }));
     const text = await res.text();
-    const json = text ? JSON.parse(text) : null;
+    let json = null;
+    if (text) {
+      try {
+        json = JSON.parse(text);
+      } catch (e) {
+        json = null;
+      }
+    }
     if (!res.ok) throw Object.assign(new Error((json && json.message) || res.statusText), { code: json && json.code, status: res.status });
     return json;
   };

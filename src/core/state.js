@@ -1542,7 +1542,11 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       if (patch.avatarEmoji != null) S.user.avatarEmoji = patch.avatarEmoji;
       if (patch.avatarColor != null) S.user.avatarColor = patch.avatarColor;
       if (patch.avatarConfig && typeof patch.avatarConfig === 'object') {
-        S.user.avatarConfig = JSON.parse(JSON.stringify(patch.avatarConfig));
+        try {
+          S.user.avatarConfig = JSON.parse(JSON.stringify(patch.avatarConfig));
+        } catch (e) {
+          S.user.avatarConfig = { ...patch.avatarConfig };
+        }
       }
 
       if (patch.kelas != null || patch.grade != null) {

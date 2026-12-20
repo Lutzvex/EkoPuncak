@@ -5,6 +5,9 @@
 
 const DEFAULT_SUPABASE_ORIGIN = 'https://tpmlnvzildurclxxdqkj.supabase.co';
 const FETCH_TIMEOUT_MS = 6500;
+const RATE_WINDOW_MS = 60_000;
+const RATE_MAX_REQUESTS = Math.max(20, Number(process.env.PUBLIC_LEADERBOARD_RATE_LIMIT_PER_MIN) || 60);
+const rateBuckets = new Map();
 
 const DEFAULT_ALLOWED_ORIGINS = [
   'https://www.ekopuncak.my.id',
@@ -268,6 +271,35 @@ function isAllowedOrigin(origin) {
   return false;
 }
 
+function getClientIp(req) {
+  const fwd = getHeaderCaseInsensitive(req && req.headers, 'x-forwarded-for');
+  if (fwd) return fwd.split(',')[0].trim();
+  return (req && req.socket && req.socket.remoteAddress) || 'unknown';
+}
+
+function checkRateLimit(identityKey) {
+  const now = Date.now();
+  if (rateBuckets.size > 2000) {
+    for (const [k, entry] of rateBuckets.entries()) {
+      if (now - entry.lastAt > RATE_WINDOW_MS * 2) rateBuckets.delete(k);
+    }
+  }
+  let bucket = rateBuckets.get(identityKey);
+  if (!bucket) {
+    bucket = { timestamps: [], lastAt: 0 };
+    rateBuckets.set(identityKey, bucket);
+  }
+  bucket.timestamps = bucket.timestamps.filter((ts) => now - ts < RATE_WINDOW_MS);
+  if (bucket.timestamps.length >= RATE_MAX_REQUESTS) {
+    const oldest = bucket.timestamps[0];
+    const retryAfterSec = Math.max(1, Math.ceil((RATE_WINDOW_MS - (now - oldest)) / 1000));
+    return { allowed: false, retryAfterSec };
+  }
+  bucket.timestamps.push(now);
+  bucket.lastAt = now;
+  return { allowed: true, retryAfterSec: 0 };
+}
+
 module.exports = async function handler(req, res) {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -290,6 +322,16 @@ module.exports = async function handler(req, res) {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.setHeader('Allow', 'GET, HEAD, OPTIONS');
     return res.status(405).json({ ok: false, error: 'Method not allowed' });
+  }
+
+  const rl = checkRateLimit(`ip:${getClientIp(req)}`);
+  if (!rl.allowed) {
+    res.setHeader('Retry-After', String(rl.retryAfterSec));
+    return res.status(429).json({
+      ok: false,
+      error: `Terlalu banyak permintaan klasemen. Coba lagi dalam ${rl.retryAfterSec} detik.`,
+      leaderboard: [],
+    });
   }
 
   const { url, apiKey } = getSupabaseEnv();

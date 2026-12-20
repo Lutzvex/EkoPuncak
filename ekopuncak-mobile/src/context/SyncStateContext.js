@@ -36,9 +36,13 @@ import { clearOsnProgressOnSignOutAsync } from '../utils/osn-progress';
 import {
   buildOnboardingHandoffPayload,
   hasStudentExistingProgress,
+  legacyMobileTourCacheKey,
   normalizeStudentOnboardingState,
   onboardingHandoffCacheKey,
   resolveAuthoritativeGrade,
+  spotlightDoneCacheKey,
+  studentOnboardingCacheKey,
+  teacherOnboardingCacheKey,
 } from '../utils/spotlight-onboarding';
 import {
   checkTeacherIdentityAvailable,
@@ -112,10 +116,14 @@ import {
 } from '../utils/syncLogic';
 import { STEP_TYPES } from '../data/mountain-chapter-config';
 import {
+  clearHistoryAsync,
   clearWrongQuestionsAsync,
   recordWrongQuestionsAsync,
 } from '../utils/mountain-question-engine';
-import { buildWidgetSnapshotFromState } from '../widgets/widgetStorage';
+import {
+  WIDGET_STORAGE_KEY,
+  buildWidgetSnapshotFromState,
+} from '../widgets/widgetStorage';
 import { refreshAllEkoPuncakWidgets } from '../widgets/widgetTaskHandler';
 
 const devWarn = (...args) => {
@@ -3404,6 +3412,87 @@ export function SyncStateProvider({ children }) {
     [completeProfileOnboarding]
   );
 
+  const purgeAccountStorageAsync = useCallback(async (prevUid = '') => {
+    const cleanUid = String(prevUid || '').trim();
+    const keysToRemove = new Set([
+      STATE_KEY,
+      CHAT_KEY,
+      '@ekopuncak_teacher_portal_cache_v1',
+      '@ekopuncak_teacher_nuptk_reg_v1',
+      '@ekopuncak_onboarding_draft',
+      '@ekopuncak_pending_otp_signup_v1',
+      '@ekopuncak_hots_progress_v1_anon',
+      'ekopuncak_hots_cache_v1',
+      'ekopuncak_offline_pdfs_v1',
+      WIDGET_STORAGE_KEY,
+    ]);
+    if (cleanUid) {
+      [
+        userStateKey(cleanUid),
+        userChatKey(cleanUid),
+        getLegacyUserStateKey(cleanUid),
+        getLegacyUserChatKey(cleanUid),
+        onboardingHandoffCacheKey(cleanUid),
+        studentOnboardingCacheKey(cleanUid),
+        teacherOnboardingCacheKey(cleanUid),
+        spotlightDoneCacheKey(cleanUid),
+        legacyMobileTourCacheKey(cleanUid),
+        `@ekopuncak_hots_progress_v1_${cleanUid}`,
+        `ekopuncak_soluna_companion_v1_${cleanUid}`,
+      ]
+        .filter(Boolean)
+        .forEach((k) => keysToRemove.add(k));
+      try {
+        await clearAllUserExamGuardStorageAsync(cleanUid, AsyncStorage);
+      } catch (e) {}
+      try {
+        await clearHistoryAsync(cleanUid);
+      } catch (e) {}
+      try {
+        await clearWrongQuestionsAsync(cleanUid);
+      } catch (e) {}
+    }
+    try {
+      await clearOsnProgressOnSignOutAsync(cleanUid, AsyncStorage);
+    } catch (e) {}
+    try {
+      const allKeys = await AsyncStorage.getAllKeys();
+      if (Array.isArray(allKeys)) {
+        const preserveKeys = new Set([
+          DEVICE_PREFS_STORAGE_KEY,
+          'ekopuncak_theme',
+          'ekopuncak_theme_mode',
+          'ep_theme',
+          'theme',
+          'ekopuncak_lang',
+          'ekopuncak_language_code',
+          'ekopuncak_accessibility',
+          'ekopuncak_widget_prompt_meta_v1',
+        ]);
+        for (let i = 0; i < allKeys.length; i += 1) {
+          const k = String(allKeys[i] || '');
+          if (!k || preserveKeys.has(k)) continue;
+          const isUserScoped =
+            k.includes(':exam_draft:') ||
+            k.endsWith(':ekopuncak_osn_progress_v1') ||
+            k.startsWith('@ekopuncak_hots_progress_v1_') ||
+            k.startsWith('ekopuncak_soluna_companion_v1_') ||
+            (cleanUid &&
+              (k.startsWith(`${cleanUid}:`) ||
+                k.endsWith(`_${cleanUid}`) ||
+                k.endsWith(`-${cleanUid}`)));
+          if (isUserScoped) keysToRemove.add(k);
+        }
+      }
+    } catch (e) {}
+    const arr = Array.from(keysToRemove).filter(Boolean);
+    if (arr.length > 0) {
+      try {
+        await AsyncStorage.multiRemove(arr);
+      } catch (e) {}
+    }
+  }, []);
+
   const cancelPendingGoogleProfile = useCallback(async () => {
     const prevUid = pendingGoogleProfileRef.current?.userId || authSessionRef.current?.userId || '';
     authSessionRef.current = null;
@@ -3420,21 +3509,8 @@ export function SyncStateProvider({ children }) {
     try {
       await releaseExamGuardScreenCaptureAsync();
     } catch (e) {}
-    try {
-      if (prevUid) {
-        await clearAllUserExamGuardStorageAsync(prevUid, AsyncStorage);
-      }
-      await clearOsnProgressOnSignOutAsync(prevUid, AsyncStorage);
-      const transientKeys = [
-        '@ekopuncak_onboarding_draft',
-        '@ekopuncak_pending_otp_signup_v1',
-        prevUid ? onboardingHandoffCacheKey(prevUid) : '',
-      ].filter(Boolean);
-      if (transientKeys.length) {
-        await AsyncStorage.multiRemove(transientKeys);
-      }
-    } catch (e) {}
-  }, [resetInMemoryUserSession]);
+    await purgeAccountStorageAsync(prevUid);
+  }, [purgeAccountStorageAsync, resetInMemoryUserSession]);
 
   const signOut = useCallback(async () => {
     const prevUid = stateRef.current?.user?.id || authSessionRef.current?.userId;
@@ -3452,31 +3528,8 @@ export function SyncStateProvider({ children }) {
     try {
       await supabase.auth.signOut();
     } catch (e) {}
-    /* Hapus slot global legacy & cache sesi sementara; cache per-user terisolasi aman per user.id */
-    const keysToRemove = [
-      STATE_KEY,
-      CHAT_KEY,
-      '@ekopuncak_teacher_portal_cache_v1',
-      '@ekopuncak_onboarding_draft',
-      '@ekopuncak_pending_otp_signup_v1',
-    ];
-    if (prevUid) {
-      keysToRemove.push(
-        getLegacyUserStateKey(prevUid),
-        getLegacyUserChatKey(prevUid),
-        onboardingHandoffCacheKey(prevUid)
-      );
-      try {
-        await clearAllUserExamGuardStorageAsync(prevUid, AsyncStorage);
-      } catch (e) {}
-    }
-    try {
-      await clearOsnProgressOnSignOutAsync(prevUid, AsyncStorage);
-    } catch (e) {}
-    try {
-      await AsyncStorage.multiRemove(keysToRemove.filter(Boolean));
-    } catch (e) {}
-  }, [resetInMemoryUserSession]);
+    await purgeAccountStorageAsync(prevUid);
+  }, [purgeAccountStorageAsync, resetInMemoryUserSession]);
 
   const resetProgressToZero = useCallback(async () => {
     const uid = stateRef.current?.user?.id;
@@ -3489,6 +3542,22 @@ export function SyncStateProvider({ children }) {
       } catch (e) {}
       try {
         await clearOsnProgressOnSignOutAsync(uid, AsyncStorage);
+      } catch (e) {}
+      try {
+        await clearAllUserExamGuardStorageAsync(uid, AsyncStorage);
+      } catch (e) {}
+      try {
+        await clearHistoryAsync(uid);
+      } catch (e) {}
+      try {
+        await clearWrongQuestionsAsync(uid);
+      } catch (e) {}
+      try {
+        await AsyncStorage.multiRemove([
+          `@ekopuncak_hots_progress_v1_${uid}`,
+          `ekopuncak_soluna_companion_v1_${uid}`,
+          WIDGET_STORAGE_KEY,
+        ]);
       } catch (e) {}
     }
     maxObservedCloudProgressRef.current = { uid: uid || '', xp: 0, seasonXp: 0, mountainCount: 0 };

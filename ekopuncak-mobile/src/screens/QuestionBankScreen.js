@@ -327,7 +327,12 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
     AsyncStorage.getItem(`@ekopuncak_hots_progress_v1_${uid}`)
       .then((raw) => {
         if (!raw) return;
-        const parsed = JSON.parse(raw);
+        let parsed = null;
+        try {
+          parsed = JSON.parse(raw);
+        } catch (e) {
+          return;
+        }
         if (parsed && typeof parsed === 'object') {
           subDraftsRef.current = parsed;
         }

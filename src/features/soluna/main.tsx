@@ -21,7 +21,12 @@ function isTeacherRoleSession(): boolean {
   } catch {
     // Abaikan jika gagal membaca bridge mobile
   }
-  const sessionKeys = ["ekopuncak-session-v1", "ekopuncak_session", "ekopuncak_sb_auth"];
+  const sessionKeys = [
+    "ekopuncak-sb-auth",
+    "ekopuncak-session-v1",
+    "ekopuncak_session",
+    "ekopuncak_sb_auth",
+  ];
   for (const key of sessionKeys) {
     try {
       const raw = window.localStorage.getItem(key);

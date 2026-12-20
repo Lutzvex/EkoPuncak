@@ -466,7 +466,12 @@ export default function WelcomeOnboardingScreen({ navigation }) {
     AsyncStorage.getItem(ONBOARDING_DRAFT_KEY)
       .then((raw) => {
         if (!mounted || !raw) return;
-        const parsed = JSON.parse(raw);
+        let parsed = null;
+        try {
+          parsed = JSON.parse(raw);
+        } catch (e) {
+          return;
+        }
         if (!parsed || typeof parsed !== 'object') return;
         if (parsed.selectedTrack && TRACK_OPTIONS.some((t) => t.id === parsed.selectedTrack)) {
           setSelectedTrack(parsed.selectedTrack);

@@ -181,7 +181,12 @@ export default function AuthScreen({ navigation, route }) {
     AsyncStorage.getItem(ONBOARDING_DRAFT_KEY)
       .then((raw) => {
         if (!active || !raw) return;
-        const parsed = JSON.parse(raw);
+        let parsed = null;
+        try {
+          parsed = JSON.parse(raw);
+        } catch (e) {
+          return;
+        }
         if (!parsed || typeof parsed !== 'object') return;
         setOnboardingData(parsed);
         const parsedDraftGrade = parseValidGrade(parsed.grade ?? parsed.selectedTrack);

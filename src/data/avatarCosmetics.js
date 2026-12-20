@@ -766,7 +766,7 @@ window.EK = window.EkoPuncak;
           current: cur,
           target: 80,
           pct: earned ? 100 : Math.round((cur / 80) * 100),
-          progressText: `Skor UTBK ${m.utbkBestPct}%/80%`,
+          progressText: `Skor TKA ${m.utbkBestPct}%/80%`,
         };
       },
       veteran_musim: () => {

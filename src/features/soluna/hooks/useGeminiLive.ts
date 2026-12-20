@@ -114,10 +114,45 @@ interface SolunaTokenBridgeResponse {
 type SolunaBridgeWindow = Window & {
   EKOPUNCAK_DESKTOP?: { isDesktop?: boolean };
   __SOLUNA_MOBILE_API_BASE__?: string;
+  __SOLUNA_MOBILE_AUTH__?: { accessToken?: string } | null;
   __SOLUNA_REQUEST_TOKEN__?: (
     endpoint: string
   ) => Promise<SolunaTokenBridgeResponse>;
 };
+
+function readSolunaAccessToken(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    const win = window as SolunaBridgeWindow;
+    const mobTok = String(win.__SOLUNA_MOBILE_AUTH__?.accessToken || "").trim();
+    if (mobTok && /^[A-Za-z0-9._-]{20,}$/.test(mobTok)) return mobTok;
+  } catch {
+    // Abaikan jika bridge mobile tidak tersedia
+  }
+  const keys = ["ekopuncak-sb-auth", "ekopuncak-session-v1", "ekopuncak_session"];
+  for (const k of keys) {
+    try {
+      const raw = window.localStorage.getItem(k);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw) as Record<string, unknown> | null;
+      if (!parsed || typeof parsed !== "object") continue;
+      const currentSess =
+        parsed.currentSession && typeof parsed.currentSession === "object"
+          ? (parsed.currentSession as Record<string, unknown>)
+          : null;
+      const tok = String(
+        parsed.access_token ||
+          parsed.accessToken ||
+          currentSess?.access_token ||
+          ""
+      ).trim();
+      if (tok && /^[A-Za-z0-9._-]{20,}$/.test(tok)) return tok;
+    } catch {
+      // Lanjut cek slot penyimpanan berikutnya
+    }
+  }
+  return "";
+}
 
 function normalizeHttpsOrigin(raw: unknown): string {
   if (typeof raw !== "string") return "";
@@ -164,8 +199,15 @@ async function requestSolunaEphemeralToken(): Promise<SolunaTokenBridgeResponse>
     }
   }
 
+  const accessToken = readSolunaAccessToken();
+  const headers: Record<string, string> = {};
+  if (accessToken) {
+    headers.Authorization = `Bearer ${accessToken}`;
+  }
+
   const tokenResponse = await fetch(endpoint, {
     method: "POST",
+    headers,
     cache: "no-store",
   });
   const tokenPayload = (await tokenResponse
