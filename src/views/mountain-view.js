@@ -96,35 +96,11 @@ EK.views = EK.views || {};
 
   function findActiveMountainTarget(prog, expApi) {
     const expMod = expApi || EK.mountainsExpedition;
+    if (expMod && typeof expMod.findActiveMountainTarget === 'function') {
+      return expMod.findActiveMountainTarget(prog);
+    }
     const list = (expMod && Array.isArray(expMod.MOUNTAINS)) ? expMod.MOUNTAINS : [];
-    if (!list.length) return null;
-    const safeProg = prog && typeof prog === 'object' ? prog : { mountains: {} };
-    const isUnlocked = (id) => (expMod && typeof expMod.isMountainUnlocked === 'function' ? expMod.isMountainUnlocked(id, safeProg) : false);
-    const getEntry = (id) => (expMod && typeof expMod.getMountainEntry === 'function' ? expMod.getMountainEntry(safeProg, id) : { completedPos: 0, stars: 0 });
-
-    // Highest unlocked mountain currently in progress (not yet conquered)
-    for (let i = list.length - 1; i >= 0; i -= 1) {
-      const mtn = list[i];
-      if (!isUnlocked(mtn.id)) continue;
-      const entry = getEntry(mtn.id);
-      const done = Math.min(mtn.postCount, Number(entry && entry.completedPos) || 0);
-      const conquered = (Number(entry && entry.stars) || 0) >= 1 || done >= mtn.postCount;
-      if (!conquered && done > 0) return mtn;
-    }
-    // Highest unlocked mountain ready to climb (not yet conquered)
-    for (let i = list.length - 1; i >= 0; i -= 1) {
-      const mtn = list[i];
-      if (!isUnlocked(mtn.id)) continue;
-      const entry = getEntry(mtn.id);
-      const done = Math.min(mtn.postCount, Number(entry && entry.completedPos) || 0);
-      const conquered = (Number(entry && entry.stars) || 0) >= 1 || done >= mtn.postCount;
-      if (!conquered) return mtn;
-    }
-    // All unlocked peaks conquered: return highest unlocked mountain
-    for (let i = list.length - 1; i >= 0; i -= 1) {
-      if (isUnlocked(list[i].id)) return list[i];
-    }
-    return list[0];
+    return list[0] || null;
   }
 
   function resolveQuizSourceAttribution(q, mountainLevel = 1, grade = 11) {
@@ -2674,7 +2650,9 @@ EK.views = EK.views || {};
       });
 
       const completedPosCount = Object.values(posCompletedMap).filter(Boolean).length;
-      const mountainConquered = Number(normEntry && normEntry.stars) >= 1 || completedPosCount >= totalPos;
+      const mountainConquered = typeof exp.hasMountainConquered === 'function'
+        ? exp.hasMountainConquered(normEntry)
+        : (Number(normEntry && normEntry.stars) >= 1 || completedPosCount >= totalPos);
 
       const buildSvgConnector = (dir, doneCount) => {
         const pts = S_CURVE_SHIFTS.map((sh, i) => ({

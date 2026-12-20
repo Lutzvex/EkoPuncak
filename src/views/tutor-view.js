@@ -97,10 +97,82 @@ EK.views = EK.views || {};
       .trim();
   }
 
-  function isLegacyWelcomeMsg(m, idx, hasUserMsg) {
-    if (!m || m.role !== 'bot') return false;
+  function getTutorFocusLabel({ grade = 11, isTeacher = false } = {}) {
+    if (isTeacher) return 'penyusunan materi ajar & evaluasi Ekonomi SMA';
+    if (Number(grade) === 12) return 'persiapan TKA Ekonomi & Seleksi Mandiri PTN';
+    return 'persiapan OSN Ekonomi';
+  }
+
+  function buildTutorWelcomeMessage({ firstName = 'Pendaki', grade = 11, isTeacher = false } = {}) {
+    const cleanName = String(firstName || 'Pendaki').trim() || 'Pendaki';
+    const focus = getTutorFocusLabel({ grade, isTeacher });
+    if (isTeacher) {
+      return `Halo Bapak/Ibu **${cleanName}**, saya EkoTutor AI. Siap membantu ${focus} (modul ajar Kurikulum Merdeka, soal HOTS C4-C6, kisi-kisi, maupun rubrik penilaian) hari ini?`;
+    }
+    return `Halo **${cleanName}**! Saya EkoTutor AI, siap mendampingi ${focus}, bedah konsep, atau pembahasan soal hitungan Ekonomi hari ini.`;
+  }
+
+  function buildTutorSubtitle({ grade = 11, isTeacher = false } = {}) {
+    const focus = getTutorFocusLabel({ grade, isTeacher });
+    if (isTeacher) {
+      return `Asisten AI Pendidik Ekonomi SMA (Fase E & F) · ${focus}`;
+    }
+    return `Asisten Belajar Ekonomi Kelas ${Number(grade) || 11} SMA · ${focus}`;
+  }
+
+  function isLegacyTutorWelcomeMessage(m, idx = 0) {
+    if (!m || typeof m !== 'object') return false;
+    if (m.role !== 'bot' && m.role !== 'assistant') return false;
     if (m.isWelcome) return true;
-    return idx === 0 && !hasUserMsg && /Ada materi Ekonomi|EkoTutor|ingin kita bahas/i.test(String(m.text || ''));
+    if (idx !== 0) return false;
+    const txt = String(m.text || '');
+    return /Ada materi Ekonomi|EkoTutor|ingin kita bahas|pendidik Ekonomi|UTBK|SNBT|siap mendampingi|siap membantu/i.test(txt);
+  }
+
+  function migrateLegacyTutorSessions(sessions, { firstName = 'Pendaki', grade = 11, isTeacher = false } = {}) {
+    const list = Array.isArray(sessions) ? sessions : [];
+    let changed = false;
+    const freshWelcome = buildTutorWelcomeMessage({ firstName, grade, isTeacher });
+    const nextList = list.map((sess) => {
+      if (!sess || !Array.isArray(sess.messages) || sess.messages.length === 0) return sess;
+      const first = sess.messages[0];
+      if (!isLegacyTutorWelcomeMessage(first, 0)) return sess;
+      const textStr = String(first.text || '');
+      const hasStaleUtbk = /UTBK|SNBT/i.test(textStr);
+      const hasUserMsg = sess.messages.some((m) => m && m.role === 'user');
+      const shouldReplace = hasStaleUtbk || (!hasUserMsg && textStr !== freshWelcome);
+      if (!shouldReplace) return sess;
+      changed = true;
+      const nextMsgs = [
+        { ...first, isWelcome: !hasUserMsg || Boolean(first.isWelcome), text: freshWelcome },
+        ...sess.messages.slice(1),
+      ];
+      return { ...sess, messages: nextMsgs };
+    });
+    return { sessions: nextList, changed };
+  }
+
+  EK.tutorHelpers = Object.freeze({
+    getTutorFocusLabel,
+    buildTutorWelcomeMessage,
+    buildTutorSubtitle,
+    isLegacyTutorWelcomeMessage,
+    migrateLegacyTutorSessions,
+  });
+
+  function getActiveTutorProfileMeta() {
+    const cur = store && typeof store.get === 'function' ? store.get() : null;
+    const isTeacher = Boolean(cur && cur.user && cur.user.role === 'teacher');
+    const grade = Number((cur && cur.user && cur.user.kelas) || (cur && cur.grade)) || 11;
+    const rawName = String((cur && cur.user && cur.user.name) || '').trim();
+    const firstName = rawName ? rawName.split(/\s+/)[0] : (isTeacher ? 'Pendidik' : 'Pendaki');
+    return { firstName, grade, isTeacher };
+  }
+
+  function isLegacyWelcomeMsg(m, idx, hasUserMsg) {
+    if (!m || (m.role !== 'bot' && m.role !== 'assistant')) return false;
+    if (m.isWelcome) return true;
+    return idx === 0 && !hasUserMsg && isLegacyTutorWelcomeMessage(m, idx);
   }
 
   function isEmptyChatSession(sess) {
@@ -159,16 +231,24 @@ EK.views = EK.views || {};
 
   function loadAllSessions(uid = getActiveChatUid()) {
     const scopedKey = getScopedSessionsKey(uid);
+    const profileMeta = getActiveTutorProfileMeta();
     try {
       const scopedRaw = localStorage.getItem(scopedKey);
       if (scopedRaw !== null) {
         const parsed = JSON.parse(scopedRaw || '[]');
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const mig = migrateLegacyTutorSessions(parsed, profileMeta);
+          if (mig.changed) {
+            try { localStorage.setItem(scopedKey, JSON.stringify(mig.sessions)); } catch (e) {}
+          }
+          return mig.sessions;
+        }
       } else if (!uid || localStorage.getItem(SESSIONS_OWNER_KEY) === uid) {
         const legacy = JSON.parse(localStorage.getItem(SESSIONS_STORAGE_KEY) || '[]');
         if (Array.isArray(legacy) && legacy.length > 0) {
-          localStorage.setItem(scopedKey, JSON.stringify(legacy));
-          return legacy;
+          const mig = migrateLegacyTutorSessions(legacy, profileMeta);
+          try { localStorage.setItem(scopedKey, JSON.stringify(mig.sessions)); } catch (e) {}
+          return mig.sessions;
         }
       }
     } catch (e) {}
@@ -1328,13 +1408,22 @@ EK.views = EK.views || {};
         });
 
         if (!visibleEntries.length && !isGeneratingForActiveThread()) {
+          const activeLang = (EK.i18n && typeof EK.i18n.getLang === 'function' ? EK.i18n.getLang() : 'id') || 'id';
+          const dynamicWelcomeSub =
+            activeLang === 'id'
+              ? buildTutorWelcomeMessage({
+                  firstName: String((S && S.user && S.user.name) || '').trim().split(/\s+/)[0] || (isTeacher ? 'Pendidik' : 'Pendaki'),
+                  grade: myGrade,
+                  isTeacher,
+                }).replace(/\*\*/g, '')
+              : (isTeacher ? t('tutor.teacherSubtitle') : t('tutor.subtitle', { grade: myGrade }));
           stream.innerHTML = `
             <div class="tutor-empty-hero">
               <div class="tutor-empty-mascot is-raka-circle">
                 ${renderRakaAvatarImg('tutor-empty-raka-img', isTeacher ? 'EkoTutor AI Asisten Pendidik' : 'Maskot Raka EkoTutor AI')}
               </div>
               <h2 class="tutor-empty-title" data-i18n-static="true">${u.esc(isTeacher ? t('tutor.teacherWelcomeTitle') : t('tutor.welcomeTitle'))}</h2>
-              <p class="tutor-empty-sub" data-i18n-static="true">${u.esc(isTeacher ? t('tutor.teacherSubtitle') : t('tutor.subtitle', { grade: myGrade }))}</p>
+              <p class="tutor-empty-sub" data-i18n-static="true">${u.esc(dynamicWelcomeSub)}</p>
               <div class="tutor-empty-grid">
                 ${QUICK_CHIPS.slice(0, isTeacher ? 6 : 4)
                   .map(

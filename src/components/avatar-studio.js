@@ -580,21 +580,12 @@ window.EK = window.EkoPuncak;
           (store && typeof store.get === 'function' ? store.get().mountainExpeditionProgress : null) ||
           baseUser.mountainExpeditionProgress ||
           {};
-        if (Array.isArray(prog.unlockedRewards)) {
-          prog.unlockedRewards.forEach((id) => { if (id) unlocked.add(String(id)); });
-        }
         const expApi = EK.mountainsExpedition;
         if (expApi && typeof expApi.summarizeExpedition === 'function') {
           const sum = expApi.summarizeExpedition(prog);
           (sum.unlockedRewards || []).forEach((id) => { if (id) unlocked.add(String(id)); });
-        }
-        if (expApi && Array.isArray(expApi.MOUNTAINS) && prog.mountains && typeof prog.mountains === 'object') {
-          expApi.MOUNTAINS.forEach((m) => {
-            const entry = prog.mountains[m.id];
-            if (entry && (Number(entry.stars) >= 1 || entry.conqueredAt || Number(entry.completedPos) >= (Number(m.postCount) || 3))) {
-              if (m.unlockAvatarRewardId) unlocked.add(String(m.unlockAvatarRewardId));
-            }
-          });
+        } else if (Array.isArray(prog.unlockedRewards)) {
+          prog.unlockedRewards.forEach((id) => { if (id) unlocked.add(String(id)); });
         }
       } catch (e) {}
       return unlocked;

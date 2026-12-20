@@ -27,9 +27,11 @@ import { getDynamicText, translateQuestionObject, translateStoryObject } from '.
 import {
   buildPosNodes,
   EXPEDITION_LEVELS,
+  findActiveMountainTarget as findCanonicalActiveMountainTarget,
   formatElevation,
   getMountainEntry,
   getQuestionsCountForMountain,
+  hasMountainConquered,
   isMountainUnlocked,
   LEVEL_BY_NUM,
   MOUNTAIN_BY_ID,
@@ -128,33 +130,7 @@ export const QUICK_JUMP_SEGMENTS = Object.freeze([
 ]);
 
 export function findActiveMountainTarget(expProgress) {
-  const safeProg =
-    expProgress && typeof expProgress === 'object'
-      ? expProgress
-      : { mountains: {}, unlockedRewards: [], seenStories: { levels: [], summits: [] } };
-
-  for (let i = MOUNTAINS.length - 1; i >= 0; i -= 1) {
-    const mtn = MOUNTAINS[i];
-    if (!isMountainUnlocked(mtn.id, safeProg)) continue;
-    const entry = getMountainEntry(safeProg, mtn.id);
-    const done = Math.min(mtn.postCount, Number(entry?.completedPos) || 0);
-    const isConquered = (Number(entry?.stars) || 0) >= 1 || done >= mtn.postCount;
-    if (!isConquered && done > 0) return mtn;
-  }
-
-  for (let i = MOUNTAINS.length - 1; i >= 0; i -= 1) {
-    const mtn = MOUNTAINS[i];
-    if (!isMountainUnlocked(mtn.id, safeProg)) continue;
-    const entry = getMountainEntry(safeProg, mtn.id);
-    const done = Math.min(mtn.postCount, Number(entry?.completedPos) || 0);
-    const isConquered = (Number(entry?.stars) || 0) >= 1 || done >= mtn.postCount;
-    if (!isConquered) return mtn;
-  }
-
-  for (let i = MOUNTAINS.length - 1; i >= 0; i -= 1) {
-    if (isMountainUnlocked(MOUNTAINS[i].id, safeProg)) return MOUNTAINS[i];
-  }
-  return MOUNTAINS[0];
+  return findCanonicalActiveMountainTarget(expProgress);
 }
 
 export default function MountainScreen({
@@ -1592,7 +1568,7 @@ export default function MountainScreen({
                 const isLocked = !unlocked;
                 const entry = getMountainEntry(expProgress, mtn.id);
                 const donePos = Math.min(mtn.postCount, entry.completedPos);
-                const isConquered = entry.stars >= 1;
+                const isConquered = hasMountainConquered(entry);
                 const prevMtn = mtn.isSecret
                   ? MOUNTAIN_BY_ID.everest
                   : MOUNTAINS.find((x) => x.order === mtn.order - 1);

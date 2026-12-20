@@ -14,7 +14,8 @@
 })(typeof window !== 'undefined' ? window : globalThis, function (root) {
   'use strict';
 
-  const SCHEMA_VERSION = 2;
+  const SCHEMA_VERSION = 3;
+  const ISOLATED_PROGRESS_SCOPE = 'mountain_v3';
   const BIOMES = Object.freeze(['pine', 'savanna', 'volcanic', 'night', 'snow']);
   const RAKA_POSES = Object.freeze(['raka-campfire', 'raka-map', 'raka-climb', 'raka-summit']);
   const STEP_TYPES = Object.freeze(['concept', 'practice', 'applied', 'chest', 'review', 'match', 'boss']);
@@ -1039,6 +1040,11 @@
     const rakaPose = getRakaPoseForPos(mid, pos, cfg.postCount);
     const matchPairs = getMatchPairsForTopic(mid, pos, g, lv >= 11 ? 5 : 4);
     const prefix = `pos${pos}`;
+    const expApi = root && root.EK && root.EK.mountainsExpedition;
+    const xpCfg =
+      expApi && typeof expApi.getMountainXpConfig === 'function'
+        ? expApi.getMountainXpConfig(lv)
+        : { concept: 10, practice: 15, applied: 15, chest: 10, review: 10, match: 10, bossBase: 20, starBonus: 5, bossXp: 30, jumpTestXp: 60, summitXp: 100 };
 
     return [
       {
@@ -1055,7 +1061,7 @@
         mobileIcon: 'book-outline',
         questionCount: 0,
         usesMainBank: false,
-        xpReward: 15,
+        xpReward: xpCfg.concept,
         rakaPose,
         conceptRef: {
           grade: g,
@@ -1079,7 +1085,7 @@
         questionCount: 4,
         usesMainBank: true,
         difficultyBias: 'standard',
-        xpReward: 30,
+        xpReward: xpCfg.practice,
         rakaPose,
         topics: cfg.primaryTopics.slice(),
         fallbackTopics: cfg.fallbackTopics.slice(),
@@ -1103,7 +1109,7 @@
         preferApplied: true,
         preferMatrixTf: true,
         preferQuantitative: true,
-        xpReward: 35,
+        xpReward: xpCfg.applied,
         rakaPose,
         topics: cfg.primaryTopics.slice(),
         fallbackTopics: cfg.fallbackTopics.slice(),
@@ -1122,10 +1128,10 @@
         mobileIcon: 'gift-outline',
         questionCount: 0,
         usesMainBank: false,
-        xpReward: 25 + cfg.difficultyTier * 5,
+        xpReward: xpCfg.chest,
         rakaPose,
         reward: {
-          bonusXp: 25 + cfg.difficultyTier * 5,
+          bonusXp: xpCfg.chest,
           bonusOxygen: 1,
           rakaTip: RAKA_CHEST_TIPS[tipIndex],
         },
@@ -1147,7 +1153,7 @@
         preferWrongHistory: true,
         fallbackReinforcementCount: 3,
         difficultyBias: 'light',
-        xpReward: 25,
+        xpReward: xpCfg.review,
         rakaPose,
         topics: cfg.primaryTopics.slice(),
         fallbackTopics: cfg.fallbackTopics.slice(),
@@ -1166,7 +1172,7 @@
         mobileIcon: 'albums-outline',
         questionCount: 0,
         usesMainBank: false,
-        xpReward: 25,
+        xpReward: xpCfg.match,
         rakaPose,
         matchPairs,
       },
@@ -1188,7 +1194,7 @@
         isPosGate: true,
         grantsPosStars: true,
         passThresholdPct: STAR_THRESHOLDS[1],
-        xpReward: 60 + cfg.difficultyTier * 15,
+        xpReward: xpCfg.bossXp,
         rakaPose: pos === cfg.postCount ? 'raka-summit' : rakaPose,
         topics: cfg.primaryTopics.slice(),
         fallbackTopics: cfg.fallbackTopics.slice(),
@@ -1228,8 +1234,14 @@
     const mid = String(mountainId || 'wycheproof').trim();
     const cfg = getMountainTopicConfig(mid, g) || getMountainTopicConfig('wycheproof', g);
     const pos = Math.max(1, Math.min(cfg.postCount, Math.floor(Number(targetPosIndex) || 1)));
+    const expApi = root && root.EK && root.EK.mountainsExpedition;
+    const xpCfg =
+      expApi && typeof expApi.getMountainXpConfig === 'function'
+        ? expApi.getMountainXpConfig(cfg.level)
+        : null;
     return {
       ...JUMP_TEST_CONFIG,
+      xpReward: xpCfg ? xpCfg.jumpTestXp : JUMP_TEST_CONFIG.xpReward,
       id: `pos${pos}_jump_test`,
       mountainId: mid,
       posIndex: pos,
@@ -1296,7 +1308,12 @@
   function normalizeMountainProgress(progress, mountain) {
     const mtnMeta = getMountainMeta(mountain);
     const mid = mtnMeta ? mtnMeta.id : (typeof mountain === 'string' ? mountain : null);
-    const raw = extractRawEntryForMountain(progress, mid);
+    const rawExtracted = extractRawEntryForMountain(progress, mid);
+    const expApi = root && root.EK && root.EK.mountainsExpedition;
+    const raw =
+      mid && expApi && typeof expApi.reconcileMountainEntry === 'function'
+        ? expApi.reconcileMountainEntry(mid, rawExtracted)
+        : rawExtracted;
 
     const completedPos = Math.max(0, Number(raw.completedPos) || 0);
     const posStars = raw.posStars && typeof raw.posStars === 'object' ? { ...raw.posStars } : {};
@@ -1347,17 +1364,21 @@
       }
     }
 
+    const starsVal = Math.max(0, Math.min(3, Number(raw.stars) || 0));
     return {
       schemaVersion: SCHEMA_VERSION,
       completedPos,
       posStars,
       posAccuracy,
-      stars: Math.max(0, Math.min(3, Number(raw.stars) || 0)),
-      conqueredAt: raw.conqueredAt || null,
+      stars: starsVal,
+      conquered: starsVal >= 1,
+      conqueredAt: starsVal >= 1 ? (raw.conqueredAt || null) : null,
       bestTimeMs: raw.bestTimeMs ? Number(raw.bestTimeMs) : null,
       endlessWave: Math.max(0, Number(raw.endlessWave) || 0),
-      rewardClaimed: Boolean(raw.rewardClaimed),
+      rewardClaimed: starsVal >= 1 ? true : Boolean(raw.rewardClaimed),
       chapters,
+      progressScope: ISOLATED_PROGRESS_SCOPE,
+      isolated: true,
     };
   }
 
@@ -1445,11 +1466,14 @@
       posStars: { ...prevNorm.posStars },
       posAccuracy: { ...prevNorm.posAccuracy },
       stars: prevNorm.stars,
+      conquered: prevNorm.stars >= 1,
       conqueredAt: prevNorm.conqueredAt,
       bestTimeMs: prevNorm.bestTimeMs,
       endlessWave: prevNorm.endlessWave,
       rewardClaimed: prevNorm.rewardClaimed,
       chapters: {},
+      progressScope: ISOLATED_PROGRESS_SCOPE,
+      isolated: true,
     };
     Object.entries(prevNorm.chapters || {}).forEach(([k, v]) => {
       cur.chapters[k] = sanitizeChapterNode(v);
@@ -1513,6 +1537,10 @@
       cur.posStars[posKey] = Math.max(Number(cur.posStars[posKey]) || 0, posStarVal);
       cur.posAccuracy[posKey] = Math.max(Number(cur.posAccuracy[posKey]) || 0, resolvedAcc);
       cur.completedPos = Math.max(Number(cur.completedPos) || 0, pos);
+      for (let p = 1; p <= cur.completedPos; p += 1) {
+        const pk = String(p);
+        if ((Number(cur.posStars[pk]) || 0) < 1) cur.posStars[pk] = 1;
+      }
       if (elapsedMs && Number(elapsedMs) > 0) {
         const ms = Math.round(Number(elapsedMs));
         if (!cur.bestTimeMs || ms < cur.bestTimeMs) cur.bestTimeMs = ms;
@@ -1545,6 +1573,9 @@
       }
     }
 
+    cur.conquered = Number(cur.stars) >= 1;
+    cur.progressScope = ISOLATED_PROGRESS_SCOPE;
+    cur.isolated = true;
     baseMtns[mid] = cur;
     const conqueredNow = prevStars < 1 && cur.stars >= 1;
     const isSummitPass = triggersPosCompletion && pos >= mtn.postCount;
@@ -1552,7 +1583,15 @@
 
     let xpGain = safeComboXp;
     if (didPass) {
-      if (jumpMode) {
+      const expApi = root && root.EK && root.EK.mountainsExpedition;
+      if (expApi && typeof expApi.calculateMountainStepXp === 'function') {
+        xpGain += expApi.calculateMountainStepXp(mtn, jumpMode ? 'jump_test' : canonicalStep, {
+          earnedStars: Math.max(1, earnedStars),
+          alreadyDoneStep,
+          alreadyClaimedChest,
+          conqueredNow,
+        });
+      } else if (jumpMode) {
         xpGain += JUMP_TEST_CONFIG.xpReward + mtn.difficultyTier * 10 + (conqueredNow ? 180 : 0);
       } else if (canonicalStep === 'boss') {
         xpGain += 60 + mtn.difficultyTier * 15 + Math.max(1, earnedStars) * 20 + (conqueredNow ? 180 : 0);

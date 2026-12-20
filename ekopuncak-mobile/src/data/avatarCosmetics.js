@@ -1,5 +1,5 @@
 // Katalog Border Avatar & Badge Pencapaian Khusus
-import { MOUNTAIN_BY_ID } from './mountains-expedition';
+import { MOUNTAIN_BY_ID, sanitizeExpeditionProgress } from './mountains-expedition';
 
 export const DEFAULT_INNER_RATIO = 0.78;
 
@@ -152,8 +152,8 @@ export const COSMETIC_ITEMS = Object.freeze([
     innerRatio: 0.78,
     borderFile: '08_Border_Legenda_Zamrud.png',
     badgeFile: '08_Badge_Legenda_Zamrud.png',
-    requirement: 'Tembus kasta Liga Zamrud (minimal 22.000 Season XP).',
-    target: 22000,
+    requirement: 'Tembus kasta Liga Zamrud (minimal 35.000 Season XP).',
+    target: 35000,
     unit: 'Season XP',
   }),
   Object.freeze({
@@ -165,8 +165,8 @@ export const COSMETIC_ITEMS = Object.freeze([
     innerRatio: 0.78,
     borderFile: '09_Border_Penguasa_Berlian.png',
     badgeFile: '09_Badge_Penguasa_Berlian.png',
-    requirement: 'Tembus kasta Liga Berlian (minimal 35.000 Season XP).',
-    target: 35000,
+    requirement: 'Tembus kasta Liga Berlian (minimal 60.000 Season XP).',
+    target: 60000,
     unit: 'Season XP',
   }),
   Object.freeze({
@@ -178,8 +178,8 @@ export const COSMETIC_ITEMS = Object.freeze([
     innerRatio: 0.68,
     borderFile: '10_Border_Mahkota_Zenit.png',
     badgeFile: '10_Badge_Mahkota_Zenit.png',
-    requirement: 'Tembus kasta tertinggi Liga Zenit (minimal 50.000 Season XP).',
-    target: 50000,
+    requirement: 'Tembus kasta tertinggi Liga Zenit (minimal 100.000 Season XP).',
+    target: 100000,
     unit: 'Season XP',
   }),
   Object.freeze({
@@ -288,9 +288,9 @@ export const COSMETIC_ITEMS = Object.freeze([
   }),
 ]);
 
-export const EMERALD_MIN_SEASON_XP = 22000;
-export const DIAMOND_MIN_SEASON_XP = 35000;
-export const ZENITH_MIN_SEASON_XP = 50000;
+export const EMERALD_MIN_SEASON_XP = 35000;
+export const DIAMOND_MIN_SEASON_XP = 60000;
+export const ZENITH_MIN_SEASON_XP = 100000;
 export const STRICT_RECONCILED_IDS = Object.freeze([
   'legenda_zamrud',
   'penguasa_berlian',
@@ -402,7 +402,7 @@ function extractMetrics(stateOrUser) {
   const usr = (S && S.user) || {};
   const isTeacher = usr.role === 'teacher';
 
-  const expProg = S.mountainExpeditionProgress || usr.mountain_expedition_progress || {};
+  const expProg = sanitizeExpeditionProgress(S.mountainExpeditionProgress || usr.mountain_expedition_progress || {});
   const mtnBag = expProg && expProg.mountains && typeof expProg.mountains === 'object' ? expProg.mountains : expProg;
   let conqueredMountains = 0;
   let fullStarMountains = 0;
@@ -698,7 +698,7 @@ export function evaluateCosmetics(stateOrUser) {
         current: earned ? EMERALD_MIN_SEASON_XP : cur,
         target: EMERALD_MIN_SEASON_XP,
         pct: earned ? 100 : Math.round((cur / EMERALD_MIN_SEASON_XP) * 100),
-        progressText: `${m.bestSeasonXp.toLocaleString('id-ID')}/22.000 Season XP`,
+        progressText: `${m.bestSeasonXp.toLocaleString('id-ID')}/35.000 Season XP`,
       };
     },
     penguasa_berlian: () => {
@@ -709,7 +709,7 @@ export function evaluateCosmetics(stateOrUser) {
         current: earned ? DIAMOND_MIN_SEASON_XP : cur,
         target: DIAMOND_MIN_SEASON_XP,
         pct: earned ? 100 : Math.round((cur / DIAMOND_MIN_SEASON_XP) * 100),
-        progressText: `${m.bestSeasonXp.toLocaleString('id-ID')}/35.000 Season XP`,
+        progressText: `${m.bestSeasonXp.toLocaleString('id-ID')}/60.000 Season XP`,
       };
     },
     mahkota_zenit: () => {
@@ -720,7 +720,7 @@ export function evaluateCosmetics(stateOrUser) {
         current: earned ? ZENITH_MIN_SEASON_XP : cur,
         target: ZENITH_MIN_SEASON_XP,
         pct: earned ? 100 : Math.round((cur / ZENITH_MIN_SEASON_XP) * 100),
-        progressText: `${m.bestSeasonXp.toLocaleString('id-ID')}/50.000 Season XP`,
+        progressText: `${m.bestSeasonXp.toLocaleString('id-ID')}/100.000 Season XP`,
       };
     },
     puncak_everest: () => {
@@ -819,8 +819,8 @@ export function evaluateCosmetics(stateOrUser) {
     const res = checks[item.id]();
     const wasUnlocked = prevSet.has(item.id);
     const isAutoTeacher = m.isTeacher && TEACHER_AUTO_UNLOCK_IDS.includes(item.id);
-    const isStrictReconciled = STRICT_RECONCILED_SET.has(item.id);
-    const unlocked = isStrictReconciled ? Boolean(res.earned) : (wasUnlocked || res.earned);
+    // Pertahankan kosmetik yang sudah dimiliki/tersimpan di akun pengguna (tidak mengunci balik pasca-rebalance liga).
+    const unlocked = wasUnlocked || Boolean(res.earned);
     if (unlocked) {
       unlockedSet.add(item.id);
     } else {

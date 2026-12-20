@@ -393,6 +393,9 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
   }
 
   function mergeExpeditionProgress(localProg, cloudProg) {
+    const expApi = EK.mountainsExpedition || null;
+    const targetSchema = (expApi && Number(expApi.EXPEDITION_SCHEMA_VERSION)) || 3;
+    const isolatedScope = (expApi && expApi.ISOLATED_PROGRESS_SCOPE) || 'mountain_v3';
     const a = localProg && typeof localProg === 'object' ? localProg : {};
     const b = cloudProg && typeof cloudProg === 'object' ? cloudProg : {};
     const aMtns = extractMountainsBag(a);
@@ -400,9 +403,23 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     const allMtnIds = new Set([...Object.keys(aMtns), ...Object.keys(bMtns)]);
     const mergedMtns = {};
 
+    const cleanSide = (mid, raw) => {
+      if (!raw || typeof raw !== 'object') return null;
+      if (expApi && typeof expApi.reconcileMountainEntry === 'function') {
+        const rec = expApi.reconcileMountainEntry(mid, raw);
+        const hasAny =
+          rec.completedPos > 0 ||
+          rec.stars >= 1 ||
+          rec.conquered ||
+          Object.keys(rec.chapters || {}).length > 0;
+        return hasAny ? rec : null;
+      }
+      return raw;
+    };
+
     allMtnIds.forEach((mid) => {
-      const am = aMtns[mid] && typeof aMtns[mid] === 'object' ? aMtns[mid] : null;
-      const bm = bMtns[mid] && typeof bMtns[mid] === 'object' ? bMtns[mid] : null;
+      const am = cleanSide(mid, aMtns[mid]);
+      const bm = cleanSide(mid, bMtns[mid]);
       if (!am && !bm) return;
       const left = am || {};
       const right = bm || {};
@@ -419,63 +436,102 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           ? Math.min(Number(left.bestTimeMs), Number(right.bestTimeMs))
           : Number(left.bestTimeMs || right.bestTimeMs) || null;
       const chapters = mergeMountainChapters(left.chapters, right.chapters);
-      mergedMtns[mid] = {
+      const combined = {
         completedPos: Math.max(Number(left.completedPos) || 0, Number(right.completedPos) || 0),
         posStars,
         posAccuracy,
         stars: Math.max(Number(left.stars) || 0, Number(right.stars) || 0),
+        conquered: Boolean(left.conquered || right.conquered || Number(left.stars) >= 1 || Number(right.stars) >= 1),
         conqueredAt: left.conqueredAt || right.conqueredAt || null,
         bestTimeMs: bestTime,
         endlessWave: Math.max(Number(left.endlessWave) || 0, Number(right.endlessWave) || 0),
         rewardClaimed: Boolean(left.rewardClaimed || right.rewardClaimed),
         chapters,
+        progressScope: isolatedScope,
+        isolated: true,
       };
+      mergedMtns[mid] =
+        expApi && typeof expApi.reconcileMountainEntry === 'function'
+          ? expApi.reconcileMountainEntry(mid, combined)
+          : combined;
     });
 
-    const rewards = Array.from(
-      new Set([
-        ...(Array.isArray(a.unlockedRewards) ? a.unlockedRewards : []),
-        ...(Array.isArray(b.unlockedRewards) ? b.unlockedRewards : []),
-      ])
-    );
     const aSeen = a.seenStories && typeof a.seenStories === 'object' ? a.seenStories : {};
     const bSeen = b.seenStories && typeof b.seenStories === 'object' ? b.seenStories : {};
     const seenStories = {
       levels: Array.from(new Set([...(Array.isArray(aSeen.levels) ? aSeen.levels : []), ...(Array.isArray(bSeen.levels) ? bSeen.levels : [])])),
       summits: Array.from(new Set([...(Array.isArray(aSeen.summits) ? aSeen.summits : []), ...(Array.isArray(bSeen.summits) ? bSeen.summits : [])])),
     };
-    const schemaVersion = Math.max(2, Number(a.schemaVersion) || 0, Number(b.schemaVersion) || 0);
-    return { schemaVersion, mountains: mergedMtns, unlockedRewards: rewards, seenStories };
+    const rawRewards = Array.from(
+      new Set([
+        ...(Array.isArray(a.unlockedRewards) ? a.unlockedRewards : []),
+        ...(Array.isArray(b.unlockedRewards) ? b.unlockedRewards : []),
+      ])
+    );
+    const draft = {
+      schemaVersion: Math.max(targetSchema, Number(a.schemaVersion) || 0, Number(b.schemaVersion) || 0),
+      mountains: mergedMtns,
+      unlockedRewards: rawRewards,
+      seenStories,
+    };
+    return expApi && typeof expApi.sanitizeExpeditionProgress === 'function'
+      ? expApi.sanitizeExpeditionProgress(draft)
+      : draft;
   }
 
   function applyCompletedPostsToExpedition(expProg, completedPosts = []) {
+    const expApi = EK.mountainsExpedition || null;
     const base = mergeExpeditionProgress(expProg, null);
     if (!Array.isArray(completedPosts) || !completedPosts.length) return base;
     const mtns = { ...(base.mountains || {}) };
     completedPosts.forEach((tok) => {
-      const parts = String(tok || '').split(':');
-      if (parts.length !== 2) return;
-      const mid = parts[0].trim();
-      const posNum = Number(parts[1]) || 0;
+      const cleanTok = String(tok || '').trim();
+      if (!cleanTok) return;
+      let mid = '';
+      let posNum = 0;
+      let markFullConquered = false;
+      if (cleanTok.includes(':')) {
+        const parts = cleanTok.split(':');
+        if (parts.length !== 2) return;
+        mid = parts[0].trim();
+        posNum = Number(parts[1]) || 0;
+      } else if (expApi && expApi.MOUNTAIN_BY_ID && expApi.MOUNTAIN_BY_ID[cleanTok]) {
+        mid = cleanTok;
+        posNum = Number(expApi.MOUNTAIN_BY_ID[cleanTok].postCount) || 4;
+        markFullConquered = true;
+      }
       if (!mid || posNum < 1) return;
-      const cur = mtns[mid] && typeof mtns[mid] === 'object'
-        ? { ...mtns[mid], chapters: { ...(mtns[mid].chapters || {}) } }
+      // Guard: bare completed_posts tokens only backfill legacy 27 mountains or mountains already having authentic progress.
+      const isLegacy = expApi && typeof expApi.isLegacyMountainId === 'function' ? expApi.isLegacyMountainId(mid) : false;
+      const hasExistingAuthentic = Boolean(mtns[mid] && typeof mtns[mid] === 'object');
+      if (!isLegacy && !hasExistingAuthentic) return;
+
+      const cur = hasExistingAuthentic
+        ? { ...mtns[mid], posStars: { ...(mtns[mid].posStars || {}) }, chapters: { ...(mtns[mid].chapters || {}) } }
         : {
             completedPos: 0,
             posStars: {},
             posAccuracy: {},
             stars: 0,
+            conquered: false,
             conqueredAt: null,
             bestTimeMs: null,
             endlessWave: 0,
             rewardClaimed: false,
             chapters: {},
+            progressScope: (expApi && expApi.ISOLATED_PROGRESS_SCOPE) || 'mountain_v3',
+            isolated: true,
           };
       cur.completedPos = Math.max(Number(cur.completedPos) || 0, posNum);
       cur.posStars = {
         ...(cur.posStars || {}),
         [String(posNum)]: Math.max(Number(cur.posStars && cur.posStars[String(posNum)]) || 0, 1),
       };
+      if (markFullConquered) {
+        cur.stars = Math.max(Number(cur.stars) || 0, 1);
+        cur.conquered = true;
+        cur.rewardClaimed = true;
+      }
       const posKey = String(posNum);
       const prevCh = cur.chapters[posKey] && typeof cur.chapters[posKey] === 'object' ? cur.chapters[posKey] : null;
       if (prevCh) {
@@ -486,7 +542,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       }
       mtns[mid] = cur;
     });
-    return { ...base, schemaVersion: Math.max(2, Number(base.schemaVersion) || 0), mountains: mtns };
+    return mergeExpeditionProgress({ ...base, mountains: mtns }, null);
   }
 
   function mergeXpHistory(localHist, remoteHist, maxDays = 120) {
@@ -2457,6 +2513,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       const remoteHistDays = Object.keys(remoteXpHistory || {}).length;
       const ussXpNow = Math.max(Number(uss && uss.xp_total) || 0, Number(cloudCanonicalFromUss && cloudCanonicalFromUss.xp) || 0);
       const ussStreakNow = Math.max(Number(uss && uss.streak_days) || 0, Number(cloudCanonicalFromUss && cloudCanonicalFromUss.streak) || 0);
+      const cloudExpSchemaVer = Number(cloudExpObj && cloudExpObj.schemaVersion) || 0;
       const needsCloudHeal =
         Boolean(EK._pendingPreHydratePush) ||
         (Number(S.user.xp) || 0) > cloudXp ||
@@ -2464,6 +2521,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         (Number(S.user.streak) || 0) > cloudStreak ||
         (Number(S.user.streak) || 0) > ussStreakNow ||
         localMtnKeys > cloudMtnKeys ||
+        (cloudExpSchemaVer < 3 && (localMtnKeys > 0 || cloudMtnKeys > 0)) ||
         localStepCnt > cloudStepCnt ||
         localQaCnt > remoteQaCnt ||
         localQuestCnt > remoteQuestCnt ||
@@ -2691,7 +2749,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       const tiers = (EK.appConfig && EK.appConfig.LEAGUE_TIERS) || [];
       const cur = tiers.find((t) => resolvedXp >= t.minXP && resolvedXp <= t.maxXP)
         || tiers[0]
-        || { id: 'bronze', order: 1, name: 'Liga Perunggu', minXP: 0, maxXP: 1999 };
+        || { id: 'bronze', order: 1, name: 'Liga Perunggu', minXP: 0, maxXP: 2499 };
       const next = cur.nextId ? tiers.find((t) => t.id === cur.nextId) : null;
       const earnedInTier = Math.max(0, resolvedXp - (Number(cur.minXP) || 0));
       const tierSpan = next ? Math.max(1, (Number(next.minXP) || 0) - (Number(cur.minXP) || 0)) : 1;
@@ -3123,9 +3181,12 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     },
     getExpeditionProgress() {
       if (!S.mountainExpeditionProgress || typeof S.mountainExpeditionProgress !== 'object') {
-        S.mountainExpeditionProgress = { schemaVersion: 2, mountains: {}, unlockedRewards: [], seenStories: { levels: [], summits: [] } };
+        S.mountainExpeditionProgress = { schemaVersion: 3, mountains: {}, unlockedRewards: [], seenStories: { levels: [], summits: [] } };
       }
-      S.mountainExpeditionProgress.schemaVersion = Math.max(2, Number(S.mountainExpeditionProgress.schemaVersion) || 0);
+      if ((Number(S.mountainExpeditionProgress.schemaVersion) || 0) < 3) {
+        S.mountainExpeditionProgress = mergeExpeditionProgress(S.mountainExpeditionProgress, null);
+      }
+      S.mountainExpeditionProgress.schemaVersion = Math.max(3, Number(S.mountainExpeditionProgress.schemaVersion) || 0);
       if (!S.mountainExpeditionProgress.mountains || typeof S.mountainExpeditionProgress.mountains !== 'object') {
         S.mountainExpeditionProgress.mountains = {};
       }
@@ -3226,6 +3287,12 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         cur.posStars = { ...(cur.posStars || {}), [posKey]: Math.max(Number(cur.posStars && cur.posStars[posKey]) || 0, posStars) };
         cur.posAccuracy = { ...(cur.posAccuracy || {}), [posKey]: Math.max(Number(cur.posAccuracy && cur.posAccuracy[posKey]) || 0, accuracyPct) };
         cur.completedPos = Math.max(Number(cur.completedPos) || 0, Number(posIndex) || 0);
+        for (let p = 1; p <= cur.completedPos; p += 1) {
+          const pk = String(p);
+          if ((Number(cur.posStars[pk]) || 0) < 1) cur.posStars[pk] = 1;
+        }
+        cur.progressScope = (expApi && expApi.ISOLATED_PROGRESS_SCOPE) || 'mountain_v3';
+        cur.isolated = true;
         const allSteps = (EK.mountainChapterConfig && EK.mountainChapterConfig.STEP_TYPES) || ['concept', 'practice', 'applied', 'chest', 'review', 'match', 'boss'];
         const prevCh = cur.chapters[posKey] && typeof cur.chapters[posKey] === 'object' ? cur.chapters[posKey] : {};
         cur.chapters[posKey] = {
@@ -3264,10 +3331,20 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         }
       }
 
-      prog.mountains[mountainId] = cur;
+      cur.conquered = Number(cur.stars) >= 1;
+      cur.progressScope = (expApi && expApi.ISOLATED_PROGRESS_SCOPE) || 'mountain_v3';
+      cur.isolated = true;
+      prog.mountains[mountainId] =
+        expApi && typeof expApi.reconcileMountainEntry === 'function'
+          ? expApi.reconcileMountainEntry(mountainId, cur)
+          : cur;
       const conqueredNow = prevStars < 1 && cur.stars >= 1;
       const isSummitPass = passed && Number(posIndex) >= Number(mtn.postCount);
-      const xpGain = passed ? (60 + mtn.difficultyTier * 15 + posStars * 20 + safeComboXp + (conqueredNow ? 180 : 0)) : safeComboXp;
+      const posBaseXp =
+        expApi && typeof expApi.calculateMountainPosXp === 'function'
+          ? expApi.calculateMountainPosXp(mtn, posStars, { conqueredNow })
+          : (60 + mtn.difficultyTier * 15 + posStars * 20 + (conqueredNow ? 180 : 0));
+      const xpGain = passed ? (posBaseXp + safeComboXp) : safeComboXp;
 
       // Keep grade counters and mountain progress synced for dashboard, missions, and badges
       store.ensureCounters();

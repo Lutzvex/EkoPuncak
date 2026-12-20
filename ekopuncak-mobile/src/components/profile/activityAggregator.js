@@ -2,7 +2,7 @@
 // Strictly computes metrics from live SyncStateContext state with zero hardcoded dummy numbers.
 
 import { getDailyQuests } from '../../data/challenges-data';
-import { MOUNTAIN_BY_ID, summarizeExpedition, TOTAL_MOUNTAINS } from '../../data/mountains-expedition';
+import { MOUNTAIN_BY_ID, sanitizeExpeditionProgress, summarizeExpedition, TOTAL_MOUNTAINS } from '../../data/mountains-expedition';
 import { addCalendarDays, getWibToday, isValidIsoDate } from '../../utils/progressEngine';
 
 const MON_TO_SUN_LABELS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
@@ -128,7 +128,7 @@ export function buildRealActivityData(state, unifiedProgress, userGrade = 11) {
   });
 
   // 3. Timestamped mountain expedition chapters & conquests
-  const expMtns = safeState?.mountainExpeditionProgress?.mountains || {};
+  const expMtns = sanitizeExpeditionProgress(safeState?.mountainExpeditionProgress).mountains || {};
   Object.entries(expMtns).forEach(([mId, mEntry]) => {
     if (!mEntry || typeof mEntry !== 'object') return;
     const meta = MOUNTAIN_BY_ID?.[mId] || null;

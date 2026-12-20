@@ -282,7 +282,102 @@ window.EK = window.EkoPuncak;
     }
   ]);
 
-  const MOUNTAINS = Object.freeze([
+  // Tabel EXP terkalibrasi v1.5.9 (20 Level + Lv. ★ Olympus Mons):
+  // Total 1x menamatkan penuh 57 gunung / 365 pos = 154.330 XP (2★), rentang 1★-3★ = 147.950-160.710 XP (Lv. 51-53).
+  const MOUNTAIN_LEVEL_XP_TABLE = Object.freeze({
+    1:  Object.freeze({ concept: 10, practice: 15, applied: 15, chest: 10, review: 10, match: 10, bossBase: 20,  starBonus: 5,  summitXp: 100 }),
+    2:  Object.freeze({ concept: 10, practice: 15, applied: 20, chest: 10, review: 10, match: 10, bossBase: 25,  starBonus: 5,  summitXp: 130 }),
+    3:  Object.freeze({ concept: 10, practice: 15, applied: 20, chest: 15, review: 15, match: 15, bossBase: 30,  starBonus: 5,  summitXp: 160 }),
+    4:  Object.freeze({ concept: 10, practice: 20, applied: 20, chest: 15, review: 15, match: 15, bossBase: 35,  starBonus: 10, summitXp: 200 }),
+    5:  Object.freeze({ concept: 15, practice: 20, applied: 25, chest: 15, review: 15, match: 15, bossBase: 40,  starBonus: 10, summitXp: 240 }),
+    6:  Object.freeze({ concept: 15, practice: 25, applied: 25, chest: 20, review: 20, match: 20, bossBase: 45,  starBonus: 10, summitXp: 280 }),
+    7:  Object.freeze({ concept: 15, practice: 25, applied: 30, chest: 20, review: 20, match: 20, bossBase: 50,  starBonus: 10, summitXp: 320 }),
+    8:  Object.freeze({ concept: 15, practice: 30, applied: 30, chest: 25, review: 25, match: 25, bossBase: 55,  starBonus: 10, summitXp: 370 }),
+    9:  Object.freeze({ concept: 20, practice: 30, applied: 35, chest: 25, review: 25, match: 25, bossBase: 60,  starBonus: 15, summitXp: 420 }),
+    10: Object.freeze({ concept: 20, practice: 35, applied: 40, chest: 30, review: 25, match: 25, bossBase: 65,  starBonus: 15, summitXp: 470 }),
+    11: Object.freeze({ concept: 20, practice: 35, applied: 40, chest: 30, review: 30, match: 30, bossBase: 75,  starBonus: 15, summitXp: 530 }),
+    12: Object.freeze({ concept: 20, practice: 40, applied: 45, chest: 35, review: 30, match: 30, bossBase: 80,  starBonus: 15, summitXp: 590 }),
+    13: Object.freeze({ concept: 25, practice: 40, applied: 45, chest: 35, review: 35, match: 35, bossBase: 85,  starBonus: 20, summitXp: 650 }),
+    14: Object.freeze({ concept: 25, practice: 40, applied: 50, chest: 40, review: 35, match: 35, bossBase: 95,  starBonus: 20, summitXp: 720 }),
+    15: Object.freeze({ concept: 25, practice: 45, applied: 55, chest: 40, review: 40, match: 40, bossBase: 100, starBonus: 20, summitXp: 790 }),
+    16: Object.freeze({ concept: 30, practice: 45, applied: 55, chest: 45, review: 40, match: 40, bossBase: 110, starBonus: 20, summitXp: 870 }),
+    17: Object.freeze({ concept: 30, practice: 50, applied: 60, chest: 45, review: 45, match: 45, bossBase: 115, starBonus: 25, summitXp: 960 }),
+    18: Object.freeze({ concept: 30, practice: 55, applied: 65, chest: 50, review: 45, match: 45, bossBase: 125, starBonus: 25, summitXp: 1080 }),
+    19: Object.freeze({ concept: 35, practice: 55, applied: 70, chest: 55, review: 50, match: 50, bossBase: 135, starBonus: 25, summitXp: 1250 }),
+    20: Object.freeze({ concept: 40, practice: 65, applied: 80, chest: 60, review: 55, match: 55, bossBase: 155, starBonus: 30, summitXp: 1600 }),
+    21: Object.freeze({ concept: 45, practice: 75, applied: 90, chest: 70, review: 65, match: 65, bossBase: 180, starBonus: 35, summitXp: 2200 }),
+  });
+
+  function resolveMountainLevelNumber(mountainOrLevel) {
+    if (typeof mountainOrLevel === 'number' && Number.isFinite(mountainOrLevel)) {
+      return Math.max(1, Math.min(21, Math.floor(mountainOrLevel)));
+    }
+    if (mountainOrLevel && typeof mountainOrLevel === 'object') {
+      const lv = Number(mountainOrLevel.level) || (mountainOrLevel.isSecret || mountainOrLevel.id === 'olympus_mons' ? 21 : 1);
+      return Math.max(1, Math.min(21, Math.floor(lv)));
+    }
+    if (typeof mountainOrLevel === 'string' && typeof MOUNTAIN_BY_ID === 'object' && MOUNTAIN_BY_ID[mountainOrLevel]) {
+      return Math.max(1, Math.min(21, Math.floor(Number(MOUNTAIN_BY_ID[mountainOrLevel].level) || 1)));
+    }
+    return 1;
+  }
+
+  function getMountainXpConfig(mountainOrLevel) {
+    const lv = resolveMountainLevelNumber(mountainOrLevel);
+    const row = MOUNTAIN_LEVEL_XP_TABLE[lv] || MOUNTAIN_LEVEL_XP_TABLE[1];
+    const basePosXp = row.concept + row.practice + row.applied + row.chest + row.review + row.match + row.bossBase;
+    const posXp = basePosXp + row.starBonus * 2;
+    const bossXp = row.bossBase + row.starBonus * 2;
+    const jumpTestXp = Math.max(40, Math.round((posXp * 0.6) / 5) * 5);
+    return {
+      level: lv,
+      concept: row.concept,
+      practice: row.practice,
+      applied: row.applied,
+      chest: row.chest,
+      review: row.review,
+      match: row.match,
+      bossBase: row.bossBase,
+      starBonus: row.starBonus,
+      bossXp,
+      posXp,
+      jumpTestXp,
+      summitXp: row.summitXp,
+    };
+  }
+
+  function calculateMountainPosXp(mountainOrLevel, posStars = 2, { conqueredNow = false } = {}) {
+    const cfg = getMountainXpConfig(mountainOrLevel);
+    const stars = Math.max(1, Math.min(3, Math.round(Number(posStars) || 1)));
+    return cfg.bossBase + stars * cfg.starBonus + (conqueredNow ? cfg.summitXp : 0);
+  }
+
+  function calculateMountainStepXp(
+    mountainOrLevel,
+    stepType = 'boss',
+    { earnedStars = 2, alreadyDoneStep = false, alreadyClaimedChest = false, conqueredNow = false } = {}
+  ) {
+    const cfg = getMountainXpConfig(mountainOrLevel);
+    const st = String(stepType || 'boss').trim().toLowerCase();
+    if (st === 'jump_test' || st === 'jumptest') {
+      return cfg.jumpTestXp + (conqueredNow ? cfg.summitXp : 0);
+    }
+    if (st === 'boss') {
+      return calculateMountainPosXp(cfg.level, earnedStars, { conqueredNow });
+    }
+    if (st === 'chest') {
+      return alreadyClaimedChest ? 0 : cfg.chest;
+    }
+    const baseStepXp =
+      st === 'concept' ? cfg.concept
+      : st === 'practice' ? cfg.practice
+      : st === 'applied' ? cfg.applied
+      : st === 'review' ? cfg.review
+      : cfg.match;
+    return alreadyDoneStep ? Math.round(baseStepXp * 0.4) : baseStepXp;
+  }
+
+  const RAW_MOUNTAINS = [
     {
       "id": "wycheproof",
       "order": 1,
@@ -3786,7 +3881,31 @@ window.EK = window.EkoPuncak;
         }
       ]
     }
-  ]);
+  ];
+
+  const MOUNTAINS = Object.freeze(
+    RAW_MOUNTAINS.map((rawMtn) => {
+      const xpCfg = getMountainXpConfig(rawMtn.level);
+      const postCount = Math.max(1, Number(rawMtn.postCount) || (Array.isArray(rawMtn.posts) ? rawMtn.posts.length : 4));
+      const calibratedPosts = Object.freeze(
+        (Array.isArray(rawMtn.posts) ? rawMtn.posts : []).map((p, idx, arr) =>
+          Object.freeze({
+            ...p,
+            xpReward: idx === arr.length - 1 ? xpCfg.posXp + xpCfg.summitXp : xpCfg.posXp,
+          })
+        )
+      );
+      return Object.freeze({
+        ...rawMtn,
+        posXp: xpCfg.posXp,
+        summitXp: xpCfg.summitXp,
+        xpReward: postCount * xpCfg.posXp + xpCfg.summitXp,
+        posts: calibratedPosts,
+      });
+    })
+  );
+
+  const TOTAL_EXPEDITION_XP_POTENTIAL = MOUNTAINS.reduce((sum, m) => sum + (Number(m.xpReward) || 0), 0);
 
   const MOUNTAIN_BY_ID = Object.freeze(
     MOUNTAINS.reduce((acc, m) => {
@@ -3805,6 +3924,53 @@ window.EK = window.EkoPuncak;
   const TOTAL_MOUNTAINS = MOUNTAINS.length;
   const TOTAL_LEVELS = EXPEDITION_LEVELS.filter((lv) => !lv.isSecret).length;
   const TOTAL_POSTS = MOUNTAINS.reduce((sum, m) => sum + (Number(m.postCount) || 0), 0);
+  const EXPEDITION_SCHEMA_VERSION = 3;
+  const ISOLATED_PROGRESS_SCOPE = 'mountain_v3';
+  const REGULAR_MOUNTAINS = Object.freeze(MOUNTAINS.filter((m) => !m.isSecret && m.id !== 'olympus_mons'));
+  const REGULAR_INDEX_BY_ID = Object.freeze(
+    REGULAR_MOUNTAINS.reduce((acc, m, idx) => {
+      acc[m.id] = idx;
+      return acc;
+    }, {})
+  );
+  const LEGACY_MOUNTAIN_POST_COUNTS = Object.freeze({
+    wycheproof: 3,
+    nglanggeran: 3,
+    bromo: 3,
+    prau: 3,
+    papandayan: 3,
+    gede: 3,
+    merbabu: 3,
+    slamet: 4,
+    semeru: 4,
+    rinjani: 4,
+    fuji: 4,
+    kerinci: 4,
+    kinabalu: 4,
+    matterhorn: 4,
+    mont_blanc: 4,
+    carstensz: 4,
+    elbrus: 4,
+    kilimanjaro: 4,
+    denali: 4,
+    ojos_del_salado: 4,
+    aconcagua: 4,
+    annapurna: 4,
+    makalu: 5,
+    lhotse: 5,
+    k2: 5,
+    everest: 6,
+    olympus_mons: 7,
+  });
+  const LEGACY_MOUNTAIN_IDS = Object.freeze(Object.keys(LEGACY_MOUNTAIN_POST_COUNTS));
+  const MOUNTAIN_REWARD_ID_SET = new Set(
+    MOUNTAINS.map((m) => m.unlockAvatarRewardId).filter(Boolean)
+  );
+  const STEP_TYPES_REF = Object.freeze(['concept', 'practice', 'applied', 'chest', 'review', 'match', 'boss']);
+
+  function isLegacyMountainId(mountainId) {
+    return Object.prototype.hasOwnProperty.call(LEGACY_MOUNTAIN_POST_COUNTS, String(mountainId || '').trim());
+  }
 
   function calcStars(accuracyPct) {
     const pct = Math.max(0, Math.min(100, Math.round(Number(accuracyPct) || 0)));
@@ -3814,55 +3980,435 @@ window.EK = window.EkoPuncak;
     return 0;
   }
 
+  function createEmptyMountainEntry() {
+    return {
+      completedPos: 0,
+      posStars: {},
+      posAccuracy: {},
+      stars: 0,
+      conquered: false,
+      conqueredAt: null,
+      bestTimeMs: null,
+      endlessWave: 0,
+      rewardClaimed: false,
+      chapters: {},
+      progressScope: ISOLATED_PROGRESS_SCOPE,
+      isolated: true,
+    };
+  }
+
+  function sanitizeChaptersBag(rawChapters, maxPostCount) {
+    const out = {};
+    if (!rawChapters || typeof rawChapters !== 'object') return out;
+    Object.entries(rawChapters).forEach(([k, v]) => {
+      const pNum = Number(k);
+      if (!Number.isFinite(pNum) || pNum < 1 || (maxPostCount && pNum > maxPostCount)) return;
+      if (!v || typeof v !== 'object') return;
+      const completedSteps = Array.from(
+        new Set(
+          (Array.isArray(v.completedSteps) ? v.completedSteps : [])
+            .map((s) => String(s || '').trim())
+            .filter(Boolean)
+        )
+      );
+      const stepStars = {};
+      Object.entries(v.stepStars || {}).forEach(([sk, sv]) => {
+        const n = Number(sv);
+        if (Number.isFinite(n) && n >= 0) stepStars[String(sk)] = Math.min(3, Math.round(n));
+      });
+      const stepAccuracy = {};
+      Object.entries(v.stepAccuracy || {}).forEach(([sk, sv]) => {
+        const n = Number(sv);
+        if (Number.isFinite(n) && n >= 0) stepAccuracy[String(sk)] = Math.min(100, Math.round(n));
+      });
+      if (
+        completedSteps.length === 0 &&
+        Object.keys(stepStars).length === 0 &&
+        Object.keys(stepAccuracy).length === 0 &&
+        !v.chestClaimed &&
+        !v.jumped
+      ) {
+        return;
+      }
+      out[String(pNum)] = {
+        completedSteps,
+        stepStars,
+        stepAccuracy,
+        chestClaimed: Boolean(v.chestClaimed),
+        jumped: Boolean(v.jumped),
+        updatedAt: Math.max(0, Number(v.updatedAt) || 0),
+      };
+    });
+    return out;
+  }
+
+  function hasAuthenticMountainPlayEvidence(rawEntry, mountainId) {
+    if (!rawEntry || typeof rawEntry !== 'object') return false;
+    if (
+      rawEntry.derivedFromChapter === true ||
+      rawEntry.source === 'legacy_fallback' ||
+      rawEntry.source === 'chapter_sync'
+    ) {
+      return false;
+    }
+    const mid = String(mountainId || '').trim();
+    if (!mid || !MOUNTAIN_BY_ID[mid]) return false;
+
+    const rawCompletedPos = Math.max(
+      Number(rawEntry.completedPos) || 0,
+      Number(rawEntry.completed_pos) || 0,
+      Number(rawEntry.best_pos) || 0,
+      Number(rawEntry.current_pos) || 0,
+      Number(rawEntry.pos) || 0
+    );
+    const rawStars = Math.max(Number(rawEntry.stars) || 0, Number(rawEntry.star) || 0);
+    const rawConqueredFlag = Boolean(
+      rawEntry.conqueredAt ||
+      rawEntry.conquered_at ||
+      rawEntry.conquered === true ||
+      rawEntry.completed === true ||
+      rawEntry.summit_reached === true ||
+      Number(rawEntry.summits) > 0 ||
+      rawEntry.rewardClaimed === true ||
+      rawEntry.reward_claimed === true
+    );
+    const rawPosStars = rawEntry.posStars || rawEntry.pos_stars || {};
+    const rawPosAcc = rawEntry.posAccuracy || rawEntry.pos_accuracy || {};
+    const rawChapters = rawEntry.chapters && typeof rawEntry.chapters === 'object' ? rawEntry.chapters : {};
+    const hasAnyPosStar = Object.values(rawPosStars).some((v) => Number(v) >= 1);
+    const hasAnyChapterStep = Object.values(rawChapters).some(
+      (ch) => ch && typeof ch === 'object' && Array.isArray(ch.completedSteps) && ch.completedSteps.length > 0
+    );
+
+    if (rawCompletedPos <= 0 && rawStars <= 0 && !rawConqueredFlag && !hasAnyPosStar && !hasAnyChapterStep) {
+      return false;
+    }
+
+    // Legacy 27 mountains are always preserved as historical progress.
+    if (isLegacyMountainId(mid)) {
+      return true;
+    }
+
+    // 30 newly inserted mountains require authentic per-mountainId evidence.
+    if (rawEntry.progressScope === ISOLATED_PROGRESS_SCOPE || rawEntry.isolated === true) {
+      return true;
+    }
+    const hasBestTime =
+      Number(rawEntry.bestTimeMs ?? rawEntry.best_time_ms) > 0 ||
+      Number(rawEntry.best_time_sec) > 0;
+    const hasPosAccuracy = Object.values(rawPosAcc).some((v) => Number(v) > 0);
+    let hasChapterStepAcc = false;
+    let hasPartialRealStepTs = false;
+    Object.values(rawChapters).forEach((ch) => {
+      if (!ch || typeof ch !== 'object') return;
+      const steps = Array.isArray(ch.completedSteps) ? ch.completedSteps : [];
+      if (ch.stepAccuracy && typeof ch.stepAccuracy === 'object') {
+        if (Object.values(ch.stepAccuracy).some((v) => Number(v) > 0)) {
+          hasChapterStepAcc = true;
+        }
+      }
+      if (Number(ch.updatedAt) > 0 && steps.length > 0 && !steps.includes('boss')) {
+        hasPartialRealStepTs = true;
+      }
+    });
+
+    if (hasBestTime || hasPosAccuracy || hasChapterStepAcc) {
+      return true;
+    }
+    if (rawCompletedPos <= 0 && rawStars <= 0 && !rawConqueredFlag && hasPartialRealStepTs) {
+      return true;
+    }
+    return false;
+  }
+
+  function reconcileMountainEntry(mountainId, rawEntry) {
+    const mid = String(mountainId || '').trim();
+    const meta = MOUNTAIN_BY_ID[mid];
+    if (!meta || !rawEntry || typeof rawEntry !== 'object') {
+      return createEmptyMountainEntry();
+    }
+    if (!hasAuthenticMountainPlayEvidence(rawEntry, mid)) {
+      return createEmptyMountainEntry();
+    }
+
+    const postCount = Math.max(1, Number(meta.postCount) || 4);
+    const rawPosStars = rawEntry.posStars || rawEntry.pos_stars || {};
+    const rawPosAcc = rawEntry.posAccuracy || rawEntry.pos_accuracy || {};
+    const chapters = sanitizeChaptersBag(rawEntry.chapters, postCount);
+
+    const posStars = {};
+    Object.entries(rawPosStars).forEach(([k, v]) => {
+      const pNum = Number(k);
+      const val = Math.min(3, Math.round(Number(v) || 0));
+      if (Number.isFinite(pNum) && pNum >= 1 && pNum <= postCount && val >= 1) {
+        posStars[String(pNum)] = val;
+      }
+    });
+
+    const posAccuracy = {};
+    Object.entries(rawPosAcc).forEach(([k, v]) => {
+      const pNum = Number(k);
+      const val = Math.min(100, Math.round(Number(v) || 0));
+      if (Number.isFinite(pNum) && pNum >= 1 && pNum <= postCount && val > 0) {
+        posAccuracy[String(pNum)] = val;
+      }
+    });
+
+    let maxPosFromStars = 0;
+    Object.entries(posStars).forEach(([k, v]) => {
+      const pNum = Number(k) || 0;
+      if (pNum >= 1 && pNum <= postCount && Number(v) >= 1 && pNum > maxPosFromStars) {
+        maxPosFromStars = pNum;
+      }
+    });
+
+    let maxPosFromChapters = 0;
+    Object.entries(chapters).forEach(([k, ch]) => {
+      const pNum = Number(k) || 0;
+      if (pNum < 1 || pNum > postCount || !ch) return;
+      const steps = Array.isArray(ch.completedSteps) ? ch.completedSteps : [];
+      const bossDone = steps.includes('boss') || Boolean(ch.jumped) || steps.length >= STEP_TYPES_REF.length;
+      if (bossDone) {
+        if (pNum > maxPosFromChapters) maxPosFromChapters = pNum;
+        const bossStar = Math.max(Number(ch.stepStars && ch.stepStars.boss) || 0, 1);
+        posStars[String(pNum)] = Math.max(Number(posStars[String(pNum)]) || 0, bossStar);
+        if (Number(ch.stepAccuracy && ch.stepAccuracy.boss) > 0) {
+          posAccuracy[String(pNum)] = Math.max(
+            Number(posAccuracy[String(pNum)]) || 0,
+            Number(ch.stepAccuracy.boss)
+          );
+        }
+      }
+    });
+
+    const rawCompletedPos = Math.max(
+      Number(rawEntry.completedPos) || 0,
+      Number(rawEntry.completed_pos) || 0,
+      Number(rawEntry.best_pos) || 0,
+      Number(rawEntry.current_pos) || 0,
+      Number(rawEntry.pos) || 0
+    );
+    let completedPos = Math.min(postCount, Math.max(rawCompletedPos, maxPosFromStars, maxPosFromChapters));
+    let stars = Math.max(0, Math.min(3, Math.round(Math.max(Number(rawEntry.stars) || 0, Number(rawEntry.star) || 0))));
+    const conqueredAtRaw = rawEntry.conqueredAt || rawEntry.conquered_at || null;
+    const wasConquered = Boolean(
+      stars >= 1 ||
+      conqueredAtRaw ||
+      rawEntry.conquered === true ||
+      rawEntry.completed === true ||
+      rawEntry.summit_reached === true ||
+      Number(rawEntry.summits) > 0 ||
+      rawEntry.rewardClaimed === true ||
+      rawEntry.reward_claimed === true
+    );
+
+    let everyPostStarred = true;
+    for (let p = 1; p <= postCount; p += 1) {
+      if ((Number(posStars[String(p)]) || 0) < 1) {
+        everyPostStarred = false;
+        break;
+      }
+    }
+    if (everyPostStarred) {
+      completedPos = postCount;
+    }
+    const allPostsCleared = completedPos >= postCount;
+
+    // Invariant 1: Completing all posts MUST award at least 1 star (never 4/4 Pos with 0 stars).
+    if (allPostsCleared && stars < 1) {
+      let accSum = 0;
+      let accCount = 0;
+      for (let p = 1; p <= postCount; p += 1) {
+        const pk = String(p);
+        const pAcc = Number(posAccuracy[pk]) || 0;
+        if (pAcc > 0) {
+          accSum += pAcc;
+          accCount += 1;
+        } else {
+          const pSt = Number(posStars[pk]) || 0;
+          if (pSt >= 3) { accSum += 95; accCount += 1; }
+          else if (pSt === 2) { accSum += 80; accCount += 1; }
+          else if (pSt === 1) { accSum += 65; accCount += 1; }
+        }
+      }
+      const avgAcc = accCount > 0 ? accSum / accCount : 65;
+      stars = Math.max(1, calcStars(avgAcc));
+    }
+
+    // Invariant 2: Conquered mountains MUST keep stars >= 1 and completedPos >= 1
+    // (reconstruct legacy post count if completedPos was 0 while keeping new extra posts playable).
+    if (wasConquered) {
+      stars = Math.max(1, Math.min(3, stars));
+      if (completedPos <= 0) {
+        const legacyBase = LEGACY_MOUNTAIN_POST_COUNTS[mid] || postCount;
+        completedPos = Math.min(postCount, Math.max(1, legacyBase));
+      }
+    }
+
+    // Invariant 3: Pos 1..completedPos always carry >= 1 posStar so world map and trail view match 100%.
+    if (completedPos > 0) {
+      for (let p = 1; p <= completedPos; p += 1) {
+        const pk = String(p);
+        if ((Number(posStars[pk]) || 0) < 1) {
+          posStars[pk] = 1;
+        }
+      }
+    }
+
+    const conquered = stars >= 1;
+    const bestTimeMs =
+      Number(rawEntry.bestTimeMs ?? rawEntry.best_time_ms) > 0
+        ? Math.round(Number(rawEntry.bestTimeMs ?? rawEntry.best_time_ms))
+        : Number(rawEntry.best_time_sec) > 0
+          ? Math.round(Number(rawEntry.best_time_sec) * 1000)
+          : null;
+
+    return {
+      completedPos,
+      posStars,
+      posAccuracy,
+      stars,
+      conquered,
+      conqueredAt: conquered ? conqueredAtRaw : null,
+      bestTimeMs,
+      endlessWave: Math.max(0, Math.round(Number(rawEntry.endlessWave ?? rawEntry.endless_wave) || 0)),
+      rewardClaimed: conquered ? true : Boolean(rawEntry.rewardClaimed ?? rawEntry.reward_claimed),
+      chapters,
+      progressScope: ISOLATED_PROGRESS_SCOPE,
+      isolated: true,
+    };
+  }
+
   function hasMountainConquered(entry) {
     if (!entry || typeof entry !== 'object') return false;
-    return Number(entry.stars) >= 1 || Boolean(entry.conqueredAt);
+    return Number(entry.stars) >= 1 || entry.conquered === true;
   }
 
   function getMountainEntry(progressMap, mountainId) {
     const safe = progressMap && typeof progressMap === 'object' ? progressMap : {};
-    const m = safe.mountains && typeof safe.mountains === 'object' ? safe.mountains[mountainId] : safe[mountainId];
-    if (!m || typeof m !== 'object') {
-      return {
-        completedPos: 0,
-        posStars: {},
-        posAccuracy: {},
-        stars: 0,
-        conqueredAt: null,
-        bestTimeMs: null,
-        endlessWave: 0,
-        rewardClaimed: false,
-        chapters: {},
-      };
-    }
-    return {
-      completedPos: Math.max(0, Number(m.completedPos) || 0),
-      posStars: m.posStars && typeof m.posStars === 'object' ? m.posStars : {},
-      posAccuracy: m.posAccuracy && typeof m.posAccuracy === 'object' ? m.posAccuracy : {},
-      stars: Math.max(0, Math.min(3, Number(m.stars) || 0)),
-      conqueredAt: m.conqueredAt || null,
-      bestTimeMs: m.bestTimeMs ? Number(m.bestTimeMs) : null,
-      endlessWave: Math.max(0, Number(m.endlessWave) || 0),
-      rewardClaimed: Boolean(m.rewardClaimed),
-      chapters: m.chapters && typeof m.chapters === 'object' ? m.chapters : {},
+    const raw =
+      safe.mountains && typeof safe.mountains === 'object'
+        ? safe.mountains[mountainId]
+        : safe[mountainId];
+    return reconcileMountainEntry(mountainId, raw);
+  }
+
+  function sanitizeExpeditionProgress(progressMap) {
+    const safe = progressMap && typeof progressMap === 'object' ? progressMap : {};
+    const rawBag =
+      safe.mountains && typeof safe.mountains === 'object' ? safe.mountains : safe;
+    const mountains = {};
+    const conqueredRewardSet = new Set();
+
+    MOUNTAINS.forEach((m) => {
+      const raw = rawBag && typeof rawBag === 'object' ? rawBag[m.id] : null;
+      if (!raw || typeof raw !== 'object') return;
+      const clean = reconcileMountainEntry(m.id, raw);
+      const hasAnyProgress =
+        clean.completedPos > 0 ||
+        clean.stars >= 1 ||
+        clean.conquered ||
+        Object.keys(clean.chapters || {}).length > 0;
+      if (!hasAnyProgress) return;
+      mountains[m.id] = clean;
+      if (clean.conquered && m.unlockAvatarRewardId) {
+        conqueredRewardSet.add(m.unlockAvatarRewardId);
+      }
+    });
+
+    const explicitRewards = Array.isArray(safe.unlockedRewards) ? safe.unlockedRewards : [];
+    const unlockedRewards = Array.from(
+      new Set([
+        ...explicitRewards.filter((rid) => !MOUNTAIN_REWARD_ID_SET.has(rid) || conqueredRewardSet.has(rid)),
+        ...conqueredRewardSet,
+      ])
+    );
+
+    const rawSeen = safe.seenStories && typeof safe.seenStories === 'object' ? safe.seenStories : {};
+    const seenStories = {
+      levels: Array.isArray(rawSeen.levels) ? Array.from(new Set(rawSeen.levels)) : [],
+      summits: Array.isArray(rawSeen.summits) ? Array.from(new Set(rawSeen.summits)) : [],
     };
+
+    return {
+      schemaVersion: EXPEDITION_SCHEMA_VERSION,
+      mountains,
+      unlockedRewards,
+      seenStories,
+    };
+  }
+
+  function getHighestConqueredRegularIndex(progressMap) {
+    let highest = -1;
+    for (let i = 0; i < REGULAR_MOUNTAINS.length; i += 1) {
+      const entry = getMountainEntry(progressMap, REGULAR_MOUNTAINS[i].id);
+      if (hasMountainConquered(entry)) highest = i;
+    }
+    return highest;
   }
 
   function isMountainUnlocked(mountainId, progressMap) {
     const mtn = MOUNTAIN_BY_ID[mountainId];
     if (!mtn) return false;
-    if (mtn.order <= 1) return true;
-    // Preserve legacy and in-progress accounts so no previously reached mountain is ever re-locked.
     const ownEntry = getMountainEntry(progressMap, mtn.id);
-    if (hasMountainConquered(ownEntry) || ownEntry.completedPos >= 1) return true;
     if (mtn.isSecret || mtn.id === 'olympus_mons') {
+      if (hasMountainConquered(ownEntry) || ownEntry.completedPos >= 1) return true;
       const ev = getMountainEntry(progressMap, 'everest');
       return hasMountainConquered(ev);
     }
-    const prev = MOUNTAINS.find((x) => x.order === mtn.order - 1);
-    if (!prev) return true;
-    const prevEntry = getMountainEntry(progressMap, prev.id);
-    return hasMountainConquered(prevEntry);
+    const idx = REGULAR_INDEX_BY_ID[mtn.id];
+    if (idx === undefined) return false;
+    if (idx === 0) return true;
+    if (hasMountainConquered(ownEntry) || ownEntry.completedPos >= 1) return true;
+    const prev = REGULAR_MOUNTAINS[idx - 1];
+    if (prev && hasMountainConquered(getMountainEntry(progressMap, prev.id))) return true;
+    const highestConqueredIdx = getHighestConqueredRegularIndex(progressMap);
+    if (highestConqueredIdx >= 0 && idx < highestConqueredIdx) return true;
+    return false;
+  }
+
+  function findActiveMountainTarget(progressMap) {
+    const safeProg = progressMap && typeof progressMap === 'object' ? progressMap : { mountains: {} };
+    if (!MOUNTAINS.length) return null;
+
+    // 1. Unlocked mountain currently in progress (completedPos > 0 && !conquered)
+    for (let i = 0; i < MOUNTAINS.length; i += 1) {
+      const mtn = MOUNTAINS[i];
+      if (!isMountainUnlocked(mtn.id, safeProg)) continue;
+      const entry = getMountainEntry(safeProg, mtn.id);
+      if (entry.completedPos > 0 && !hasMountainConquered(entry)) {
+        return mtn;
+      }
+    }
+
+    // 2. Leading frontier mountain right after highestConqueredIdx
+    const highestConqueredIdx = getHighestConqueredRegularIndex(safeProg);
+    if (highestConqueredIdx < 0) {
+      return REGULAR_MOUNTAINS[0] || MOUNTAINS[0];
+    }
+    if (highestConqueredIdx < REGULAR_MOUNTAINS.length - 1) {
+      const frontier = REGULAR_MOUNTAINS[highestConqueredIdx + 1];
+      if (frontier && isMountainUnlocked(frontier.id, safeProg) && !hasMountainConquered(getMountainEntry(safeProg, frontier.id))) {
+        return frontier;
+      }
+    } else {
+      const olympus = MOUNTAIN_BY_ID.olympus_mons;
+      if (olympus && isMountainUnlocked(olympus.id, safeProg) && !hasMountainConquered(getMountainEntry(safeProg, olympus.id))) {
+        return olympus;
+      }
+    }
+
+    // 3. Any remaining unlocked unconquered mountain (sweeps inserted mountains after frontier)
+    for (let i = 0; i < MOUNTAINS.length; i += 1) {
+      const mtn = MOUNTAINS[i];
+      if (!isMountainUnlocked(mtn.id, safeProg)) continue;
+      if (!hasMountainConquered(getMountainEntry(safeProg, mtn.id))) {
+        return mtn;
+      }
+    }
+
+    // 4. Fallback #57 Olympus Mons when all 57 mountains are conquered
+    return MOUNTAIN_BY_ID.olympus_mons || MOUNTAINS[MOUNTAINS.length - 1];
   }
 
   function getQuestionsCountForMountain(mountain) {
@@ -3875,24 +4421,26 @@ window.EK = window.EkoPuncak;
   function summarizeExpedition(progressMap) {
     let conqueredCount = 0;
     let totalStars = 0;
+    let totalPostsCleared = 0;
     let maxElevation = 0;
-    let unlockedRewards = [];
-    const earthTotal = MOUNTAINS.filter((m) => !m.isSecret).length;
+    const conqueredRewards = new Set();
+    const earthTotal = REGULAR_MOUNTAINS.length;
 
     MOUNTAINS.forEach((m) => {
       const e = getMountainEntry(progressMap, m.id);
+      totalPostsCleared += Math.min(m.postCount, e.completedPos);
       if (hasMountainConquered(e)) {
         conqueredCount += 1;
-        totalStars += Math.max(1, e.stars);
+        totalStars += Math.max(1, Math.min(3, e.stars));
         if (!m.isSecret && m.elevationMeters > maxElevation) maxElevation = m.elevationMeters;
-        if (m.unlockAvatarRewardId) unlockedRewards.push(m.unlockAvatarRewardId);
+        if (m.unlockAvatarRewardId) conqueredRewards.add(m.unlockAvatarRewardId);
       }
     });
 
     const explicitRewards = Array.isArray(progressMap && progressMap.unlockedRewards)
-      ? progressMap.unlockedRewards
+      ? progressMap.unlockedRewards.filter((rid) => !MOUNTAIN_REWARD_ID_SET.has(rid) || conqueredRewards.has(rid))
       : [];
-    unlockedRewards = Array.from(new Set([...explicitRewards, ...unlockedRewards]));
+    const unlockedRewards = Array.from(new Set([...explicitRewards, ...conqueredRewards]));
 
     return {
       conqueredCount,
@@ -3900,9 +4448,11 @@ window.EK = window.EkoPuncak;
       totalMountains: MOUNTAINS.length,
       totalLevels: TOTAL_LEVELS,
       totalPosts: TOTAL_POSTS,
+      totalPostsCleared,
       totalStars,
       maxStars: MOUNTAINS.length * 3,
       maxElevation,
+      highestConqueredIdx: getHighestConqueredRegularIndex(progressMap),
       olympusUnlocked: isMountainUnlocked('olympus_mons', progressMap),
       unlockedRewards,
     };
@@ -3958,7 +4508,7 @@ window.EK = window.EkoPuncak;
           ? (mtn.isEndless ? `${summitWord} Endless ${mtnName}` : `${authenticName} (${formatElevation(mtn)})`)
           : `${posLabel} · ${authenticName}`,
         elevation: elevVal,
-        xpReward: (postDef && postDef.xpReward) || (60 + mtn.difficultyTier * 15 + i * 10),
+        xpReward: (postDef && postDef.xpReward) || getMountainXpConfig(mtn).posXp,
         iconKey: isSummit ? 'icon_flag' : 'icon_checkpoint',
       });
     }
@@ -3969,14 +4519,31 @@ window.EK = window.EkoPuncak;
     STAR_THRESHOLDS,
     EXPEDITION_LEVELS,
     MOUNTAINS,
+    REGULAR_MOUNTAINS,
     TOTAL_MOUNTAINS,
     TOTAL_LEVELS,
     TOTAL_POSTS,
+    TOTAL_EXPEDITION_XP_POTENTIAL,
+    MOUNTAIN_LEVEL_XP_TABLE,
+    EXPEDITION_SCHEMA_VERSION,
+    ISOLATED_PROGRESS_SCOPE,
+    LEGACY_MOUNTAIN_IDS,
+    LEGACY_MOUNTAIN_POST_COUNTS,
     MOUNTAIN_BY_ID,
     LEVEL_BY_NUM,
+    getMountainXpConfig,
+    calculateMountainPosXp,
+    calculateMountainStepXp,
+    isLegacyMountainId,
     calcStars,
+    hasAuthenticMountainPlayEvidence,
+    reconcileMountainEntry,
+    hasMountainConquered,
     getMountainEntry,
+    sanitizeExpeditionProgress,
+    getHighestConqueredRegularIndex,
     isMountainUnlocked,
+    findActiveMountainTarget,
     formatElevation,
     buildPosNodes,
     getQuestionsCountForMountain,

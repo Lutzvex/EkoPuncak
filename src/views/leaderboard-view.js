@@ -368,7 +368,7 @@ EK.views = EK.views || {};
     let suddenTop = [];
     let resetNoticeShown = false;
 
-    const legacyCap = (EK.seasonEngine && EK.seasonEngine.SEASON_CONFIG && Number(EK.seasonEngine.SEASON_CONFIG.legacyMigrationCapXp)) || 21999;
+    const legacyCap = (EK.seasonEngine && EK.seasonEngine.SEASON_CONFIG && Number(EK.seasonEngine.SEASON_CONFIG.legacyMigrationCapXp)) || 34999;
     const xpOf = (e) => {
       if (!e) return 0;
       if (e.seasonXp !== undefined && e.seasonXp !== null) return Math.max(0, Number(e.seasonXp) || 0);

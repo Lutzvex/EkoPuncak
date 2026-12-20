@@ -28,7 +28,7 @@ import { useOnboarding } from '../context/OnboardingContext';
 import useResponsive from '../hooks/useResponsive';
 import { MIN_TOUCH_TARGET, radius, spacing } from '../theme/tokens';
 import { getPreferredFirstName } from './AvatarRenderer';
-import { getMountainEntry, isMountainUnlocked, MOUNTAINS } from '../data/mountains-expedition';
+import { findActiveMountainTarget, getMountainEntry, MOUNTAINS } from '../data/mountains-expedition';
 import { getMountainTopicConfig } from '../data/mountain-chapter-config';
 import {
   buildSpotlightSteps,
@@ -48,26 +48,13 @@ function findActiveMountainSummary(expProgress) {
     expProgress && typeof expProgress === 'object'
       ? expProgress
       : { mountains: {}, unlockedRewards: [], seenStories: { levels: [], summits: [] } };
-
-  for (let i = 0; i < MOUNTAINS.length; i += 1) {
-    const mtn = MOUNTAINS[i];
-    if (!isMountainUnlocked(mtn.id, safeProg)) continue;
-    const entry = getMountainEntry(safeProg, mtn.id);
-    const done = Math.min(mtn.postCount, Number(entry?.completedPos) || 0);
-    const isConquered = (Number(entry?.stars) || 0) >= 1 || done >= mtn.postCount;
-    if (!isConquered) {
-      return {
-        mountain: mtn,
-        nextPos: Math.min(mtn.postCount, done + 1),
-        totalPosts: mtn.postCount,
-      };
-    }
-  }
-  const fallback = MOUNTAINS[0] || { id: 'wycheproof', name: 'Mount Wycheproof', postCount: 3 };
+  const targetMtn = findActiveMountainTarget(safeProg) || MOUNTAINS[0] || { id: 'wycheproof', name: 'Mount Wycheproof', postCount: 3 };
+  const entry = getMountainEntry(safeProg, targetMtn.id);
+  const done = Math.min(targetMtn.postCount || 3, Number(entry?.completedPos) || 0);
   return {
-    mountain: fallback,
-    nextPos: 1,
-    totalPosts: fallback.postCount || 3,
+    mountain: targetMtn,
+    nextPos: Math.min(targetMtn.postCount || 3, done + 1),
+    totalPosts: targetMtn.postCount || 3,
   };
 }
 

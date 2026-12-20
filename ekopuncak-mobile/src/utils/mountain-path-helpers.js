@@ -355,9 +355,9 @@ export function buildMountainTrailModel({
     }
   }
   const mountainConquered = Boolean(
-    allPosCompleted ||
-      Number(normEntry && normEntry.stars) >= 1 ||
-      Boolean(normEntry && normEntry.conqueredAt)
+    Number(normEntry && normEntry.stars) >= 1 ||
+      Boolean(normEntry && normEntry.conquered) ||
+      allPosCompleted
   );
 
   let totalDoneSteps = 0;

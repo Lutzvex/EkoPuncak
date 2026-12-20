@@ -1,6 +1,17 @@
 // Pure Sync, Offline-Merge, Per-User Storage Isolation, Device Prefs Lock & Anti-Duplication XP Engine
 import { SEASON_CONFIG, evaluateSeasonRollover, getCurrentSeasonInfo, getTierBySeasonXp, mergeSeasonHistories } from '../core/season-engine.js';
-import { MOUNTAINS, MOUNTAIN_BY_ID, calcStars } from '../data/mountains-expedition.js';
+import {
+  EXPEDITION_SCHEMA_VERSION,
+  ISOLATED_PROGRESS_SCOPE,
+  LEGACY_MOUNTAIN_IDS,
+  MOUNTAINS,
+  MOUNTAIN_BY_ID,
+  calcStars,
+  hasAuthenticMountainPlayEvidence,
+  isLegacyMountainId,
+  reconcileMountainEntry,
+  sanitizeExpeditionProgress,
+} from '../data/mountains-expedition.js';
 import {
   SCHEMA_VERSION,
   STEP_TYPES,
@@ -557,111 +568,7 @@ function normalizeRawMountainEntry(raw) {
 }
 
 function reconcileMountainEntryWithMeta(mid, mergedEntry) {
-  const meta = MOUNTAIN_BY_ID && MOUNTAIN_BY_ID[mid] ? MOUNTAIN_BY_ID[mid] : null;
-  const posStars = { ...(mergedEntry.posStars || {}) };
-  const posAccuracy = { ...(mergedEntry.posAccuracy || {}) };
-  const chapters = mergedEntry.chapters && typeof mergedEntry.chapters === 'object' ? mergedEntry.chapters : {};
-
-  let maxPosFromStars = 0;
-  Object.entries(posStars).forEach(([k, v]) => {
-    const pNum = Number(k) || 0;
-    if (pNum >= 1 && Number(v) >= 1 && pNum > maxPosFromStars) maxPosFromStars = pNum;
-  });
-
-  let maxPosFromChapters = 0;
-  Object.entries(chapters).forEach(([k, ch]) => {
-    const pNum = Number(k) || 0;
-    if (pNum < 1 || !ch || typeof ch !== 'object') return;
-    const steps = Array.isArray(ch.completedSteps) ? ch.completedSteps : [];
-    const bossDone = steps.includes('boss') || steps.length >= STEP_TYPES.length;
-    if (bossDone) {
-      if (pNum > maxPosFromChapters) maxPosFromChapters = pNum;
-      const bossStar = Math.max(Number(ch.stepStars?.boss) || 0, 1);
-      posStars[String(pNum)] = Math.max(Number(posStars[String(pNum)]) || 0, bossStar);
-      if (Number(ch.stepAccuracy?.boss) > 0) {
-        posAccuracy[String(pNum)] = Math.max(Number(posAccuracy[String(pNum)]) || 0, Number(ch.stepAccuracy.boss));
-      }
-    }
-  });
-
-  let completedPos = Math.max(Number(mergedEntry.completedPos) || 0, maxPosFromStars, maxPosFromChapters);
-  let stars = Math.max(Number(mergedEntry.stars) || 0, 0);
-  let conqueredAt = mergedEntry.conqueredAt || null;
-  let rewardClaimed = Boolean(mergedEntry.rewardClaimed);
-
-  if (meta && completedPos > 0) {
-    const fillLimit = Math.min(completedPos, meta.postCount);
-    for (let p = 1; p <= fillLimit; p += 1) {
-      const pk = String(p);
-      if ((Number(posStars[pk]) || 0) < 1) posStars[pk] = 1;
-    }
-  }
-
-  let allPostsCleared = false;
-  if (meta) {
-    allPostsCleared = completedPos >= meta.postCount;
-    if (!allPostsCleared) {
-      let everyPostHasStar = true;
-      for (let p = 1; p <= meta.postCount; p += 1) {
-        if ((Number(posStars[String(p)]) || 0) < 1) {
-          everyPostHasStar = false;
-          break;
-        }
-      }
-      if (everyPostHasStar) {
-        allPostsCleared = true;
-        completedPos = Math.max(completedPos, meta.postCount);
-      }
-    }
-  }
-
-  if (stars < 1 && (allPostsCleared || mergedEntry.conqueredFlag)) {
-    if (meta) {
-      let accSum = 0;
-      let accCount = 0;
-      for (let p = 1; p <= meta.postCount; p += 1) {
-        const pk = String(p);
-        const pAcc = Number(posAccuracy[pk]) || 0;
-        if (pAcc > 0) {
-          accSum += pAcc;
-          accCount += 1;
-        } else {
-          const pSt = Number(posStars[pk]) || 0;
-          if (pSt >= 3) { accSum += 95; accCount += 1; }
-          else if (pSt === 2) { accSum += 80; accCount += 1; }
-          else if (pSt === 1) { accSum += 65; accCount += 1; }
-        }
-      }
-      const avgAcc = accCount > 0 ? accSum / accCount : 65;
-      stars = Math.max(1, calcStars(avgAcc));
-      completedPos = Math.max(completedPos, meta.postCount);
-      for (let p = 1; p <= meta.postCount; p += 1) {
-        const pk = String(p);
-        if ((Number(posStars[pk]) || 0) < 1) posStars[pk] = 1;
-      }
-    } else {
-      stars = 1;
-    }
-  }
-
-  if (stars >= 1) {
-    rewardClaimed = true;
-    if (meta) {
-      completedPos = Math.max(completedPos, meta.postCount);
-    }
-  }
-
-  return {
-    completedPos,
-    posStars,
-    posAccuracy,
-    stars,
-    conqueredAt,
-    bestTimeMs: mergedEntry.bestTimeMs || null,
-    endlessWave: Math.max(Number(mergedEntry.endlessWave) || 0, 0),
-    rewardClaimed,
-    chapters,
-  };
+  return reconcileMountainEntry(mid, mergedEntry);
 }
 
 export function extractMountainsBag(prog) {
@@ -772,11 +679,22 @@ export function mergeExpeditionProgress(localProg, cloudProg) {
   const bMtns = extractMountainsBag(b);
   const allMtnIds = new Set([...Object.keys(aMtns), ...Object.keys(bMtns)]);
   const mergedMtns = {};
-  const derivedRewards = [];
+
+  const cleanSide = (mid, raw) => {
+    const obj = safeParseJsonObject(raw);
+    if (!obj) return null;
+    const rec = reconcileMountainEntry(mid, obj);
+    const hasAny =
+      rec.completedPos > 0 ||
+      rec.stars >= 1 ||
+      rec.conquered ||
+      Object.keys(rec.chapters || {}).length > 0;
+    return hasAny ? rec : null;
+  };
 
   allMtnIds.forEach((mid) => {
-    const am = normalizeRawMountainEntry(aMtns[mid]);
-    const bm = normalizeRawMountainEntry(bMtns[mid]);
+    const am = cleanSide(mid, aMtns[mid]);
+    const bm = cleanSide(mid, bMtns[mid]);
     if (!am && !bm) return;
     const left = am || {};
     const right = bm || {};
@@ -793,30 +711,26 @@ export function mergeExpeditionProgress(localProg, cloudProg) {
         ? Math.min(Number(left.bestTimeMs), Number(right.bestTimeMs))
         : Number(left.bestTimeMs || right.bestTimeMs) || null;
     const chapters = mergeMountainChapters(left.chapters, right.chapters);
-    const reconciled = reconcileMountainEntryWithMeta(mid, {
+    mergedMtns[mid] = reconcileMountainEntryWithMeta(mid, {
       completedPos: Math.max(Number(left.completedPos) || 0, Number(right.completedPos) || 0),
       posStars,
       posAccuracy,
       stars: Math.max(Number(left.stars) || 0, Number(right.stars) || 0),
+      conquered: Boolean(left.conquered || right.conquered || Number(left.stars) >= 1 || Number(right.stars) >= 1),
       conqueredAt: left.conqueredAt || right.conqueredAt || null,
       bestTimeMs: bestTime,
       endlessWave: Math.max(Number(left.endlessWave) || 0, Number(right.endlessWave) || 0),
       rewardClaimed: Boolean(left.rewardClaimed || right.rewardClaimed),
-      conqueredFlag: Boolean(left.conqueredFlag || right.conqueredFlag),
       chapters,
+      progressScope: ISOLATED_PROGRESS_SCOPE,
+      isolated: true,
     });
-    mergedMtns[mid] = reconciled;
-    const meta = MOUNTAIN_BY_ID && MOUNTAIN_BY_ID[mid] ? MOUNTAIN_BY_ID[mid] : null;
-    if (reconciled.stars >= 1 && meta && meta.unlockAvatarRewardId) {
-      derivedRewards.push(meta.unlockAvatarRewardId);
-    }
   });
 
-  const rewards = Array.from(
+  const rawRewards = Array.from(
     new Set([
       ...(Array.isArray(a.unlockedRewards) ? a.unlockedRewards : []),
       ...(Array.isArray(b.unlockedRewards) ? b.unlockedRewards : []),
-      ...derivedRewards,
     ])
   );
   const aSeen = a.seenStories && typeof a.seenStories === 'object' ? a.seenStories : {};
@@ -835,8 +749,18 @@ export function mergeExpeditionProgress(localProg, cloudProg) {
       ])
     ),
   };
-  const schemaVersion = Math.max(SCHEMA_VERSION, Number(a.schemaVersion) || 0, Number(b.schemaVersion) || 0);
-  return { schemaVersion, mountains: mergedMtns, unlockedRewards: rewards, seenStories };
+  const schemaVersion = Math.max(
+    EXPEDITION_SCHEMA_VERSION,
+    SCHEMA_VERSION,
+    Number(a.schemaVersion) || 0,
+    Number(b.schemaVersion) || 0
+  );
+  return sanitizeExpeditionProgress({
+    schemaVersion,
+    mountains: mergedMtns,
+    unlockedRewards: rawRewards,
+    seenStories,
+  });
 }
 
 export function applyCompletedPostsToExpedition(expProg, completedPosts = []) {
@@ -857,24 +781,30 @@ export function applyCompletedPostsToExpedition(expProg, completedPosts = []) {
       posNum = Number(parts[1]) || 0;
     } else if (MOUNTAIN_BY_ID && MOUNTAIN_BY_ID[cleanTok]) {
       mid = cleanTok;
-      posNum = Number(MOUNTAIN_BY_ID[cleanTok].postCount) || 3;
+      posNum = Number(MOUNTAIN_BY_ID[cleanTok].postCount) || 4;
       markFullConquered = true;
     }
     if (!mid || posNum < 1) return;
-    const cur =
-      mtns[mid] && typeof mtns[mid] === 'object'
-        ? { ...mtns[mid], posStars: { ...(mtns[mid].posStars || {}) }, chapters: { ...(mtns[mid].chapters || {}) } }
-        : {
-            completedPos: 0,
-            posStars: {},
-            posAccuracy: {},
-            stars: 0,
-            conqueredAt: null,
-            bestTimeMs: null,
-            endlessWave: 0,
-            rewardClaimed: false,
-            chapters: {},
-          };
+    // Guard: bare completed_posts tokens only backfill legacy 27 mountains or mountains already having authentic progress.
+    const hasExistingAuthentic = Boolean(mtns[mid] && typeof mtns[mid] === 'object');
+    if (!isLegacyMountainId(mid) && !hasExistingAuthentic) return;
+
+    const cur = hasExistingAuthentic
+      ? { ...mtns[mid], posStars: { ...(mtns[mid].posStars || {}) }, chapters: { ...(mtns[mid].chapters || {}) } }
+      : {
+          completedPos: 0,
+          posStars: {},
+          posAccuracy: {},
+          stars: 0,
+          conquered: false,
+          conqueredAt: null,
+          bestTimeMs: null,
+          endlessWave: 0,
+          rewardClaimed: false,
+          chapters: {},
+          progressScope: ISOLATED_PROGRESS_SCOPE,
+          isolated: true,
+        };
     cur.completedPos = Math.max(Number(cur.completedPos) || 0, posNum);
     cur.posStars = {
       ...(cur.posStars || {}),
@@ -890,6 +820,7 @@ export function applyCompletedPostsToExpedition(expProg, completedPosts = []) {
     }
     if (markFullConquered) {
       cur.stars = Math.max(Number(cur.stars) || 0, 1);
+      cur.conquered = true;
       cur.rewardClaimed = true;
     }
     mtns[mid] = cur;
@@ -906,11 +837,12 @@ export function applyLegacyMountainsToExpedition(expProg, { mountainRows = [], l
   const extraTokens = [];
   const directExpMtns = {};
 
-  // 1. Direct 27-mountain rows inside legacy mountain_progress table
+  // 1. Direct mountain rows inside legacy mountain_progress table (only legacy 27 IDs)
   (Array.isArray(mountainRows) ? mountainRows : []).forEach((mr) => {
     if (!mr || typeof mr !== 'object') return;
     const tid = String(mr.trail_id || mr.mountain_id || '').trim();
     if (!tid || !MOUNTAIN_BY_ID || !MOUNTAIN_BY_ID[tid]) return;
+    if (!isLegacyMountainId(tid)) return;
     const meta = MOUNTAIN_BY_ID[tid];
     const posVal = Math.max(Number(mr.best_pos) || 0, Number(mr.current_pos) || 0, mr.summit_reached ? meta.postCount : 0);
     if (posVal <= 0 && !mr.summit_reached) return;
@@ -938,12 +870,16 @@ export function applyLegacyMountainsToExpedition(expProg, { mountainRows = [], l
     Object.entries(obj).forEach(([k, v]) => {
       if (MOUNTAIN_BY_ID && MOUNTAIN_BY_ID[k]) {
         if (typeof v === 'number' && v > 0) {
-          directExpMtns[k] = { completedPos: v };
+          if (isLegacyMountainId(k)) directExpMtns[k] = { completedPos: v };
         } else if (v === true) {
-          directExpMtns[k] = { completedPos: MOUNTAIN_BY_ID[k].postCount, stars: 1, rewardClaimed: true };
+          if (isLegacyMountainId(k)) {
+            directExpMtns[k] = { completedPos: MOUNTAIN_BY_ID[k].postCount, stars: 1, rewardClaimed: true };
+          }
         } else {
           const entryObj = safeParseJsonObject(v);
-          if (entryObj) directExpMtns[k] = entryObj;
+          if (entryObj && (isLegacyMountainId(k) || hasAuthenticMountainPlayEvidence(k, entryObj))) {
+            directExpMtns[k] = entryObj;
+          }
         }
       }
     });
@@ -985,20 +921,24 @@ export function applyLegacyMountainsToExpedition(expProg, { mountainRows = [], l
     const totalLegacySummits = trailTotals.mikro.summits + trailTotals.makro.summits + trailTotals.akuntansi.summits;
     const totalLegacyPos = trailTotals.mikro.pos + trailTotals.makro.pos + trailTotals.akuntansi.pos;
     if (totalLegacySummits > 0 || totalLegacyPos > 0) {
-      const earthMountains = MOUNTAINS.filter((m) => !m.isSecret);
+      // Strictly map legacy 3-trail summits onto the 26 legacy regular mountain IDs only (never newly inserted v1.5.9 mountains).
+      const legacyEarthMountains = LEGACY_MOUNTAIN_IDS
+        .map((id) => MOUNTAIN_BY_ID && MOUNTAIN_BY_ID[id])
+        .filter((m) => m && !m.isSecret);
       const fallbackMtns = {};
       if (totalLegacySummits > 0) {
-        const count = Math.min(earthMountains.length, totalLegacySummits);
+        const count = Math.min(legacyEarthMountains.length, totalLegacySummits);
         for (let i = 0; i < count; i += 1) {
-          const m = earthMountains[i];
+          const m = legacyEarthMountains[i];
           fallbackMtns[m.id] = {
             completedPos: m.postCount,
             stars: 1,
+            conquered: true,
             rewardClaimed: true,
           };
         }
-      } else if (totalLegacyPos > 0 && earthMountains.length > 0) {
-        const firstM = earthMountains[0];
+      } else if (totalLegacyPos > 0 && legacyEarthMountains.length > 0) {
+        const firstM = legacyEarthMountains[0];
         fallbackMtns[firstM.id] = {
           completedPos: Math.min(Math.max(1, firstM.postCount - 1), totalLegacyPos),
           stars: 0,
@@ -1205,6 +1145,17 @@ export function resolveHighestCloudSnapshot({
     unlockedRewards: [],
     seenStories: { levels: [], summits: [] },
   };
+  let cloudExpNeedsV3Heal = false;
+  const inspectRawCloudExp = (cand) => {
+    const parsed = safeParseJsonObject(cand);
+    if (!parsed || typeof parsed !== 'object') return;
+    const rawVer = Number(parsed.schemaVersion) || 0;
+    const hasMtns = parsed.mountains && typeof parsed.mountains === 'object' && Object.keys(parsed.mountains).length > 0;
+    if (hasMtns && rawVer < EXPEDITION_SCHEMA_VERSION) {
+      cloudExpNeedsV3Heal = true;
+    }
+    remoteExpMerged = mergeExpeditionProgress(remoteExpMerged, parsed);
+  };
 
   safeProfs.forEach((p) => {
     const pJson = safeParseJsonObject(p.prefs_json) || {};
@@ -1250,7 +1201,7 @@ export function resolveHighestCloudSnapshot({
       pPrefs.mountainExpeditionProgress,
       pPrefs.mountain_expedition_progress,
     ].forEach((cand) => {
-      if (cand) remoteExpMerged = mergeExpeditionProgress(remoteExpMerged, cand);
+      if (cand) inspectRawCloudExp(cand);
     });
 
     [
@@ -1304,7 +1255,7 @@ export function resolveHighestCloudSnapshot({
       uPrefs.mountainExpeditionProgress,
       uPrefs.mountain_expedition_progress,
     ].forEach((cand) => {
-      if (cand) remoteExpMerged = mergeExpeditionProgress(remoteExpMerged, cand);
+      if (cand) inspectRawCloudExp(cand);
     });
 
     if (u.completed_pos) legacyPosMaps.push(u.completed_pos);
@@ -1390,6 +1341,7 @@ export function resolveHighestCloudSnapshot({
     finalXP,
     cloudStreak,
     remoteExpMerged,
+    cloudExpNeedsV3Heal,
     completedPostTokens: Array.from(new Set(completedPostTokens.map((t) => String(t || '').trim()).filter(Boolean))),
     seasonCandidates,
     maxCloudSameSeasonXp,
@@ -1623,4 +1575,52 @@ export function applyQuestionAttemptIdempotent(
       },
     },
   };
+}
+
+// Canonical EkoTutor AI greeting & legacy UTBK-SNBT in-place session migration
+export function getTutorFocusLabel({ grade = 11, isTeacher = false } = {}) {
+  if (isTeacher) return 'penyusunan materi ajar & evaluasi Ekonomi SMA';
+  if (Number(grade) === 12) return 'persiapan TKA Ekonomi & Seleksi Mandiri PTN';
+  return 'persiapan OSN Ekonomi';
+}
+
+export function buildTutorWelcomeMessage({ firstName = 'Pendaki', grade = 11, isTeacher = false } = {}) {
+  const cleanName = String(firstName || 'Pendaki').trim() || 'Pendaki';
+  const focus = getTutorFocusLabel({ grade, isTeacher });
+  if (isTeacher) {
+    return `Halo Bapak/Ibu **${cleanName}**, saya EkoTutor AI. Siap membantu ${focus} (modul ajar Kurikulum Merdeka, soal HOTS C4-C6, kisi-kisi, maupun rubrik penilaian) hari ini?`;
+  }
+  return `Halo **${cleanName}**! Saya EkoTutor AI, siap mendampingi ${focus}, bedah konsep, atau pembahasan soal hitungan Ekonomi hari ini.`;
+}
+
+export function isLegacyTutorWelcomeMessage(msg, idx = 0) {
+  if (!msg || typeof msg !== 'object') return false;
+  if (msg.role !== 'bot' && msg.role !== 'assistant') return false;
+  if (msg.isWelcome) return true;
+  if (idx !== 0) return false;
+  const txt = String(msg.text || '');
+  return /Ada materi Ekonomi|EkoTutor|ingin kita bahas|pendidik Ekonomi|UTBK|SNBT|siap mendampingi|siap membantu/i.test(txt);
+}
+
+export function migrateLegacyTutorSessions(sessions, { firstName = 'Pendaki', grade = 11, isTeacher = false } = {}) {
+  const list = Array.isArray(sessions) ? sessions : [];
+  let changed = false;
+  const freshWelcome = buildTutorWelcomeMessage({ firstName, grade, isTeacher });
+  const nextList = list.map((sess) => {
+    if (!sess || !Array.isArray(sess.messages) || sess.messages.length === 0) return sess;
+    const first = sess.messages[0];
+    if (!isLegacyTutorWelcomeMessage(first, 0)) return sess;
+    const textStr = String(first.text || '');
+    const hasStaleUtbk = /UTBK|SNBT/i.test(textStr);
+    const hasUserMsg = sess.messages.some((m) => m && m.role === 'user');
+    const shouldReplace = hasStaleUtbk || (!hasUserMsg && textStr !== freshWelcome);
+    if (!shouldReplace) return sess;
+    changed = true;
+    const nextMsgs = [
+      { ...first, isWelcome: !hasUserMsg || Boolean(first.isWelcome), text: freshWelcome },
+      ...sess.messages.slice(1),
+    ];
+    return { ...sess, messages: nextMsgs };
+  });
+  return { sessions: nextList, changed };
 }

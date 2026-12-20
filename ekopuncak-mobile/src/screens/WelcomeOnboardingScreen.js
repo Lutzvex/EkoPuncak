@@ -350,15 +350,15 @@ function buildPersonalAnalysis({ trackObj, levelObj, selectedGoalIds, ritmeObj, 
   const dailyXp = Number(ritmeObj?.xp) || 200;
   const dailyMinutes = Number(ritmeObj?.minutes) || 15;
   const weeklyXp = dailyXp * 7;
-  const daysToSilver = Math.max(1, Math.ceil(500 / dailyXp));
-  const daysToGold = Math.max(1, Math.ceil(1500 / dailyXp));
+  const daysToSilver = Math.max(1, Math.ceil(2500 / dailyXp));
+  const daysToGold = Math.max(1, Math.ceil(7500 / dailyXp));
   const weeklyMinutes = dailyMinutes * 7;
   // Estimasi rata-rata 45 menit untuk menuntaskan 1 Bab (Video Konsep + Modul PDF + Kuis Pos)
   const estimatedWeeks = Math.max(1, Math.ceil((chaptersCount * 45) / Math.max(1, weeklyMinutes)));
   const week1LeagueLabel =
-    weeklyXp >= 1500
+    weeklyXp >= 7500
       ? 'Tembus Liga Emas'
-      : weeklyXp >= 500
+      : weeklyXp >= 2500
       ? 'Tembus Liga Perak'
       : 'Naik Level Cepat';
 

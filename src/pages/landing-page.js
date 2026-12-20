@@ -27,13 +27,13 @@
   });
 
   const LEAGUE_TIERS = Object.freeze([
-    { id: 'bronze',   slug: 'perunggu', shortName: 'Perunggu', minXP: 0,     resetStartXp: 0 },
-    { id: 'silver',   slug: 'perak',    shortName: 'Perak',    minXP: 2000,  resetStartXp: 0 },
-    { id: 'gold',     slug: 'emas',     shortName: 'Emas',     minXP: 6000,  resetStartXp: 2000 },
-    { id: 'sapphire', slug: 'safir',    shortName: 'Safir',    minXP: 12000, resetStartXp: 2000 },
-    { id: 'emerald',  slug: 'zamrud',   shortName: 'Zamrud',   minXP: 22000, resetStartXp: 6000 },
-    { id: 'diamond',  slug: 'berlian',  shortName: 'Berlian',  minXP: 35000, resetStartXp: 12000 },
-    { id: 'zenith',   slug: 'zenit',    shortName: 'Zenit',    minXP: 50000, resetStartXp: 22000 },
+    { id: 'bronze',   slug: 'perunggu', shortName: 'Perunggu', minXP: 0,      resetStartXp: 0 },
+    { id: 'silver',   slug: 'perak',    shortName: 'Perak',    minXP: 2500,   resetStartXp: 0 },
+    { id: 'gold',     slug: 'emas',     shortName: 'Emas',     minXP: 7500,   resetStartXp: 2500 },
+    { id: 'sapphire', slug: 'safir',    shortName: 'Safir',    minXP: 18000,  resetStartXp: 2500 },
+    { id: 'emerald',  slug: 'zamrud',   shortName: 'Zamrud',   minXP: 35000,  resetStartXp: 7500 },
+    { id: 'diamond',  slug: 'berlian',  shortName: 'Berlian',  minXP: 60000,  resetStartXp: 18000 },
+    { id: 'zenith',   slug: 'zenit',    shortName: 'Zenit',    minXP: 100000, resetStartXp: 35000 },
   ]);
 
   const AVATAR_PALETTE = ['#0C7A59', '#0369A1', '#B45309', '#1D4ED8', '#047857', '#6D28D9'];
@@ -1155,7 +1155,7 @@
           } else if (hasSeason && rowSeasonId && rowSeasonId !== activeId) {
             seasonXp = resolveLeague(null, r.season_xp).resetStartXp;
           } else {
-            seasonXp = Math.min(xpTotal, 21999);
+            seasonXp = Math.min(xpTotal, 34999);
           }
           const league = resolveLeague(null, seasonXp);
           const gradeNum = Number(r.grade);

@@ -55,6 +55,11 @@ import {
   VOICE_M4A_RECORDING,
 } from '../hooks/useEkoTutorVoice';
 import AvatarRenderer, { getPreferredFirstName } from '../components/AvatarRenderer';
+import {
+  buildTutorWelcomeMessage,
+  getTutorFocusLabel,
+  isLegacyTutorWelcomeMessage,
+} from '../utils/syncLogic';
 import CalculatorSheet from '../components/CalculatorSheet';
 import MarkdownText from '../components/MarkdownText';
 import SunMoonIcon from '../components/SunMoonIcon';
@@ -1171,11 +1176,13 @@ export default function TutorScreen({ navigation, route }) {
               <Text style={[styles.headerSub, { color: theme.muted }]} numberOfLines={1}>
                 {teacherContext && teacherContext.classCount > 0
                   ? `${t('tutor.teacherBadge')} · ${t('tutor.teacherContextChip', { count: teacherContext.classCount })}`
-                  : t('tutor.teacherBadge')}
+                  : (languageCode === 'id' ? `Asisten Pendidik · ${getTutorFocusLabel({ isTeacher: true })}` : t('tutor.teacherBadge'))}
               </Text>
             ) : (
               <Text style={[styles.headerSub, { color: theme.muted }]} numberOfLines={1}>
-                {`Kelas ${userGrade} · ${t('tutor.subtitle', { grade: userGrade })}`}
+                {languageCode === 'id'
+                  ? `Kelas ${userGrade} · ${getTutorFocusLabel({ grade: userGrade, isTeacher: false })}`
+                  : `Kelas ${userGrade} · ${t('tutor.subtitle', { grade: userGrade })}`}
               </Text>
             )}
           </View>
@@ -1343,14 +1350,12 @@ export default function TutorScreen({ navigation, route }) {
         >
           {(activeSession?.messages || []).map((m, idx) => {
             const isUser = m.role === 'user';
-            const isInitialWelcome =
-              !isUser &&
-              idx === 0 &&
-              (m.isWelcome ||
-                /Ada materi Ekonomi|EkoTutor|ingin kita bahas|pendidik Ekonomi/i.test(String(m.text || '')));
-            const welcomeBase = isTeacher
-              ? t('tutor.teacherWelcomeMsg', { name: firstName })
-              : `Halo **${firstName}**! Aku **Raka**, mentor EkoTutor AI-mu. Ada materi Ekonomi, tabel akuntansi, atau soal hitungan yang ingin kita bedah hari ini?`;
+            const isInitialWelcome = !isUser && isLegacyTutorWelcomeMessage(m, idx);
+            const welcomeBase = buildTutorWelcomeMessage({
+              firstName,
+              grade: userGrade,
+              isTeacher,
+            });
             const rawBody = isInitialWelcome
               ? (isTeacher || languageCode === 'id' ? welcomeBase : t('tutor.welcomeTitle'))
               : String(m.text || '');

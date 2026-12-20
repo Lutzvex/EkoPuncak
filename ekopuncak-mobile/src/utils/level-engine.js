@@ -2,8 +2,7 @@
 export const MIN_LEVEL = 1;
 export const MAX_LEVEL = 100;
 export const BASE_XP_STEP = 500;
-export const LINEAR_CAP_LEVEL = 10;
-export const STEP_INCREMENT = 50;
+export const STEP_INCREMENT = 100;
 
 export const CLIMBER_TITLE_TIERS = Object.freeze([
   Object.freeze({ tier: 1, minLevel: 1, maxLevel: 10, title: 'Pendaki Pemula' }),
@@ -23,18 +22,28 @@ function sanitizeXp(xp) {
 }
 
 /**
+ * Mengembalikan tambahan XP yang dibutuhkan untuk naik dari `level` ke `level + 1`.
+ * Untuk level 1..99: 500 + (level - 1) * 100. Untuk Lv. 100 (MAX): 0.
+ */
+export function xpNeededForNextLevel(level) {
+  const raw = Number(level);
+  if (!Number.isFinite(raw)) return BASE_XP_STEP;
+  const lv = Math.max(MIN_LEVEL, Math.min(MAX_LEVEL, Math.floor(raw)));
+  if (lv >= MAX_LEVEL) return 0;
+  return BASE_XP_STEP + (lv - 1) * STEP_INCREMENT;
+}
+
+/**
  * Mengembalikan total XP kumulatif minimum untuk mencapai `level` (1..100).
- * Lv. 1-10 mempertahankan langkah 500 XP agar ramah bagi akun lama; Lv. 11-100 naik halus +50 XP/level.
+ * Formula kuadratik: 500 * (level - 1) + 50 * (level - 1) * (level - 2).
+ * Lv. 1 = 0 XP, Lv. 10 = 8.100 XP, Lv. 11 = 9.500 XP, Lv. 100 (MAX) = 534.600 XP.
  */
 export function getXpForLevel(level) {
   const raw = Number(level);
   if (!Number.isFinite(raw) || raw <= MIN_LEVEL) return 0;
   const lv = Math.max(MIN_LEVEL, Math.min(MAX_LEVEL, Math.floor(raw)));
-  if (lv <= LINEAR_CAP_LEVEL) {
-    return (lv - 1) * BASE_XP_STEP;
-  }
-  const k = lv - LINEAR_CAP_LEVEL;
-  return (LINEAR_CAP_LEVEL - 1) * BASE_XP_STEP + k * BASE_XP_STEP + STEP_INCREMENT * ((k * (k + 1)) / 2);
+  const d = lv - 1;
+  return BASE_XP_STEP * d + (STEP_INCREMENT / 2) * d * (d - 1);
 }
 
 export const LEVEL_XP_THRESHOLDS = Object.freeze(
@@ -115,12 +124,12 @@ export default Object.freeze({
   MIN_LEVEL,
   MAX_LEVEL,
   BASE_XP_STEP,
-  LINEAR_CAP_LEVEL,
   STEP_INCREMENT,
   MAX_LEVEL_XP,
   LEVEL_XP_THRESHOLDS,
   CLIMBER_TITLE_TIERS,
   CLIMBER_TITLES,
+  xpNeededForNextLevel,
   getXpForLevel,
   getLevelFromXp,
   getClimberTitleTier,

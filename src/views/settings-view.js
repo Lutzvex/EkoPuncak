@@ -913,7 +913,7 @@ window.EK = window.EkoPuncak;
                 </div>
                 <div>
                   <h4>Ucapan Terima Kasih</h4>
-                  <p>Terima kasih kepada seluruh pendidik Ekonomi SMA Indonesia, komunitas pelajar, serta kontributor konten kurikulum yang telah membantu menyusun 31 Bab, 113 Video Pembelajaran, 93 Modul PDF, dan 840 Soal HOTS terstruktur.</p>
+                  <p>Terima kasih kepada seluruh pendidik Ekonomi SMA Indonesia, komunitas pelajar, serta kontributor konten kurikulum yang telah membantu menyusun 32 Bab, 152 Video Pembelajaran, 21 Buku Paket Resmi &amp; 32 Cheat Sheet, 854 Soal HOTS + 75 Soal OSN Ekonomi, serta 57 Gunung (365 Pos).</p>
                 </div>
                 <div class="flex flex-wrap gap-2 pt-1">
                   <span class="badge badge-emerald">EkoPuncak v1.5.9</span>

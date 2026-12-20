@@ -522,11 +522,15 @@ window.EK = window.EkoPuncak;
 
   function countMountainsConquered(expProg) {
     if (!expProg || typeof expProg !== 'object') return 0;
+    const exp = EK.mountainsExpedition || null;
+    if (exp && typeof exp.summarizeExpedition === 'function') {
+      return Number(exp.summarizeExpedition(expProg).conqueredCount) || 0;
+    }
     const bag = expProg.mountains && typeof expProg.mountains === 'object' ? expProg.mountains : expProg;
     let count = 0;
     Object.entries(bag).forEach(([k, m]) => {
       if (k === 'unlockedRewards' || k === 'seenStories' || !m || typeof m !== 'object') return;
-      if (Number(m.stars) >= 1 || Number(m.completedPos) >= 3) count += 1;
+      if (Number(m.stars) >= 1) count += 1;
     });
     return count;
   }
@@ -1845,16 +1849,19 @@ window.EK = window.EkoPuncak;
     const activeMountains = [];
 
     if (mountainsList.length) {
+      const safeSanitized = exp.sanitizeExpeditionProgress ? exp.sanitizeExpeditionProgress(safe) : safe;
       mountainsList.forEach((m) => {
-        const entry = exp.getMountainEntry ? exp.getMountainEntry(safe, m.id) : bag[m.id];
+        const entry = exp.getMountainEntry ? exp.getMountainEntry(safeSanitized, m.id) : bag[m.id];
         if (!entry || typeof entry !== 'object') return;
         const pos = Array.isArray(entry.completedPos)
           ? entry.completedPos.length
           : Math.max(0, Number(entry.completedPos) || 0);
         const stars = Math.max(0, Math.min(3, Number(entry.stars) || 0));
         const postCount = Math.max(3, Number(m.postCount) || 3);
-        const isConquered = stars >= 1 || Boolean(entry.conqueredAt) || pos >= postCount;
-        const effectivePos = isConquered ? Math.max(pos, postCount) : pos;
+        const isConquered = typeof exp.hasMountainConquered === 'function'
+          ? exp.hasMountainConquered(entry)
+          : (stars >= 1);
+        const effectivePos = Math.min(postCount, pos);
 
         if (isConquered) completedCount += 1;
         totalPosts += effectivePos;

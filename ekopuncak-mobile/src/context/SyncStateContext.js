@@ -53,7 +53,14 @@ import {
   validateTeacherIdentities,
 } from '../utils/teacher-service';
 import { CHAPTERS, TRAILS } from '../data/curriculum-data';
-import { MOUNTAIN_BY_ID, calcStars } from '../data/mountains-expedition';
+import {
+  EXPEDITION_SCHEMA_VERSION,
+  ISOLATED_PROGRESS_SCOPE,
+  MOUNTAIN_BY_ID,
+  calcStars,
+  calculateMountainPosXp,
+  reconcileMountainEntry,
+} from '../data/mountains-expedition';
 import { getLeagueForXP, getLevelInfo } from '../theme/colors';
 import {
   SEASON_CONFIG,
@@ -91,6 +98,7 @@ import {
   applyMountainStepCompletion,
   applyQuestionAttemptIdempotent,
   applyXpGainToState,
+  buildTutorWelcomeMessage,
   compareLeaderboardEntries,
   computeProgressDigest,
   countExpeditionChapterSteps,
@@ -100,12 +108,14 @@ import {
   getLegacyUserStateKey,
   getUserChatStorageKey,
   getUserProgressStorageKey,
+  isLegacyTutorWelcomeMessage,
   isStateOwnedByUser,
   mergeClaimedQuests,
   mergeDailyCounters,
   mergeExpeditionProgress,
   mergeQuestionAttempts,
   mergeXpHistory,
+  migrateLegacyTutorSessions,
   normalizeDevicePrefs,
   normalizeMountainProgress,
   readDevicePrefsAsync,
@@ -353,8 +363,15 @@ function finalizeProgressDraft(draft, { recordActivity = true } = {}) {
   const lastActive = nextDates.length ? nextDates[nextDates.length - 1] : (lastCandidate || null);
   const xpVal = Math.max(0, Number(draft.user.xp) || 0, Number(draft.user.xp_total) || 0);
 
+  const rawExpProg = draft.mountainExpeditionProgress;
+  const safeExpProg =
+    rawExpProg && typeof rawExpProg === 'object' && Number(rawExpProg.schemaVersion) >= EXPEDITION_SCHEMA_VERSION
+      ? rawExpProg
+      : mergeExpeditionProgress(rawExpProg, null);
+
   const normalized = {
     ...draft,
+    mountainExpeditionProgress: safeExpProg,
     season: draft.season && typeof draft.season === 'object' ? { ...draft.season } : null,
     user: {
       ...draft.user,
@@ -484,7 +501,7 @@ export function createZeroState(seedUser = {}) {
       akuntansi: { pos: 0, attempts: 0, summits: 0, best: null, runs: [] },
     },
     mountainExpeditionProgress: {
-      schemaVersion: 2,
+      schemaVersion: EXPEDITION_SCHEMA_VERSION,
       mountains: {},
       unlockedRewards: [],
       seenStories: { levels: [], summits: [] },
@@ -539,7 +556,7 @@ export function createZeroState(seedUser = {}) {
   };
 }
 
-function makeDefaultChat(firstName = 'Pendaki', isTeacher = false) {
+function makeDefaultChat(firstName = 'Pendaki', isTeacher = false, grade = 11) {
   return {
     id: `sess-${Date.now()}`,
     title: 'Percakapan Baru',
@@ -549,21 +566,14 @@ function makeDefaultChat(firstName = 'Pendaki', isTeacher = false) {
       {
         role: 'bot',
         isWelcome: true,
-        text: isTeacher
-          ? `Halo Bapak/Ibu **${firstName}**, saya asisten EkoTutor AI untuk pendidik Ekonomi SMA. Saya siap membantu menyusun soal HOTS (C4–C6) beserta kisi-kisi, modul ajar Kurikulum Merdeka, rubrik penilaian, maupun analisis kesulitan belajar kelas.`
-          : `Halo **${firstName}**! Ada materi Ekonomi atau soal hitungan yang ingin kita bahas bersama hari ini?`,
+        text: buildTutorWelcomeMessage({ firstName, grade, isTeacher }),
       },
     ],
   };
 }
 
 function isWelcomeOnlyChatMessage(m, idx) {
-  if (!m || m.role !== 'bot') return false;
-  if (m.isWelcome) return true;
-  return (
-    idx === 0 &&
-    /Ada materi Ekonomi|EkoTutor|ingin kita bahas|pendidik Ekonomi/i.test(String(m.text || ''))
-  );
+  return isLegacyTutorWelcomeMessage(m, idx);
 }
 
 export function isEmptyChatSession(sess) {
@@ -1913,6 +1923,12 @@ export function SyncStateProvider({ children }) {
               return hasU || remoteIds.has(String(c.id));
             });
           }
+          const migMeta = {
+            firstName: getPreferredFirstName(nextState.user?.name, nextState.user?.role === 'teacher' ? 'Pendidik' : 'Pendaki'),
+            grade: Number(nextState.user?.kelas || nextState.grade) || 11,
+            isTeacher: nextState.user?.role === 'teacher',
+          };
+          merged = migrateLegacyTutorSessions(merged, migMeta).sessions;
           chatSessionsRef.current = merged;
           setChatSessions(merged);
           AsyncStorage.setItem(userChatKey(effectiveUid), JSON.stringify(merged)).catch(() => {});
@@ -1990,6 +2006,7 @@ export function SyncStateProvider({ children }) {
           profileIncomplete ||
           seasonChangedByCloud ||
           cosmeticsReconciled ||
+          Boolean(cloudSnap.cloudExpNeedsV3Heal) ||
           pendingCloudPushRef.current ||
           (maxCloudSameSeasonXp >= 0 && resolvedSeasonXp > maxCloudSameSeasonXp) ||
           mergedXp > cloudXP ||
@@ -2304,7 +2321,7 @@ export function SyncStateProvider({ children }) {
 
       resetInMemoryUserSession();
       const firstName = getPreferredFirstName(cleanName, 'Pendaki');
-      const initChat = [makeDefaultChat(firstName)];
+      const initChat = [makeDefaultChat(firstName, baseZero.user?.role === 'teacher', lockedGrade)];
       chatSessionsRef.current = initChat;
       activeChatIdRef.current = initChat[0].id;
       setChatSessions(initChat);
@@ -2837,8 +2854,17 @@ export function SyncStateProvider({ children }) {
       });
 
       const cachedForUser = opts.cachedLocalState || (await readIsolatedUserStateAsync(uid));
-      const cachedChats = await readIsolatedUserChatsAsync(uid);
-      if (Array.isArray(cachedChats) && cachedChats.length) {
+      const cachedChatsRaw = await readIsolatedUserChatsAsync(uid);
+      if (Array.isArray(cachedChatsRaw) && cachedChatsRaw.length) {
+        const migChats = migrateLegacyTutorSessions(cachedChatsRaw, {
+          firstName: getPreferredFirstName(prof?.full_name || defaults.name, dbRole === 'teacher' ? 'Pendidik' : 'Pendaki'),
+          grade: resolvedGrade,
+          isTeacher: dbRole === 'teacher',
+        });
+        const cachedChats = migChats.sessions;
+        if (migChats.changed) {
+          AsyncStorage.setItem(userChatKey(uid), JSON.stringify(cachedChats)).catch(() => {});
+        }
         chatSessionsRef.current = cachedChats;
         activeChatIdRef.current = cachedChats[0].id;
         setChatSessions(cachedChats);
@@ -3359,15 +3385,24 @@ export function SyncStateProvider({ children }) {
         await AsyncStorage.removeItem(handoffKey).catch(() => {});
       }
 
-      const existingChats = await readIsolatedUserChatsAsync(userId);
-      if (Array.isArray(existingChats) && existingChats.length) {
+      const existingChatsRaw = await readIsolatedUserChatsAsync(userId);
+      if (Array.isArray(existingChatsRaw) && existingChatsRaw.length) {
+        const migEx = migrateLegacyTutorSessions(existingChatsRaw, {
+          firstName: getPreferredFirstName(finalName, 'Pendaki'),
+          grade: finalGrade,
+          isTeacher: false,
+        });
+        const existingChats = migEx.sessions;
+        if (migEx.changed) {
+          AsyncStorage.setItem(userChatKey(userId), JSON.stringify(existingChats)).catch(() => {});
+        }
         chatSessionsRef.current = existingChats;
         activeChatIdRef.current = existingChats[0].id;
         setChatSessions(existingChats);
         setActiveChatId(existingChats[0].id);
       } else {
         const firstName = getPreferredFirstName(finalName, 'Pendaki');
-        const initChat = [makeDefaultChat(firstName)];
+        const initChat = [makeDefaultChat(firstName, false, finalGrade)];
         chatSessionsRef.current = initChat;
         activeChatIdRef.current = initChat[0].id;
         setChatSessions(initChat);
@@ -4472,10 +4507,7 @@ export function SyncStateProvider({ children }) {
 
       updateState(
         (prev) => {
-          const prevProg =
-            prev.mountainExpeditionProgress && typeof prev.mountainExpeditionProgress === 'object'
-              ? prev.mountainExpeditionProgress
-              : { schemaVersion: 2, mountains: {}, unlockedRewards: [], seenStories: { levels: [], summits: [] } };
+          const prevProg = mergeExpeditionProgress(prev.mountainExpeditionProgress, null);
           const prevMtns = prevProg.mountains && typeof prevProg.mountains === 'object' ? prevProg.mountains : {};
           const cur = prevMtns[mountainId]
             ? {
@@ -4489,11 +4521,14 @@ export function SyncStateProvider({ children }) {
                 posStars: {},
                 posAccuracy: {},
                 stars: 0,
+                conquered: false,
                 conqueredAt: null,
                 bestTimeMs: null,
                 endlessWave: 0,
                 rewardClaimed: false,
                 chapters: {},
+                progressScope: ISOLATED_PROGRESS_SCOPE,
+                isolated: true,
               };
           const prevStars = Number(cur.stars) || 0;
           const posKey = String(posIndex);
@@ -4503,6 +4538,12 @@ export function SyncStateProvider({ children }) {
             cur.posStars[posKey] = Math.max(Number(cur.posStars[posKey]) || 0, posStars);
             cur.posAccuracy[posKey] = Math.max(Number(cur.posAccuracy[posKey]) || 0, accuracyPct);
             cur.completedPos = Math.max(Number(cur.completedPos) || 0, Number(posIndex) || 0);
+            for (let pFill = 1; pFill <= cur.completedPos; pFill += 1) {
+              const pkFill = String(pFill);
+              if ((Number(cur.posStars[pkFill]) || 0) < 1) {
+                cur.posStars[pkFill] = 1;
+              }
+            }
             const prevCh = cur.chapters[posKey] && typeof cur.chapters[posKey] === 'object' ? cur.chapters[posKey] : {};
             cur.chapters[posKey] = {
               completedSteps: Array.from(new Set([...STEP_TYPES, ...(Array.isArray(prevCh.completedSteps) ? prevCh.completedSteps : [])])),
@@ -4531,6 +4572,7 @@ export function SyncStateProvider({ children }) {
             if (allCleared) {
               const avgAcc = accSum / Math.max(1, mtn.postCount);
               cur.stars = Math.max(prevStars, Math.max(1, calcStars(avgAcc)));
+              cur.conquered = true;
               if (!cur.conqueredAt) cur.conqueredAt = new Date().toISOString();
               cur.rewardClaimed = true;
               if (mtn.unlockAvatarRewardId && !nextRewards.includes(mtn.unlockAvatarRewardId)) {
@@ -4538,25 +4580,33 @@ export function SyncStateProvider({ children }) {
               }
             }
           }
+          cur.progressScope = ISOLATED_PROGRESS_SCOPE;
+          cur.isolated = true;
+          const reconciledCur = reconcileMountainEntry(mountainId, cur, { trustAuthentic: true }) || cur;
+          if (reconciledCur.stars >= 1 && mtn.unlockAvatarRewardId && !nextRewards.includes(mtn.unlockAvatarRewardId)) {
+            nextRewards.push(mtn.unlockAvatarRewardId);
+          }
 
-          const conqueredNow = prevStars < 1 && cur.stars >= 1;
+          const conqueredNow = prevStars < 1 && reconciledCur.stars >= 1;
           const isSummitPass = passed && Number(posIndex) >= Number(mtn.postCount);
-          const xpGain = passed ? 60 + mtn.difficultyTier * 15 + posStars * 20 + safeComboXp + (conqueredNow ? 180 : 0) : safeComboXp;
+          const xpGain = passed
+            ? calculateMountainPosXp(mtn, posStars, { conqueredNow }) + safeComboXp
+            : safeComboXp;
           summaryOut = {
             passed,
             posStars,
             accuracyPct,
-            mountainStars: cur.stars,
+            mountainStars: reconciledCur.stars,
             conqueredNow,
             isSummitPass,
-            conqueredAt: cur.conqueredAt || new Date().toISOString(),
+            conqueredAt: reconciledCur.conqueredAt || new Date().toISOString(),
             xpGain,
             comboBonusXp: safeComboXp,
             rewardId: conqueredNow ? mtn.unlockAvatarRewardId : null,
             rewardName: conqueredNow ? mtn.unlockAvatarRewardName : null,
           };
 
-          const nextMtns = { ...prevMtns, [mountainId]: cur };
+          const nextMtns = { ...prevMtns, [mountainId]: reconciledCur };
           const nextSeen = Array.from(
             new Set([
               ...(Array.isArray(prev.seenQuestionIds) ? prev.seenQuestionIds : []),
@@ -4577,7 +4627,7 @@ export function SyncStateProvider({ children }) {
             ...prev,
             mountainExpeditionProgress: {
               ...prevProg,
-              schemaVersion: 2,
+              schemaVersion: EXPEDITION_SCHEMA_VERSION,
               mountains: nextMtns,
               unlockedRewards: nextRewards,
             },
@@ -4692,10 +4742,7 @@ export function SyncStateProvider({ children }) {
 
       updateState(
         (prev) => {
-          const prevProg =
-            prev.mountainExpeditionProgress && typeof prev.mountainExpeditionProgress === 'object'
-              ? prev.mountainExpeditionProgress
-              : { schemaVersion: 2, mountains: {}, unlockedRewards: [], seenStories: { levels: [], summits: [] } };
+          const prevProg = mergeExpeditionProgress(prev.mountainExpeditionProgress, null);
           const applied = applyMountainStepCompletion(
             prevProg,
             { mountainId, posIndex, stepId, stepType, score, total, accuracyPct, elapsedMs, isJumpTest, passed, comboBonusXp },
@@ -5469,6 +5516,13 @@ export function SyncStateProvider({ children }) {
         });
       }
 
+      const curUser = stateRef.current?.user;
+      const migPulled = migrateLegacyTutorSessions(merged, {
+        firstName: getPreferredFirstName(curUser?.name, curUser?.role === 'teacher' ? 'Pendidik' : 'Pendaki'),
+        grade: Number(curUser?.kelas || stateRef.current?.grade) || 11,
+        isTeacher: curUser?.role === 'teacher',
+      });
+      merged = migPulled.sessions;
       chatSessionsRef.current = merged;
       setChatSessions(merged);
       AsyncStorage.setItem(userChatKey(uid), JSON.stringify(merged)).catch(() => {});
@@ -5585,7 +5639,7 @@ export function SyncStateProvider({ children }) {
       return reused;
     }
 
-    const s = { ...makeDefaultChat(first, isT), grade: activeGrade };
+    const s = { ...makeDefaultChat(first, isT, activeGrade), grade: activeGrade };
     const next = [s, ...prev];
     chatSessionsRef.current = next;
     activeChatIdRef.current = s.id;
@@ -5652,7 +5706,8 @@ export function SyncStateProvider({ children }) {
       const isT = stateRef.current?.user?.role === 'teacher';
       const uid = stateRef.current?.user?.id;
       const first = getPreferredFirstName(stateRef.current?.user?.name, isT ? 'Pendidik' : 'Pendaki');
-      const freshWelcome = makeDefaultChat(first, isT).messages;
+      const activeGrade = Number(stateRef.current?.user?.kelas || stateRef.current?.grade) || 11;
+      const freshWelcome = makeDefaultChat(first, isT, activeGrade).messages;
       let updatedSess = null;
       const prev = Array.isArray(chatSessionsRef.current) ? chatSessionsRef.current : [];
       const next = prev.map((s) => {
@@ -5699,7 +5754,8 @@ export function SyncStateProvider({ children }) {
       let next = prev.filter((s) => s.id !== sessionId);
       if (!next.length) {
         const first = getPreferredFirstName(stateRef.current?.user?.name, isT ? 'Pendidik' : 'Pendaki');
-        next = [makeDefaultChat(first, isT)];
+        const activeGrade = Number(stateRef.current?.user?.kelas || stateRef.current?.grade) || 11;
+        next = [makeDefaultChat(first, isT, activeGrade)];
       }
       chatSessionsRef.current = next;
       setChatSessions(next);
@@ -6196,18 +6252,32 @@ export function SyncStateProvider({ children }) {
     };
   }, [hydrateFromCloud, pullChatSessionsFromCloud, pushStateToCloud, refreshLeaderboard]);
 
-  /* Inisialisasi sesi chat default terpisah agar tidak memutus WebSocket Realtime */
+  /* Inisialisasi sesi chat default & migrasi in-place sambutan UTBK lama sesuai kelas/role aktif */
   useEffect(() => {
     const uid = state?.user?.id;
-    if (!uid || chatSessions.length > 0) return;
+    if (!uid) return;
     const isT = state.user.role === 'teacher';
     const first = getPreferredFirstName(state.user.name, isT ? 'Pendidik' : 'Pendaki');
-    const init = [makeDefaultChat(first, isT)];
-    chatSessionsRef.current = init;
-    activeChatIdRef.current = init[0].id;
-    setChatSessions(init);
-    setActiveChatId(init[0].id);
-  }, [state?.user?.id, state?.user?.name, state?.user?.role, chatSessions.length]);
+    const activeGrade = Number(state.user?.kelas || state.grade) || 11;
+    if (chatSessions.length === 0) {
+      const init = [makeDefaultChat(first, isT, activeGrade)];
+      chatSessionsRef.current = init;
+      activeChatIdRef.current = init[0].id;
+      setChatSessions(init);
+      setActiveChatId(init[0].id);
+      return;
+    }
+    const mig = migrateLegacyTutorSessions(chatSessionsRef.current, {
+      firstName: first,
+      grade: activeGrade,
+      isTeacher: isT,
+    });
+    if (mig.changed) {
+      chatSessionsRef.current = mig.sessions;
+      setChatSessions(mig.sessions);
+      AsyncStorage.setItem(userChatKey(uid), JSON.stringify(mig.sessions)).catch(() => {});
+    }
+  }, [state?.user?.id, state?.user?.name, state?.user?.role, state?.user?.kelas, state?.grade, chatSessions.length]);
 
   /* Per-User Live Sync WebSocket (postgres_changes terfilter ketat + broadcast ekopuncak-user-sync-${uid}) */
   useEffect(() => {

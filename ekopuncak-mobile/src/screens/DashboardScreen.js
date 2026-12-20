@@ -54,7 +54,13 @@ import QuizBattleModal from '../components/QuizBattleModal';
 import { DAILY_SPEED_QS, MOUNTAIN_BANK } from '../data/curriculum-data';
 import { HOTS_PACKAGES } from '../data/hots-question-bank';
 import { getMergedInstantQuestion } from '../core/hots-bank-merger';
-import { getMountainEntry, isMountainUnlocked, MOUNTAINS } from '../data/mountains-expedition';
+import {
+  findActiveMountainTarget as findCanonicalActiveMountainTarget,
+  getMountainEntry,
+  hasMountainConquered,
+  isMountainUnlocked,
+  MOUNTAINS,
+} from '../data/mountains-expedition';
 import {
   getMountainPosSteps,
   getMountainTopicConfig,
@@ -116,57 +122,18 @@ function findActiveMountainTarget(expProgress) {
     expProgress && typeof expProgress === 'object'
       ? expProgress
       : { mountains: {}, unlockedRewards: [], seenStories: { levels: [], summits: [] } };
-
-  for (const mtn of MOUNTAINS) {
-    if (!isMountainUnlocked(mtn.id, safeProg)) continue;
-    const entry = getMountainEntry(safeProg, mtn.id);
-    const done = Math.min(mtn.postCount, Number(entry?.completedPos) || 0);
-    const isConquered = (Number(entry?.stars) || 0) >= 1 || done >= mtn.postCount;
-    if (!isConquered && done > 0) {
-      return {
-        mountain: mtn,
-        entry,
-        completedPos: done,
-        nextPos: Math.min(mtn.postCount, done + 1),
-        totalPosts: mtn.postCount,
-        started: true,
-        isConquered: false,
-      };
-    }
-  }
-
-  for (const mtn of MOUNTAINS) {
-    if (!isMountainUnlocked(mtn.id, safeProg)) continue;
-    const entry = getMountainEntry(safeProg, mtn.id);
-    const done = Math.min(mtn.postCount, Number(entry?.completedPos) || 0);
-    const isConquered = (Number(entry?.stars) || 0) >= 1 || done >= mtn.postCount;
-    if (!isConquered) {
-      return {
-        mountain: mtn,
-        entry,
-        completedPos: done,
-        nextPos: Math.min(mtn.postCount, done + 1),
-        totalPosts: mtn.postCount,
-        started: done > 0,
-        isConquered: false,
-      };
-    }
-  }
-
-  let latestUnlocked = MOUNTAINS[0];
-  for (const mtn of MOUNTAINS) {
-    if (isMountainUnlocked(mtn.id, safeProg)) latestUnlocked = mtn;
-  }
-  const entry = getMountainEntry(safeProg, latestUnlocked.id);
-  const done = Math.min(latestUnlocked.postCount, Number(entry?.completedPos) || 0);
+  const targetMtn = findCanonicalActiveMountainTarget(safeProg) || MOUNTAINS[0];
+  const entry = getMountainEntry(safeProg, targetMtn.id);
+  const done = Math.min(targetMtn.postCount, Number(entry?.completedPos) || 0);
+  const isConquered = hasMountainConquered(entry);
   return {
-    mountain: latestUnlocked,
+    mountain: targetMtn,
     entry,
     completedPos: done,
-    nextPos: Math.min(latestUnlocked.postCount, Math.max(1, done)),
-    totalPosts: latestUnlocked.postCount,
-    started: true,
-    isConquered: true,
+    nextPos: isConquered ? Math.min(targetMtn.postCount, Math.max(1, done)) : Math.min(targetMtn.postCount, done + 1),
+    totalPosts: targetMtn.postCount,
+    started: isConquered || done > 0,
+    isConquered,
   };
 }
 

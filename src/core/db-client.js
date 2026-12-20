@@ -2517,7 +2517,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     const hasExplicitSeasonXp =
       rawS.seasonXp !== undefined && rawS.seasonXp !== null
       || (S && S.user && (S.user.seasonXp !== undefined || S.user.season_xp !== undefined));
-    const legacyCap = (se && se.SEASON_CONFIG && Number(se.SEASON_CONFIG.legacyMigrationCapXp)) || 21999;
+    const legacyCap = (se && se.SEASON_CONFIG && Number(se.SEASON_CONFIG.legacyMigrationCapXp)) || 34999;
     const seasonXp = hasExplicitSeasonXp
       ? Math.max(0, Math.floor(Number(rawS.seasonXp ?? (S.user && (S.user.seasonXp ?? S.user.season_xp))) || 0))
       : Math.min(Math.max(0, Math.floor(Number(xpVal) || 0)), legacyCap);
@@ -2542,8 +2542,11 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
   };
 
   const extractCompletedPostsList = (expProg) => {
+    const safeExp = EK.mountainsExpedition && typeof EK.mountainsExpedition.sanitizeExpeditionProgress === 'function'
+      ? EK.mountainsExpedition.sanitizeExpeditionProgress(expProg)
+      : expProg;
     const posts = [];
-    const mtns = expProg && expProg.mountains && typeof expProg.mountains === 'object' ? expProg.mountains : {};
+    const mtns = safeExp && safeExp.mountains && typeof safeExp.mountains === 'object' ? safeExp.mountains : {};
     Object.entries(mtns).forEach(([mid, entry]) => {
       if (!entry || typeof entry !== 'object') return;
       const maxPos = Math.max(Number(entry.completedPos) || 0, 0);
@@ -2574,9 +2577,11 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     const lastActiveDate = activeDates.length
       ? activeDates[activeDates.length - 1]
       : ((S.user && (S.user.last_active_date || S.user.lastActive)) || null);
-    const expProg = S.mountainExpeditionProgress && typeof S.mountainExpeditionProgress === 'object'
-      ? { schemaVersion: Math.max(2, Number(S.mountainExpeditionProgress.schemaVersion) || 0), ...S.mountainExpeditionProgress }
-      : { schemaVersion: 2, mountains: {}, unlockedRewards: [], seenStories: { levels: [], summits: [] } };
+    const expProg = EK.mountainsExpedition && typeof EK.mountainsExpedition.sanitizeExpeditionProgress === 'function'
+      ? EK.mountainsExpedition.sanitizeExpeditionProgress(S.mountainExpeditionProgress)
+      : (S.mountainExpeditionProgress && typeof S.mountainExpeditionProgress === 'object'
+        ? { schemaVersion: Math.max(3, Number(S.mountainExpeditionProgress.schemaVersion) || 0), ...S.mountainExpeditionProgress }
+        : { schemaVersion: 3, mountains: {}, unlockedRewards: [], seenStories: { levels: [], summits: [] } });
     const seenIds = Array.isArray(S.seenQuestionIds) ? S.seenQuestionIds.slice(-800) : [];
     const readPdfs = Array.isArray(S.pdfsRead) ? Array.from(new Set(S.pdfsRead)) : [];
     const doneVideos = Array.isArray(S.videosWatched) ? Array.from(new Set(S.videosWatched)) : [];
@@ -2787,9 +2792,11 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     const unlockedBadges = unified
       ? Array.from(new Set([...(S.badges || []), ...(unified.unlockedBadges || [])]))
       : (Array.isArray(S.badges) ? S.badges : []);
-    const expProg = S.mountainExpeditionProgress && typeof S.mountainExpeditionProgress === 'object'
-      ? { schemaVersion: Math.max(2, Number(S.mountainExpeditionProgress.schemaVersion) || 0), ...S.mountainExpeditionProgress }
-      : { schemaVersion: 2, mountains: {}, unlockedRewards: [], seenStories: { levels: [], summits: [] } };
+    const expProg = EK.mountainsExpedition && typeof EK.mountainsExpedition.sanitizeExpeditionProgress === 'function'
+      ? EK.mountainsExpedition.sanitizeExpeditionProgress(S.mountainExpeditionProgress)
+      : (S.mountainExpeditionProgress && typeof S.mountainExpeditionProgress === 'object'
+        ? { schemaVersion: Math.max(3, Number(S.mountainExpeditionProgress.schemaVersion) || 0), ...S.mountainExpeditionProgress }
+        : { schemaVersion: 3, mountains: {}, unlockedRewards: [], seenStories: { levels: [], summits: [] } });
     const seenIds = Array.isArray(S.seenQuestionIds) ? S.seenQuestionIds.slice(-800) : [];
     const canonicalSync = buildCanonicalSyncPayload(S, unified);
     const rawUssSchool = String(S.user.school || S.user.schoolName || '').trim();
@@ -3960,7 +3967,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
             ? Math.max(0, Math.floor(Number(r.season_xp) || 0))
             : hasSeasonCol && rowSeasonId && rowSeasonId !== activeSeasonId && EK.seasonEngine
               ? EK.seasonEngine.getSoftResetTarget(Number(r.season_xp) || 0).resetStartXp
-              : Math.min(xpVal, (EK.seasonEngine && EK.seasonEngine.SEASON_CONFIG && Number(EK.seasonEngine.SEASON_CONFIG.legacyMigrationCapXp)) || 21999);
+              : Math.min(xpVal, (EK.seasonEngine && EK.seasonEngine.SEASON_CONFIG && Number(EK.seasonEngine.SEASON_CONFIG.legacyMigrationCapXp)) || 34999);
           const summits = mMap[r.id] || {
             mikro: r.fastest_summit_sec || (r.best_mikro_ms ? r.best_mikro_ms / 1000 : null),
             makro: r.best_makro_ms ? r.best_makro_ms / 1000 : null,

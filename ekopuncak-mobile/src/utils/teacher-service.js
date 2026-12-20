@@ -18,6 +18,9 @@ import {
   MOUNTAINS,
   MOUNTAIN_BY_ID,
   getMountainEntry,
+  hasMountainConquered,
+  sanitizeExpeditionProgress,
+  summarizeExpedition,
   formatElevation,
 } from '../data/mountains-expedition';
 import {
@@ -310,16 +313,7 @@ export async function updateTeacherProfileCloud(userId, patch = {}) {
 
 function countMountainsConquered(expProg) {
   if (!expProg || typeof expProg !== 'object') return 0;
-  const bag = expProg.mountains && typeof expProg.mountains === 'object' ? expProg.mountains : expProg;
-  let count = 0;
-  Object.entries(bag).forEach(([k, m]) => {
-    if (k === 'unlockedRewards' || k === 'seenStories' || !m || typeof m !== 'object') return;
-    const meta = MOUNTAIN_BY_ID[String(k || '').toLowerCase().trim()] || null;
-    const reqPos = meta && Number(meta.postCount) > 0 ? Number(meta.postCount) : 3;
-    const pos = Array.isArray(m.completedPos) ? m.completedPos.length : Number(m.completedPos) || 0;
-    if (Number(m.stars) >= 1 || Boolean(m.conqueredAt) || pos >= reqPos) count += 1;
-  });
-  return count;
+  return Number(summarizeExpedition(expProg).conqueredCount) || 0;
 }
 
 function normalizeStudentRow(r) {
@@ -887,7 +881,7 @@ export function formatRelativeTimeId(iso) {
 }
 
 export function summarizeStudentMountainsMobile(expProg, fallbackCount = 0, fallbackPosts = 0, fallbackHighestId = '') {
-  const safe = expProg && typeof expProg === 'object' ? expProg : {};
+  const safe = sanitizeExpeditionProgress(expProg && typeof expProg === 'object' ? expProg : {});
   let completedCount = 0;
   let totalPosts = 0;
   let totalStars = 0;
@@ -903,8 +897,8 @@ export function summarizeStudentMountainsMobile(expProg, fallbackCount = 0, fall
       : Math.max(0, Number(entry.completedPos) || 0);
     const stars = Math.max(0, Math.min(3, Number(entry.stars) || 0));
     const postCount = Math.max(3, Number(m.postCount) || 3);
-    const isConquered = stars >= 1 || Boolean(entry.conqueredAt) || pos >= postCount;
-    const effectivePos = isConquered ? Math.max(pos, postCount) : pos;
+    const isConquered = hasMountainConquered(entry);
+    const effectivePos = Math.min(postCount, pos);
 
     if (isConquered) completedCount += 1;
     totalPosts += effectivePos;

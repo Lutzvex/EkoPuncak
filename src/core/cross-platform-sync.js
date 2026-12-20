@@ -177,7 +177,18 @@ window.EK = window.EkoPuncak;
     }
 
     if (!remoteRows.length) return readLocalChats(uid);
-    const merged = mergeChatSessionLists(readLocalChats(uid), remoteRows);
+    let merged = mergeChatSessionLists(readLocalChats(uid), remoteRows);
+    if (EK.tutorHelpers && typeof EK.tutorHelpers.migrateLegacyTutorSessions === 'function') {
+      const isT = Boolean(S && S.user && S.user.role === 'teacher');
+      const rawName = String((S && S.user && S.user.name) || '').trim();
+      const firstName = rawName ? rawName.split(/\s+/)[0] : (isT ? 'Pendidik' : 'Pendaki');
+      const activeGrade = Number((S && S.user && S.user.kelas) || (S && S.grade)) || 11;
+      merged = EK.tutorHelpers.migrateLegacyTutorSessions(merged, {
+        firstName,
+        grade: activeGrade,
+        isTeacher: isT,
+      }).sessions;
+    }
     writeLocalChats(merged, uid);
     return merged;
   }

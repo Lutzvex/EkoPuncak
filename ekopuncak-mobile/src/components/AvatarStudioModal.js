@@ -291,21 +291,10 @@ export default function AvatarStudioModal({
     const unlocked = new Set();
     if (isTeacherUser) return unlocked;
     const prog = appState?.mountainExpeditionProgress || user?.mountainExpeditionProgress || {};
-    if (Array.isArray(prog.unlockedRewards)) {
-      prog.unlockedRewards.forEach((id) => { if (id) unlocked.add(String(id)); });
-    }
     try {
       const sum = summarizeExpedition(prog);
       (sum.unlockedRewards || []).forEach((id) => { if (id) unlocked.add(String(id)); });
     } catch (e) {}
-    if (prog.mountains && typeof prog.mountains === 'object') {
-      MOUNTAINS.forEach((m) => {
-        const entry = prog.mountains[m.id];
-        if (entry && (Number(entry.stars) >= 1 || entry.conqueredAt || Number(entry.completedPos) >= (Number(m.postCount) || 3))) {
-          if (m.unlockAvatarRewardId) unlocked.add(String(m.unlockAvatarRewardId));
-        }
-      });
-    }
     return unlocked;
   }, [isTeacherUser, appState?.mountainExpeditionProgress, user?.mountainExpeditionProgress]);
 
