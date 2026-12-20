@@ -6,7 +6,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
   EK.config = {
     APP_NAME: 'EkoPuncak',
-    VERSION: '1.5.8',
+    VERSION: '1.5.9',
     STATE_VERSION: 'v3_clean_zero',
 
     /* Engine Level Akun 1-100: Lv. 1-10 langkah 500 XP, Lv. 11-100 naik halus +50 XP/level. */

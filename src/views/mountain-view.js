@@ -86,6 +86,83 @@ EK.views = EK.views || {};
     return d;
   }
 
+  const QUICK_JUMP_SEGMENTS = Object.freeze([
+    Object.freeze({ id: 'lv1_5', label: 'Lv. 1-5', minLevel: 1, maxLevel: 5, targetLevel: 1, isSecret: false }),
+    Object.freeze({ id: 'lv6_10', label: 'Lv. 6-10', minLevel: 6, maxLevel: 10, targetLevel: 6, isSecret: false }),
+    Object.freeze({ id: 'lv11_15', label: 'Lv. 11-15', minLevel: 11, maxLevel: 15, targetLevel: 11, isSecret: false }),
+    Object.freeze({ id: 'lv16_20', label: 'Lv. 16-20', minLevel: 16, maxLevel: 20, targetLevel: 16, isSecret: false }),
+    Object.freeze({ id: 'secret', label: '★ Rahasia', minLevel: 21, maxLevel: 21, targetLevel: 21, isSecret: true }),
+  ]);
+
+  function findActiveMountainTarget(prog, expApi) {
+    const expMod = expApi || EK.mountainsExpedition;
+    const list = (expMod && Array.isArray(expMod.MOUNTAINS)) ? expMod.MOUNTAINS : [];
+    if (!list.length) return null;
+    const safeProg = prog && typeof prog === 'object' ? prog : { mountains: {} };
+    const isUnlocked = (id) => (expMod && typeof expMod.isMountainUnlocked === 'function' ? expMod.isMountainUnlocked(id, safeProg) : false);
+    const getEntry = (id) => (expMod && typeof expMod.getMountainEntry === 'function' ? expMod.getMountainEntry(safeProg, id) : { completedPos: 0, stars: 0 });
+
+    // Highest unlocked mountain currently in progress (not yet conquered)
+    for (let i = list.length - 1; i >= 0; i -= 1) {
+      const mtn = list[i];
+      if (!isUnlocked(mtn.id)) continue;
+      const entry = getEntry(mtn.id);
+      const done = Math.min(mtn.postCount, Number(entry && entry.completedPos) || 0);
+      const conquered = (Number(entry && entry.stars) || 0) >= 1 || done >= mtn.postCount;
+      if (!conquered && done > 0) return mtn;
+    }
+    // Highest unlocked mountain ready to climb (not yet conquered)
+    for (let i = list.length - 1; i >= 0; i -= 1) {
+      const mtn = list[i];
+      if (!isUnlocked(mtn.id)) continue;
+      const entry = getEntry(mtn.id);
+      const done = Math.min(mtn.postCount, Number(entry && entry.completedPos) || 0);
+      const conquered = (Number(entry && entry.stars) || 0) >= 1 || done >= mtn.postCount;
+      if (!conquered) return mtn;
+    }
+    // All unlocked peaks conquered: return highest unlocked mountain
+    for (let i = list.length - 1; i >= 0; i -= 1) {
+      if (isUnlocked(list[i].id)) return list[i];
+    }
+    return list[0];
+  }
+
+  function resolveQuizSourceAttribution(q, mountainLevel = 1, grade = 11) {
+    if (!q || typeof q !== 'object') return null;
+    const rawLabel = String(q.sourceLabel || q.source_label || q.sourceName || q.source_name || '').trim();
+    const lvCode = String(q.osnLevel || (typeof q.level === 'string' ? q.level : '') || '').trim().toUpperCase();
+    const isOsn = Boolean(q.isOsnQuestion) || /^OSN-[KPN]/.test(lvCode) || /\bosn\b/i.test(rawLabel) || String(q.id || '').startsWith('osn_');
+
+    if (isOsn) {
+      const tag = /^OSN-[KPN]/.test(lvCode) ? lvCode : 'OSN Ekonomi';
+      const yr = q.year ? String(q.year).trim() : '';
+      const qNum = q.questionNumber ? `Soal #${q.questionNumber}` : '';
+      const org = String(q.sourceName || '').trim() || 'Puspresnas';
+      const parts = [[tag, yr].filter(Boolean).join(' '), qNum, org].filter(Boolean);
+      return {
+        kind: 'osn',
+        text: parts.join(' · '),
+        osnLevel: tag,
+      };
+    }
+
+    const isTka = Number(grade) === 12 && (/\btka\b|mandiri|simak|utul|utbk/i.test(rawLabel) || Number(mountainLevel) >= 17);
+    if (isTka && (q.sourceType === 'arsip_internet' || q.source_type === 'official_archive' || q.source_type === 'internet_archive')) {
+      return {
+        kind: 'tka',
+        text: rawLabel && /tka|mandiri|simak|utul|utbk/i.test(rawLabel) ? rawLabel : 'TKA & Mandiri PTN',
+        osnLevel: '',
+      };
+    }
+    return null;
+  }
+
+  EK.mountainNavHelpers = Object.freeze({
+    QUICK_JUMP_SEGMENTS,
+    findActiveMountainTarget,
+    resolveQuizSourceAttribution,
+  });
+
   function renderAvatarHtml(userObj, size = 56, opts = {}) {
     if (EK.avatarStudio && typeof EK.avatarStudio.renderUserAvatar === 'function') {
       return EK.avatarStudio.renderUserAvatar(userObj, size, opts);
@@ -319,6 +396,7 @@ EK.views = EK.views || {};
       EK.onboardingMountainTarget = null;
     }
     let activeFilter = 'all';
+    let activeJumpSegment = 'lv1_5';
     let celebrateVictory = false;
     let destroyed = false;
     let extraOxygenBonus = 0;
@@ -619,62 +697,97 @@ EK.views = EK.views || {};
       }
     };
 
-    // Summit passport stamp collection modal
+    // Summit passport stamp collection modal (57 peaks with lightweight filter)
     const openPassportBookModal = () => {
       const prog = store.getExpeditionProgress();
       const summary = exp.summarizeExpedition(prog);
       const userObj = store.get().user;
       const iconStars = manifest.iconUrl('icon_stars3');
       const iconChest = manifest.iconUrl('icon_chest');
+      let passportFilter = 'all';
+
+      const unlockedCount = exp.MOUNTAINS.filter((mtn) => exp.isMountainUnlocked(mtn.id, prog)).length;
 
       const m = u.modal({
         id: 'mountain-passport-book-modal',
         size: 'lg',
         dismissible: true,
-        html: `
-          <div class="stack-4" data-passport-book>
+        html: `<div class="stack-4" data-passport-book></div>`,
+      });
+
+      const paintPassport = () => {
+        const container = u.$('[data-passport-book]', m.el);
+        if (!container) return;
+        const visibleMountains = exp.MOUNTAINS.filter((mtn) => {
+          const entry = exp.getMountainEntry(prog, mtn.id);
+          const stamped = entry.stars >= 1;
+          const unlocked = exp.isMountainUnlocked(mtn.id, prog);
+          if (passportFilter === 'unlocked') return unlocked;
+          if (passportFilter === 'completed') return stamped;
+          return true;
+        });
+
+        container.innerHTML = `
             <div class="flex items-center justify-between gap-3 flex-wrap">
               <div class="flex items-center gap-3">
                 ${renderAvatarHtml(userObj, 52, { pose: 'pose_celebrate' })}
                 <div>
-                  <div class="t-xs fw-9 c-green">${u.esc(t('mtn.passportBtn').toUpperCase())}</div>
-                  <h3 class="h-card c-ink" style="margin:0">${u.esc(t('mtn.passportBtn'))} (${summary.conqueredCount}/${summary.totalMountains}) • ${summary.totalStars}/${summary.maxStars} ★</h3>
+                  <div class="t-xs fw-9 c-green">${u.escapeHtml(t('mtn.passportBtn').toUpperCase())}</div>
+                  <h3 class="h-card c-ink" style="margin:0">${u.escapeHtml(t('mtn.passportBtn'))} (${summary.conqueredCount}/${summary.totalMountains}) • ${summary.totalStars}/${summary.maxStars} ★</h3>
                 </div>
               </div>
-              <button type="button" class="icon-btn" data-close-modal aria-label="${u.esc(t('common.close'))}"><i data-lucide="x"></i></button>
+              <button type="button" class="icon-btn" data-close-modal aria-label="${u.escapeHtml(t('common.close'))}"><i data-lucide="x"></i></button>
             </div>
 
-            <div class="mtn-passport-grid" data-i18n-static="true">
-              ${exp.MOUNTAINS.map((mtn) => {
-                const entry = exp.getMountainEntry(prog, mtn.id);
-                const stamped = entry.stars >= 1;
-                const dispName = locMtnName(mtn);
-                const dispRew = locReward(mtn);
-                return `
-                  <div class="mtn-stamp-slot ${stamped ? 'stamped' : ''}" data-passport-slot="${u.esc(mtn.id)}">
-                    <img src="${u.esc(manifest.cardUrl(mtn.cardImageKey))}" alt="${u.esc(dispName)}" class="mtn-stamp-thumb ${stamped ? '' : 'locked-img'}" loading="lazy" />
-                    <div class="flex items-center justify-between gap-1">
-                      <span class="t-xs fw-9" style="color:${stamped ? '#6EE7B7' : 'var(--muted)'}">${mtn.isSecret ? 'Lv.★' : `Lv.${mtn.level}`} • #${mtn.order}</span>
-                      <span class="t-xs fw-8" style="color:${stamped ? '#FDE68A' : 'var(--muted)'}">${u.esc(exp.formatElevation(mtn))}</span>
-                    </div>
-                    <div class="fw-9" style="font-size:13px;line-height:1.25;color:${stamped ? '#FFFFFF' : 'var(--ink)'}">${u.esc(dispName)}</div>
-                    <div class="t-xs fw-6" style="color:${stamped ? '#CBD5E1' : 'var(--muted)'}">${u.esc(locMtnCountry(mtn.country))}</div>
-                    ${stamped
-                      ? `<div class="flex items-center justify-between gap-1 mt-1">
-                           ${renderStarIndicator(entry.stars, iconStars)}
-                           <span class="t-xs fw-7" style="color:#A7F3D0">${u.esc(formatConquestDate(entry.conqueredAt))}</span>
-                         </div>
-                         <div class="flex items-center gap-1 mt-1" style="font-size:11px;font-weight:800;color:#FDE68A">
-                           <img src="${u.esc(iconChest)}" alt="Reward" style="width:15px;height:15px;object-fit:contain" />
-                           <span>${u.esc(dispRew)}</span>
-                         </div>`
-                      : `<div class="t-xs fw-8 mt-1" style="color:var(--muted)">${u.esc(t('mtn.notConqueredYet'))}</div>`}
-                  </div>`;
-              }).join('')}
+            <div class="mtn-passport-filters" role="tablist" aria-label="Filter Paspor Puncak">
+              <button type="button" class="mtn-passport-filter-btn ${passportFilter === 'all' ? 'is-active' : ''}" data-passport-filter="all" aria-pressed="${passportFilter === 'all' ? 'true' : 'false'}">Semua (${summary.totalMountains})</button>
+              <button type="button" class="mtn-passport-filter-btn ${passportFilter === 'unlocked' ? 'is-active' : ''}" data-passport-filter="unlocked" aria-pressed="${passportFilter === 'unlocked' ? 'true' : 'false'}">Terbuka (${unlockedCount})</button>
+              <button type="button" class="mtn-passport-filter-btn ${passportFilter === 'completed' ? 'is-active' : ''}" data-passport-filter="completed" aria-pressed="${passportFilter === 'completed' ? 'true' : 'false'}">Selesai (${summary.conqueredCount})</button>
             </div>
-          </div>`,
-      });
-      u.icons(m.el);
+
+            ${visibleMountains.length ? `
+              <div class="mtn-passport-grid" data-i18n-static="true">
+                ${visibleMountains.map((mtn) => {
+                  const entry = exp.getMountainEntry(prog, mtn.id);
+                  const stamped = entry.stars >= 1;
+                  const dispName = locMtnName(mtn);
+                  const dispRew = locReward(mtn);
+                  return `
+                    <div class="mtn-stamp-slot ${stamped ? 'stamped' : ''}" data-passport-slot="${u.escapeHtml(mtn.id)}">
+                      <img src="${u.escapeHtml(manifest.cardUrl(mtn.cardImageKey))}" alt="${u.escapeHtml(dispName)}" class="mtn-stamp-thumb ${stamped ? '' : 'locked-img'}" loading="lazy" decoding="async" />
+                      <div class="flex items-center justify-between gap-1">
+                        <span class="t-xs fw-9" style="color:${stamped ? '#6EE7B7' : 'var(--muted)'}">${mtn.isSecret ? 'Lv.★' : `Lv.${mtn.level}`} • #${mtn.order}</span>
+                        <span class="t-xs fw-8" style="color:${stamped ? '#FDE68A' : 'var(--muted)'}">${u.escapeHtml(exp.formatElevation(mtn))}</span>
+                      </div>
+                      <div class="fw-9" style="font-size:13px;line-height:1.25;color:${stamped ? '#FFFFFF' : 'var(--ink)'}">${u.escapeHtml(dispName)}</div>
+                      <div class="t-xs fw-6" style="color:${stamped ? '#CBD5E1' : 'var(--muted)'}">${u.escapeHtml(locMtnCountry(mtn.country))}</div>
+                      ${stamped
+                        ? `<div class="flex items-center justify-between gap-1 mt-1">
+                             ${renderStarIndicator(entry.stars, iconStars)}
+                             <span class="t-xs fw-7" style="color:#A7F3D0">${u.escapeHtml(formatConquestDate(entry.conqueredAt))}</span>
+                           </div>
+                           <div class="flex items-center gap-1 mt-1" style="font-size:11px;font-weight:800;color:#FDE68A">
+                             <img src="${u.escapeHtml(iconChest)}" alt="Reward" style="width:15px;height:15px;object-fit:contain" />
+                             <span>${u.escapeHtml(dispRew)}</span>
+                           </div>`
+                        : `<div class="t-xs fw-8 mt-1" style="color:var(--muted)">${u.escapeHtml(t('mtn.notConqueredYet'))}</div>`}
+                    </div>`;
+                }).join('')}
+              </div>`
+            : `<div class="card card-pad text-center">
+                 <div class="fw-8 t-sm c-ink">Belum ada stempel pada filter ini</div>
+                 <p class="t-xs fw-6 c-muted mt-1">Taklukkan puncak gunung pertamamu untuk mengoleksi stempel Paspor Puncak.</p>
+               </div>`}`;
+        u.icons(container);
+        u.$$('[data-passport-filter]', container).forEach((btn) => {
+          btn.addEventListener('click', () => {
+            passportFilter = btn.dataset.passportFilter || 'all';
+            paintPassport();
+          });
+        });
+      };
+
+      paintPassport();
     };
 
     // Checkpoint & Step hybrid quiz modal (oxygen, combo, media, matrix_tf, step-aware & jumpTest)
@@ -743,6 +856,7 @@ EK.views = EK.views || {};
       let answeredIds = [];
       let loading = true;
       let showOriginalQ = false;
+      let showTranslation = false;
       let quizModalClosed = false;
 
       const m = u.modal({
@@ -751,6 +865,7 @@ EK.views = EK.views || {};
         dismissible: true,
         onClose: () => {
           quizModalClosed = true;
+          showTranslation = false;
           if (EK.contentTranslator && typeof EK.contentTranslator.cancelScope === 'function') {
             EK.contentTranslator.cancelScope('mtn-quiz-active');
             EK.contentTranslator.cancelScope('mtn-quiz-next');
@@ -1043,6 +1158,32 @@ EK.views = EK.views || {};
           : `<span${trAttr(rawSolStr, { showOriginal: showOriginalQ, mode: 'lines' })}>${u.esc(q.solution || q.explanation || '')}</span>`;
         const rawOptsList = rawQ.options || rawQ.opts || [];
         const optsList = q.options || q.opts || [];
+        const attribution = resolveQuizSourceAttribution(rawQ, mountain.level, grade);
+        const rawTranslationId = String((rawQ && rawQ.translationId) || (q && q.translationId) || '').trim();
+        const attributionHtml = attribution
+          ? `<div class="mtn-osn-bar" data-mtn-osn-attribution="true">
+               <span class="mtn-osn-badge ${attribution.kind === 'tka' ? 'is-tka' : ''}">
+                 <i data-lucide="${attribution.kind === 'tka' ? 'award' : 'trophy'}" class="ic-xs"></i>
+                 <span>${u.escapeHtml(attribution.text)}</span>
+               </span>
+             </div>`
+          : '';
+        const osnTranslationHtml = rawTranslationId
+          ? `<div class="stack-2" data-mtn-osn-tr-wrap="true">
+               <div>
+                 <button type="button" class="mtn-osn-tr-btn" data-mtn-toggle-tr aria-expanded="${showTranslation ? 'true' : 'false'}">
+                   <i data-lucide="languages" class="ic-sm"></i>
+                   <span>${u.escapeHtml(showTranslation ? 'Sembunyikan Terjemahan ID' : 'Lihat Terjemahan ID')}</span>
+                 </button>
+               </div>
+               ${showTranslation
+                 ? `<div class="mtn-osn-tr-panel" data-mtn-osn-tr-panel="true">
+                      <div class="mtn-osn-tr-kicker">${u.escapeHtml('Terjemahan Bahasa Indonesia')}</div>
+                      <div>${u.escapeHtml(rawTranslationId).replace(/\n/g, '<br/>')}</div>
+                    </div>`
+                 : ''}
+             </div>`
+          : '';
         const origToggleHtml = curLang !== 'id'
           ? `<span class="learn-tr-pill" data-mtn-tr-pill style="${q._translating && !showOriginalQ ? '' : 'display:none'}"><i data-lucide="loader-2" class="ic-xs learn-tr-spin"></i><span>${u.esc(t('common.translating'))}</span></span><button type="button" class="btn btn-xs ${showOriginalQ ? 'btn-amber' : 'btn-white'}" data-mtn-toggle-orig><i data-lucide="languages" class="ic-xs"></i><span>${u.esc(showOriginalQ ? t('common.translatedView') : t('common.originalId'))}</span></button>`
           : '';
@@ -1100,10 +1241,12 @@ EK.views = EK.views || {};
               <div style="width:${pctProg}%;height:100%;background:linear-gradient(90deg,#10B981,#34D399);transition:width .25s ease"></div>
             </div>
 
-            <!-- Kotak Stimulus Media + Teks Soal + Baris Sumber Soal -->
+            <!-- Kotak Stimulus Media + Atribusi OSN/TKA + Teks Soal + Toggle Terjemahan ID + Baris Sumber Soal -->
             <div class="card card-pad stack-3" style="border-width:2px"${showOriginalQ ? ' data-no-translate="true"' : ''}>
+              ${attributionHtml}
               ${mediaHtml}
-              <p class="fw-7 c-ink" style="font-size:15.5px;line-height:1.65;margin:0;white-space:pre-line"${trAttr(rawPromptText, { mode: 'lines', showOriginal: showOriginalQ })}>${u.esc(promptText)}</p>
+              <p class="fw-7 c-ink" style="font-size:15.5px;line-height:1.65;margin:0;white-space:pre-line"${trAttr(rawPromptText, { mode: 'lines', showOriginal: showOriginalQ })}>${u.escapeHtml(promptText)}</p>
+              ${osnTranslationHtml}
               ${renderSourceLineHtml(q)}
             </div>
 
@@ -1196,6 +1339,14 @@ EK.views = EK.views || {};
         if (origBtn) {
           origBtn.addEventListener('click', () => {
             showOriginalQ = !showOriginalQ;
+            renderQuiz();
+          });
+        }
+
+        const trToggleBtn = u.$('[data-mtn-toggle-tr]', mRoot);
+        if (trToggleBtn) {
+          trToggleBtn.addEventListener('click', () => {
+            showTranslation = !showTranslation;
             renderQuiz();
           });
         }
@@ -1414,6 +1565,7 @@ EK.views = EK.views || {};
                 matrixSelections = [];
                 multiSelections = [];
                 currentEval = null;
+                showTranslation = false;
                 renderQuiz();
               }
             });
@@ -2121,12 +2273,33 @@ EK.views = EK.views || {};
             </div>
 
             <div class="mtn-exp-filters">
-              <button type="button" class="mtn-exp-filter-btn ${activeFilter === 'all' ? 'active' : ''}" data-exp-filter="all">${u.esc(t('mtn.filterAll'))}</button>
-              <button type="button" class="mtn-exp-filter-btn ${activeFilter === 'unlocked' ? 'active' : ''}" data-exp-filter="unlocked">${u.esc(t('mtn.filterUnlocked'))}</button>
-              <button type="button" class="mtn-exp-filter-btn ${activeFilter === 'conquered' ? 'active' : ''}" data-exp-filter="conquered">${u.esc(t('mtn.filterConquered'))} (${summary.conqueredCount})</button>
-              <button type="button" class="mtn-exp-filter-btn ${activeFilter === 'secret' ? 'active' : ''}" data-exp-filter="secret">${u.esc(t('mtn.filterSecret'))}</button>
+              <button type="button" class="mtn-exp-filter-btn ${activeFilter === 'all' ? 'active' : ''}" data-exp-filter="all">${u.escapeHtml(t('mtn.filterAll'))}</button>
+              <button type="button" class="mtn-exp-filter-btn ${activeFilter === 'unlocked' ? 'active' : ''}" data-exp-filter="unlocked">${u.escapeHtml(t('mtn.filterUnlocked'))}</button>
+              <button type="button" class="mtn-exp-filter-btn ${activeFilter === 'conquered' ? 'active' : ''}" data-exp-filter="conquered">${u.escapeHtml(t('mtn.filterConquered'))} (${summary.conqueredCount})</button>
+              <button type="button" class="mtn-exp-filter-btn ${activeFilter === 'secret' ? 'active' : ''}" data-exp-filter="secret">${u.escapeHtml(t('mtn.filterSecret'))}</button>
             </div>
           </section>
+
+          <!-- Bilah Navigasi Lompat Cepat 20 Level + Lanjut Puncak Aktif -->
+          ${(() => {
+            const activePeak = findActiveMountainTarget(prog, exp);
+            const activePeakLabel = activePeak ? locMtnName(activePeak) : '';
+            return `
+              <nav class="mtn-quicknav-bar" aria-label="Navigasi cepat 20 level ekspedisi">
+                <button type="button" class="mtn-quicknav-active-btn" data-jump-active-peak="${u.escapeHtml(activePeak ? activePeak.id : '')}" title="${u.escapeHtml(activePeakLabel ? `Gulir ke ${activePeakLabel}` : 'Lanjut Puncak Aktif')}">
+                  <i data-lucide="compass" class="ic-sm"></i>
+                  <span>Lanjut Puncak Aktif${activePeakLabel ? `: ${u.escapeHtml(activePeakLabel)}` : ''}</span>
+                </button>
+                <div class="mtn-quicknav-scroll" role="group" aria-label="Lompat rentang level">
+                  ${QUICK_JUMP_SEGMENTS.map((seg) => `
+                    <button
+                      type="button"
+                      class="mtn-quicknav-pill ${seg.isSecret ? 'is-secret' : ''} ${activeJumpSegment === seg.id ? 'is-active' : ''}"
+                      data-jump-level-range="${u.escapeHtml(seg.id)}"
+                    >${u.escapeHtml(seg.label)}</button>`).join('')}
+                </div>
+              </nav>`;
+          })()}
 
           <!-- 20 Seksi Level Berurutan + Lv.Bonus Puncak Rahasia -->
           ${filteredLevels.length ? filteredLevels.map(({ lv, list }) => {
@@ -2174,7 +2347,7 @@ EK.views = EK.views || {};
                       data-open-mountain="${u.esc(mtn.id)}"
                       ${unlocked ? '' : 'aria-disabled="true"'}
                     >
-                      <img src="${u.esc(manifest.cardUrl(mtn.cardImageKey))}" alt="${u.esc(dispName)}" class="mtn-card-bg" loading="lazy" />
+                      <img src="${u.escapeHtml(manifest.cardUrl(mtn.cardImageKey))}" alt="${u.escapeHtml(dispName)}" class="mtn-card-bg" loading="${lv.level >= 2 ? 'lazy' : 'eager'}" decoding="async" />
                       <div class="mtn-card-scrim"></div>
 
                       <div class="mtn-card-top">
@@ -2240,6 +2413,67 @@ EK.views = EK.views || {};
         btn.addEventListener('click', () => {
           activeFilter = btn.dataset.expFilter || 'all';
           render();
+        });
+      });
+
+      const scrollToElementSmooth = (el, highlightCard = false) => {
+        if (!el || typeof el.scrollIntoView !== 'function') return;
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (highlightCard) {
+          el.classList.remove('mtn-card-pulse');
+          void el.offsetWidth;
+          el.classList.add('mtn-card-pulse');
+          setTimeout(() => {
+            if (el && el.isConnected) el.classList.remove('mtn-card-pulse');
+          }, 1300);
+        }
+      };
+
+      const jumpActiveBtn = u.$('[data-jump-active-peak]', root);
+      if (jumpActiveBtn) {
+        jumpActiveBtn.addEventListener('click', () => {
+          if (audio) audio.playSfx('step_pos');
+          const curProg = store.getExpeditionProgress();
+          const targetPeak = findActiveMountainTarget(curProg, exp);
+          if (!targetPeak) return;
+          const matchingSeg = QUICK_JUMP_SEGMENTS.find((s) => targetPeak.level >= s.minLevel && targetPeak.level <= s.maxLevel);
+          activeJumpSegment = matchingSeg ? matchingSeg.id : '';
+          let cardEl = u.$(`[data-open-mountain="${targetPeak.id}"]`, root);
+          if (!cardEl && activeFilter !== 'all') {
+            activeFilter = 'all';
+            render();
+            cardEl = u.$(`[data-open-mountain="${targetPeak.id}"]`, root);
+          }
+          const secEl = u.$(`[data-expedition-level="${targetPeak.level}"]`, root);
+          scrollToElementSmooth(cardEl || secEl, Boolean(cardEl));
+        });
+      }
+
+      u.$$('[data-jump-level-range]', root).forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (audio) audio.playSfx('step_pos');
+          const segId = btn.dataset.jumpLevelRange || '';
+          const seg = QUICK_JUMP_SEGMENTS.find((s) => s.id === segId);
+          if (!seg) return;
+          activeJumpSegment = seg.id;
+          const findTargetSec = () => {
+            for (let lvNum = seg.minLevel; lvNum <= seg.maxLevel; lvNum += 1) {
+              const hit = u.$(`[data-expedition-level="${lvNum}"]`, root);
+              if (hit) return hit;
+            }
+            return null;
+          };
+          let targetSec = findTargetSec();
+          if (!targetSec && activeFilter !== 'all') {
+            activeFilter = 'all';
+            render();
+            targetSec = findTargetSec();
+          } else {
+            u.$$('[data-jump-level-range]', root).forEach((el) => {
+              el.classList.toggle('is-active', el.dataset.jumpLevelRange === seg.id);
+            });
+          }
+          scrollToElementSmooth(targetSec, false);
         });
       });
 

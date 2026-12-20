@@ -273,28 +273,31 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
       if (sbUser) {
         const rankLabel = EK.i18n && EK.i18n.localizeRankTitle ? EK.i18n.localizeRankTitle(lv.level, lv.title) : lv.title;
+        const isMaxLv = Boolean(lv.isMaxLevel) || Number(lv.level) >= 100;
+        const lvPct = isMaxLv ? 100 : Math.min(100, Math.max(0, Number(lv.pct) || 0));
+        const lvRightText = isMaxLv ? 'MAX · 100%' : `${u.num(lv.cur, 0)}/${u.num(lv.need, 0)} XP`;
         const profileTip = `${S.user.name} · ${t('settings.item.profile')}`;
         sbUser.innerHTML = `
-          <div class="sb-profile" id="sbProfileCard" role="button" tabindex="0" data-tooltip="${u.esc(profileTip)}" title="${u.esc(t('settings.item.profile'))}">
+          <div class="sb-profile" id="sbProfileCard" role="button" tabindex="0" data-tooltip="${u.escapeHtml(profileTip)}" title="${u.escapeHtml(t('settings.item.profile'))}">
             <div class="sb-profile-top flex items-center gap-3">
-              <button type="button" class="sb-avatar-btn" data-open-avatar-studio title="${u.esc(t('avatar.studioTitle'))}">
+              <button type="button" class="sb-avatar-btn" data-open-avatar-studio title="${u.escapeHtml(t('avatar.studioTitle'))}">
                 ${u.renderUserAvatar(S.user, 42)}
                 <span class="sb-avatar-edit-dot" aria-hidden="true"><i data-lucide="pencil" style="width:10px;height:10px"></i></span>
               </button>
               <div class="sb-profile-meta min-w-0 flex-1">
-                <div class="fw-8 t-sm c-ink truncate" data-no-translate="true">${u.esc(S.user.name)}</div>
-                <div class="t-xs fw-7 c-muted truncate"><span data-no-translate="true">${u.esc(S.user.school || 'SMA Indonesia')}</span> · <span>${u.esc(t('common.gradeLabel', { grade: S.user.kelas || S.grade }))}</span></div>
+                <div class="fw-8 t-sm c-ink truncate" data-no-translate="true">${u.escapeHtml(S.user.name)}</div>
+                <div class="t-xs fw-7 c-muted truncate"><span data-no-translate="true">${u.escapeHtml(S.user.school || 'SMA Indonesia')}</span> · <span>${u.escapeHtml(t('common.gradeLabel', { grade: S.user.kelas || S.grade }))}</span></div>
               </div>
               <span class="icon-btn sb-profile-gear" style="width:32px;height:32px;pointer-events:none" aria-hidden="true">
                 <i data-lucide="settings" class="ic-sm"></i>
               </span>
             </div>
             <div class="sb-profile-prog mt-3">
-              <div class="flex justify-between t-xs fw-8 c-muted mb-1">
-                <span><span data-no-translate="true" dir="ltr">Lv.${lv.level}</span> · <span>${u.esc(rankLabel)}</span></span>
-                <span class="c-gold tabular" data-no-translate="true" dir="ltr">${lv.cur}/${lv.need} XP</span>
+              <div class="flex justify-between items-center gap-2 flex-wrap t-xs fw-8 c-muted mb-1">
+                <span class="min-w-0"><span data-no-translate="true" dir="ltr">Lv.${lv.level}${isMaxLv ? ' (MAX)' : ''}</span> · <span>${u.escapeHtml(rankLabel)}</span></span>
+                <span class="c-gold tabular shrink-0" data-no-translate="true" dir="ltr">${u.escapeHtml(lvRightText)}</span>
               </div>
-              <div class="prog xs gold"><span style="width:${lv.pct}%"></span></div>
+              <div class="prog xs gold"><span style="width:${lvPct}%"></span></div>
             </div>
           </div>`;
 

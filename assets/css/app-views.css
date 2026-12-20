@@ -59,7 +59,8 @@ html[data-sidebar-collapsed="true"] .sb-toggle-btn .ic-expand,
   padding: 8px 10px 24px;
   scrollbar-width: thin;
 }
-.nav-label { padding: 10px 10px 4px; font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nav-label { padding: 10px 10px 4px; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #475569; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[data-theme="dark"] .nav-label { color: #CBD5E1; }
 .nav-link {
   position: relative;
   display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin-bottom: 3px;
@@ -73,7 +74,7 @@ html[data-sidebar-collapsed="true"] .sb-toggle-btn .ic-expand,
 .nav-link.active { background: var(--cs); border-color: var(--c); color: var(--ct); }
 .nav-link.active .nav-ic { background: var(--c); color: #fff; }
 .nav-tag { margin-left: auto; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 99px; background: var(--orange-s); color: var(--orange-t); flex-shrink: 0; }
-.nav-tag.nav-tag-3d { font-size: 10px; padding: 2px 7px; letter-spacing: .04em; background: var(--sky-s); color: var(--sky-t); }
+.nav-tag.nav-tag-3d { font-size: 11px; padding: 2px 7px; letter-spacing: .03em; background: var(--sky-s); color: var(--sky-t); }
 .nav-live { margin-left: auto; width: 8px; height: 8px; border-radius: 99px; background: var(--red); animation: livePulse 1.8s infinite; }
 .sidebar-foot { flex-shrink: 0; margin-top: auto; padding: 10px 14px 14px; border-top: 2px solid var(--line); background: var(--surface); }
 .backdrop { position: fixed; inset: 0; z-index: 115; background: rgba(15, 23, 42, .48); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
@@ -92,7 +93,8 @@ html[data-sidebar-collapsed="true"] .sb-toggle-btn .ic-expand,
 .topbar { position: sticky; top: 0; z-index: 35; background: var(--surface); border-bottom: 2px solid var(--line); }
 .topbar-in { height: 72px; padding: 0 32px; display: flex; align-items: center; gap: 16px; min-width: 0; }
 .topbar-title { min-width: 0; }
-.topbar-title .crumb { font-size: 12px; font-weight: 700; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topbar-title .crumb { font-size: 12px; font-weight: 700; color: #475569; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[data-theme="dark"] .topbar-title .crumb { color: #CBD5E1; }
 .topbar-title h1 { font-family: var(--font-display); font-size: 21px; font-weight: 900; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .icon-btn { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--muted); border: 2px solid var(--line); background: #fff; flex-shrink: 0; }
 .icon-btn:hover { background: var(--bg-soft); color: var(--ink); }
@@ -248,8 +250,9 @@ html[data-sidebar-collapsed="true"] .sb-toggle-btn .ic-expand,
 .bump { animation: bump .5s cubic-bezier(.2, 1.4, .4, 1); }
 
 /* Bottom nav (mobile) */
-.bottom-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: none; background: #fff; border-top: 2px solid var(--line); padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); }
-.bottom-nav a { flex: 1; display: grid; place-items: center; gap: 2px; padding: 6px 2px; border-radius: 12px; font-size: 10.5px; font-weight: 800; color: var(--faint); border: 2px solid transparent; }
+.bottom-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: none; background: #fff; border-top: 2px solid var(--line); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); }
+.bottom-nav a { flex: 1 1 0%; min-width: 0; display: grid; place-items: center; gap: 2px; padding: 6px 1px; border-radius: 12px; font-size: 11px; font-weight: 800; color: #475569; border: 2px solid transparent; letter-spacing: -0.01em; }
+[data-theme="dark"] .bottom-nav a { color: #CBD5E1; }
 .bottom-nav a svg { width: 22px; height: 22px; }
 .bottom-nav a.active { color: var(--ct); background: var(--cs); border-color: var(--c); }
 
@@ -1623,14 +1626,15 @@ body.no-map-anim .climber { transition: none !important; }
     flex: 1 1 0%;
     min-width: 0;
     height: 50px;
-    padding: 4px 2px;
+    padding: 4px 1px;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 3px;
-    font-size: 10px;
+    font-size: 11px;
     line-height: 1.1;
+    letter-spacing: -0.01em;
     white-space: nowrap;
   }
   .bottom-nav a span {
@@ -2250,13 +2254,13 @@ body.no-map-anim .climber { transition: none !important; }
     height: 32px !important;
   }
   .bottom-nav {
-    gap: 4px;
-    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    gap: 2px;
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
   }
   .bottom-nav a {
-    font-size: 10.5px;
-    gap: 3px;
-    padding: 4px;
+    font-size: 11px;
+    gap: 2px;
+    padding: 4px 1px;
   }
 
   /* 4. Bar Tab "Belajar & Materi" Mobile (<= 640px): Segmented Control 2 Kolom Penuh */
@@ -3164,7 +3168,7 @@ body.no-map-anim .climber { transition: none !important; }
 
 @media (max-width: 768px) {
   .bottom-nav a {
-    font-size: 9.5px;
+    font-size: 11px;
     padding: 4px 1px;
   }
   .qb-filter-box {
@@ -3748,7 +3752,7 @@ body.no-map-anim .climber { transition: none !important; }
 }
 
 
-/* Naik Gunung — Peta Ekspedisi 10 Level, Peta Pos Atmosferik & Baris Sumber */
+/* Naik Gunung - Peta Ekspedisi 20 Level, Peta Pos Atmosferik & Baris Sumber */
 .mtn-exp-hero {
   position: relative;
   border-radius: 24px;
@@ -3815,6 +3819,235 @@ body.no-map-anim .climber { transition: none !important; }
 }
 .mtn-level-sec {
   margin-top: 22px;
+  scroll-margin-top: 88px;
+}
+.mtn-card {
+  scroll-margin-top: 92px;
+}
+.mtn-card.mtn-card-pulse {
+  outline: 3px solid #10B981;
+  outline-offset: 3px;
+  animation: mtnCardPulse 1.2s ease-out 1;
+}
+@keyframes mtnCardPulse {
+  0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55); }
+  70% { box-shadow: 0 0 0 12px rgba(16, 185, 129, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+}
+
+/* Bilah navigasi lompat cepat 20 level + Lanjut Puncak Aktif */
+.mtn-quicknav-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 18px;
+  background: var(--card, #FFFFFF);
+  border: 2px solid var(--line, #E2E8F0);
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+.mtn-quicknav-active-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 99px;
+  border: 1.5px solid #047857;
+  background: #047857;
+  color: #FFFFFF;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.14s ease, background-color 0.14s ease;
+}
+.mtn-quicknav-active-btn:hover {
+  background: #065F46;
+}
+.mtn-quicknav-active-btn:focus-visible,
+.mtn-quicknav-pill:focus-visible,
+.mtn-passport-filter-btn:focus-visible,
+.mtn-osn-tr-btn:focus-visible {
+  outline: 3px solid #10B981;
+  outline-offset: 2px;
+}
+.mtn-quicknav-scroll {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 0%;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  padding-bottom: 2px;
+}
+.mtn-quicknav-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 99px;
+  border: 1.5px solid #CBD5E1;
+  background: #F1F5F9;
+  color: #1E293B;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.mtn-quicknav-pill:hover {
+  background: #E2E8F0;
+}
+.mtn-quicknav-pill.is-active {
+  background: #065F46;
+  border-color: #047857;
+  color: #FFFFFF;
+}
+.mtn-quicknav-pill.is-secret {
+  background: #FFF1F2;
+  border-color: #FDA4AF;
+  color: #9F1239;
+}
+.mtn-quicknav-pill.is-secret.is-active {
+  background: #9F1239;
+  border-color: #881337;
+  color: #FFFFFF;
+}
+[data-theme="dark"] .mtn-quicknav-bar {
+  background: var(--surface-card, #111827);
+  border-color: var(--border-color, #334155);
+}
+[data-theme="dark"] .mtn-quicknav-active-btn {
+  background: #10B981;
+  border-color: #34D399;
+  color: #022C22;
+}
+[data-theme="dark"] .mtn-quicknav-active-btn:hover {
+  background: #34D399;
+}
+[data-theme="dark"] .mtn-quicknav-pill {
+  background: #1E293B;
+  border-color: #475569;
+  color: #E2E8F0;
+}
+[data-theme="dark"] .mtn-quicknav-pill:hover {
+  background: #334155;
+}
+[data-theme="dark"] .mtn-quicknav-pill.is-active {
+  background: #10B981;
+  border-color: #34D399;
+  color: #022C22;
+}
+[data-theme="dark"] .mtn-quicknav-pill.is-secret {
+  background: #4C0519;
+  border-color: #FB7185;
+  color: #FECDD3;
+}
+[data-theme="dark"] .mtn-quicknav-pill.is-secret.is-active {
+  background: #BE123C;
+  border-color: #FB7185;
+  color: #FFFFFF;
+}
+@media (max-width: 640px) {
+  .mtn-quicknav-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px;
+  }
+  .mtn-quicknav-active-btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* Atribusi OSN/TKA & panel toggle Terjemahan ID di kuis gunung */
+.mtn-osn-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.mtn-osn-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 99px;
+  font-size: 11.5px;
+  font-weight: 800;
+  border: 1.5px solid #F59E0B;
+  background: #FEF3C7;
+  color: #92400E;
+}
+.mtn-osn-badge.is-tka {
+  border-color: #7DD3FC;
+  background: #E0F2FE;
+  color: #075985;
+}
+.mtn-osn-tr-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 7px 13px;
+  border-radius: 12px;
+  border: 1.5px solid #7DD3FC;
+  background: #E0F2FE;
+  color: #075985;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.mtn-osn-tr-panel {
+  padding: 11px 13px;
+  border-radius: 12px;
+  border: 1.5px solid #7DD3FC;
+  background: #F0F9FF;
+  color: #0C4A6E;
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+.mtn-osn-tr-kicker {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #075985;
+  margin-bottom: 4px;
+}
+[data-theme="dark"] .mtn-osn-badge {
+  background: #451A03;
+  border-color: #F59E0B;
+  color: #FDE68A;
+}
+[data-theme="dark"] .mtn-osn-badge.is-tka {
+  background: #0C4A6E;
+  border-color: #38BDF8;
+  color: #E0F2FE;
+}
+[data-theme="dark"] .mtn-osn-tr-btn {
+  background: #0C4A6E;
+  border-color: #38BDF8;
+  color: #E0F2FE;
+}
+[data-theme="dark"] .mtn-osn-tr-panel {
+  background: #082F49;
+  border-color: #38BDF8;
+  color: #E0F2FE;
+}
+[data-theme="dark"] .mtn-osn-tr-kicker {
+  color: #7DD3FC;
 }
 .mtn-level-head {
   display: flex;
@@ -4464,12 +4697,47 @@ body.no-map-anim .climber { transition: none !important; }
   color: #FEF3C7;
   transform: rotate(-2deg);
 }
+.mtn-passport-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.mtn-passport-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 7px 14px;
+  border-radius: 99px;
+  border: 1.5px solid #CBD5E1;
+  background: #F1F5F9;
+  color: #1E293B;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.mtn-passport-filter-btn.is-active {
+  background: #065F46;
+  border-color: #047857;
+  color: #FFFFFF;
+}
+[data-theme="dark"] .mtn-passport-filter-btn {
+  background: #1E293B;
+  border-color: #475569;
+  color: #E2E8F0;
+}
+[data-theme="dark"] .mtn-passport-filter-btn.is-active {
+  background: #10B981;
+  border-color: #34D399;
+  color: #022C22;
+}
 .mtn-passport-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
-  max-height: 62vh;
+  max-height: 60vh;
   overflow-y: auto;
+  scroll-behavior: smooth;
   padding-right: 4px;
 }
 .mtn-stamp-slot {

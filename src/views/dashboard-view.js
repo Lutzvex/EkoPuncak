@@ -184,7 +184,7 @@ EK.views = EK.views || {};
               ${ui.heroMountainArt()}
               <div class="relative" style="z-index:1">
                 <div class="flex items-center flex-wrap gap-2 mb-3">
-                  <span class="badge t-green badge-solid" data-i18n-static="true"><i data-lucide="mountain-snow"></i>${u.esc(t('common.levelWord').toUpperCase())} ${lv.level} · ${u.esc((EK.i18n && EK.i18n.localizeRankTitle ? EK.i18n.localizeRankTitle(lv.level, lv.title) : lv.title).toUpperCase())}</span>
+                  <span class="badge t-green badge-solid" data-i18n-static="true"><i data-lucide="mountain-snow"></i>${u.escapeHtml(t('common.levelWord').toUpperCase())} ${lv.level}${lv.isMaxLevel || lv.level >= 100 ? ' (MAX)' : ''} · ${u.escapeHtml((EK.i18n && EK.i18n.localizeRankTitle ? EK.i18n.localizeRankTitle(lv.level, lv.title) : lv.title).toUpperCase())}</span>
                   <span class="badge badge-solid ${eco.cls}" data-i18n-static="true">${u.esc(gradeBadgeLabel)}</span>
                   <span class="badge badge-outline" data-no-translate="true">${u.esc(S.user.school)}</span>
                   <button type="button" data-open-guide class="ob-guide-hero-btn" title="${u.esc(t('guide.btnTitle'))}" aria-label="${u.esc(t('guide.openAria'))}">
@@ -249,11 +249,11 @@ EK.views = EK.views || {};
                   <span class="delta up">${u.esc(t('dash.todayXP', { xp: xpToday }))}</span>
                 </div>
                 <div class="mt-3">
-                  <div class="flex justify-between t-xs fw-8 c-muted mb-1">
-                    <span data-i18n-static="true">${u.esc(t('common.levelWord'))} ${lv.level} → ${lv.level + 1}</span>
-                    <span class="tabular" data-no-translate="true" dir="ltr">${lv.cur}/${lv.need} XP</span>
+                  <div class="flex justify-between items-center gap-2 flex-wrap t-xs fw-8 c-muted mb-1">
+                    <span data-i18n-static="true">${lv.isMaxLevel || lv.level >= 100 ? `${u.escapeHtml(t('common.levelWord'))} ${lv.level} (MAX)` : `${u.escapeHtml(t('common.levelWord'))} ${lv.level} → ${lv.level + 1}`}</span>
+                    <span class="tabular" data-no-translate="true" dir="ltr">${lv.isMaxLevel || lv.level >= 100 ? 'MAX · 100%' : `${u.num(lv.cur, 0)}/${u.num(lv.need, 0)} XP`}</span>
                   </div>
-                  <div class="prog sm gold"><span style="width:${lv.pct}%"></span></div>
+                  <div class="prog sm gold"><span style="width:${lv.isMaxLevel || lv.level >= 100 ? 100 : Math.min(100, Math.max(0, Number(lv.pct) || 0))}%"></span></div>
                 </div>
               </div>
 

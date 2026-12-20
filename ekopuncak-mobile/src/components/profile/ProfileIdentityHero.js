@@ -63,11 +63,20 @@ export default function ProfileIdentityHero({
 }) {
   const { theme, isDark } = useUiRuntime();
 
-  const safeLevel = Math.max(1, Number(levelInfo?.level) || 1);
-  const safeInto = Math.max(0, Number(levelInfo?.into) || 0);
-  const safeNeeded = Math.max(1, Number(levelInfo?.needed) || 500);
-  const safeToNext = Math.max(0, Number(levelInfo?.toNext) || Math.max(0, safeNeeded - safeInto));
-  const safePct = Math.min(100, Math.max(0, Number(levelInfo?.pct) || 0));
+  const safeLevel = Math.min(100, Math.max(1, Number(levelInfo?.level) || 1));
+  const isMaxLevel = Boolean(levelInfo?.isMaxLevel) || safeLevel >= 100;
+  const safeNeeded = Math.max(1, Number(levelInfo?.needed ?? levelInfo?.need ?? levelInfo?.span) || 500);
+  const safeInto = isMaxLevel
+    ? safeNeeded
+    : Math.max(0, Number(levelInfo?.into ?? levelInfo?.cur) || 0);
+  const safeToNext = isMaxLevel
+    ? 0
+    : levelInfo?.toNext !== undefined && levelInfo?.toNext !== null && Number.isFinite(Number(levelInfo.toNext))
+      ? Math.max(0, Number(levelInfo.toNext))
+      : Math.max(0, safeNeeded - safeInto);
+  const safePct = isMaxLevel
+    ? 100
+    : Math.min(100, Math.max(0, Number(levelInfo?.pct) || 0));
   const levelTitle = levelInfo?.title || 'Pendaki Pemula';
 
   return (
@@ -196,7 +205,7 @@ export default function ProfileIdentityHero({
                     <Ionicons name="ribbon" size={12} color={theme.accentLime} />
                     <T
                       noTranslate
-                      numberOfLines={1}
+                      numberOfLines={2}
                       style={[
                         typography.caption,
                         typography.tabularNums,
@@ -204,7 +213,7 @@ export default function ProfileIdentityHero({
                         { color: theme.accentLime },
                       ]}
                     >
-                      {`Lv. ${safeLevel} · ${levelTitle}`}
+                      {isMaxLevel ? `Lv. ${safeLevel} (MAX) · ${levelTitle}` : `Lv. ${safeLevel} · ${levelTitle}`}
                     </T>
                   </View>
                 </View>
@@ -235,7 +244,7 @@ export default function ProfileIdentityHero({
               </Pressable>
             </View>
 
-            {/* Level XP Progress Bar (500 XP / Level) */}
+            {/* Level XP Progress Bar (Lv. 1-100) */}
             <View style={[styles.xpSection, { borderTopColor: theme.heroBorder }]}>
               <View style={styles.xpMetaRow}>
                 <View style={styles.xpTotalWrap}>
@@ -250,7 +259,7 @@ export default function ProfileIdentityHero({
 
                 <T
                   noTranslate
-                  numberOfLines={1}
+                  numberOfLines={2}
                   style={[
                     typography.caption,
                     typography.tabularNums,
@@ -258,12 +267,14 @@ export default function ProfileIdentityHero({
                     { color: theme.accentLime },
                   ]}
                 >
-                  {`${formatNumberId(safeInto)}/${formatNumberId(safeNeeded)} · ${formatNumberId(safeToNext)} XP ke Lv. ${safeLevel + 1}`}
+                  {isMaxLevel
+                    ? `Lv. ${safeLevel} (MAX) · 100%`
+                    : `${formatNumberId(safeInto)}/${formatNumberId(safeNeeded)} · ${formatNumberId(safeToNext)} XP ke Lv. ${safeLevel + 1}`}
                 </T>
               </View>
 
               <AnimatedProgressBar
-                progress={safeInto > 0 ? Math.max(6, safePct) : 0}
+                progress={isMaxLevel ? 100 : safeInto > 0 ? Math.max(6, safePct) : 0}
                 height={8}
                 trackColor={theme.heroTrack}
                 fillColor={theme.ctaPrimary}
@@ -387,6 +398,7 @@ const styles = StyleSheet.create({
   },
   levelPillTxt: {
     fontSize: 11.5,
+    lineHeight: 15,
     fontWeight: '700',
     flexShrink: 1,
   },
@@ -414,6 +426,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
     gap: spacing.sm,
   },
   xpTotalWrap: {

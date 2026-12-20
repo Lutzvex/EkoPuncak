@@ -1,4 +1,4 @@
-// EkoPuncak v1.5.8: Public Landing Page Controller (src/pages/landing-page.js)
+// EkoPuncak v1.5.9: Public Landing Page Controller (src/pages/landing-page.js)
 // Lean, zero-dependency controller for index.html: Theme, Drawer, Hero Quiz State Machine,
 // Scroll-Scrubbed Trail, Lazy Lottie Runtime, Download Config, FAQ Accordion & Supabase Live Leaderboard.
 
@@ -716,7 +716,7 @@
   }
 
   // --------------------------------------------------------------------------
-  // 6. Scroll-Scrubbed 27 Gunung S-Curve Trail (60fps GPU translate3d + dashoffset)
+  // 6. Scroll-Scrubbed 57 Gunung S-Curve Trail (60fps GPU translate3d + dashoffset)
   // --------------------------------------------------------------------------
   function initScrollTrail() {
     const section = document.getElementById('lpTrailSpotlight');
@@ -893,7 +893,7 @@
     const laptopImg = document.getElementById('lpSyncLaptopImg');
     const SCREENS = Object.freeze({
       desktop: {
-        src: (laptopImg && laptopImg.getAttribute('data-desktop-src')) || 'assets/mascot/landing/preview-desktop.webp?v=1.5.8',
+        src: (laptopImg && laptopImg.getAttribute('data-desktop-src')) || 'assets/mascot/landing/preview-desktop.webp?v=1.5.9',
         alt:
           (laptopImg && laptopImg.getAttribute('data-desktop-alt')) ||
           'Dasbor Akademik EkoPuncak di laptop menampilkan target harian Kelas 12 dan kolom kode kelas 6 digit',
@@ -901,7 +901,7 @@
         h: '575',
       },
       teacher: {
-        src: (laptopImg && laptopImg.getAttribute('data-teacher-src')) || 'assets/mascot/landing/preview-teacher.webp?v=1.5.8',
+        src: (laptopImg && laptopImg.getAttribute('data-teacher-src')) || 'assets/mascot/landing/preview-teacher.webp?v=1.5.9',
         alt:
           (laptopImg && laptopImg.getAttribute('data-teacher-alt')) ||
           'Dasbor Analitik Kelas Portal Guru EkoPuncak dengan ringkasan rombel',

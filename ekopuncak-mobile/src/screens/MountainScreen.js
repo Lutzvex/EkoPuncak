@@ -119,13 +119,22 @@ function StarRow({ stars = 0, compact = false, mini = false }) {
   );
 }
 
-function findActiveMountainTarget(expProgress) {
+export const QUICK_JUMP_SEGMENTS = Object.freeze([
+  Object.freeze({ id: 'lv1_5', label: 'Lv. 1-5', minLevel: 1, maxLevel: 5, targetLevel: 1, isSecret: false }),
+  Object.freeze({ id: 'lv6_10', label: 'Lv. 6-10', minLevel: 6, maxLevel: 10, targetLevel: 6, isSecret: false }),
+  Object.freeze({ id: 'lv11_15', label: 'Lv. 11-15', minLevel: 11, maxLevel: 15, targetLevel: 11, isSecret: false }),
+  Object.freeze({ id: 'lv16_20', label: 'Lv. 16-20', minLevel: 16, maxLevel: 20, targetLevel: 16, isSecret: false }),
+  Object.freeze({ id: 'secret', label: '★ Rahasia', minLevel: 21, maxLevel: 21, targetLevel: 21, isSecret: true }),
+]);
+
+export function findActiveMountainTarget(expProgress) {
   const safeProg =
     expProgress && typeof expProgress === 'object'
       ? expProgress
       : { mountains: {}, unlockedRewards: [], seenStories: { levels: [], summits: [] } };
 
-  for (const mtn of MOUNTAINS) {
+  for (let i = MOUNTAINS.length - 1; i >= 0; i -= 1) {
+    const mtn = MOUNTAINS[i];
     if (!isMountainUnlocked(mtn.id, safeProg)) continue;
     const entry = getMountainEntry(safeProg, mtn.id);
     const done = Math.min(mtn.postCount, Number(entry?.completedPos) || 0);
@@ -133,7 +142,8 @@ function findActiveMountainTarget(expProgress) {
     if (!isConquered && done > 0) return mtn;
   }
 
-  for (const mtn of MOUNTAINS) {
+  for (let i = MOUNTAINS.length - 1; i >= 0; i -= 1) {
+    const mtn = MOUNTAINS[i];
     if (!isMountainUnlocked(mtn.id, safeProg)) continue;
     const entry = getMountainEntry(safeProg, mtn.id);
     const done = Math.min(mtn.postCount, Number(entry?.completedPos) || 0);
@@ -141,11 +151,10 @@ function findActiveMountainTarget(expProgress) {
     if (!isConquered) return mtn;
   }
 
-  let latestUnlocked = MOUNTAINS[0];
-  for (const mtn of MOUNTAINS) {
-    if (isMountainUnlocked(mtn.id, safeProg)) latestUnlocked = mtn;
+  for (let i = MOUNTAINS.length - 1; i >= 0; i -= 1) {
+    if (isMountainUnlocked(MOUNTAINS[i].id, safeProg)) return MOUNTAINS[i];
   }
-  return latestUnlocked;
+  return MOUNTAINS[0];
 }
 
 export default function MountainScreen({
@@ -198,10 +207,44 @@ export default function MountainScreen({
   }, []);
   const [activeMountainId, setActiveMountainId] = useState(initialMountainFromRoute);
   const [filterMode, setFilterMode] = useState('all');
+  const [activeQuickSegment, setActiveQuickSegment] = useState('lv1_5');
   const [celebrateVictory, setCelebrateVictory] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [syncToast, setSyncToast] = useState(null);
   const syncToastTimerRef = useRef(null);
+  const worldScrollRef = useRef(null);
+  const levelOffsetsRef = useRef({});
+  const pendingScrollLevelRef = useRef(null);
+
+  const scrollToLevelSafely = useCallback((targetLevel) => {
+    const lvNum = Math.max(1, Math.min(21, Number(targetLevel) || 1));
+    const scrollView = worldScrollRef.current;
+    if (!scrollView) return;
+    const offsets = levelOffsetsRef.current || {};
+    let y = offsets[lvNum];
+    if (typeof y !== 'number' || !Number.isFinite(y)) {
+      const nearestKey = Object.keys(offsets)
+        .map(Number)
+        .filter((k) => Number.isFinite(k) && k >= lvNum)
+        .sort((a, b) => a - b)[0];
+      if (nearestKey !== undefined) y = offsets[nearestKey];
+    }
+    if (typeof y === 'number' && Number.isFinite(y)) {
+      scrollView.scrollTo({ y: Math.max(0, y - 10), animated: true });
+    } else if (lvNum >= 20 && typeof scrollView.scrollToEnd === 'function') {
+      scrollView.scrollToEnd({ animated: true });
+    }
+  }, []);
+
+  useEffect(() => {
+    const pendingLv = pendingScrollLevelRef.current;
+    if (!pendingLv || filterMode !== 'all') return undefined;
+    const timer = setTimeout(() => {
+      scrollToLevelSafely(pendingLv);
+      pendingScrollLevelRef.current = null;
+    }, 80);
+    return () => clearTimeout(timer);
+  }, [filterMode, scrollToLevelSafely]);
 
   const showSyncToast = useCallback((ok, text) => {
     clearTimeout(syncToastTimerRef.current);
@@ -358,7 +401,7 @@ export default function MountainScreen({
     onTrailModeChange?.(false);
   }, [onTrailModeChange]);
 
-  // Android hardware Back cleanly exits Mountain Detail back to the 10-Level Mountain Map
+  // Android hardware Back cleanly exits Mountain Detail back to the 20-Level Mountain Map
   useEffect(() => {
     if (!activeMountainId || !isScreenFocused || !isActiveSegment) return undefined;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -1070,6 +1113,8 @@ export default function MountainScreen({
           subtitle={`${t('common.gradeLabel', { grade: userGrade })} · ${trailModel.chapterTitle}`}
           questions={translatedQuizQuestions}
           maxOxygen={maxO2 + extraO2Bonus}
+          mountainLevel={activeMountain.level}
+          userGrade={userGrade}
           hapticsEnabled={hapticsOn}
           showAudioControls
           sfxEnabled={sfxOn}
@@ -1212,6 +1257,7 @@ export default function MountainScreen({
   }
 
   // VIEW 1: HALAMAN UTAMA "NAIK GUNUNG" - PETA 20 LEVEL + PASPOR PUNCAK + AUDIO
+  const activePeakTarget = findActiveMountainTarget(expProgress);
   const filteredLevels = EXPEDITION_LEVELS.map((lv) => {
     const list = MOUNTAINS.filter((m) => m.level === lv.level).filter((m) => {
       const unlocked = isMountainUnlocked(m.id, expProgress);
@@ -1224,10 +1270,43 @@ export default function MountainScreen({
     return { lv, list };
   }).filter((sec) => sec.list.length > 0);
 
+  const handleJumpActivePeak = () => {
+    if (hapticsOn) triggerHaptic('selection');
+    playSfx('step_pos');
+    if (!activePeakTarget) return;
+    const matchingSeg = QUICK_JUMP_SEGMENTS.find(
+      (s) => activePeakTarget.level >= s.minLevel && activePeakTarget.level <= s.maxLevel
+    );
+    if (matchingSeg) setActiveQuickSegment(matchingSeg.id);
+    const alreadyVisible = filteredLevels.some((sec) => sec.lv.level === activePeakTarget.level);
+    if (!alreadyVisible && filterMode !== 'all') {
+      pendingScrollLevelRef.current = activePeakTarget.level;
+      setFilterMode('all');
+      return;
+    }
+    scrollToLevelSafely(activePeakTarget.level);
+  };
+
+  const handleJumpLevelSegment = (seg) => {
+    if (hapticsOn) triggerHaptic('selection');
+    playSfx('step_pos');
+    setActiveQuickSegment(seg.id);
+    const visibleInRange = filteredLevels.find(
+      (sec) => sec.lv.level >= seg.minLevel && sec.lv.level <= seg.maxLevel
+    );
+    if (!visibleInRange && filterMode !== 'all') {
+      pendingScrollLevelRef.current = seg.targetLevel;
+      setFilterMode('all');
+      return;
+    }
+    scrollToLevelSafely(visibleInRange ? visibleInRange.lv.level : seg.targetLevel);
+  };
+
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
       {!embedded ? <StatusBarShield backgroundColor={theme.bg} /> : null}
       <ScrollView
+        ref={worldScrollRef}
         contentContainerStyle={[
           styles.scroll,
           tabletContainerStyle,
@@ -1347,6 +1426,103 @@ export default function MountainScreen({
           </ScrollView>
         </View>
 
+        {/* Bilah Navigasi Lompat Cepat 20 Level + Lanjut Puncak Aktif */}
+        <View
+          style={[
+            styles.quickNavCard,
+            {
+              backgroundColor: theme.card,
+              borderColor: theme.border,
+            },
+          ]}
+        >
+          <TouchableOpacity
+            activeOpacity={0.86}
+            onPress={handleJumpActivePeak}
+            accessibilityRole="button"
+            accessibilityLabel={`Lanjut Puncak Aktif ${activePeakTarget ? activePeakTarget.name : ''}`}
+            style={[
+              styles.quickActiveBtn,
+              {
+                backgroundColor: isDark ? '#10B981' : '#047857',
+                borderColor: isDark ? '#34D399' : '#065F46',
+              },
+            ]}
+          >
+            <Ionicons name="compass-outline" size={18} color={isDark ? '#022C22' : '#FFFFFF'} />
+            <Text
+              style={[styles.quickActiveBtnTxt, { color: isDark ? '#022C22' : '#FFFFFF' }]}
+              numberOfLines={1}
+            >
+              {activePeakTarget ? `Lanjut Puncak Aktif: ${activePeakTarget.name}` : 'Lanjut Puncak Aktif'}
+            </Text>
+          </TouchableOpacity>
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.quickPillRow}
+          >
+            {QUICK_JUMP_SEGMENTS.map((seg) => {
+              const isAct = activeQuickSegment === seg.id;
+              const pillBg = seg.isSecret
+                ? isAct
+                  ? isDark
+                    ? '#BE123C'
+                    : '#9F1239'
+                  : isDark
+                    ? '#4C0519'
+                    : '#FFF1F2'
+                : isAct
+                  ? isDark
+                    ? '#10B981'
+                    : '#065F46'
+                  : isDark
+                    ? '#1E293B'
+                    : '#F1F5F9';
+              const pillBorder = seg.isSecret
+                ? isDark
+                  ? '#FB7185'
+                  : '#FDA4AF'
+                : isAct
+                  ? isDark
+                    ? '#34D399'
+                    : '#047857'
+                  : isDark
+                    ? '#475569'
+                    : '#CBD5E1';
+              const pillTxt = seg.isSecret
+                ? isAct
+                  ? '#FFFFFF'
+                  : isDark
+                    ? '#FECDD3'
+                    : '#9F1239'
+                : isAct
+                  ? isDark
+                    ? '#022C22'
+                    : '#FFFFFF'
+                  : isDark
+                    ? '#E2E8F0'
+                    : '#1E293B';
+              return (
+                <TouchableOpacity
+                  key={seg.id}
+                  activeOpacity={0.84}
+                  onPress={() => handleJumpLevelSegment(seg)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Lompat ke ${seg.label}`}
+                  style={[
+                    styles.quickSegPill,
+                    { backgroundColor: pillBg, borderColor: pillBorder },
+                  ]}
+                >
+                  <Text style={[styles.quickSegPillTxt, { color: pillTxt }]}>{seg.label}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        </View>
+
         {/* 20 Seksi Level Berurutan + Kartu Gunung Ber-layer Solid (height: 210) */}
         {filteredLevels.length === 0 ? (
           <AppCard padding="comfortable">
@@ -1360,7 +1536,16 @@ export default function MountainScreen({
             />
           </AppCard>
         ) : filteredLevels.map(({ lv, list }) => (
-          <View key={lv.level} style={styles.levelSection}>
+          <View
+            key={lv.level}
+            style={styles.levelSection}
+            onLayout={(e) => {
+              const nextY = e?.nativeEvent?.layout?.y;
+              if (typeof nextY === 'number' && Number.isFinite(nextY)) {
+                levelOffsetsRef.current[lv.level] = nextY;
+              }
+            }}
+          >
             <View
               style={[
                 styles.levelHeader,
@@ -1636,7 +1821,48 @@ const styles = StyleSheet.create({
   filterPillTxt: { fontSize: 12, fontWeight: '800', color: '#E2E8F0' },
   filterPillTxtActive: { color: '#022C22' },
 
-  /* 10-Level Section & ImageBackground Mountain Cards (height: 205) */
+  /* 20-Level Quick-Jump Bar (>= 48dp touch targets) */
+  quickNavCard: {
+    borderRadius: 18,
+    borderWidth: 1.5,
+    padding: 10,
+    gap: 8,
+  },
+  quickActiveBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    minHeight: 48,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 14,
+    borderWidth: 1.5,
+  },
+  quickActiveBtnTxt: {
+    fontSize: 13,
+    fontWeight: '800',
+    flexShrink: 1,
+  },
+  quickPillRow: {
+    gap: 8,
+    paddingRight: 4,
+  },
+  quickSegPill: {
+    minHeight: 48,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 99,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  quickSegPillTxt: {
+    fontSize: 12.5,
+    fontWeight: '800',
+  },
+
+  /* 20-Level Section & ImageBackground Mountain Cards (height: 205) */
   levelSection: { gap: 10 },
   levelHeader: {
     flexDirection: 'row',

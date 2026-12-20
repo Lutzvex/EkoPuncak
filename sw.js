@@ -1,15 +1,35 @@
 // Service worker: bypasses /api/*, /_vercel/*, and external origins, network-first for HTML, SWR for local static assets.
 'use strict';
 
-const CACHE_VERSION = 'v66-1.5.8';
+const CACHE_VERSION = 'v67-1.5.9';
 const PAGE_CACHE = `ekopuncak-pages-${CACHE_VERSION}`;
 const STATIC_CACHE = `ekopuncak-static-${CACHE_VERSION}`;
 const ACTIVE_CACHES = new Set([PAGE_CACHE, STATIC_CACHE]);
 
+// Lightweight core script precache (excludes 57 mountain PNG assets so SW install stays fast)
+const CORE_PRECACHE_URLS = [
+  '/src/utils/level-engine.js?v=1.5.9',
+  '/src/data/osn-ekonomi-data.js?v=1.5.9',
+];
+
 const STATIC_EXT_RE = /\.(?:css|js|mjs|png|jpe?g|webp|svg|ico|gif|woff2?|ttf|webmanifest)$/i;
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(self.skipWaiting());
+  event.waitUntil(
+    caches
+      .open(STATIC_CACHE)
+      .then((cache) =>
+        Promise.allSettled(
+          CORE_PRECACHE_URLS.map((url) =>
+            fetch(url)
+              .then((res) => (res && res.ok && res.type === 'basic' ? cache.put(url, res) : null))
+              .catch(() => null)
+          )
+        )
+      )
+      .catch(() => null)
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', (event) => {

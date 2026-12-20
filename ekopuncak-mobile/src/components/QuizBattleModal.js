@@ -60,6 +60,47 @@ function extractConciseExplanation(item) {
   return joined.length > 190 ? `${joined.slice(0, 187).trim()}...` : joined;
 }
 
+export function resolveQuizSourceAttribution(q, mountainLevel = 0, grade = 11) {
+  if (!q || typeof q !== 'object') return null;
+  const rawLabel = String(q.sourceLabel || q.source_label || q.sourceName || q.source_name || '').trim();
+  const lvCode = String(q.osnLevel || (typeof q.level === 'string' ? q.level : '') || '').trim().toUpperCase();
+  const isOsn =
+    Boolean(q.isOsnQuestion) ||
+    /^OSN-[KPN]/.test(lvCode) ||
+    /\bosn\b/i.test(rawLabel) ||
+    String(q.id || '').startsWith('osn_');
+
+  if (isOsn) {
+    const tag = /^OSN-[KPN]/.test(lvCode) ? lvCode : 'OSN Ekonomi';
+    const yr = q.year ? String(q.year).trim() : '';
+    const qNum = q.questionNumber ? `Soal #${q.questionNumber}` : '';
+    const org = String(q.sourceName || '').trim() || 'Puspresnas';
+    const parts = [[tag, yr].filter(Boolean).join(' '), qNum, org].filter(Boolean);
+    return {
+      kind: 'osn',
+      text: parts.join(' · '),
+      osnLevel: tag,
+    };
+  }
+
+  const isTka =
+    Number(grade) === 12 &&
+    (/\btka\b|mandiri|simak|utul|utbk/i.test(rawLabel) || Number(mountainLevel) >= 17);
+  if (
+    isTka &&
+    (q.sourceType === 'arsip_internet' ||
+      q.source_type === 'official_archive' ||
+      q.source_type === 'internet_archive')
+  ) {
+    return {
+      kind: 'tka',
+      text: rawLabel && /tka|mandiri|simak|utul|utbk/i.test(rawLabel) ? rawLabel : 'TKA & Mandiri PTN',
+      osnLevel: '',
+    };
+  }
+  return null;
+}
+
 export default function QuizBattleModal({
   visible,
   loading = false,
@@ -68,6 +109,8 @@ export default function QuizBattleModal({
   questions = [],
   timeLimitSec = 0,
   maxOxygen = 0,
+  mountainLevel = 0,
+  userGrade = 11,
   hapticsEnabled = true,
   showAudioControls = false,
   sfxEnabled = true,
@@ -120,6 +163,7 @@ export default function QuizBattleModal({
   const [done, setDone] = useState(false);
   const [timeLeft, setTimeLeft] = useState(timeLimitSec);
   const [showFullSolution, setShowFullSolution] = useState(false);
+  const [showTranslation, setShowTranslation] = useState(false);
   const [correctFxKey, setCorrectFxKey] = useState(0);
   const [correctFxVisible, setCorrectFxVisible] = useState(false);
   const [wrongOopsActive, setWrongOopsActive] = useState(false);
@@ -182,10 +226,15 @@ export default function QuizBattleModal({
   };
 
   useEffect(() => {
+    setShowTranslation(false);
+  }, [idx, visible, questionsSignature]);
+
+  useEffect(() => {
     if (!visible) {
       wasVisibleRef.current = false;
       activeSessionSigRef.current = '';
       setCalcOpen(false);
+      setShowTranslation(false);
       return;
     }
 
@@ -193,6 +242,7 @@ export default function QuizBattleModal({
       activeSessionSigRef.current = 'loading';
       wasVisibleRef.current = true;
       setCalcOpen(false);
+      setShowTranslation(false);
       return;
     }
 
@@ -225,6 +275,7 @@ export default function QuizBattleModal({
     setDone(false);
     setTimeLeft(timeLimitSec);
     setShowFullSolution(false);
+    setShowTranslation(false);
     setCorrectFxVisible(false);
     setWrongOopsActive(false);
     setCalcOpen(false);
@@ -327,6 +378,11 @@ export default function QuizBattleModal({
         : 'ai_generated');
   const sourceLabel = curQ?.source_label || curQ?.sourceLabel || curQ?.source_name || '';
   const sourceUrl = curQ?.source_url || null;
+  const attributionBadge = useMemo(
+    () => resolveQuizSourceAttribution(rawCurQ || curQ, mountainLevel, Number(rawCurQ?.grade || userGrade || 11)),
+    [rawCurQ, curQ, mountainLevel, userGrade]
+  );
+  const translationIdText = String(rawCurQ?.translationId || curQ?.translationId || '').trim();
   const hasOxygen = maxOxygen > 0;
 
   const questionTypeLabel = isMatrix
@@ -483,6 +539,7 @@ export default function QuizBattleModal({
       setAnsweredCorrect(false);
       setLastXpGain(0);
       setShowFullSolution(false);
+      setShowTranslation(false);
       setCorrectFxVisible(false);
       setWrongOopsActive(false);
       if (oopsTimerRef.current) clearTimeout(oopsTimerRef.current);
@@ -741,6 +798,10 @@ export default function QuizBattleModal({
                 sourceType={sourceType}
                 sourceLabel={sourceLabel}
                 sourceUrl={sourceUrl}
+                attributionBadge={attributionBadge}
+                translationIdText={translationIdText}
+                showTranslation={showTranslation}
+                onToggleTranslation={() => setShowTranslation((prev) => !prev)}
                 rakaHeaderSource={rakaHeaderSource}
                 stepContextNote={stepContextNote}
                 subtitle={subtitle}

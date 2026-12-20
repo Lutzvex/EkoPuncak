@@ -8,7 +8,7 @@ const OAUTH_CALLBACK_CHANNEL = 'ekopuncak:auth-callback';
 const OAUTH_REDIRECT_URL = 'ekopuncak://auth-callback';
 const EXAM_GUARD_EVENT_CHANNEL = 'exam-guard:event';
 
-let appVersion = '1.5.8';
+let appVersion = '1.5.9';
 try {
   const pkg = require('./package.json');
   if (pkg && pkg.version) appVersion = String(pkg.version);

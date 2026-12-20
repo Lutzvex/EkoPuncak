@@ -23,6 +23,10 @@ export default function QuizStimulusCard({
   sourceType = '',
   sourceLabel = '',
   sourceUrl = null,
+  attributionBadge = null,
+  translationIdText = '',
+  showTranslation = false,
+  onToggleTranslation = null,
   rakaHeaderSource = null,
   stepContextNote = null,
   subtitle = '',
@@ -209,10 +213,135 @@ export default function QuizStimulusCard({
           </View>
         </View>
 
+        {/* Atribusi OSN / TKA Ringkas */}
+        {attributionBadge && attributionBadge.text ? (
+          <View style={styles.attributionRow}>
+            <View
+              style={[
+                styles.attributionPill,
+                {
+                  backgroundColor:
+                    attributionBadge.kind === 'tka'
+                      ? isDark
+                        ? '#0C4A6E'
+                        : '#E0F2FE'
+                      : isDark
+                        ? '#451A03'
+                        : '#FEF3C7',
+                  borderColor:
+                    attributionBadge.kind === 'tka'
+                      ? isDark
+                        ? '#38BDF8'
+                        : '#7DD3FC'
+                      : '#F59E0B',
+                },
+              ]}
+            >
+              <Ionicons
+                name={attributionBadge.kind === 'tka' ? 'ribbon-outline' : 'trophy-outline'}
+                size={13}
+                color={
+                  attributionBadge.kind === 'tka'
+                    ? isDark
+                      ? '#E0F2FE'
+                      : '#075985'
+                    : isDark
+                      ? '#FDE68A'
+                      : '#92400E'
+                }
+              />
+              <Text
+                style={[
+                  styles.attributionTxt,
+                  {
+                    color:
+                      attributionBadge.kind === 'tka'
+                        ? isDark
+                          ? '#E0F2FE'
+                          : '#075985'
+                        : isDark
+                          ? '#FDE68A'
+                          : '#92400E',
+                  },
+                ]}
+              >
+                {attributionBadge.text}
+              </Text>
+            </View>
+          </View>
+        ) : null}
+
         {/* High-Legibility Question Stem (15.5sp / 24sp lineHeight) */}
         <Text style={[typography.body, styles.questionText, { color: theme.text }]}>
           {questionText}
         </Text>
+
+        {/* Toggle Terjemahan Bahasa Indonesia untuk Soal Bilingual OSN */}
+        {translationIdText && typeof onToggleTranslation === 'function' ? (
+          <View style={styles.translationWrap}>
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => {
+                if (hapticsEnabled) triggerHaptic('selection');
+                onToggleTranslation();
+              }}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: Boolean(showTranslation) }}
+              accessibilityLabel={
+                showTranslation ? 'Sembunyikan Terjemahan ID' : 'Lihat Terjemahan ID'
+              }
+              style={[
+                styles.translationBtn,
+                {
+                  backgroundColor: isDark ? '#0C4A6E' : '#E0F2FE',
+                  borderColor: isDark ? '#38BDF8' : '#7DD3FC',
+                },
+              ]}
+            >
+              <Ionicons
+                name="language-outline"
+                size={18}
+                color={isDark ? '#E0F2FE' : '#075985'}
+              />
+              <Text
+                style={[
+                  styles.translationBtnTxt,
+                  { color: isDark ? '#E0F2FE' : '#075985' },
+                ]}
+              >
+                {showTranslation ? 'Sembunyikan Terjemahan ID' : 'Lihat Terjemahan ID'}
+              </Text>
+            </TouchableOpacity>
+            {showTranslation ? (
+              <View
+                style={[
+                  styles.translationBox,
+                  {
+                    backgroundColor: isDark ? '#082F49' : '#F0F9FF',
+                    borderColor: isDark ? '#38BDF8' : '#7DD3FC',
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.translationKicker,
+                    { color: isDark ? '#7DD3FC' : '#075985' },
+                  ]}
+                >
+                  TERJEMAHAN BAHASA INDONESIA
+                </Text>
+                <Text
+                  style={[
+                    styles.translationBody,
+                    { color: isDark ? '#E0F2FE' : '#0C4A6E' },
+                  ]}
+                >
+                  {translationIdText}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
 
         {/* Media (Charts, Tables, Textbook Images constrained to container width) */}
         {Array.isArray(media) && media.length > 0 ? (
@@ -306,6 +435,59 @@ const styles = StyleSheet.create({
   questionText: {
     fontSize: 15.5,
     lineHeight: 24,
+    fontWeight: '600',
+  },
+  attributionRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  attributionPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+    borderWidth: 1.5,
+  },
+  attributionTxt: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    flexShrink: 1,
+  },
+  translationWrap: {
+    gap: 8,
+  },
+  translationBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    minHeight: 48,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1.5,
+  },
+  translationBtnTxt: {
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  translationBox: {
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    gap: 4,
+  },
+  translationKicker: {
+    fontSize: 11,
+    fontWeight: '900',
+    letterSpacing: 0.5,
+  },
+  translationBody: {
+    fontSize: 14,
+    lineHeight: 22,
     fontWeight: '600',
   },
   mediaWrap: {

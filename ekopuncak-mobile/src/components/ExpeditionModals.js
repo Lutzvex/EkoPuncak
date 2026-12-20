@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Image,
   Modal,
@@ -19,6 +19,7 @@ import {
   MOUNTAINS,
   formatElevation,
   getMountainEntry,
+  isMountainUnlocked,
   summarizeExpedition,
 } from '../data/mountains-expedition';
 import { getMountainStory } from '../data/expedition-stories';
@@ -289,9 +290,30 @@ export function PassportBookModal({
 }) {
   const { theme, isDark } = useTheme();
   const insets = useSafeAreaInsets();
+  const [passportFilter, setPassportFilter] = useState('all');
+
+  useEffect(() => {
+    if (visible) setPassportFilter('all');
+  }, [visible]);
+
   if (!visible) return null;
 
   const summary = summarizeExpedition(progressMap);
+  const unlockedCount = MOUNTAINS.filter((mtn) => isMountainUnlocked(mtn.id, progressMap)).length;
+  const visibleMountains = MOUNTAINS.filter((mtn) => {
+    const entry = getMountainEntry(progressMap, mtn.id);
+    const stamped = entry.stars >= 1;
+    const unlocked = isMountainUnlocked(mtn.id, progressMap);
+    if (passportFilter === 'unlocked') return unlocked;
+    if (passportFilter === 'completed') return stamped;
+    return true;
+  });
+
+  const filterTabs = [
+    { id: 'all', label: `Semua (${summary.totalMountains})` },
+    { id: 'unlocked', label: `Terbuka (${unlockedCount})` },
+    { id: 'completed', label: `Selesai (${summary.conqueredCount})` },
+  ];
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
@@ -299,7 +321,7 @@ export function PassportBookModal({
         <View style={[styles.bookHead, { backgroundColor: theme.card, borderBottomColor: theme.border }]}>
           <AvatarRenderer user={user} size={46} celebrate={summary.conqueredCount > 0} />
           <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 10.5, fontWeight: '900', color: COLORS.greenDark }}>BUKU KOLEKSI STEMPEL</Text>
+            <Text style={{ fontSize: 11, fontWeight: '900', color: isDark ? '#34D399' : COLORS.greenDark }}>BUKU KOLEKSI STEMPEL</Text>
             <Text style={{ fontSize: 16, fontWeight: '900', color: theme.text }}>
               Paspor Puncak ({summary.conqueredCount}/{summary.totalMountains})
             </Text>
@@ -307,13 +329,60 @@ export function PassportBookModal({
               {summary.totalStars}/{summary.maxStars} ★ • {summary.unlockedRewards.length} Hadiah Avatar Terbuka
             </Text>
           </View>
-          <TouchableOpacity onPress={onClose} style={[styles.lightCloseBtn, { backgroundColor: theme.elevated }]}>
+          <TouchableOpacity
+            onPress={onClose}
+            accessibilityRole="button"
+            accessibilityLabel="Tutup Paspor Puncak"
+            style={[styles.lightCloseBtn, { backgroundColor: theme.elevated }]}
+          >
             <Ionicons name="close" size={22} color={theme.text} />
           </TouchableOpacity>
         </View>
 
+        <View style={[styles.passportFilterBar, { backgroundColor: theme.card, borderBottomColor: theme.border }]}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.passportFilterScroll}>
+            {filterTabs.map((tab) => {
+              const isAct = passportFilter === tab.id;
+              return (
+                <TouchableOpacity
+                  key={tab.id}
+                  activeOpacity={0.85}
+                  onPress={() => setPassportFilter(tab.id)}
+                  accessibilityRole="button"
+                  accessibilityLabel={tab.label}
+                  style={[
+                    styles.passportFilterPill,
+                    {
+                      backgroundColor: isAct ? (isDark ? '#10B981' : '#065F46') : (isDark ? '#1E293B' : '#F1F5F9'),
+                      borderColor: isAct ? (isDark ? '#34D399' : '#047857') : (isDark ? '#475569' : '#CBD5E1'),
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.passportFilterPillTxt,
+                      { color: isAct ? (isDark ? '#022C22' : '#FFFFFF') : (isDark ? '#E2E8F0' : '#1E293B') },
+                    ]}
+                  >
+                    {tab.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        </View>
+
         <ScrollView contentContainerStyle={[styles.bookGrid, { paddingBottom: Math.max(insets.bottom, 20) + 24 }]}>
-          {MOUNTAINS.map((mtn) => {
+          {visibleMountains.length === 0 ? (
+            <View style={[styles.passportEmptyCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+              <Text style={{ fontSize: 14, fontWeight: '800', color: theme.text, textAlign: 'center' }}>
+                Belum ada stempel pada filter ini
+              </Text>
+              <Text style={{ fontSize: 12, fontWeight: '600', color: theme.muted, textAlign: 'center', marginTop: 4 }}>
+                Taklukkan puncak gunung untuk mengoleksi stempel Paspor Puncak.
+              </Text>
+            </View>
+          ) : visibleMountains.map((mtn) => {
             const entry = getMountainEntry(progressMap, mtn.id);
             const stamped = entry.stars >= 1;
             return (
@@ -543,9 +612,38 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1.5,
   },
   lightCloseBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  passportFilterBar: {
+    borderBottomWidth: 1,
+    paddingVertical: 8,
+  },
+  passportFilterScroll: {
+    paddingHorizontal: 14,
+    gap: 8,
+  },
+  passportFilterPill: {
+    minHeight: 48,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 99,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  passportFilterPillTxt: {
+    fontSize: 12.5,
+    fontWeight: '800',
+  },
+  passportEmptyCard: {
+    width: '100%',
+    borderRadius: 16,
+    borderWidth: 1.5,
+    padding: 20,
     alignItems: 'center',
     justifyContent: 'center',
   },
