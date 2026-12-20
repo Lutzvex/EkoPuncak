@@ -14,7 +14,6 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
-  useWindowDimensions,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -39,6 +38,7 @@ import {
 } from '../utils/soluna-local-server';
 
 const WEBVIEW_LOAD_TIMEOUT_MS = 8000;
+const MONTH_NAMES_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
 async function checkSolunaMicPermission() {
   if (Platform.OS === 'android') {
@@ -85,48 +85,8 @@ async function requestSolunaMicPermission() {
   return false;
 }
 
-const SOLUNA_HEADER_MEASURE_SCRIPT = `
-(function () {
-  if (window.__SOLUNA_HEADER_MEASURER__) return;
-  window.__SOLUNA_HEADER_MEASURER__ = true;
-  var lastBottom = 0;
-  function reportHeaderBottom() {
-    try {
-      var bar = document.querySelector('.soluna-root header > div') || document.querySelector('header > div') || document.querySelector('header');
-      if (!bar) return;
-      var rect = bar.getBoundingClientRect();
-      var b = Math.ceil(rect.bottom || 0);
-      if (b >= 48 && Math.abs(b - lastBottom) >= 2) {
-        lastBottom = b;
-        if (window.ReactNativeWebView && typeof window.ReactNativeWebView.postMessage === 'function') {
-          window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'SOLUNA_HEADER_BOTTOM', bottom: b }));
-        }
-      }
-    } catch (e) {}
-  }
-  function attach() {
-    reportHeaderBottom();
-    var bar = document.querySelector('.soluna-root header > div') || document.querySelector('header > div') || document.querySelector('header');
-    if (bar && typeof ResizeObserver === 'function') {
-      var ro = new ResizeObserver(reportHeaderBottom);
-      ro.observe(bar);
-    }
-    window.addEventListener('resize', reportHeaderBottom, { passive: true });
-  }
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', attach);
-  } else {
-    attach();
-  }
-  setTimeout(attach, 400);
-  setTimeout(reportHeaderBottom, 1200);
-})();
-true;
-`;
-
 export default function SolunaScreen({ navigation, route }) {
   const insets = useSafeAreaInsets();
-  const { width: winWidth } = useWindowDimensions();
   const { state } = useSyncState();
   const isTeacher = state?.user?.role === 'teacher';
 
@@ -146,12 +106,28 @@ export default function SolunaScreen({ navigation, route }) {
   const [solunaMounted, setSolunaMounted] = useState(false);
   const [bootRetryTick, setBootRetryTick] = useState(0);
   const [voiceQuotaModalOpen, setVoiceQuotaModalOpen] = useState(false);
-  const defaultHeaderBottom = winWidth >= 640 ? 74 : 118;
-  const [headerBottomPx, setHeaderBottomPx] = useState(defaultHeaderBottom);
+
+  const webViewRef = useRef(null);
+  const mountedRef = useRef(true);
+  const exitingRef = useRef(false);
+  const micPromptedRef = useRef(false);
+  const solunaMountedRef = useRef(false);
+
+  const planTier = String(state?.user?.plan_tier || state?.prefs?.plan_tier || 'free').toLowerCase();
+  const isProPlan = planTier === 'pro' || planTier === 'plus' || planTier === 'premium';
+  const voiceLimitMin = isProPlan ? 120 : 20;
+  const voiceUsedMin = Math.min(
+    voiceLimitMin,
+    Math.max(0, Math.round(Number(state?.prefs?.solunaVoiceMinutesUsed) || 0))
+  );
+  const nextResetLabel = `1 ${MONTH_NAMES_ID[(new Date().getMonth() + 1) % 12]}`;
 
   useEffect(() => {
-    setHeaderBottomPx((prev) => (prev > 48 ? prev : defaultHeaderBottom));
-  }, [defaultHeaderBottom]);
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (next) => {
@@ -162,29 +138,6 @@ export default function SolunaScreen({ navigation, route }) {
       }
     });
     return () => sub.remove();
-  }, []);
-
-  const planTier = String(state?.user?.plan_tier || state?.prefs?.plan_tier || 'free').toLowerCase();
-  const isProPlan = planTier === 'pro' || planTier === 'plus' || planTier === 'premium';
-  const voiceLimitMin = isProPlan ? 120 : 20;
-  const voiceUsedMin = Math.min(
-    voiceLimitMin,
-    Math.max(0, Math.round(Number(state?.prefs?.solunaVoiceMinutesUsed) || 0))
-  );
-  const monthNamesId = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-  const nextResetLabel = `1 ${monthNamesId[(new Date().getMonth() + 1) % 12]}`;
-
-  const webViewRef = useRef(null);
-  const mountedRef = useRef(true);
-  const exitingRef = useRef(false);
-  const micPromptedRef = useRef(false);
-  const solunaMountedRef = useRef(false);
-
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
   }, []);
 
   const originWhitelist = useMemo(() => buildSolunaOriginWhitelist(), []);
@@ -296,11 +249,11 @@ export default function SolunaScreen({ navigation, route }) {
 
       if (cancelled || !mountedRef.current) return;
 
-      const injected = `${buildSolunaBridgeInjectionScript({
+      const injected = buildSolunaBridgeInjectionScript({
         apiBase: SOLUNA_PROD_API_ORIGIN,
         supabaseConfig: SUPABASE_CONFIG,
         authSession,
-      })}\n${SOLUNA_HEADER_MEASURE_SCRIPT}`;
+      });
       setBridgeScript(injected);
 
       if (sourceMode === 'online') {
@@ -410,14 +363,6 @@ export default function SolunaScreen({ navigation, route }) {
           return;
         }
 
-        if (msg.type === 'SOLUNA_HEADER_BOTTOM') {
-          const measured = Math.round(Number(msg.bottom) || 0);
-          if (measured >= 48 && measured <= 220) {
-            setHeaderBottomPx(measured);
-          }
-          return;
-        }
-
         if (msg.type === 'SOLUNA_ERROR') {
           const errText = String(msg.message || 'Kesalahan runtime saat memuat Soluna 3D.');
           const srcInfo = msg.source
@@ -431,7 +376,17 @@ export default function SolunaScreen({ navigation, route }) {
         }
 
         if (msg.type === 'SOLUNA_FETCH_TOKEN' && msg.requestId) {
-          const result = await fetchSolunaTokenNative(msg.endpoint);
+          let result;
+          if (voiceUsedMin >= voiceLimitMin) {
+            setVoiceQuotaModalOpen(true);
+            result = {
+              ok: false,
+              status: 429,
+              error: `Kuota Live Voice bulan ini telah tercapai (${voiceUsedMin}/${voiceLimitMin} menit). Kuota otomatis direset tanggal ${nextResetLabel}.`,
+            };
+          } else {
+            result = await fetchSolunaTokenNative(msg.endpoint);
+          }
           if (!mountedRef.current || !webViewRef.current) return;
           const callbackJs = `
             (function () {
@@ -445,7 +400,7 @@ export default function SolunaScreen({ navigation, route }) {
         }
       } catch (e) {}
     },
-    [exitSoluna, triggerErrorState]
+    [exitSoluna, nextResetLabel, triggerErrorState, voiceLimitMin, voiceUsedMin]
   );
 
   // Handler izin audio/mikrofon pada WebView (cek ulang izin runtime bila baru diaktifkan dari Pengaturan)
@@ -594,27 +549,6 @@ export default function SolunaScreen({ navigation, route }) {
             overScrollMode="never"
           />
 
-          {/* Baris khusus pil kuota Live Voice tepat di bawah header Soluna (0px tabrakan dengan ← EkoPuncak SOLUNA & Luna | Ren) */}
-          {!showLoadingOverlay ? (
-            <View
-              pointerEvents="box-none"
-              style={[
-                styles.quotaOverlayWrap,
-                { top: topPad + Math.max(defaultHeaderBottom, headerBottomPx) + 8 },
-              ]}
-            >
-              <QuotaBadge
-                forceDark
-                used={voiceUsedMin}
-                limit={voiceLimitMin}
-                unit="menit Live Voice"
-                resetDate={nextResetLabel}
-                icon={micGranted ? 'mic-outline' : 'mic-off-outline'}
-                onPress={() => setVoiceQuotaModalOpen(true)}
-              />
-            </View>
-          ) : null}
-
           {showLoadingOverlay ? (
             <View style={styles.loadingOverlay} pointerEvents="box-none">
               <View style={styles.logoRing}>
@@ -754,6 +688,16 @@ export default function SolunaScreen({ navigation, route }) {
                     }
                   }}
                 />
+                {voiceUsedMin >= voiceLimitMin ? (
+                  <AppButton
+                    forceDark
+                    title="Lanjut Mode Pomodoro"
+                    variant="secondary"
+                    fullWidth
+                    noTranslate
+                    onPress={() => setVoiceQuotaModalOpen(false)}
+                  />
+                ) : null}
               </>
             )}
           </AppCard>
@@ -787,14 +731,6 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
     backgroundColor: '#050814',
-  },
-  quotaOverlayWrap: {
-    position: 'absolute',
-    left: 12,
-    right: 12,
-    alignItems: 'center',
-    zIndex: 8,
-    elevation: 8,
   },
   quotaModalBackdrop: {
     flex: 1,

@@ -131,7 +131,7 @@ EK.views = EK.views || {};
         const nextPosIdx = (prog && prog.nextPosIndex) || Math.min(maxPos, curPos + 1);
         const expSummary = (EK.mountainsExpedition && typeof EK.mountainsExpedition.summarizeExpedition === 'function')
           ? EK.mountainsExpedition.summarizeExpedition(S.mountainExpeditionProgress || {})
-          : { conqueredCount: 0, totalMountains: (EK.mountainsExpedition && EK.mountainsExpedition.TOTAL_MOUNTAINS) || 27 };
+          : { conqueredCount: 0, totalMountains: (EK.mountainsExpedition && EK.mountainsExpedition.TOTAL_MOUNTAINS) || 57 };
         const liveStreak = prog ? prog.streak : (Number(S.user.streak) || 0);
         const weekCal = prog ? prog.weekCalendar : [];
         const todayIdx = weekCal.findIndex((d) => d.isToday);

@@ -1,4 +1,5 @@
 // Katalog Border Avatar & Badge Pencapaian Khusus
+import { MOUNTAIN_BY_ID } from './mountains-expedition';
 
 export const DEFAULT_INNER_RATIO = 0.78;
 
@@ -415,10 +416,12 @@ function extractMetrics(stateOrUser) {
       if (k === 'unlockedRewards' || k === 'seenStories' || k === 'mountains' || !m || typeof m !== 'object') return;
       const stars = Number(m.stars) || 0;
       const pos = Array.isArray(m.completedPos) ? m.completedPos.length : Number(m.completedPos) || 0;
-      const isConquered = stars >= 1 || Boolean(m.conqueredAt) || pos >= 3;
+      const normKey = String(k || '').toLowerCase().trim();
+      const meta = MOUNTAIN_BY_ID[normKey] || null;
+      const reqPos = meta && Number(meta.postCount) > 0 ? Number(meta.postCount) : 3;
+      const isConquered = stars >= 1 || Boolean(m.conqueredAt) || pos >= reqPos;
       if (isConquered) {
         conqueredMountains += 1;
-        const normKey = String(k || '').toLowerCase().trim();
         if (normKey === 'everest') conqueredEverest = true;
         if (normKey === 'olympus_mons') conqueredOlympus = true;
       }

@@ -190,7 +190,7 @@ EK.views = EK.views || {};
               </div>
               <div class="tp-mini-stat">
                 <div class="t-xs fw-7 c-muted">Progres Gunung</div>
-                <div class="fw-9 t-md c-ink tabular">${st.mountainsConquered}/27</div>
+                <div class="fw-9 t-md c-ink tabular">${st.mountainsConquered}/${(EK.mountainsExpedition && EK.mountainsExpedition.TOTAL_MOUNTAINS) || 57}</div>
               </div>
               <div class="tp-mini-stat">
                 <div class="t-xs fw-7 c-muted">PDF &amp; Video</div>
@@ -406,7 +406,7 @@ EK.views = EK.views || {};
                                                   </div>
                                                 </td>
                                                 <td>
-                                                  <span class="badge badge-emerald">${st.mountainsConquered}/27 Gunung</span>
+                                                  <span class="badge badge-emerald">${st.mountainsConquered}/${(EK.mountainsExpedition && EK.mountainsExpedition.TOTAL_MOUNTAINS) || 57} Gunung</span>
                                                 </td>
                                                 <td>
                                                   <div class="fw-8 t-sm c-ink tabular">${st.masteryPct}%</div>

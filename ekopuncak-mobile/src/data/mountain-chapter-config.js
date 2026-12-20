@@ -1,10 +1,11 @@
-// EkoPuncak v1.5.6 — Konfigurasi Topik 27 Gunung × 3 Kelas, 7-Step per Pos, & Adapter Progres v2 (Mobile)
-import { MOUNTAIN_BY_ID, STAR_THRESHOLDS, calcStars } from './mountains-expedition.js';
+// Konfigurasi Topik 57 Gunung x 3 Kelas, 7-Step per Pos, & Adapter Progres v2 (Mobile)
+import { MOUNTAIN_BY_ID } from './mountains-expedition.js';
 
-export const SCHEMA_VERSION = 2;
-export const BIOMES = Object.freeze(['pine', 'savanna', 'volcanic', 'night', 'snow']);
-export const RAKA_POSES = Object.freeze(['raka-campfire', 'raka-map', 'raka-climb', 'raka-summit']);
-export const STEP_TYPES = Object.freeze(['concept', 'practice', 'applied', 'chest', 'review', 'match', 'boss']);
+const SCHEMA_VERSION = 2;
+const BIOMES = Object.freeze(['pine', 'savanna', 'volcanic', 'night', 'snow']);
+const RAKA_POSES = Object.freeze(['raka-campfire', 'raka-map', 'raka-climb', 'raka-summit']);
+const STEP_TYPES = Object.freeze(['concept', 'practice', 'applied', 'chest', 'review', 'match', 'boss']);
+const STAR_THRESHOLDS = Object.freeze({ 1: 60, 2: 80, 3: 95 });
 
 function buildRakaPoseMap(postCount) {
   const total = Math.max(3, Number(postCount) || 3);
@@ -67,704 +68,582 @@ function makeMountainConfig({
   });
 }
 
-/* Pemetaan 27 Gunung × 3 Kelas (100% kode subbab terverifikasi dari hots-bank-merger.js) */
-export const MOUNTAIN_TOPIC_MAP = Object.freeze({
-  /* ==================== LV. 1–3: BAB DASAR (D1–D2) ==================== */
+/* Pemetaan 57 Gunung x 3 Kelas (kode subbab terverifikasi dari bank soal) */
+const MOUNTAIN_TOPIC_MAP = Object.freeze({
   wycheproof: makeMountainConfig({
-    mountainId: 'wycheproof',
+    mountainId: "wycheproof",
     level: 1,
-    postCount: 3,
+    postCount: 4,
     difficultyTier: 1,
-    biome: 'savanna',
-    g10: {
-      title: 'Kelangkaan & Skala Prioritas',
-      primary: ['10.01.02', '10.01.04'],
-      fallback: ['10.01.01', '10.01.03', '10.01.05'],
-      chapters: ['k10-1'],
-    },
-    g11: {
-      title: 'Konsep PDB & Pendapatan Nasional',
-      primary: ['11.01.01'],
-      fallback: ['11.01.03', '11.01.02'],
-      chapters: ['k11-1'],
-    },
-    g12: {
-      title: 'Akuntansi sebagai Sistem Informasi',
-      primary: ['12.01.03'],
-      fallback: ['12.01.01', '12.01.02'],
-      chapters: ['k12-1'],
-    },
+    biome: "savanna",
+    g10: {"title":"Kelangkaan & Skala Prioritas","primary":["10.01.02","10.01.04"],"fallback":["10.01.01","10.01.03","10.01.05"],"chapters":["k10-1"]},
+    g11: {"title":"Konsep PDB & Pendapatan Nasional","primary":["11.01.01"],"fallback":["11.01.03","11.01.02"],"chapters":["k11-1"]},
+    g12: {"title":"Akuntansi sebagai Sistem Informasi","primary":["12.01.03"],"fallback":["12.01.01","12.01.02"],"chapters":["k12-1"]},
   }),
   nglanggeran: makeMountainConfig({
-    mountainId: 'nglanggeran',
+    mountainId: "nglanggeran",
     level: 2,
-    postCount: 3,
+    postCount: 4,
+    difficultyTier: 1,
+    biome: "volcanic",
+    g10: {"title":"Biaya Peluang & Pilihan Rasional","primary":["10.01.01","10.01.02"],"fallback":["10.01.03","10.01.04","10.01.05"],"chapters":["k10-1"]},
+    g11: {"title":"Pertumbuhan & Pembangunan Ekonomi","primary":["11.01.03"],"fallback":["11.01.01","11.01.04"],"chapters":["k11-2"]},
+    g12: {"title":"Persamaan Dasar Akuntansi (PDA)","primary":["12.01.01"],"fallback":["12.01.03","12.01.02"],"chapters":["k12-2"]},
+  }),
+  kelimutu: makeMountainConfig({
+    mountainId: "kelimutu",
+    level: 2,
+    postCount: 4,
+    difficultyTier: 1,
+    biome: "volcanic",
+    g10: {"title":"Masalah Pokok Ekonomi","primary":["10.01.03","10.01.04"],"fallback":["10.01.01","10.01.02","10.01.05"],"chapters":["k10-2"]},
+    g11: {"title":"Pendapatan Nasional & Per Kapita","primary":["11.01.01","11.01.03"],"fallback":["11.01.02","11.01.04"],"chapters":["k11-1"]},
+    g12: {"title":"Analisis Transaksi & Akun Dasar","primary":["12.01.01","12.01.03"],"fallback":["12.01.02","12.01.04"],"chapters":["k12-2"]},
+  }),
+  andong: makeMountainConfig({
+    mountainId: "andong",
+    level: 2,
+    postCount: 4,
+    difficultyTier: 1,
+    biome: "savanna",
+    g10: {"title":"Sistem Ekonomi & Peran Negara","primary":["10.01.05","10.01.03"],"fallback":["10.01.01","10.01.02","10.01.04"],"chapters":["k10-2"]},
+    g11: {"title":"Indikator Pembangunan & IPM","primary":["11.01.03","11.01.04"],"fallback":["11.01.01","11.01.05"],"chapters":["k11-2"]},
+    g12: {"title":"Saldo Normal & Jurnal Umum Awal","primary":["12.01.02","12.01.03"],"fallback":["12.01.01","12.01.04"],"chapters":["k12-3"]},
+  }),
+  tangkuban_perahu: makeMountainConfig({
+    mountainId: "tangkuban_perahu",
+    level: 3,
+    postCount: 4,
     difficultyTier: 2,
-    biome: 'volcanic',
-    g10: {
-      title: 'Biaya Peluang & Pilihan Rasional',
-      primary: ['10.01.01', '10.01.02'],
-      fallback: ['10.01.03', '10.01.04', '10.01.05'],
-      chapters: ['k10-1'],
-    },
-    g11: {
-      title: 'Pertumbuhan & Pembangunan Ekonomi',
-      primary: ['11.01.03'],
-      fallback: ['11.01.01', '11.01.04'],
-      chapters: ['k11-2'],
-    },
-    g12: {
-      title: 'Persamaan Dasar Akuntansi (PDA)',
-      primary: ['12.01.01'],
-      fallback: ['12.01.03', '12.01.02'],
-      chapters: ['k12-2'],
-    },
+    biome: "volcanic",
+    g10: {"title":"Pelaku Ekonomi & Arus Melingkar","primary":["10.02.06","10.01.05"],"fallback":["10.02.05","10.03.06","10.01.03"],"chapters":["k10-4"]},
+    g11: {"title":"Angkatan Kerja & Pasar Tenaga Kerja","primary":["11.01.05"],"fallback":["11.01.03","11.01.04"],"chapters":["k11-3"]},
+    g12: {"title":"Jurnal Umum Perusahaan Jasa","primary":["12.01.02"],"fallback":["12.01.01","12.01.03"],"chapters":["k12-3"]},
+  }),
+  salak: makeMountainConfig({
+    mountainId: "salak",
+    level: 3,
+    postCount: 4,
+    difficultyTier: 2,
+    biome: "pine",
+    g10: {"title":"Kegiatan Produksi & Konsumsi","primary":["10.03.06","10.02.06"],"fallback":["10.03.03","10.03.05","10.02.05"],"chapters":["k10-3","k10-4"]},
+    g11: {"title":"Jenis Pengangguran & Upah","primary":["11.01.05","11.01.04"],"fallback":["11.01.03","11.01.01"],"chapters":["k11-3"]},
+    g12: {"title":"Posting Buku Besar & Neraca Saldo","primary":["12.01.02","12.01.04"],"fallback":["12.01.01","12.01.03"],"chapters":["k12-3"]},
   }),
   bromo: makeMountainConfig({
-    mountainId: 'bromo',
-    level: 2,
-    postCount: 3,
+    mountainId: "bromo",
+    level: 3,
+    postCount: 4,
     difficultyTier: 2,
-    biome: 'volcanic',
-    g10: {
-      title: 'Masalah Pokok & Sistem Ekonomi',
-      primary: ['10.01.03', '10.01.05'],
-      fallback: ['10.01.01', '10.01.02', '10.01.04'],
-      chapters: ['k10-2'],
-    },
-    g11: {
-      title: 'Ketenagakerjaan & Pengangguran',
-      primary: ['11.01.05'],
-      fallback: ['11.01.03', '11.01.04'],
-      chapters: ['k11-3'],
-    },
-    g12: {
-      title: 'Jurnal Umum & Buku Besar Jasa',
-      primary: ['12.01.02'],
-      fallback: ['12.01.01', '12.01.04'],
-      chapters: ['k12-3'],
-    },
+    biome: "volcanic",
+    g10: {"title":"Masalah Pokok & Mekanisme Pasar","primary":["10.01.03","10.02.05"],"fallback":["10.01.05","10.02.03","10.02.06"],"chapters":["k10-2","k10-5"]},
+    g11: {"title":"Ketenagakerjaan & Pengangguran","primary":["11.01.05"],"fallback":["11.01.03","11.01.04"],"chapters":["k11-3"]},
+    g12: {"title":"Jurnal Umum & Buku Besar Jasa","primary":["12.01.02"],"fallback":["12.01.01","12.01.04"],"chapters":["k12-3"]},
+  }),
+  ijen: makeMountainConfig({
+    mountainId: "ijen",
+    level: 4,
+    postCount: 5,
+    difficultyTier: 2,
+    biome: "volcanic",
+    g10: {"title":"Hukum Permintaan & Penawaran","primary":["10.02.05","10.02.03"],"fallback":["10.02.04","10.02.06","10.02.02"],"chapters":["k10-5"]},
+    g11: {"title":"Konsep & Penyebab Inflasi","primary":["11.02.02","11.02.03"],"fallback":["11.02.01","11.03.02"],"chapters":["k11-4"]},
+    g12: {"title":"Analisis Neraca Saldo & Bukti Transaksi","primary":["12.01.04","12.01.02"],"fallback":["12.01.01","12.01.03"],"chapters":["k12-3"]},
   }),
   prau: makeMountainConfig({
-    mountainId: 'prau',
-    level: 2,
-    postCount: 3,
+    mountainId: "prau",
+    level: 4,
+    postCount: 5,
     difficultyTier: 2,
-    biome: 'savanna',
-    g10: {
-      title: 'Pelaku Ekonomi & Circular Flow',
-      primary: ['10.02.06', '10.03.06'],
-      fallback: ['10.02.05', '10.02.03', '10.01.02'],
-      chapters: ['k10-4'],
-    },
-    g11: {
-      title: 'Konsep & Penyebab Inflasi',
-      primary: ['11.02.02', '11.02.03'],
-      fallback: ['11.02.01', '11.03.02'],
-      chapters: ['k11-4'],
-    },
-    g12: {
-      title: 'Analisis Transaksi & Neraca Saldo',
-      primary: ['12.01.01', '12.01.04'],
-      fallback: ['12.01.02', '12.01.03'],
-      chapters: ['k12-2', 'k12-3'],
-    },
+    biome: "savanna",
+    g10: {"title":"Pelaku Ekonomi & Circular Flow","primary":["10.02.06","10.03.06"],"fallback":["10.02.05","10.02.03","10.01.02"],"chapters":["k10-4"]},
+    g11: {"title":"Indeks Harga & Dampak Inflasi","primary":["11.02.02","11.02.01"],"fallback":["11.02.03","11.03.02"],"chapters":["k11-4"]},
+    g12: {"title":"Analisis Transaksi & Neraca Saldo","primary":["12.01.01","12.01.04"],"fallback":["12.01.02","12.01.03"],"chapters":["k12-2","k12-3"]},
   }),
   papandayan: makeMountainConfig({
-    mountainId: 'papandayan',
-    level: 3,
-    postCount: 3,
+    mountainId: "papandayan",
+    level: 4,
+    postCount: 5,
+    difficultyTier: 2,
+    biome: "pine",
+    g10: {"title":"Uang & Sistem Pembayaran Modern","primary":["10.05.02","10.05.03","10.05.01"],"fallback":["10.04.01","10.04.02"],"chapters":["k10-8"]},
+    g11: {"title":"Struktur & Fungsi APBN/APBD","primary":["11.05.01"],"fallback":["11.05.04","11.05.05"],"chapters":["k11-6"]},
+    g12: {"title":"Syarat Penyerahan & Pembayaran Dagang","primary":["12.02.01","12.02.02"],"fallback":["12.02.04","12.02.03"],"chapters":["k12-6"]},
+  }),
+  cikuray: makeMountainConfig({
+    mountainId: "cikuray",
+    level: 5,
+    postCount: 5,
     difficultyTier: 3,
-    biome: 'pine',
-    g10: {
-      title: 'Uang & Sistem Pembayaran Modern',
-      primary: ['10.05.02', '10.05.03', '10.05.01'],
-      fallback: ['10.04.01', '10.04.02'],
-      chapters: ['k10-8'],
-    },
-    g11: {
-      title: 'Struktur & Fungsi APBN/APBD',
-      primary: ['11.05.01'],
-      fallback: ['11.05.04', '11.05.05'],
-      chapters: ['k11-6'],
-    },
-    g12: {
-      title: 'Syarat Penyerahan & Pembayaran Dagang',
-      primary: ['12.02.01', '12.02.02'],
-      fallback: ['12.02.04', '12.02.03'],
-      chapters: ['k12-6'],
-    },
+    biome: "pine",
+    g10: {"title":"Bank Sentral & Alat Pembayaran","primary":["10.05.01","10.05.02"],"fallback":["10.05.03","10.04.01","10.04.02"],"chapters":["k10-8"]},
+    g11: {"title":"Penerimaan & Belanja APBN","primary":["11.05.01","11.05.05"],"fallback":["11.05.04","11.05.03"],"chapters":["k11-6"]},
+    g12: {"title":"Karakteristik Perusahaan Dagang","primary":["12.02.01","12.02.04"],"fallback":["12.02.02","12.02.03"],"chapters":["k12-6"]},
+  }),
+  merapi: makeMountainConfig({
+    mountainId: "merapi",
+    level: 5,
+    postCount: 5,
+    difficultyTier: 3,
+    biome: "volcanic",
+    g10: {"title":"Perbankan & Stabilitas Sistem Keuangan","primary":["10.04.01","10.04.02"],"fallback":["10.04.03","10.04.04","10.05.01"],"chapters":["k10-7"]},
+    g11: {"title":"Sistem Perpajakan & Fungsi Pajak","primary":["11.05.04","11.05.03"],"fallback":["11.05.01","11.05.02"],"chapters":["k11-7"]},
+    g12: {"title":"Ekonomi Digital & Sistem Pembayaran","primary":["12.03.01","12.03.02"],"fallback":["12.03.04","12.01.03"],"chapters":["k12-9"]},
   }),
   gede: makeMountainConfig({
-    mountainId: 'gede',
-    level: 3,
-    postCount: 3,
+    mountainId: "gede",
+    level: 5,
+    postCount: 5,
     difficultyTier: 3,
-    biome: 'pine',
-    g10: {
-      title: 'OJK, Perbankan & IKNB',
-      primary: ['10.04.01', '10.04.02', '10.04.04'],
-      fallback: ['10.04.03', '10.05.01', '10.05.02'],
-      chapters: ['k10-7'],
-    },
-    g11: {
-      title: 'Asas & Sistem Perpajakan',
-      primary: ['11.05.04', '11.05.03'],
-      fallback: ['11.05.01', '11.05.02'],
-      chapters: ['k11-7'],
-    },
-    g12: {
-      title: 'Ekonomi Digital, E-Commerce & Fintech',
-      primary: ['12.03.01', '12.03.02', '12.03.04'],
-      fallback: ['12.01.03', '12.05.01'],
-      chapters: ['k12-9'],
-    },
+    biome: "pine",
+    g10: {"title":"OJK, Perbankan & IKNB","primary":["10.04.01","10.04.02","10.04.04"],"fallback":["10.04.03","10.05.01","10.05.02"],"chapters":["k10-7"]},
+    g11: {"title":"Asas & Sistem Perpajakan","primary":["11.05.04","11.05.03"],"fallback":["11.05.01","11.05.02"],"chapters":["k11-7"]},
+    g12: {"title":"Ekonomi Digital, E-Commerce & Fintech","primary":["12.03.01","12.03.02","12.03.04"],"fallback":["12.01.03","12.05.01"],"chapters":["k12-9"]},
+  }),
+  agung: makeMountainConfig({
+    mountainId: "agung",
+    level: 6,
+    postCount: 5,
+    difficultyTier: 3,
+    biome: "volcanic",
+    g10: {"title":"Badan Usaha BUMN, BUMD & BUMS","primary":["10.06.01","10.06.02"],"fallback":["10.06.03","10.04.05"],"chapters":["k10-9"]},
+    g11: {"title":"Kerja Sama Ekonomi Internasional","primary":["11.04.05","11.04.04"],"fallback":["11.04.01","11.04.03"],"chapters":["k11-8"]},
+    g12: {"title":"Dasar Perdagangan Internasional","primary":["12.05.01"],"fallback":["12.05.02","12.03.01"],"chapters":["k12-10"]},
+  }),
+  ciremai: makeMountainConfig({
+    mountainId: "ciremai",
+    level: 6,
+    postCount: 5,
+    difficultyTier: 3,
+    biome: "pine",
+    g10: {"title":"Fungsi Manajemen POAC & Unsur 6M","primary":["10.06.03","10.06.01"],"fallback":["10.06.02","10.04.05"],"chapters":["k10-11","k10-9"]},
+    g11: {"title":"Proteksi & Kebijakan Perdagangan","primary":["11.04.04","11.04.01"],"fallback":["11.04.05","11.04.03"],"chapters":["k11-8"]},
+    g12: {"title":"Ekspor Impor & Keunggulan Dagang","primary":["12.05.01","12.05.02"],"fallback":["12.03.04","12.03.01"],"chapters":["k12-10"]},
   }),
   merbabu: makeMountainConfig({
-    mountainId: 'merbabu',
-    level: 3,
-    postCount: 3,
+    mountainId: "merbabu",
+    level: 6,
+    postCount: 5,
     difficultyTier: 3,
-    biome: 'savanna',
-    g10: {
-      title: 'Badan Usaha & Manajemen POAC',
-      primary: ['10.06.01', '10.06.03'],
-      fallback: ['10.06.02', '10.04.05'],
-      chapters: ['k10-9', 'k10-11'],
-    },
-    g11: {
-      title: 'Kerja Sama & Proteksi Perdagangan',
-      primary: ['11.04.05', '11.04.04'],
-      fallback: ['11.04.01', '11.04.03'],
-      chapters: ['k11-8'],
-    },
-    g12: {
-      title: 'Dasar Perdagangan Internasional',
-      primary: ['12.05.01'],
-      fallback: ['12.05.02', '12.03.01'],
-      chapters: ['k12-10'],
-    },
+    biome: "savanna",
+    g10: {"title":"Badan Usaha & Manajemen POAC","primary":["10.06.01","10.06.03"],"fallback":["10.06.02","10.04.05"],"chapters":["k10-9","k10-11"]},
+    g11: {"title":"Kerja Sama & Proteksi Perdagangan","primary":["11.04.05","11.04.04"],"fallback":["11.04.01","11.04.03"],"chapters":["k11-8"]},
+    g12: {"title":"Dasar Perdagangan Internasional","primary":["12.05.01"],"fallback":["12.05.02","12.03.01"],"chapters":["k12-10"]},
   }),
-
-  /* ==================== LV. 4–6: BAB INTI, KURVA & HITUNGAN (D3) ==================== */
-  slamet: makeMountainConfig({
-    mountainId: 'slamet',
-    level: 4,
-    postCount: 4,
+  sindoro: makeMountainConfig({
+    mountainId: "sindoro",
+    level: 7,
+    postCount: 5,
     difficultyTier: 4,
-    biome: 'volcanic',
-    g10: {
-      title: 'Permintaan & Penawaran Pasar',
-      primary: ['10.02.05', '10.02.03'],
-      fallback: ['10.02.04', '10.02.02', '10.02.06'],
-      chapters: ['k10-5'],
-    },
-    g11: {
-      title: 'Hitungan PDB, GNP hingga DI',
-      primary: ['11.01.01', '11.01.02'],
-      fallback: ['11.01.03', '11.01.04'],
-      chapters: ['k11-1'],
-    },
-    g12: {
-      title: 'Jurnal Penyesuaian (AJP) Jasa',
-      primary: ['12.01.05'],
-      fallback: ['12.01.04', '12.01.06'],
-      chapters: ['k12-4'],
-    },
+    biome: "volcanic",
+    g10: {"title":"Kurva Permintaan & Penawaran","primary":["10.02.05","10.02.03"],"fallback":["10.02.04","10.02.02","10.02.06"],"chapters":["k10-5"]},
+    g11: {"title":"Komponen PDB & Pendapatan Nasional","primary":["11.01.01","11.01.02"],"fallback":["11.01.03","11.01.04"],"chapters":["k11-1"]},
+    g12: {"title":"Jurnal Penyesuaian Perlengkapan & Beban","primary":["12.01.05"],"fallback":["12.01.04","12.01.06"],"chapters":["k12-4"]},
+  }),
+  lawu: makeMountainConfig({
+    mountainId: "lawu",
+    level: 7,
+    postCount: 5,
+    difficultyTier: 4,
+    biome: "pine",
+    g10: {"title":"Harga Keseimbangan & Surplus Pasar","primary":["10.02.03","10.02.04"],"fallback":["10.02.05","10.02.02","10.02.01"],"chapters":["k10-5"]},
+    g11: {"title":"Distribusi Pendapatan & Rasio Gini","primary":["11.01.04","11.01.01"],"fallback":["11.01.02","11.01.03"],"chapters":["k11-1"]},
+    g12: {"title":"Jurnal Penyesuaian Penyusutan & Akrual","primary":["12.01.05","12.01.06"],"fallback":["12.01.04","12.01.07"],"chapters":["k12-4"]},
+  }),
+  sumbing: makeMountainConfig({
+    mountainId: "sumbing",
+    level: 7,
+    postCount: 5,
+    difficultyTier: 4,
+    biome: "volcanic",
+    g10: {"title":"Elastisitas Harga & Penerimaan Total","primary":["10.02.02","10.02.03"],"fallback":["10.02.01","10.02.04","10.02.05"],"chapters":["k10-5"]},
+    g11: {"title":"Perhitungan NNP, NNI, PI & DI","primary":["11.01.02","11.01.01"],"fallback":["11.01.03","11.01.04"],"chapters":["k11-1"]},
+    g12: {"title":"Kertas Kerja 10 Kolom Jasa","primary":["12.01.06","12.01.05"],"fallback":["12.01.04","12.01.07"],"chapters":["k12-4"]},
+  }),
+  slamet: makeMountainConfig({
+    mountainId: "slamet",
+    level: 8,
+    postCount: 6,
+    difficultyTier: 4,
+    biome: "volcanic",
+    g10: {"title":"Permintaan & Penawaran Pasar","primary":["10.02.05","10.02.03"],"fallback":["10.02.04","10.02.02","10.02.06"],"chapters":["k10-5"]},
+    g11: {"title":"Hitungan PDB, GNP hingga DI","primary":["11.01.01","11.01.02"],"fallback":["11.01.03","11.01.04"],"chapters":["k11-1"]},
+    g12: {"title":"Jurnal Penyesuaian (AJP) Jasa","primary":["12.01.05"],"fallback":["12.01.04","12.01.06"],"chapters":["k12-4"]},
+  }),
+  latimojong: makeMountainConfig({
+    mountainId: "latimojong",
+    level: 8,
+    postCount: 6,
+    difficultyTier: 4,
+    biome: "pine",
+    g10: {"title":"Intervensi Harga: Floor & Ceiling Price","primary":["10.02.04","10.02.03"],"fallback":["10.02.01","10.02.05","10.02.02"],"chapters":["k10-5"]},
+    g11: {"title":"Ketimpangan, Kurva Lorenz & Kemiskinan","primary":["11.01.04","11.01.03"],"fallback":["11.01.01","11.01.05"],"chapters":["k11-1","k11-2"]},
+    g12: {"title":"Laporan Laba Rugi & Perubahan Modal Jasa","primary":["12.01.06","12.01.07"],"fallback":["12.01.05","12.01.04"],"chapters":["k12-5"]},
   }),
   semeru: makeMountainConfig({
-    mountainId: 'semeru',
-    level: 4,
-    postCount: 4,
+    mountainId: "semeru",
+    level: 8,
+    postCount: 6,
     difficultyTier: 4,
-    biome: 'pine',
-    g10: {
-      title: 'Keseimbangan, Floor & Ceiling Price',
-      primary: ['10.02.03', '10.02.04', '10.02.05'],
-      fallback: ['10.02.01', '10.02.02'],
-      chapters: ['k10-5'],
-    },
-    g11: {
-      title: 'Rasio Gini, Kurva Lorenz & IPM',
-      primary: ['11.01.04', '11.01.03'],
-      fallback: ['11.01.01', '11.01.05'],
-      chapters: ['k11-1', 'k11-2'],
-    },
-    g12: {
-      title: 'Kertas Kerja & Laporan Keuangan Jasa',
-      primary: ['12.01.06'],
-      fallback: ['12.01.05', '12.01.07'],
-      chapters: ['k12-4', 'k12-5'],
-    },
+    biome: "pine",
+    g10: {"title":"Keseimbangan, Floor & Ceiling Price","primary":["10.02.03","10.02.04","10.02.05"],"fallback":["10.02.01","10.02.02"],"chapters":["k10-5"]},
+    g11: {"title":"Rasio Gini, Kurva Lorenz & IPM","primary":["11.01.04","11.01.03"],"fallback":["11.01.01","11.01.05"],"chapters":["k11-1","k11-2"]},
+    g12: {"title":"Kertas Kerja & Laporan Keuangan Jasa","primary":["12.01.06"],"fallback":["12.01.05","12.01.07"],"chapters":["k12-4","k12-5"]},
   }),
   rinjani: makeMountainConfig({
-    mountainId: 'rinjani',
-    level: 4,
-    postCount: 4,
-    difficultyTier: 4,
-    biome: 'savanna',
-    g10: {
-      title: 'Elastisitas Harga, Silang & Pendapatan',
-      primary: ['10.02.02', '10.02.03'],
-      fallback: ['10.02.01', '10.02.04', '10.02.05'],
-      chapters: ['k10-5'],
-    },
-    g11: {
-      title: 'TPAK, TPT & Sistem Pengupahan',
-      primary: ['11.01.05', '11.01.04'],
-      fallback: ['11.01.03', '11.01.01'],
-      chapters: ['k11-3'],
-    },
-    g12: {
-      title: 'Jurnal Penutup & Pembalik Jasa',
-      primary: ['12.01.07', '12.01.06'],
-      fallback: ['12.01.05', '12.01.04'],
-      chapters: ['k12-5'],
-    },
+    mountainId: "rinjani",
+    level: 9,
+    postCount: 6,
+    difficultyTier: 5,
+    biome: "savanna",
+    g10: {"title":"Elastisitas Harga, Silang & Pendapatan","primary":["10.02.02","10.02.03"],"fallback":["10.02.01","10.02.04","10.02.05"],"chapters":["k10-5"]},
+    g11: {"title":"TPAK, TPT & Sistem Pengupahan","primary":["11.01.05","11.01.04"],"fallback":["11.01.03","11.01.01"],"chapters":["k11-3"]},
+    g12: {"title":"Jurnal Penutup & Pembalik Jasa","primary":["12.01.07","12.01.06"],"fallback":["12.01.05","12.01.04"],"chapters":["k12-5"]},
   }),
   fuji: makeMountainConfig({
-    mountainId: 'fuji',
-    level: 5,
-    postCount: 4,
+    mountainId: "fuji",
+    level: 9,
+    postCount: 6,
     difficultyTier: 5,
-    biome: 'volcanic',
-    g10: {
-      title: 'Koperasi & Perhitungan SHU',
-      primary: ['10.04.05'],
-      fallback: ['10.04.01', '10.04.02', '10.06.01'],
-      chapters: ['k10-10'],
-    },
-    g11: {
-      title: 'Indeks Harga & Teori Uang Fisher',
-      primary: ['11.02.01', '11.02.03'],
-      fallback: ['11.02.02', '11.03.02'],
-      chapters: ['k11-4'],
-    },
-    g12: {
-      title: '5 Jurnal Khusus & Buku Pembantu',
-      primary: ['12.02.02', '12.02.04'],
-      fallback: ['12.02.01', '12.02.03'],
-      chapters: ['k12-6'],
-    },
+    biome: "volcanic",
+    g10: {"title":"Koperasi & Perhitungan SHU","primary":["10.04.05"],"fallback":["10.04.01","10.04.02","10.06.01"],"chapters":["k10-10"]},
+    g11: {"title":"Indeks Harga & Teori Uang Fisher","primary":["11.02.01","11.02.03"],"fallback":["11.02.02","11.03.02"],"chapters":["k11-4"]},
+    g12: {"title":"5 Jurnal Khusus & Buku Pembantu","primary":["12.02.02","12.02.04"],"fallback":["12.02.01","12.02.03"],"chapters":["k12-6"]},
   }),
   kerinci: makeMountainConfig({
-    mountainId: 'kerinci',
-    level: 5,
-    postCount: 4,
+    mountainId: "kerinci",
+    level: 9,
+    postCount: 6,
     difficultyTier: 5,
-    biome: 'pine',
-    g10: {
-      title: 'Pasar Modal & Bank Sentral',
-      primary: ['10.04.03', '10.05.01', '10.05.02'],
-      fallback: ['10.04.01', '10.04.02', '10.05.03'],
-      chapters: ['k10-7', 'k10-8'],
-    },
-    g11: {
-      title: 'Kebijakan Moneter Bank Sentral',
-      primary: ['11.03.02', '11.02.02'],
-      fallback: ['11.02.03', '11.03.03'],
-      chapters: ['k11-5'],
-    },
-    g12: {
-      title: 'Harga Pokok Penjualan (HPP) Dagang',
-      primary: ['12.02.03'],
-      fallback: ['12.02.05', '12.02.06'],
-      chapters: ['k12-7'],
-    },
+    biome: "pine",
+    g10: {"title":"Pasar Modal & Bank Sentral","primary":["10.04.03","10.05.01","10.05.02"],"fallback":["10.04.01","10.04.02","10.05.03"],"chapters":["k10-7","k10-8"]},
+    g11: {"title":"Kebijakan Moneter Bank Sentral","primary":["11.03.02","11.02.02"],"fallback":["11.02.03","11.03.03"],"chapters":["k11-5"]},
+    g12: {"title":"Harga Pokok Penjualan (HPP) Dagang","primary":["12.02.03"],"fallback":["12.02.05","12.02.06"],"chapters":["k12-7"]},
   }),
-  kinabalu: makeMountainConfig({
-    mountainId: 'kinabalu',
-    level: 5,
-    postCount: 4,
-    difficultyTier: 5,
-    biome: 'pine',
-    g10: {
-      title: 'Ekonomi Syariah & Akad Bagi Hasil',
-      primary: ['10.07.01', '10.07.02', '10.07.03'],
-      fallback: ['10.04.01', '10.04.02', '10.04.05'],
-      chapters: ['k10-12'],
-    },
-    g11: {
-      title: 'Pasar Modal, Saham & Reksadana',
-      primary: ['11.06.01', '11.06.02', '11.06.03'],
-      fallback: ['11.04.02', '11.04.03'],
-      chapters: ['k11-10'],
-    },
-    g12: {
-      title: 'Penilaian Persediaan FIFO/LIFO/Average',
-      primary: ['12.02.05', '12.02.03'],
-      fallback: ['12.02.01', '12.02.06'],
-      chapters: ['k12-7'],
-    },
-  }),
-  matterhorn: makeMountainConfig({
-    mountainId: 'matterhorn',
-    level: 6,
-    postCount: 4,
-    difficultyTier: 6,
-    biome: 'snow',
-    g10: {
-      title: 'Perilaku Konsumen: Gossen & Indiferensi',
-      primary: ['10.03.03', '10.03.05'],
-      fallback: ['10.03.02', '10.03.06', '10.02.02'],
-      chapters: ['k10-3'],
-    },
-    g11: {
-      title: 'Kalkulasi PPh 21, PPN & PBB',
-      primary: ['11.05.02', '11.05.03', '11.05.04'],
-      fallback: ['11.05.01', '11.05.05'],
-      chapters: ['k11-7'],
-    },
-    g12: {
-      title: 'Kertas Kerja & Penutupan Dagang',
-      primary: ['12.02.06', '12.02.07'],
-      fallback: ['12.02.03', '12.02.05'],
-      chapters: ['k12-8'],
-    },
-  }),
-  mont_blanc: makeMountainConfig({
-    mountainId: 'mont_blanc',
-    level: 6,
-    postCount: 4,
-    difficultyTier: 6,
-    biome: 'snow',
-    g10: {
-      title: 'Kurva Biaya Produksi & Titik Impas',
-      primary: ['10.03.02', '10.03.05', '10.03.06'],
-      fallback: ['10.03.01', '10.03.03'],
-      chapters: ['k10-3'],
-    },
-    g11: {
-      title: 'Kurs Valuta Asing & Devisa',
-      primary: ['11.04.02', '11.04.03'],
-      fallback: ['11.04.01', '11.04.04', '11.06.03'],
-      chapters: ['k11-9'],
-    },
-    g12: {
-      title: 'Neraca Pembayaran & Kurs Valas',
-      primary: ['12.05.02', '12.05.01'],
-      fallback: ['12.03.04', 'UTBK.02.04'],
-      chapters: ['k12-10'],
-    },
-  }),
-  carstensz: makeMountainConfig({
-    mountainId: 'carstensz',
-    level: 6,
-    postCount: 4,
-    difficultyTier: 6,
-    biome: 'night',
-    g10: {
-      title: 'Manajemen Bisnis & Konsolidasi Usaha',
-      primary: ['10.06.03', '10.06.02', '10.06.01'],
-      fallback: ['10.04.05', '10.03.04'],
-      chapters: ['k10-11', 'k10-9'],
-    },
-    g11: {
-      title: 'Keunggulan Komparatif & DTDN',
-      primary: ['11.04.01', '11.04.04', '11.04.05'],
-      fallback: ['11.04.02', '11.04.03'],
-      chapters: ['k11-8'],
-    },
-    g12: {
-      title: 'Rasio Keuangan & Pajak Digital PMSE',
-      primary: ['12.03.02', '12.03.04', '12.03.01'],
-      fallback: ['12.01.06', '12.02.07'],
-      chapters: ['k12-9'],
-    },
-  }),
-
-  /* ==================== LV. 7–9: LANJUTAN, KASUS & KEBIJAKAN KOMPLEKS (D4–D5) ==================== */
-  elbrus: makeMountainConfig({
-    mountainId: 'elbrus',
-    level: 7,
-    postCount: 4,
-    difficultyTier: 7,
-    biome: 'snow',
-    g10: {
-      title: 'Pajak Spesifik, Subsidi & Kurva Pasar',
-      primary: ['10.02.01', '10.02.04'],
-      fallback: ['10.02.02', '10.02.03'],
-      chapters: ['k10-5'],
-    },
-    g11: {
-      title: 'Konsumsi, Tabungan (MPC/MPS) & PDB',
-      primary: ['11.01.02', '11.01.01', '11.01.04'],
-      fallback: ['11.01.03', '11.01.05'],
-      chapters: ['k11-1'],
-    },
-    g12: {
-      title: 'Koreksi Kesalahan & AJP Jasa Lanjut',
-      primary: ['12.01.04', '12.01.05'],
-      fallback: ['12.01.06', '12.01.07'],
-      chapters: ['k12-4', 'k12-3'],
-    },
-  }),
-  kilimanjaro: makeMountainConfig({
-    mountainId: 'kilimanjaro',
-    level: 7,
-    postCount: 4,
-    difficultyTier: 7,
-    biome: 'savanna',
-    g10: {
-      title: 'Elastisitas & Intervensi Harga',
-      primary: ['10.02.02', '10.02.01'],
-      fallback: ['10.02.03', '10.02.04'],
-      chapters: ['k10-5'],
-    },
-    g11: {
-      title: 'Kebijakan Fiskal & Multiplier',
-      primary: ['11.03.01', '11.05.01', '11.05.05'],
-      fallback: ['11.03.03', '11.05.02'],
-      chapters: ['k11-5', 'k11-6'],
-    },
-    g12: {
-      title: 'Siklus Penutupan & Laporan Jasa Kompleks',
-      primary: ['12.01.06', '12.01.07', '12.01.05'],
-      fallback: ['12.01.04', '12.04.03'],
-      chapters: ['k12-5'],
-    },
-  }),
-  denali: makeMountainConfig({
-    mountainId: 'denali',
-    level: 7,
-    postCount: 4,
-    difficultyTier: 7,
-    biome: 'night',
-    g10: {
-      title: 'Pasar Persaingan Sempurna & Monopoli',
-      primary: ['10.03.01', '10.03.02'],
-      fallback: ['10.03.04', '10.03.05'],
-      chapters: ['k10-6', 'k10-3'],
-    },
-    g11: {
-      title: 'Inflasi, Indeks Harga & Transmisi Uang',
-      primary: ['11.02.01', '11.02.02', '11.02.03'],
-      fallback: ['11.03.02', '11.03.03'],
-      chapters: ['k11-4'],
-    },
-    g12: {
-      title: 'HPP & Metode Persediaan Perpetual',
-      primary: ['12.02.03', '12.02.05'],
-      fallback: ['12.02.06', '12.02.01'],
-      chapters: ['k12-7'],
-    },
-  }),
-  ojos_del_salado: makeMountainConfig({
-    mountainId: 'ojos_del_salado',
-    level: 8,
-    postCount: 4,
-    difficultyTier: 8,
-    biome: 'volcanic',
-    g10: {
-      title: 'Oligopoli, Monopolistik & Monopsoni',
-      primary: ['10.03.04', '10.03.01'],
-      fallback: ['10.03.02', '10.06.02'],
-      chapters: ['k10-6'],
-    },
-    g11: {
-      title: 'Bauran Kebijakan Moneter & Fiskal',
-      primary: ['11.03.02', '11.03.01', '11.03.03'],
-      fallback: ['11.02.01', '11.05.01', '11.05.05'],
-      chapters: ['k11-5'],
-    },
-    g12: {
-      title: 'Kertas Kerja & Laporan Dagang Lanjut',
-      primary: ['12.02.06', '12.02.07', '12.02.03'],
-      fallback: ['12.02.05', '12.02.02'],
-      chapters: ['k12-8'],
-    },
-  }),
-  aconcagua: makeMountainConfig({
-    mountainId: 'aconcagua',
-    level: 8,
-    postCount: 4,
-    difficultyTier: 8,
-    biome: 'snow',
-    g10: {
-      title: 'Optimasi Konsumen & Produsen Lanjut',
-      primary: ['10.03.03', '10.03.05', '10.03.02'],
-      fallback: ['10.03.01', '10.01.01'],
-      chapters: ['k10-3'],
-    },
-    g11: {
-      title: 'PPh Progresif UU HPP & Utang Negara',
-      primary: ['11.05.02', '11.05.05', '11.05.03'],
-      fallback: ['11.05.01', '11.05.04', '11.03.01'],
-      chapters: ['k11-7', 'k11-6'],
-    },
-    g12: {
-      title: 'Audit Kesalahan & Rekayasa Balik Akuntansi',
-      primary: ['12.04.01', '12.04.02', '12.04.03', '12.01.05', '12.02.03'],
-      fallback: ['12.01.04', '12.02.05', 'UTBK.03.03'],
-      chapters: ['k12-4', 'k12-7'],
-    },
-  }),
-  annapurna: makeMountainConfig({
-    mountainId: 'annapurna',
-    level: 8,
-    postCount: 4,
-    difficultyTier: 8,
-    biome: 'snow',
-    g10: {
-      title: 'Kebijakan Bank Sentral & Stabilitas LJK',
-      primary: ['10.05.01', '10.04.01', '10.04.03'],
-      fallback: ['10.05.02', '10.04.02', '10.04.04'],
-      chapters: ['k10-8', 'k10-7'],
-    },
-    g11: {
-      title: 'Neraca Pembayaran & Gejolak Kurs',
-      primary: ['11.04.03', '11.04.02', '11.04.01'],
-      fallback: ['11.04.04', '11.04.05', '11.06.03'],
-      chapters: ['k11-9', 'k11-8'],
-    },
-    g12: {
-      title: 'Perdagangan Global, Kurs & Proteksi HOTS',
-      primary: ['12.05.01', '12.05.02', 'UTBK.02.04', 'UTBK.02.05'],
-      fallback: ['12.03.04', 'UTBK.02.01'],
-      chapters: ['k12-10'],
-    },
-  }),
-  makalu: makeMountainConfig({
-    mountainId: 'makalu',
-    level: 9,
-    postCount: 5,
-    difficultyTier: 9,
-    biome: 'night',
-    g10: {
-      title: 'Analisis Kesejahteraan & Pajak Pasar',
-      primary: ['10.02.01', '10.02.02', '10.02.03'],
-      fallback: ['10.02.04', '10.01.01'],
-      chapters: ['k10-5'],
-    },
-    g11: {
-      title: 'Investasi Global, FDI & Return Aset',
-      primary: ['11.06.02', '11.06.03', '11.06.01', '11.04.03'],
-      fallback: ['11.04.02', '11.03.02'],
-      chapters: ['k11-10', 'k11-9'],
-    },
-    g12: {
-      title: 'Siklus Jasa & Dagang Terintegrasi',
-      primary: ['12.01.05', '12.01.06', '12.02.03', '12.02.05', '12.02.06'],
-      fallback: ['12.01.07', '12.02.07', '12.04.01', '12.04.02'],
-      chapters: ['k12-4', 'k12-7', 'k12-8'],
-    },
-  }),
-  lhotse: makeMountainConfig({
-    mountainId: 'lhotse',
-    level: 9,
-    postCount: 5,
-    difficultyTier: 9,
-    biome: 'snow',
-    g10: {
-      title: 'Ekuilibrium Perusahaan & Struktur Pasar',
-      primary: ['10.03.01', '10.03.04', '10.03.02'],
-      fallback: ['10.03.03', '10.03.05', '10.06.02'],
-      chapters: ['k10-6', 'k10-3'],
-    },
-    g11: {
-      title: 'Stabilitas Makro: Inflasi, BI-Rate & Fiskal',
-      primary: ['11.03.02', '11.03.01', '11.03.03', '11.02.01'],
-      fallback: ['11.02.02', '11.05.01', '11.05.05'],
-      chapters: ['k11-5', 'k11-4'],
-    },
-    g12: {
-      title: 'Audit Internal, Rasio UMKM & Digital',
-      primary: ['12.04.01', '12.04.02', '12.04.03', '12.03.02', '12.03.04', '12.01.04'],
-      fallback: ['12.01.05', '12.02.06', '12.03.01'],
-      chapters: ['k12-9', 'k12-5'],
-    },
-  }),
-  k2: makeMountainConfig({
-    mountainId: 'k2',
-    level: 9,
-    postCount: 5,
-    difficultyTier: 9,
-    biome: 'night',
-    g10: {
-      title: 'Koperasi, Keuangan Syariah & Tata Kelola',
-      primary: ['10.04.05', '10.07.01', '10.07.02', '10.06.02', '10.06.03'],
-      fallback: ['10.07.03', '10.04.03', '10.05.01'],
-      chapters: ['k10-10', 'k10-12', 'k10-11'],
-    },
-    g11: {
-      title: 'Perdagangan Global, Proteksi & Pajak',
-      primary: ['11.04.01', '11.04.04', '11.04.02', '11.05.02'],
-      fallback: ['11.04.03', '11.04.05', '11.05.05'],
-      chapters: ['k11-8', 'k11-9', 'k11-7'],
-    },
-    g12: {
-      title: 'Analisis Kasus Dagang, HPP & Global',
-      primary: ['12.02.03', '12.02.05', '12.02.06', '12.05.02', 'UTBK.03.03'],
-      fallback: ['12.02.07', '12.05.01', '12.04.02'],
-      chapters: ['k12-7', 'k12-8', 'k12-10'],
-    },
-  }),
-
-  /* ==================== LV. 10 & LV. ★: HOTS / TKA / MANDIRI TERPADU (D5) ==================== */
-  everest: makeMountainConfig({
-    mountainId: 'everest',
+  yushan: makeMountainConfig({
+    mountainId: "yushan",
     level: 10,
     postCount: 6,
+    difficultyTier: 5,
+    biome: "pine",
+    g10: {"title":"Pasar Modal, Saham & OJK","primary":["10.04.03","10.04.04"],"fallback":["10.04.01","10.04.02","10.05.01"],"chapters":["k10-7"]},
+    g11: {"title":"Instrumen Kebijakan Moneter & Fiskal","primary":["11.03.02","11.03.01"],"fallback":["11.03.03","11.02.03"],"chapters":["k11-5"]},
+    g12: {"title":"Jurnal Khusus & HPP Terintegrasi","primary":["12.02.02","12.02.03"],"fallback":["12.02.04","12.02.05"],"chapters":["k12-6","k12-7"]},
+  }),
+  kinabalu: makeMountainConfig({
+    mountainId: "kinabalu",
+    level: 10,
+    postCount: 6,
+    difficultyTier: 5,
+    biome: "pine",
+    g10: {"title":"Ekonomi Syariah & Akad Bagi Hasil","primary":["10.07.01","10.07.02","10.07.03"],"fallback":["10.04.01","10.04.02","10.04.05"],"chapters":["k10-12"]},
+    g11: {"title":"Pasar Modal, Saham & Reksadana","primary":["11.06.01","11.06.02","11.06.03"],"fallback":["11.04.02","11.04.03"],"chapters":["k11-10"]},
+    g12: {"title":"Penilaian Persediaan FIFO/LIFO/Average","primary":["12.02.05","12.02.03"],"fallback":["12.02.01","12.02.06"],"chapters":["k12-7"]},
+  }),
+  mauna_kea: makeMountainConfig({
+    mountainId: "mauna_kea",
+    level: 10,
+    postCount: 6,
+    difficultyTier: 5,
+    biome: "night",
+    g10: {"title":"Akad Muamalah & Lembaga Keuangan Syariah","primary":["10.07.02","10.07.03"],"fallback":["10.07.01","10.04.05","10.04.01"],"chapters":["k10-12"]},
+    g11: {"title":"Investasi Efek, Dividen & Risiko Pasar","primary":["11.06.02","11.06.03"],"fallback":["11.06.01","11.04.02"],"chapters":["k11-10"]},
+    g12: {"title":"Persediaan Perpetual & Periodik","primary":["12.02.05","12.02.06"],"fallback":["12.02.03","12.02.07"],"chapters":["k12-7","k12-8"]},
+  }),
+  rainier: makeMountainConfig({
+    mountainId: "rainier",
+    level: 11,
+    postCount: 6,
+    difficultyTier: 6,
+    biome: "snow",
+    g10: {"title":"Teori Perilaku Konsumen & Gossen","primary":["10.03.03","10.03.05"],"fallback":["10.03.02","10.03.06","10.02.02"],"chapters":["k10-3"]},
+    g11: {"title":"Perhitungan PPh 21 & PTKP","primary":["11.05.02","11.05.04"],"fallback":["11.05.03","11.05.01"],"chapters":["k11-7"]},
+    g12: {"title":"AJP Persediaan & Kertas Kerja Dagang","primary":["12.02.06","12.02.07"],"fallback":["12.02.03","12.02.05"],"chapters":["k12-8"]},
+  }),
+  whitney: makeMountainConfig({
+    mountainId: "whitney",
+    level: 11,
+    postCount: 6,
+    difficultyTier: 6,
+    biome: "snow",
+    g10: {"title":"Kurva Indiferensi & Garis Anggaran","primary":["10.03.05","10.03.03"],"fallback":["10.03.02","10.03.01"],"chapters":["k10-3"]},
+    g11: {"title":"PPN, PBB & Kepatuhan Pajak","primary":["11.05.03","11.05.02"],"fallback":["11.05.04","11.05.05"],"chapters":["k11-7"]},
+    g12: {"title":"Laporan Laba Rugi & Penutupan Dagang","primary":["12.02.07","12.02.06"],"fallback":["12.02.03","12.02.05"],"chapters":["k12-8"]},
+  }),
+  matterhorn: makeMountainConfig({
+    mountainId: "matterhorn",
+    level: 11,
+    postCount: 6,
+    difficultyTier: 6,
+    biome: "snow",
+    g10: {"title":"Perilaku Konsumen: Gossen & Indiferensi","primary":["10.03.03","10.03.05"],"fallback":["10.03.02","10.03.06","10.02.02"],"chapters":["k10-3"]},
+    g11: {"title":"Kalkulasi PPh 21, PPN & PBB","primary":["11.05.02","11.05.03","11.05.04"],"fallback":["11.05.01","11.05.05"],"chapters":["k11-7"]},
+    g12: {"title":"Kertas Kerja & Penutupan Dagang","primary":["12.02.06","12.02.07"],"fallback":["12.02.03","12.02.05"],"chapters":["k12-8"]},
+  }),
+  mont_blanc: makeMountainConfig({
+    mountainId: "mont_blanc",
+    level: 12,
+    postCount: 7,
+    difficultyTier: 6,
+    biome: "snow",
+    g10: {"title":"Kurva Biaya Produksi & Titik Impas","primary":["10.03.02","10.03.05","10.03.06"],"fallback":["10.03.01","10.03.03"],"chapters":["k10-3"]},
+    g11: {"title":"Kurs Valuta Asing & Devisa","primary":["11.04.02","11.04.03"],"fallback":["11.04.01","11.04.04","11.06.03"],"chapters":["k11-9"]},
+    g12: {"title":"Neraca Pembayaran & Kurs Valas","primary":["12.05.02","12.05.01"],"fallback":["12.03.04","UTBK.02.04"],"chapters":["k12-10"]},
+  }),
+  carstensz: makeMountainConfig({
+    mountainId: "carstensz",
+    level: 12,
+    postCount: 7,
+    difficultyTier: 6,
+    biome: "night",
+    g10: {"title":"Manajemen Bisnis & Konsolidasi Usaha","primary":["10.06.03","10.06.02","10.06.01"],"fallback":["10.04.05","10.03.04"],"chapters":["k10-11","k10-9"]},
+    g11: {"title":"Keunggulan Komparatif & Perdagangan","primary":["11.04.01","11.04.04","11.04.05"],"fallback":["11.04.02","11.04.03"],"chapters":["k11-8"]},
+    g12: {"title":"Rasio Keuangan & Pajak Digital PMSE","primary":["12.03.02","12.03.04","12.03.01"],"fallback":["12.01.06","12.02.07"],"chapters":["k12-9"]},
+  }),
+  vinson: makeMountainConfig({
+    mountainId: "vinson",
+    level: 12,
+    postCount: 7,
+    difficultyTier: 6,
+    biome: "snow",
+    g10: {"title":"Efisiensi Produksi & Skala Ekonomi","primary":["10.03.02","10.03.06"],"fallback":["10.03.01","10.03.05","10.06.03"],"chapters":["k10-3"]},
+    g11: {"title":"Neraca Pembayaran & Cadangan Devisa","primary":["11.04.03","11.04.02"],"fallback":["11.04.01","11.04.05"],"chapters":["k11-9"]},
+    g12: {"title":"Analisis Rasio Likuiditas & Profitabilitas","primary":["12.03.02","12.03.04"],"fallback":["12.01.06","12.02.07"],"chapters":["k12-9"]},
+  }),
+  kazbek: makeMountainConfig({
+    mountainId: "kazbek",
+    level: 13,
+    postCount: 7,
+    difficultyTier: 7,
+    biome: "snow",
+    g10: {"title":"Pajak Spesifik & Beban Pajak Pasar","primary":["10.02.01","10.02.04"],"fallback":["10.02.02","10.02.03"],"chapters":["k10-5"]},
+    g11: {"title":"Fungsi Konsumsi, Tabungan & MPC/MPS","primary":["11.01.02","11.01.01"],"fallback":["11.01.04","11.01.03"],"chapters":["k11-1"]},
+    g12: {"title":"Koreksi Jurnal & Penyesuaian Kompleks","primary":["12.01.04","12.01.05"],"fallback":["12.01.06","12.01.07"],"chapters":["k12-4"]},
+  }),
+  kenya: makeMountainConfig({
+    mountainId: "kenya",
+    level: 13,
+    postCount: 7,
+    difficultyTier: 7,
+    biome: "savanna",
+    g10: {"title":"Subsidi Pemerintah & Surplus Kesejahteraan","primary":["10.02.01","10.02.02"],"fallback":["10.02.03","10.02.04"],"chapters":["k10-5"]},
+    g11: {"title":"Angka Pengganda & Kebijakan Fiskal","primary":["11.03.01","11.05.01"],"fallback":["11.05.05","11.03.03"],"chapters":["k11-5","k11-6"]},
+    g12: {"title":"Laporan Keuangan Jasa & Rekonsiliasi","primary":["12.01.06","12.01.07"],"fallback":["12.01.05","12.04.03"],"chapters":["k12-5"]},
+  }),
+  damavand: makeMountainConfig({
+    mountainId: "damavand",
+    level: 13,
+    postCount: 7,
+    difficultyTier: 7,
+    biome: "volcanic",
+    g10: {"title":"Struktur Pasar Persaingan & Monopoli","primary":["10.03.01","10.03.02"],"fallback":["10.03.04","10.03.05"],"chapters":["k10-6"]},
+    g11: {"title":"Inflasi Dorongan Biaya & Stabilisasi","primary":["11.02.01","11.02.02","11.03.02"],"fallback":["11.02.03","11.03.03"],"chapters":["k11-4","k11-5"]},
+    g12: {"title":"Analisis HPP & Margin Laba Dagang","primary":["12.02.03","12.02.05"],"fallback":["12.02.06","12.02.07"],"chapters":["k12-7"]},
+  }),
+  elbrus: makeMountainConfig({
+    mountainId: "elbrus",
+    level: 14,
+    postCount: 7,
+    difficultyTier: 7,
+    biome: "snow",
+    g10: {"title":"Pajak Spesifik, Subsidi & Kurva Pasar","primary":["10.02.01","10.02.04"],"fallback":["10.02.02","10.02.03"],"chapters":["k10-5"]},
+    g11: {"title":"Konsumsi, Tabungan (MPC/MPS) & PDB","primary":["11.01.02","11.01.01","11.01.04"],"fallback":["11.01.03","11.01.05"],"chapters":["k11-1"]},
+    g12: {"title":"Koreksi Kesalahan & AJP Jasa Lanjut","primary":["12.01.04","12.01.05"],"fallback":["12.01.06","12.01.07"],"chapters":["k12-4","k12-3"]},
+  }),
+  kilimanjaro: makeMountainConfig({
+    mountainId: "kilimanjaro",
+    level: 14,
+    postCount: 7,
+    difficultyTier: 7,
+    biome: "savanna",
+    g10: {"title":"Elastisitas & Intervensi Harga","primary":["10.02.02","10.02.01"],"fallback":["10.02.03","10.02.04"],"chapters":["k10-5"]},
+    g11: {"title":"Kebijakan Fiskal & Multiplier","primary":["11.03.01","11.05.01","11.05.05"],"fallback":["11.03.03","11.05.02"],"chapters":["k11-5","k11-6"]},
+    g12: {"title":"Siklus Penutupan & Laporan Jasa Kompleks","primary":["12.01.06","12.01.07","12.01.05"],"fallback":["12.01.04","12.04.03"],"chapters":["k12-5"]},
+  }),
+  logan: makeMountainConfig({
+    mountainId: "logan",
+    level: 14,
+    postCount: 7,
+    difficultyTier: 7,
+    biome: "snow",
+    g10: {"title":"Struktur Pasar & Laba Maksimum MR = MC","primary":["10.03.01","10.03.04"],"fallback":["10.03.02","10.03.05"],"chapters":["k10-6"]},
+    g11: {"title":"Transmisi Moneter & Kestabilan Harga","primary":["11.03.02","11.02.01"],"fallback":["11.02.03","11.03.03"],"chapters":["k11-5","k11-4"]},
+    g12: {"title":"Audit Saldo & Rekonsiliasi Dagang","primary":["12.02.06","12.04.01"],"fallback":["12.02.03","12.02.05"],"chapters":["k12-8","k12-7"]},
+  }),
+  denali: makeMountainConfig({
+    mountainId: "denali",
+    level: 15,
+    postCount: 7,
+    difficultyTier: 8,
+    biome: "night",
+    g10: {"title":"Pasar Persaingan Sempurna & Monopoli","primary":["10.03.01","10.03.02"],"fallback":["10.03.04","10.03.05"],"chapters":["k10-6","k10-3"]},
+    g11: {"title":"Inflasi, Indeks Harga & Transmisi Uang","primary":["11.02.01","11.02.02","11.02.03"],"fallback":["11.03.02","11.03.03"],"chapters":["k11-4"]},
+    g12: {"title":"HPP & Metode Persediaan Perpetual","primary":["12.02.03","12.02.05"],"fallback":["12.02.06","12.02.01"],"chapters":["k12-7"]},
+  }),
+  chimborazo: makeMountainConfig({
+    mountainId: "chimborazo",
+    level: 15,
+    postCount: 7,
+    difficultyTier: 8,
+    biome: "snow",
+    g10: {"title":"Oligopoli, Kartel & Kurva Patah","primary":["10.03.04","10.03.01"],"fallback":["10.03.02","10.06.02"],"chapters":["k10-6"]},
+    g11: {"title":"Dolarisasi, Kurs & Stabilitas Moneter","primary":["11.04.02","11.03.02"],"fallback":["11.04.03","11.02.01"],"chapters":["k11-9","k11-5"]},
+    g12: {"title":"Analisis Laporan Dagang & Rasio Usaha","primary":["12.02.06","12.02.07","12.03.02"],"fallback":["12.02.03","12.02.05"],"chapters":["k12-8","k12-9"]},
+  }),
+  huascaran: makeMountainConfig({
+    mountainId: "huascaran",
+    level: 15,
+    postCount: 7,
+    difficultyTier: 8,
+    biome: "snow",
+    g10: {"title":"Optimasi Produsen & Shutdown Point","primary":["10.03.02","10.03.01","10.03.05"],"fallback":["10.03.03","10.03.04"],"chapters":["k10-3","k10-6"]},
+    g11: {"title":"Bauran Moneter-Fiskal & Crowding Out","primary":["11.03.01","11.03.02","11.03.03"],"fallback":["11.05.01","11.05.05"],"chapters":["k11-5"]},
+    g12: {"title":"Rekayasa Balik & Koreksi Akuntansi","primary":["12.04.01","12.04.02","12.01.05"],"fallback":["12.04.03","12.02.03"],"chapters":["k12-4","k12-7"]},
+  }),
+  ojos_del_salado: makeMountainConfig({
+    mountainId: "ojos_del_salado",
+    level: 16,
+    postCount: 8,
+    difficultyTier: 8,
+    biome: "volcanic",
+    g10: {"title":"Oligopoli, Monopolistik & Monopsoni","primary":["10.03.04","10.03.01"],"fallback":["10.03.02","10.06.02"],"chapters":["k10-6"]},
+    g11: {"title":"Bauran Kebijakan Moneter & Fiskal","primary":["11.03.02","11.03.01","11.03.03"],"fallback":["11.02.01","11.05.01","11.05.05"],"chapters":["k11-5"]},
+    g12: {"title":"Kertas Kerja & Laporan Dagang Lanjut","primary":["12.02.06","12.02.07","12.02.03"],"fallback":["12.02.05","12.02.02"],"chapters":["k12-8"]},
+  }),
+  aconcagua: makeMountainConfig({
+    mountainId: "aconcagua",
+    level: 16,
+    postCount: 8,
+    difficultyTier: 8,
+    biome: "snow",
+    g10: {"title":"Optimasi Konsumen & Produsen Lanjut","primary":["10.03.03","10.03.05","10.03.02"],"fallback":["10.03.01","10.01.01"],"chapters":["k10-3"]},
+    g11: {"title":"PPh Progresif UU HPP & Utang Negara","primary":["11.05.02","11.05.05","11.05.03"],"fallback":["11.05.01","11.05.04","11.03.01"],"chapters":["k11-7","k11-6"]},
+    g12: {"title":"Audit Kesalahan & Rekayasa Balik Akuntansi","primary":["12.04.01","12.04.02","12.04.03","12.01.05","12.02.03"],"fallback":["12.01.04","12.02.05","UTBK.03.03"],"chapters":["k12-4","k12-7"]},
+  }),
+  lenin_peak: makeMountainConfig({
+    mountainId: "lenin_peak",
+    level: 16,
+    postCount: 8,
+    difficultyTier: 8,
+    biome: "snow",
+    g10: {"title":"Kegagalan Pasar, Eksternalitas & Kebijakan","primary":["10.02.01","10.03.01","10.03.04"],"fallback":["10.02.04","10.03.02"],"chapters":["k10-5","k10-6"]},
+    g11: {"title":"Perdagangan Bebas, Tarif & Surplus Sosial","primary":["11.04.01","11.04.04","11.04.03"],"fallback":["11.04.02","11.04.05"],"chapters":["k11-8","k11-9"]},
+    g12: {"title":"Integrasi Siklus Akuntansi & Perdagangan","primary":["12.02.03","12.02.06","12.05.01","UTBK.02.04"],"fallback":["12.02.05","12.05.02"],"chapters":["k12-7","k12-10"]},
+  }),
+  jengish_chokusu: makeMountainConfig({
+    mountainId: "jengish_chokusu",
+    level: 17,
+    postCount: 8,
+    difficultyTier: 9,
+    biome: "snow",
+    g10: {"title":"HOTS Mikroekonomi & Bank Sentral","primary":["10.05.01","10.04.01","10.02.01"],"fallback":["10.05.02","10.04.03","10.02.02"],"chapters":["k10-8","k10-7"]},
+    g11: {"title":"HOTS Makro: Kurs, Neraca & Moneter","primary":["11.04.03","11.04.02","11.03.02"],"fallback":["11.04.01","11.03.01","11.02.01"],"chapters":["k11-9","k11-5"]},
+    g12: {"title":"TKA Akuntansi Jasa & Ekonomi Global","primary":["12.01.05","12.01.06","12.05.01","UTBK.02.01"],"fallback":["12.04.01","12.05.02"],"chapters":["k12-4","k12-10"]},
+  }),
+  shishapangma: makeMountainConfig({
+    mountainId: "shishapangma",
+    level: 17,
+    postCount: 8,
+    difficultyTier: 9,
+    biome: "snow",
+    g10: {"title":"HOTS Keseimbangan, Pajak & Monopoli","primary":["10.02.01","10.02.02","10.03.01"],"fallback":["10.02.03","10.03.04","10.03.02"],"chapters":["k10-5","k10-6"]},
+    g11: {"title":"HOTS APBN, Pajak & Stabilitas Makro","primary":["11.05.02","11.05.01","11.03.01"],"fallback":["11.05.05","11.03.02","11.02.01"],"chapters":["k11-7","k11-6"]},
+    g12: {"title":"TKA HPP, Persediaan & Rasio Keuangan","primary":["12.02.03","12.02.05","12.03.02","UTBK.03.03"],"fallback":["12.02.06","12.04.02"],"chapters":["k12-7","k12-9"]},
+  }),
+  annapurna: makeMountainConfig({
+    mountainId: "annapurna",
+    level: 17,
+    postCount: 8,
+    difficultyTier: 9,
+    biome: "snow",
+    g10: {"title":"Kebijakan Bank Sentral & Stabilitas LJK","primary":["10.05.01","10.04.01","10.04.03"],"fallback":["10.05.02","10.04.02","10.04.04"],"chapters":["k10-8","k10-7"]},
+    g11: {"title":"Neraca Pembayaran & Gejolak Kurs","primary":["11.04.03","11.04.02","11.04.01"],"fallback":["11.04.04","11.04.05","11.06.03"],"chapters":["k11-9","k11-8"]},
+    g12: {"title":"Perdagangan Global, Kurs & Proteksi HOTS","primary":["12.05.01","12.05.02","UTBK.02.04","UTBK.02.05"],"fallback":["12.03.04","UTBK.02.01"],"chapters":["k12-10"]},
+  }),
+  nanga_parbat: makeMountainConfig({
+    mountainId: "nanga_parbat",
+    level: 18,
+    postCount: 8,
+    difficultyTier: 9,
+    biome: "night",
+    g10: {"title":"Analisis Elastisitas, DWL & Kesejahteraan","primary":["10.02.01","10.02.02","10.03.03"],"fallback":["10.02.03","10.02.04","10.01.01"],"chapters":["k10-5","k10-3"]},
+    g11: {"title":"Inflasi, Kurva Phillips & Moneter Lanjut","primary":["11.02.01","11.03.02","11.03.03"],"fallback":["11.02.02","11.02.03","11.03.01"],"chapters":["k11-4","k11-5"]},
+    g12: {"title":"TKA Jurnal Penyesuaian, HPP & Audit","primary":["12.01.05","12.02.03","12.04.01","UTBK.03.03"],"fallback":["12.02.05","12.04.02"],"chapters":["k12-4","k12-7"]},
+  }),
+  manaslu: makeMountainConfig({
+    mountainId: "manaslu",
+    level: 18,
+    postCount: 8,
+    difficultyTier: 9,
+    biome: "snow",
+    g10: {"title":"Optimasi Monopoli, Oligopoli & Biaya","primary":["10.03.01","10.03.02","10.03.04"],"fallback":["10.03.05","10.03.03","10.06.02"],"chapters":["k10-6","k10-3"]},
+    g11: {"title":"Fiskal, APBN, Pajak & Investasi Global","primary":["11.05.01","11.05.02","11.06.02"],"fallback":["11.05.05","11.06.03","11.03.01"],"chapters":["k11-6","k11-7","k11-10"]},
+    g12: {"title":"TKA Laporan Dagang, Penutupan & Digital","primary":["12.02.06","12.02.07","12.03.02","UTBK.03.04"],"fallback":["12.03.04","12.04.03"],"chapters":["k12-8","k12-9"]},
+  }),
+  cho_oyu: makeMountainConfig({
+    mountainId: "cho_oyu",
+    level: 18,
+    postCount: 8,
+    difficultyTier: 9,
+    biome: "night",
+    g10: {"title":"Kelembagaan Keuangan, Koperasi & Syariah","primary":["10.04.05","10.05.01","10.07.02"],"fallback":["10.04.03","10.07.01","10.06.03"],"chapters":["k10-10","k10-8","k10-12"]},
+    g11: {"title":"Neraca Pembayaran, FDI & Kurs Mengambang","primary":["11.04.02","11.04.03","11.06.03"],"fallback":["11.04.01","11.04.04","11.06.02"],"chapters":["k11-9","k11-10"]},
+    g12: {"title":"TKA Terpadu Akuntansi & Perdagangan","primary":["12.05.02","12.04.02","12.02.05","UTBK.03.05"],"fallback":["12.05.01","12.01.07"],"chapters":["k12-10","k12-7"]},
+  }),
+  makalu: makeMountainConfig({
+    mountainId: "makalu",
+    level: 19,
+    postCount: 9,
     difficultyTier: 10,
-    biome: 'snow',
-    g10: {
-      title: 'HOTS Mikroekonomi & Pasar Terpadu',
-      primary: ['10.01.01', '10.02.01', '10.02.02', '10.03.01', '10.03.03', '10.03.04'],
-      fallback: ['10.02.03', '10.03.02', '10.03.05', '10.04.05', '10.05.01'],
-      chapters: ['k10-1', 'k10-5', 'k10-6'],
-    },
-    g11: {
-      title: 'HOTS Makroekonomi & Kebijakan Terpadu',
-      primary: ['11.01.02', '11.02.01', '11.03.01', '11.03.02', '11.03.03', '11.04.01', '11.05.02'],
-      fallback: ['11.01.01', '11.01.05', '11.04.02', '11.04.03', '11.05.01', '11.06.02'],
-      chapters: ['k11-5', 'k11-4', 'k11-7', 'k11-9'],
-    },
-    g12: {
-      title: 'Simulasi TKA & Seleksi Mandiri PTN Akuntansi-Ekonomi',
-      primary: [
-        'UTBK.01.02', 'UTBK.02.01', 'UTBK.02.04', 'UTBK.02.05',
-        'UTBK.03.03', 'UTBK.03.04', 'UTBK.03.05',
-        '12.01.05', '12.02.03', '12.02.05', '12.04.01', '12.04.02', '12.05.02',
-      ],
-      fallback: ['12.01.06', '12.02.06', '12.04.03', '12.05.01', '12.03.02'],
-      chapters: ['k12-9', 'k12-7', 'k12-10'],
-    },
+    biome: "night",
+    g10: {"title":"Analisis Kesejahteraan & Pajak Pasar","primary":["10.02.01","10.02.02","10.02.03"],"fallback":["10.02.04","10.01.01"],"chapters":["k10-5"]},
+    g11: {"title":"Investasi Global, FDI & Return Aset","primary":["11.06.02","11.06.03","11.06.01","11.04.03"],"fallback":["11.04.02","11.03.02"],"chapters":["k11-10","k11-9"]},
+    g12: {"title":"Siklus Jasa & Dagang Terintegrasi","primary":["12.01.05","12.01.06","12.02.03","12.02.05","12.02.06"],"fallback":["12.01.07","12.02.07","12.04.01","12.04.02"],"chapters":["k12-4","k12-7","k12-8"]},
+  }),
+  lhotse: makeMountainConfig({
+    mountainId: "lhotse",
+    level: 19,
+    postCount: 9,
+    difficultyTier: 10,
+    biome: "snow",
+    g10: {"title":"Ekuilibrium Perusahaan & Struktur Pasar","primary":["10.03.01","10.03.04","10.03.02"],"fallback":["10.03.03","10.03.05","10.06.02"],"chapters":["k10-6","k10-3"]},
+    g11: {"title":"Stabilitas Makro: Inflasi, BI-Rate & Fiskal","primary":["11.03.02","11.03.01","11.03.03","11.02.01"],"fallback":["11.02.02","11.05.01","11.05.05"],"chapters":["k11-5","k11-4"]},
+    g12: {"title":"Audit Internal, Rasio UMKM & Digital","primary":["12.04.01","12.04.02","12.04.03","12.03.02","12.03.04","12.01.04"],"fallback":["12.01.05","12.02.06","12.03.01"],"chapters":["k12-9","k12-5"]},
+  }),
+  k2: makeMountainConfig({
+    mountainId: "k2",
+    level: 19,
+    postCount: 9,
+    difficultyTier: 10,
+    biome: "night",
+    g10: {"title":"Koperasi, Keuangan Syariah & Tata Kelola","primary":["10.04.05","10.07.01","10.07.02","10.06.02","10.06.03"],"fallback":["10.07.03","10.04.03","10.05.01"],"chapters":["k10-10","k10-12","k10-11"]},
+    g11: {"title":"Perdagangan Global, Proteksi & Pajak","primary":["11.04.01","11.04.04","11.04.02","11.05.02"],"fallback":["11.04.03","11.04.05","11.05.05"],"chapters":["k11-8","k11-9","k11-7"]},
+    g12: {"title":"Analisis Kasus Dagang, HPP & Global","primary":["12.02.03","12.02.05","12.02.06","12.05.02","UTBK.03.03"],"fallback":["12.02.07","12.05.01","12.04.02"],"chapters":["k12-7","k12-8","k12-10"]},
+  }),
+  everest: makeMountainConfig({
+    mountainId: "everest",
+    level: 20,
+    postCount: 10,
+    difficultyTier: 10,
+    biome: "snow",
+    g10: {"title":"HOTS Mikroekonomi & Pasar Terpadu","primary":["10.01.01","10.02.01","10.02.02","10.03.01","10.03.03","10.03.04"],"fallback":["10.02.03","10.03.02","10.03.05","10.04.05","10.05.01"],"chapters":["k10-1","k10-5","k10-6"]},
+    g11: {"title":"HOTS Makroekonomi & Kebijakan Terpadu","primary":["11.01.02","11.02.01","11.03.01","11.03.02","11.03.03","11.04.01","11.05.02"],"fallback":["11.01.01","11.01.05","11.04.02","11.04.03","11.05.01","11.06.02"],"chapters":["k11-5","k11-4","k11-7","k11-9"]},
+    g12: {"title":"Simulasi TKA & Seleksi Mandiri PTN Akuntansi-Ekonomi","primary":["UTBK.01.02","UTBK.02.01","UTBK.02.04","UTBK.02.05","UTBK.03.03","UTBK.03.04","UTBK.03.05","12.01.05","12.02.03","12.02.05","12.04.01","12.04.02","12.05.02"],"fallback":["12.01.06","12.02.06","12.04.03","12.05.01","12.03.02"],"chapters":["k12-9","k12-7","k12-10"]},
   }),
   olympus_mons: makeMountainConfig({
-    mountainId: 'olympus_mons',
-    level: 11,
-    postCount: 7,
+    mountainId: "olympus_mons",
+    level: 21,
+    postCount: 12,
     difficultyTier: 10,
-    biome: 'night',
+    biome: "night",
     isEndless: true,
-    g10: {
-      title: 'Master HOTS Lintas Bab Kelas 10',
-      primary: ['10.02.01', '10.02.02', '10.03.01', '10.03.03', '10.03.05', '10.04.05', '10.05.01', '10.07.02'],
-      fallback: ['10.01.01', '10.02.03', '10.03.02', '10.03.04', '10.04.03', '10.06.03'],
-      chapters: ['k10-5', 'k10-6', 'k10-10', 'k10-12'],
-    },
-    g11: {
-      title: 'Master HOTS Lintas Bab Kelas 11',
-      primary: ['11.01.02', '11.01.04', '11.01.05', '11.02.01', '11.03.02', '11.03.03', '11.04.02', '11.05.02', '11.06.03'],
-      fallback: ['11.01.03', '11.03.01', '11.04.01', '11.04.03', '11.05.05', '11.06.02'],
-      chapters: ['k11-1', 'k11-5', 'k11-9', 'k11-10'],
-    },
-    g12: {
-      title: 'Master Endless HOTS TKA & OSN Ekonomi',
-      primary: [
-        'UTBK.01.02', 'UTBK.02.01', 'UTBK.02.04', 'UTBK.02.05',
-        'UTBK.03.03', 'UTBK.03.04', 'UTBK.03.05',
-        '12.04.01', '12.04.02', '12.04.03',
-        '12.01.05', '12.02.03', '12.02.05', '12.02.06', '12.05.01', '12.05.02',
-      ],
-      fallback: ['12.01.04', '12.01.06', '12.01.07', '12.02.07', '12.03.02', '12.03.04'],
-      chapters: ['k12-9', 'k12-4', 'k12-7', 'k12-10'],
-    },
+    g10: {"title":"Master HOTS Lintas Bab Kelas 10","primary":["10.02.01","10.02.02","10.03.01","10.03.03","10.03.05","10.04.05","10.05.01","10.07.02"],"fallback":["10.01.01","10.02.03","10.03.02","10.03.04","10.04.03","10.06.03"],"chapters":["k10-5","k10-6","k10-10","k10-12"]},
+    g11: {"title":"Master HOTS Lintas Bab Kelas 11","primary":["11.01.02","11.01.04","11.01.05","11.02.01","11.03.02","11.03.03","11.04.02","11.05.02","11.06.03"],"fallback":["11.01.03","11.03.01","11.04.01","11.04.03","11.05.05","11.06.02"],"chapters":["k11-1","k11-5","k11-9","k11-10"]},
+    g12: {"title":"Master Endless HOTS TKA & Seleksi Mandiri PTN","primary":["UTBK.01.02","UTBK.02.01","UTBK.02.04","UTBK.02.05","UTBK.03.03","UTBK.03.04","UTBK.03.05","12.04.01","12.04.02","12.04.03","12.01.05","12.02.03","12.02.05","12.02.06","12.05.01","12.05.02"],"fallback":["12.01.04","12.01.06","12.01.07","12.02.07","12.03.02","12.03.04"],"chapters":["k12-9","k12-4","k12-7","k12-10"]},
   }),
 });
 
-/* Pasangan konsep/rumus/akun untuk Step 6 (match) — 0 beban bank soal utama */
-export const CHAPTER_MATCH_PAIRS = Object.freeze({
+const CHAPTER_MATCH_PAIRS = Object.freeze({
   'k10-1': [
     { term: 'Kelangkaan (Scarcity)', match: 'Kebutuhan tak terbatas vs sumber daya terbatas' },
     { term: 'Biaya Peluang (OC)', match: 'Nilai 1 alternatif terbaik yang dikorbankan' },
@@ -942,11 +821,11 @@ export const CHAPTER_MATCH_PAIRS = Object.freeze({
     { term: 'KSEI & KPEI', match: 'Lembaga penyimpanan penyelesaian & kliring penjaminan bursa' },
   ],
   'k12-1': [
-    { term: 'Akun Kepala 1 (Aset)', match: 'Saldo normal Debit — Kas, Piutang, Perlengkapan, Peralatan' },
-    { term: 'Akun Kepala 2 (Liabilitas)', match: 'Saldo normal Kredit — Utang Usaha, Utang Bank' },
-    { term: 'Akun Kepala 3 (Ekuitas)', match: 'Saldo normal Kredit — Modal Pemilik (Prive di Debit)' },
-    { term: 'Akun Kepala 4 (Pendapatan)', match: 'Saldo normal Kredit — menambah ekuitas pemilik' },
-    { term: 'Akun Kepala 5 (Beban)', match: 'Saldo normal Debit — mengurangi ekuitas pemilik' },
+    { term: 'Akun Kepala 1 (Aset)', match: 'Saldo normal Debit: Kas, Piutang, Perlengkapan, Peralatan' },
+    { term: 'Akun Kepala 2 (Liabilitas)', match: 'Saldo normal Kredit: Utang Usaha, Utang Bank' },
+    { term: 'Akun Kepala 3 (Ekuitas)', match: 'Saldo normal Kredit: Modal Pemilik (Prive di Debit)' },
+    { term: 'Akun Kepala 4 (Pendapatan)', match: 'Saldo normal Kredit: menambah ekuitas pemilik' },
+    { term: 'Akun Kepala 5 (Beban)', match: 'Saldo normal Debit: mengurangi ekuitas pemilik' },
     { term: 'Prinsip Relevan & Andal', match: 'Karakteristik kualitatif informasi laporan keuangan' },
   ],
   'k12-2': [
@@ -970,7 +849,7 @@ export const CHAPTER_MATCH_PAIRS = Object.freeze({
     { term: 'AJP Penyusutan', match: 'Beban Penyusutan (D), Akumulasi Penyusutan (K)' },
     { term: 'Penyusutan Garis Lurus', match: '(Harga Perolehan − Nilai Residu) ÷ Umur Ekonomis' },
     { term: 'Beban Dibayar di Muka', match: 'Pendekatan Harta: akui bagian yang sudah dijalani' },
-    { term: 'Beban Masih Harus Dibayar', match: 'Beban Gaji (D), Utang Gaji (K) — akrual akhir periode' },
+    { term: 'Beban Masih Harus Dibayar', match: 'Beban Gaji (D), Utang Gaji (K): akrual akhir periode' },
     { term: 'Kertas Kerja 10 Kolom', match: 'NS → AJP → NSD → Laba Rugi → Neraca' },
   ],
   'k12-5': [
@@ -1024,15 +903,15 @@ export const CHAPTER_MATCH_PAIRS = Object.freeze({
 });
 
 const RAKA_CHEST_TIPS = Object.freeze([
-  'Cek kata kunci pada soal terlebih dulu—sering kali satu angka atau istilah sudah mengeliminasi 3 opsi pengecoh!',
+  'Cek kata kunci pada soal terlebih dulu: sering kali satu angka atau istilah sudah mengeliminasi 3 opsi pengecoh!',
   'Untuk soal kurva & pajak, gambar cepat arah pergeseran S atau D sebelum menghitung ekuilibrium baru.',
   'Di soal akuntansi, selalu pastikan sisi Debit = Kredit dan bedakan akun riil vs nominal.',
-  'Perhatikan apakah soal memakai PDB Riil atau Nominal—pertumbuhan ekonomi selalu diukur dari PDB Riil!',
+  'Perhatikan apakah soal memakai PDB Riil atau Nominal: pertumbuhan ekonomi selalu diukur dari PDB Riil!',
   'Untuk konversi kurs di bank, ingat sudut pandang bank: beli valas dari bank pakai Kurs Jual, jual valas ke bank pakai Kurs Beli.',
-  'Pada soal Matriks Benar/Salah, uji setiap pernyataan secara mandiri satu per satu—jangan terburu-buru!',
+  'Pada soal Matriks Benar/Salah, uji setiap pernyataan secara mandiri satu per satu: jangan terburu-buru!',
 ]);
 
-export const JUMP_TEST_CONFIG = Object.freeze({
+const JUMP_TEST_CONFIG = Object.freeze({
   stepId: 'jump_test',
   stepType: 'jump_test',
   title: 'Tes Loncat Pos',
@@ -1051,6 +930,14 @@ function normalizeGrade(grade) {
   return n === 10 || n === 12 ? n : 11;
 }
 
+function calcStarsLocal(accuracyPct) {
+  const pct = Math.max(0, Math.min(100, Math.round(Number(accuracyPct) || 0)));
+  if (pct >= STAR_THRESHOLDS[3]) return 3;
+  if (pct >= STAR_THRESHOLDS[2]) return 2;
+  if (pct >= STAR_THRESHOLDS[1]) return 1;
+  return 0;
+}
+
 function hashDeterministic(str) {
   let h = 2166136261 >>> 0;
   const s = String(str || '');
@@ -1061,41 +948,7 @@ function hashDeterministic(str) {
   return h >>> 0;
 }
 
-function getMountainMeta(mountainOrId) {
-  if (mountainOrId && typeof mountainOrId === 'object') {
-    const mid = mountainOrId.id || mountainOrId.mountainId;
-    const cfg = mid ? MOUNTAIN_TOPIC_MAP[mid] : null;
-    const fromExp = mid ? MOUNTAIN_BY_ID[mid] : null;
-    return {
-      id: mid || 'wycheproof',
-      name: mountainOrId.name || (fromExp && fromExp.name) || (mid || 'Gunung'),
-      level: Number(mountainOrId.level) || (cfg && cfg.level) || 1,
-      postCount: Math.max(3, Number(mountainOrId.postCount) || (cfg && cfg.postCount) || 3),
-      difficultyTier: Number(mountainOrId.difficultyTier) || (cfg && cfg.difficultyTier) || 1,
-      isEndless: Boolean(mountainOrId.isEndless || (cfg && cfg.isEndless)),
-      unlockAvatarRewardId: mountainOrId.unlockAvatarRewardId || (fromExp && fromExp.unlockAvatarRewardId) || null,
-      unlockAvatarRewardName: mountainOrId.unlockAvatarRewardName || (fromExp && fromExp.unlockAvatarRewardName) || null,
-    };
-  }
-  const mid = String(mountainOrId || '').trim();
-  if (MOUNTAIN_BY_ID[mid]) return MOUNTAIN_BY_ID[mid];
-  const cfg = MOUNTAIN_TOPIC_MAP[mid];
-  if (cfg) {
-    return {
-      id: cfg.mountainId,
-      name: cfg.mountainId,
-      level: cfg.level,
-      postCount: cfg.postCount,
-      difficultyTier: cfg.difficultyTier,
-      isEndless: Boolean(cfg.isEndless),
-      unlockAvatarRewardId: null,
-      unlockAvatarRewardName: null,
-    };
-  }
-  return null;
-}
-
-export function getMountainTopicConfig(mountainId, grade = 11) {
+function getMountainTopicConfig(mountainId, grade = 11) {
   const g = normalizeGrade(grade);
   const mid = String(mountainId || '').trim();
   const entry = MOUNTAIN_TOPIC_MAP[mid];
@@ -1118,7 +971,7 @@ export function getMountainTopicConfig(mountainId, grade = 11) {
   };
 }
 
-export function getRakaPoseForPos(mountainId, posIndex = 0, totalPos = null) {
+function getRakaPoseForPos(mountainId, posIndex = 0, totalPos = null) {
   const cfg = MOUNTAIN_TOPIC_MAP[String(mountainId || '').trim()];
   const pos = Math.max(0, Math.floor(Number(posIndex) || 0));
   if (cfg && cfg.rakaPose && cfg.rakaPose[pos]) {
@@ -1132,7 +985,7 @@ export function getRakaPoseForPos(mountainId, posIndex = 0, totalPos = null) {
   return 'raka-climb';
 }
 
-export function getMatchPairsForTopic(mountainId, posIndex = 1, grade = 11, pairCount = 4) {
+function getMatchPairsForTopic(mountainId, posIndex = 1, grade = 11, pairCount = 4) {
   const cfg = getMountainTopicConfig(mountainId, grade);
   const chIds = cfg && cfg.curriculumChapterIds.length
     ? cfg.curriculumChapterIds
@@ -1162,37 +1015,16 @@ export function getMatchPairsForTopic(mountainId, posIndex = 1, grade = 11, pair
   return out;
 }
 
-export function getJumpTestConfig(mountainId, targetPosIndex = 1, grade = 11) {
-  const g = normalizeGrade(grade);
-  const mid = String(mountainId || 'wycheproof').trim();
-  const cfg = getMountainTopicConfig(mid, g) || getMountainTopicConfig('wycheproof', g);
-  const pos = Math.max(1, Math.min(cfg.postCount, Math.floor(Number(targetPosIndex) || 1)));
-  return {
-    ...JUMP_TEST_CONFIG,
-    id: `pos${pos}_jump_test`,
-    mountainId: mid,
-    posIndex: pos,
-    grade: g,
-    chapterTitle: cfg.chapterTitle,
-    primaryTopics: cfg.primaryTopics.slice(),
-    fallbackTopics: cfg.fallbackTopics.slice(),
-  };
-}
-
-/**
- * Fungsi deterministik yang menghasilkan 7 langkah bertahap untuk setiap Pos:
- * 1) concept  2) practice  3) applied  4) chest  5) review  6) match  7) boss
- */
-export function getMountainPosSteps(mountainId, posIndex = 1, grade = 11) {
+function getMountainPosSteps(mountainId, posIndex = 1, grade = 11) {
   const g = normalizeGrade(grade);
   const mid = String(mountainId || 'wycheproof').trim();
   const cfg = getMountainTopicConfig(mid, g) || getMountainTopicConfig('wycheproof', g);
   const pos = Math.max(1, Math.min(cfg.postCount, Math.floor(Number(posIndex) || 1)));
   const lv = cfg.level;
-  const bossCount = lv >= 7 ? 5 : 4;
+  const bossCount = lv >= 15 ? 7 : lv >= 7 ? 6 : 5;
   const tipIndex = hashDeterministic(`${mid}:${g}:${pos}:tip`) % RAKA_CHEST_TIPS.length;
   const rakaPose = getRakaPoseForPos(mid, pos, cfg.postCount);
-  const matchPairs = getMatchPairsForTopic(mid, pos, g, lv >= 6 ? 5 : 4);
+  const matchPairs = getMatchPairsForTopic(mid, pos, g, lv >= 11 ? 5 : 4);
   const prefix = `pos${pos}`;
 
   return [
@@ -1277,10 +1109,10 @@ export function getMountainPosSteps(mountainId, posIndex = 1, grade = 11) {
       mobileIcon: 'gift-outline',
       questionCount: 0,
       usesMainBank: false,
-      xpReward: 25 + lv * 5,
+      xpReward: 25 + cfg.difficultyTier * 5,
       rakaPose,
       reward: {
-        bonusXp: 25 + lv * 5,
+        bonusXp: 25 + cfg.difficultyTier * 5,
         bonusOxygen: 1,
         rakaTip: RAKA_CHEST_TIPS[tipIndex],
       },
@@ -1334,7 +1166,7 @@ export function getMountainPosSteps(mountainId, posIndex = 1, grade = 11) {
       posIndex: pos,
       grade: g,
       title: 'Uji Puncak Pos',
-      subtitle: `${bossCount} soal HOTS penentu 1–3 ★ Pos ${pos}`,
+      subtitle: `${bossCount} soal HOTS penentu 1-3 ★ Pos ${pos}`,
       icon: 'trophy',
       mobileIcon: 'trophy-outline',
       questionCount: bossCount,
@@ -1351,7 +1183,7 @@ export function getMountainPosSteps(mountainId, posIndex = 1, grade = 11) {
   ];
 }
 
-export function getMountainAllSteps(mountainId, grade = 11) {
+function getMountainAllSteps(mountainId, grade = 11) {
   const g = normalizeGrade(grade);
   const cfg = getMountainTopicConfig(mountainId, g);
   if (!cfg) return { mountainId, grade: g, postCount: 0, totalNodes: 0, posList: [] };
@@ -1378,7 +1210,22 @@ export function getMountainAllSteps(mountainId, grade = 11) {
   };
 }
 
-/* ==================== ADAPTER PROGRES v2 (NON-DESTRUCTIVE READ-TIME) ==================== */
+function getJumpTestConfig(mountainId, targetPosIndex = 1, grade = 11) {
+  const g = normalizeGrade(grade);
+  const mid = String(mountainId || 'wycheproof').trim();
+  const cfg = getMountainTopicConfig(mid, g) || getMountainTopicConfig('wycheproof', g);
+  const pos = Math.max(1, Math.min(cfg.postCount, Math.floor(Number(targetPosIndex) || 1)));
+  return {
+    ...JUMP_TEST_CONFIG,
+    id: `pos${pos}_jump_test`,
+    mountainId: mid,
+    posIndex: pos,
+    grade: g,
+    chapterTitle: cfg.chapterTitle,
+    primaryTopics: cfg.primaryTopics.slice(),
+    fallbackTopics: cfg.fallbackTopics.slice(),
+  };
+}
 
 function sanitizeChapterNode(rawCh) {
   const src = rawCh && typeof rawCh === 'object' ? rawCh : {};
@@ -1433,13 +1280,7 @@ function extractRawEntryForMountain(progress, mountainId) {
   return {};
 }
 
-/**
- * Read-time adapter v1.5.5 -> v1.5.6:
- * - Mempertahankan seluruh field lama (`completedPos`, `posStars`, `posAccuracy`, `stars`, dll.)
- * - Jika akun lama v1.5.5 sudah punya `completedPos >= posIndex` atau `posStars[posIndex] >= 1`
- *   tetapi belum punya `chapters[posIndex]`, otomatis anggap 7 step Pos tuntas (0 reset progres).
- */
-export function normalizeMountainProgress(progress, mountain) {
+function normalizeMountainProgress(progress, mountain) {
   const mtnMeta = getMountainMeta(mountain);
   const mid = mtnMeta ? mtnMeta.id : (typeof mountain === 'string' ? mountain : null);
   const raw = extractRawEntryForMountain(progress, mid);
@@ -1449,7 +1290,7 @@ export function normalizeMountainProgress(progress, mountain) {
   const posAccuracy = raw.posAccuracy && typeof raw.posAccuracy === 'object' ? { ...raw.posAccuracy } : {};
   const rawChapters = raw.chapters && typeof raw.chapters === 'object' ? raw.chapters : {};
 
-  let maxPosDetected = mtnMeta ? mtnMeta.postCount : 3;
+  let maxPosDetected = mtnMeta ? mtnMeta.postCount : 4;
   maxPosDetected = Math.max(maxPosDetected, completedPos);
   Object.keys(posStars).forEach((k) => {
     const n = Number(k);
@@ -1507,12 +1348,7 @@ export function normalizeMountainProgress(progress, mountain) {
   };
 }
 
-/**
- * Pure reducer untuk mencatat penyelesaian 1 step (atau Tes Loncat Pos `jumpTest`),
- * sekaligus otomatis menyinkronkan field lama (`completedPos`, `posStars`, `posAccuracy`,
- * `stars`, `conqueredAt`, `rewardClaimed`, `unlockedRewards`) ketika `boss` selesai atau `jumpTest` lulus.
- */
-export function applyMountainStepCompletion(progress, params = {}, explicitMountain = null) {
+function applyMountainStepCompletion(progress, params = {}, explicitMountain = null) {
   const {
     mountainId,
     posIndex = 1,
@@ -1578,7 +1414,7 @@ export function applyMountainStepCompletion(progress, params = {}, explicitMount
     resolvedAcc = Math.round((safeScore / safeTotal) * 100);
   }
 
-  const earnedStars = calcStars(resolvedAcc);
+  const earnedStars = calcStarsLocal(resolvedAcc);
   let didPass;
   if (jumpMode) {
     didPass = resolvedAcc >= JUMP_TEST_CONFIG.passThresholdPct;
@@ -1658,7 +1494,6 @@ export function applyMountainStepCompletion(progress, params = {}, explicitMount
 
   cur.chapters[posKey] = nextCh;
 
-  /* Sinkronisasi OTOMATIS field lama saat Boss (Step 7) selesai atau JumpTest lulus */
   const triggersPosCompletion = didPass && (canonicalStep === 'boss' || jumpMode);
   if (triggersPosCompletion) {
     const posStarVal = Math.max(1, earnedStars);
@@ -1687,7 +1522,7 @@ export function applyMountainStepCompletion(progress, params = {}, explicitMount
     }
     if (allCleared) {
       const avgAcc = accSum / Math.max(1, mtn.postCount);
-      const mtnStars = Math.max(1, calcStars(avgAcc));
+      const mtnStars = Math.max(1, calcStarsLocal(avgAcc));
       cur.stars = Math.max(prevStars, mtnStars);
       if (!cur.conqueredAt) cur.conqueredAt = new Date(nextCh.updatedAt).toISOString();
       cur.rewardClaimed = true;
@@ -1709,7 +1544,7 @@ export function applyMountainStepCompletion(progress, params = {}, explicitMount
     } else if (canonicalStep === 'boss') {
       xpGain += 60 + mtn.difficultyTier * 15 + Math.max(1, earnedStars) * 20 + (conqueredNow ? 180 : 0);
     } else if (canonicalStep === 'chest') {
-      xpGain += alreadyClaimedChest ? 0 : (25 + mtn.level * 5);
+      xpGain += alreadyClaimedChest ? 0 : (25 + mtn.difficultyTier * 5);
     } else {
       const baseStepXp = canonicalStep === 'concept' ? 15 : canonicalStep === 'applied' ? 35 : canonicalStep === 'practice' ? 30 : 25;
       xpGain += alreadyDoneStep ? Math.round(baseStepXp * 0.4) : baseStepXp;
@@ -1741,7 +1576,60 @@ export function applyMountainStepCompletion(progress, params = {}, explicitMount
   };
 }
 
-export const recordMountainStepCompletion = applyMountainStepCompletion;
+function getMountainMeta(mountainOrId) {
+  if (mountainOrId && typeof mountainOrId === 'object') {
+    const mid = mountainOrId.id || mountainOrId.mountainId;
+    const cfg = mid ? MOUNTAIN_TOPIC_MAP[mid] : null;
+    return {
+      id: mid || 'wycheproof',
+      name: mountainOrId.name || (mid || 'Gunung'),
+      level: Number(mountainOrId.level) || (cfg && cfg.level) || 1,
+      postCount: Math.max(3, Number(mountainOrId.postCount) || (cfg && cfg.postCount) || 4),
+      difficultyTier: Number(mountainOrId.difficultyTier) || (cfg && cfg.difficultyTier) || 1,
+      isEndless: Boolean(mountainOrId.isEndless || (cfg && cfg.isEndless)),
+      unlockAvatarRewardId: mountainOrId.unlockAvatarRewardId || null,
+      unlockAvatarRewardName: mountainOrId.unlockAvatarRewardName || null,
+    };
+  }
+  const mid = String(mountainOrId || '').trim();
+  if (MOUNTAIN_BY_ID && MOUNTAIN_BY_ID[mid]) return MOUNTAIN_BY_ID[mid];
+  const cfg = MOUNTAIN_TOPIC_MAP[mid];
+  if (cfg) {
+    return {
+      id: cfg.mountainId,
+      name: cfg.mountainId,
+      level: cfg.level,
+      postCount: cfg.postCount,
+      difficultyTier: cfg.difficultyTier,
+      isEndless: Boolean(cfg.isEndless),
+      unlockAvatarRewardId: null,
+      unlockAvatarRewardName: null,
+    };
+  }
+  return null;
+}
+
+const recordMountainStepCompletion = applyMountainStepCompletion;
+
+export {
+  SCHEMA_VERSION,
+  BIOMES,
+  RAKA_POSES,
+  STEP_TYPES,
+  STAR_THRESHOLDS,
+  MOUNTAIN_TOPIC_MAP,
+  CHAPTER_MATCH_PAIRS,
+  JUMP_TEST_CONFIG,
+  getMountainTopicConfig,
+  getRakaPoseForPos,
+  getMatchPairsForTopic,
+  getMountainPosSteps,
+  getMountainAllSteps,
+  getJumpTestConfig,
+  normalizeMountainProgress,
+  applyMountainStepCompletion,
+  recordMountainStepCompletion,
+};
 
 export default Object.freeze({
   SCHEMA_VERSION,

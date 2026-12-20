@@ -43,3 +43,6 @@ skills-lock.json
 
 # Raw downloaded OSN source documents (PDF/archives)
 docs/osn-sources/
+
+# Raw downloaded mountain landscape sheets (source assets for cropping)
+docs/new-mountain-sheets/

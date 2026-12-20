@@ -2,6 +2,7 @@
 // Zero external translation APIs, zero async queues, zero circular dependencies.
 
 import { DICTS, SOURCE_ID } from './dictionaries.js';
+import { getClimberTitle, getClimberTitleTier } from '../utils/level-engine';
 import {
   CANONICAL_LANG_KEY,
   LEGACY_LANG_KEY,
@@ -221,8 +222,16 @@ export function localizeLeague(idOrName, code = 'id', fallback = '') {
   return translate('league.bronze', code);
 }
 
+const LEVEL_100_TIER_TO_RANK_KEY = [1, 2, 5, 4, 7, 8];
+
 export function localizeRankTitle(level, code = 'id', fallback = '') {
-  const idx = Math.max(1, Math.min(8, Math.floor((Math.max(1, Number(level) || 1) - 1) / 2) + 1));
+  const normCode = normalizeLangCode(code);
+  const lv = Math.max(1, Math.min(100, Math.floor(Number(level) || 1)));
+  if (normCode === 'id') {
+    return getClimberTitle(lv) || fallback;
+  }
+  const tier = getClimberTitleTier(lv).tier;
+  const idx = LEVEL_100_TIER_TO_RANK_KEY[Math.max(0, Math.min(5, tier - 1))] || 1;
   return translate(`rank.${idx}`, code) || fallback;
 }
 

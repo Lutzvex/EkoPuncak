@@ -1211,7 +1211,7 @@ export default function MountainScreen({
     );
   }
 
-  // VIEW 1: HALAMAN UTAMA "NAIK GUNUNG" — PETA 10 LEVEL + PASPOR PUNCAK + AUDIO
+  // VIEW 1: HALAMAN UTAMA "NAIK GUNUNG" - PETA 20 LEVEL + PASPOR PUNCAK + AUDIO
   const filteredLevels = EXPEDITION_LEVELS.map((lv) => {
     const list = MOUNTAINS.filter((m) => m.level === lv.level).filter((m) => {
       const unlocked = isMountainUnlocked(m.id, expProgress);
@@ -1242,7 +1242,7 @@ export default function MountainScreen({
           />
         }
       >
-        {/* Hero Peta Ekspedisi 10 Level + Tombol Paspor Puncak + Audio SFX/BGM */}
+        {/* Hero Peta Ekspedisi 20 Level + Tombol Paspor Puncak + Audio SFX/BGM */}
         <View style={styles.heroCard}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
             <View style={styles.heroBadgeEmerald}>
@@ -1265,7 +1265,7 @@ export default function MountainScreen({
             />
           </View>
 
-          {/* Tombol Buka Buku Paspor Puncak (X/27) */}
+          {/* Tombol Buka Buku Paspor Puncak (X/57) */}
           <TouchableOpacity
             activeOpacity={0.86}
             onPress={() => {
@@ -1347,14 +1347,14 @@ export default function MountainScreen({
           </ScrollView>
         </View>
 
-        {/* 10 Seksi Level Berurutan + Kartu Gunung Ber-layer Solid (height: 210) */}
+        {/* 20 Seksi Level Berurutan + Kartu Gunung Ber-layer Solid (height: 210) */}
         {filteredLevels.length === 0 ? (
           <AppCard padding="comfortable">
             <EmptyState
               compact
               icon="trail-sign-outline"
               title="Belum ada gunung di filter ini"
-              description="Tampilkan semua 10 level ekspedisi untuk mulai menaklukkan puncak berikutnya."
+              description="Tampilkan semua 20 level ekspedisi untuk mulai menaklukkan puncak berikutnya."
               actionLabel="Tampilkan Semua Gunung"
               onAction={() => setFilterMode('all')}
             />
@@ -1380,7 +1380,7 @@ export default function MountainScreen({
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.lvTitle, { color: lv.isSecret ? '#FFF1F2' : theme.text }]}>
-                  {getDynamicText(`mtn:lv:${lv.level}:title`, lv.title, { lang: languageCode, autoQueue: true })}
+                  {getDynamicText(`mtn:lv20:${lv.level}:title`, lv.title, { lang: languageCode, autoQueue: true })}
                 </Text>
                 <Text
                   style={[styles.lvSub, { color: lv.isSecret ? '#FECDD3' : theme.muted }]}
@@ -1543,7 +1543,7 @@ export default function MountainScreen({
         </View>
       ) : null}
 
-      {/* Buku Koleksi Paspor Puncak (X/27) */}
+      {/* Buku Koleksi Paspor Puncak (X/57) */}
       <PassportBookModal
         visible={passportBookOpen}
         progressMap={expProgress}

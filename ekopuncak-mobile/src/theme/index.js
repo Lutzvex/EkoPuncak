@@ -16,11 +16,16 @@ export {
 
 export {
   COLORS,
+  getClimberTitle,
   getLeagueForXP,
+  getLevelFromXp,
   getLevelInfo,
+  getLevelProgress,
+  getXpForLevel,
   GRADE_THEME,
   LEAGUE_TIERS,
   LEVEL_TITLES,
+  MAX_LEVEL,
   toSmartTitleCase,
   UI,
   XP_PER_LEVEL,

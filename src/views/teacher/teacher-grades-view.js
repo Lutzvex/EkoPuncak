@@ -421,7 +421,7 @@ EK.views = EK.views || {};
                                      <td class="tabular fw-7 c-muted">${idx + 1}</td>
                                      <td>
                                        <div class="fw-8 t-sm c-ink" data-no-translate="true">${u.esc(r.student.full_name)}</div>
-                                       <div class="t-xs fw-6 c-muted">${u.num(r.student.xp, 0)} XP · ${r.student.mountainsConquered}/27 Gunung</div>
+                                       <div class="t-xs fw-6 c-muted">${u.num(r.student.xp, 0)} XP · ${r.student.mountainsConquered}/${(EK.mountainsExpedition && EK.mountainsExpedition.TOTAL_MOUNTAINS) || 57} Gunung</div>
                                      </td>
                                      ${r.cells
                                        .map((c) => {

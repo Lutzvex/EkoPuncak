@@ -5,6 +5,15 @@ import {
   getTierBySeasonXp,
 } from '../core/season-engine';
 import {
+  BASE_XP_STEP,
+  CLIMBER_TITLES,
+  MAX_LEVEL,
+  getClimberTitle,
+  getLevelFromXp,
+  getLevelProgress,
+  getXpForLevel,
+} from '../utils/level-engine';
+import {
   DARK_THEME_COLORS,
   getCardShadow,
   getThemeColors,
@@ -151,35 +160,15 @@ export const GRADE_THEME = {
   },
 };
 
-export const XP_PER_LEVEL = 500;
+export const XP_PER_LEVEL = BASE_XP_STEP;
+export { MAX_LEVEL, getClimberTitle, getLevelFromXp, getLevelProgress, getXpForLevel };
 
-export const LEVEL_TITLES = [
-  'Pendaki Pemula',     // Lv 1-2
-  'Penjelajah Lereng',  // Lv 3-4
-  'Pemburu Pos',        // Lv 5-6
-  'Pendaki Tangguh',    // Lv 7-8
-  'Penakluk Tebing',    // Lv 9-10
-  'Ranger Ekonomi',     // Lv 11-12
-  'Sang Navigator',     // Lv 13-14
-  'Legenda Puncak',     // Lv 15+
-];
+export const LEVEL_TITLES = CLIMBER_TITLES;
 
 export const LEAGUE_TIERS = SEASON_LEAGUE_TIERS;
 
 export function getLevelInfo(xp = 0) {
-  const clean = Math.max(0, Number(xp) || 0);
-  const level = Math.floor(clean / XP_PER_LEVEL) + 1;
-  const into = clean % XP_PER_LEVEL;
-  const pct = Math.min(100, Math.round((into / XP_PER_LEVEL) * 100));
-  const titleIdx = Math.min(LEVEL_TITLES.length - 1, Math.floor((level - 1) / 2));
-  return {
-    level,
-    into,
-    needed: XP_PER_LEVEL,
-    toNext: XP_PER_LEVEL - into,
-    pct,
-    title: LEVEL_TITLES[titleIdx] || 'Pendaki Pemula',
-  };
+  return getLevelProgress(xp);
 }
 
 export function getLeagueForXP(xp = 0) {

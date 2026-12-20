@@ -673,6 +673,17 @@
       source_type: raw.source_type || (sourceType === 'buku_paket' ? 'textbook' : sourceType === 'arsip_internet' ? 'internet_archive' : 'ai_generated'),
       source_label: sourceLabel,
       source_url: raw.source_url || null,
+      ...(raw.translationId ? { translationId: stripRawLatex(raw.translationId) } : {}),
+      ...(raw.language ? { language: String(raw.language).trim() } : {}),
+      ...(raw.level && /^OSN-/i.test(String(raw.level))
+        ? { level: String(raw.level).trim(), osnLevel: String(raw.level).trim(), isOsnQuestion: true }
+        : raw.osnLevel
+          ? { level: String(raw.osnLevel).trim(), osnLevel: String(raw.osnLevel).trim(), isOsnQuestion: true }
+          : {}),
+      ...(raw.sourceName ? { sourceName: String(raw.sourceName).trim() } : {}),
+      ...(raw.sourceRef ? { sourceRef: String(raw.sourceRef).trim() } : {}),
+      ...(raw.year ? { year: Number(raw.year) || raw.year } : {}),
+      ...(raw.questionNumber ? { questionNumber: Number(raw.questionNumber) || raw.questionNumber } : {}),
       question_type: questionType === 'matrix_tf'
         ? 'true_false_table'
         : questionType === 'multi_select'

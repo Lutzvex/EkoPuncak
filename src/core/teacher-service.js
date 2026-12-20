@@ -1898,7 +1898,7 @@ window.EK = window.EkoPuncak;
 
     return {
       mountainsCompleted: Math.max(completedCount, Number(fallbackCount) || 0),
-      totalMountains: mountainsList.length || 27,
+      totalMountains: mountainsList.length || 57,
       totalPostsCleared: Math.max(totalPosts, Number(fallbackPosts) || 0),
       totalStars,
       highestMountainName: highestName,

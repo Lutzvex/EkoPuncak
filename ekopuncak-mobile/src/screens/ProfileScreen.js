@@ -147,7 +147,7 @@ export default function ProfileScreen({ navigation }) {
     [state, unifiedProgress, userGrade]
   );
 
-  // Real Mastery Summary metrics (27 mountains, 1.004 bank + accuracy, Speedrun/Streak)
+  // Real Mastery Summary metrics (57 mountains, 1.004 bank + accuracy, Speedrun/Streak)
   const masteryStats = useMemo(
     () => computeMasteryStats(state, unifiedProgress, userGrade),
     [state, unifiedProgress, userGrade]
@@ -494,7 +494,7 @@ export default function ProfileScreen({ navigation }) {
             <T style={[typography.bodySmall, { color: theme.textSecondary, marginTop: 4 }]}>
               {isPro
                 ? 'Akses penuh Live Voice Soluna dan pembahasan mendalam EkoTutor.'
-                : 'Materi kurikulum, Ekspedisi 27 Gunung, Bank HOTS, dan Soluna Pomodoro gratis selamanya.'}
+                : 'Materi kurikulum, Ekspedisi 57 Gunung, Bank HOTS, dan Soluna Pomodoro gratis selamanya.'}
             </T>
 
             <View style={{ marginTop: spacing.md }}>
@@ -898,7 +898,7 @@ export default function ProfileScreen({ navigation }) {
               {[
                 'Kuota Live Voice Soluna hingga 120 menit/bulan',
                 'Pembahasan HOTS & TKA Ekonomi mendalam dengan EkoTutor AI',
-                'Seluruh materi kurikulum, Ekspedisi 27 Gunung & Pomodoro tetap gratis',
+                'Seluruh materi kurikulum, Ekspedisi 57 Gunung & Pomodoro tetap gratis',
               ].map((line) => (
                 <View key={line} style={styles.proBulletRow}>
                   <Ionicons name="checkmark-circle" size={16} color={theme.forestText} />

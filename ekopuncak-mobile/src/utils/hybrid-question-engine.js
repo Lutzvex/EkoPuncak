@@ -1852,7 +1852,14 @@ export async function getExpeditionPosQuestions({
   const plan = getMixPlan(d, count);
   const seenSet = new Set(Array.isArray(seenIds) ? seenIds : []);
 
-  const localGradeSeed = OFFICIAL_ARCHIVE_SEED.filter((q) => q.grade === g);
+  const localGradeSeed = OFFICIAL_ARCHIVE_SEED.filter((q) => {
+    if (q.grade !== g) return false;
+    if (g === 12) {
+      const src = String(q.source_label || q.source_name || '');
+      if (/\bosn\b/i.test(src) || q.isOsnQuestion) return false;
+    }
+    return true;
+  });
   const cloudRows = await fetchCloudQuestions(g, d, 20);
 
   const allArchive = [];

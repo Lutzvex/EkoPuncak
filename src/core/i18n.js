@@ -383,20 +383,37 @@ window.EK = window.EkoPuncak;
     'pendaki pemula': 1,
     'penjelajah lereng': 2,
     'pemburu pos': 3,
+    'penakluk punggungan': 3,
     'pendaki tangguh': 4,
     'penakluk tebing': 5,
     'ranger ekonomi': 6,
+    'master puncak': 7,
     'sang navigator': 7,
     'legenda puncak': 8,
+    'legenda olympus': 8,
   };
 
+  const LEVEL_100_TIER_TO_RANK_KEY = [1, 2, 5, 4, 7, 8];
+
   function localizeRankTitle(levelOrTitle, fallback) {
+    const levelEngine = window.EK && window.EK.levelEngine;
+    const isNumInput = typeof levelOrTitle === 'number' || (typeof levelOrTitle === 'string' && !Number.isNaN(Number(levelOrTitle)) && levelOrTitle.trim() !== '');
+    if (currentLang === 'id') {
+      if (isNumInput && levelEngine && typeof levelEngine.getClimberTitle === 'function') {
+        return levelEngine.getClimberTitle(Number(levelOrTitle));
+      }
+      if (fallback) return fallback;
+    }
     let tierIdx = 0;
     if (typeof levelOrTitle === 'string' && Number.isNaN(Number(levelOrTitle))) {
       tierIdx = RANK_TITLE_ID_TO_IDX[levelOrTitle.trim().toLowerCase()] || 0;
     }
     if (!tierIdx) {
-      tierIdx = Math.max(1, Math.min(8, Math.floor((Math.max(1, Number(levelOrTitle) || 1) - 1) / 2) + 1));
+      const lv = Math.max(1, Math.min(100, Math.floor(Number(levelOrTitle) || 1)));
+      const climberTier = levelEngine && typeof levelEngine.getClimberTitleTier === 'function'
+        ? levelEngine.getClimberTitleTier(lv).tier
+        : (lv >= 90 ? 6 : lv >= 66 ? 5 : lv >= 46 ? 4 : lv >= 26 ? 3 : lv >= 11 ? 2 : 1);
+      tierIdx = LEVEL_100_TIER_TO_RANK_KEY[Math.max(0, Math.min(5, climberTier - 1))] || 1;
     }
     const key = `rank.${tierIdx}`;
     const val = lookupRaw(key, currentLang);

@@ -2744,17 +2744,27 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
     level(xp = S.user.xp) {
       const safeXp = Math.max(0, Number(xp) || 0);
-      const level = Math.floor(safeXp / XP_PER_LEVEL) + 1;
-      const cur = safeXp % XP_PER_LEVEL;
-      const titles = (EK.data && EK.data.levelTitles)
-        || (EK.appConfig && (EK.appConfig.LEVEL_TITLES || EK.appConfig.levelTitles))
-        || (EK.config && EK.config.levelTitles)
-        || ['Pendaki Pemula'];
-      const rawTitle = titles[Math.min(titles.length - 1, Math.floor((level - 1) / 2))];
+      if (EK.levelEngine && typeof EK.levelEngine.getLevelProgress === 'function') {
+        const info = EK.levelEngine.getLevelProgress(safeXp);
+        const locTitle = EK.i18n && EK.i18n.localizeRankTitle
+          ? EK.i18n.localizeRankTitle(info.level, info.title)
+          : info.title;
+        return { ...info, title: locTitle };
+      }
+      const level = Math.min(100, Math.floor(safeXp / XP_PER_LEVEL) + 1);
+      const cur = level >= 100 ? XP_PER_LEVEL : safeXp % XP_PER_LEVEL;
+      const rawTitle = level >= 90 ? 'Legenda Olympus' : level >= 66 ? 'Master Puncak' : level >= 46 ? 'Pendaki Tangguh' : level >= 26 ? 'Penakluk Punggungan' : level >= 11 ? 'Penjelajah Lereng' : 'Pendaki Pemula';
       const locTitle = EK.i18n && EK.i18n.localizeRankTitle ? EK.i18n.localizeRankTitle(level, rawTitle) : rawTitle;
       return {
-        level, cur, need: XP_PER_LEVEL,
-        pct: Math.round((cur / XP_PER_LEVEL) * 100),
+        level,
+        maxLevel: 100,
+        isMaxLevel: level >= 100,
+        cur,
+        into: cur,
+        need: XP_PER_LEVEL,
+        needed: XP_PER_LEVEL,
+        toNext: level >= 100 ? 0 : XP_PER_LEVEL - cur,
+        pct: level >= 100 ? 100 : Math.round((cur / XP_PER_LEVEL) * 100),
         title: locTitle,
       };
     },

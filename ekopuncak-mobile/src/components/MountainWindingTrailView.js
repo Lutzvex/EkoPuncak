@@ -30,6 +30,7 @@ import { MOUNTAIN_ICONS } from '../data/mountain-manifest';
 import { AVATAR_ASSETS } from './avatar-manifest';
 import { getRakaPathAsset } from '../data/raka-path-assets';
 import {
+  TOTAL_MOUNTAINS,
   formatElevation,
   getMountainEntry,
   isMountainUnlocked,
@@ -1273,7 +1274,7 @@ export default function MountainWindingTrailView({
                   Ganti Gunung Cepat
                 </Text>
                 <Text style={[styles.sheetSub, { color: theme.muted }]} numberOfLines={1}>
-                  27 Puncak Ekspedisi · Kelas {userGrade}
+                  {TOTAL_MOUNTAINS} Puncak Ekspedisi · Kelas {userGrade}
                 </Text>
               </View>
               <Pressable
@@ -1351,7 +1352,7 @@ export default function MountainWindingTrailView({
                 onBack?.();
               }}
               accessibilityRole="button"
-              accessibilityLabel="Kembali ke Peta 10 Level"
+              accessibilityLabel="Kembali ke Peta 20 Level"
               style={({ pressed }) => [
                 styles.sheetActionBtn,
                 {
@@ -1363,7 +1364,7 @@ export default function MountainWindingTrailView({
               ]}
             >
               <Ionicons name="map-outline" size={18} color={theme.text} />
-              <Text style={[styles.sheetActionTxt, { color: theme.text }]}>Lihat Peta 10 Level</Text>
+              <Text style={[styles.sheetActionTxt, { color: theme.text }]}>Lihat Peta 20 Level</Text>
               <Ionicons name="chevron-forward" size={16} color={theme.muted} />
             </Pressable>
           </Pressable>

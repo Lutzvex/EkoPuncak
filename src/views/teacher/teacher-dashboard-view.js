@@ -332,7 +332,7 @@ EK.views = EK.views || {};
             ts: Date.parse(st.updated_at || '') || 0,
             icon: 'mountain',
             tone: 'indigo',
-            title: `${st.full_name} — ${st.mountainsConquered}/27 Gunung Tuntas`,
+            title: `${st.full_name} - ${st.mountainsConquered}/${(EK.mountainsExpedition && EK.mountainsExpedition.TOTAL_MOUNTAINS) || 57} Gunung Tuntas`,
             meta: `${u.num(st.xp, 0)} XP · Streak ${st.streak} hari · Penguasaan ${st.masteryPct}%`,
           });
         });
@@ -553,7 +553,7 @@ EK.views = EK.views || {};
                                ${u.renderUserAvatar({ name: st.full_name, avatarInitials: st.avatar_initials, avatarUrl: st.avatar_url, avatarConfig: st.avatar_config }, 36)}
                                <div class="min-w-0 flex-1">
                                  <div class="t-sm fw-8 c-ink truncate" data-no-translate="true">${u.esc(st.full_name)}</div>
-                                 <div class="t-xs fw-7 c-muted flex items-center gap-1">${renderEmblem(st.xp)} <span>${u.num(st.xp, 0)} XP · ${st.mountainsConquered}/27 Gunung</span></div>
+                                 <div class="t-xs fw-7 c-muted flex items-center gap-1">${renderEmblem(st.xp)} <span>${u.num(st.xp, 0)} XP · ${st.mountainsConquered}/${(EK.mountainsExpedition && EK.mountainsExpedition.TOTAL_MOUNTAINS) || 57} Gunung</span></div>
                                </div>
                              </div>
                            </div>`

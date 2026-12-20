@@ -280,7 +280,7 @@ export function SummitPassportModal({
   );
 }
 
-// 3. BUKU KOLEKSI PASPOR PUNCAK (X/27 STEMPEL TERSINKRON SUPABASE)
+// 3. BUKU KOLEKSI PASPOR PUNCAK (X/57 STEMPEL TERSINKRON SUPABASE)
 export function PassportBookModal({
   visible,
   progressMap,

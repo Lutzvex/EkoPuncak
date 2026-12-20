@@ -15,7 +15,8 @@ EK.data.badges = [
   { id: 'juara-battle', name: 'Juara Battle', icon: 'swords', color: '#f43f5e', desc: 'Memenangkan Quiz Battle di Study Room.' },
 ];
 
-EK.data.levelTitles = ['Pendaki Pemula', 'Penjelajah Lereng', 'Pemburu Pos', 'Pendaki Tangguh', 'Penakluk Tebing', 'Ranger Ekonomi', 'Sang Navigator', 'Legenda Puncak'];
+EK.data.levelTitles = (EK.levelEngine && EK.levelEngine.CLIMBER_TITLES)
+  || ['Pendaki Pemula', 'Penjelajah Lereng', 'Penakluk Punggungan', 'Pendaki Tangguh', 'Master Puncak', 'Legenda Olympus'];
 
 /* Siswa lain di Liga Zamrud (diisi dinamis dari tabel `profiles` Supabase) */
 EK.data.students = [];

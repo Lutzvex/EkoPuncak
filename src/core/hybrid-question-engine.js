@@ -1914,18 +1914,26 @@ window.EK = window.EkoPuncak;
   async function getExpeditionPosQuestions({
     grade = 11,
     difficultyLevel = 1,
+    mountainId = null,
+    mountainLevel = null,
+    posIndex = 1,
+    totalPos = 4,
     count = null,
     seenIds = [],
   } = {}) {
     const g = [10, 11, 12].includes(Number(grade)) ? Number(grade) : 11;
     const d = Math.max(1, Math.min(10, Number(difficultyLevel) || 1));
+    const mLevel = Math.max(1, Math.min(21, Number(mountainLevel) || d));
     const plan = getMixPlan(d, count);
 
-    /* Prioritas utama: delegasikan ke MountainQuestionEngine (840 soal statis unik, anti-repeat ketat) */
+    /* Prioritas utama: delegasikan ke MountainQuestionEngine (komposisi 3 sumber seimbang, anti-repeat ketat) */
     if (EK.mountainQuestionEngine && typeof EK.mountainQuestionEngine.drawMountainQuestions === 'function') {
       const drawn = EK.mountainQuestionEngine.drawMountainQuestions({
         grade: g,
-        mountainLevel: d,
+        mountainId: mountainId || undefined,
+        mountainLevel: mLevel,
+        posIndex: Number(posIndex) || 1,
+        totalPos: Number(totalPos) || 4,
         count: plan.total,
         autoRecord: false,
       });
@@ -1945,7 +1953,11 @@ window.EK = window.EkoPuncak;
     const staticRaw = [
       ...OFFICIAL_ARCHIVE_SEED.filter((q) => q.grade === g),
       ...curatedGradeBank.filter((q) => q && q.questionType !== 'matrix_tf'),
-    ];
+    ].filter((q) => {
+      if (g !== 12) return true;
+      const src = String((q && (q.sourceLabel || q.source_label || q.source_name || q.source)) || '');
+      return !/\bosn\b/i.test(src) && !(q && q.isOsnQuestion);
+    });
     const staticPool = [];
     const seenRowIds = new Set();
     staticRaw.forEach((raw) => {

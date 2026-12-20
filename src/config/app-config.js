@@ -9,17 +9,16 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     VERSION: '1.5.8',
     STATE_VERSION: 'v3_clean_zero',
 
-    /* Setiap level membutuhkan 500 XP. Gelar berganti setiap 2 level. */
+    /* Engine Level Akun 1-100: Lv. 1-10 langkah 500 XP, Lv. 11-100 naik halus +50 XP/level. */
     XP_PER_LEVEL: 500,
-    levelTitles: [
-      'Pendaki Pemula',     // Lv 1–2
-      'Penjelajah Lereng',  // Lv 3–4
-      'Pemburu Pos',        // Lv 5–6
-      'Pendaki Tangguh',    // Lv 7–8
-      'Penakluk Tebing',    // Lv 9–10
-      'Ranger Ekonomi',     // Lv 11–12
-      'Sang Navigator',     // Lv 13–14
-      'Legenda Puncak',     // Lv 15+
+    MAX_LEVEL: (EK.levelEngine && EK.levelEngine.MAX_LEVEL) || 100,
+    levelTitles: (EK.levelEngine && EK.levelEngine.CLIMBER_TITLES) || [
+      'Pendaki Pemula',      // Lv 1-10
+      'Penjelajah Lereng',   // Lv 11-25
+      'Penakluk Punggungan', // Lv 26-45
+      'Pendaki Tangguh',     // Lv 46-65
+      'Master Puncak',       // Lv 66-89
+      'Legenda Olympus',     // Lv 90-100
     ],
 
     /* Hadiah XP utama */

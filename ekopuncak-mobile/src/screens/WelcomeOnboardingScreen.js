@@ -314,7 +314,7 @@ const ACCOUNT_ROLE_OPTIONS = [
     iconBg: '#DCFCE7',
     iconColor: '#059669',
     title: 'Saya Siswa SMA',
-    sub: 'Belajar Ekonomi interaktif, naik gunung 10 level, latihan Bank Soal HOTS, dan bersaing di Liga.',
+    sub: 'Belajar Ekonomi interaktif, naik gunung 20 level, latihan Bank Soal HOTS, dan bersaing di Liga.',
     tag: 'Akun Pendaki',
   },
   {

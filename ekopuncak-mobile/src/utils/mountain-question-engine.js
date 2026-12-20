@@ -1,7 +1,8 @@
-// Engine Anti-Repeat, Topic-Aware & Step-Aware Mode Naik Gunung (AsyncStorage · Mobile)
+// Anti-repeat, topic-aware, step-aware & 3-source-locked question selector for Mountain Expedition mode (Mobile)
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getCuratedQuestionsByGrade } from '../core/hots-bank-merger.js';
-import { getMountainTopicConfig } from '../data/mountain-chapter-config.js';
+import { MOUNTAIN_TOPIC_MAP, getMountainTopicConfig } from '../data/mountain-chapter-config.js';
+import { OSN_QUESTIONS } from '../data/osn-ekonomi-data.js';
 import {
   normalizeDifficultyNumber,
   deriveConceptKey,
@@ -10,6 +11,7 @@ import {
 
 export const STORAGE_PREFIX = 'ekopuncak_mountain_seen_v2_';
 export const MAX_WRONG_HISTORY = 100;
+export const SOURCE_KEYS = Object.freeze(['buku_paket', 'arsip_internet', 'adaptif_ai']);
 const MAX_HISTORY_ENTRIES = 1800;
 
 const memoryFallbackStore = new Map();
@@ -239,9 +241,9 @@ export async function recordAttemptAsync({
   const concepts = [];
 
   for (const q of questions || []) {
-    if (!q) continue;
+    if (!q || typeof q !== 'object') continue;
     if (q.id) ids.push(String(q.id));
-    const ck = q.conceptKey || deriveConceptKey(q, q.grade || 11);
+    const ck = q.conceptKey || deriveConceptKey(q, q.grade || grade || 11);
     if (ck) concepts.push(String(ck));
   }
 
@@ -292,10 +294,10 @@ export async function recordAttemptAsync({
   return history;
 }
 
-export function getTargetDifficultyProfile(mountainLevel, posIndex = 1, totalPos = 3) {
+export function getTargetDifficultyProfile(mountainLevel, posIndex = 1, totalPos = 4) {
   const lv = Math.max(1, Number(mountainLevel) || 1);
   const pos = Math.max(1, Number(posIndex) || 1);
-  const tot = Math.max(pos, Number(totalPos) || 3);
+  const tot = Math.max(pos, Number(totalPos) || 4);
   const isSummitPos = pos >= tot;
 
   if (lv <= 3) {
@@ -323,17 +325,29 @@ export function getTargetDifficultyProfile(mountainLevel, posIndex = 1, totalPos
 
   if (lv <= 6) {
     return {
-      tierName: isSummitPos ? 'Menengah (Pos Puncak)' : 'Menengah',
-      primary: isSummitPos ? [3, 4] : [3],
-      secondary: isSummitPos ? [2, 5] : [2, 4],
-      tertiary: [1, 5],
+      tierName: isSummitPos ? 'Menengah Bawah (Pos Puncak)' : 'Menengah Bawah',
+      primary: isSummitPos ? [3, 2] : [2, 3],
+      secondary: [1, 4],
+      tertiary: [5],
       preferRichVisual: true,
       preferMatrixTf: isSummitPos,
       preferApplied: false,
     };
   }
 
-  if (lv <= 9) {
+  if (lv <= 11) {
+    return {
+      tierName: isSummitPos ? 'Menengah (Pos Puncak)' : 'Menengah',
+      primary: isSummitPos ? [3, 4] : [3],
+      secondary: isSummitPos ? [2, 5] : [2, 4],
+      tertiary: [1, 5],
+      preferRichVisual: true,
+      preferMatrixTf: isSummitPos || lv >= 9,
+      preferApplied: false,
+    };
+  }
+
+  if (lv <= 16) {
     return {
       tierName: isSummitPos ? 'Lanjutan (Pos Puncak)' : 'Lanjutan',
       primary: [4, 5],
@@ -346,7 +360,7 @@ export function getTargetDifficultyProfile(mountainLevel, posIndex = 1, totalPos
   }
 
   return {
-    tierName: 'Master / HOTS TKA',
+    tierName: 'Master / HOTS TKA & OSN',
     primary: [5, 4],
     secondary: [3],
     tertiary: [2, 1],
@@ -374,7 +388,7 @@ function adjustProfileForStep(baseProfile, mountainLevel, stepType) {
   if (st === 'review') {
     return {
       tierName: 'Review & Pemantapan',
-      primary: lv <= 3 ? [1, 2] : [2, 3, 1],
+      primary: lv <= 6 ? [1, 2] : [2, 3, 1],
       secondary: [3, 4],
       tertiary: [5],
       preferRichVisual: false,
@@ -385,11 +399,11 @@ function adjustProfileForStep(baseProfile, mountainLevel, stepType) {
   if (st === 'boss' || st === 'jump_test') {
     return {
       tierName: st === 'jump_test' ? 'Tes Loncat Pos' : 'Uji Puncak Pos (HOTS)',
-      primary: lv <= 3 ? [2, 3] : lv <= 6 ? [3, 4] : [4, 5],
-      secondary: lv <= 3 ? [1, 4] : lv <= 6 ? [5, 2] : [3],
-      tertiary: lv <= 3 ? [5] : [1, 2],
+      primary: lv <= 6 ? [2, 3] : lv <= 11 ? [3, 4] : [4, 5],
+      secondary: lv <= 6 ? [1, 4] : lv <= 11 ? [5, 2] : [3],
+      tertiary: lv <= 6 ? [5] : [1, 2],
       preferRichVisual: true,
-      preferMatrixTf: lv >= 4,
+      preferMatrixTf: lv >= 6,
       preferApplied: true,
     };
   }
@@ -424,9 +438,6 @@ function shuffleCopy(list, rngFn = Math.random) {
   return arr;
 }
 
-/**
- * Acak urutan pernyataan Tabel Benar/Salah (Fisher-Yates) sekali saat soal dimuat.
- */
 export function shuffleMatrixStatements(q, seed = null) {
   if (!q || typeof q !== 'object') return q;
   const seedKey = seed !== null && seed !== undefined && String(seed).trim() ? String(seed).trim() : null;
@@ -440,13 +451,14 @@ export function shuffleMatrixStatements(q, seed = null) {
   if (cloned.length >= 3 && shuffled.every((s, i) => s.text === origTexts[i])) {
     shuffled = shuffleCopy(cloned, rng);
     if (shuffled.every((s, i) => s.text === origTexts[i])) {
-      shuffled.push(shuffled.shift());
+      const first = shuffled.shift();
+      shuffled.push(first);
     }
   }
   const rebuiltSteps = shuffled.map((st, idx) => {
     const ans = typeof st.answer === 'boolean' ? st.answer : Boolean(st.isTrue);
-    const rawExp = String(st.explanation || st.text || '').trim().replace(/^(?:Benar|Salah|Tepat)[!.:—\-\s]+/i, '');
-    return `(${idx + 1}) ${ans ? 'Benar' : 'Salah'} — ${rawExp}`;
+    const rawExp = String(st.explanation || st.text || '').trim().replace(/^(?:Benar|Salah|Tepat)[!.:-\s]+/i, '');
+    return `(${idx + 1}) ${ans ? 'Benar' : 'Salah'}: ${rawExp}`;
   });
   const rebuiltText = rebuiltSteps.join('\n');
   return {
@@ -475,6 +487,43 @@ function isAppliedQuestion(q) {
   return /\b(?:hitunglah|berapakah|rp\.?\s*\d|qd\s*=|qs\s*=|hpp|pph|ihk|pdb)\b/i.test(String(q.prompt || q.stem || ''));
 }
 
+function canonicalSourceOf(q) {
+  if (!q || typeof q !== 'object') return 'adaptif_ai';
+  if (q.sourceType === 'buku_paket' || q.sourceType === 'arsip_internet' || q.sourceType === 'adaptif_ai') {
+    return q.sourceType;
+  }
+  const st = String(q.source_type || '').trim().toLowerCase();
+  const label = String(q.sourceLabel || q.source_label || q.source_name || '').trim();
+  if (st === 'textbook' || st === 'buku_paket' || st === 'curriculum') return 'buku_paket';
+  if (st === 'internet_archive' || st === 'arsip_internet') return 'arsip_internet';
+  if (st === 'official_archive') {
+    return /buku\s+paket|modul\s+ekonomi\s+kemendikbud/i.test(label) ? 'buku_paket' : 'arsip_internet';
+  }
+  if (/kemendikbud|buku\s+paket|buku\s+ekonomi/i.test(label)) return 'buku_paket';
+  if (/tka|seleksi\s+mandiri|utbk|sbmptn|osn|simak|utul|snbt|un\s+ekonomi|arsip/i.test(label)) return 'arsip_internet';
+  return 'adaptif_ai';
+}
+
+function isOsnQuestion(q) {
+  if (!q || typeof q !== 'object') return false;
+  if (q.isOsnQuestion) return true;
+  const idStr = String(q.id || '').toLowerCase();
+  if (idStr.startsWith('osn-')) return true;
+  const lvStr = String(q.osnLevel || q.level || '').toUpperCase();
+  if (/^OSN-[KPN]\b/.test(lvStr)) return true;
+  const labelStr = `${q.sourceLabel || ''} ${q.source_label || ''} ${q.sourceName || ''} ${q.source_name || ''}`;
+  return /\bOSN(?:-[KPN])?\b/i.test(labelStr);
+}
+
+function isTkaMandiriQuestion(q) {
+  if (!q || typeof q !== 'object') return false;
+  if (isOsnQuestion(q)) return false;
+  const sc = String(q.subchapter_code || q.subchapterCode || '').toUpperCase();
+  if (sc.startsWith('UTBK.')) return true;
+  const labelStr = `${q.sourceLabel || ''} ${q.source_label || ''} ${q.source_name || ''}`;
+  return /\b(?:TKA|UTBK|SNBT|SBMPTN|SIMAK|UTUL|SELEKSI\s+MANDIRI|MANDIRI\s+PTN)\b/i.test(labelStr);
+}
+
 function visualBonusScore(q, profile) {
   let score = 0;
   const isMatrix = q.questionType === 'matrix_tf' || q.question_type === 'true_false_table';
@@ -488,8 +537,8 @@ function visualBonusScore(q, profile) {
   } else {
     if (profile.preferRichVisual && hasVisualMedia(q)) score += 3;
     if (profile.preferMatrixTf && isMatrix) score += 4;
+    if (isMulti) score += 3;
   }
-  if (q.source_type === 'textbook' || q.source_type === 'internet_archive') score += 1;
   return score;
 }
 
@@ -498,19 +547,116 @@ function getSubCodeOf(q) {
   return String(q.subchapter_code || q.subchapterCode || '').trim();
 }
 
+function getMountainPosOffset(mountainId) {
+  const mid = String(mountainId || '').trim();
+  if (!mid || !MOUNTAIN_TOPIC_MAP) return 0;
+  let offset = 0;
+  for (const [k, entry] of Object.entries(MOUNTAIN_TOPIC_MAP)) {
+    if (k === mid) return offset;
+    offset += Math.max(1, Number(entry && entry.postCount) || 4);
+  }
+  return 0;
+}
+
+export function getSourceQuotaForPos(targetCount, mountainId = 'wycheproof', posIndex = 1) {
+  const n = Math.max(1, Math.floor(Number(targetCount) || 5));
+  const ordinal = getMountainPosOffset(mountainId) + Math.max(0, Math.floor(Number(posIndex) || 1) - 1);
+  const rot = ((ordinal % 3) + 3) % 3;
+
+  if (n === 5) {
+    const presets5 = [
+      { buku_paket: 2, arsip_internet: 2, adaptif_ai: 1 },
+      { buku_paket: 2, arsip_internet: 1, adaptif_ai: 2 },
+      { buku_paket: 1, arsip_internet: 2, adaptif_ai: 2 },
+    ];
+    return { ...presets5[rot] };
+  }
+  if (n === 6) {
+    return { buku_paket: 2, arsip_internet: 2, adaptif_ai: 2 };
+  }
+  if (n === 7) {
+    const presets7 = [
+      { buku_paket: 2, arsip_internet: 2, adaptif_ai: 3 },
+      { buku_paket: 2, arsip_internet: 3, adaptif_ai: 2 },
+      { buku_paket: 3, arsip_internet: 2, adaptif_ai: 2 },
+    ];
+    return { ...presets7[rot] };
+  }
+
+  const base = Math.floor(n / 3);
+  const rem = n % 3;
+  const quota = { buku_paket: base, arsip_internet: base, adaptif_ai: base };
+  for (let i = 0; i < rem; i += 1) {
+    const key = SOURCE_KEYS[(rot + i) % 3];
+    quota[key] += 1;
+  }
+  return quota;
+}
+
+export function getLazyOsnCandidates(grade, mountainLevel) {
+  const g = Number(grade);
+  const lv = Number(mountainLevel) || 1;
+  if ((g !== 10 && g !== 11) || lv < 17) return [];
+  const rawList = Array.isArray(OSN_QUESTIONS) ? OSN_QUESTIONS : [];
+  if (!rawList.length) return [];
+
+  const preferredLevels = lv === 17
+    ? ['OSN-K']
+    : lv <= 19
+      ? ['OSN-P']
+      : ['OSN-P', 'OSN-N'];
+  const secondaryLevels = lv === 17
+    ? ['OSN-P']
+    : lv <= 19
+      ? ['OSN-K', 'OSN-N']
+      : ['OSN-K'];
+
+  const normalized = [];
+  const seen = new Set();
+  for (const raw of rawList) {
+    if (!raw || !raw.id || seen.has(raw.id)) continue;
+    const itemGrade = Number(raw.grade);
+    if (itemGrade !== 10 && itemGrade !== 11) continue;
+    seen.add(raw.id);
+    normalized.push({
+      ...raw,
+      difficulty: normalizeDifficultyNumber(raw),
+      conceptKey: raw.conceptKey || deriveConceptKey(raw, itemGrade),
+      sourceType: 'arsip_internet',
+      source_type: 'internet_archive',
+      isOsnQuestion: true,
+      osnLevel: raw.level ? String(raw.level) : undefined,
+    });
+  }
+
+  const scoreOsn = (q) => {
+    let s = 0;
+    const ql = String(q.osnLevel || q.level || '').toUpperCase();
+    if (preferredLevels.includes(ql)) s += 100;
+    else if (secondaryLevels.includes(ql)) s += 40;
+    if (Number(q.grade) === g) s += 30;
+    if (q.translationId) s += 12;
+    return s;
+  };
+
+  return normalized.sort((a, b) => scoreOsn(b) - scoreOsn(a));
+}
+
 function resolveStepDefaultCount(stepType, mountainLevel) {
+  const lv = Math.max(1, Number(mountainLevel) || 1);
   const st = String(stepType || '').trim().toLowerCase();
   if (st === 'concept' || st === 'chest' || st === 'match') return 0;
   if (st === 'practice') return 4;
   if (st === 'applied') return 3;
   if (st === 'review') return 3;
-  if (st === 'boss') return Number(mountainLevel) >= 7 ? 5 : 4;
+  if (st === 'boss') return lv >= 15 ? 7 : lv >= 7 ? 6 : 5;
   if (st === 'jump_test') return 5;
-  return 5;
+  return lv >= 15 ? 7 : lv >= 7 ? 6 : 5;
 }
 
 function toBattleQuestionShape(q) {
   const diffNum = normalizeDifficultyNumber(q);
+  const canonSrc = canonicalSourceOf(q);
   const isMatrix = q.questionType === 'matrix_tf' || q.question_type === 'true_false_table';
   const rawMultiKeys = Array.isArray(q.correctIndices)
     ? q.correctIndices
@@ -532,6 +678,8 @@ function toBattleQuestionShape(q) {
     ...q,
     difficulty: diffNum,
     difficulty_level: diffNum * 2,
+    sourceType: canonSrc,
+    source_type: q.source_type || (canonSrc === 'buku_paket' ? 'textbook' : canonSrc === 'arsip_internet' ? 'internet_archive' : 'ai_generated'),
     questionType: isMatrix ? 'matrix_tf' : isMulti ? 'multi_select' : 'pg',
     question_type: isMatrix ? 'true_false_table' : isMulti ? 'multi_select' : (q.question_type || 'mcq'),
     q: q.prompt || q.stem || q.question_text,
@@ -554,20 +702,16 @@ function toBattleQuestionShape(q) {
         : {}),
     exp: q.explanation || (Array.isArray(q.solution) ? q.solution.join('\n') : String(q.solution || '')),
     explanation: q.explanation || (Array.isArray(q.solution) ? q.solution.join('\n') : String(q.solution || '')),
-    source_label: q.sourceLabel || q.source_name || 'Bank Soal Terkurasi EkoPuncak',
+    source_label: q.sourceLabel || q.source_label || q.source_name || 'Bank Soal Terkurasi EkoPuncak',
   };
   return isMatrix ? shuffleMatrixStatements(baseShape) : baseShape;
 }
 
-/**
- * Menarik soal unik anti-berulang yang topic-aware & step-aware untuk Mode Naik Gunung.
- * 100% kompatibel mundur untuk pemanggil lama tanpa `stepId`/`stepType`.
- */
 export async function drawMountainQuestionsAsync({
   mountainId = 'default',
   mountainLevel = 1,
   posIndex = 1,
-  totalPos = 3,
+  totalPos = 4,
   grade = 11,
   count = undefined,
   stepId = null,
@@ -585,14 +729,13 @@ export async function drawMountainQuestionsAsync({
   const g = [10, 11, 12].includes(Number(grade)) ? Number(grade) : 11;
   const resolvedStepType = String(stepType || stepId || '').trim().toLowerCase() || null;
 
-  /* Step non-bank soal utama (`concept`, `chest`, `match`) tidak membebani pool soal */
   if (resolvedStepType === 'concept' || resolvedStepType === 'chest' || resolvedStepType === 'match') {
     return [];
   }
 
   const topicCfg = getMountainTopicConfig(mountainId, g);
   const effLevel = Number(mountainLevel) || (topicCfg && topicCfg.level) || 1;
-  const effTotalPos = Number(totalPos) || (topicCfg && topicCfg.postCount) || 3;
+  const effTotalPos = Number(totalPos) || (topicCfg && topicCfg.postCount) || 4;
   const defaultCount = resolveStepDefaultCount(resolvedStepType, effLevel);
   const targetCount = Math.max(1, Number(count !== undefined && count !== null ? count : defaultCount) || 5);
 
@@ -610,7 +753,6 @@ export async function drawMountainQuestionsAsync({
     lastAttemptConcepts: [],
   };
 
-  /* Blokir KERAS percobaan terakhir + soal dari step lain di dalam Pos yang sama */
   const hardBlockedIds = new Set(prevPosAttempt.lastAttemptIds || []);
   const hardBlockedConcepts = new Set(prevPosAttempt.lastAttemptConcepts || []);
 
@@ -630,7 +772,6 @@ export async function drawMountainQuestionsAsync({
     });
   }
 
-  /* Blokir global lintas pos & lintas gunung */
   const seenIds = new Set(history.seenIds || []);
   const seenConcepts = new Set(history.seenConceptKeys || []);
   if (Array.isArray(legacySeenIds)) {
@@ -645,15 +786,18 @@ export async function drawMountainQuestionsAsync({
   for (const item of rawPool) {
     if (!item || !item.id || seenPoolId.has(item.id)) continue;
     if (Number(item.grade) !== g) continue;
+    if (g === 12 && isOsnQuestion(item)) continue;
     seenPoolId.add(item.id);
     pool.push({
       ...item,
       difficulty: normalizeDifficultyNumber(item),
       conceptKey: item.conceptKey || deriveConceptKey(item, g),
+      sourceType: canonicalSourceOf(item),
     });
   }
 
-  /* Tentukan primaryTopics & fallbackTopics dari parameter atau MOUNTAIN_TOPIC_MAP */
+  const osnHighPeakPool = !Array.isArray(externalPool) ? getLazyOsnCandidates(g, effLevel) : [];
+
   const resolvedPrimary = Array.isArray(primaryTopics) && primaryTopics.length
     ? primaryTopics.map(String)
     : (topicCfg && Array.isArray(topicCfg.primaryTopics) ? topicCfg.primaryTopics : []);
@@ -682,6 +826,7 @@ export async function drawMountainQuestionsAsync({
   const picked = [];
   const batchIds = new Set();
   const batchConcepts = new Set();
+  const sourceCounts = { buku_paket: 0, arsip_internet: 0, adaptif_ai: 0 };
 
   const canPick = (q, { ignoreGlobalSeen = false, ignoreHardBlock = false, ignoreConceptBlock = false } = {}) => {
     if (!q || !q.id) return false;
@@ -698,20 +843,28 @@ export async function drawMountainQuestionsAsync({
     return true;
   };
 
-  const pickFromCandidates = (
+  const addPicked = (q) => {
+    const src = canonicalSourceOf(q);
+    batchIds.add(q.id);
+    if (q.conceptKey) batchConcepts.add(q.conceptKey);
+    picked.push(q);
+    if (sourceCounts[src] !== undefined) sourceCounts[src] += 1;
+  };
+
+  const pickFromList = (
     candidates,
-    { ignoreGlobalSeen = false, ignoreHardBlock = false, ignoreConceptBlock = false, maxToAdd = targetCount } = {}
+    maxToAdd,
+    { ignoreGlobalSeen = false, ignoreHardBlock = false, ignoreConceptBlock = false, preserveOrder = false } = {}
   ) => {
-    const randomized = shuffleCopy(candidates).sort(
-      (a, b) => visualBonusScore(b, profile) - visualBonusScore(a, profile)
-    );
+    if (maxToAdd <= 0 || picked.length >= targetCount || !candidates.length) return 0;
+    const ordered = preserveOrder
+      ? candidates.slice()
+      : shuffleCopy(candidates).sort((a, b) => visualBonusScore(b, profile) - visualBonusScore(a, profile));
     let added = 0;
-    for (const q of randomized) {
+    for (const q of ordered) {
       if (picked.length >= targetCount || added >= maxToAdd) break;
       if (!canPick(q, { ignoreGlobalSeen, ignoreHardBlock, ignoreConceptBlock })) continue;
-      batchIds.add(q.id);
-      if (q.conceptKey) batchConcepts.add(q.conceptKey);
-      picked.push(q);
+      addPicked(q);
       added += 1;
     }
     return added;
@@ -721,7 +874,6 @@ export async function drawMountainQuestionsAsync({
   const secondaryDiffSet = new Set(profile.secondary);
   const tertiaryDiffSet = new Set(profile.tertiary);
 
-  /* Khusus step `review`: tarik dulu soal yang pernah salah dijawab (prioritas gunung/topik aktif) */
   if (resolvedStepType === 'review' && Array.isArray(history.wrongQuestionIds) && history.wrongQuestionIds.length) {
     const poolById = new Map(pool.map((q) => [q.id, q]));
     const newestWrongFirst = history.wrongQuestionIds.slice().reverse();
@@ -740,9 +892,7 @@ export async function drawMountainQuestionsAsync({
       for (const q of list) {
         if (picked.length >= targetCount) break;
         if (!canPick(q, { ignoreGlobalSeen: true, ignoreHardBlock: true })) continue;
-        batchIds.add(q.id);
-        if (q.conceptKey) batchConcepts.add(q.conceptKey);
-        picked.push({ ...q, _isReviewWrongItem: true });
+        addPicked({ ...q, _isReviewWrongItem: true });
       }
     };
     takeWrongList(wrongPrimary);
@@ -750,103 +900,103 @@ export async function drawMountainQuestionsAsync({
     if (picked.length < targetCount) takeWrongList(wrongGrade);
   }
 
-  /* TIER 1: grade cocok + primaryTopics cocok + difficulty utama cocok + unseen + bukan lastAttempt */
-  if (picked.length < targetCount) {
-    const tier1Base = primaryPool.filter((q) => primaryDiffSet.has(q.difficulty));
-    if (profile.preferApplied) {
-      pickFromCandidates(tier1Base.filter(isAppliedQuestion));
-    } else {
-      if (profile.preferMatrixTf && picked.length < targetCount) {
-        pickFromCandidates(
-          tier1Base.filter((q) => q.questionType === 'matrix_tf' || q.question_type === 'true_false_table'),
-          { maxToAdd: Math.min(2, Math.max(1, Math.floor(targetCount / 3))) }
-        );
-      }
-      if (profile.preferRichVisual && picked.length < targetCount) {
-        pickFromCandidates(
-          tier1Base.filter(hasVisualMedia),
-          { maxToAdd: Math.min(2, Math.max(1, Math.floor(targetCount / 2))) }
-        );
-      }
-    }
-    if (picked.length < targetCount) {
-      pickFromCandidates(tier1Base);
-    }
-  }
-
-  /* TIER 2: grade cocok + primaryTopics cocok (longgarkan difficulty) + unseen */
-  if (picked.length < targetCount) {
-    const tier2Sec = primaryPool.filter((q) => secondaryDiffSet.has(q.difficulty));
-    const tier2Tert = primaryPool.filter((q) => tertiaryDiffSet.has(q.difficulty));
-    if (profile.preferApplied) {
-      pickFromCandidates(tier2Sec.filter(isAppliedQuestion));
-      if (picked.length < targetCount) pickFromCandidates(tier2Tert.filter(isAppliedQuestion));
-    }
-    if (picked.length < targetCount) pickFromCandidates(tier2Sec);
-    if (picked.length < targetCount) pickFromCandidates(tier2Tert);
-    if (picked.length < targetCount) pickFromCandidates(primaryPool);
-  }
-
-  /* TIER 3: grade cocok + fallbackTopics zona yang sama + unseen */
-  if (picked.length < targetCount && fallbackPool.length) {
-    const fbPrim = fallbackPool.filter((q) => primaryDiffSet.has(q.difficulty));
-    const fbSec = fallbackPool.filter((q) => secondaryDiffSet.has(q.difficulty));
-    const fbTert = fallbackPool.filter((q) => tertiaryDiffSet.has(q.difficulty));
-    if (profile.preferApplied) {
-      pickFromCandidates(fbPrim.filter(isAppliedQuestion));
-      if (picked.length < targetCount) pickFromCandidates(fbSec.filter(isAppliedQuestion));
-    }
-    if (picked.length < targetCount) pickFromCandidates(fbPrim);
-    if (picked.length < targetCount) pickFromCandidates(fbSec);
-    if (picked.length < targetCount) pickFromCandidates(fbTert);
-    if (picked.length < targetCount) pickFromCandidates(fallbackPool);
-  }
-
-  /* TIER 4: Reset riwayat TERBATAS pada primaryTopics gunung ini dulu sebelum fallback ke pool kelas umum */
+  const quota = getSourceQuotaForPos(targetCount, mountainId, posIndex);
   let historyScopedReset = false;
-  if (picked.length < targetCount && primaryPool.length) {
-    historyScopedReset = true;
-    const primaryIdSet = new Set(primaryPool.map((q) => q.id));
-    const primaryConceptSet = new Set(primaryPool.map((q) => q.conceptKey).filter(Boolean));
-    history.seenIds = (history.seenIds || []).filter((id) => !primaryIdSet.has(id));
-    history.seenConceptKeys = (history.seenConceptKeys || []).filter((ck) => !primaryConceptSet.has(ck));
 
-    pickFromCandidates(primaryPool.filter((q) => primaryDiffSet.has(q.difficulty)), { ignoreGlobalSeen: true });
-    if (picked.length < targetCount) {
-      pickFromCandidates(primaryPool.filter((q) => secondaryDiffSet.has(q.difficulty)), { ignoreGlobalSeen: true });
+  const pickForSource = (srcKey, wanted) => {
+    let need = Math.max(0, wanted - (sourceCounts[srcKey] || 0));
+    if (need <= 0 || picked.length >= targetCount) return;
+
+    const bySrc = (arr) => arr.filter((q) => canonicalSourceOf(q) === srcKey);
+    const pSrc = bySrc(primaryPool);
+    const fSrc = bySrc(fallbackPool);
+    const gSrc = bySrc(generalPool);
+
+    if (srcKey === 'arsip_internet' && effLevel >= 17) {
+      if ((g === 10 || g === 11) && osnHighPeakPool.length) {
+        const osnUnseen = pickFromList(osnHighPeakPool, need, { preserveOrder: true });
+        need -= osnUnseen;
+        if (need > 0 && osnUnseen === 0) {
+          const rotStart = ((getMountainPosOffset(mountainId) + Math.max(0, Number(posIndex) - 1)) * 2) % osnHighPeakPool.length;
+          const rotatedOsn = [...osnHighPeakPool.slice(rotStart), ...osnHighPeakPool.slice(0, rotStart)];
+          need -= pickFromList(rotatedOsn, Math.min(need, 2), { ignoreGlobalSeen: true, preserveOrder: true });
+        }
+      } else if (g === 12) {
+        const tkaPrimary = pSrc.filter(isTkaMandiriQuestion);
+        const tkaFallback = fSrc.filter(isTkaMandiriQuestion);
+        const tkaGeneral = gSrc.filter(isTkaMandiriQuestion);
+        need -= pickFromList(tkaPrimary, need);
+        if (need > 0) need -= pickFromList(tkaFallback, need);
+        if (need > 0) need -= pickFromList(tkaGeneral, need);
+        if (need > 0) need -= pickFromList(tkaPrimary, need, { ignoreGlobalSeen: true });
+        if (need > 0) need -= pickFromList(tkaGeneral, need, { ignoreGlobalSeen: true });
+      }
     }
-    if (picked.length < targetCount) {
-      pickFromCandidates(primaryPool, { ignoreGlobalSeen: true });
+
+    const tryPoolWithDifficulty = (srcPool, opts = {}) => {
+      if (need <= 0 || !srcPool.length) return;
+      const dPrim = srcPool.filter((q) => primaryDiffSet.has(q.difficulty));
+      const dSec = srcPool.filter((q) => secondaryDiffSet.has(q.difficulty));
+      const dTert = srcPool.filter((q) => tertiaryDiffSet.has(q.difficulty));
+      if (profile.preferApplied) {
+        need -= pickFromList(dPrim.filter(isAppliedQuestion), need, opts);
+        if (need > 0) need -= pickFromList(dSec.filter(isAppliedQuestion), need, opts);
+      } else {
+        if (profile.preferMatrixTf && need > 0) {
+          need -= pickFromList(
+            dPrim.filter((q) => q.questionType === 'matrix_tf' || q.question_type === 'true_false_table'),
+            Math.min(need, 1),
+            opts
+          );
+        }
+        if (profile.preferRichVisual && need > 0) {
+          need -= pickFromList(dPrim.filter(hasVisualMedia), Math.min(need, 1), opts);
+        }
+      }
+      if (need > 0) need -= pickFromList(dPrim, need, opts);
+      if (need > 0) need -= pickFromList(dSec, need, opts);
+      if (need > 0) need -= pickFromList(dTert, need, opts);
+      if (need > 0) need -= pickFromList(srcPool, need, opts);
+    };
+
+    tryPoolWithDifficulty(pSrc);
+    tryPoolWithDifficulty(fSrc);
+    tryPoolWithDifficulty(gSrc);
+
+    if (need > 0 && pSrc.length) {
+      historyScopedReset = true;
+      const pIdSet = new Set(pSrc.map((q) => q.id));
+      const pConceptSet = new Set(pSrc.map((q) => q.conceptKey).filter(Boolean));
+      history.seenIds = (history.seenIds || []).filter((id) => !pIdSet.has(id));
+      history.seenConceptKeys = (history.seenConceptKeys || []).filter((ck) => !pConceptSet.has(ck));
+      tryPoolWithDifficulty(pSrc, { ignoreGlobalSeen: true });
+      if (need > 0) tryPoolWithDifficulty(pSrc, { ignoreGlobalSeen: true, ignoreConceptBlock: true });
     }
-    if (picked.length < targetCount) {
-      pickFromCandidates(primaryPool, { ignoreGlobalSeen: true, ignoreConceptBlock: true });
+    if (need > 0 && fSrc.length) {
+      tryPoolWithDifficulty(fSrc, { ignoreGlobalSeen: true });
+      if (need > 0) tryPoolWithDifficulty(fSrc, { ignoreGlobalSeen: true, ignoreConceptBlock: true });
     }
+    if (need > 0 && gSrc.length) {
+      tryPoolWithDifficulty(gSrc, { ignoreGlobalSeen: true });
+      if (need > 0) tryPoolWithDifficulty(gSrc, { ignoreGlobalSeen: true, ignoreConceptBlock: true });
+    }
+    if (need > 0) {
+      const allSameSrc = [...pSrc, ...fSrc, ...gSrc];
+      need -= pickFromList(allSameSrc, need, { ignoreGlobalSeen: true, ignoreHardBlock: true, ignoreConceptBlock: true });
+    }
+  };
+
+  for (const srcKey of SOURCE_KEYS) {
+    pickForSource(srcKey, quota[srcKey] || 0);
   }
 
-  /* Tier 4b: Reset terbatas pada fallbackTopics zona yang sama */
-  if (picked.length < targetCount && fallbackPool.length) {
-    pickFromCandidates(fallbackPool.filter((q) => primaryDiffSet.has(q.difficulty)), { ignoreGlobalSeen: true });
-    if (picked.length < targetCount) {
-      pickFromCandidates(fallbackPool, { ignoreGlobalSeen: true });
-    }
-    if (picked.length < targetCount) {
-      pickFromCandidates(fallbackPool, { ignoreGlobalSeen: true, ignoreConceptBlock: true });
-    }
-  }
-
-  /* Tier 4c: Hanya jika primaryTopics + fallbackTopics masih kurang, fallback ke pool kelas umum */
-  if (picked.length < targetCount && generalPool.length) {
-    pickFromCandidates(generalPool.filter((q) => primaryDiffSet.has(q.difficulty)));
-    if (picked.length < targetCount) pickFromCandidates(generalPool.filter((q) => secondaryDiffSet.has(q.difficulty)));
-    if (picked.length < targetCount) pickFromCandidates(generalPool);
-    if (picked.length < targetCount) pickFromCandidates(generalPool, { ignoreGlobalSeen: true });
-  }
-
-  /* Tier 4d: Safety net terakhir (jika externalPool sangat kecil), tetap unik di dalam batch */
   if (picked.length < targetCount && pool.length) {
-    pickFromCandidates(primaryPool, { ignoreGlobalSeen: true, ignoreHardBlock: true, ignoreConceptBlock: true });
+    pickFromList(primaryPool, targetCount - picked.length, { ignoreGlobalSeen: true });
     if (picked.length < targetCount) {
-      pickFromCandidates(pool, { ignoreGlobalSeen: true, ignoreHardBlock: true, ignoreConceptBlock: true });
+      pickFromList(pool, targetCount - picked.length, { ignoreGlobalSeen: true, ignoreConceptBlock: true });
+    }
+    if (picked.length < targetCount) {
+      pickFromList(pool, targetCount - picked.length, { ignoreGlobalSeen: true, ignoreHardBlock: true, ignoreConceptBlock: true });
     }
   }
 
@@ -871,6 +1021,7 @@ export async function drawMountainQuestionsAsync({
 export default {
   STORAGE_PREFIX,
   MAX_WRONG_HISTORY,
+  SOURCE_KEYS,
   storageKeyForUser,
   makePosKey,
   getHistoryAsync,
@@ -881,6 +1032,8 @@ export default {
   clearWrongQuestionsAsync,
   getWrongQuestionIdsAsync,
   getTargetDifficultyProfile,
+  getSourceQuotaForPos,
+  getLazyOsnCandidates,
   drawMountainQuestionsAsync,
   shuffleMatrixStatements,
 };

@@ -1,5 +1,5 @@
-// MasterySummaryRow — 3-Card Real Mastery Strip for ProfileScreen.
-// Displays: (1) Gunung conquered X/27, (2) Bank Soal X/1.004 + real accuracy, (3) Fastest Speedrun / active Streak.
+// MasterySummaryRow - 3-Card Real Mastery Strip for ProfileScreen.
+// Displays: (1) Gunung conquered X/57, (2) Bank Soal X/1.004 + real accuracy, (3) Fastest Speedrun / active Streak.
 // Responsive on narrow screens (< 360dp), tabular-nums, WCAG AA verified.
 
 import React from 'react';
@@ -9,6 +9,7 @@ import { T } from '../../i18n/LiveTranslatorContext';
 import { getCardShadow, radius, spacing, typography } from '../../theme/tokens';
 import { triggerHaptic, useUiRuntime } from '../ui/uiRuntime';
 import { formatSpeedrunDuration } from './activityAggregator';
+import { TOTAL_MOUNTAINS } from '../../data/mountains-expedition';
 
 function formatNumberId(n) {
   return String(Math.max(0, Math.round(Number(n) || 0))).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
@@ -28,7 +29,7 @@ export default function MasterySummaryRow({
   const cardShadow = getCardShadow(isDark);
 
   const conquered = Math.max(0, Number(mastery?.conqueredCount) || 0);
-  const totalMtns = Math.max(1, Number(mastery?.totalMountains) || 27);
+  const totalMtns = Math.max(1, Number(mastery?.totalMountains) || TOTAL_MOUNTAINS);
   const totalStars = Math.max(0, Number(mastery?.totalMountainStars) || 0);
 
   const answered = Math.max(0, Number(mastery?.answeredCount) || 0);
@@ -61,7 +62,7 @@ export default function MasterySummaryRow({
 
   return (
     <View style={[styles.row, compact && styles.rowCompact, style]}>
-      {/* 1. Gunung: X/27 */}
+      {/* 1. Gunung: X/57 */}
       <Pressable
         onPress={() => {
           triggerHaptic('selection');

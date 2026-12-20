@@ -585,7 +585,7 @@ export default function StatsHud({
           aria-label={
             mobileExpanded ? "Tutup ringkasan 6 stat" : "Buka ringkasan 6 stat"
           }
-          className="pointer-events-auto flex cursor-pointer items-center gap-1.5 rounded-full border border-white/12 bg-slate-950/75 px-3 py-1.5 text-[11px] font-medium text-slate-100 shadow-xl backdrop-blur-xl transition hover:border-white/25"
+          className="pointer-events-auto flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-full border border-white/12 bg-slate-950/75 px-3 py-1.5 text-[11px] font-medium text-slate-100 shadow-xl backdrop-blur-xl transition hover:border-white/25 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
         >
           <span
             className={`h-2 w-2 rounded-full ${liveStatus.dotClass} ${

@@ -314,7 +314,10 @@ function countMountainsConquered(expProg) {
   let count = 0;
   Object.entries(bag).forEach(([k, m]) => {
     if (k === 'unlockedRewards' || k === 'seenStories' || !m || typeof m !== 'object') return;
-    if (Number(m.stars) >= 1 || Number(m.completedPos) >= 3) count += 1;
+    const meta = MOUNTAIN_BY_ID[String(k || '').toLowerCase().trim()] || null;
+    const reqPos = meta && Number(meta.postCount) > 0 ? Number(meta.postCount) : 3;
+    const pos = Array.isArray(m.completedPos) ? m.completedPos.length : Number(m.completedPos) || 0;
+    if (Number(m.stars) >= 1 || Boolean(m.conqueredAt) || pos >= reqPos) count += 1;
   });
   return count;
 }
@@ -940,7 +943,7 @@ export function summarizeStudentMountainsMobile(expProg, fallbackCount = 0, fall
 
   return {
     mountainsCompleted: Math.max(completedCount, Number(fallbackCount) || 0),
-    totalMountains: MOUNTAINS.length || 27,
+    totalMountains: MOUNTAINS.length || 57,
     totalPostsCleared: Math.max(totalPosts, Number(fallbackPosts) || 0),
     totalStars,
     highestMountainName: highestName,

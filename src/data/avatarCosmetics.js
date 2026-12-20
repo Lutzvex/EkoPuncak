@@ -382,14 +382,17 @@ window.EK = window.EkoPuncak;
     let bestSessionPct = 0;
 
     if (mtnBag && typeof mtnBag === 'object') {
+      const byId = (EK.mountainsExpedition && EK.mountainsExpedition.MOUNTAIN_BY_ID) || {};
       Object.entries(mtnBag).forEach(([k, m]) => {
         if (k === 'unlockedRewards' || k === 'seenStories' || k === 'mountains' || !m || typeof m !== 'object') return;
         const stars = Number(m.stars) || 0;
         const pos = Array.isArray(m.completedPos) ? m.completedPos.length : Number(m.completedPos) || 0;
-        const isConquered = stars >= 1 || Boolean(m.conqueredAt) || pos >= 3;
+        const normKey = String(k || '').toLowerCase().trim();
+        const meta = byId[normKey] || null;
+        const reqPos = meta && Number(meta.postCount) > 0 ? Number(meta.postCount) : 3;
+        const isConquered = stars >= 1 || Boolean(m.conqueredAt) || pos >= reqPos;
         if (isConquered) {
           conqueredMountains += 1;
-          const normKey = String(k || '').toLowerCase().trim();
           if (normKey === 'everest') conqueredEverest = true;
           if (normKey === 'olympus_mons') conqueredOlympus = true;
         }

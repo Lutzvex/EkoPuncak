@@ -35,6 +35,7 @@ import {
   fetchActiveSessionsForClasses,
   subscribeClassesLiveOverview,
 } from '../../utils/class-live-service';
+import { TOTAL_MOUNTAINS } from '../../data/mountains-expedition';
 
 export default function TeacherClassesScreen({ route }) {
   const { state } = useSyncState();
@@ -439,7 +440,7 @@ export default function TeacherClassesScreen({ route }) {
                             animate={false}
                           />
                           <Text style={[styles.stuMeta, { color: theme.muted }]} numberOfLines={1}>
-                            {st.xp} XP · {st.mountainsConquered}/27 Gunung · 🔥 {st.streak} hr
+                            {st.xp} XP · {st.mountainsConquered}/{TOTAL_MOUNTAINS} Gunung · 🔥 {st.streak} hr
                           </Text>
                         </View>
                       </View>
@@ -541,7 +542,7 @@ export default function TeacherClassesScreen({ route }) {
                 <View style={[styles.miniStat, { backgroundColor: theme.bgSoft }]}>
                   <Text style={[styles.miniStatLbl, { color: theme.muted }]}>Gunung</Text>
                   <Text style={[styles.miniStatVal, { color: theme.text }]}>
-                    {detailStudent.mountainsConquered}/27
+                    {detailStudent.mountainsConquered}/{TOTAL_MOUNTAINS}
                   </Text>
                 </View>
                 <View style={[styles.miniStat, { backgroundColor: theme.bgSoft }]}>

@@ -253,15 +253,21 @@ EK.views = EK.views || {};
         : `${Number(meters || 0).toLocaleString('id-ID')} ${unit || 'mdpl'}`;
     const locLvTitle = (lv) => {
       if (!lv) return '';
-      const k = `mtn.lv.${lv.level}.title`;
+      const lang = getCurLang();
+      if (lang === 'id') return lv.title;
+      const k = `mtn.lv20.${lv.level}.title`;
       const v = t(k);
-      return v && v !== k ? v : lv.title;
+      if (v && v !== k) return v;
+      return lc(lv.title, `mtn:lv20:${lv.level}:title`);
     };
     const locLvSub = (lv) => {
       if (!lv) return '';
-      const k = `mtn.lv.${lv.level}.sub`;
+      const lang = getCurLang();
+      if (lang === 'id') return lv.subtitle;
+      const k = `mtn.lv20.${lv.level}.sub`;
       const v = t(k);
-      return v && v !== k ? v : lv.subtitle;
+      if (v && v !== k) return v;
+      return lc(lv.subtitle, `mtn:lv20:${lv.level}:sub`);
     };
     const locReward = (mtnOrId, fallbackName = '') => {
       const id = typeof mtnOrId === 'object' && mtnOrId ? mtnOrId.id : String(mtnOrId || '');
@@ -695,7 +701,7 @@ EK.views = EK.views || {};
         ? Math.max(5, Number(step && step.questionCount) || 5)
         : (step && Number(step.questionCount) > 0 ? Number(step.questionCount) : exp.getQuestionsCountForMountain(mountain));
       const seenIds = typeof store.getSeenQuestionIds === 'function' ? store.getSeenQuestionIds() : [];
-      const baseMaxOxygen = stories ? stories.maxOxygenForLevel(mountain.level) : (mountain.level <= 4 ? 4 : mountain.level <= 7 ? 3 : 2);
+      const baseMaxOxygen = stories ? stories.maxOxygenForLevel(mountain.level) : (mountain.level <= 8 ? 4 : mountain.level <= 15 ? 3 : 2);
       const usedChestBonusO2 = extraOxygenBonus > 0 ? 1 : 0;
       if (usedChestBonusO2 > 0) extraOxygenBonus = Math.max(0, extraOxygenBonus - 1);
       const maxOxygen = baseMaxOxygen + usedChestBonusO2;
@@ -1420,7 +1426,7 @@ EK.views = EK.views || {};
       try {
         if (qEngine && typeof qEngine.drawMountainQuestions === 'function') {
           const totalPosForMtn =
-            Number(mountain.totalPos || mountain.posCount || (Array.isArray(mountain.posNodes) ? mountain.posNodes.length : 0)) || 3;
+            Number(mountain.postCount || mountain.totalPos || mountain.posCount || (Array.isArray(mountain.posNodes) ? mountain.posNodes.length : 0)) || 4;
           questions = qEngine.drawMountainQuestions({
             mountainId: mountain.id,
             mountainLevel: mountain.level,
@@ -1437,6 +1443,10 @@ EK.views = EK.views || {};
           const extra = await hybrid.getExpeditionPosQuestions({
             grade,
             difficultyLevel: mountain.difficultyTier,
+            mountainId: mountain.id,
+            mountainLevel: mountain.level,
+            posIndex,
+            totalPos: Number(mountain.postCount || mountain.totalPos || 4),
             count: qCount - (questions ? questions.length : 0),
             seenIds: [...seenIds, ...(questions || []).map((x) => x.id)],
             allowAi: true,
@@ -1999,15 +2009,25 @@ EK.views = EK.views || {};
     const BLOOM_KEY_BY_LEVEL = {
       1: 'mtn.bloomC1C2',
       2: 'mtn.bloomC2',
-      3: 'mtn.bloomC2C3',
-      4: 'mtn.bloomC3',
-      5: 'mtn.bloomC3C4',
-      6: 'mtn.bloomC4',
-      7: 'mtn.bloomC4Deep',
-      8: 'mtn.bloomC4C5',
-      9: 'mtn.bloomC5',
-      10: 'mtn.bloomC5C6',
-      11: 'mtn.bloomEndless',
+      3: 'mtn.bloomC2',
+      4: 'mtn.bloomC2C3',
+      5: 'mtn.bloomC2C3',
+      6: 'mtn.bloomC3',
+      7: 'mtn.bloomC3',
+      8: 'mtn.bloomC3',
+      9: 'mtn.bloomC3C4',
+      10: 'mtn.bloomC3C4',
+      11: 'mtn.bloomC4',
+      12: 'mtn.bloomC4',
+      13: 'mtn.bloomC4',
+      14: 'mtn.bloomC4',
+      15: 'mtn.bloomC4C5',
+      16: 'mtn.bloomC4C5',
+      17: 'mtn.bloomC5',
+      18: 'mtn.bloomC5',
+      19: 'mtn.bloomC5',
+      20: 'mtn.bloomC5C6',
+      21: 'mtn.bloomEndless',
     };
     const lcMtn = (txt, itemId) => {
       if (!txt) return '';
@@ -2019,7 +2039,7 @@ EK.views = EK.views || {};
       return EK.i18n && EK.i18n.localizeContent ? EK.i18n.localizeContent(txt, itemId, { lang }) : txt;
     };
 
-    // Expedition overview (10 mountain levels)
+    // Expedition overview (20 mountain levels + secret peak)
     const renderWorldMap = () => {
       const t = (k, p) => (EK.t ? EK.t(k, p) : k);
       const grade = getMyGrade();
@@ -2047,7 +2067,7 @@ EK.views = EK.views || {};
 
       root.innerHTML = `
         <div class="stack-4" data-mountain-world-map data-i18n-static="true">
-          <!-- Hero Ekspedisi 10 Level + Tombol Paspor Puncak + Toggle Audio SFX/BGM -->
+          <!-- Hero Ekspedisi 20 Level + Tombol Paspor Puncak + Toggle Audio SFX/BGM -->
           <section class="mtn-exp-hero">
             <div class="flex items-start justify-between flex-wrap gap-3">
               <div style="flex:1;min-width:0">
@@ -2108,7 +2128,7 @@ EK.views = EK.views || {};
             </div>
           </section>
 
-          <!-- 10 Seksi Level Berurutan + Lv.Bonus Puncak Rahasia -->
+          <!-- 20 Seksi Level Berurutan + Lv.Bonus Puncak Rahasia -->
           ${filteredLevels.length ? filteredLevels.map(({ lv, list }) => {
             const bloomKey = BLOOM_KEY_BY_LEVEL[lv.level];
             const bloomDisp = bloomKey ? t(bloomKey) : lcMtn(lv.bloomLabel, `mtn:lv:${lv.level}:bl`);
@@ -2298,7 +2318,7 @@ EK.views = EK.views || {};
           : null;
       const biome = (allStepsData && allStepsData.biome) || 'pine';
       const totalPos = mtn.postCount || (allStepsData ? allStepsData.postCount : 3);
-      const maxO2Base = stories ? stories.maxOxygenForLevel(mtn.level) : (mtn.level <= 4 ? 4 : mtn.level <= 7 ? 3 : 2);
+      const maxO2Base = stories ? stories.maxOxygenForLevel(mtn.level) : (mtn.level <= 8 ? 4 : mtn.level <= 15 ? 3 : 2);
       const chaptersMap = (normEntry && normEntry.chapters) || {};
       const iconStars = manifest.iconUrl('icon_stars3');
       const iconChest = manifest.iconUrl('icon_chest');
