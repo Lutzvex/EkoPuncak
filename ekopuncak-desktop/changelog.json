@@ -1,0 +1,66 @@
+[
+  {
+    "version": "1.6.0",
+    "date": "2026-12-27",
+    "releaseUrl": "https://github.com/Lutzvex/EkoPuncak/releases/tag/v1.6.0",
+    "actionRequired": [],
+    "new": [
+      {
+        "title": "Ringkasan Pembaruan Desktop",
+        "description": "Menampilkan catatan fitur baru, peningkatan, dan perbaikan secara otomatis setelah aplikasi diperbarui."
+      },
+      {
+        "title": "Status Paket & Kuota EkoTutor AI",
+        "description": "Pantau informasi paket belajar serta batas pemakaian harian EkoTutor AI dan Soluna 3D langsung dari Desktop."
+      }
+    ],
+    "improved": [
+      {
+        "title": "Sinkronisasi Lintas Platform",
+        "description": "Progres belajar, XP, streak harian, dan preferensi akun tersinkronisasi lebih mulus antara Desktop, Web, dan Android."
+      },
+      {
+        "title": "Integrasi EkoTutor AI & Soluna 3D",
+        "description": "Sesi suara langsung Soluna 3D, pengatur waktu Pomodoro, dan respons EkoTutor AI berjalan lebih stabil di jendela Desktop."
+      },
+      {
+        "title": "Mode Ujian Aman (Exam Guard)",
+        "description": "Penguncian layar penuh, proteksi tangkapan layar tingkat OS, dan filter pintasan keyboard semakin andal selama ujian."
+      }
+    ],
+    "fixed": [
+      {
+        "title": "Keamanan Sesi & Pembersihan Cache",
+        "description": "Pembersihan cache lama saat pergantian versi serta isolasi sesi autentikasi diperkuat agar tidak ada data tertinggal."
+      },
+      {
+        "title": "Stabilitas Navigasi & Pemulihan Halaman",
+        "description": "Menangani pengalihan login dan halaman pemulihan lebih halus tanpa memicu galat pemuatan berulang."
+      }
+    ]
+  },
+  {
+    "version": "1.5.9",
+    "date": "2026-12-20",
+    "releaseUrl": "https://github.com/Lutzvex/EkoPuncak/releases/tag/v1.5.9",
+    "actionRequired": [],
+    "new": [
+      {
+        "title": "Navigasi Cepat 20 Level & OSN Ekonomi",
+        "description": "Lompat langsung antar 20 level ekspedisi gunung dan aktifkan mode latihan OSN Ekonomi Kelas 10-11."
+      }
+    ],
+    "improved": [
+      {
+        "title": "Penyeimbangan Level 1-100 & Kasta Liga",
+        "description": "Kurva XP Level 1-100, papan peringkat kasta liga, serta tampilan Pengaturan dan EkoTutor AI diperbarui."
+      }
+    ],
+    "fixed": [
+      {
+        "title": "Isolasi Progres Ekspedisi & Keamanan Logout",
+        "description": "Memastikan progres ekspedisi terpisah bersih per akun dan seluruh sesi dibersihkan tuntas saat keluar."
+      }
+    ]
+  }
+]

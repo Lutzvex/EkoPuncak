@@ -5,8 +5,9 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { app, BrowserWindow, desktopCapturer, dialog, ipcMain, protocol, session, shell } = require('electron');
+const { app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, protocol, session, shell } = require('electron');
 const examGuardHelper = require('./exam-guard-desktop');
+const whatsNewStoreHelper = require('./whats-new-store');
 
 const APP_SCHEME = 'app';
 const APP_HOST = 'ekopuncak';
@@ -50,6 +51,32 @@ const SPLASH_PRELOAD_FILE = path.resolve(__dirname, 'splash-preload.js');
 const WELCOME_HTML_FILE = path.resolve(__dirname, 'welcome.html');
 const ONBOARDING_HTML_FILE = path.resolve(__dirname, 'onboarding.html');
 const OFFLINE_HTML_FILE = path.resolve(__dirname, 'offline.html');
+const CHANGELOG_FILE = path.resolve(__dirname, 'changelog.json');
+const WHATS_NEW_CSS_FILE = path.resolve(__dirname, 'whats-new-modal.css');
+const APP_ICON_FILE = path.resolve(__dirname, 'build', 'icon.png');
+const WHATS_NEW_CSS_ROUTE = '/__desktop/whats-new.css';
+const WHATS_NEW_ICON_ROUTE = '/__desktop/icon.png';
+const WHATS_NEW_SHOW_CHANNEL = 'ekopuncak:whats-new-show';
+const WHATS_NEW_HIDE_CHANNEL = 'ekopuncak:whats-new-hide';
+const WHATS_NEW_HOST_CSS = [
+  '#ekopuncak-whats-new-host {',
+  '  position: fixed !important;',
+  '  inset: 0 !important;',
+  '  z-index: 2147483000 !important;',
+  '  display: block !important;',
+  '  margin: 0 !important;',
+  '  padding: 0 !important;',
+  '  border: 0 !important;',
+  '  background: transparent !important;',
+  '  pointer-events: auto !important;',
+  '  -webkit-app-region: no-drag !important;',
+  '}',
+  'html.ekopuncak-whats-new-open,',
+  'html.ekopuncak-whats-new-open body {',
+  '  overflow: hidden !important;',
+  '  overscroll-behavior: none !important;',
+  '}',
+].join('\n');
 
 const MIME_TYPES = Object.freeze({
   '.html': 'text/html; charset=utf-8',
@@ -117,6 +144,9 @@ let lastRecoveryAt = 0;
 let recoveryInFlight = false;
 let unresponsiveDialogOpen = false;
 let gpuCrashCount = 0;
+let whatsNewStore = null;
+let pendingWhatsNewPayload = null;
+let whatsNewScheduleTimer = null;
 
 function appendDesktopLog(level, message, meta) {
   try {
@@ -143,8 +173,126 @@ const examGuardController = examGuardHelper.createExamGuardController({
   logFn: appendDesktopLog,
 });
 
+function isAppHtmlUrl(rawUrl) {
+  if (!isTrustedDesktopAppOrigin(rawUrl)) return false;
+  try {
+    const parsed = new URL(String(rawUrl));
+    const pathname = String(parsed.pathname || '/').toLowerCase();
+    return (
+      pathname === '/' ||
+      pathname === '/app' ||
+      pathname === '/app/' ||
+      pathname === '/app.html' ||
+      pathname === '/index.html'
+    );
+  } catch (e) {
+    return false;
+  }
+}
+
+function isTrustedMainWindowSender(event) {
+  if (!event || !event.sender || !mainWindow || mainWindow.isDestroyed()) return false;
+  if (event.sender !== mainWindow.webContents) return false;
+  let senderUrl = '';
+  try {
+    senderUrl = String(event.sender.getURL() || '');
+  } catch (e) {
+    return false;
+  }
+  if (!isTrustedDesktopAppOrigin(senderUrl)) return false;
+  const frameUrl = (event.senderFrame && event.senderFrame.url) || '';
+  if (frameUrl && !isTrustedDesktopAppOrigin(frameUrl)) return false;
+  return true;
+}
+
+function clearWhatsNewScheduleTimer() {
+  if (whatsNewScheduleTimer) {
+    clearTimeout(whatsNewScheduleTimer);
+    whatsNewScheduleTimer = null;
+  }
+}
+
+function hideWhatsNewInMainWindow(reason = 'exam_guard') {
+  clearWhatsNewScheduleTimer();
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  try {
+    mainWindow.webContents.send(WHATS_NEW_HIDE_CHANNEL, { reason: String(reason || 'exam_guard') });
+  } catch (e) {}
+}
+
+async function pushWhatsNewToMainWindow(payload) {
+  if (!payload || !mainWindow || mainWindow.isDestroyed()) return false;
+  if (examGuardController.isActive()) return false;
+  let currentUrl = '';
+  try {
+    currentUrl = String(mainWindow.webContents.getURL() || '');
+  } catch (e) {
+    return false;
+  }
+  if (!isAppHtmlUrl(currentUrl)) return false;
+
+  try {
+    await mainWindow.webContents.insertCSS(WHATS_NEW_HOST_CSS);
+  } catch (err) {
+    appendDesktopLog('WARN', 'Gagal menyuntikkan CSS host What\'s New', {
+      error: err && err.message,
+    });
+  }
+
+  if (!mainWindow || mainWindow.isDestroyed() || examGuardController.isActive()) return false;
+  try {
+    if (!isAppHtmlUrl(mainWindow.webContents.getURL())) return false;
+    mainWindow.webContents.send(WHATS_NEW_SHOW_CHANNEL, payload);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function schedulePendingWhatsNew(delayMs = 240) {
+  clearWhatsNewScheduleTimer();
+  if (!pendingWhatsNewPayload) return;
+  if (examGuardController.isActive()) return;
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  whatsNewScheduleTimer = setTimeout(() => {
+    whatsNewScheduleTimer = null;
+    if (!pendingWhatsNewPayload || examGuardController.isActive()) return;
+    pushWhatsNewToMainWindow(pendingWhatsNewPayload).catch(() => {});
+  }, Math.max(0, Number(delayMs) || 0));
+}
+
+function openWhatsNewManually() {
+  if (examGuardController.isActive()) return false;
+  if (!mainWindow || mainWindow.isDestroyed()) return false;
+  let currentUrl = '';
+  try {
+    currentUrl = String(mainWindow.webContents.getURL() || '');
+  } catch (e) {
+    return false;
+  }
+  if (!isAppHtmlUrl(currentUrl)) return false;
+  const payload =
+    pendingWhatsNewPayload || (whatsNewStore ? whatsNewStore.getManualReopenPayload() : null);
+  if (!payload) return false;
+  focusMainWindow();
+  pushWhatsNewToMainWindow(payload).catch(() => {});
+  return true;
+}
+
 function releaseExamGuard(win, reason = 'manual') {
-  return examGuardController.release(win || mainWindow, reason);
+  const res = examGuardController.release(win || mainWindow, reason);
+  const nonReshowReasons = new Set([
+    'app_quit',
+    'before_quit',
+    'window_closed',
+    'render_process_gone',
+    'recover_app',
+    'auth_navigation',
+  ]);
+  if (res && res.released && !nonReshowReasons.has(String(reason || ''))) {
+    schedulePendingWhatsNew(450);
+  }
+  return res;
 }
 
 function withTimeout(promise, ms) {
@@ -517,6 +665,7 @@ function registerExamGuardIpcHandlers() {
     const options = rawPayload && typeof rawPayload === 'object' ? rawPayload : {};
 
     if (enabled) {
+      hideWhatsNewInMainWindow('exam_guard');
       return examGuardController.enable(mainWindow, options);
     }
     return releaseExamGuard(mainWindow, 'ipc_disable');
@@ -534,6 +683,190 @@ function registerExamGuardIpcHandlers() {
     }
     return examGuardController.getStatus();
   });
+}
+
+function registerWhatsNewIpcHandlers() {
+  ipcMain.handle('ekopuncak:whats-new-get-pending', async (event) => {
+    if (!isTrustedMainWindowSender(event)) {
+      return { ok: false, payload: null, error: 'Pengirim IPC tidak diizinkan.' };
+    }
+    if (examGuardController.isActive()) {
+      return { ok: true, payload: null, suppressedByExamGuard: true };
+    }
+    let senderUrl = '';
+    try {
+      senderUrl = String(event.sender.getURL() || '');
+    } catch (e) {}
+    if (!isAppHtmlUrl(senderUrl)) {
+      return { ok: true, payload: null };
+    }
+    if (!pendingWhatsNewPayload) {
+      return { ok: true, payload: null };
+    }
+    try {
+      await mainWindow.webContents.insertCSS(WHATS_NEW_HOST_CSS);
+    } catch (e) {}
+    return { ok: true, payload: pendingWhatsNewPayload };
+  });
+
+  ipcMain.handle('ekopuncak:whats-new-dismiss', (event, rawOpts) => {
+    if (!isTrustedMainWindowSender(event)) {
+      return { ok: false, error: 'Pengirim IPC tidak diizinkan.' };
+    }
+    const reason =
+      rawOpts && typeof rawOpts === 'object' && typeof rawOpts.reason === 'string'
+        ? rawOpts.reason.slice(0, 32)
+        : 'dismiss';
+    const activePayload = pendingWhatsNewPayload;
+    pendingWhatsNewPayload = null;
+    clearWhatsNewScheduleTimer();
+    let persisted = false;
+    if (whatsNewStore && activePayload && activePayload.shouldPersistOnDismiss === true) {
+      persisted = whatsNewStore.markDismissed(activePayload);
+    }
+    appendDesktopLog('INFO', 'Modal What\'s New ditutup pengguna', {
+      reason,
+      persisted,
+      isPreview: Boolean(activePayload && activePayload.isPreview),
+    });
+    return { ok: true, persisted };
+  });
+
+  ipcMain.handle('ekopuncak:whats-new-open-release', async (event, rawUrl) => {
+    if (!isTrustedMainWindowSender(event)) {
+      return { ok: false, error: 'Pengirim IPC tidak diizinkan.' };
+    }
+    if (examGuardController.isActive()) {
+      return { ok: false, error: 'Tautan eksternal diblokir selama Mode Ujian Aman.' };
+    }
+    const candidate = String(rawUrl || '').trim();
+    if (!whatsNewStoreHelper.isAllowedReleaseUrl(candidate)) {
+      appendDesktopLog('WARN', 'Menolak URL catatan rilis tidak sah', { candidate });
+      return { ok: false, error: 'URL catatan rilis tidak diizinkan.' };
+    }
+    try {
+      await shell.openExternal(new URL(candidate).href);
+      return { ok: true };
+    } catch (err) {
+      return {
+        ok: false,
+        error: (err && err.message) || 'Gagal membuka catatan rilis di browser eksternal.',
+      };
+    }
+  });
+}
+
+function setupDesktopApplicationMenu() {
+  const isMac = process.platform === 'darwin';
+  const template = [
+    ...(isMac
+      ? [
+          {
+            label: app.name,
+            submenu: [
+              { label: 'Tentang EkoPuncak', role: 'about' },
+              { type: 'separator' },
+              { label: 'Sembunyikan EkoPuncak', role: 'hide' },
+              { label: 'Sembunyikan Lainnya', role: 'hideOthers' },
+              { label: 'Tampilkan Semua', role: 'unhide' },
+              { type: 'separator' },
+              { label: 'Keluar', role: 'quit' },
+            ],
+          },
+        ]
+      : [
+          {
+            label: 'Berkas',
+            submenu: [{ label: 'Keluar', role: 'quit' }],
+          },
+        ]),
+    {
+      label: 'Sunting',
+      submenu: [
+        { label: 'Urungkan', role: 'undo' },
+        { label: 'Ulangi', role: 'redo' },
+        { type: 'separator' },
+        { label: 'Potong', role: 'cut' },
+        { label: 'Salin', role: 'copy' },
+        { label: 'Tempel', role: 'paste' },
+        { label: 'Pilih Semua', role: 'selectAll' },
+      ],
+    },
+    {
+      label: 'Tampilan',
+      submenu: [
+        {
+          label: 'Muat Ulang',
+          accelerator: 'CmdOrCtrl+R',
+          click: () => {
+            if (examGuardController.isActive()) return;
+            if (mainWindow && !mainWindow.isDestroyed()) {
+              mainWindow.webContents.reload();
+            }
+          },
+        },
+        { type: 'separator' },
+        { label: 'Perbesar', role: 'zoomIn' },
+        { label: 'Perkecil', role: 'zoomOut' },
+        { label: 'Ukuran Asli', role: 'resetZoom' },
+        { type: 'separator' },
+        {
+          label: 'Layar Penuh',
+          accelerator: isMac ? 'Ctrl+Cmd+F' : 'F11',
+          click: () => {
+            if (examGuardController.isActive()) return;
+            if (mainWindow && !mainWindow.isDestroyed()) {
+              mainWindow.setFullScreen(!mainWindow.isFullScreen());
+            }
+          },
+        },
+        ...(!app.isPackaged
+          ? [
+              { type: 'separator' },
+              {
+                label: 'DevTools',
+                accelerator: isMac ? 'Alt+Cmd+I' : 'Ctrl+Shift+I',
+                click: () => {
+                  if (examGuardController.isActive()) return;
+                  if (mainWindow && !mainWindow.isDestroyed()) {
+                    mainWindow.webContents.toggleDevTools();
+                  }
+                },
+              },
+            ]
+          : []),
+      ],
+    },
+    {
+      label: 'Bantuan',
+      submenu: [
+        {
+          label: 'Apa yang Baru',
+          accelerator: 'CmdOrCtrl+Shift+N',
+          click: () => {
+            openWhatsNewManually();
+          },
+        },
+        {
+          label: 'Catatan Rilis di GitHub',
+          click: () => {
+            if (examGuardController.isActive()) return;
+            if (whatsNewStoreHelper.isAllowedReleaseUrl(RELEASES_URL)) {
+              shell.openExternal(RELEASES_URL).catch(() => {});
+            }
+          },
+        },
+      ],
+    },
+  ];
+
+  try {
+    Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+  } catch (err) {
+    appendDesktopLog('WARN', 'Gagal mengatur menu aplikasi desktop', {
+      error: err && err.message,
+    });
+  }
 }
 
 function tryResolveFileWithin(baseDir, relPath) {
@@ -673,6 +1006,29 @@ function registerAppProtocol() {
           'Cache-Control': 'no-store',
         },
       });
+    }
+
+    // Aset khusus Desktop terverifikasi untuk modal What's New (same-origin 'self', aman CSP)
+    if (pathnameLower === WHATS_NEW_CSS_ROUTE || pathnameLower === WHATS_NEW_ICON_ROUTE) {
+      const desktopAssetPath =
+        pathnameLower === WHATS_NEW_CSS_ROUTE ? WHATS_NEW_CSS_FILE : APP_ICON_FILE;
+      const desktopContentType =
+        pathnameLower === WHATS_NEW_CSS_ROUTE ? 'text/css; charset=utf-8' : 'image/png';
+      try {
+        const assetData = await fs.promises.readFile(desktopAssetPath);
+        return new Response(request.method === 'HEAD' ? null : assetData, {
+          status: 200,
+          headers: {
+            'Content-Type': desktopContentType,
+            'Cache-Control': 'no-store',
+          },
+        });
+      } catch (err) {
+        return new Response('Not Found', {
+          status: 404,
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+        });
+      }
     }
 
     const targetFile = resolveSafeWebDistFile(parsed.pathname);
@@ -881,6 +1237,9 @@ function createMainWindow(opts = {}) {
         win.webContents.send(AUTH_CALLBACK_IPC_CHANNEL, pendingAuthCallbackUrl);
       } catch (e) {}
     }
+    if (pendingWhatsNewPayload && isAppHtmlUrl(currentUrl) && !examGuardController.isActive()) {
+      schedulePendingWhatsNew(240);
+    }
   });
 
   // Fallback ke offline.html via protokol app:// (bukan file://) jika main frame gagal dimuat (bukan ERR_ABORTED)
@@ -972,6 +1331,7 @@ function createMainWindow(opts = {}) {
   });
 
   win.on('closed', () => {
+    clearWhatsNewScheduleTimer();
     releaseExamGuard(win, 'window_closed');
     if (showFallbackTimer) {
       clearTimeout(showFallbackTimer);
@@ -1549,6 +1909,9 @@ function startSplashAutoUpdater() {
 
     scheduleSplashTimer(() => {
       try {
+        if (whatsNewStore) {
+          whatsNewStore.recordPreUpdateVersion(app.getVersion());
+        }
         autoUpdater.quitAndInstall(true, true);
       } catch (err) {
         appendDesktopLog('ERROR', 'autoUpdater.quitAndInstall gagal', {
@@ -1752,6 +2115,29 @@ if (!gotSingleInstanceLock) {
     registerAppProtocol();
     registerAuthIpcHandlers();
     registerExamGuardIpcHandlers();
+    registerWhatsNewIpcHandlers();
+    setupDesktopApplicationMenu();
+
+    whatsNewStore = whatsNewStoreHelper.createWhatsNewStore({
+      userDataDir: app.getPath('userData'),
+      changelogPath: CHANGELOG_FILE,
+      currentVersion: app.getVersion(),
+      logFn: appendDesktopLog,
+    });
+    const previewMode = whatsNewStoreHelper.resolvePreviewMode({
+      env: process.env,
+      argv: process.argv,
+    });
+    const startupEvaluation = whatsNewStore.evaluateOnStartup({ previewMode });
+    if (startupEvaluation && startupEvaluation.shouldShow && startupEvaluation.payload) {
+      pendingWhatsNewPayload = startupEvaluation.payload;
+      appendDesktopLog('INFO', 'Modal What\'s New dijadwalkan untuk ditampilkan di app.html', {
+        reason: startupEvaluation.reason,
+        prevVersion: pendingWhatsNewPayload.prevVersion,
+        currentVersion: pendingWhatsNewPayload.currentVersion,
+      });
+    }
+
     setupYoutubeEmbedHeaders();
     setupMediaAndScreenPermissions();
     startupPrepPromise = ensureCleanCacheOnStartup().catch((err) => {
