@@ -1,7 +1,7 @@
 import './src/config/expo-runtime-shim';
 import 'react-native-gesture-handler';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, Linking, Platform, StyleSheet, Text, View } from 'react-native';
+import { AppState, BackHandler, Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { createNavigationContainerRef, DefaultTheme, NavigationContainer } from '@react-navigation/native';
@@ -604,6 +604,19 @@ function RootNavigator() {
     }
   }, [booting, hideNativeSplashOnce]);
 
+  const latestWidgetSyncRef = useRef({
+    booting: true,
+    isStudentReady: false,
+    state: null,
+    languageCode: 'id',
+  });
+  latestWidgetSyncRef.current = {
+    booting,
+    isStudentReady: Boolean(!booting && state?.user?.id && state?.user?.role !== 'teacher'),
+    state,
+    languageCode,
+  };
+
   /* Sinkronisasi live snapshot Widget Android setiap kali progres/aktivitas harian/bahasa berubah */
   useEffect(() => {
     if (booting || !state?.user?.id || state?.user?.role === 'teacher') return;
@@ -627,6 +640,23 @@ function RootNavigator() {
     state?.prefs?.freezeValidUntilWib,
     languageCode,
   ]);
+
+  /* Refresh paksa Widget Android setiap kali aplikasi kembali ke foreground (tahan pembatasan background HyperOS/MIUI) */
+  useEffect(() => {
+    if (Platform.OS !== 'android') return undefined;
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState !== 'active') return;
+      const cur = latestWidgetSyncRef.current;
+      if (!cur.isStudentReady || !cur.state) return;
+      const snap = buildWidgetSnapshotFromState(cur.state, cur.languageCode);
+      refreshAllEkoPuncakWidgets(snap).catch(() => {});
+    });
+    return () => {
+      try {
+        sub?.remove?.();
+      } catch (e) {}
+    };
+  }, []);
 
   /* Selebrasi Naik Liga otomatis saat XP menembus kasta baru */
   useEffect(() => {

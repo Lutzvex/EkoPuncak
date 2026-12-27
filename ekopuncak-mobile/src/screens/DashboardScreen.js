@@ -24,6 +24,8 @@ import useResponsive from '../hooks/useResponsive';
 import { useSyncState } from '../context/SyncStateContext';
 import { useTheme } from '../context/ThemeContext';
 import { useOnboarding } from '../context/OnboardingContext';
+import { useMonetization } from '../context/MonetizationContext';
+import { scheduleAfterInteractions } from '../utils/safeInteractions';
 import { getLeagueForXP, getSeasonTierProgress, LEAGUE_TIERS } from '../theme/colors';
 import { SEASON_CONFIG } from '../core/season-engine';
 import { getCardShadow, hitSlop, MIN_TOUCH_TARGET, radius, spacing, typography } from '../theme/tokens';
@@ -151,7 +153,8 @@ function collectWrongHotsQuestions(grade, attemptsBag = {}, limit = 5) {
           if (!entry || typeof entry !== 'object') continue;
           const isWrong =
             entry.isCorrect === false ||
-            (entry.selected !== null &&
+            (entry.isCorrect !== true &&
+              entry.selected !== null &&
               entry.selected !== undefined &&
               entry.correctIndex !== undefined &&
               Number(entry.selected) !== Number(entry.correctIndex));
@@ -159,7 +162,13 @@ function collectWrongHotsQuestions(grade, attemptsBag = {}, limit = 5) {
           const qIdx = Number(idxStr) || 1;
           const item = getMergedInstantQuestion(sc.code, qIdx);
           if (item && (item.stem || item.question_text || item.q)) {
-            out.push(item);
+            out.push({
+              ...item,
+              subchapterCode: sc.code,
+              questionIndex: qIdx,
+              _retrySubchapterCode: sc.code,
+              _retryQuestionIndex: qIdx,
+            });
             if (out.length >= limit) return out;
           }
         }
@@ -197,10 +206,12 @@ export default function DashboardScreen({ navigation }) {
     refreshOnTabFocus,
     updatePreferences,
     addXP,
+    completeHardQuestionsReview,
   } = useSyncState();
 
   const { devicePrefs, updateDevicePrefs, localizeLeague, showToast } = useTheme();
   const ob = useOnboarding();
+  const monetization = useMonetization();
   const { theme, isDark, reduceMotion } = useUiRuntime();
 
   const [refreshing, setRefreshing] = useState(false);
@@ -291,32 +302,68 @@ export default function DashboardScreen({ navigation }) {
     }, [ob, refreshNotifPermState, refreshOnTabFocus, userId])
   );
 
+  const hasExternalBlockingModal = useMemo(() => {
+    if (
+      ob?.examGuardActive ||
+      ob?.tourModalOpen ||
+      ob?.setupModalOpen ||
+      ob?.guideModalOpen ||
+      ob?.spotlightPending ||
+      monetization?.activeModal ||
+      monetization?.isAdFlowActive
+    ) {
+      return true;
+    }
+    const map = ob?.blockingModalsMap;
+    if (!map || typeof map !== 'object') return false;
+    return Object.entries(map).some(
+      ([key, active]) => key !== 'dashboard_local' && Boolean(active)
+    );
+  }, [
+    monetization?.activeModal,
+    monetization?.isAdFlowActive,
+    ob?.blockingModalsMap,
+    ob?.examGuardActive,
+    ob?.guideModalOpen,
+    ob?.setupModalOpen,
+    ob?.spotlightPending,
+    ob?.tourModalOpen,
+  ]);
+  const hasExternalBlockingModalRef = useRef(hasExternalBlockingModal);
+  hasExternalBlockingModalRef.current = hasExternalBlockingModal;
+
   useEffect(() => {
     if (
       drillModal ||
       celebration ||
+      notifModalOpen ||
       !userId ||
       !ob?.ready ||
-      ob?.tourModalOpen ||
-      ob?.setupModalOpen ||
-      ob?.spotlightPending
+      hasExternalBlockingModal
     ) {
       return undefined;
     }
     let active = true;
+    let scheduledHandle = null;
     shouldOfferReciprocityNotifPrompt(state).then((show) => {
-      if (active && show) setNotifModalOpen(true);
+      if (!active || !show || hasExternalBlockingModalRef.current) return;
+      scheduledHandle = scheduleAfterInteractions(() => {
+        if (!active || hasExternalBlockingModalRef.current) return;
+        setNotifModalOpen(true);
+      }, 450);
     });
     return () => {
       active = false;
+      try {
+        scheduledHandle?.cancel?.();
+      } catch (e) {}
     };
   }, [
     celebration,
     drillModal,
+    hasExternalBlockingModal,
+    notifModalOpen,
     ob?.ready,
-    ob?.setupModalOpen,
-    ob?.spotlightPending,
-    ob?.tourModalOpen,
     state?.counters?.xpToday,
     state?.counters?.quizDay,
     state?.user?.streak,
@@ -898,9 +945,7 @@ export default function DashboardScreen({ navigation }) {
                   numberOfLines={1}
                   style={[styles.shortcutSub, typography.tabularNums, { color: theme.muted }]}
                 >
-                  {wrongQuestionsPool.length > 0
-                    ? `${wrongQuestionsPool.length} soal keliru`
-                    : 'Latihan HOTS'}
+                  {`${wrongQuestionsPool.length} soal keliru`}
                 </T>
               </View>
             </Pressable>
@@ -1228,15 +1273,56 @@ export default function DashboardScreen({ navigation }) {
           const safeTotal = Math.max(1, Number(total) || 5);
           const safeScore = Math.max(0, Number(score) || 0);
           const comboBonus = Number(meta?.comboBonusXp) || 0;
-          const bonus = Math.max(15, safeScore * 15 + comboBonus);
-          addXP?.(bonus);
+          const earnedXp = Number.isFinite(Number(meta?.totalEarnedXp))
+            ? Math.max(0, Math.round(Number(meta.totalEarnedXp)))
+            : safeScore * 20 + comboBonus;
+
+          const outcomes = (Array.isArray(meta?.answeredItems) ? meta.answeredItems : [])
+            .map((entry) => {
+              const qObj = entry?.question;
+              const sc =
+                qObj?._retrySubchapterCode ||
+                qObj?.subchapterCode ||
+                qObj?.subchapter_code ||
+                '';
+              const qIdx = Number(
+                qObj?._retryQuestionIndex || qObj?.questionIndex || qObj?.question_index || 0
+              );
+              if (!sc || !Number.isFinite(qIdx) || qIdx <= 0) return null;
+              const picked = entry?.pickedIndex;
+              const resolvedSelected =
+                typeof picked === 'number' && Number.isFinite(picked)
+                  ? picked
+                  : Array.isArray(picked) && picked.length > 0 && Number.isFinite(Number(picked[0]))
+                    ? Number(picked[0])
+                    : 0;
+              return {
+                subchapterCode: String(sc),
+                questionIndex: qIdx,
+                selectedOption: resolvedSelected,
+                answerPayload: picked !== undefined ? picked : resolvedSelected,
+                isCorrect: Boolean(entry?.isCorrect),
+              };
+            })
+            .filter(Boolean);
+
+          if (outcomes.length > 0 && typeof completeHardQuestionsReview === 'function') {
+            completeHardQuestionsReview({
+              outcomes,
+              awardXp: earnedXp,
+              correctIds: Array.isArray(meta?.correctIds) ? meta.correctIds : [],
+            }).catch(() => {});
+          } else if (earnedXp > 0) {
+            addXP?.(earnedXp);
+          }
+
           const finishedTitle = drillModal?.title || 'Latihan Kilat';
           setDrillModal(null);
           setCelebration({
             kind: safeTotal >= 3 ? 'streak' : 'hots',
             title: `${finishedTitle} Tuntas!`,
             subtitle: `Ekonomi Kelas ${userGrade} · ${safeTotal} soal selesai`,
-            xpEarned: bonus,
+            xpEarned: earnedXp,
             correctCount: safeScore,
             totalCount: safeTotal,
             maxCombo: Number(meta?.maxCombo) || 0,
@@ -1278,7 +1364,7 @@ export default function DashboardScreen({ navigation }) {
 
       {/* Reciprocity Notification Prompt Modal */}
       <Modal
-        visible={notifModalOpen}
+        visible={Boolean(notifModalOpen && !hasExternalBlockingModal)}
         transparent
         animationType="fade"
         onRequestClose={handleSkipNotifs}

@@ -37,7 +37,10 @@ import {
   isXiaomiMiuiOrHyperOs,
   pinWidgetToHomeScreen,
 } from '../widgets/widgetNativeBridge';
-import { refreshAllEkoPuncakWidgets } from '../widgets/widgetTaskHandler';
+import {
+  refreshAllEkoPuncakWidgets,
+  schedulePostPinWidgetRefresh,
+} from '../widgets/widgetTaskHandler';
 import {
   WIDGET_PROMPT_CYCLE_VARIANTS,
   normalizeWidgetVariantKey,
@@ -413,9 +416,14 @@ async function runOneTapPinFlow({
       },
       userId
     );
+    schedulePostPinWidgetRefresh(snapshot, [0, 650, 1800]);
     if (typeof showToast === 'function') showToast(t('widget.pinSuccessToast'));
     if (typeof onPinned === 'function') onPinned();
     return res;
+  }
+
+  if (res.reason === 'xiaomi_blocked' || res.reason === 'timeout') {
+    schedulePostPinWidgetRefresh(snapshot, [500, 1800]);
   }
 
   if (res.reason === 'not_android') {
@@ -468,6 +476,7 @@ export function WidgetSettingsPanel() {
   const handleResetToLive = () => {
     if (!reduceMotion) Haptics.selectionAsync().catch(() => {});
     setPreviewOverride(null);
+    refreshAllEkoPuncakWidgets(liveSnapshot).catch(() => {});
   };
 
   const handlePin = async () => {
@@ -625,7 +634,10 @@ export function WidgetSettingsPanel() {
         visible={manualGuide.open}
         sizeKey={selectedSize}
         reason={manualGuide.reason}
-        onClose={() => setManualGuide({ open: false, reason: null })}
+        onClose={() => {
+          setManualGuide({ open: false, reason: null });
+          refreshAllEkoPuncakWidgets(liveSnapshot).catch(() => {});
+        }}
       />
     </View>
   );

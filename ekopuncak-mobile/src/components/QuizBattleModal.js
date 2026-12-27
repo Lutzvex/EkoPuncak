@@ -131,6 +131,8 @@ export default function QuizBattleModal({
   rakaDepletedSource = null,
   stepContextNote = null,
   passThresholdPct = 60,
+  xpPerCorrect = 20,
+  comboStepXp = 5,
 }) {
   const { languageCode } = useTheme();
   const { theme, reduceMotion } = useUiRuntime();
@@ -173,6 +175,9 @@ export default function QuizBattleModal({
   const answeredIdsRef = useRef([]);
   const correctIdsRef = useRef([]);
   const wrongIdsRef = useRef([]);
+  const answeredItemsRef = useRef([]);
+  const earnedXpRef = useRef(0);
+  const comboBonusXpRef = useRef(0);
   const finishCalledRef = useRef(false);
   const quizStartedAtRef = useRef(Date.now());
   const scrollRef = useRef(null);
@@ -221,6 +226,9 @@ export default function QuizBattleModal({
       durationSec,
       correctIds: correctIdsRef.current.slice(),
       wrongIds: wrongIdsRef.current.slice(),
+      answeredItems: answeredItemsRef.current.slice(),
+      totalEarnedXp: earnedXpRef.current,
+      comboBonusXp: comboBonusXpRef.current,
       ...(metaVal || {}),
     });
   };
@@ -282,6 +290,9 @@ export default function QuizBattleModal({
     answeredIdsRef.current = [];
     correctIdsRef.current = [];
     wrongIdsRef.current = [];
+    answeredItemsRef.current = [];
+    earnedXpRef.current = 0;
+    comboBonusXpRef.current = 0;
     finishCalledRef.current = false;
   }, [visible, loading, timeLimitSec, maxOxygen, questionsSignature]);
 
@@ -420,16 +431,30 @@ export default function QuizBattleModal({
     if (qIdStr && !answeredIdsRef.current.includes(qIdStr)) {
       answeredIdsRef.current = [...answeredIdsRef.current, qIdStr];
     }
+    answeredItemsRef.current = [
+      ...answeredItemsRef.current,
+      {
+        question: rawCurQ || curQ,
+        isCorrect: Boolean(isOk),
+        pickedIndex: pickedMeta,
+      },
+    ];
     if (isOk) {
       if (qIdStr && !correctIdsRef.current.includes(qIdStr)) {
         correctIdsRef.current = [...correctIdsRef.current, qIdStr];
       }
       const nextCombo = combo + 1;
-      const gainXp = 20 + (nextCombo >= 2 ? (nextCombo - 1) * 5 : 0);
+      const baseXp = Math.max(0, Math.round(Number(xpPerCorrect) || 20));
+      const stepXp = Math.max(0, Math.round(Number(comboStepXp) || 5));
+      const comboBonus = nextCombo >= 2 ? (nextCombo - 1) * stepXp : 0;
+      const gainXp = baseXp + comboBonus;
+      earnedXpRef.current += gainXp;
+      comboBonusXpRef.current += comboBonus;
       setCorrectCount((c) => c + 1);
       setCombo(nextCombo);
       setMaxCombo((prev) => Math.max(prev, nextCombo));
       setLastXpGain(gainXp);
+      setComboBonusXp(comboBonusXpRef.current);
       setWrongOopsActive(false);
       setCorrectFxKey((prev) => prev + 1);
       setCorrectFxVisible(true);
@@ -437,7 +462,6 @@ export default function QuizBattleModal({
       if (correctFxTimerRef.current) clearTimeout(correctFxTimerRef.current);
       correctFxTimerRef.current = setTimeout(() => setCorrectFxVisible(false), 760);
       if (nextCombo >= 2) {
-        setComboBonusXp((prev) => prev + (nextCombo - 1) * 10);
         triggerComboPop(comboScale, effectiveReduceMotion);
         if (sfxEnabled) playExpeditionSfx('combo');
       } else {

@@ -1,3 +1,4 @@
+'use no memo';
 // Duolingo-style Android Home Screen Widgets (Small 2x2, Medium 4x2, Large 4x4) with 17 pairs (34 assets)
 // of Raka mascot illustrations, anti-OOM res/drawable-nodpi/ loading, and WCAG AA adaptive contrast scrims.
 
@@ -234,11 +235,11 @@ export function buildMediumWidget({ snapshot = DEFAULT_WIDGET_SNAPSHOT, mood, wi
         backgroundColor: '#0F172A',
       }}
     >
-      {/* 340x192dp keeps RemoteViews bitmap memory compact even on xxhdpi/xxxhdpi devices */}
+      {/* 320x180dp keeps RemoteViews bitmap memory compact even on xxhdpi/xxxhdpi devices */}
       <ImageWidget
         image={bgImg}
-        imageWidth={340}
-        imageHeight={192}
+        imageWidth={320}
+        imageHeight={180}
         resizeMode="cover"
         radius={22}
         style={{
@@ -398,8 +399,8 @@ export function buildLargeWidget({ snapshot = DEFAULT_WIDGET_SNAPSHOT, mood, wid
         >
           <ImageWidget
             image={bgImg}
-            imageWidth={340}
-            imageHeight={192}
+            imageWidth={320}
+            imageHeight={180}
             resizeMode="cover"
             style={{
               width: 'match_parent',
@@ -648,6 +649,126 @@ export function buildLargeWidget({ snapshot = DEFAULT_WIDGET_SNAPSHOT, mood, wid
             />
           </FlexWidget>
         </FlexWidget>
+      </FlexWidget>
+    </FlexWidget>
+  );
+}
+
+// Zero-image solid fallback card so EkoPuncak widgets NEVER render as an empty transparent box
+// even if AsyncStorage or drawable artwork resolution fails under OEM restrictions.
+export function buildFallbackWidget({
+  widgetName = 'EkoPuncakMedium',
+  snapshot = DEFAULT_WIDGET_SNAPSHOT,
+  widgetLib,
+} = {}) {
+  const lib = widgetLib || loadAndroidWidgetLibrary();
+  if (!lib) return null;
+  const { FlexWidget, TextWidget } = lib;
+
+  let streakCount = 0;
+  try {
+    const clean = sanitizeWidgetSnapshot(snapshot || DEFAULT_WIDGET_SNAPSHOT);
+    streakCount = Math.max(0, Math.floor(Number(clean.storedStreakCount) || 0));
+  } catch (e) {
+    streakCount = 0;
+  }
+
+  const isSmall = String(widgetName || '').toLowerCase().includes('small');
+  const streakLabel = streakCount > 0 ? `${streakCount} hari` : 'Mulai Streak';
+  const headline = isSmall ? 'EkoPuncak' : 'Siap naik 1 pos hari ini?';
+  const subline = isSmall ? 'Ayo Belajar' : 'Buka EkoPuncak bersama Raka';
+
+  return (
+    <FlexWidget
+      clickAction="OPEN_URI"
+      clickActionData={{ uri: 'ekopuncak://mountain?autoOpen=1&source=widget_fallback' }}
+      accessibilityLabel="Buka Pos Aktif EkoPuncak"
+      style={{
+        width: 'match_parent',
+        height: 'match_parent',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+        alignItems: isSmall ? 'center' : 'flex-start',
+        borderRadius: 20,
+        backgroundColor: '#064E3B',
+        paddingHorizontal: 12,
+        paddingVertical: 12,
+      }}
+    >
+      <FlexWidget
+        style={{
+          backgroundColor: '#047857',
+          borderRadius: 999,
+          paddingHorizontal: 10,
+          paddingVertical: 4,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <TextWidget
+          text={`EkoPuncak · ${streakLabel}`}
+          maxLines={1}
+          truncate="END"
+          style={{
+            color: '#FFFFFF',
+            fontSize: 11,
+            fontWeight: 'bold',
+          }}
+        />
+      </FlexWidget>
+
+      <FlexWidget
+        style={{
+          width: 'match_parent',
+          flexDirection: 'column',
+          alignItems: isSmall ? 'center' : 'flex-start',
+          flexGap: 3,
+        }}
+      >
+        <TextWidget
+          text={headline}
+          maxLines={2}
+          truncate="END"
+          style={{
+            color: '#FFFFFF',
+            fontSize: isSmall ? 13 : 14,
+            fontWeight: 'bold',
+            textAlign: isSmall ? 'center' : 'left',
+          }}
+        />
+        <TextWidget
+          text={subline}
+          maxLines={1}
+          truncate="END"
+          style={{
+            color: '#D1FAE5',
+            fontSize: 11,
+            fontWeight: '600',
+            textAlign: isSmall ? 'center' : 'left',
+          }}
+        />
+      </FlexWidget>
+
+      <FlexWidget
+        style={{
+          backgroundColor: '#FFFFFF',
+          borderRadius: 999,
+          paddingHorizontal: 12,
+          paddingVertical: 5,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <TextWidget
+          text="Mulai Pos"
+          maxLines={1}
+          truncate="END"
+          style={{
+            color: '#064E3B',
+            fontSize: 11,
+            fontWeight: 'bold',
+          }}
+        />
       </FlexWidget>
     </FlexWidget>
   );

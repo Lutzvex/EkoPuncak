@@ -5142,6 +5142,113 @@ export function SyncStateProvider({ children }) {
     [refreshLeaderboard, updateState]
   );
 
+  const completeHardQuestionsReview = useCallback(
+    async ({ outcomes = [], awardXp = 0, correctIds = [], mode = 'review_hard' } = {}) => {
+      const uid = stateRef.current?.user?.id;
+      const nowMs = Date.now();
+      const today = todayKey();
+      const safeXp = Math.max(0, Math.round(Number(awardXp) || 0));
+      const validOutcomes = (Array.isArray(outcomes) ? outcomes : []).filter(
+        (item) => item && item.subchapterCode && Number(item.questionIndex) > 0
+      );
+      const cloudRows = [];
+
+      updateState(
+        (prev) => {
+          const nextBag = { ...(prev.questionAttempts || {}) };
+          const copiedSubs = new Set();
+
+          validOutcomes.forEach((item) => {
+            const sc = String(item.subchapterCode).trim();
+            const qIdx = Number(item.questionIndex);
+            const key = String(qIdx);
+            if (!sc || !Number.isFinite(qIdx) || qIdx <= 0) return;
+
+            if (!copiedSubs.has(sc)) {
+              nextBag[sc] = { ...(nextBag[sc] || {}) };
+              copiedSubs.add(sc);
+            }
+
+            const prevEntry = nextBag[sc][key] || null;
+            const isOk = Boolean(item.isCorrect);
+            const rawSel = item.selectedOption;
+            const resolvedSelected =
+              rawSel !== null && rawSel !== undefined && Number.isFinite(Number(rawSel))
+                ? Number(rawSel)
+                : prevEntry?.selected !== null &&
+                    prevEntry?.selected !== undefined &&
+                    Number.isFinite(Number(prevEntry.selected))
+                  ? Number(prevEntry.selected)
+                  : 0;
+            const resolvedPayload =
+              item.answerPayload !== undefined && item.answerPayload !== null
+                ? item.answerPayload
+                : resolvedSelected;
+
+            const nextEntry = {
+              selected: resolvedSelected,
+              answerPayload: resolvedPayload,
+              isCorrect: isOk,
+              flagged: Boolean(prevEntry?.flagged),
+              xpAwarded: Boolean(prevEntry?.xpAwarded || isOk),
+              mode: item.mode || mode || prevEntry?.mode || 'latihan',
+              ts: nowMs,
+            };
+            nextBag[sc][key] = nextEntry;
+
+            if (uid) {
+              cloudRows.push({
+                id: `${uid}::${sc}::${key}`,
+                user_id: uid,
+                subchapter_code: sc,
+                question_index: qIdx,
+                is_correct: nextEntry.isCorrect,
+                selected_option: nextEntry.selected,
+                flagged: nextEntry.flagged,
+                mode: nextEntry.mode,
+                attempted_at: new Date(nowMs).toISOString(),
+              });
+            }
+          });
+
+          const xpApplied = applyXpGainToState(prev, safeXp, nowMs);
+          const isSameDay = prev.counters?.day === today;
+          const baseCounters = recordXpInCounters(prev.counters, safeXp, today);
+          const solvedCount = validOutcomes.filter((o) => Boolean(o.isCorrect)).length;
+
+          const draft = {
+            ...prev,
+            questionAttempts: nextBag,
+            season: xpApplied.season,
+            user: xpApplied.user,
+            counters: {
+              ...baseCounters,
+              quizDay: (isSameDay ? Number(prev.counters?.quizDay) || 0 : 0) + 1,
+              hotsCorrectDay:
+                (isSameDay ? Number(prev.counters?.hotsCorrectDay) || 0 : 0) + solvedCount,
+            },
+          };
+          return finalizeProgressDraft(draft, { recordActivity: true });
+        },
+        { immediateCloud: true }
+      );
+
+      if (uid && Array.isArray(correctIds) && correctIds.length > 0) {
+        clearWrongQuestionsAsync({ userId: uid, questionIds: correctIds }).catch(() => {});
+      }
+
+      if (uid && cloudRows.length > 0) {
+        try {
+          await supabase.from(TABLES.userQuestionAttempts).upsert(cloudRows, { onConflict: 'id' });
+        } catch (e) {}
+      }
+
+      refreshLeaderboard();
+      return { ok: true, xpAwarded: safeXp, updatedCount: validOutcomes.length };
+    },
+    [refreshLeaderboard, updateState]
+  );
+
   const toggleQuestionFlag = useCallback(
     async (subchapterCode, questionIndex) => {
       const uid = stateRef.current?.user?.id;
@@ -6558,6 +6665,7 @@ export function SyncStateProvider({ children }) {
     recordChallengeRun,
     chapterProgress,
     recordQuestionAttempt,
+    completeHardQuestionsReview,
     toggleQuestionFlag,
     commitExamBatch,
     completeSubchapterSession,

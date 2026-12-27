@@ -98,7 +98,8 @@
         "expo-build-properties",
         {
           "android": {
-            "minSdkVersion": 24
+            "minSdkVersion": 24,
+            "extraProguardRules": "-keep class com.reactnativeandroidwidget.** { *; }\n-keep class com.ekopuncak.app.widget.** { *; }\n-keep class * extends android.appwidget.AppWidgetProvider { *; }\n-keep class * extends com.reactnativeandroidwidget.RNWidgetProvider { *; }\n-keep class * extends com.reactnativeandroidwidget.oss.HeadlessJsTaskWorker { *; }"
           }
         }
       ],
@@ -150,6 +151,7 @@
           ]
         }
       ],
+      "./plugins/with-widget-nodpi-assets",
       [
         "react-native-android-widget",
         {
@@ -193,7 +195,6 @@
           ]
         }
       ],
-      "./plugins/with-widget-nodpi-assets",
       "expo-sharing",
       "expo-status-bar",
       [

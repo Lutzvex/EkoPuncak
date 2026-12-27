@@ -146,14 +146,27 @@ export default function StreakCelebrationHost({
     }
   }, [examGuardActive, modalVisible]);
 
-  // Register streak modal (and its 350ms open window) in global blocking map so no other modal races it
+  // Reserve the streak celebration slot while hydrating an active streak today so
+  // lower-priority dialogs (e.g. study reminder prompt) wait until celebration resolves.
+  const isHydratingTodayStreak = Boolean(
+    isLoggedIn &&
+      !hasHydratedStorage &&
+      streakCount > 0 &&
+      lastActiveDateWib === todayWib &&
+      !examGuardActive
+  );
+
+  // Register streak modal (and its hydration/open window) in global blocking map so no other modal races it
   const setBlockingModal = ob?.setBlockingModal;
   useEffect(() => {
-    setBlockingModal?.('streak_celebration', Boolean(modalVisible || pendingTimerActive));
+    setBlockingModal?.(
+      'streak_celebration',
+      Boolean(modalVisible || pendingTimerActive || isHydratingTodayStreak)
+    );
     return () => {
       setBlockingModal?.('streak_celebration', false);
     };
-  }, [modalVisible, pendingTimerActive, setBlockingModal]);
+  }, [modalVisible, pendingTimerActive, isHydratingTodayStreak, setBlockingModal]);
 
   const gateSnapshot = {
     uid,
