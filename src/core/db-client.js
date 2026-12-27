@@ -35,7 +35,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     tablesReady: null,     // tabel schema.sql sudah dibuat?
     transport: 'none',     // 'supabase-js' | 'rest' | 'none'
     reason: '',            // 'tables-missing' | 'offline' | 'timeout' | 'rls' | ''
-    message: 'Menyambungkan ke Supabase Cloud…',
+    message: 'Menyambungkan ke server cloud...',
     latency: null,
     lastSync: null,
     lastError: null,
@@ -462,7 +462,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           console.info(`[EkoPuncak DB] Tabel opsional belum tersedia (${label}) — sinkronisasi utama tetap aktif.`);
           return null;
         }
-        setStatus({ mode: 'local', reachable: true, tablesReady: false, reason, message: 'Supabase terhubung, tetapi tabel belum dibuat. Jalankan database/schema.sql & supabase_sync_schema.sql.', lastError: err.message || String(err) });
+        setStatus({ mode: 'local', reachable: true, tablesReady: false, reason, message: 'Server cloud terhubung, tetapi tabel data belum siap.', lastError: err.message || String(err) });
       } else if (reason === 'offline' || reason === 'timeout') {
         console.info(`[EkoPuncak DB] ${label} → fallback LocalStorage (${reason}):`, err && (err.message || err));
         setStatus({ mode: 'local', reachable: false, reason, message: 'Offline — progres disimpan di perangkat (LocalStorage).', lastError: err.message || String(err) });
@@ -477,7 +477,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
   // Ping / health-check
   const ping = async () => {
     initClient();
-    setStatus({ mode: 'checking', message: 'Menguji koneksi Supabase Cloud…' });
+    setStatus({ mode: 'checking', message: 'Menguji koneksi server cloud...' });
     const t0 = performance.now();
     try {
       let okPrimary = false;
@@ -496,7 +496,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         setStatus({
           mode: 'online', reachable: true, tablesReady: true, reason: '',
           latency: Math.round(performance.now() - t0),
-          message: `Tersambung ke ${CFG.PROJECT_REF}.supabase.co`,
+          message: 'Tersambung ke server cloud EkoPuncak',
           lastSync: Date.now(),
           lastError: null,
         });
@@ -505,9 +505,9 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       const reason = classify(err);
       const latency = Math.round(performance.now() - t0);
       if (reason === 'tables-missing') {
-        setStatus({ mode: 'local', reachable: true, tablesReady: false, reason, latency, message: 'Server Supabase aktif, tabel belum dibuat — memakai LocalStorage + seed data.', lastError: err.message || String(err) });
+        setStatus({ mode: 'local', reachable: true, tablesReady: false, reason, latency, message: 'Server cloud aktif, tabel data belum siap (mode lokal).', lastError: err.message || String(err) });
       } else if (reason === 'offline' || reason === 'timeout') {
-        setStatus({ mode: 'local', reachable: false, tablesReady: null, reason, latency: null, message: 'Tidak ada koneksi ke Supabase — mode offline (LocalStorage).', lastError: err.message || String(err) });
+        setStatus({ mode: 'local', reachable: false, tablesReady: null, reason, latency: null, message: 'Tidak ada koneksi ke server cloud (mode offline lokal).', lastError: err.message || String(err) });
       } else {
         setStatus({ mode: 'local', reachable: true, tablesReady: null, reason, latency, message: `Cloud bermasalah (${err.message || err}) — memakai LocalStorage.`, lastError: err.message || String(err) });
       }
@@ -576,8 +576,11 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     if (/already registered|already been registered|User already|user_already_exists/i.test(m)) {
       return "Email ini sudah terdaftar. Silakan masuk melalui tab 'Masuk Akun'.";
     }
-    if (/rate limit|too many|over_email_send_rate_limit|only request this after/i.test(m)) {
+    if (/rate limit|too many|over_email_send_rate_limit|only request this after|\b429\b/i.test(m)) {
       return 'Terlalu banyak permintaan kode. Tunggu sebentar lalu coba lagi.';
+    }
+    if (/\b50[0-4]\b|internal server error|service unavailable|bad gateway|gateway timeout|smtp|error sending confirmation/i.test(m)) {
+      return 'Layanan pengiriman kode sedang sibuk. Silakan coba lagi beberapa saat lagi.';
     }
     if (isEmailUnconfirmedError(m)) {
       return 'Email kamu belum diverifikasi. Silakan verifikasi 6 digit kode OTP terlebih dahulu.';
@@ -987,7 +990,11 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       initClient();
       const cleanEmail = String(email || '').trim().toLowerCase();
       const cleanToken = String(token || '').replace(/\D/g, '').slice(0, 6);
-      if (!cleanEmail || cleanToken.length !== 6) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        const msg = 'Format email tidak valid. Pastikan menggunakan alamat email aktif.';
+        return { ok: false, error: msg, message: msg };
+      }
+      if (cleanToken.length !== 6) {
         const msg = 'Kode OTP tidak valid. Periksa kembali 6 digit kode di emailmu.';
         return { ok: false, error: msg, message: msg };
       }
@@ -1043,8 +1050,9 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     async resendOtp({ email }) {
       initClient();
       const cleanEmail = String(email || '').trim().toLowerCase();
-      if (!cleanEmail) {
-        return { ok: false, error: 'Format email tidak valid.' };
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        const msg = 'Format email tidak valid. Pastikan menggunakan alamat email aktif.';
+        return { ok: false, error: msg, message: msg };
       }
       try {
         await cloudResendOtp(cleanEmail);
@@ -1234,7 +1242,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           return {
             ok: false,
             code: 'RPC_REQUIRED',
-            error: 'Verifikasi peran Guru membutuhkan migrasi SQL complete_profile_onboarding di Supabase terlebih dahulu.',
+            error: 'Verifikasi peran Guru membutuhkan pembaruan layanan server terlebih dahulu.',
           };
         }
 
@@ -2283,7 +2291,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           return {
             ok: false,
             code: 'RPC_MISSING',
-            error: 'Fungsi penghapusan akun server (delete_own_account) belum terpasang di Supabase. Penghapusan dibatalkan.',
+            error: 'Layanan penghapusan akun server belum tersedia. Penghapusan dibatalkan demi keamanan data.',
             detail: errMsg,
           };
         }
@@ -2669,6 +2677,8 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       defaultQbMode: (S.prefs && S.prefs.defaultQbMode) || 'latihan',
       sound: !S.prefs || S.prefs.sound !== false,
       haptics: !S.prefs || S.prefs.haptics !== false,
+      streakFreeze: !S.prefs || S.prefs.streakFreeze !== false,
+      ...(S.prefs && S.prefs.freezeValidUntilWib ? { freezeValidUntilWib: String(S.prefs.freezeValidUntilWib).trim().slice(0, 10) } : {}),
       expeditionSfx: !S.prefs || S.prefs.expeditionSfx !== false,
       expeditionBgm: !S.prefs || S.prefs.expeditionBgm !== false,
       showExpeditionStories: !S.prefs || S.prefs.showExpeditionStories !== false,
@@ -2854,6 +2864,8 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         defaultQbMode: (S.prefs && S.prefs.defaultQbMode) || 'latihan',
         sound: !S.prefs || S.prefs.sound !== false,
         haptics: !S.prefs || S.prefs.haptics !== false,
+        streakFreeze: !S.prefs || S.prefs.streakFreeze !== false,
+        ...(S.prefs && S.prefs.freezeValidUntilWib ? { freezeValidUntilWib: String(S.prefs.freezeValidUntilWib).trim().slice(0, 10) } : {}),
         expeditionSfx: !S.prefs || S.prefs.expeditionSfx !== false,
         expeditionBgm: !S.prefs || S.prefs.expeditionBgm !== false,
         showExpeditionStories: !S.prefs || S.prefs.showExpeditionStories !== false,
@@ -3158,7 +3170,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           lastPushedDigest = pushDigest;
           lastPushedDigestUid = effectiveUid;
         }
-        setStatus({ lastSync: Date.now(), mode: 'online', tablesReady: true, reachable: true, lastError: null, message: `Tersinkron ke ${CFG.PROJECT_REF}.supabase.co` });
+        setStatus({ lastSync: Date.now(), mode: 'online', tablesReady: true, reachable: true, lastError: null, message: 'Progres tersinkron otomatis di cloud' });
         try {
           if (EK.crossSync && typeof EK.crossSync.broadcastPulse === 'function') {
             EK.crossSync.broadcastPulse('user_progress', {
@@ -3170,7 +3182,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         } catch (e) {}
         return { ok: true, profileSynced: !!a, mountainSynced: !!b, progressSynced: !!c, syncStateSynced: !!ussRes };
       }
-      const errOut = ussErrMsg || profErrMsg || 'Gagal menyinkronkan ke Supabase';
+      const errOut = ussErrMsg || profErrMsg || 'Gagal menyinkronkan ke server cloud';
       setStatus({ lastError: errOut });
       return { ok: false, error: errOut };
     },
@@ -3519,7 +3531,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
   }
 
   const feedbackCloud = {
-    async submit({ category = 'feature', rating = 5, message = '', platform = '', appVersion = '1.5.9', currentView = 'settings' } = {}) {
+    async submit({ category = 'feature', rating = 5, message = '', platform = '', appVersion = '1.6.0', currentView = 'settings' } = {}) {
       const cleanMsg = String(message || '').trim();
       if (cleanMsg.length < 10) {
         return { ok: false, code: 'MIN_LENGTH', error: 'Pesan masukan minimal 10 karakter.' };
@@ -3559,7 +3571,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
               rating: intRating,
               message: cleanMsg,
               platform: resolvedPlatform,
-              appVersion: String(appVersion || '1.5.9').slice(0, 32),
+              appVersion: String(appVersion || '1.6.0').slice(0, 32),
               currentView: String(currentView || 'settings').slice(0, 80),
             }),
           }),

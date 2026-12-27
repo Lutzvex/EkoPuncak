@@ -326,7 +326,7 @@ export default function TeacherSchoolStudentsScreen() {
             <Ionicons name="server-outline" size={28} color="#D97706" />
             <Text style={[styles.stateTitle, { color: theme.text }]}>Data Sekolah Belum Tersedia</Text>
             <Text style={[styles.stateTxt, { color: theme.muted }]}>
-              {overview.error || 'Pastikan profil sekolah terisi dan migrasi Supabase terbaru telah dijalankan.'}
+              {overview.error || 'Pastikan profil sekolah terisi dan layanan data sekolah di server EkoPuncak aktif.'}
             </Text>
           </View>
         ) : visibleStudents.length === 0 ? (

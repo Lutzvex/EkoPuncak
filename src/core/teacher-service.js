@@ -645,6 +645,9 @@ window.EK = window.EkoPuncak;
           const ldb = getLocalDb();
           ldb.members = ldb.members.filter((m) => !(m.class_id === classId && m.student_id === studentId));
           saveLocalDb(ldb);
+          if (EK.monetization && typeof EK.monetization.refresh === 'function') {
+            EK.monetization.refresh({ force: true, silent: true }).catch(() => {});
+          }
           return { ok: true, cloud: true };
         }
       }
@@ -1397,6 +1400,9 @@ window.EK = window.EkoPuncak;
           ldb.members.push({ class_id: res.class_id, student_id: sid, joined_at: new Date().toISOString() });
         }
         saveLocalDb(ldb);
+        if (EK.monetization && typeof EK.monetization.refresh === 'function') {
+          EK.monetization.refresh({ force: true, silent: true }).catch(() => {});
+        }
         return { ok: true, data: res, cloud: true };
       }
       if (res && res.error) return { ok: false, error: res.error };

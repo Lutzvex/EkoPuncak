@@ -229,8 +229,11 @@ export function translateAuthError(msg) {
   if (/already registered|already been registered|User already|user_already_exists/i.test(m)) {
     return "Email ini sudah terdaftar. Silakan kembali dan masuk melalui halaman Masuk Akun.";
   }
-  if (/rate limit|too many|over_email_send_rate_limit|only request this after/i.test(m)) {
+  if (/rate limit|too many|over_email_send_rate_limit|only request this after|\b429\b/i.test(m)) {
     return 'Terlalu banyak permintaan kode. Tunggu sebentar lalu coba lagi.';
+  }
+  if (/\b50[0-4]\b|internal server error|service unavailable|bad gateway|gateway timeout|smtp|error sending confirmation/i.test(m)) {
+    return 'Layanan pengiriman kode sedang sibuk. Silakan coba lagi beberapa saat lagi.';
   }
   if (isEmailUnconfirmedError(m)) {
     return 'Email kamu belum diverifikasi. Silakan verifikasi 6 digit kode OTP terlebih dahulu.';
@@ -563,7 +566,7 @@ export async function completeProfileOnboardingMobile({
       return {
         ok: false,
         code: 'RPC_REQUIRED',
-        error: 'Verifikasi peran Guru membutuhkan migrasi SQL complete_profile_onboarding di Supabase terlebih dahulu.',
+        error: 'Verifikasi peran Guru belum tersedia di server EkoPuncak saat ini. Silakan coba lagi nanti.',
       };
     }
 
@@ -900,6 +903,8 @@ export function buildProfileRow(
     defaultQbMode: stateObj.prefs?.defaultQbMode || 'latihan',
     sound: stateObj.prefs?.sound !== false,
     haptics: stateObj.prefs?.haptics !== false,
+    streakFreeze: stateObj.prefs?.streakFreeze !== false,
+    ...(stateObj.prefs?.freezeValidUntilWib ? { freezeValidUntilWib: String(stateObj.prefs.freezeValidUntilWib).trim().slice(0, 10) } : {}),
     expeditionSfx: stateObj.prefs?.expeditionSfx !== false,
     expeditionBgm: stateObj.prefs?.expeditionBgm !== false,
     showExpeditionStories: stateObj.prefs?.showExpeditionStories !== false,
@@ -1075,6 +1080,8 @@ export function buildUserSyncStateRow(
       defaultQbMode: stateObj?.prefs?.defaultQbMode || 'latihan',
       sound: stateObj?.prefs?.sound !== false,
       haptics: stateObj?.prefs?.haptics !== false,
+      streakFreeze: stateObj?.prefs?.streakFreeze !== false,
+      ...(stateObj?.prefs?.freezeValidUntilWib ? { freezeValidUntilWib: String(stateObj.prefs.freezeValidUntilWib).trim().slice(0, 10) } : {}),
       expeditionSfx: stateObj?.prefs?.expeditionSfx !== false,
       expeditionBgm: stateObj?.prefs?.expeditionBgm !== false,
       showExpeditionStories: stateObj?.prefs?.showExpeditionStories !== false,

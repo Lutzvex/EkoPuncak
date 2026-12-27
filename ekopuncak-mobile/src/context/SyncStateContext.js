@@ -696,8 +696,18 @@ export function SyncStateProvider({ children }) {
   const [profileGateStatus, setProfileGateStatus] = useState('idle');
   const [profileError, setProfileError] = useState(null);
   const [cloudHydrated, setCloudHydrated] = useState(false);
+  const [lastLessonCompletion, setLastLessonCompletion] = useState(null);
 
   const stateRef = useRef(state);
+  const lessonEventSeqRef = useRef(0);
+  const emitLessonCompletion = useCallback((source) => {
+    lessonEventSeqRef.current += 1;
+    setLastLessonCompletion({
+      id: `${String(source || 'lesson')}_${Date.now()}_${lessonEventSeqRef.current}`,
+      source: String(source || 'lesson'),
+      completedAt: Date.now(),
+    });
+  }, []);
   stateRef.current = state;
   const pendingGoogleProfileRef = useRef(pendingGoogleProfile);
   pendingGoogleProfileRef.current = pendingGoogleProfile;
@@ -806,6 +816,7 @@ export function SyncStateProvider({ children }) {
     }
     hasHydratedRef.current = false;
     setCloudHydrated(false);
+    setLastLessonCompletion(null);
     pendingCloudPushRef.current = false;
     lastSyncedDigestRef.current = '';
     lastPushedDigestRef.current = '';
@@ -2584,6 +2595,8 @@ export function SyncStateProvider({ children }) {
           }
         }
         return { ok: true, needsOtp: false };
+      } catch (err) {
+        return { ok: false, error: translateAuthError(err?.message || '') };
       } finally {
         oauthFlowInProgressRef.current = false;
       }
@@ -2595,7 +2608,13 @@ export function SyncStateProvider({ children }) {
     async ({ email, token, pendingSignup = null, deferActivate = false }) => {
       const cleanEmail = String(email || '').trim().toLowerCase();
       const cleanToken = String(token || '').replace(/\D/g, '').slice(0, 6);
-      if (!cleanEmail || cleanToken.length !== 6) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        return {
+          ok: false,
+          error: 'Format email tidak valid. Pastikan menggunakan alamat email aktif.',
+        };
+      }
+      if (cleanToken.length !== 6) {
         return {
           ok: false,
           error: 'Masukkan 6 digit kode verifikasi yang dikirim ke emailmu.',
@@ -2706,6 +2725,11 @@ export function SyncStateProvider({ children }) {
         }
 
         return { ok: true, activate };
+      } catch (err) {
+        return {
+          ok: false,
+          error: translateAuthError(err?.message || ''),
+        };
       } finally {
         oauthFlowInProgressRef.current = false;
       }
@@ -2715,17 +2739,21 @@ export function SyncStateProvider({ children }) {
 
   const resendSignupOtp = useCallback(async ({ email }) => {
     const cleanEmail = String(email || '').trim().toLowerCase();
-    if (!cleanEmail) {
-      return { ok: false, error: 'Alamat email tidak valid.' };
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return { ok: false, error: 'Format email tidak valid. Pastikan menggunakan alamat email aktif.' };
     }
-    const { error } = await supabase.auth.resend({
-      type: 'signup',
-      email: cleanEmail,
-    });
-    if (error) {
-      return { ok: false, error: translateAuthError(error.message) };
+    try {
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email: cleanEmail,
+      });
+      if (error) {
+        return { ok: false, error: translateAuthError(error.message) };
+      }
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: translateAuthError(err?.message || '') };
     }
-    return { ok: true };
   }, []);
 
   const readOnboardingDraftSafe = useCallback(async (fallbackOb = null) => {
@@ -2995,6 +3023,11 @@ export function SyncStateProvider({ children }) {
         return {
           ok: true,
           needsProfileCompletion: gateRes.status === 'needs_onboarding',
+        };
+      } catch (err) {
+        return {
+          ok: false,
+          error: translateAuthError(err?.message || ''),
         };
       } finally {
         oauthFlowInProgressRef.current = false;
@@ -3545,6 +3578,7 @@ export function SyncStateProvider({ children }) {
       await releaseExamGuardScreenCaptureAsync();
     } catch (e) {}
     await purgeAccountStorageAsync(prevUid);
+    refreshAllEkoPuncakWidgets(null).catch(() => {});
   }, [purgeAccountStorageAsync, resetInMemoryUserSession]);
 
   const signOut = useCallback(async () => {
@@ -3564,6 +3598,7 @@ export function SyncStateProvider({ children }) {
       await supabase.auth.signOut();
     } catch (e) {}
     await purgeAccountStorageAsync(prevUid);
+    refreshAllEkoPuncakWidgets(null).catch(() => {});
   }, [purgeAccountStorageAsync, resetInMemoryUserSession]);
 
   const resetProgressToZero = useCallback(async () => {
@@ -4059,7 +4094,7 @@ export function SyncStateProvider({ children }) {
           return {
             ok: false,
             code: 'RPC_MISSING',
-            error: 'Fungsi penghapusan akun server (delete_own_account) belum terpasang di Supabase. Penghapusan dibatalkan.',
+            error: 'Layanan penghapusan akun di server EkoPuncak belum siap. Penghapusan dibatalkan demi keamanan data.',
           };
         }
         if (errCode === '28000' || errCode === 'PGRST301' || /NOT_AUTHENTICATED|JWT|expired/i.test(errMsg)) {
@@ -4295,7 +4330,7 @@ export function SyncStateProvider({ children }) {
             rating: intRating,
             message: cleanMsg,
             platform: 'mobile',
-            appVersion: '1.5.9',
+            appVersion: '1.6.0',
             currentView: String(currentView || 'settings').slice(0, 80),
           }),
         });
@@ -4422,9 +4457,12 @@ export function SyncStateProvider({ children }) {
         },
         { immediateCloud: true }
       );
+      if (passed) {
+        emitLessonCompletion('checkpoint');
+      }
       return { passed, xpGain };
     },
-    [updateState]
+    [emitLessonCompletion, updateState]
   );
 
   const markHybridQuestionsSeen = useCallback(
@@ -4663,9 +4701,12 @@ export function SyncStateProvider({ children }) {
         },
         { immediateCloud: true }
       );
+      if (passed) {
+        emitLessonCompletion('mountain_pos');
+      }
       return summaryOut;
     },
-    [updateState]
+    [emitLessonCompletion, updateState]
   );
 
   const recordMountainStepCompletion = useCallback(
@@ -4808,9 +4849,12 @@ export function SyncStateProvider({ children }) {
         },
         { immediateCloud: true }
       );
+      if (summaryOut && summaryOut.passed !== false) {
+        emitLessonCompletion('mountain_step');
+      }
       return summaryOut;
     },
-    [updateState]
+    [emitLessonCompletion, updateState]
   );
 
   const watchVideoItem = useCallback(
@@ -5408,6 +5452,7 @@ export function SyncStateProvider({ children }) {
         },
         { immediateCloud: true }
       );
+      emitLessonCompletion('hots');
 
       if (uid) {
         // Non-blocking background cloud upsert so HOTS result recap renders immediately without network stall
@@ -6449,6 +6494,7 @@ export function SyncStateProvider({ children }) {
   const value = {
     booting,
     cloudHydrated,
+    lastLessonCompletion,
     state,
     userGrade,
     syncOnline,

@@ -1780,7 +1780,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         rating,
         message,
         platform: isDesktop ? 'desktop' : 'web',
-        appVersion: '1.5.9',
+        appVersion: '1.6.0',
         currentView: activeView,
       };
       if (EK.db && EK.db.feedback && typeof EK.db.feedback.submit === 'function') {

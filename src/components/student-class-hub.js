@@ -594,6 +594,9 @@ window.EK = window.EkoPuncak;
       violationGuard.disarm();
       stopTimers();
       detachProtections();
+      if (EK.monetization && typeof EK.monetization.setExamGuardActive === 'function') {
+        EK.monetization.setExamGuardActive(false);
+      }
       if (EK._activeExamGuardCleanup === forceRouteCleanup) {
         EK._activeExamGuardCleanup = null;
       }
@@ -604,6 +607,9 @@ window.EK = window.EkoPuncak;
       m.close();
     };
     EK._activeExamGuardCleanup = forceRouteCleanup;
+    if (EK.monetization && typeof EK.monetization.setExamGuardActive === 'function') {
+      EK.monetization.setExamGuardActive(true);
+    }
 
     const getRemainingSecNow = () => {
       if (!expiresAtIso) return Math.max(0, (Number(assignment.duration_minutes) || 45) * 60);
@@ -1498,7 +1504,10 @@ window.EK = window.EkoPuncak;
                              }
                            </div>
                          </div>
-                         <span class="badge badge-emerald" data-no-translate="true">${u.esc(c.join_code)}</span>
+                         <div class="flex items-center gap-2 shrink-0 flex-wrap justify-end">
+                           <span class="badge badge-emerald" data-no-translate="true">${u.esc(c.join_code)}</span>
+                           <button type="button" class="btn btn-white btn-xs" data-leave-class-id="${u.esc(c.id)}" data-leave-class-name="${u.esc(c.name)}">Keluar</button>
+                         </div>
                        </div>`
                    )
                    .join('')}
@@ -1513,6 +1522,33 @@ window.EK = window.EkoPuncak;
       const res = await ts.joinClassByCode(code, user);
       renderJoinResultToast(res);
       if (res.ok) renderSettingsCard(containerEl);
+    });
+    u.$$('[data-leave-class-id]', containerEl).forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const cid = btn.getAttribute('data-leave-class-id') || '';
+        const cname = btn.getAttribute('data-leave-class-name') || 'kelas ini';
+        if (!cid) return;
+        const confirmed =
+          EK.toast && typeof EK.toast.confirm === 'function'
+            ? await EK.toast.confirm({
+                title: 'Keluar dari Kelas?',
+                message: `Kamu akan keluar dari ${cname}. Jika kelas ini terhubung ke sekolah mitra, status kemitraanmu juga akan diperbarui otomatis.`,
+                confirmText: 'Keluar Kelas',
+                cancelText: 'Batal',
+                danger: true,
+              })
+            : window.confirm(`Keluar dari ${cname}?`);
+        if (!confirmed) return;
+        btn.disabled = true;
+        const leaveRes = await ts.removeClassMember(cid, user.id);
+        if (leaveRes && leaveRes.ok) {
+          u.toast?.(`Berhasil keluar dari ${cname}.`, { type: 'info' });
+          renderSettingsCard(containerEl);
+        } else {
+          btn.disabled = false;
+          u.toast?.('Gagal keluar dari kelas. Coba lagi.', { type: 'error' });
+        }
+      });
     });
     u.icons(containerEl);
   }

@@ -118,6 +118,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
               <button type="button" data-close class="icon-btn"><i data-lucide="x"></i></button>
             </div>
             <div class="modal-body stack-3">
+              <div data-mobile-sheet-tier-slot></div>
               <button type="button" data-mob-act="avatar" class="btn btn-indigo w-full" style="justify-content:flex-start">
                 <i data-lucide="palette"></i><span>${u.esc(t('avatar.studioTitle'))}</span>
               </button>
@@ -138,6 +139,11 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
               </button>
             </div>`,
         });
+
+        const mobTierSlot = u.$('[data-mobile-sheet-tier-slot]', m.el);
+        if (mobTierSlot && EK.monetizationUi && typeof EK.monetizationUi.renderMobileSheetTierInto === 'function') {
+          EK.monetizationUi.renderMobileSheetTierInto(mobTierSlot, () => m.close());
+        }
 
         u.$$('[data-mob-act]', m.el).forEach((btn) => {
           btn.addEventListener('click', () => {

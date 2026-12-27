@@ -1,5 +1,5 @@
-// Duolingo-style Android Home Screen Widgets (Small 2x2, Medium 4x2, Large 4x4) with 8 Raka mascot assets.
-// Resolves react-native-android-widget primitives lazily via widgetNativeBridge so Expo Go never crashes.
+// Duolingo-style Android Home Screen Widgets (Small 2x2, Medium 4x2, Large 4x4) with 17 pairs (34 assets)
+// of Raka mascot illustrations, anti-OOM res/drawable-nodpi/ loading, and WCAG AA adaptive contrast scrims.
 
 import React from 'react';
 import { loadAndroidWidgetLibrary } from './widgetNativeBridge';
@@ -9,39 +9,119 @@ import {
   resolveWidgetMood,
   sanitizeWidgetSnapshot,
 } from './widgetStorage';
+import {
+  DEFAULT_WIDGET_VARIANT,
+  normalizeWidgetVariantKey,
+} from '../utils/widgetAssetHelpers';
 
+// 1:1 Metro require registry for all 34 optimized widget assets (used by in-app previews & dev builds)
 export const WIDGET_ASSETS = Object.freeze({
-  wide: {
-    semangat: require('../../assets/widget/widget_wide_semangat.jpg'),
-    panik: require('../../assets/widget/widget_wide_panik.jpg'),
-    beku: require('../../assets/widget/widget_wide_beku.jpg'),
+  wide: Object.freeze({
     aman: require('../../assets/widget/widget_wide_aman.jpg'),
-  },
-  small: {
-    semangat: require('../../assets/widget/widget_small_semangat.jpg'),
-    panik: require('../../assets/widget/widget_small_panik.jpg'),
-    beku: require('../../assets/widget/widget_small_beku.jpg'),
+    beku: require('../../assets/widget/widget_wide_beku.jpg'),
+    panik: require('../../assets/widget/widget_wide_panik.jpg'),
+    semangat: require('../../assets/widget/widget_wide_semangat.jpg'),
+    nudge_evening: require('../../assets/widget/widget_wide_nudge_evening.jpg'),
+    streak_fire: require('../../assets/widget/widget_wide_streak_fire.jpg'),
+    freeze_shield: require('../../assets/widget/widget_wide_freeze_shield.jpg'),
+    milestone_weekly: require('../../assets/widget/widget_wide_milestone_weekly.jpg'),
+    milestone_major: require('../../assets/widget/widget_wide_milestone_major.jpg'),
+    done_camp: require('../../assets/widget/widget_wide_done_camp.jpg'),
+    absent_peek: require('../../assets/widget/widget_wide_absent_peek.jpg'),
+    absent_waiting: require('../../assets/widget/widget_wide_absent_waiting.jpg'),
+    absent_search: require('../../assets/widget/widget_wide_absent_search.jpg'),
+    absent_raincloud: require('../../assets/widget/widget_wide_absent_raincloud.jpg'),
+    absent_sleep: require('../../assets/widget/widget_wide_absent_sleep.jpg'),
+    absent_abandoned: require('../../assets/widget/widget_wide_absent_abandoned.jpg'),
+    absent_sprout: require('../../assets/widget/widget_wide_absent_sprout.jpg'),
+  }),
+  small: Object.freeze({
     aman: require('../../assets/widget/widget_small_aman.jpg'),
-  },
+    beku: require('../../assets/widget/widget_small_beku.jpg'),
+    panik: require('../../assets/widget/widget_small_panik.jpg'),
+    semangat: require('../../assets/widget/widget_small_semangat.jpg'),
+    nudge_evening: require('../../assets/widget/widget_small_nudge_evening.jpg'),
+    streak_fire: require('../../assets/widget/widget_small_streak_fire.jpg'),
+    freeze_shield: require('../../assets/widget/widget_small_freeze_shield.jpg'),
+    milestone_weekly: require('../../assets/widget/widget_small_milestone_weekly.jpg'),
+    milestone_major: require('../../assets/widget/widget_small_milestone_major.jpg'),
+    done_camp: require('../../assets/widget/widget_small_done_camp.jpg'),
+    absent_peek: require('../../assets/widget/widget_small_absent_peek.jpg'),
+    absent_waiting: require('../../assets/widget/widget_small_absent_waiting.jpg'),
+    absent_search: require('../../assets/widget/widget_small_absent_search.jpg'),
+    absent_raincloud: require('../../assets/widget/widget_small_absent_raincloud.jpg'),
+    absent_sleep: require('../../assets/widget/widget_small_absent_sleep.jpg'),
+    absent_abandoned: require('../../assets/widget/widget_small_absent_abandoned.jpg'),
+    absent_sprout: require('../../assets/widget/widget_small_absent_sprout.jpg'),
+  }),
 });
 
-function getMoodPrefixSymbol(mood) {
-  if (mood === 'aman') return '✓';
-  if (mood === 'beku') return '❄';
-  if (mood === 'panik') return '!';
-  return '★';
+// 1:1 Android res/drawable-nodpi/ resource names (copied by plugins/with-widget-nodpi-assets.js)
+export const WIDGET_DRAWABLE_NAMES = Object.freeze({
+  wide: Object.freeze({
+    aman: 'widget_wide_aman',
+    beku: 'widget_wide_beku',
+    panik: 'widget_wide_panik',
+    semangat: 'widget_wide_semangat',
+    nudge_evening: 'widget_wide_nudge_evening',
+    streak_fire: 'widget_wide_streak_fire',
+    freeze_shield: 'widget_wide_freeze_shield',
+    milestone_weekly: 'widget_wide_milestone_weekly',
+    milestone_major: 'widget_wide_milestone_major',
+    done_camp: 'widget_wide_done_camp',
+    absent_peek: 'widget_wide_absent_peek',
+    absent_waiting: 'widget_wide_absent_waiting',
+    absent_search: 'widget_wide_absent_search',
+    absent_raincloud: 'widget_wide_absent_raincloud',
+    absent_sleep: 'widget_wide_absent_sleep',
+    absent_abandoned: 'widget_wide_absent_abandoned',
+    absent_sprout: 'widget_wide_absent_sprout',
+  }),
+  small: Object.freeze({
+    aman: 'widget_small_aman',
+    beku: 'widget_small_beku',
+    panik: 'widget_small_panik',
+    semangat: 'widget_small_semangat',
+    nudge_evening: 'widget_small_nudge_evening',
+    streak_fire: 'widget_small_streak_fire',
+    freeze_shield: 'widget_small_freeze_shield',
+    milestone_weekly: 'widget_small_milestone_weekly',
+    milestone_major: 'widget_small_milestone_major',
+    done_camp: 'widget_small_done_camp',
+    absent_peek: 'widget_small_absent_peek',
+    absent_waiting: 'widget_small_absent_waiting',
+    absent_search: 'widget_small_absent_search',
+    absent_raincloud: 'widget_small_absent_raincloud',
+    absent_sleep: 'widget_small_absent_sleep',
+    absent_abandoned: 'widget_small_absent_abandoned',
+    absent_sprout: 'widget_small_absent_sprout',
+  }),
+});
+
+// In native release builds, load directly from res/drawable-nodpi/ by resource name so
+// Android BitmapFactory.decodeResource never density-upscales 3x-4x in RemoteViews RAM.
+function resolveAndroidImageSource(sizeBucket, variantKey) {
+  const safeKey = normalizeWidgetVariantKey(variantKey);
+  const bucket = sizeBucket === 'small' ? 'small' : 'wide';
+  const isDevMode = typeof __DEV__ !== 'undefined' && __DEV__;
+  if (!isDevMode) {
+    return (
+      WIDGET_DRAWABLE_NAMES[bucket][safeKey] ||
+      WIDGET_DRAWABLE_NAMES[bucket][DEFAULT_WIDGET_VARIANT]
+    );
+  }
+  return WIDGET_ASSETS[bucket][safeKey] || WIDGET_ASSETS[bucket][DEFAULT_WIDGET_VARIANT];
 }
 
-export function buildSmallWidget({ snapshot = DEFAULT_WIDGET_SNAPSHOT, mood, widgetLib } = {}) {
+export function buildSmallWidget({ snapshot = DEFAULT_WIDGET_SNAPSHOT, mood, widgetLib, nowMs } = {}) {
   const lib = widgetLib || loadAndroidWidgetLibrary();
   if (!lib) return null;
   const { OverlapWidget, FlexWidget, ImageWidget, TextWidget } = lib;
 
   const clean = sanitizeWidgetSnapshot(snapshot);
-  const resolvedMood = mood || resolveWidgetMood(clean);
-  const copy = getWidgetCopy(clean, resolvedMood);
-  const bgImg = WIDGET_ASSETS.small[resolvedMood] || WIDGET_ASSETS.small.semangat;
-  const sym = getMoodPrefixSymbol(resolvedMood);
+  const resolvedVariant = mood ? normalizeWidgetVariantKey(mood) : resolveWidgetMood(clean, { nowMs });
+  const copy = getWidgetCopy(clean, resolvedVariant, { nowMs });
+  const bgImg = resolveAndroidImageSource('small', resolvedVariant);
 
   const targetMountainUri = copy.ctaUri || 'ekopuncak://mountain?autoOpen=1&source=widget_small';
 
@@ -58,10 +138,11 @@ export function buildSmallWidget({ snapshot = DEFAULT_WIDGET_SNAPSHOT, mood, wid
         backgroundColor: '#0F172A',
       }}
     >
+      {/* imageWidth/imageHeight are in dp in react-native-android-widget (180dp -> <=540px @3x) */}
       <ImageWidget
         image={bgImg}
-        imageWidth={512}
-        imageHeight={512}
+        imageWidth={180}
+        imageHeight={180}
         resizeMode="cover"
         radius={20}
         style={{
@@ -93,45 +174,50 @@ export function buildSmallWidget({ snapshot = DEFAULT_WIDGET_SNAPSHOT, mood, wid
           }}
         >
           <TextWidget
-            text={`${sym} ${copy.streakBadgeText}`}
+            text={`${copy.symbol} ${copy.streakBadgeText}`}
             maxLines={1}
             truncate="END"
             style={{
-              color: '#FFFFFF',
-              fontSize: 12,
+              color: copy.badgeText,
+              fontSize: 11.5,
               fontWeight: 'bold',
             }}
           />
         </FlexWidget>
-        <TextWidget
-          text={copy.smallLabel}
-          maxLines={1}
-          truncate="END"
+        <FlexWidget
           style={{
-            color: '#FFFFFF',
-            fontSize: 13.5,
-            fontWeight: 'bold',
-            textAlign: 'center',
-            textShadowColor: '#00000099',
-            textShadowRadius: 4,
-            textShadowOffset: { width: 0, height: 1 },
+            backgroundColor: copy.scrimColor,
+            borderRadius: 10,
+            paddingHorizontal: 8,
+            paddingVertical: 3,
           }}
-        />
+        >
+          <TextWidget
+            text={copy.smallLabel}
+            maxLines={1}
+            truncate="END"
+            style={{
+              color: copy.textColor,
+              fontSize: 12.5,
+              fontWeight: 'bold',
+              textAlign: 'center',
+            }}
+          />
+        </FlexWidget>
       </FlexWidget>
     </OverlapWidget>
   );
 }
 
-export function buildMediumWidget({ snapshot = DEFAULT_WIDGET_SNAPSHOT, mood, widgetLib } = {}) {
+export function buildMediumWidget({ snapshot = DEFAULT_WIDGET_SNAPSHOT, mood, widgetLib, nowMs } = {}) {
   const lib = widgetLib || loadAndroidWidgetLibrary();
   if (!lib) return null;
   const { OverlapWidget, FlexWidget, ImageWidget, TextWidget } = lib;
 
   const clean = sanitizeWidgetSnapshot(snapshot);
-  const resolvedMood = mood || resolveWidgetMood(clean);
-  const copy = getWidgetCopy(clean, resolvedMood);
-  const bgImg = WIDGET_ASSETS.wide[resolvedMood] || WIDGET_ASSETS.wide.semangat;
-  const sym = getMoodPrefixSymbol(resolvedMood);
+  const resolvedVariant = mood ? normalizeWidgetVariantKey(mood) : resolveWidgetMood(clean, { nowMs });
+  const copy = getWidgetCopy(clean, resolvedVariant, { nowMs });
+  const bgImg = resolveAndroidImageSource('wide', resolvedVariant);
 
   const targetMountainUri = copy.ctaUri || 'ekopuncak://mountain?autoOpen=1&source=widget_medium';
 
@@ -148,10 +234,11 @@ export function buildMediumWidget({ snapshot = DEFAULT_WIDGET_SNAPSHOT, mood, wi
         backgroundColor: '#0F172A',
       }}
     >
+      {/* 340x192dp keeps RemoteViews bitmap memory compact even on xxhdpi/xxxhdpi devices */}
       <ImageWidget
         image={bgImg}
-        imageWidth={860}
-        imageHeight={480}
+        imageWidth={340}
+        imageHeight={192}
         resizeMode="cover"
         radius={22}
         style={{
@@ -164,14 +251,14 @@ export function buildMediumWidget({ snapshot = DEFAULT_WIDGET_SNAPSHOT, mood, wi
           width: 'match_parent',
           height: 'match_parent',
           flexDirection: 'row',
-          paddingHorizontal: 14,
-          paddingVertical: 12,
+          paddingHorizontal: 12,
+          paddingVertical: 10,
         }}
       >
         <FlexWidget
           style={{
             width: 0,
-            flex: 63,
+            flex: 65,
             height: 'match_parent',
             flexDirection: 'column',
             justifyContent: 'space-between',
@@ -189,11 +276,11 @@ export function buildMediumWidget({ snapshot = DEFAULT_WIDGET_SNAPSHOT, mood, wi
             }}
           >
             <TextWidget
-              text={`${sym} ${copy.streakBadgeText}`}
+              text={`${copy.symbol} ${copy.streakBadgeText}`}
               maxLines={1}
               truncate="END"
               style={{
-                color: '#FFFFFF',
+                color: copy.badgeText,
                 fontSize: 11,
                 fontWeight: 'bold',
               }}
@@ -203,6 +290,10 @@ export function buildMediumWidget({ snapshot = DEFAULT_WIDGET_SNAPSHOT, mood, wi
           <FlexWidget
             style={{
               width: 'match_parent',
+              backgroundColor: copy.scrimColor,
+              borderRadius: 12,
+              paddingHorizontal: 9,
+              paddingVertical: 6,
               flexDirection: 'column',
               alignItems: 'flex-start',
               flexGap: 2,
@@ -213,12 +304,9 @@ export function buildMediumWidget({ snapshot = DEFAULT_WIDGET_SNAPSHOT, mood, wi
               maxLines={1}
               truncate="END"
               style={{
-                color: '#FFFFFF',
-                fontSize: 15.5,
+                color: copy.textColor,
+                fontSize: 14,
                 fontWeight: 'bold',
-                textShadowColor: '#00000088',
-                textShadowRadius: 4,
-                textShadowOffset: { width: 0, height: 1 },
               }}
             />
             <TextWidget
@@ -226,12 +314,9 @@ export function buildMediumWidget({ snapshot = DEFAULT_WIDGET_SNAPSHOT, mood, wi
               maxLines={1}
               truncate="END"
               style={{
-                color: '#F1F5F9',
-                fontSize: 11.5,
+                color: copy.subtextColor,
+                fontSize: 11,
                 fontWeight: '600',
-                textShadowColor: '#00000066',
-                textShadowRadius: 3,
-                textShadowOffset: { width: 0, height: 1 },
               }}
             />
           </FlexWidget>
@@ -241,7 +326,7 @@ export function buildMediumWidget({ snapshot = DEFAULT_WIDGET_SNAPSHOT, mood, wi
               backgroundColor: copy.ctaBg,
               borderRadius: 999,
               paddingHorizontal: 12,
-              paddingVertical: 6,
+              paddingVertical: 5,
               alignItems: 'center',
               justifyContent: 'center',
             }}
@@ -252,29 +337,28 @@ export function buildMediumWidget({ snapshot = DEFAULT_WIDGET_SNAPSHOT, mood, wi
               truncate="END"
               style={{
                 color: copy.ctaText,
-                fontSize: 11.5,
+                fontSize: 11,
                 fontWeight: 'bold',
               }}
             />
           </FlexWidget>
         </FlexWidget>
 
-        <FlexWidget style={{ width: 0, flex: 37, height: 'match_parent' }} />
+        <FlexWidget style={{ width: 0, flex: 35, height: 'match_parent' }} />
       </FlexWidget>
     </OverlapWidget>
   );
 }
 
-export function buildLargeWidget({ snapshot = DEFAULT_WIDGET_SNAPSHOT, mood, widgetLib } = {}) {
+export function buildLargeWidget({ snapshot = DEFAULT_WIDGET_SNAPSHOT, mood, widgetLib, nowMs } = {}) {
   const lib = widgetLib || loadAndroidWidgetLibrary();
   if (!lib) return null;
   const { OverlapWidget, FlexWidget, ImageWidget, TextWidget } = lib;
 
   const clean = sanitizeWidgetSnapshot(snapshot);
-  const resolvedMood = mood || resolveWidgetMood(clean);
-  const copy = getWidgetCopy(clean, resolvedMood);
-  const bgImg = WIDGET_ASSETS.wide[resolvedMood] || WIDGET_ASSETS.wide.semangat;
-  const sym = getMoodPrefixSymbol(resolvedMood);
+  const resolvedVariant = mood ? normalizeWidgetVariantKey(mood) : resolveWidgetMood(clean, { nowMs });
+  const copy = getWidgetCopy(clean, resolvedVariant, { nowMs });
+  const bgImg = resolveAndroidImageSource('wide', resolvedVariant);
   const fillWeight = copy.xpPct > 0 ? Math.max(5, Math.min(100, copy.xpPct)) : 0;
   const remainWeight = Math.max(0, 100 - fillWeight);
 
@@ -314,8 +398,8 @@ export function buildLargeWidget({ snapshot = DEFAULT_WIDGET_SNAPSHOT, mood, wid
         >
           <ImageWidget
             image={bgImg}
-            imageWidth={860}
-            imageHeight={480}
+            imageWidth={340}
+            imageHeight={192}
             resizeMode="cover"
             style={{
               width: 'match_parent',
@@ -327,14 +411,14 @@ export function buildLargeWidget({ snapshot = DEFAULT_WIDGET_SNAPSHOT, mood, wid
               width: 'match_parent',
               height: 'match_parent',
               flexDirection: 'row',
-              paddingHorizontal: 14,
-              paddingVertical: 12,
+              paddingHorizontal: 12,
+              paddingVertical: 11,
             }}
           >
             <FlexWidget
               style={{
                 width: 0,
-                flex: 62,
+                flex: 64,
                 height: 'match_parent',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
@@ -350,11 +434,11 @@ export function buildLargeWidget({ snapshot = DEFAULT_WIDGET_SNAPSHOT, mood, wid
                 }}
               >
                 <TextWidget
-                  text={`${sym} ${copy.streakBadgeText}`}
+                  text={`${copy.symbol} ${copy.streakBadgeText}`}
                   maxLines={1}
                   truncate="END"
                   style={{
-                    color: '#FFFFFF',
+                    color: copy.badgeText,
                     fontSize: 11.5,
                     fontWeight: 'bold',
                   }}
@@ -364,9 +448,13 @@ export function buildLargeWidget({ snapshot = DEFAULT_WIDGET_SNAPSHOT, mood, wid
               <FlexWidget
                 style={{
                   width: 'match_parent',
+                  backgroundColor: copy.scrimColor,
+                  borderRadius: 12,
+                  paddingHorizontal: 10,
+                  paddingVertical: 7,
                   flexDirection: 'column',
                   alignItems: 'flex-start',
-                  flexGap: 3,
+                  flexGap: 2,
                 }}
               >
                 <TextWidget
@@ -374,12 +462,9 @@ export function buildLargeWidget({ snapshot = DEFAULT_WIDGET_SNAPSHOT, mood, wid
                   maxLines={2}
                   truncate="END"
                   style={{
-                    color: '#FFFFFF',
-                    fontSize: 16.5,
+                    color: copy.textColor,
+                    fontSize: 15,
                     fontWeight: 'bold',
-                    textShadowColor: '#00000099',
-                    textShadowRadius: 4,
-                    textShadowOffset: { width: 0, height: 1 },
                   }}
                 />
                 <TextWidget
@@ -387,17 +472,14 @@ export function buildLargeWidget({ snapshot = DEFAULT_WIDGET_SNAPSHOT, mood, wid
                   maxLines={1}
                   truncate="END"
                   style={{
-                    color: '#F1F5F9',
-                    fontSize: 11.5,
+                    color: copy.subtextColor,
+                    fontSize: 11,
                     fontWeight: '600',
-                    textShadowColor: '#00000066',
-                    textShadowRadius: 3,
-                    textShadowOffset: { width: 0, height: 1 },
                   }}
                 />
               </FlexWidget>
             </FlexWidget>
-            <FlexWidget style={{ width: 0, flex: 38, height: 'match_parent' }} />
+            <FlexWidget style={{ width: 0, flex: 36, height: 'match_parent' }} />
           </FlexWidget>
         </OverlapWidget>
       </FlexWidget>
@@ -519,7 +601,7 @@ export function buildLargeWidget({ snapshot = DEFAULT_WIDGET_SNAPSHOT, mood, wid
             style={{
               width: 0,
               flex: 1,
-              backgroundColor: '#059669',
+              backgroundColor: '#047857',
               borderRadius: 11,
               paddingVertical: 7,
               paddingHorizontal: 8,
@@ -546,7 +628,7 @@ export function buildLargeWidget({ snapshot = DEFAULT_WIDGET_SNAPSHOT, mood, wid
             style={{
               width: 0,
               flex: 1,
-              backgroundColor: '#4F46E5',
+              backgroundColor: '#4338CA',
               borderRadius: 11,
               paddingVertical: 7,
               paddingHorizontal: 8,

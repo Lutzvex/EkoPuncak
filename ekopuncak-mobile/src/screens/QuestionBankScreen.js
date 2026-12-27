@@ -20,6 +20,9 @@ import Svg, { Circle } from 'react-native-svg';
 import { COLORS, toSmartTitleCase, UI } from '../theme/colors';
 import { MIN_TOUCH_TARGET, radius, spacing, typography } from '../theme/tokens';
 import { useSyncState } from '../context/SyncStateContext';
+import { useOnboarding } from '../context/OnboardingContext';
+import { useMonetization } from '../context/MonetizationContext';
+import { scheduleAfterInteractions } from '../utils/safeInteractions';
 import useResponsive from '../hooks/useResponsive';
 import { useTheme } from '../context/ThemeContext';
 import { T, useContentTranslationTick } from '../i18n/LiveTranslatorContext';
@@ -188,6 +191,35 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
     resetSubchapterProgress,
   } = useSyncState();
   const { theme, isDark, languageCode, t, tr, fs, getLocalizedQuestion, localizeContent } = useTheme();
+  const ob = useOnboarding();
+  const { maybeShowInterstitialAfterCompletion } = useMonetization();
+  const interstitialTaskRef = useRef(null);
+  const lastInterstitialHotsKeyRef = useRef('');
+
+  useEffect(
+    () => () => {
+      try {
+        interstitialTaskRef.current?.cancel?.();
+      } catch (e) {}
+    },
+    []
+  );
+
+  const schedulePostHotsInterstitial = useCallback(
+    (sessionKey) => {
+      const cleanKey = String(sessionKey || '').trim();
+      if (cleanKey && lastInterstitialHotsKeyRef.current === cleanKey) return;
+      if (cleanKey) lastInterstitialHotsKeyRef.current = cleanKey;
+      try {
+        interstitialTaskRef.current?.cancel?.();
+      } catch (e) {}
+      interstitialTaskRef.current = scheduleAfterInteractions(() => {
+        interstitialTaskRef.current = null;
+        maybeShowInterstitialAfterCompletion('hots_complete').catch(() => {});
+      }, 180);
+    },
+    [maybeShowInterstitialAfterCompletion]
+  );
   const _trTick = useContentTranslationTick();
   const [showOriginalId, setShowOriginalId] = useState(false);
   const { isTablet, contentMaxWidth, insets } = useResponsive();
@@ -303,6 +335,22 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
   const [gridModalOpen, setGridModalOpen] = useState(false);
   const [hotsCelebration, setHotsCelebration] = useState(null);
   const [solunaName, setSolunaName] = useState('Luna');
+
+  const setBlockingModal = ob?.setBlockingModal;
+  const hasQuestionBankModalOpen = Boolean(
+    hotsCelebration ||
+      gridModalOpen ||
+      filterModalOpen ||
+      tryoutPickerOpen ||
+      confirmFinishModal?.open
+  );
+
+  useEffect(() => {
+    setBlockingModal?.('question_bank_modals', hasQuestionBankModalOpen);
+    return () => {
+      setBlockingModal?.('question_bank_modals', false);
+    };
+  }, [hasQuestionBankModalOpen, setBlockingModal]);
 
   useEffect(() => {
     const uid = state?.user?.id;
@@ -1795,9 +1843,14 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
                   fullWidth
                   noTranslate
                   onPress={() => {
+                    const finishedCode = wsSub?.code || 'hots';
+                    const shouldTriggerAd = Boolean(sessionFinished);
                     if (timerRef.current) clearInterval(timerRef.current);
                     setScreenMode('list');
                     setWsSub(null);
+                    if (shouldTriggerAd) {
+                      schedulePostHotsInterstitial(`${finishedCode}:${resultSummary?.completedAt || secondsTotal}`);
+                    }
                   }}
                 />
               </>
@@ -1829,9 +1882,14 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
                   leftIcon="library-outline"
                   noTranslate
                   onPress={() => {
+                    const finishedCode = wsSub?.code || 'hots';
+                    const shouldTriggerAd = Boolean(sessionFinished);
                     if (timerRef.current) clearInterval(timerRef.current);
                     setScreenMode('list');
                     setWsSub(null);
+                    if (shouldTriggerAd) {
+                      schedulePostHotsInterstitial(`${finishedCode}:${resultSummary?.completedAt || secondsTotal}`);
+                    }
                   }}
                 />
               </>
@@ -1857,9 +1915,14 @@ export default function QuestionBankScreen({ navigation, route, embedded = false
         >
           <TouchableOpacity
             onPress={() => {
+              const finishedCode = wsSub?.code || 'hots';
+              const shouldTriggerAd = Boolean(sessionFinished);
               if (timerRef.current) clearInterval(timerRef.current);
               setScreenMode('list');
               setWsSub(null);
+              if (shouldTriggerAd) {
+                schedulePostHotsInterstitial(`${finishedCode}:${resultSummary?.completedAt || secondsTotal}`);
+              }
             }}
             style={[styles.iconCircle, { backgroundColor: theme.elevated }]}
           >

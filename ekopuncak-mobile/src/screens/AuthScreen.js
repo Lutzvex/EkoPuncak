@@ -152,6 +152,7 @@ export default function AuthScreen({ navigation, route }) {
   const regConfirmRef = useRef(null);
   const otpRefs = useRef([]);
   const verifyingLockRef = useRef(false);
+  const resendLockRef = useRef(false);
 
   useEffect(() => {
     const p = route?.params;
@@ -236,6 +237,7 @@ export default function AuthScreen({ navigation, route }) {
     setOtpMode(true);
     setUnverifiedEmail('');
     verifyingLockRef.current = false;
+    resendLockRef.current = false;
     setTimeout(() => {
       otpRefs.current[0]?.focus?.();
     }, 160);
@@ -267,9 +269,15 @@ export default function AuthScreen({ navigation, route }) {
     }
     setAuthRecoveryErr(null);
     setBusy(true);
-    const res = await signIn({ email: loginEmail, identifier: loginEmail, password: loginPass });
-    setBusy(false);
-    if (!res.ok) {
+    let res = null;
+    try {
+      res = await signIn({ email: loginEmail, identifier: loginEmail, password: loginPass });
+    } catch (err) {
+      res = { ok: false, error: 'Koneksi internet sedang tidak stabil. Coba masuk kembali.' };
+    } finally {
+      setBusy(false);
+    }
+    if (!res?.ok) {
       triggerShake();
       if (res.emailUnconfirmed) {
         setUnverifiedEmail(res.email || loginEmail.trim().toLowerCase());
@@ -429,13 +437,21 @@ export default function AuthScreen({ navigation, route }) {
 
   const handleVerifyFromLogin = async () => {
     const target = (unverifiedEmail || loginEmail).trim().toLowerCase();
-    if (!target) return;
+    if (!target || resendLockRef.current || resendBusy) return;
+    resendLockRef.current = true;
     setResendBusy(true);
-    const r = await resendSignupOtp({ email: target });
-    setResendBusy(false);
-    if (r.ok) {
+    let r = { ok: false };
+    try {
+      r = await resendSignupOtp({ email: target });
+    } catch (err) {
+      r = { ok: false, error: 'Gagal mengirim kode OTP. Periksa koneksi internetmu.' };
+    } finally {
+      setResendBusy(false);
+      resendLockRef.current = false;
+    }
+    if (r?.ok) {
       showToast?.('Kode OTP telah dikirim ke emailmu.');
-    } else if (r.error) {
+    } else if (r?.error) {
       showToast?.(r.error);
     }
     openOtpScreen({ email: target, fromMode: 'login', pendingSignup: null });
@@ -515,21 +531,27 @@ export default function AuthScreen({ navigation, route }) {
         };
 
     setBusy(true);
-    const res = await signUp({
-      name: regName.trim(),
-      email: emailTrimmed,
-      password: regPass,
-      school: normalizedStudentSchool,
-      grade: regGrade,
-      dailyTarget: regTarget,
-      avatarConfig: regAvatarCfg,
-      onboardingPrefs: finalOnboardingPrefs,
-    });
-    setBusy(false);
+    let res = null;
+    try {
+      res = await signUp({
+        name: regName.trim(),
+        email: emailTrimmed,
+        password: regPass,
+        school: normalizedStudentSchool,
+        grade: regGrade,
+        dailyTarget: regTarget,
+        avatarConfig: regAvatarCfg,
+        onboardingPrefs: finalOnboardingPrefs,
+      });
+    } catch (err) {
+      res = { ok: false, error: 'Koneksi internet sedang terganggu. Coba daftar kembali.' };
+    } finally {
+      setBusy(false);
+    }
 
-    if (!res.ok) {
+    if (!res?.ok) {
       triggerShake();
-      Alert.alert('Pendaftaran Gagal', res.error || 'Terjadi kesalahan saat mendaftar.');
+      Alert.alert('Pendaftaran Gagal', res?.error || 'Terjadi kesalahan saat mendaftar.');
       return;
     }
 
@@ -552,30 +574,42 @@ export default function AuthScreen({ navigation, route }) {
     verifyingLockRef.current = true;
     setOtpBusy(true);
     setOtpError('');
+    let verifiedOk = false;
 
-    const res = await verifySignupOtp({
-      email: otpTargetEmail,
-      token: code,
-      pendingSignup: pendingSignupData,
-      deferActivate: true,
-    });
+    try {
+      const res = await verifySignupOtp({
+        email: otpTargetEmail,
+        token: code,
+        pendingSignup: pendingSignupData,
+        deferActivate: true,
+      });
 
-    setOtpBusy(false);
-
-    if (!res.ok) {
-      verifyingLockRef.current = false;
-      setOtpError(res.error || 'Kode OTP tidak cocok atau sudah kedaluwarsa. Periksa kembali atau klik Kirim Ulang Kode.');
-      triggerShake();
-      return;
-    }
-
-    setOtpVerified(true);
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    setTimeout(() => {
-      if (typeof res.activate === 'function') {
-        res.activate();
+      if (!res?.ok) {
+        setOtpError(
+          res?.error ||
+            'Kode OTP tidak cocok atau sudah kedaluwarsa. Periksa kembali atau klik Kirim Ulang Kode.'
+        );
+        triggerShake();
+        return;
       }
-    }, 750);
+
+      verifiedOk = true;
+      setOtpVerified(true);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      setTimeout(() => {
+        if (typeof res.activate === 'function') {
+          res.activate();
+        }
+      }, 750);
+    } catch (err) {
+      setOtpError('Gagal memverifikasi kode OTP. Periksa koneksi internetmu lalu coba lagi.');
+      triggerShake();
+    } finally {
+      setOtpBusy(false);
+      if (!verifiedOk) {
+        verifyingLockRef.current = false;
+      }
+    }
   };
 
   /* 6-Box OTP Smart Input (Auto-Advance + Full Copy-Paste 6 Digit) */
@@ -624,21 +658,29 @@ export default function AuthScreen({ navigation, route }) {
   };
 
   const handleResendOtp = async () => {
-    if (otpCountdown > 0 || resendBusy || otpBusy || otpVerified) return;
+    if (otpCountdown > 0 || resendLockRef.current || resendBusy || otpBusy || otpVerified) return;
+    resendLockRef.current = true;
     setResendBusy(true);
     setOtpError('');
-    const res = await resendSignupOtp({ email: otpTargetEmail });
-    setResendBusy(false);
-    if (!res.ok) {
-      setOtpError(res.error || 'Terlalu banyak permintaan kode. Tunggu sebentar lalu coba lagi.');
+    try {
+      const res = await resendSignupOtp({ email: otpTargetEmail });
+      if (!res?.ok) {
+        setOtpError(res?.error || 'Terlalu banyak permintaan kode. Tunggu sebentar lalu coba lagi.');
+        triggerShake();
+        return;
+      }
+      setOtpDigits(['', '', '', '', '', '']);
+      setOtpCountdown(60);
+      Haptics.selectionAsync().catch(() => {});
+      showToast?.('Kode OTP baru telah dikirim ke emailmu!');
+      otpRefs.current[0]?.focus?.();
+    } catch (err) {
+      setOtpError('Gagal mengirim ulang kode OTP. Periksa koneksi internetmu lalu coba lagi.');
       triggerShake();
-      return;
+    } finally {
+      setResendBusy(false);
+      resendLockRef.current = false;
     }
-    setOtpDigits(['', '', '', '', '', '']);
-    setOtpCountdown(60);
-    Haptics.selectionAsync().catch(() => {});
-    showToast?.('Kode OTP baru telah dikirim ke emailmu!');
-    otpRefs.current[0]?.focus?.();
   };
 
   const computedRegInitials = autoInitials(regName || 'Siswa');

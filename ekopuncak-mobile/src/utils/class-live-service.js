@@ -201,7 +201,7 @@ export function classifyLiveError(err) {
   ) {
     return {
       code: 'MIGRATION_REQUIRED',
-      message: 'Tabel Kelas Live belum tersedia di Supabase. Jalankan migrasi supabase/migration_v151_class_live.sql terlebih dahulu.',
+      message: 'Layanan Kelas Live belum tersedia di server EkoPuncak saat ini. Silakan coba lagi nanti.',
     };
   }
   if (code === '23505' || /duplicate key|unique constraint/i.test(msg)) {

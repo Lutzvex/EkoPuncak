@@ -1,4 +1,4 @@
-// EkoPuncak v1.5.9: Public Landing Page Controller (src/pages/landing-page.js)
+// EkoPuncak v1.6.0: Public Landing Page Controller (src/pages/landing-page.js)
 // Lean, zero-dependency controller for index.html: Theme, Drawer, Hero Quiz State Machine,
 // Scroll-Scrubbed Trail, Lazy Lottie Runtime, Download Config, FAQ Accordion & Supabase Live Leaderboard.
 
@@ -893,7 +893,7 @@
     const laptopImg = document.getElementById('lpSyncLaptopImg');
     const SCREENS = Object.freeze({
       desktop: {
-        src: (laptopImg && laptopImg.getAttribute('data-desktop-src')) || 'assets/mascot/landing/preview-desktop.webp?v=1.5.9',
+        src: (laptopImg && laptopImg.getAttribute('data-desktop-src')) || 'assets/mascot/landing/preview-desktop.webp?v=1.6.0',
         alt:
           (laptopImg && laptopImg.getAttribute('data-desktop-alt')) ||
           'Dasbor Akademik EkoPuncak di laptop menampilkan target harian Kelas 12 dan kolom kode kelas 6 digit',
@@ -901,7 +901,7 @@
         h: '575',
       },
       teacher: {
-        src: (laptopImg && laptopImg.getAttribute('data-teacher-src')) || 'assets/mascot/landing/preview-teacher.webp?v=1.5.9',
+        src: (laptopImg && laptopImg.getAttribute('data-teacher-src')) || 'assets/mascot/landing/preview-teacher.webp?v=1.6.0',
         alt:
           (laptopImg && laptopImg.getAttribute('data-teacher-alt')) ||
           'Dasbor Analitik Kelas Portal Guru EkoPuncak dengan ringkasan rombel',
@@ -1239,7 +1239,7 @@
           root.innerHTML =
             '<div class="lp-lb-state" role="status">' +
               '<p class="lp-lb-state-title">Klasemen Live belum dapat dimuat</p>' +
-              '<p class="lp-lb-state-desc">Koneksi ke server Supabase sedang terganggu. Coba muat ulang beberapa saat lagi.</p>' +
+              '<p class="lp-lb-state-desc">Koneksi ke server EkoPuncak sedang terganggu. Coba muat ulang beberapa saat lagi.</p>' +
               '<button type="button" class="lp-lb-refresh" id="lpLbRetryBtn">Coba Muat Ulang</button>' +
             '</div>';
           const retry = document.getElementById('lpLbRetryBtn');
@@ -1283,7 +1283,7 @@
       const sbCfg = ek.SUPABASE_CONFIG || {};
       const sbUrl = String(sbCfg.SUPABASE_URL || '').replace(/\/+$/, '');
       const sbKey = String(sbCfg.SUPABASE_ANON_KEY || '').trim();
-      if (!sbUrl || !sbKey) throw new Error('Supabase config missing');
+      if (!sbUrl || !sbKey) throw new Error('Cloud database config missing');
 
       const res = await fetch(sbUrl + '/rest/v1/rpc/get_leaderboard_public', {
         method: 'POST',

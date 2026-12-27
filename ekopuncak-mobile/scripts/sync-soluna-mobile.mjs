@@ -84,6 +84,7 @@ function main() {
   const solunaAssetsSrc = path.join(REPO_ROOT, 'assets', 'soluna');
   const modelsSrc = path.join(REPO_ROOT, 'public', 'models');
   const supabaseCfgSrc = path.join(REPO_ROOT, 'src', 'config', 'supabase-config.js');
+  const monetizationSvcSrc = path.join(REPO_ROOT, 'src', 'core', 'monetization-service.js');
 
   if (!fs.existsSync(solunaHtmlSrc)) {
     throw new Error('File soluna.html tidak ditemukan di root EkoPuncak.');
@@ -112,9 +113,12 @@ function main() {
     copyFileRecorded(path.join(modelsSrc, ent.name), `models/${ent.name}`);
   }
 
-  // 4. Konfigurasi Supabase publik non-rahasia (anon key) yang direferensikan soluna.html
+  // 4. Konfigurasi Supabase publik non-rahasia (anon key) & layanan monetisasi yang direferensikan soluna.html
   if (fs.existsSync(supabaseCfgSrc)) {
     copyFileRecorded(supabaseCfgSrc, 'src/config/supabase-config.js');
+  }
+  if (fs.existsSync(monetizationSvcSrc)) {
+    copyFileRecorded(monetizationSvcSrc, 'src/core/monetization-service.js');
   }
 
   // 5. Ikon opsional agar tidak menimbulkan 404 pada WebView
@@ -149,7 +153,7 @@ function main() {
   const pkg = JSON.parse(fs.readFileSync(path.join(MOBILE_ROOT, 'package.json'), 'utf8'));
   const bundleHash = hashCtx.digest('hex').slice(0, 16);
   const manifest = {
-    appVersion: pkg.version || '1.5.9',
+    appVersion: pkg.version || '1.6.0',
     bundleHash,
     syncedAt: new Date().toISOString(),
     totalFiles: copiedManifestEntries.length,

@@ -1,4 +1,4 @@
-# Wajib tetap diabaikan (pengganti .gitignore)
+# Wajib tetap diabaikan (pengganti .gitignore untuk EAS Upload)
 .git/
 .github/
 node_modules/
@@ -8,9 +8,42 @@ node_modules/
 npm-debug.*
 yarn-debug.*
 yarn-error.*
+*.log
+
+# Environment lokal & kunci rahasia
+.env
+.env.*
+.env.local
+.env.*.local
+*.jks
+*.keystore
+*.p12
+*.pem
+
+# Konfigurasi AI Agent & file sementara
+.agents/
+.agent/
+.cursor/
+.cursorrules
+.claude/
+CLAUDE.md
+.gemini/
+GEMINI.md
+.windsurf/
+.windsurfrules
+.codex/
+.vibe/
+.antigravity/
+.impeccable/
+AGENTS.md
+SKILL.md
+skills-lock.json
+*.prompt.md
+.tmp-*
 
 # Kecualikan folder & build non-mobile di monorepo
 ekopuncak-desktop/
+docs/
 dist/
 build/
 .next/

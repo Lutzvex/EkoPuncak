@@ -32,7 +32,7 @@ export function classifyChatError(err) {
   ) {
     return {
       code: 'MIGRATION_REQUIRED',
-      message: 'Tabel chat kelas belum tersedia di Supabase. Jalankan migrasi SQL v1.5.0 terlebih dahulu.',
+      message: 'Layanan chat kelas belum tersedia di server EkoPuncak saat ini. Silakan coba lagi nanti.',
     };
   }
   if (

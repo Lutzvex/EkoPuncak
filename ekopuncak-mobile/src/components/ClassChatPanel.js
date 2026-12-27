@@ -751,7 +751,7 @@ export default function ClassChatPanel({
           </View>
           <Text style={[styles.emptyTitle, { color: theme.text }]}>Database Chat Belum Diaktifkan</Text>
           <Text style={[styles.emptySub, { color: theme.muted }]}>
-            {errorBanner || 'Jalankan migrasi supabase/migration_v150_class_chat.sql di Supabase SQL Editor.'}
+            {errorBanner || 'Layanan chat kelas belum aktif di server EkoPuncak. Silakan coba lagi nanti.'}
           </Text>
           <TouchableOpacity onPress={loadConversation} style={[styles.retryBtn, { borderColor: theme.border, backgroundColor: theme.card }]}>
             <Ionicons name="refresh" size={14} color={theme.text} />

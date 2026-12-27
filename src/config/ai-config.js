@@ -285,7 +285,7 @@ Gaya bicaramu cerdas, santai, jelas, langsung ke inti, dan luwes berbahasa Indon
       return {
         ok: false,
         status: 401,
-        error: 'Sesi login Supabase tidak aktif — silakan keluar lalu login ulang dengan akun email kamu di halaman Login.',
+        error: 'Sesi login akun tidak aktif. Silakan keluar lalu login ulang dengan akun email kamu di halaman Login.',
       };
     }
 
@@ -345,6 +345,9 @@ Gaya bicaramu cerdas, santai, jelas, langsung ke inti, dan luwes berbahasa Indon
 
       const pData = await resProxy.json().catch(() => ({}));
       if (resProxy.ok && pData && pData.ok && pData.text) {
+        if (EK.monetization && typeof EK.monetization.refresh === 'function') {
+          EK.monetization.refresh({ force: true, silent: true }).catch(() => {});
+        }
         return {
           ok: true,
           status: 200,
@@ -358,10 +361,19 @@ Gaya bicaramu cerdas, santai, jelas, langsung ke inti, dan luwes berbahasa Indon
         return {
           ok: false,
           status: 401,
-          error: 'Sesi login Supabase tidak aktif atau kedaluwarsa — silakan keluar lalu login ulang dengan akun email kamu di halaman Login.',
+          error: 'Sesi login akun tidak aktif atau kedaluwarsa. Silakan keluar lalu login ulang dengan akun email kamu di halaman Login.',
         };
       }
       if (resProxy.status === 429) {
+        if (pData && pData.code === 'AI_QUOTA_EXCEEDED') {
+          return {
+            ok: false,
+            status: 429,
+            code: 'AI_QUOTA_EXCEEDED',
+            quotaExceeded: pData,
+            error: pData.error || 'Kuota harian EkoTutor AI sudah tercapai.',
+          };
+        }
         return {
           ok: false,
           status: 429,
@@ -649,6 +661,8 @@ Gaya bicaramu cerdas, santai, jelas, langsung ke inti, dan luwes berbahasa Indon
       aborted: Boolean(proxyRes.aborted),
       timeout: Boolean(proxyRes.timeout),
       status: proxyRes.status || 502,
+      ...(proxyRes.code ? { code: proxyRes.code } : {}),
+      ...(proxyRes.quotaExceeded ? { quotaExceeded: proxyRes.quotaExceeded } : {}),
       error: proxyRes.aborted
         ? ''
         : proxyRes.error || 'Server EkoTutor AI gagal merespons. Coba beberapa saat lagi.',
@@ -687,7 +701,7 @@ Gaya bicaramu cerdas, santai, jelas, langsung ke inti, dan luwes berbahasa Indon
       return {
         ok: false,
         status: 401,
-        error: 'Sesi login Supabase tidak aktif — silakan keluar lalu login ulang di halaman Login.',
+        error: 'Sesi login akun tidak aktif. Silakan keluar lalu login ulang di halaman Login.',
       };
     }
 
@@ -742,6 +756,9 @@ Gaya bicaramu cerdas, santai, jelas, langsung ke inti, dan luwes berbahasa Indon
         if (data.silent || !data.transcript) {
           return { ok: true, silent: true, transcript: '', reply: '' };
         }
+        if (EK.monetization && typeof EK.monetization.refresh === 'function') {
+          EK.monetization.refresh({ force: true, silent: true }).catch(() => {});
+        }
         return {
           ok: true,
           silent: false,
@@ -755,7 +772,16 @@ Gaya bicaramu cerdas, santai, jelas, langsung ke inti, dan luwes berbahasa Indon
         return {
           ok: false,
           status: 401,
-          error: 'Sesi login Supabase tidak aktif — silakan keluar lalu login ulang di halaman Login.',
+          error: 'Sesi login akun tidak aktif. Silakan keluar lalu login ulang di halaman Login.',
+        };
+      }
+      if (res.status === 429 && data && data.code === 'AI_QUOTA_EXCEEDED') {
+        return {
+          ok: false,
+          status: 429,
+          code: 'AI_QUOTA_EXCEEDED',
+          quotaExceeded: data,
+          error: data.error || 'Kuota harian EkoTutor AI sudah tercapai.',
         };
       }
       return {
@@ -804,7 +830,7 @@ Gaya bicaramu cerdas, santai, jelas, langsung ke inti, dan luwes berbahasa Indon
       return {
         ok: false,
         status: 401,
-        error: 'Sesi login Supabase tidak aktif — silakan keluar lalu login ulang dengan akun email kamu di halaman Login.',
+        error: 'Sesi login akun tidak aktif. Silakan keluar lalu login ulang dengan akun email kamu di halaman Login.',
       };
     }
 
@@ -843,7 +869,7 @@ Gaya bicaramu cerdas, santai, jelas, langsung ke inti, dan luwes berbahasa Indon
         return {
           ok: false,
           status: 401,
-          error: 'Sesi login Supabase tidak aktif — silakan keluar lalu login ulang di halaman Login.',
+          error: 'Sesi login akun tidak aktif. Silakan keluar lalu login ulang di halaman Login.',
         };
       }
       return {

@@ -3,6 +3,10 @@
 // rate limiting, payload/magic-byte validation, and resilient Gemini/Groq fallback routing.
 
 const https = require('node:https');
+const {
+  consumeAiQuotaForUser,
+  refundAiQuotaForUser,
+} = require('./_lib/monetization');
 
 const DEFAULT_SUPABASE_ORIGIN = 'https://tpmlnvzildurclxxdqkj.supabase.co';
 
@@ -1589,30 +1593,58 @@ async function handler(req, res) {
     maxTokens = Math.max(maxTokens, 1400);
   }
 
-  const upstreamDeadline = requestStartedAt + (thinkingMode ? DEEP_TOTAL_REQUEST_BUDGET_MS : TOTAL_REQUEST_BUDGET_MS);
-  const result = await callUpstreamLlm({
-    messages: contextualMessages,
-    systemPrompt,
-    temperature,
-    maxTokens,
-    jsonMode,
-    image: parsedImage,
-    voiceMode,
-    thinkingMode,
-    deadline: upstreamDeadline,
-  });
+  let quotaCheck = null;
+  if (authUserId) {
+    quotaCheck = await consumeAiQuotaForUser(authUserId, 'ekotutor');
+    if (!quotaCheck.allowed) {
+      return res.status(429).json(quotaCheck.payload);
+    }
+  } else {
+    console.warn('[EkoTutor Quota] skipped reason=anonymous_legacy_request');
+  }
 
-  if (!result.ok) {
-    const outStatus = result.status || 503;
-    const errorCode = result.errorCode || 'ALL_PROVIDERS_FAILED';
+  const upstreamDeadline = requestStartedAt + (thinkingMode ? DEEP_TOTAL_REQUEST_BUDGET_MS : TOTAL_REQUEST_BUDGET_MS);
+  let result;
+  try {
+    result = await callUpstreamLlm({
+      messages: contextualMessages,
+      systemPrompt,
+      temperature,
+      maxTokens,
+      jsonMode,
+      image: parsedImage,
+      voiceMode,
+      thinkingMode,
+      deadline: upstreamDeadline,
+    });
+  } catch (upstreamErr) {
+    if (quotaCheck && quotaCheck.consumed && authUserId) {
+      await refundAiQuotaForUser(authUserId, 'ekotutor', quotaCheck.usageDate);
+    }
+    const safeErr = redactSensitiveTokens(upstreamErr && upstreamErr.message);
+    console.error(`[EkoTutor] upstream_exception detail=${safeErr} elapsedMs=${Date.now() - requestStartedAt}`);
+    return res.status(503).json({
+      ok: false,
+      errorCode: 'UPSTREAM_EXCEPTION',
+      code: 'UPSTREAM_UNAVAILABLE',
+      error: 'Layanan EkoTutor AI sedang sibuk. Coba kirim ulang sebentar lagi.',
+    });
+  }
+
+  if (!result || !result.ok || !result.text) {
+    if (quotaCheck && quotaCheck.consumed && authUserId) {
+      await refundAiQuotaForUser(authUserId, 'ekotutor', quotaCheck.usageDate);
+    }
+    const outStatus = (result && result.status) || 503;
+    const errorCode = (result && result.errorCode) || 'ALL_PROVIDERS_FAILED';
     console.error(
-      `[EkoTutor] provider=${result.provider || 'none'} model=${result.model || 'none'} status=${outStatus} errorCode=${errorCode} elapsedMs=${Date.now() - requestStartedAt}`
+      `[EkoTutor] provider=${(result && result.provider) || 'none'} model=${(result && result.model) || 'none'} status=${outStatus} errorCode=${errorCode} elapsedMs=${Date.now() - requestStartedAt}`
     );
     return res.status(outStatus).json({
       ok: false,
       errorCode,
-      error: result.error || 'Layanan EkoTutor AI sedang sibuk. Coba kirim ulang sebentar lagi.',
-      ...(result.code ? { code: result.code } : {}),
+      error: (result && result.error) || 'Layanan EkoTutor AI sedang sibuk. Coba kirim ulang sebentar lagi.',
+      ...(result && result.code ? { code: result.code } : {}),
     });
   }
 

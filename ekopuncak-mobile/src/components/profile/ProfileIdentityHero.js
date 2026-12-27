@@ -15,6 +15,7 @@ import AvatarRenderer from '../AvatarRenderer';
 import LeagueRankEmblem from '../LeagueRankEmblem';
 import AnimatedProgressBar from '../ui/AnimatedProgressBar';
 import RollingNumber from '../ui/RollingNumber';
+import { TierBadgePill } from '../MonetizationPlanCard';
 import { triggerHaptic, useUiRuntime } from '../ui/uiRuntime';
 
 function formatNumberId(n) {
@@ -54,6 +55,7 @@ export default function ProfileIdentityHero({
   totalXp = 0,
   activeLeague = { id: 'bronze', name: 'Perunggu' },
   localizedLeagueName = 'Perunggu',
+  monetizationStatus = null,
   horizontalPadding = spacing.screen,
   containerStyle,
   onPressAvatar,
@@ -216,6 +218,7 @@ export default function ProfileIdentityHero({
                       {isMaxLevel ? `Lv. ${safeLevel} (MAX) · ${levelTitle}` : `Lv. ${safeLevel} · ${levelTitle}`}
                     </T>
                   </View>
+                  <TierBadgePill status={monetizationStatus} compact onDarkHero />
                 </View>
               </View>
 
@@ -385,6 +388,9 @@ const styles = StyleSheet.create({
   },
   badgeRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 6,
     marginTop: 5,
   },
   levelPill: {

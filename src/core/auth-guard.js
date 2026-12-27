@@ -16,6 +16,9 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
   }
 
   function resetPublicSurfaceOnLogout() {
+    if (EK.monetization && typeof EK.monetization.resetToGuest === 'function') {
+      EK.monetization.resetToGuest();
+    }
     try {
       // Pertahankan ekopuncak_theme dan ekopuncak_lang agar preferensi user tetap sinkron setelah logout
       localStorage.removeItem('ekopuncak_theme_mode');

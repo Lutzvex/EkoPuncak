@@ -16,6 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { UI } from '../theme/colors';
 import { MIN_TOUCH_TARGET, radius } from '../theme/tokens';
 import { useTheme } from '../context/ThemeContext';
+import { useMonetization } from '../context/MonetizationContext';
 import { normalizeExamGuardConfig, summarizeSessionIntegrity } from '../utils/exam-guard-mobile';
 import TeacherAvatar from './TeacherAvatar';
 import { TeacherVerifiedBadge } from './TeacherVerificationUI';
@@ -23,6 +24,7 @@ import { StudentLiveQuickBanner } from './ClassLivePanel';
 import {
   joinClassByCodeMobile,
   loadStudentClassFeedMobile,
+  removeClassMemberMobile,
   submitAssignmentResultMobile,
 } from '../utils/teacher-service';
 import {
@@ -242,6 +244,7 @@ function StudentAssignmentQuizModal({ assignment, studentId, onClose, onSubmitte
 
 export function StudentClassBannerCard({ studentId, focusTick = 0 }) {
   const { theme, t } = useTheme();
+  const monetization = useMonetization();
   const navigation = useNavigation();
   const isFocused = useIsFocused();
   const [feed, setFeed] = useState({ classes: [], assignments: [], submissions: [], examSessions: [], announcements: [] });
@@ -361,6 +364,7 @@ export function StudentClassBannerCard({ studentId, focusTick = 0 }) {
       `Bergabung ke ${res.data.class_name}!`,
       `Guru: ${res.data.teacher_name} · Kelas ${res.data.grade}`
     );
+    monetization?.refreshStatus?.({ force: true, silent: true }).catch?.(() => {});
     load();
   };
 
@@ -598,9 +602,11 @@ export function StudentClassBannerCard({ studentId, focusTick = 0 }) {
 
 export function StudentClassSettingsSection({ studentId }) {
   const { theme } = useTheme();
+  const monetization = useMonetization();
   const [classes, setClasses] = useState([]);
   const [code, setCode] = useState('');
   const [joining, setJoining] = useState(false);
+  const [leavingId, setLeavingId] = useState('');
 
   const load = useCallback(async () => {
     if (!studentId) return;
@@ -622,7 +628,34 @@ export function StudentClassSettingsSection({ studentId }) {
     }
     setCode('');
     Alert.alert(`Bergabung ke ${res.data.class_name}!`, `Guru: ${res.data.teacher_name}`);
+    monetization?.refreshStatus?.({ force: true, silent: true }).catch?.(() => {});
     load();
+  };
+
+  const handleLeaveClass = (cls) => {
+    if (!cls?.id || !studentId || leavingId) return;
+    Alert.alert(
+      'Keluar dari Kelas?',
+      `Kamu akan keluar dari ${cls.name || 'kelas ini'}. Jika kelas ini terhubung ke sekolah mitra, status kemitraanmu akan diperbarui otomatis.`,
+      [
+        { text: 'Batal', style: 'cancel' },
+        {
+          text: 'Keluar Kelas',
+          style: 'destructive',
+          onPress: async () => {
+            setLeavingId(cls.id);
+            const res = await removeClassMemberMobile(cls.id, studentId);
+            setLeavingId('');
+            if (!res.ok) {
+              Alert.alert('Gagal Keluar Kelas', res.error || 'Coba lagi beberapa saat.');
+              return;
+            }
+            monetization?.refreshStatus?.({ force: true, silent: true }).catch?.(() => {});
+            load();
+          },
+        },
+      ]
+    );
   };
 
   return (
@@ -652,7 +685,29 @@ export function StudentClassSettingsSection({ studentId }) {
             <Text style={{ fontSize: 13, fontWeight: '800', color: theme.text }}>{c.name} · Kls {c.grade}</Text>
             <Text style={{ fontSize: 11.5, color: theme.muted }} numberOfLines={1}>{c.teacher_name}</Text>
           </View>
-          <Text style={{ fontSize: 11.5, fontWeight: '900', color: '#059669' }}>{c.join_code}</Text>
+          <View style={{ alignItems: 'flex-end', gap: 6 }}>
+            <Text style={{ fontSize: 11.5, fontWeight: '900', color: '#059669' }}>{c.join_code}</Text>
+            <TouchableOpacity
+              disabled={leavingId === c.id}
+              onPress={() => handleLeaveClass(c)}
+              accessibilityRole="button"
+              accessibilityLabel={`Keluar dari kelas ${c.name}`}
+              style={{
+                minHeight: MIN_TOUCH_TARGET,
+                paddingHorizontal: 12,
+                paddingVertical: 8,
+                borderRadius: 8,
+                borderWidth: 1,
+                borderColor: theme.border,
+                backgroundColor: theme.card,
+                justifyContent: 'center',
+              }}
+            >
+              <Text style={{ fontSize: 12, fontWeight: '700', color: theme.textSecondary }}>
+                {leavingId === c.id ? '...' : 'Keluar'}
+              </Text>
+            </TouchableOpacity>
+          </View>
         </View>
       ))}
     </View>

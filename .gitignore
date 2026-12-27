@@ -6,19 +6,37 @@ Thumbs.db
 *.swp
 *.swo
 
-# Node / Build / Temp
+# Node / Build / Temp / Logs
 node_modules/
 dist/
 .vercel/
-*.log
+.tmp-*
 tmp/
 temp/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
 
-# Environment Variables (Rahasia)
+# Environment Variables (blokir seluruh file .env lokal)
 .env
+.env.*
 .env.local
 .env.*.local
-.vercel
+
+# Local Databases, Dumps, Backups, & Signing Keys
+*.db
+*.sqlite
+*.sqlite3
+*.dump
+*.sql.bak
+*.bak
+*.old
+*.orig
+*.jks
+*.keystore
+*.p12
+*.pem
 
 # Desktop (Electron) Build & Bundled Web Output
 ekopuncak-desktop/node_modules/
@@ -29,20 +47,32 @@ ekopuncak-desktop/dist/
 .expo/
 ekopuncak-mobile/.expo/
 ekopuncak-mobile/dist/
+ekopuncak-mobile/web-build/
 
 # Python Cache
 __pycache__/
 *.pyc
 
-# Local AI agent skills & tooling
+# AI Agent Configs, Skills, & Local Prompt Artifacts
 .agents/
+.agent/
+.cursor/
+.cursorrules
+.claude/
+CLAUDE.md
+.gemini/
+GEMINI.md
+.windsurf/
+.windsurfrules
+.codex/
+.vibe/
+.antigravity/
 .impeccable/
 AGENTS.md
-
+SKILL.md
 skills-lock.json
+*.prompt.md
 
-# Raw downloaded OSN source documents (PDF/archives)
+# Raw downloaded source documents & sheets (lokal saja)
 docs/osn-sources/
-
-# Raw downloaded mountain landscape sheets (source assets for cropping)
 docs/new-mountain-sheets/

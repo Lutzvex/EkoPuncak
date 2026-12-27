@@ -108,7 +108,7 @@ export async function downloadAndShareTextbookPdf(item) {
         ok: false,
         needsUpload: true,
         error:
-          'File PDF buku paket belum diunggah ke server penyimpanan cloud. Jalankan skrip upload-textbooks-supabase.mjs atau buka versi Cheat Sheet offline.',
+          'File PDF buku paket belum tersedia di server cloud. Buka versi Cheat Sheet offline atau coba lagi nanti.',
       };
     }
     return {

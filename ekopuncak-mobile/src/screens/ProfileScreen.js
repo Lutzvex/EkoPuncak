@@ -7,7 +7,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   Alert,
-  Modal,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -23,6 +22,8 @@ import useResponsive from '../hooks/useResponsive';
 import { useSyncState } from '../context/SyncStateContext';
 import { useTheme } from '../context/ThemeContext';
 import { useOnboarding } from '../context/OnboardingContext';
+import { useMonetization } from '../context/MonetizationContext';
+import MonetizationPlanCard from '../components/MonetizationPlanCard';
 import { getLeagueForXP, getLevelInfo, getSeasonTierProgress, LEAGUE_TIERS } from '../theme/colors';
 import { buildRankedLeaderboard } from '../utils/syncLogic';
 import { getCardShadow, MIN_TOUCH_TARGET, radius, spacing, typography } from '../theme/tokens';
@@ -31,7 +32,6 @@ import {
   AppCard,
   OfflineBanner,
   ProfileSkeleton,
-  QuotaBadge,
   SectionHeader,
   StatusBarShield,
   triggerHaptic,
@@ -52,14 +52,6 @@ import DeleteAccountModal from '../components/DeleteAccountModal';
 import { evaluateCosmetics } from '../data/avatarCosmetics';
 import { getDailyQuests, getMetrics } from '../data/challenges-data';
 import { useStaggeredEntrance } from '../utils/motion-presets';
-
-const MONTH_SHORT_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-
-function getNextMonthResetLabel() {
-  const now = new Date();
-  const nextMonthIdx = (now.getMonth() + 1) % 12;
-  return `1 ${MONTH_SHORT_ID[nextMonthIdx]}`;
-}
 
 function StaggerBlock({ index, reduceMotion, children }) {
   const animStyle = useStaggeredEntrance(index, reduceMotion);
@@ -102,9 +94,9 @@ export default function ProfileScreen({ navigation }) {
   } = useTheme();
   const { theme, isDark, reduceMotion } = useUiRuntime();
   const ob = useOnboarding();
+  const monetization = useMonetization();
 
   const [refreshing, setRefreshing] = useState(false);
-  const [proModalOpen, setProModalOpen] = useState(false);
   const [passportOpen, setPassportOpen] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
 
@@ -135,10 +127,11 @@ export default function ProfileScreen({ navigation }) {
   useFocusEffect(
     useCallback(() => {
       refreshOnTabFocus?.();
+      monetization?.refreshStatus?.({ silent: true }).catch?.(() => {});
       if (!Array.isArray(leaderboard) || leaderboard.length === 0) {
         Promise.resolve(refreshLeaderboard?.(userGrade)).catch(() => {});
       }
-    }, [leaderboard, refreshLeaderboard, refreshOnTabFocus, userGrade])
+    }, [leaderboard, monetization, refreshLeaderboard, refreshOnTabFocus, userGrade])
   );
 
   // Real activity series for WeeklyActivityBarChart (Minggu: Sen-Min, Bulan: M1-M4)
@@ -189,22 +182,13 @@ export default function ProfileScreen({ navigation }) {
 
   const cosmeticEval = useMemo(() => evaluateCosmetics(state), [state]);
 
-  // Plan & AI Quota overview (derived from live user/prefs metadata)
-  const planTier = String(user?.plan_tier || state?.prefs?.plan_tier || 'free').toLowerCase();
-  const isPro = planTier === 'pro' || planTier === 'plus' || planTier === 'premium';
-  const voiceLimitMin = isPro ? 120 : 20;
-  const voiceUsedMin = Math.min(
-    voiceLimitMin,
-    Math.max(0, Math.round(Number(state?.prefs?.solunaVoiceMinutesUsed) || 0))
-  );
-  const resetDateLabel = useMemo(() => getNextMonthResetLabel(), []);
-
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
       const [res] = await Promise.all([
         refreshAllFromCloud?.(),
         refreshLeaderboard?.(userGrade),
+        monetization?.refreshStatus?.({ force: true, silent: true }),
       ]);
       if (res && res.ok) {
         showToast?.('Progres & klasemen tersinkron');
@@ -216,7 +200,7 @@ export default function ProfileScreen({ navigation }) {
     } finally {
       setRefreshing(false);
     }
-  }, [refreshAllFromCloud, refreshLeaderboard, showToast, userGrade]);
+  }, [monetization, refreshAllFromCloud, refreshLeaderboard, showToast, userGrade]);
 
   const openSettingsPanel = useCallback(
     (panelId = null) => {
@@ -470,56 +454,11 @@ export default function ProfileScreen({ navigation }) {
 
   const renderProQuotaAndSettings = () => (
     <>
-      {/* Paket & Kuota AI (preserved compactly) */}
+      {/* Paket & Kuota AI (3-Tier server-driven, ramah ADHD) */}
       <StaggerBlock index={4} reduceMotion={reduceMotion}>
         <View style={styles.sectionBlock}>
           <SectionHeader title="Paket & Kuota AI" />
-          <View
-            style={[
-              styles.surfaceCard,
-              {
-                backgroundColor: theme.surface,
-                borderColor: theme.border,
-                borderBottomColor: theme.cardLip,
-              },
-              cardShadow,
-            ]}
-          >
-            <View style={styles.proBadgeRow}>
-              <Ionicons name="sparkles-outline" size={16} color={theme.forestText} />
-              <T noTranslate style={[typography.h3, { color: theme.text }]}>
-                {isPro ? 'EkoPuncak Pro' : 'EkoPuncak Gratis'}
-              </T>
-            </View>
-            <T style={[typography.bodySmall, { color: theme.textSecondary, marginTop: 4 }]}>
-              {isPro
-                ? 'Akses penuh Live Voice Soluna dan pembahasan mendalam EkoTutor.'
-                : 'Materi kurikulum, Ekspedisi 57 Gunung, Bank HOTS, dan Soluna Pomodoro gratis selamanya.'}
-            </T>
-
-            <View style={{ marginTop: spacing.md }}>
-              <QuotaBadge
-                variant="card"
-                label="Live Voice Soluna"
-                used={voiceUsedMin}
-                limit={voiceLimitMin}
-                unit="menit Live Voice"
-                resetDate={resetDateLabel}
-                icon="mic-outline"
-              />
-            </View>
-
-            <View style={{ marginTop: spacing.md }}>
-              <Tactile3DButton
-                title={isPro ? 'Kelola Langganan Pro' : 'Pelajari EkoPuncak Pro'}
-                variant="secondary"
-                size="sm"
-                fullWidth
-                rightIcon="chevron-forward"
-                onPress={() => setProModalOpen(true)}
-              />
-            </View>
-          </View>
+          <MonetizationPlanCard />
         </View>
       </StaggerBlock>
 
@@ -615,9 +554,11 @@ export default function ProfileScreen({ navigation }) {
               onPress={onRefresh}
               accessibilityRole="button"
               accessibilityLabel={
-                syncOnline
-                  ? 'Status Cloud Sync online, ketuk untuk sinkron ulang'
-                  : 'Status offline, ketuk untuk coba sinkron'
+                refreshing
+                  ? 'Sedang menyinkronkan akun ke cloud'
+                  : syncOnline
+                    ? 'Sinkronisasi akun aktif, ketuk untuk sinkron ulang'
+                    : 'Mode offline, ketuk untuk coba sinkron ulang'
               }
               style={({ pressed }) => [
                 styles.inlineToggleRow,
@@ -638,12 +579,14 @@ export default function ProfileScreen({ navigation }) {
               </View>
               <View style={styles.inlineTextCol}>
                 <T noTranslate style={[typography.bodySmall, styles.settingTitleTxt, { color: theme.text }]}>
-                  Status Cloud Sync
+                  Sinkronisasi Akun
                 </T>
                 <T noTranslate numberOfLines={1} style={[typography.caption, { color: theme.muted }]}>
-                  {syncOnline
-                    ? 'Tersinkron otomatis dengan Supabase'
-                    : 'Mode offline, data lokal tetap aman'}
+                  {refreshing
+                    ? 'Menyinkronkan progres ke cloud...'
+                    : syncOnline
+                      ? 'Progres belajar tersimpan otomatis di cloud'
+                      : 'Mode offline, progres lokal tersimpan aman'}
                 </T>
               </View>
               <Ionicons name="refresh-outline" size={17} color={theme.muted} />
@@ -775,7 +718,7 @@ export default function ProfileScreen({ navigation }) {
               noTranslate
               style={[typography.caption, { color: theme.muted, textAlign: 'center', marginTop: 2 }]}
             >
-              EkoPuncak Mobile v1.5.9
+              EkoPuncak Mobile v1.6.0
             </T>
           </View>
         </View>
@@ -811,6 +754,7 @@ export default function ProfileScreen({ navigation }) {
             totalXp={myTotalXp}
             activeLeague={activeLeague}
             localizedLeagueName={localizedLeagueName}
+            monetizationStatus={monetization?.status || null}
             horizontalPadding={horizontalPadding}
             containerStyle={tabletWrap}
             onPressAvatar={() => setAvatarStudioOpen(true)}
@@ -872,51 +816,6 @@ export default function ProfileScreen({ navigation }) {
         accountName={displayName}
         fallbackEmail={user?.email || ''}
       />
-
-      {/* EkoPuncak Pro Info Modal */}
-      <Modal
-        visible={proModalOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setProModalOpen(false)}
-      >
-        <View style={[styles.modalOverlay, { backgroundColor: theme.scrim }]}>
-          <AppCard variant="elevated" padding="comfortable" style={styles.modalCard}>
-            <View style={styles.modalHeader}>
-              <View style={[styles.settingIconBox, { backgroundColor: theme.forestSoft }]}>
-                <Ionicons name="sparkles-outline" size={20} color={theme.forestText} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <T style={[typography.h3, { color: theme.text }]}>EkoPuncak Pro</T>
-                <T style={[typography.caption, { color: theme.muted }]}>
-                  {isPro ? 'Paket Pro aktif di akunmu' : 'Saat ini aktif di paket Gratis'}
-                </T>
-              </View>
-            </View>
-
-            <View style={styles.proBulletList}>
-              {[
-                'Kuota Live Voice Soluna hingga 120 menit/bulan',
-                'Pembahasan HOTS & TKA Ekonomi mendalam dengan EkoTutor AI',
-                'Seluruh materi kurikulum, Ekspedisi 57 Gunung & Pomodoro tetap gratis',
-              ].map((line) => (
-                <View key={line} style={styles.proBulletRow}>
-                  <Ionicons name="checkmark-circle" size={16} color={theme.forestText} />
-                  <T style={[typography.bodySmall, { color: theme.textSecondary, flex: 1 }]}>{line}</T>
-                </View>
-              ))}
-            </View>
-
-            <Tactile3DButton
-              title="Tutup"
-              variant="primary"
-              fullWidth
-              onPress={() => setProModalOpen(false)}
-              style={{ marginTop: spacing.base }}
-            />
-          </AppCard>
-        </View>
-      </Modal>
     </View>
   );
 }

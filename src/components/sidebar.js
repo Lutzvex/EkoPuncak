@@ -287,6 +287,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
               <div class="sb-profile-meta min-w-0 flex-1">
                 <div class="fw-8 t-sm c-ink truncate" data-no-translate="true">${u.escapeHtml(S.user.name)}</div>
                 <div class="t-xs fw-7 c-muted truncate"><span data-no-translate="true">${u.escapeHtml(S.user.school || 'SMA Indonesia')}</span> · <span>${u.escapeHtml(t('common.gradeLabel', { grade: S.user.kelas || S.grade }))}</span></div>
+                <div class="ekm-sb-badge-row" data-sb-monetization-badge hidden></div>
               </div>
               <span class="icon-btn sb-profile-gear" style="width:32px;height:32px;pointer-events:none" aria-hidden="true">
                 <i data-lucide="settings" class="ic-sm"></i>
@@ -302,6 +303,18 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
           </div>`;
 
         const avBtn = u.$('[data-open-avatar-studio]', sbUser);
+        const sbBadgeSlot = u.$('[data-sb-monetization-badge]', sbUser);
+        if (sbBadgeSlot && EK.monetization && EK.monetizationUi) {
+          const st = EK.monetization.getStatus();
+          const badgeNode = st ? EK.monetizationUi.renderTierBadgeNode(st, { compact: true }) : null;
+          if (badgeNode) {
+            sbBadgeSlot.textContent = '';
+            sbBadgeSlot.appendChild(badgeNode);
+            sbBadgeSlot.hidden = false;
+          } else {
+            sbBadgeSlot.hidden = true;
+          }
+        }
         if (avBtn) {
           avBtn.addEventListener('click', (e) => {
             e.stopPropagation();

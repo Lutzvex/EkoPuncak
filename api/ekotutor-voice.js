@@ -2,6 +2,10 @@
 // Mirrors CORS, Supabase JWT auth, rate-limiting, and payload caps of api/ekotutor.js.
 
 const https = require('node:https');
+const {
+  consumeAiQuotaForUser,
+  refundAiQuotaForUser,
+} = require('./_lib/monetization');
 
 const DEFAULT_SUPABASE_ORIGIN = 'https://tpmlnvzildurclxxdqkj.supabase.co';
 
@@ -1039,39 +1043,67 @@ async function handler(req, res) {
     });
   }
 
+  let quotaCheck = null;
+  if (authUserId) {
+    quotaCheck = await consumeAiQuotaForUser(authUserId, 'ekotutor');
+    if (!quotaCheck.allowed) {
+      return res.status(429).json(quotaCheck.payload);
+    }
+  } else {
+    console.warn('[EkoTutor Voice Quota] skipped reason=anonymous_legacy_request');
+  }
+
   const groqBudget = geminiKeys.length
     ? Math.min(PRIMARY_LLM_TIMEOUT_MS, Math.max(1800, Math.floor(remainingForLlm * 0.6)))
     : Math.min(PRIMARY_LLM_TIMEOUT_MS, remainingForLlm);
 
-  let llmRes = await callGroqFastVoice({
-    groqKey,
-    messages,
-    systemPrompt,
-    deadline: requestDeadline,
-    providerTimeoutMs: groqBudget,
-  });
-
-  const remainingForFallback = requestDeadline - Date.now();
-  if (!llmRes.ok && geminiKeys.length && remainingForFallback > 450) {
-    llmRes = await callGeminiFastVoice({
-      geminiKeys,
+  let llmRes;
+  try {
+    llmRes = await callGroqFastVoice({
+      groqKey,
       messages,
       systemPrompt,
       deadline: requestDeadline,
-      providerTimeoutMs: Math.min(FALLBACK_LLM_TIMEOUT_MS, remainingForFallback),
+      providerTimeoutMs: groqBudget,
+    });
+
+    const remainingForFallback = requestDeadline - Date.now();
+    if (!llmRes.ok && geminiKeys.length && remainingForFallback > 450) {
+      llmRes = await callGeminiFastVoice({
+        geminiKeys,
+        messages,
+        systemPrompt,
+        deadline: requestDeadline,
+        providerTimeoutMs: Math.min(FALLBACK_LLM_TIMEOUT_MS, remainingForFallback),
+      });
+    }
+  } catch (llmErr) {
+    if (quotaCheck && quotaCheck.consumed && authUserId) {
+      await refundAiQuotaForUser(authUserId, 'ekotutor', quotaCheck.usageDate);
+    }
+    const safeErr = redactSensitiveTokens(llmErr && llmErr.message);
+    console.error(`[EkoTutor Voice] llm_exception detail=${safeErr} elapsedMs=${Date.now() - requestStartedAt}`);
+    return res.status(503).json({
+      ok: false,
+      errorCode: 'UPSTREAM_EXCEPTION',
+      code: 'UPSTREAM_UNAVAILABLE',
+      error: 'Layanan EkoTutor AI suara sedang sibuk. Coba bicara lagi sebentar lagi.',
     });
   }
 
-  if (!llmRes.ok || !llmRes.reply) {
-    const outStatus = llmRes.status === 429 ? 429 : 503;
+  if (!llmRes || !llmRes.ok || !llmRes.reply) {
+    if (quotaCheck && quotaCheck.consumed && authUserId) {
+      await refundAiQuotaForUser(authUserId, 'ekotutor', quotaCheck.usageDate);
+    }
+    const outStatus = (llmRes && llmRes.status === 429) ? 429 : 503;
     console.error(
-      `[EkoTutor Voice] llm_failed reason=${llmRes.reason || 'unknown'} status=${outStatus} elapsedMs=${Date.now() - requestStartedAt}`
+      `[EkoTutor Voice] llm_failed reason=${(llmRes && llmRes.reason) || 'unknown'} status=${outStatus} elapsedMs=${Date.now() - requestStartedAt}`
     );
     return res.status(outStatus).json({
       ok: false,
       errorCode: 'ALL_PROVIDERS_FAILED',
       code: 'UPSTREAM_UNAVAILABLE',
-      error: llmRes.error || 'Layanan EkoTutor AI suara sedang sibuk. Coba bicara lagi sebentar lagi.',
+      error: (llmRes && llmRes.error) || 'Layanan EkoTutor AI suara sedang sibuk. Coba bicara lagi sebentar lagi.',
     });
   }
 

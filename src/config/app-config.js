@@ -6,7 +6,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
 
   EK.config = {
     APP_NAME: 'EkoPuncak',
-    VERSION: '1.5.9',
+    VERSION: '1.6.0',
     STATE_VERSION: 'v3_clean_zero',
 
     /* Engine Level Akun 1-100: kuadratik 500 + (lv - 1) * 100 per level (Lv. 10 = 8.100 XP, Lv. 100 = 534.600 XP). */

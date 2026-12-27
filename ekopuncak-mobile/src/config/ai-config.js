@@ -508,6 +508,16 @@ export async function generateTutorReply({
         }
       } else if (res.status === 429) {
         const rl = await res.json().catch(() => ({}));
+        if (rl && rl.code === 'AI_QUOTA_EXCEEDED') {
+          return {
+            ok: false,
+            status: 429,
+            code: 'AI_QUOTA_EXCEEDED',
+            quotaExceeded: rl,
+            error: rl.error || 'Kuota harian EkoTutor AI sudah tercapai.',
+            answer: '',
+          };
+        }
         return {
           ok: true,
           source: 'rate_limited',
@@ -767,6 +777,15 @@ export async function requestLiveVoiceReply({
       };
     }
     if (res.status === 429) {
+      if (json && json.code === 'AI_QUOTA_EXCEEDED') {
+        return {
+          ok: false,
+          status: 429,
+          code: 'AI_QUOTA_EXCEEDED',
+          quotaExceeded: json,
+          error: json.error || 'Kuota harian EkoTutor AI sudah tercapai.',
+        };
+      }
       return {
         ok: false,
         status: 429,
@@ -874,6 +893,15 @@ export async function sendVoiceTurn({
       };
     }
     if (res.status === 429) {
+      if (json && json.code === 'AI_QUOTA_EXCEEDED') {
+        return {
+          ok: false,
+          status: 429,
+          code: 'AI_QUOTA_EXCEEDED',
+          quotaExceeded: json,
+          error: json.error || 'Kuota harian EkoTutor AI sudah tercapai.',
+        };
+      }
       return {
         ok: false,
         status: 429,

@@ -1,14 +1,16 @@
 // Expo-Go-safe runtime bridge for react-native-android-widget.
 // Checks TurboModuleRegistry.get('AndroidWidget') before requiring the package so Expo Go never crashes.
-// Includes strict timeout protection and Xiaomi MIUI / HyperOS silent-block detection.
+// Includes real AppWidgetManager pinned detection, strict timeouts, and Xiaomi MIUI / HyperOS detection.
 
 import { AppState, NativeModules, Platform, TurboModuleRegistry } from 'react-native';
 
-const VALID_WIDGET_NAMES = new Set([
+const VALID_WIDGET_NAMES = Object.freeze([
   'EkoPuncakSmall',
   'EkoPuncakMedium',
   'EkoPuncakLarge',
 ]);
+
+const VALID_WIDGET_NAME_SET = new Set(VALID_WIDGET_NAMES);
 
 const PIN_TIMEOUT_MS = 1500;
 const XIAOMI_SETTLE_CHECK_MS = 900;
@@ -101,8 +103,32 @@ export async function getInstalledWidgetsInfo(widgetName = 'EkoPuncakMedium', ti
   }
 }
 
+/**
+ * Queries Android AppWidgetManager across all 3 EkoPuncak widget providers (2x2, 4x2, 4x4)
+ * to determine whether at least one home screen widget is genuinely installed.
+ */
+export async function checkAnyWidgetPinned(timeoutMs = 700) {
+  const lib = loadAndroidWidgetLibrary();
+  if (!lib || typeof lib.getWidgetInfo !== 'function') {
+    return { supported: false, pinned: false, totalCount: 0 };
+  }
+  try {
+    const lists = await Promise.all(
+      VALID_WIDGET_NAMES.map((name) => getInstalledWidgetsInfo(name, timeoutMs))
+    );
+    const totalCount = lists.reduce((sum, list) => sum + (Array.isArray(list) ? list.length : 0), 0);
+    return {
+      supported: true,
+      pinned: totalCount > 0,
+      totalCount,
+    };
+  } catch (e) {
+    return { supported: false, pinned: false, totalCount: 0 };
+  }
+}
+
 export async function pinWidgetToHomeScreen(widgetName = 'EkoPuncakMedium', options = {}) {
-  const targetName = VALID_WIDGET_NAMES.has(widgetName) ? widgetName : 'EkoPuncakMedium';
+  const targetName = VALID_WIDGET_NAME_SET.has(widgetName) ? widgetName : 'EkoPuncakMedium';
   const timeoutMs = Number(options.timeoutMs) > 0 ? Number(options.timeoutMs) : PIN_TIMEOUT_MS;
   const isXiaomi = isXiaomiMiuiOrHyperOs();
 
@@ -160,9 +186,6 @@ export async function pinWidgetToHomeScreen(widgetName = 'EkoPuncakMedium', opti
       };
     }
 
-    // On Xiaomi MIUI / HyperOS, requestPinAppWidget() frequently resolves `true` while silently
-    // blocking the launcher prompt until "Home screen shortcuts" permission is enabled.
-    // Check briefly if the launcher took focus or a widget instance actually appeared.
     if (isXiaomi && !appLeftActive) {
       await new Promise((resolve) => setTimeout(resolve, XIAOMI_SETTLE_CHECK_MS));
       const afterWidgets = await getInstalledWidgetsInfo(targetName, 500);

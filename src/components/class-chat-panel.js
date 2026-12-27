@@ -654,7 +654,7 @@ window.EK = window.EkoPuncak;
             <span class="cc-empty-ico is-warn"><i data-lucide="database" class="ic-lg"></i></span>
             <div class="fw-8 t-sm c-ink mt-3">${u.esc(tr('classChat.migrationTitle', null, 'Database Chat Kelas Belum Diaktifkan'))}</div>
             <p class="t-xs fw-6 c-muted mt-1" style="max-width:420px;line-height:1.55">
-              ${u.esc(errorBanner || tr('classChat.migrationHint', null, 'Jalankan file migrasi supabase/migration_v150_class_chat.sql di Supabase SQL Editor untuk mengaktifkan Chat Real-Time Guru–Siswa.'))}
+              ${u.esc(errorBanner || tr('classChat.migrationHint', null, 'Layanan Chat Real-Time Kelas sedang dalam penyiapan server cloud. Hubungi administrator sekolah atau coba muat ulang beberapa saat lagi.'))}
             </p>
             <button type="button" class="btn btn-secondary btn-xs mt-3" data-cc-retry>
               <i data-lucide="refresh-cw" class="ic-xs"></i> ${u.esc(tr('common.retry', null, 'Coba Lagi'))}

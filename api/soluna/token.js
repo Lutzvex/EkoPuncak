@@ -1,5 +1,10 @@
 // Ephemeral token endpoint untuk Soluna Live Voice agar GEMINI_API_KEY tetap di server.
 
+const {
+  consumeAiQuotaForUser,
+  refundAiQuotaForUser,
+} = require('../_lib/monetization');
+
 const TOKEN_TTL_MS = 30 * 60 * 1000;
 const NEW_SESSION_TTL_MS = 2 * 60 * 1000;
 const DEFAULT_SUPABASE_ORIGIN = 'https://tpmlnvzildurclxxdqkj.supabase.co';
@@ -207,7 +212,27 @@ function redactSecrets(message) {
     .slice(0, 220);
 }
 
-module.exports = async function handler(req, res) {
+async function createGeminiLiveEphemeralToken(apiKey) {
+  const { GoogleGenAI } = await import('@google/genai');
+  const ai = new GoogleGenAI({
+    apiKey,
+    httpOptions: { apiVersion: 'v1alpha' },
+  });
+
+  const now = Date.now();
+  const expireTime = new Date(now + TOKEN_TTL_MS).toISOString();
+  const newSessionExpireTime = new Date(now + NEW_SESSION_TTL_MS).toISOString();
+
+  return ai.authTokens.create({
+    config: {
+      uses: 1,
+      expireTime,
+      newSessionExpireTime,
+    },
+  });
+}
+
+async function handler(req, res) {
   const cors = applySecurityAndCorsHeaders(req, res);
 
   if (cors.hasOrigin && !cors.originAllowed) {
@@ -234,11 +259,34 @@ module.exports = async function handler(req, res) {
     });
   }
 
-  const authUserId = await verifyOptionalSupabaseJwt(req && req.headers);
+  // Validasi body opsional bila dikirim: tolak JSON rusak atau non-objek dengan 400
+  if (req.body !== undefined && req.body !== null && req.body !== '') {
+    if (typeof req.body === 'string') {
+      const trimmedBody = req.body.trim();
+      if (trimmedBody) {
+        if (Buffer.byteLength(trimmedBody, 'utf8') > MAX_BODY_BYTES) {
+          return res.status(413).json({ error: 'Ukuran permintaan melebihi batas maksimal.' });
+        }
+        try {
+          const parsedBody = JSON.parse(trimmedBody);
+          if (!parsedBody || typeof parsedBody !== 'object' || Array.isArray(parsedBody)) {
+            return res.status(400).json({ error: 'Payload JSON tidak valid.' });
+          }
+        } catch (e) {
+          return res.status(400).json({ error: 'Payload JSON tidak valid.' });
+        }
+      }
+    } else if (typeof req.body !== 'object' || Array.isArray(req.body)) {
+      return res.status(400).json({ error: 'Payload JSON tidak valid.' });
+    }
+  }
+
+  const rawAuthHeader = getHeaderCaseInsensitive(req && req.headers, 'authorization').trim();
+  const authUserId = rawAuthHeader ? await verifyOptionalSupabaseJwt(req && req.headers) : null;
   const requireAuth = cleanEnv(process.env.SOLUNA_REQUIRE_AUTH).toLowerCase() === 'true';
-  if (requireAuth && !authUserId) {
+  if ((requireAuth && !authUserId) || (rawAuthHeader && !authUserId)) {
     return res.status(401).json({
-      error: 'Sesi login diperlukan untuk menggunakan Soluna Live Voice.',
+      error: 'Sesi login tidak valid atau kedaluwarsa. Silakan masuk ulang untuk menggunakan Soluna Live Voice.',
     });
   }
 
@@ -258,26 +306,27 @@ module.exports = async function handler(req, res) {
     });
   }
 
+  let quotaCheck = null;
+  if (authUserId) {
+    quotaCheck = await consumeAiQuotaForUser(authUserId, 'soluna');
+    if (!quotaCheck.allowed) {
+      return res.status(429).json(quotaCheck.payload);
+    }
+  } else {
+    console.warn('[Soluna Quota] skipped reason=anonymous_legacy_request');
+  }
+
   try {
-    const { GoogleGenAI } = await import('@google/genai');
-    const ai = new GoogleGenAI({
-      apiKey,
-      httpOptions: { apiVersion: 'v1alpha' },
-    });
-
-    const now = Date.now();
-    const expireTime = new Date(now + TOKEN_TTL_MS).toISOString();
-    const newSessionExpireTime = new Date(now + NEW_SESSION_TTL_MS).toISOString();
-
-    const authToken = await ai.authTokens.create({
-      config: {
-        uses: 1,
-        expireTime,
-        newSessionExpireTime,
-      },
-    });
+    const createTokenFn =
+      typeof handler._createTokenImpl === 'function'
+        ? handler._createTokenImpl
+        : createGeminiLiveEphemeralToken;
+    const authToken = await createTokenFn(apiKey);
 
     if (!authToken || !authToken.name) {
+      if (quotaCheck && quotaCheck.consumed && authUserId) {
+        await refundAiQuotaForUser(authUserId, 'soluna', quotaCheck.usageDate);
+      }
       return res.status(502).json({
         error: 'Gemini API tidak mengembalikan token ephemeral yang valid.',
       });
@@ -285,6 +334,9 @@ module.exports = async function handler(req, res) {
 
     return res.status(200).json({ token: authToken.name });
   } catch (err) {
+    if (quotaCheck && quotaCheck.consumed && authUserId) {
+      await refundAiQuotaForUser(authUserId, 'soluna', quotaCheck.usageDate);
+    }
     const message =
       err instanceof Error
         ? redactSecrets(err.message)
@@ -292,4 +344,9 @@ module.exports = async function handler(req, res) {
 
     return res.status(500).json({ error: message });
   }
-};
+}
+
+handler._createTokenImpl = null;
+handler._resetRateLimitsForTest = () => rateBuckets.clear();
+
+module.exports = handler;

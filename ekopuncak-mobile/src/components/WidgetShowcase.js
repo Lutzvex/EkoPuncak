@@ -1,22 +1,29 @@
-// In-app Android Widget visual preview, Settings panel, One-Tap Pin, and Xiaomi/HyperOS Manual Guide.
-import React, { useMemo, useState } from 'react';
+// In-app Android Widget visual preview (17 adaptive-contrast variants), simplified Settings panel
+// ("Acak Pratinjau"), Duolingo-style Auto-Cycle WidgetPinPromptModal (reduceMotion compliant),
+// One-Tap Pin, and Xiaomi/HyperOS Manual Guide.
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
+  Animated,
+  Easing,
   ImageBackground,
   Linking,
   Modal,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { useSyncState } from '../context/SyncStateContext';
 import { useTheme } from '../context/ThemeContext';
 import useResponsive from '../hooks/useResponsive';
+import { MIN_TOUCH_TARGET } from '../theme/tokens';
 import { WIDGET_ASSETS } from '../widgets/EkoPuncakWidgets';
 import {
   WIDGET_NAMES,
@@ -31,33 +38,39 @@ import {
   pinWidgetToHomeScreen,
 } from '../widgets/widgetNativeBridge';
 import { refreshAllEkoPuncakWidgets } from '../widgets/widgetTaskHandler';
+import {
+  WIDGET_PROMPT_CYCLE_VARIANTS,
+  normalizeWidgetVariantKey,
+  pickNextPreviewVariant,
+} from '../utils/widgetAssetHelpers';
 
-function getMoodSymbol(mood) {
-  if (mood === 'aman') return '✓';
-  if (mood === 'beku') return '❄';
-  if (mood === 'panik') return '!';
-  return '★';
-}
+const AUTO_CYCLE_INTERVAL_MS = 2500;
 
 export function WidgetLivePreview({ sizeKey = 'medium', snapshot, mood }) {
-  const resolvedMood = mood || resolveWidgetMood(snapshot);
-  const copy = useMemo(() => getWidgetCopy(snapshot, resolvedMood), [snapshot, resolvedMood]);
-  const sym = getMoodSymbol(resolvedMood);
+  const resolvedVariant = mood ? normalizeWidgetVariantKey(mood) : resolveWidgetMood(snapshot);
+  const copy = useMemo(() => getWidgetCopy(snapshot, resolvedVariant), [snapshot, resolvedVariant]);
 
   if (sizeKey === 'small') {
-    const img = WIDGET_ASSETS.small[resolvedMood] || WIDGET_ASSETS.small.semangat;
+    const smallImg = WIDGET_ASSETS.small[resolvedVariant] || WIDGET_ASSETS.small.semangat;
     return (
       <View style={styles.smallOuter}>
-        <ImageBackground source={img} style={styles.smallFrame} imageStyle={{ borderRadius: 20 }} resizeMode="cover">
+        <ImageBackground
+          source={smallImg}
+          style={styles.smallFrame}
+          imageStyle={{ borderRadius: 20 }}
+          resizeMode="cover"
+        >
           <View style={styles.smallTopOverlay}>
             <View style={[styles.streakPill, { backgroundColor: copy.badgeBg }]}>
-              <Text style={styles.streakPillTxt} numberOfLines={1}>
-                {`${sym} ${copy.streakBadgeText}`}
+              <Text style={[styles.streakPillTxt, { color: copy.badgeText }]} numberOfLines={1}>
+                {`${copy.symbol} ${copy.streakBadgeText}`}
               </Text>
             </View>
-            <Text style={styles.smallStatusTxt} numberOfLines={1}>
-              {copy.smallLabel}
-            </Text>
+            <View style={[styles.smallScrimPill, { backgroundColor: copy.scrimColor }]}>
+              <Text style={[styles.smallStatusTxt, { color: copy.textColor }]} numberOfLines={1}>
+                {copy.smallLabel}
+              </Text>
+            </View>
           </View>
         </ImageBackground>
       </View>
@@ -65,27 +78,27 @@ export function WidgetLivePreview({ sizeKey = 'medium', snapshot, mood }) {
   }
 
   if (sizeKey === 'large') {
-    const img = WIDGET_ASSETS.wide[resolvedMood] || WIDGET_ASSETS.wide.semangat;
+    const largeImg = WIDGET_ASSETS.wide[resolvedVariant] || WIDGET_ASSETS.wide.semangat;
     const pctWidth = `${Math.max(0, Math.min(100, copy.xpPct))}%`;
     return (
       <View style={styles.largeFrame}>
-        <ImageBackground source={img} style={styles.largeHero} resizeMode="cover">
+        <ImageBackground source={largeImg} style={styles.largeHero} resizeMode="cover">
           <View style={styles.heroLeftCol}>
             <View style={[styles.streakPill, { backgroundColor: copy.badgeBg }]}>
-              <Text style={styles.streakPillTxt} numberOfLines={1}>
-                {`${sym} ${copy.streakBadgeText}`}
+              <Text style={[styles.streakPillTxt, { color: copy.badgeText }]} numberOfLines={1}>
+                {`${copy.symbol} ${copy.streakBadgeText}`}
               </Text>
             </View>
-            <View style={{ gap: 2 }}>
-              <Text style={styles.heroTitleTxt} numberOfLines={2}>
+            <View style={[styles.heroScrimBox, { backgroundColor: copy.scrimColor }]}>
+              <Text style={[styles.heroTitleTxt, { color: copy.textColor }]} numberOfLines={2}>
                 {copy.mediumTitle}
               </Text>
-              <Text style={styles.heroSubTxt} numberOfLines={1}>
+              <Text style={[styles.heroSubTxt, { color: copy.subtextColor }]} numberOfLines={1}>
                 {copy.mediumSub}
               </Text>
             </View>
           </View>
-          <View style={{ flex: 38 }} />
+          <View style={{ flex: 36 }} />
         </ImageBackground>
 
         <View style={styles.largeBottomPanel}>
@@ -107,12 +120,12 @@ export function WidgetLivePreview({ sizeKey = 'medium', snapshot, mood }) {
           </View>
 
           <View style={styles.largeBtnRow}>
-            <View style={[styles.largeShortcutBtn, { backgroundColor: '#059669' }]}>
+            <View style={[styles.largeShortcutBtn, { backgroundColor: '#047857' }]}>
               <Text style={styles.largeShortcutTxt} numberOfLines={1}>
                 {copy.btnMountain}
               </Text>
             </View>
-            <View style={[styles.largeShortcutBtn, { backgroundColor: '#4F46E5' }]}>
+            <View style={[styles.largeShortcutBtn, { backgroundColor: '#4338CA' }]}>
               <Text style={styles.largeShortcutTxt} numberOfLines={1}>
                 {copy.btnQuestionBank}
               </Text>
@@ -123,20 +136,25 @@ export function WidgetLivePreview({ sizeKey = 'medium', snapshot, mood }) {
     );
   }
 
-  const img = WIDGET_ASSETS.wide[resolvedMood] || WIDGET_ASSETS.wide.semangat;
+  const mediumImg = WIDGET_ASSETS.wide[resolvedVariant] || WIDGET_ASSETS.wide.semangat;
   return (
-    <ImageBackground source={img} style={styles.mediumFrame} imageStyle={{ borderRadius: 22 }} resizeMode="cover">
+    <ImageBackground
+      source={mediumImg}
+      style={styles.mediumFrame}
+      imageStyle={{ borderRadius: 22 }}
+      resizeMode="cover"
+    >
       <View style={styles.mediumLeftCol}>
         <View style={[styles.streakPill, { backgroundColor: copy.badgeBg }]}>
-          <Text style={styles.streakPillTxt} numberOfLines={1}>
-            {`${sym} ${copy.streakBadgeText}`}
+          <Text style={[styles.streakPillTxt, { color: copy.badgeText }]} numberOfLines={1}>
+            {`${copy.symbol} ${copy.streakBadgeText}`}
           </Text>
         </View>
-        <View style={{ gap: 2 }}>
-          <Text style={styles.mediumTitleTxt} numberOfLines={1}>
+        <View style={[styles.heroScrimBox, { backgroundColor: copy.scrimColor }]}>
+          <Text style={[styles.mediumTitleTxt, { color: copy.textColor }]} numberOfLines={1}>
             {copy.mediumTitle}
           </Text>
-          <Text style={styles.heroSubTxt} numberOfLines={1}>
+          <Text style={[styles.heroSubTxt, { color: copy.subtextColor }]} numberOfLines={1}>
             {copy.mediumSub}
           </Text>
         </View>
@@ -146,15 +164,15 @@ export function WidgetLivePreview({ sizeKey = 'medium', snapshot, mood }) {
           </Text>
         </View>
       </View>
-      <View style={{ flex: 37 }} />
+      <View style={{ flex: 35 }} />
     </ImageBackground>
   );
 }
 
 const SIZE_LABEL_MAP = {
-  small: '2×2 (Ringkas)',
-  medium: '4×2 (Sedang)',
-  large: '4×4 (Lengkap)',
+  small: '2x2 (Ringkas)',
+  medium: '4x2 (Sedang)',
+  large: '4x4 (Lengkap)',
 };
 
 const MANUAL_GUIDE_STEPS = [
@@ -165,17 +183,24 @@ const MANUAL_GUIDE_STEPS = [
   },
   {
     num: 2,
-    title: 'Buka Menu Widget → Cari EkoPuncak',
+    title: 'Buka Menu Widget lalu Cari EkoPuncak',
     desc: 'Ketuk tombol Widget di bagian bawah, lalu gulir atau ketik "EkoPuncak".',
   },
   {
     num: 3,
     title: 'Pilih Ukuran & Seret ke Layar Utama',
-    desc: 'Pilih widget Raka ukuran 2×2, 4×2, atau 4×4 lalu seret ke posisi favoritmu.',
+    desc: 'Pilih widget Raka ukuran 2x2, 4x2, atau 4x4 lalu seret ke posisi favoritmu.',
   },
 ];
 
-function WidgetManualGuideBody({ theme, isDark, sizeKey = 'medium', reason = null, onOpenSettings, onClose }) {
+function WidgetManualGuideBody({
+  theme,
+  isDark,
+  sizeKey = 'medium',
+  reason = null,
+  onOpenSettings,
+  onClose,
+}) {
   const chosenSizeLabel = SIZE_LABEL_MAP[sizeKey] || SIZE_LABEL_MAP.medium;
   const showBlockedNote =
     reason === 'xiaomi_blocked' ||
@@ -193,12 +218,17 @@ function WidgetManualGuideBody({ theme, isDark, sizeKey = 'medium', reason = nul
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={[styles.cardTitle, { color: theme.text }]}>Panduan Pasang Manual</Text>
-            <Text style={{ fontSize: 11.5, fontWeight: '600', color: theme.muted, marginTop: 1 }}>
+            <Text style={{ fontSize: 12, fontWeight: '600', color: theme.muted, marginTop: 1 }}>
               Ukuran dipilih: EkoPuncak Raka {chosenSizeLabel}
             </Text>
           </View>
         </View>
-        <TouchableOpacity onPress={onClose} style={{ padding: 4 }} accessibilityLabel="Tutup panduan manual">
+        <TouchableOpacity
+          onPress={onClose}
+          style={styles.closeHitTarget}
+          accessibilityRole="button"
+          accessibilityLabel="Tutup panduan manual"
+        >
           <Ionicons name="close" size={22} color={theme.muted} />
         </TouchableOpacity>
       </View>
@@ -208,18 +238,18 @@ function WidgetManualGuideBody({ theme, isDark, sizeKey = 'medium', reason = nul
           style={[
             styles.manualNoticeBox,
             {
-              backgroundColor: isDark ? 'rgba(245,158,11,0.14)' : '#FFFBEB',
-              borderColor: isDark ? 'rgba(251,191,36,0.4)' : '#FCD34D',
+              backgroundColor: isDark ? 'rgba(245,158,11,0.16)' : '#FFFBEB',
+              borderColor: isDark ? 'rgba(251,191,36,0.42)' : '#F59E0B',
             },
           ]}
         >
           <Ionicons
             name="information-circle"
             size={18}
-            color={isDark ? '#FBBF24' : '#D97706'}
+            color={isDark ? '#FBBF24' : '#B45309'}
             style={{ marginTop: 1 }}
           />
-          <Text style={[styles.manualNoticeTxt, { color: isDark ? '#FDE68A' : '#92400E' }]}>
+          <Text style={[styles.manualNoticeTxt, { color: isDark ? '#FDE68A' : '#78350F' }]}>
             {reason === 'expo_go_or_unavailable'
               ? 'Pemasangan 1-klik hanya tersedia di aplikasi APK/Play Store. Kamu tetap bisa memasang widget lewat menu Widget HP.'
               : 'Launcher HP (terutama Xiaomi HyperOS / MIUI) sering memblokir pasang widget 1-klik otomatis. Ikuti 3 langkah cepat di bawah ini:'}
@@ -255,19 +285,19 @@ function WidgetManualGuideBody({ theme, isDark, sizeKey = 'medium', reason = nul
         style={[
           styles.xiaomiTipBox,
           {
-            backgroundColor: isDark ? 'rgba(14,165,233,0.13)' : '#F0F9FF',
-            borderColor: isDark ? 'rgba(56,189,248,0.36)' : '#BAE6FD',
+            backgroundColor: isDark ? 'rgba(14,165,233,0.15)' : '#F0F9FF',
+            borderColor: isDark ? 'rgba(56,189,248,0.38)' : '#7DD3FC',
           },
         ]}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Ionicons name="shield-checkmark-outline" size={16} color={isDark ? '#38BDF8' : '#0284C7'} />
-          <Text style={{ fontSize: 12, fontWeight: '900', color: isDark ? '#7DD3FC' : '#0369A1' }}>
+          <Ionicons name="shield-checkmark-outline" size={16} color={isDark ? '#38BDF8' : '#0369A1'} />
+          <Text style={{ fontSize: 12, fontWeight: '900', color: isDark ? '#BAE6FD' : '#0369A1' }}>
             Tips Pengguna Xiaomi / HyperOS / MIUI
           </Text>
         </View>
-        <Text style={{ fontSize: 11.5, fontWeight: '600', color: isDark ? '#BAE6FD' : '#0C4A6E', lineHeight: 17 }}>
-          Ingin pasang 1-klik langsung dari aplikasi? Ketuk <Text style={{ fontWeight: '900' }}>Buka Izin Aplikasi</Text> → pilih <Text style={{ fontWeight: '900' }}>Izin lainnya</Text> → aktifkan <Text style={{ fontWeight: '900' }}>Pintasan Layar Utama</Text>.
+        <Text style={{ fontSize: 12, fontWeight: '600', color: isDark ? '#E0F2FE' : '#0C4A6E', lineHeight: 17 }}>
+          Ingin pasang 1-klik langsung dari aplikasi? Ketuk <Text style={{ fontWeight: '900' }}>Buka Izin Aplikasi</Text>, pilih <Text style={{ fontWeight: '900' }}>Izin lainnya</Text>, lalu aktifkan <Text style={{ fontWeight: '900' }}>Pintasan Layar Utama</Text>.
         </Text>
       </View>
 
@@ -275,7 +305,8 @@ function WidgetManualGuideBody({ theme, isDark, sizeKey = 'medium', reason = nul
         <TouchableOpacity
           onPress={onOpenSettings}
           activeOpacity={0.85}
-          style={[styles.pinBtn, { backgroundColor: '#0284C7', marginTop: 0 }]}
+          accessibilityRole="button"
+          style={[styles.pinBtn, { backgroundColor: '#0369A1', marginTop: 0 }]}
         >
           <Ionicons name="settings-outline" size={17} color="#FFFFFF" />
           <Text style={styles.pinBtnTxt}>Buka Izin Aplikasi</Text>
@@ -283,6 +314,7 @@ function WidgetManualGuideBody({ theme, isDark, sizeKey = 'medium', reason = nul
         <TouchableOpacity
           onPress={onClose}
           activeOpacity={0.85}
+          accessibilityRole="button"
           style={[styles.secondaryOutlineBtn, { borderColor: theme.border, backgroundColor: theme.elevated }]}
         >
           <Text style={{ fontSize: 13, fontWeight: '800', color: theme.text }}>Mengerti, Tutup</Text>
@@ -293,11 +325,11 @@ function WidgetManualGuideBody({ theme, isDark, sizeKey = 'medium', reason = nul
 }
 
 function WidgetManualGuideModal({ visible, sizeKey, reason, onClose }) {
-  const { theme, isDark } = useTheme();
+  const { theme, isDark, reduceMotion } = useTheme();
   const { isTablet, insets } = useResponsive();
 
   const handleOpenSettings = () => {
-    Haptics.selectionAsync().catch(() => {});
+    if (!reduceMotion) Haptics.selectionAsync().catch(() => {});
     Linking.openSettings().catch(() => {});
   };
 
@@ -305,7 +337,7 @@ function WidgetManualGuideModal({ visible, sizeKey, reason, onClose }) {
     <Modal
       visible={Boolean(visible)}
       transparent
-      animationType={isTablet ? 'fade' : 'slide'}
+      animationType={reduceMotion ? 'none' : isTablet ? 'fade' : 'slide'}
       statusBarTranslucent
       onRequestClose={onClose}
     >
@@ -355,15 +387,32 @@ function WidgetManualGuideModal({ visible, sizeKey, reason, onClose }) {
   );
 }
 
-async function runOneTapPinFlow({ sizeKey, snapshot, t, showToast, onPinned, onNeedManualGuide }) {
+async function runOneTapPinFlow({
+  sizeKey,
+  snapshot,
+  userId,
+  t,
+  showToast,
+  reduceMotion,
+  onPinned,
+  onNeedManualGuide,
+}) {
   const widgetName = WIDGET_NAMES[sizeKey] || WIDGET_NAMES.medium;
-  // Refresh snapshot safely with strict timeout so pinning never stalls on "Membuka Dialog..."
   await refreshAllEkoPuncakWidgets(snapshot, { timeoutMs: 800 }).catch(() => {});
   const res = await pinWidgetToHomeScreen(widgetName, { timeoutMs: 1500 });
 
   if (res.ok) {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    await saveWidgetPromptMeta({ pinned: true, dismissed: true, shownAt: new Date().toISOString() });
+    if (!reduceMotion) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    }
+    await saveWidgetPromptMeta(
+      {
+        pinned: true,
+        dismissed: true,
+        shownAt: new Date().toISOString(),
+      },
+      userId
+    );
     if (typeof showToast === 'function') showToast(t('widget.pinSuccessToast'));
     if (typeof onPinned === 'function') onPinned();
     return res;
@@ -374,7 +423,9 @@ async function runOneTapPinFlow({ sizeKey, snapshot, t, showToast, onPinned, onN
     return res;
   }
 
-  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+  if (!reduceMotion) {
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+  }
   if (typeof onNeedManualGuide === 'function') {
     onNeedManualGuide(res.reason || 'manual');
   } else {
@@ -385,19 +436,22 @@ async function runOneTapPinFlow({ sizeKey, snapshot, t, showToast, onPinned, onN
 
 export function WidgetSettingsPanel() {
   const { state } = useSyncState();
-  const { theme, languageCode, t, showToast } = useTheme();
+  const { theme, languageCode, reduceMotion, t, showToast } = useTheme();
+  const uid = String(state?.user?.id || '').trim();
 
   const liveSnapshot = useMemo(
     () => buildWidgetSnapshotFromState(state, languageCode),
     [state, languageCode]
   );
-  const liveMood = useMemo(() => resolveWidgetMood(liveSnapshot), [liveSnapshot]);
+  const liveVariant = useMemo(() => resolveWidgetMood(liveSnapshot), [liveSnapshot]);
 
   const [selectedSize, setSelectedSize] = useState('medium');
-  const [previewMood, setPreviewMood] = useState(liveMood);
+  const [previewOverride, setPreviewOverride] = useState(null);
   const [pinning, setPinning] = useState(false);
   const [manualGuide, setManualGuide] = useState({ open: false, reason: null });
 
+  const activeVariant = previewOverride || liveVariant;
+  const isShowingLive = previewOverride === null;
   const isNativeReady = isAndroidWidgetNativeAvailable();
 
   const sizeOptions = [
@@ -406,23 +460,28 @@ export function WidgetSettingsPanel() {
     { key: 'large', icon: 'grid-outline', title: t('widget.sizeLargeTitle'), desc: t('widget.sizeLargeDesc') },
   ];
 
-  const moodOptions = [
-    { id: 'semangat', label: t('widget.moodTabSemangat') },
-    { id: 'panik', label: t('widget.moodTabPanik') },
-    { id: 'beku', label: t('widget.moodTabBeku') },
-    { id: 'aman', label: t('widget.moodTabAman') },
-  ];
+  const handleRandomizePreview = () => {
+    if (!reduceMotion) Haptics.selectionAsync().catch(() => {});
+    setPreviewOverride((prev) => pickNextPreviewVariant(prev || liveVariant));
+  };
+
+  const handleResetToLive = () => {
+    if (!reduceMotion) Haptics.selectionAsync().catch(() => {});
+    setPreviewOverride(null);
+  };
 
   const handlePin = async () => {
     if (pinning) return;
-    Haptics.selectionAsync().catch(() => {});
+    if (!reduceMotion) Haptics.selectionAsync().catch(() => {});
     setPinning(true);
     try {
       await runOneTapPinFlow({
         sizeKey: selectedSize,
         snapshot: liveSnapshot,
+        userId: uid,
         t,
         showToast,
+        reduceMotion,
         onNeedManualGuide: (reason) => {
           setManualGuide({ open: true, reason });
         },
@@ -441,42 +500,58 @@ export function WidgetSettingsPanel() {
           </View>
           <View style={{ flex: 1 }}>
             <Text style={[styles.cardTitle, { color: theme.text }]}>{t('widget.panelTitle')}</Text>
-            <Text style={{ fontSize: 11.5, fontWeight: '600', color: theme.muted, marginTop: 2, lineHeight: 17 }}>
+            <Text style={{ fontSize: 12, fontWeight: '600', color: theme.muted, marginTop: 2, lineHeight: 17 }}>
               {t('widget.panelSub')}
             </Text>
           </View>
         </View>
 
         <View style={styles.previewStage}>
-          <WidgetLivePreview sizeKey={selectedSize} snapshot={liveSnapshot} mood={previewMood} />
+          <WidgetLivePreview sizeKey={selectedSize} snapshot={liveSnapshot} mood={activeVariant} />
         </View>
 
-        <Text style={[styles.miniHeading, { color: theme.muted }]}>{t('widget.moodPreviewLabel').toUpperCase()}</Text>
-        <View style={styles.moodRow}>
-          {moodOptions.map((m) => {
-            const active = previewMood === m.id;
-            return (
-              <TouchableOpacity
-                key={m.id}
-                onPress={() => {
-                  Haptics.selectionAsync().catch(() => {});
-                  setPreviewMood(m.id);
-                }}
-                style={[
-                  styles.moodChip,
-                  {
-                    backgroundColor: active ? theme.accentSoft : theme.elevated,
-                    borderColor: active ? theme.accent : theme.border,
-                  },
-                ]}
-              >
-                <Text style={{ fontSize: 11.5, fontWeight: '800', color: active ? theme.accentDark : theme.text }}>
-                  {m.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
+        <View style={styles.previewActionRow}>
+          <TouchableOpacity
+            onPress={handleRandomizePreview}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel="Acak pratinjau ekspresi Raka"
+            style={[
+              styles.randomizeBtn,
+              {
+                backgroundColor: theme.accentSoft,
+                borderColor: theme.accent,
+              },
+            ]}
+          >
+            <Ionicons name="shuffle-outline" size={16} color={theme.accentDark} />
+            <Text style={[styles.randomizeBtnTxt, { color: theme.accentDark }]}>
+              Acak Pratinjau
+            </Text>
+          </TouchableOpacity>
+
+          {!isShowingLive ? (
+            <TouchableOpacity
+              onPress={handleResetToLive}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel="Kembalikan ke kondisi streak saat ini"
+              style={[
+                styles.resetLiveBtn,
+                {
+                  backgroundColor: theme.elevated,
+                  borderColor: theme.border,
+                },
+              ]}
+            >
+              <Text style={[styles.resetLiveTxt, { color: theme.text }]}>Kondisi Asli</Text>
+            </TouchableOpacity>
+          ) : null}
         </View>
+
+        <Text style={[styles.dynamicCaptionTxt, { color: theme.muted }]}>
+          17 ekspresi Raka berubah otomatis mengikuti waktu, streak, dan kehadiranmu.
+        </Text>
       </View>
 
       <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, gap: 9 }]}>
@@ -486,9 +561,11 @@ export function WidgetSettingsPanel() {
             <TouchableOpacity
               key={opt.key}
               onPress={() => {
-                Haptics.selectionAsync().catch(() => {});
+                if (!reduceMotion) Haptics.selectionAsync().catch(() => {});
                 setSelectedSize(opt.key);
               }}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: active }}
               style={[
                 styles.sizeOptionRow,
                 {
@@ -500,7 +577,7 @@ export function WidgetSettingsPanel() {
               <Ionicons name={opt.icon} size={20} color={active ? theme.accentDark : theme.muted} />
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: 13.5, fontWeight: '900', color: theme.text }}>{opt.title}</Text>
-                <Text style={{ fontSize: 11.5, fontWeight: '600', color: theme.muted, marginTop: 1 }}>{opt.desc}</Text>
+                <Text style={{ fontSize: 12, fontWeight: '600', color: theme.muted, marginTop: 1 }}>{opt.desc}</Text>
               </View>
               <Ionicons
                 name={active ? 'checkmark-circle' : 'ellipse-outline'}
@@ -515,6 +592,7 @@ export function WidgetSettingsPanel() {
           disabled={pinning}
           onPress={handlePin}
           activeOpacity={0.85}
+          accessibilityRole="button"
           style={[styles.pinBtn, { opacity: pinning ? 0.65 : 1 }]}
         >
           <Ionicons name="add-circle-outline" size={18} color="#FFFFFF" />
@@ -523,10 +601,11 @@ export function WidgetSettingsPanel() {
 
         <TouchableOpacity
           onPress={() => {
-            Haptics.selectionAsync().catch(() => {});
+            if (!reduceMotion) Haptics.selectionAsync().catch(() => {});
             setManualGuide({ open: true, reason: isXiaomiMiuiOrHyperOs() ? 'xiaomi_blocked' : 'manual' });
           }}
           activeOpacity={0.85}
+          accessibilityRole="button"
           style={[styles.secondaryOutlineBtn, { borderColor: theme.border, backgroundColor: theme.elevated }]}
         >
           <Ionicons name="help-circle-outline" size={16} color={theme.accentDark} />
@@ -536,7 +615,7 @@ export function WidgetSettingsPanel() {
         </TouchableOpacity>
 
         {!isNativeReady && Platform.OS === 'android' ? (
-          <Text style={{ fontSize: 11, fontWeight: '600', color: theme.muted, textAlign: 'center', lineHeight: 16 }}>
+          <Text style={{ fontSize: 11.5, fontWeight: '600', color: theme.muted, textAlign: 'center', lineHeight: 16 }}>
             {t('widget.pinExpoGoMsg')}
           </Text>
         ) : null}
@@ -552,22 +631,95 @@ export function WidgetSettingsPanel() {
   );
 }
 
-export function WidgetPinPromptModal({ visible, onClose }) {
+export function WidgetPinPromptModal({
+  visible,
+  onClose,
+  onPinned,
+  onDismissLater,
+}) {
   const { state } = useSyncState();
-  const { theme, isDark, languageCode, t, showToast } = useTheme();
+  const { theme, isDark, languageCode, reduceMotion, t, showToast } = useTheme();
+  const insets = useSafeAreaInsets();
+  const uid = String(state?.user?.id || '').trim();
+
   const [selectedSize, setSelectedSize] = useState('medium');
   const [pinning, setPinning] = useState(false);
   const [manualReason, setManualReason] = useState(null);
+  const [cycleIndex, setCycleIndex] = useState(0);
+
+  const previewOpacity = useRef(new Animated.Value(1)).current;
 
   const liveSnapshot = useMemo(
     () => buildWidgetSnapshotFromState(state, languageCode),
     [state, languageCode]
   );
-  const liveMood = useMemo(() => resolveWidgetMood(liveSnapshot), [liveSnapshot]);
+  const liveVariant = useMemo(() => resolveWidgetMood(liveSnapshot), [liveSnapshot]);
+
+  // Auto-cycle 5 iconic Raka expressions every 2.5s; strictly disabled when reduceMotion is active
+  useEffect(() => {
+    if (!visible || manualReason || reduceMotion) {
+      previewOpacity.setValue(1);
+      return undefined;
+    }
+
+    setCycleIndex(0);
+    previewOpacity.setValue(1);
+
+    let fadeAnim = null;
+    const intervalId = setInterval(() => {
+      fadeAnim = Animated.timing(previewOpacity, {
+        toValue: 0.25,
+        duration: 180,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: true,
+      });
+      fadeAnim.start(({ finished }) => {
+        if (!finished) return;
+        setCycleIndex((prev) => (prev + 1) % WIDGET_PROMPT_CYCLE_VARIANTS.length);
+        fadeAnim = Animated.timing(previewOpacity, {
+          toValue: 1,
+          duration: 240,
+          easing: Easing.out(Easing.quad),
+          useNativeDriver: true,
+        });
+        fadeAnim.start();
+      });
+    }, AUTO_CYCLE_INTERVAL_MS);
+
+    return () => {
+      clearInterval(intervalId);
+      try {
+        fadeAnim?.stop?.();
+      } catch (e) {}
+      previewOpacity.setValue(1);
+    };
+  }, [visible, manualReason, reduceMotion, previewOpacity]);
+
+  // Reset transient manual view whenever modal closes
+  useEffect(() => {
+    if (!visible) {
+      setManualReason(null);
+    }
+  }, [visible]);
+
+  const activeVariant = reduceMotion
+    ? liveVariant
+    : WIDGET_PROMPT_CYCLE_VARIANTS[cycleIndex % WIDGET_PROMPT_CYCLE_VARIANTS.length] || liveVariant;
 
   const handleDismiss = async () => {
     setManualReason(null);
-    await saveWidgetPromptMeta({ dismissed: true, shownAt: new Date().toISOString() });
+    const nowMs = Date.now();
+    await saveWidgetPromptMeta(
+      {
+        dismissed: true,
+        lastDismissedAtMs: nowMs,
+        shownAt: new Date(nowMs).toISOString(),
+      },
+      uid
+    );
+    if (typeof onDismissLater === 'function') {
+      onDismissLater(nowMs);
+    }
     if (typeof onClose === 'function') onClose();
   };
 
@@ -578,15 +730,19 @@ export function WidgetPinPromptModal({ visible, onClose }) {
       const res = await runOneTapPinFlow({
         sizeKey: selectedSize,
         snapshot: liveSnapshot,
+        userId: uid,
         t,
         showToast,
+        reduceMotion,
+        onPinned: () => {
+          if (typeof onPinned === 'function') onPinned();
+        },
         onNeedManualGuide: (reason) => {
           setManualReason(reason || 'manual');
         },
       });
       if (res.ok || res.reason === 'not_android') {
         setManualReason(null);
-        await saveWidgetPromptMeta({ dismissed: true, shownAt: new Date().toISOString() });
         if (typeof onClose === 'function') onClose();
       }
     } finally {
@@ -594,87 +750,147 @@ export function WidgetPinPromptModal({ visible, onClose }) {
     }
   };
 
+  if (!visible) return null;
+
   return (
-    <Modal visible={Boolean(visible)} transparent animationType="fade" onRequestClose={handleDismiss}>
-      <View style={styles.modalBackdrop}>
-        <View style={[styles.modalCard, { backgroundColor: theme.card, borderColor: theme.border, maxHeight: '88%' }]}>
-          {manualReason ? (
-            <ScrollView showsVerticalScrollIndicator={false}>
+    <Modal
+      visible={Boolean(visible)}
+      transparent
+      animationType={reduceMotion ? 'none' : 'fade'}
+      statusBarTranslucent
+      onRequestClose={handleDismiss}
+    >
+      <View
+        style={[
+          styles.modalBackdrop,
+          {
+            paddingTop: Math.max(insets.top, 16) + 8,
+            paddingBottom: Math.max(insets.bottom, 16) + 8,
+          },
+        ]}
+      >
+        <View style={[styles.modalCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+          <ScrollView showsVerticalScrollIndicator={false} bounces={false}>
+            {manualReason ? (
               <WidgetManualGuideBody
                 theme={theme}
                 isDark={isDark}
                 sizeKey={selectedSize}
                 reason={manualReason}
                 onOpenSettings={() => {
-                  Haptics.selectionAsync().catch(() => {});
+                  if (!reduceMotion) Haptics.selectionAsync().catch(() => {});
                   Linking.openSettings().catch(() => {});
                 }}
                 onClose={handleDismiss}
               />
-            </ScrollView>
-          ) : (
-            <>
-              <View style={styles.rowBetween}>
-                <Text style={[styles.modalTitle, { color: theme.text }]}>{t('widget.promptTitle')}</Text>
-                <TouchableOpacity onPress={handleDismiss} style={{ padding: 4 }}>
-                  <Ionicons name="close" size={20} color={theme.muted} />
+            ) : (
+              <View style={{ gap: 11 }}>
+                <View style={styles.rowBetween}>
+                  <Text style={[styles.modalTitle, { color: theme.text }]}>{t('widget.promptTitle')}</Text>
+                  <TouchableOpacity
+                    onPress={handleDismiss}
+                    style={styles.closeHitTarget}
+                    accessibilityRole="button"
+                    accessibilityLabel="Tutup tawaran widget"
+                  >
+                    <Ionicons name="close" size={20} color={theme.muted} />
+                  </TouchableOpacity>
+                </View>
+
+                <Text style={{ fontSize: 13, fontWeight: '600', color: theme.muted, lineHeight: 19 }}>
+                  {t('widget.promptSub')}
+                </Text>
+
+                <View style={styles.previewStage}>
+                  <Animated.View style={{ width: '100%', alignItems: 'center', opacity: previewOpacity }}>
+                    <WidgetLivePreview sizeKey={selectedSize} snapshot={liveSnapshot} mood={activeVariant} />
+                  </Animated.View>
+
+                  {!reduceMotion ? (
+                    <View
+                      style={styles.cycleDotsRow}
+                      accessibilityLabel={`Pratinjau ekspresi ${cycleIndex + 1} dari ${WIDGET_PROMPT_CYCLE_VARIANTS.length}`}
+                    >
+                      {WIDGET_PROMPT_CYCLE_VARIANTS.map((key, idx) => {
+                        const isActive = idx === cycleIndex;
+                        return (
+                          <View
+                            key={key}
+                            style={[
+                              styles.cycleDot,
+                              {
+                                width: isActive ? 16 : 6,
+                                backgroundColor: isActive ? theme.accent : theme.borderStrong || theme.border,
+                              },
+                            ]}
+                          />
+                        );
+                      })}
+                    </View>
+                  ) : null}
+                </View>
+
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  {[
+                    { key: 'small', label: t('widget.sizeSmallTitle') },
+                    { key: 'medium', label: t('widget.sizeMediumTitle') },
+                    { key: 'large', label: t('widget.sizeLargeTitle') },
+                  ].map((sz) => {
+                    const active = selectedSize === sz.key;
+                    return (
+                      <Pressable
+                        key={sz.key}
+                        onPress={() => setSelectedSize(sz.key)}
+                        accessibilityRole="radio"
+                        accessibilityState={{ selected: active }}
+                        style={[
+                          styles.modalSizePill,
+                          {
+                            backgroundColor: active ? theme.accentSoft : theme.elevated,
+                            borderColor: active ? theme.accent : theme.border,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={{
+                            fontSize: 12,
+                            fontWeight: '800',
+                            color: active ? theme.accentDark : theme.text,
+                          }}
+                          numberOfLines={1}
+                        >
+                          {sz.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+
+                <TouchableOpacity
+                  disabled={pinning}
+                  onPress={handleInstall}
+                  activeOpacity={0.85}
+                  accessibilityRole="button"
+                  accessibilityLabel="Pasang Widget"
+                  style={[styles.pinBtn, { opacity: pinning ? 0.65 : 1 }]}
+                >
+                  <Ionicons name="apps-outline" size={18} color="#FFFFFF" />
+                  <Text style={styles.pinBtnTxt}>{pinning ? t('widget.pinningBtn') : 'Pasang Widget'}</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={handleDismiss}
+                  accessibilityRole="button"
+                  accessibilityLabel="Nanti Saja"
+                  style={styles.laterBtn}
+                >
+                  <Text style={{ fontSize: 13, fontWeight: '800', color: theme.muted }}>
+                    Nanti Saja
+                  </Text>
                 </TouchableOpacity>
               </View>
-              <Text style={{ fontSize: 12.5, fontWeight: '600', color: theme.muted, lineHeight: 18 }}>
-                {t('widget.promptSub')}
-              </Text>
-
-              <View style={styles.previewStage}>
-                <WidgetLivePreview sizeKey={selectedSize} snapshot={liveSnapshot} mood={liveMood} />
-              </View>
-
-              <View style={{ flexDirection: 'row', gap: 8 }}>
-                {[
-                  { key: 'small', label: t('widget.sizeSmallTitle') },
-                  { key: 'medium', label: t('widget.sizeMediumTitle') },
-                  { key: 'large', label: t('widget.sizeLargeTitle') },
-                ].map((sz) => {
-                  const active = selectedSize === sz.key;
-                  return (
-                    <TouchableOpacity
-                      key={sz.key}
-                      onPress={() => setSelectedSize(sz.key)}
-                      style={[
-                        styles.modalSizePill,
-                        {
-                          backgroundColor: active ? theme.accentSoft : theme.elevated,
-                          borderColor: active ? theme.accent : theme.border,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={{ fontSize: 11.5, fontWeight: '900', color: active ? theme.accentDark : theme.text }}
-                        numberOfLines={1}
-                      >
-                        {sz.label}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-
-              <TouchableOpacity
-                disabled={pinning}
-                onPress={handleInstall}
-                activeOpacity={0.85}
-                style={[styles.pinBtn, { opacity: pinning ? 0.65 : 1 }]}
-              >
-                <Ionicons name="apps-outline" size={17} color="#FFFFFF" />
-                <Text style={styles.pinBtnTxt}>{pinning ? t('widget.pinningBtn') : t('widget.pinNowBtn')}</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity onPress={handleDismiss} style={styles.laterBtn}>
-                <Text style={{ fontSize: 12.5, fontWeight: '800', color: theme.muted }}>
-                  {t('widget.promptLaterBtn')}
-                </Text>
-              </TouchableOpacity>
-            </>
-          )}
+            )}
+          </ScrollView>
         </View>
       </View>
     </Modal>
@@ -685,84 +901,105 @@ const styles = StyleSheet.create({
   card: { borderRadius: 18, borderWidth: 1.5, padding: 15, gap: 12 },
   icoBadge: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   cardTitle: { fontSize: 15.5, fontWeight: '900' },
-  miniHeading: { fontSize: 10.5, fontWeight: '900', letterSpacing: 0.6 },
-  previewStage: { alignItems: 'center', justifyContent: 'center', paddingVertical: 6 },
-  moodRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
-  moodChip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: 1.5 },
-  sizeOptionRow: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, borderWidth: 1.5 },
-  pinBtn: {
-    marginTop: 4,
-    backgroundColor: '#059669',
-    borderRadius: 14,
-    paddingVertical: 13,
+  previewStage: { alignItems: 'center', justifyContent: 'center', paddingVertical: 6, gap: 8 },
+  previewActionRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
   },
-  pinBtnTxt: { color: '#FFFFFF', fontSize: 13.5, fontWeight: '900' },
+  randomizeBtn: {
+    minHeight: MIN_TOUCH_TARGET,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+  },
+  randomizeBtnTxt: { fontSize: 13, fontWeight: '800' },
+  resetLiveBtn: {
+    minHeight: MIN_TOUCH_TARGET,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1.2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  resetLiveTxt: { fontSize: 12.5, fontWeight: '700' },
+  dynamicCaptionTxt: {
+    fontSize: 12,
+    fontWeight: '600',
+    textAlign: 'center',
+    lineHeight: 18,
+  },
+  sizeOptionRow: {
+    minHeight: MIN_TOUCH_TARGET,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 12,
+    borderRadius: 14,
+    borderWidth: 1.5,
+  },
+  pinBtn: {
+    marginTop: 4,
+    minHeight: 48,
+    backgroundColor: '#047857',
+    borderRadius: 14,
+    paddingVertical: 13,
+    paddingHorizontal: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  pinBtnTxt: { color: '#FFFFFF', fontSize: 14, fontWeight: '900' },
 
   smallOuter: { alignItems: 'center' },
-  smallFrame: { width: 152, height: 152, borderRadius: 20, overflow: 'hidden', backgroundColor: '#0F172A' },
-  smallTopOverlay: { paddingTop: 10, paddingHorizontal: 8, alignItems: 'center', gap: 4 },
-  smallStatusTxt: {
-    color: '#FFFFFF',
-    fontSize: 13.5,
-    fontWeight: '900',
-    textShadowColor: 'rgba(0,0,0,0.6)',
-    textShadowRadius: 4,
-    textShadowOffset: { width: 0, height: 1 },
-  },
+  smallFrame: { width: 156, height: 156, borderRadius: 20, overflow: 'hidden', backgroundColor: '#0F172A' },
+  smallTopOverlay: { paddingTop: 10, paddingHorizontal: 8, alignItems: 'center', gap: 5 },
+  smallScrimPill: { borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 },
+  smallStatusTxt: { fontSize: 12.5, fontWeight: '900', textAlign: 'center' },
 
   mediumFrame: {
     width: '100%',
     maxWidth: 320,
-    height: 148,
+    height: 150,
     borderRadius: 22,
     overflow: 'hidden',
     flexDirection: 'row',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
     backgroundColor: '#0F172A',
   },
-  mediumLeftCol: { flex: 63, justifyContent: 'space-between', alignItems: 'flex-start' },
-  mediumTitleTxt: {
-    color: '#FFFFFF',
-    fontSize: 15.5,
-    fontWeight: '900',
-    textShadowColor: 'rgba(0,0,0,0.55)',
-    textShadowRadius: 4,
-    textShadowOffset: { width: 0, height: 1 },
+  mediumLeftCol: { flex: 65, justifyContent: 'space-between', alignItems: 'flex-start' },
+  heroScrimBox: {
+    width: '100%',
+    borderRadius: 12,
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+    gap: 2,
   },
+  mediumTitleTxt: { fontSize: 14, fontWeight: '900' },
 
   largeFrame: {
     width: '100%',
     maxWidth: 320,
-    height: 292,
+    height: 294,
     borderRadius: 24,
     overflow: 'hidden',
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
   },
-  largeHero: { flex: 55, flexDirection: 'row', paddingHorizontal: 14, paddingVertical: 12, backgroundColor: '#0F172A' },
-  heroLeftCol: { flex: 62, justifyContent: 'space-between', alignItems: 'flex-start' },
-  heroTitleTxt: {
-    color: '#FFFFFF',
-    fontSize: 16.5,
-    fontWeight: '900',
-    textShadowColor: 'rgba(0,0,0,0.6)',
-    textShadowRadius: 4,
-    textShadowOffset: { width: 0, height: 1 },
-  },
-  heroSubTxt: {
-    color: '#F1F5F9',
-    fontSize: 11.5,
-    fontWeight: '700',
-    textShadowColor: 'rgba(0,0,0,0.45)',
-    textShadowRadius: 3,
-    textShadowOffset: { width: 0, height: 1 },
-  },
+  largeHero: { flex: 55, flexDirection: 'row', paddingHorizontal: 12, paddingVertical: 11, backgroundColor: '#0F172A' },
+  heroLeftCol: { flex: 64, justifyContent: 'space-between', alignItems: 'flex-start' },
+  heroTitleTxt: { fontSize: 15, fontWeight: '900' },
+  heroSubTxt: { fontSize: 11, fontWeight: '700' },
   largeBottomPanel: { flex: 45, backgroundColor: '#FFFFFF', paddingHorizontal: 14, paddingVertical: 10, justifyContent: 'space-between' },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   xpLabelTxt: { fontSize: 11, fontWeight: '800', color: '#475569' },
@@ -784,16 +1021,61 @@ const styles = StyleSheet.create({
   largeShortcutTxt: { color: '#FFFFFF', fontSize: 11.5, fontWeight: '900' },
 
   streakPill: { borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 },
-  streakPillTxt: { color: '#FFFFFF', fontSize: 11, fontWeight: '900' },
+  streakPillTxt: { fontSize: 11, fontWeight: '900' },
   ctaPill: { borderRadius: 999, paddingHorizontal: 11, paddingVertical: 5 },
   ctaPillTxt: { fontSize: 11.5, fontWeight: '900' },
 
-  modalBackdrop: { flex: 1, backgroundColor: 'rgba(15,23,42,0.6)', justifyContent: 'center', padding: 18 },
-  modalCard: { borderRadius: 22, borderWidth: 1.5, padding: 16, gap: 11 },
+  cycleDotsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    marginTop: 2,
+  },
+  cycleDot: {
+    height: 6,
+    borderRadius: 3,
+  },
+  closeHitTarget: {
+    minWidth: MIN_TOUCH_TARGET,
+    minHeight: MIN_TOUCH_TARGET,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15,23,42,0.62)',
+    justifyContent: 'center',
+    paddingHorizontal: 18,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 420,
+    maxHeight: '88%',
+    alignSelf: 'center',
+    borderRadius: 22,
+    borderWidth: 1.5,
+    padding: 16,
+  },
   modalTitle: { flex: 1, fontSize: 16.5, fontWeight: '900' },
-  modalSizePill: { flex: 1, borderRadius: 12, borderWidth: 1.5, paddingVertical: 8, paddingHorizontal: 6, alignItems: 'center' },
-  laterBtn: { alignItems: 'center', paddingVertical: 6 },
+  modalSizePill: {
+    flex: 1,
+    minHeight: MIN_TOUCH_TARGET,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    paddingVertical: 8,
+    paddingHorizontal: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  laterBtn: {
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+  },
   secondaryOutlineBtn: {
+    minHeight: 48,
     borderRadius: 13,
     borderWidth: 1.2,
     paddingVertical: 11,
@@ -843,7 +1125,7 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: '#059669',
+    backgroundColor: '#047857',
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
@@ -860,7 +1142,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   manualStepDesc: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '600',
     lineHeight: 16,
   },

@@ -61,6 +61,7 @@ import DeleteAccountModal from '../components/DeleteAccountModal';
 import { WidgetSettingsPanel } from '../components/WidgetShowcase';
 import TactileButton from '../components/TactileButton';
 import SchoolPickerModal from '../components/SchoolPickerModal';
+import MonetizationPlanCard from '../components/MonetizationPlanCard';
 
 const GRADE_OPTIONS = [
   { grade: 10, phase: 'E', badge: 'Kelas 10 · Fase E', desc: '12 Bab · 40 Video · 6 Buku Paket + 12 Cheat Sheet · 57 Gunung · 365 Pos · EKO-X01 + OSN Ekonomi (357 Soal)' },
@@ -430,7 +431,7 @@ export default function SettingsScreen({ navigation, route }) {
           { id: 'feedback', icon: 'chatbox-ellipses-outline', label: 'Kirim Saran', value: '' },
           { id: 'terms', icon: 'document-text-outline', label: 'Ketentuan', value: '' },
           { id: 'privacyPolicy', icon: 'shield-checkmark-outline', label: 'Kebijakan Privasi', value: '' },
-          { id: 'about', icon: 'information-circle-outline', label: 'Tentang Aplikasi', value: 'v1.5.9' },
+          { id: 'about', icon: 'information-circle-outline', label: 'Tentang Aplikasi', value: 'v1.6.0' },
         ],
       },
     ],
@@ -786,6 +787,8 @@ export default function SettingsScreen({ navigation, route }) {
               </View>
               <LeagueRankEmblem tier={leagueInfo?.id || 'bronze'} size={40} showGlow={true} animate={false} />
             </TouchableOpacity>
+
+            <MonetizationPlanCard compact />
 
             <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
               <Text style={[styles.label, { color: theme.muted }]}>{t('settings.fullName')}</Text>
@@ -1697,7 +1700,7 @@ export default function SettingsScreen({ navigation, route }) {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <BrandLogo size="md" onDark={theme.isDark} />
               <View style={{ flex: 1 }}>
-                <Text style={[styles.sectionTitle, { color: theme.text }]}>EkoPuncak v1.5.9</Text>
+                <Text style={[styles.sectionTitle, { color: theme.text }]}>EkoPuncak v1.6.0</Text>
                 <T style={{ fontSize: 11.5, fontWeight: '700', color: theme.muted }}>
                   Platform Gamifikasi &amp; Ekspedisi Ekonomi SMA
                 </T>

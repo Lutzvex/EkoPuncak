@@ -12,6 +12,7 @@ import { requestLiveVoiceReply, sendVoiceTurn } from '../config/ai-config';
 import { createAdaptiveVadState, stepAdaptiveVad, VAD_CONFIG } from '../utils/adaptive-vad';
 import { getSpeechRecognitionModule } from '../utils/speech-recognition-loader';
 import { getPreferredFirstName } from '../components/AvatarRenderer';
+import { scheduleAfterInteractions } from '../utils/safeInteractions';
 
 const POST_TTS_RESUME_DELAY_MS = 350;
 const TAP_MODE_MAX_RECORD_MS = 45000;
@@ -117,6 +118,8 @@ export function useEkoTutorVoice({
   cancelDictationIfActive,
   appendChatMessages,
   addXP,
+  onQuotaExceeded,
+  onVoiceReplySuccess,
 }) {
   const speechModRef = useRef(getSpeechRecognitionModule());
   const [liveFallbackForced, setLiveFallbackForced] = useState(false);
@@ -158,6 +161,9 @@ export function useEkoTutorVoice({
   const startTurnRef = useRef(null);
   const finishTurnRef = useRef(null);
   const submitLiveTranscriptRef = useRef(null);
+  const closeVoiceOverlayRef = useRef(null);
+  const onQuotaExceededRef = useRef(onQuotaExceeded);
+  const onVoiceReplySuccessRef = useRef(onVoiceReplySuccess);
 
   activeSessionRef.current = activeSession;
   userNameRef.current = userName;
@@ -166,6 +172,8 @@ export function useEkoTutorVoice({
   teacherContextRef.current = teacherContext;
   languageCodeRef.current = languageCode;
   useLiveSpeechRef.current = useLiveSpeech;
+  onQuotaExceededRef.current = onQuotaExceeded;
+  onVoiceReplySuccessRef.current = onVoiceReplySuccess;
 
   useEffect(() => {
     voiceHistoryRef.current = Array.isArray(activeSession?.messages) ? activeSession.messages : [];
@@ -422,6 +430,19 @@ export function useEkoTutorVoice({
         if (voiceAbortRef.current === ctrl) voiceAbortRef.current = null;
         if (voiceCancelledRef.current || voiceTurnIdRef.current !== turnId || res?.aborted) return;
 
+        if (res?.code === 'AI_QUOTA_EXCEEDED') {
+          const payload429 = res.quotaExceeded || {
+            code: 'AI_QUOTA_EXCEEDED',
+            feature: 'ekotutor',
+            error: res.error || '',
+          };
+          await closeVoiceOverlayRef.current?.();
+          scheduleAfterInteractions(() => {
+            onQuotaExceededRef.current?.(payload429);
+          }, 90);
+          return;
+        }
+
         if (!res?.ok || !res.reply) {
           const msg = res?.error || 'Server EkoTutor AI sedang sibuk. Coba bicara lagi sebentar ya.';
           setVoiceStatusNote(msg);
@@ -444,6 +465,7 @@ export function useEkoTutorVoice({
         }
 
         persistTurnToSession(cleanTranscript, replyText);
+        onVoiceReplySuccessRef.current?.();
         await speakVoiceReply(replyText, turnId);
       } catch (err) {
         if (voiceAbortRef.current === ctrl) voiceAbortRef.current = null;
@@ -843,6 +865,19 @@ export function useEkoTutorVoice({
           return;
         }
 
+        if (voiceRes?.code === 'AI_QUOTA_EXCEEDED') {
+          const payload429 = voiceRes.quotaExceeded || {
+            code: 'AI_QUOTA_EXCEEDED',
+            feature: 'ekotutor',
+            error: voiceRes.error || '',
+          };
+          await closeVoiceOverlayRef.current?.();
+          scheduleAfterInteractions(() => {
+            onQuotaExceededRef.current?.(payload429);
+          }, 90);
+          return;
+        }
+
         if (!voiceRes?.ok || !voiceRes.reply) {
           setVoiceStatusNote(voiceRes?.error || 'Koneksi sempat terganggu, kembali mendengarkan...');
           if (voiceRes?.status === 401) {
@@ -865,6 +900,7 @@ export function useEkoTutorVoice({
         }
 
         persistTurnToSession(transcriptText, replyText);
+        onVoiceReplySuccessRef.current?.();
         await speakVoiceReply(replyText, turnId);
       } catch (err) {
         if (voiceAbortRef.current === ctrl) voiceAbortRef.current = null;
@@ -959,6 +995,8 @@ export function useEkoTutorVoice({
     setVoiceStatusNote('');
     setVoiceMicDenied(false);
   }, [cancelInFlightRequest, cleanupTtsPlayback, stopRecordingCapture, voiceMeterAnim]);
+
+  closeVoiceOverlayRef.current = closeVoiceOverlay;
 
   const handleToggleVoiceMute = useCallback(async () => {
     if (voiceCancelledRef.current) return;

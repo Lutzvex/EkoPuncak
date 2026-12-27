@@ -578,7 +578,7 @@ window.EK = window.EkoPuncak;
             <span class="cc-empty-ico is-warn mx-auto"><i data-lucide="database" class="ic-lg"></i></span>
             <div class="fw-8 t-sm c-ink">${u.esc(tr('classLive.migrationTitle', null, 'Database Kelas Live Belum Diaktifkan'))}</div>
             <p class="t-xs fw-6 c-muted mx-auto" style="max-width:440px;line-height:1.55">
-              ${u.esc(errorBanner || tr('classLive.migrationHint', null, 'Jalankan file migrasi supabase/migration_v151_class_live.sql di Supabase SQL Editor untuk mengaktifkan Kelas Live & Absensi Otomatis.'))}
+              ${u.esc(errorBanner || tr('classLive.migrationHint', null, 'Layanan Kelas Live & Absensi Otomatis sedang dalam penyiapan server cloud. Hubungi administrator sekolah atau coba muat ulang beberapa saat lagi.'))}
             </p>
             <div>
               <button type="button" class="btn btn-secondary btn-xs" data-cl-retry>

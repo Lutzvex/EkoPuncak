@@ -265,7 +265,7 @@ export async function updateTeacherProfileCloud(userId, patch = {}) {
     const { data: sessData } = await supabase.auth.getSession();
     const authUid = sessData?.session?.user?.id || '';
     if (!authUid || authUid !== userId) {
-      return { ok: true, cloud: false, error: 'Sesi Supabase aktif belum siap.' };
+      return { ok: true, cloud: false, error: 'Sesi cloud aktif belum siap.' };
     }
 
     const nowIso = new Date().toISOString();
@@ -561,7 +561,7 @@ export async function createTeacherAssignmentMobile(payload = {}) {
       if (eg.exam_guard_enabled) {
         return {
           ok: false,
-          error: 'Kolom Mode Ujian Aman belum terpasang di Supabase. Jalankan migrasi SQL Exam Guard terlebih dahulu.',
+          error: 'Layanan Mode Ujian Aman belum aktif di server EkoPuncak. Silakan coba lagi nanti.',
         };
       }
       const {
@@ -628,7 +628,7 @@ export async function updateTeacherAssignmentMobile(assignmentId, teacherId, pay
       if (eg.exam_guard_enabled) {
         return {
           ok: false,
-          error: 'Kolom Mode Ujian Aman belum terpasang di Supabase. Jalankan migrasi SQL Exam Guard terlebih dahulu.',
+          error: 'Layanan Mode Ujian Aman belum aktif di server EkoPuncak. Silakan coba lagi nanti.',
         };
       }
       const {
@@ -749,6 +749,25 @@ export async function joinClassByCodeMobile(rawCode) {
     if (error) return { ok: false, error: error.message || 'Gagal bergabung ke kelas.' };
     if (data?.ok) return { ok: true, data };
     return { ok: false, error: data?.error || 'Kode kelas tidak ditemukan.' };
+  } catch (e) {
+    return { ok: false, error: 'Koneksi sedang terganggu. Coba lagi sebentar.' };
+  }
+}
+
+export async function removeClassMemberMobile(classId, studentId) {
+  if (!classId || !studentId) {
+    return { ok: false, error: 'Data kelas tidak lengkap.' };
+  }
+  try {
+    const { error } = await supabase
+      .from(TABLES.classMembers)
+      .delete()
+      .eq('class_id', classId)
+      .eq('student_id', studentId);
+    if (error) {
+      return { ok: false, error: error.message || 'Gagal keluar dari kelas.' };
+    }
+    return { ok: true };
   } catch (e) {
     return { ok: false, error: 'Koneksi sedang terganggu. Coba lagi sebentar.' };
   }

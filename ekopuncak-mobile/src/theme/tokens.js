@@ -122,7 +122,7 @@ export const palette = Object.freeze({
     coralDarkEdge: '#991B1B',
   }),
 
-  // Playful Alpine Gamification v1.6 tokens (ekopuncak-mobile/DESIGN-expo.md)
+  // Playful Alpine Gamification palette tokens
   alpine: Object.freeze({
     lightCanvas: '#F8FAF7',
     lightSurface: '#FFFFFF',

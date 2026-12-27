@@ -396,9 +396,18 @@ export async function fetchSolunaTokenNative(requestedEndpoint = '', accessToken
         return { ok: true, status: res.status, token: data.token.trim() };
       }
       lastError = data?.error || `Server token merespons HTTP ${res.status}.`;
-      // Jika 4xx (rate limit / bad request), jangan retry ke host cadangan
+      // Jika 4xx (kuota AI / rate limit / bad request), jangan retry ke host cadangan
+      if (res.status === 429 && data && data.code === 'AI_QUOTA_EXCEEDED') {
+        return {
+          ok: false,
+          status: 429,
+          code: 'AI_QUOTA_EXCEEDED',
+          error: lastError,
+          quotaExceeded: data,
+        };
+      }
       if (res.status >= 400 && res.status < 500) {
-        return { ok: false, status: res.status, error: lastError };
+        return { ok: false, status: res.status, code: data?.code || undefined, error: lastError };
       }
     } catch (err) {
       lastError = err?.message || 'Koneksi jaringan ke server Soluna gagal.';

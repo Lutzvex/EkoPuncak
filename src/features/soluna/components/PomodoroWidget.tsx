@@ -7,6 +7,7 @@ import {
   PomodoroMode,
   PomodoroState,
 } from "../types/soluna";
+import type { QuotaPillDisplay } from "../lib/monetizationBridge";
 
 interface PomodoroWidgetProps {
   activeCharacter: CharacterId;
@@ -16,6 +17,9 @@ interface PomodoroWidgetProps {
   onReset: () => void;
   onSwitchMode: (mode: PomodoroMode) => void;
   onBackToEkoPuncak: () => void;
+  quotaPill?: QuotaPillDisplay | null;
+  quotaInteractive?: boolean;
+  onQuotaPillClick?: () => void;
 }
 
 function formatClock(totalSeconds: number): string {
@@ -47,6 +51,9 @@ export default function PomodoroWidget({
   onReset,
   onSwitchMode,
   onBackToEkoPuncak,
+  quotaPill = null,
+  quotaInteractive = false,
+  onQuotaPillClick,
 }: PomodoroWidgetProps) {
   const headerBarRef = useRef<HTMLDivElement | null>(null);
   const profile = CHARACTER_PROFILES[activeCharacter];
@@ -93,6 +100,44 @@ export default function PomodoroWidget({
     postReactNativeExit();
   };
 
+  const quotaToneClasses =
+    quotaPill?.tone === "exhausted"
+      ? "border-red-500/70 bg-[#7F1D1D] text-[#FECACA]"
+      : quotaPill?.tone === "partner"
+        ? "border-emerald-600 bg-[#064E3B] text-[#A7F3D0]"
+        : quotaPill?.tone === "pro"
+          ? "border-indigo-500 bg-[#312E81] text-[#E0E7FF]"
+          : quotaPill?.tone === "teacher"
+            ? "border-amber-600 bg-[#451A03] text-[#FDE68A]"
+            : "border-slate-600 bg-[#1E293B] text-slate-100";
+
+  const renderQuotaPillEl = (extraClassName: string) => {
+    if (!quotaPill || !quotaPill.visible) return null;
+    if (quotaInteractive && onQuotaPillClick) {
+      return (
+        <button
+          type="button"
+          onClick={onQuotaPillClick}
+          aria-label={quotaPill.ariaLabel}
+          title={quotaPill.ariaLabel}
+          className={`inline-flex cursor-pointer items-center rounded-lg border px-2.5 py-1.5 text-xs font-bold tabular-nums transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 ${quotaToneClasses} ${extraClassName}`}
+        >
+          {quotaPill.text}
+        </button>
+      );
+    }
+    return (
+      <span
+        role="status"
+        aria-label={quotaPill.ariaLabel}
+        title={quotaPill.ariaLabel}
+        className={`inline-flex items-center rounded-lg border px-2.5 py-1.5 text-xs font-bold tabular-nums ${quotaToneClasses} ${extraClassName}`}
+      >
+        {quotaPill.text}
+      </span>
+    );
+  };
+
   return (
     <>
       <button
@@ -105,6 +150,10 @@ export default function PomodoroWidget({
         <ArrowLeft className="h-3.5 w-3.5 text-emerald-400" />
         <span>Kembali ke EkoPuncak</span>
       </button>
+
+      {renderQuotaPillEl(
+        "pointer-events-auto fixed top-3.5 right-4 z-40 hidden md:inline-flex"
+      )}
 
       <header className="pointer-events-none fixed top-3.5 right-0 left-0 z-30 flex justify-center px-3">
         <div
@@ -238,6 +287,15 @@ export default function PomodoroWidget({
               </button>
             </div>
           </div>
+
+          {quotaPill && quotaPill.visible && (
+            <div className="flex items-center justify-between gap-2 border-t border-white/10 pt-2 md:hidden">
+              <span className="text-[11px] font-medium text-slate-300">
+                Kuota AI Harian
+              </span>
+              {renderQuotaPillEl(quotaInteractive ? "min-h-[44px]" : "min-h-[32px]")}
+            </div>
+          )}
 
           <div className="pointer-events-none absolute right-5 bottom-0 left-5 h-[2px] overflow-hidden rounded-full bg-white/8">
             <div

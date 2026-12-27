@@ -24,6 +24,10 @@ try {
 import { SyncStateProvider, useSyncState } from './src/context/SyncStateContext';
 import { ThemeProvider, useTheme } from './src/context/ThemeContext';
 import { OnboardingProvider, useOnboarding } from './src/context/OnboardingContext';
+import { MonetizationProvider, useMonetization } from './src/context/MonetizationContext';
+import MonetizationModals from './src/components/MonetizationModals';
+import StreakCelebrationHost from './src/components/StreakCelebrationHost';
+import WidgetPromptHost from './src/components/WidgetPromptHost';
 import { MIN_TOUCH_TARGET, radius, shadows } from './src/theme/tokens';
 import {
   AdaptiveStudentTabBar,
@@ -44,11 +48,7 @@ import BrandLogo from './src/components/BrandLogo';
 import ErrorBoundary from './src/components/ErrorBoundary';
 import CompleteProfileScreen from './src/screens/CompleteProfileScreen';
 import { RankUpCelebrationModal } from './src/components/LeagueRankEmblem';
-import { WidgetPinPromptModal } from './src/components/WidgetShowcase';
-import {
-  buildWidgetSnapshotFromState,
-  getWidgetPromptMeta,
-} from './src/widgets/widgetStorage';
+import { buildWidgetSnapshotFromState } from './src/widgets/widgetStorage';
 import { refreshAllEkoPuncakWidgets } from './src/widgets/widgetTaskHandler';
 import AuthScreen from './src/screens/AuthScreen';
 import WelcomeOnboardingScreen from './src/screens/WelcomeOnboardingScreen';
@@ -455,6 +455,7 @@ function RootNavigator() {
   const {
     booting,
     state,
+    lastLessonCompletion,
     leagueInfo,
     seasonState,
     avatarStudioOpen,
@@ -467,16 +468,26 @@ function RootNavigator() {
   } = useSyncState();
   const { theme, languageCode, setThemeMode, syncLanguageFromCloud, updateAccessibility, t } = useTheme();
   const ob = useOnboarding();
+  const monetization = useMonetization();
   const [rankUpInfo, setRankUpInfo] = useState(null);
-  const [widgetPromptOpen, setWidgetPromptOpen] = useState(false);
+  const [streakCelebratedEventId, setStreakCelebratedEventId] = useState(null);
   const [navReady, setNavReady] = useState(false);
   const [navResetKey, setNavResetKey] = useState(0);
   const [pendingDeepLinkTick, setPendingDeepLinkTick] = useState(0);
   const pendingDeepLinkUrlRef = useRef(null);
   const lastHandledDeepLinkRef = useRef({ url: '', at: 0 });
   const prevLeagueRef = useRef(null);
-  const widgetPromptCheckedRef = useRef(false);
   const splashHiddenRef = useRef(false);
+  const lastLessonCompletionIdRef = useRef(null);
+  lastLessonCompletionIdRef.current = lastLessonCompletion?.id || null;
+
+  useEffect(() => {
+    setStreakCelebratedEventId(null);
+  }, [state?.user?.id]);
+
+  const handleStreakCelebrationOpened = useCallback(() => {
+    setStreakCelebratedEventId(lastLessonCompletionIdRef.current || '__session__');
+  }, []);
 
   useEffect(() => {
     if (!ob) return undefined;
@@ -486,15 +497,16 @@ function RootNavigator() {
     };
   }, [ob]);
 
+  const hasRootModalOpen = Boolean(
+    avatarStudioOpen || rankUpInfo || seasonState?.pendingResetNotice
+  );
+
   useEffect(() => {
-    const rootBlocked = Boolean(
-      avatarStudioOpen || rankUpInfo || widgetPromptOpen || seasonState?.pendingResetNotice
-    );
-    ob?.setBlockingModal?.('root_modals', rootBlocked);
+    ob?.setBlockingModal?.('root_modals', hasRootModalOpen);
     return () => {
       ob?.setBlockingModal?.('root_modals', false);
     };
-  }, [avatarStudioOpen, ob, rankUpInfo, seasonState?.pendingResetNotice, widgetPromptOpen]);
+  }, [hasRootModalOpen, ob]);
 
   // Tangkap deep link Widget Android (cold-start & warm-start) sejak awal sebelum booting selesai
   useEffect(() => {
@@ -592,7 +604,7 @@ function RootNavigator() {
     }
   }, [booting, hideNativeSplashOnce]);
 
-  /* Sinkronisasi live snapshot Widget Android setiap kali progres/bahasa/target XP berubah */
+  /* Sinkronisasi live snapshot Widget Android setiap kali progres/aktivitas harian/bahasa berubah */
   useEffect(() => {
     if (booting || !state?.user?.id || state?.user?.role === 'teacher') return;
     const snap = buildWidgetSnapshotFromState(state, languageCode);
@@ -603,45 +615,17 @@ function RootNavigator() {
     state?.user?.role,
     state?.user?.name,
     state?.user?.streak,
+    state?.user?.last_active_date,
+    state?.user?.active_dates?.length,
+    state?.user?.streakFrozen,
+    state?.user?.freezeValidUntilWib,
     state?.user?.dailyTarget,
     state?.counters?.xpToday,
     state?.grade,
     state?.user?.kelas,
     state?.prefs?.streakFreeze,
+    state?.prefs?.freezeValidUntilWib,
     languageCode,
-  ]);
-
-  /* Tampilkan ajakan cerdas 1x saja setelah siswa mencapai streak >= 1 atau menyelesaikan aktivitas pertama */
-  useEffect(() => {
-    if (booting || Platform.OS !== 'android') return;
-    if (!state?.user?.id || state?.user?.role === 'teacher') return;
-    if (widgetPromptCheckedRef.current) return;
-
-    const streakVal = Number(state?.user?.streak) || 0;
-    const xpTodayVal = Number(state?.counters?.xpToday) || 0;
-    const quizCount = Number(state?.counters?.quizDay) || 0;
-    const videoCount = Array.isArray(state?.videosWatched) ? state.videosWatched.length : 0;
-    const pdfCount = Array.isArray(state?.pdfsRead) ? state.pdfsRead.length : 0;
-    const hasMilestone = streakVal >= 1 || xpTodayVal > 0 || quizCount > 0 || videoCount > 0 || pdfCount > 0;
-    if (!hasMilestone) return;
-
-    widgetPromptCheckedRef.current = true;
-    getWidgetPromptMeta()
-      .then((meta) => {
-        if (!meta.dismissed && !meta.pinned) {
-          setWidgetPromptOpen(true);
-        }
-      })
-      .catch(() => {});
-  }, [
-    booting,
-    state?.user?.id,
-    state?.user?.role,
-    state?.user?.streak,
-    state?.counters?.xpToday,
-    state?.counters?.quizDay,
-    state?.videosWatched?.length,
-    state?.pdfsRead?.length,
   ]);
 
   /* Selebrasi Naik Liga otomatis saat XP menembus kasta baru */
@@ -699,18 +683,21 @@ function RootNavigator() {
   const handleErrorBoundaryError = useCallback(() => {
     releaseExamGuardScreenCaptureAsync().catch(() => {});
     ob?.setBlockingModal?.('exam_guard_active', false);
-  }, [ob]);
+    monetization?.setExamGuardActive?.(false);
+  }, [monetization, ob]);
 
   const handleErrorBoundaryReset = useCallback(() => {
     releaseExamGuardScreenCaptureAsync().catch(() => {});
     ob?.setBlockingModal?.('exam_guard_active', false);
+    monetization?.setExamGuardActive?.(false);
+    monetization?.closeModals?.();
     pendingDeepLinkUrlRef.current = null;
     setAvatarStudioOpen(false);
     setRankUpInfo(null);
-    setWidgetPromptOpen(false);
+    setStreakCelebratedEventId(null);
     setNavReady(false);
     setNavResetKey((prev) => prev + 1);
-  }, [ob, setAvatarStudioOpen]);
+  }, [monetization, ob, setAvatarStudioOpen]);
 
   const homeRouteName = state?.user?.role === 'teacher' ? 'TeacherTabs' : 'MainTabs';
   const homeRouteParams = useMemo(
@@ -836,10 +823,6 @@ function RootNavigator() {
               prevTierName={rankUpInfo?.prevTierName}
               onClose={() => setRankUpInfo(null)}
             />
-            <WidgetPinPromptModal
-              visible={widgetPromptOpen && !ob?.examGuardActive}
-              onClose={() => setWidgetPromptOpen(false)}
-            />
             {!ob?.examGuardActive ? <StudentSetupModal /> : null}
             {!ob?.examGuardActive ? <NewUserOnboardingModal /> : null}
           </>
@@ -848,6 +831,18 @@ function RootNavigator() {
         {isMainSessionReady && !ob?.examGuardActive ? (
           <AdaptiveGuideModal navigationRef={navigationRef} />
         ) : null}
+
+        {isMainSessionReady ? <MonetizationModals /> : null}
+        <StreakCelebrationHost
+          isMainSessionReady={isMainSessionReady}
+          hasRootModalOpen={hasRootModalOpen}
+          onCelebrationOpened={handleStreakCelebrationOpened}
+        />
+        <WidgetPromptHost
+          isMainSessionReady={isMainSessionReady}
+          hasRootModalOpen={hasRootModalOpen}
+          streakCelebratedEventId={streakCelebratedEventId}
+        />
       </ErrorBoundary>
     </View>
   );
@@ -885,7 +880,9 @@ export default function App() {
           <ThemeProvider key={`root-providers-${rootResetKey}`}>
             <SyncStateProvider>
               <OnboardingProvider>
-                <RootNavigator />
+                <MonetizationProvider>
+                  <RootNavigator />
+                </MonetizationProvider>
               </OnboardingProvider>
             </SyncStateProvider>
           </ThemeProvider>

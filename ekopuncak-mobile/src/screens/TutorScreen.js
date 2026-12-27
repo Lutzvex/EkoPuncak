@@ -23,7 +23,9 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppButton, AppCard, ErrorState, OfflineBanner, QuotaBadge, StatusBarShield, triggerHaptic } from '../components/ui';
+import { AppButton, AppCard, ErrorState, OfflineBanner, StatusBarShield, triggerHaptic } from '../components/ui';
+import { useMonetization } from '../context/MonetizationContext';
+import { AiQuotaPill } from '../components/MonetizationPlanCard';
 import useResponsive from '../hooks/useResponsive';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
@@ -161,34 +163,17 @@ export default function TutorScreen({ navigation, route }) {
 
   const { theme, isDark, languageCode, t, tr, fs } = useTheme();
   const ob = useOnboarding();
+  const monetization = useMonetization();
   const trTick = useContentTranslationTick();
   const isTeacher = state?.user?.role === 'teacher';
   const [teacherContext, setTeacherContext] = useState(null);
   const [input, setInput] = useState('');
   const [thinkingThreadId, setThinkingThreadId] = useState(null);
   const [thinkingIsDeep, setThinkingIsDeep] = useState(false);
-  const [quotaInfoOpen, setQuotaInfoOpen] = useState(false);
 
-  // Uniform AI Text Quota tracking (Gratis: 30 pesan/hari · Pro: 200 pesan/hari)
-  const planTier = String(state?.user?.plan_tier || state?.prefs?.plan_tier || 'free').toLowerCase();
-  const isProPlan = planTier === 'pro' || planTier === 'plus' || planTier === 'premium';
-  const tutorDailyLimit = isProPlan ? 200 : 30;
-  const tutorUsedToday = useMemo(() => {
-    const todayPrefix = new Date().toISOString().slice(0, 10);
-    let count = 0;
-    const allSessions = Array.isArray(chatSessions) ? chatSessions : [];
-    for (const s of allSessions) {
-      const updated = String(s?.updatedAt || s?.createdAt || '');
-      if (updated && !updated.startsWith(todayPrefix)) continue;
-      const msgs = Array.isArray(s?.messages) ? s.messages : [];
-      for (const msg of msgs) {
-        if (msg?.role === 'user') count += 1;
-      }
-    }
-    return Math.min(tutorDailyLimit, count);
-  }, [chatSessions, tutorDailyLimit]);
-  const tutorQuotaLow = !isTeacher && tutorUsedToday >= Math.floor(tutorDailyLimit * 0.8);
-  const tutorQuotaExhausted = !isTeacher && tutorUsedToday >= tutorDailyLimit;
+  useEffect(() => {
+    monetization?.refreshStatus?.({ silent: true }).catch?.(() => {});
+  }, [monetization]);
   const [editingMsgIdx, setEditingMsgIdx] = useState(null);
   const [editingDraft, setEditingDraft] = useState('');
   const [toastMsg, setToastMsg] = useState('');
@@ -769,6 +754,17 @@ export default function TutorScreen({ navigation, route }) {
         return null;
       }
 
+      if (res?.code === 'AI_QUOTA_EXCEEDED') {
+        monetization?.applyQuotaExceeded?.(
+          res.quotaExceeded || {
+            code: 'AI_QUOTA_EXCEEDED',
+            feature: 'ekotutor',
+            error: res.error || '',
+          }
+        );
+        return null;
+      }
+
       if (res?.timeout || clientGuardTimedOut || (!res?.ok && !res?.answer)) {
         const errTxt =
           res?.timeout || clientGuardTimedOut
@@ -783,6 +779,9 @@ export default function TutorScreen({ navigation, route }) {
       appendChatMessages(reqThreadId, [
         { role: 'bot', text: answerText, ...(useThinking ? { meta: { thinkingMode: true } } : {}) },
       ]);
+      if (res?.source === 'ekotutor_proxy' || res?.source === 'real_llm') {
+        monetization?.refreshStatus?.({ force: true, silent: true }).catch?.(() => {});
+      }
       if (awardXp && !isTeacher) addXP(10);
       return answerText;
     } catch (err) {
@@ -1080,6 +1079,12 @@ export default function TutorScreen({ navigation, route }) {
     },
     appendChatMessages,
     addXP: isTeacher ? undefined : addXP,
+    onQuotaExceeded: (payload429) => {
+      monetization?.applyQuotaExceeded?.(payload429);
+    },
+    onVoiceReplySuccess: () => {
+      monetization?.refreshStatus?.({ force: true, silent: true }).catch?.(() => {});
+    },
   });
 
   const handleGenerateHotsQuiz = (chapterObj = activeChapter) => {
@@ -1278,20 +1283,11 @@ export default function TutorScreen({ navigation, route }) {
             </TouchableOpacity>
           ) : null}
 
-          {!isTeacher ? (
-            <QuotaBadge
-              used={tutorUsedToday}
-              limit={tutorDailyLimit}
-              unit="pesan AI"
-              resetDate="besok 00:00"
-              icon="sparkles-outline"
-              onPress={() => setQuotaInfoOpen(true)}
-            />
-          ) : null}
+          <AiQuotaPill feature="ekotutor" />
         </ScrollView>
       </View>
 
-      {/* Banner Offline Tenang + Kartu Kuota Menipis/Habis (tidak tumpang tindih header) */}
+      {/* Banner Offline Tenang (tidak tumpang tindih header) */}
       {!syncOnline ? (
         <View style={{ paddingHorizontal: 14, paddingTop: 10 }}>
           <OfflineBanner
@@ -1301,20 +1297,6 @@ export default function TutorScreen({ navigation, route }) {
                 ? 'EkoTutor AI butuh internet. Manajemen Kelas dan Rekap Nilai akan sinkron kembali saat terhubung.'
                 : 'EkoTutor AI butuh internet · Bank Soal HOTS, Materi tersimpan & Soluna Pomodoro tetap aktif lokal.'
             }
-          />
-        </View>
-      ) : null}
-
-      {tutorQuotaExhausted || tutorQuotaLow ? (
-        <View style={{ paddingHorizontal: 14, paddingTop: 10 }}>
-          <QuotaBadge
-            variant="card"
-            label={tutorQuotaExhausted ? 'Kuota EkoTutor Harian Penuh' : 'Kuota EkoTutor Harian Hampir Penuh'}
-            used={tutorUsedToday}
-            limit={tutorDailyLimit}
-            unit="pesan AI"
-            resetDate="besok 00:00"
-            onPress={() => setQuotaInfoOpen(true)}
           />
         </View>
       ) : null}
@@ -2435,59 +2417,6 @@ export default function TutorScreen({ navigation, route }) {
         onClose={() => setCalcOpen(false)}
         onSendToChat={(promptText) => sendMessage(promptText)}
       />
-
-      {/* Modal Info Kuota EkoTutor (Transparansi Angka + Reset + Aksi Lanjut) */}
-      <Modal
-        visible={quotaInfoOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setQuotaInfoOpen(false)}
-      >
-        <View style={{ flex: 1, backgroundColor: theme.scrim || 'rgba(11,20,17,0.52)', justifyContent: 'center', padding: 20 }}>
-          <AppCard variant="elevated" padding="comfortable" style={{ gap: 14 }}>
-            <QuotaBadge
-              variant="card"
-              label={isProPlan ? 'EkoTutor AI · Paket Pro' : 'EkoTutor AI · Paket Gratis'}
-              used={tutorUsedToday}
-              limit={tutorDailyLimit}
-              unit="pesan AI"
-              resetDate="besok 00:00"
-            />
-            <Text style={{ fontSize: 13.5, lineHeight: 21, color: theme.textSecondary }}>
-              {tutorQuotaExhausted
-                ? 'Batas pesan harian EkoTutor telah tercapai. Kuota otomatis direset besok pukul 00:00, atau kamu tetap bisa lanjut berlatih di Bank Soal HOTS dan Materi gratis.'
-                : `Kamu masih punya ${Math.max(0, tutorDailyLimit - tutorUsedToday)} pesan AI hari ini. Kuota otomatis direset setiap hari pukul 00:00.`}
-            </Text>
-            <View style={{ gap: 10 }}>
-              <AppButton
-                title={isProPlan ? 'Lanjut Belajar' : 'Lihat Paket EkoPuncak Pro'}
-                variant="primary"
-                fullWidth
-                noTranslate
-                onPress={() => {
-                  setQuotaInfoOpen(false);
-                  if (!isProPlan) {
-                    navigation?.navigate?.('MainTabs', { screen: 'Profil' });
-                  }
-                }}
-              />
-              <AppButton
-                title="Lanjut Latihan Bank HOTS"
-                variant="secondary"
-                fullWidth
-                noTranslate
-                onPress={() => {
-                  setQuotaInfoOpen(false);
-                  navigation?.navigate?.('MainTabs', {
-                    screen: 'Belajar',
-                    params: { initialSegment: 'hots', nonce: Date.now() },
-                  });
-                }}
-              />
-            </View>
-          </AppCard>
-        </View>
-      </Modal>
     </View>
   );
 }

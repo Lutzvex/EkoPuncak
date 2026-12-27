@@ -90,6 +90,17 @@ import { useAmbientAudio } from "../hooks/useAmbientAudio";
 import StatsHud from "./StatsHud";
 import PomodoroWidget from "./PomodoroWidget";
 import ControlDock from "./ControlDock";
+import SolunaMonetizationModals, {
+  type SolunaMonetizationModalMode,
+} from "./SolunaMonetizationModals";
+import {
+  type MonetizationStoreSnapshot,
+  type NormalizedQuotaExceededInfo,
+  type QuotaExceeded429Payload,
+  formatQuotaPill,
+  normalizeQuotaExceededPayload,
+  solunaMonetization,
+} from "../lib/monetizationBridge";
 
 // Pisahkan chunk Three.js + VRM dari bundle utama SolunaApp
 const VrmStage = lazy(() => import("./VrmStage"));
@@ -261,6 +272,12 @@ export default function SolunaApp() {
     status: hasCloudSyncCapability() ? "syncing" : "local",
     lastSyncedAt: null,
   }));
+  const [monetizationSnap, setMonetizationSnap] =
+    useState<MonetizationStoreSnapshot>(() => solunaMonetization.getState());
+  const [monetizationModal, setMonetizationModal] =
+    useState<SolunaMonetizationModalMode>("none");
+  const [quotaExceededInfo, setQuotaExceededInfo] =
+    useState<NormalizedQuotaExceededInfo | null>(null);
 
   const exprTimerRef = useRef<number | null>(null);
   const deltaTimerRef = useRef<number | null>(null);
@@ -1017,6 +1034,30 @@ export default function SolunaApp() {
     };
   }, [initialQuery.topic, initialQuery.mode]);
 
+  const handleSolunaQuotaExceeded = useCallback(
+    (payload: QuotaExceeded429Payload) => {
+      pendingDrillRef.current = null;
+      const normalized = solunaMonetization.applyQuotaExceeded(payload);
+      setQuotaExceededInfo(normalized);
+      setMonetizationModal("quota");
+    },
+    []
+  );
+
+  const handleSolunaTokenConsumed = useCallback(() => {
+    void solunaMonetization.refresh({ force: true, silent: true });
+  }, []);
+
+  useEffect(() => {
+    const unsubscribe = solunaMonetization.subscribe((snap) => {
+      setMonetizationSnap(snap);
+    });
+    void solunaMonetization.refresh({ force: true, silent: true });
+    return () => {
+      unsubscribe();
+    };
+  }, []);
+
   const geminiLive = useGeminiLive(activeCharacter, {
     onExpressionChange: handleAiExpressionChange,
     onPomodoroCommand: handleAiPomodoroCommand,
@@ -1024,6 +1065,8 @@ export default function SolunaApp() {
     onDrillAnswer: handleDrillAnswer,
     onDrillSummary: finalizeDrillSession,
     onAdjustStudyMood: handleAiStudyMoodAdjustment,
+    onQuotaExceeded: handleSolunaQuotaExceeded,
+    onSessionTokenConsumed: handleSolunaTokenConsumed,
     getStudyContext: getLiveStudyContext,
   });
 
@@ -1680,6 +1723,50 @@ export default function SolunaApp() {
   const todayStats = getTodayPomodoroStats(store);
   const initialOpenPanel = initialQuery.mode === "drill" ? "drill" : null;
 
+  const solunaQuotaPill = useMemo(() => {
+    if (!monetizationSnap.authenticated || !monetizationSnap.status) return null;
+    return formatQuotaPill(monetizationSnap.status, "soluna");
+  }, [monetizationSnap.authenticated, monetizationSnap.status]);
+
+  const canInteractWithQuotaPill = useMemo(() => {
+    const st = monetizationSnap.status;
+    if (!st || !solunaQuotaPill || !solunaQuotaPill.visible) return false;
+    if (st.effectiveTier === "free" && st.pricing.proPaywallEnabled !== false) {
+      return true;
+    }
+    if (st.effectiveTier === "school_partner" && solunaQuotaPill.isExhausted) {
+      return true;
+    }
+    return false;
+  }, [monetizationSnap.status, solunaQuotaPill]);
+
+  const handleQuotaPillClick = useCallback(() => {
+    const st = monetizationSnap.status;
+    if (!st || !solunaQuotaPill) return;
+    void solunaMonetization.refreshIfPastReset();
+    if (solunaQuotaPill.isExhausted) {
+      const payload: QuotaExceeded429Payload = {
+        ok: false,
+        code: "AI_QUOTA_EXCEEDED",
+        effectiveTier: st.effectiveTier,
+        feature: "soluna",
+        used: solunaQuotaPill.used,
+        baseLimit: solunaQuotaPill.baseLimit ?? 0,
+        bonus: solunaQuotaPill.bonus,
+        remaining: 0,
+        resetAtWib: st.quotas.resetAtWib,
+        rewardedAllowed: st.adsPolicy.rewardedEnabled,
+        adsEnabledAndroid: st.adsPolicy.adsEnabledAndroid,
+      };
+      setQuotaExceededInfo(normalizeQuotaExceededPayload(payload, st));
+      setMonetizationModal("quota");
+      return;
+    }
+    if (st.effectiveTier === "free" && st.pricing.proPaywallEnabled !== false) {
+      setMonetizationModal("pro");
+    }
+  }, [monetizationSnap.status, solunaQuotaPill]);
+
   return (
     <main className="soluna-root relative h-dvh w-screen overflow-hidden bg-[#050814] text-slate-100">
       <Suspense
@@ -1715,6 +1802,9 @@ export default function SolunaApp() {
         onReset={handleResetPomodoro}
         onSwitchMode={handleSwitchPomodoroMode}
         onBackToEkoPuncak={handleBackToEkoPuncak}
+        quotaPill={solunaQuotaPill}
+        quotaInteractive={canInteractWithQuotaPill}
+        onQuotaPillClick={handleQuotaPillClick}
       />
 
       {drill.active && (
@@ -1890,6 +1980,13 @@ export default function SolunaApp() {
           })}
         </div>
       )}
+      <SolunaMonetizationModals
+        mode={monetizationModal}
+        quotaInfo={quotaExceededInfo}
+        status={monetizationSnap.status}
+        onClose={() => setMonetizationModal("none")}
+        onOpenPro={() => setMonetizationModal("pro")}
+      />
     </main>
   );
 }

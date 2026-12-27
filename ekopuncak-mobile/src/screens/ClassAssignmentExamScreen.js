@@ -19,6 +19,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { useSyncState } from '../context/SyncStateContext';
 import { useOnboarding } from '../context/OnboardingContext';
+import { useMonetization } from '../context/MonetizationContext';
 import useResponsive from '../hooks/useResponsive';
 import {
   getCardShadow,
@@ -84,6 +85,7 @@ export default function ClassAssignmentExamScreen({ navigation, route }) {
   const { theme, isDark, showToast } = useTheme();
   const { state } = useSyncState();
   const ob = useOnboarding();
+  const monetization = useMonetization();
   const insets = useSafeAreaInsets();
   const { isTablet, contentMaxWidth } = useResponsive();
 
@@ -155,6 +157,8 @@ export default function ClassAssignmentExamScreen({ navigation, route }) {
   const backNoticeTimerRef = useRef(null);
   const obRef = useRef(ob);
   obRef.current = ob;
+  const monetizationRef = useRef(monetization);
+  monetizationRef.current = monetization;
 
   const screenCaptureRef = useRef(null);
   if (!screenCaptureRef.current) {
@@ -202,6 +206,9 @@ export default function ClassAssignmentExamScreen({ navigation, route }) {
     }
     try {
       obRef.current?.setBlockingModal?.('exam_guard_active', false);
+    } catch (e) {}
+    try {
+      monetizationRef.current?.setExamGuardActive?.(false);
     } catch (e) {}
     try {
       await screenCaptureRef.current?.release?.();
@@ -460,6 +467,7 @@ export default function ClassAssignmentExamScreen({ navigation, route }) {
       // Aktifkan proteksi OS (Android FLAG_SECURE / iOS screen capture + iOS screenshot listener)
       allowExitRef.current = false;
       obRef.current?.setBlockingModal?.('exam_guard_active', true);
+      monetizationRef.current?.setExamGuardActive?.(true);
       await screenCaptureRef.current?.enable?.({
         onIosScreenshot: () => {
           triggerViolationSync('ios_screenshot');
@@ -565,6 +573,7 @@ export default function ClassAssignmentExamScreen({ navigation, route }) {
 
         allowExitRef.current = false;
         obRef.current?.setBlockingModal?.('exam_guard_active', true);
+        monetizationRef.current?.setExamGuardActive?.(true);
         await screenCaptureRef.current?.enable?.({
           onIosScreenshot: () => triggerViolationSync('ios_screenshot'),
         });

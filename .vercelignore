@@ -1,2 +1,16 @@
 ekopuncak-desktop/
 ekopuncak-mobile/
+docs/
+.env
+.env.*
+.env.local
+.env.*.local
+.agents/
+.agent/
+.cursor/
+.claude/
+.gemini/
+.impeccable/
+AGENTS.md
+skills-lock.json
+.tmp-*

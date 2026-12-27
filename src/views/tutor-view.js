@@ -1177,6 +1177,7 @@ EK.views = EK.views || {};
                 </div>
               </div>
               <div class="tutor-topbar-right">
+                <span class="ekm-quota-slot" data-ekotutor-quota-slot></span>
                 ${
                   !isTeacher
                     ? `<button type="button" data-open-soluna-3d class="tutor-top-pill-btn tutor-soluna-pill-btn" title="${u.esc(t('tutor.solunaModeTip'))}" aria-label="${u.esc(t('tutor.solunaMode'))}">
@@ -1306,6 +1307,13 @@ EK.views = EK.views || {};
       const calcFields = u.$('[data-calc-fields]', root);
       const calcPreview = u.$('[data-calc-preview]', root);
       const historyListEl = u.$('[data-history-list]', root);
+
+      if (EK.monetizationUi && EK.monetization) {
+        const qSlot = u.$('[data-ekotutor-quota-slot]', root);
+        if (qSlot) {
+          EK.monetizationUi.renderQuotaPillInto(qSlot, EK.monetization.getState(), 'ekotutor');
+        }
+      }
 
       if (input && draftInputText) {
         input.value = draftInputText;
@@ -1789,6 +1797,25 @@ EK.views = EK.views || {};
           return null;
         }
 
+        if (genRes && genRes.code === 'AI_QUOTA_EXCEEDED') {
+          isSendingPrompt = false;
+          activeRequestAbortCtrl = null;
+          activeRequestThreadId = null;
+          activeRequestThinkingMode = false;
+          if (EK.monetization && typeof EK.monetization.applyQuotaExceeded === 'function') {
+            EK.monetization.applyQuotaExceeded(
+              genRes.quotaExceeded || {
+                code: 'AI_QUOTA_EXCEEDED',
+                feature: 'ekotutor',
+                error: genRes.error || '',
+              }
+            );
+          }
+          renderStream();
+          syncComposerUi();
+          return { ok: false, code: 'AI_QUOTA_EXCEEDED', error: genRes.error || '' };
+        }
+
         if (!genRes || !genRes.ok || !genRes.answer) {
           isSendingPrompt = false;
           activeRequestAbortCtrl = null;
@@ -2112,6 +2139,25 @@ EK.views = EK.views || {};
           activeRequestThreadId = null;
           activeStreamingFlag = false;
           syncComposerUi();
+          renderStream();
+          return;
+        }
+
+        if (genRes && genRes.code === 'AI_QUOTA_EXCEEDED') {
+          isSendingPrompt = false;
+          activeRequestAbortCtrl = null;
+          activeRequestThreadId = null;
+          activeStreamingFlag = false;
+          syncComposerUi();
+          if (EK.monetization && typeof EK.monetization.applyQuotaExceeded === 'function') {
+            EK.monetization.applyQuotaExceeded(
+              genRes.quotaExceeded || {
+                code: 'AI_QUOTA_EXCEEDED',
+                feature: 'ekotutor',
+                error: genRes.error || '',
+              }
+            );
+          }
           renderStream();
           return;
         }
@@ -2799,6 +2845,19 @@ EK.views = EK.views || {};
 
             if (!voiceRes || !voiceRes.ok) {
               if (voiceRes && voiceRes.aborted) return;
+              if (voiceRes && voiceRes.code === 'AI_QUOTA_EXCEEDED') {
+                closeVoiceOverlayCleanup();
+                if (EK.monetization && typeof EK.monetization.applyQuotaExceeded === 'function') {
+                  EK.monetization.applyQuotaExceeded(
+                    voiceRes.quotaExceeded || {
+                      code: 'AI_QUOTA_EXCEEDED',
+                      feature: 'ekotutor',
+                      error: voiceRes.error || '',
+                    }
+                  );
+                }
+                return;
+              }
               voiceNoticeMsg = voiceRes?.error || 'Server EkoTutor AI sedang sibuk. Coba bicara lagi sebentar lagi.';
               voicePhase = 'idle';
               renderVoiceOverlayDom();
@@ -3525,6 +3584,21 @@ EK.views = EK.views || {};
       form.dispatchEvent(new Event('submit', { cancelable: true }));
     });
 
+    const syncTutorQuotaPill = (snap) => {
+      if (destroyed) return;
+      const qSlot = u.$('[data-ekotutor-quota-slot]', root);
+      if (qSlot && EK.monetizationUi && EK.monetization) {
+        EK.monetizationUi.renderQuotaPillInto(qSlot, snap || EK.monetization.getState(), 'ekotutor');
+      }
+    };
+    const unsubMonetization =
+      EK.monetization && typeof EK.monetization.subscribe === 'function'
+        ? EK.monetization.subscribe((snap) => syncTutorQuotaPill(snap))
+        : null;
+    if (EK.monetization && typeof EK.monetization.refresh === 'function') {
+      EK.monetization.refresh({ silent: true }).catch(() => {});
+    }
+
     const unsubGrade = store.on('grade', () => {
       if (!destroyed) renderView();
     });
@@ -3542,6 +3616,9 @@ EK.views = EK.views || {};
       closeVoiceOverlayCleanup();
       root.removeEventListener('click', onRootOutsideClick);
       if (typeof unsubCloudChat === 'function') unsubCloudChat();
+      if (typeof unsubMonetization === 'function') {
+        try { unsubMonetization(); } catch (e) {}
+      }
       try { unsubGrade(); } catch (e) {}
       try { unsubLang(); } catch (e) {}
     };

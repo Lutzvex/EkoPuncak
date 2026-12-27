@@ -1,128 +1,227 @@
-# EkoPuncak
+<div align="center">
 
-EkoPuncak adalah platform belajar Ekonomi SMA (Kelas 10–12) berbasis kurikulum merdeka dan gamifikasi progres yang tersedia di tiga klien: Web (PWA), Desktop (Electron), dan Mobile (React Native / Expo). Seluruh progres belajar, XP, streak, dan riwayat latihan disinkronkan lintas perangkat melalui Supabase dengan penyimpanan lokal sebagai cadangan saat luring.
+<img src="assets/brand/logo-192.png" alt="Logo EkoPuncak" width="88" />
 
-- **Web Produksi:** https://ekopuncak.vercel.app
-- **Unduhan & Rilis (Desktop & Android):** https://github.com/Lutzvex/EkoPuncak/releases
-- **Repositori:** https://github.com/Lutzvex/EkoPuncak
+<h1>EkoPuncak</h1>
+
+<p>Platform belajar Ekonomi SMA Kelas 10-12 (Kurikulum Merdeka) berbasis gamifikasi yang berjalan di Web, Desktop Windows, dan Android.</p>
+
+<p>
+  <a href="https://github.com/Lutzvex/EkoPuncak/releases/latest">
+    <img src="https://img.shields.io/github/v/release/Lutzvex/EkoPuncak?label=Rilis%20Terbaru&color=047857" alt="Rilis Terbaru" />
+  </a>
+  <img src="https://img.shields.io/badge/Platform-Web%20%7C%20Windows%20%7C%20Android-14532D" alt="Platform Web, Windows, Android" />
+  <img src="https://img.shields.io/badge/Stack-Electron%20%7C%20Expo%20%7C%20Vercel-1F2937" alt="Stack Electron, Expo, Vercel" />
+  <a href="https://ekopuncak.vercel.app">
+    <img src="https://img.shields.io/badge/Web%20Live-ekopuncak.vercel.app-0F766E" alt="Web Live ekopuncak.vercel.app" />
+  </a>
+</p>
+
+<p>
+  <a href="#demo-singkat">Demo Singkat</a> ·
+  <a href="#unduh-aplikasi">Unduh Aplikasi</a> ·
+  <a href="#fitur-utama">Fitur Utama</a> ·
+  <a href="#widget-android">Widget Android</a> ·
+  <a href="#arsitektur-proyek">Arsitektur Proyek</a> ·
+  <a href="#pengembangan-lokal">Pengembangan Lokal</a> ·
+  <a href="#pertanyaan-umum">Pertanyaan Umum</a>
+</p>
+
+<br />
+
+<img src="assets/img/ekopuncak-desktop.png" alt="Pratinjau Dasbor Web dan Desktop EkoPuncak" width="820" />
+
+</div>
+
+---
+
+EkoPuncak dirancang untuk membantu siswa SMA mempelajari konsep Ekonomi dan Akuntansi secara bertahap lewat latihan soal terkurasi, jalur ekspedisi per bab, pendamping belajar AI, dan kelas daring bersama guru. Satu akun yang sama menyinkronkan XP, streak harian, liga, dan progres belajar secara otomatis di Web, Windows, dan Android dengan cadangan penyimpanan lokal saat koneksi terputus.
+
+## Demo Singkat
+
+Ingin melihat alur belajar EkoPuncak secara langsung? Buka versi Web produksi di [ekopuncak.vercel.app](https://ekopuncak.vercel.app) tanpa perlu instalasi.
+
+### Web dan Desktop (Mode Naik Gunung, Bank Soal HOTS, dan Progres XP)
+
+https://github.com/user-attachments/assets/58aedd1e-98fb-447b-b274-9dbe60525466
+
+<details>
+<summary><strong>Demo EkoTutor AI: Mode Berpikir Mendalam (HOTS)</strong></summary>
+
+https://github.com/user-attachments/assets/3d4d2c49-7381-48ce-ae11-9dfed298900c
+
+</details>
+
+<details>
+<summary><strong>Demo Aplikasi Android (Mobile, Materi PDF, dan Soluna 3D)</strong></summary>
+
+https://github.com/user-attachments/assets/cf6fc868-dd2f-44b4-88ff-2c1b9bed75f3
+
+</details>
+
+## Unduh Aplikasi
+
+| Platform | Tautan | Mulai Cepat |
+| :--- | :--- | :--- |
+| **Web (PWA)** | [ekopuncak.vercel.app](https://ekopuncak.vercel.app) | Langsung buka di browser modern (Chrome, Edge, Safari) atau pasang sebagai PWA. |
+| **Desktop Windows (Electron)** | [GitHub Releases](https://github.com/Lutzvex/EkoPuncak/releases/latest) | Unduh installer `EkoPuncak-Setup-Windows.exe` untuk pengalaman aplikasi desktop mandiri dengan auto-update. |
+| **Mobile Android (APK / Expo)** | [GitHub Releases](https://github.com/Lutzvex/EkoPuncak/releases/latest) | Unduh berkas APK rilis terbaru untuk latihan di HP lengkap dengan Widget Layar Utama Android. |
 
 ## Fitur Utama
 
-- **Bank Soal HOTS (840 Soal):** 840 soal terkurasi (280 soal per kelas untuk Kelas 10, 11, dan 12) dalam format pilihan ganda 5 opsi (A–E), matriks Benar/Salah, tabel data, serta grafik/diagram interaktif lengkap dengan pembahasan langkah demi langkah.
-- **Mode Naik Gunung:** Jalur latihan berjenjang per bab dengan sistem pos pendakian, pencatat waktu, dan pemantauan target ketuntasan belajar tanpa pengulangan soal.
-- **Materi & Video Pembelajaran:** Ringkasan konsep per jenjang kelas, tautan buku teks resmi, dan integrasi video pembelajaran YouTube.
-- **EkoTutor AI (Siswa & Portal Guru):** Asisten belajar Ekonomi dan Akuntansi berbasis serverless API (`/api/ekotutor`, `/api/ekotutor-transcribe`, dan `/api/ekotutor-voice`) yang mendukung tanya-jawab teks, analisis gambar soal, mode suara, kalkulator rumus ekonomi, serta asisten khusus pedagogi dan evaluasi kelas di Portal Guru.
-- **7 Kasta Liga & Sistem Season 30 Hari:** Ruang belajar kolaboratif menggunakan kode ruang (Pomodoro dan kuis bersama), misi harian, serta papan peringkat 7 kasta liga (Perunggu, Perak, Emas, Safir, Zamrud, Berlian, hingga Zenit) dengan mekanisme soft reset bulanan ("Turun Kasta") sementara XP Total dan Level akun tetap permanen.
-- **Lokalisasi Instan 27 Bahasa & Dark/Light Mode:** Sistem i18n statis 0ms untuk 27 bahasa dengan paritas penuh lintas Web, Desktop, dan Mobile, serta preferensi tema Gelap/Terang tersinkronisasi tanpa kilatan tema saat perpindahan halaman.
-- **Sinkronisasi Lintas Perangkat:** Penyimpanan akun dan progres pada Supabase PostgreSQL (Auth + RLS) yang berbagi data antara klien Web, Desktop, dan Mobile, dengan fallback lokal saat koneksi terputus.
+<table>
+  <tr>
+    <td align="center" width="38%">
+      <img src="assets/mascot/landing/preview-mobile.webp" alt="Antarmuka Mobile Android EkoPuncak" width="240" />
+      <br />
+      <sub><strong>Aplikasi Android:</strong> Kartu ekspedisi harian, 7 langkah pos gunung, check-in mingguan, dan maskot Raka.</sub>
+    </td>
+    <td align="center" width="62%">
+      <img src="assets/mascot/landing/preview-teacher.webp" alt="Portal Guru EkoPuncak" width="480" />
+      <br />
+      <sub><strong>Portal Guru:</strong> Pantauan progres satu sekolah, manajemen kelas, bank 1.004 soal plus kunci, dan ekspor nilai.</sub>
+    </td>
+  </tr>
+</table>
 
-## Arsitektur & Struktur Repositori
+- **Bank Soal HOTS (1.004 Soal Terkurasi):** Terbagi merata untuk Kelas 10 (336 soal), Kelas 11 (328 soal), dan Kelas 12 (340 soal) dengan 624 soal tingkat HOTS. Tersedia format pilihan ganda 5 opsi (A-E), 191 soal bermedia tabel, 169 grafik dan diagram interaktif, serta 70 matriks Benar/Salah lengkap dengan pembahasan bertahap.
+- **Mode Naik Gunung:** Jalur latihan berjenjang per bab yang membagi materi ke beberapa pos pendakian, dilengkapi stamina O2, pencatat waktu Speedrun, dan sistem latihan tanpa pengulangan soal.
+- **EkoTutor AI dan Pendamping 3D Soluna:** Asisten belajar Ekonomi dan Akuntansi untuk siswa maupun guru (tanya-jawab teks, analisis foto soal, dikte, dan percakapan suara) bersama ruang belajar 3D Soluna yang menyediakan interaksi suara langsung dan pengatur waktu Pomodoro.
+- **7 Kasta Liga dan Kelas Live dengan Exam Guard:** Kompetisi musim 30 hari dari kasta Perunggu hingga Zenit, Ruang Belajar kolaboratif memakai kode ruang, serta Kelas Live dan ujian guru yang dilindungi **Mode Ujian Aman (Exam Guard)**.
+- **Aksesibilitas dan Lokalisasi:** Mendukung 27 bahasa, tema Gelap dan Terang tersinkronisasi, serta opsi **Kurangi Gerakan (Reduce Motion)** di seluruh animasi dan modal.
 
-Frontend web dibangun menggunakan HTML/CSS/JavaScript modular tanpa bundler (`index.html`, `login.html`, `app.html`, `privacy.html`) bersama service worker (`sw.js`) dan tiga endpoint serverless Vercel di `api/`. Klien Desktop membungkus aplikasi web yang sama ke dalam Electron melalui `ekopuncak-desktop/scripts/sync-web.mjs` ditambah alur welcome, onboarding, dan login khusus desktop. Klien Mobile berada secara terpisah di `ekopuncak-mobile/` menggunakan Expo.
+## Widget Android
+
+Aplikasi Android menyertakan **17 variasi ekspresi maskot Raka** untuk Widget Layar Utama ukuran `2x2`, `4x2`, dan `4x4`. Tampilan widget menyesuaikan kondisi streak, waktu harian WIB (pagi, sore, malam siaga), status Streak Freeze, hingga sapaan bertahap saat lama tidak membuka aplikasi, ditemani selebrasi streak harian berbasis animasi Lottie offline.
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="ekopuncak-mobile/assets/widget/widget_wide_semangat.jpg" alt="Widget Raka Semangat Pagi" width="260" />
+      <br />
+      <sub><strong>Semangat Harian</strong><br />Pengingat pagi hingga sore WIB</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="ekopuncak-mobile/assets/widget/widget_wide_streak_fire.jpg" alt="Widget Raka Streak Membara" width="260" />
+      <br />
+      <sub><strong>Streak Membara</strong><br />Aktif saat streak beruntun terjaga</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="ekopuncak-mobile/assets/widget/widget_wide_nudge_evening.jpg" alt="Widget Raka Pengingat Sore" width="260" />
+      <br />
+      <sub><strong>Pengingat Sore</strong><br />Mulai 17:00 WIB sebelum hari berakhir</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="33%">
+      <img src="ekopuncak-mobile/assets/widget/widget_wide_panik.jpg" alt="Widget Raka Siaga Malam" width="260" />
+      <br />
+      <sub><strong>Siaga Malam</strong><br />Peringatan 21:00-23:59 WIB</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="ekopuncak-mobile/assets/widget/widget_wide_freeze_shield.jpg" alt="Widget Raka Perisai Streak Freeze" width="260" />
+      <br />
+      <sub><strong>Perisai Streak Freeze</strong><br />Melindungi streak saat jeda belajar</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="ekopuncak-mobile/assets/widget/widget_wide_absent_peek.jpg" alt="Widget Raka Sapaan Saat Absen" width="260" />
+      <br />
+      <sub><strong>Sapaan Kembali</strong><br />Eskalasi ramah saat beberapa hari absen</sub>
+    </td>
+  </tr>
+</table>
+
+## Arsitektur Proyek
+
+Seluruh klien berbagi basis data dan lapisan autentikasi yang sama, sementara seluruh operasi sensitif (AI, kuota harian, sinkronisasi langganan, dan klaim reward) berjalan melalui 8 endpoint serverless Vercel di `api/` dengan helper bersama di `api/_lib/`.
+
+```mermaid
+flowchart LR
+  WEB["Web PWA (HTML, JS, Vite Soluna)"]
+  DESK["Desktop Windows (Electron)"]
+  MOB["Mobile Android (Expo SDK 58 / RN 0.88)"]
+  API["Vercel Serverless API (8 Endpoints)"]
+  DB["Supabase (Auth, PostgreSQL, RLS, Sync)"]
+  EXT["Layanan Eksternal (Gemini, Groq, RevenueCat, Resend)"]
+
+  WEB --> API
+  DESK --> API
+  MOB --> API
+  WEB --> DB
+  DESK --> DB
+  MOB --> DB
+  API --> DB
+  API --> EXT
+```
+
+### 8 Endpoint Serverless Aktif (`api/`)
+
+- `api/ekotutor.js`: chat teks dan analisis foto soal EkoTutor AI (siswa dan guru) dengan penegakan kuota.
+- `api/ekotutor-transcribe.js`: transkripsi audio untuk input dikte EkoTutor.
+- `api/ekotutor-voice.js`: percakapan suara 1-hop EkoTutor AI.
+- `api/soluna/token.js`: penerbitan token sesi sementara untuk Soluna 3D Live.
+- `api/monetization.js`: status paket/kuota AI (`GET`), webhook dan sinkronisasi RevenueCat (`POST ?action=webhook`, `?action=sync`), serta klaim hadiah iklan sukarela Android (`POST ?action=claim-reward`).
+- `api/public-leaderboard.js`: papan peringkat publik non-PII.
+- `api/translate.js`: terjemahan konten dinamis dengan cache basis data.
+- `api/feedback.js`: pengiriman umpan balik pengguna dan survei uninstall.
+
+### Struktur Direktori
 
 ```text
 .
-├── index.html                           # Halaman landing publik dan tautan unduhan aplikasi
-├── login.html                           # Halaman autentikasi (login, registrasi, mode demo)
-├── app.html                             # Shell utama aplikasi web (hash SPA)
-├── privacy.html                         # Kebijakan privasi
-├── sw.js                                # Service worker caching PWA
-├── manifest.webmanifest                 # Manifest aplikasi web
-├── vercel.json                          # Rewrites dan security headers Vercel
-├── api/
-│   ├── ekotutor.js                      # Endpoint chat/vision EkoTutor AI siswa & guru (Groq & Gemini)
-│   ├── ekotutor-transcribe.js           # Endpoint transkripsi audio EkoTutor
-│   └── ekotutor-voice.js                # Endpoint mode suara 1-hop EkoTutor
-├── assets/                              # CSS (assets/css/), audio, avatar, brand, gambar, mascot, vendor
-├── public/                              # Aset statis publik (ikon 7 kasta liga, media soal, PDF buku paket)
-├── src/
-│   ├── components/                      # Komponen UI (sidebar, topbar, modal kuis, toast, ilustrasi)
-│   ├── config/                          # Konfigurasi Supabase, aplikasi, audio, dan tautan unduhan
-│   ├── core/                            # State store, hash router, auth guard, i18n, season-engine, klien DB
-│   ├── data/                            # Kurikulum Kelas 10–12, video, Bank Soal 840 soal, data komunitas
-│   ├── i18n/                            # Kamus statis 27 bahasa
-│   ├── pages/                           # Controller halaman landing dan autentikasi
-│   ├── utils/                           # Utilitas bersama
-│   └── views/                           # Tampilan siswa (#dashboard..#settings) dan Portal Guru (views/teacher/)
-├── database/
-│   ├── schema.sql                       # Skema utama tabel PostgreSQL Supabase
-│   └── seed.sql                         # Data awal papan peringkat dan ruang belajar
-├── supabase/
-│   └── migrations/
-│       ├── seed_economics_videos.sql    # Migrasi & seeder bab kurikulum serta daftar video
-│       ├── 20261130_security_hardening_rls.sql  # Penguatan kebijakan Row Level Security (RLS)
-│       └── 20261202_rank_season_system.sql      # Skema XP Musim & 7 kasta liga (Season 30 hari)
-├── supabase_*.sql                       # Skrip SQL tambahan (sinkronisasi, bank soal HOTS/hybrid, portal guru)
-├── scripts/
-│   ├── dev-server.mjs                   # Server pengembangan lokal (file statis + routing /api/*)
-│   ├── validate-question-bank.mjs       # Validator struktur dan konsistensi bank soal
-│   ├── preprod-security-audit.mjs       # Audit keamanan pra-rilis (headers, API guard, RLS, secrets)
-│   ├── preprod-web-e2e.mjs              # Pengujian end-to-end klien web
-│   └── preprod-mobile-sync-test.mjs     # Pengujian sinkronisasi data klien mobile
-├── ekopuncak-desktop/
-│   ├── main.js                          # Proses utama Electron, protokol app://ekopuncak, auto-updater
-│   ├── preload.js                       # Bridge IPC terbatas (contextIsolation aktif)
-│   ├── welcome.html                     # Layar sambutan desktop
-│   ├── onboarding.html                  # Alur pemetaan jalur belajar 6 tahap
-│   ├── offline.html                     # Halaman cadangan saat luring
-│   ├── build/                           # Aset ikon build installer
-│   ├── scripts/sync-web.mjs             # Sinkronisasi aset web ke bundel desktop (web-dist/)
-│   └── package.json                     # Konfigurasi Electron & electron-builder (v1.1.0)
-├── ekopuncak-mobile/
-│   ├── App.js                           # Entry point aplikasi Expo / React Native
-│   ├── app.json                         # Konfigurasi aplikasi Expo
-│   ├── eas.json                         # Profil build EAS (development, preview, production)
-│   ├── src/                             # Komponen, screen, context, tema, i18n, dan data mobile
-│   └── package.json                     # Dependensi Expo & React Native
-└── .github/
-    └── workflows/
-        └── release-desktop.yml          # Pipeline CI/CD build dan rilis installer Desktop lintas OS
+├── index.html / login.html / app.html / soluna.html
+├── privacy.html / terms.html / uninstall.html
+├── sw.js / manifest.webmanifest / robots.txt / sitemap.xml
+├── vercel.json / vite.config.mts / tsconfig.json / eslint.config.mjs
+├── package.json                           # Skrip Web, Soluna (Vite/TS), dan validasi
+├── api/                                   # 8 Vercel Serverless Functions + api/_lib/
+├── assets/                                # CSS, audio, brand, gambar, maskot, dan bundel Soluna
+├── public/                                # Aset statis publik (ikon liga, media soal, model 3D)
+├── src/                                   # Kode sumber Web PWA, Bank Soal 1.004 soal, dan Soluna TS/React
+├── database/                              # Skema awal (schema.sql) dan data dasar (seed.sql)
+├── supabase/migrations/                   # 12 migrasi SQL (RLS, Season, Exam Guard, Monetisasi, AdMob)
+├── supabase_*.sql                         # Skrip SQL sinkronisasi, bank soal, dan Portal Guru
+├── scripts/                               # Server dev lokal, validator bank soal, dan audit keamanan
+├── ekopuncak-desktop/                     # Aplikasi Electron Windows (main, preload, Exam Guard, sync-web.mjs)
+├── ekopuncak-mobile/                      # Aplikasi Expo / React Native (widget nodpi, Lottie, Soluna lokal)
+└── .github/workflows/release-desktop.yml  # Workflow build dan rilis installer Desktop
 ```
 
-## Menjalankan Secara Lokal
+## Pengembangan Lokal
 
 ### Prasyarat
 
 - Node.js 22 atau lebih baru
-- Proyek Supabase aktif (untuk autentikasi dan sinkronisasi cloud)
-- API key Groq dan/atau Google Gemini jika ingin menguji endpoint EkoTutor AI (`/api/ekotutor` dan `/api/ekotutor-transcribe`)
+- Proyek Supabase aktif untuk autentikasi dan sinkronisasi basis data
+- Kunci API Google Gemini dan/atau Groq jika ingin menguji endpoint AI secara lokal
 
-### Konfigurasi Variabel Lingkungan
+### Konfigurasi `.env.local`
 
-Buat file `.env.local` di root repositori (jangan di-commit ke Git) untuk menjalankan server pengembangan dan endpoint EkoTutor AI secara lokal:
+Buat berkas `.env.local` di root repositori (otomatis diabaikan oleh `.gitignore`). Daftar nama variabel utama yang digunakan lintas platform:
 
-```env
-# Server lokal (opsional, default 3000)
-PORT=3000
+- **Supabase dan Server Lokal:** `PORT`, `ALLOWED_ORIGINS`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
+- **AI (EkoTutor dan Soluna 3D):** `GEMINI_API_KEY`, `GROQ_API_KEY`, `VITE_GEMINI_LIVE_MODEL`, `EKOTUTOR_REQUIRE_AUTH`, `SOLUNA_REQUIRE_AUTH`
+- **Email dan Umpan Balik (Resend):** `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `FEEDBACK_TO_EMAIL`
+- **Monetisasi dan Iklan Android:** `REVENUECAT_SECRET_API_KEY`, `REVENUECAT_WEBHOOK_SECRET`, `REVENUECAT_ENTITLEMENT_ID`, `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY`, `EXPO_PUBLIC_ADMOB_INTERSTITIAL_UNIT_ID`, `EXPO_PUBLIC_ADMOB_REWARDED_UNIT_ID`
 
-# Provider LLM untuk EkoTutor AI (isi minimal salah satu)
-GROQ_API_KEY=<your-groq-api-key>
-GEMINI_API_KEY=<your-gemini-api-key>
-
-# Override model (opsional)
-GROQ_TEXT_MODEL=
-GROQ_VISION_MODEL=
-GEMINI_PRIMARY_MODEL=
-GEMINI_FALLBACK_MODEL=
-
-# Verifikasi token & kebijakan API (opsional saat lokal, disarankan di produksi)
-SUPABASE_URL=https://<project-ref>.supabase.co
-SUPABASE_ANON_KEY=<your-supabase-anon-key>
-EKOTUTOR_REQUIRE_AUTH=false
-ALLOWED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
-```
-
-Pengaturan rate-limit tambahan (`AI_RATE_LIMIT_PER_MIN`, `AI_MIN_COOLDOWN_MS`, `AI_TIMEOUT_MS`, `AI_TRANSCRIBE_RATE_LIMIT_PER_MIN`, `AI_TRANSCRIBE_MIN_COOLDOWN_MS`) dapat ditambahkan bila diperlukan di `.env.local` atau Environment Variables Vercel.
-
-### 1. Menjalankan Aplikasi Web
+### Menjalankan Web dan Soluna 3D
 
 ```bash
-node scripts/dev-server.mjs
+npm install
+
+# Server pengembangan lokal (file statis + rute /api/* di http://localhost:3000)
+npm run dev
+
+# Dev server Vite khusus pengembangan antarmuka Soluna 3D
+npm run dev:soluna
+
+# Pengecekan tipe TypeScript, lint Soluna, dan build produksi
+npm run typecheck
+npm run lint
+npm run build
 ```
 
-Server berjalan di `http://localhost:3000` (melayani file statis sekaligus memetakan rute `/api/ekotutor` dan `/api/ekotutor-transcribe`).
-
-### 2. Menjalankan Aplikasi Desktop (Electron)
+### Menjalankan Desktop Windows (Electron)
 
 ```bash
 cd ekopuncak-desktop
@@ -130,87 +229,69 @@ npm install
 npm start
 ```
 
-Perintah `npm start` otomatis menjalankan `npm run sync` (`scripts/sync-web.mjs`) untuk menyalin aset web terbaru ke `ekopuncak-desktop/web-dist/` sebelum membuka jendela Electron.
+Perintah `npm start` otomatis menjalankan `npm run sync` (`scripts/sync-web.mjs`) untuk menyalin aset Web terbaru ke `ekopuncak-desktop/web-dist/` sebelum membuka jendela Electron.
 
-### 3. Menjalankan Aplikasi Mobile (Expo)
+### Menjalankan Mobile Android (Expo)
 
 ```bash
 cd ekopuncak-mobile
 npm install
-npx expo start
+
+# Menjalankan Expo Dev Server
+npm start
+
+# Atau jalankan langsung ke emulator/perangkat
+npm run android
+npm run ios
+
+# Sinkronisasi bundel lokal Soluna 3D ke Mobile dan pengecekan tipe
+npm run sync:soluna
+npm run typecheck
 ```
 
-Buka menggunakan Expo Go, Android Emulator, atau iOS Simulator.
-
-## Database & Validasi
-
-### Menyiapkan Skema Supabase
-
-Jalankan file SQL melalui Supabase SQL Editor dengan urutan berikut:
-
-1. `database/schema.sql` — membuat tabel inti (`profiles`, progres gunung, ruang belajar, bab kurikulum, video).
-2. `supabase_sync_schema.sql` — penyesuaian tabel/kolom sinkronisasi lintas perangkat.
-3. `supabase/migrations/seed_economics_videos.sql` — mengisi daftar bab kurikulum dan video pembelajaran.
-4. `supabase/migrations/20261130_security_hardening_rls.sql` — menerapkan kebijakan Row Level Security (RLS).
-5. `supabase/migrations/20261202_rank_season_system.sql` — menyiapkan kolom XP Musim dan sistem 7 kasta liga (Season 30 hari).
-6. *(Opsional)* `database/seed.sql`, `supabase_hots_rich_questions.sql`, `supabase_mountain_hybrid_questions.sql`, dan `supabase_teacher_portal.sql` sesuai kebutuhan data awal dan fitur bank soal/portal guru.
-
-### Skrip Pengecekan & Pengujian
-
-Jalankan skrip validasi dari root repositori sebelum melakukan commit atau rilis:
+### Skrip Validasi Proyek
 
 ```bash
-# Validasi integritas dan format seluruh Bank Soal
-node scripts/validate-question-bank.mjs
+# Validasi format, distribusi, dan bebas duplikasi 1.004 soal Bank HOTS
+npm run validate:bank
 
-# Audit keamanan pra-rilis (headers, proteksi API, RLS, pencegahan kebocoran kunci)
-node scripts/preprod-security-audit.mjs
+# Audit keamanan pra-rilis offline (headers, XSS, proteksi API, dan kunci klien)
+npm run audit:security
 ```
 
-Tersedia juga pengujian tambahan untuk alur web dan sinkronisasi mobile:
+## Pertanyaan Umum
 
-```bash
-node scripts/preprod-web-e2e.mjs
-node scripts/preprod-mobile-sync-test.mjs
-```
+<details>
+<summary>Apakah progres belajar saya sinkron antara Web, Desktop, dan Android?</summary>
 
-## Rilis & Deployment
+Ya. Selama Anda masuk menggunakan akun EkoPuncak yang sama, progres XP, streak harian, status pos gunung, peringkat liga, serta status paket akan disinkronkan secara otomatis melalui Supabase di ketiga platform.
 
-### Web (Vercel)
+</details>
 
-Repositori terhubung ke Vercel dengan konfigurasi pada `vercel.json` (rewrites `/app` dan `/login`, serta security headers untuk halaman web dan `/api/*`). Pastikan variabel lingkungan produksi (`GROQ_API_KEY`, `GEMINI_API_KEY`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `EKOTUTOR_REQUIRE_AUTH`, `ALLOWED_ORIGINS`) telah diatur di pengaturan proyek Vercel. Setiap push ke branch utama otomatis memicu deployment produksi.
+<details>
+<summary>Apakah EkoPuncak tetap bisa dipakai saat koneksi internet tidak stabil?</summary>
 
-### Desktop (GitHub Actions & GitHub Releases)
+Progres latihan dan materi dasar tetap tersimpan di penyimpanan lokal perangkat (fallback offline), lalu disinkronkan kembali ke server saat koneksi pulih. Fitur yang bergantung pada pemrosesan server seperti EkoTutor AI, Soluna 3D Live, dan Kelas Live memerlukan koneksi internet aktif.
 
-Build dan publikasi installer Desktop diotomatiskan oleh workflow `.github/workflows/release-desktop.yml`.
+</details>
 
-1. Pastikan versi di `ekopuncak-desktop/package.json` sudah sesuai dengan tag rilis yang akan dibuat.
-2. Buat dan push tag berawalan `v` (contoh: `v1.1.0`):
+<details>
+<summary>Bagaimana cara kerja Mode Ujian Aman (Exam Guard) dan perlindungan privasi data?</summary>
 
-```bash
-git tag v1.1.0
-git push origin v1.1.0
-```
+Saat guru mengaktifkan Exam Guard pada ujian kelas, aplikasi mengunci gangguan promosi, modal selebrasi, dan iklan agar siswa fokus mengerjakan ujian. Seluruh data akun dilindungi kebijakan Row Level Security (RLS) berbasis akun sendiri, papan peringkat publik menggunakan endpoint non-PII tanpa mengekspos email/NIP/NUPTK, dan rahasia server hanya berjalan di sisi backend.
 
-Workflow akan menjalankan `npm run sync` dan membangun installer di runner Windows, macOS, serta Linux menggunakan `electron-builder`, lalu memublikasikan artefak ke GitHub Releases:
+</details>
 
-- **Windows (x64):** `EkoPuncak-Setup-Windows.exe`
-- **macOS (Apple Silicon & Intel):** `EkoPuncak-macOS-arm64.dmg`, `EkoPuncak-macOS-x64.dmg`
-- **Linux (x64):** `EkoPuncak-Linux.AppImage`
+<details>
+<summary>Apa perbedaan akses Gratis, Mitra Sekolah, Guru, dan EkoPuncak Pro?</summary>
 
-Workflow juga mendukung pemicu manual (`workflow_dispatch`) untuk verifikasi build tanpa menerbitkan rilis.
+Seluruh siswa dapat mengakses materi, Mode Naik Gunung, dan Bank Soal HOTS secara gratis dengan kuota harian EkoTutor AI dan Soluna 3D yang terisi ulang otomatis setiap pukul 00:00 WIB. Siswa yang tergabung di kelas aktif guru sekolah mitra mendapatkan akses fitur premium gratis dengan batas pemakaian wajar (FUP) lebih tinggi tanpa iklan interstitial. Akun Guru dan pelanggan EkoPuncak Pro mendapatkan akses AI tanpa batas harian dan bebas iklan sepenuhnya.
 
-### Mobile (Expo EAS Build)
+</details>
 
-Build aplikasi Android dan iOS menggunakan konfigurasi profil di `ekopuncak-mobile/eas.json`:
+<details>
+<summary>Apakah Widget Android, RevenueCat, dan AdMob bisa dicoba langsung di Expo Go?</summary>
 
-```bash
-cd ekopuncak-mobile
+Modul native seperti Widget Layar Utama Android, RevenueCat Billing, dan AdMob memerlukan Development Build (EAS Build atau `expo prebuild`). Meski begitu, aplikasi tetap dapat dijalankan di Expo Go tanpa crash karena setiap wrapper native dilengkapi pengecekan ketersediaan dan fallback aman.
 
-# Build APK internal/preview untuk Android
-npx eas build -p android --profile preview
-
-# Build rilis produksi (Android App Bundle / iOS)
-npx eas build -p android --profile production
-npx eas build -p ios --profile production
-```
+</details>

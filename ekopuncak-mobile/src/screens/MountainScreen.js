@@ -18,6 +18,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSyncState } from '../context/SyncStateContext';
+import { useOnboarding } from '../context/OnboardingContext';
+import { useMonetization } from '../context/MonetizationContext';
+import { scheduleAfterInteractions } from '../utils/safeInteractions';
 import useResponsive from '../hooks/useResponsive';
 import { useTheme } from '../context/ThemeContext';
 import { AppCard, CelebrationModal, EmptyState, StatusBarShield, triggerHaptic } from '../components/ui';
@@ -154,6 +157,35 @@ export default function MountainScreen({
     refreshOnTabFocus,
   } = useSyncState();
   const { theme, isDark, languageCode, reduceMotion, t } = useTheme();
+  const ob = useOnboarding();
+  const { maybeShowInterstitialAfterCompletion } = useMonetization();
+  const interstitialTaskRef = useRef(null);
+  const lastInterstitialPosKeyRef = useRef('');
+
+  useEffect(
+    () => () => {
+      try {
+        interstitialTaskRef.current?.cancel?.();
+      } catch (e) {}
+    },
+    []
+  );
+
+  const schedulePostPosInterstitial = useCallback(
+    (posKey) => {
+      const cleanKey = String(posKey || '').trim();
+      if (cleanKey && lastInterstitialPosKeyRef.current === cleanKey) return;
+      if (cleanKey) lastInterstitialPosKeyRef.current = cleanKey;
+      try {
+        interstitialTaskRef.current?.cancel?.();
+      } catch (e) {}
+      interstitialTaskRef.current = scheduleAfterInteractions(() => {
+        interstitialTaskRef.current = null;
+        maybeShowInterstitialAfterCompletion('mountain_pos').catch(() => {});
+      }, 180);
+    },
+    [maybeShowInterstitialAfterCompletion]
+  );
   const trTick = useContentTranslationTick();
   const insets = useSafeAreaInsets();
   const androidTop = Platform.OS === 'android' ? (StatusBar.currentHeight || 28) : 0;
@@ -376,6 +408,26 @@ export default function MountainScreen({
   useEffect(() => () => {
     onTrailModeChange?.(false);
   }, [onTrailModeChange]);
+
+  const setBlockingModal = ob?.setBlockingModal;
+  const hasMountainModalOpen = Boolean(
+    quizOpen ||
+      storyModal ||
+      passportCelebration ||
+      passportBookOpen ||
+      posCelebration ||
+      conceptModal ||
+      chestModal ||
+      matchModal ||
+      jumpConfirmModal
+  );
+
+  useEffect(() => {
+    setBlockingModal?.('mountain_modals', hasMountainModalOpen);
+    return () => {
+      setBlockingModal?.('mountain_modals', false);
+    };
+  }, [hasMountainModalOpen, setBlockingModal]);
 
   // Android hardware Back cleanly exits Mountain Detail back to the 20-Level Mountain Map
   useEffect(() => {
@@ -757,7 +809,8 @@ export default function MountainScreen({
   const handlePrimaryCloseQuiz = () => {
     setQuizOpen(false);
     setSwRunning(false);
-    if (activeMountain && lastPosResult?.isSummitPass && lastPosResult?.passed) {
+    const isSummitVictory = Boolean(activeMountain && lastPosResult?.isSummitPass && lastPosResult?.passed);
+    if (isSummitVictory) {
       const targetMtn = activeMountain;
       const targetRes = lastPosResult;
       const seenSummits = expProgress?.seenStories?.summits || [];
@@ -778,6 +831,12 @@ export default function MountainScreen({
       } else {
         setPassportCelebration({ mountain: targetMtn, resultInfo: targetRes });
       }
+      return;
+    }
+
+    if (lastPosResult) {
+      const posKey = `${activeMountain?.id || 'm'}:${quizPosNode?.posIndex || 0}:${quizStepCtx?.step?.id || 'step'}:${lastPosResult?.xpEarned || 0}`;
+      schedulePostPosInterstitial(posKey);
     }
   };
 
@@ -1226,7 +1285,14 @@ export default function MountainScreen({
               nonce: Date.now(),
             });
           }}
-          onClose={() => setPosCelebration(null)}
+          onClose={() => {
+            const snap = posCelebration;
+            setPosCelebration(null);
+            if (snap) {
+              const posKey = `${snap.mountain?.id || activeMountain?.id || 'm'}:${snap.posIndex || 0}:${snap.xpEarned || 0}`;
+              schedulePostPosInterstitial(posKey);
+            }
+          }}
         />
       </View>
     );

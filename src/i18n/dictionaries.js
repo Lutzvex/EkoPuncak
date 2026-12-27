@@ -1688,7 +1688,7 @@ window.EK = window.EkoPuncak;
     "classChat.tooLongError": "Pesan maksimal {max} karakter.",
     "classChat.loadErrorTitle": "Gagal Memuat Pesan",
     "classChat.migrationTitle": "Database Chat Kelas Belum Diaktifkan",
-    "classChat.migrationHint": "Jalankan file migrasi supabase/migration_v150_class_chat.sql di Supabase SQL Editor untuk mengaktifkan Chat Real-Time Guru–Siswa.",
+    "classChat.migrationHint": "Layanan Chat Real-Time Kelas sedang dalam penyiapan server cloud. Hubungi administrator sekolah atau coba muat ulang beberapa saat lagi.",
     "classChat.noJoinedClassesTitle": "Belum Tergabung ke Kelas Guru",
     "classChat.noJoinedClassesSub": "Masukkan kode 6 digit dari guru Ekonomimu untuk membuka ruang Diskusi Kelas, Chat Privat Guru, serta Tugas & Pengumuman kelas.",
     "classChat.yourClassesTitle": "Kelas Saya ({count})",
@@ -1746,7 +1746,7 @@ window.EK = window.EkoPuncak;
     "classLive.studentIdleSub": "Ketika Guru memulai sesi Google Meet, Zoom, atau MS Teams untuk kelas ini, banner Kelas Live dan tombol Gabung akan muncul otomatis di sini secara real-time.",
     "classLive.loading": "Memuat status Kelas Live…",
     "classLive.migrationTitle": "Database Kelas Live Belum Diaktifkan",
-    "classLive.migrationHint": "Jalankan file migrasi supabase/migration_v151_class_live.sql di Supabase SQL Editor untuk mengaktifkan Kelas Live & Absensi Otomatis."
+    "classLive.migrationHint": "Layanan Kelas Live & Absensi Otomatis sedang dalam penyiapan server cloud. Hubungi administrator sekolah atau coba muat ulang beberapa saat lagi."
   };
 
   BASE_DICTS["en"] = {
@@ -3429,7 +3429,7 @@ window.EK = window.EkoPuncak;
     "classChat.tooLongError": "Message cannot exceed {max} characters.",
     "classChat.loadErrorTitle": "Failed to Load Messages",
     "classChat.migrationTitle": "Class Chat Database Not Enabled Yet",
-    "classChat.migrationHint": "Run supabase/migration_v150_class_chat.sql in the Supabase SQL Editor to enable Real-Time Teacher–Student Chat.",
+    "classChat.migrationHint": "Real-Time Class Chat service is being configured on the cloud server. Contact your school administrator or try refreshing again shortly.",
     "classChat.noJoinedClassesTitle": "Not Joined Any Teacher Class Yet",
     "classChat.noJoinedClassesSub": "Enter the 6-digit code from your Economics teacher to access Class Discussion, Private Teacher Chat, and Class Assignments.",
     "classChat.yourClassesTitle": "My Classes ({count})",
@@ -3487,7 +3487,7 @@ window.EK = window.EkoPuncak;
     "classLive.studentIdleSub": "When your Teacher starts a Google Meet, Zoom, or MS Teams session for this class, the Live banner and Join button will appear here automatically in real time.",
     "classLive.loading": "Loading Live Class status…",
     "classLive.migrationTitle": "Live Class Database Not Enabled Yet",
-    "classLive.migrationHint": "Run supabase/migration_v151_class_live.sql in the Supabase SQL Editor to enable Live Class & Auto-Attendance."
+    "classLive.migrationHint": "Live Class & Auto-Attendance service is being configured on the cloud server. Contact your school administrator or try refreshing again shortly."
   };
 
   BASE_DICTS["ms"] = {
@@ -5162,7 +5162,7 @@ window.EK = window.EkoPuncak;
     "classChat.tooLongError": "Mesej maksimum {max} aksara.",
     "classChat.loadErrorTitle": "Gagal Memuat Mesej",
     "classChat.migrationTitle": "Pangkalan Data Sembang Kelas Belum Diaktifkan",
-    "classChat.migrationHint": "Jalankan fail migrasi supabase/migration_v150_class_chat.sql di Supabase SQL Editor untuk mengaktifkan Sembang Masa Nyata Guru–Pelajar.",
+    "classChat.migrationHint": "Perkhidmatan Sembang Kelas Masa Nyata sedang disediakan di pelayan awan. Hubungi pentadbir sekolah atau cuba muat semula sebentar lagi.",
     "classChat.noJoinedClassesTitle": "Belum Menyertai Mana-Mana Kelas Guru",
     "classChat.noJoinedClassesSub": "Masukkan kod 6 digit daripada guru Ekonomi anda untuk membuka Perbincangan Kelas, Sembang Peribadi Guru dan Tugasan.",
     "classChat.yourClassesTitle": "Kelas Saya ({count})",
@@ -5220,7 +5220,7 @@ window.EK = window.EkoPuncak;
     "classLive.studentIdleSub": "Apabila Guru memulakan sesi Google Meet, Zoom atau MS Teams untuk kelas ini, sepanduk dan butang Sertai akan muncul automatik di sini secara masa nyata.",
     "classLive.loading": "Memuatkan status Kelas Langsung…",
     "classLive.migrationTitle": "Pangkalan Data Kelas Langsung Belum Diaktifkan",
-    "classLive.migrationHint": "Jalankan fail migrasi supabase/migration_v151_class_live.sql di Supabase SQL Editor untuk mengaktifkan Kelas Langsung & Kehadiran Automatik."
+    "classLive.migrationHint": "Perkhidmatan Kelas Langsung & Kehadiran Automatik sedang disediakan di pelayan awan. Hubungi pentadbir sekolah atau cuba muat semula sebentar lagi."
   };
 
   BASE_DICTS["ja"] = {

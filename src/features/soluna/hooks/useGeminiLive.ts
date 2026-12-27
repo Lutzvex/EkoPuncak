@@ -33,6 +33,7 @@ import type {
   StudyMoodSentiment,
 } from "../types/soluna";
 import { LOW_ENERGY_THRESHOLD } from "../types/soluna";
+import type { QuotaExceeded429Payload } from "../lib/monetizationBridge";
 
 export type GeminiLiveStatus = "idle" | "connecting" | "connected" | "error";
 
@@ -55,6 +56,8 @@ interface UseGeminiLiveOptions {
   onDrillAnswer?: (payload: DrillLogAnswerPayload) => void;
   onDrillSummary?: (payload: DrillSummaryPayload) => void;
   onAdjustStudyMood?: (payload: StudyMoodAdjustmentPayload) => void;
+  onQuotaExceeded?: (payload: QuotaExceeded429Payload) => void;
+  onSessionTokenConsumed?: () => void;
   getStudyContext?: () => LiveStudyContext;
 }
 
@@ -109,6 +112,8 @@ interface SolunaTokenBridgeResponse {
   status: number;
   token?: string;
   error?: string;
+  code?: string;
+  quotaExceeded?: QuotaExceeded429Payload;
 }
 
 type SolunaBridgeWindow = Window & {
@@ -212,13 +217,51 @@ async function requestSolunaEphemeralToken(): Promise<SolunaTokenBridgeResponse>
   });
   const tokenPayload = (await tokenResponse
     .json()
-    .catch(() => ({}))) as { token?: string; error?: string };
+    .catch(() => ({}))) as Partial<QuotaExceeded429Payload> & {
+    token?: string;
+    error?: string;
+    code?: string;
+  };
+
+  if (
+    tokenResponse.status === 429 &&
+    tokenPayload.code === "AI_QUOTA_EXCEEDED"
+  ) {
+    const tier =
+      tokenPayload.effectiveTier === "school_partner" ||
+      tokenPayload.effectiveTier === "pro" ||
+      tokenPayload.effectiveTier === "teacher"
+        ? tokenPayload.effectiveTier
+        : "free";
+    const quotaExceeded: QuotaExceeded429Payload = {
+      ok: false,
+      code: "AI_QUOTA_EXCEEDED",
+      error: tokenPayload.error,
+      effectiveTier: tier,
+      feature: tokenPayload.feature === "ekotutor" ? "ekotutor" : "soluna",
+      used: Number(tokenPayload.used) || 0,
+      baseLimit: Number(tokenPayload.baseLimit) || (tier === "school_partner" ? 3 : 1),
+      bonus: Number(tokenPayload.bonus) || 0,
+      remaining: 0,
+      resetAtWib: String(tokenPayload.resetAtWib || ""),
+      rewardedAllowed: Boolean(tokenPayload.rewardedAllowed),
+      adsEnabledAndroid: Boolean(tokenPayload.adsEnabledAndroid),
+    };
+    return {
+      ok: false,
+      status: 429,
+      code: "AI_QUOTA_EXCEEDED",
+      error: tokenPayload.error,
+      quotaExceeded,
+    };
+  }
 
   return {
     ok: tokenResponse.ok,
     status: tokenResponse.status,
     token: tokenPayload.token,
     error: tokenPayload.error,
+    code: tokenPayload.code,
   };
 }
 
@@ -1394,12 +1437,39 @@ export function useGeminiLive(
         return;
       }
 
+      if (
+        tokenResult.status === 429 &&
+        (tokenResult.code === "AI_QUOTA_EXCEEDED" || tokenResult.quotaExceeded)
+      ) {
+        cleanupResources();
+        statusRef.current = "idle";
+        setSessionState(createSessionUiState(character, "idle", null));
+        const quotaPayload: QuotaExceeded429Payload =
+          tokenResult.quotaExceeded ?? {
+            ok: false,
+            code: "AI_QUOTA_EXCEEDED",
+            error: tokenResult.error,
+            effectiveTier: "free",
+            feature: "soluna",
+            used: 1,
+            baseLimit: 1,
+            bonus: 0,
+            remaining: 0,
+            resetAtWib: "",
+            rewardedAllowed: false,
+            adsEnabledAndroid: false,
+          };
+        optionsRef.current?.onQuotaExceeded?.(quotaPayload);
+        return;
+      }
+
       if (!tokenResult.ok || !tokenResult.token) {
         throw new Error(
           tokenResult.error ??
             `Gagal mengambil token sesi Gemini (${tokenResult.status}).`
         );
       }
+      optionsRef.current?.onSessionTokenConsumed?.();
       const tokenPayload = { token: tokenResult.token };
 
       const outputCtx = new AudioContext({

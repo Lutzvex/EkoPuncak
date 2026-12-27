@@ -306,6 +306,12 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     renderChrome();
     store.on('change', renderChrome);
     store.on('profile', renderChrome);
+    if (EK.monetization && typeof EK.monetization.subscribe === 'function') {
+      EK.monetization.subscribe(() => renderChrome());
+    }
+    if (EK.monetization && typeof EK.monetization.refresh === 'function') {
+      EK.monetization.refresh({ force: true, silent: true }).catch(() => {});
+    }
     store.on('grade', () => {
       renderChrome();
       syncRouteHeader();
@@ -357,6 +363,9 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
       const beforeGrade = typeof store.userGrade === 'function' ? store.userGrade() : null;
       EK.authGuard.syncWithCloud().then(() => {
         renderChrome();
+        if (EK.monetization && typeof EK.monetization.refresh === 'function') {
+          EK.monetization.refresh({ force: true, silent: true }).catch(() => {});
+        }
         if (EK.contentTranslator && typeof EK.contentTranslator.flushPending === 'function') {
           EK.contentTranslator.flushPending();
         }

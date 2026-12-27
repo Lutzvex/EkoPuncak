@@ -111,6 +111,7 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     let isSubmitting = false;
     let isLaunching = false;
     let isVerifyingOtp = false;
+    let isResendingOtp = false;
     let isOAuthStarting = false;
     let isProcessingDesktopCallback = false;
     let lastHandledDesktopCallbackUrl = '';
@@ -1138,17 +1139,25 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
         btnVerifyOtpSubmit.innerHTML = '<span class="auth-btn-spinner" aria-hidden="true"></span><span>Memverifikasi Kode OTP...</span>';
       }
 
-      const res = await EK.db.auth.verifyOtp({
-        email: pendingOtpCtx.email,
-        token: code,
-        pendingProfile: pendingOtpCtx.pendingProfile,
-        password: pendingOtpCtx.password,
-        onboardingPrefs: pendingOtpCtx.onboardingPrefs,
-      });
+      let res = null;
+      try {
+        res = await EK.db.auth.verifyOtp({
+          email: pendingOtpCtx.email,
+          token: code,
+          pendingProfile: pendingOtpCtx.pendingProfile,
+          password: pendingOtpCtx.password,
+          onboardingPrefs: pendingOtpCtx.onboardingPrefs,
+        });
+      } catch (err) {
+        res = {
+          ok: false,
+          error: 'Gagal memverifikasi kode OTP. Periksa koneksi internetmu lalu coba lagi.',
+        };
+      } finally {
+        isVerifyingOtp = false;
+      }
 
-      isVerifyingOtp = false;
-
-      if (!res.ok) {
+      if (!res?.ok) {
         if (btnVerifyOtpSubmit) {
           btnVerifyOtpSubmit.classList.remove('auth-btn-launching');
           btnVerifyOtpSubmit.innerHTML = '✓ Verifikasi &amp; Masuk';
@@ -1358,43 +1367,60 @@ window.EkoPuncak = window.EkoPuncak || {}; window.EK = window.EkoPuncak;
     });
 
     btnResendOtp?.addEventListener('click', async () => {
-      if (!pendingOtpCtx?.email || otpCountdown > 0 || isVerifyingOtp || isLaunching) return;
+      if (!pendingOtpCtx?.email || otpCountdown > 0 || isResendingOtp || isVerifyingOtp || isLaunching) return;
       clearOtpError();
+      isResendingOtp = true;
       btnResendOtp.disabled = true;
       btnResendOtp.textContent = 'Mengirim ulang kode...';
 
-      const res = await EK.db.auth.resendOtp({ email: pendingOtpCtx.email });
-      if (!res.ok) {
+      try {
+        const res = await EK.db.auth.resendOtp({ email: pendingOtpCtx.email });
+        if (!res?.ok) {
+          btnResendOtp.disabled = false;
+          btnResendOtp.textContent = 'Kirim Ulang Kode';
+          showOtpError(res?.error || 'Terlalu banyak permintaan kode. Tunggu sebentar lalu coba lagi.');
+          return;
+        }
+
+        resetOtpBoxes();
+        startOtpCountdown(60);
+        u.toast('Kode OTP Baru Terkirim!', {
+          type: 'success',
+          sub: `Cek kotak masuk atau folder Spam di ${pendingOtpCtx.email}.`,
+        });
+        otpBoxes[0]?.focus?.();
+      } catch (err) {
         btnResendOtp.disabled = false;
         btnResendOtp.textContent = 'Kirim Ulang Kode';
-        showOtpError(res.error || 'Terlalu banyak permintaan kode. Tunggu sebentar lalu coba lagi.');
-        return;
+        showOtpError('Gagal mengirim ulang kode OTP. Periksa koneksi internetmu lalu coba lagi.');
+      } finally {
+        isResendingOtp = false;
       }
-
-      resetOtpBoxes();
-      startOtpCountdown(60);
-      u.toast('Kode OTP Baru Terkirim!', {
-        type: 'success',
-        sub: `Cek kotak masuk atau folder Spam di ${pendingOtpCtx.email}.`,
-      });
-      otpBoxes[0]?.focus?.();
     });
 
     btnVerifyNowFromLogin?.addEventListener('click', async () => {
       const targetEmail = (unverifiedLoginEmail || loginEmailInp?.value || '').trim().toLowerCase();
-      if (!targetEmail) return;
+      if (!targetEmail || isResendingOtp || isVerifyingOtp || isLaunching) return;
+      isResendingOtp = true;
       btnVerifyNowFromLogin.disabled = true;
       btnVerifyNowFromLogin.textContent = 'Mengirim kode OTP...';
-      const resendRes = await EK.db.auth.resendOtp({ email: targetEmail });
-      btnVerifyNowFromLogin.disabled = false;
-      btnVerifyNowFromLogin.textContent = '✉️ Kirim Ulang Kode OTP & Verifikasi';
+      let resendRes = { ok: false };
+      try {
+        resendRes = await EK.db.auth.resendOtp({ email: targetEmail });
+      } catch (err) {
+        resendRes = { ok: false, error: 'Gagal mengirim kode OTP. Periksa koneksi internetmu.' };
+      } finally {
+        isResendingOtp = false;
+        btnVerifyNowFromLogin.disabled = false;
+        btnVerifyNowFromLogin.textContent = '✉️ Kirim Ulang Kode OTP & Verifikasi';
+      }
 
-      if (resendRes.ok) {
+      if (resendRes?.ok) {
         u.toast('Kode OTP Terkirim!', {
           type: 'success',
           sub: `Masukkan 6 digit kode yang dikirim ke ${targetEmail}.`,
         });
-      } else if (resendRes.error) {
+      } else if (resendRes?.error) {
         u.toast('Informasi Verifikasi', {
           type: 'info',
           sub: resendRes.error,

@@ -7,7 +7,6 @@ import {
   AppState,
   BackHandler,
   Linking,
-  Modal,
   PermissionsAndroid,
   Platform,
   StatusBar,
@@ -21,8 +20,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync } from 'expo-audio';
 import { WebView } from 'react-native-webview';
 import { SUPABASE_CONFIG, supabase } from '../config/supabase-mobile';
+import { getValidAccessToken } from '../config/ai-config';
 import { useSyncState } from '../context/SyncStateContext';
-import { AppButton, AppCard, ErrorState, QuotaBadge } from '../components/ui';
+import { useMonetization } from '../context/MonetizationContext';
+import { AppButton, AppCard, ErrorState } from '../components/ui';
 import SunMoonIcon from '../components/SunMoonIcon';
 import {
   SOLUNA_PROD_API_ORIGIN,
@@ -38,7 +39,6 @@ import {
 } from '../utils/soluna-local-server';
 
 const WEBVIEW_LOAD_TIMEOUT_MS = 8000;
-const MONTH_NAMES_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
 async function checkSolunaMicPermission() {
   if (Platform.OS === 'android') {
@@ -88,6 +88,7 @@ async function requestSolunaMicPermission() {
 export default function SolunaScreen({ navigation, route }) {
   const insets = useSafeAreaInsets();
   const { state } = useSyncState();
+  const monetization = useMonetization();
   const isTeacher = state?.user?.role === 'teacher';
 
   const topic = typeof route?.params?.topic === 'string' ? route.params.topic.trim() : '';
@@ -105,29 +106,31 @@ export default function SolunaScreen({ navigation, route }) {
   const [webLoaded, setWebLoaded] = useState(false);
   const [solunaMounted, setSolunaMounted] = useState(false);
   const [bootRetryTick, setBootRetryTick] = useState(0);
-  const [voiceQuotaModalOpen, setVoiceQuotaModalOpen] = useState(false);
 
   const webViewRef = useRef(null);
   const mountedRef = useRef(true);
   const exitingRef = useRef(false);
   const micPromptedRef = useRef(false);
   const solunaMountedRef = useRef(false);
-
-  const planTier = String(state?.user?.plan_tier || state?.prefs?.plan_tier || 'free').toLowerCase();
-  const isProPlan = planTier === 'pro' || planTier === 'plus' || planTier === 'premium';
-  const voiceLimitMin = isProPlan ? 120 : 20;
-  const voiceUsedMin = Math.min(
-    voiceLimitMin,
-    Math.max(0, Math.round(Number(state?.prefs?.solunaVoiceMinutesUsed) || 0))
-  );
-  const nextResetLabel = `1 ${MONTH_NAMES_ID[(new Date().getMonth() + 1) % 12]}`;
+  const monetizationRef = useRef(monetization);
+  monetizationRef.current = monetization;
 
   useEffect(() => {
     mountedRef.current = true;
+    const unsubBlur =
+      typeof navigation?.addListener === 'function'
+        ? navigation.addListener('blur', () => {
+            monetizationRef.current?.refreshStatus?.({ force: true, silent: true }).catch?.(() => {});
+          })
+        : null;
     return () => {
       mountedRef.current = false;
+      try {
+        if (typeof unsubBlur === 'function') unsubBlur();
+      } catch (e) {}
+      monetizationRef.current?.refreshStatus?.({ force: true, silent: true }).catch?.(() => {});
     };
-  }, []);
+  }, [navigation]);
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (next) => {
@@ -156,6 +159,7 @@ export default function SolunaScreen({ navigation, route }) {
       try {
         await stopSolunaLocalServer();
       } catch (e) {}
+      monetizationRef.current?.refreshStatus?.({ force: true, silent: true }).catch?.(() => {});
 
       if (!mountedRef.current) return;
       if (targetTab === 'EkoTutor') {
@@ -376,21 +380,23 @@ export default function SolunaScreen({ navigation, route }) {
         }
 
         if (msg.type === 'SOLUNA_FETCH_TOKEN' && msg.requestId) {
-          let result;
-          if (voiceUsedMin >= voiceLimitMin) {
-            setVoiceQuotaModalOpen(true);
-            result = {
-              ok: false,
-              status: 429,
-              error: `Kuota Live Voice bulan ini telah tercapai (${voiceUsedMin}/${voiceLimitMin} menit). Kuota otomatis direset tanggal ${nextResetLabel}.`,
-            };
-          } else {
-            let accessToken = '';
-            try {
-              const { data } = await supabase.auth.getSession();
-              accessToken = String(data?.session?.access_token || '').trim();
-            } catch (e) {}
-            result = await fetchSolunaTokenNative(msg.endpoint, accessToken);
+          let accessToken = '';
+          try {
+            accessToken = await getValidAccessToken(false);
+          } catch (e) {}
+          const result = await fetchSolunaTokenNative(msg.endpoint, accessToken);
+          if (result?.ok) {
+            monetizationRef.current?.refreshStatus?.({ force: true, silent: true }).catch?.(() => {});
+          } else if (result?.status === 429 && result?.code === 'AI_QUOTA_EXCEEDED') {
+            // Sync native state immediately without opening native Modal over WebView
+            monetizationRef.current?.applyQuotaExceeded?.(
+              result.quotaExceeded || {
+                code: 'AI_QUOTA_EXCEEDED',
+                feature: 'soluna',
+                error: result.error || '',
+              },
+              { openModal: false }
+            );
           }
           if (!mountedRef.current || !webViewRef.current) return;
           const callbackJs = `
@@ -405,7 +411,7 @@ export default function SolunaScreen({ navigation, route }) {
         }
       } catch (e) {}
     },
-    [exitSoluna, nextResetLabel, triggerErrorState, voiceLimitMin, voiceUsedMin]
+    [exitSoluna, triggerErrorState]
   );
 
   // Handler izin audio/mikrofon pada WebView (cek ulang izin runtime bila baru diaktifkan dari Pengaturan)
@@ -637,77 +643,6 @@ export default function SolunaScreen({ navigation, route }) {
           </TouchableOpacity>
         </View>
       )}
-
-      {/* Modal Info Kuota Live Voice & Izin Mikrofon Soluna */}
-      <Modal
-        visible={voiceQuotaModalOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setVoiceQuotaModalOpen(false)}
-      >
-        <View style={styles.quotaModalBackdrop}>
-          <AppCard forceDark variant="elevated" padding="comfortable" style={{ width: '100%', maxWidth: 390, gap: 14 }}>
-            <QuotaBadge
-              forceDark
-              variant="card"
-              label={isProPlan ? 'Live Voice Soluna · Pro' : 'Live Voice Soluna · Gratis'}
-              used={voiceUsedMin}
-              limit={voiceLimitMin}
-              unit="menit Live Voice"
-              resetDate={nextResetLabel}
-              icon="mic-outline"
-            />
-            {!micGranted ? (
-              <ErrorState
-                forceDark
-                compact
-                icon="mic-off-outline"
-                title="Izin mikrofon belum aktif"
-                reason="Live Voice & Kuis Lisan butuh izin mikrofon. Timer Pomodoro & animasi 3D Soluna tetap bisa dipakai penuh tanpa mikrofon."
-                retryLabel="Buka Pengaturan Izin"
-                onRetry={() => {
-                  setVoiceQuotaModalOpen(false);
-                  Linking.openSettings().catch(() => {});
-                }}
-                offlineLabel="Lanjut Mode Pomodoro"
-                onContinueOffline={() => setVoiceQuotaModalOpen(false)}
-              />
-            ) : (
-              <>
-                <Text style={{ fontSize: 13.5, lineHeight: 20, color: '#B8C7C0' }}>
-                  {voiceUsedMin >= voiceLimitMin
-                    ? `Kuota Live Voice bulan ini telah tercapai (${voiceUsedMin}/${voiceLimitMin} menit). Kuota otomatis direset tanggal ${nextResetLabel}, sementara Pomodoro & pendampingan 3D tetap gratis.`
-                    : `Sisa ${Math.max(0, voiceLimitMin - voiceUsedMin)} menit Live Voice bulan ini. Reset otomatis tanggal ${nextResetLabel}.`}
-                </Text>
-                <AppButton
-                  forceDark
-                  title={voiceUsedMin >= voiceLimitMin ? 'Lihat Paket Pro di Profil' : 'Lanjut Fokus bareng Soluna'}
-                  variant="primary"
-                  fullWidth
-                  noTranslate
-                  onPress={() => {
-                    setVoiceQuotaModalOpen(false);
-                    if (voiceUsedMin >= voiceLimitMin) {
-                      exitSoluna();
-                      navigation?.navigate?.('MainTabs', { screen: 'Profil' });
-                    }
-                  }}
-                />
-                {voiceUsedMin >= voiceLimitMin ? (
-                  <AppButton
-                    forceDark
-                    title="Lanjut Mode Pomodoro"
-                    variant="secondary"
-                    fullWidth
-                    noTranslate
-                    onPress={() => setVoiceQuotaModalOpen(false)}
-                  />
-                ) : null}
-              </>
-            )}
-          </AppCard>
-        </View>
-      </Modal>
     </View>
   );
 }

@@ -1192,6 +1192,7 @@ export function OnboardingProvider({ children }) {
       setNavigationRef,
       setDashboardFocused,
       setBlockingModal,
+      blockingModalsMap,
       examGuardActive,
       setExamGuardActive,
       // Portal Guru
@@ -1213,6 +1214,7 @@ export function OnboardingProvider({ children }) {
     }),
     [
       autoSkipped,
+      blockingModalsMap,
       classCodeFocusTick,
       closeGuideModal,
       closeNewUserTutorial,
