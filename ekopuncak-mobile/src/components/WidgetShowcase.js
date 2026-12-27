@@ -1,6 +1,6 @@
 // In-app Android Widget visual preview (17 adaptive-contrast variants), simplified Settings panel
 // ("Acak Pratinjau"), Duolingo-style Auto-Cycle WidgetPinPromptModal (reduceMotion compliant),
-// One-Tap Pin, and Xiaomi/HyperOS Manual Guide.
+// One-Tap Pin, and universal Android Manual Guide.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
@@ -34,7 +34,6 @@ import {
 } from '../widgets/widgetStorage';
 import {
   isAndroidWidgetNativeAvailable,
-  isXiaomiMiuiOrHyperOs,
   pinWidgetToHomeScreen,
 } from '../widgets/widgetNativeBridge';
 import {
@@ -181,36 +180,38 @@ const SIZE_LABEL_MAP = {
 const MANUAL_GUIDE_STEPS = [
   {
     num: 1,
-    title: 'Kembali ke Layar Utama HP',
-    desc: 'Tekan lama area kosong di layar utama (atau cubit layar dengan dua jari).',
+    title: 'Tekan & Tahan Area Kosong Layar Utama',
+    desc: 'Kembali ke Layar Utama HP Android, lalu tekan dan tahan area kosong (atau cubit layar dengan dua jari).',
   },
   {
     num: 2,
-    title: 'Buka Menu Widget lalu Cari EkoPuncak',
-    desc: 'Ketuk tombol Widget di bagian bawah, lalu gulir atau ketik "EkoPuncak".',
+    title: 'Ketuk Widget lalu Cari EkoPuncak',
+    desc: 'Ketuk menu Widget, lalu gulir atau ketik "EkoPuncak" di kolom pencarian.',
   },
   {
     num: 3,
-    title: 'Pilih Ukuran & Seret ke Layar Utama',
-    desc: 'Pilih widget Raka ukuran 2x2, 4x2, atau 4x4 lalu seret ke posisi favoritmu.',
+    title: 'Pilih Ukuran & Geser ke Layar Utama',
+    desc: 'Pilih ukuran 2x2, 4x2, atau 4x4 lalu geser ke posisi yang kamu inginkan di Layar Utama.',
   },
 ];
 
 function WidgetManualGuideBody({
   theme,
   isDark,
+  t,
   sizeKey = 'medium',
   reason = null,
   onOpenSettings,
   onClose,
 }) {
   const chosenSizeLabel = SIZE_LABEL_MAP[sizeKey] || SIZE_LABEL_MAP.medium;
+  const guideTitle = typeof t === 'function' ? t('widget.pinManualTitle') : 'Cara Pasang Manual';
   const showBlockedNote =
     reason === 'xiaomi_blocked' ||
     reason === 'timeout' ||
     reason === 'launcher_unsupported' ||
     reason === 'pin_error' ||
-    isXiaomiMiuiOrHyperOs();
+    reason === 'expo_go_or_unavailable';
 
   return (
     <View style={{ gap: 12 }}>
@@ -220,7 +221,7 @@ function WidgetManualGuideBody({
             <Ionicons name="grid-outline" size={20} color={theme.accentDark} />
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={[styles.cardTitle, { color: theme.text }]}>Panduan Pasang Manual</Text>
+            <Text style={[styles.cardTitle, { color: theme.text }]}>{guideTitle}</Text>
             <Text style={{ fontSize: 12, fontWeight: '600', color: theme.muted, marginTop: 1 }}>
               Ukuran dipilih: EkoPuncak Raka {chosenSizeLabel}
             </Text>
@@ -254,8 +255,8 @@ function WidgetManualGuideBody({
           />
           <Text style={[styles.manualNoticeTxt, { color: isDark ? '#FDE68A' : '#78350F' }]}>
             {reason === 'expo_go_or_unavailable'
-              ? 'Pemasangan 1-klik hanya tersedia di aplikasi APK/Play Store. Kamu tetap bisa memasang widget lewat menu Widget HP.'
-              : 'Launcher HP (terutama Xiaomi HyperOS / MIUI) sering memblokir pasang widget 1-klik otomatis. Ikuti 3 langkah cepat di bawah ini:'}
+              ? 'Pemasangan 1-klik hanya tersedia di aplikasi APK/Play Store. Kamu tetap bisa memasang widget lewat menu Widget HP Android.'
+              : 'Beberapa launcher Android membatasi pemasangan widget 1-klik otomatis. Ikuti 3 langkah cepat di bawah ini:'}
           </Text>
         </View>
       ) : null}
@@ -283,10 +284,10 @@ function WidgetManualGuideBody({
         ))}
       </View>
 
-      {/* Catatan khusus pengguna Xiaomi / MIUI / HyperOS */}
+      {/* Catatan tips netral untuk semua launcher Android */}
       <View
         style={[
-          styles.xiaomiTipBox,
+          styles.manualTipBox,
           {
             backgroundColor: isDark ? 'rgba(14,165,233,0.15)' : '#F0F9FF',
             borderColor: isDark ? 'rgba(56,189,248,0.38)' : '#7DD3FC',
@@ -294,13 +295,13 @@ function WidgetManualGuideBody({
         ]}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Ionicons name="shield-checkmark-outline" size={16} color={isDark ? '#38BDF8' : '#0369A1'} />
+          <Ionicons name="bulb-outline" size={16} color={isDark ? '#38BDF8' : '#0369A1'} />
           <Text style={{ fontSize: 12, fontWeight: '900', color: isDark ? '#BAE6FD' : '#0369A1' }}>
-            Tips Pengguna Xiaomi / HyperOS / MIUI
+            Tips Jika Widget Belum Terlihat
           </Text>
         </View>
         <Text style={{ fontSize: 12, fontWeight: '600', color: isDark ? '#E0F2FE' : '#0C4A6E', lineHeight: 17 }}>
-          Ingin pasang 1-klik langsung dari aplikasi? Ketuk <Text style={{ fontWeight: '900' }}>Buka Izin Aplikasi</Text>, pilih <Text style={{ fontWeight: '900' }}>Izin lainnya</Text>, lalu aktifkan <Text style={{ fontWeight: '900' }}>Pintasan Layar Utama</Text>.
+          Jika belum langsung terlihat di daftar utama, cek bagian <Text style={{ fontWeight: '900' }}>&quot;Widget Android&quot;</Text> atau <Text style={{ fontWeight: '900' }}>&quot;Semua Widget&quot;</Text> pada launcher HP Anda. Untuk mengizinkan pasang 1-klik, ketuk <Text style={{ fontWeight: '900' }}>Buka Izin Aplikasi</Text> lalu aktifkan izin <Text style={{ fontWeight: '900' }}>Pintasan Layar Utama</Text>.
         </Text>
       </View>
 
@@ -328,7 +329,7 @@ function WidgetManualGuideBody({
 }
 
 function WidgetManualGuideModal({ visible, sizeKey, reason, onClose }) {
-  const { theme, isDark, reduceMotion } = useTheme();
+  const { theme, isDark, reduceMotion, t } = useTheme();
   const { isTablet, insets } = useResponsive();
 
   const handleOpenSettings = () => {
@@ -378,6 +379,7 @@ function WidgetManualGuideModal({ visible, sizeKey, reason, onClose }) {
             <WidgetManualGuideBody
               theme={theme}
               isDark={isDark}
+              t={t}
               sizeKey={sizeKey}
               reason={reason}
               onOpenSettings={handleOpenSettings}
@@ -611,7 +613,7 @@ export function WidgetSettingsPanel() {
         <TouchableOpacity
           onPress={() => {
             if (!reduceMotion) Haptics.selectionAsync().catch(() => {});
-            setManualGuide({ open: true, reason: isXiaomiMiuiOrHyperOs() ? 'xiaomi_blocked' : 'manual' });
+            setManualGuide({ open: true, reason: 'manual' });
           }}
           activeOpacity={0.85}
           accessibilityRole="button"
@@ -619,7 +621,7 @@ export function WidgetSettingsPanel() {
         >
           <Ionicons name="help-circle-outline" size={16} color={theme.accentDark} />
           <Text style={{ fontSize: 12.5, fontWeight: '800', color: theme.text }}>
-            Cara Pasang Manual (Xiaomi / HyperOS)
+            {t('widget.pinManualTitle')}
           </Text>
         </TouchableOpacity>
 
@@ -787,6 +789,7 @@ export function WidgetPinPromptModal({
               <WidgetManualGuideBody
                 theme={theme}
                 isDark={isDark}
+                t={t}
                 sizeKey={selectedSize}
                 reason={manualReason}
                 onOpenSettings={() => {
@@ -1158,7 +1161,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     lineHeight: 16,
   },
-  xiaomiTipBox: {
+  manualTipBox: {
     borderRadius: 13,
     borderWidth: 1.2,
     padding: 11,
